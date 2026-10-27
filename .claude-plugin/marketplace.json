@@ -1,0 +1,14 @@
+{
+  "name": "davemadethis",
+  "owner": {
+    "name": "davemadethis",
+    "email": "6009373+davemadethis@users.noreply.github.com"
+  },
+  "plugins": [
+    {
+      "name": "jig",
+      "source": "./plugin",
+      "description": "Minimal scaffolding for prototyping software and firmware with AI agents: specs, bug protocol, adversarial review, parallel lanes enforced by git hooks."
+    }
+  ]
+}
