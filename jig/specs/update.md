@@ -17,7 +17,7 @@ current prints "up to date" and exits 0.
 
 ## Done when
 - [ ] `tests/smoke.sh`: four old layouts are set up, each with a `reserve` counter on
-      `docs/systems/**` and a `docmap` page:
+      `docs/**` and a `docmap` page:
       - the three in this repo's history (`1f85ff5`, `562717b`, `5d7e6fa`), each as that
         commit's init skill says;
       - an ai-dev layout built from `1f85ff5` the way ai-dev named things: `.aidev/aidev.py`,
