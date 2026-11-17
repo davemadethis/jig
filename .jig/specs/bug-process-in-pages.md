@@ -1,6 +1,6 @@
 # Bug: pages fill up with how the repository is worked, and jig never says so
 
-Source: another repo hubnode session / 2026-11-16 / the owner (staged as feedback-another repo-2026-11-16-process-in-pages.md): "docs/ is meant to describe another repo's own code not how to use a tool that defines itself how it is used … Jig has a place for release process, we dont need that in docs because it doesnt describe the app", and "WHY IS JIG MENTIONED IN ANOTHER REPO'S DOCS".
+Source: another repo hubnode session / 2026-11-16 / the owner (the owner) (staged as feedback-another repo-2026-11-16-process-in-pages.md): "docs/ is meant to describe another repo's own code not how to use a tool that defines itself how it is used … Jig has a place for release process, we dont need that in docs because it doesnt describe the app", and "WHY IS JIG MENTIONED IN ANOTHER REPO'S DOCS".
 
 The report's jig_version, f0005adc5fe4, is the blob hash of `jig.py` in v0.14.0. It matches this
 worktree's `plugin/templates/jig/jig.py` and another repo's `.jig/jig.py`, and `RULES.md` and
