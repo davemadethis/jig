@@ -1,6 +1,6 @@
 # Bug: the fix limit allows a fourth failure; the owner's rule is three strikes
 
-Source: the owner, jig hubnode session, 2026-11-16: "That's not right, its supposed to be 3 strikes you're out, so bug on third failure not fourth". Seen on the job `rig`, whose reviews read: review-work 3365c56 blocking, review-change 809f22e clean, then a0b9276 and e76ff8f blocking. `jig reviewed` printed "Fix round 3 of 3" after e76ff8f and sent a third fix round, where the owner's rule had Bug start. The bug role on rig (`.jig/specs/bug-rig-design-in-review.md`, on rig's branch) found the two later strikes came from a should-fix pass the hubnode sent after the clean 809f22e, which nothing in the hubnode skill or RULES.md forbids.
+Source: the owner, jig hubnode session, 2026-11-16: "That's not right, its supposed to be 3 strikes you're out, so bug on third failure not fourth". Seen on the job `rig`, whose reviews read: review-work ac4e016 blocking, review-change 38fda16 clean, then 217c7fb and 43c2f27 blocking. `jig reviewed` printed "Fix round 3 of 3" after 43c2f27 and sent a third fix round, where the owner's rule had Bug start. The bug role on rig (`.jig/specs/bug-rig-design-in-review.md`, on rig's branch) found the two later strikes came from a should-fix pass the hubnode sent after the clean 38fda16, which nothing in the hubnode skill or RULES.md forbids.
 
 ## Intent
 A job's third blocking review, counting its first review-work, starts Bug. `jig reviewed`
@@ -30,7 +30,7 @@ strikes.
 - [seen] The README drawing comes from `FLOWS` (`scripts/roles_svg.py`); `check.sh` fails
   when it is stale.
 
-- [seen] rig's clean review at 809f22e was followed by 3 should-fix and 4 optional findings the
+- [seen] rig's clean review at 38fda16 was followed by 3 should-fix and 4 optional findings the
   hubnode sent to build; one asked for cycle handling rig's spec never named, and both later
   strikes were about it. "One round of should-fix is enough" is only in review/SKILL.md; the
   hubnode skill and RULES.md, which route findings, don't say it.
@@ -99,6 +99,7 @@ The review and work skills point to it rather than restate it.
   rig's strikes 2 and 3.
 - Interpreted: a strike is a review that recorded at least one blocking finding, full or change,
   within the current part of the job.
+- Kept separate from every-copy: different code (every-copy adds `jig reading-list --claims`; bug-strike-count changes `jig reviewed`'s count), sharing jig.py, RULES.md, the spec skill and smoke.sh. The owner, 2026-11-16: "Keep separate".
 
 ## Workflow
 spec: tier 2, effort 2
