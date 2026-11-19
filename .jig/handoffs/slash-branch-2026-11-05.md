@@ -3,6 +3,7 @@
 Commit: bb7c46598a9c91204c751fd54732c1dbc1578e74
 Date: 2026-11-05
 Spec: .jig/specs/bug-slash-branch.md
+Source: Claude Code session (tamble-type job, worktree beautiful-jemison-03e945) / 2026-11-04 / the owner + Claude (staged as feedback-another repo-2026-11-04-slash-branch-handoff.md): "`jig handoff` and `jig gate` break on a solo branch whose name has a slash". `handoff` fails with `FileNotFoundError: … .jig/handoffs/claude/beautiful-jemison-03e945-2026-11-04.md`. With that folder made by hand, `gate` still prints `claude/beautiful-jemison-03e945 has filed no handoff note on claude/beautiful-jemison-03e945: run jig handoff`.
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at unknown, fresh context (subagent; effort set to high, not readable by the subagent)
 

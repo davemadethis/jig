@@ -3,6 +3,7 @@
 Commit: ba8fa2757874646b1da2fe216664e409bb7e7b34
 Date: 2026-11-05
 Spec: .jig/specs/bug-numbered-pointers.md
+Source: Claude Code session (another repo hubnode) / 2026-11-04 / the owner + Claude (staged as feedback-another repo-2026-11-04-section-number-pointers.md): "Every numbered pointer reads as dangling." and "P2 lets a rename through", although a cached metarepo pointer names the renamed file.
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at unknown, fresh context (subagent; effort set to high, not readable by the subagent)
 

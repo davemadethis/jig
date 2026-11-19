@@ -3,6 +3,7 @@
 Commit: 12488dc704b96a52152dfd67fbef68c54f9039ab
 Date: 2026-11-11
 Spec: .jig/specs/project-product-boundary.md
+Source: decision-audit side session in another repo, the owner + Claude, 2026-11-11 — findings in another repo's .jig/specs/decision-audit.md § 6 (untracked there) (staged as feedback-another repo-2026-11-11-scope-roadmap-out-of-product-docs.md): "Scope and roadmap
 Review: tier 2, effort 2
 Ran: fresh Opus reviewer (high) on 5f870d1: B1 reading-list items for parents, B2 review-run evidence, S1-S8, O1-O3; fixed in b2e2a20; hubnode ran smoke boundary, page_contract and roadmap at 12488dc (91 PASS, 0 FAIL), covering the false-positive, git mv and metarepo ROADMAP.md cases
 

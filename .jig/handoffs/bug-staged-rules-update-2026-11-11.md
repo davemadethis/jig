@@ -3,6 +3,7 @@
 Commit: f2a946cb72a9d30204319b437fbdc0c94a15745c
 Date: 2026-11-11
 Spec: .jig/specs/bug-staged-rules-update.md
+Source: another repo hubnode session / 2026-11-11 / the owner, with Claude (staged as feedback-another repo-2026-11-11-agents-md-provenance.md): "`staging resolve` wants a `Source:` line inside AGENTS.md"
 Review: tier 2, effort 2
 Ran: fresh Opus reviewer (high) on 230b01d: B1 stage skill update bullet, S1 merge-commit marks (--full-history), S2 refusal route, S3 new rules files; fixed in f2a946c; hubnode ran smoke staging at f2a946c (88 PASS, 0 FAIL) including the five new cases
 

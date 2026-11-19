@@ -3,6 +3,7 @@
 Commit: 8c958919e413b5bede0de1f807f78f5fcb50e77a
 Date: 2026-11-03
 Spec: .jig/specs/para-default-release.md
+Source: another repo hubnode session, 2026-11-03 (sync-buffer replay) (staged as feedback-another repo-2026-11-03.md)
 Review: tier 2, effort 1
 Ran: claude-opus-5-5 at xhigh, fresh context (subagent)
 

@@ -3,6 +3,9 @@
 Commit: 556c99e43e9061f13bfd5796d2c847d416387a09
 Date: 2026-11-12
 Spec: .jig/specs/bug-merge-log-conversion.md
+Source: another repo hubnode session / 2026-11-12 / Claude (Fable 5.2), filed on the owner's word ("Yes, file them") (staged as feedback-another repo-2026-11-12-merge-log-conversion.md): "`update --apply --merge-log` reports the register 'kept, holding only what has no home' and leaves all of it."
+Source: another repo hubnode session / 2026-11-12 / Claude (Fable 5.2), filed on the owner's word ("Yes, file them") (staged as feedback-another repo-2026-11-12-merge-log-conversion.md): "false status lines on E-010/E-016/E-037"
+Source: another repo hubnode session / 2026-11-12 / Claude (Fable 5.2), filed on the owner's word ("Yes, file them") (staged as feedback-another repo-2026-11-12-merge-log-conversion.md): "a release section's change lines sit inside the last entry's block"
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at unknown
 

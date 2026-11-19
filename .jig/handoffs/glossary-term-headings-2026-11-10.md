@@ -3,6 +3,7 @@
 Commit: f19cd42b9d1151061661c39ca4755a277e3002da
 Date: 2026-11-10
 Spec: .jig/specs/glossary-term-headings.md
+Source: another repo hubnode session with the owner, 2026-11-10 (Claude) (staged as feedback-another repo-2026-11-10-redocument-metarepo.md): "A glossary term is a heading: make it the checked standard." Its terms are bold words in paragraphs, so no anchor exists for any term; "the seed says 'One term per heading' only as a comment in a new file; nothing checks an existing glossary."
 Review: tier 2, effort 2
 Ran: fresh Opus review of afaa0b1: B1 every README heading reported as a term (reproduced), fixed in f19cd42 (only ### under ## Glossary); S1 M3 on any README edit, scoped to the Glossary section; S2 update skill promised an unbuilt check, now git grep; O1 hand-made meta.json without entry_files deferred. Hubnode checked f19cd42 by diff and smoke metarepo/report_fixes.
 

@@ -3,6 +3,7 @@
 Commit: 2828a0c2d00e327c3f85fb699b754fce82636007
 Date: 2026-11-10
 Spec: .jig/specs/bug-redocument-any-format.md
+Source: another repo hubnode session, 2026-11-10, the owner (with Claude) (staged as feedback-another repo-2026-11-10-redocument-non-jig-docs.md): Redocument refuses a repo whose pages are in any format but Now / Rules / Checks.
 Review: tier 2, effort 2
 Ran: fresh Opus review of 5f1f7bc (another repo clone at b57615a: 44 docmap pages listed, footer names /jig:redocument): B1 update said up to date and never listed off-contract pages, fixed in 2828a0c; S1 root docmap key, S2 package READMEs fixed; O1 deep pages out of update routing, O2 clean-repo footer. Hubnode checked 2828a0c by diff and smoke homes/update.
 

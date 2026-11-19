@@ -3,6 +3,7 @@
 Commit: 051a8daa72a93f506470d069f2d9c8cc5ceb206c
 Date: 2026-11-13
 Spec: .jig/specs/page-form-enforced.md
+Source: jig hubnode side session (another repo survey), 2026-11-12, raised by the owner (staged as feedback-another repo-2026-11-12-update-leaves-old-contract-enforcers.md): pages in the wrong form commit and merge without a word.
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at unknown
 

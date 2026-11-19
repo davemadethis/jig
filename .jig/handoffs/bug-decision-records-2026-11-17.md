@@ -3,6 +3,8 @@
 Commit: 2387f540c374dbb027c909ff7e543479b813e869
 Date: 2026-11-17
 Spec: .jig/specs/bug-decision-records.md
+Source: another repo hubnode session / 2026-11-16 / the owner (the owner) (staged as feedback-another repo-2026-11-16-decision-record-folders.md): "a folder of one-file records isn't recognized as a decision register"
+Source: another repo hubnode session / 2026-11-16 / the owner (the owner) (staged as feedback-another repo-2026-11-16-decision-record-folders.md): "`--merge-log` refuses once the log holds any entry"
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at high
 Review-change: tier 2, effort 2

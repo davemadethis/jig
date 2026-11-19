@@ -3,6 +3,7 @@
 Commit: a89f61422dfa21cee05761dc1c9715b89580ae12
 Date: 2026-11-13
 Spec: .jig/specs/bug-roadmap-no-phase.md
+Source: jig hubnode session, staged on the owner's word ("go ahead and stage it now") / 2026-11-13 / the owner with Claude (staged as feedback-another repo-2026-11-13-roadmap-no-stage.md): "A roadmap has no place for an item with no stage." and "The view also leaves out each phase's note, so the note saying it is not a stage never reaches a reader of ROADMAP.md."
 Review: tier 2, effort 2
 
 ## Built

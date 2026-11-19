@@ -3,6 +3,7 @@
 Commit: 07900f298ce9260003c51d2905536c68f1f3840f
 Date: 2026-11-06
 Spec: .jig/specs/docs-page-contract.md
+Source: cowork session 2026-11-06, the owner with Claude (staged as docs-page-contract.md)
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at unknown, fresh context (subagent; effort set to high, not readable by the subagent); should-fix A–D fixed by 07900f2, optionals taken but one deferred
 

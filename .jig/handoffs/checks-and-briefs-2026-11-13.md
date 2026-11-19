@@ -3,6 +3,10 @@
 Commit: 973660787588255428dc30eff77f42f3edcdbe0b
 Date: 2026-11-13
 Spec: .jig/specs/checks-and-briefs.md
+Source: another repo hubnode session / 2026-11-13 / the owner (staged as feedback-another repo-2026-11-13-job-speed-local-checks.md): "A session that ends a turn, for any reason, starts the full check."
+Source: jig hubnode session / 2026-11-13 / the owner with Claude (Opus 5.5) (staged as feedback-jig-2026-11-13-workflow-not-followed.md): "My workflow did not run a check or review like smoke 3-4 times per job, that's insane."
+Source: another repo hubnode session / 2026-11-13 / the owner (staged as feedback-another repo-2026-11-13-job-flow-speed.md): "why are these taking so long?"
+Source: another repo hubnode session / 2026-11-13 / the owner (staged as feedback-another repo-2026-11-13-job-speed-local-checks.md): "The owner believed jobs ran on a server ("My mac can't run fable")."
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at high
 

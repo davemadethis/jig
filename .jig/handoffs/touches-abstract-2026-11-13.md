@@ -3,6 +3,7 @@
 Commit: 9da02112f548add168edebe203ef94efc7e7d395
 Date: 2026-11-13
 Spec: .jig/specs/bug-touches-abstract.md
+Source: another repo hubnode session / 2026-11-13 / the owner (staged as feedback-another repo-2026-11-13-touches-abstract-entries.md): "`Touches:` has no value for
 Review: tier 2, effort 2
 
 ## Built

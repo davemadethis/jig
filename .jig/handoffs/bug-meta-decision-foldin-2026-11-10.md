@@ -3,6 +3,7 @@
 Commit: 37d15e1b2b4887ebb081d5520e459a181e6a6a00
 Date: 2026-11-10
 Spec: .jig/specs/bug-meta-decision-foldin.md
+Source: another repo hubnode session with the owner, 2026-11-10 (Claude) (staged as feedback-another repo-2026-11-10-redocument-metarepo.md): "A changed decision row asks no page." "Every copy" "is enforced by a spec author's memory: a decision changes and the pages citing it as their source are not asked."
 Review: tier 2, effort 2
 Ran: fresh Opus review of 45d4d69: no blocking; S1 citing pages got Undefined lines, S2 register outside entry_files missed (both reproduced), fixed in 37d15e1 with smoke cases; O3 one diff + early return, O4 trunk's meta taken; O5 deferred. Hubnode checked 37d15e1 by diff and smoke metarepo.
 

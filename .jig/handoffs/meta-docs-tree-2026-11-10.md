@@ -3,6 +3,7 @@
 Commit: 1684a6c5204762836ab138dc8972107ed9523055
 Date: 2026-11-10
 Spec: .jig/specs/meta-docs-tree.md
+Source: another repo hubnode session with the owner, 2026-11-10 (Claude) (staged as feedback-another repo-2026-11-10-redocument-metarepo.md): "`/jig:redocument` and `jig survey` have no path for a metarepo's pages"
 Review: tier 2, effort 2
 Ran: fresh Opus review of 901399b (with a another repo clone survey): B1 folder-named pages outside docs/ counted at home (8 of 26 another repo pages hidden), B2 not_docs hid every page with no notice (both reproduced); fixed in 1684a6c with smoke cases; S1 GLOSSARY.md order, S2 entry_files gets docs/**/*.md with --genres, O1 genres loaded for every command, O2 genre Doc homes line, update genre proposal test. Hubnode reran survey on a fresh another repo clone at 1684a6c: each not_docs glob named with its hidden pages (decisions/ register excluded), last line names /jig:redocument.
 

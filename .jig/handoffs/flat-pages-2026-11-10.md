@@ -3,6 +3,7 @@
 Commit: 916cffadfa11bf178a9f9b8b4c7aada4ddb92e30
 Date: 2026-11-10
 Spec: .jig/specs/flat-pages.md
+Source: another repo hubnode session, 2026-11-10, the owner (with Claude) (staged as feedback-another repo-2026-11-10-redocument-non-jig-docs.md): "A subsystem page must have a folder of its own" — "A crate with five modules worth a page needs five subfolders holding one file each."
 Review: tier 2, effort 2
 Ran: fresh Opus review of cf6c3a1: B1 growing a flat board page into its folder on a branch refused (config trunk-only, board move refusal), fixed in 916cffa (one page in two forms) with a gate smoke case; S2 flat owner, S3 ignored datasheet, S4 stale approval, S5 misfiled seams, S6 old-layout boards flat, S7 retro wording, O8 board_home, test gap all fixed; O9 deferred. Hubnode checked 916cffa by diff and smoke homes/hardware.
 

@@ -3,6 +3,7 @@
 Commit: e8abf257eaf8659f7a8c0280e42ecc6eb83289f1
 Date: 2026-11-11
 Spec: .jig/specs/update-project-sweep.md
+Source: decision-audit side session in another repo, the owner + Claude, 2026-11-11 — findings in another repo's .jig/specs/decision-audit.md § 6 (untracked there) (staged as feedback-another repo-2026-11-11-scope-roadmap-out-of-product-docs.md): "Scope and roadmap
 Review: tier 2, effort 2
 Ran: fresh Opus reviewer (high) on 452ffa9: B1 two Undefined sections, B2 struck row reviving its superseded row, S1-S5; fixed in e8abf25; hubnode ran smoke sweep at e8abf25 (27 PASS, 0 FAIL) covering B1, B2, the metarepo M2/M3 path, not_docs and entry files
 

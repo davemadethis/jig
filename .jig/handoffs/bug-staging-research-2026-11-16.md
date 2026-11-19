@@ -3,6 +3,7 @@
 Commit: 53a3b328efeadd5e167873e2d3eba1129ea8fcd6
 Date: 2026-11-16
 Spec: .jig/specs/bug-staging-research.md
+Source: another repo hubnode session 25f7e824 / 2026-11-13 / the owner (staged as feedback-another repo-2026-11-13-staging-preliminary-research.md): "I wouldn't log those as decisions because they're so preliminary"
 Review: tier 2, effort 2
 Ran: Opus high subagent on the full diff (0 blocking, 4 non-blocking: 3 fixed, 1 deferred), then a fresh Opus subagent on the fix round (0 blocking, 2 deferred)
 

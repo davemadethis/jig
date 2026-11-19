@@ -3,6 +3,7 @@
 Commit: 7027a7dc4c1760106d8c93582f970d8a1f766bc0
 Date: 2026-11-03
 Spec: .jig/specs/bug-sync-report.md
+Source: another repo hubnode session, 2026-11-03 (sync-buffer replay) (staged as feedback-another repo-2026-11-03.md)
 Review: tier 2, effort 1
 Ran: claude-opus-5-5 at xhigh, fresh context (subagent)
 

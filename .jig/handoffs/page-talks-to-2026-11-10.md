@@ -3,6 +3,8 @@
 Commit: ae58fec78f23e3faa8814d5409335e3ac8017613
 Date: 2026-11-10
 Spec: .jig/specs/page-talks-to.md
+Source: another repo hubnode session, 2026-11-10, the owner (with Claude) (staged as feedback-another repo-2026-11-10-redocument-non-jig-docs.md): No section for what a system talks to.
+Source: another repo hubnode session, 2026-11-10, the owner (with Claude) (staged as feedback-another repo-2026-11-10-redocument-non-jig-docs.md): A subsystem page must have a folder of its own.
 Review: tier 2, effort 2
 Ran: fresh Opus review of c3ef203: no blocking; S1 CONTRACT_HEADS doesn't count Talks to as a page marker, deferred (docmap signal in bug-redocument-any-format); O1 adopt subsystem wording fixed in ae58fec. Hubnode checked ae58fec by diff.
 

@@ -3,6 +3,9 @@
 Commit: e1c5d8046f667dcbe427a0a7d20ebd24ef5f1abe
 Date: 2026-11-11
 Spec: .jig/specs/staging-batches.md
+Source: Guild Ops chat "Evaluate another repo against v5.0" / 2026-11-10 / the owner, with Claude (staged as feedback-jig-batch-order.md): "A staged batch has no order"
+Source: Guild Ops chat "Evaluate another repo against v5.0" / 2026-11-10 / the owner, with Claude (staged as feedback-jig-find-target.md): "A chat cannot find its staging target without the repos list"
+Source: Guild Ops chat "Evaluate another repo against v5.0" / 2026-11-10 / the owner, with Claude (staged as feedback-jig-sweep-protocol.md): "Notes on the staging sweep prompt"
 Review: tier 2, effort 2
 Ran: fresh Opus reviewer (high) on 0a655c3: no blocking; S1-S7, O1-O3 fixed in 522010b (hubnode ran smoke staging_batches and repos, 33 PASS); e1c5d80 is a sync of main with append conflicts only, resolved by jig, no hand edits; full smoke 1010 PASS
 

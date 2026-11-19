@@ -3,6 +3,7 @@
 Commit: 402d4dd5ecb6a78039e47422219534dc7eae5ad0
 Date: 2026-11-13
 Spec: .jig/specs/bug-derive-candidates.md
+Source: another repo hubnode session / 2026-11-13 / the owner with Claude (staged as feedback-another repo-2026-11-13-derive-sh-question.md): "The owner could not answer, and the session could only guess."
 Review: tier 2, effort 2
 
 ## Built

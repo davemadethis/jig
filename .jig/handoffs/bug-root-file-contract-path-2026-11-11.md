@@ -3,6 +3,7 @@
 Commit: 252a50a2362d839990e91f1091316a737b0cada8
 Date: 2026-11-11
 Spec: .jig/specs/bug-root-file-contract-path.md
+Source: another repo hubnode session, the owner + Claude, 2026-11-11 — investigated in another repo's .jig/specs/bug-agents-contract-path.md (staged as feedback-another repo-2026-11-11-agents-md-contract-path.md): "`jig sync` asks for AGENTS.md as a contract path"
 Review: tier 2, effort 2
 Ran: fresh Opus reviewer (high) on 5bfddce: no blocking; S1 and O1-O3 fixed in 252a50a; hubnode ran smoke sync_buffer at 252a50a
 

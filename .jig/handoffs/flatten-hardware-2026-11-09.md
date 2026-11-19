@@ -3,6 +3,7 @@
 Commit: 5aa28a59d51efd173b2ec1eaae227499e92a4eab
 Date: 2026-11-09
 Spec: .jig/specs/flatten-hardware.md
+Source: cowork session 2026-11-08, the owner with Claude (staged as flatten-hardware.md)
 Review: tier 2, effort 2
 Ran: two fresh Opus subagent reviews. 1st (5de6802): 1 blocking, 4 should-fix, 2 optional, fixed in 0ac76b1; CRLF deferred. Spec amended by owner (datasheets/, every board has a page), reworked in 20dae53. 2nd (20dae53): 1 blocking (missing-page refusal locked unrelated jobs), 3 should-fix, optional O1/O5 taken, fixed in 5aa28a5; O2/O3 deferred. B1 repro rerun by hubnode at 5aa28a5: unrelated job passes
 

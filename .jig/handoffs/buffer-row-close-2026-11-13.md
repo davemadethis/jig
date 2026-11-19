@@ -3,6 +3,7 @@
 Commit: 92e1896ec51c58005ea8b6c0e6f4b6e931d298cc
 Date: 2026-11-13
 Spec: .jig/specs/bug-buffer-row-close.md
+Source: another repo hubnode session / 2026-11-13 / the owner with Claude (staged as feedback-another repo-2026-11-13-buffer-row-no-close.md): "a buffer row answered by other means, or carried by a moot proposal, has no way to close."
 Review: tier 2, effort 2
 
 ## Built

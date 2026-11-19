@@ -3,6 +3,7 @@
 Commit: dd0341fe71ab2135562f8d3b23f7072695dea6b2
 Date: 2026-11-13
 Spec: .jig/specs/bug-peers-other-log-id.md
+Source: another repo hubnode session / 2026-11-13 / the owner with Claude (staged as feedback-another repo-2026-11-13-sync-report-non-utf8.md): "`jig decision E-054 --peers` in the pararepo answers `jig: no live entry E-054 in .jig/decisions.md`, though E-054 is in `.jig/meta-cache/.jig/decisions.md` at the pin."
 Review: tier 2, effort 2
 
 ## Built

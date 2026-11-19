@@ -3,6 +3,7 @@
 Commit: 4f8a9b4e87190b402c5604ea1294f7d7de18f4dc
 Date: 2026-11-13
 Spec: .jig/specs/bug-git-output-encoding.md
+Source: another repo hubnode session / 2026-11-13 / the owner with Claude (staged as feedback-another repo-2026-11-13-sync-report-non-utf8.md): "`python3 .jig/jig.py sync` prints the proposal and citation lines, then a traceback ending `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xce in position 76417: invalid continuation byte`"; and, once decoding was tolerant, "`ValueError: not enough values to unpack (expected 3, got 2)` at `h.split("\0", 2)`."
 Review: tier 2, effort 2
 
 ## Built

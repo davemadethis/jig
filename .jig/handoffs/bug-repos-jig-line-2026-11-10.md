@@ -3,6 +3,7 @@
 Commit: 9a4f448b230d5fe024e5f0fc57dd7b0361cf54f1
 Date: 2026-11-10
 Spec: .jig/specs/bug-repos-jig-line.md
+Source: another repo hubnode session with the owner, 2026-11-10 (Claude) (staged as feedback-another repo-2026-11-10-redocument-metarepo.md): "The line "tool reports wait in <dir> while no repo in this list is named jig" prints on every run, whatever the list holds."
 Review: tier 2, effort 2
 Ran: fresh Opus review of ef0f84b: no blocking; S1 two tests for a registered jig (cmd_repos/feedback skill exact name vs staging/forward repo_path) reproduced, fixed in 9a4f448 with a smoke case; O1 duplicate smoke msg fixed. Hubnode checked 9a4f448 by diff and smoke repos.
 

@@ -3,6 +3,8 @@
 Commit: 7031994a7bbfaf09493e473fddb465044c78f744
 Date: 2026-11-13
 Spec: .jig/specs/bug-project-sweep-noise.md
+Source: another repo hubnode session / 2026-11-13 / the owner with Claude (staged as feedback-another repo-2026-11-13-survey-status-heading.md): `jig survey` and `jig update` both print `docs/hal.md: ## Status is the project's: what is built → the body, in the present tense; what isn't → .jig/roadmap.md`, for a section that documents the `hal_status` call.
+Source: another repo hubnode session / 2026-11-13 / the owner (staged as feedback-another repo-2026-11-13-scope-sweep-over-flags.md): `jig update` and `jig survey` list, on every run, accepted entries as "reads as project scope ("launch"): strike, split or keep", and README lines as `"Phase 5" names the plan`.
 Review: tier 2, effort 2
 
 ## Built

@@ -3,6 +3,7 @@
 Commit: 27ad40e552d20f3f47d5c102f478a1f8174300f6
 Date: 2026-11-16
 Spec: .jig/specs/bug-sync-trunk-edits.md
+Source: another repo hubnode session / 2026-11-16 / the owner (staged as feedback-another repo-2026-11-16-sync-judged-for-trunk-edits.md): "A sync is refused for an edit that came from trunk, and moving entries marks untouched ones as changed"
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at high
 Review-change: tier 2, effort 2

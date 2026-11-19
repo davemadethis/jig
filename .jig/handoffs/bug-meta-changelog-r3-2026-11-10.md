@@ -3,6 +3,7 @@
 Commit: 1d7ab6c03a1e80b135d667accaee889bf02e2896
 Date: 2026-11-10
 Spec: .jig/specs/bug-meta-changelog-r3.md
+Source: another repo hubnode session with the owner, 2026-11-10 (Claude) (staged as feedback-another repo-2026-11-10-redocument-metarepo.md): "In a metarepo, M3 demands a changelog line that R3 refuses." Four jobs blocked at their first commit: "R3 … CHANGELOG.md not job redocument-echo's: ask the hubnode to add it to shares".
 Review: tier 2, effort 2
 Ran: fresh Opus review of 566578a: B1 exemption allowed rewriting or deleting CHANGELOG.md (reproduced), fixed in 1d7ab6c (adds only, vs the job's base) with rewrite and delete smoke cases; O1 comment fixed; FEATURES R3 row updated by the hubnode. Hubnode checked 1d7ab6c by diff and smoke metarepo/rules.
 

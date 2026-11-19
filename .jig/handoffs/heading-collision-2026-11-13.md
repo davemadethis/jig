@@ -3,6 +3,7 @@
 Commit: 2b5956fba3971b3068f2102ed2285f910e69de11
 Date: 2026-11-13
 Spec: .jig/specs/bug-heading-collision.md
+Source: another repo hubnode session / 2026-11-13 / the owner with Claude (staged as feedback-another repo-2026-11-13-section-counter-after-redocument.md): "what stops two parallel jobs from (a) adding the same heading to one page"
 Review: tier 2, effort 2
 
 ## Built

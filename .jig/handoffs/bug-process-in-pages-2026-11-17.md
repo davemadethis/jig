@@ -3,6 +3,7 @@
 Commit: 5da7881c1904fc993e06ad5c8b282cec5ee829c5
 Date: 2026-11-17
 Spec: .jig/specs/bug-process-in-pages.md
+Source: another repo hubnode session / 2026-11-16 / the owner (the owner) (staged as feedback-another repo-2026-11-16-process-in-pages.md): "docs/ is meant to describe another repo's own code not how to use a tool that defines itself how it is used … Jig has a place for release process, we dont need that in docs because it doesnt describe the app", and "WHY IS JIG MENTIONED IN ANOTHER REPO'S DOCS".
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at high
 Review-change: tier 2, effort 2

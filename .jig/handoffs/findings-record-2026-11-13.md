@@ -3,6 +3,7 @@
 Commit: 8c96ca611c9cfd7687fc48b6c09b5eb60e67691f
 Date: 2026-11-13
 Spec: .jig/specs/findings-record.md
+Source: jig hubnode side session (another repo survey), 2026-11-12, raised by the owner (staged as feedback-another repo-2026-11-12-update-leaves-old-contract-enforcers.md): 26 of another repo's pages are still in the wrong form after update, survey and redocument have all run with the owner's approval.
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at unknown
 

@@ -3,6 +3,8 @@
 Commit: 9771b9121d5bff967f9a5437df52dfffeeec4c31
 Date: 2026-11-13
 Spec: .jig/specs/cheaper-rounds.md
+Source: another repo hubnode session / 2026-11-13 / the owner (staged as feedback-another repo-2026-11-13-job-flow-speed.md): "why are these taking so long?"
+Source: another repo hubnode session / 2026-11-13 / the owner (staged as feedback-another repo-2026-11-13-job-speed-local-checks.md): "`cp` part 1 was built, reviewed and gated three times."
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at unknown (full review of 2294402; recheck of 2294402..30126a2; resolution review of 5e1721d; findings of each taken)
 

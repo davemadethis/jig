@@ -3,6 +3,7 @@
 Commit: b1291b646062af2d7c732254b9341f7b00951bb3
 Date: 2026-11-13
 Spec: .jig/specs/merge-derived-files.md
+Source: jig hubnode side session (another repo survey), 2026-11-12, for the owner (staged as feedback-another repo-2026-11-12-hubnode-merge-scripts.md): the hubnode's merge has no step for a repo's own post-merge work, so the hubnode scripted it.
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at unknown
 

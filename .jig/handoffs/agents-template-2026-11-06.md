@@ -3,6 +3,7 @@
 Commit: bb07407adaa84262dc4f699b5e43489c0955693a
 Date: 2026-11-06
 Spec: .jig/specs/bug-doc-homes.md
+Source: another repo hubnode session [id] / 2026-11-04 / the owner (staged as feedback-another repo-2026-11-04-agents-template-diff.md): "`jig update`'s 'AGENTS.md against the template' buries the template changes in expected drift … Nothing marks which is which. The hubnode read the Jobs block as missing and asked the owner to add it."
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at unknown, fresh context (subagent; effort set to high, not readable by the subagent); findings A, B blocking fixed at bb07407, C–E taken
 

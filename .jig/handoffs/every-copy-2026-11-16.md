@@ -3,6 +3,7 @@
 Commit: 0d050046d7b5d19655e172bf45e7e1271298b8c6
 Date: 2026-11-16
 Spec: .jig/specs/every-copy.md
+Source: another repo hubnode session / 2026-11-13 / the owner (staged as feedback-another repo-2026-11-13-job-flow-speed.md): "why are these taking so long?"
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at high
 Review-change: tier 2, effort 2

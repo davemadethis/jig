@@ -3,6 +3,7 @@
 Commit: a91dbcb38df4c7bf9f0c89cf0dfe26bf16007c36
 Date: 2026-11-13
 Spec: .jig/specs/docs-structure-evidence.md
+Source: jig hubnode side session (another repo survey), 2026-11-12, raised by the owner (staged as feedback-another repo-2026-11-12-update-leaves-old-contract-enforcers.md): docs tooling enforces the old shape, and nothing in jig noticed that another repo's 22 "part" pages may not be subsystems.
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at unknown
 

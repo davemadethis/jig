@@ -3,6 +3,7 @@
 Commit: 323542b83ba56899a7236410deb3f5335f73342a
 Date: 2026-11-07
 Spec: .jig/specs/redocument.md
+Source: cowork session 2026-11-06, the owner with Claude (staged as redocument.md)
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at unknown, fresh context (subagent; effort set to high, not readable by the subagent); four rounds, last at 09d6efc; its should-fix (pointer_cleanup pin check) and optionals fixed by 323542b
 

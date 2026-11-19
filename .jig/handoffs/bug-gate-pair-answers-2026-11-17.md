@@ -3,6 +3,8 @@
 Commit: adb39ea483a3297e9bd703c3bcbcf5aa9efdb1eb
 Date: 2026-11-17
 Spec: .jig/specs/bug-gate-pair-answers.md
+Source: another repo hubnode session / 2026-11-16 / Claude for the owner (staged as feedback-another repo-2026-11-16-gate-pair-answers.md): "a pair line whose shape was changed is reported as \"main moved\""
+Source: another repo hubnode session / 2026-11-16 / Claude for the owner (staged as feedback-another repo-2026-11-16-gate-pair-answers.md): "a pair is made for every entry that shares a page, so most pairs say nothing"
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at high
 Review-change: tier 2, effort 2

@@ -3,6 +3,7 @@
 Commit: 2fec112efdb7d31e168a52e7cf23da8d463f4157
 Date: 2026-11-03
 Spec: .jig/specs/bug-merge-subject.md
+Source: another repo hubnode session, 2026-11-03 (sync-buffer replay) (staged as feedback-another repo-2026-11-03.md)
 Review: tier 2, effort 1
 Ran: claude-opus-5-5 at xhigh, fresh context (subagent)
 

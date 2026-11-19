@@ -3,6 +3,7 @@
 Commit: 4a58b3b17bc78c907cac52d48d551c1fa83d2ab9
 Date: 2026-11-10
 Spec: .jig/specs/decision-log.md
+Source: cowork session 2026-11-10 (the owner + Claude) (staged as one-decision-log-in-every-repo.md): "Pararepos have no decision log, while metarepos have both decisions and a changelog. I want one standard in every jig repo instead of several in some places and none in others. Both records track changes, and the decision log goes one step further by recording why. One format is good enough for both."
 Review: tier 2, effort 2
 Ran: fresh Opus review of f3f102f with a another repo clone trial: B1 prose outside the table deleted, B2 reserve/append_files left on old files, S1-S8 (ranges, whose, [Unreleased], reused rejected ids, branch-switchable guard, terms_changed across migration, seeded log blocking the merge, stale references) all reproduced; fixed in b233d72, 191b045 (status who/note any text), 4a58b3b (migration commit judged migrated; metarepo migrates on a job). Hubnode trials on fresh another repo clones: 45 entries, leftover text kept, config rewritten, E-017 converts, migration commit on a job branch passes the hooks.
 

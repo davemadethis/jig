@@ -3,6 +3,8 @@
 Commit: 0d78719535fc0623d2d05fee230a4ba691db8f74
 Date: 2026-11-16
 Spec: .jig/specs/update-adopts-standard.md
+Source: another repo hubnode session 25f7e824 / 2026-11-15 / the owner (staged as feedback-another repo-2026-11-15-update-replaces-workflow.md): "make sure that update checks jig config and completely replaces workflows with the new standard since some were accidentally reset"
+Source: another repo hubnode session 25f7e824 / 2026-11-13 / the owner (staged as feedback-another repo-2026-11-13-section-counter-outlives-redocument.md): after `/jig:redocument` finished, "`jig update` and `jig survey` listed one finding left: `.jig/config.json reserve.section: numbers page headings: drop it at /jig:redocument's cleanup, once no page holds a numbered heading`". "The cleanup had already run, two days before ... Nothing in jig removes the counter now."
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at high, fresh subagents: full diff, then each fix round's change; 0 blocking after round 2's one
 
@@ -37,7 +39,7 @@ Ran: claude-opus-5-5 at high, fresh subagents: full diff, then each fix round's 
 - `.jig/scripts/check.sh` exit 0; `claude plugin validate ./plugin`: "✔ Validation passed".
 - **Evidence (registered repos with `workflow`)**: on the hubnode's word, `git clone --no-hardlinks` of jig, another repo, another repo and another repo into the scratchpad. The plugin's dry run ran only inside each clone, with `JIG_CONFIG`/`XDG_CONFIG_HOME` outside it, and the clones were deleted after. `--apply` was not run, per the hubnode, so the "--apply leaves jig roles printing the standard" part is covered by smoke Fixture A only. The plans, trimmed to the relevant lines:
 
-  jig (main fe2a494; refuses on its two open jobs, and still prints the plan):
+  jig (main cb8474c; refuses on its two open jobs, and still prints the plan):
     refused: the repo is behind this jig's layout (.jig/config.json, version 9), but:
       jobs are open: update-adopts-standard, bug-staging-research. Merge each (`jig merge`), or close it by deleting its entry from .jig/jobs.json on trunk, first: update moves files their worktrees rely on
       board: workflow (review 2,2; jig's standard: spec 2,2 · bug 2,1 · work 2,3 · review 2,2 · check 3,4)

@@ -3,6 +3,9 @@
 Commit: 63ae98d5a2443c4b8e344ed022f5e8b35f0cdd5c
 Date: 2026-11-13
 Spec: .jig/specs/consolidate.md
+Source: another repo hubnode session / 2026-11-13 / the owner (staged as feedback-another repo-2026-11-13-consolidate-specs-one-job.md): "I'd like to make a command to consolidate specs to run as one job: fewer gates, tests, etc"
+Source: another repo hubnode session / 2026-11-13 / the owner (staged as feedback-another repo-2026-11-13-job-flow-speed.md): "why are these taking so long?"
+Source: another repo hubnode session / 2026-11-13 / the owner (staged as feedback-another repo-2026-11-13-job-speed-local-checks.md): "`comment-anonymity` was opened with `--shares` listing only its docs and ledgers."
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at unknown
 

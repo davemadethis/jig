@@ -3,6 +3,7 @@
 Commit: 30d3a3b162009c77f3bc4bf61522e15bfc2ace08
 Date: 2026-11-18
 Spec: .jig/specs/bug-stage-second-reader.md
+Source: The owner, chat with Claude, 2026-11-17 (staging another repo's settings decisions and spec) (staged as feedback-another repo-2026-11-17-stage-second-reader.md): "we should always double-check staged documents with an opus worker because every time ive done it they found things to correct, make it part of the staging command. please include this example."
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at high
 

@@ -3,6 +3,7 @@
 Commit: c5b07425fc9e996bd3aebc297079d083da0f84de
 Date: 2026-11-10
 Spec: .jig/specs/bug-sync-moved-pages.md
+Source: another repo hubnode session with the owner, 2026-11-10 (Claude) (staged as feedback-another repo-2026-11-10-redocument-metarepo.md): "Nothing checks a pararepo's citations of a metarepo page that moves." Moving `products/hardware/tamble.md` "leaves another repo's `BUFFER.md` rows and specs citing a path the next pin no longer has."
 Review: tier 2, effort 2
 Ran: fresh Opus review of 45c3da7: no blocking; S1 false citation when meta name matches a folder here, S2 cost lines x entries, S3 decision-id sections flagged (all reproduced), fixed in c5b0742; O5 spec says sync and release, O6 Closed rows and HEAD reads made consistent; O7 rename threshold deferred. Hubnode checked c5b0742 by diff and smoke pararepo/sync_buffer/pointers.
 

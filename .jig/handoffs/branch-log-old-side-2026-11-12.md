@@ -3,6 +3,7 @@
 Commit: 0d8132cc7c83fba9e93bce1ca0993b77849dec5d
 Date: 2026-11-12
 Spec: .jig/specs/bug-branch-log-old-side.md
+Source: another repo hubnode session / 2026-11-12 / Claude (Fable 5.2), filed on the owner's word ("Yes, file them") (staged as feedback-another repo-2026-11-12-merge-log-conversion.md): the merge-log job cannot land its review fixes on its branch because jig's hook freezes the branch's own unmerged log and refuses its revert.
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at unknown
 

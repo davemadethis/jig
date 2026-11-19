@@ -3,6 +3,7 @@
 Commit: 335ba40cfc72731793a9a5c9975acbf2436be2d0
 Date: 2026-11-10
 Spec: .jig/specs/reading-list-pages-above.md
+Source: another repo hubnode session, 2026-11-10, the owner (with Claude) (staged as feedback-another repo-2026-11-10-redocument-non-jig-docs.md): The reading list gives a part page without its system page.
 Review: tier 2, effort 2
 Ran: fresh Opus review of 2446468: no blocking; S1 seam-style page climbed to its folder's page, fixed in 335ba40 (climb only from folder pages) with a smoke case; O1 board-under-system parent and O2 tracked parents deferred. Hubnode checked 335ba40 by diff and smoke homes.
 
