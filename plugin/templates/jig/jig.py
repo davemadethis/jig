@@ -1047,8 +1047,13 @@ def python() -> str:
     if _python is None:
         _python = "python3"
         for c in ("python3", "python", "py -3"):
+            # The path a shell would run: Windows' CreateProcess looks in jig's own Python's
+            # folder before PATH, so a bare name would always find a Python that works.
+            exe = shutil.which(c.split()[0])
+            if exe is None:
+                continue
             try:
-                ok = subprocess.run([*c.split(), "-c", "import sys; sys.exit(sys.version_info < (3, 10))"],
+                ok = subprocess.run([exe, *c.split()[1:], "-c", "import sys; sys.exit(sys.version_info < (3, 10))"],
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                     timeout=30).returncode == 0
             except (OSError, subprocess.SubprocessError):
@@ -1857,18 +1862,28 @@ def try_lock(path: Path):
     """An open file holding PATH's lock, or None if another process holds it. The OS frees the
     lock when its holder dies, however it dies, so a killed run leaves nothing to clean up."""
     f = path.open("a+", encoding="utf-8")
+    # Only another holder means "held": any other failure (no locks on this filesystem) raises,
+    # where reading it as held would wait forever.
     try:
         if os.name == "nt":
             import msvcrt
             os.lseek(f.fileno(), LOCK_AT, os.SEEK_SET)
-            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            try:
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            except PermissionError:     # EACCES: another process holds the byte
+                f.close()
+                return None
         else:
             import fcntl
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                f.close()
+                return None
         return f
-    except OSError:     # BlockingIOError from flock; PermissionError from msvcrt
+    except BaseException:
         f.close()
-        return None
+        raise
 
 
 def drop_lock(f) -> None:
@@ -7452,7 +7467,8 @@ def cmd_release(root: Path, args) -> int:
     rc = run(publish, [version, *built])
     if rc:
         # The tag may already be pushed, so it stays: the release happened, the publish didn't.
-        again = ([] if runs_itself(publish) else ["bash"]) + [PUBLISH, version, *built]
+        # Started as the run above started it: on Windows that's Git's bash, by its path.
+        again = script_cmd(publish)[:-1] + [PUBLISH, version, *built]
         # The release may have run from a subfolder; the command works from anywhere.
         print(f"released {tag} at {commit[:12]}, but {PUBLISH} exited {rc}. Run it again:\n"
               f"  cd {shlex.quote(str(root))} && {shlex.join(again)}", file=sys.stderr)
