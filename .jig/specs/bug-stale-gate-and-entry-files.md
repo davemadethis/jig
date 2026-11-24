@@ -115,10 +115,10 @@ against ideas-log's shape.
 - [seen] Reproduced on trunk 45dbb7c, in throwaway repos (`JIG_CONFIG`/`XDG_CONFIG_HOME` set; the script is `bug-merge-log-entry-files-repro.sh` in the group's notes folder). The repo is a metarepo (`init --meta`). `docs/decisions/` holds records 0001 and 0002, both accepted, and a `README.md` holding only links to them. `entry_files` is set on trunk, then `--apply --merge-log` runs on branch `ml`.
   - **Case reg**: a root `DECISIONS.md` with one row, and `entry_files: ["docs/decisions/README.md", "DECISIONS.md"]`. The run prints `removed after: docs/decisions/0001-a.md, docs/decisions/0002-b.md, docs/decisions/README.md` and `.jig/meta.json entry_files: ['docs/decisions/README.md', 'DECISIONS.md'] → ['.jig/decisions.md', 'docs/decisions/README.md']`. `git status` shows `D docs/decisions/README.md` and `M .jig/meta.json`. The commit passes the hooks, and `jig rules` prints `ok`.
   - **Case folder**: no register, and `entry_files: ["docs/decisions/README.md", ".jig/decisions.md"]`. The run prints no `entry_files` line. `.jig/meta.json` is not staged, and still names `docs/decisions/README.md` after the commit. The commit passes, and `jig rules` prints `ok`.
-- [seen] Reproduced on ideas-log's code at 8921001 (its `plugin/templates` from `git archive ideas-log`, same script). Both cases give the same result. In case reg, ideas-log's summary line reads `Written .jig/decisions.md, .jig/meta.json; … docs/decisions/README.md removed`. In case folder, META is not in the written list.
+- [seen] Reproduced on ideas-log's code at f5cd8b4 (its `plugin/templates` from `git archive ideas-log`, same script). Both cases give the same result. In case reg, ideas-log's summary line reads `Written .jig/decisions.md, .jig/meta.json; … docs/decisions/README.md removed`. In case folder, META is not in the written list.
 - [seen] trunk `cmd_merge_log` (jig.py:15511-15514, 15560-15565) and ideas-log `cmd_merge_log` (jig.py:15121-15124, 15164-15168): `kept_entry = [LOG, *[e for e in entry if e not in gone and e != LOG]]`. Both the print and the write sit under `entry is not None and files_in`. On ideas-log, `removals = list(dict.fromkeys(gone + rp["remove"]))` is already built (jig.py:15102), before `kept_entry`.
 - [seen] `record_plan` puts the records into `plan["remove"]`, and an index whose `record_index_left` is empty goes there too. An index with anything left is kept and rewritten (`plan["keep"]`, `plan["write"]`). So a kept index exists after the run, and it is right for `entry_files` to keep naming it.
-- [seen] The report's other givens hold as written: the reviewer's repro on ideas-log b832061 gives the same output as case reg above.
+- [seen] The report's other givens hold as written: the reviewer's repro on ideas-log dae359d gives the same output as case reg above.
 - [seen] Nothing catches the dangling name later. `jig rules` passes, and `jig update` and `jig survey` print nothing about it (run in case folder, after the commit). No check in jig.py says "an `entry_files` name matches no file".
 - [seen] `entry_files` items are globs (`is_entry` → `matches`), but a literal path is the common form (`init --meta` writes two). `old_registers` compares items to paths literally (`f in entry`).
 - [assumed] The cost of the dangling name is mostly latent. Today a name that matches nothing counts nothing. If a later change adds a file at that path, it silently becomes an entry file: M3 asks a log line for it, and pararepos cite it. The fix doesn't depend on this; it rests on RULES.md's promise.
@@ -243,8 +243,12 @@ From bug-next-stale-gate:
   (cmd_gate, jig.py:3288-3440).
 - Compare by "the note's commit is an ancestor of the checkout's HEAD" instead of HEAD or
   first parent. It works too, since trunk never holds a job's commits before its merge. Rejected
-  because first parent names exactly what `jig gate` builds — reason is [assumed] (judgment, not a
-  failure case).
+  because HEAD or a merge's first parent names exactly what `jig gate` builds: `cmd_gate` checks
+  out the note's commit detached, and `merge_trunk` runs `git merge --no-edit <trunk>`, which
+  leaves HEAD at the commit when it already holds trunk, or makes a merge whose first parent is
+  the commit (a fast-forward would need trunk to hold the job's commit, which it doesn't before
+  the merge). An ancestor test would also accept commits added on top in the checkout — reason
+  is [seen] (`cmd_gate`, `merge_trunk`).
 - For Repro B, store the gated commit on the job's board entry and have `next` and `merge`
   compare against it. Rejected as a new record for a guarantee the handoff refusal gives with
   none (a need jig already handles uses that path) — reason is [seen] (`next_step`'s gated branch
