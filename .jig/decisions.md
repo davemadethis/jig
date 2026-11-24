@@ -7,6 +7,12 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Fixed
+- jig runs on Windows with python.org's Python and Git for Windows. Its git hooks and the plugin's hooks start jig with the first of `python3`, `python` and `py -3` that runs Python 3.10+ (Windows' `python3` may be the Store's stub), and the jig commands it prints name that one; with none, a commit is refused saying so. A repo's `.sh` scripts start through Git for Windows' bash, not WSL's. Run `jig install-hooks` (or `jig update --apply`) to rewrite a repo's hooks.
+- jig reads and writes text as UTF-8 on every OS, its output too: on Windows, `jig update` no longer crashes on its first `→`, and ROADMAP.md is no longer written in cp1252.
+- `jig queue` runs on Windows: its lock is `msvcrt`'s there, and `queue.max_load` isn't read, which `jig queue` says.
+- `jig survey --levels` no longer prints `SyntaxWarning`s for invalid escapes in the repo's own Python.
+
 ## v0.15.0 - 2026-11-19
 
 ### Added
