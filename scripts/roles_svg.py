@@ -179,11 +179,11 @@ def main(argv: list[str]) -> int:
     for theme, path in OUT.items():
         svg = draw(jig, theme)
         if "--check" in argv:
-            if not path.exists() or path.read_text() != svg:
+            if not path.exists() or path.read_text(encoding="utf-8") != svg:
                 stale.append(path.relative_to(ROOT).as_posix())
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(svg)
+            path.write_text(svg, encoding="utf-8")
             print(f"wrote {path.relative_to(ROOT).as_posix()}")
     for s in stale:
         print(f"{s} differs from what scripts/roles_svg.py draws from jig.py's ROLES and FLOWS: "

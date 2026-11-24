@@ -2141,6 +2141,8 @@ msg="roles --from x and 0,1 are refused with the usage line; plain roles prints 
 expect_pass sh -c "! $J roles --from x >/dev/null 2>&1 && $J roles --from x 2>&1 | grep -q '^usage: jig roles' && ! $J roles --from 0,1 >/dev/null 2>&1 && $J roles --from 0,1 2>&1 | grep -q '^usage: jig roles' && test \"\$($J roles | wc -l | tr -d ' ')\" = 5"
 msg="flows: each workflow's steps with the role or node of each, and its session links"
 expect_pass sh -c "$J flows | grep -qx 'Job: spec (spec) ⇢ work (work) ⇢ review-work (review) → handoff (work) → gate (hubnode) ⇢ check (check) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (work) ⇢ review-change (review) → handoff (work)' && $J flows | grep -qx 'Bug: bug (bug) → spec (spec) ⇢ Job'"
+msg="workflow: with stdout set to cp1252, flows still prints its ⇢ line, as UTF-8"
+expect_pass sh -c "PYTHONIOENCODING=cp1252 $J flows | grep -qx 'Job: spec (spec) ⇢ work (work) ⇢ review-work (review) → handoff (work) → gate (hubnode) ⇢ check (check) → merge (hubnode)'"
 msg="workflow: the old command prints the old step names (execute as work, recheck as review), then the flows"
 expect_pass sh -c "$J workflow | head -1 | grep -qx 'spec: tier 2, effort 2' && $J workflow | grep -qx 'execute: tier 2, effort 3' && $J workflow | grep -qx 'recheck: tier 2, effort 2' && $J workflow | grep -q '^Job: spec (spec) ⇢'"
 msg="rules: prints ok on a clean repo, and the old name check prints the same"
@@ -3915,6 +3917,8 @@ printf '# B\n\n## Now\nx\n\n## Rules\n### 1.1 y\n\n## Checks\n- 1.1 review\n' > 
 printf '# C\n\nThe c subsystem.\n\n## Index\n\nx\n' > docs/a/c.md
 printf '# F\n\nThe f page.\n\n## Impl\n\nx\n' > docs/a/f.md
 printf 'X = 1\n' > src/a/c/index.py && printf 'Y = 2\n' > src/a/c/impl.py
+# An invalid escape: the repo's own check's to report, not a docs survey's.
+printf 'X = "\\["\n' > src/esc.py
 printf 'from src.a.c import index\n' > src/a/main.py
 # Written with %s, so this file holds no list of the three headings itself.
 printf 'HEADS = ["Now", "Rules", "%s"]\n' Checks > tests/test_docs.py
@@ -3948,6 +3952,8 @@ echo \"\$h\" | grep -q '^  docs/a/b.md: section: covers no file: a section of do
 && ! echo \"\$h\" | grep -q '^  docs/a/c.md' && ! echo \"\$0\" | sed -n '/^Pages in the wrong shape/,/^\$/p' | grep -q 'docs/a/b.md'" "$out"
 msg="structure: --levels gives c its own file, the file it shares with f, and the file the rest of a reaches it through"
 expect_pass sh -c "$J survey --levels | grep -qF '  docs/a/c.md: subsystem: 1 own file, 1 shared with docs/a/f.md; reached through src/a/c/index.py, from 1 file'"
+msg="structure: survey --levels prints no SyntaxWarning for src/esc.py's invalid escape"
+expect_pass sh -c "! $J survey --levels 2>&1 >/dev/null | grep -q SyntaxWarning"
 msg="structure: survey lists docs/owners.json as declaring a, b and c with the docmap's files, named by scripts/gen.py"
 expect_pass sh -c "echo \"\$0\" | grep -qF '  docs/owners.json: declares docs/a/a.md, docs/a/b.md, docs/a/c.md; the same files as the docmap; named by scripts/gen.py'" "$out"
 msg="structure: with c's docmap globs changed, the map's line says it differs for c"
@@ -10074,7 +10080,54 @@ msg="queue config: the overflow key with the owner's words commits"
 expect_pass setq '{"width": "all", "overflow": {"to": "github", "reason": "the owner: keep the standing yes"}}'
 }
 
-UNITS="rules merge_derived update board_split worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap family phase_types boundary decisions supersede touches,touches_terms sweep staging_batches merge_log findings glossary headings check_levels role_line consolidate cheaper_rounds next svg update_roles holders rig rig_batch close versioning pin_bump moves claims inbox rigger queue"
+sec_python_lookup() {
+# A machine where python3 and python are Windows' Store stub and only py runs Python. Runs on
+# every OS: the stubs stand in for Windows' own.
+REALPY=$(python3 -c 'import sys; print(sys.executable)')
+stub() {  # stub <dir> <name>…: commands that print the Store stub's line and exit 49
+  d=$1; shift; mkdir -p "$d"
+  for n in "$@"; do printf '#!/bin/sh\necho "Python was not found; run without arguments to install from the Microsoft Store." >&2\nexit 49\n' > "$d/$n"; done
+  chmod +x "$d"/*; }
+ST="$T/stub"; stub "$ST" python3 python
+printf '#!/bin/sh\n[ "$1" = -3 ] && shift\nexec "%s" "$@"\n' "$REALPY" > "$ST/py" && chmod +x "$ST/py"
+SP="$ST:$PATH"
+PJ="py -3 .jig/jig.py"
+PL="$T/pl"; pcnew "$PL" && git add -A && git commit -qm init && PATH="$SP" $PJ init >/dev/null
+msg="python lookup: the hook tries python3 first, then python, then py -3"
+expect_pass grep -q 'for c in python3 python "py -3"; do' .git/hooks/pre-commit
+msg="python lookup: with python3 and python stubbed, a clean commit goes through the hook"
+git add -A; expect_pass env PATH="$SP" git commit -qm board
+W="WORK""AROUND:"
+mkdir -p src && printf 'x = 1  # %s y\n' "$W" > src/a.py && git add -A
+out=$(PATH="$SP" git commit -qm t 2>&1; echo "rc=$?")
+msg="python lookup: a commit breaking R7 is refused with jig's message, not the stub's"
+expect_pass sh -c "echo \"\$0\" | grep -q 'R7 the diff adds a WORKAROUND' && ! echo \"\$0\" | grep -q 'Python was not found' && echo \"\$0\" | tail -1 | grep -qx 'rc=1'" "$out"
+undo
+out=$(PATH="$SP" $PJ open K)
+git add -A && PATH="$SP" git commit -qm "open K"
+msg="python lookup: the kickoff names py -3 in the jig command it prints"
+expect_pass sh -c "echo \"\$0\" | grep -qF 'then \`py -3 .jig/jig.py rules\`.'" "$out"
+SS="$P/../scripts/session-start.sh"; IB="$P/../scripts/inbox.sh"
+msg="python lookup: session-start in the job's worktree prints the subnode line naming py -3"
+out=$(printf '{"source": "startup"}' | CLAUDE_PROJECT_DIR="$PL/.git/jig/worktrees/K" PATH="$SP" bash "$SS")
+expect_pass sh -c "echo \"\$0\" | grep -q 'subnode for job K.*Here jig is \`py -3 .jig/jig.py\`.'" "$out"
+printf -- '---\ninbox: true\nto: pl\nfrom: s\nsent: 2026-11-17 10:00\n---\nhi\n' > .jig/inbox/2026-11-17-a.md
+msg="python lookup: the inbox hook names py -3 in the command that reads the message"
+out=$(printf '{"prompt": "x"}' | CLAUDE_PROJECT_DIR="$PL" PATH="$SP" bash "$IB")
+expect_pass sh -c "echo \"\$0\" | grep -qF '\`py -3 .jig/jig.py inbox\`'" "$out"
+rm .jig/inbox/2026-11-17-a.md
+NP="$T/nopy"; stub "$NP" python3 python py
+msg="python lookup: with no Python, a commit is refused naming python3, python and py -3"
+mkdir -p src && printf 'x = 1\n' > src/b.py && git add -A
+out=$(PATH="$NP:$PATH" git commit -qm t 2>&1; echo "rc=$?")
+expect_pass sh -c "echo \"\$0\" | grep -q 'tried python3, python and py -3' && echo \"\$0\" | tail -1 | grep -qx 'rc=1'" "$out"
+undo
+msg="python lookup: with no Python, session-start prints its no-Python line and exits 0"
+out=$(printf '{"source": "startup"}' | CLAUDE_PROJECT_DIR="$PL" PATH="$NP:$PATH" bash "$SS"; echo "rc=$?")
+expect_pass sh -c "echo \"\$0\" | grep -q '^jig: no Python 3.10+ runs here (tried python3, python and py -3)' && echo \"\$0\" | tail -1 | grep -qx 'rc=0'" "$out"
+}
+
+UNITS="rules merge_derived update board_split worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap family phase_types boundary decisions supersede touches,touches_terms sweep staging_batches merge_log findings glossary headings check_levels role_line consolidate cheaper_rounds next svg update_roles holders rig rig_batch close versioning pin_bump moves claims inbox rigger queue python_lookup"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
