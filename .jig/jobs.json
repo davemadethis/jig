@@ -77,5 +77,23 @@
       "tests/fixtures/**"
     ],
     "reserved": {}
+  },
+  "windows-support": {
+    "spec": ".jig/specs/windows-support.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      "plugin/scripts/session-start.sh",
+      "plugin/scripts/inbox.sh",
+      ".jig/scripts/check.sh"
+    ],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/RULES.md",
+      "tests/smoke.sh",
+      "scripts/**",
+      "plugin/scripts/**"
+    ],
+    "reserved": {}
   }
 }
