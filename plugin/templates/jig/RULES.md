@@ -110,7 +110,7 @@ brought in is not the job's.
 
 **`jig` is `python3 .jig/jig.py`** where `python3` runs Python 3.10+. Elsewhere it is the first
 of `python`, `py -3` that does, the hooks' own lookup; Windows' `python3` may be a stub. The
-session's opening line names the one that runs here.
+session's opening line, where it prints one, names the one that runs here.
 
 **A bug in `.jig/jig.py`, `.jig/RULES.md` or a skill is the tool's, not this repo's.** Say what
 in jig broke and tell the owner, then stop; the owner decides whether to run `/jig:feedback`.
