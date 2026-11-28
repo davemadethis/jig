@@ -105,9 +105,9 @@ From roadmap-holds:
   (smoke).
 - [ ] **A spec's `Scope:` line and the scope's `holds` agree.** A spec whose header says `Scope:
   <phase>/<scope>` is held by that scope, and a held spec carries that line; the hook refuses a
-  commit leaving them apart, naming both. `jig roadmap hold` adds the line to a spec it holds,
-  and a spec committed with a `Scope:` line is added to the scope's `holds` in that commit
-  (smoke).
+  commit leaving them apart, naming both. `jig roadmap hold` adds the line to a spec it holds;
+  a spec committed with a `Scope:` line its scope doesn't hold is refused, naming `jig roadmap
+  hold <phase>/<scope> spec:<name>`, and the hook writes nothing (smoke).
 - [ ] **States come from the entries.** An entry is waiting (staged, or a spec no job has
   opened), under way (a spec an open job builds) or done (a spec complete on trunk, as
   `rules-roadmap.md` defines it). A scope with entries is done when all of them are done;
@@ -207,6 +207,8 @@ From roadmap-holds:
   alone, since its work is built and a staged doc of it would read as waiting.
 - Interpreted: a scope with entries is done only when every entry is; one with none reads as
   today, done when a spec taking it completes.
+
+- The owner, 2026-11-28, on whether the hook adds a spec's `Scope:` to its scope's `holds` or refuses: "Refuse and name the command". jig's hooks check and refuse; none writes a file.
 
 From the consolidation:
 - Interpreted: role-names is built first within the job, so roadmap-holds' skill edits land in
