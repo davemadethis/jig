@@ -155,7 +155,8 @@ when a workflow or the owner calls it.
 A review with no blocking findings ends the fixing: the job hands off, as `jig next` says.
 Should-fix and optional findings get one round per part; what is left after it gets DEFERRED
 rows. A finding that needs behavior the spec never names is a spec change before it is built
-(an `Interpreted:` line the hubnode accepts, or the owner's answer), or a No phase item.
+(an `Interpreted:` line the hubnode accepts, or the owner's answer), or a staged doc the
+roadmap holds.
 
 A ruling also reaches you by the inbox: the owner's reply to your question, sent from the
 repo's designer (`jig inbox`). The quoted owner words, with their date, are the owner's ruling, as
@@ -297,6 +298,13 @@ staged file's `Source: … (staged as <file>)` line in the message.
 A scope a spec still takes is re-pointed in that commit: the hook names the specs. Then
 `jig staging resolve <file>`, which looks for that line in a trunk commit to the roadmap.
 
+Planning when work starts is a roadmap change too: a scope, or No phase, holds the work it
+plans, staged docs and specs, in order. On the owner's yes, `jig roadmap hold <phase>/<scope>
+<entry>…` in the trunk checkout adds entries (`staged:<file>`, tracked where it stands;
+`spec:<name>`, its `Scope:` line written) and `jig roadmap unhold` takes them off; show the
+staged diff, then commit it on trunk. A staged doc nothing holds stays untracked. A held doc
+resolves or drops by one commit of its own (`jig staging resolve`, `drop --reason`).
+
 In a pararepo that plans from its metarepo's roadmap (no `.jig/roadmap.json` of its own), a change
 to its products' sections is never made here or on the metarepo's trunk: on the owner's yes,
 `jig roadmap --draft`, make the change in the draft, and `jig roadmap --edit`. It writes the
@@ -331,18 +339,15 @@ receiver's owner's word: delete the move's spec on it, and step 1 sends the file
 file step 2 stages for a receiver keeping its own roadmap waits in staging: after the job merges,
 `jig staging resolve` forwards it.
 
-Work with no phase yet, parked mid-build (naming the pages it will touch) or not started, is
-a No phase item in `.jig/roadmap.json`, proposed the same way. A spec takes only what
+Work with no phase yet, parked mid-build or not started, is a staged doc No phase holds in
+`.jig/roadmap.json`, proposed the same way. A spec takes only what
 it builds: work it doesn't build stays on the roadmap, unspecced, and out of scope never
 defers. Work worth building later is put as its own roadmap change, one line per item, never
-inside another question; the owner's yes to the line is the yes to the deferral. A spec
-building only part of a scope waits on a roadmap change splitting it: the built part becomes
-a new scope the spec takes whole, in its own words if it likes, and the rest stays in the
-original scope, under its id, its text unchanged, so a wait on that id holds until the rest
-is built. For an open job, land the split on trunk and tell its worker's session: it syncs and
-re-points its spec's `Scope:` line from the original id to the new one. Left on the original,
-the merge reads the unbuilt rest done and releases its waits, and no hook catches it. A roadmap change asks
-for no decision entry and no change line. A built item stays, read done from the spec that
+inside another question; the owner's yes to the line is the yes to the deferral. A scope
+holds the work it plans, staged docs and specs, in the order it starts; a spec builds what it
+builds, and the scope's other entries stay where they are. Holding a staged doc tracks it
+(`jig roadmap hold`): that is a roadmap change, on the owner's yes, committed on trunk. A
+roadmap change asks for no decision entry and no change line. A built item stays, read done from the spec that
 took it, until a roadmap change of the owner's removes it.
 
 Asked to show the roadmap, run `jig roadmap show` (with any filter): a chart, each scope in the

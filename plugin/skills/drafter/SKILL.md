@@ -30,19 +30,19 @@ Before anything is built:
 1. Restate the intent in one sentence. If you can't, ask — one question, the hard one, not the obvious one — but only one the owner's own words leave open, checked as `/jig:decision-cards` (Is it open?) says.
 2. Copy the spec template to `.jig/specs/<kebab-task-name>.md` (create `.jig/specs/` if it isn't there yet) and fill it: copy `.jig/templates/spec.md`, the repo's copy of jig's template (`jig update` reports a `.jig/specs/_template.md` of the repo's own that differs). "Done when" must be checkable by running something.
 3. Replace the template's comments under `Source:` with a
-   `Scope:` line naming the scopes this task takes, as `<phase>/<scope>` from it
-   (`Scope: alpha/screen, alpha/battery`), or `<list>/<id>` for an item of a list
-   (`No phase/pay`). A pararepo with no `.jig/roadmap.json` of its own plans from its metarepo's
-   (`jig roadmap` prints it): its ids carry the product, `App alpha/pairing` or
-   `App No phase/pay`, and the hook checks them against the metarepo's trunk. A task that
+   `Scope:` line naming the scope that holds this task, as `<phase>/<scope>` from it
+   (`Scope: alpha/screen`), or `No phase` for No phase's list. A spec committed with the line is
+   held by that scope in the same commit, last in its order; one written from a held staged doc
+   takes the doc's place when it resolves. A pararepo with no `.jig/roadmap.json` of its own
+   plans from its metarepo's (`jig roadmap` prints it): its ids carry the product, `App
+   alpha/pairing` or `App No phase`, and the hook checks them against the metarepo's trunk. A task that
    takes none (a bug fix, say) leaves the line out: delete the comment either way.
-   A spec takes only what it builds. When it builds only part of a scope, the scope is split
-   first, in a roadmap change on the owner's yes (`/jig:stage`): the built part becomes a new
-   scope the spec takes whole, in its own words if it likes, and the parts not built stay in
-   the original scope, under its id, their text unchanged, so a wait on that id holds until the
-   rest is built. Out of scope never defers: it keeps only work nothing will do, or work
+   A spec builds what it builds: the scope holds it among its entries, in the order the work
+   starts, and the scope's other entries and its text stay where they are, so the scope is done
+   only when every entry is. A spec written from a held staged doc takes that doc's place
+   (`jig staging resolve`). Out of scope never defers: it keeps only work nothing will do, or work
    another named spec, job or repo does, each with why, and it closes with the spec. Work
-   worth building later goes onto the roadmap as a scope or No phase item on the owner's word,
+   worth building later goes onto the roadmap as a scope or a held staged doc on the owner's word,
    one line per item, and stays there, unspecced.
    An id the roadmap doesn't have is refused at commit: a new one is the owner's, proposed
    as a roadmap change (`/jig:stage`), never invented here.
@@ -56,13 +56,12 @@ Before anything is built:
    it writes: `AGENTS.md`, a skill, a script, or a section of `.jig/process.md`.
 5. Read the pages `jig reading-list <those files>` prints. A page describes
    the code; where it disagrees, the code on trunk is reality and the page is stale. For each
-   roadmap item it lists under a page (a No phase item or a scope), say in the spec which
-   it is: **adopt** (this task builds it; its content goes into the page's body, and the spec
-   takes it with its `Scope:` line, `No phase/<id>` for an item, so it reads done when the job
-   lands), **depart** (the task goes another way, and why), or **leave** (out of scope). Work
-   with no phase yet, parked mid-build (naming its pages) or not started, is a No phase
-   item, added on the owner's word as a roadmap change (`/jig:stage`), never written on a page.
-   An item's or a scope's `labels` are the features it touches, each a
+   scope it lists under a page, say in the spec which it is: **adopt** (this task builds it;
+   its content goes into the page's body, and the spec's `Scope:` line names it, so the scope
+   holds the spec), **depart** (the task goes another way, and why), or **leave** (out of
+   scope). Work with no phase yet, parked mid-build or not started, is a staged doc No phase
+   holds, held on the owner's word as a roadmap change (`jig roadmap hold`), never written on a
+   page. A scope's `labels` are the features it touches, each a
    glossary term. The spec is where project
    meets product: of each decision entry and page change it plans, ask is this about the product, about when and in what order we build it, or about how the
    repository is worked? What is the project stays in the spec or the roadmap, and how the repo is
