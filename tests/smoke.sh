@@ -3586,7 +3586,7 @@ $J repos add oldrepo "$T/fu-old" >/dev/null
 msg="staging: forwarding to a repo on an older layout names jig update there"
 stage f1.md oldrepo doc new docs/x.md
 out=$($J staging resolve f1.md 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'older jig layout (jig/lanes.json): run .jig update. there' && test -f .jig/project/staging/f1.md" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'older jig layout (jig/lanes.json): run /jig:update in oldrepo first' && test -f .jig/project/staging/f1.md" "$out"
 
 # Decisions: M2's message, M3 on a cited file renamed away or deleted, sync's terms by the prefix.
 FD="$T/fu-dec"; pcnew "$FD" && git add -A && git commit -qm init && $J init --meta --name fd --prefix dec- >/dev/null \
@@ -7968,7 +7968,7 @@ Touches: docs/features/y.md
 
 When y runs, it runs alone.' && git add -A && git -c core.hooksPath=/dev/null commit -qm "meta-init"
 for r in pa pb; do
-  mkdir -p "$T/$r/.jig" && cd "$T/$r" && git init -q -b main && git config user.email t@t && git config user.name t
+  mkdir -p "$T/$r/.jig/product" && cd "$T/$r" && git init -q -b main && git config user.email t@t && git config user.name t
   printf '# Decisions\n\n## Open\n\n## Unreleased\n\n### D-001 %s on x\nAccepted (owner, 2026-11-02).\nTouches: house/docs/features/x.md, house/docs/features/y.md\n\nWhen x runs, %s waits.\n' $r $r > .jig/product/decisions.md
   git add -A && git commit -qm init && cd "$TH" && $J repos add para "$T/$r" --name $r >/dev/null
 done
@@ -12504,70 +12504,138 @@ sec_folders() {
 # literal; any other path the call can't see counts too, since a variable may hold one.
 lguard() { python3 - "$1" <<'PY'
 import ast, sys
-tree = ast.parse(open(sys.argv[1]).read())
-CONSTS = {"CONFIG", "JOBS", "DOCMAP", "LOG", "IDEAS", "ROADMAP", "PROCESS", "REMAP", "META", "PARA", "RULES_DIR",
+src = open(sys.argv[1]).read(); lines = src.split("\n"); tree = ast.parse(src)
+# Every name jig keeps a path of its own in, and the folder they all sit under.
+CONSTS = {"DIR", "CONFIG", "JOBS", "DOCMAP", "LOG", "IDEAS", "ROADMAP", "PROCESS", "REMAP", "META", "PARA", "RULES_DIR",
           "TEMPLATES", "HANDOFFS", "SPECS", "STAGING", "INBOX", "CACHE", "DEFERRED", "WORKAROUNDS", "BUFFER",
-          "SETUP", "DERIVE", "RELEASE", "PUBLISH", "CHECK", "OLD_FLAT", "OLD_CONFIG"}
-VERBS = {"show", "log", "ls-tree", "cat-file", "grep", "diff", "rev-parse", "blame"}
-JOB = "a job's branch or its merged checkout: update refuses open jobs, so a job's history is on the folders"
-PAGE = "pages, registers, code and AGENTS.md: the folders move none of them"
-FAMILY = "another family repo, read only once its trunk is on the folders (family_loc)"
-STAGED = "the staged change a hook judges against trunk: the move's own commit is judged at the new paths"
-EXEMPT = {
-    "show_at": "the reader itself: the new path, then 0.17's", "exists_at": "the existence test itself",
-    "flat_layout": "the layout test: asks a trunk for each board on purpose",
-    "load": "Board.load reads trunk's board at either layout, for the window between update's runs",
-    "ls": "Snapshot.ls: its own fallback to the 0.17 folder",
-    "trunk_stamp": "jig.py stays at .jig/'s root", "blob": "a merge's sides: a job's branch and trunk, both on the folders",
-    "meta_problems": "OLD_ROADMAP is 0.16's path itself", "trunk_show": FAMILY,
-    "broken": FAMILY, "handoff_notes": JOB, "gate_holds": JOB, "cmd_merge": JOB, "next_step": JOB,
-    "chain_step": JOB, "review_shortfall": JOB, "cmd_gate": JOB, "bug_spec_for": JOB, "bug_specs_at": JOB,
-    "job_specs": JOB, "unreleased_proposals": JOB, "para_rules": JOB + "; its buffer diff and specs_then use flat_paths",
-    "check_rules": STAGED, "meta_rules": STAGED, "added_lines": STAGED, "changelog_only_grows": PAGE,
-    "changed_rows": PAGE, "terms_changed": PAGE, "entries_moved": PAGE, "decision_citers": PAGE,
-    "glossary_at": PAGE, "highest_on_trunk": PAGE, "cmd_survey": PAGE, "para_problems": PAGE, "removal": PAGE,
-    "record_plan": PAGE, "accepted_before": PAGE, "stale_board_names": PAGE, "cmd_move_in": PAGE,
-    "made_by_release": PAGE,
-}
-def jig(n):
-    return any((isinstance(x, ast.Name) and x.id in CONSTS) or (isinstance(x, ast.Constant) and isinstance(x.value, str)
-               and any(f"/{g}/" in x.value for g in ("product", "project", "process"))) for x in ast.walk(n))
-def index(a):   # `:path` is the index, which an update leaves on the folders
-    return isinstance(a, ast.JoinedStr) and a.values and isinstance(a.values[0], ast.Constant) and str(a.values[0].value).startswith(":")
-def revpath(a):  # `<rev>:<path>`, the path last
-    v = a.values if isinstance(a, ast.JoinedStr) else []
-    return len(v) >= 2 and isinstance(v[-1], ast.FormattedValue) and isinstance(v[-2], ast.Constant) and str(v[-2].value).endswith(":")
-def wrapped(a):
-    return isinstance(a, ast.Starred) and isinstance(a.value, ast.Call) and getattr(a.value.func, "id", "") == "flat_paths"
+          "SETUP", "DERIVE", "RELEASE", "PUBLISH", "CHECK", "OLD_FLAT", "OLD_CONFIG", "PRODUCT_DIR", "PROJECT_DIR",
+          "PROCESS_DIR", "REVIEWED_LOGS"}
+# Every git verb that reads a revision's tree or a path's history.
+VERBS = {"show", "log", "ls-tree", "cat-file", "grep", "diff", "rev-parse", "blame", "rev-list", "diff-tree",
+         "whatchanged", "shortlog", "archive", "merge-tree"}
+# The wrappers that hand their arguments to git as they are: git's own list, or one path argument.
+WRAPS = {"git": "args", "git_raw": "args", "grep_hits": "grep", "blob": 1}
+# The readers that know both layouts take any path: show_at, exists_at, body_at, Snapshot's ls
+# and show, trunk_show. Their own raw calls carry the mark.
+MARK = "# jig-path:"
+def jigname(n):
+    return any((isinstance(x, ast.Name) and x.id in CONSTS) or
+               (isinstance(x, ast.Constant) and isinstance(x.value, str) and ".jig/" in x.value) for x in ast.walk(n))
+def is_flat(a):
+    a = a.value if isinstance(a, ast.Starred) else a
+    return isinstance(a, ast.Call) and getattr(a.func, "id", "") in ("flat_paths", "flat_of")
+def text(a):
+    return isinstance(a, ast.Constant) and isinstance(a.value, str)
+def revpath(a):
+    """`<rev>:<path>` built any way: an f-string, a concatenation, or a literal naming a jig path."""
+    if isinstance(a, ast.JoinedStr):
+        v = a.values
+        if v and text(v[0]) and v[0].value.startswith(":"):
+            return False                                   # `:path`, the index
+        for i, x in enumerate(v):
+            if text(x) and ":" in x.value:
+                after = x.value.split(":", 1)[1]
+                if ".jig/" in after or (not after and i + 1 < len(v)):
+                    return True
+        return False
+    if isinstance(a, ast.BinOp):
+        return any(text(x) and ":" in x.value for x in ast.walk(a)) and \
+            not (text(a.left) and a.left.value.startswith(":"))
+    return text(a) and ".jig/" in a.value and ":" in a.value.split(".jig/")[0] and not a.value.startswith(":")
+def index(a):
+    """`:path`, the index: an update stages the folders, so the index is on them."""
+    first = a.values[0] if isinstance(a, ast.JoinedStr) and a.values else a
+    return text(first) and first.value.startswith(":") and not first.value.startswith(":!")
+def lists_of(fn):
+    """Each local name assigned a list in FN, with every element any assignment gives it."""
+    out = {}
+    def elts(v):
+        if isinstance(v, (ast.List, ast.Tuple)): return list(v.elts)
+        if isinstance(v, ast.IfExp): return elts(v.body) + elts(v.orelse)
+        if isinstance(v, ast.BinOp): return elts(v.left) + elts(v.right)
+        return [v]                       # built some other way: an element the guard can't read
+    for n in ast.walk(fn):
+        if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
+            out.setdefault(n.targets[0].id, []).extend(elts(n.value))
+        elif isinstance(n, ast.AugAssign) and isinstance(n.target, ast.Name):
+            out.setdefault(n.target.id, []).extend(elts(n.value))
+    return out
+def expand(args, local):
+    out = []
+    for a in args:
+        if isinstance(a, ast.Starred) and isinstance(a.value, (ast.List, ast.Tuple)):
+            out += expand(a.value.elts, local)
+        elif isinstance(a, ast.Starred) and isinstance(a.value, ast.Name) and a.value.id in local:
+            out += expand(local[a.value.id], local)
+        elif isinstance(a, ast.Starred) and isinstance(a.value, (ast.IfExp, ast.BinOp)):
+            out += expand([ast.Starred(value=x) for x in (
+                [a.value.body, a.value.orelse] if isinstance(a.value, ast.IfExp) else [a.value.left, a.value.right])], local)
+        else:
+            out.append(a)
+    return out
+def marked(node):
+    lo, hi = node.lineno, getattr(node, "end_lineno", node.lineno)
+    return any(MARK in lines[i - 1] for i in range(lo, hi + 1))   # on the call's own lines: never a neighbour's
 out = []
 class V(ast.NodeVisitor):
-    fn = []
+    fn, local = [], [{}]
     def visit_FunctionDef(self, node):
-        self.fn.append(node.name); self.generic_visit(node); self.fn.pop()
+        self.fn.append(node.name); self.local.append({**self.local[-1], **lists_of(node)})
+        self.generic_visit(node); self.fn.pop(); self.local.pop()
     def visit_Call(self, node):
-        if isinstance(node.func, ast.Name) and node.func.id in ("git", "git_raw") and not (self.fn and self.fn[-1] in EXEMPT):
-            args = node.args
-            verb = next((a.value for a in args if isinstance(a, ast.Constant) and a.value in VERBS), None)
-            dd = next((i for i, a in enumerate(args) if isinstance(a, ast.Constant) and a.value == "--"), len(args))
-            for i, a in enumerate(args if verb else []):
-                if index(a) or wrapped(a):
-                    continue
-                if (i > dd or revpath(a)) and (jig(a) or not isinstance(a, ast.Constant)):
-                    out.append(f"{node.lineno}: {self.fn[-1] if self.fn else '<module>'}: git {verb} reads a path outside show_at/exists_at/flat_paths")
-                    break
         self.generic_visit(node)
+        f = node.func; name = getattr(f, "id", None) or getattr(f, "attr", None)
+        if name in WRAPS:
+            args, kind = expand(node.args, self.local[-1]), WRAPS[name]
+        elif name in ("run", "check_output", "Popen") and node.args and isinstance(node.args[0], (ast.List, ast.Tuple)) \
+                and node.args[0].elts and text(node.args[0].elts[0]) and node.args[0].elts[0].value == "git":
+            args, kind = expand(node.args[0].elts[1:], self.local[-1]), "args"
+        else:
+            return
+        if marked(node):
+            return
+        where = f"{node.lineno}: {self.fn[-1] if self.fn else '<module>'}"
+        if isinstance(kind, int):
+            if any(not is_flat(a) and (jigname(a) or not text(a)) for a in args[kind:kind + 1]):
+                out.append(f"{where}: {name}() hands git a path as it is")
+            return
+        verb = kind if kind == "grep" else next((a.value for a in args if text(a) and a.value in VERBS), None)
+        if verb is None:
+            return
+        dd = next((i for i, a in enumerate(args) if text(a) and a.value == "--"), None)
+        for i, a in enumerate(args):
+            if is_flat(a) or index(a):
+                continue
+            literal_path = text(a) and ".jig/" in a.value and not a.value.startswith(":")
+            if revpath(a) or literal_path or (jigname(a) and not text(a)) \
+                    or (dd is not None and i > dd and not text(a)):
+                out.append(f"{where}: {name} {verb} reads a path at a revision or in a pathspec outside show_at, exists_at and flat_paths")
+                break
 V().visit(tree)
-print("\n".join(out))
-sys.exit(1 if out else 0)
+print("\n".join(out)); sys.exit(1 if out else 0)
 PY
 }
-msg="folders: the guard: no git call in jig.py reads a path at a revision or in a pathspec outside show_at, exists_at and flat_paths, but its exemptions, each with its reason"
+msg="folders: the guard: no git call in jig.py reads a path at a revision or in a pathspec outside show_at, exists_at and flat_paths, but the calls marked with their reason"
 out=$(lguard "$P/jig/jig.py" 2>&1)
 expect_pass test -z "$out"
-msg="folders: the guard fires on 0990c24's jig.py, naming in_log_history, removed_entry, highest_id, body_at and waiting_specs"
+msg="folders: the guard fires on 0990c24's jig.py, naming in_log_history, removed_entry, highest_id, body_at, waiting_specs and removal"
 git -C "$JR" show 0990c24:plugin/templates/jig/jig.py > "$T/jig-0990c24.py"
 out=$(lguard "$T/jig-0990c24.py" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 1 && for f in in_log_history removed_entry highest_id body_at waiting_specs; do echo \"\$0\" | grep -q \": \$f: \" || exit 1; done" "$out"
+expect_pass sh -c "test $rc = 1 && for f in in_log_history removed_entry highest_id body_at waiting_specs removal; do echo \"\$0\" | grep -q \": \$f: \" || exit 1; done" "$out"
+msg="folders: the guard fires on each shape a raw read can take: a wrapper, a literal rev:path, no --, a concatenation, an unpacked list, a function named like a reader"
+bad=""; n=0
+while IFS= read -r body; do
+  n=$((n+1)); { cat "$P/jig/jig.py"; printf '\n\n%s\n' "$body"; } > "$T/jig-probe.py"
+  lguard "$T/jig-probe.py" >/dev/null 2>&1 || continue; bad="$bad $n"
+done <<'EOF'
+def probe1(rev, x): return grep_hits("-F", x, rev, "--", LOG)
+def probe2(rev): return git("show", f"{rev}:.jig/product/decisions.md")
+def probe3(rev): return git("log", rev, LOG)
+def probe4(rev): return git("show", rev + ":" + LOG)
+def probe5(): return git(*["log", "--", LOG])
+def load(rev): return git("log", "--", LOG)
+EOF
+expect_pass test "$n:$bad" = "6:"
 # flat <dir> <tag>: a repo set up by <tag>'s init skill and init, with a spec, a staged file and
 # a script of the repo's own naming an old path, committed through that tag's hooks.
 flat() {
@@ -12709,7 +12777,7 @@ open(p, 'w').write(s)
 PY
 nh "D-006 supersedes D-005; D-012 dropped"
 printf '{"j": {"branch": "j", "state": "claimed"}}\n' > .jig/jobs.json && nh "open j" && printf '{}\n' > .jig/jobs.json && nh "close j"
-python3 -c "import json; p='.jig/roadmap.json'; d=json.load(open(p)); d['no_phase'].append({'id': 'q', 'text': 'q'}); open(p, 'w').write(json.dumps(d, indent=2) + '\n')" && nh "ROADMAP: q (staged as MARKQ)"
+python3 -c "import json; p='.jig/roadmap.json'; d=json.load(open(p)); d['no_phase'].append({'id': 'q', 'text': 'q'}); open(p, 'w').write(json.dumps(d, indent=2) + '\n')" && git add -A && git -c core.hooksPath=/dev/null commit -qm "ROADMAP: q" -m "Source: chat q.md (staged as q.md)"
 printf '# a\n\nSource: smoke\n\n## Intent\nx\n' > .jig/specs/a.md && nh "spec a" && a_sha=$(git rev-parse HEAD)
 mkdir -p .jig/handoffs && printf '# Handoff: main\n\nSpec: .jig/specs/a.md\nCommit: %s\nDate: 2026-11-03\n' "$a_sha" > .jig/handoffs/main-2026-11-03.md && nh "note a" && note_sha=$(git rev-parse HEAD)
 printf '# b\n\nSource: smoke\n\n## Intent\nx\n' > .jig/specs/b.md && nh "spec b" && git tag v0.1.0 && flat_sha=$(git rev-parse HEAD)
@@ -12717,21 +12785,21 @@ $UP --apply >/dev/null 2>&1; git commit -qm 'jig update: the checker'; $UP --app
 msg="folders history: the move's commit passes the hook, and a later edit of the log passes too"
 expect_pass sh -c "test $c2 = 0 && printf '\nMore.\n' >> .jig/product/decisions.md && git commit -qam 'log: more'"
 printf 'w\n' > w.txt && git add w.txt && git commit -qm work
-msg="folders history: the log's ids read across the move: the next number is 13, D-005's successor D-006, and D-005 is in history"
+msg="folders history: the log's ids read across the move: D-005's successor is D-006, and D-005 is in history"
 expect_pass python3 -c "
 import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path
 text = jig.read_raw(Path(jig.LOG))
-assert jig.highest_id(text, 'D-', history=True) == 12, jig.highest_id(text, 'D-', history=True)
 assert jig.holds_now('D-005', text, 'D-', rev='HEAD') == 'D-006', jig.holds_now('D-005', text, 'D-', rev='HEAD')
 assert jig.in_log_history('D-005', 'HEAD')"
-msg="folders history: a job opened before the move keeps its day; a staged roadmap mark from before it is found; the move adds no log"
+msg="folders history: a job opened before the move keeps its day, and the move adds no log: no release reads as converted since the 0.17 tag"
 expect_pass python3 -c "
 import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path
-b = jig.Board.load(Path('.'))
-assert jig.opened(b, 'j'), 'no day'
-assert jig.git('log', 'main', '-F', '--grep=MARKQ', '--format=%h', '--', *jig.flat_paths(jig.ROADMAP))
-move = jig.git('log', '--format=%H', '-1', '--grep=jig update: the folders')
-assert move and move not in jig.git('log', '-M', '--diff-filter=A', '--format=%H', '--', *jig.flat_paths(jig.LOG)).split()"
+assert jig.opened(jig.Board.load(Path('.')), 'j'), 'no day'
+assert jig.converted_versions('main', 'v0.1.0') == set(), jig.converted_versions('main', 'v0.1.0')"
+msg="folders history: a roadmap change staged before the move resolves on the trunk commit that carried its mark then"
+stage q.md this roadmap update .jig/project/roadmap.json 'add q\n'
+out=$($J staging resolve q.md 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && test ! -e .jig/project/staging/q.md" "$out"
 msg="folders history: a spec its landed note names at .jig/specs/, and one the 0.17 tag holds, aren't waiting, and rig offers neither"
 expect_pass sh -c "python3 -c \"
 import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path
@@ -12749,6 +12817,15 @@ chain = jig.job_chain('HEAD', jig.Board.load(Path('.')))
 moves = jig.git('log', '--format=%H', '--grep=jig update: the folders').split()
 assert moves and moves[0] in chain and '$note_sha' not in chain, (chain, moves)
 assert moves[0] in jig.this_part(chain)"
+msg="folders history: jig merge numbers a job's new entry D-013, above D-012, which only the history before the move holds"
+$J open n13 >/dev/null 2>&1 && git add -A && git commit -qm "open n13" >/dev/null 2>&1
+(cd .git/jig/worktrees/n13 && ulog '### D-?thirteen thirteen
+Accepted (owner, 2026-11-04).
+Touches: none — smoke
+
+Thirteen.' && git add -A && git commit -qm "D-?thirteen" >/dev/null 2>&1 && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note n13" >/dev/null 2>&1)
+gated n13; out=$($J merge n13 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'numbered D-?thirteen → D-013' && grep -qx '### D-013 thirteen' .jig/product/decisions.md" "$out"
 
 # A family repo on 0.17's layout is unreachable (the owner, 2026-11-28): read with the "can't be
 # reached" warning naming /jig:update, written into by nothing, until its update lands on its trunk.
@@ -12786,6 +12863,48 @@ msg="folders family: once M's update is committed, the same reads warn of nothin
 ( cd "$FM/M" && git commit -qm "TOOL: jig update, the folders" >/dev/null 2>&1 )
 out=$($J roadmap 2>&1; $J rig 2>&1); o1=$($J move docs/p.md --to M 2>&1); r1=$?
 expect_pass sh -c "! echo \"\$0\" | grep -q 'older jig layout' && ! echo \"\$0\" | grep -q \"can't be reached\" && test $r1 = 0 && ! echo \"\$1\" | grep -q 'run /jig:update'" "$out" "$o1"
+
+# A family set up by 0.17.1 crossing the move: M's entry page points into Q's log, R pins M's
+# 0.17 tag. Q's own history and M's tags are read at 0.17's paths.
+FR="$T/fo-rel"; mkdir -p "$FR"
+v17() { mkdir -p "$1/.t" && git -C "$JR" archive v0.17.1 plugin/templates | tar -x -C "$1/.t" && cd "$1" && git init -q -b main \
+  && cp -r .t/plugin/templates/jig .jig && cp .t/plugin/templates/AGENTS.md .t/plugin/templates/CLAUDE.md . && rm -rf .t && git add -A && git commit -qm init; }
+fentry() { printf '### D-%03d %s\nAccepted (owner, 2026-11-01).%s\nTouches: none — smoke\n\n%s.\n\n' "$1" "$2" "${3:-}" "$2"; }
+fadd() { python3 -c "import sys; p=sys.argv[1]; s=open(p).read(); open(p,'w').write(s.replace('## Unreleased\n', '## Unreleased\n\n' + sys.stdin.read(), 1))" "$1"; }
+fdrop() { python3 -c "import re,sys; p=sys.argv[1]; s=open(p).read(); open(p,'w').write(re.sub(r'### '+sys.argv[2]+r' .*?\n\n.*?\n\n(?=###|## |\Z)', '', s, flags=re.S))" "$@"; }
+fmerge() { git switch -q -c "$1" && nh "$2" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit "$1"; }   # a metarepo's trunk takes a reviewed merge
+v17 "$FR/N" && $J init --meta --name N >/dev/null 2>&1 && git add -A && git commit -qm "TOOL: meta-init"
+{ fentry 1 one; fentry 2 two; } | fadd .jig/decisions.md
+mkdir -p docs && printf '# N\n\nQ keeps it: Q/.jig/decisions.md § D-004 four, and Q/.jig/decisions.md § D-005 five.\n' > docs/m.md
+printf '# Decisions\n\n| Id | Decision | Status | Date |\n|---|---|---|---|\n| D-010 | ten | accepted | 2026-11-01 |\n' > DECISIONS.md
+python3 -c "import json; f='.jig/meta.json'; d=json.load(open(f)); d['pararepos']=['Q', 'R']; d['entry_files'] += ['docs/m.md', 'DECISIONS.md']; json.dump(d, open(f,'w'), indent=2)"
+fmerge e1 "TOOL: entries" && $J release --feature >/dev/null 2>&1 && $J repos add meta "$FR/N" --name N >/dev/null 2>&1
+v17 "$FR/Q" && $J init >/dev/null 2>&1 && nh board
+{ fentry 4 four; fentry 5 five; } | fadd .jig/decisions.md && nh "D-004, D-005"
+fdrop .jig/decisions.md D-005 && nh "D-005 dropped" && r5=$(git rev-parse --short HEAD)
+$J init --para N --location "$FR/N" >/dev/null 2>&1 && nh para-init && $J repos add para "$FR/Q" --name Q >/dev/null 2>&1
+$UP --apply >/dev/null 2>&1; git commit -qm 'jig update: the checker' >/dev/null 2>&1
+fptr() { echo "$1" | grep 'decisions.md § D-005 five, which' | grep "removed in $r5" | grep -q 'offer a row for .jig/process/ledgers/buffer.md' \
+  && ! echo "$1" | grep -q 'D-004' && ! echo "$1" | grep -q 'never had'; }
+msg="folders pointers: between update's runs the dry run names the commit that took D-005 before the move, offers its buffer row, and lists no live pointer (D-004)"
+out=$($UP 2>&1); expect_pass fptr "$out"
+$UP --apply >/dev/null 2>&1; git commit -qm 'jig update: the folders' >/dev/null 2>&1
+msg="folders pointers: after the move the dry run says the same"
+out=$($UP 2>&1); expect_pass fptr "$out"
+cd "$FR/N" && $UP --apply >/dev/null 2>&1 && git commit -qm 'TOOL: jig update, the checker' >/dev/null 2>&1; $UP --apply >/dev/null 2>&1; git commit -qm 'TOOL: jig update, the folders' >/dev/null 2>&1
+pcnew "$FR/R" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+$J init --para N --location "$FR/N" --pin v0.1.0 >/dev/null 2>&1 && git add -A && git commit -qm para-init >/dev/null 2>&1 && $J repos add para "$FR/R" --name R >/dev/null 2>&1
+mkdir -p docs && printf '# R\n\nAs N/.jig/product/decisions.md § D-002 says, and N/docs/none.md, and D-010.\n' > docs/r.md && git add -A && git commit -qm "page r" >/dev/null 2>&1
+cd "$FR/N" && fdrop .jig/product/decisions.md D-002 && fentry 3 three ' Supersedes D-002.' | fadd .jig/product/decisions.md \
+  && sed -i.bak 's/| D-010 | ten | accepted |/| D-010 | ten | rejected |/' DECISIONS.md && rm DECISIONS.md.bak && fmerge e2 "TOOL: D-003 supersedes D-002; D-010 rejected"
+out=$($J release --feature 2>&1); req="$FR/R/.jig/project/staging/pin-bump-N.md"
+msg="folders release: N's first release after its move reads R's citations at its 0.17 tag: R is asked to move its pin for D-002 (now D-003), cited in docs/r.md"
+expect_pass sh -c "echo \"\$0\" | grep -q '^R: staged .jig/project/staging/pin-bump-N.md' && grep -qx -- '- D-002 (now D-003): cited in docs/r.md:3' '$req'" "$out"
+msg="folders release: a citation that already dangled at the 0.17 tag (N/docs/none.md) isn't in the request"
+expect_pass sh -c "! grep -q 'none.md' '$req'"
+msg="folders release: across the 0.17 tag, R's sync reads N's register as a register: D-010's row change is news"
+out=$(cd "$FR/R" && $J sync 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qx '  D-010: used in docs/r.md'" "$out"
 
 # A handoff note landed before the folders names its spec at .jig/specs/: notes are history.
 FS="$T/fo-spec"; pcnew "$FS" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
