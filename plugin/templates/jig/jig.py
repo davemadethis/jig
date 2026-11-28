@@ -11260,6 +11260,7 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
     if not raw:
         return out
     holders = roadmap_holders(raw)
+    unheld, old_shape = is_unheld(roadmap_load(raw) or {}), is_old_shape(roadmap_load(raw) or {})
     owner: dict[str, list[str]] = {}
     for h, es in holders.items():
         for e in es:
@@ -11300,8 +11301,13 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
         held = owner.get(e, [])
         for sc in said if f in written else []:
             if sc in holders and sc not in held:
-                out.append(f"{f} says `Scope: {sc}`, and {sc}'s holds don't list {e}: hold it "
-                           f"(`jig roadmap hold {sc} {e}`), or take {sc} off its line")
+                # A roadmap from before the holds takes no hold until `jig update` converts it.
+                fix = ("convert the roadmap first (`jig update --apply`), which holds each taking spec"
+                       if old_shape else f"hold it (`jig roadmap hold {sc} {e}`"
+                       + ("; a roadmap from before the holds converts by `jig update --apply` first" if unheld else "")
+                       + ")")
+                out.append(f"{f} says `Scope: {sc}`, and {sc}'s holds don't list {e}: {fix}, "
+                           f"or take {sc} off its line")
         for h in held:
             if h not in said:
                 out.append(f"{ROADMAP}: {h} holds {e}, and {f} doesn't say `Scope: {h}`: add it to the "
@@ -11343,20 +11349,23 @@ def finish_held(root: Path, path: Path, holders: list[str], specs: list[str], me
     mr = main_root()
     data = roadmap_load(read_raw(mr / ROADMAP))
     old = f"staged:{path.name}"
-    raw = roadmap_dumps(data)
-    new = [e for e in dict.fromkeys(spec_entry(f) for f in specs) if not held_where(raw, e)]
+    # Each holder takes the specs it doesn't hold already: a spec held elsewhere too is held
+    # here as well, since its `Scope:` line gains this holder.
+    new = list(dict.fromkeys(spec_entry(f) for f in specs))
     for p in data.get("phases") or []:
         for sc in p.get("scopes") or []:
             if isinstance(sc, dict) and old in (sc.get("holds") or []):
                 hs = sc["holds"]
                 at = hs.index(old)
-                sc["holds"] = hs[:at] + new + hs[at + 1:]
+                sc["holds"] = hs[:at] + [e for e in new if e not in hs] + hs[at + 1:]
                 if not sc["holds"]:
                     sc.pop("holds")
     rows = []
     for r in data.get("no_phase") or []:
         if isinstance(r, dict) and r.get("entry") == old:
-            rows += [{**r, "entry": e} for e in new]
+            have = {x.get("entry") for x in data.get("no_phase") or []
+                    if isinstance(x, dict) and x.get("product") == r.get("product")}
+            rows += [{**r, "entry": e} for e in new if e not in have]
         else:
             rows.append(r)
     if "no_phase" in data:
@@ -14125,8 +14134,13 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
     data = roadmap_load(raw)
     if data is None:
         die(f"{ROADMAP} is not a JSON object: fix it first")
+    if is_old_shape(data):
+        die(f"{ROADMAP} is still 0.17's, its {NO_PHASE} items holding nothing: `jig update --apply` converts it, "
+            "holding each scope's text and the specs taking it; then hold more")
     holder, entries = words[0], [entry_of(w) for w in words[1:]]
     holders = roadmap_holders(raw)
+    board = Board.load(root)
+    open_specs = {spec_name(j.get("spec") or "") for j in board.jobs.values() if is_spec(j.get("spec") or "")}
     if holder not in holders:
         die(f"the roadmap has no {holder}: a holder is <phase>/<scope>, or {NO_PHASE} "
             f"(<Product> {NO_PHASE} for a product's list)")
@@ -14147,8 +14161,10 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
                 shutil.copy2(waiting, root / f)
                 waiting.unlink()
                 said.append(f"{Path(f).name} copied from {feedback_dir()}")
-            if e.startswith("spec:") and not (root / f).is_file() and not note_for(f, completing_notes(Snapshot(trunk))):
-                die(f"no {f}, and no note on {trunk} completes it: a held spec is on {trunk}, merged or open")
+            if e.startswith("spec:") and not (root / f).is_file() and spec_name(f) not in open_specs \
+                    and not note_for(f, completing_notes(Snapshot(trunk))):
+                die(f"no {f}, no open job's spec, and no note on {trunk} completes it: "
+                    f"a held spec is on {trunk}, merged or open")
         elif holder not in where:
             die(f"{holder} doesn't hold {e}" + (f": {', '.join(where)} does" if where else ""))
         if holder in {sid for p in data.get("phases") or [] for sid in
@@ -14999,7 +15015,7 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
         for f in takers:
             if what := cited(f, in_index(f, staged), lambda s: s not in known):
                 out.append(f"{f} {what}, which {fam.meta_name}'s {ROADMAP} on its trunk "
-                           "doesn't have: a scope is <phase>/<scope> or <list>/<id> from it")
+                           "doesn't have: a Scope: line names <phase>/<scope> from it, or its No phase list")
         return out
     text = in_index(ROADMAP, staged) if on_trunk else old
     if not text and not old:
@@ -15046,7 +15062,7 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
         if takes_scopes(f) and f not in named and (what := cited(f, in_index(f, staged),
                                                                  lambda s: s not in known)):
             out.append(f"{f} {what}, which {ROADMAP} on {trunk} doesn't have: "
-                       "a scope is <phase>/<scope> or <list>/<id> from it")
+                       "a Scope: line names <phase>/<scope> from it, or its No phase list")
     return out
 
 
@@ -15658,16 +15674,22 @@ def unheld_roadmap(root: Path) -> dict | None:
     scopes of which none holds anything with no No phase entry either. A roadmap holding any
     entry has been given its holds; a scope added since may hold none, as it reads today."""
     data = roadmap_load(read_raw(root / ROADMAP)) if (root / ROADMAP).is_file() else None
-    if not data:
-        return None
+    return data if data and is_unheld(data) else None
+
+
+def is_old_shape(data: dict) -> bool:
+    """Whether roadmap DATA is surely 0.17's: a No phase item with an `id`, which no roadmap
+    holds now. Scopes holding nothing alone may be a new roadmap's, not yet held."""
+    return any(isinstance(i, dict) and "id" in i for i in data.get("no_phase") or [])
+
+
+def is_unheld(data: dict) -> bool:
+    """Whether roadmap DATA is still 0.17's, as unheld_roadmap reads it."""
     items = [i for i in data.get("no_phase") or [] if isinstance(i, dict)]
     scopes = [sc for p in data.get("phases") or [] if isinstance(p, dict)
               for sc in p.get("scopes") or [] if isinstance(sc, dict)]
-    if any("id" in i for i in items):
-        return data
-    if scopes and not any(sc.get("holds") for sc in scopes) and not any("entry" in i for i in items):
-        return data
-    return None
+    return any("id" in i for i in items) or (
+        bool(scopes) and not any(sc.get("holds") for sc in scopes) and not any("entry" in i for i in items))
 
 
 def work_said(r: dict) -> str:
@@ -15756,15 +15778,11 @@ def convert_holds(root: Path, here: Path) -> None:
     data = unheld_roadmap(root)
     item_ids = {x["holder"]: x for x in plan if "list" in x and not x.get("whole")}
     by = {x["holder"]: x for x in plan}
-    (root / STAGING).mkdir(parents=True, exist_ok=True)
-    for x in plan:
-        if x["doc"]:
-            dest = (f"{SPECS}{move_slug(str(x['record'].get('id')))}.md")
-            write_raw(root / STAGING / x["doc"],
-                      f"---\nstaged: true\ntarget: this\nkind: feature-request\nchange: new\n"
-                      f"destination: {dest}\nsource: jig update, from the roadmap's {x['holder']}\n"
-                      f"status: staged\n---\n{work_said(x['record'])}")
-            git("add", "-f", "--", f"{STAGING}/{x['doc']}", check=True, cwd=str(root))
+    # A destination no spec here has, nor another doc of this conversion.
+    specs_used = spec_names(root)
+    write_held(root, {x["doc"]: held_doc(x["record"], f"jig update, from the roadmap's {x['holder']}",
+                                         f"{SPECS}{free_md(move_slug(str(x['record'].get('id'))), specs_used)}")
+                      for x in plan if x["doc"]})
     for ph in data.get("phases") or []:
         for sc in ph.get("scopes") or []:
             x = by.get(f"{phase_key(ph)}/{sc.get('id')}") if isinstance(sc, dict) else None
@@ -19862,7 +19880,8 @@ def proposal_commit(loc: Path, branch: str, files: dict[str, str | None], subjec
                 continue
             (wt / path).parent.mkdir(parents=True, exist_ok=True)
             (wt / path).write_text(text)
-            run("add", "--", path, cwd=wt)
+            # -f: a held staged doc is tracked though staging's .gitignore ignores the folder.
+            run("add", "-f", "--", path, cwd=wt)
         done = run("commit", "-q", "-m", subject, cwd=wt)
         return done.returncode == 0, (done.stdout + done.stderr).strip()
     finally:
@@ -20334,13 +20353,21 @@ def follow_items(road: str, page: str, to_page: str, taken: set[str],
     return roadmap_dumps(data), moved
 
 
-def add_items(road: str, items: list[tuple[str, dict]]) -> str:
-    """The roadmap file ROAD with each (key, record) added to its section: a phase's scopes, or
-    a list's items (a scope landing in a list becomes an item, an item landing in a phase a
-    scope, where it stopped said in its text)."""
+def add_items(road: str, items: list[tuple[str, dict]], there: Path | None = None,
+              strip: bool = False) -> tuple[str, dict[str, str]]:
+    """The roadmap file ROAD with each (key, record) added to its section, and the staged docs
+    {name: text} it holds that the receiving repo, THERE, writes and tracks with it. A scope
+    landing in a phase stays a scope; one landing in a list is held there as entries: what it
+    held, or a `feature-request` staged doc of its own text, as `jig update` makes of an item.
+    STRIP: the records come from another repo's roadmap, so what they held is that repo's own
+    files, never named here (as a move-in drops them)."""
     data = roadmap_load(road) or copy.deepcopy(ROADMAP_SEED_DATA)
+    used, specs_used = staged_names(there), spec_names(there)
+    docs: dict[str, str] = {}
     for key, rec in items:
         rec = dict(rec)
+        if strip:
+            rec.pop("holds", None)
         phase = next((p for p in data.get("phases") or [] if isinstance(p, dict) and phase_key(p) == key), None)
         if phase is not None and not is_list_heading(key):
             text = item_said(rec)
@@ -20351,11 +20378,52 @@ def add_items(road: str, items: list[tuple[str, dict]]) -> str:
             phase.setdefault("scopes", []).append(rec)
             continue
         prod = list_base(key) if is_list_heading(key) and key.strip().lower() != NO_PHASE.lower() else ""
-        rec.pop("product", None)
-        data.setdefault("no_phase", []).append({**rec, **({"product": prod} if prod else {})})
+        entries = strs(rec.get("holds"))
+        if not entries:
+            name = free_md(f"roadmap-{move_slug(key)}-{move_slug(str(rec.get('id')))}", used)
+            docs[name] = held_doc(rec, f"a moved page's scope {rec.get('id')}, landing in {key}",
+                                  f"{SPECS}{free_md(move_slug(str(rec.get('id'))), specs_used)}")
+            entries = [f"staged:{name}"]
+        data.setdefault("no_phase", []).extend({"entry": e, **({"product": prod} if prod else {})} for e in entries)
         if prod and prod not in (data.get("products") or []):
             data.setdefault("products", []).append(prod)
-    return roadmap_dumps(data)
+    return roadmap_dumps(data), docs
+
+
+def staged_names(root: Path | None) -> set[str]:
+    """The file names in ROOT's staging folder, taken for a new staged doc."""
+    d = root / STAGING if root is not None else None
+    return {f.name for f in d.glob("*")} if d is not None and d.is_dir() else set()
+
+
+def spec_names(root: Path | None) -> set[str]:
+    """The spec file names in ROOT, taken for a staged doc's destination."""
+    d = root / SPECS if root is not None else None
+    return {f.name for f in d.glob("*.md")} if d is not None and d.is_dir() else set()
+
+
+def free_md(base: str, used: set[str]) -> str:
+    """`<base>.md`, or `<base>-<n>.md` for the first n free of USED; taken into USED."""
+    name, n = f"{base}.md", 1
+    while name in used:
+        n += 1
+        name = f"{base}-{n}.md"
+    used.add(name)
+    return name
+
+
+def held_doc(rec: dict, source: str, dest: str) -> str:
+    """A held `feature-request` staged doc of a scope's or item's record, landing at DEST."""
+    return (f"---\nstaged: true\ntarget: this\nkind: feature-request\nchange: new\n"
+            f"destination: {dest}\nsource: {source}\nstatus: staged\n---\n{work_said(rec)}")
+
+
+def write_held(root: Path, docs: dict[str, str]) -> None:
+    """Write each staged doc DOCS names in ROOT's staging and track it: a held doc is tracked."""
+    for name, text in docs.items():
+        (root / STAGING).mkdir(parents=True, exist_ok=True)
+        write_raw(root / STAGING / name, text)
+        git("add", "-f", "--", f"{STAGING}/{name}", check=True, cwd=str(root))
 
 
 def roadmap_takers(fam: "Family") -> set[str]:
@@ -20401,7 +20469,8 @@ def items_follow_moves(road: str, fam: "Family") -> str:
                                    lambda h: move_target_heading(phase_part(h, fam.owners), product, heads),
                                    lambda h: fam.ours(product_of(list_base(h), fam.owners)))
         if product:
-            road = add_items(road, moved)
+            road, docs = add_items(road, moved, main_root())
+            write_held(main_root(), docs)
     return road
 
 
@@ -20449,13 +20518,15 @@ def plan_items(fam: "Family", to: str, loc: Path, meta_loc: Path | None, path: s
             "kept": kept, "road": road}
 
 
-def meta_road_after(plan: dict, meta_text: str) -> str | None:
+def meta_road_after(plan: dict, meta_text: str, meta_loc: Path) -> tuple[str, dict[str, str]] | None:
     """The metarepo's roadmap once a pararepo's page moved: its sections losing the items, the
-    receiver's gaining them; None when it doesn't change. Written only by a `propose/` commit."""
-    text = plan["lost"] if plan["losing"] == "meta" else meta_text
+    receiver's gaining them, with the staged docs the metarepo's staging takes for them; None
+    when it doesn't change. Written only by a `propose/` commit."""
+    text, docs = plan["lost"] if plan["losing"] == "meta" else meta_text, {}
     if plan["receiver"] == "meta" and plan["moved"]:
-        text = add_items(text, plan["moved"])
-    return text if not same_roadmap(text, meta_text) else None
+        # Items from this repo's own roadmap held this repo's files: the metarepo never names them.
+        text, docs = add_items(text, plan["moved"], meta_loc, strip=plan["losing"] == "mine")
+    return (text, docs) if not same_roadmap(text, meta_text) else None
 
 
 def spec_proposal(text: str, meta: str) -> tuple[str | None, bool]:
@@ -20707,8 +20778,9 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
                 # The page's items join the metarepo's own phases in this proposal, whatever
                 # roadmap this repo keeps: the metarepo's roadmap changes only by `propose/`.
                 plan = plan_items(family(), to, loc, meta_loc, path, as_)
-                if plan["losing"] and (road := meta_road_after(plan, trunk_show(loc, ROADMAP) or "")) is not None:
-                    files[ROADMAP] = road
+                if plan["losing"] and (road := meta_road_after(plan, trunk_show(loc, ROADMAP) or "", loc)) is not None:
+                    files[ROADMAP] = road[0]
+                    files.update({f"{STAGING}/{n}": t for n, t in road[1].items()})
             ok, out = proposal_commit(loc, branch, files, f"{there if path == LOG else 'MOVE'}: "
                                       f"{what} moves up from {me}")
         except BaseException:
@@ -20788,7 +20860,7 @@ def move_step2(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
     if not meta and not up and meta_loc is not None:
         # Sideways: built from the metarepo's trunk now the receiver holds the thing, so the
         # metarepo can't merge a pointer to a page that isn't there yet.
-        road = meta_road_after(plan, trunk_show(meta_loc, ROADMAP) or "") if plan and plan["losing"] else None
+        road = meta_road_after(plan, trunk_show(meta_loc, ROADMAP) or "", meta_loc) if plan and plan["losing"] else None
         lines, branch = move_pointers(root, me, to, para, meta_loc, path, section, landed_as, spec, road)
         notes += lines
         if not branch:
@@ -20902,7 +20974,8 @@ def move_pointers(root, me, to, para, meta_loc, path, section, landed, spec, roa
         if (moved := pointers_moved(body, me, path, section, to, landed, heads)) != body:
             files[f] = moved
     if road is not None:
-        files[ROADMAP] = road
+        files[ROADMAP] = road[0]
+        files.update({f"{STAGING}/{n}": t for n, t in road[1].items()})
     if not files:
         return [f"{para['meta']} has no pointer to {old} and no roadmap item for it: no proposal"], None
     files[LOG] = log_with_line(trunk_show(meta_loc, LOG) or LOG_SEED, "Changed",
