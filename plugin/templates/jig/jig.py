@@ -15215,6 +15215,20 @@ def rewrite_ignore_lines(root: Path, here: Path) -> None:
 # short from process/scripts/. The template's line now asks git, at any depth.
 OLD_ROOT_CD = 'cd "$(dirname "$0")/../.."'
 SCRIPT_NAMES = ("setup.sh", "derive.sh", "release.sh", "publish.sh", "check.sh", "format.sh")
+# The repo's copy of the overflow workflow (queue.overflow), made by hand from jig's template:
+# its run lines name the scripts by path.
+CHECK_WORKFLOW_COPY = ".github/workflows/jig-check.yml"
+
+
+def jig_copies(root: Path) -> list[tuple[str, Path, Path]]:
+    """(path now, the repo's file, jig's template) for each file jig wrote that names its own paths."""
+    here = Path(__file__).resolve().parent
+    # Read where it is before the moves: any folder the scripts row brings them from.
+    folders = [f"{DIR}/process/scripts/", *dict(LAYOUT)[f"{DIR}/process/scripts/"]]
+    out = [(f"{DIR}/process/scripts/{n}", next((root / d / n for d in folders if (root / d / n).is_file()),
+                                               root / folders[0] / n), here / "process" / "scripts" / n)
+           for n in SCRIPT_NAMES]
+    return out + [(CHECK_WORKFLOW_COPY, root / CHECK_WORKFLOW_COPY, here.parent / "github" / "jig-check.yml")]
 
 
 def flat_script_lines(root: Path) -> dict[str, list[tuple[str, str]]]:
@@ -15222,15 +15236,28 @@ def flat_script_lines(root: Path) -> dict[str, list[tuple[str, str]]]:
     it: a comment naming 0.17's paths, or the line finding the repo two levels up. The repo
     fills in the rest, which stays."""
     out = {}
-    for n in SCRIPT_NAMES:
-        tpl, mine = Path(__file__).resolve().parent / "process" / "scripts" / n, jp(root, f"{DIR}/process/scripts/{n}")
+    for f, mine, tpl in jig_copies(root):
         if not (tpl.is_file() and mine.is_file()):
             continue
         have = read_raw(mine).splitlines()
         pairs = [(OLD_ROOT_CD if l.startswith("cd ") and "rev-parse --show-toplevel" in l else flat_paths(l), l)
                  for l in tpl.read_text().splitlines()]
         if pairs := [(o, l) for o, l in pairs if o != l and o in have]:
-            out[f"{DIR}/process/scripts/{n}"] = pairs
+            out[f] = pairs
+    return out
+
+
+def flat_copy_lines(root: Path) -> list[tuple[str, str]]:
+    """(file:line, text) for each line of a file jig wrote that still names 0.17's paths once
+    jig's own lines are rewritten: the repo edited it there, so the owner rewrites it."""
+    ours = {o for pairs in flat_script_lines(root).values() for o, _ in pairs}
+    old = re.compile(r"(?<![\w.~-])(?:\.\.?/)*(?:" + "|".join(
+        re.escape(o.rstrip("/")) + ("/" if o.endswith("/") else r"(?![\w.-])") for o in OLD_FLAT.values()) + ")")
+    out = []
+    for f, mine, _ in jig_copies(root):
+        if mine.is_file():
+            out += [(f"{f}:{i}", l.strip()) for i, l in enumerate(read_raw(mine).splitlines(), 1)
+                    if old.search(l) and l not in ours]
     return out
 
 
@@ -15795,9 +15822,9 @@ STEPS: list = [
      swap_log_head),
     (f"cite the rulesets in the .gitignore jig wrote in {STAGING}/ and {DIR}/project/inbox/, where it "
      f"names the rulebook at an old path", lambda root, after: bool(old_ignore_lines(root)), rewrite_ignore_lines),
-    (lambda root: f"rewrite jig's own lines in {', '.join(flat_script_lines(root))} as the templates have "
-     f"them now: a comment naming 0.17's paths, and `{OLD_ROOT_CD}`, one level short from "
-     "process/scripts/, as the line that asks git for the repo's root; every other line stays",
+    (lambda root: f"rewrite jig's own lines in {', '.join(flat_script_lines(root))} as its templates have "
+     f"them now, where they name 0.17's paths or find the repo with `{OLD_ROOT_CD}`, one level short "
+     "from process/scripts/ (the line now asks git for the repo's root); every other line stays",
      lambda root, after: bool(flat_script_lines(root)), rewrite_script_lines),
     (f"add {LOG}, the decision log: no CHANGELOG.md or register here to merge into it",
      lambda root, after: LOG not in after and not (jp(root, LOG)).exists() and not log_sources(root),
@@ -17033,6 +17060,8 @@ def cmd_update(root: Path, args) -> int:
         review.append(("AGENTS.md", f"no `roadmap:` line in Commands: add `{ROADMAP_COMMAND}` in a job "
                        "(M4: a metarepo's trunk takes no edit outside .jig/)"))
     review += procedure_lines(root, files, template)
+    review += [(f, f"names a 0.17 path in a line jig didn't write: `{l}`. Rewrite it for the folders, "
+                f"as {RULES_DIR}/rules-docs.md (Homes) places each file") for f, l in flat_copy_lines(root)]
     review += overlapping_skills(root, files)
     review += project_review(root, files, [f for f, _ in review])
     if problems := glossary_out_of_form(root):
