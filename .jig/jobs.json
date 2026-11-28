@@ -39,13 +39,17 @@
       "docs/**",
       "README.md",
       "tests/**",
-      ".jig/decisions.md"
+      ".jig/decisions.md",
+      "plugin/templates/jig/process/**",
+      "plugin/templates/jig/project/**",
+      "plugin/templates/github/jig-check.yml",
+      "plugin/templates/jig/staging/**"
     ],
     "reserved": {}
   },
   "designer-evidence-and-direction": {
     "spec": ".jig/specs/designer-evidence-and-direction.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
