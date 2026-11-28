@@ -55,6 +55,8 @@ Before anything is built:
    A spec whose work is process (a rule, a procedure, a convention for working the repo) says
    under Touches which row of the test in `.jig/rules/rules-docs.md` (Homes) it falls in, and so which file
    it writes: `AGENTS.md`, a skill, a script, or a section of `.jig/process.md`.
+   A spec that changes what a record is lists each command that reads or writes it, each with
+   a Done when line.
 5. Read the pages `jig reading-list <those files>` prints. A page describes
    the code; where it disagrees, the code on trunk is reality and the page is stale. For each
    scope it lists under a page, say in the spec which it is: **adopt** (this task builds it;

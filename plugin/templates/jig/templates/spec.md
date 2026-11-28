@@ -21,6 +21,8 @@ One or two sentences. What should be true when this is done that isn't true now.
 - what this task deliberately does not touch
 
 ## Touches
+<!-- A spec that changes what a record is lists each command that reads or writes it, each with
+     a Done when line. -->
 - files / modules expected to change
 
 ## Alternatives considered

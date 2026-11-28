@@ -11376,7 +11376,7 @@ def finish_held(root: Path, path: Path, holders: list[str], specs: list[str], me
     # and so is the wait.
     lists = {list_key(str(r.get("product") or "")) for r in data.get("no_phase") or [] if isinstance(r, dict)} \
         | {list_key(pr) for pr in [""] + [x for x in data.get("products") or [] if isinstance(x, str)]}
-    refs = {f"{at}/{old}": (f"{at}/{new[0]}" if new else None) for at in lists}
+    refs = {f"{at}/{old}": (f"{at}/{new[0]}" if new else None) for at in lists | set(holders)}
     for rec in [p for p in data.get("phases") or [] if isinstance(p, dict)] + \
             [sc for p in data.get("phases") or [] if isinstance(p, dict) for sc in p.get("scopes") or [] if isinstance(sc, dict)]:
         for k in ("after", "needed_by"):
@@ -12715,6 +12715,9 @@ def ref_problems(phases: list[dict], items: list[dict] = ()) -> list[str]:
     its members. A ring never opens on its own: every member waits on another forever. The one
     list's ITEMS wait and are waited on as scopes are; no ref names the list itself."""
     names = {p["name"] for p in phases}
+    # An entry a scope holds is a ref too, `<phase>/<scope>/<entry>`: a wait kept on a No phase
+    # entry when it was placed. It waits on the entry alone, inside its scope.
+    held = {f"{sid}/{e}": sid for p in phases for sid, es in p.get("holds_of", {}).items() for e in es}
     phases = phases + [list_phase(list(items))]
     scopes = {sid: p for p in phases for sid, _ in p["scopes"]}
     out: list[str] = []
@@ -12730,9 +12733,14 @@ def ref_problems(phases: list[dict], items: list[dict] = ()) -> list[str]:
         for who, refs, n in waits:
             lines.setdefault(who, n)
             for r in refs:
+                if r in held:
+                    if held[r] != who:
+                        edges.setdefault(who, []).append(held[r])
+                    continue
                 if r not in scopes and r not in names:
                     out.append(f"line {n}: {who} waits on {r}, which the roadmap has no phase or "
-                               f"scope for: a ref is <phase>/<scope>, <phase>, or a {NO_PHASE} entry, <list>/<entry>")
+                               f"scope for: a ref is <phase>/<scope>, <phase>, a {NO_PHASE} entry, "
+                               f"<list>/<entry>, or an entry a scope holds, <phase>/<scope>/<entry>")
                 elif r == who or (who in scopes and r == scopes[who]["name"]):
                     out.append(f"line {n}: {who} waits on {r}, "
                                + ("itself" if r == who else "its own phase, which waits on it"))
@@ -13386,7 +13394,8 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
             x["state"] = "unknown"
     # Blocked is derived from refs, as states are from specs: a qualifier, never a fourth state.
     done = {p["name"] for p in phases if p["done"]} | {s["id"] for p in phases + [lp] for s in p["scopes"]
-                                                       if s["state"] == "done"}
+                                                       if s["state"] == "done"} \
+        | {f"{s['id']}/{h['entry']}" for p in phases for s in p["scopes"] for h in s["holds"] if h["state"] == "done"}
     for s in lp["scopes"]:
         s["waits"] = [r for r in s["after"] if r not in done]
     lp.pop("done", None)
@@ -14164,10 +14173,14 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
     for e in entries:
         f = entry_path(e)
         where = held_where(roadmap_dumps(data), e)
+        # Held in No phase and now in a scope: the entry moves there, placed (rig's question).
+        is_scope = holder in {f"{phase_key(p)}/{x.get('id')}" for p in data.get("phases") or []
+                              for x in p.get("scopes") or [] if isinstance(x, dict)}
+        moving = [w for w in where if is_list_heading(w)] if take and is_scope else []
         if take:
             if holder in where:
                 die(f"{holder} holds {e} already")
-            if where and e.startswith("staged:"):
+            if e.startswith("staged:") and set(where) - set(moving):
                 die(f"{e} is held by {', '.join(where)} already: a staged doc has one place in the plan")
             if e.startswith("staged:") and not (root / f).is_file():
                 waiting = feedback_dir() / Path(f).name
@@ -14183,8 +14196,22 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
                     f"a held spec is on {trunk}, merged or open")
         elif holder not in where:
             die(f"{holder} doesn't hold {e}" + (f": {', '.join(where)} does" if where else ""))
-        if holder in {sid for p in data.get("phases") or [] for sid in
-                      [f"{phase_key(p)}/{x.get('id')}" for x in p.get("scopes") or [] if isinstance(x, dict)]}:
+        if moving:
+            data["no_phase"] = [r for r in data.get("no_phase") or [] if not (
+                isinstance(r, dict) and r.get("entry") == e and list_key(str(r.get("product") or "")) in moving)]
+            # A wait on the entry follows it, still on the entry alone: done when it is.
+            refs = {f"{w}/{e}": f"{holder}/{e}" for w in moving}
+            followed = 0
+            for rec in [p for p in data.get("phases") or [] if isinstance(p, dict)] + \
+                    [x for p in data.get("phases") or [] if isinstance(p, dict) for x in p.get("scopes") or []
+                     if isinstance(x, dict)]:
+                for k in ("after", "needed_by"):
+                    if isinstance(rec.get(k), list):
+                        followed += sum(r in refs for r in rec[k])
+                        rec[k] = [refs.get(r, r) for r in rec[k]]
+            said.append(f"moved {e} from {', '.join(moving)}"
+                        + (f", {followed} wait{'s' if followed > 1 else ''} on it now naming {holder}/{e}" if followed else ""))
+        if is_scope:
             for p in data["phases"]:
                 for sc in p.get("scopes") or []:
                     if f"{phase_key(p)}/{sc.get('id')}" == holder:
@@ -14207,6 +14234,7 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
         elif (root / f).is_file():
             text = read_raw(root / f)
             had = spec_scopes(text)
+            had = [x for x in had if x not in moving]
             scopes = (had + ([holder] if holder not in had else [])) if take else [x for x in had if x != holder]
             write_raw(root / f, with_scope_line(text, scopes))
             git("add", "--", f, check=True)
@@ -14575,25 +14603,42 @@ def dead_touches(text: str, have: set[str], fam: "Family | None" = None) -> set[
         files = have if fam is None else fam.pages_of(product_of(heading, fam.owners), have)
         for t in pages:
             # A page moved to another repo is touched as the move's pointer, `<repo>/<path>`,
-            # looked up on that repo's trunk.
-            repo, _, rest = t.partition("/")
-            loc = repo_path(repo) if rest and repo != "docs" else None
-            where = repo_files(loc) if loc is not None else files
+            # looked up by the same rule as a section's pages: this repo's in HAVE, the commit's
+            # own files; another's on its trunk; one out of reach not judged.
+            loc, rest = touch_repo(t)
+            where = files_at(loc, have) if loc is not None else files
             if where is not None and page_in(rest if loc is not None else t, where) not in where:
                 out.add((sid, t))
     return out
 
 
-_REPO_FILES: dict[str, set[str]] = {}
+def touch_repo(touch: str) -> tuple[Path | None, str]:
+    """A pointer touch, `<repo>/<path>`, as (that repo's checkout, the path); (None, TOUCH) for a
+    plain path. A name `jig repos` doesn't know is a folder of the path, not a repo."""
+    repo, _, rest = touch.partition("/")
+    loc = repo_path(repo) if rest else None
+    return (loc, rest) if loc is not None else (None, touch)
 
 
-def repo_files(loc: Path) -> set[str]:
-    """The files on the trunk of the repo at LOC."""
+_TREES: dict[str, set[str]] = {}
+
+
+def files_at(loc: Path, here: set[str]) -> set[str] | None:
+    """The files a touch naming the repo at LOC is checked against, as Family.pages_of reads a
+    section's: HERE where that repo is this one; its trunk's otherwise; None, not judged, where
+    its checkout can't be read."""
+    if loc.resolve() == main_root().resolve():
+        return here
+    if not loc.is_dir():
+        return None
     key = str(loc.resolve())
-    if key not in _REPO_FILES:
-        _REPO_FILES[key] = set(git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only",
-                                   Board.trunk_name(loc), cwd=str(loc)).splitlines())
-    return _REPO_FILES[key]
+    if key not in _TREES:
+        p = subprocess.run(["git", "-c", "core.quotePath=false", "ls-tree", "-r", "--name-only",
+                            Board.trunk_name(loc)], cwd=str(loc), capture_output=True, text=True)
+        if p.returncode:
+            return None
+        _TREES[key] = set(p.stdout.splitlines())
+    return _TREES[key]
 
 
 def touched(text: str) -> list[tuple[str, str, list[str]]]:
@@ -19296,6 +19341,9 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
     at, listed = rig_order(board)
     specs = waiting_specs(root, board)
     for path, text in specs.items():
+        if spec_entry(path) in listed:
+            # A spec No phase holds is one question, its placement's: start it now, or place it.
+            continue
         items.append({"kind": "spec", "id": spec_name(path), "path": path, "content": text,
                       "touches": touches_spans(text), "after": built_after(text),
                       "kept": sorted(kept_separate(text)), "scopes": spec_scopes(text)})
@@ -19336,9 +19384,14 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
                 "touches": decisions_touches(body) if head.get("kind") == "decisions" else touches_spans(body),
                 "after": [] if kind == "feedback" else [spec_name(n) for n in after_names(head)],
                 "kept": sorted(kept_separate(body)), "scopes": spec_scopes(body)}
-        if not by and not built and not carrier and f"staged:{f.name}" in listed:
-            # A No phase doc is asked where it goes, as a 0.17 No phase item was: its placement.
+        placed = not by and not built and not carrier and f"staged:{f.name}" in listed
+        if placed and kind != "feedback":
+            # A No phase doc is one question, its placement's: start it now, or place it.
             continue
+        if placed:
+            # A report No phase holds is still feedback, `/jig:fix`'s: its one question is
+            # whether to fix it now or place it on the roadmap.
+            item["placement"] = f"staged:{f.name}"
         if by:
             item["covered"] = by
         elif built:
@@ -19357,7 +19410,8 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
         i["order"] = ((0, 0) if i["kind"] == "next-step" else (4, 0) if e in listed else
                       (1 if i["kind"] == "spec" else 2, at[e]) if e in at else
                       (1 if i["kind"] == "spec" else 3, len(at)))
-    return items + [dict(x, order=(5, n)) for n, x in enumerate(placements(board, listed))]
+    fixing = {i["placement"] for i in items if i.get("placement")}
+    return items + [dict(x, order=(5, n)) for n, x in enumerate(placements(board, listed, fixing))]
 
 
 def rig_order(board: "Board") -> tuple[dict[str, int], dict[str, dict]]:
@@ -19375,19 +19429,23 @@ def rig_order(board: "Board") -> tuple[dict[str, int], dict[str, dict]]:
     return at, {i["entry"]: i for i in items}
 
 
-def placements(board: "Board", listed: dict[str, dict]) -> list[dict]:
-    """One question per No phase entry not done, this repo's: where it goes. The skill offers a
-    scope or phase it plainly fits, when one does, else asks; leaving it is an answer."""
+def placements(board: "Board", listed: dict[str, dict], fixing: set[str] = frozenset()) -> list[dict]:
+    """One question per No phase entry waiting, this repo's (a report FIXING holds is a feedback
+    item's): start it now, or place it on the roadmap to start later, in the scope it plainly
+    fits, the hubnode holding it there (`jig roadmap hold`) on the owner's yes. Never both."""
     fam = family(main_root(), board.trunk)
     out = []
     for e, i in listed.items():
-        if i["state"] != "waiting" or not fam.ours(i.get("product", "")):
+        if i["state"] != "waiting" or e in fixing or not fam.ours(i.get("product", "")):
             continue
+        start = (f"open it as a job (`jig open <job> --spec {entry_path(e)}`)" if e.startswith("spec:")
+                 else f"write its spec (`jig staging resolve {e.split(':', 1)[1]}` once it's written)")
         out.append({"kind": "next-step", "id": i["id"], "path": f"{ROADMAP}#{i['id']}",
                     "content": f"{NO_PHASE}\0{i['id']}\0place\0{e}", "from": NO_PHASE,
-                    "what": f"place it: hold {e} in the scope or phase it plainly fits "
-                            f"(`jig roadmap hold <phase>/<scope> {e}`), or leave it in {i['list']}",
-                    "touches": [], "after": [], "kept": [], "scopes": [], "entry": e, "placement": True})
+                    "what": f"start it now: {start}; or place it on the roadmap to start later: "
+                            f"`jig roadmap hold <phase>/<scope> {e}`, the scope it plainly fits",
+                    "start": start, "touches": [], "after": [], "kept": [], "scopes": [], "entry": e,
+                    "placement": True})
     return out
 
 
@@ -19531,7 +19589,8 @@ def rig_state(root: Path, board: "Board") -> dict:
                       else "blocked" if "blocked" in i
                       else "built" if "built" in i else "noted" if "noted" in i
                       else "open" if i["kind"] == "next-step"
-                      else (call if call in ("fixing", "concluded") else "new") if i["kind"] == "feedback"
+                      else (call if call in ("fixing", "concluded") else "open" if i.get("placement") else "new")
+                      if i["kind"] == "feedback"
                       else call if call in ("ready", "open") else "unjudged")
         # What carried it decides it: a judgment stored before it was carried never replays.
         if i["state"] in ("taken", "built", "noted", "blocked"):
@@ -19710,6 +19769,9 @@ def rig_text(state: dict) -> str:
             out.append(f"  feedback {i['path']}  /jig:fix concluded: {(i['judged'] or {}).get('about', '')}")
         elif i["kind"] == "next-step":
             out.append(f"  next    {i['id']} ({i['from']}): {i['what']}")
+        elif i.get("placement"):
+            out.append(f"  {i['kind']} {i['path']}  {NO_PHASE}: fix it now (`/jig:fix`); or place it on the roadmap "
+                       f"to start later: `jig roadmap hold <phase>/<scope> {i['placement']}`, the scope it plainly fits")
         else:
             out.append(f"  {i['kind']:<7} {i['path']}  {'not judged yet' if i['state'] == 'unjudged' else 'open'}")
     # A waiting spec outside the group that one of its items overlaps is one of the items asked about.
@@ -19729,7 +19791,7 @@ def rig_text(state: dict) -> str:
     out += [f"  {j['name']}: {j['step']} — {j['who']}, {j['session']}" + (f" ({j['why']})" if j["why"] else "")
             for j in state["jobs"]] or ["  no open jobs"]
     for i in items:
-        if i["kind"] == "feedback" and i["state"] != "concluded":
+        if i["kind"] == "feedback" and i["state"] in ("new", "fixing"):
             j = i["judged"] or {}
             out.append(f"  feedback {i['path']}: " + (f"/jig:fix, {j.get('about', '')}, {j.get('context', '')}"
                                                     if i["state"] == "fixing" else "/jig:fix not started"))
@@ -20385,22 +20447,30 @@ def touch_home(fam: "Family", product: str, road_loc: Path | None) -> Path | Non
 
 def repoint_moved(road: str, page: str, repo: str, to_page: str, fam: "Family", road_loc: Path | None,
                   keep=lambda heading: True) -> str:
-    """ROAD with each `touches` naming PAGE, moved to TO_PAGE in REPO, at its new path, in the
-    sections KEEP accepts: bare where the scope's pages are REPO's, else as the move's pointer,
+    """ROAD with each `touches` naming PAGE, moved to TO_PAGE in REPO, at its new path, PAGE
+    named bare in the sections KEEP accepts or as this repo's pointer in any: bare where the scope's pages are REPO's, else as the move's pointer,
     `<repo>/<path>`. Every scope, entry and held doc stays where it is: the owner, "the page can
     move without any scope or roadmap item being affected"."""
     data = roadmap_load(road)
     if data is None:
         return road
     dest = repo_path(repo)
-    for key, r in records_in(data, keep):
-        pages = strs(r.get("touches"))
-        if not any(same_page(str(t).strip("`"), page) for t in pages):
+    mine = this_repo_names(main_root())
+
+    def names(t: str, bare: bool) -> bool:
+        # The page bare, in a section KEEP accepts (another's names its own repo's pages), or as
+        # this repo's pointer, in any section.
+        t = str(t).strip("`")
+        first, _, rest = t.partition("/")
+        return (bare and same_page(t, page)) or (bool(rest) and name_in(first, mine) and same_page(rest, page))
+    for key, r in records_in(data):
+        pages, bare = strs(r.get("touches")), keep(key)
+        if not any(names(t, bare) for t in pages):
             continue
         home = touch_home(fam, product_of(list_base(key), fam.owners), road_loc)
         new = to_page if home is not None and dest is not None and home.resolve() == dest.resolve() \
             else f"{repo}/{to_page}"
-        r["touches"] = [new if same_page(str(t).strip("`"), page) else t for t in pages]
+        r["touches"] = [new if names(t, bare) else t for t in pages]
     return roadmap_dumps(data)
 
 
@@ -20725,8 +20795,8 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
 def move_step2(root, me, to, loc, meta, para, meta_loc, up, what, path, section, as_,
                spec, landed_as) -> int:
     """In the job opened from the move's spec, in any repo: remove the claim with its move line
-    naming the receiver's id or path, staged in this worktree; a moved page's items follow by
-    each plan's own route; sideways, propose the metarepo's pointer rewrites, or answer P2 with
+    naming the receiver's id or path, staged in this worktree; a `touches` naming a moved page
+    is re-pointed by its roadmap's own route, every scope staying; sideways, propose the metarepo's pointer rewrites, or answer P2 with
     `meta: none` when there are none. `jig merge` closes the spec, or keeps it while it names a
     metarepo branch, as it does any job's."""
     there = f"{to}/{LOG} § {landed_as}" if path == LOG else f"{to}/{landed_as}"

@@ -99,13 +99,13 @@ pattern its sibling already has:
 - Optionals 6 and 7: question 2.
 
 ## Questions for the owner
-1. **A wait on a No phase entry when it is placed.** Ruling 1a keeps a 0.17 wait as
+1. [x] (answered: b) **A wait on a No phase entry when it is placed.** Ruling 1a keeps a 0.17 wait as
    `No phase/staged:<file>`. When that doc is placed in `alpha/screen`, the wait:
    (a) becomes `alpha/screen` and waits on the whole scope;
    (b) gets a new ref form, `alpha/screen/staged:<file>`, and keeps waiting on the entry alone;
    (c) holds the placement back: the hold is refused, naming each waiter, until the owner
    re-points it.
-2. **A No phase entry that rig already has a step for:** a ready spec (start it as a job) or, in
+2. [x] (answered: c) **A No phase entry that rig already has a step for:** a ready spec (start it as a job) or, in
    the jig repo, a feedback report (`/jig:fix`). Today a spec is offered twice and a report not
    at all. It gets:
    (a) its own step only, with no placement question;
@@ -113,7 +113,7 @@ pattern its sibling already has:
    (c) one block with both: start it (or fix it), place it in a scope, or leave it.
    A feedback report reaches `/jig:fix` in every option, because Feedback's trigger is staged
    feedback.
-3. **The process gap.** Should the drafter skill and the spec template's Touches comment get one
+3. [x] (answered: a) **The process gap.** Should the drafter skill and the spec template's Touches comment get one
    line: "a spec that changes what a record is lists each command that reads or writes it, each
    with a Done when line"? (a) yes, in this job; (b) yes, as its own spec; (c) no.
 
@@ -149,7 +149,7 @@ pattern its sibling already has:
   dependency, path. Its count names each placement.
 - [ ] `move_step2`'s docstring says nothing of items following a page, and a grep finds no
   "items follow" in `plugin/`, `docs/` or `README.md`.
-- [ ] Question 3's answer, if (a): the drafter skill and the spec template carry the line.
+- [x] Question 3's answer, if (a): the drafter skill and the spec template carry the line.
 - [ ] `python3 .jig/jig.py queue -- .jig/scripts/check.sh` and the touched sections (`move`,
   `rig`, `holds`, `boundary`) pass, output shown. The complete suite runs once, at the gate.
 
@@ -180,6 +180,22 @@ pattern its sibling already has:
 - A smoke case per inventory path: rejected because four reviews and the gate's suite cover them. Only the cases that stop before the hook's commit were blind — [assumed]
 
 ## Decisions
+- The owner, 2026-11-28, on question 1: "option b then". The wait follows the entry as
+  `<phase>/<scope>/staged:<file>` (or `…/spec:<name>`): `jig roadmap hold` rewrites every wait
+  naming the No phase entry in the same change, and `ref_problems` accepts the ref. Its meaning
+  is unchanged: "if x waited on the doc, but the doc is now on the roadmap, … x now can come
+  after it on the roadmap since after the doc is done x's wait is done".
+- The owner, 2026-11-28, on question 2: "never both, but either should be offered: start now
+  (jig/fix) or place on roadmap (start later)" (c): one rig block for the entry, start now (the
+  spec as a job, `/jig:fix` for a report) or place it on the roadmap to start later, in the scope
+  it plainly fits (recommended), or ask; never offered twice, never only one of the two. A
+  feedback report No phase holds is a `feedback` item.
+- The owner, 2026-11-28, on question 3: "add it in this job, its part of implementing this job
+  afterall" (a): the drafter skill and the spec template's Touches comment carry the line.
+- The owner, 2026-11-28, on rig's placement: rig only suggests; on the owner's yes the hubnode
+  runs `jig roadmap hold` as its skill's "A roadmap change" says.
+- The owner has not objected to a No phase item a spec takes holding that spec alone (fork 4's
+  reading).
 - Interpreted: the No phase done-when follows fork 4. An item a spec takes holds that spec
   alone, because "you wouldn't turn an old scope into both a staged doc and a spec" covers a
   0.17 item as much as a scope. The hubnode's spec correction carries it to the owner.
