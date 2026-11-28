@@ -5275,13 +5275,13 @@ rmd && sed -i.bak 's/^- `d`: a demo$/- `d`: a demo\n- `w`: the w work (touches d
 git switch -q -c mvw && git rm -q docs/w.md && ulog "### Removed
 
 - docs/w.md: moved to pa/docs/w.md." && git add -A && git commit -qm 'GLOSSARY: w moves to pa' && $J reviewed >/dev/null && git switch -q main
-msg="family: meta moving docs/w.md down to pa, its scope left in Demos, is refused, naming the scope, pa/docs/w.md and pa's section"
+msg="family: meta moving docs/w.md down to pa by hand, its touches unchanged, is refused, naming the scope and its new touch, pa/docs/w.md"
 git merge -q --no-ff --no-commit mvw; out=$(git commit -qm 'GLOSSARY: merge mvw' 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.Demos/w. touches docs/w.md, moved to pa/docs/w.md: its item follows its page into pa.s section (## Walyt <phase>' && ! echo \"\$0\" | grep -q 'target: pa'" "$out"
-msg="family: with the scope moved under ## Walyt alpha in that commit, the merge passes, the page checked on pa's trunk"
-rmd && sed -i.bak -e '/^- `w`: the w work/d' -e 's/^- `z2`: new$/- `z2`: new\n- `w`: the w work (touches docs\/w.md)/' .jig/roadmap.md && rm .jig/roadmap.md.bak && rj && git add .jig/roadmap.json
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.Demos/w. touches docs/w.md, moved to pa/docs/w.md: re-point its .touches. to pa/docs/w.md in this commit; the scope stays'" "$out"
+msg="family: with the scope's touches re-pointed to pa/docs/w.md, the scope staying in Demos, the merge passes, the page checked on pa's trunk"
+python3 -c "import json; f='.jig/roadmap.json'; d=json.load(open(f)); [s.update(touches=['pa/docs/w.md']) for p in d['phases'] for s in p['scopes'] if s['id'] == 'w']; json.dump(d, open(f,'w'), indent=2)" && git add .jig/roadmap.json
 out=$(git commit -qm 'GLOSSARY: merge mvw' 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && $RMAP md .jig/roadmap.json | grep -q '^- .w.: the w work'" "$out"
+expect_pass sh -c "test $rc = 0 && python3 -c \"import json; d = json.load(open('.jig/roadmap.json')); assert [p['name'] for p in d['phases'] for s in p['scopes'] if s['id'] == 'w'] == ['Demos'], d\"" "$out"
 # A pararepo keeping its own roadmap is its own family: its ids never meet meta's.
 fnew pc && mkdir -p docs && printf '# P\n\nP is.\n' > docs/p.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para meta --location "$FM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add para "$T/pc" --name pc >/dev/null
@@ -10843,14 +10843,14 @@ expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q warning" "$out"; [ $
 msg="moves: the frozen E-003, citing E-002 and E-004, is unchanged and the log passes"
 expect_pass sh -c "grep -qx 'Builds on E-002 and E-004.' .jig/decisions.md && $J check"
 $J reviewed >/dev/null && git switch -q main
-msg="moves: the merge is refused while the roadmap touches the moved page, naming both, the pointer and target: L"
+msg="moves: the merge is refused while the roadmap touches the moved page, naming the scope, the pointer and its new touch"
 git merge -q --no-ff --no-commit mv; out=$(git commit -qm "merge mv" 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.alpha/battery. touches docs/products/walyt/battery.md, moved to L/docs/battery.md' && echo \"\$0\" | grep -q 'target: L'" "$out"; [ $rc != 0 ] || echo "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.alpha/battery. touches docs/products/walyt/battery.md, moved to L/docs/battery.md: re-point its .touches. to L/docs/battery.md in this commit; the scope stays'" "$out"; [ $rc != 0 ] || echo "$out"
 msg="moves: a staged roadmap change to L forwards there"
 stagef mv-roadmap.md L roadmap .jig/roadmap.json '## No phase\n- `charge`: Charging; parked 2026-11-01 (touches docs/battery.md)\n'
 expect_pass sh -c "$J staging resolve mv-roadmap.md && test -f '$L/.jig/staging/mv-roadmap.md'"
-msg="moves: with charge dropped and the page out of alpha/battery's touches in the merge commit, the merge passes"
-printf '# Roadmap\n\n## alpha\nScopes:\n- `battery`: the battery\n\n## No phase\n' > .jig/roadmap.md && rj && git add .jig/roadmap.json
+msg="moves: with alpha/battery's touches re-pointed to L/docs/battery.md in the merge commit, the scope staying in alpha, the merge passes"
+python3 -c "import json; f='.jig/roadmap.json'; d=json.load(open(f)); d['phases'][0]['scopes'][0]['touches'] = ['L/docs/battery.md']; json.dump(d, open(f,'w'), indent=2)" && git add .jig/roadmap.json
 out=$(git commit -qm "merge mv" 2>&1); rc=$?
 expect_pass test $rc = 0; [ $rc = 0 ] || echo "$out"
 
@@ -12027,18 +12027,19 @@ SB="$GL/.jig/staging/move-docs-products-walyt-battery-md.md"
 expect_pass sh -c "test $rc = 0 && grep -qx 'destination: docs/battery.md' '$SB' && grep -qx 'moved-from: M/docs/products/walyt/battery.md' '$SB'" "$out"; [ $rc = 0 ] || echo "$out"
 git commit -qm "TOOL: move battery" >/dev/null 2>&1
 ( cd "$GL" && gland move-docs-products-walyt-battery-md.md )
-msg="move (a page down): step 2 in M's job removes the page with its move line, says which items follow, and leaves .jig/roadmap.json alone"
+msg="move (a page down): step 2 in M's job removes the page with its move line, says jig merge re-points the touches and every scope stays, and leaves .jig/roadmap.json alone"
 GARGS="docs/products/walyt/battery.md --to L --as docs/battery.md"; gjob bat .jig/specs/move-docs-products-walyt-battery-md.md "DOCS: battery to L" docs/products/walyt/battery.md .jig/decisions.md
-expect_pass sh -c "test $grc = 0 && echo \"\$0\" | grep -q '.charge. → ## Walyt alpha' && echo \"\$0\" | grep -q 'alpha/battery, alpha/later stay, taken' && echo \"\$0\" | grep -q 'jig merge. moves them in this job.s merge commit'" "$gout"; [ $grc = 0 ] || echo "$gout"
-msg="move (a page down): jig merge's merge commit moves the untaken charge into ## Walyt alpha touching docs/battery.md, drops the page from battery and from later (taken by b.md), closes the spec, and passes"
-expect_pass sh -c "test $mrc = 0 && git log -1 --format=%P | grep -q ' ' && test ! -e docs/products/walyt/battery.md && $RMAP md .jig/roadmap.json | sed -n '/^## Walyt alpha/,/^## /p' | grep -qx -- '- .charge.: charging (touches docs/battery.md)' \
-  && ! $RMAP md .jig/roadmap.json | sed -n '/^## alpha/,/^## /p' | grep -q charge && $RMAP md .jig/roadmap.json | grep -qx -- '- .battery.: the battery' && $RMAP md .jig/roadmap.json | grep -qx -- '- .later.: later work' \
-  && grep -qx -- '- docs/products/walyt/battery.md: moved to L/docs/battery.md.' .jig/decisions.md && git diff HEAD~1 HEAD --name-only | grep -qx .jig/roadmap.json \
+expect_pass sh -c "test $grc = 0 && echo \"\$0\" | grep -q 'roadmap touches naming docs/products/walyt/battery.md: .jig merge. re-points them to its path in L in this job.s merge commit; every scope stays where it is'" "$gout"; [ $grc = 0 ] || echo "$gout"
+msg="move (a page down): jig merge's merge commit leaves every scope in its phase, taken or not (battery, charge, later in alpha, glow in beta), each touching the page as L/docs/battery.md, adds nothing to Walyt's sections or staging, closes the spec, and passes"
+expect_pass sh -c "test $mrc = 0 && git log -1 --format=%P | grep -q ' ' && test ! -e docs/products/walyt/battery.md \
+  && python3 -c \"import json; d = json.load(open('.jig/roadmap.json')); ph = {p['name']: p for p in d['phases'] if not p.get('product')}; t = {s['id']: s.get('touches') for p in ph.values() for s in p['scopes']}; \
+assert [s['id'] for s in ph['alpha']['scopes']] == ['battery', 'charge', 'later'] and [s['id'] for s in ph['beta']['scopes']] == ['glow'], ph; \
+assert all(t[x] == ['L/docs/battery.md'] for x in ('battery', 'charge', 'later', 'glow')), t; \
+assert not [p for p in d['phases'] if p.get('product') == 'Walyt' and any(s['id'] in t for s in p['scopes'])] and not d.get('no_phase'), d\" \
+  && grep -qx -- '- docs/products/walyt/battery.md: moved to L/docs/battery.md.' .jig/decisions.md && git diff HEAD~1 HEAD --name-only | grep -qx .jig/roadmap.json && ! git diff HEAD~1 HEAD --name-only | grep -q '^.jig/staging/' \
   && test ! -e .jig/specs/move-docs-products-walyt-battery-md.md && ! $J rig | grep -q move-docs-products" "$mout"; [ $mrc = 0 ] || echo "$mout"
-msg="move (a page down, no phase there): the untaken glow, its phase beta with no Walyt beta, lands in Walyt No phase as a tracked feature-request staged doc it holds, in that merge commit"
-GD=.jig/staging/roadmap-walyt-no-phase-glow.md
-expect_pass sh -c "python3 -c \"import json,sys; d=json.load(open('.jig/roadmap.json')); sys.exit(not ({'entry': 'staged:roadmap-walyt-no-phase-glow.md', 'product': 'Walyt'} in d['no_phase'] and not any(s.get('id') == 'glow' for p in d['phases'] for s in p.get('scopes') or [])))\" \
-  && git ls-files --error-unmatch $GD >/dev/null 2>&1 && git diff HEAD~1 HEAD --name-only | grep -qx $GD && grep -qx 'kind: feature-request' $GD && grep -q '^glowing' $GD && grep -q 'docs/battery.md' $GD" "$(cat .jig/roadmap.json)"
+msg="move (a page down): jig roadmap reports no touched page missing: L/docs/battery.md is read on L's trunk"
+expect_pass sh -c "! $J roadmap 2>&1 | grep -q 'battery.md.*no page\\|battery.md.*missing\\|doesn.t exist'"
 cd "$GL"
 printf '# L\n\nL is.\n' > docs/l.md 2>/dev/null || { mkdir -p docs && printf '# L\n\nL is.\n' > docs/l.md; }
 ulog '### D-002 two-up
@@ -12113,76 +12114,61 @@ mkdir -p docs && printf '# Q\n\nQ is.\n' > docs/q.md && printf '# Q2\n\nQ2 is.\n
 printf '# Roadmap\n\n## alpha\nScopes:\n- `q1`: q one (touches docs/q.md)\n- `q2`: q two (touches docs/q.md)\n- `q3`: q three (touches docs/q2.md)\n' > .jig/roadmap.md && rj
 mkdir -p .jig/specs .jig/staging && printf '# t\n\nSource: smoke\nScope: alpha/q2\n\n## Intent\nx\n' > .jig/specs/t.md
 # q1 holds its own doc, as every open scope does once converted.
-gplant "Q's own roadmap" && stage q1doc.md this feature-request new .jig/specs/b.md 'the held q1 work\n'
+gplant "Q's own roadmap" && stage q1doc.md this feature-request new .jig/specs/q1doc.md 'the held q1 work\n'
 $J roadmap hold alpha/q1 staged:q1doc.md || echo "the fixture's hold failed" >&2; gplant "q1 holds its doc"
 GQ="$T/Q"
 ( cd "$GM" && python3 -c "import json; f='.jig/meta.json'; d=json.load(open(f)); d['pararepos'].append('Q'); json.dump(d, open(f,'w'), indent=2)" \
   && printf '\nSee `Q/docs/q.md`.\n' >> docs/products/walyt/walyt.md && gplant "Q joins" )
 cd "$GQ"
-msg="move (up, own roadmap): Q's step 1 proposes docs/q.md with the untaken q1 in M's own ## alpha, stages no roadmap file in M, and lists M's citation"
+msg="move (up, own roadmap): Q's step 1 proposes docs/q.md and lists M's citation; M's roadmap gains no scope and nothing is staged in M"
 out=$($J move docs/q.md --to M --apply 2>&1); rc=$?
-mr=$(git -C "$GM" show propose/Q-move-docs-q-md:.jig/roadmap.json | $RMAP md 2>/dev/null)
-expect_pass sh -c "test $rc = 0 && echo \"\$1\" | sed -n '/^## alpha/,/^## /p' | grep -qx -- '- .q1.: q one (touches docs/q.md)' && ! echo \"\$1\" | grep -q q2 \
-  && ! ls '$GM/.jig/staging' | grep roadmap | grep -vqx roadmap-walyt-no-phase-glow.md && grep -q \"^## M's citations\" .jig/specs/move-docs-q-md.md && grep -q 'docs/products/walyt/walyt.md:.*Q/docs/q.md' .jig/specs/move-docs-q-md.md" "$out" "$mr"; [ $rc = 0 ] || echo "$out"
-msg="move (up, own roadmap, a held doc): the proposal carries q1's own staged doc into M's staging, tracked, its text whole, its destination a spec name M hasn't (b.md is M's), and M's q1 holds it there; the spec records it carried, by its entry"
-expect_pass sh -c "git -C '$GM' show propose/Q-move-docs-q-md:.jig/staging/q1doc.md | grep -qx 'the held q1 work' && git -C '$GM' cat-file -e main:.jig/specs/b.md \
-  && git -C '$GM' show propose/Q-move-docs-q-md:.jig/staging/q1doc.md | grep -qx 'destination: .jig/specs/b-2.md' && grep -qE '^- carried: staged:q1doc.md \(sha256 [0-9a-f]{12}\)\$' .jig/specs/move-docs-q-md.md \
-  && git -C '$GM' show propose/Q-move-docs-q-md:.jig/roadmap.json | python3 -c \"import json,sys; d = json.load(sys.stdin); q = [s for p in d['phases'] for s in p.get('scopes') or [] if s.get('id') == 'q1']; assert q and q[0].get('holds') == ['staged:q1doc.md'], q\""
+expect_pass sh -c "test $rc = 0 && ! git -C '$GM' diff --name-only main propose/Q-move-docs-q-md | grep -qE '^.jig/(roadmap.json|staging/)' \
+  && grep -q \"^## M's citations\" .jig/specs/move-docs-q-md.md && grep -q 'docs/products/walyt/walyt.md:.*Q/docs/q.md' .jig/specs/move-docs-q-md.md" "$out"; [ $rc = 0 ] || echo "$out"
 git commit -qm "specs: move q" >/dev/null 2>&1
-# Held after the proposal carried q1's: the merge doesn't remove it.
-stage late.md this feature-request new .jig/specs/late.md 'late work\n' && $J roadmap hold alpha/q1 staged:late.md >/dev/null 2>&1 && git commit -qm "hold late" >/dev/null 2>&1
 ( cd "$GM" && git switch -q propose/Q-move-docs-q-md && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit propose/Q-move-docs-q-md ) >/dev/null 2>&1
-msg="move (up, own roadmap): step 2 in Q's job leaves Q's roadmap alone; jig merge takes q1 out of it, drops the page from the taken q2, and keeps the spec naming the proposal"
+msg="move (up, own roadmap): step 2 in Q's job leaves Q's roadmap alone; jig merge re-points q1's and the taken q2's touches to M/docs/q.md, both staying in alpha and q1 holding its doc, and keeps the spec naming the proposal"
 GARGS="docs/q.md --to M"; gjob qj .jig/specs/move-docs-q-md.md "q up to M" docs/q.md .jig/decisions.md
-expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$0\" | grep -q 'jig merge. moves them in this job.s merge commit' && test ! -e docs/q.md \
-  && ! $RMAP md .jig/roadmap.json | grep -q q1 && $RMAP md .jig/roadmap.json | grep -qx -- '- .q2.: q two' && echo \"\$0\" | grep -q 'kept .jig/specs/move-docs-q-md.md' && test '$(rigquiet move-docs-q-md && echo quiet)' = quiet" "$gout $gcom $mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
-msg="move (up, own roadmap, a held doc): Q's merge commit removes the doc the proposal carried, saying so; late.md, held after, stays, held in No phase, and the merge says so"
-expect_pass sh -c "test -z \"\$(git ls-files .jig/staging/q1doc.md)\" && git diff --name-status HEAD^1 HEAD | grep -q '^D.*.jig/staging/q1doc.md' \
-  && echo \"\$0\" | grep -q 'removed .jig/staging/q1doc.md: the move of docs/q.md carried it' && echo \"\$0\" | grep -q '.jig/staging/late.md stays, held in No phase' \
-  && git ls-files --error-unmatch .jig/staging/late.md >/dev/null && python3 -c \"import json; d = json.load(open('.jig/roadmap.json')); assert {'entry': 'staged:late.md'} in d['no_phase'], d\"" "$mout"
-msg="move (sideways, own roadmap): Q moves docs/q2.md to K, which plans from M; step 2 in Q's job proposes q3 under ## Kite alpha in M, jig merge takes it out of Q's roadmap and keeps the spec, and nothing is staged in K"
+expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$0\" | grep -q 'jig merge. re-points them to its path in M' && test ! -e docs/q.md \
+  && python3 -c \"import json; d = json.load(open('.jig/roadmap.json')); s = {x['id']: x for x in d['phases'][0]['scopes']}; assert list(s) == ['q1', 'q2', 'q3'] and s['q1']['touches'] == ['M/docs/q.md'] and s['q2']['touches'] == ['M/docs/q.md'] and s['q1']['holds'] == ['staged:q1doc.md'], s\" \
+  && git ls-files --error-unmatch .jig/staging/q1doc.md >/dev/null && echo \"\$0\" | grep -q 'kept .jig/specs/move-docs-q-md.md' && test '$(rigquiet move-docs-q-md && echo quiet)' = quiet" "$gout $gcom $mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
+msg="move (sideways, own roadmap): Q moves docs/q2.md to K, which plans from M; M names nothing of it, so step 2 proposes nothing there (meta: none), jig merge re-points q3's touches to K/docs/q2.md in Q's roadmap, q3 staying, and nothing is staged in K"
 $J move docs/q2.md --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move q2" >/dev/null 2>&1
 ( cd "$GK" && gland move-docs-q2-md.md )
 GARGS="docs/q2.md --to K"; gjob q2j .jig/specs/move-docs-q2-md.md "q2 to K" docs/q2.md .jig/decisions.md
-mr=$(git -C "$GM" show propose/Q-move-docs-q2-md-pointers:.jig/roadmap.json | $RMAP md 2>/dev/null)
-expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$1\" | sed -n '/^## Kite alpha/,/^## /p' | grep -qx -- '- .q3.: q three (touches docs/q2.md)' \
-  && ! $RMAP md .jig/roadmap.json | grep -q q3 && ! ls '$GK/.jig/staging' | grep -q roadmap && grep -qx -- '- meta: M pointers propose/Q-move-docs-q2-md-pointers' .jig/specs/move-docs-q2-md.md \
-  && echo \"\$0\" | grep -q 'kept .jig/specs/move-docs-q2-md.md'" "$gout $gcom $mout" "$mr"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
+expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && ! git -C '$GM' rev-parse -q --verify refs/heads/propose/Q-move-docs-q2-md-pointers >/dev/null \
+  && python3 -c \"import json; d = json.load(open('.jig/roadmap.json')); s = {x['id']: x for x in d['phases'][0]['scopes']}; assert s['q3']['touches'] == ['K/docs/q2.md'], s\" \
+  && ! ls '$GK/.jig/staging' | grep -q roadmap && git show HEAD^2:.jig/specs/move-docs-q2-md.md | grep -q '^- meta: none'" "$gout $gcom $mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
 cd "$GM"
-printf '# QQ\n\nQQ is.\n' > docs/products/walyt/qq.md && rmd && sed -i.bak 's/^- `k1`: k one$/- `k1`: k one/' .jig/roadmap.md && rm .jig/roadmap.md.bak && rj \
-  && rmd && python3 -c "f='.jig/roadmap.md'; s=open(f).read(); open(f,'w').write(s.replace('- \`later\`: later work', '- \`later\`: later work\n- \`qq\`: the qq (touches docs/products/walyt/qq.md)', 1))" && rj && gplant "qq page"
+printf '# QQ\n\nQQ is.\n' > docs/products/walyt/qq.md \
+  && python3 -c "import json; f='.jig/roadmap.json'; d=json.load(open(f)); [p['scopes'].append({'id': 'qq', 'text': 'the qq', 'touches': ['docs/products/walyt/qq.md']}) for p in d['phases'] if p['name'] == 'alpha' and not p.get('product')]; json.dump(d, open(f,'w'), indent=2)" && gplant "qq page"
 $J move docs/products/walyt/qq.md --to Q --as docs/qq.md --apply >/dev/null 2>&1 && git commit -qm "TOOL: move qq" >/dev/null 2>&1
 ( cd "$GQ" && gland move-docs-products-walyt-qq-md.md )
-msg="move (down to a repo with its own roadmap): M's job stages Q's part in M's staging, unforwarded until the merge; jig merge takes qq out of M's roadmap"
+msg="move (down to a repo with its own roadmap): M's job stages nothing for Q's roadmap; jig merge re-points qq's touches to Q/docs/qq.md, qq staying in M's alpha"
 GARGS="docs/products/walyt/qq.md --to Q --as docs/qq.md"; gjob qqj .jig/specs/move-docs-products-walyt-qq-md.md "DOCS: qq to Q" docs/products/walyt/qq.md .jig/decisions.md
-RF=move-docs-products-walyt-qq-md-roadmap.md
-expect_pass sh -c "test $grc = 0 && test $mrc = 0 && echo \"\$0\" | grep -q 'once this job merges, .jig staging resolve $RF. forwards it' && grep -q 'qq' .jig/staging/$RF \
-  && ! $RMAP md .jig/roadmap.json | grep -q qq" "$gout $mout"; [ $mrc = 0 ] || echo "$gout $mout"
-msg="move (down to a repo with its own roadmap): after the merge, jig staging resolve forwards the items to Q"
-expect_pass sh -c "$J staging resolve $RF >/dev/null 2>&1 && grep -q '^- .qq.: the qq (touches docs/qq.md)' '$GQ/.jig/staging/$RF'"
-# L plans from M: its page's items live in M's Walyt sections.
+expect_pass sh -c "test $grc = 0 && test $mrc = 0 && ! ls .jig/staging | grep -q roadmap.md\$ && ! ls '$GQ/.jig/staging' | grep -q qq \
+  && python3 -c \"import json; d = json.load(open('.jig/roadmap.json')); s = [x for p in d['phases'] if p['name'] == 'alpha' and not p.get('product') for x in p['scopes'] if x['id'] == 'qq']; assert s and s[0]['touches'] == ['Q/docs/qq.md'], d\"" "$gout $mout"; [ $mrc = 0 ] || echo "$gout $mout"
+# L plans from M: its page's scopes live in M's Walyt sections, and stay there.
 ( cd "$GM" && rmd && python3 -c "f='.jig/roadmap.md'; s=open(f).read(); open(f,'w').write(s.replace('- \`pair\`: pairing', '- \`pair\`: pairing\n- \`lu1\`: lu one (touches docs/lu.md)\n- \`ls1\`: ls one (touches docs/ls.md)\n- \`lq1\`: lq one (touches docs/lq.md)', 1))" && rj && gplant "L's items" )
 cd "$GL" && for f in lu ls lq; do printf '# %s\n\n%s is.\n' $f $f > docs/$f.md; done && gplant "L's pages"
-msg="move (up, planning from M): L's step 1 proposal takes lu1 out of ## Walyt alpha into M's own ## alpha"
+wscope() {  # wscope <branch> <id>: the touches of Walyt alpha's scope <id> on M's <branch>
+  git -C "$GM" show "$1:.jig/roadmap.json" | python3 -c "import json,sys; d = json.load(sys.stdin); print([x.get('touches') for p in d['phases'] if p.get('product') == 'Walyt' and p['name'] == 'alpha' for x in p['scopes'] if x['id'] == '$2'])"; }
+msg="move (up, planning from M): L's step 1 proposal leaves lu1 in ## Walyt alpha, its touches re-pointed to M/docs/lu.md"
 out=$($J move docs/lu.md --to M --apply 2>&1); rc=$?
-mr=$(git -C "$GM" show propose/L-move-docs-lu-md:.jig/roadmap.json | $RMAP md 2>/dev/null)
-expect_pass sh -c "test $rc = 0 && echo \"\$1\" | sed -n '/^## alpha/,/^## /p' | grep -qx -- '- .lu1.: lu one (touches docs/lu.md)' && ! echo \"\$1\" | sed -n '/^## Walyt alpha/,/^## /p' | grep -q lu1" "$out" "$mr"; [ $rc = 0 ] || echo "$out"
+w=$(wscope propose/L-move-docs-lu-md lu1)
+expect_pass sh -c "test $rc = 0 && test \"\$1\" = \"[['M/docs/lu.md']]\"" "$out" "$w"; [ $rc = 0 ] || echo "$out"
 git commit -qm "specs: move lu" >/dev/null 2>&1
-msg="move (sideways, planning from M): once K lands docs/ls.md, step 2 in L's job proposes ls1 from ## Walyt alpha to ## Kite alpha"
+msg="move (sideways, planning from M): once K lands docs/ls.md, step 2 in L's job proposes ls1's touches as K/docs/ls.md, ls1 staying in ## Walyt alpha"
 $J move docs/ls.md --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move ls" >/dev/null 2>&1
 ( cd "$GK" && gland move-docs-ls-md.md )
 GARGS="docs/ls.md --to K"; gjob lsj .jig/specs/move-docs-ls-md.md "ls to K" docs/ls.md .jig/decisions.md
-mr=$(git -C "$GM" show propose/L-move-docs-ls-md-pointers:.jig/roadmap.json | $RMAP md 2>/dev/null)
-expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$1\" | sed -n '/^## Kite alpha/,/^## /p' | grep -qx -- '- .ls1.: ls one (touches docs/ls.md)' && ! echo \"\$1\" | sed -n '/^## Walyt alpha/,/^## /p' | grep -q ls1" "$gout $gcom $mout" "$mr"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
-msg="move (sideways to a repo keeping its own roadmap): step 2 in L's job stages lq1 for Q's roadmap in L's staging, unforwarded until the merge, and its pointers proposal takes lq1 out of M's ## Walyt alpha"
+w=$(wscope propose/L-move-docs-ls-md-pointers ls1)
+expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && test \"\$1\" = \"[['K/docs/ls.md']]\"" "$gout $gcom $mout" "$w"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
+msg="move (sideways to a repo keeping its own roadmap): step 2 in L's job stages nothing for Q's roadmap, and its pointers proposal leaves lq1 in ## Walyt alpha, touching Q/docs/lq.md"
 $J move docs/lq.md --to Q --apply >/dev/null 2>&1 && git commit -qm "specs: move lq" >/dev/null 2>&1
 ( cd "$GQ" && gland move-docs-lq-md.md )
 GARGS="docs/lq.md --to Q"; gjob lqj .jig/specs/move-docs-lq-md.md "lq to Q" docs/lq.md .jig/decisions.md
-mr=$(git -C "$GM" show propose/L-move-docs-lq-md-pointers:.jig/roadmap.json | $RMAP md 2>/dev/null)
-expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && grep -q '^- .lq1.: lq one (touches docs/lq.md)' .jig/staging/move-docs-lq-md-roadmap.md \
-  && test ! -e '$GQ/.jig/staging/move-docs-lq-md-roadmap.md' && ! echo \"\$1\" | grep -q lq1" "$gout $gcom $mout" "$mr"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
-msg="move (sideways to a repo keeping its own roadmap): after the merge, jig staging resolve in L forwards lq1 to Q"
-expect_pass sh -c "$J staging resolve move-docs-lq-md-roadmap.md >/dev/null 2>&1 && grep -q '^- .lq1.: lq one (touches docs/lq.md)' '$GQ/.jig/staging/move-docs-lq-md-roadmap.md'"
+expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && test ! -e .jig/staging/move-docs-lq-md-roadmap.md && test ! -e '$GQ/.jig/staging/move-docs-lq-md-roadmap.md' \
+  && test \"\$1\" = \"[['Q/docs/lq.md']]\"" "$gout $gcom $mout" "$(wscope propose/L-move-docs-lq-md-pointers lq1)"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
 msg="move (a landing in progress): K resolves docs/l3.md in a job worktree and commits nothing; L's plan says step 1 is done and step 2 waits on K, nothing of dropped, and --apply sends nothing"
 printf '# L3\n\nL3 is.\n' > docs/l3.md && gplant "l3 page"
 $J move docs/l3.md --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move l3" >/dev/null 2>&1
@@ -12307,10 +12293,10 @@ GARGS="D-001 --to N"; gjob v1 .jig/specs/move-d-001.md "D-001: up to N" .jig/dec
 out=$($J sync 2>&1)
 expect_pass sh -c "test '$ntag' != v0.2.0 && test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$0\" | grep -q '.jig/ideas.md § D-001 (moved: N/.jig/decisions.md § D-[0-9]*)' && ! echo \"\$0\" | grep -q 'ideas.md has no heading'" "$out"; [ "$fail" = 0 ] || echo "$ntag $gout $gcom $mout $out"
 cd "$GM"
-# roadmap-labels' rule on a propose/ branch, and the one exception a move's proposal has: the
-# items that follow the moved page into the receiver's section, each touching it, nothing else there.
-# A real proposal branch, propose/L-move-docs-ls-md-pointers (unmerged), which already moves ls1
-# into ## Kite alpha with its pointers line; each try commits on it and is undone.
+# roadmap-labels' rule on a propose/ branch: a move's proposal changes only the proposing repo's
+# sections, as any proposal does; no scope follows a moved page into the receiver's.
+# A real proposal branch, propose/L-move-docs-ls-md-pointers (unmerged), which re-points ls1's
+# touches in ## Walyt alpha with its pointers line; each try commits on it and is undone.
 git switch -q propose/L-move-docs-ls-md-pointers
 gtry() {  # gtry <item line or ""> <change k1: 1|""> <pointers line's source repo, or "">: commit the edit on the branch, out and rc set
   git reset -q --hard && rmd && python3 - "$@" <<'PY'
@@ -12326,13 +12312,13 @@ if ptr:
     open(f, 'w').write(jig.log_with_line(log, 'Changed', f'- Pointers to {ptr}/docs/l.md name K/docs/l.md, where it moved.'))
 PY
   rj; git add -A; out=$(git commit -qm "POINTERS: guard" 2>&1); rc=$?; [ $rc = 0 ] && git reset -q --hard HEAD~1; }
-msg="move (roadmap-labels' rule): on propose/L-…, an item added to K's section touching the moved page, with the commit's pointers line, passes"
+msg="move (roadmap-labels' rule): on propose/L-…, a scope added to K's section touching the moved page, even with the commit's pointers line, is refused: no scope follows a moved page"
 gtry '- `g1`: g one (touches docs/l.md)' "" L
-expect_pass sh -c "test $rc = 0" "$out"; [ $rc = 0 ] || echo "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"## Kite alpha is K's: L changes only its own sections\"" "$out"
 msg="move (roadmap-labels' rule): an item added to K's section that doesn't touch the moved page is refused"
 gtry '- `g2`: g two (touches docs/q2.md)' "" L
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"## Kite alpha is K's: L changes only its own sections\"" "$out"
-msg="move (roadmap-labels' rule): a changed existing line in K's section is refused, even beside an item that follows the page"
+msg="move (roadmap-labels' rule): a changed existing line in K's section is refused"
 gtry '- `g1`: g one (touches docs/l.md)' 1 L
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"## Kite alpha is K's: L changes only its own sections\"" "$out"
 msg="move (roadmap-labels' rule): an item touching docs/l.md, on a branch whose only move line is docs/ls.md's, is refused"
@@ -12341,8 +12327,8 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"## Kite alpha is K'
 msg="move (roadmap-labels' rule): on L's branch, a move line naming U's move lends L nothing: an item touching its page in K's section is refused"
 gtry '- `g1`: g one (touches docs/l.md)' "" U
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"## Kite alpha is K's: L changes only its own sections\"" "$out"
-# A product the roadmap doesn't include yet: `products` changes only with the sections a move
-# carries items into (the products rule), and otherwise is the metarepo hubnode's.
+# A product the roadmap doesn't include yet: `products` is the metarepo hubnode's (the products
+# rule), a move carrying none.
 ktry() {  # ktry <scope line>: on the branch, Kite2 (K's) in the glossary and the scope under ## Kite2 alpha
   git reset -q --hard && printf '\n# Kite2\n\nRepo: K\nKind: hardware\n\nThe second kite.\n' >> docs/glossary.md \
     && rmd && printf '\n## Kite2 alpha\nScopes:\n%s\n' "$1" >> .jig/roadmap.md && python3 - <<'PY'
@@ -12354,7 +12340,7 @@ PY
   rj; git add -A; out=$(git commit -qm "POINTERS: guard" 2>&1); rc=$?; [ $rc = 0 ] && git reset -q --hard HEAD~1; }
 msg="move (the products rule): including Kite2 for a scope that doesn't touch the moved page is refused, naming products and the hubnode"
 ktry '- `g4`: g four (touches docs/l2.md)'
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \".products. adds or drops a product L doesn't own: a product's inclusion is the metarepo hubnode's, or comes with the items a move carries into it\"" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \".products. adds or drops a product L doesn't own: a product's inclusion is the metarepo hubnode's\"" "$out"
 git reset -q --hard && git switch -q main  # end of the propose/ branch tries
 msg="move: a repo outside the family is refused, naming the family"
 expect_pass sh -c "$J move D-001 --to X 2>&1 | grep -q \"X isn't of this repo's family\""
@@ -12366,11 +12352,10 @@ git rm -q --ignore-unmatch .jig/roadmap.json && printf '# Roadmap\n\n## Kite alp
 python3 .jig/jig.py repos add para "$T/PP" --name PP >/dev/null
 ( cd "$GM" && python3 -c "import json; f='.jig/meta.json'; d=json.load(open(f)); d['pararepos'].append('PP'); json.dump(d, open(f,'w'), indent=2)" \
   && printf '\n# Pod\n\nRepo: PP\nKind: software\n\nThe pod.\n' >> docs/glossary.md && gplant "PP joins, owning Pod" )
-msg="move (item plan): M gives PP, unconverted, no section of its roadmap, and a move's items to PP go by a staged change, as to one keeping its own"
+msg="move (item plan): M gives PP, unconverted, no section of its roadmap"
 expect_pass sh -c "cd '$GM' && python3 -c \"
-import sys; from pathlib import Path; sys.path.insert(0, '.jig'); import jig
-f = jig.family(); assert f.section_of('PP') == '', f.section_of('PP')
-r = jig.receiver_plan(f, 'PP', jig.repo_path('PP'), Path('.').resolve()); assert r == ('own', ''), r\""
+import sys; sys.path.insert(0, '.jig'); import jig
+f = jig.family(); assert f.section_of('PP') == '', f.section_of('PP')\""
 msg="move (sweep): in PP, unconverted, the sweep is refused, saying to convert first, and writes no roadmap.json"
 printf '# Own\n\nOwn is.\n\n## Undefined\n\n- a parked thing\n' > docs/own.md && gplant "an Undefined entry"
 msg="move (sweep): in PP, unconverted, the sweep's dry run says to convert first, promising no write"
