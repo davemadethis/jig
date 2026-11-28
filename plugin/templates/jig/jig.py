@@ -11372,6 +11372,18 @@ def finish_held(root: Path, path: Path, holders: list[str], specs: list[str], me
             rows.append(r)
     if "no_phase" in data:
         data["no_phase"] = rows
+    # A wait on the entry follows it to the first spec it became; with none, the work is gone,
+    # and so is the wait.
+    lists = {list_key(str(r.get("product") or "")) for r in data.get("no_phase") or [] if isinstance(r, dict)} \
+        | {list_key(pr) for pr in [""] + [x for x in data.get("products") or [] if isinstance(x, str)]}
+    refs = {f"{at}/{old}": (f"{at}/{new[0]}" if new else None) for at in lists}
+    for rec in [p for p in data.get("phases") or [] if isinstance(p, dict)] + \
+            [sc for p in data.get("phases") or [] if isinstance(p, dict) for sc in p.get("scopes") or [] if isinstance(sc, dict)]:
+        for k in ("after", "needed_by"):
+            if isinstance(rec.get(k), list) and any(r in refs for r in rec[k]):
+                rec[k] = [refs.get(r, r) for r in rec[k] if refs.get(r, r)]
+                if not rec[k]:
+                    rec.pop(k)
     (mr / ROADMAP).write_text(roadmap_dumps(data))
     paths = [ROADMAP, f"{STAGING}/{path.name}"]
     for f in specs:
@@ -12720,7 +12732,7 @@ def ref_problems(phases: list[dict], items: list[dict] = ()) -> list[str]:
             for r in refs:
                 if r not in scopes and r not in names:
                     out.append(f"line {n}: {who} waits on {r}, which the roadmap has no phase or "
-                               f"scope for: a ref is <phase>/<scope> or <phase>")
+                               f"scope for: a ref is <phase>/<scope>, <phase>, or a {NO_PHASE} entry, <list>/<entry>")
                 elif r == who or (who in scopes and r == scopes[who]["name"]):
                     out.append(f"line {n}: {who} waits on {r}, "
                                + ("itself" if r == who else "its own phase, which waits on it"))
@@ -15762,15 +15774,27 @@ def holds_step_label(root: Path) -> str:
             for x in plan]
     items = {x["holder"] for x in plan if "list" in x and not x.get("whole")}
     data = unheld_roadmap(root) or {}
-    waits = [f"{phase_key(ph)}{'/' + str(sc.get('id')) if sc is not ph else ''} {'waited on' if k == 'after' else 'was needed by'} {r}"
+    by = {x["holder"]: x for x in plan if "list" in x and not x.get("whole")}
+    said += [f"{phase_key(ph)}{'/' + str(sc.get('id')) if sc is not ph else ''} "
+             f"{'waits on' if k == 'after' else 'is needed by'} {r}, kept as {item_ref(by, r)}"
              for ph in data.get("phases") or [] if isinstance(ph, dict)
              for sc in [ph] + [x for x in ph.get("scopes") or [] if isinstance(x, dict)]
              for k in ("after", "needed_by") for r in strs(sc.get(k)) if r in items]
-    said += [f"{w}, which is no ref now: its doc says so" for w in waits]
     return (f"give each scope and {NO_PHASE} item of {ROADMAP} what it holds: a `feature-request` staged doc "
             f"of its own text (its touches, waits and labels as prose), tracked in {STAGING}/, then the specs "
-            f"taking it; one a complete spec took holds that spec alone. {NO_PHASE} items become entries, and "
+            f"taking it; one a complete spec took holds that spec alone. {NO_PHASE} items become entries, a wait "
+            f"on one kept, pointed at its entry (`{NO_PHASE}/staged:<file>`), and "
             f"`Scope: {NO_PHASE}/<id>` lines say `{NO_PHASE}`: " + "; ".join(said))
+
+
+def item_ref(item_ids: dict[str, dict], ref: str) -> str:
+    """REF, a wait, pointed at what a 0.17 No phase item it names is held as now: `<list>/<entry>`,
+    its staged doc, or the spec a complete one took; any other ref as it is."""
+    x = item_ids.get(ref)
+    if x is None:
+        return ref
+    e = f"staged:{x['doc']}" if x["doc"] else (x["specs"] or [None])[0]
+    return f"{x['list']}/{e}" if e else ref
 
 
 def convert_holds(root: Path, here: Path) -> None:
@@ -15792,18 +15816,14 @@ def convert_holds(root: Path, here: Path) -> None:
                 hs = ([f"staged:{x['doc']}"] if x["doc"] else []) + x["specs"]
                 if hs:
                     sc["holds"] = hs
-            # A wait on an item has nothing to name now: the item's doc says what it waited on.
+            # A wait on an item is kept, pointed at the entry that holds its work now.
             if isinstance(sc, dict):
                 for k in ("after", "needed_by"):
                     if isinstance(sc.get(k), list):
-                        sc[k] = [r for r in sc[k] if r not in item_ids]
-                        if not sc[k]:
-                            sc.pop(k)
+                        sc[k] = [item_ref(item_ids, r) for r in sc[k]]
         for k in ("after", "needed_by"):
             if isinstance(ph.get(k), list):
-                ph[k] = [r for r in ph[k] if r not in item_ids]
-                if not ph[k]:
-                    ph.pop(k)
+                ph[k] = [item_ref(item_ids, r) for r in ph[k]]
     rows = []
     for i in data.get("no_phase") or []:
         x = item_ids.get(f"{list_key(str(i.get('product') or ''))}/{i.get('id')}") if isinstance(i, dict) else None
@@ -18906,9 +18926,10 @@ def cmd_sweep(root: Path, apply: bool) -> int:
     for s in found:
         print(f"{s['page']}: ## Undefined" + (", kept: it holds text besides its entries, to move by hand"
                                                if s["prose"] else ", removed" if pages_here else ""))
-        where = f"{STAGING}/, untracked" if moved else f"{ROADMAP} ## {NO_PHASE}"
+        where = f"{moved[0]}'s {ROADMAP} ## {moved[1]} {NO_PHASE}" if moved else f"{ROADMAP} ## {NO_PHASE}"
         for i in s["items"]:
-            print(f"  → {where}: {i['line']}" + ("  (already there)" if i["there"] else ""))
+            print(f"  → {where}: {i['line']}" + ("  (already there)" if i["there"] else
+                                                 f"  (to propose: {BUFFER} row, `jig propose`)" if moved else ""))
     job = (f"open a job for the pages on {trunk} (`jig open project-sweep --shares "
            f"{' '.join(dict.fromkeys(s['page'] for s in movable))}`), and run `jig update --apply --sweep` in its "
            "worktree: it removes the sections whose entries the roadmap holds")
@@ -18939,19 +18960,18 @@ def cmd_sweep(root: Path, apply: bool) -> int:
         die(homeless_why, 2)
     if git("status", "--porcelain", "--untracked-files=no"):
         die("commit or stash tracked changes first: the sweep edits pages by name", 2)
-    if new and not moved and not on_trunk_now:
+    if new and moved:
+        # A roadmap here would be a second copy of the plan, and the hook refuses one; a staged
+        # doc here no roadmap holds is committed text gone nowhere. A section whose entries the
+        # metarepo already holds goes once they are all there.
+        die(f"this repo plans from {moved[0]}'s roadmap: propose these items under ## {moved[1]} "
+            f"{NO_PHASE} there, each a staged doc it holds, by a {BUFFER} row and `jig propose`, then "
+            "sweep again to remove the sections; nothing is written here", 2)
+    if new and not on_trunk_now:
         die(f"{ROADMAP} is edited on {trunk} only (R5): run `jig update --apply --sweep` there "
             "first; it writes the items, then this run removes the sections", 2)
     written = []
-    if new and moved:
-        # The metarepo's roadmap holds only its own files, and a roadmap here would be a second
-        # copy of the plan: each entry is a staged doc here, untracked until a roadmap holds it.
-        (root / STAGING).mkdir(parents=True, exist_ok=True)
-        for i in new:
-            write_raw(root / STAGING / f"{i['id']}.md", i["doc"])
-        print(f"staged {', '.join(i['id'] + '.md' for i in new)} in {STAGING}/, untracked: {moved[0]}'s "
-              "roadmap holds only its own files, and this repo keeps no roadmap")
-    elif new:
+    if new:
         if not roadmap and (why := roadmap_withheld(root)) and why != "para":
             die(why, 2)
         write_raw(root / ROADMAP, with_list(roadmap, [i["record"] for i in new]))
