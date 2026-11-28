@@ -113,10 +113,16 @@ From roadmap-holds:
   `rules-roadmap.md` defines it). A scope with entries is done when all of them are done;
   open while none is under way or done; taken otherwise. `jig roadmap show` lists each scope's
   entries in order with their states, and `jig roadmap --json` carries them (smoke).
-- [ ] **The next step is an entry.** `/jig:rig` and `jig rig` offer the first waiting entry of
-  the first scope the front reaches (the walk `rules-roadmap.md` defines), as the step it needs:
-  resolve a staged doc, `/jig:fix` a report, open a spec. A scope with no entries is offered as
-  today (smoke).
+- [ ] **Rig gets what's ready going, then lines up more.** `/jig:rig` and `jig rig` keep their
+  shape (the picture, one batch of decisions, then acting on the answers) and order the work as
+  holds have it:
+  1. the earliest ready spec held in a scope, walking the phases from the front and each scope's
+     entries in order, offered to open as a job;
+  2. the staged docs, held ones in their scopes' order and then loose staging, each said to look
+     ready to spec or not, for the owner's input;
+  3. the No phase entries, each with a strong placement (a scope or phase it plainly fits) when
+     there is one, else asked where it goes.
+  No phase work is never offered ahead of a phase's scopes (smoke).
 - [ ] **The splitting rule is gone.** A spec builds what it builds; a scope's other entries,
   and its `text`, stay where they are. `rules-roadmap.md` (A spec takes only what it builds),
   the spec template's `Scope:` comment and the spec skill say so, and nothing describes
@@ -211,6 +217,9 @@ From roadmap-holds:
 - The owner, 2026-11-28, on whether the hook adds a spec's `Scope:` to its scope's `holds` or refuses: "Refuse and name the command". jig's hooks check and refuse; none writes a file.
 
 - The owner, 2026-11-28, on the review's held should-fixes: "1a: keep the wait, pointed at the held entry" (a scope's `after` or `needed_by` on a 0.17 No phase item is rewritten to that item's held entry, `No phase/staged:<file>`, never dropped); and "3a: restore the refusal: propose to the metarepo first" (in a pararepo planning from its metarepo, `jig update --sweep` refuses, as in 0.17, naming the proposal).
+
+- The owner, 2026-11-28, on how 0.17 scopes convert: "phase and scopes are just containers", "only staged and specs are actually items that contain work". So a scope a spec takes holds that spec alone; a scope nothing takes holds one staged doc of its sentence; a scope's `text` is only what the container is for (holds fork 4a).
+- The owner, 2026-11-28, on rig: "I do not want no-phase items to be offered first … The earliest scheduled work in a scope in a phase should be offered first. Then rig should show me staged and suggest what might be ready to spec and get my input. Then it should look at no_phase and offer strong placement choices if there are any or just ask. The idea of rig is to get what's ready going then line up more to be ready. Try not to change it too much from what it was before because it worked well."
 
 From the consolidation:
 - Interpreted: role-names is built first within the job, so roadmap-holds' skill edits land in
