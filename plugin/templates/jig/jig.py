@@ -1086,30 +1086,30 @@ def cmd_init(root: Path, args) -> int:
         data["name"] = main_root().name
         path.write_text(json.dumps(data, indent=2) + "\n")
         print(f"wrote {CONFIG}")
-    if not (root / JOBS).exists():
+    if not jp(root, JOBS).exists():
         (root / JOBS).write_text("{}\n")
         print(f"wrote {JOBS}")
-    if not (root / DOCMAP).exists() and (held := config_docmap_keys(root)):
+    if not jp(root, DOCMAP).exists() and (held := config_docmap_keys(root)):
         # Written now, its defaults would stand over the map config.json still holds.
         print(f"{DOCMAP} not written: {CONFIG} still holds {', '.join(held)}; "
               "`jig update --apply` moves them there")
-    elif not (root / DOCMAP).exists():
+    elif not jp(root, DOCMAP).exists():
         (root / DOCMAP).write_text(docmap_json(json.loads(json.dumps(DOCMAP_DEFAULTS))))
         print(f"wrote {DOCMAP}")
-    if not (root / LOG).exists() and old_log_files(root):
+    if not jp(root, LOG).exists() and old_log_files(root):
         # A seed here would leave nothing for the merge to fill: the old files go in first.
         print(f"{LOG} not written: {', '.join(f for f, _ in old_log_files(root))} merge into it "
               "with `jig update --merge-log`, on the owner's yes")
-    elif not (root / LOG).exists():
+    elif not jp(root, LOG).exists():
         (root / LOG).write_text(LOG_SEED)
         print(f"wrote {LOG}")
-    if not (root / IDEAS).exists():
+    if not jp(root, IDEAS).exists():
         (root / IDEAS).write_text(IDEAS_SEED)
         print(f"wrote {IDEAS}")
     # A stand-alone repo's glossary starts with its software product, named for the board, so
     # control and `--owner` work from the start; a metarepo's init writes its own.
     if not (root / GLOSSARY).exists() and not getattr(args, "meta", False) and getattr(args, "para", None) is None:
-        name = json.loads((root / CONFIG).read_text()).get("name") or root.name
+        name = json.loads(jp(root, CONFIG).read_text()).get("name") or root.name
         (root / GLOSSARY).parent.mkdir(parents=True, exist_ok=True)
         (root / GLOSSARY).write_text(glossary_seed(name))
         print(f"wrote {GLOSSARY}")
@@ -1211,9 +1211,9 @@ def run_setup(root: Path) -> None:
     # and a merge of trunk's pin bump leaves it at the old pin. The main checkout's is refilled
     # before that bump is committed, so copying it needs no metarepo.
     cache, main_cache = root / CACHE, main_root() / CACHE
-    if (root / PARA).exists() and main_cache.exists() and cache != main_cache:
+    if jp(root, PARA).exists() and main_cache.exists() and cache != main_cache:
         try:
-            pin = json.loads((root / PARA).read_text()).get("pin")
+            pin = json.loads(jp(root, PARA).read_text()).get("pin")
         except ValueError:
             pin = None
         def at(c: Path) -> str | None:
@@ -2408,7 +2408,7 @@ def cmd_merge(root: Path, args) -> int:
     if not merging:
         run_setup(root)
         if board.data.get("derived_files"):
-            now = "" if (root / META).exists() else f", or run {DERIVE} and commit now"
+            now = "" if jp(root, META).exists() else f", or run {DERIVE} and commit now"
             print(f"jig: {DERIVE} didn't run: a hand merge leaves derived files stale until the "
                   f"next `jig merge`{now}", file=sys.stderr)
     elif not setup_and_derive(root, board, name):
@@ -2551,10 +2551,10 @@ def cmd_sync(root: Path, args) -> int:
     # Sync brings in this checkout's upstream: trunk for a job, the metarepo for a pararepo's
     # trunk. A plain repo's or a metarepo's trunk has nothing upstream.
     if getattr(args, "answered", None):
-        if name or branch != trunk or not (root / PARA).exists():
+        if name or branch != trunk or not jp(root, PARA).exists():
             die("--answered closes rows of a pararepo's sync buffer: run it on that pararepo's trunk", 2)
         return sync_answered(root, args.answered, args.answered_in, args.reason)
-    if not name and branch == trunk and (root / PARA).exists():
+    if not name and branch == trunk and jp(root, PARA).exists():
         return sync_meta(root)
     if not name:
         die("not on a job branch")
@@ -3531,7 +3531,7 @@ def cmd_reading_list(root: Path, args) -> int:
     if gone := unreachable_line():
         print(f"  ({gone})")
     # And the research still open on it: a spec taking a page sees what is undecided there.
-    ideas_text = (root / IDEAS).read_text(errors="replace") if (root / IDEAS).is_file() else ""
+    ideas_text = jp(root, IDEAS).read_text(errors="replace") if jp(root, IDEAS).is_file() else ""
     ideas = [(e, [pointer_term(t)[0] for t in entry_touches(e["block"]) or []])
              for e in idea_entries(ideas_text, log_prefix(board.trunk))]
 
@@ -4117,9 +4117,9 @@ GENRE_TEMPLATES = {"product-ecosystem": ("products", "features", "principles", "
 def load_genres(root: Path) -> None:
     global GENRES
     GENRES = None
-    if (root / META).exists():
+    if jp(root, META).exists():
         try:
-            g = json.loads((root / META).read_text() or "{}").get("genres")
+            g = json.loads(jp(root, META).read_text() or "{}").get("genres")
         except (ValueError, AttributeError):
             g = None
         GENRES = tuple(x for x in g if isinstance(x, str)) if isinstance(g, list) else ()
@@ -6166,7 +6166,7 @@ def cmd_survey(root: Path, args) -> int:
     outside = (any(h["kind"] in ("page", "genre") for h in report["homeless"])
                or bool(report["not_docs_hiding"]))
     # A repo on jig never adopts again: redocument converts pages, update fixes them in place.
-    on_jig = (root / CONFIG).exists()
+    on_jig = jp(root, CONFIG).exists()
     # A deep page is folded or approved, not edited where it sits, as update leaves it.
     in_place = [e for e in report["page_contract"] if e["path"] not in homes]
     project = (f", and move the project listed above to {ROADMAP} on the owner's word"
@@ -6182,7 +6182,7 @@ def cmd_survey(root: Path, args) -> int:
         return [f"{n} {what.format(s='s' if n != 1 else '')}: {route}"] if n else []
     counts = (count(unanswered, "finding{s} not answered", "run /jig:update to record an answer to each")
               + count(approved, "finding{s} approved and not done", "move each in a job (M4)"
-                      if (root / META).exists()
+                      if jp(root, META).exists()
                       else "run /jig:update to carry out the moves, and make the edits by hand")
               + count(unused, "exception{s} answering no finding",
                       "drop each on trunk, or record it at the page's new path")
@@ -6307,6 +6307,18 @@ def merging_commits() -> list[str]:
     return []
 
 
+def flat_renames(base: str, head: str = "", staged: bool = False) -> set[str]:
+    """Both paths of each file moved from 0.17's path to the folders with no change: the update's
+    move, which edits nothing it moves, so moving the log on trunk is no edit to it."""
+    out = set()
+    args = [base, head] if head else [base, *(["--cached"] if staged else [])]
+    for line in git("-c", "core.quotePath=false", "diff", "-M", "--name-status", *args).splitlines():
+        s, *ps = line.split("\t")
+        if s == "R100" and len(ps) == 2 and flat_of(ps[1]) == ps[0]:
+            out |= set(ps)
+    return out
+
+
 def meta_rules(root: Path, board: "Board", meta: dict, staged: bool) -> list[str]:
     """M1–M5: what may be committed to a metarepo."""
     out: list[str] = []
@@ -6374,8 +6386,9 @@ def meta_rules(root: Path, board: "Board", meta: dict, staged: bool) -> list[str
     # The view jig generated beside an old roadmap.md was that bookkeeping too: the update
     # converting the roadmap removes it on trunk.
     keeps = (OLD_ROADMAP_VIEW,) if at_rev(trunk, OLD_ROADMAP) else ()
-    if trunk_side and paths and not all((p.startswith(f"{DIR}/") and p not in (LOG, IDEAS)) or p in keeps
-                                      for p in paths):
+    keeps += tuple(flat_renames(trunk, staged=staged)) if trunk_side else ()
+    if trunk_side and paths and not all((p.startswith(f"{DIR}/") and p not in (LOG, IDEAS, OLD_FLAT[LOG], OLD_FLAT[IDEAS]))
+                                      or p in keeps for p in paths):
         out.append(f"M4 {trunk} takes only merges of reviewed branches: commit on a branch")
     return out
 
@@ -6423,9 +6436,11 @@ def meta_problems(root: Path, meta: dict, trunk: str, rev: str = "") -> list[str
         # commit or trunk before it kept a roadmap, so dropping both passes too. Keep in step.
         keeps = (OLD_ROADMAP_VIEW,) if any(git("show", f"{c}:{OLD_ROADMAP}")
                                            for c in (commit, parents[0])) else ()
-        if all((f.startswith(f"{DIR}/") and f != LOG) or f in keeps for f in files):
+        # The log at either layout is reviewed work; the update's move of it is no edit.
+        keeps += tuple(flat_renames(parents[0], commit))
+        if all((f.startswith(f"{DIR}/") and (flat_of(f, back=True) or f) != LOG) or f in keeps for f in files):
             continue
-        if not git("show", f"{parents[0]}:{META}"):
+        if not show_at(parents[0], META):
             continue                      # init --meta's own commit: nothing was gated yet
         out.append(f"{commit[:12]} is on {trunk} without a reviewed merge "
                    f"({git('log', '-1', '--format=%s', commit)}): a fast-forward, or a commit "
@@ -6439,7 +6454,7 @@ def yanked_pin(loc: Path, pin: str, name: str) -> list[str]:
     head = re.search(rf"^## {re.escape(pin)} - \S+ \[YANKED\][ \t]*\n+(.*)", text, re.M)
     if not head:
         # A yank is added later, on the metarepo's trunk: the pin's own copy can't carry it.
-        text = git("show", f"HEAD:{LOG}", cwd=str(loc))
+        text = show_at("HEAD", LOG, str(loc))
         head = re.search(rf"^## {re.escape(pin)} - \S+ \[YANKED\][ \t]*\n+(.*)", text, re.M)
     return [f"{name} {pin}, the pin, is yanked: {head.group(1).strip()}"] if head else []
 
@@ -6464,7 +6479,7 @@ def latest_tag(tags: list[str]) -> str:
 def cmd_meta_init(root: Path, args) -> int:
     """`jig init --meta`."""
     # One generated block per AGENTS.md: a pararepo's header would be overwritten, and P1 refuses that later.
-    if (root / PARA).exists():
+    if jp(root, PARA).exists():
         die(f"{PARA} exists: this is a pararepo, and a repo is a metarepo or a pararepo, not both", 2)
     path = root / META
     wrote = []
@@ -7161,7 +7176,9 @@ def pointer_parts(ptr: str) -> tuple[str, str, str | None]:
     """A move's pointer as (repo, path, section or None)."""
     repo, _, rest = ptr.partition("/")
     path, _, section = rest.partition(" § ")
-    return repo, path.strip(), section.strip() or None
+    # A pointer written before the folders names 0.17's path: read where it is now.
+    path = flat_of(path.strip(), back=True) or path.strip()
+    return repo, path, section.strip() or None
 
 
 def shown_pointer(ptr: str, here: set[str]) -> str:
@@ -7202,11 +7219,13 @@ def trunk_show(loc: Path, path: str) -> str | None:
 
 def trunk_path(loc: Path, path: str) -> str:
     """PATH as the trunk at LOC keeps it: at 0.17's path in a repo the folders haven't reached,
-    so a commit there writes the file it has, never a second one beside it."""
+    so a commit there writes the file it reads, never a second one beside it."""
     trunk = Board.trunk_name(loc)
     old = flat_of(path)
-    if old and not git("rev-parse", "-q", "--verify", f"{trunk}:{path}", cwd=str(loc)) \
-            and git("rev-parse", "-q", "--verify", f"{trunk}:{old}", cwd=str(loc)):
+    # By where that trunk keeps its board, so a file it has no copy of yet (its first log) lands
+    # in the layout it reads too.
+    if old and not git("rev-parse", "-q", "--verify", f"{trunk}:{CONFIG}", cwd=str(loc)) \
+            and git("rev-parse", "-q", "--verify", f"{trunk}:{OLD_CONFIG}", cwd=str(loc)):
         return old
     return path
 
@@ -7904,7 +7923,7 @@ def touch_names(root: Path, trunk: str) -> dict[str, str]:
 def meta_cache(root: Path, para: dict) -> tuple[Path | None, str]:
     """The metarepo's cache at the pin, or None and why it can't be read: a cache at another
     pin rules on what the pararepo no longer cites."""
-    for cache in (root / CACHE, main_root() / CACHE):
+    for cache in (jp(root, CACHE), jp(main_root(), CACHE)):
         if (cache / "PIN").is_file():
             at = (cache / "PIN").read_text().split("\n")[0]
             if at == para.get("pin"):
@@ -7922,10 +7941,10 @@ def peer_logs(root: Path, trunk: str) -> tuple[list[tuple[str, str, str]], list[
     para, meta = load_para(trunk), load_meta(trunk)
     if para:
         cache, why = meta_cache(root, para)
-        if cache and (cache / LOG).is_file():
-            ideas = (cache / IDEAS).read_text(errors="replace") if (cache / IDEAS).is_file() else ""
+        if cache and (jp(cache, LOG)).is_file():
+            ideas = (jp(cache, IDEAS)).read_text(errors="replace") if (jp(cache, IDEAS)).is_file() else ""
             logs.append((META_KEY, f"{para['meta']}/{LOG}",
-                         with_ideas((cache / LOG).read_text(errors="replace"), ideas)))
+                         with_ideas((jp(cache, LOG)).read_text(errors="replace"), ideas)))
         else:
             unread.append(why or f"{para['meta']}'s log, which its cache at the pin doesn't hold")
     for p in (meta or {}).get("pararepos", []):
@@ -9073,7 +9092,7 @@ def meta_checkout(root: Path, para: dict) -> Path | None:
 def released_tags(cwd: str) -> list[str]:
     """Tags the metarepo's own gates would accept: matching its pattern, with the heading
     the release writes."""
-    meta = {**META_DEFAULTS, **json.loads(git("show", f"HEAD:{META}", cwd=cwd) or "{}")}
+    meta = {**META_DEFAULTS, **json.loads(show_at("HEAD", META, cwd) or "{}")}
     pat = re.compile(meta["tag_pattern"])
     out = []
     for t in git("tag", "--list", cwd=cwd).splitlines():
@@ -9187,8 +9206,10 @@ def para_rules(root: Path, board: "Board", para: dict, staged: bool) -> list[str
     paths = changed_paths(trunk, staged)
     # Deletes and both sides of a rename: P1, P2's contract test and P4 guard paths.
     diffed = changed_paths(trunk, staged, removed=True)
-    # P1 the AGENTS.md header says what para.json says
-    if "AGENTS.md" in diffed or PARA in diffed:
+    # P1 the AGENTS.md header says what para.json says. The update's move of para.json, unchanged,
+    # is no edit of it: an older header is `jig sync`'s to report, and `jig init --para`'s to write.
+    moved = flat_renames(trunk, staged=staged) if PARA in diffed else set()
+    if "AGENTS.md" in diffed or (PARA in diffed and PARA not in moved):
         try:
             now = json.loads(in_index(PARA, staged) or "null") or para
         except ValueError:
@@ -9386,8 +9407,7 @@ def changed_decisions(root: Path, prefix: str, rng: str) -> set[str]:
     entry supersedes. The one place a branch's decisions are read: where they live may move,
     the question doesn't."""
     out = edited_decisions(root, prefix, rng)
-    now = {e["id"]: e for e in log_entries(git("show", f"{rng.partition('..')[2].lstrip('.') or 'HEAD'}:{LOG}",
-                                                   cwd=str(root)), prefix)}
+    now = {e["id"]: e for e in log_entries(show_at(rng.partition('..')[2].lstrip('.') or 'HEAD', LOG, root), prefix)}
     # What changes an accepted entry is a new one that supersedes and removes it: the old id is news too.
     return out | {s for i in out if i in now for s in (status_parts(now[i]["status"], prefix) or ("", "", "", []))[3]}
 
@@ -9593,7 +9613,7 @@ def proposal_in(loc: Path, branch: str, tag: str) -> bool:
         job = re.search(r"(?:^|: )merge (\S+)$", subject)
         if job:
             try:
-                jobs = json.loads(git("show", f"{sha}^1:{JOBS}", cwd=str(loc)) or "{}")
+                jobs = json.loads(show_at(f"{sha}^1", JOBS, str(loc)) or "{}")
             except ValueError:
                 continue
             entry = jobs.get(job.group(1)) if isinstance(jobs, dict) else None
@@ -9655,7 +9675,7 @@ def unreleased_proposals(root: Path, para: dict, trunk: str, commit: str, named:
 def sync_meta(root: Path) -> int:
     """`jig sync` on a pararepo's trunk: refresh the cache, report what moved upstream."""
     os.chdir(root)        # its git paths, and the pin commit's, are the whole repo's
-    para = json.loads((root / PARA).read_text())
+    para = json.loads(jp(root, PARA).read_text())
     agents = root / "AGENTS.md"
     if para_header(para) not in (agents.read_text() if agents.exists() else ""):
         print("the AGENTS.md header is out of date: run `jig init --para`, and commit only what "
@@ -9675,7 +9695,7 @@ def sync_meta(root: Path) -> int:
     tags = released_tags(str(loc))
     latest = tags[-1] if tags else pin
     buffered = []          # (spec, branch, the rows it carried that are still Open, unchanged)
-    still = {tuple(r) for r in buffer_rows((root / BUFFER).read_text() if (root / BUFFER).exists() else "")
+    still = {tuple(r) for r in buffer_rows(jp(root, BUFFER).read_text() if jp(root, BUFFER).exists() else "")
              if r[-1] == "Open"}
     open_ids = {r[0] for r in still}
     for spec in sorted((root / SPECS).glob("*.md")):
@@ -9748,7 +9768,7 @@ def sync_meta(root: Path) -> int:
             (root / PARA).write_text(json.dumps(para, indent=2) + "\n")
             agents.write_text(with_header(agents.read_text() if agents.exists() else "# AGENTS.md\n",
                                           para_header(para)))
-            ledger = (root / BUFFER).read_text().splitlines(keepends=True)
+            ledger = jp(root, BUFFER).read_text().splitlines(keepends=True)
             for n, l in enumerate(ledger):
                 r = buffer_rows(l)
                 if r and r[0][0] in ids and r[0][-1] == "Open":
@@ -9784,7 +9804,7 @@ def sync_answered(root: Path, ids: str, release: str | None, reason: str | None)
     proposal that carried them, on the owner's word. The row keeps its claim and records the
     release and the reason, in a commit of its own that P2 checks against the pin."""
     os.chdir(root)
-    para = json.loads((root / PARA).read_text())
+    para = json.loads(jp(root, PARA).read_text())
     name, pin = para["meta"], para["pin"]
     reason = (reason or "").strip()
     if not release or not reason:
@@ -9804,7 +9824,7 @@ def sync_answered(root: Path, ids: str, release: str | None, reason: str | None)
     if busy := in_progress(root):
         die(f"{busy} is in progress here: finish it first, so the answered rows close in a commit of their own", 2)
     want = [i for i in re.split(r"[,\s]+", ids) if i]
-    ledger = (root / BUFFER).read_text().splitlines(keepends=True) if (root / BUFFER).exists() else []
+    ledger = jp(root, BUFFER).read_text().splitlines(keepends=True) if jp(root, BUFFER).exists() else []
     state = {r[0]: r[-1] for l in ledger for r in buffer_rows(l)}
     bad = [i for i in want if state.get(i) != "Open"]
     if bad:
@@ -10118,7 +10138,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
     (this repo's revision, the metarepo's tag in LOC), read there instead: a metarepo's release
     compares its pararepos' citations against two of its tags. A citation of what the metarepo
     moved down ends with its new home, read as OURS (this repo's names) calls it."""
-    cache, name, pin = root / CACHE, para["meta"], para["pin"]
+    cache, name, pin = jp(root, CACHE), para["meta"], para["pin"]
     # The metarepo's roadmap is project data, not a contract: no pin holds it, so a cite of it
     # is read on the metarepo's trunk, and a pin bump never changes what it finds.
     mtrunk = Board.trunk_name(loc) if loc else None
@@ -10181,6 +10201,8 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
                 if not name_in(m.group("name"), {name}):
                     continue
                 path = m.group("path").rstrip(".")
+                # A pointer written before the folders names 0.17's path: read where it is now.
+                path = flat_of(path, back=True) or path
                 # docs/ui.md is this repo's own page, whatever its metarepo is called.
                 written = f"{m.group('name')}/{path}"
                 if written in tracked or f"{written}/" in folders:
@@ -10237,10 +10259,10 @@ def uncovered_paths(root: Path, loc: Path, para: dict) -> None:
     A root file in ROOT_DOCS counts only after this repo's name. Only reported: the rule reads trunk's para.json, and adding a path is the owner's choice."""
     ids = decision_ids(loc, para['pin'])
     row = re.compile(rf"^\s*\|\s*({ids})\s*\|.*$", re.M)
-    cited = [(m.group(1), m.group(0)) for f in sorted((root / CACHE).rglob("*.md"))
+    cited = [(m.group(1), m.group(0)) for f in sorted(jp(root, CACHE).rglob("*.md"))
              for m in row.finditer(f.read_text(errors="replace"))]
     # The log's entries, each its whole block: a decision's text runs past its heading.
-    log, ideas = root / CACHE / LOG, root / CACHE / IDEAS
+    log, ideas = jp(jp(root, CACHE), LOG), jp(jp(root, CACHE), IDEAS)
     prefix = decision_prefix_at(loc, para["pin"])
     read = lambda f: f.read_text(errors="replace") if f.is_file() else ""
     cited += [(e["id"], e["block"]) for e in log_entries(with_ideas(read(log), read(ideas)), prefix)]
@@ -10290,14 +10312,14 @@ def pointers(root: Path, home: Path | None = None) -> list[tuple[str, str, str |
     alike, as (cache file, path, section, whether the section is a code span's whole text). The
     changelog is history: a path it names was true when written. `this/that` is prose, not a
     repo called this."""
-    cache, names, out = (home or root) / CACHE, this_repo_names(root) - {"this"}, []
+    cache, names, out = jp(home or root, CACHE), this_repo_names(root) - {"this"}, []
     for f in sorted(cache.rglob("*.md")):
         if f == cache / CHANGELOG:
             continue
         text = f.read_text(errors="replace")
         # In the log, a superseded entry is history, as a superseded row is: its lines are skipped.
         dead: set[int] = set()
-        if f == cache / LOG:
+        if f == jp(cache, LOG):
             prefix = log_prefix_of(text)
             entries = log_entries(text, prefix)
             gone = {s for e in entries for s in (status_parts(e["status"], prefix) or ("", "", "", []))[3]}
@@ -10317,7 +10339,8 @@ def pointers(root: Path, home: Path | None = None) -> list[tuple[str, str, str |
                 code = m.start() > 0 and line[m.start() - 1] == "`" and not m.group("shut")
                 rest = m.group("rest")
                 section = (rest.split("`")[0].strip() if code else rest) if rest else None
-                out.append((f"{CACHE}/{f.relative_to(cache).as_posix()}", m.group("path").rstrip("."),
+                raw = m.group("path").rstrip(".")
+                out.append((f"{CACHE}/{f.relative_to(cache).as_posix()}", flat_of(raw, back=True) or raw,
                             section or None, code))
     return list(dict.fromkeys(out))
 
@@ -10505,11 +10528,11 @@ def trunk_answers(commit: str, trunk: str, spec_dirs: list[str]) -> list["re.Mat
 def pointer_cleanup(root: Path) -> list[str]:
     """Update's Metarepo pointers block: each cached pointer that dangles, and its fix. An older
     P2 let some of these through; the update that brings the fix is where the repo hears of them."""
-    if not (root / CACHE).is_dir():
+    if not jp(root, CACHE).is_dir():
         return [f"no metarepo cache ({CACHE}): run `jig sync`, then update again"]
     out = []
     try:
-        para = json.loads((root / PARA).read_text()) if (root / PARA).exists() else {}
+        para = json.loads(jp(root, PARA).read_text()) if jp(root, PARA).exists() else {}
     except ValueError:
         para = {}
     meta, pin = para.get("meta", ""), para.get("pin", "")
@@ -10556,7 +10579,8 @@ def contract_removals(root: Path, trunk: str) -> list[str]:
     olds = dict(LAYOUT)
     para_at = [PARA, *olds[PARA]]
     spec_dirs = [f"{DIR}/project/specs/", *olds[f"{DIR}/project/specs/"]]
-    ledgers = [BUFFER, f"{DIR}/process/ledgers/BUFFER.md"] + [f"{d}BUFFER.md" for d in olds[f"{DIR}/process/ledgers/"]]
+    ledgers = [BUFFER, f"{DIR}/process/ledgers/BUFFER.md"] + [f"{d}{n}" for d in olds[f"{DIR}/process/ledgers/"]
+                                                              for n in ("BUFFER.md", "buffer.md")]
     rows = buffer_rows(at_rev(trunk, BUFFER))
     # The Metarepo pointers block already speaks for a path a cached pointer names.
     pointed = {p for _, p, _, _, _, _ in dangling(root)}
@@ -10603,7 +10627,7 @@ def removal_blocks(root: Path, trunk: str, always: bool) -> list[str]:
     update's report shows them; otherwise only a block with something in it, so a repo that is
     up to date still hears of what an older P2 let through until it answers it."""
     out = []
-    pointed = pointer_cleanup(root) if always or (root / CACHE).is_dir() else []
+    pointed = pointer_cleanup(root) if always or jp(root, CACHE).is_dir() else []
     if pointed:
         out += ["\nMetarepo pointers (from the cache as the last `jig sync` left it; update "
                 "changes none of them):", *(f"  {l}" for l in pointed)]
@@ -10615,7 +10639,7 @@ def removal_blocks(root: Path, trunk: str, always: bool) -> list[str]:
 
 
 def cmd_propose(root: Path, args) -> int:
-    para = json.loads((root / PARA).read_text()) if (root / PARA).exists() else None
+    para = json.loads(jp(root, PARA).read_text()) if jp(root, PARA).exists() else None
     if para is None and (old := old_board(root)):
         # init refuses an older layout too, so naming it here would send someone in a circle.
         die(f"this repo is on an older jig layout ({old}): run `jig update` first; then, if it "
@@ -10687,7 +10711,7 @@ def withdraw_proposal(root: Path, para: dict, loc: Path, branch: str, reason: st
         line = re.sub(r"meta: \S+ proposal \S+", lambda _: f"meta: {name} withdrawn {branch} — {reason}",
                       m.group(0), count=1)
         spec.write_text(text[:m.start()] + line + text[m.end():])
-        open_rows = {r[0]: r for r in buffer_rows((root / BUFFER).read_text() if (root / BUFFER).exists() else "")
+        open_rows = {r[0]: r for r in buffer_rows(jp(root, BUFFER).read_text() if jp(root, BUFFER).exists() else "")
                      if r[-1] == "Open"}
         rows = [i for i in listed_rows(text) if i in open_rows]
         # A move-in row is `jig move-in`'s alone: no release or buffer proposal carries it.
@@ -10719,7 +10743,7 @@ def unproposed(root: Path, moving_in: bool = False) -> tuple[list[str], list[str
     proposal already carries unchanged waits for that one; an edited row goes again. A move-in
     row (`jig move-in`'s) is that command's alone: only MOVING_IN lists it, so a release or
     `jig propose --buffer` never carries one into a proposal step 2 would take for its own."""
-    text = (root / BUFFER).read_text() if (root / BUFFER).exists() else ""
+    text = jp(root, BUFFER).read_text() if jp(root, BUFFER).exists() else ""
     lines = [l for l in text.splitlines() if l.lstrip().startswith("|")]
     sent = proposed_rows([s.read_text() for s in sorted((root / SPECS).glob("*.md"))])
     return ([l for l in lines if not buffer_rows(l)],
@@ -11168,7 +11192,7 @@ def cmd_staging(root: Path, args) -> int:
     if kind in ("spec", "doc") and not bare_path(dest):
         die(f"destination {dest!r} isn't a path yet: find the page, put its path in the header, "
             "then resolve again", 1)
-    if kind == "decisions" and not (root / LOG).exists():
+    if kind == "decisions" and not jp(root, LOG).exists():
         # A repo `jig update` hasn't moved to the log yet keeps its register of rows until it does.
         return resolve_register(root, path, dest, change, body, mark, inside, done)
     if kind == "decisions" and not bare_path(dest):
@@ -11287,9 +11311,9 @@ def resolve_register(root: Path, path: Path, dest: str, change: str, body: str, 
     if not bare_path(dest):
         die(f"destination {dest!r} in the header isn't a path: put only the register's "
             "path in `destination:`, then resolve again", 1)
-    if (root / META).exists():
+    if jp(root, META).exists():
         # A misspelt register (DECISION.md) would start a second one nobody cites.
-        entry = {**META_DEFAULTS, **json.loads((root / META).read_text() or "{}")}["entry_files"]
+        entry = {**META_DEFAULTS, **json.loads(jp(root, META).read_text() or "{}")}["entry_files"]
         if not is_entry(dest, entry):
             die(f"destination {dest} isn't a register {META}'s entry_files name "
                 f"({', '.join(entry)}): fix the header, or add it there first", 1)
@@ -11320,7 +11344,7 @@ def resolve_register(root: Path, path: Path, dest: str, change: str, body: str, 
     ids = ", ".join(r.split("|")[1].strip() for r in rows)
     # In a metarepo, M3 refuses the commit on a branch with no line yet: that's its rule
     # to enforce, not staging's line to write.
-    also = f"; add `- {ids}. {mark}` to {CHANGELOG} (M3)" if (root / META).exists() else ""
+    also = f"; add `- {ids}. {mark}` to {CHANGELOG} (M3)" if jp(root, META).exists() else ""
     return done(f"{len(rows)} row{'s' if len(rows) > 1 else ''} appended to {reg.name}{also}")
 
 
@@ -11353,10 +11377,10 @@ def forward(root: Path, path: Path, head: dict) -> int:
         die(f"{target} is listed at {there}, but that isn't a jig repo (no {DIR}/): fix it "
             f"with `jig repos add {target} <path>`", 2)
     me = Board.load(root, working_tree=True).data.get("name") or main_root().name
-    para = json.loads((root / PARA).read_text()) if (root / PARA).exists() else None
-    meta = json.loads((root / META).read_text()) if (root / META).exists() else None
+    para = json.loads(jp(root, PARA).read_text()) if jp(root, PARA).exists() else None
+    meta = json.loads(jp(root, META).read_text()) if jp(root, META).exists() else None
     if para and target == para.get("meta"):
-        theirs = json.loads(git("show", f"HEAD:{META}", cwd=str(there)) or "{}")
+        theirs = json.loads(show_at("HEAD", META, str(there)) or "{}")
         if me not in theirs.get("pararepos", []):
             die(f"{target}'s {META} doesn't list {me} as a pararepo: add it there "
                 "first", 2)
@@ -12748,7 +12772,7 @@ def finished_specs(snap: Snapshot, board: "Board", job: str = "", named: set[str
     held = {os.path.normpath(j["spec"]) for j in board.jobs.values() if is_spec(j.get("spec", ""))}
     named = {os.path.normpath(x) for x in named or ()}
     root = main_root()
-    pointed = {p for _, p, _, _ in pointers(root)} if (root / CACHE).is_dir() else set()
+    pointed = {p for _, p, _, _ in pointers(root)} if jp(root, CACHE).is_dir() else set()
     para = bool(snap.show(PARA))
     out = []
     for f in snap.ls(SPECS):
@@ -13274,7 +13298,7 @@ def ensure_roadmap(root: Path, trunk: str = "", *, init: bool = False, write: bo
     refuse a dirty tree), and anywhere else, or without WRITE, one line saying where it is
     written. Lines go to stderr, so `--json` stays parseable."""
     if init:
-        if (root / PARA).is_file() and (root / ROADMAP).is_file() and empty_roadmap(read_raw(root / ROADMAP)):
+        if jp(root, PARA).is_file() and jp(root, ROADMAP).is_file() and empty_roadmap(read_raw(root / ROADMAP)):
             # A plain init before `init --para` wrote the seed: a pararepo plans from its
             # metarepo's, and an empty structure holds nothing to move in.
             if git("ls-files", "--", ROADMAP, cwd=str(root)):
@@ -13283,8 +13307,8 @@ def ensure_roadmap(root: Path, trunk: str = "", *, init: bool = False, write: bo
                 (root / ROADMAP).unlink(missing_ok=True)
             print(f"removed {ROADMAP}, the empty structure: a pararepo plans from its metarepo's roadmap")
             return
-        why = "" if (root / ROADMAP).exists() else roadmap_withheld(root)
-        if (root / ROADMAP).exists() or why == "para":
+        why = "" if jp(root, ROADMAP).exists() else roadmap_withheld(root)
+        if jp(root, ROADMAP).exists() or why == "para":
             return
         if why:
             print(f"{ROADMAP} not written: {why}")
@@ -13811,7 +13835,7 @@ def open_roadmap_proposal(root: Path, meta: str, loc: Path) -> tuple[Path | None
     for none. One at a time, so the owner merges a pararepo's roadmap edits in one step."""
     trunk = Board.trunk_name(loc)
     spec, branch = None, ""
-    for f in sorted((root / SPECS).glob("roadmap-*.md")) if (root / SPECS).is_dir() else []:
+    for f in sorted((root / SPECS).glob("roadmap-*.md")) if jp(root, SPECS).is_dir() else []:
         for m in PROPOSAL.finditer(f.read_text()):
             b = m.group("branch") or ""
             if m.group("meta") == meta and b.startswith(f"propose/{root.name}-roadmap-") and \
@@ -13890,6 +13914,9 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
     draft_raw = draft.read_text()
     if fam.kind == "para" and fam.meta_loc is None:
         die(f"the roadmap is {fam.meta_name}'s, which can't be reached here (`jig repos`): nothing written")
+    if fam.kind == "para":
+        # A proposal lands in the metarepo: refused while it is on an older layout.
+        refuse_flat(fam.meta_loc, fam.meta_name)
     if shape := roadmap_file_problems(draft_raw, fam.owners, fam.glossary_name):
         for x in shape:
             print(f"{draft}: {x}")
@@ -13904,7 +13931,7 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
     here = Path(git("rev-parse", "--show-toplevel") or ".")
     if fam.kind != "para" and (git("branch", "--show-current") != trunk or not is_main_worktree(here)):
         die(f"edit the roadmap in the {trunk} checkout: R5 keeps {ROADMAP} on {trunk}")
-    if fam.kind != "para" and (root / ROADMAP).exists() and not same_roadmap((root / ROADMAP).read_text(), base):
+    if fam.kind != "para" and jp(root, ROADMAP).exists() and not same_roadmap(jp(root, ROADMAP).read_text(), base):
         die(f"{ROADMAP} in the {trunk} checkout differs from {trunk}'s: commit or discard it first, "
             "so nothing uncommitted is overwritten")
     out = section_refusals(base, new, lambda h: may_change(fam, h), lambda h: heading_owner(fam, h),
@@ -13936,7 +13963,7 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
         draft.unlink()
         print("no change: nothing written")
         return 0
-    num = max([int(r[0][1:]) for r in buffer_rows((root / BUFFER).read_text() if (root / BUFFER).exists() else "")
+    num = max([int(r[0][1:]) for r in buffer_rows(jp(root, BUFFER).read_text() if jp(root, BUFFER).exists() else "")
                if re.fullmatch(r"B\d+", r[0])] or [0]) + 1
     if ids:
         row = [f"B{num}", ", ".join(f"{fam.meta_name}/{ROADMAP} § {h}" for h in heads), "; ".join(ids),
@@ -15050,6 +15077,25 @@ def widen_meta_pattern(root: Path, here: Path) -> None:
     git("add", "--", META, check=True)
 
 
+def flat_header(root: Path) -> str:
+    """The AGENTS.md header a 0.17 jig generated from para.json, every path at .jig/'s root, when
+    AGENTS.md holds it word for word: jig's text, which the move regenerates; else ''."""
+    try:
+        para = json.loads(jp(root, PARA).read_text()) if jp(root, PARA).is_file() else None
+        now = para_header(para) if isinstance(para, dict) and para.get("meta") else ""
+    except (ValueError, KeyError):
+        return ""
+    old = flat_paths(now)
+    agents = read_raw(root / "AGENTS.md") if (root / "AGENTS.md").is_file() else ""
+    return old if now and old != now and old in agents else ""
+
+
+def rewrite_header(root: Path, here: Path) -> None:
+    old, para = flat_header(root), json.loads(jp(root, PARA).read_text())
+    write_raw(root / "AGENTS.md", read_raw(root / "AGENTS.md").replace(old, para_header(para), 1))
+    git("add", "--", "AGENTS.md", check=True, cwd=str(root))
+
+
 def meta_flat_entries(root: Path) -> list[tuple[str, str]]:
     """(old, new) for each entry_files glob in meta.json naming a jig file at 0.17's path: jig
     wrote it (the log is a default entry), and the folders move what it names."""
@@ -15844,6 +15890,9 @@ STEPS: list = [
      and (Path(__file__).resolve().parent / "process" / "scripts" / "publish.sh").exists(), add_publish),
     (f"widen {META}'s tag_pattern to accept vX.Y.Z: every repo now releases with three parts",
      lambda root, after: meta_pattern_old(root), widen_meta_pattern),
+    (f"regenerate AGENTS.md's header from {PARA}, where it is the header a 0.17 jig wrote naming "
+     f"{OLD_FLAT[PARA]} and {OLD_FLAT[CACHE + '/']}; no other line changes",
+     lambda root, after: bool(flat_header(root)), rewrite_header),
     (lambda root: f"rewrite {META}'s entry_files where they name 0.17's paths: "
      + ", ".join(f"`{o}` → `{n}`" for o, n in meta_flat_entries(root)),
      lambda root, after: bool(meta_flat_entries(root)), rewrite_meta_entries),
@@ -18162,7 +18211,7 @@ def names_of(root: Path, gone: list[str]) -> list[tuple[str, int]]:
 def board_rewrite(root: Path, merged: set[str], prefix: str) -> tuple[dict, list[str]]:
     """The board after the merge: append_files and a reserve counter over MERGED name the log
     instead, the counter counting every number the log names, a rejected one's included."""
-    data = json.loads((root / CONFIG).read_text())
+    data = json.loads(jp(root, CONFIG).read_text())
     said = []
     appends = list(dict.fromkeys(LOG if a in merged else a for a in data.get("append_files", [])))
     if appends != data.get("append_files", []):
@@ -18177,7 +18226,7 @@ def board_rewrite(root: Path, merged: set[str], prefix: str) -> tuple[dict, list
 
 def stale_board_names(root: Path) -> set[str]:
     """Once the log exists: the old files the board still names that hold no old log any more."""
-    data = json.loads((root / CONFIG).read_text())
+    data = json.loads(jp(root, CONFIG).read_text())
     meta = root / META
     entry = json.loads(meta.read_text() or "{}").get("entry_files", []) if meta.exists() else []
     named = set(data.get("append_files", [])) | {f for v in (data.get("reserve") or {}).values()
@@ -18210,11 +18259,11 @@ def cmd_merge_log(root: Path, apply: bool) -> int:
     in the log stays where it was. A CHANGELOG.md or a register goes only into an empty log; a
     folder of records into any, its entries appended. The board is the hubnode's, on trunk:
     merged on a branch, it is rewritten there after."""
-    if not (root / CONFIG).exists():
+    if not jp(root, CONFIG).exists():
         die("run `jig update --apply` first: the merge runs on the current layout", 2)
     trunk = Board.trunk_name(root)
     on_trunk_now = git("branch", "--show-current") == trunk
-    in_use = (root / LOG).exists() and not log_is_seed(root)
+    in_use = jp(root, LOG).exists() and not log_is_seed(root)
     sources = log_sources(root)
     files_in = [(f, w) for f, w in sources if not f.endswith("/")]
     folders_in = [(f, w) for f, w in sources if f.endswith("/")]
@@ -18229,7 +18278,7 @@ def cmd_merge_log(root: Path, apply: bool) -> int:
         if not stale:
             print(f"{LOG} exists: nothing to merge")
             return 0
-        data, said = board_rewrite(root, stale, log_prefix_of((root / LOG).read_text()))
+        data, said = board_rewrite(root, stale, log_prefix_of(jp(root, LOG).read_text()))
         print("The board still names files the log took:")
         for line in said:
             print(f"  {line}")
@@ -18271,13 +18320,13 @@ def cmd_merge_log(root: Path, apply: bool) -> int:
     else:
         m = {"notes": [], "undated": [], "homeless": [], "ideas": []}
         keep = {}
-        text = (root / LOG).read_text() if in_use else LOG_SEED
+        text = jp(root, LOG).read_text() if in_use else LOG_SEED
         prefix = log_prefix_of(text) if in_use else (old_prefix(root) or META_DEFAULTS["decision_prefix"])
     # One plan of every file's final text, as glossary_plan builds its own: the log and what the
     # old files keep go in before the citation pass, which reads them first and skips what goes.
     gone = [f for f, _ in files_in if f not in keep]
     seed = {LOG: text, **keep}
-    ideas_disk = (root / IDEAS).read_text() if (root / IDEAS).is_file() else IDEAS_SEED
+    ideas_disk = jp(root, IDEAS).read_text() if jp(root, IDEAS).is_file() else IDEAS_SEED
     # A register's open rows are ideas the plan holds before the pass: the record counter
     # numbers above them, and their citations of records are rewritten as any file's are.
     if m["ideas"]:
@@ -18296,7 +18345,7 @@ def cmd_merge_log(root: Path, apply: bool) -> int:
     for block in rp["ideas"]:
         ideas_text = ideas_text.rstrip("\n") + f"\n\n{block}\n"
     planned = {**rp["write"], LOG: text}
-    if new_ideas or not (root / IDEAS).exists():
+    if new_ideas or not jp(root, IDEAS).exists():
         planned[IDEAS] = ideas_text
     removals = list(dict.fromkeys(gone + rp["remove"]))
     # One answer per path: a file both written and removed would show one thing and do another.
@@ -18561,7 +18610,7 @@ def cmd_sweep(root: Path, apply: bool) -> int:
     """`jig update --sweep`: each page's ## Undefined entries to No phase items, on the owner's
     yes. The roadmap is written on trunk (R5); the pages wherever they may change, which in a
     metarepo is a job (M4), so there the sweep is two runs: trunk first, then the job."""
-    if not (root / CONFIG).exists():
+    if not jp(root, CONFIG).exists():
         die("run `jig update --apply` first: the sweep runs on the current layout", 2)
     trunk = Board.trunk_name(root)
     on_trunk_now = git("branch", "--show-current") == trunk
@@ -18572,7 +18621,7 @@ def cmd_sweep(root: Path, apply: bool) -> int:
         return 0
     new = [i for s in found for i in s["items"] if not i["there"]]
     movable = [s for s in found if not s["prose"]]
-    pages_here = not ((root / META).exists() and on_trunk_now)
+    pages_here = not (jp(root, META).exists() and on_trunk_now)
     for s in found:
         print(f"{s['page']}: ## Undefined" + (", kept: it holds text besides its entries, to move by hand"
                                                if s["prose"] else ", removed" if pages_here else ""))
@@ -18798,7 +18847,7 @@ def glossary_plan(root: Path) -> dict:
     plan["terms"] = glossary_terms(gtext)
     # What the one form refuses in the moved file is left for the session to rebuild before
     # committing, as a line naming a root document is.
-    meta_repo = (root / META).is_file()
+    meta_repo = jp(root, META).is_file()
     for key, problem in glossary_problems(gtext, meta_repo):
         if key == "title" and plan["untitled"]:
             continue                      # left out on purpose, and said by cmd_glossary
@@ -18896,7 +18945,7 @@ def cmd_glossary(root: Path, apply: bool) -> int:
         print("Pointers in history, left as written:")
         for f, n, why in plan["history"]:
             print(f"  {f}:{n}: {why}")
-    meta = (root / META).exists()
+    meta = jp(root, META).exists()
     if meta:
         print(f"Pararepos' citations of `<meta>/README.md § <term>` are not this repo's: each is named, "
               f"with its new home, at that pararepo's pin bump (`jig sync`).")
@@ -19543,6 +19592,14 @@ def log_with_line(text: str, group: str, line: str) -> str:
     return head + f"### {group}\n\n{line}\n" + ("\n" + rest if rest else "")
 
 
+def refuse_flat(loc: Path, name: str) -> None:
+    """Refuse to write into a family repo still on an older jig's layout, 0.17's included: what
+    this jig writes there lands at paths that repo doesn't read. Staging's forward refuses alike."""
+    if old := old_board(loc):
+        die(f"{name} at {loc} is on an older jig layout ({old}): run /jig:update in {name} first, "
+            "then run this again", 2)
+
+
 def proposal_commit(loc: Path, branch: str, files: dict[str, str | None], subject: str) -> tuple[bool, str]:
     """Write FILES (None removes one) on BRANCH of the repo at LOC and commit them, in a temporary
     worktree of it removed after: that repo's own hook judges the commit as it is made, and its
@@ -19674,7 +19731,7 @@ def move_in_takers(snap_files: list[str], read) -> dict[str, list[str]]:
 def move_in_left(root: Path, meta: str) -> str:
     """What `jig propose --buffer` says of the Open move-in rows it leaves out, "" for none: a
     live move-in proposal carries one already; with none, `jig move-in` proposes it again."""
-    rows = [r[0] for r in buffer_rows((root / BUFFER).read_text() if (root / BUFFER).exists() else "")
+    rows = [r[0] for r in buffer_rows(jp(root, BUFFER).read_text() if jp(root, BUFFER).exists() else "")
             if r[-1] == "Open" and r[2:3] == [MOVE_IN_NOW]]
     if not rows:
         return ""
@@ -20333,6 +20390,10 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
     """Land the text in the receiver with its moved-from line: staged and forwarded down or
     sideways, a `propose/` branch up, whose commit also carries the page's roadmap items into the
     metarepo's own phases. The spec here is the job that removes it in step 2."""
+    refuse_flat(loc, to)
+    if not meta and not up and meta_loc is not None:
+        # Sideways, step 2 rewrites the metarepo's pointers: a move it can't finish isn't begun.
+        refuse_flat(meta_loc, para["meta"])
     was = spec.read_text() if spec.exists() else None
     if path == LOG:
         if entry is None:
@@ -20437,6 +20498,9 @@ def move_step2(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
     each plan's own route; sideways, propose the metarepo's pointer rewrites, or answer P2 with
     `meta: none` when there are none. `jig merge` closes the spec, or keeps it while it names a
     metarepo branch, as it does any job's."""
+    if not meta and not up and meta_loc is not None:
+        # Sideways, the metarepo takes pointer rewrites: refused before anything here moves.
+        refuse_flat(meta_loc, para["meta"])
     there = f"{to}/{LOG} § {landed_as}" if path == LOG else f"{to}/{landed_as}"
     logf = root / LOG
     text = logf.read_text() if logf.exists() else LOG_SEED
@@ -20544,7 +20608,8 @@ def pointers_moved(body: str, me: str, path: str, section: str | None, to: str, 
         edits = []
         for m in POINTER.finditer(line):
             name, p = m.group("name"), m.group("path").rstrip(".")
-            if p not in cited_in or not (name_in(name, {me}) or is_here(name)):
+            # A pointer written before the folders names 0.17's path; its length is the raw one.
+            if (flat_of(p, back=True) or p) not in cited_in or not (name_in(name, {me}) or is_here(name)):
                 continue
             rest = m.group("rest")
             code = m.start() > 0 and line[m.start() - 1] == "`" and not m.group("shut")
@@ -20574,6 +20639,7 @@ def move_pointers(root, me, to, para, meta_loc, path, section, landed, spec, roa
     """Sideways: the metarepo's pointers to the moved thing rewritten to where it landed, and its
     roadmap's items for the page moved when either side plans there, on a `propose/` branch this
     command writes, recorded here as `meta: <meta> pointers <branch>`, which P2 accepts."""
+    refuse_flat(meta_loc, para["meta"])
     mt = Board.trunk_name(meta_loc)
     old = f"{me}/{path}" + (f" § {section}" if section else "")
     new = f"{to}/{landed}" if path != LOG else f"{to}/{LOG} § {landed}"
@@ -20581,10 +20647,11 @@ def move_pointers(root, me, to, para, meta_loc, path, section, landed, spec, roa
     # The page as it was before this step removed the section: HEAD, in the job.
     heads = [plain(h) for h in HEADING.findall(at_rev("HEAD", path) or "")] if section else []
     files_for = [f"{me}/{LOG}", f"{me}/{IDEAS}"] if path == LOG else [f"{me}/{path}"]
+    files_for += [f"{me}/{flat_of(c.split('/', 1)[1])}" for c in files_for if flat_of(c.split("/", 1)[1])]
     for f in git("grep", "-l", "-F", *[a for c in files_for for a in ("-e", c)], mt, "--", "*.md",
                  cwd=str(meta_loc)).splitlines():
         f = f.split(":", 1)[1] if ":" in f else f
-        if f == LOG:
+        if (flat_of(f, back=True) or f) == LOG:
             continue    # a log's lines are history, frozen once released
         body = trunk_show(meta_loc, f) or ""
         if (moved := pointers_moved(body, me, path, section, to, landed, heads)) != body:
