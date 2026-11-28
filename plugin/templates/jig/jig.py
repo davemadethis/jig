@@ -12425,6 +12425,7 @@ def show_columns(phases: list[dict], items: list[dict]) -> dict[str, int]:
             return 0
         deps = []
         for r in waits(sid):
+            r = held_scope(r) or r   # a wait on an entry a scope holds is drawn past that scope
             for d in (by_phase.get(r) or ([r] if r in entries else [])):
                 deps.append(place(d, seen | {sid}))
         col[sid] = 1 + max(deps) if deps else 0
@@ -12709,6 +12710,13 @@ def waits_of(p: dict, sid: str) -> list[str]:
     return own + [r for r in p["after"] if r not in own]
 
 
+def held_scope(ref: str) -> str | None:
+    """The scope a ref `<phase>/<scope>/<entry>` names an entry of, None for any other ref: an
+    entry is `staged:…` or `spec:…`, and no phase or scope id holds a `/`."""
+    parts = ref.split("/")
+    return "/".join(parts[:2]) if len(parts) == 3 and ENTRY.fullmatch(parts[2]) else None
+
+
 def ref_problems(phases: list[dict], items: list[dict] = ()) -> list[str]:
     """Each `(after …)` ref the roadmap can't honour, by line: one naming nothing it has, one
     naming itself (a scope its own phase, too, which waits on it), and each ring once, with all
@@ -12734,7 +12742,15 @@ def ref_problems(phases: list[dict], items: list[dict] = ()) -> list[str]:
             lines.setdefault(who, n)
             for r in refs:
                 if r in held:
-                    if held[r] != who:
+                    # A scope waiting on an entry it holds, or a phase on one its scope holds,
+                    # waits on its own work: it never starts. The entry's order says it instead.
+                    if held[r] == who:
+                        out.append(f"line {n}: {who} waits on {r}, an entry it holds itself: "
+                                   "put the entry first in its holds instead")
+                    elif scopes.get(held[r], {}).get("name") == who:
+                        out.append(f"line {n}: phase {who} waits on {r}, which one of its own scopes "
+                                   "holds, so it waits on itself: put the entry first in that scope's holds")
+                    else:
                         edges.setdefault(who, []).append(held[r])
                     continue
                 if r not in scopes and r not in names:
@@ -12784,12 +12800,14 @@ def unconfirmed(text: str, owners: dict[str, str]) -> list[tuple[str, str]]:
     waits += [(sid, r) for p in phases for sid, (refs, _) in p["after_of"].items() for r in refs]
     waits += [(i["sid"], r) for i in items for r in i["after"]]
     out = []
-    for who, ref in waits:
+    for who, r in waits:
+        # A wait on an entry a scope holds is a wait on that scope's work.
+        ref = held_scope(r) or r
         if ref not in product or not product[ref] or product[ref] == product.get(who):
             continue
         phase_of = who.rsplit("/", 1)[0] if "/" in who else who
         if not ({who, phase_of} & set(needs.get(ref, []))):
-            out.append((who, ref))
+            out.append((who, r))
     return out
 
 
@@ -14216,6 +14234,21 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
                 for sc in p.get("scopes") or []:
                     if f"{phase_key(p)}/{sc.get('id')}" == holder:
                         hs = [x for x in sc.get("holds") or [] if x != e] + ([e] if take else [])
+                        # A wait the scope, or its phase, had on the entry is now a wait on its
+                        # own work: the entry goes first in its holds instead, and the wait goes.
+                        own = f"{holder}/{e}"
+                        selfwait = [rec for rec in (sc, p) for k in ("after", "needed_by")
+                                    if take and own in strs(rec.get(k))]
+                        for rec in (sc, p):
+                            for k in ("after", "needed_by"):
+                                if take and own in strs(rec.get(k)):
+                                    rec[k] = [r for r in rec[k] if r != own]
+                                    if not rec[k]:
+                                        rec.pop(k)
+                        if selfwait:
+                            hs = [e] + [x for x in hs if x != e]
+                            said.append(f"{holder} waited on {e}, now its own: dropped that wait, "
+                                        f"{e} first in {holder}'s holds")
                         if hs:
                             sc["holds"] = hs
                         else:
@@ -14602,22 +14635,73 @@ def dead_touches(text: str, have: set[str], fam: "Family | None" = None) -> set[
     for heading, sid, pages in touched(text):
         files = have if fam is None else fam.pages_of(product_of(heading, fam.owners), have)
         for t in pages:
-            # A page moved to another repo is touched as the move's pointer, `<repo>/<path>`,
-            # looked up by the same rule as a section's pages: this repo's in HAVE, the commit's
-            # own files; another's on its trunk; one out of reach not judged.
-            loc, rest = touch_repo(t)
-            where = files_at(loc, have) if loc is not None else files
-            if where is not None and page_in(rest if loc is not None else t, where) not in where:
+            path, where = touch_files(t, have, files)
+            if where is not None and page_in(path, where) not in where:
                 out.add((sid, t))
     return out
 
 
-def touch_repo(touch: str) -> tuple[Path | None, str]:
-    """A pointer touch, `<repo>/<path>`, as (that repo's checkout, the path); (None, TOUCH) for a
-    plain path. A name `jig repos` doesn't know is a folder of the path, not a repo."""
+def touch_files(touch: str, have: set[str], files: set[str] | None) -> tuple[str, set[str] | None]:
+    """The path a touch names and the files it is looked up in. A page moved to another repo is
+    touched as the move's pointer, `<repo>/<path>`, read by the same rule as a section's pages:
+    this repo's in HAVE, the commit's own files; another's on its trunk; one out of reach not
+    judged (None). A plain path is looked up in FILES, its section's."""
+    pointer, loc, path = touch_repo(touch)
+    if not pointer:
+        return touch, files
+    return path, (files_at(loc, have) if loc is not None else None)
+
+
+# A log's move lines a commit adds: a page landing here, and the pointers re-pointed to a page
+# that moved between two other repos.
+MOVE_LANDS = re.compile(r"^- (?P<as>[^\s:]+?): moved from (?P<src>[\w.-]+)/(?P<path>[^\s§]+?)\.\s*$", re.M)
+MOVE_POINTERS = re.compile(r"^- Pointers to (?P<src>[\w.-]+)/(?P<path>[^\s§]+?) name (?P<to>[\w.-]+)/"
+                           r"(?P<as>[^\s§]+?), where it moved\.\s*$", re.M)
+
+
+def stale_pointer_touches(road: str, old_log: str, log: str, fam: "Family") -> list[str]:
+    """For each move line LOG adds to OLD_LOG, each `touches` in ROAD still naming the page's old
+    pointer, `<repo>/<path>`, with the touch it becomes: bare where the scope's pages are the
+    page's new repo's, else that repo's pointer."""
+    if not road:
+        return []
+    before = set(old_log.splitlines())
+    added = "\n".join(l for l in log.splitlines() if l not in before)
+    # (old pointer, the repo it went to, that repo's name, its path there)
+    here_name = next(iter(sorted(this_repo_names(main_root()) - {"this"})), main_root().name)
+    moves = [(f"{m['src']}/{m['path']}", main_root(), here_name, m["as"]) for m in MOVE_LANDS.finditer(added)]
+    moves += [(f"{m['src']}/{m['path']}", repo_path(m["to"]), m["to"], m["as"]) for m in MOVE_POINTERS.finditer(added)]
+    out = []
+    for heading, sid, pages in touched(road):
+        home = touch_home(fam, product_of(heading, fam.owners), main_root())
+        for old, dest, name, path in moves:
+            if any(same_page(t, old) for t in pages):
+                bare = home is not None and dest is not None and home.resolve() == dest.resolve()
+                out.append(f"{ROADMAP}: `{sid}` touches {old}, which this commit's log moves: re-point its "
+                           f"`touches` to {path if bare else f'{name}/{path}'} in this commit; the scope stays")
+    return out
+
+
+def touch_repo(touch: str) -> tuple[bool, Path | None, str]:
+    """A touch as (whether it is a pointer, its repo's checkout or None, the path). A pointer,
+    `<repo>/<path>`, names this repo or a member of its family; any other first folder (`docs`
+    always) is a folder of a plain path, whatever `jig repos` lists."""
     repo, _, rest = touch.partition("/")
-    loc = repo_path(repo) if rest else None
-    return (loc, rest) if loc is not None else (None, touch)
+    if not rest or repo.lower() == "docs" or not in_family(repo, pointer_names()):
+        return False, None, touch
+    return True, repo_path(repo), rest
+
+
+_MEMBERS: list[set[str]] = []
+
+
+def pointer_names() -> set[str]:
+    """This repo's names and its family's: the repos a pointer touch may name."""
+    if not _MEMBERS:
+        trunk = Board.trunk_name(main_root())
+        names, _ = family_names(trunk, load_meta(trunk))
+        _MEMBERS.append(set(names) | (this_repo_names(main_root()) - {"this"}))
+    return _MEMBERS[0]
 
 
 _TREES: dict[str, set[str]] = {}
@@ -14670,7 +14754,7 @@ def boundary_rules(trunk: str, branch: str, staged: bool, paths: list[str],
         if f.startswith("docs/") or (meta and is_entry(f, meta.get("entry_files", []))):
             out.append(f"{f} is a roadmap among the product's pages: phases, scopes and parked work "
                        f"are the project's, and live in {ROADMAP} only")
-    moved = ROADMAP in paths or any(f.startswith("docs/") for f in changed_paths(trunk, staged, removed=True))
+    moved = ROADMAP in paths or LOG in paths or any(f.startswith("docs/") for f in changed_paths(trunk, staged, removed=True))
     if branch == trunk and keeps and moved:
         # A page an item names must still be there: renamed or gone, the item is re-pointed in
         # the same commit. Only what this commit breaks is refused.
@@ -14690,6 +14774,10 @@ def boundary_rules(trunk: str, branch: str, staged: bool, paths: list[str],
             else:
                 out.append(f"{ROADMAP}: {iid} touches {page}, which this commit leaves with no page: "
                            "re-point its `touches` in this commit")
+        # A page landing here, or whose pointers this log re-points, leaves its old pointer in a
+        # touch of this repo's own sections: a proposal changes only the proposer's sections, so
+        # the touch is re-pointed in this merge commit.
+        out += stale_pointer_touches(in_index(ROADMAP, staged), at_rev("HEAD", LOG), in_index(LOG, staged), fam)
     fam = family(main_root(), trunk)
     if branch == trunk and fam.reads_meta and fam.text and moved:
         # The metarepo's roadmap names this repo's pages for the products it owns; its hook
@@ -14699,7 +14787,8 @@ def boundary_rules(trunk: str, branch: str, staged: bool, paths: list[str],
         for heading, iid, pages in touched(fam.text):
             if fam.ours(product_of(heading, fam.owners)):
                 for t in pages:
-                    if page_in(t, now) not in now:
+                    path, where = touch_files(t, now, now)
+                    if where is not None and page_in(path, where) not in where:
                         print(f"jig: warning: {fam.meta_name}'s {ROADMAP}: `{iid}` touches {t}, which this "
                               "commit leaves with no page: propose re-pointing it (`jig propose`)", file=sys.stderr)
     files = [f for f in paths if product_file(f, meta)]
@@ -19341,12 +19430,13 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
     at, listed = rig_order(board)
     specs = waiting_specs(root, board)
     for path, text in specs.items():
-        if spec_entry(path) in listed:
-            # A spec No phase holds is one question, its placement's: start it now, or place it.
-            continue
         items.append({"kind": "spec", "id": spec_name(path), "path": path, "content": text,
                       "touches": touches_spans(text), "after": built_after(text),
                       "kept": sorted(kept_separate(text)), "scopes": spec_scopes(text)})
+        if spec_entry(path) in listed:
+            # A spec No phase holds is asked once, as its placement: start it now, or place it.
+            # It stays an item, so what overlaps it or builds after it still sees it.
+            items[-1]["placement"] = spec_entry(path)
         # A move's spec is its step 2's job, which can't start until the receiver's trunk holds it.
         if wait := move_wait(root, path, text):
             items[-1]["blocked"] = [wait]
@@ -19410,7 +19500,7 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
         i["order"] = ((0, 0) if i["kind"] == "next-step" else (4, 0) if e in listed else
                       (1 if i["kind"] == "spec" else 2, at[e]) if e in at else
                       (1 if i["kind"] == "spec" else 3, len(at)))
-    fixing = {i["placement"] for i in items if i.get("placement")}
+    fixing = {i["placement"] for i in items if i.get("placement") and i["kind"] == "feedback"}
     return items + [dict(x, order=(5, n)) for n, x in enumerate(placements(board, listed, fixing))]
 
 
@@ -19468,8 +19558,8 @@ def rig_next_step(board: "Board", taken: list[str]) -> list[dict]:
     if not full:
         return []
     phases, items = full
-    # No phase's entries are no step of the walk: each is a staged file or a spec rig lists
-    # already, and no scope waits on one.
+    # No phase's entries are no step of the walk: rig lists each after the phases' work, one
+    # question each. A scope's wait on one is walked as any wait that names no phase or scope.
     walked, blocked = roadmap_step(phases, taken, items, fam.ours)
     return blocked + ([walked] if walked else [])
 
@@ -19496,7 +19586,8 @@ def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
     what it waits on, so the work that unblocks it is offered as soon as it isn't blocked (R1).
     TAKEN is the scopes rig's own items take: a scope with no entries starts only open and in
     none of them; a scope holding entries offers its first waiting spec. No phase's ITEMS are
-    no ref's, so the walk never reaches them. In a family the front is each product's that
+    no step: a wait on one names no phase or scope, so the walk goes no further; a wait on an
+    entry a scope holds walks to that scope. In a family the front is each product's that
     OURS says this repo builds, and only its scopes are offered: another repo's free scope is
     that repo's step, and its waits are walked as a taken scope's are."""
     lp = {"name": NO_PHASE}
@@ -19533,6 +19624,8 @@ def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
     while rnd:
         reached: dict[str, str] = {}
         for ref, who in rnd:
+            # A wait on an entry a scope holds walks to that scope, whose order holds the entry.
+            ref = held_scope(ref) or ref
             if ref in seen:
                 continue
             seen.add(ref)
@@ -19585,7 +19678,8 @@ def rig_state(root: Path, board: "Board") -> dict:
         held = store.get(i["path"])
         i["judged"] = held["judgment"] if isinstance(held, dict) and held.get("key") == i["key"] else None
         call = (i["judged"] or {}).get("call")
-        i["state"] = ("ready" if i["kind"] == "spec" else "taken" if "covered" in i
+        i["state"] = ("placed" if i["kind"] == "spec" and i.get("placement")
+                      else "ready" if i["kind"] == "spec" else "taken" if "covered" in i
                       else "blocked" if "blocked" in i
                       else "built" if "built" in i else "noted" if "noted" in i
                       else "open" if i["kind"] == "next-step"
@@ -20019,11 +20113,17 @@ def move_in_map(text: str, product: str, owned: set[str]) -> dict[str, str]:
     return out
 
 
-def map_ref(ref: str, hmap: dict[str, str]) -> str:
-    """A `<phase>`, `<phase>/<scope>` or `<list>/<id>` ref with its heading mapped."""
+def map_ref(ref: str, hmap: dict[str, str]) -> str | None:
+    """A `<phase>`, `<phase>/<scope>` or `<list>/<id>` ref with its heading mapped, for a move-in,
+    which carries no holds: a wait on an entry a scope held waits on that scope, and one on a No
+    phase entry, which stays in the pararepo, is None, dropped."""
+    if (sc := held_scope(ref)) is not None:
+        ref = sc
     if ref in hmap:
         return hmap[ref]
     head, sep, rest = ref.rpartition("/")
+    if sep and is_list_heading(head) and ENTRY.fullmatch(rest):
+        return None
     return f"{hmap[head]}/{rest}" if sep and head in hmap else ref
 
 
@@ -20033,7 +20133,7 @@ def mapped_sections(raw: str, hmap: dict[str, str], owned: set[str]) -> dict:
     leads with, its name the rest."""
     data = roadmap_load(raw) or copy.deepcopy(ROADMAP_SEED_DATA)
     owners = {t: "me" for t in owned}
-    refs = lambda r: [map_ref(x, hmap) for x in r]
+    refs = lambda r: [m for x in r if (m := map_ref(x, hmap)) is not None]
     for r in [p for p in data.get("phases") or []] + [s for _, s in records_in(data)]:
         for k in ("after", "needed_by"):
             if r.get(k):
@@ -20446,9 +20546,11 @@ def touch_home(fam: "Family", product: str, road_loc: Path | None) -> Path | Non
 
 
 def repoint_moved(road: str, page: str, repo: str, to_page: str, fam: "Family", road_loc: Path | None,
-                  keep=lambda heading: True) -> str:
+                  keep=lambda heading: True, anywhere: bool = False) -> str:
     """ROAD with each `touches` naming PAGE, moved to TO_PAGE in REPO, at its new path, PAGE
-    named bare in the sections KEEP accepts or as this repo's pointer in any: bare where the scope's pages are REPO's, else as the move's pointer,
+    named bare or as this repo's pointer in the sections KEEP accepts (the pointer in any section
+    when ANYWHERE: the roadmap is this repo's own, at its merge; a proposal changes only the
+    proposer's sections, and the metarepo's hook asks for the rest at its merge): bare where the scope's pages are REPO's, else as the move's pointer,
     `<repo>/<path>`. Every scope, entry and held doc stays where it is: the owner, "the page can
     move without any scope or roadmap item being affected"."""
     data = roadmap_load(road)
@@ -20462,7 +20564,8 @@ def repoint_moved(road: str, page: str, repo: str, to_page: str, fam: "Family", 
         # this repo's pointer, in any section.
         t = str(t).strip("`")
         first, _, rest = t.partition("/")
-        return (bare and same_page(t, page)) or (bool(rest) and name_in(first, mine) and same_page(rest, page))
+        return (bare and same_page(t, page)) or ((bare or anywhere) and bool(rest) and name_in(first, mine)
+                                                 and same_page(rest, page))
     for key, r in records_in(data):
         pages, bare = strs(r.get("touches")), keep(key)
         if not any(names(t, bare) for t in pages):
@@ -20485,7 +20588,7 @@ def touches_follow_moves(road: str, fam: "Family") -> str:
                 or not key.endswith(".md"):
             continue
         road = repoint_moved(road, key, repo, to_page, fam, main_root(),
-                             lambda h: fam.ours(product_of(list_base(h), fam.owners)))
+                             lambda h: fam.ours(product_of(list_base(h), fam.owners)), anywhere=True)
     return road
 
 

@@ -50,7 +50,7 @@ job's worker); `⇢` starts a new one.
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a job's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
 | Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
-| Feedback | consolidate ⇢ bug + spec → consolidate ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it; `/jig:fix` by hand too) | one bug + spec per group; overlaps answered before any job opens |
+| Feedback | consolidate ⇢ bug + spec → consolidate ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one bug + spec per group; overlaps answered before any job opens |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
@@ -151,7 +151,7 @@ cycle waits on the owner. A move's spec (a `- move:` line) waits on its receiver
 is next, read by `jig move`'s own reader (`rules-pararepo.md`, Moving a claim). An item that could start but overlaps any waiting spec, one that
 waits included, is to answer first, since `jig open` refuses it. The order is
 fixed, so the same state prints the same bytes: what's ready in a scope first (the roadmap's
-next step, then the specs scopes hold, in walk order), then the staged docs, held ones in their
+next step, then the specs scopes hold, in walk order, then the specs nothing holds), then the staged docs, held ones in their
 scopes' order and then loose, then No phase; within each, kind, dependency, path. Its count of what
 waits on the owner's answers counts every question: each open or unjudged staged file, each
 `noted` file and `concluded` feedback report, the open next step, each No phase entry (one
@@ -175,7 +175,9 @@ what carried it, takes no judgment (`--store-put` refuses it, as it does a taken
 opens nothing, and counts as the hubnode's step (`rules-staging.md`, Staging). Only what the tree holds now counts: nothing is read from
 history. In the jig repo a
 staged feedback report not taken is a **feedback** item, in no group and counted only as
-`feedback`: the hubnode starts `/jig:fix` on it and stores the call `fixing` (keyed on the
+`feedback`: the hubnode starts `/jig:fix` on it and stores the call `fixing`. One No phase holds
+is the owner's question first, one question, fix it now or place it on the roadmap to start
+later; a yes to fixing starts `/jig:fix` and stores `fixing` as for any report (keyed on the
 report alone, so opening a job doesn't start a second fix), which `--store-put` takes for a
 feedback item only. A report `/jig:fix` ends with still staged (nothing reproduced, a note of
 what's missing) is stored `concluded`, with what it found as `about`: it leaves Running and

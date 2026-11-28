@@ -77,6 +77,53 @@ The paths that read or write roadmap records at HEAD, by command:
 - `jig move-in` (`moving_in`, `moved_in`);
 - the gate's fold-in and the pages' checks (`roadmap_items`).
 
+## Readers of a wait and a touch
+Every command and function that reads or writes a roadmap wait (`after`/`needed_by`) or a
+`touches`, at round 5, with how each treats the held-entry ref `<phase>/<scope>/<entry>` and the
+pointer touch `<repo>/<path>`:
+
+Waits:
+- `roadmap_phases` (the parser): reads refs as strings; no form is special. Both pass through.
+- `ref_problems` (the hook, `jig roadmap`): accepts a held-entry ref, its ring edge to the
+  scope; refuses a scope's wait on its own held entry and a phase's on an entry its scopes hold
+  (B1). A No phase entry ref `<list>/<entry>` is a scope of the list phase.
+- `_roadmap_full` (states, blocked): a held-entry ref is done when that hold is done.
+- `waits_of`: returns refs as written.
+- `show_columns` (`jig roadmap show`): a held-entry ref is drawn one column past its scope (S2).
+- `roadmap_step` (rig's walk): a held-entry ref walks to its scope (S2); a No phase entry ref
+  goes no further.
+- `rig_state` (`blocked_by`): passes the refs on; `waits_on` reads what isn't done.
+- `unconfirmed` (cross-product waits): a held-entry ref is read as its scope's (S2).
+- `roadmap_hold` (writes): placing a No phase entry rewrites `<list>/<entry>` to
+  `<phase>/<scope>/<entry>`; a wait the holder or its phase has on it is dropped, the entry
+  first in its holds (B1).
+- `finish_held` (resolve/drop, writes): a `<list>/<entry>` or `<phase>/<scope>/<entry>` ref
+  follows a doc to its first spec, or goes when it drops (O4).
+- `convert_holds`, `item_ref`, `holds_step_label` (`jig update`, writes): a 0.17 item's wait
+  becomes `<list>/<entry>` (1a); no held-entry ref exists before the conversion.
+- `mapped_sections`, `map_ref`, `moved_in` (`jig move-in`, writes): holds stay behind, so a
+  held-entry ref maps to its scope and a No phase entry ref is dropped (S2).
+- `record_line`, `waits_said`, `work_said` (md views, a doc's prose): print refs as written.
+- `parse_roadmap`, `repeated_waits` (the 0.17 conversion's reader): the old md has neither form.
+
+Touches:
+- `touched`, `dead_touches`, `touch_files`, `touch_repo`, `files_at` (the hook): a pointer is
+  `<member>/<path>`, a member of the family or this repo, never `docs` (S4); this repo reads the
+  commit's index, a member its trunk, one out of reach not judged.
+- `boundary_rules`' pararepo warning: reads through `touch_files` (S1).
+- `stale_pointer_touches` (the hook at a merge adding a move line): asks for a touch still naming
+  the page's old pointer, naming the touch it becomes (B3).
+- `repoint_moved`, `touches_follow_moves`, `moved_page_road` (`jig move`, `jig merge`, writes):
+  bare or this repo's pointer; at a merge in any section of this repo's own roadmap, in a
+  proposal only the proposer's sections (B3).
+- `retarget_touches` (`jig merge`, a rename in this repo): bare paths in this repo's sections;
+  a pointer to this repo from another's section isn't rewritten, and the hook refuses the
+  rename until it is re-pointed by hand.
+- `roadmap_items` (fold-in, reading-list): reads touches as this repo's pages; a pointer names
+  no page here, so it is asked about nowhere.
+- `rig_items`' next step (overlaps): a pointer meets no spec's Touches.
+- `convert_holds`, `work_said`: an item's touches become its doc's prose.
+
 ## One layer up
 - Sibling path: `Family.pages_of` is the one rule for which tree a touch is checked against. `dead_touches` uses it for bare touches. For pointer touches it added a second lookup, `repo_files`, without the rule's two guards. Findings 1 and 5 are that difference.
 - Sibling path: `repoint_moved` and `dead_touches` both read a touch, and only `dead_touches` reads the pointer form. Optional 8 is that difference.
@@ -90,7 +137,11 @@ pattern its sibling already has:
 - Findings 1, 5 and 8: one lookup decides which files a touch is checked against. That is
   `pages_of`'s rule, keyed by repo: this repo reads the commit's index, an unreachable repo is
   not judged. `repo_files` goes. `repoint_moved` matches a touch naming the page bare or as
-  `<this repo>/<page>`.
+  `<this repo>/<page>`, in the sections the change may write: at `jig merge`, this repo's own
+  roadmap, the pointer form in any section of it; in a proposal, the proposer's own sections
+  only. The metarepo's hook asks for its own sections' stale pointer touches when it merges the
+  proposal ("re-point its `touches` … in this commit"), and they are fixed in that merge commit
+  (round 5, B3, the owner's option a).
 - Finding 2: `jig roadmap hold <phase>/<scope> <entry>` on an entry No phase holds moves it
   there. It removes the No phase record, rewrites a held spec's `Scope:` line from `No phase`
   to the scope, and handles a wait naming the entry as question 1 says. Rig offers the
@@ -180,6 +231,13 @@ pattern its sibling already has:
 - A smoke case per inventory path: rejected because four reviews and the gate's suite cover them. Only the cases that stop before the hook's commit were blind — [assumed]
 
 ## Decisions
+- The owner, 2026-11-28, on round 5's findings, all seen: "Yes, send both", taking the hubnode's
+  picks. B1, option a: placing an entry into a scope that waits on it drops that wait and puts
+  the entry first in its holds, saying so, as for a phase's wait on an entry its scope holds;
+  `ref_problems` refuses either written by hand. B2: a No phase spec stays in rig's overlap
+  check and Build-after graph, not shown as a spec item. B3, option a: a move proposal re-points
+  touches only in the proposer's sections; the metarepo's hook catches its own stale pointer
+  touch at the merge, fixed in that merge commit. Should-fixes S1-S4 and optionals O1-O4 taken.
 - The owner, 2026-11-28, on question 1: "option b then". The wait follows the entry as
   `<phase>/<scope>/staged:<file>` (or `…/spec:<name>`): `jig roadmap hold` rewrites every wait
   naming the No phase entry in the same change, and `ref_problems` accepts the ref. Its meaning
