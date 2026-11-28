@@ -152,9 +152,10 @@ an agent. It isn't a machine or a process.
 
 ### Role
 
-The kind of step a subnode takes: spec, bug, work, review or check. Each role runs at its own
-tier and effort. A role isn't a person or a permission, and the hubnode's own steps (gate,
-merge, release) belong to no role.
+Who a subnode is for its steps: the drafter (spec), investigator (bug), worker (work), reviewer
+(review-work, review-change) or checker (check). A role is named for who takes it, a step for
+what is done. Each role runs at its own tier and effort. A role isn't a person or a permission,
+and the hubnode's own steps (gate, merge, release) belong to no role.
 
 ### Subnode
 

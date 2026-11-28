@@ -105,25 +105,32 @@ DOCMAP_KEYS = (*DOCMAP_DEFAULTS, *DOCMAP_OPTIONAL)
 # number up one level lower. Effort 0 is left unused so a repo can raise any role. Overridden
 # per repo by config.json's "roles", each with a reason, never per task: a model would be
 # choosing its own budget. "session" is where the role runs, as README's drawing says it.
+# A role is named for who takes it, a step for what is done: the drafter takes spec, the
+# investigator bug, and so on.
 ROLES = {
-    "spec":   {"session": "new session", "tier": 2, "effort": 2, "steps": ["spec", "consolidate"]},
+    "drafter":      {"session": "new session", "tier": 2, "effort": 2, "steps": ["spec", "consolidate"]},
     # Before any diff exists; it ends with the spec for what it found.
-    "bug":    {"session": "new session", "tier": 2, "effort": 1, "steps": ["bug"],
-               "then": "the spec for what it found"},
+    "investigator": {"session": "new session", "tier": 2, "effort": 1, "steps": ["bug"],
+                     "then": "the spec for what it found"},
     # One session keeps the build through every fix and sync.
-    "work":   {"session": "one session per job", "tier": 2, "effort": 3, "steps": ["work", "handoff", "fix", "sync"]},
+    "worker":       {"session": "one session per job", "tier": 2, "effort": 3, "steps": ["work", "handoff", "fix", "sync"]},
     # Always a fresh session: a reviewer who saw the build judges what it meant, not what it did.
-    "review": {"session": "fresh session", "tier": 2, "effort": 2, "steps": ["review-work", "review-change"], "fresh": True},
+    "reviewer":     {"session": "fresh session", "tier": 2, "effort": 2, "steps": ["review-work", "review-change"], "fresh": True},
     # Fixed commands: the complete suite (before a release too), its trace, a survey.
-    "check":  {"session": "new session", "tier": 3, "effort": 4, "steps": ["check", "trace", "survey"]},
+    "checker":      {"session": "new session", "tier": 3, "effort": 4, "steps": ["check", "trace", "survey"]},
 }
+# The roles' names before 2026-11-27, when each was its first step's. A `roles` key or a spec's
+# `## Roles` line under one is still read as its new name, and `jig update --apply` rewrites
+# the key, so no repo's override or spec stops counting the day it upgrades.
+OLD_ROLES = {"spec": "drafter", "bug": "investigator", "work": "worker", "review": "reviewer",
+             "check": "checker"}
 # The hubnode's steps are no role's: it runs at the owner's settings, which should be at least
 # HUBNODE_FLOOR, ranked tier first, then effort. `jig roles --from` says so when the hubnode's
 # own settings, which it maps from the tiers map, rank lower; jig can't see a session's model.
 HUBNODE_STEPS = ["assign", "gate", "merge", "release", "push", "publish"]
 HUBNODE_FLOOR = {"tier": 2, "effort": 1}
 # A workflow is its steps with the link before each: "→" goes to a session that already
-# exists (the same one, the hubnode, the job's work session); "⇢" starts a new one. A
+# exists (the same one, the hubnode, the job's worker); "⇢" starts a new one. A
 # capitalized step is a nested workflow; "a + b" is two steps one session takes in turn.
 FLOWS = {
     "Job": {"steps": "spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge",
@@ -134,7 +141,7 @@ FLOWS = {
     "Sync": {"steps": "work ⇢ review-change → handoff",
              "trigger": "a sync with a hand-resolved conflict", "controls": "a clean sync needs nothing"},
     "Bug": {"steps": "bug → spec ⇢ Job",
-            "trigger": "a job's third blocking review, a feedback group, or the owner's `/jig:bug`",
+            "trigger": "a job's third blocking review, a feedback group, or the owner's `/jig:investigator`",
             "controls": "never on a session's own reading that something is broken"},
     "Feedback": {"steps": "consolidate ⇢ bug + spec → consolidate ⇢ Job",
                  "trigger": "staged feedback, in the jig repo",
@@ -159,8 +166,8 @@ STRIKES = 3
 # The pre-roles step names, which `jig workflow` still prints for skills that read them.
 # The pre-roles config key, `workflow`, is never read: an entry carries no reason, so nothing
 # tells a one-run instruction written into it from the owner's choice, and update removes it.
-OLD_STEPS = {"spec": "spec", "bug": "bug", "execute": "work", "review": "review",
-             "recheck": "review", "check": "check"}
+OLD_STEPS = {"spec": "drafter", "bug": "investigator", "execute": "worker", "review": "reviewer",
+             "recheck": "reviewer", "check": "checker"}
 WORKFLOW_IGNORED = (f"note: `workflow` in .jig/config.json is not read: `jig update --apply` "
                     "removes it, and jig's standard (or `roles`) is in effect")
 
@@ -451,11 +458,19 @@ def step_owner(step: str) -> str:
 
 
 def role_overrides(config: dict) -> tuple[str, dict, list[str]]:
-    """The config's overrides as (key, {role: entry}, problems): `roles` only."""
+    """The config's overrides as (key, {role: entry}, problems): `roles` only, an old role's
+    key read as its new name. Both names for one role is refused: which one stands is unsaid."""
     over = config.get("roles") or {}
     if not isinstance(over, dict):
         return "roles", {}, ['roles: must map role names to {"tier": N, "effort": N, "reason": "..."}']
-    return "roles", over, []
+    out, bad = {}, []
+    for k, v in over.items():
+        new = OLD_ROLES.get(k, k)
+        if new in out:
+            bad.append(f"roles.{k}: {new} is set under both its names; keep `{new}`")
+            continue
+        out[new] = v
+    return "roles", out, bad
 
 
 def role_settings(config: dict) -> tuple[dict, list[str]]:
@@ -479,7 +494,7 @@ def role_settings(config: dict) -> tuple[dict, list[str]]:
             if k == "reason":
                 continue
             if k in ("fresh", "session", "steps", "then"):
-                why = FIXED_RULES[1] if k == "fresh" or (role == "review" and k == "session") else \
+                why = FIXED_RULES[1] if k == "fresh" or (role == "reviewer" and k == "session") else \
                     "where a role runs and which steps it owns are jig's, not a repo's"
                 bad.append(f"{key}.{role}.{k}: fixed whatever the config says: {why}")
             elif least is None:
@@ -488,24 +503,25 @@ def role_settings(config: dict) -> tuple[dict, list[str]]:
                 bad.append(f"{key}.{role}.{k}: {v!r} is not a whole number from {least} up")
             else:
                 roles[role][k] = v
-    # A raised spec raises bug with it: an investigation that writes a spec never gets less.
+    # A raised drafter raises the investigator with it: an investigation that writes a spec
+    # never gets less.
     for k in ("tier", "effort"):
-        if k not in (over.get("bug") or {}):
-            roles["bug"][k] = min(roles["bug"][k], roles["spec"][k])
-    sp, bg, wk, rv = roles["spec"], roles["bug"], roles["work"], roles["review"]
+        if k not in (over.get("investigator") or {}):
+            roles["investigator"][k] = min(roles["investigator"][k], roles["drafter"][k])
+    sp, bg, wk, rv = roles["drafter"], roles["investigator"], roles["worker"], roles["reviewer"]
     lower = " (a higher number is a lower effort)"
     if bg["tier"] > sp["tier"]:
-        bad.append(f"{key}.bug: tier {bg['tier']} is below the spec's tier {sp['tier']}")
+        bad.append(f"{key}.investigator: tier {bg['tier']} is below the drafter's tier {sp['tier']}")
     if bg["effort"] > sp["effort"]:
-        bad.append(f"{key}.bug: effort {bg['effort']} is lower than the spec's "
+        bad.append(f"{key}.investigator: effort {bg['effort']} is lower than the drafter's "
                    f"effort {sp['effort']}{lower}")
     if wk["tier"] < sp["tier"]:
-        bad.append(f"{key}.work: tier {wk['tier']} is above the spec's tier {sp['tier']}")
+        bad.append(f"{key}.worker: tier {wk['tier']} is above the drafter's tier {sp['tier']}")
     if wk["effort"] <= sp["effort"]:
-        bad.append(f"{key}.work: effort {wk['effort']} is not below the spec's "
+        bad.append(f"{key}.worker: effort {wk['effort']} is not below the drafter's "
                    f"effort {sp['effort']}{lower}")
     if rv["tier"] > wk["tier"]:
-        bad.append(f"{key}.review: tier {rv['tier']} is below work's tier {wk['tier']}")
+        bad.append(f"{key}.reviewer: tier {rv['tier']} is below the worker's tier {wk['tier']}")
     return roles, bad
 
 
@@ -1507,7 +1523,7 @@ def cmd_reserve(root: Path, args) -> int:
 
 def spec_section(text: str, *names: str) -> str | None:
     """The body of a spec's first section named one of NAMES, or None. The one reader of a
-    spec section: a bug role nests the template's sections under its own steps (`## 5. Spec`
+    spec section: an investigator's spec nests the template's sections under its own steps (`## 5. Spec`
     / `### Touches`), so any level from `##` down counts, and the body runs to the next
     heading at that level or higher. Never `# `: that is the spec's title."""
     alt = "|".join(re.escape(n) for n in names)
@@ -1652,7 +1668,7 @@ def group_of(root: Path, board: "Board", spec: str) -> tuple[list[str], dict] | 
 def group_refusal(group: tuple[list[str], dict], what: str) -> str:
     specs, edges = group
     return (f"{what} is in a group of waiting specs whose Touches overlap: {', '.join(specs)}. "
-            "Answer it first: merge them into one spec (the spec role's consolidate, /jig:spec), or add "
+            "Answer it first: merge them into one spec (the drafter's consolidate, /jig:drafter), or add "
             "`Kept separate from <spec>: <reason>` to one spec of each pair. `jig consolidate` lists it.")
 
 
@@ -1668,7 +1684,7 @@ def cmd_consolidate(root: Path, args) -> int:
             print(f"  {s}")
         for (a, b), shared in edges.items():
             print(f"    {spec_name(a)} and {spec_name(b)} share: {', '.join(shared)}")
-    print("\nAnswer each group before opening any of it: the spec role's consolidate (/jig:spec) merges a group into one "
+    print("\nAnswer each group before opening any of it: the drafter's consolidate (/jig:drafter) merges a group into one "
           "spec, or one spec of a pair says `Kept separate from <spec>: <reason>`.")
     return 0
 
@@ -1944,7 +1960,7 @@ def cmd_checked(root: Path, args) -> int:
     broke trunk since its last recorded one. jig records and prints; it never runs a check."""
     if args.trace is not None:
         trunk = Board.load(root).trunk
-        # A check session runs outside the trunk checkout, in a detached checkout of its tip.
+        # A checker runs outside the trunk checkout, in a detached checkout of its tip.
         # The hubnode may merge again while a batch's check runs, so any commit of trunk's will do.
         on_trunk = git("branch", "--show-current") == trunk or (
             not git("branch", "--show-current")
@@ -1983,7 +1999,7 @@ def cmd_checked(root: Path, args) -> int:
                 + (f"\t{url}" if url else "") + "\n")
     print(f"checked {head[:12]}: tier {args.tier}, effort {args.effort}, {args.seconds}s"
           + (f", on CI: {url}" if url else ""))
-    step = role_settings(Board.load(root).data)[0]["check"]
+    step = role_settings(Board.load(root).data)[0]["checker"]
     if (args.tier, args.effort) != (step["tier"], step["effort"]):
         print(f"warning: recorded tier {args.tier}, effort {args.effort}; the check step is "
               f"tier {step['tier']}, effort {step['effort']}", file=sys.stderr)
@@ -1993,7 +2009,7 @@ def cmd_checked(root: Path, args) -> int:
 # ------------------------------------------------------------------- the queue
 
 # The queue's config keys. `overflow` is the one key that amends a fixed rule: with it, the
-# check role pushes and deletes jig-check/* branches on the owner's standing yes.
+# checker pushes and deletes jig-check/* branches on the owner's standing yes.
 QUEUE_KEYS = ("width", "slots", "max_load", "overflow")
 CHECK_BRANCH = "jig-check"
 CHECK_WORKFLOW = "jig check"         # the `name:` in templates/github/jig-check.yml
@@ -2109,10 +2125,10 @@ def overflow_route(q: dict, root: Path) -> None:
     short = git("rev-parse", "--short=12", "HEAD")
     branch = f"{CHECK_BRANCH}/{short}"
     remote = "origin" if "origin" in git("remote").split() else (git("remote").split() or ["<remote>"])[0]
-    step = role_settings(Board.load(root).data)[0]["check"]
+    step = role_settings(Board.load(root).data)[0]["checker"]
     print(f"the queue is full or a complete check is running: this complete check overflows to "
           f"GitHub Actions, on the owner's standing yes (queue.overflow: "
-          f"\"{q['overflow']['reason']}\"). The check role:")
+          f"\"{q['overflow']['reason']}\"). The checker:")
     print(f"  git push {remote} HEAD:refs/heads/{branch}")
     print(f"  gh run list --branch {branch} --workflow jig-check.yml      (the run's id and URL: setup.sh, then check.sh --full)")
     print(f"  gh run watch <id> --exit-status")
@@ -2786,7 +2802,7 @@ def bug_specs_at(rev: str, job: str) -> set[str]:
 
 def cmd_reviewed(root: Path, args) -> int:
     """Record that HEAD has had its adversarial review, what it ran at, and how many blocking
-    findings it left. Called by the review role. A review-change reviews only what changed
+    findings it left. Called by the reviewer. A review-change reviews only what changed
     since the last recorded review, so it needs a full review of the job under it."""
     if (args.tier is None) != (args.effort is None):
         die("give --tier and --effort together")
@@ -2810,7 +2826,7 @@ def cmd_reviewed(root: Path, args) -> int:
         base = git("rev-parse", "-q", "--verify", f"{part[-1]}^") if part else ""
         earlier = sorted(bug_specs_at(base, name)) if base else []
         die(f"{strikes} reviews of this job recorded blocking findings: strike {STRIKES} starts "
-            f"Bug, and the next review is refused. Commit the bug role's spec for this part, with "
+            f"Bug, and the next review is refused. Commit the investigator's spec for this part, with "
             f"`Bug-for: {name}` on a line of its own, then review again"
             + (f". {', '.join(earlier)} named the job before this part began, so editing or moving "
                f"it counts for nothing: write this part's spec at a new path" if earlier else ""))
@@ -2830,14 +2846,14 @@ def cmd_reviewed(root: Path, args) -> int:
         # The log now holds this record, so it is counted.
         n = blocking_reviews(chain)
         if n < STRIKES:
-            print(f"Strike {n} of {STRIKES}: the work session fixes them, then review-change")
+            print(f"Strike {n} of {STRIKES}: the worker's session fixes them, then review-change")
         elif not bug_spec_for(name, chain):
             print(f"Strike {STRIKES} of {STRIKES}: Bug runs next; the next review is refused until "
-                  f"the bug role's spec, with `Bug-for: {name}`, is committed")
+                  f"the investigator's spec, with `Bug-for: {name}`, is committed")
         else:
             # At or past the limit with the bug spec already committed, which is what `jig
             # next` reads too: the fixing goes on.
-            print(f"Strike {n}, under the bug role's spec: the work session fixes them, then "
+            print(f"Strike {n}, under the investigator's spec: the worker's session fixes them, then "
                   f"review-change")
     return 0
 
@@ -2868,16 +2884,16 @@ def chain_step(board: "Board", name: str) -> tuple[str, str, str, str]:
     trunk, branch = board.trunk, board.branch(name)
     hub = "continue the hubnode"
     if not git("rev-parse", "-q", "--verify", f"refs/heads/{branch}"):
-        return "work", "work", "new session", f"Job; no branch {branch} yet"
+        return "work", "worker", "new session", f"Job; no branch {branch} yet"
     chain = git("rev-list", "--first-parent", branch, f"^{trunk}", "--").splitlines()
     if not chain:
-        return "work", "work", "new session", "Job"
+        return "work", "worker", "new session", "Job"
     notes = handoff_notes(branch, name)
     note = git("show", f"{branch}:{notes[-1]}") if notes else ""
     m = re.search(r"^Commit: (\w+)", note, re.M)
     if m and not changed_since(m.group(1), branch, board):
         if re.search(r"^Partial: yes", note, re.M):
-            return "work", "work", "continue the work session", "Job; the spec's next part"
+            return "work", "worker", "continue the worker's session", "Job; the spec's next part"
         scratch = gate_scratch(name)
         where = main_root() / scratch
         if not where.exists():
@@ -2888,25 +2904,25 @@ def chain_step(board: "Board", name: str) -> tuple[str, str, str, str]:
             return "gate", "hubnode", hub, f"Job; {stale}"
         head = git("rev-parse", "HEAD", cwd=str(where))
         if not any(r["commit"] == head for r in checked_records()):
-            return "check", "check", "new session", f"Job; the complete check in {scratch}"
+            return "check", "checker", "new session", f"Job; the complete check in {scratch}"
         return "gate", "hubnode", hub, f"Job; checked: `jig mark {name} gated`"
     found = last_review(chain)
     if not found:
-        return "review-work", "review", "new session", "Job; once the work's checks pass"
+        return "review-work", "reviewer", "new session", "Job; once the work's checks pass"
     reviewed, ran = found
     strikes = blocking_reviews(chain)
     blocked = isinstance(ran.get("blocking"), int) and ran["blocking"] > 0
     if strikes >= STRIKES and not bug_spec_for(name, chain):
-        return "bug", "bug", "new session", (f"Bug; a job's third blocking review: {strikes} "
+        return "bug", "investigator", "new session", (f"Bug; a job's third blocking review: {strikes} "
                                              f"strikes, and the next review is refused")
     if changed_since(reviewed, branch, board):
         flow = f"Fix, strike {strikes}" if blocked else "Fix or Sync"
-        return ("review-change", "review", "new session",
+        return ("review-change", "reviewer", "new session",
                 f"{flow}; once the checks pass, of what changed since {reviewed[:12]}")
     if blocked:
-        return "fix", "work", "continue the work session", f"Fix, strike {strikes}; " \
+        return "fix", "worker", "continue the worker's session", f"Fix, strike {strikes}; " \
             f"{ran['blocking']} blocking finding{'s' if ran['blocking'] != 1 else ''}"
-    return "handoff", "work", "continue the work session", "Job"
+    return "handoff", "worker", "continue the worker's session", "Job"
 
 
 def cmd_next(root: Path, args) -> int:
@@ -3123,13 +3139,13 @@ def cmd_handoff(root: Path, args) -> int:
             die(f"{', '.join(since[:5])} changed since the review of {found[0][:12]}: a fix or a "
                 f"hand-resolved sync gets a review-change. Review `git diff {found[0][:12]}..HEAD` "
                 f"(a sync: `git show --remerge-diff <merge>` and what follows it), then: "
-                f"python3 {DIR}/jig.py reviewed --change --tier N --effort N (the review role's)")
+                f"python3 {DIR}/jig.py reviewed --change --tier N --effort N (the reviewer's)")
         die("no adversarial review on record for this commit.\n"
             f"  Review {head[:12]}, then: python3 {DIR}/jig.py reviewed")
     reviewed, ran = found
     if isinstance(ran.get("blocking"), int) and ran["blocking"] > 0:
         die(f"the review of {reviewed[:12]} recorded {ran['blocking']} blocking finding"
-            f"{'s' if ran['blocking'] != 1 else ''}: Fix first. The work session fixes them, then "
+            f"{'s' if ran['blocking'] != 1 else ''}: Fix first. The worker's session fixes them, then "
             f"a review-change records what is left: python3 {DIR}/jig.py reviewed --change "
             "--blocking 0 --tier N --effort N")
     if not ran:
@@ -3543,11 +3559,12 @@ def review_shortfall(root: Path, branch: str, name: str, note: str) -> str:
         if text:
             break
     # A spec from before roles has `## Workflow`, with execute and recheck lines; a newer one
-    # has `## Roles`, where review-change runs at review's line.
+    # has `## Roles`, where review-change runs at the reviewer's line, under the role's name
+    # or, in a spec written before 2026-11-27, its old one.
     sec = spec_section(text, "Roles", "Workflow")
     out = []
-    for step, label, lines in (("review", "Review", ("review",)),
-                               ("review-change", "Review-change|Recheck", ("recheck", "review"))):
+    for step, label, lines in (("review", "Review", ("reviewer", "review")),
+                               ("review-change", "Review-change|Recheck", ("recheck", "reviewer", "review"))):
         if label != "Review" and not re.search(rf"^(?:{label}):", note, re.M):
             break
         asked = None
@@ -3749,7 +3766,7 @@ def cmd_gate(root: Path, args) -> int:
     # Through the queue: two complete checks at once each run slower than both in turn.
     print(f"  (cd {scratch} && python3 {DIR}/jig.py queue --full -- "
           f"{'' if os.access(where / check, os.X_OK) else 'bash '}{check} --full)")
-    step = role_settings(board.data)[0]["check"]
+    step = role_settings(board.data)[0]["checker"]
     print(f"\nThe check step runs it: tier {step['tier']}, effort {step['effort']}. When it passes, "
           f"record it there, with the seconds it took:")
     print(f"  (cd {scratch} && python3 {DIR}/jig.py checked --tier {step['tier']} "
@@ -10892,7 +10909,7 @@ def escapes(dest: str) -> bool:
 
 def fill_roles(root: Path, text: str) -> tuple[str, str]:
     """A spec staged from a chat can't run `jig roles` against this repo's config, so its
-    `## Roles` arrives empty: resolve writes the lines /jig:spec would, or refuses as it does.
+    `## Roles` arrives empty: resolve writes the lines /jig:drafter would, or refuses as it does.
     A section that holds anything but comments is the author's, and stays. A spec staged from
     an older template says `## Workflow`, filled alike."""
     head = re.search(r"^##[ \t]+(?:roles|workflow)\b.*$", text, re.I | re.M)
@@ -10970,7 +10987,7 @@ def cmd_staging_check(args) -> int:
 def cmd_staging(root: Path, args) -> int:
     ensure_roadmap(root)
     if args.action not in ("resolve", "drop"):
-        # Staged files are never committed, so a detached worktree (a spec or bug session's)
+        # Staged files are never committed, so a detached worktree (a drafter's or investigator's)
         # lists the primary checkout's, as resolve and drop already read them.
         root = main_root()
         files, cycles, blocked = batch_order(staged_files(root))
@@ -11079,7 +11096,7 @@ def cmd_staging(root: Path, args) -> int:
         pin = json.loads(git("show", f"{trunk}:{PARA}") or "{}").get("pin") or ""
         if not pin or version_key(pin) < version_key(head["release"]):
             die(f"{path.name} waits for {trunk}'s {PARA} to pin {head['release']} (it pins "
-                f"{pin or 'nothing'}): land it as a job (`/jig:spec` from it), whose pin commit carries "
+                f"{pin or 'nothing'}): land it as a job (`/jig:drafter` from it), whose pin commit carries "
                 "the request as its body, with the uses it lists rewritten; then resolve again", 1)
         return done(f"{trunk} pins {pin}")
     if kind == "roadmap":
@@ -15794,7 +15811,7 @@ RETIRED_BOARD_KEYS = ("lanes", "log", "payload", "workflow")
 
 
 def settings_said(config: dict) -> str:
-    """Each role's tier and effort in effect under CONFIG, as `spec 2,2 · bug 2,1 · …`."""
+    """Each role's tier and effort in effect under CONFIG, as `drafter 2,2 · investigator 2,1 · …`."""
     roles, _ = role_settings(config)
     return " · ".join(f"{r} {v['tier']},{v['effort']}" for r, v in roles.items())
 
@@ -15898,6 +15915,16 @@ def rewrite_board(data: dict, files: list[str], plan: dict) -> tuple[dict, list[
         gone.append(f"board: workflow ({workflow_said(new.pop('workflow'))}; "
                     + (f"`roles` stays: {settings_said(new)}" if "roles" in new
                        else f"jig's standard: {settings_said({})}") + ")")
+    # A role's old name is rewritten to its new one, its value and reason unchanged. One set
+    # under both names stays as it is: the hook refuses it, and the owner says which stands.
+    if isinstance(new.get("roles"), dict):
+        over = new["roles"]
+        if not any(OLD_ROLES.get(k) in over for k in over):
+            renamed = {OLD_ROLES.get(k, k): v for k, v in over.items()}
+            for k in over:
+                if k in OLD_ROLES:
+                    edits.append(f"roles.{k}: renamed roles.{OLD_ROLES[k]} (the role's new name)")
+            new["roles"] = renamed
     for name, spec in (new.get("reserve") or {}).items():
         if isinstance(spec, dict) and "next" in spec:
             del spec["next"]
@@ -16084,6 +16111,14 @@ RETIRED_BLOCKS = ("## Lanes (parallel sessions)", "## Jobs (parallel sessions)")
 # of the template line that replaced it. A cut adds its line here in the same commit: the
 # repo kept jig's words, so update replaces them, as .gitignore's rewrite does jig's lines.
 RETIRED_LINES = {
+    "- Task bigger than a one-sentence diff → write `.jig/specs/<task>.md` first (see /jig:spec). Plan before editing.":
+        "- Task bigger than",
+    "- A mergeable chunk is a handoff: checks pass → adversarial review (/jig:review) → `jig reviewed` → `jig handoff --spec .jig/specs/<task>.md`. Review happens once per handoff, not per commit. A chunk that doesn't finish its spec hands off with `--partial`.":
+        "- A mergeable chunk is a handoff",
+    "- Rulebook `.jig/rules/`, enforced by `python3 .jig/jig.py`. Nodes: /jig:hubnode, /jig:subnode. Roles: /jig:spec, /jig:bug, /jig:work, /jig:review, /jig:check, each at its `jig roles` settings; `jig next` names the next step.":
+        "- Rulebook ",
+    "- A bug the owner reports → /jig:bug before editing (with a hubnode, it starts the bug role). Never start one on your own reading that something is broken: say what you saw and ask. Prefer the fix that makes the odd path look like the healthy ones over one that patches the symptom.":
+        "- A bug the owner reports",
     "- A mergeable chunk is a handoff: checks pass → adversarial review (/jig:review) → `jig reviewed` → `jig handoff`. Review happens once per handoff, not per commit.":
         "- A mergeable chunk is a handoff",
     "- Bug reported → /jig:bug before editing (in a repo with a hubnode, ask the hubnode to run it). Prefer the fix that makes the odd path look like the healthy ones over one that patches the symptom.":
@@ -16207,22 +16242,26 @@ def apply_retired(root: Path, edits: list) -> None:
 # The words that run one of jig's steps: a node or role skill, a command that records a step,
 # a tier or effort number. A line is matched on these, never on words like gate or merge,
 # which a product uses for its own things.
-STEP_SKILL = re.compile(r"/jig:(hubnode|subnode|spec|bug|work|review|check)\b")
+# An old role skill (/jig:review) is matched too, and said by its new name: the skill is gone.
+STEP_SKILL = re.compile(r"/jig:(hubnode|subnode|drafter|investigator|worker|reviewer|checker"
+                        r"|spec|bug|work|review|check)(?![\w-])")
 STEP_COMMAND = re.compile(r"\bjig(?:\.py)?\s+(reviewed|handoff|gate|checked|mark|merge|release)\b")
 # A setting as jig writes it: the pair, or a lower-case tier or effort number on a line that
 # names a role, step or node. The bare phrase, "Tier 1 suppliers" or "effort: 3 days", is a
 # product's; a line that also says work or check is still listed, and a listing edits nothing.
 # Anchored at the line's start, so the lookahead runs once per line, not once per character.
 STEP_SETTING = re.compile(r"\btier \d+, effort \d+\b|(?m:^)(?=.*\b(?:tier|effort):? \d)"
-                          r".*\b(?i:spec|bug|work|review|check|hubnode|subnode|execute|recheck)s?\b")
+                          r".*\b(?i:spec|bug|work|review|check|drafter|investigator|worker|reviewer|checker"
+                          r"|hubnode|subnode|execute|recheck)s?\b")
 COMMAND_STEP = {"reviewed": "review-work", "handoff": "handoff", "gate": "gate", "checked": "check",
                 "mark": "gate", "merge": "merge", "release": "release"}
 ROLES_SAID = f"`roles` in {CONFIG} ({RULES_DIR}/rules-workflow.md § Workflow)"
 
 
 def owner_said(owner: str) -> str:
-    if owner == "review":
-        return "/jig:review (a fresh session, once per handoff)"
+    owner = OLD_ROLES.get(owner, owner)
+    if owner == "reviewer":
+        return "/jig:reviewer (a fresh session, once per handoff)"
     return f"/jig:{owner}" if owner else ""
 
 
@@ -16280,6 +16319,8 @@ def step_names() -> dict[str, str]:
         for step in r["steps"]:
             names[step] = owner_said(role)
         names[role] = owner_said(role)
+    for old, role in OLD_ROLES.items():
+        names.setdefault(old, owner_said(role))
     for step in HUBNODE_STEPS:
         names[step] = "/jig:hubnode"
     return names
@@ -16755,7 +16796,7 @@ def cmd_update(root: Path, args) -> int:
     if (own := root / f"{DIR}/specs/_template.md").is_file() and (here / "templates" / "spec.md").is_file() \
             and own.read_bytes() != (here / "templates" / "spec.md").read_bytes():
         warnings.append(f"{DIR}/specs/_template.md is this repo's own spec template, and differs from jig's "
-                        f"{SPEC_TEMPLATE}: /jig:spec copies {SPEC_TEMPLATE}, so carry what yours adds there "
+                        f"{SPEC_TEMPLATE}: /jig:drafter copies {SPEC_TEMPLATE}, so carry what yours adds there "
                         "or into the skill's instructions; update leaves it in place")
     steps = [(s[0](root) if callable(s[0]) else s[0], *s[1:]) for s in STEPS
              if s[1](root, set(plan["after"]))]

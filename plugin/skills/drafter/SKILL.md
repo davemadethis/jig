@@ -1,10 +1,10 @@
 ---
-name: spec
-description: The spec role - turn a task request into .jig/specs/TASK.md before anything is built, or merge waiting specs whose Touches overlap into one (consolidate); also writes a survey's plan and a redocument's remap. Use for anything bigger than a one-sentence diff, when `jig consolidate` lists a group, or when `jig open` or `jig staging resolve` refuses for one.
+name: drafter
+description: The drafter - turn a task request into .jig/specs/TASK.md before anything is built, or merge waiting specs whose Touches overlap into one (consolidate); also writes a survey's plan and a redocument's remap. Use for anything bigger than a one-sentence diff, when `jig consolidate` lists a group, or when `jig open` or `jig staging resolve` refuses for one.
 ---
 
 Read `.jig/rules/rules-jobs.md`, `rules-roadmap.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
-`jig` below is `python3 .jig/jig.py`. Your settings are the spec role's (`jig roles`). Your
+`jig` below is `python3 .jig/jig.py`. Your settings are the drafter's (`jig roles`). Your
 steps are spec and consolidate; `jig next` decides what comes after. The hubnode loads this
 role itself only for a spec drafted from its conversation with the owner, whose decisions
 live there; a spec from files (a survey, a feedback group, a staged request) runs in a new
@@ -18,7 +18,7 @@ The hubnode starts this role with:
 ```
 running <model> at <effort>
 If your own model differs from this line, reply with only your running line and stop.
-You are in the spec role: run /jig:spec, in <worktree: the detached worktree of trunk made for
+You are the drafter: run /jig:drafter, in <worktree: the detached worktree of trunk made for
 you>. <spec or consolidate>: <the request, the files to read, or the specs `jig consolidate`
 grouped>.
 ```
@@ -86,7 +86,7 @@ Keep it short. A spec longer than the diff it describes is a smell.
 spec is the plan or the remap: write it as that entry point's section on it says, in a spec
 file, with the same Done when, Roles and Touches.
 
-**A bug's spec.** The bug role ends with its own spec, written as `/jig:bug` says; a spec for
+**A bug's spec.** The investigator ends with its own spec, written as `/jig:investigator` says; a spec for
 a job whose third blocking review started Bug carries `Bug-for: <job>` on a line of its own.
 
 ## Consolidate

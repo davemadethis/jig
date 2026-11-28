@@ -1,10 +1,10 @@
 ---
-name: review
-description: The review role - an adversarial fresh-context review of a job's diff (review-work) or of what changed since its last review (review-change), recorded with its blocking findings. Use when `jig next` names review-work or review-change, or working alone after the checks pass, before the handoff note.
+name: reviewer
+description: The reviewer - an adversarial fresh-context review of a job's diff (review-work) or of what changed since its last review (review-change), recorded with its blocking findings. Use when `jig next` names review-work or review-change, or working alone after the checks pass, before the handoff note.
 ---
 
 Read `.jig/rules/rules-handoff.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
-Your settings are the review role's (`jig roles`). Your steps are review-work, the job's whole
+Your settings are the reviewer's (`jig roles`). Your steps are review-work, the job's whole
 diff once per handoff, and review-change, only what changed since the last recorded review
 after a fix or a hand-resolved sync. Always a fresh context: never the session that built it.
 `jig next` decides what comes after.
@@ -16,7 +16,7 @@ The hubnode starts this role, as a subagent where there is one, with:
 ```
 running <model> at <effort>
 If your own model differs from this line, reply with only your running line and stop.
-Run /jig:review (<review-work or review-change>) on job <name> in <worktree>: <the diff or
+Run /jig:reviewer (<review-work or review-change>) on job <name> in <worktree>: <the diff or
 delta, below>, with only the spec <spec> and AGENTS.md<, and the previous review's findings:
 <findings>>. Rerun no check the builder's report shows for the same commit: <report>.
 Run only the narrowest check a specific finding needs.
@@ -100,7 +100,7 @@ Its job is to find the reason this change is wrong. Its questions:
 A file in `.jig/staging/` is not decided; a finding that rests on one says so.
 
 Rerun no check the builder's report shows for the same commit: the author ran it and showed
-the output, and the check role runs the complete check. Run only the narrowest check a specific finding needs (one smoke section, one command),
+the output, and the checker runs the complete check. Run only the narrowest check a specific finding needs (one smoke section, one command),
 through the queue (`jig queue -- <command>`), and say which one and why.
 
 A reviewer that runs jig to test a finding does it in a throwaway repo. There, set both variables on every jig command, not by one `export`: an agent's shell may not keep it to the next command. Point them at a folder `<dir>` beside the repo, not inside its working tree, so jig's files never show as untracked there: `JIG_CONFIG=<dir>/repos.json XDG_CONFIG_HOME=<dir>/config python3 .jig/jig.py …`. That keeps the owner's own jig config untouched.
@@ -108,7 +108,7 @@ A reviewer that runs jig to test a finding does it in a throwaway repo. There, s
 ## Review-change
 
 The first review of a job is review-work. After it, a fix or a sync resolved by hand gets a
-review-change: the subagent at the same review role's settings, as Dispatch says, given the
+review-change: the subagent at the same reviewer's settings, as Dispatch says, given the
 delta, the previous review's findings, the spec and `AGENTS.md`. The delta of a fix is `git diff <last recorded review>..HEAD` (the commit `jig
 handoff` named when it refused); of a sync resolved by hand, `git show --remerge-diff <merge>`
 and `git diff <merge>..HEAD`, never trunk's work the merge brought in. It asks: does the delta
@@ -130,16 +130,16 @@ because the reviewer suggested them.
 
 ## Then
 
-Blocking findings go to the work session as a fix (Fix in `jig flows`); one round of
+Blocking findings go to the worker's session as a fix (Fix in `jig flows`); one round of
 should-fix is enough, and a review with no blocking findings ends the fixing (`.jig/rules/rules-workflow.md`,
 Workflow, and the hubnode skill say what follows). Every should-fix or optional finding the
-work session doesn't take gets a row in `.jig/ledgers/deferred.md` there. A job's third
+worker's session doesn't take gets a row in `.jig/ledgers/deferred.md` there. A job's third
 blocking review, counting its first review-work, starts Bug: `jig reviewed` refuses the next
-until the bug role's spec for the job, with `Bug-for: <job>`, is committed. Bug runs only then, or when the owner calls it.
+until the investigator's spec for the job, with `Bug-for: <job>`, is committed. Bug runs only then, or when the owner calls it.
 
 ## Record it
 
-The session that dispatched the review records it, once: the hubnode, or the work session
+The session that dispatched the review records it, once: the hubnode, or the worker's session
 working alone. The reviewer never records its own review, and nobody records a second one on
 the same commit: the newest record of a commit is the one jig reads, so a second without
 `--blocking` would erase the findings. Record every review, blocking findings or none, on the
@@ -149,7 +149,7 @@ commit it reviewed, in the job's worktree:
 python3 .jig/jig.py reviewed --tier N --effort N --ran "<model> at <effort>" --blocking N
 ```
 
-`--change` for a review-change. The tier and effort are the review role's configured ones,
+`--change` for a review-change. The tier and effort are the reviewer's configured ones,
 from `jig roles`; `--ran` is the model its first line said it ran on, with the effort from
 the host's readout or the configured one. `--blocking` counts the blocking findings it left:
 `jig handoff` refuses while the newest review recorded any, and the strikes are counted from

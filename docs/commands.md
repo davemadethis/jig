@@ -1,6 +1,6 @@
 # Commands
 
-jig has two kinds of command. Skills are slash commands in Claude Code, like `/jig:review`. The
+jig has two kinds of command. Skills are slash commands in Claude Code, like `/jig:reviewer`. The
 checker's commands run anywhere as `python3 .jig/jig.py <command>`, by hand or from any agent
 tool. Most skills are thin wrappers around the checker. Every command below either opens a
 [job](glossary.md#job), moves one along to its [gate](glossary.md#gate), or keeps the repo's
@@ -21,11 +21,11 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 
 ## Day to day
 
-- `/jig:spec <task>` writes the [spec](glossary.md#spec) before anything is built.
-- `/jig:bug <symptom>` looks into the cause before any fix exists.
-- `/jig:work` builds a job's spec, hands it off, and fixes what review finds.
-- `/jig:review` gives the diff a fresh-context review, once per [handoff](glossary.md#handoff).
-- `/jig:check` runs the complete suite for a gate, a [batch](glossary.md#batch) or a release.
+- `/jig:drafter <task>` writes the [spec](glossary.md#spec) before anything is built.
+- `/jig:investigator <symptom>` looks into the cause before any fix exists.
+- `/jig:worker` builds a job's spec, hands it off, and fixes what review finds.
+- `/jig:reviewer` gives the diff a fresh-context review, once per [handoff](glossary.md#handoff).
+- `/jig:checker` runs the complete suite for a gate, a [batch](glossary.md#batch) or a release.
 - `/jig:subnode` checks a session in as a [subnode](glossary.md#subnode): one [role](glossary.md#role) on one job.
 - `/jig:retro` turns a repeated fix into a skill or a line of process, and sorts the ledgers.
 
@@ -46,7 +46,7 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 ## Release and feedback
 
 - `/jig:release` builds and tags a version, the way this repo ships. The first time, it writes the release script with you. **Owner-only.**
-- `/jig:feedback` reports a bug in jig itself. It looks into the cause the way `/jig:bug` does, and stages the report in the jig repo without patching your copy. **Owner-only.**
+- `/jig:feedback` reports a bug in jig itself. It looks into the cause the way `/jig:investigator` does, and stages the report in the jig repo without patching your copy. **Owner-only.**
 - `/jig:fix`, in the jig repo, turns staged feedback into specs.
 
 ## The checker

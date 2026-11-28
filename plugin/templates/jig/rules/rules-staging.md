@@ -51,7 +51,7 @@ and fails on an unknown kind, a missing key, a destination outside the target (a
 climbing out with `..`, as `resolve` judges it), a target `jig repos` doesn't list (case ignored, as
 `resolve` matches it), an `after` naming no file in the batch or the target's staging, or a cycle.
 A spec resolved new, whose `## Roles` (or an older `## Workflow`) is empty or missing, gets
-`jig roles`' lines, as `/jig:spec` writes them; while `jig roles` refuses, so does `resolve`. `jig repos`, `repos add`
+`jig roles`' lines, as `/jig:drafter` writes them; while `jig roles` refuses, so does `resolve`. `jig repos`, `repos add`
 and `repos rename` warn when two names are equal once case and punctuation are dropped, printing
 both paths, and `check` warns on a target that has such a twin: a file staged for one lands in the
 other. The warning doesn't fail anything, since both may be meant.
@@ -66,7 +66,7 @@ never offered again. In the jig repo, a feedback report is `/jig:fix`'s, which r
 A pin-bump request (`kind: pin-bump`) is the one kind jig itself stages: a metarepo's release
 writes it in a pararepo (`rules-metarepo.md`, A pin-bump request). Its destination is `.jig/para.json` and its
 change `update`, and `check` accepts no other. `resolve` refuses it until trunk's `para.json`
-pins its release or a later one, naming how it lands: a job (`/jig:spec` from it) whose pin
+pins its release or a later one, naming how it lands: a job (`/jig:drafter` from it) whose pin
 commit carries the request as its body, with the uses it lists rewritten. Once that job has
 merged and trunk pins the release, the request is built, and `jig rig --close` resolves it; a
 job that merged without moving the pin leaves it noted, the hubnode's step. `drop` works as for

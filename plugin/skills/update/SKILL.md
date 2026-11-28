@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 
 An entry point: what its dry run finds starts the Survey workflow (`jig flows`) when it needs
-a plan, which is the spec role's; the `--apply` and the fixes after it are the work role's.
+a plan, which is the drafter's; the `--apply` and the fixes after it are the worker's.
 
 Run the plugin's copy, not the repo's — the repo's is older and may have no `update`:
 

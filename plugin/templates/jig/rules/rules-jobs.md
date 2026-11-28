@@ -77,7 +77,7 @@ record, and no job takes it. Two waiting specs overlap when their Touches sectio
 covering the other's path, or the same `<page> § <term>` (a whole page meets any term on it).
 `jig consolidate` lists each group of overlapping waiting specs with the paths they share, as
 one proposed job. A group is answered one of two ways: one spec carries every input's `Source:`
-lines and the inputs are deleted (the spec role's consolidate writes it), or either spec of a pair says
+lines and the inputs are deleted (the drafter's consolidate writes it), or either spec of a pair says
 `Kept separate from <spec>: <reason>`, one line per pair. Until then `jig open` refuses a spec
 in the group, and so does `jig staging resolve` for a file whose mark a spec in it carries.
 A consolidated spec that takes in metarepo proposals lists their branches under `## Proposals`,
