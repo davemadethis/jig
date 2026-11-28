@@ -10,6 +10,10 @@ Only the owner runs the owner-only skills. The model never starts one on its own
 yourself. Each one changes the repo, tags a release, writes your repo list, speaks for a
 [hubnode](glossary.md#hubnode), or files a report on jig.
 
+## Where to start
+
+- `/jig:help` names the commands you type yourself, grouped by when you need each, the phrases that do everything else, and the one command the repo needs now. It changes nothing.
+
 ## Setting a repo up
 
 - `/jig:init` sets jig up in a new or small repo. It writes the `.jig/` folder and installs the git hooks. **Owner-only.**

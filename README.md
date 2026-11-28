@@ -31,7 +31,8 @@ We'll walk one small job from start to finish, in a repo with a `src/app.py` and
 **1. Set up.** You run `/jig:init` in the repo. It writes a hidden `.jig/` folder (the checker,
 the rulebook, the [board](docs/glossary.md#board), an empty [roadmap](docs/glossary.md#roadmap)
 and an [ideas log](docs/glossary.md#ideas-log)) and installs the git hooks. Your root gets a
-short `AGENTS.md` and a one-line `CLAUDE.md`. Commit what it wrote.
+short `AGENTS.md` and a one-line `CLAUDE.md`. Commit what it wrote. Lost later? `/jig:help`
+names the few commands you type, and the one the repo needs now.
 
 **2. Write the spec.** You run `/jig:drafter greeting`, and describe the task. It writes
 `.jig/specs/greeting.md`: what the task is, the files it touches, and how you'll know it's done.

@@ -9941,6 +9941,43 @@ msg="svg: redrawn, it passes, and the light drawing shows the new effort"
 expect_pass sh -c "python3 scripts/roles_svg.py >/dev/null && python3 scripts/roles_svg.py --check && grep -q '>2,3 · fresh session<' assets/roles-and-flows-light.svg"
 }
 
+sec_help() {
+# /jig:help names every skill a person types: each marked disable-model-invocation, plus hubnode
+# and rig. A skill added, renamed or removed without help following fails here.
+SK="$(dirname "$P")/skills"
+helpcheck() {  # <skills dir>: prints what help misses or names wrongly; fails if anything
+  python3 - "$1" <<'PY'
+import re, sys
+from pathlib import Path
+d = Path(sys.argv[1])
+skills = {f.parent.name: f.read_text() for f in d.glob("*/SKILL.md")}
+typed = {n for n, t in skills.items() if re.search(r"(?m)^disable-model-invocation: true$", t.split("\n---", 1)[0])}
+want = typed | {"hubnode", "rig"}
+named = set(re.findall(r"/jig:([a-z][\w-]*)", skills.get("help", "")))
+bad = [f"missing /jig:{n}" for n in sorted(want - named)] + [f"no such skill /jig:{n}" for n in sorted(named - set(skills))]
+print("\n".join(bad))
+sys.exit(1 if bad or "help" not in skills else 0)
+PY
+}
+msg="help: /jig:help names every skill a person types, and none that doesn't exist"
+expect_pass helpcheck "$SK"
+msg="help: the person-only list is the ten skills the spec names"
+expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | xargs -n1 dirname | xargs -n1 basename | sort | tr '\n' ' ')\" = 'adopt designer feedback init redocument relay release repos send update '"
+msg="help: an agent may start it (no disable-model-invocation), and it names the commands it reads with"
+expect_pass sh -c "! grep -q '^disable-model-invocation' '$SK/help/SKILL.md' && grep -q 'jig.py status' '$SK/help/SKILL.md' && grep -q 'templates/jig/jig.py\" update' '$SK/help/SKILL.md' && grep -q 'jig.py staging' '$SK/help/SKILL.md'"
+HS="$T/help-skills"; mkdir -p "$HS" && cp -r "$SK"/. "$HS"/
+sed -i.bak 's|/jig:redocument|redocument|g' "$HS/help/SKILL.md" && rm "$HS/help/SKILL.md.bak"
+msg="help: a help that drops a typed skill fails the check, naming it"
+out=$(helpcheck "$HS"); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -qx 'missing /jig:redocument'" "$out"
+cp "$SK/help/SKILL.md" "$HS/help/SKILL.md" && echo '- `/jig:review` reviews.' >> "$HS/help/SKILL.md"
+msg="help: a help naming a skill that doesn't exist (an old role skill) fails the check, naming it"
+out=$(helpcheck "$HS"); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -qx 'no such skill /jig:review'" "$out"
+msg="role names: no old role skill folder, and no old role skill named in the plugin outside update's rewrite table"
+expect_pass sh -c "for o in spec bug work review check; do test ! -e '$SK/'\$o || exit 1; done; ! grep -rnE '/jig:(spec|bug|work|review|check)([^a-z-]|\$)' '$SK' '$P/AGENTS.md' '$P/jig/rules' '$P/jig/templates' '$(dirname "$P")/scripts'"
+}
+
 sec_update_roles() {
 # A repo on the plugin's jig, so update's only work is what each case adds. Each case starts
 # from the committed board (ur_reset), commits its fixture past the hook, and reads $UP.
@@ -12475,7 +12512,7 @@ out=$($J decision --page docs/glossary.md 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Pages' && ! echo \"\$0\" | grep -q 'Other' && $J decision --page docs/none.md | grep -q 'no decision entry'" "$out"
 }
 
-UNITS="rules merge_derived update board_split docmap worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue"
+UNITS="rules merge_derived update board_split docmap worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
