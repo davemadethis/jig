@@ -303,7 +303,10 @@ plans, staged docs and specs, in order. On the owner's yes, `jig roadmap hold <p
 <entry>…` in the trunk checkout adds entries (`staged:<file>`, tracked where it stands;
 `spec:<name>`, its `Scope:` line written) and `jig roadmap unhold` takes them off; show the
 staged diff, then commit it on trunk. A staged doc nothing holds stays untracked. A held doc
-resolves or drops by one commit of its own (`jig staging resolve`, `drop --reason`).
+resolves or drops by one commit of its own (`jig staging resolve`, `drop --reason`). Placing a No
+phase entry, rig's question, is the same hold: `jig roadmap hold <phase>/<scope> <entry>` moves
+it out of No phase into the scope, a held spec's `Scope:` line and each wait on the entry
+(now `<phase>/<scope>/<entry>`) following it.
 
 In a pararepo that plans from its metarepo's roadmap (no `.jig/roadmap.json` of its own), a change
 to its products' sections is never made here or on the metarepo's trunk: on the owner's yes,

@@ -47,7 +47,10 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   `git add -f` at its own path, so the entry never moves; a report waiting in the `feedback/`
   folder beside the repos list is copied into `.jig/staging/` first. A held spec carries its
   holder on its `Scope:` line, which `hold` adds. `jig roadmap unhold` takes an entry off,
-  untracks a staged doc (`git rm --cached`) and leaves the file in place. Either is a roadmap
+  untracks a staged doc (`git rm --cached`) and leaves the file in place. Holding in a scope an
+  entry No phase holds moves it (placing it, rig's question): its No phase record goes, a held
+  spec's `Scope:` line names the scope instead, and each wait on the entry follows it as
+  `<phase>/<scope>/<entry>`. Either is a roadmap
   change: in the trunk checkout, committed on trunk on the owner's yes. A staged doc has one
   place in the plan; a spec taking several scopes is held by each, once in each list. An entry follows its work: `jig staging resolve <held file>` writes or finds the spec
   (a report's bug spec by its `Source: … (staged as <file>)` line, as `/jig:fix` writes it),
@@ -55,9 +58,9 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   in place to `spec:<name>`, all in one commit; `jig staging drop <held file> --reason "<the
   owner's words>"` removes it and its entry in one commit carrying the reason.
 - **Dependencies**: a scope's `after` names what it waits on; a phase's `after` applies to each
-  of its scopes. A ref is `<phase>/<scope>`, `<phase>`, or a No phase entry,
-  `<list>/<entry>` (`No phase/staged:<file>`), in the same roadmap; an entry waits on nothing
-  itself. A wait on an entry is done when the entry is, follows it to the first spec it resolves
+  of its scopes. A ref is `<phase>/<scope>`, `<phase>`, a No phase entry, `<list>/<entry>`
+  (`No phase/staged:<file>`), or an entry a scope holds, `<phase>/<scope>/<entry>`, in the same
+  roadmap; an entry waits on nothing itself. A wait on an entry is done when the entry is, follows it to the first spec it resolves
   into, and goes when it drops.
   A wait written as prose is no wait: jig reads only `after`. On trunk, when the roadmap
   changes, the hook refuses a ref naming nothing the roadmap has, a ref to itself (a scope

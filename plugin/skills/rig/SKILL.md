@@ -45,10 +45,12 @@ listed under Waiting on, and gets no judgment and no question):
   roadmap scope that holds none. Its question: take the step it names now (open the spec as a
   job, or, for a scope with no entries, a spec whose `Scope:` line takes it), or leave it where
   it is, with one recommended and why.
-- **A placement** (a next-step item with `placement`): a No phase entry. Read the doc or spec
-  it names and the roadmap's scopes and phases. Where one plainly fits, its question is that
-  placement (`jig roadmap hold <phase>/<scope> <entry>`, recommended) or leave it in No phase;
-  where none does, ask where it goes, leaving it one option. Never offer No phase work ahead of
+- **A No phase entry** (a next-step item with `placement`, or a feedback report with one): one
+  question, never two, and never only one of its two answers: start it now (`start`: open the
+  spec as a job, write the doc's spec, `/jig:fix` a report) or place it on the roadmap to start
+  later, in the scope it plainly fits. Read the doc or spec it names and the roadmap's scopes and
+  phases: where one plainly fits, placing it there is recommended; where none does, the place
+  option asks where; "leave it in No phase" is an option too. Never offer No phase work ahead of
   a phase's scopes: `jig rig` lists it last.
 
 Store each: `jig rig --store-put <path>` with a JSON object on stdin,
@@ -125,6 +127,9 @@ in this order:
 9. Each `concluded` feedback report: drop it (`jig staging drop`), or keep it staged for more
    of what its `about` says is missing. A changed report is new again, and rig starts
    `/jig:fix` on it.
+10. Each No phase entry, one block: start it now (its `start`, or `/jig:fix` for a report), or
+    place it in the scope it plainly fits (recommended where one does; where none does, the
+    option asks which), or leave it in No phase.
 
 Every block has "not now". It is an answer: the item stays as it is and comes back next run.
 Nothing is ever dropped for it.
@@ -167,6 +172,12 @@ Nothing is ever dropped for it.
   sections, or a product it owns as `this repo`, the hubnode makes it as its skill's "A roadmap
   change" says: the diff shown, applied on the owner's yes.
 - **Start a job:** open it and start its subnode as `/jig:hubnode` says (Assigning a step).
+- **A No phase entry started now:** a spec opens as a job, as Start a job; a doc's spec is
+  written, as Write a spec; a report starts `/jig:fix`, as for a new feedback item.
+- **A No phase entry placed:** rig changes no roadmap. The hubnode places it as its skill's "A
+  roadmap change" says: `jig roadmap hold <phase>/<scope> <entry>` moves it out of No phase into
+  the scope (a held spec's `Scope:` line and any wait on the entry follow it), the staged diff
+  shown, committed on trunk on the owner's yes.
 - **The next step taken:** a spec for it, with the drafter. The roadmap itself is the
   owner's to edit: never change it here.
 

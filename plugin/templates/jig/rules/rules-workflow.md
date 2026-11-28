@@ -150,9 +150,12 @@ job, named or by its spec's name, or on an item not ready, waits on it, and a de
 cycle waits on the owner. A move's spec (a `- move:` line) waits on its receiver until step 2
 is next, read by `jig move`'s own reader (`rules-pararepo.md`, Moving a claim). An item that could start but overlaps any waiting spec, one that
 waits included, is to answer first, since `jig open` refuses it. The order is
-fixed (kind, dependency, path), so the same state prints the same bytes. Its count of what
+fixed, so the same state prints the same bytes: what's ready in a scope first (the roadmap's
+next step, then the specs scopes hold, in walk order), then the staged docs, held ones in their
+scopes' order and then loose, then No phase; within each, kind, dependency, path. Its count of what
 waits on the owner's answers counts every question: each open or unjudged staged file, each
-`noted` file and `concluded` feedback report, the open next step, each group with an overlap (once, however many pairs it holds: one job for its
+`noted` file and `concluded` feedback report, the open next step, each No phase entry (one
+question: start it now, or place it on the roadmap to start later), each group with an overlap (once, however many pairs it holds: one job for its
 items, or keep some apart) and each dependency cycle, a ring once; `--json` prints it as
 data, each group with, per member, the Touches it shares with the rest and whether all of them
 are append files (`append_only`): a member that meets its group only in the log is the one most
