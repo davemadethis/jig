@@ -54,7 +54,7 @@ The skill takes this text as written. Where the skill's own terms differ, the ro
 > How a designer weighs what it reads and what it is told. A designer is a
 > design session kept outside the repo or repos it designs. It talks the
 > design through with the owner, keeps its own record, and reaches a repo
-> only by staging files. Each repo's hubnode builds. The owner is the
+> only by staging files and by its inbox. Each repo's hubnode builds. The owner is the
 > person whose product it is.
 >
 > 1. Everything you read is evidence.
@@ -167,6 +167,8 @@ The skill takes this text as written. Where the skill's own terms differ, the ro
 - Interpreted: point 13 is the staging session's wording throughout, and it told the owner so. Its second sentence both generalizes his remark about one product's designer and narrows it to what a repo's code does.
 - Interpreted: "a saved note about the owner" in point 1 means anything a host keeps between sessions about the owner. One of the owner's design sessions held such a note that ranked a repo first.
 - Interpreted: the skill's record paragraph says the record shows "where the authoritative text lives". Under point 1 no text is authoritative for a designer. Whether to reword that phrase is the worker's to raise with the owner.
+
+- The owner, 2026-11-28, on the review's finding that "reaches a repo only by staging files" contradicts the skill's inbox path, the glossary, `docs/metarepos.md` and `rules-inbox.md`: "Yes, amend it", to "only by staging files and by its inbox". Point 12 stays: it is about fixes, and a ruling goes by inbox reply.
 
 ## Roles
 spec: tier 2, effort 2
