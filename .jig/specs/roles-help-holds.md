@@ -210,6 +210,8 @@ From roadmap-holds:
 
 - The owner, 2026-11-28, on whether the hook adds a spec's `Scope:` to its scope's `holds` or refuses: "Refuse and name the command". jig's hooks check and refuse; none writes a file.
 
+- The owner, 2026-11-28, on the review's held should-fixes: "1a: keep the wait, pointed at the held entry" (a scope's `after` or `needed_by` on a 0.17 No phase item is rewritten to that item's held entry, `No phase/staged:<file>`, never dropped); and "3a: restore the refusal: propose to the metarepo first" (in a pararepo planning from its metarepo, `jig update --sweep` refuses, as in 0.17, naming the proposal).
+
 From the consolidation:
 - Interpreted: role-names is built first within the job, so roadmap-holds' skill edits land in
   the renamed skills (`drafter/` where its Touches say `spec/`) and help's text names the new

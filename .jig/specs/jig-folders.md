@@ -76,6 +76,8 @@ product is and why), `project/` (what gets built, when, and the talk that decide
   is worked), `meta.json`, `para.json` and `meta-cache/` (the family's settings and its cached
   pointers) to `process/`; `redocument.md` (a run's remap, in flight) to `project/`.
 
+- The owner, 2026-11-28, on the staged `jig-0.17.0-upgrade` specs (done-when 7): "re-stage them with 0.18's paths once jig-folders merges". So after this job merges, the hubnode rewrites each staged copy's 0.17 paths to their folders and its plugin version to 0.18.0, leaving the rest byte for byte, on the owner's mark for writing into those repos.
+
 ## Roles
 spec: tier 2, effort 2
 bug: tier 2, effort 1
