@@ -9972,6 +9972,29 @@ out=$($J rig 2>&1)
 msg="holds rig: the staged docs come after the step, a scope's held doc before loose staging; No phase's entries last, each asked where it goes"
 expect_pass sh -c "w=\$(echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p'); a=\$(echo \"\$w\" | grep -n 'next    alpha/b' | cut -d: -f1); b=\$(echo \"\$w\" | grep -n 'zheld.md' | cut -d: -f1); c=\$(echo \"\$w\" | grep -n 'aloose.md' | cut -d: -f1); d=\$(echo \"\$w\" | grep -n 'No phase/spec:fb (No phase): start it now' | cut -d: -f1); test -n \"\$a\" -a -n \"\$b\" -a -n \"\$c\" -a -n \"\$d\" && test \$a -lt \$b && test \$b -lt \$c && test \$c -lt \$d" "$out"; [ "$fail" = 0 ] || echo "$out"
 rm .jig/staging/aloose.md
+# A wait on an entry its own scope, or its phase's scope, comes to hold is that scope's own work.
+python3 -c "import json; f='.jig/roadmap.json'; d=json.load(open(f)); d['phases'].append({'name': 'beta', 'after': ['No phase/staged:bp.md'], 'scopes': [{'id': 'w', 'text': 'w', 'after': ['No phase/staged:sw.md']}, {'id': 'v', 'text': 'v'}]}); d['no_phase'] += [{'entry': 'staged:sw.md'}, {'entry': 'staged:bp.md'}]; json.dump(d, open(f,'w'), indent=2)"
+stage sw.md this feature-request new .jig/specs/sw.md 'sw\n' && stage bp.md this feature-request new .jig/specs/bp.md 'bp\n' && git add -f .jig/staging/sw.md .jig/staging/bp.md && git add -A && git commit -qm "beta waits on No phase docs" >/dev/null 2>&1
+out=$($J roadmap hold beta/w staged:sw.md 2>&1); git commit -qm "place sw in w" >/dev/null 2>&1; rc=$?
+msg="holds placement: placing a doc in the scope that waits on it drops that wait, puts it first in the scope's holds, says so, and the commit passes"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'beta/w waited on staged:sw.md, now its own: dropped that wait, staged:sw.md first' && python3 -c \"import json; d = json.load(open('.jig/roadmap.json')); w = [s for p in d['phases'] if p['name'] == 'beta' for s in p['scopes'] if s['id'] == 'w'][0]; assert w['holds'] == ['staged:sw.md'] and 'after' not in w, w\"" "$out"; [ $rc = 0 ] || echo "$out"
+out=$($J roadmap hold beta/v staged:bp.md 2>&1); git commit -qm "place bp in v" >/dev/null 2>&1; rc=$?
+msg="holds placement: placing a doc its scope's phase waits on drops the phase's wait the same way, and the commit passes"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'beta/v waited on staged:bp.md, now its own' && python3 -c \"import json; d = json.load(open('.jig/roadmap.json')); b = [p for p in d['phases'] if p['name'] == 'beta'][0]; assert 'after' not in b and b['scopes'][1]['holds'] == ['staged:bp.md'], b\"" "$out"; [ $rc = 0 ] || echo "$out"
+msg="holds hook: a hand-written wait by a scope on its own held entry is refused"
+python3 -c "import json; f='.jig/roadmap.json'; d=json.load(open(f)); [s.update(after=['beta/w/staged:sw.md']) for p in d['phases'] if p['name'] == 'beta' for s in p['scopes'] if s['id'] == 'w']; json.dump(d, open(f,'w'), indent=2)" && git add .jig/roadmap.json
+out=$(git commit -qm selfwait 2>&1); rc=$?; git checkout -q HEAD -- .jig/roadmap.json
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'beta/w waits on beta/w/staged:sw.md, an entry it holds itself'" "$out"
+msg="holds hook: a hand-written wait by a phase on an entry one of its scopes holds is refused"
+python3 -c "import json; f='.jig/roadmap.json'; d=json.load(open(f)); [p.update(after=['beta/v/staged:bp.md']) for p in d['phases'] if p['name'] == 'beta']; json.dump(d, open(f,'w'), indent=2)" && git add .jig/roadmap.json
+out=$(git commit -qm phasewait 2>&1); rc=$?; git checkout -q HEAD -- .jig/roadmap.json
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'phase beta waits on beta/v/staged:bp.md, which one of its own scopes holds'" "$out"
+msg="holds readers: move-in maps a wait on a held entry to its scope and drops one on a No phase entry; a touch's first folder is a repo only for a family pointer, never docs"
+expect_pass python3 -c "
+import sys; sys.path.insert(0, '.jig'); import jig
+assert jig.map_ref('alpha/panel/staged:x.md', {'alpha': 'Delta alpha'}) == 'Delta alpha/panel', jig.map_ref('alpha/panel/staged:x.md', {'alpha': 'Delta alpha'})
+assert jig.map_ref('No phase/staged:x.md', {'No phase': 'Delta No phase'}) is None
+assert jig.touch_repo('docs/x.md') == (False, None, 'docs/x.md') and jig.touch_repo('app/docs/x.md')[0] is False"
 msg="splitting: no ruleset, template or skill describes splitting a scope for a partly built spec"
 expect_refuse grep -rlE 'split(s|ting)? (the|a|its) scope|scope is split' "$P/jig/rules" "$P/jig/templates" "$(dirname "$P")/skills"
 msg="staging rules: a staged doc is untracked until a roadmap entry holds it"
@@ -10486,6 +10509,23 @@ out=$($J roadmap hold one/panel spec:np 2>&1); git commit -qm "place np" >/dev/n
 msg="rig placement: a spec No phase holds, placed the same way, is held once, in one/panel, its Scope: line saying one/panel, and the commit passes"
 expect_pass sh -c "test $rc = 0 && grep -qx 'Scope: one/panel' .jig/specs/np.md && python3 -c \"import json; d = json.load(open('.jig/roadmap.json'))
 assert d['phases'][0]['scopes'][0]['holds'] == ['staged:offline.md', 'spec:np'] and not [r for r in d['no_phase'] if r.get('entry') == 'spec:np'], d\"" "$out"; [ $rc = 0 ] || echo "$out"
+# A No phase spec is asked once, yet what overlaps it or builds after it still sees it.
+rspec sa 'zz/s.txt' && rspec np2 'zz/s.txt' 'Scope: No phase' && rspec sb 'zz/b.txt' 'Build after `np2` merges.' && sphold np2 && git add -A && git commit -qm "np2 and its neighbours" >/dev/null 2>&1
+msg="rig: a ready spec overlapping a No phase spec gets the group question, as jig open would refuse it, and a spec built after the No phase spec waits on it"
+expect_pass rstate "a, b = i['.jig/specs/sa.md'], i['.jig/specs/sb.md']
+assert ['.jig/specs/np2.md', '.jig/specs/sa.md'] in d['overlaps'] and a['opens'] == 'answer', (a, d['overlaps'])
+assert 'spec .jig/specs/np2.md' in b['waits_on'] and b['group'] is None, b
+assert i['.jig/specs/np2.md']['state'] == 'placed' and i['.jig/specs/np2.md']['group'] is None, i['.jig/specs/np2.md']"
+# A wait on an entry a scope holds follows it into its spec, and goes when it drops.
+printf '# offline\n\nSource: chat offline.md (staged as offline.md)\n\n## Intent\nx\n' > .jig/specs/offline.md
+out=$($J staging resolve offline.md 2>&1); rc=$?
+msg="rig placement: resolving the placed doc carries w's wait one/panel/staged:offline.md to one/panel/spec:offline, in its commit"
+expect_pass sh -c "test $rc = 0 && python3 -c \"import json; d = json.load(open('.jig/roadmap.json')); s = {x['id']: x for x in d['phases'][0]['scopes']}; assert s['w']['after'] == ['one/panel/spec:offline'], s\"" "$out"; [ $rc = 0 ] || echo "$out"
+stage dd.md this feature-request new .jig/specs/dd.md 'dd\n' && $J roadmap hold one/panel staged:dd.md >/dev/null 2>&1 \
+  && python3 -c "import json; f='.jig/roadmap.json'; d=json.load(open(f)); d['phases'][0]['scopes'].append({'id': 'w2', 'text': 'after dd', 'after': ['one/panel/staged:dd.md']}); json.dump(d, open(f,'w'), indent=2)" && git add .jig/roadmap.json && git commit -qm "w2 waits on dd" >/dev/null 2>&1
+out=$($J staging drop dd.md --reason "the owner: not wanted" 2>&1); rc=$?
+msg="rig placement: dropping a doc a scope holds takes the wait on it away with it, and the commit passes"
+expect_pass sh -c "test $rc = 0 && python3 -c \"import json; d = json.load(open('.jig/roadmap.json')); s = {x['id']: x for x in d['phases'][0]['scopes']}; assert 'after' not in s['w2'], s\"" "$out"; [ $rc = 0 ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- versions measure the product
@@ -12208,11 +12248,13 @@ expect_pass sh -c "test $a = 0 && test $mrc = 0" "$ao $mout"; [ $a = 0 ] && [ $m
 msg="move (a pointer touch, reversed): in M, a commit deleting docs/lu.md, which lu1 touches as M/docs/lu.md, is refused, naming the scope and the page"
 out=$(cd "$GM" && git rm -q docs/lu.md && git commit -qm "DOCS: drop lu" 2>&1); rc=$?; ( cd "$GM" && git reset -q --hard )
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'Tamble alpha/lu1 touches M/docs/lu.md, which this commit leaves with no page'" "$out"
-msg="move (a pointer touch, out of reach): with a family repo's checkout gone from disk, a roadmap commit touching a page of it passes, the touch not judged, no traceback"
+msg="move (a pointer touch, out of reach): with a family member's checkout gone from disk, a roadmap commit touching a page of it passes, the touch not judged, no traceback"
 mkdir -p "$T/gone" && ( cd "$T/gone" && git init -q -b main && git config user.email t@t && git config user.name t && git commit -q --allow-empty -m init ) \
-  && python3 .jig/jig.py repos add para "$T/gone" --name Gone >/dev/null 2>&1 && rm -rf "$T/gone"
+  && python3 .jig/jig.py repos add para "$T/gone" --name Gone >/dev/null 2>&1 && rm -rf "$T/gone" \
+  && ( cd "$GM" && python3 -c "import json; f='.jig/meta.json'; d=json.load(open(f)); d['pararepos'].append('Gone'); json.dump(d, open(f,'w'), indent=2)" && gplant "Gone joins" )
 out=$(cd "$GM" && python3 -c "import json; f='.jig/roadmap.json'; d=json.load(open(f)); [s.update(touches=['Gone/docs/g.md']) for p in d['phases'] if p['name'] == 'alpha' and not p.get('product') for s in p['scopes'] if s['id'] == 'later']; json.dump(d, open(f,'w'), indent=2)" && git add .jig/roadmap.json && git commit -qm "GLOSSARY: later touches a page of Gone" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q Traceback" "$out"; [ $rc = 0 ] || echo "$out"
+( cd "$GM" && python3 -c "import json; f='.jig/meta.json'; d=json.load(open(f)); d['pararepos'].remove('Gone'); f2='.jig/roadmap.json'; r=json.load(open(f2)); [s.update(touches=['L/docs/battery.md']) for p in r['phases'] if p['name'] == 'alpha' and not p.get('product') for s in p['scopes'] if s['id'] == 'later']; json.dump(d, open(f,'w'), indent=2); json.dump(r, open(f2,'w'), indent=2)" && gplant "Gone leaves" )
 # M moves a page a pararepo's section touches as M's pointer: the merge re-points it.
 cd "$GM"
 printf '# O8\n\nO8 is.\n' > docs/products/tamble/o8.md && python3 -c "import json; f='.jig/roadmap.json'; d=json.load(open(f)); [p['scopes'].append({'id': 'o8', 'text': 'o eight', 'touches': ['M/docs/products/tamble/o8.md']}) for p in d['phases'] if p.get('product') == 'Tamble' and p['name'] == 'alpha']; json.dump(d, open(f,'w'), indent=2)" && gplant "o8 page"
@@ -12221,6 +12263,28 @@ $J move docs/products/tamble/o8.md --to K --as docs/o8.md --apply >/dev/null 2>&
 msg="move (a pointer touch, moved): M moves docs/products/tamble/o8.md, which Tamble alpha/o8 touches as M's pointer, to K; jig merge re-points it to K/docs/o8.md, o8 staying in Tamble alpha, and the merge commit passes"
 GARGS="docs/products/tamble/o8.md --to K --as docs/o8.md"; gjob o8j .jig/specs/move-docs-products-tamble-o8-md.md "DOCS: o8 to K" docs/products/tamble/o8.md .jig/decisions.md
 expect_pass sh -c "test $grc = 0 && test $mrc = 0 && test \"\$1\" = \"[['K/docs/o8.md']]\"" "$gout $mout" "$(wscope main o8)"; [ $mrc = 0 ] || echo "$gout $mout"
+printf '# O9\n\nO9 is.\n' > docs/products/tamble/o9.md && python3 -c "import json; f='.jig/roadmap.json'; d=json.load(open(f)); [p['scopes'].append({'id': 'o9', 'text': 'o nine', 'touches': ['M/docs/products/tamble/o9.md']}) for p in d['phases'] if p.get('product') == 'Tamble' and p['name'] == 'alpha']; json.dump(d, open(f,'w'), indent=2)" && gplant "o9 page"
+$J move docs/products/tamble/o9.md --to L --as docs/o9.md --apply >/dev/null 2>&1 && git commit -qm "TOOL: move o9" >/dev/null 2>&1
+( cd "$GL" && gland move-docs-products-tamble-o9-md.md )
+msg="move (a pointer touch, moved home): M moves o9, which Tamble alpha/o9 touches as M's pointer, to L, Tamble's own repo; jig merge re-points it bare, docs/o9.md, and the merge commit passes"
+GARGS="docs/products/tamble/o9.md --to L --as docs/o9.md"; gjob o9j .jig/specs/move-docs-products-tamble-o9-md.md "DOCS: o9 to L" docs/products/tamble/o9.md .jig/decisions.md
+expect_pass sh -c "test $grc = 0 && test $mrc = 0 && test \"\$1\" = \"[['docs/o9.md']]\"" "$gout $mout" "$(wscope main o9)"; [ $mrc = 0 ] || echo "$gout $mout"
+# L moves back up the page M moved down: its proposal changes only L's sections, and M's hook
+# asks for its own sections' touches at its merge.
+cd "$GL"
+out=$($J move docs/battery.md --to M --apply 2>&1); rc=$?; git commit -qm "specs: move battery up" >/dev/null 2>&1
+msg="move (back up, the metarepo's touches): L's step 1 proposal of docs/battery.md to M commits, changing none of M's own sections"
+expect_pass sh -c "test $rc = 0 && ! git -C '$GM' diff --name-only main propose/L-move-docs-battery-md | grep -qx .jig/roadmap.json" "$out"; [ $rc = 0 ] || echo "$out"
+mtake propose/L-move-docs-battery-md
+msg="move (back up, the metarepo's touches): M's merge of it is refused while alpha/battery still touches L/docs/battery.md, naming the touch it becomes, docs/battery.md"
+expect_pass sh -c "test $mrc != 0 && echo \"\$0\" | grep -q '.alpha/battery. touches L/docs/battery.md, which this commit.s log moves: re-point its .touches. to docs/battery.md in this commit; the scope stays'" "$mout"
+msg="move (back up, the metarepo's touches): re-pointed in that merge commit, every scope staying, the merge passes"
+out=$(cd "$GM" && python3 -c "import json; f='.jig/roadmap.json'; d=json.load(open(f)); [s.update(touches=['docs/battery.md' if t == 'L/docs/battery.md' else t for t in s['touches']]) for p in d['phases'] if not p.get('product') for s in p['scopes'] if s.get('touches')]; json.dump(d, open(f,'w'), indent=2)" && git add .jig/roadmap.json && git commit -q --no-edit 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && git -C '$GM' log -1 --format=%P | grep -q ' '" "$out"; [ $rc = 0 ] || echo "$out"
+msg="move (a pointer touch, from the pararepo): a commit in L changing docs/ warns of no pointer touch K/docs/ls.md, read on K's trunk"
+out=$(printf '# L4\n\nL4 is.\n' > docs/l4.md && git add docs/l4.md && git commit -qm "DOCS: l4" 2>&1) || git reset -q --hard
+expect_pass sh -c "! echo \"\$0\" | grep -q 'K/docs/ls.md, which this commit leaves'" "$out"
+cd "$GL"
 cd "$GL"
 msg="move (a landing in progress): K resolves docs/l3.md in a job worktree and commits nothing; L's plan says step 1 is done and step 2 waits on K, nothing of dropped, and --apply sends nothing"
 printf '# L3\n\nL3 is.\n' > docs/l3.md && gplant "l3 page"
@@ -12365,8 +12429,8 @@ if ptr:
     open(f, 'w').write(jig.log_with_line(log, 'Changed', f'- Pointers to {ptr}/docs/l.md name K/docs/l.md, where it moved.'))
 PY
   rj; git add -A; out=$(git commit -qm "POINTERS: guard" 2>&1); rc=$?; [ $rc = 0 ] && git reset -q --hard HEAD~1; }
-msg="move (roadmap-labels' rule): on propose/L-…, a scope added to K's section touching the moved page, even with the commit's pointers line, is refused: no scope follows a moved page"
-gtry '- `g1`: g one (touches docs/l.md)' "" L
+msg="move (roadmap-labels' rule): on propose/L-…, a scope added to K's section touching the moved page is refused: no scope follows a moved page"
+gtry '- `g1`: g one (touches docs/l.md)' "" ""
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"## Kite alpha is K's: L changes only its own sections\"" "$out"
 msg="move (roadmap-labels' rule): an item added to K's section that doesn't touch the moved page is refused"
 gtry '- `g2`: g two (touches docs/q2.md)' "" L
@@ -12374,8 +12438,8 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"## Kite alpha is K'
 msg="move (roadmap-labels' rule): a changed existing line in K's section is refused"
 gtry '- `g1`: g one (touches docs/l.md)' 1 L
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"## Kite alpha is K's: L changes only its own sections\"" "$out"
-msg="move (roadmap-labels' rule): an item touching docs/l.md, on a branch whose only move line is docs/ls.md's, is refused"
-gtry '- `g1`: g one (touches docs/l.md)' "" ""
+msg="move (roadmap-labels' rule): an item touching docs/ls.md, on a branch whose only move line is docs/l.md's, is refused"
+gtry '- `g1`: g one (touches docs/ls.md)' "" ""
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"## Kite alpha is K's: L changes only its own sections\"" "$out"
 msg="move (roadmap-labels' rule): on L's branch, a move line naming U's move lends L nothing: an item touching its page in K's section is refused"
 gtry '- `g1`: g one (touches docs/l.md)' "" U
