@@ -672,6 +672,50 @@ def at_rev(rev: str, path: str) -> str:
     return show_at(rev, path)
 
 
+def flat_paths(*paths: str) -> list[str]:
+    """Each pathspec and, for a jig path, its 0.17 twin: a log, ls-tree, grep or diff over this
+    repo's history meets commits from before the folders. An exclusion (`:!p`) is doubled too."""
+    out = []
+    for p in paths:
+        magic, bare = (p[:2], p[2:]) if p.startswith(":!") else ("", p)
+        out += [p] + ([magic + old] if (old := flat_of(bare)) else [])
+    return list(dict.fromkeys(out))
+
+
+def exists_at(rev: str, path: str, cwd: "str | Path | None" = None) -> str:
+    """The object type of PATH at REV (blob, tree), or where 0.17 kept it; '' when neither."""
+    kw = {"cwd": str(cwd)} if cwd else {}
+    return (git("cat-file", "-t", f"{rev}:{path}", **kw)
+            or (git("cat-file", "-t", f"{rev}:{old}", **kw) if (old := flat_of(path)) else ""))
+
+
+def flat_layout(loc: Path) -> str:
+    """The board path of the trunk at LOC when that trunk still keeps 0.17's layout (or an older
+    one), '' when it is on the folders: decided by trunk, which the hooks and every reader use,
+    never by a working tree an uncommitted update has moved."""
+    trunk = Board.trunk_name(loc)
+    if git("cat-file", "-t", f"{trunk}:{CONFIG}", cwd=str(loc)):
+        return ""
+    return next((o for o in LAYOUT[0][1] if git("cat-file", "-t", f"{trunk}:{o}", cwd=str(loc))), "")
+
+
+def family_loc(name: str) -> Path | None:
+    """A family repo's checkout to read, or None: not listed, not there, or still on an older
+    layout. A repo on 0.17's layout is unreachable until its own update lands on its trunk:
+    then every family rule reads it again, with nothing more to do (the owner, 2026-11-28)."""
+    loc = repo_path(name)
+    if loc is None or not loc.is_dir() or flat_layout(loc):
+        return None
+    return loc
+
+
+def unreached(name: str) -> str:
+    """NAME as a "can't be reached" line names it: with the update to run when its layout is why."""
+    loc = repo_path(name)
+    return (f"{name} (on an older jig layout: run /jig:update there)"
+            if loc is not None and loc.is_dir() and flat_layout(loc) else name)
+
+
 def in_index(path: str, staged: bool) -> str:
     if not staged:
         return Path(path).read_text(errors="replace") if Path(path).exists() else ""
@@ -691,7 +735,7 @@ def roadmap_raw(rev: str = "", staged: bool = False, cwd: Path | None = None) ->
 def has_log(trunk: str) -> bool:
     """Whether trunk keeps the decision log. A repo `jig update` hasn't moved to it yet keeps
     the rules it had: a metarepo's CHANGELOG.md and its register of rows."""
-    return bool(git("ls-tree", "--name-only", trunk, "--", LOG))
+    return bool(git("ls-tree", "--name-only", trunk, "--", *flat_paths(LOG)))
 
 
 def holds_old_log(text: str, path: str, prefix: str | None) -> bool:
@@ -725,7 +769,7 @@ def changelog_only_grows(trunk: str, staged: bool) -> bool:
 
 
 def existed_on_trunk(trunk: str, path: str) -> bool:
-    return bool(git("ls-tree", "-r", "--name-only", trunk, "--", path))
+    return bool(git("ls-tree", "-r", "--name-only", trunk, "--", *flat_paths(path)))
 
 
 def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
@@ -1405,7 +1449,7 @@ def handoff_notes(branch: str, name: str) -> list[str]:
 def opened(board: "Board", name: str) -> str:
     """The day the job's entry reached trunk. git keeps that, so the record doesn't."""
     # Newest first: a name opened again after a merge has its latest entry.
-    days = git("log", "--format=%as", "-S", f'"{name}": {{', board.trunk, "--", JOBS)
+    days = git("log", "--format=%as", "-S", f'"{name}": {{', board.trunk, "--", *flat_paths(JOBS))
     return days.splitlines()[0] if days else ""
 
 
@@ -1616,7 +1660,8 @@ def waiting_specs(root: Path, board: "Board") -> dict[str, str]:
     named = {spec_key(root, j["spec"]) for j in board.jobs.values() if j.get("spec")}
     notes = root / HANDOFFS
     for n in notes.glob("*.md") if notes.is_dir() else []:
-        named |= {spec_key(root, s) for s in
+        # A note landed before the folders names its spec at .jig/specs/: read where it is now.
+        named |= {spec_key(root, note_spec(s)) for s in
                   re.findall(r"^Spec:[ \t]*(\S+)", n.read_text(errors="replace"), re.M)}
     tag = release_tag(board.trunk)
     out = {}
@@ -1624,7 +1669,7 @@ def waiting_specs(root: Path, board: "Board") -> dict[str, str]:
         rel = f.relative_to(root).as_posix()
         if not is_spec(rel) or rel in named:
             continue
-        if tag and git("cat-file", "-t", f"{tag}:{rel}"):
+        if tag and exists_at(tag, rel):
             continue
         text = f.read_text(errors="replace")
         # A bug spec is built in the job it names and reaches trunk only with that job's merge.
@@ -2728,9 +2773,10 @@ def job_chain(head: str, board: "Board") -> list[str]:
         # `--`: a trunk named like a folder (firmware's main/) is otherwise ambiguous to git.
         return git("rev-list", "--first-parent", head, f"^{board.trunk}", "--").splitlines()
     # HEAD's own note doesn't end its chain: a handoff from the note commit is the same task.
-    # A merge bringing trunk's notes in, or a note renamed, ended no task.
+    # A merge bringing trunk's notes in, or a note renamed, ended no task: the update's move of
+    # the notes folder too, a rename only while the pathspec holds both its paths.
     ended = git("log", "--first-parent", "--no-merges", "-M", "--diff-filter=A", "--format=%H",
-                "-1", f"{head}^", "--", f"{DIR}/process/handoffs/") if git("rev-parse", "-q", "--verify",
+                "-1", f"{head}^", "--", *flat_paths(HANDOFFS)) if git("rev-parse", "-q", "--verify",
                                                                     f"{head}^") else ""
     return git("rev-list", "--first-parent", head, *([f"^{ended}"] if ended else []), "--").splitlines()
 
@@ -2759,8 +2805,9 @@ def this_part(chain: list[str]) -> list[str]:
     if not chain:
         return chain
     # --no-merges: a sync bringing trunk's notes in ended no part of this job.
-    noted = set(git("log", "--first-parent", "--no-merges", "--diff-filter=A", "--format=%H",
-                    chain[0], "--", f"{DIR}/process/handoffs/").splitlines())
+    # -M with both paths: the update's move of the notes is a rename, no note added.
+    noted = set(git("log", "--first-parent", "--no-merges", "-M", "--diff-filter=A", "--format=%H",
+                    chain[0], "--", *flat_paths(HANDOFFS)).splitlines())
     cut = next((i for i, c in enumerate(chain) if c in noted), None)
     return chain[:cut] if cut is not None else chain
 
@@ -6387,8 +6434,8 @@ def meta_rules(root: Path, board: "Board", meta: dict, staged: bool) -> list[str
     # converting the roadmap removes it on trunk.
     keeps = (OLD_ROADMAP_VIEW,) if at_rev(trunk, OLD_ROADMAP) else ()
     keeps += tuple(flat_renames(trunk, staged=staged)) if trunk_side else ()
-    if trunk_side and paths and not all((p.startswith(f"{DIR}/") and p not in (LOG, IDEAS, OLD_FLAT[LOG], OLD_FLAT[IDEAS]))
-                                      or p in keeps for p in paths):
+    if trunk_side and paths and not all((p.startswith(f"{DIR}/") and p not in REVIEWED_LOGS) or p in keeps
+                                      for p in paths):
         out.append(f"M4 {trunk} takes only merges of reviewed branches: commit on a branch")
     return out
 
@@ -6438,7 +6485,7 @@ def meta_problems(root: Path, meta: dict, trunk: str, rev: str = "") -> list[str
                                            for c in (commit, parents[0])) else ()
         # The log at either layout is reviewed work; the update's move of it is no edit.
         keeps += tuple(flat_renames(parents[0], commit))
-        if all((f.startswith(f"{DIR}/") and (flat_of(f, back=True) or f) != LOG) or f in keeps for f in files):
+        if all((f.startswith(f"{DIR}/") and f not in REVIEWED_LOGS) or f in keeps for f in files):
             continue
         if not show_at(parents[0], META):
             continue                      # init --meta's own commit: nothing was gated yet
@@ -6996,7 +7043,7 @@ def in_log_history(want: str, rev: str) -> bool:
     if shallow():
         return True
     # Merges diffed too: `jig merge` numbers a job's D-?slug in the merge commit alone.
-    return bool(git("log", "-m", "-E", f"-G{history_re(want)}", "--format=%h", "-1", rev, "--", LOG, IDEAS))
+    return bool(git("log", "-m", "-E", f"-G{history_re(want)}", "--format=%h", "-1", rev, "--", *flat_paths(LOG, IDEAS)))
 
 
 def removed_entries(old: str, new: str) -> tuple[str, list[dict]]:
@@ -7149,7 +7196,7 @@ def family_names(trunk: str, meta: dict | None) -> tuple[set[str], str]:
     out = {para.get("meta", "")} - {""}
     loc = meta_checkout(main_root(), para)
     if loc is None:
-        return out, para.get("meta", "")
+        return out, unreached(para.get("meta", ""))
     try:
         paras = json.loads(trunk_show(loc, META) or "{}").get("pararepos") or []
     except ValueError:
@@ -7214,20 +7261,8 @@ def struck_ids(old: str, new: str, prefix: str) -> set[int]:
 def trunk_show(loc: Path, path: str) -> str | None:
     """PATH on the trunk of the repo checked out at LOC, None where it has no such file: the
     one live read of another repo's text, for what no pin holds."""
-    return show_at(Board.trunk_name(loc), path, loc) or None
-
-
-def trunk_path(loc: Path, path: str) -> str:
-    """PATH as the trunk at LOC keeps it: at 0.17's path in a repo the folders haven't reached,
-    so a commit there writes the file it reads, never a second one beside it."""
-    trunk = Board.trunk_name(loc)
-    old = flat_of(path)
-    # By where that trunk keeps its board, so a file it has no copy of yet (its first log) lands
-    # in the layout it reads too.
-    if old and not git("rev-parse", "-q", "--verify", f"{trunk}:{CONFIG}", cwd=str(loc)) \
-            and git("rev-parse", "-q", "--verify", f"{trunk}:{OLD_CONFIG}", cwd=str(loc)):
-        return old
-    return path
+    # Read only once that repo is on the folders (family_loc), so its trunk keeps every path now.
+    return git("show", f"{Board.trunk_name(loc)}:{path}", cwd=str(loc)) or None
 
 
 def move_rules(trunk: str, staged: bool, meta: dict | None) -> list[str]:
@@ -7323,10 +7358,10 @@ def move_rules(trunk: str, staged: bool, meta: dict | None) -> list[str]:
             print(f"jig: warning: `{line}`: {unread} isn't reachable here (`jig repos`), so this repo's "
                   f"family wasn't read and {repo} wasn't checked", file=sys.stderr)
             continue
-        loc = repo_path(repo)
-        if not loc or not loc.is_dir():
-            print(f"jig: warning: `{line}`: {repo} isn't in `jig repos` here, so its target "
-                  f"wasn't checked", file=sys.stderr)
+        loc = family_loc(repo)
+        if not loc:
+            print(f"jig: warning: `{line}`: {unreached(repo)} isn't reachable here (`jig repos`), so its "
+                  f"target wasn't checked", file=sys.stderr)
             continue
         t = Board.trunk_name(loc)
         body = trunk_show(loc, path)
@@ -7375,8 +7410,8 @@ def moved_from_rules(new: str, old: str, paras: set[str], unread: str = "") -> l
 
     def source(m: re.Match) -> tuple[str, Path | None, str, str, str | None]:
         repo, path, section = pointer_parts(m.group("frm"))
-        loc = repo_path(repo)
-        return repo, (loc if loc and loc.is_dir() else None), path, \
+        loc = family_loc(repo)
+        return repo, loc, path, \
             (section if path == LOG and section else (f"{path} § {section}" if section else path)), section
 
     def points_here(loc: Path, key: str, what: str) -> bool:
@@ -7631,7 +7666,7 @@ def removed_entry(want: str, prefix: str, rev: str = "HEAD",
     # The ideas file too: an idea dropped or moved away left from there, and one decided moved
     # its block into the log, where this finds it first.
     for c in git("log", "-m", "--first-parent", "-E", f"-G{history_re(want)}", "--format=%H", rev,
-                 "--", LOG, IDEAS, cwd=cwd).splitlines():
+                 "--", *flat_paths(LOG, IDEAS), cwd=cwd).splitlines():
         here = log_entries(entries_at(c, cwd), prefix)
         if any(e["id"] == want for e in here):
             return c, next(e for e in here if e["id"] == want), None
@@ -7948,9 +7983,9 @@ def peer_logs(root: Path, trunk: str) -> tuple[list[tuple[str, str, str]], list[
         else:
             unread.append(why or f"{para['meta']}'s log, which its cache at the pin doesn't hold")
     for p in (meta or {}).get("pararepos", []):
-        loc = repo_path(p)
-        if loc is None or not loc.is_dir():
-            unread.append(f"{p}, which `jig repos` doesn't list here")
+        loc = family_loc(p)
+        if loc is None:
+            unread.append(f"{unreached(p)}, which can't be reached here (`jig repos`)")
             continue
         text = entries_at(Board.trunk_name(loc), str(loc))
         if text:
@@ -8116,7 +8151,9 @@ def converted_versions(trunk: str, since: str) -> set[str]:
     """The releases this branch's `--merge-log` wrote: in SINCE's CHANGELOG.md, and in the log as
     the commit adding it wrote it. A release trunk made later, under a version it reused, isn't;
     nor is anything when a remote's trunk has that commit, since then trunk converted."""
-    added = git("log", "--diff-filter=A", "--format=%H", "--reverse", f"{since}..HEAD", "--", LOG).split()
+    # -M with both paths: the update's move of the log adds no log.
+    added = git("log", "-M", "--diff-filter=A", "--format=%H", "--reverse", f"{since}..HEAD", "--",
+                *flat_paths(LOG)).split()
     if not added:
         return set()
     remotes = [r for r in git("for-each-ref", "--format=%(refname)", "refs/remotes").split()
@@ -9079,9 +9116,9 @@ def cmd_designer(args) -> int:
 
 
 def meta_checkout(root: Path, para: dict) -> Path | None:
-    """The metarepo's checkout, found by name in repos.json, or None when it isn't listed or
-    can't be reached (offline, moved)."""
-    p = repo_path(para.get("meta", ""))
+    """The metarepo's checkout, found by name in repos.json, or None when it isn't listed, can't
+    be reached (offline, moved) or is still on an older jig layout (family_loc)."""
+    p = family_loc(para.get("meta", ""))
     if p is None:
         return None
     # The clone's own top level: a plain folder inside this repo would answer with ours.
@@ -9111,7 +9148,7 @@ def para_problems(root: Path, para: dict, trunk: str) -> tuple[list[str], Path |
     if para_header(para) not in git("show", f"{trunk}:AGENTS.md"):
         out.append(f"P1 the AGENTS.md header is generated from {PARA}: edit that, then "
                    "`jig init --para` regenerates it")
-    tracked = git("ls-files", "--", f"{CACHE}/").splitlines()
+    tracked = git("ls-files", "--", *flat_paths(f"{CACHE}/")).splitlines()
     if tracked:
         out.append(f"P3 {', '.join(tracked)} is the metarepo's: pararepos cite it at a tag, never copy it")
     rows = buffer_rows(show_at(trunk, BUFFER))
@@ -9246,7 +9283,7 @@ def para_rules(root: Path, board: "Board", para: dict, staged: bool) -> list[str
         except ValueError:
             pin = para.get("pin", "")
         specs_then = [at_rev(base(trunk), s) for s in git("ls-tree", "-r", "--name-only", base(trunk),
-                                                         "--", f"{DIR}/project/specs/").splitlines()]
+                                                         "--", *flat_paths(SPECS)).splitlines()]
         how = ("`jig sync` closes a row once the pin holds the proposal that carried it as it "
                "stands; `jig sync --answered <id> --in <release> --reason <text>` closes one a "
                "release the pin holds answered some other way")
@@ -9311,7 +9348,8 @@ def para_rules(root: Path, board: "Board", para: dict, staged: bool) -> list[str
         answered = any((not m.group("row") or m.group("row") in ids)
                        for t in texts for m in PROPOSAL.finditer(t))
         # A row added or changed in this commit answers it, the way R7's ledger row does.
-        diff = git("diff", "-U0", base(trunk), *(["--cached"] if staged else []), "--", BUFFER) \
+        # -M with both paths: over the update's move the buffer is renamed, no row added.
+        diff = git("diff", "-M", "-U0", base(trunk), *(["--cached"] if staged else []), "--", *flat_paths(BUFFER)) \
             if BUFFER in paths else ""
         rowed = any(r[-1] == "Open" for l in diff.splitlines() if l.startswith("+|")
                     for r in buffer_rows(l[1:]))
@@ -9723,8 +9761,8 @@ def sync_meta(root: Path) -> int:
                     # only the spec here that cites it.
                     tip = f"refs/heads/{b}"
                     since = (git("log", "-1", "--format=%cs", tip, cwd=str(loc)) if opening_commit(loc, tip)
-                             else git("log", "--diff-filter=A", "-1", "--format=%cs", "--",
-                                      str(spec.relative_to(root))) or "uncommitted")
+                             else git("log", "-M", "--diff-filter=A", "-1", "--format=%cs", "--",
+                                      *flat_paths(spec.relative_to(root).as_posix())) or "uncommitted")
                     state = (f"empty: nothing written on it in {name} since {since}; write the change "
                              f"there (git -C {loc} worktree add <dir> {b}), or {withdraw_line(b)}"
                              + ("; it carries no Open row" if idle else ""))
@@ -9946,9 +9984,9 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
         return rewrites, ids
 
     for para_name in meta.get("pararepos", []):
-        where = repo_path(para_name)
+        where = family_loc(para_name)
         if not where:
-            out.append(f"{para_name}: skipped, it isn't in `jig repos`")
+            out.append(f"{unreached(para_name)}: skipped, it can't be reached here (`jig repos`)")
             continue
         there = Path(where)
         if old := old_board(there):
@@ -10029,12 +10067,12 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
 
 def merged_registers(loc: Path, old: str, new: str) -> list[str]:
     """The registers OLD held rows in that the merge into the log, between OLD and NEW, took."""
-    if git("ls-tree", "--name-only", old, "--", LOG, cwd=str(loc)) or \
-            not git("ls-tree", "--name-only", new, "--", LOG, cwd=str(loc)):
+    if git("ls-tree", "--name-only", old, "--", *flat_paths(LOG), cwd=str(loc)) or \
+            not git("ls-tree", "--name-only", new, "--", *flat_paths(LOG), cwd=str(loc)):
         return []
     prefix = decision_prefix_at(loc, old)
     return [f for f in entry_paths(old, str(loc)) if f != LOG and f.endswith(".md")
-            and rows_in(git("show", f"{old}:{f}", cwd=str(loc)), prefix)]
+            and rows_in(show_at(old, f, loc), prefix)]
 
 
 def entries_moved(loc: Path, old: str, new: str) -> list[tuple[str, str | None]]:
@@ -10146,13 +10184,15 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
         ours = this_repo_names(root)
     if at:
         rev, pin = at
-        mfiles = git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", pin, cwd=str(loc)).splitlines()
+        # Named where they are now: a 0.17 tag keeps jig's files at .jig/'s root.
+        mfiles = [flat_of(f, back=True) or f for f in
+                  git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", pin, cwd=str(loc)).splitlines()]
         have = set(mfiles)
         mdirs = {"/".join(f.split("/")[:k]) for f in mfiles for k in range(1, f.count("/") + 1)}
         entries = [f for f in mfiles if f != CHANGELOG]
 
         def meta_text(path: str) -> str | None:
-            return git("show", f"{pin}:{path}", cwd=str(loc)) if path in have else "" if path.rstrip("/") in mdirs else None
+            return show_at(pin, path, loc) if path in have else "" if path.rstrip("/") in mdirs else None
     else:
         if not cache.is_dir():
             return []
@@ -10347,9 +10387,9 @@ def pointers(root: Path, home: Path | None = None) -> list[tuple[str, str, str |
 
 def body_at(rev: str, path: str) -> str | None:
     """PATH's text at REV ('' the index); '' for a folder; None when neither is there."""
-    if git("cat-file", "-t", f"{rev}:{path}") == "blob":
+    if exists_at(rev, path) == "blob":
         return at_rev(rev, path)
-    listed = git("ls-tree", "-r", "--name-only", rev, "--", path) if rev else git("ls-files", "--", path)
+    listed = git("ls-tree", "-r", "--name-only", rev, "--", *flat_paths(path)) if rev else git("ls-files", "--", path)
     return "" if listed else None
 
 
@@ -10608,7 +10648,7 @@ def contract_removals(root: Path, trunk: str) -> list[str]:
             continue                    # P2 asked then, and its answer covers the commit
         if trunk_answers(commit, trunk, spec_dirs):
             continue
-        added = git("show", "--format=", "-U0", commit, "--", *ledgers)
+        added = git("show", "--format=", "-U0", commit, "--", *flat_paths(*ledgers))
         if any(r[-1] == "Open" for l in added.splitlines() if l.startswith("+|") for r in buffer_rows(l[1:])):
             continue
         what = "; ".join(f"{o} → {n}" if n else f"{o} deleted" for o, n in gone)
@@ -11161,7 +11201,7 @@ def cmd_staging(root: Path, args) -> int:
         # The roadmap carries no provenance lines, so the owner reads it as the plan; the
         # commit that applied the change on trunk carries the mark in its message instead.
         trunk = Board.load(root, working_tree=True).trunk
-        if not git("log", trunk, "-F", f"--grep={mark}", "--format=%h", "--", ROADMAP):
+        if not git("log", trunk, "-F", f"--grep={mark}", "--format=%h", "--", *flat_paths(ROADMAP)):
             die(f"a roadmap change lands on {trunk}: write it with `jig roadmap --draft`, show the owner "
                 f"the diff, `jig roadmap --edit` on a yes, and commit {ROADMAP} with `{mark}` in the "
                 "message, then resolve again", 1)
@@ -11209,7 +11249,7 @@ def cmd_staging(root: Path, args) -> int:
         # every load: like the roadmap, the trunk commit that changed it carries the mark.
         # --full-history sees a mark on a job's merge commit, the usual way the file arrives.
         trunk = Board.load(root, working_tree=True).trunk
-        if git("log", trunk, "--full-history", "-F", f"--grep={mark}", "--format=%h", "--", dest):
+        if git("log", trunk, "--full-history", "-F", f"--grep={mark}", "--format=%h", "--", *flat_paths(dest)):
             return done(f"applied to {dest} on {trunk}")
         if change == "new" and not inside(dest).exists():
             inside(dest).write_text(body.lstrip("\n"))
@@ -13008,7 +13048,7 @@ class Family:
             self.kind, self.meta_name = "para", para.get("meta", "")
             self.meta_loc = meta_checkout(root, para)
             if self.meta_loc is None:
-                self.unreachable.append(self.meta_name)
+                self.unreachable.append(unreached(self.meta_name))
                 self.glossary = None
                 return
             self.text = trunk_show(self.meta_loc, ROADMAP) or ""
@@ -13022,11 +13062,11 @@ class Family:
         else:
             return
         for name in paras:
-            loc = repo_path(name)
-            if loc is not None and loc.is_dir() and loc.resolve() == root.resolve():
+            if (here := repo_path(name)) is not None and here.is_dir() and here.resolve() == root.resolve():
                 continue
-            if loc is None or not loc.is_dir():
-                self.unreachable.append(name)
+            loc = family_loc(name)
+            if loc is None:
+                self.unreachable.append(unreached(name))
                 continue
             # One that keeps a roadmap of its own is its own family of one: its ids are its
             # roadmap's, and the same `alpha/x` here is another scope.
@@ -13049,8 +13089,8 @@ class Family:
         owner = self.owners.get(product, "")
         if not owner:
             return self.meta_loc
-        loc = repo_path(owner) if owner else None
-        return loc if loc is not None and loc.is_dir() else None
+        loc = family_loc(owner) if owner else None
+        return loc
 
     def owner_gone(self, product: str) -> str:
         """The repo a product's owner names when it can't be reached here, else ""."""
@@ -13094,8 +13134,8 @@ class Family:
     def section_of(self, repo: str) -> str:
         """The product a pararepo REPO owns in this metarepo's roadmap, when that repo plans
         from it (has no roadmap of its own); "" otherwise."""
-        loc = repo_path(repo)
-        if self.kind != "meta" or loc is None or not loc.is_dir() or roadmap_home(lambda p: trunk_show(loc, p)) != "meta":
+        loc = family_loc(repo)
+        if self.kind != "meta" or loc is None or roadmap_home(lambda p: trunk_show(loc, p)) != "meta":
             return ""
         return next((t for t in sorted(self.owners) if self.owner_loc(t) is not None
                      and self.owner_loc(t).resolve() == loc.resolve()), "")
@@ -13488,7 +13528,7 @@ def cmd_roadmap(root: Path, args) -> int:
     filt = roadmap_filters(args)
     snap = Snapshot(trunk)
     if fam.reads_meta and fam.meta_loc is None:
-        print(f"the roadmap is {fam.meta_name}'s, which can't be reached here (`jig repos`)")
+        print(f"the roadmap is {unreached(fam.meta_name)}'s, which can't be reached here (`jig repos`)")
         return 0
     full = roadmap_full(snap, fam)
     if full is None:
@@ -13669,7 +13709,7 @@ def heading_owner(fam: "Family", heading: str) -> str:
 def roadmap_draft(root: Path, fam: "Family", trunk: str) -> int:
     """`jig roadmap --draft`: the roadmap this repo plans from, live, as a draft to edit."""
     if fam.kind == "para" and fam.meta_loc is None:
-        die(f"the roadmap is {fam.meta_name}'s, which can't be reached here (`jig repos`)")
+        die(f"the roadmap is {unreached(fam.meta_name)}'s, which can't be reached here (`jig repos`)")
     base = roadmap_base(root, fam, trunk)
     if not base:
         die(f"nothing written: {fam.meta_name}'s {ROADMAP} isn't on its trunk yet" if fam.kind == "para"
@@ -13908,15 +13948,15 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
     """`jig roadmap --edit [<file>]`: check a draft against the roadmap read again, live, and
     write it where this repo's roadmap changes land: trunk's checkout, or a pararepo's open
     roadmap proposal. Nothing is written while anything is refused."""
+    if fam.kind == "para" and (there := repo_path(fam.meta_name)) is not None and there.is_dir():
+        # A proposal lands in the metarepo: refused while it is on an older layout, draft or none.
+        refuse_flat(there, fam.meta_name)
     draft = Path(file) if file else draft_path()
     if not draft.is_file():
         die(f"no draft at {draft}: `jig roadmap --draft` writes one")
     draft_raw = draft.read_text()
     if fam.kind == "para" and fam.meta_loc is None:
-        die(f"the roadmap is {fam.meta_name}'s, which can't be reached here (`jig repos`): nothing written")
-    if fam.kind == "para":
-        # A proposal lands in the metarepo: refused while it is on an older layout.
-        refuse_flat(fam.meta_loc, fam.meta_name)
+        die(f"the roadmap is {unreached(fam.meta_name)}'s, which can't be reached here (`jig repos`): nothing written")
     if shape := roadmap_file_problems(draft_raw, fam.owners, fam.glossary_name):
         for x in shape:
             print(f"{draft}: {x}")
@@ -14019,9 +14059,9 @@ def family_members(root: Path, trunk: str) -> tuple[str, Path | None, list[tuple
         return None
     members, gone = [(name, loc)], []
     for n in paras:
-        at = repo_path(n)
-        if at is None or not at.is_dir():
-            gone.append(n)
+        at = family_loc(n)
+        if at is None:
+            gone.append(unreached(n))
         else:
             members.append((n, root if at.resolve() == root.resolve() else at))
     return name, loc, members, gone
@@ -14787,6 +14827,9 @@ OLD_FLAT = {new: f"{DIR}/{new.rstrip('/').rsplit('/', 1)[1]}" + "/" * new.endswi
                         f"{RULES_DIR}/", f"{TEMPLATES}/", HANDOFFS, SPECS, f"{DIR}/process/ledgers/",
                         f"{DIR}/process/scripts/", f"{STAGING}/", f"{DIR}/project/inbox/", f"{CACHE}/")}
 OLD_CONFIG = OLD_FLAT[CONFIG]
+# The two logs M4 takes on a metarepo's trunk only by merge, at either layout: one tuple both the
+# commit-time rule and the history check read, so they can't drift apart.
+REVIEWED_LOGS = (LOG, IDEAS, OLD_FLAT[LOG], OLD_FLAT[IDEAS])
 
 
 # The first STAMP whose checker reads the folders. An older one on trunk, the copy the hook runs,
@@ -15085,7 +15128,7 @@ def flat_header(root: Path) -> str:
         now = para_header(para) if isinstance(para, dict) and para.get("meta") else ""
     except (ValueError, KeyError):
         return ""
-    old = flat_paths(now)
+    old = flat_text(now)
     agents = read_raw(root / "AGENTS.md") if (root / "AGENTS.md").is_file() else ""
     return old if now and old != now and old in agents else ""
 
@@ -15326,7 +15369,7 @@ def flat_script_lines(root: Path) -> dict[str, list[tuple[str, str]]]:
         if not (tpl.is_file() and mine.is_file()):
             continue
         have = read_raw(mine).splitlines()
-        pairs = [(OLD_ROOT_CD if l.startswith("cd ") and "rev-parse --show-toplevel" in l else flat_paths(l), l)
+        pairs = [(OLD_ROOT_CD if l.startswith("cd ") and "rev-parse --show-toplevel" in l else flat_text(l), l)
                  for l in tpl.read_text().splitlines()]
         if pairs := [(o, l) for o, l in pairs if o != l and o in have]:
             out[f] = pairs
@@ -16409,7 +16452,7 @@ RETIRED_LINES = {
 }
 
 
-def flat_paths(text: str) -> str:
+def flat_text(text: str) -> str:
     """TEXT with each path the folders moved written where 0.17 kept it."""
     for new, old in OLD_FLAT.items():
         text = text.replace(new.rstrip("/"), old.rstrip("/"))
@@ -16464,7 +16507,7 @@ def retired_lines(root: Path, template: Path | None, check_full: bool) -> tuple[
     have = {squeeze(l) for l in lines}
     # The template's lines as 0.17 shipped them, every path at .jig/'s root: jig's words, each
     # replaced by the line it is now.
-    flat = {squeeze(f): l for l in tpl if (f := flat_paths(l)) != l}
+    flat = {squeeze(f): l for l in tpl if (f := flat_text(l)) != l}
     edits, waiting = [], []
     # A retired block goes whole, by agents_lines' proposal: a line inside it isn't replaced.
     blocks = retired_blocks(lines)
@@ -16546,7 +16589,7 @@ def procedure_lines(root: Path, files: list[str], template: Path | None) -> list
     each with what owns that step now. Listed, never edited: such a line often carries a rule
     of the repo's beside the step. jig's own lines, current or retired, are update's."""
     tpl = {squeeze(l) for l in template.read_text().splitlines()} if template and template.exists() else set()
-    tpl |= {squeeze(flat_paths(l)) for l in tpl}
+    tpl |= {squeeze(flat_text(l)) for l in tpl}
     out = []
     for f in instruction_files(root, files):
         try:
@@ -16639,7 +16682,7 @@ def agents_lines(root: Path, template: Path | None, arriving: set[str]) -> list[
     # rulebook; the folder itself, `.jig/process/rules/` (the rulebook), does.
     has_rulebook = re.search(r"\.jig/process/rules(?!/[\w-]+\.md)", outside)
     # A retired Rulebook line is replaced by the template's, so it is the line already there.
-    has_rulebook = has_rulebook or any(RETIRED.get(squeeze(l)) == "- Rulebook " or squeeze(l) == squeeze(flat_paths(rulebook))
+    has_rulebook = has_rulebook or any(RETIRED.get(squeeze(l)) == "- Rulebook " or squeeze(l) == squeeze(flat_text(rulebook))
                                        for l in outside.split("\n"))
     out = []
     for i, end in blocks:
@@ -16657,7 +16700,7 @@ def agents_lines(root: Path, template: Path | None, arriving: set[str]) -> list[
         for script in re.findall(r"\.jig/process/scripts/[\w.-]+", line) if in_commands else []:
             # 0.17's line names the script at its old path, and is replaced as jig's own words.
             if (script in arriving or jp(root, script).exists()) and script not in text \
-                    and flat_paths(line.strip()) not in text:
+                    and flat_text(line.strip()) not in text:
                 out.append(("AGENTS.md", f"names no `{script}`: add under ## Commands `{line.strip()}`"))
     return out
 
@@ -17435,7 +17478,7 @@ def highest_id(text: str, prefix: str, history: bool = False) -> int:
     seen = id_numbers(text, prefix)
     if history:
         seen |= {int(n) for n in re.findall(rf"(?<![\w-]){re.escape(prefix)}(\d+)(?!\d)",
-                                            git("log", "-p", "--format=", "HEAD", "--", LOG, IDEAS))}
+                                            git("log", "-p", "--format=", "HEAD", "--", *flat_paths(LOG, IDEAS)))}
     return max(seen, default=0)
 
 
@@ -18425,6 +18468,8 @@ def cmd_merge_log(root: Path, apply: bool) -> int:
     for f in removals:
         git("rm", "-q", "--", f, check=True)
     for f, new in planned.items():
+        # A repo from before the log has no product/ folder yet: the log is its first file.
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
         (root / f).write_text(new)
     git("add", "--", *planned, check=True)
     print(f"\nWritten {', '.join(planned)}"
@@ -19595,7 +19640,7 @@ def log_with_line(text: str, group: str, line: str) -> str:
 def refuse_flat(loc: Path, name: str) -> None:
     """Refuse to write into a family repo still on an older jig's layout, 0.17's included: what
     this jig writes there lands at paths that repo doesn't read. Staging's forward refuses alike."""
-    if old := old_board(loc):
+    if old := flat_layout(loc) or old_board(loc):
         die(f"{name} at {loc} is on an older jig layout ({old}): run /jig:update in {name} first, "
             "then run this again", 2)
 
@@ -19780,6 +19825,8 @@ def cmd_move_in(root: Path, args) -> int:
     me_root = main_root()
     if root.resolve() != me_root.resolve() or git("branch", "--show-current") != trunk:
         die(f"run it in the {trunk} checkout ({me_root}): its writes there are the hubnode's to commit", 2)
+    if (there := repo_path(para.get("meta", ""))) is not None and there.is_dir():
+        refuse_flat(there, para["meta"])    # a write into it, as move and roadmap --edit refuse
     loc = meta_checkout(root, para)
     own = at_rev(trunk, ROADMAP)
     if roadmap_home(lambda p: at_rev(trunk, p)) == "unconverted":
@@ -19996,11 +20043,11 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
             die(f"{rid} in {BUFFER} is already proposed as it stands: `jig propose --withdraw` its proposal first", 2)
         spec, branch = made
         meta_road = trunk_show(loc, ROADMAP) or ""
-        files: dict[str, str | None] = {trunk_path(loc, ROADMAP): moved_in(meta_road, own, hmap, mine | {product})}
+        files: dict[str, str | None] = {ROADMAP: moved_in(meta_road, own, hmap, mine | {product})}
         if carries:
             files[GLOSSARY] = glossary_add(trunk_show(loc, GLOSSARY) or glossary_seed(), product,
                                            definition, repo=me, kind="software")
-            files[trunk_path(loc, LOG)] = log_with_line(trunk_show(loc, LOG) or LOG_SEED, "Added",
+            files[LOG] = log_with_line(trunk_show(loc, LOG) or LOG_SEED, "Added",
                                        f"- {GLOSSARY} § {product}: {me}'s product, its plan moving in.")
         subject = f"{'GLOSSARY' if carries else 'ROADMAP'}: {product} moves in from {me}"
         ok, out = proposal_commit(loc, branch, files, subject)
@@ -20241,7 +20288,8 @@ def move_state(root: Path, what: str, to: str) -> dict:
     meta, para = load_meta(trunk), load_para(trunk)
     paras, unread = family_names(trunk, meta)
     if unread:
-        return {"error": f"can't reach {unread}: this repo's family can't be read until `jig repos` finds it"}
+        return {"error": f"can't reach {unread}: this repo's family can't be read until "
+                         + ("its update lands on its trunk" if "older jig layout" in unread else "`jig repos` finds it")}
     if not paras:
         return {"error": f"this repo has no family (no {META} with pararepos, no {PARA}): a claim moves "
                          "only between a metarepo and its pararepos"}
@@ -20250,6 +20298,11 @@ def move_state(root: Path, what: str, to: str) -> dict:
     loc = repo_path(to)
     if loc is None or not loc.is_dir():
         return {"error": f"can't reach {to}: run `jig repos add` in its checkout, then again"}
+    # Every move writes into the receiver, and a pararepo's into its metarepo too (up, or the
+    # pointers sideways): none is begun while either is on an older layout.
+    refuse_flat(loc, to)
+    if para and (there := repo_path(para.get("meta", ""))) is not None and there.is_dir():
+        refuse_flat(there, para["meta"])
     meta_loc = root if meta is not None else meta_checkout(root, para) if para else None
     up = para is not None and is_here_as(loc, meta_loc)
     me = meta.get("name") if meta is not None else name_in_family(meta_loc) if meta_loc else main_root().name
