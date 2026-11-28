@@ -43,21 +43,8 @@
       "plugin/templates/jig/process/**",
       "plugin/templates/jig/project/**",
       "plugin/templates/github/jig-check.yml",
-      "plugin/templates/jig/staging/**"
-    ],
-    "reserved": {}
-  },
-  "designer-evidence-and-direction": {
-    "spec": ".jig/specs/designer-evidence-and-direction.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/skills/designer/SKILL.md",
-      "plugin/templates/jig/rules/rules-inbox.md",
-      "docs/glossary.md",
-      "docs/metarepos.md",
-      "tests/smoke.sh"
+      "plugin/templates/jig/staging/**",
+      "AGENTS.md"
     ],
     "reserved": {}
   }
