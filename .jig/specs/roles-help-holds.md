@@ -207,6 +207,26 @@ From roadmap-holds:
   alone, since its work is built and a staged doc of it would read as waiting.
 - Interpreted: a scope with entries is done only when every entry is; one with none reads as
   today, done when a spec taking it completes.
+- Interpreted (worker): a No phase record is `{"entry", "product"}`, one entry each; `No phase/<id>`
+  is no ref, and a spec No phase holds says `Scope: No phase`. The update rewrites old `Scope:
+  No phase/<id>` lines in specs and notes and drops each wait on an item, naming it; the item's
+  doc says what waited.
+- Interpreted (worker): "one entry held twice" is an entry twice in one list, or a staged doc in
+  two places; a spec taking several scopes is held by each, so every spec on trunk stays valid.
+- Interpreted (worker): the trunk pre-commit hook does the holding of a spec committed with a
+  `Scope:` line, appending `spec:<name>` to each holder it names and staging the roadmap. The
+  hook refuses a spec whose line its holder doesn't hold only for a spec the commit writes, so a
+  spec from before the holds reads as it did.
+- Interpreted (worker): No phase entries are no step of rig's walk (they name no pages; rig lists
+  them as staged files or specs already). Fold-in asks about a scope holding a spec not yet done
+  as about a taken one, since working alone no job ever opens a spec. The gate's refusal of
+  `built` on a No phase item is gone with the items.
+- Interpreted (worker): `jig staging drop <held file>` takes `--reason "<the owner's words>"`, which
+  its commit carries; `jig release` doesn't wait on a staged doc the roadmap holds.
+- Interpreted (worker): a metarepo's roadmap holds only its own files, so `jig move-in` carries a
+  pararepo's scopes without their holds and leaves its No phase entries, untracking their docs
+  at step 2 and naming them; in a pararepo planning from its metarepo, `jig update --sweep`
+  stages each `## Undefined` entry there, untracked.
 
 From the consolidation:
 - Interpreted: role-names is built first within the job, so roadmap-holds' skill edits land in

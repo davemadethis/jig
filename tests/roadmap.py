@@ -221,7 +221,7 @@ elif what == "sweep":
             if jig.uncarried(md, owners):
                 continue
             data = jig.roadmap_data(md, owners)
-            if problems := jig.roadmap_file_problems(jig.roadmap_dumps(data), owners):
+            if problems := jig.roadmap_file_problems(jig.as_entries(jig.roadmap_dumps(data)), owners):
                 bad.append((k, ins, "converts, then refused", problems))
                 continue
             # The section it was inserted in, by the test's own split: a phase, or a list.
