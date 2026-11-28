@@ -167,7 +167,8 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   whose header says `Scope: <phase>/<scope>` is held by that scope, and a held spec carries that
   line; on trunk the hook
   refuses a commit leaving them apart, naming both. A spec committed on trunk with a `Scope:`
-  line is added to its holder's `holds`, last, in that commit. A spec with no `Scope:` line is
+  line its holder doesn't hold is refused, naming `jig roadmap hold <phase>/<scope>
+  spec:<name>`; the hook writes nothing. A spec with no `Scope:` line is
   held by nothing. A spec removed once its job merged keeps its scopes on its completing note's
   `Scope:` line, which counts as the spec's: the hook refuses a trunk commit dropping a scope a
   note still takes, naming the note, until its line is re-pointed in that commit.

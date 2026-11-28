@@ -3,7 +3,7 @@
 Source: <who asked or reported, when; for a bug, the symptom in their words>
 <!-- A line of its own here, `Scope: <phase>/<scope>`, naming the scope that holds this spec
      (`No phase` for No phase's list). No holder: no line. The line and the scope's `holds`
-     say one thing: a spec committed with the line is held by it in that commit. A spec builds
+     say one thing: `jig roadmap hold` holds it, and the hook refuses one its scope doesn't hold. A spec builds
      what it builds: the scope's other entries, and its text, stay where they are. -->
 
 ## Intent
