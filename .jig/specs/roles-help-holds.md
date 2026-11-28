@@ -78,8 +78,8 @@ From roadmap-holds:
 - [ ] **No phase holds entries too.** The roadmap's `no_phase` list holds entries of the same two
   kinds, each with its `product` where a metarepo needs one. `jig update --apply` turns each
   0.17 No phase item into a held staged doc, a `feature-request` whose prose is the item's
-  `text`, `stopped_at` and `parked`, committed in the update's commit, and names each one
-  (smoke).
+  `text`, `stopped_at` and `parked`, committed in the update's commit, and names each one;
+  an item a spec takes holds that spec alone and writes no staged doc, as a scope does (smoke).
 - [ ] **A 0.17 scope comes out holding its own work.** A scope a spec takes (by its `Scope:`
   line, under way or done) holds that spec alone, and writes no staged doc. A scope nothing takes
   holds one `feature-request` staged doc that `jig update --apply` writes from its `text` (with
@@ -110,7 +110,8 @@ From roadmap-holds:
 - [ ] **States come from the entries.** An entry is waiting (staged, or a spec no job has
   opened), under way (a spec an open job builds) or done (a spec complete on trunk, as
   `rules-roadmap.md` defines it). A scope with entries is done when all of them are done;
-  open while none is under way or done; taken otherwise. `jig roadmap show` lists each scope's
+  open while it holds nothing but waiting staged docs; taken otherwise, so a scope holding a
+  spec reads taken. `jig roadmap show` lists each scope's
   entries in order with their states, and `jig roadmap --json` carries them (smoke).
 - [ ] **A page's move leaves the roadmap where it is.** `jig move` of a page (down, up or
   sideways) moves no scope, entry or held doc: a scope belongs to its phase, and a phase to one
@@ -213,9 +214,8 @@ From roadmap-holds:
 - Interpreted: a 0.17 No phase item becomes a held `feature-request` staged doc, since the
   staged doc is the one shape for nascent work.
 - The owner, 2026-11-27, on converting scopes: "Since a scope is currently an item, can we make
-  the conversion to leave the scope as holding a taken staged item instead?" So every 0.17 scope
-  holds a staged doc of its own text. Interpreted: a scope a completed spec took holds that spec
-  alone, since its work is built and a staged doc of it would read as waiting.
+  the conversion to leave the scope as holding a taken staged item instead?" Fork 4, below, then
+  settled it: a scope a spec takes holds that spec alone; one nothing takes holds one staged doc.
 - Interpreted: a scope with entries is done only when every entry is; one with none reads as
   today, done when a spec taking it completes.
 - Interpreted (worker): a No phase record is `{"entry", "product"}`, one entry each; `No phase/<id>`
