@@ -80,13 +80,12 @@ From roadmap-holds:
   0.17 No phase item into a held staged doc, a `feature-request` whose prose is the item's
   `text`, `stopped_at` and `parked`, committed in the update's commit, and names each one
   (smoke).
-- [ ] **A 0.17 scope comes out holding its own work.** `jig update --apply` writes each scope's
-  `text` (with its `touches`, `after`, `needed_by` and `labels` as prose) into a
-  `feature-request` staged doc that the scope holds, committed in the update's commit. A spec
-  taking the scope by its `Scope:` line is held after it, so a scope taken today holds the
-  staged doc and that spec; a scope a completed spec took holds the spec alone, done. The scope
-  keeps its id, its fields and its place, and its `text` stays as what the scope is for. The
-  update names each scope and what it now holds (smoke).
+- [ ] **A 0.17 scope comes out holding its own work.** A scope a spec takes (by its `Scope:`
+  line, under way or done) holds that spec alone, and writes no staged doc. A scope nothing takes
+  holds one `feature-request` staged doc that `jig update --apply` writes from its `text` (with
+  its `touches` and `labels` as prose), committed in the update's commit. The scope keeps its id,
+  its fields and its place; its `text` is only what the container is for. The update names each
+  scope and what it now holds (smoke: a taken scope holds its spec alone and reads taken).
 - [ ] **Holding a staged doc tracks it.** `jig roadmap hold <phase>/<scope> <entry>…` (or
   `No phase`) adds entries in place, and stages a held staged doc with `git add -f` at its own
   path, `.jig/staging/<file>`, so the entry never moves; a feedback report waiting in the
