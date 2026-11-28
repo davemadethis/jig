@@ -2362,8 +2362,8 @@ def cmd_merge(root: Path, args) -> int:
         fam = family()
         kept = retarget_touches(raw, page_moves("HEAD"),
                                 lambda h: fam.ours(product_of(h.removesuffix(" " + NO_PHASE), fam.owners)))
-        # A page the job moved to another repo takes its items there in this same commit.
-        kept = items_follow_moves(kept, fam)
+        # A page the job moved to another repo is re-pointed at its new path in this same commit.
+        kept = touches_follow_moves(kept, fam)
         if not same_roadmap(kept, raw):
             write_raw(roadmap, kept)
             git("add", "--", ROADMAP, check=True)
@@ -13921,7 +13921,7 @@ def section_refusals(old: str, new: str, may, owner_of, who: str, newcomer: bool
         name = f"## {h}" if h else "`products`"
         if not h:
             out.append(f"`products` adds or drops a product {who} doesn't own: a product's inclusion is "
-                       "the metarepo hubnode's, or comes with the items a move carries into it")
+                       "the metarepo hubnode's")
             continue
         if h not in old_s and newcomer:
             out.append(f"{name} names no product {who} owns: a new product is the metarepo "
@@ -14573,9 +14573,27 @@ def dead_touches(text: str, have: set[str], fam: "Family | None" = None) -> set[
     out = set()
     for heading, sid, pages in touched(text):
         files = have if fam is None else fam.pages_of(product_of(heading, fam.owners), have)
-        if files is not None:
-            out |= {(sid, t) for t in pages if page_in(t, files) not in files}
+        for t in pages:
+            # A page moved to another repo is touched as the move's pointer, `<repo>/<path>`,
+            # looked up on that repo's trunk.
+            repo, _, rest = t.partition("/")
+            loc = repo_path(repo) if rest and repo != "docs" else None
+            where = repo_files(loc) if loc is not None else files
+            if where is not None and page_in(rest if loc is not None else t, where) not in where:
+                out.add((sid, t))
     return out
+
+
+_REPO_FILES: dict[str, set[str]] = {}
+
+
+def repo_files(loc: Path) -> set[str]:
+    """The files on the trunk of the repo at LOC."""
+    key = str(loc.resolve())
+    if key not in _REPO_FILES:
+        _REPO_FILES[key] = set(git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only",
+                                   Board.trunk_name(loc), cwd=str(loc)).splitlines())
+    return _REPO_FILES[key]
 
 
 def touched(text: str) -> list[tuple[str, str, list[str]]]:
@@ -14617,23 +14635,13 @@ def boundary_rules(trunk: str, branch: str, staged: bool, paths: list[str],
         # A pararepo's commit writing a roadmap of its own plans from it, not the metarepo's.
         own = None if fam.reads_meta and in_index(ROADMAP, staged) else fam
         broke = dead_touches(in_index(ROADMAP, staged), now, own) - dead_touches(at_rev("HEAD", ROADMAP), before, own)
-        # A page a metarepo moved down takes its items with it. A pararepo planning from this
-        # roadmap takes them in this commit, into its product's section, where its page is the
-        # pararepo's; one keeping a roadmap of its own takes them by a staged roadmap change,
-        # applied there on its owner's yes (R5).
+        # A page moved to another repo leaves every scope where it is: only its `touches` change,
+        # to the move's pointer (`jig merge` writes it for a job's move).
         moves = moves_in(in_index(LOG, staged))
         for iid, page in sorted(broke):
             if ptr := moves.get(page):
-                repo, path, _ = pointer_parts(ptr)
-                section = fam.section_of(repo)
-                if section:
-                    out.append(f"{ROADMAP}: `{iid}` touches {page}, moved to {ptr}: its item follows its "
-                               f"page into {repo}'s section (## {section} <phase>, or ## {section} "
-                               f"{NO_PHASE}), touching {path} there, in this commit")
-                else:
-                    out.append(f"{ROADMAP}: `{iid}` touches {page}, moved to {ptr}: stage a roadmap change "
-                               f"with `target: {repo}` carrying it, and drop it, or the page from its "
-                               f"`touches`, here in this commit")
+                out.append(f"{ROADMAP}: `{iid}` touches {page}, moved to {ptr}: re-point its `touches` "
+                           f"to {pointer_parts(ptr)[0]}/{pointer_parts(ptr)[1]} in this commit; the scope stays")
             else:
                 out.append(f"{ROADMAP}: {iid} touches {page}, which this commit leaves with no page: "
                            "re-point its `touches` in this commit")
@@ -14875,41 +14883,7 @@ def others_holding(dropped: set[str], fam: "Family") -> list[str]:
 
 # A move's own lines in the metarepo's log, added by its proposal: the page landing here with its
 # moved-from line (up), or the pointers to it renamed (sideways).
-MOVE_LANDS = re.compile(r"^- (?P<as>.+?): moved from (?P<src>[\w.-]+)/.+?\.\s*$", re.M)
-MOVE_POINTERS = re.compile(r"^- Pointers to (?P<src>[\w.-]+)/.+? name (?P<to>[\w.-]+)/(?P<as>.+?), where it moved\.\s*$", re.M)
-
-
-def move_follows(fork_log: str, log: str, names: set[str]) -> list[tuple[str, str]]:
-    """(receiver, page) for each move a proposal from the repo called NAMES carries, read from the
-    lines its LOG adds to FORK_LOG: up, the metarepo itself ("") receives; sideways, the named one."""
-    old = set(fork_log.splitlines())
-    added = "\n".join(l for l in log.splitlines() if l not in old)
-    out = [("", m.group("as").partition(" § ")[0].strip()) for m in MOVE_LANDS.finditer(added)
-           if m.group("src") in names]
-    out += [(m.group("to"), m.group("as").partition(" § ")[0].strip()) for m in MOVE_POINTERS.finditer(added)
-            if m.group("src") in names]
-    return out
-
-
-def only_items_for(old: str, new: str, pages: list[str]) -> bool:
-    """Whether section rows NEW (roadmap_sections' form) differ from OLD only by added scopes or
-    items, each touching one of PAGES: the items that follow a moved page into its receiver's
-    section."""
-    left = Counter(l for l in old.split("\n") if l)
-    added = []
-    for l in (l for l in new.split("\n") if l):
-        if left[l] > 0:
-            left[l] -= 1
-        else:
-            added.append(json.loads(l))
-    if any(n > 0 for n in left.values()):
-        return False
-    return bool(added) and all(
-        a["kind"] in ("scope", "item") and any(same_page(str(p).strip("`"), page) for p in strs(a["record"].get("touches"))
-                                               for page in pages) for a in added)
-
 def proposal_section_refusals(branch: str, fork: str, text: str, fam: "Family", meta: dict,
-                              logs: tuple[str, str] | None = None,
                               fork_owners: dict[str, str] | None = None) -> list[str]:
     """section_refusals for a metarepo's `propose/<repo>-<slug>` branch changing the roadmap
     from FORK (trunk's, where the branch left it) to TEXT: the proposing repo changes only the
@@ -14928,32 +14902,20 @@ def proposal_section_refusals(branch: str, fork: str, text: str, fam: "Family", 
         return [f"{branch} names no pararepo of this metarepo (its `pararepos`, by name or folder): "
                 "a roadmap change reaches it by `jig roadmap --edit` in the pararepo that owns the sections"]
     repo = max(names, key=lambda x: len(x[0]))[1]
-    # Only the proposing repo's own moves: another pararepo's move line lends it nothing.
-    moves = move_follows(*logs, called(repo)) if logs else []
-    old_s = {h: t for h, _, t in roadmap_sections(fork)}
-    new_s = {h: t for h, _, t in roadmap_sections(text)}
+    old_s = {h for h, _, _ in roadmap_sections(fork)}
 
     def whose(h: str) -> str:
         owners = fork_owners if fork_owners is not None and h in old_s else fam.owners
         return owners.get(heading_product(h, owners), "")
 
-    def follows(h: str) -> bool:
-        # A move's proposal carries the moved page's items into its receiver's section, and
-        # nothing else there: the owner's Part C route for items, where no other edit passes.
-        owner = whose(h) if h else None
-        pages = [p for to, p in moves or [] if owner is not None and
-                 (not owner if not to else name_in(owner, {to}))]
-        return bool(pages) and only_items_for(old_s.get(h, ""), new_s.get(h, ""), pages)
     def products_owned() -> bool:
         # `products` changes with the sections the proposal may change: a product the proposing
-        # repo owns, added or dropped, or one added for the items a move carries into it.
+        # repo owns, added or dropped. A move carries none: its scopes stay where they are.
         a = set((roadmap_records(fork) or {}).get("products") or [])
         b = set((roadmap_records(text) or {}).get("products") or [])
         owners = fam.owners if fork_owners is None else {**fork_owners, **fam.owners}
-        carried = lambda p: any(heading_product(h, fam.owners) == p and old_s.get(h, "") != t and follows(h)
-                                for h, t in new_s.items() if h)
-        return all(owners.get(p, "") == repo or (p in b - a and carried(p)) for p in a ^ b)
-    owns = lambda h: (whose(h) == repo or follows(h)) if h else products_owned()
+        return all(owners.get(p, "") == repo for p in a ^ b)
+    owns = lambda h: whose(h) == repo if h else products_owned()
     owner = lambda h: whose(h) or "this repo"
     return section_refusals(fork, text, owns, owner, repo, True)
 
@@ -15010,9 +14972,8 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
         # The branch's own glossary says whose a heading is: a product it proposes is its own.
         if own := in_index(GLOSSARY, staged):
             fam.owners = term_owners(own)
-        logs = (at_rev(fork, LOG) if fork else at_rev(trunk, LOG), in_index(LOG, staged))
         problems = proposal_section_refusals(branch, at_rev(fork, ROADMAP) if fork else old, text, fam,
-                                             load_meta(trunk), logs,
+                                             load_meta(trunk),
                                              term_owners(at_rev(fork, GLOSSARY) or "") if fork else None)
         parsed = roadmap_phases(text, problems)
         problems += ref_problems(parsed, roadmap_list_items(text, problems))
@@ -19950,8 +19911,7 @@ def proposal_commit(loc: Path, branch: str, files: dict[str, str | None], subjec
                 continue
             (wt / path).parent.mkdir(parents=True, exist_ok=True)
             (wt / path).write_text(text)
-            # -f: a held staged doc is tracked though staging's .gitignore ignores the folder.
-            run("add", "-f", "--", path, cwd=wt)
+            run("add", "--", path, cwd=wt)
         done = run("commit", "-q", "-m", subject, cwd=wt)
         return done.returncode == 0, (done.stdout + done.stderr).strip()
     finally:
@@ -20386,127 +20346,6 @@ def heading_span(text: str, heading: str) -> tuple[int, int] | None:
     return (at[0], len(lines)) if at else None
 
 
-def follow_items(road: str, page: str, to_page: str, taken: set[str],
-                 place: "Callable[[str], str]", keep=lambda heading: True,
-                 kept: list[str] | None = None) -> tuple[str, list[tuple[str, dict]]]:
-    """The roadmap file ROAD with the items and scopes touching PAGE handled as a moved page's
-    are: one a spec or note takes (TAKEN) stays, the page dropped from its `touches`; any other
-    leaves, its touch re-pointed to TO_PAGE, listed as (the key PLACE gives it in the receiving
-    plan, its record)."""
-    data = roadmap_load(road)
-    if data is None:
-        return road, []
-    moved: list[tuple[str, dict]] = []
-
-    def handle(key: str, r: dict) -> bool:
-        """Whether R leaves its section."""
-        pages = strs(r.get("touches"))
-        if not keep(key) or not any(same_page(p, page) for p in pages):
-            return False
-        if f"{key}/{r.get('id')}" in taken:
-            if kept is not None:
-                kept.append(f"{key}/{r.get('id')}")
-            rest = [p for p in pages if not same_page(p, page)]
-            if rest:
-                r["touches"] = rest
-            else:
-                r.pop("touches", None)
-            return False
-        r["touches"] = [to_page if same_page(p, page) else p for p in pages]
-        moved.append((place(key), r))
-        return True
-    for p in data.get("phases") or []:
-        if isinstance(p, dict) and p.get("scopes"):
-            p["scopes"] = [s for s in p["scopes"] if not (isinstance(s, dict) and handle(phase_key(p), s))]
-    data["no_phase"] = [i for i in data.get("no_phase") or []
-                        if not (isinstance(i, dict) and handle(list_key(str(i.get("product") or "")), i))]
-    return roadmap_dumps(data), moved
-
-
-def add_items(road: str, items: list[tuple[str, dict]], there: Path | None = None,
-              carry: "Callable[[str], str] | None" = None) -> tuple[str, dict[str, str]]:
-    """The roadmap file ROAD with each (key, record) added to its section, and the staged docs
-    {name: text} it holds that the receiving repo, THERE, writes and tracks with it. A scope
-    landing in a phase stays a scope; one landing in a list is held there as entries: what it
-    held, or a `feature-request` staged doc of its own text, as `jig update` makes of an item.
-    CARRY, for records from another repo's roadmap, reads a staged file there: each staged doc a
-    record held comes here as its own doc, renamed when the name is taken, while a spec it held
-    stays that repo's and is named here no more (as a move-in drops it)."""
-    data = roadmap_load(road) or copy.deepcopy(ROADMAP_SEED_DATA)
-    used, specs_used = staged_names(there), spec_names(there)
-    docs: dict[str, str] = {}
-    for key, rec in items:
-        rec = dict(rec)
-        if carry is not None:
-            hs = []
-            for e in strs(rec.get("holds")):
-                if e.startswith("staged:"):
-                    name = free_md(Path(e.split(":", 1)[1]).stem, used)
-                    # Its destination lands among the receiver's specs: a name none of them has.
-                    docs[name] = re.sub(rf"^destination: {re.escape(SPECS)}(\S+)\.md$",
-                                        lambda m: f"destination: {SPECS}{free_md(m.group(1), specs_used)}",
-                                        carry(f"{STAGING}/{e.split(':', 1)[1]}"), count=1, flags=re.M)
-                    hs.append(f"staged:{name}")
-            rec.pop("holds", None)
-            if hs:
-                rec["holds"] = hs
-        phase = next((p for p in data.get("phases") or [] if isinstance(p, dict) and phase_key(p) == key), None)
-        if phase is not None and not is_list_heading(key):
-            text = item_said(rec)
-            for k in ("product", "stopped_at", "parked"):
-                rec.pop(k, None)
-            if text:
-                rec["text"] = text
-            phase.setdefault("scopes", []).append(rec)
-            continue
-        prod = list_base(key) if is_list_heading(key) and key.strip().lower() != NO_PHASE.lower() else ""
-        entries = strs(rec.get("holds"))
-        if not entries:
-            name = free_md(f"roadmap-{move_slug(key)}-{move_slug(str(rec.get('id')))}", used)
-            docs[name] = held_doc(rec, f"a moved page's scope {rec.get('id')}, landing in {key}",
-                                  f"{SPECS}{free_md(move_slug(str(rec.get('id'))), specs_used)}")
-            entries = [f"staged:{name}"]
-        data.setdefault("no_phase", []).extend({"entry": e, **({"product": prod} if prod else {})} for e in entries)
-        if prod and prod not in (data.get("products") or []):
-            data.setdefault("products", []).append(prod)
-    return roadmap_dumps(data), docs
-
-
-def held_staged(recs: list[tuple[str, dict]]) -> list[str]:
-    """The staged files ({STAGING}/<name>) the records RECS hold."""
-    return list(dict.fromkeys(f"{STAGING}/{e.split(':', 1)[1]}" for _, r in recs
-                              for e in strs(r.get("holds")) if e.startswith("staged:")))
-
-
-# A move spec's record of a held staged doc its step copied to the receiver, as it was then.
-# Named as its entry: a committed doc never cites a staged path.
-CARRIED = re.compile(r"^- carried: staged:(?P<name>\S+) \(sha256 (?P<sha>[0-9a-f]{12})\)\s*$", re.M)
-
-
-def doc_sha(text: str) -> str:
-    return hashlib.sha256(text.encode()).hexdigest()[:12]
-
-
-def carried_lines(plan: dict) -> list[str]:
-    """The `- carried:` lines for the held docs PLAN's items take out of this repo's roadmap,
-    each as the step read it: `jig merge` removes a doc only while it still reads so."""
-    if not plan.get("leaves"):
-        return []
-    return [f"- carried: staged:{Path(f).name} (sha256 {doc_sha(plan['read'](f))})\n" for f in held_staged(plan["moved"])]
-
-
-def staged_body(text: str) -> str:
-    """A staged file's text without its header."""
-    m = re.match(r"---\n.*?\n---\n", text, re.S)
-    return text[m.end():] if m else text
-
-
-def staged_names(root: Path | None) -> set[str]:
-    """The file names in ROOT's staging folder, taken for a new staged doc."""
-    d = root / STAGING if root is not None else None
-    return {f.name for f in d.glob("*")} if d is not None and d.is_dir() else set()
-
-
 def spec_names(root: Path | None) -> set[str]:
     """The spec file names in ROOT, taken for a staged doc's destination."""
     d = root / SPECS if root is not None else None
@@ -20537,142 +20376,66 @@ def write_held(root: Path, docs: dict[str, str]) -> None:
         git("add", "-f", "--", f"{STAGING}/{name}", check=True, cwd=str(root))
 
 
-def roadmap_takers(fam: "Family") -> set[str]:
-    """Every scope or item id a spec or note takes, in this repo and the family planning with
-    it: each such item stays where it is."""
-    snaps = [Snapshot(Board.trunk_name(main_root()))] + [sn for _, sn in fam.others]
-    return {sid for sn in snaps for sid in scope_takers(sn)[0]}
+def touch_home(fam: "Family", product: str, road_loc: Path | None) -> Path | None:
+    """The repo whose files a `touches` under PRODUCT's heading names: the product's controlling
+    pararepo, or the roadmap's own (ROAD_LOC) for its own sections and a product it controls."""
+    owner = fam.owners.get(product, "") if product else ""
+    return repo_path(owner) if owner else road_loc
 
 
-def phase_part(heading: str, owners: dict[str, str]) -> str:
-    """A roadmap heading without its product: `Prod alpha` is `alpha`, `Prod No phase` is No phase."""
-    if is_list_heading(heading):
-        return NO_PHASE
-    p = product_of(heading, owners)
-    return heading[len(p):].strip() if p else heading
+def repoint_moved(road: str, page: str, repo: str, to_page: str, fam: "Family", road_loc: Path | None,
+                  keep=lambda heading: True) -> str:
+    """ROAD with each `touches` naming PAGE, moved to TO_PAGE in REPO, at its new path, in the
+    sections KEEP accepts: bare where the scope's pages are REPO's, else as the move's pointer,
+    `<repo>/<path>`. Every scope, entry and held doc stays where it is: the owner, "the page can
+    move without any scope or roadmap item being affected"."""
+    data = roadmap_load(road)
+    if data is None:
+        return road
+    dest = repo_path(repo)
+    for key, r in records_in(data, keep):
+        pages = strs(r.get("touches"))
+        if not any(same_page(str(t).strip("`"), page) for t in pages):
+            continue
+        home = touch_home(fam, product_of(list_base(key), fam.owners), road_loc)
+        new = to_page if home is not None and dest is not None and home.resolve() == dest.resolve() \
+            else f"{repo}/{to_page}"
+        r["touches"] = [new if same_page(str(t).strip("`"), page) else t for t in pages]
+    return roadmap_dumps(data)
 
 
-def move_target_heading(phase: str, product: str, there: list[str]) -> str:
-    """Where an item from phase PHASE (or the No phase list) lands in a plan with headings
-    THERE: under PRODUCT ("" for the metarepo's own sections) in the phase of the same name,
-    else its No phase list."""
-    want = f"{product} {phase}".strip()
-    return want if want in there or phase == NO_PHASE else f"{product} {NO_PHASE}".strip()
-
-
-def items_follow_moves(road: str, fam: "Family") -> str:
-    """`jig merge`: for each page the merge moves to another repo of the family (a move line it
-    adds, the page gone from the index), ROAD with that page's items handled as `jig move` step 2
-    said: one a spec or note takes stays, the page dropped from its `(touches …)`; any other goes
-    to the receiver's section of this roadmap when it plans from it, in its phase of the same
-    name or its No phase list, and otherwise leaves (the receiver's own plan got it by its route)."""
+def touches_follow_moves(road: str, fam: "Family") -> str:
+    """`jig merge`: ROAD with each page the merge moves to another repo of the family (a move
+    line it adds, the page gone from the index) re-pointed in every `touches` naming it, in this
+    repo's own sections. The scopes stay."""
     new, old = moves_in(in_index(LOG, True)), moves_in(at_rev("HEAD", LOG))
-    taken = None
     for key, ptr in new.items():
         repo, to_page, to_section = pointer_parts(ptr)
         if key in old or " § " in key or to_section or is_here(repo) or in_index(key, True) \
                 or not key.endswith(".md"):
             continue
-        taken = roadmap_takers(fam) if taken is None else taken
-        product = fam.section_of(repo) if fam.kind == "meta" else ""
-        heads = roadmap_headings(road)
-        road, moved = follow_items(road, key, to_page, taken,
-                                   lambda h: move_target_heading(phase_part(h, fam.owners), product, heads),
-                                   lambda h: fam.ours(product_of(list_base(h), fam.owners)))
-        if product:
-            road, docs = add_items(road, moved, main_root())
-            write_held(main_root(), docs)
-        else:
-            road = drop_carried(road, held_staged(moved), to_page)
+        road = repoint_moved(road, key, repo, to_page, fam, main_root(),
+                             lambda h: fam.ours(product_of(list_base(h), fam.owners)))
     return road
 
 
-def drop_carried(road: str, held: list[str], page: str) -> str:
-    """`jig merge`: of the staged docs HELD by items that left ROAD for another plan, each a move
-    spec records as carried, still as it read then, leaves in this commit; any other (held or
-    edited after the step copied) stays, held in {NO_PHASE} here, and the merge says so."""
-    mr = main_root()
-    carried = {f"{STAGING}/{m.group('name')}": m.group("sha") for f in sorted((mr / SPECS).glob("*.md"))
-               for m in CARRIED.finditer(read_raw(f))}
-    data = roadmap_load(road) or {}
-    kept = []
-    for f in held:
-        if not git("ls-files", "--", f, cwd=str(mr)):
-            continue
-        if carried.get(f) == doc_sha(git("show", f":{f}", cwd=str(mr))):
-            git("rm", "-q", "-f", "--", f, check=True, cwd=str(mr))
-            print(f"removed {f}: the move of {page} carried it")
-            continue
-        data.setdefault("no_phase", []).append({"entry": f"staged:{Path(f).name}"})
-        kept.append(f)
-        print(f"{f} stays, held in {NO_PHASE}: it was held or edited after the move of {page} carried "
-              "what its item held; hold it where it belongs, or drop it")
-    return roadmap_dumps(data) if kept else road
-
-
-def receiver_plan(fam: "Family", to: str, loc: Path, meta_loc: Path | None) -> tuple[str, str]:
-    """Where the receiver plans: ("meta", "") for the metarepo's own phases (a move up),
-    ("meta", <product>) for its product section of the metarepo's roadmap, ("own", "") for a
-    roadmap of its own."""
-    if meta_loc is not None and loc.resolve() == meta_loc.resolve():
-        return "meta", ""
-    if roadmap_home(lambda p: trunk_show(loc, p)) != "meta":
-        # One keeping its own roadmap, converted or not, gets its items by a staged change.
-        return "own", ""
-    # A pararepo keeping a roadmap of its own is a family of one: the products are the metarepo's.
-    owners = fam.owners if fam.kind != "own" or meta_loc is None else \
-        term_owners(trunk_show(meta_loc, GLOSSARY) or "", meta_names(meta_loc))
-    product = next((t for t, o in owners.items() if o and (p := repo_path(o)) is not None
-                    and p.resolve() == loc.resolve()), "")
-    return ("meta", product) if product else ("own", "")
-
-
-def plan_items(fam: "Family", to: str, loc: Path, meta_loc: Path | None, path: str, as_: str) -> dict:
-    """Where a moved page's roadmap items go, decided by where each side plans. LOSING is
-    "mine" (this repo's roadmap), "meta" (this pararepo's sections of the metarepo's), or "";
-    LOST its text with the items handled; MOVED the (heading, line) pairs for the receiver's
-    plan, RECEIVER and PRODUCT as receiver_plan says; KEPT the taken ids that only lose the page."""
-    mine_text = in_index(ROADMAP, True)
-    meta_text = (trunk_show(meta_loc, ROADMAP) or "") if meta_loc is not None else ""
-    if mine_text:
-        losing, road, keep = "mine", mine_text, lambda h: fam.ours(product_of(list_base(h), fam.owners))
-    elif fam.reads_meta and meta_text:
-        ours = {p for p in fam.products_in() if fam.ours(p)}
-        losing, road, keep = "meta", meta_text, lambda h: product_of(list_base(h), fam.owners) in ours
-    else:
-        return {"losing": "", "lost": "", "moved": [], "receiver": "", "product": "", "kept": []}
-    receiver, product = receiver_plan(fam, to, loc, meta_loc)
-    # The headings the items land among: the metarepo's roadmap (this repo's own, in a
-    # metarepo), or the receiver's own.
-    there = roadmap_headings((mine_text if fam.kind == "meta" else meta_text) if receiver == "meta"
-                             else trunk_show(loc, ROADMAP) or "")
-    taken = roadmap_takers(fam)
-    kept: list[str] = []
-    lost, moved = follow_items(road, path, as_, taken,
-                               lambda h: move_target_heading(phase_part(h, fam.owners), product, there), keep, kept)
-    # Where a moved item's held staged docs are read: the roadmap's own repo.
-    read = (lambda f: in_index(f, True) or "") if losing == "mine" else (lambda f: trunk_show(meta_loc, f) or "")
-    # The items leave this repo's own roadmap file: its merge removes the docs they held.
-    leaves = losing == "mine" and not (receiver == "meta" and fam.kind == "meta")
-    return {"losing": losing, "lost": lost, "moved": moved, "receiver": receiver, "product": product,
-            "kept": kept, "road": road, "read": read, "leaves": leaves}
-
-
-def meta_road_after(plan: dict, meta_text: str, meta_loc: Path) -> tuple[str, dict[str, str | None]] | None:
-    """The metarepo's roadmap once a pararepo's page moved: its sections losing the items, the
-    receiver's gaining them, with the staged docs the metarepo's staging takes for them; None
-    when it doesn't change. Written only by a `propose/` commit."""
-    text, docs = plan["lost"] if plan["losing"] == "meta" else meta_text, {}
-    if plan["receiver"] == "meta" and plan["moved"]:
-        # Items from this repo's own roadmap held this repo's files: the docs come along, renamed
-        # where the metarepo's staging has the name; the specs stay here.
-        text, docs = add_items(text, plan["moved"], meta_loc,
-                               carry=plan["read"] if plan["losing"] == "mine" else None)
-    elif plan["losing"] == "meta":
-        # The items leave the metarepo's roadmap for a receiver keeping its own, which gets what
-        # they held in its staged change: their docs leave here in the same proposal.
-        docs = {f.split("/")[-1]: None for f in held_staged(plan["moved"])}
-    return (text, docs) if not same_roadmap(text, meta_text) else None
+def moved_page_road(fam: "Family", meta_loc: Path | None, path: str, to: str, as_: str) -> tuple[str, str]:
+    """Where a moved page's `touches` are re-pointed, as (LOSING, the roadmap after): "mine", this
+    repo's own roadmap, which `jig merge` re-points in the job's merge commit; "meta", this
+    pararepo's sections of the metarepo's, re-pointed in the step's proposal (the metarepo's
+    roadmap changes only by `propose/`); "" where no `touches` names the page."""
+    mine = in_index(ROADMAP, True)
+    if mine:
+        after = repoint_moved(mine, path, to, as_, fam, main_root(),
+                              lambda h: fam.ours(product_of(list_base(h), fam.owners)))
+        return ("mine", after) if not same_roadmap(after, mine) else ("", "")
+    text = (trunk_show(meta_loc, ROADMAP) or "") if meta_loc is not None and fam.reads_meta else ""
+    if not text:
+        return "", ""
+    ours = {p for p in fam.products_in() if fam.ours(p)}
+    after = repoint_moved(text, path, to, as_, fam, meta_loc,
+                          lambda h: product_of(list_base(h), fam.owners) in ours)
+    return ("meta", after) if not same_roadmap(after, text) else ("", "")
 
 
 def spec_proposal(text: str, meta: str) -> tuple[str | None, bool]:
@@ -20920,14 +20683,12 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
             else:
                 files[as_] = text if not section else (trunk_show(loc, as_) or "").rstrip("\n") + "\n\n" + text
             files[LOG] = log_with_line(there_log, "Added", f"- {there}: moved from {mine_ptr}.")
-            plan = None
             if path != LOG and not section:
-                # The page's items join the metarepo's own phases in this proposal, whatever
-                # roadmap this repo keeps: the metarepo's roadmap changes only by `propose/`.
-                plan = plan_items(family(), to, loc, meta_loc, path, as_)
-                if plan["losing"] and (road := meta_road_after(plan, trunk_show(loc, ROADMAP) or "", loc)) is not None:
-                    files[ROADMAP] = road[0]
-                    files.update({f"{STAGING}/{n}": t for n, t in road[1].items()})
+                # The metarepo's roadmap changes only by `propose/`: a touch of this repo's
+                # sections naming the page is re-pointed in this proposal. The scopes stay.
+                losing, road = moved_page_road(family(), meta_loc, path, to, as_)
+                if losing == "meta":
+                    files[ROADMAP] = road
             ok, out = proposal_commit(loc, branch, files, f"{there if path == LOG else 'MOVE'}: "
                                       f"{what} moves up from {me}")
         except BaseException:
@@ -20936,7 +20697,7 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
         if not ok:
             drop_proposal(loc, branch)
             die(f"{meta_name}'s hook refused the proposal's commit, so nothing was proposed:\n{out}", 1)
-        note += f"- meta: {meta_name} proposal {branch}\n" + "".join(carried_lines(plan) if plan else [])
+        note += f"- meta: {meta_name} proposal {branch}\n"
         if citations:
             note += (f"\n## {meta_name}'s citations\nIts hubnode points these at the landed text in the "
                      "job that takes the proposal:\n" + "".join(f"- {c}\n" for c in citations))
@@ -21000,19 +20761,16 @@ def move_step2(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
     logf.write_text(log_with_line(text, "Removed", f"- {what}: moved to {there}."))
     git("add", "--", LOG, check=True)
     notes = [f"staged: {what} removed, with `- {what}: moved to {there}.`"]
-    plan = plan_items(family(), to, loc, meta_loc, path, as_) if path != LOG and not section else None
-    if plan and plan["losing"]:
-        notes += move_items_here(me, to, plan, spec)
-        if not up and (lines := carried_lines(plan)):
-            # Copied now, into the receiver's staged change or the pointers proposal: the merge
-            # removes these, as they were, and nothing held since.
-            spec.write_text(spec.read_text().rstrip("\n") + "\n" + "".join(lines))
-            git("add", "--", str(spec), check=True)
+    losing, road_after = moved_page_road(family(), meta_loc, path, to, as_) \
+        if path != LOG and not section else ("", "")
+    if losing == "mine":
+        notes.append(f"roadmap touches naming {path}: `jig merge` re-points them to its path in {to} "
+                     "in this job's merge commit; every scope stays where it is")
     branch = spec_proposal(spec.read_text(errors="replace"), para["meta"])[0] if up else None
     if not meta and not up and meta_loc is not None:
         # Sideways: built from the metarepo's trunk now the receiver holds the thing, so the
         # metarepo can't merge a pointer to a page that isn't there yet.
-        road = meta_road_after(plan, trunk_show(meta_loc, ROADMAP) or "", meta_loc) if plan and plan["losing"] else None
+        road = road_after if losing == "meta" else None
         lines, branch = move_pointers(root, me, to, para, meta_loc, path, section, landed_as, spec, road)
         notes += lines
         if not branch:
@@ -21027,43 +20785,6 @@ def move_step2(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
           + (f"`jig merge` keeps {spec.relative_to(root)}, which names {branch}, for `jig sync` to follow"
              if branch and not meta else f"`jig merge` closes {spec.relative_to(root)}") + ".")
     return 0
-
-
-def move_items_here(me, to, plan, spec) -> list[str]:
-    """Step 2's part of the items, in the job: this repo's own roadmap loses them by `jig merge`
-    in the job's merge commit; a receiver keeping a roadmap of its own gets its part staged in
-    the main checkout, unforwarded until that merge. The metarepo's roadmap, when this pararepo
-    plans from it, changes by a `propose/` branch."""
-    out = []
-    moved = [f"`{r.get('id')}` → ## {h}" for h, r in plan["moved"]]
-    if plan["kept"]:
-        moved.append(f"{', '.join(plan['kept'])} stay, taken, losing the page from their `touches`")
-    if plan["receiver"] == "own" and plan["moved"]:
-        name = f"{spec.stem}-roadmap.md"
-        # What each item held comes along as prose: the receiver's plan gives it its own holds.
-        body = (f"Items follow a page moved here from {me}:\n\n"
-                + "".join(f"## {h}\n{record_line(r, item_said(r))}\n\n"
-                          + "".join(f"What it held, {f.split('/')[-1]}:\n\n{staged_body(plan['read'](f)).strip()}\n\n"
-                                    for f in held_staged([(h, r)]))
-                          for h, r in plan["moved"]))
-        # The job may never merge: the hubnode forwards it after the merge, by staging resolve.
-        stage_roadmap(main_root(), to, name, body, forward_it=False)
-        out.append(f"staged {STAGING}/{name} for {to}, the page's items for its roadmap: once this job "
-                   f"merges, `jig staging resolve {name}` forwards it")
-    if plan["losing"] == "mine" and (not same_roadmap(plan["lost"], plan["road"]) or plan["moved"]):
-        out.append("roadmap items touching the page: " + "; ".join(moved)
-                   + ": `jig merge` moves them in this job's merge commit")
-    return out
-
-
-def stage_roadmap(root: Path, target: str, name: str, body: str, forward_it: bool) -> None:
-    f = root / STAGING / name
-    f.parent.mkdir(parents=True, exist_ok=True)
-    head = {"staged": "true", "target": target, "kind": "roadmap", "change": "update",
-            "destination": ROADMAP, "source": f"jig move / {date.today().isoformat()}", "status": "staged"}
-    f.write_text("---\n" + "".join(f"{k}: {v}\n" for k, v in head.items()) + "---\n" + body)
-    if forward_it:
-        forward(root, f, head)
 
 
 ENTRY_ID = re.compile(r"[A-Za-z][\w]*-(?:\d+|\?[a-z0-9-]+)")
@@ -21112,7 +20833,7 @@ def pointers_moved(body: str, me: str, path: str, section: str | None, to: str, 
 
 def move_pointers(root, me, to, para, meta_loc, path, section, landed, spec, road) -> tuple[list[str], str | None]:
     """Sideways: the metarepo's pointers to the moved thing rewritten to where it landed, and its
-    roadmap's items for the page moved when either side plans there, on a `propose/` branch this
+    roadmap's touches naming the page (ROAD, this repo's sections re-pointed), on a `propose/` branch this
     command writes, recorded here as `meta: <meta> pointers <branch>`, which P2 accepts."""
     mt = Board.trunk_name(meta_loc)
     old = f"{me}/{path}" + (f" § {section}" if section else "")
@@ -21130,8 +20851,7 @@ def move_pointers(root, me, to, para, meta_loc, path, section, landed, spec, roa
         if (moved := pointers_moved(body, me, path, section, to, landed, heads)) != body:
             files[f] = moved
     if road is not None:
-        files[ROADMAP] = road[0]
-        files.update({f"{STAGING}/{n}": t for n, t in road[1].items()})
+        files[ROADMAP] = road
     if not files:
         return [f"{para['meta']} has no pointer to {old} and no roadmap item for it: no proposal"], None
     files[LOG] = log_with_line(trunk_show(meta_loc, LOG) or LOG_SEED, "Changed",
@@ -21149,7 +20869,7 @@ def move_pointers(root, me, to, para, meta_loc, path, section, landed, spec, roa
     spec.write_text(text.rstrip("\n") + f"\n- meta: {para['meta']} pointers {branch}\n")
     git("add", "--", str(spec), check=True)
     return [f"made {branch} in {para['meta']}: its pointers to {old} name {new}"
-            + (", and its roadmap's items for the page follow" if road is not None else "")
+            + (", and its roadmap's touches naming the page re-pointed" if road is not None else "")
             + f"; recorded in {spec.relative_to(root)}"], branch
 
 

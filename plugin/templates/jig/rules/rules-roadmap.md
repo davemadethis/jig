@@ -158,11 +158,10 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
 - **A touched page exists**, in either form. `jig roadmap` reports one that doesn't; on trunk
   the hook refuses a commit that leaves a scope touching no page, so a page renamed
   or deleted there is re-pointed in the same commit; and `jig merge` re-points each page the job
-  moved. A page a metarepo moves down to a pararepo takes its scopes with it, and the refusal
-  names the move's pointer. To a pararepo that plans from the one roadmap, they follow it in the
-  same commit, into that pararepo's product, with `touches` at the page's path there. To one that keeps a roadmap of its own, the scope goes by a roadmap change staged with
-  `target: <pararepo>`, applied there on its owner's yes, while this commit drops it, or the page
-  from its `touches`. A section moved down leaves its page, so it moves no scope.
+  moved. A page moved to another repo of the family moves no scope, entry or held doc: each
+  scope keeps its phase and its product. Its `touches` is re-pointed, bare where the scope's
+  pages are the receiver's, else as the move's pointer `<repo>/<path>`, looked up on that repo's
+  trunk; the refusal names the pointer. A section moved leaves its page, so it changes no touch.
 - **Specs take scopes** with a `Scope:` line under `Source:`, e.g. `Scope: alpha/screen,
   alpha/battery`: the holders that hold the spec. Many-to-many: a spec may take several scopes,
   each holding it, and a scope may hold several specs. The line and the holds agree: a spec
@@ -257,10 +256,8 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   trunk's as it stands, merged in, is trunk's change, never the branch's. A section the fork has is
   whose the fork's glossary says; a new one is whose the commit's own glossary says, so a product
   it proposes is its own, and a rename moves a product's headings in the commit that renames
-  its term. A move's proposal
-  (`jig move`, read from the moved-from or pointers line it adds to the log) may add to the
-  receiver's sections the scopes that follow the moved page, each touching it, and nothing else
-  there.
+  its term. A move's proposal re-points only the proposing repo's own sections: no scope
+  follows a moved page.
 - **Moving in**, once per pararepo, on the owner's yes, by `jig move-in --product <Name>` in the
   pararepo's trunk checkout. It runs one step per `--apply`; without it, it prints each step's
   state (done, next, or whose yes it waits on) and what the next would write.
