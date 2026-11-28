@@ -8,6 +8,8 @@ The owner, 2026-11-25, in the same message: "If so, please rewrite it accordingl
 
 What those refer to. "What you just wrote" is a script the staging session wrote that day for the owner to give his other design sessions; it settled how a design session treats its repo, after a note of his dated 2026-11-24 and his answers to the sessions' questions. "(1)" is that script's first point, which said a session's existing product record keeps the order of sources it was built with. "Rule 4" is the fourth rule of the owner's note, "Don't quietly pick a side", which the script replaced with his later answer. The staging session took "Make sense?" as answered yes by doing the work, and says so in its reply to him.
 
+Kept separate from .jig/specs/jig-folders.md: the owner started them as separate items, 2026-11-28: "start jig-folders (5) and designer-evidence-and-direction (6)".
+
 ## Intent
 The designer skill tells a design session, with nothing else needed, how to weigh what it reads and what the owner tells it: a repo and every document already in the session are evidence, the owner's word in the session is direction, and a disagreement goes to the owner with the session's own view. Today the skill says in one line that when sources disagree the code on the repo's trunk wins first.
 
