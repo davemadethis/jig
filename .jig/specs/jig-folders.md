@@ -2,6 +2,12 @@
 
 Source: The owner (owner), 2026-11-26/27, in jig's hubnode session, sorting `.jig/`'s files by the product/project test: "decisions & ideas are product, roadmap & jobs are project", "I'd call it process not product" (docmap), "I think handoffs and ledgers are more process and staging and inbox are more project. Project involves cross-communication (inbox, staging) then it moves into execution which is more process (handoff, ledger)", "specs could be either, but I'd leave it in project". Then, on the hubnode advising against the move: "what you get for being decisive is clear intention and a system that is easier for a human to comprehend. since I use this, having it organized and named in ways that make sense to me make me a better user of the tool … we can leave jig.py in the root of .jig".
 
+Kept separate from .jig/specs/role-names.md: it waits; the owner, 2026-11-27: "No they can migrate now. This can wait."
+
+Kept separate from .jig/specs/help.md: it waits; the owner, 2026-11-27: "No they can migrate now. This can wait."
+
+Kept separate from .jig/specs/roadmap-holds.md: it waits; the owner, 2026-11-27: "No they can migrate now. This can wait."
+
 ## Intent
 A person opening `.jig/` sees what each file is for from where it sits: `product/` (what the
 product is and why), `project/` (what gets built, when, and the talk that decides it) and
