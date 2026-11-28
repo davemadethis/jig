@@ -196,7 +196,8 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
 - **States are derived**, never edited. An entry is *waiting* (a staged doc, or a spec no job
   has opened), *under way* (a spec an open job builds) or *done* (a spec complete on trunk, A
   spec is complete, below). A scope with entries is *done* when all of them are done, *open*
-  while none is under way or done, and *taken* otherwise. A scope with none is *open* (no spec
+  while it holds only staged docs, and *taken* otherwise: a scope is a container, and a spec it
+  holds is its work taken, as a spec taking it was. A scope with none is *open* (no spec
   takes it), *taken* (a spec that takes it isn't complete) or *done* (taken, and every spec
   that takes it is complete). A
   phase is *done* when every scope in it is done and every `exit` check is done; one with
@@ -299,8 +300,9 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
      line it keeps against the metarepo's trunk.
 
   After it, the pararepo's hook refuses a `.jig/roadmap.json` while the metarepo's roadmap holds
-  a product it owns, and `jig update --sweep` writes none there: its `## Undefined` entries are
-  staged docs there, untracked: the metarepo's roadmap holds only its own repo's files.
+  a product it owns, and `jig update --sweep` writes none there: it refuses, naming the
+  proposal (each `## Undefined` entry under the product's No phase list in the metarepo's
+  roadmap, a staged doc it holds), and once the metarepo holds them it removes the sections.
 - **Unconfirmed waits.** A scope or phase may say what waits on it, `needed_by`, as it says
   what it waits on. A cross-product `after` the waited-on scope or phase doesn't
   confirm so is listed by `jig roadmap` in the metarepo and under rig's Waiting on you, for the
@@ -311,14 +313,17 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
 - **The next step** is one step ahead, as if staging and the waiting specs were cleared: a scope
   from one walk out from the **front**, each phase not done up to and including the current
   one, nearest first and in file order within a round. A phase reaches its waits, then its
-  scopes not done. A scope holding entries that isn't blocked offers its first waiting entry,
-  as the step it needs: resolve a staged doc (`/jig:fix` a report, in the jig repo), open a
-  spec. A scope with no entries is the step when it is open, unblocked and taken by no waiting
+  scopes not done. A scope holding entries that isn't blocked offers its first waiting spec,
+  to open as a job: what's ready gets going. Its staged docs are rig's staged files, lined up
+  after. A scope with no entries is the step when it is open, unblocked and taken by no waiting
   spec or staged file's `Scope:` line. A blocked or taken scope reaches what it waits on, so the
   work that unblocks it is offered as soon as it isn't blocked. So the current phase's own first
   free scope comes first, and one reached past the front's own scopes says who waits on it. A
   walk that ends at work done or under way offers no step. No phase's entries are no step of
-  the walk: each is a staged file or a spec rig lists already. Under rig's Waiting on (work,
+  the walk: rig lists each after the phases' work, asking where it goes (a scope or phase it
+  plainly fits, when one does), and never offers one ahead of a phase's scopes. Rig's order is
+  the step, the specs held in scopes in walk order, the staged docs held in scopes in their
+  order, the loose staged docs, then No phase. Under rig's Waiting on (work,
   not an answer) is each open blocked scope of a front phase that nothing takes, waiting on its
   refs. A waiting spec or staged file whose `Scope:` names a blocked scope waits on that
   scope's refs, as a `Build after` waits, and never starts. `jig rig` (`rules-workflow.md`,

@@ -13430,12 +13430,14 @@ def entry_states(snap: Snapshot):
 
 
 def holds_state(holds: list[dict]) -> str:
-    """A scope's state from what it holds: done when every entry is, open while none is under
-    way or done, taken otherwise."""
+    """A scope's state from what it holds: done when every entry is; open while it holds only
+    staged docs, none of its work written as a spec yet; taken otherwise, as a spec taking it
+    made it (the owner: a scope is a container, and its specs are its work)."""
     states = [h["state"] for h in holds]
     if all(x == "done" for x in states):
         return "done"
-    return "open" if all(x == "waiting" for x in states) else "taken"
+    return "open" if all(x == "waiting" and h["entry"].startswith("staged:")
+                         for x, h in zip(states, holds)) else "taken"
 
 
 # What `jig init` writes, `jig update` adds and a command finding none commits.
@@ -15721,8 +15723,8 @@ def work_said(r: dict) -> str:
 
 def holds_plan(root: Path) -> list[dict]:
     """What the conversion does, holder by holder: {holder, doc (the staged doc's file, or ""),
-    record, specs (the entries it holds after the doc)}. A spec taking several scopes is held by
-    each. A scope a complete spec took holds its specs alone."""
+    record, specs (the entries it holds)}. A spec taking several scopes is held by each. A
+    scope or item a spec takes holds its specs alone; one nothing takes, a staged doc."""
     data = unheld_roadmap(root)
     if data is None:
         return []
@@ -15737,9 +15739,10 @@ def holds_plan(root: Path) -> list[dict]:
             e = spec_entry(f)
             if e not in specs:
                 specs.append(e)
-        done = bool(takes.get(holder)) and all(ok for _, ok in takes[holder])
+        # A scope is a container: a spec taking it is its work, held alone; one nothing takes
+        # holds a staged doc of its sentence.
         doc = ""
-        if not done:
+        if not specs:
             name, n = f"{base}.md", 1
             while name in used:
                 n += 1
@@ -15781,8 +15784,8 @@ def holds_step_label(root: Path) -> str:
              for sc in [ph] + [x for x in ph.get("scopes") or [] if isinstance(x, dict)]
              for k in ("after", "needed_by") for r in strs(sc.get(k)) if r in items]
     return (f"give each scope and {NO_PHASE} item of {ROADMAP} what it holds: a `feature-request` staged doc "
-            f"of its own text (its touches, waits and labels as prose), tracked in {STAGING}/, then the specs "
-            f"taking it; one a complete spec took holds that spec alone. {NO_PHASE} items become entries, a wait "
+            f"of its own text (its touches, waits and labels as prose), tracked in {STAGING}/, where nothing takes "
+            f"it; one a spec takes holds that spec alone. {NO_PHASE} items become entries, a wait "
             f"on one kept, pointed at its entry (`{NO_PHASE}/staged:<file>`), and "
             f"`Scope: {NO_PHASE}/<id>` lines say `{NO_PHASE}`: " + "; ".join(said))
 
@@ -19329,6 +19332,7 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
     """Every waiting spec, every staged file and the roadmap's next step, unjudged, in kind
     then path order. A staged file's open or ready is the skill's call, read back from the store."""
     items = []
+    at, listed = rig_order(board)
     specs = waiting_specs(root, board)
     for path, text in specs.items():
         items.append({"kind": "spec", "id": spec_name(path), "path": path, "content": text,
@@ -19371,6 +19375,9 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
                 "touches": decisions_touches(body) if head.get("kind") == "decisions" else touches_spans(body),
                 "after": [] if kind == "feedback" else [spec_name(n) for n in after_names(head)],
                 "kept": sorted(kept_separate(body)), "scopes": spec_scopes(body)}
+        if not by and not built and not carrier and f"staged:{f.name}" in listed:
+            # A No phase doc is asked where it goes, as a 0.17 No phase item was: its placement.
+            continue
         if by:
             item["covered"] = by
         elif built:
@@ -19380,7 +19387,47 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
             # hubnode's step, naming what carried it. It takes no judgment and opens nothing.
             item["noted"] = carrier
         items.append(item)
-    return items + rig_next_step(board, [s for i in items for s in i["scopes"]])
+    items += rig_next_step(board, [s for i in items for s in i["scopes"]])
+    for i in items:
+        e = (spec_entry(i["path"]) if i["kind"] == "spec" else f"staged:{i['id']}"
+             if i["kind"] in ("staged", "feedback") else "")
+        # Rig's order, the owner's: what's ready in a scope first, the walk's step leading;
+        # then the staged docs, held in their scopes' order, then loose; No phase last.
+        i["order"] = ((0, 0) if i["kind"] == "next-step" else (4, 0) if e in listed else
+                      (1 if i["kind"] == "spec" else 2, at[e]) if e in at else
+                      (1 if i["kind"] == "spec" else 3, len(at)))
+    return items + [dict(x, order=(5, n)) for n, x in enumerate(placements(board, listed))]
+
+
+def rig_order(board: "Board") -> tuple[dict[str, int], dict[str, dict]]:
+    """Each entry a scope holds, by its place in the walk's file order (phases, their scopes,
+    each scope's entries), and the No phase entries rig asks to place, by entry."""
+    full = roadmap_full(Snapshot(board.trunk), family(main_root(), board.trunk))
+    if not full:
+        return {}, {}
+    phases, items = full
+    at: dict[str, int] = {}
+    for p in phases:
+        for sc in p["scopes"]:
+            for h in sc.get("holds") or []:
+                at.setdefault(h["entry"], len(at))
+    return at, {i["entry"]: i for i in items}
+
+
+def placements(board: "Board", listed: dict[str, dict]) -> list[dict]:
+    """One question per No phase entry not done, this repo's: where it goes. The skill offers a
+    scope or phase it plainly fits, when one does, else asks; leaving it is an answer."""
+    fam = family(main_root(), board.trunk)
+    out = []
+    for e, i in listed.items():
+        if i["state"] != "waiting" or not fam.ours(i.get("product", "")):
+            continue
+        out.append({"kind": "next-step", "id": i["id"], "path": f"{ROADMAP}#{i['id']}",
+                    "content": f"{NO_PHASE}\0{i['id']}\0place\0{e}", "from": NO_PHASE,
+                    "what": f"place it: hold {e} in the scope or phase it plainly fits "
+                            f"(`jig roadmap hold <phase>/<scope> {e}`), or leave it in {i['list']}",
+                    "touches": [], "after": [], "kept": [], "scopes": [], "entry": e, "placement": True})
+    return out
 
 
 def decisions_touches(body: str) -> list[str]:
@@ -19429,7 +19476,7 @@ def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
     A phase reaches its waits, then its scopes not done; a blocked or taken scope stands for
     what it waits on, so the work that unblocks it is offered as soon as it isn't blocked (R1).
     TAKEN is the scopes rig's own items take: a scope with no entries starts only open and in
-    none of them; a scope holding entries offers its first waiting one. No phase's ITEMS are
+    none of them; a scope holding entries offers its first waiting spec. No phase's ITEMS are
     no ref's, so the walk never reaches them. In a family the front is each product's that
     OURS says this repo builds, and only its scopes are offered: another repo's free scope is
     that repo's step, and its waits are walked as a taken scope's are."""
@@ -19478,9 +19525,10 @@ def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
                 p, s = of[ref]
                 if s["state"] == "done":
                     continue
-                # A scope holding entries offers its first waiting one, in its order: the work
-                # it plans starts in that order, whether or not an earlier entry is under way.
-                first = next((h["entry"] for h in s.get("holds") or [] if h["state"] == "waiting"), "")
+                # A scope holding entries offers its first waiting spec, in its order: what's
+                # ready gets going. Its staged docs are rig's staged files, lined up after.
+                first = next((h["entry"] for h in s.get("holds") or []
+                              if h["state"] == "waiting" and h["entry"].startswith("spec:")), "")
                 if s.get("holds") and p is not lp:
                     if first and not s["waits"] and ours(s.get("product", "")):
                         return item(p, s, who, first), blocked
@@ -19594,7 +19642,7 @@ def rig_state(root: Path, board: "Board") -> dict:
             if b["kind"] == "spec" and b["path"] not in starting and meet(a, b):
                 overlaps.append(sorted([a["path"], b["path"]]))
     rank = {k: n for n, k in enumerate(RIG_KINDS)}
-    sort_key = lambda i: (rank[i["kind"]], i["path"])
+    sort_key = lambda i: (i.get("order", (9, 0)), rank[i["kind"]], i["path"])
     groups: dict[str, list[dict]] = {}
     for i in sorted(start, key=sort_key):
         groups.setdefault(find(i["path"]), []).append(i)
