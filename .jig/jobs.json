@@ -43,7 +43,8 @@
       "plugin/templates/jig/process/**",
       "plugin/templates/jig/project/**",
       "plugin/templates/github/jig-check.yml",
-      "plugin/templates/jig/staging/**"
+      "plugin/templates/jig/staging/**",
+      "AGENTS.md"
     ],
     "reserved": {}
   },
