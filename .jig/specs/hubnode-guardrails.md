@@ -2,22 +2,21 @@
 
 Source: The owner (owner), 2026-11-25, in jig's hubnode session, after layout-and-formats part 2 took eleven review rounds and seven strikes in a day without him: "Seven failures without talking to me is unacceptable, jig has a 3 strike rule". Then: "Instead of canning your work and making memories so you dont make the mistake again, what would be more useful is making sure this can't happen again in any hubnode … figure out why jig allowed you to go off the rails and waste so much time and effort." The hubnode's analysis named six causes. The owner took five ("1. yes 2. yes 3. yes 4. drop 5. yes 6. yes") and amended two of them, as quoted under Decisions.
 
+Moved out, 2026-11-28, on the owner's word ("pull \"no full suite mid-build\" out and into group 1"): "A build never runs the complete suite" is staged as `no-full-suite-mid-build.md`, with the work on what checks cost.
+
 ## Intent
-A job's blocking rounds return to the owner instead of looping, a build never runs the complete
-suite, a review gets only its standard inputs, a fix round takes few optionals, and no agent can
+A job's blocking rounds return to the owner instead of looping, a review gets only its standard inputs, a fix round takes few optionals, and no agent can
 rewind trunk or a job's branch, or wipe uncommitted work, without the owner's approval.
 
 ## Why (from the analysis)
 1. Once a part's bug spec is committed, `jig reviewed` lifts the strike limit for that part with
    no end. Strikes 4 to 7 went straight back to the work session. Nothing returned to the owner.
-2. "The full suite is the check role's, once per gate or batch" is text only. The hubnode's briefs
-   asked for full runs before every review, and the work session complied.
-3. `/jig:review` says to give the reviewer the diff, the spec and AGENTS.md, and nothing else. The
+2. `/jig:review` says to give the reviewer the diff, the spec and AGENTS.md, and nothing else. The
    hubnode wrote its own briefs, adding "look hard at…" and "try to get past it…". Those steered
    reviewers into edge hunts and their own suite runs.
-4. A fix round may take any number of optionals at the hubnode's pick. Nearly every round took
+3. A fix round may take any number of optionals at the hubnode's pick. Nearly every round took
    several, which added commits and reviews.
-5. A review subagent's failed `cd` ran `git reset --hard HEAD~2` in the owner's trunk checkout. No
+4. A review subagent's failed `cd` ran `git reset --hard HEAD~2` in the owner's trunk checkout. No
    hook covers a branch moved backwards, and nothing covers uncommitted work.
 
 ## Done when
@@ -34,16 +33,7 @@ rewind trunk or a job's branch, or wipe uncommitted work, without the owner's ap
      refused, naming the line to add (smoke).
    - [ ] Strikes 1 to 3 before a bug spec work as today (smoke: `sec_next`'s strike cases pass
      unchanged).
-2. **A build never runs the complete suite.**
-   - [ ] `jig queue --full` is refused outside a gate checkout (`gate-<job>`) or a detached check
-     worktree (`check-<name>`), naming the check role (smoke).
-   - [ ] In this repo, `tests/smoke.sh` run with no section names is refused unless `check.sh
-     --full` started it, which sets a variable naming the complete check. `smoke.sh <section>…`
-     works as today (smoke).
-   - [ ] The hubnode skill says a brief never asks a work session or reviewer for the complete
-     suite. The work skill says to run `check` and the sections the change touches, and to refuse
-     a request for more.
-3. **A review gets its standard brief, from jig.**
+2. **A review gets its standard brief, from jig.**
    - [ ] `jig brief review <job>` prints the brief:
      - which review it is (review-work or review-change, from `jig next`);
      - the range, `git diff <base>..<head>`, from the review record and the last handoff;
@@ -59,14 +49,14 @@ rewind trunk or a job's branch, or wipe uncommitted work, without the owner's ap
      `running <model> at <effort>` line from the tiers map. A review's job is to judge the diff
      against the spec with the builder's evidence. It runs the suite only when a finding needs a
      section to show it.
-4. **A fix round takes no more optionals than should-fixes.**
+3. **A fix round takes no more optionals than should-fixes.**
    - [ ] The review and hubnode skills say that in the one should-fix round after a review, the
      hubnode takes no more optionals than should-fixes, and none when it takes no should-fix.
      Every finding not taken gets a `DEFERRED.md` row at handoff.
    - [ ] Each round in a handoff note's `## Review` carries a line `taken: <N> should-fix, <M>
      optional; deferred: <K>`. The commit hook refuses a note in which any round has M greater
      than N, naming the round (smoke).
-5. **No branch moves backwards, and no work is wiped, without the owner.**
+4. **No branch moves backwards, and no work is wiped, without the owner.**
    - [ ] `jig init` and `jig update --apply` install a `reference-transaction` hook. It refuses any
      update of the trunk branch or a job's branch that isn't a fast-forward: a reset, a rewind, an
      amend or a forced update. It names the branch and says it is the owner's call. Two moves pass:
@@ -77,12 +67,12 @@ rewind trunk or a job's branch, or wipe uncommitted work, without the owner's ap
      branch -D`, `git push --force` and `git stash` without `-m`. The owner adds them to the
      settings, since Claude Code's settings are the owner's to edit; jig writes none of them.
    - [ ] RULES (Hooks) names the hook and why, with no Claude-specific text.
-6. **Every part.**
+5. **Every part.**
    - [ ] RULES (Workflow: strikes, Gate, Hooks), the hubnode, review, work, init and update skills,
-     and `docs/workflows.md`, `docs/hooks.md` and `docs/commands.md` describe 1 to 5. Nothing
+     and `docs/workflows.md`, `docs/hooks.md` and `docs/commands.md` describe 1 to 4. Nothing
      describes the old unlimited rounds under a bug spec.
-   - [ ] `.jig/decisions.md` Unreleased has Added and Changed lines for 1 to 5, with a Breaking line
-     for the refused `--full` and the ref hook.
+   - [ ] `.jig/decisions.md` Unreleased has Added and Changed lines for 1 to 4, with a Breaking line
+     for the ref hook.
    - [ ] `python3 .jig/jig.py queue -- .jig/scripts/check.sh` and the touched smoke sections pass.
      The complete suite runs at the gate only.
 
@@ -95,14 +85,14 @@ rewind trunk or a job's branch, or wipe uncommitted work, without the owner's ap
 
 ## Touches
 - `plugin/templates/jig/jig.py`: `cmd_reviewed` and the strike logic (`blocking_reviews`,
-  `bug_spec_for`, around `STRIKES`), `chain_step`/`cmd_next`, `cmd_queue`, a new `cmd_brief`, the
+  `bug_spec_for`, around `STRIKES`), `chain_step`/`cmd_next`, a new `cmd_brief`, the
   note checks (`foldin_lines`/the note hook), `install_hooks` and a new `reference-transaction`
   hook, and `cmd_merge`'s branch deletion
 - `plugin/templates/jig/RULES.md` (Workflow, Gate, Hooks)
 - `plugin/templates/handoff` note template (the Review round line)
 - `plugin/skills/hubnode/SKILL.md`, `review/SKILL.md`, `work/SKILL.md`, `init/SKILL.md`,
   `update/SKILL.md`
-- `.jig/scripts/check.sh`, `tests/smoke.sh`
+- `tests/smoke.sh`
 - `docs/workflows.md`, `docs/hooks.md`, `docs/commands.md`
 - `.jig/decisions.md`
 
