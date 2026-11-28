@@ -41,7 +41,9 @@
       "tests/**",
       ".jig/decisions.md",
       "plugin/templates/jig/process/**",
-      "plugin/templates/jig/project/**"
+      "plugin/templates/jig/project/**",
+      "plugin/templates/github/jig-check.yml",
+      "plugin/templates/jig/staging/**"
     ],
     "reserved": {}
   },
