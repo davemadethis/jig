@@ -17,7 +17,8 @@
       "README.md",
       "AGENTS.md",
       "tests/**",
-      ".jig/decisions.md"
+      ".jig/decisions.md",
+      "plugin/.claude-plugin/plugin.json"
     ],
     "reserved": {}
   }
