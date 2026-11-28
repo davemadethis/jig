@@ -14,8 +14,10 @@ common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || e
 # Only in a repo that opted in, as check.sh: the marker is in .git/, which a fetched repo
 # can't bring with it.
 [ -f "$common/jig/enabled" ] || exit 0
-n=$(find "$top/.jig/project/inbox" -maxdepth 1 -type f -name '*.md' 2>/dev/null | wc -l | tr -d ' ')
+# .jig/inbox/ in a repo still on 0.17's layout, until its `/jig:update` moves it.
+inbox="$top/.jig/project/inbox"; [ -d "$inbox" ] || inbox="$top/.jig/inbox"
+n=$(find "$inbox" -maxdepth 1 -type f -name '*.md' 2>/dev/null | wc -l | tr -d ' ')
 [ "${n:-0}" -gt 0 ] || exit 0
 s=""; [ "$n" = 1 ] || s="s"
-echo "jig: $n unread message$s in .jig/project/inbox/ for this repo's hubnode: \`python3 .jig/jig.py inbox\` shows and marks them read."
+echo "jig: $n unread message$s in ${inbox#"$top"/}/ for this repo's hubnode: \`python3 .jig/jig.py inbox\` shows and marks them read."
 exit 0

@@ -391,7 +391,7 @@ class Board:
         if not working_tree:
             trunk = cls.trunk_name(base)
             # Where trunk keeps it: at 0.17's paths until the update that moves it is committed.
-            raw, flat = git("show", f"{trunk}:{CONFIG}"), False
+            raw, flat = show_at(trunk, CONFIG), False
             if not raw:
                 raw, flat = git("show", f"{trunk}:{OLD_FLAT[CONFIG]}"), True
             if raw:
@@ -2435,7 +2435,7 @@ def cmd_merge(root: Path, args) -> int:
 def job_specs(rev: str, name: str, trunk: str) -> set[str]:
     """The specs this run of job NAME handed off, by its notes on REV that TRUNK doesn't have: a
     job opened again under an earlier one's name inherits that one's notes, and its specs."""
-    return {m.group(1) for n in handoff_notes(rev, name) if not git("cat-file", "-t", f"{trunk}:{n}")
+    return {note_spec(m.group(1)) for n in handoff_notes(rev, name) if not git("cat-file", "-t", f"{trunk}:{n}")
             if (m := re.search(r"^Spec: (\S+)", git("show", f"{rev}:{n}"), re.M))}
 
 
@@ -6256,12 +6256,13 @@ def entry_paths(rev: str, cwd: str | None = None) -> list[str]:
     # Unquoted, so a non-ASCII name reaches the glob as itself.
     names = git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", rev, cwd=cwd)
     # Named where they are now, at a rev from before the folders too: show_at reads them back.
-    return [f for f in (flat_of(n, back=True) or n for n in names.splitlines()) if is_entry(f, meta["entry_files"])]
+    globs = [flat_of(g, back=True) or g for g in meta["entry_files"]]
+    return [f for f in (flat_of(n, back=True) or n for n in names.splitlines()) if is_entry(f, globs)]
 
 
 def load_meta(trunk: str) -> dict | None:
     """The metarepo config from TRUNK, like the board: a branch can't switch its own gates off."""
-    raw = git("show", f"{trunk}:{META}")
+    raw = show_at(trunk, META)
     if not raw:
         return None
     try:
@@ -6519,7 +6520,7 @@ def cmd_meta_init(root: Path, args) -> int:
     trunk = Board.trunk_name(root)
     agents = root / "AGENTS.md"
     # Once meta.json is on trunk, M4 refuses an AGENTS.md commit there: a refresh is a job's.
-    if git("show", f"{trunk}:{META}", cwd=str(root)) and on_trunk(
+    if show_at(trunk, META, str(root)) and on_trunk(
             trunk, git("branch", "--show-current", cwd=str(root))):
         print(f"AGENTS.md not written: {trunk} takes only reviewed merges (M4). Run `jig init "
               "--meta` in a job's worktree to write its metarepo block, and commit AGENTS.md on "
@@ -6531,7 +6532,7 @@ def cmd_meta_init(root: Path, args) -> int:
     current = after == before and agents.exists()
     if not current:
         agents.write_text(after)
-    if git("show", f"{trunk}:{META}", cwd=str(root)):
+    if show_at(trunk, META, str(root)):
         print("AGENTS.md's metarepo block is current: nothing to commit for it" if current else
               "wrote AGENTS.md's metarepo block. Commit AGENTS.md on this job's branch.")
     else:
@@ -7196,7 +7197,18 @@ def struck_ids(old: str, new: str, prefix: str) -> set[int]:
 def trunk_show(loc: Path, path: str) -> str | None:
     """PATH on the trunk of the repo checked out at LOC, None where it has no such file: the
     one live read of another repo's text, for what no pin holds."""
-    return git("show", f"{Board.trunk_name(loc)}:{path}", cwd=str(loc)) or None
+    return show_at(Board.trunk_name(loc), path, loc) or None
+
+
+def trunk_path(loc: Path, path: str) -> str:
+    """PATH as the trunk at LOC keeps it: at 0.17's path in a repo the folders haven't reached,
+    so a commit there writes the file it has, never a second one beside it."""
+    trunk = Board.trunk_name(loc)
+    old = flat_of(path)
+    if old and not git("rev-parse", "-q", "--verify", f"{trunk}:{path}", cwd=str(loc)) \
+            and git("rev-parse", "-q", "--verify", f"{trunk}:{old}", cwd=str(loc)):
+        return old
+    return path
 
 
 def move_rules(trunk: str, staged: bool, meta: dict | None) -> list[str]:
@@ -8634,7 +8646,7 @@ def proposed_rows(texts: list[str]) -> set[tuple[str, ...]]:
 
 
 def load_para(trunk: str) -> dict | None:
-    return json_or_none(git("show", f"{trunk}:{PARA}"))
+    return json_or_none(show_at(trunk, PARA))
 
 
 def json_or_none(raw: str) -> dict | None:
@@ -9083,7 +9095,7 @@ def para_problems(root: Path, para: dict, trunk: str) -> tuple[list[str], Path |
     tracked = git("ls-files", "--", f"{CACHE}/").splitlines()
     if tracked:
         out.append(f"P3 {', '.join(tracked)} is the metarepo's: pararepos cite it at a tag, never copy it")
-    rows = buffer_rows(git("show", f"{trunk}:{BUFFER}"))
+    rows = buffer_rows(show_at(trunk, BUFFER))
     for r in rows:
         if not row_state(r[-1]):
             out.append(f"P2 {BUFFER} row {r[0]} is {r[-1] or 'empty'}: a row is {STATE_FORMS}")
@@ -9894,7 +9906,7 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
         # new home is the move's too, so a bare citation of it is news.
         hopped = {o for e in then if e["id"] in gone for o in replaced(e, prefix)
                   if "/" in (holds_now(o, now_log, prefix, tag, str(root)) or "")}
-        own = log_prefix_of(git("show", f"{trunk}:{LOG}", cwd=str(there)))
+        own = log_prefix_of(show_at(trunk, LOG, str(there)))
         ids = []
         for i in sorted(set(gone) | hopped | set(rows)):
             files = list(rows.get(i, []))
@@ -9924,7 +9936,7 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
             continue
         try:
             trunk = json.loads((there / CONFIG).read_text()).get("trunk") or "main"
-            para = json.loads(git("show", f"{trunk}:{PARA}", cwd=str(there)) or "{}")
+            para = json.loads(show_at(trunk, PARA, str(there)) or "{}")
         except (OSError, ValueError):
             para = {}
         if para.get("meta") != name:
@@ -11115,7 +11127,7 @@ def cmd_staging(root: Path, args) -> int:
         # The pin is this repo's buffer: it moves in a reviewed job that rewrites the uses the
         # request lists, never by resolving the request.
         trunk = Board.load(root, working_tree=True).trunk
-        pin = json.loads(git("show", f"{trunk}:{PARA}") or "{}").get("pin") or ""
+        pin = json.loads(show_at(trunk, PARA) or "{}").get("pin") or ""
         if not pin or version_key(pin) < version_key(head["release"]):
             die(f"{path.name} waits for {trunk}'s {PARA} to pin {head['release']} (it pins "
                 f"{pin or 'nothing'}): land it as a job (`/jig:spec` from it), whose pin commit carries "
@@ -12681,6 +12693,13 @@ def is_spec(path: str) -> bool:
     return path.startswith(SPECS) and path.endswith(".md") and not Path(path).name.startswith("_")
 
 
+def note_spec(path: str) -> str:
+    """A note's `Spec:` path where the spec is now: a note landed before the folders names
+    .jig/specs/, and notes are history, never rewritten."""
+    path = os.path.normpath(path)
+    return flat_of(path, back=True) or path
+
+
 def partial_specs(snap: Snapshot) -> set[str]:
     """Specs a landed `Partial: yes` note names: work under way, whatever else names them."""
     out = set()
@@ -12689,7 +12708,7 @@ def partial_specs(snap: Snapshot) -> set[str]:
         spec = re.search(r"^Spec: (\S+)", body, re.M)
         commit = re.search(r"^Commit: (\w+)", body, re.M)
         if spec and commit and re.search(r"^Partial: yes", body, re.M) and snap.landed(commit.group(1)):
-            out.add(os.path.normpath(spec.group(1)))
+            out.add(note_spec(spec.group(1)))
     return out
 
 
@@ -12703,7 +12722,7 @@ def completing_notes(snap: Snapshot) -> dict[str, str]:
         commit = re.search(r"^Commit: (\w+)", body, re.M)
         if not spec or not commit or re.search(r"^Partial: yes", body, re.M):
             continue
-        s = os.path.normpath(spec.group(1))
+        s = note_spec(spec.group(1))
         date = re.search(r"^Date: (\S+)", body, re.M)
         key = (date.group(1) if date else "", n)
         if (s not in done or key > done[s]) and snap.landed(commit.group(1)):
@@ -12863,7 +12882,7 @@ def quiet_resolve(root: Path, f: Path, carrier: str) -> bool:
         # Its landing is the pin itself, read from trunk now, as resolve reads it: no content is
         # matched. A job that didn't move the pin leaves it noted, the hubnode's step.
         trunk = Board.trunk_name(root)
-        pin = json.loads(git("show", f"{trunk}:{PARA}", cwd=str(root)) or "{}").get("pin") or ""
+        pin = json.loads(show_at(trunk, PARA, str(root)) or "{}").get("pin") or ""
         return bool(pin) and bool(head.get("release")) and version_key(pin) >= version_key(head["release"])
     return head.get("kind") in ("user-story", "feature-request", "feedback")
 
@@ -15031,6 +15050,27 @@ def widen_meta_pattern(root: Path, here: Path) -> None:
     git("add", "--", META, check=True)
 
 
+def meta_flat_entries(root: Path) -> list[tuple[str, str]]:
+    """(old, new) for each entry_files glob in meta.json naming a jig file at 0.17's path: jig
+    wrote it (the log is a default entry), and the folders move what it names."""
+    try:
+        data = json.loads(jp(root, META).read_text()) if jp(root, META).is_file() else {}
+    except ValueError:
+        return []
+    globs = data.get("entry_files") if isinstance(data, dict) else None
+    return [(g, n) for g in globs if isinstance(g, str) and (n := flat_of(g, back=True))] \
+        if isinstance(globs, list) else []
+
+
+def rewrite_meta_entries(root: Path, here: Path) -> None:
+    f = jp(root, META)
+    pairs = dict(meta_flat_entries(root))
+    data = json.loads(f.read_text())
+    data["entry_files"] = [pairs.get(g, g) for g in data["entry_files"]]
+    f.write_text(json.dumps(data, indent=2) + "\n")
+    git("add", "--", f.relative_to(root).as_posix(), check=True, cwd=str(root))
+
+
 REVIEW_LEDGER = "docs/REVIEW_LEDGER.md"
 # A review ledger's row is taken when its last word on the finding is "taken" ("taken by …",
 # "deferred then taken"); "not taken" is not. Only taken rows are in the code, so only they go.
@@ -15804,6 +15844,9 @@ STEPS: list = [
      and (Path(__file__).resolve().parent / "process" / "scripts" / "publish.sh").exists(), add_publish),
     (f"widen {META}'s tag_pattern to accept vX.Y.Z: every repo now releases with three parts",
      lambda root, after: meta_pattern_old(root), widen_meta_pattern),
+    (lambda root: f"rewrite {META}'s entry_files where they name 0.17's paths: "
+     + ", ".join(f"`{o}` → `{n}`" for o, n in meta_flat_entries(root)),
+     lambda root, after: bool(meta_flat_entries(root)), rewrite_meta_entries),
     (ledger_step, lambda root, after: REVIEW_LEDGER in after, fold_ledger),
     (lambda root: ((f"swap {LOG}'s two versioning header lines for the new ones: a Breaking line no "
                     "longer sets the version's level (`.jig/process/rules/rules-release.md`, Versioning)")
@@ -17130,7 +17173,7 @@ def cmd_update(root: Path, args) -> int:
                   "findings approves):")
             for f, what in review:
                 print(f"  {f}: {what}")
-        if board_at == CONFIG and (jp(root, PARA)).exists():
+        if board_at in (CONFIG, OLD_CONFIG) and (jp(root, PARA)).exists():
             for line in removal_blocks(root, trunk, always=False):
                 print(line)
         if not (carried or gone_ids or jobs_moves or held):
@@ -17235,7 +17278,7 @@ def cmd_update(root: Path, args) -> int:
                   "findings approves):")
             for f, what in review:
                 print(f"  {f}: {what}")
-        if board_at == CONFIG and (jp(root, PARA)).exists():
+        if board_at in (CONFIG, OLD_CONFIG) and (jp(root, PARA)).exists():
             print("\n".join(removal_blocks(root, trunk, always=True)))
 
     if not args.apply:
@@ -19643,7 +19686,8 @@ def move_in_left(root: Path, meta: str) -> str:
 
 
 # A buffer row names the roadmap file: rows written before the conversion name roadmap.md.
-ROADMAP_EITHER = rf"{re.escape(DIR)}/roadmap\.(?:json|md)"
+# At either layout: a row written before the folders names 0.17's path.
+ROADMAP_EITHER = rf"{re.escape(DIR)}/(?:project/)?roadmap\.(?:json|md)"
 
 
 def move_in_records(root: Path, meta: str) -> list[dict]:
@@ -19895,11 +19939,11 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
             die(f"{rid} in {BUFFER} is already proposed as it stands: `jig propose --withdraw` its proposal first", 2)
         spec, branch = made
         meta_road = trunk_show(loc, ROADMAP) or ""
-        files: dict[str, str | None] = {ROADMAP: moved_in(meta_road, own, hmap, mine | {product})}
+        files: dict[str, str | None] = {trunk_path(loc, ROADMAP): moved_in(meta_road, own, hmap, mine | {product})}
         if carries:
             files[GLOSSARY] = glossary_add(trunk_show(loc, GLOSSARY) or glossary_seed(), product,
                                            definition, repo=me, kind="software")
-            files[LOG] = log_with_line(trunk_show(loc, LOG) or LOG_SEED, "Added",
+            files[trunk_path(loc, LOG)] = log_with_line(trunk_show(loc, LOG) or LOG_SEED, "Added",
                                        f"- {GLOSSARY} § {product}: {me}'s product, its plan moving in.")
         subject = f"{'GLOSSARY' if carries else 'ROADMAP'}: {product} moves in from {me}"
         ok, out = proposal_commit(loc, branch, files, subject)

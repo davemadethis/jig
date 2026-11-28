@@ -12509,6 +12509,46 @@ $UP --apply >/dev/null 2>&1; git commit -qm 'jig update: the checker'; out=$($UP
 msg="folders: the workflow copy's run lines, jig's, name .jig/process/scripts/; the repo's own step stays as it was, and is listed to rewrite"
 expect_pass sh -c "grep -qF 'run: if [ -x .jig/process/scripts/setup.sh ]; then ./.jig/process/scripts/setup.sh; else bash .jig/process/scripts/setup.sh; fi' .github/workflows/jig-check.yml && grep -qF -- '--full; else bash .jig/process/scripts/check.sh --full; fi' .github/workflows/jig-check.yml && ! grep -q '\.jig/scripts/' .github/workflows/jig-check.yml && grep -qx '        run: cat .jig/config.json' .github/workflows/jig-check.yml && echo \"\$0\" | grep -q '^  .github/workflows/jig-check.yml:23: names a 0.17 path in a line jig didn.t write: .run: cat .jig/config.json.' && git commit -qm 'jig update: the folders'" "$out"
 
+# The plugin updates every repo at once, each repo's /jig:update comes later: its hooks still
+# find a 0.17 repo's scripts, board, staging and inbox where 0.17 keeps them.
+FH7="$T/fo-hooks"; flat "$FH7" v0.17.1
+printf '#!/bin/sh\necho QUICK017 >&2; exit 2\n' > .jig/scripts/check.sh && printf '#!/bin/sh\necho FMT017\n' > .jig/scripts/format.sh
+printf -- '---\ninbox: true\n---\nx\n' > .jig/inbox/m.md
+msg="folders: in a 0.17 repo the plugin's Stop hook runs .jig/scripts/check.sh and returns its refusal"
+out=$(CLAUDE_PROJECT_DIR="$FH7" bash "$P/../scripts/check.sh" </dev/null 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -qx QUICK017" "$out"
+msg="folders: and its edit hook runs .jig/scripts/format.sh"
+expect_pass test "$(CLAUDE_PROJECT_DIR="$FH7" bash "$P/../scripts/format.sh" </dev/null)" = FMT017
+msg="folders: and its prompt hook counts .jig/inbox/, its session hook the staged file and the message"
+expect_pass sh -c "printf '{}' | CLAUDE_PROJECT_DIR='$FH7' bash '$P/../scripts/inbox.sh' | grep -q '1 unread message in .jig/inbox/' && CLAUDE_PROJECT_DIR='$FH7' bash '$P/../scripts/session-start.sh' </dev/null | grep -q 'with 1 staged file and 1 unread message'"
+
+# Reads of a trunk, a pin or a tag from before the folders find each file where 0.17 kept it,
+# and a write into such a trunk lands on the file it has.
+FR="$T/fo-read"; flat "$FR" v0.17.1
+msg="folders: at a 0.17 trunk, show_at reads the roadmap, the log and the board, and trunk_path names the log where it is"
+expect_pass python3 -c "
+import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path
+assert jig.show_at('main', jig.ROADMAP) and jig.show_at('main', jig.LOG) and jig.show_at('main', jig.CONFIG)
+assert jig.trunk_path(Path('.'), jig.LOG) == '.jig/decisions.md' and jig.trunk_path(Path('.'), jig.GLOSSARY) == jig.GLOSSARY
+assert jig.flat_of('.jig/specs/s.md', back=True) == '.jig/project/specs/s.md' and jig.note_spec('./.jig/specs/s.md') == '.jig/project/specs/s.md'"
+msg="folders: a metarepo's entry_files naming the log at 0.17's path are rewritten, every other glob kept"
+expect_pass python3 -c "
+import json, subprocess, sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path
+json.dump({'entry_files': ['.jig/decisions.md', 'docs/**/*.md']}, open('.jig/meta.json', 'w'))
+assert jig.meta_flat_entries(Path('.')) == [('.jig/decisions.md', '.jig/product/decisions.md')], jig.meta_flat_entries(Path('.'))
+jig.rewrite_meta_entries(Path('.'), Path('.'))
+assert json.load(open('.jig/meta.json'))['entry_files'] == ['.jig/product/decisions.md', 'docs/**/*.md']"
+rm -f .jig/meta.json && git reset -q
+
+# A handoff note landed before the folders names its spec at .jig/specs/: notes are history.
+FS="$T/fo-spec"; pcnew "$FS" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+printf '# Roadmap\n\n## a\nScopes:\n- `s`: x\n' > .jig/roadmap.md && $RMAP json && mkdir -p .jig/project/specs \
+  && printf '# s\n\nSource: smoke\nScope: a/s\n\n## Intent\nx\n' > .jig/project/specs/s.md && git add -A && git commit -qm roadmap
+printf 'x\n' > w.txt && git add -A && git commit -qm work && $J reviewed >/dev/null && $J handoff --spec .jig/project/specs/s.md >/dev/null 2>&1 && pcfold
+sed -i.bak 's|^Spec: \.jig/project/specs/s\.md|Spec: .jig/specs/s.md|' .jig/process/handoffs/*.md && rm .jig/process/handoffs/*.bak && git add -A && git -c core.hooksPath=/dev/null commit -qm "a note from before the folders"
+msg="folders: a landed note whose Spec: names .jig/specs/s.md completes the spec now at .jig/project/specs/s.md"
+expect_pass sh -c "grep -qx 'Spec: .jig/specs/s.md' .jig/process/handoffs/*.md && test \"\$($J roadmap | grep -E '^  a/s ' | awk '{print \$2}')\" = done"
+
 # No checker on trunk: the commit goes unchecked, so nothing waits.
 FN="$T/fo-none"; flat "$FN" v0.17.1
 git rm -q --cached .jig/jig.py && git -c core.hooksPath=/dev/null commit -qm 'no committed checker'

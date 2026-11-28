@@ -23,12 +23,15 @@ def show(path):
     return p.stdout if p.returncode == 0 else ""
 
 try:
-    trunk = json.load(open(os.path.join(main, ".jig", "process", "config.json"))).get("trunk", "main")
+    # At 0.17's path in a repo whose `/jig:update` hasn't moved it yet.
+    cfg = os.path.join(main, ".jig", "process", "config.json")
+    cfg = cfg if os.path.exists(cfg) else os.path.join(main, ".jig", "config.json")
+    trunk = json.load(open(cfg)).get("trunk", "main")
 except Exception:
     trunk = "main"
 # The board as trunk has it: that is the one every rule reads.
 try:
-    jobs = json.loads(show(".jig/project/jobs.json") or "{}")
+    jobs = json.loads(show(".jig/project/jobs.json") or show(".jig/jobs.json") or "{}")
 except ValueError:
     jobs = {}
 if os.path.realpath(top) != os.path.realpath(main):
@@ -43,8 +46,10 @@ if os.path.realpath(top) != os.path.realpath(main):
         print(f"jig: this session is a subnode, outside the {trunk} checkout.{then}")
     sys.exit(0)
 staging = os.path.join(main, ".jig", "project", "staging")
+staging = staging if os.path.isdir(staging) else os.path.join(main, ".jig", "staging")
 staged = [f for f in (os.listdir(staging) if os.path.isdir(staging) else []) if not f.startswith(".")]
 inbox = os.path.join(main, ".jig", "project", "inbox")
+inbox = inbox if os.path.isdir(inbox) else os.path.join(main, ".jig", "inbox")
 unread = [f for f in (os.listdir(inbox) if os.path.isdir(inbox) else []) if f.endswith(".md")]
 if jobs or staged or unread:
     print("jig: this is the trunk checkout, with " + " and ".join(
