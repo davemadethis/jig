@@ -297,7 +297,7 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
 
   After it, the pararepo's hook refuses a `.jig/roadmap.json` while the metarepo's roadmap holds
   a product it owns, and `jig update --sweep` writes none there: its `## Undefined` entries are
-  proposed as staged docs that product's No phase holds.
+  staged docs there, untracked: the metarepo's roadmap holds only its own repo's files.
 - **Unconfirmed waits.** A scope or phase may say what waits on it, `needed_by`, as it says
   what it waits on. A cross-product `after` the waited-on scope or phase doesn't
   confirm so is listed by `jig roadmap` in the metarepo and under rig's Waiting on you, for the
