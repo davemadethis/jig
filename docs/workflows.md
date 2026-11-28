@@ -15,22 +15,22 @@ from your conversation, and runs every [gate](glossary.md#gate) and merge. A
 
 | Node | Settings | What it does | Roles it may load |
 |---|---|---|---|
-| hubnode | the owner's session; tier 2, effort 1 or better | talks, decides, assigns, gates, merges, releases, pushes, publishes | spec (only for specs drafted from the conversation) |
+| hubnode | the owner's session; tier 2, effort 1 or better | talks, decides, assigns, gates, merges, releases, pushes, publishes | drafter (only for specs drafted from the conversation) |
 | subnode | the role's | takes one role on one job, works only in its worktree, reports back, never touches trunk | any of the five |
 
 ## Roles
 
-A subnode takes one of five roles. Each runs at its own tier and effort. The work role builds and makes each
-[handoff](glossary.md#handoff). The check role runs the complete suite, once per gate or per
+A subnode takes one of five roles. Each runs at its own tier and effort. The worker builds and makes each
+[handoff](glossary.md#handoff). The checker runs the complete suite, once per gate or per
 [batch](glossary.md#batch).
 
 | Role | Tier, effort | Steps it owns |
 |---|---|---|
-| spec | 2, 2 | spec, consolidate |
-| bug | 2, 1 | bug, then the spec for what it found |
-| work | 2, 3 | work, handoff, fixes, hand-resolved syncs |
-| review | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review); always a fresh session |
-| check | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey |
+| drafter | 2, 2 | spec, consolidate |
+| investigator | 2, 1 | bug, then the spec for what it found |
+| worker | 2, 3 | work, handoff, fixes, hand-resolved syncs |
+| reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review); always a fresh session |
+| checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey |
 
 The hubnode's own steps belong to no role: assign, gate, merge, release, push and publish. jig
 itself, with no model, refuses a step out of order. It also removes a merged job's clean
@@ -53,7 +53,7 @@ lower number is stronger. So when a new model ships, one file changes and the ru
 | Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `python3 .jig/jig.py open` | merge only on the owner's word |
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a job's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
-| Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:bug` | never on a session's own reading that something is broken |
+| Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
 | Feedback | consolidate ⇢ bug + spec → consolidate ⇢ Job | staged feedback, in the jig repo | one bug + spec per group; overlaps answered before any job opens |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word |

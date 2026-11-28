@@ -62,7 +62,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
 
 ## Handoff, gate, merge
 
-1. **The work subnode hands off.** Runs the checks, has the diff adversarially reviewed (the
+1. **The worker hands off.** Runs the checks, has the diff adversarially reviewed (the
    session that dispatched the review records it once, `jig reviewed` with `--blocking`), then `jig handoff` writes a note naming that exact commit, in
    `.jig/handoffs/<name>-<date>.md` with a `/` in the job's or branch's name as `-`. Its
    `Spec:` is `--spec`, as a path from the repo root, else the job's spec on the board:
@@ -83,7 +83,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
 2. **The hubnode gates.** `jig gate <job>` refuses on R8 and on a missing note. Then it sets
    up a **detached scratch checkout of the commit the note names**, with trunk merged in the
    way `jig sync` merges it, and prints the complete check to run there
-   (`jig queue --full -- ./.jig/scripts/check.sh --full`), the check role's tier and effort, and the `jig checked`
+   (`jig queue --full -- ./.jig/scripts/check.sh --full`), the checker's tier and effort, and the `jig checked`
    that records it. It never runs the check: whoever runs it runs the same command. Never the
    job's live worktree, which the subnode may still be building in.
    The scratch checkout lives until the job is marked gated or merged: `jig mark <job> gated`

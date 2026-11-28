@@ -1,10 +1,10 @@
 ---
-name: work
-description: The work role - build a job's spec in its worktree, prove it with evidence, hand off, fix blocking findings and resolve syncs, all in one session. Use when a kickoff or the hubnode assigns the work role, or working alone on "build this", "hand off", "fix the findings", "sync my job".
+name: worker
+description: The worker - build a job's spec in its worktree, prove it with evidence, hand off, fix blocking findings and resolve syncs, all in one session. Use when a kickoff or the hubnode assigns the worker, or working alone on "build this", "hand off", "fix the findings", "sync my job".
 ---
 
 Read `.jig/rules/rules-jobs.md`, `rules-handoff.md` and `rules-workflow.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
-`jig` below is `python3 .jig/jig.py`. Your settings are the work role's (`jig roles`). Your
+`jig` below is `python3 .jig/jig.py`. Your settings are the worker's (`jig roles`). Your
 steps are work, handoff, fix and sync; `jig next` decides what comes after each. One session
 keeps the build through every fix and sync: you are that session.
 
@@ -15,7 +15,7 @@ The hubnode starts this role with:
 ```
 running <model> at <effort>
 If your own model differs from this line, reply with only your running line and stop.
-You are the subnode for job <name>, in the work role. Run /jig:subnode, then /jig:work.
+You are the subnode for job <name>, as the worker. Run /jig:subnode, then /jig:worker.
 <the kickoff jig open printed: worktree, spec, owns, shares, reserved numbers>
 ```
 
@@ -24,7 +24,7 @@ A fix or a sync on the same job continues this session with a message, never a n
 ## Work
 
 While working, run `.jig/scripts/check.sh` and the parts of the suite your change touched,
-never `check.sh --full`: the complete check is the check role's, once per gate or batch. Run
+never `check.sh --full`: the complete check is the checker's, once per gate or batch. Run
 each through the queue, `jig queue -- <command>`: it waits for one of the machine's slots, so
 parallel jobs don't fight for its cores.
 
@@ -66,7 +66,7 @@ Pick the cheapest check that is actually evidence:
 - Prefer a check the next agent can re-run from `.jig/scripts/check.sh` over one that lived only in this session.
 
 When the checks pass, report the commit and the commands with their output to the hubnode:
-the review role runs next in a fresh session (`jig next`). Working alone, run `/jig:review`
+the reviewer runs next in a fresh session (`jig next`). Working alone, run `/jig:reviewer`
 yourself.
 
 ## Handoff
@@ -92,7 +92,7 @@ gets a row in `.jig/ledgers/deferred.md` with its rank and one reason, tagged `[
 `[assumed]`; the first row creates the file from
 `.jig/templates/deferred.md`. A review with no blocking findings ends
 the fixing (`.jig/rules/rules-workflow.md`, Workflow). A job's third blocking review, counting its first
-review-work, starts Bug: jig refuses the next review until the bug role's spec for the job is
+review-work, starts Bug: jig refuses the next review until the investigator's spec for the job is
 committed.
 
 ## Sync

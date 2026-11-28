@@ -2244,61 +2244,66 @@ sec_workflow() {
 WF="$T/wf"; mkdir -p "$WF" && cd "$WF" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && chmod +x .jig/scripts/*.sh && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 msg="roles: prints jig's defaults, one role per line, in order"
-expect_pass sh -c "$J roles | grep -qx 'work: tier 2, effort 3' && $J roles | grep -qx 'review: tier 2, effort 2' && test \"\$($J roles | cut -d: -f1 | tr '\n' ' ')\" = 'spec bug work review check '"
+expect_pass sh -c "$J roles | grep -qx 'worker: tier 2, effort 3' && $J roles | grep -qx 'reviewer: tier 2, effort 2' && test \"\$($J roles | cut -d: -f1 | tr '\n' ' ')\" = 'drafter investigator worker reviewer checker '"
 # fr <from> <role> <advice>: under the role's line, how a session at <from> starts it.
 fr() { $J roles --from "$1" | grep -A1 -x "$2: tier [0-9]*, effort [0-9]*" | sed -n 2p | grep -qx "  $3"; }
-msg="roles --from 1,4: a better tier at low starts tier-2 roles and raises effort; check as is; no floor line"
-expect_pass sh -c "$(declare -f fr); J='$J'; $J roles --from 1,4 | grep -qx 'work: tier 2, effort 3' && fr 1,4 work 'start, then raise effort' && fr 1,4 spec 'start, then raise effort' && fr 1,4 review 'start, then raise effort' && fr 1,4 bug 'start, then raise effort' && fr 1,4 check 'start with its settings' && ! $J roles --from 1,4 | grep -q floor"
+msg="roles --from 1,4: a better tier at low starts tier-2 roles and raises effort; checker as is; no floor line"
+expect_pass sh -c "$(declare -f fr); J='$J'; $J roles --from 1,4 | grep -qx 'worker: tier 2, effort 3' && fr 1,4 worker 'start, then raise effort' && fr 1,4 drafter 'start, then raise effort' && fr 1,4 reviewer 'start, then raise effort' && fr 1,4 investigator 'start, then raise effort' && fr 1,4 checker 'start with its settings' && ! $J roles --from 1,4 | grep -q floor"
 msg="roles --from 2,4: the same raises, and below the hubnode floor"
-expect_pass sh -c "$(declare -f fr); J='$J'; fr 2,4 work 'start, then raise effort' && fr 2,4 check 'start with its settings' && $J roles --from 2,4 | grep -qx 'tier 2, effort 4 is below the hubnode floor (tier 2, effort 1)'"
+expect_pass sh -c "$(declare -f fr); J='$J'; fr 2,4 worker 'start, then raise effort' && fr 2,4 checker 'start with its settings' && $J roles --from 2,4 | grep -qx 'tier 2, effort 4 is below the hubnode floor (tier 2, effort 1)'"
 msg="roles --from: tier first, then effort: 3,0 is below the floor, 2,1 is not"
 expect_pass sh -c "$J roles --from 3,0 | grep -q 'below the hubnode floor' && ! $J roles --from 2,1 | grep -q floor"
-msg="roles --from 3,4 raises model and effort for work; 2,3 starts work as is and raises review's effort"
-expect_pass sh -c "$(declare -f fr); J='$J'; fr 3,4 work 'start, then raise model and effort' && fr 2,3 work 'start with its settings' && fr 2,3 review 'start, then raise effort'"
+msg="roles --from 3,4 raises model and effort for the worker; 2,3 starts the worker as is and raises the reviewer's effort"
+expect_pass sh -c "$(declare -f fr); J='$J'; fr 3,4 worker 'start, then raise model and effort' && fr 2,3 worker 'start with its settings' && fr 2,3 reviewer 'start, then raise effort'"
 msg="roles --from x and 0,1 are refused with the usage line; plain roles prints only the role lines"
 expect_pass sh -c "! $J roles --from x >/dev/null 2>&1 && $J roles --from x 2>&1 | grep -q '^usage: jig roles' && ! $J roles --from 0,1 >/dev/null 2>&1 && $J roles --from 0,1 2>&1 | grep -q '^usage: jig roles' && test \"\$($J roles | wc -l | tr -d ' ')\" = 5"
-msg="flows: each workflow's steps with the role or node of each, and its session links"
-expect_pass sh -c "$J flows | grep -qx 'Job: spec (spec) ⇢ work (work) ⇢ review-work (review) → handoff (work) → gate (hubnode) ⇢ check (check) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (work) ⇢ review-change (review) → handoff (work)' && $J flows | grep -qx 'Bug: bug (bug) → spec (spec) ⇢ Job'"
+msg="flows: each workflow's steps, each with the role named for who takes it, and its session links"
+expect_pass sh -c "$J flows | grep -qx 'Job: spec (drafter) ⇢ work (worker) ⇢ review-work (reviewer) → handoff (worker) → gate (hubnode) ⇢ check (checker) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (worker) ⇢ review-change (reviewer) → handoff (worker)' && $J flows | grep -qx 'Bug: bug (investigator) → spec (drafter) ⇢ Job'"
 msg="workflow: the old command prints the old step names (execute as work, recheck as review), then the flows"
-expect_pass sh -c "$J workflow | head -1 | grep -qx 'spec: tier 2, effort 2' && $J workflow | grep -qx 'execute: tier 2, effort 3' && $J workflow | grep -qx 'recheck: tier 2, effort 2' && $J workflow | grep -q '^Job: spec (spec) ⇢'"
+expect_pass sh -c "$J workflow | head -1 | grep -qx 'spec: tier 2, effort 2' && $J workflow | grep -qx 'execute: tier 2, effort 3' && $J workflow | grep -qx 'recheck: tier 2, effort 2' && $J workflow | grep -q '^Job: spec (drafter) ⇢'"
 msg="rules: prints ok on a clean repo, and the old name check prints the same"
 expect_pass sh -c "test \"\$($J rules)\" = ok && test \"\$($J check)\" = ok"
 for rule in \
-  '{"work": {"tier": 1, "reason": "r"}}|roles.work: tier 1 is above the spec.s tier 2' \
-  '{"work": {"effort": 2, "reason": "r"}}|roles.work: effort 2 is not below the spec.s effort 2' \
-  '{"bug": {"tier": 3, "reason": "r"}}|roles.bug: tier 3 is below the spec.s tier 2' \
-  '{"bug": {"effort": 3, "reason": "r"}}|roles.bug: effort 3 is lower than the spec.s effort 2' \
-  '{"review": {"tier": 3, "reason": "r"}}|roles.review: tier 3 is below work.s tier 2' \
-  '{"review": {"effort": 3}}|roles.review: no reason' \
-  '{"review": {"effort": 3, "reason": " "}}|roles.review: no reason' \
-  '{"review": {"fresh": false, "reason": "r"}}|roles.review.fresh: fixed whatever the config says: a fresh session for every review' \
+  '{"worker": {"tier": 1, "reason": "r"}}|roles.worker: tier 1 is above the drafter.s tier 2' \
+  '{"worker": {"effort": 2, "reason": "r"}}|roles.worker: effort 2 is not below the drafter.s effort 2' \
+  '{"investigator": {"tier": 3, "reason": "r"}}|roles.investigator: tier 3 is below the drafter.s tier 2' \
+  '{"investigator": {"effort": 3, "reason": "r"}}|roles.investigator: effort 3 is lower than the drafter.s effort 2' \
+  '{"reviewer": {"tier": 3, "reason": "r"}}|roles.reviewer: tier 3 is below the worker.s tier 2' \
+  '{"reviewer": {"effort": 3}}|roles.reviewer: no reason' \
+  '{"reviewer": {"effort": 3, "reason": " "}}|roles.reviewer: no reason' \
+  '{"reviewer": {"fresh": false, "reason": "r"}}|roles.reviewer.fresh: fixed whatever the config says: a fresh session for every review' \
   '{"execute": {"effort": 4, "reason": "r"}}|roles.execute: no such role' \
-  '{"work": {"steps": ["work"], "reason": "r"}}|roles.work.steps: fixed whatever the config says: where a role runs and which steps it owns are jig.s'; do
+  '{"worker": {"steps": ["work"], "reason": "r"}}|roles.worker.steps: fixed whatever the config says: where a role runs and which steps it owns are jig.s' \
+  '{"work": {"tier": 1, "reason": "r"}}|roles.worker: tier 1 is above the drafter.s tier 2' \
+  '{"review": {"effort": 3, "reason": "r"}, "reviewer": {"effort": 2, "reason": "r"}}|roles.reviewer: reviewer is set under both its names; keep .reviewer.'; do
   setroles "${rule%%|*}"
   msg="roles: $(echo "${rule%%|*}") is refused by jig roles, naming the rule"
   expect_pass sh -c "! $J roles >/dev/null 2>&1 && $J roles 2>&1 | grep -q '${rule#*|}' && test -z \"\$($J roles 2>/dev/null)\""
   msg="roles: $(echo "${rule%%|*}") is refused by the commit hook"
   git add -A; expect_refuse git commit -qm wf; undo
 done
+setroles '{"reviewer": {"effort": 3, "reason": "r"}}'
+msg="roles: the reviewer at effort 3 with the worker at 3 is accepted: the reviewer's effort has no rule"
+expect_pass sh -c "$J roles | grep -qx 'reviewer: tier 2, effort 3'"
 setroles '{"review": {"effort": 3, "reason": "r"}}'
-msg="roles: review at effort 3 with work at 3 is accepted: review's effort has no rule"
-expect_pass sh -c "$J roles | grep -qx 'review: tier 2, effort 3'"
-setroles '{"spec": {"tier": 1, "effort": 1, "reason": "r"}, "review": {"tier": 1, "reason": "r"}}'
-msg="roles: a raised spec raises a bug role left at its default, field by field"
-expect_pass sh -c "$J roles | grep -qx 'bug: tier 1, effort 1' && $J roles | grep -qx 'spec: tier 1, effort 1'"
-msg="roles: a bug field the repo sets is kept; only the unset one follows spec"
-setroles '{"spec": {"tier": 1, "effort": 1, "reason": "r"}, "review": {"tier": 1, "reason": "r"}, "bug": {"effort": 0, "reason": "r"}}'
-expect_pass sh -c "$J roles | grep -qx 'bug: tier 1, effort 0'"
-setroles '{"review": {"tier": 1, "effort": 0, "reason": "the owner wants the best reviews"}}'
+msg="roles: an old role name (review) is read as its new one (reviewer)"
+expect_pass sh -c "$J roles | grep -qx 'reviewer: tier 2, effort 3' && ! $J roles | grep -q '^review:'"
+setroles '{"drafter": {"tier": 1, "effort": 1, "reason": "r"}, "reviewer": {"tier": 1, "reason": "r"}}'
+msg="roles: a raised drafter raises an investigator left at its default, field by field"
+expect_pass sh -c "$J roles | grep -qx 'investigator: tier 1, effort 1' && $J roles | grep -qx 'drafter: tier 1, effort 1'"
+msg="roles: an investigator field the repo sets is kept; only the unset one follows the drafter"
+setroles '{"drafter": {"tier": 1, "effort": 1, "reason": "r"}, "reviewer": {"tier": 1, "reason": "r"}, "investigator": {"effort": 0, "reason": "r"}}'
+expect_pass sh -c "$J roles | grep -qx 'investigator: tier 1, effort 0'"
+setroles '{"reviewer": {"tier": 1, "effort": 0, "reason": "the owner wants the best reviews"}}'
 msg="roles: an override with a reason that keeps the rules is accepted by the hook"
 git add -A; expect_pass git commit -qm wf
 msg="roles: the accepted override is the role in effect"
-expect_pass sh -c "$J roles | grep -qx 'review: tier 1, effort 0'"
+expect_pass sh -c "$J roles | grep -qx 'reviewer: tier 1, effort 0'"
 
 # The pre-roles key: never read, refused by the hook, removed by update --apply.
 python3 -c "import json; c = json.load(open('.jig/config.json')); del c['roles']; c['workflow'] = {'execute': {'effort': 4}, 'recheck': {'tier': 1}}; c['bogus'] = 1; json.dump(c, open('.jig/config.json', 'w'), indent=2)"
 msg="roles: an old workflow key is not read: jig's standard prints, with one stderr line that update removes it"
-expect_pass sh -c "$J roles 2>/dev/null | grep -qx 'work: tier 2, effort 3' && $J roles 2>/dev/null | grep -qx 'review: tier 2, effort 2' && test \"\$($J roles 2>&1 >/dev/null | wc -l | tr -d ' ')\" = 1 && $J roles 2>&1 >/dev/null | grep -q '^note: .workflow. in .jig/config.json is not read: .jig update --apply. removes it'"
+expect_pass sh -c "$J roles 2>/dev/null | grep -qx 'worker: tier 2, effort 3' && $J roles 2>/dev/null | grep -qx 'reviewer: tier 2, effort 2' && test \"\$($J roles 2>&1 >/dev/null | wc -l | tr -d ' ')\" = 1 && $J roles 2>&1 >/dev/null | grep -q '^note: .workflow. in .jig/config.json is not read: .jig update --apply. removes it'"
 msg="roles: the commit hook refuses a config holding the old workflow key, naming roles"
 git add -A; out=$(git commit -qm wf 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.workflow. is the pre-roles key' && echo \"\$0\" | grep -q 'under .roles.'" "$out"
@@ -2314,7 +2319,7 @@ git add -A && git commit -qm "older config, no override"
 $J update --apply >/dev/null 2>&1
 msg="update --apply adds no roles key to a board without one"
 expect_pass python3 -c "import json; c = json.load(open('.jig/config.json')); assert 'roles' not in c and 'workflow' not in c"
-setroles '{"review": {"tier": 1, "effort": 0, "reason": "r"}}' && git add -A && git commit -qm "override back"
+setroles '{"reviewer": {"tier": 1, "effort": 0, "reason": "r"}}' && git add -A && git commit -qm "override back"
 
 # Written before the bug step: four Workflow lines. It must still gate, and warn.
 mkdir -p .jig/specs && printf '# t\n\n## Workflow\nspec: tier 2, effort 2\nexecute: tier 2, effort 3\nreview: tier 2, effort 1\ncheck: tier 3, effort 4\n' > .jig/specs/t.md
@@ -2339,7 +2344,8 @@ sed -i.bak 's/^- \[ \]/- [x]/' "$note" .jig/handoffs/g-$(date +%F)-2.md && rm .j
 msg="gate: a review at the spec's settings or better gives no warning"
 out=$($J gate 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'from .jig/handoffs/g-.*-2.md on g' && ! echo \"\$0\" | grep -q warning" "$out"
-# Today's template: ## Roles, with no line for review-change, which runs at review's.
+# A spec from before the roles' new names: ## Roles under the old ones, with no line for
+# review-change, which runs at the review line. It gates as before.
 printf '# r\n\n## Roles\nspec: tier 2, effort 2\nbug: tier 2, effort 1\nwork: tier 2, effort 3\nreview: tier 2, effort 1\ncheck: tier 3, effort 4\n' > .jig/specs/r.md
 git switch -q main && git add -A && git commit -qm "spec r" && git switch -q -c g2
 printf 'r\n' > r.txt && git add -A && git commit -qm r && $J reviewed --tier 2 --effort 1 >/dev/null
@@ -2349,8 +2355,8 @@ msg="gate: a spec's ## Roles is read: a review-change below its review line is w
 out=$($J gate 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'warning: review-change ran at tier 2, effort 3; the spec asks for tier 2, effort 1' && ! echo \"\$0\" | grep -q 'review ran at'" "$out"
 git worktree remove --force .git/jig/worktrees/gate-g2 2>/dev/null; git switch -q main
-# A bug role's spec nests Roles under its own step: still read.
-printf '# rn\n\n## 5. Spec\n\n### Roles\nspec: tier 2, effort 2\nbug: tier 2, effort 1\nwork: tier 2, effort 3\nreview: tier 2, effort 1\ncheck: tier 3, effort 4\n\n### Out of scope\n- none\n' > .jig/specs/rn.md
+# An investigator's spec nests Roles under its own step, in today's names: still read.
+printf '# rn\n\n## 5. Spec\n\n### Roles\ndrafter: tier 2, effort 2\ninvestigator: tier 2, effort 1\nworker: tier 2, effort 3\nreviewer: tier 2, effort 1\nchecker: tier 3, effort 4\n\n### Out of scope\n- none\n' > .jig/specs/rn.md
 git add -A && git commit -qm "spec rn" && git switch -q -c g3
 printf 'rn\n' > rn.txt && git add -A && git commit -qm rn && $J reviewed --tier 2 --effort 2 >/dev/null && $J handoff --spec .jig/specs/rn.md >/dev/null
 sed -i.bak 's/^- \[ \]/- [x]/' .jig/handoffs/g3-*.md && rm .jig/handoffs/*.bak && git add -A && git commit -qm "note g3"
@@ -2372,25 +2378,25 @@ NX="$T/nx"; pcnew "$NX" && git add -A && git commit -qm init && $J init >/dev/nu
 nx() { msg="next: $1"; out=$($J next $2 2>&1); expect_pass test "$out" = "$3"; [ "$out" = "$3" ] || echo "      got: $out"; }
 nx "no open job points at jig open" "" "no open jobs: the next job starts at \`jig open\`"
 $J open k --owns 'k/**' >/dev/null && git add -A && git commit -qm "open k"
-nx "an opened job with no commits is work, in a new session" k "k: work — work, new session (Job)"
+nx "an opened job with no commits is work, in a new session" k "k: work — worker, new session (Job)"
 cd .git/jig/worktrees/k && mkdir k && printf 'x\n' > k/x.txt && git add -A && git commit -qm x
-nx "in the job, work committed is review-work, in a new session" "" "k: review-work — review, new session (Job; once the work's checks pass)"
+nx "in the job, work committed is review-work, in a new session" "" "k: review-work — reviewer, new session (Job; once the work's checks pass)"
 $J reviewed --tier 2 --effort 2 --blocking 2 >/dev/null
-nx "a review-work with blocking findings is strike 1, fixed in the work session" "" "k: fix — work, continue the work session (Fix, strike 1; 2 blocking findings)"
+nx "a review-work with blocking findings is strike 1, fixed in the worker's session" "" "k: fix — worker, continue the worker's session (Fix, strike 1; 2 blocking findings)"
 msg="handoff: refused while the newest review of HEAD has blocking findings, naming Fix"
 out=$($J handoff 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'recorded 2 blocking findings: Fix first' && test -z \"\$(ls .jig/handoffs 2>/dev/null)\"" "$out"
 printf 'y\n' >> k/x.txt && git commit -qam fix1
-nx "a fix committed is review-change, in a new session" "" "k: review-change — review, new session (Fix, strike 1; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~1))"
+nx "a fix committed is review-change, in a new session" "" "k: review-change — reviewer, new session (Fix, strike 1; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~1))"
 msg="reviewed: a second blocking review is strike 2, and leaves a fix round"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 2 of 3: the work session fixes them, then review-change'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 2 of 3: the worker.s session fixes them, then review-change'" "$out"
 printf 'y\n' >> k/x.txt && git commit -qam fix2
-nx "two blocking reviews: strike 2's review-change is next" "" "k: review-change — review, new session (Fix, strike 2; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~1))"
+nx "two blocking reviews: strike 2's review-change is next" "" "k: review-change — reviewer, new session (Fix, strike 2; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~1))"
 msg="reviewed: the third blocking review is strike 3, and says Bug runs next"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3 of 3: Bug runs next; the next review is refused until the bug role.s spec, with .Bug-for: k., is committed'" "$out"
-nx "after the third blocking review, the next step is bug, in a new session" "" "k: bug — bug, new session (Bug; a job's third blocking review: 3 strikes, and the next review is refused)"
+expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3 of 3: Bug runs next; the next review is refused until the investigator.s spec, with .Bug-for: k., is committed'" "$out"
+nx "after the third blocking review, the next step is bug, in a new session" "" "k: bug — investigator, new session (Bug; a job's third blocking review: 3 strikes, and the next review is refused)"
 printf 'y\n' >> k/x.txt && git commit -qam fix3
 msg="reviewed: a fourth review, as a review-change, is refused, naming Bug-for"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 0 2>&1); rc=$?
@@ -2400,7 +2406,7 @@ expect_refuse $J reviewed --tier 2 --effort 2 --blocking 0
 mkdir -p .jig/specs && printf '# k bug\n\nBug-for: k\n' > .jig/specs/k-bug.md && git add -A && git commit -qm "k: bug spec"
 msg="reviewed: with the job's bug spec committed, the fourth review is recorded"
 expect_pass $J reviewed --change --tier 2 --effort 2 --blocking 0
-nx "a clean review is the handoff, in the work session" "" "k: handoff — work, continue the work session (Job)"
+nx "a clean review is the handoff, in the worker's session" "" "k: handoff — worker, continue the worker's session (Job)"
 $J handoff >/dev/null && foldin && git add -A && git commit -qm "note k"
 nx "a handoff is the gate, the hubnode's" "" "k: gate — hubnode, continue the hubnode (Job; \`jig gate k\`)"
 cd "$NX"
@@ -2409,7 +2415,7 @@ msg="merge: a job not marked gated is refused, naming the gate"
 out=$($J merge k 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'job k is claimed, not gated: gate it first' && git diff --quiet HEAD" "$out"
 $J gate k >/dev/null 2>&1
-nx "a gate's checkout with no check recorded is the check, in a new session" k "k: check — check, new session (Job; the complete check in .git/jig/worktrees/gate-k)"
+nx "a gate's checkout with no check recorded is the check, in a new session" k "k: check — checker, new session (Job; the complete check in .git/jig/worktrees/gate-k)"
 (cd .git/jig/worktrees/gate-k && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null)
 nx "a recorded check is the hubnode's mark" k "k: gate — hubnode, continue the hubnode (Job; checked: \`jig mark k gated\`)"
 $J mark k gated >/dev/null && git add -A && git commit -qm "k gated"
@@ -2442,7 +2448,7 @@ printf 'z\n' > k2/z.txt && git add -A && git commit -qm part2
 msg="reviewed: after a --partial handoff, the next part's first blocking review is strike 1"
 out=$($J reviewed --tier 2 --effort 2 --blocking 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 1 of 3'" "$out"
-nx "the next part's blocking review is that part's strike 1" "" "k2: fix — work, continue the work session (Fix, strike 1; 1 blocking finding)"
+nx "the next part's blocking review is that part's strike 1" "" "k2: fix — worker, continue the worker's session (Fix, strike 1; 1 blocking finding)"
 cd "$NX"
 # The reported case: blocking, clean, blocking, blocking. A clean review resets nothing.
 $J open k5 --owns 'k5/**' >/dev/null && git add -A && git commit -qm "open k5"
@@ -2453,7 +2459,7 @@ $J reviewed --change --tier 2 --effort 2 --blocking 1 >/dev/null && printf 'y\n'
 msg="reviewed: blocking, clean, blocking, blocking: the fourth review is strike 3"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3 of 3: Bug runs next'" "$out"
-nx "blocking, clean, blocking, blocking is bug" "" "k5: bug — bug, new session (Bug; a job's third blocking review: 3 strikes, and the next review is refused)"
+nx "blocking, clean, blocking, blocking is bug" "" "k5: bug — investigator, new session (Bug; a job's third blocking review: 3 strikes, and the next review is refused)"
 cd "$NX"
 # A Bug-for spec committed before strike 3: reviewed and next agree the fixing goes on.
 $J open k6 --owns 'k6/**' >/dev/null && git add -A && git commit -qm "open k6"
@@ -2463,8 +2469,8 @@ $J reviewed --tier 2 --effort 2 --blocking 1 >/dev/null && printf 'y\n' >> k6/x.
 $J reviewed --change --tier 2 --effort 2 --blocking 1 >/dev/null && printf 'y\n' >> k6/x.txt && git commit -qam fix2
 msg="reviewed: strike 3 with the job's bug spec already committed says the fixing goes on"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3, under the bug role.s spec: the work session fixes them, then review-change' && ! echo \"\$0\" | grep -q 'Bug runs next'" "$out"
-nx "strike 3 with the bug spec committed is fix, as reviewed says" "" "k6: fix — work, continue the work session (Fix, strike 3; 1 blocking finding)"
+expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3, under the investigator.s spec: the worker.s session fixes them, then review-change' && ! echo \"\$0\" | grep -q 'Bug runs next'" "$out"
+nx "strike 3 with the bug spec committed is fix, as reviewed says" "" "k6: fix — worker, continue the worker's session (Fix, strike 3; 1 blocking finding)"
 cd "$NX"
 # A bug spec lifts the limit for its own part only: part 2 of k7 reaches strike 3 under part 1's spec.
 $J open k7 --owns 'k7/**' >/dev/null && git add -A && git commit -qm "open k7"
@@ -2479,7 +2485,7 @@ msg="reviewed: part 2's third blocking review says Bug runs next, though part 1 
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3 of 3: Bug runs next'" "$out"
 printf 'y\n' >> k7/x.txt && git commit -qam fix-p2
-nx "a bug spec from an earlier part lifts nothing: part 2's third strike is bug" "" "k7: bug — bug, new session (Bug; a job's third blocking review: 3 strikes, and the next review is refused)"
+nx "a bug spec from an earlier part lifts nothing: part 2's third strike is bug" "" "k7: bug — investigator, new session (Bug; a job's third blocking review: 3 strikes, and the next review is refused)"
 msg="reviewed: part 2's fourth review is refused, naming Bug-for"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 0 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'Bug-for: k7'" "$out"
@@ -2517,7 +2523,7 @@ gated k8
 nx "a gated job with nothing since its note is still the merge" k8 "k8: merge — hubnode, continue the hubnode (Job; on the owner's word)"
 noted=$(git rev-parse --short=12 k8~1)
 (cd .git/jig/worktrees/k8 && printf 'y\n' >> k8/x.txt && git commit -qam more)
-nx "a gated job changed since its note is the review-change, not the merge" k8 "k8: review-change — review, new session (Job; gated at $noted, changed since: mark it back; review-change, handoff, gate again)"
+nx "a gated job changed since its note is the review-change, not the merge" k8 "k8: review-change — reviewer, new session (Job; gated at $noted, changed since: mark it back; review-change, handoff, gate again)"
 cd "$NX"
 # A stale gate: a gate's checkout holds the commit of the note it was built from, and a newer
 # note makes it stale. The report's case: gated, no check recorded, then a fix and a new handoff.
@@ -3364,7 +3370,7 @@ expect_pass sh -c "test -f .jig/meta-cache/p.md && test \"\$(find .jig/meta-cach
 
 # ---------------------------------------------------------------- report-fixes follow-up
 sec_report_fixes() {
-# What eight /jig:bug evaluations found around the report-born fixes. Each repo is its own.
+# What eight investigations found around the report-born fixes. Each repo is its own.
 
 # update: a worktree for a branch with `/` sits a level deeper than its worktrees folder.
 ax "$T/fu-1"; wt -b feat/x .aidev/worktrees/feat/x && printf 'wip\n' > .aidev/worktrees/feat/x/wip.txt
@@ -6442,7 +6448,7 @@ gk; expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'unanswered' && ! 
 msg="gate merge: once it is answered, the next gate refuses the wrong built answer, after the merge"
 gk; expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'no spec of this job takes No phase/p' && echo \"\$0\" | grep -q ': gate [0-9a-f]* from' && test -z '$left'" "$out"
 msg="no phase: the review, spec and roadmap rules texts send work with no phase, parked or not, to ## No phase"
-expect_pass sh -c "for f in '$P/../skills/review/SKILL.md' '$P/../skills/spec/SKILL.md' '$P/jig/rules/rules-roadmap.md'; do grep -q 'No phase' \"\$f\" || exit 1; done"
+expect_pass sh -c "for f in '$P/../skills/reviewer/SKILL.md' '$P/../skills/drafter/SKILL.md' '$P/jig/rules/rules-roadmap.md'; do grep -q 'No phase' \"\$f\" || exit 1; done"
 
 # A scope or phase names what it waits on, so rig never offers blocked work and a ring is refused.
 ranew() { pcnew "$T/ra$1" && mkdir -p docs && printf '# X\n\nX is.\n' > docs/x.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board; }
@@ -8284,9 +8290,9 @@ stage t2.md this spec new t2.md '# T\n\n## roles\n'
 stage t3.md this spec new t3.md '# T\n\n## Roles'
 stage t4.md this spec new t4.md '# T\n\n## Workflow\n'
 for f in t1 t2 t3 t4; do $J staging resolve $f.md >/dev/null; done
-expect_pass sh -c "for f in t1 t2 t3 t4; do test \$(grep -ciE '^## (roles|workflow)' .jig/specs/\$f.md) = 1 && grep -q '^review: tier [0-9], effort [0-9]$' .jig/specs/\$f.md || exit 1; done; grep -q '^## After' .jig/specs/t1.md"
+expect_pass sh -c "for f in t1 t2 t3 t4; do test \$(grep -ciE '^## (roles|workflow)' .jig/specs/\$f.md) = 1 && grep -q '^reviewer: tier [0-9], effort [0-9]$' .jig/specs/\$f.md || exit 1; done; grep -q '^## After' .jig/specs/t1.md"
 msg="staging: a spec to fill while jig roles refuses is refused, and stays staged"
-setroles '{"work": {"effort": 2, "reason": "r"}}'
+setroles '{"worker": {"effort": 2, "reason": "r"}}'
 stage x.md this spec new x.md '# X\n\n## Roles\n'
 expect_pass sh -c "! $J staging resolve x.md 2>/dev/null && $J staging resolve x.md 2>&1 | grep -q 'jig roles. refuses' && test -f .jig/staging/x.md && test ! -e .jig/specs/x.md"
 git checkout -q -- .jig/config.json; $J staging drop x.md >/dev/null
@@ -9396,8 +9402,8 @@ Touches: docs/a.md
 When a is idle, it sleeps.' && mkdir -p .jig/specs && printf '# s\n\n## Workflow\nreview: tier 2, effort 1\nrecheck: tier 2, effort 1\n' > .jig/specs/s.md \
   && git add -A && git commit -qm "board, D-001, spec"
 
-msg="cheaper rounds: jig roles prints no review-change line: it runs at the review role's settings"
-expect_pass test "$($J roles | cut -d: -f1 | tr '\n' ' ')" = "spec bug work review check "
+msg="cheaper rounds: jig roles prints no review-change line: it runs at the reviewer's settings"
+expect_pass test "$($J roles | cut -d: -f1 | tr '\n' ' ')" = "drafter investigator worker reviewer checker "
 git checkout -q -- .jig/config.json
 
 $J open j1 --spec .jig/specs/s.md --shares shared.txt --reserve section >/dev/null && $J open j2 --reserve section >/dev/null \
@@ -9567,7 +9573,7 @@ out=$($J consolidate 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'group 1: 2 specs' && echo \"\$0\" | grep -q 'y and z share: app/src/x.ts' && ! echo \"\$0\" | grep -qE '(x|w)\.md|group 2'" "$out"
 git checkout -q -- .jig/jobs.json && git worktree remove --force .git/jig/worktrees/X && git branch -q -D X && rm .jig/specs/[xyzw].md
 
-# A bug role nests the template's sections under its own steps: the Touches is read wherever it sits.
+# An investigator's spec nests the template's sections under its own steps: the Touches is read wherever it sits.
 printf '# n1\n\nSource: chat n1\n\n## Touches\n- `lib/a.py`\n```sh\n# run it\n```\n- `lib/n0.py`\n\n### Notes\n- `lib/n1.py`\n\n## Out of scope\n- `lib/far.py`\n' > .jig/specs/n1.md
 printf '# n2\n\nSource: chat n2\n\n## 5. Spec\n\n### Touches\n- `lib/a.py`\n\n### Out of scope\n- `app/src/x.ts`\n' > .jig/specs/n2.md
 msg="consolidate: a ### Touches nested under another heading overlaps a ## Touches"
@@ -9684,8 +9690,8 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no gate checkout for
 msg="gate: prints check.sh --full through jig queue --full in the scratch checkout, the check step's tier and effort, jig checked and jig mark gated"
 out=$($J gate K 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qF '(cd $s && python3 .jig/jig.py queue --full -- ./.jig/scripts/check.sh --full)' && echo \"\$0\" | grep -q 'check step runs it: tier 3, effort 4' && echo \"\$0\" | grep -qF 'checked --tier 3 --effort 4 --seconds <s>' && echo \"\$0\" | grep -q 'jig mark K gated'" "$out"
-msg="gate: a repo override of the check role shows its numbers"
-setroles '{"check": {"tier": 2, "effort": 3, "reason": "r"}}'
+msg="gate: a repo override of the checker shows its numbers"
+setroles '{"checker": {"tier": 2, "effort": 3, "reason": "r"}}'
 out=$($J gate K 2>&1); git checkout -q -- .jig/config.json
 expect_pass sh -c "echo \"\$0\" | grep -q 'tier 2, effort 3' && echo \"\$0\" | grep -qF 'checked --tier 2 --effort 3'" "$out"
 msg="mark: gated with no jig checked record for the gate checkout's commit is refused, naming jig checked"
@@ -9927,7 +9933,7 @@ cp "$JR/plugin/templates/jig/jig.py" "$SV/plugin/templates/jig/" && cp "$JR/scri
   && cp "$JR"/assets/roles-and-flows-*.svg "$SV/assets/" && cd "$SV"
 msg="svg: the committed drawings are what roles_svg.py draws from jig.py"
 expect_pass python3 scripts/roles_svg.py --check
-sed -i.bak 's/"review": {"session": "fresh session", "tier": 2, "effort": 2,/"review": {"session": "fresh session", "tier": 2, "effort": 3,/' plugin/templates/jig/jig.py && rm plugin/templates/jig/jig.py.bak
+sed -i.bak 's/"reviewer":     {"session": "fresh session", "tier": 2, "effort": 2,/"reviewer":     {"session": "fresh session", "tier": 2, "effort": 3,/' plugin/templates/jig/jig.py && rm plugin/templates/jig/jig.py.bak
 msg="svg: a role's effort changed in a scratch copy fails the check, naming each SVG"
 out=$(python3 scripts/roles_svg.py --check 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^assets/roles-and-flows-light.svg differs' && echo \"\$0\" | grep -q '^assets/roles-and-flows-dark.svg differs'" "$out"
@@ -9942,12 +9948,12 @@ UR="$T/ur"; pcnew "$UR" && chmod +x .jig/scripts/*.sh && git add -A && git commi
 base=$(git rev-parse HEAD)
 ur_reset() { git reset -q --hard "$base" && git clean -fdq; }
 ur_commit() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
-std="spec 2,2 · bug 2,1 · work 2,3 · review 2,2 · check 3,4"
-roles_std="spec: tier 2, effort 2
-bug: tier 2, effort 1
-work: tier 2, effort 3
-review: tier 2, effort 2
-check: tier 3, effort 4"
+std="drafter 2,2 · investigator 2,1 · worker 2,3 · reviewer 2,2 · checker 3,4"
+roles_std="drafter: tier 2, effort 2
+investigator: tier 2, effort 1
+worker: tier 2, effort 3
+reviewer: tier 2, effort 2
+checker: tier 3, effort 4"
 
 # Fixture A: an override like the report's, every step at tier 1.
 setwf '{"spec": {"tier": 1, "effort": 2}, "bug": {"tier": 1, "effort": 1}, "execute": {"tier": 1, "effort": 3}, "review": {"tier": 1, "effort": 1}}' && ur_commit "override"
@@ -9977,19 +9983,30 @@ msg="update roles C: with no override update says nothing about workflow, and ji
 expect_pass sh -c "echo \"\$0\" | grep -qE '^up to date|^Dry run:' && ! echo \"\$0\" | grep -q workflow && test \"\$($J roles 2>&1)\" = \"\$1\"" "$out" "$roles_std"
 
 # Fixture D: both keys. workflow goes, roles stays.
-ur_reset; setwf '{"execute": {"tier": 1, "effort": 3}}'; setroles '{"review": {"tier": 1, "effort": 0, "reason": "the owner wants the best reviews"}}'; ur_commit both
+ur_reset; setwf '{"execute": {"tier": 1, "effort": 3}}'; setroles '{"reviewer": {"tier": 1, "effort": 0, "reason": "the owner wants the best reviews"}}'; ur_commit both
 before=$(python3 -c "import json; print(json.dumps(json.load(open('.jig/config.json'))['roles'], sort_keys=True))")
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
 msg="update roles D: workflow is removed and said, naming roles as what stays"
-expect_pass sh -c "echo \"\$0\" | grep -qF '  board: workflow (execute 1,3; \`roles\` stays: spec 2,2 · bug 2,1 · work 2,3 · review 1,0 · check 3,4)'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qF '  board: workflow (execute 1,3; \`roles\` stays: drafter 2,2 · investigator 2,1 · worker 2,3 · reviewer 1,0 · checker 3,4)'" "$out"
 msg="update roles D: roles is the same after --apply, parsed, and jig roles prints it"
-expect_pass sh -c "test \"\$(python3 -c \"import json; c = json.load(open('.jig/config.json')); assert 'workflow' not in c; print(json.dumps(c['roles'], sort_keys=True))\")\" = '$before' && $J roles | grep -qx 'review: tier 1, effort 0'"
+expect_pass sh -c "test \"\$(python3 -c \"import json; c = json.load(open('.jig/config.json')); assert 'workflow' not in c; print(json.dumps(c['roles'], sort_keys=True))\")\" = '$before' && $J roles | grep -qx 'reviewer: tier 1, effort 0'"
 
 # Fixture E: roles only.
-ur_reset; setroles '{"review": {"tier": 1, "effort": 0, "reason": "r"}}'; ur_commit roles
+ur_reset; setroles '{"reviewer": {"tier": 1, "effort": 0, "reason": "r"}}'; ur_commit roles
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
 msg="update roles E: roles alone is not mentioned, and --apply keeps it"
-expect_pass sh -c "echo \"\$0\" | grep -qE '^up to date|^Dry run:' && ! echo \"\$0\" | grep -qE 'roles|workflow' && python3 -c \"import json; assert json.load(open('.jig/config.json'))['roles'] == {'review': {'tier': 1, 'effort': 0, 'reason': 'r'}}\"" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qE '^up to date|^Dry run:' && ! echo \"\$0\" | grep -qE 'roles|workflow' && python3 -c \"import json; assert json.load(open('.jig/config.json'))['roles'] == {'reviewer': {'tier': 1, 'effort': 0, 'reason': 'r'}}\"" "$out"
+
+# Fixture R: roles under the old names, from before 2026-11-27. Each is renamed, value and reason kept.
+ur_reset; setroles '{"review": {"tier": 1, "effort": 0, "reason": "the owner wants the best reviews"}, "spec": {"effort": 1, "reason": "r2"}}'; ur_commit "old role names"
+out=$($UP 2>&1)
+msg="update roles R: the dry run names each old role key with its new name"
+expect_pass sh -c "echo \"\$0\" | grep -qF 'roles.review: renamed roles.reviewer' && echo \"\$0\" | grep -qF 'roles.spec: renamed roles.drafter'" "$out"
+msg="update roles R: before --apply, the old keys are read as the new ones"
+expect_pass sh -c "$J roles | grep -qx 'reviewer: tier 1, effort 0' && $J roles | grep -qx 'drafter: tier 2, effort 1'"
+$UP --apply >/dev/null 2>&1
+msg="update roles R: --apply rewrites each key to its new name, value and reason unchanged"
+expect_pass python3 -c "import json; r = json.load(open('.jig/config.json'))['roles']; assert r == {'reviewer': {'tier': 1, 'effort': 0, 'reason': 'the owner wants the best reviews'}, 'drafter': {'effort': 1, 'reason': 'r2'}}, r"
 
 msg="update roles: the mapping is gone: no carried-over reason, no recheck note"
 expect_refuse grep -qE "carried over from|RECHECK_DROPPED" "$P/jig/jig.py"
@@ -10128,12 +10145,12 @@ printf '@AGENTS.md\n\nAfter each chunk, run `jig handoff` yourself.\n' > CLAUDE.
 cp AGENTS.md "$T/G.a"; cp CLAUDE.md "$T/G.c"
 n=$(grep -n '^- Every commit' AGENTS.md | cut -d: -f1)
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
-msg="update roles G: the review line names /jig:review, once per handoff"
-expect_pass sh -c "echo \"\$0\" | grep -q '^  AGENTS.md:$n: runs a step in the repo.s own words; .*/jig:review (a fresh session, once per handoff)'" "$out"
+msg="update roles G: the review line, naming the old /jig:review, names /jig:reviewer, once per handoff"
+expect_pass sh -c "echo \"\$0\" | grep -q '^  AGENTS.md:$n: runs a step in the repo.s own words; .*/jig:reviewer (a fresh session, once per handoff) (/jig:review, '" "$out"
 msg="update roles G: the tier line names roles in config.json"
 expect_pass sh -c "echo \"\$0\" | grep -q '^  AGENTS.md:$((n + 1)): runs a step.*.roles. in .jig/config.json (.jig/rules/rules-workflow.md § Workflow)'" "$out"
-msg="update roles G: the CLAUDE.md line names /jig:work; the product line is not listed"
-expect_pass sh -c "echo \"\$0\" | grep -q '^  CLAUDE.md:3: runs a step.*/jig:work (jig handoff)' && ! echo \"\$0\" | grep -q 'AGENTS.md:$((n + 2)):'" "$out"
+msg="update roles G: the CLAUDE.md line names /jig:worker; the product line is not listed"
+expect_pass sh -c "echo \"\$0\" | grep -q '^  CLAUDE.md:3: runs a step.*/jig:worker (jig handoff)' && ! echo \"\$0\" | grep -q 'AGENTS.md:$((n + 2)):'" "$out"
 msg="update roles G: a role word beside one tier is listed with roles; a product's Tier and effort are not"
 expect_pass sh -c "echo \"\$0\" | grep -q '^  AGENTS.md:$((n + 3)): runs a step.*.roles. in .jig/config.json' && ! echo \"\$0\" | grep -q 'AGENTS.md:$((n + 4)):'" "$out"
 msg="update roles G: after --apply both files are byte-identical"
@@ -10150,12 +10167,24 @@ printf -- '---\nname: notes\n---\nWrite notes.\n' > skills/notes/SKILL.md
 printf -- '---\nname: review\n---\nRun `jig reviewed`.\n' > plugin/skills/review/SKILL.md
 ur_commit H && snapH=$(cat .claude/skills/*/SKILL.md .claude/commands/land.md skills/notes/SKILL.md | shasum)
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
-msg="update roles H: review → /jig:review, ship → /jig:review and /jig:work, land → /jig:hubnode"
-expect_pass sh -c "echo \"\$0\" | grep -q '^  .claude/skills/review/: .*/jig:review' && echo \"\$0\" | grep '^  .claude/skills/ship/: ' | grep -q '/jig:review.*jig reviewed' && echo \"\$0\" | grep '^  .claude/skills/ship/: ' | grep -q '/jig:work (jig handoff)' && echo \"\$0\" | grep -q '^  .claude/commands/land.md: .*/jig:hubnode (jig merge)'" "$out"
+msg="update roles H: review → /jig:reviewer, ship → /jig:reviewer and /jig:worker, land → /jig:hubnode"
+expect_pass sh -c "echo \"\$0\" | grep -q '^  .claude/skills/review/: .*/jig:reviewer' && echo \"\$0\" | grep '^  .claude/skills/ship/: ' | grep -q '/jig:reviewer.*jig reviewed' && echo \"\$0\" | grep '^  .claude/skills/ship/: ' | grep -q '/jig:worker (jig handoff)' && echo \"\$0\" | grep -q '^  .claude/commands/land.md: .*/jig:hubnode (jig merge)'" "$out"
 msg="update roles H: flash-board, notes and a non-root plugin/skills/ are not listed"
 expect_pass sh -c "! echo \"\$0\" | grep -qE 'flash-board|notes|plugin/skills'" "$out"
 msg="update roles H: after --apply every skill file is byte-identical and git shows no change there"
 expect_pass sh -c "test \"\$(cat .claude/skills/*/SKILL.md .claude/commands/land.md skills/notes/SKILL.md | shasum)\" = '$snapH' && test -z \"\$(git status --porcelain -- .claude skills)\""
+# Fixture S: jig's AGENTS.md lines from before the roles' new names are rewritten to them.
+ur_reset
+sed -e 's|Roles: /jig:drafter, /jig:investigator, /jig:worker, /jig:reviewer, /jig:checker,|Roles: /jig:spec, /jig:bug, /jig:work, /jig:review, /jig:check,|' \
+    -e 's|(see /jig:drafter)|(see /jig:spec)|' -e 's|(/jig:reviewer)|(/jig:review)|' \
+    -e 's|/jig:investigator before editing (with a hubnode, it starts the investigator)|/jig:bug before editing (with a hubnode, it starts the bug role)|' "$P/AGENTS.md" > AGENTS.md && ur_commit "0.17 AGENTS.md"
+msg="update roles S: the fixture holds each old skill name"
+expect_pass sh -c "grep -q '/jig:spec, /jig:bug' AGENTS.md && grep -q '(see /jig:spec)' AGENTS.md && grep -q '(/jig:review)' AGENTS.md && grep -q '/jig:bug before' AGENTS.md"
+out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
+msg="update roles S: the dry run lists the four retired lines, none as the repo's own"
+expect_pass sh -c "test \"\$(echo \"\$0\" | sed -n '/^AGENTS.md, jig.s retired lines/,/^\$/p' | grep -c ' → ')\" = 4 && ! echo \"\$0\" | grep -q 'AGENTS.md:[0-9]*: runs a step'" "$out"
+msg="update roles S: --apply leaves AGENTS.md as jig's template, the new skill names in place"
+expect_pass cmp -s AGENTS.md "$P/AGENTS.md"
 msg="update roles: no repo name and no exception list in jig.py or the update skill"
 expect_refuse grep -nE 'Tamble|tamble' "$P/jig/jig.py" "$(dirname "$P")/skills/update/SKILL.md"
 }
@@ -10228,7 +10257,7 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | head -1 | grep -qx '3 things w
   && echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p' | grep -q 'staged  .jig/staging/s1.md  not judged yet' \
   && echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p' | grep -q 'staged  .jig/staging/s2.md  not judged yet' \
   && echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p' | grep -q 'next    No phase/offline (No phase): Offline mode' \
-  && echo \"\$0\" | sed -n '/^Running:/,\$p' | grep -q '  j: work — work, new session (Job)'" "$out"
+  && echo \"\$0\" | sed -n '/^Running:/,\$p' | grep -q '  j: work — worker, new session (Job)'" "$out"
 [ "$rc" = 0 ] || echo "$out"
 
 msg="rig: two --json runs with nothing changed print identical bytes"
@@ -11613,7 +11642,7 @@ undo
 expect_refuse setq '{"width": 0}'
 undo
 msg="queue config: a config that weakens another fixed rule is still refused"
-setroles '{"review": {"fresh": false, "reason": "r"}}'
+setroles '{"reviewer": {"fresh": false, "reason": "r"}}'
 expect_refuse sh -c "git add -A && git commit -qm weaken"
 undo
 msg="queue config: the overflow key with the owner's words commits"

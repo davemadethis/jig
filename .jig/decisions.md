@@ -5,6 +5,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Changed
+- Each role is named for who takes it, each step for what is done: the drafter (spec, consolidate), the investigator (bug), the worker (work, handoff, fix, sync), the reviewer (review-work, review-change) and the checker (check, trace, survey). `jig roles`, `jig flows` and `jig next` print the new names, and the rules, skills, templates and docs say them; every step keeps its name. A role's old name is still read in `roles` in `.jig/config.json` and in a spec's `## Roles` lines, so every spec written before keeps its review line; `jig update --apply` rewrites each old `roles` key with its value and reason unchanged, and jig's retired agent-instruction lines to the new skill names.
+- **Breaking:** the role skills are `/jig:drafter`, `/jig:investigator`, `/jig:worker`, `/jig:reviewer` and `/jig:checker`; `/jig:spec`, `/jig:bug`, `/jig:work`, `/jig:review` and `/jig:check` are gone. `roles` in `.jig/config.json` takes `drafter`, `investigator`, `worker`, `reviewer` and `checker`: a tool reading a role's key, or a line of the repo's own naming an old role skill (`jig update` lists it), uses the new name.
+
 ## v0.17.1 - 2026-11-26
 
 ### Changed

@@ -157,7 +157,7 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   whole and may restate in its own words; the parts not built stay in the original scope, under
   its id, with their text unchanged; and a wait on the original id keeps waiting until the rest
   is built. No new scope state: a scope stays open, taken or done. Nothing in a commit shows
-  whether a job built all of a scope, so this is the spec role's rule and review's, not the
+  whether a job built all of a scope, so this is the drafter's rule and the reviewer's, not the
   hook's.
 - **Out of scope never defers.** An `## Out of scope` line is work nothing will do, or work
   another named spec, job or repo does; it closes with the spec. Work worth building later goes

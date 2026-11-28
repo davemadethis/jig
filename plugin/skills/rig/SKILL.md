@@ -139,11 +139,11 @@ Nothing is ever dropped for it.
   with an `Interpreted:` line under the spec's Decisions naming it unanswered. Show the spec
   before `resolve`, as `/jig:stage` says.
 - **Write a spec:** resolve the staged file as `/jig:stage` says (a request or story is
-  interpreted into a spec, with the spec role where the hubnode's rules say), carrying
+  interpreted into a spec, with the drafter where the hubnode's rules say), carrying
   `Source: <source> (staged as <file>)` for each staged file, a decisions file included. Its
   `after:` header becomes a `` Build after `<spec>` `` line in that spec, naming the spec each
   file it waited for became, so the order survives the staging file.
-- **One job for a group:** the spec role's consolidate, with the group's staged files and
+- **One job for a group:** the drafter's consolidate, with the group's staged files and
   specs as its inputs, each staged file's mark a `Source:` line. The next run lists those
   files as taken by the merged spec.
 - **Keep an item apart:** a `Kept separate from <the group's spec>: <reason>` line, in the
@@ -161,7 +161,7 @@ Nothing is ever dropped for it.
   sections, or a product it owns as `this repo`, the hubnode makes it as its skill's "A roadmap
   change" says: the diff shown, applied on the owner's yes.
 - **Start a job:** open it and start its subnode as `/jig:hubnode` says (Assigning a step).
-- **The next step taken:** a spec for it, with the spec role. The roadmap itself is the
+- **The next step taken:** a spec for it, with the drafter. The roadmap itself is the
   owner's to edit: never change it here.
 
 Then `jig rig --json` again. Opening a job changes the board, and a changed board voids every
