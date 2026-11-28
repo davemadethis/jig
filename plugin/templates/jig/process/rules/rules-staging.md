@@ -2,7 +2,7 @@
 
 ## Staging
 
-`.jig/staging/` is where a chat drops a file meant for a repo: a spec, a doc, decision entries, a
+`.jig/project/staging/` is where a chat drops a file meant for a repo: a spec, a doc, decision entries, a
 user story, a feature request, a roadmap change, a metarepo's pin-bump request. It is never committed, and nothing in it is decided — read it
 for context, never cite it — but for the owner's own words, quoted as `The owner, <date>: "<words>"`:
 as in an inbox message (`rules-inbox.md`, Inbox), those are the owner's ruling, and the rest is context from the
@@ -13,9 +13,9 @@ inbox message's quote included, however plainly it quotes him. `queue.overflow` 
 standing exception Fixed names. Each file's header names its `target` (a repo name, or `this`), `kind`, `change`
 (`new` or `update`), `destination` inside the target, and `source`. A destination is a bare
 path, with no space and no `:`, `,` or `;`: a spec, doc or decisions file whose destination
-carries anything else (`.jig/decisions.md, on branch x`, `see docs/x.md`) is refused, never
-guessed at. Decisions land in `.jig/decisions.md`'s repo: an open or proposed entry as an idea
-in `.jig/ideas.md` beside it, an accepted one under `## Unreleased`. The `target` is the repo that owns the subject, as
+carries anything else (`.jig/product/decisions.md, on branch x`, `see docs/x.md`) is refused, never
+guessed at. Decisions land in `.jig/product/decisions.md`'s repo: an open or proposed entry as an idea
+in `.jig/product/ideas.md` beside it, an accepted one under `## Unreleased`. The `target` is the repo that owns the subject, as
 a claim's home is chosen (`rules-metarepo.md`, What the metarepo holds), never the repo the chat happens to run in.
 
 `jig staging resolve <file>` lands it: a new spec or doc is written with its source, new
@@ -64,7 +64,7 @@ mark a waiting spec or an open job's spec carries is taken: it waits on that spe
 never offered again. In the jig repo, a feedback report is `/jig:fix`'s, which rig starts.
 
 A pin-bump request (`kind: pin-bump`) is the one kind jig itself stages: a metarepo's release
-writes it in a pararepo (`rules-metarepo.md`, A pin-bump request). Its destination is `.jig/para.json` and its
+writes it in a pararepo (`rules-metarepo.md`, A pin-bump request). Its destination is `.jig/process/para.json` and its
 change `update`, and `check` accepts no other. `resolve` refuses it until trunk's `para.json`
 pins its release or a later one, naming how it lands: a job (`/jig:spec` from it) whose pin
 commit carries the request as its body, with the uses it lists rewritten. Once that job has
@@ -80,13 +80,13 @@ request leaves things undefined, its spec quotes it after the mark
 (`Source: … (staged as <file>): "<request>"`), restates it as the Intent (for an update, adds to the amended spec's Intent rather than
 replacing it), and lists under that spec's Decisions each thing it filled in that the request didn't say, starting `Interpreted:`, so the owner can correct the reading before the work starts.
 
-A roadmap change is `kind: roadmap`, `change: update`, `destination: .jig/roadmap.json` (any
+A roadmap change is `kind: roadmap`, `change: update`, `destination: .jig/project/roadmap.json` (any
 other change or destination is refused; one staged before the roadmap was JSON may name
 `.jig/roadmap.md`), whose body says what to add, rename, reorder or drop, and why. Like a story,
 nothing in it is decided: the hubnode shows the owner the diff, applies it on trunk on a yes
 with `jig roadmap --draft` and `--edit`, and commits with the staged file's `Source: … (staged
 as <file>)` line in the message. `resolve` waits until a trunk commit that changed
-`.jig/roadmap.json` carries that line;
+`.jig/project/roadmap.json` carries that line;
 the roadmap itself carries no provenance. A staged root rules file (`AGENTS.md`, `CLAUDE.md`,
 `GEMINI.md`), new or an update, resolves the same way, since that file is loaded on every turn:
 the line goes in the message of the commit that changed it, on trunk or in a job's merge, never in
@@ -100,5 +100,5 @@ resolves or drops files from it. A report resolves like a story: into a spec car
 While anything is staged, a report for this repo in that `feedback/` folder included,
 `jig release` refuses; `--force` releases anyway and names the staged files in the release
 commit. Commits, pushes and gates don't look at staging. A chat needs access to `~/.config/jig/` (where
-`jig repos` keeps paths) and then to one repo's `.jig/staging/`; a sweep that skips what the target
-already has also reads its `.jig/specs/`, `.jig/roadmap.json` and `.jig/decisions.md`.
+`jig repos` keeps paths) and then to one repo's `.jig/project/staging/`; a sweep that skips what the target
+already has also reads its `.jig/project/specs/`, `.jig/project/roadmap.json` and `.jig/product/decisions.md`.

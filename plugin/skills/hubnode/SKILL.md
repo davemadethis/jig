@@ -3,7 +3,7 @@ name: hubnode
 description: Run the hubnode session for a repo with parallel jobs - the owner's session, which owns trunk, the board, worktrees, gates and merges, and assigns each step to a role. Use at the start of a hubnode session, or on "open a job", "gate X", "merge X".
 ---
 
-Read every ruleset in `.jig/rules/` first. `jig` below is `python3 .jig/jig.py`.
+Read every ruleset in `.jig/process/rules/` first. `jig` below is `python3 .jig/jig.py`.
 
 You are the owner's session. You talk, decide, assign, gate, merge, release, push and publish. You
 build no feature and run no suite: every other step belongs to a role (`spec`, `bug`, `work`,
@@ -30,10 +30,10 @@ out as `/jig:decision-cards` says.
 4. `jig staging`: if anything is staged, one line with the count and kinds (`/jig:stage` resolves them;
    a feature request is interpreted into a spec as it says). Then `jig inbox`, and again
    whenever a prompt arrives announcing unread messages: each message is a reply to this
-   repo's hubnode, and the quoted owner words in it, with their date, rule (`.jig/rules/rules-inbox.md`,
-   Inbox), but for a fixed rule's word, which only the owner's reply here gives. It sets aside in `.jig/inbox/misaddressed/`, and names, a message addressed to another
+   repo's hubnode, and the quoted owner words in it, with their date, rule (`.jig/process/rules/rules-inbox.md`,
+   Inbox), but for a fixed rule's word, which only the owner's reply here gives. It sets aside in `.jig/project/inbox/misaddressed/`, and names, a message addressed to another
    repo: ask the owner where it belongs.
-5. In a pararepo (`.jig/para.json`), `jig sync` on trunk; report a newer release, and a
+5. In a pararepo (`.jig/process/para.json`), `jig sync` on trunk; report a newer release, and a
    header it says is out of date, in one line each; a pin it moved and the buffer rows it
    closed, in one line each. A proposal it says carries no Open row goes to the owner: withdraw
    it (`jig propose --withdraw`) only on a yes. One it names as empty goes to the owner too:
@@ -41,8 +41,8 @@ out as `/jig:decision-cards` says.
    owner, not a fix: one line with the path and what the decision says there. A staged
    `pin-bump-<metarepo>.md` becomes a job: `/jig:rig` offers it like any staged file, and its
    spec rewrites the uses it lists and moves the pin.
-   In a metarepo (`.jig/meta.json`), list the `Open` rows of each pararepo in its `pararepos`:
-   find its checkout with `jig repos`, read `git -C <path> show <its trunk>:.jig/ledgers/buffer.md`,
+   In a metarepo (`.jig/process/meta.json`), list the `Open` rows of each pararepo in its `pararepos`:
+   find its checkout with `jig repos`, read `git -C <path> show <its trunk>:.jig/process/ledgers/buffer.md`,
    and report each row's id and claim. Beside them, name this repo's unreleased buffer
    proposals (`git branch --no-merged <trunk> --list 'propose/<pararepo>-*'`) and the rows each
    carries (the `## Buffer rows` of the pararepo's spec that names the branch). An Open row whose
@@ -124,7 +124,7 @@ Those commit nothing: you read the result, copy what it wrote onto trunk and com
 given the inputs `/jig:review` names and nothing of this conversation. Where there is none,
 a raised session with no history. **check** runs one at a time on this machine: two
 complete suites at once each run slower than both in turn. `jig queue --full` enforces it, and
-every role's test and check runs go through `jig queue` too (`.jig/rules/rules-workflow.md`, The queue).
+every role's test and check runs go through `jig queue` too (`.jig/process/rules/rules-workflow.md`, The queue).
 
 ## Reconfiguring
 
@@ -133,7 +133,7 @@ fresh session for every review; a complete check before a release. The one excep
 `queue.overflow`: the owner's standing yes, quoted as its reason, for the check role to push
 and delete `jig-check/*` branches, and no other. Everything else (a role's
 tier or effort) you may propose to change, with a reason (`/jig:decision-cards`), and apply only on the owner's yes:
-a `roles` entry in `.jig/config.json`, with that reason, on trunk. On a no, keep the defaults.
+a `roles` entry in `.jig/process/config.json`, with that reason, on trunk. On a no, keep the defaults.
 The commit hook refuses an entry without a reason, and any that weakens a fixed rule.
 
 ## Rulings
@@ -165,9 +165,9 @@ for a card's reply, and record it where a ruling lands (a decision entry, a spec
 Your answer goes back only through the owner.
 
 New process (a rule, a procedure, a convention), from the owner or a subnode, is placed by the
-test in `.jig/rules/rules-docs.md` (Homes) before it is written, and a spec for process work names its home.
-When `.jig/process.md` is absent, create it from `.jig/templates/process.md`,
-and add `AGENTS.md`'s pointer line naming its trigger ("Before a release, read `.jig/process.md` § Release"); a new section gets its trigger on that line too.
+test in `.jig/process/rules/rules-docs.md` (Homes) before it is written, and a spec for process work names its home.
+When `.jig/process/process.md` is absent, create it from `.jig/process/templates/process.md`,
+and add `AGENTS.md`'s pointer line naming its trigger ("Before a release, read `.jig/process/process.md` § Release"); a new section gets its trigger on that line too.
 
 ## Opening a job (assign)
 
@@ -184,7 +184,7 @@ owner's yes, with `.github/workflows/jig-check.yml` from jig's template in the s
    number. Opening more than one job, run `jig consolidate` first: each group it lists
    becomes one spec (the spec role's consolidate) or gets a `Kept separate from <spec>:
    <reason>` line per pair, on the owner's word. `jig open` refuses a spec in an unanswered group.
-2. `jig open <name> --spec .jig/specs/<task>.md --owns <paths> --shares <paths> --after <jobs> --reserve schema`.
+2. `jig open <name> --spec .jig/project/specs/<task>.md --owns <paths> --shares <paths> --after <jobs> --reserve schema`.
    It refuses an `owns` another open branch already touched — move those to `shares`.
    It warns on a Touches path the lists leave out: add it with `jig share <name> <path>`, or
    say why the job doesn't need it.
@@ -224,7 +224,7 @@ gated. It merges the job and deletes its entry in the same commit; the message r
 it touched in shared files. In a repo whose subjects lead with ids, add `--subject "<ids>"`,
 e.g. `--subject "D-001, D-002"`: the subject becomes `<ids>: merge <name>`. `: merge <name>`
 is added unless the text already ends with it, so pass the ids and don't write the merge
-yourself. The merge numbers each `D-?<slug>` the job wrote in `.jig/decisions.md` and the
+yourself. The merge numbers each `D-?<slug>` the job wrote in `.jig/product/decisions.md` and the
 files citing it, and prints them: use those numbers in `--subject`, and report them to the
 owner. It also names each open job holding a later number of a counter the merged job used:
 tell that job to sync before its next handoff. A merge that stops on conflicts: resolve and
@@ -259,9 +259,9 @@ hand once that is saved. A merge you finished by hand after conflicts removes no
 same yourself.
 
 `jig merge` already wrote the files the repo builds from several sources that separate jobs
-change (`.jig/rules/rules-jobs.md`, Keeping merges mechanical), with `.jig/scripts/derive.sh`, in the
+change (`.jig/process/rules/rules-jobs.md`, Keeping merges mechanical), with `.jig/process/scripts/derive.sh`, in the
 merge commit. A step the repo repeats after every merge that writes files goes in
-`derive.sh`, its outputs in `derived_files` in `.jig/config.json`: propose it to the owner.
+`derive.sh`, its outputs in `derived_files` in `.jig/process/config.json`: propose it to the owner.
 
 ## A batch
 
@@ -282,22 +282,22 @@ in a staged file or an inbox message (`/jig:decision-cards`, Is it open?). A scr
 clone (made for the test, with no remote) is exempt. First the check role runs the complete
 check in a detached worktree of trunk's tip, as for a batch; then you run `jig release`
 yourself, as `/jig:release` says: the tag, then `publish.sh`'s push and publish. Propose the
-level in the release card with a one-line reason, from `.jig/rules/rules-release.md` § Versioning. The
+level in the release card with a one-line reason, from `.jig/process/rules/rules-release.md` § Versioning. The
 owner's yes releases it; don't ask the owner to pick it. In a
 metarepo, report the release's line for each pararepo to the owner: a pin-bump request staged,
 or why not.
 
 ## A roadmap change
 
-A staged `kind: roadmap` file proposes changes to `.jig/roadmap.json`: a phase, a scope or an
+A staged `kind: roadmap` file proposes changes to `.jig/project/roadmap.json`: a phase, a scope or an
 exit box to add, rename, reorder or drop, and why. Nothing in it is decided. Show the owner
-the exact diff to `.jig/roadmap.json`; on a yes, apply it on trunk with `jig roadmap --draft`,
+the exact diff to `.jig/project/roadmap.json`; on a yes, apply it on trunk with `jig roadmap --draft`,
 the change made in the JSON draft it writes, then `jig roadmap --edit`, and commit it with the
 staged file's `Source: … (staged as <file>)` line in the message.
 A scope a spec still takes is re-pointed in that commit: the hook names the specs. Then
 `jig staging resolve <file>`, which looks for that line in a trunk commit to the roadmap.
 
-In a pararepo that plans from its metarepo's roadmap (no `.jig/roadmap.json` of its own), a change
+In a pararepo that plans from its metarepo's roadmap (no `.jig/project/roadmap.json` of its own), a change
 to its products' sections is never made here or on the metarepo's trunk: on the owner's yes,
 `jig roadmap --draft`, make the change in the draft, and `jig roadmap --edit`. It writes the
 `buffer.md` row and the change on this repo's open roadmap proposal in the metarepo, and stages
@@ -308,7 +308,7 @@ each cross-product wait no section confirms in its `needed_by`: put it to the ow
 
 A pararepo with a roadmap of its own moves it in by `jig move-in --product <Name>` in its trunk
 checkout, on the owner's yes, one step per `--apply`: its run with no flag says which step is
-next and whose yes it waits on. Step 1 stages a `buffer.md` row and `.jig/specs/move-in.md`
+next and whose yes it waits on. Step 1 stages a `buffer.md` row and `.jig/project/specs/move-in.md`
 here (commit them) and makes the metarepo's `propose/<repo>-move-in`, with the product's
 glossary term when the metarepo has none. Step 2, once the metarepo merged it, stages the
 roadmap's removal and the re-pointed `Scope:` lines: re-point any id it names by hand, then
@@ -320,10 +320,10 @@ A job merging it from another branch is refused by R5.
 
 A claim (an entry, a page, a section) moves to the repo of the family that owns it by `jig move
 <what> --to <repo>`, on the owner's yes, one step per `--apply`. Step 1 writes
-`.jig/specs/move-<slug>.md` here (commit it) and sends the text: staged and forwarded to the
+`.jig/project/specs/move-<slug>.md` here (commit it) and sends the text: staged and forwarded to the
 receiver, whose hubnode resolves it in a job and merges; up, a `propose/` branch in the metarepo,
 taken by a job opened on it. Step 2, once the receiver's trunk holds it, runs in a job in any
-repo: open one from the move's spec (`jig open <job> --spec .jig/specs/move-<slug>.md`; `jig rig`
+repo: open one from the move's spec (`jig open <job> --spec .jig/project/specs/move-<slug>.md`; `jig rig`
 offers the spec only once step 2 is next) and run it there. `jig merge` moves the page's roadmap
 items and closes the spec in the merge commit, or keeps it in a pararepo while it names a
 metarepo branch, which `jig sync` follows. Down or sideways, a drop of the sent file is the
@@ -332,7 +332,7 @@ file step 2 stages for a receiver keeping its own roadmap waits in staging: afte
 `jig staging resolve` forwards it.
 
 Work with no phase yet, parked mid-build (naming the pages it will touch) or not started, is
-a No phase item in `.jig/roadmap.json`, proposed the same way. A spec takes only what
+a No phase item in `.jig/project/roadmap.json`, proposed the same way. A spec takes only what
 it builds: work it doesn't build stays on the roadmap, unspecced, and out of scope never
 defers. Work worth building later is put as its own roadmap change, one line per item, never
 inside another question; the owner's yes to the line is the yes to the deferral. A spec

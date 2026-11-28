@@ -6,7 +6,7 @@
 # A non-zero exit refuses the release and puts the tracked files back.
 # Leave artifacts untracked (dist/ in .gitignore): the tag names the source, not the build.
 set -eu
-cd "$(dirname "$0")/../.."
+cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 version="$1"
 
 # TODO: release protocol. /jig:release fills this in with you, then deletes this line.

@@ -12,7 +12,7 @@ is the answer.
 A block is a decision the owner's own words leave open. Before writing one, search them: the
 quoted words (`The owner, <date>: "…"`) and `## Owner's answers` of a staged file, a spec's
 `Source:` quotes (its Intent is the spec role's wording, not the owner's), the entries the
-owner accepted in `.jig/decisions.md`, and the owner's rulings in this conversation. An `Open`
+owner accepted in `.jig/product/decisions.md`, and the owner's rulings in this conversation. An `Open`
 or `Proposed` entry is a ruling the owner still owes, so it answers nothing.
 
 A question they answer gets no block: act on it, and record it with the owner's words, quoted

@@ -42,7 +42,7 @@ Tiers and efforts are numbers, and `plugin/tiers.json` maps them to models and e
 lower number is stronger. So when a new model ships, one file changes and the rules don't.
 
 `python3 .jig/jig.py roles` prints each role's settings in effect. A repo can set its own in
-`roles` in `.jig/config.json`, each with its reason.
+`roles` in `.jig/process/config.json`, each with its reason.
 
 ## The workflow table
 

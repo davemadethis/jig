@@ -3,7 +3,7 @@ name: bug
 description: The bug role - investigate a cause before any diff exists (whys, givens tagged seen or assumed, one layer up, workaround or correction) and end with the spec for what it found. Runs only when a workflow calls it (a job's third blocking review, a feedback group) or the owner invokes /jig:bug with a symptom.
 ---
 
-Read `.jig/rules/rules-jobs.md`, `rules-roadmap.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
+Read `.jig/process/rules/rules-jobs.md`, `rules-roadmap.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
 Your settings are the bug role's (`jig roles`). Your step is bug, and it ends with the spec
 for what you found; `jig next` decides what comes after. You run only when a workflow calls
 you (Bug, after a job's third blocking review; Feedback, once per group) or the owner types
@@ -26,7 +26,7 @@ trunk for a feedback group>, on <the symptom, in the reporter's words> for <job,
 feedback group's files>. <For a job at its third strike: the findings each blocking review left.>
 ```
 
-Run this in order. Write it to `.jig/specs/bug-<name>.md`. Nothing gets edited until step 5 is done.
+Run this in order. Write it to `.jig/project/specs/bug-<name>.md`. Nothing gets edited until step 5 is done.
 
 ## 1. Why — up to 3 loops
 Why did this happen? Answer. Why that? Answer. Stop at a root or at 3.
@@ -51,7 +51,7 @@ Does the fix handle the symptom where it appears, or change the thing that produ
 Prefer the correction. A workaround is fine when it is the right fix — say why in one line.
 
 ## 5. Write the spec
-The spec takes the template's sections (`.jig/templates/spec.md`, as `/jig:spec` copies it), each a
+The spec takes the template's sections (`.jig/process/templates/spec.md`, as `/jig:spec` copies it), each a
 `## ` heading. Steps 1–4 go in as `## Why`, `## Givens`, `## One layer up` and `## Correction`
 above them, never with the spec nested under a step.
 The spec opens with `Source:` naming who reported it, when, and the symptom in their words.
@@ -67,4 +67,4 @@ the owner's yes adds one), or not fixed at all, as an `Out of scope` line with i
 
 If the fix is a workaround:
 - one-line code comment, ≤120 chars, starting `WORKAROUND:` — what it patches and why a patch was right
-- an entry in `.jig/ledgers/workarounds.md` (the commit hook checks for it); the first creates the file from `.jig/templates/workarounds.md`
+- an entry in `.jig/process/ledgers/workarounds.md` (the commit hook checks for it); the first creates the file from `.jig/process/templates/workarounds.md`

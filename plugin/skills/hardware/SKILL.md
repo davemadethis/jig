@@ -18,10 +18,10 @@ the code always matches it, and the check at the gate would catch nothing.
    it is a system of its own or a subsystem of an existing system (a board inside a larger
    product), defaulting to a system. Its folder, `<home>` below, is `docs/<board>/` for a
    system or `docs/<system>/<board>/` for a subsystem, the board's name in lowercase with
-   dashes (`docs/acme-devboard-2/`). Copy `.jig/templates/hardware.md` to
+   dashes (`docs/acme-devboard-2/`). Copy `.jig/process/templates/hardware.md` to
    `<home><board>.md`. Never overwrite: if the page exists, you are updating it, so show the
    diff before changing it. Fill every section the definition covers and leave TODO where it
-   says nothing. The template is on the page contract (`.jig/rules/rules-docs.md`, Documentation): the
+   says nothing. The template is on the page contract (`.jig/process/rules/rules-docs.md`, Documentation): the
    lead paragraph says what the board is and where it was defined from, and each Invariants
    entry keeps its why and gets its holder, or goes. A part not yet driven by code on this
    board is `no` in the Components table's Verified column. The files the page leans on go in its
@@ -47,7 +47,7 @@ the code always matches it, and the check at the gate would catch nothing.
      the first 12 hex of its sha256. Fetch nothing yourself: ask for the file or the URL.
      Given only a URL, the cell holds the URL, the date and "not saved", and no hash: there
      is no file to hash.
-   - **Committed or ignored.** Read `reference_files` in `.jig/config.json`. Unset (`""`, or
+   - **Committed or ignored.** Read `reference_files` in `.jig/process/config.json`. Unset (`""`, or
      absent): ask once whether reference binaries are committed (`commit`) or ignored
      (`ignore`). Unset doesn't mean no pages yet: after `jig update` an older repo is unset
      with pages already there. A public repo may not be allowed to
@@ -75,7 +75,7 @@ the code always matches it, and the check at the gate would catch nothing.
 5. **Install.** Copy each listed skill that jig ships and `.claude/skills/` lacks to
    `.claude/skills/<name>/`. Never overwrite one that is there; once installed it is the
    repo's.
-6. **Register it and tie it to the code.** Add the page to `boards` in `.jig/docmap.json`
+6. **Register it and tie it to the code.** Add the page to `boards` in `.jig/process/docmap.json`
    (`"boards": ["<home><board>.md"]`, appending to the list when there is one): that is
    what makes it a board page. Then propose the `docmap` entry for the page, naming the code
    that targets this board, its build files among it: `"<home><board>.md": ["main/**",
@@ -94,7 +94,7 @@ settled, the code to change, the skills listed and installed, and the `boards`,
 
 Asked to install hardware skills ("install the ESP-IDF skill"), no definition is needed.
 Install the named skill from `${CLAUDE_PLUGIN_ROOT}/templates/skills/`, or, with none named,
-every skill the board pages (the pages `boards` in `.jig/docmap.json` lists) list that
+every skill the board pages (the pages `boards` in `.jig/process/docmap.json` lists) list that
 `.claude/skills/` lacks. Never
 overwrite. If a skill fits a board whose page doesn't list it, offer to add it to that
 page's Skills.

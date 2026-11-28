@@ -2,7 +2,7 @@
 
 ## Decision log
 
-Every repo keeps one log, `.jig/decisions.md`, which `jig init` writes: what was decided and
+Every repo keeps one log, `.jig/product/decisions.md`, which `jig init` writes: what was decided and
 why, and what changed, grouped by release. Its format is Keep a Changelog's, plus decision
 entries; it opens with two lines saying so, that versions are MILESTONE.FEATURE.PATCH (`rules-release.md`, Versioning), and what breaking means here. Then two kinds of section, top to bottom:
 
@@ -65,7 +65,7 @@ The status is `Accepted (who, date).` The log holds decisions only. Only decisio
 who decided. A rejected entry is removed; git and its spec's Alternatives keep it.
 
 **Ideas.** What is still to be researched before it can be decided, scoped, built and
-documented is an idea, in `.jig/ideas.md` beside the log, which `jig init` writes. It opens
+documented is an idea, in `.jig/product/ideas.md` beside the log, which `jig init` writes. It opens
 with `# Ideas` and a line saying what it holds; then its entries, one after another, with no
 sections. An idea is an entry in the decision entry's form, with an id from the log's counter
 (a branch writes `D-?<slug>`, `jig merge` numbers it in either file, one id names one thing
@@ -88,7 +88,7 @@ files; `jig reading-list <paths>` shows each page's ideas. `jig ideas [--label <
 research list: each idea with its status, labels and touched pages, a not-yet-folded log's
 `## Open` entries included, in a metarepo each registered pararepo's too, read on its trunk and
 named by repo. A log from before the ideas file kept them under `## Open`: `jig update --apply` folds
-that section into `.jig/ideas.md`, ids and blocks byte for byte (in a metarepo, `jig update
+that section into `.jig/product/ideas.md`, ids and blocks byte for byte (in a metarepo, `jig update
 --apply --fold-ideas` in a job), and then the hook refuses an `## Open` heading or an open or
 proposed entry the log adds.
 
@@ -137,10 +137,10 @@ commit removing it adds, under `## Unreleased` `### Removed`, a line naming its 
 `rules-pararepo.md`) the other is a move: a claim handed to the repo of the family that owns it, down to a
 pararepo, up to the metarepo, or sideways to another pararepo (`rules-metarepo.md`, What the metarepo holds), whose
 line is its forwarding address, a pointer to its new home: `- D-040: moved to
-app/.jig/decisions.md § D-016.`, and for a page or a section `- docs/ui.md: moved to
+app/.jig/product/decisions.md § D-016.`, and for a page or a section `- docs/ui.md: moved to
 app/docs/ui.md.` or `- docs/ui.md § Build: moved to app/docs/ui.md § Build.`. An idea moves
-the same way, in any direction: its target is `<repo>/.jig/decisions.md § <id>` or
-`<repo>/.jig/ideas.md § <id>`, the hook looking the id up in either file there (`jig move`
+the same way, in any direction: its target is `<repo>/.jig/product/decisions.md § <id>` or
+`<repo>/.jig/product/ideas.md § <id>`, the hook looking the id up in either file there (`jig move`
 writes the log form); its moved-from line is in the receiver's log, as an entry's is; and it
 leaves this ideas file in the commit writing its move line (`jig move` step 2). An idea or a page needs no
 line to leave, but takes it all the same, so readers see it moved, not removed.
@@ -157,7 +157,7 @@ page or section; and the target is on that repo's trunk, read through `jig repos
 heading in its log or its ideas file, matched by number, a heading as `§` resolves), whose log there has the
 **moved-from line** naming this repo's thing ("land it there first, with its moved-from line").
 The moved-from line is the move's record at the receiving end, under `## Unreleased` `### Added`:
-`- D-016: moved from meta/.jig/decisions.md § D-040.`, `- docs/ui.md: moved from
+`- D-016: moved from meta/.jig/product/decisions.md § D-040.`, `- docs/ui.md: moved from
 meta/docs/ui.md.` or `- docs/ui.md § Build: moved from meta/docs/ui.md § Build.`, one form for ids,
 pages and sections, as the move line is. A `D-?<slug>` written there is numbered with its entry
 at the merge, an idea's as an entry's, its moved-from line in the log all the same. The hook checks a moved-from line the commit adds: it is under `## Unreleased`
@@ -189,7 +189,7 @@ may correct an earlier one as their squash would: a section is frozen once trunk
 `jig release` renames `## Unreleased` to the version's heading and adds an empty one above it.
 A repo that never releases just grows Unreleased.
 
-**Before the log.** A repo whose trunk has no `.jig/decisions.md` yet, a metarepo `jig update`
+**Before the log.** A repo whose trunk has no `.jig/product/decisions.md` yet, a metarepo `jig update`
 hasn't moved to it, keeps the rules it had: its register's rows are M2's, M3 asks for a line in
 its `CHANGELOG.md`, which any job may add to, and the release writes the version's heading
 there (`## vX.Y.Z — YYYY-MM-DD`). Staged decisions land in the register as rows. The log's rules
@@ -201,7 +201,7 @@ on its own. `jig update --merge-log` shows the log they would make; on the owner
 
 - each release section keeps its lines as written, its heading in the log's form, and an
   `## [Unreleased]` is the log's one `## Unreleased`;
-- an open or proposed row becomes an idea in `.jig/ideas.md`, keeping who proposed it;
+- an open or proposed row becomes an idea in `.jig/product/ideas.md`, keeping who proposed it;
 - an accepted row becomes an entry in the oldest release whose lines name its id, ranges
   (`D-029–D-044`) included, or under `## Unreleased` when none does, a row superseded by
   another becoming the one the newer entry supersedes, dated when it was accepted;
@@ -242,7 +242,7 @@ every one the log has named, never its own number:
 
 - `accepted`, `in force` and `approved` become `Accepted (<who>, <date>).`, the who from a
   `decision-makers` or `Deciders` field or `not recorded`; `proposed` and `draft` become
-  `Proposed (<date>).` and `open` `Open (<date>).`, as ideas in `.jig/ideas.md`; `superseded by N` (or
+  `Proposed (<date>).` and `open` `Open (<date>).`, as ideas in `.jig/product/ideas.md`; `superseded by N` (or
   `superceded`) is accepted, and N's entry supersedes it; `rejected` and `deprecated` are left
   out and listed. Any other status, two records with one number, a superseder that is no record
   or is left out, and a numbered file with no status are refused before anything is written;
@@ -253,7 +253,7 @@ every one the log has named, never its own number:
   names the record (`Record 0001 before this log.`), so a citation left in history can be
   followed. A date missing takes the day git added the file, and the run lists it;
 - accepted entries go after `## Unreleased`'s last entry, before its change lines, the ideas
-  at the end of `.jig/ideas.md`. Into a log in use too: its entries and lines stay byte for byte, and the
+  at the end of `.jig/product/ideas.md`. Into a log in use too: its entries and lines stay byte for byte, and the
   run says which ids it appends. A `CHANGELOG.md` or a register still goes only into an empty
   log, since their ids are the log's own form, and the run names each it leaves;
 - in the same change, every tracked Markdown file's citation of a record (a path or link to its file,
