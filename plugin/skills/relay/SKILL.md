@@ -30,5 +30,5 @@ disable-model-invocation: true
 Several threads may be open at once, one per relay. A second relay for the same repo opens a
 second thread; `/jig:send` asks which one.
 
-A message goes only to a repo's hubnode, through its `.jig/inbox/`; there is no way back from
+A message goes only to a repo's hubnode, through its `.jig/project/inbox/`; there is no way back from
 the hubnode but the owner pasting here again.

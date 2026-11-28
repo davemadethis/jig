@@ -21,9 +21,9 @@ Three rules do the work:
 ## Citations
 
 A pararepo cites the metarepo as `<metarepo>/<path> § <heading>`, or a decision as
-`<metarepo>/.jig/decisions.md § D-012`. Each claim has one home and is stated only there.
+`<metarepo>/.jig/product/decisions.md § D-012`. Each claim has one home and is stated only there.
 Everywhere else is a pointer to it. A question the pararepos have to wait on is an idea in the
-metarepo's `.jig/ideas.md`, cited the same way before it's answered, and it keeps its id when
+metarepo's `.jig/product/ideas.md`, cited the same way before it's answered, and it keeps its id when
 it's decided.
 
 A claim lives in the metarepo when another repo has to agree with it or build against it.
@@ -51,7 +51,7 @@ pinned release holds it.
 
 A pararepo may work ahead of its metarepo while behavior settles. It can change what a metarepo
 claim describes, as often as testing needs. Every such difference is a row in
-`.jig/ledgers/buffer.md`: the claim at the pin, what the repo does now, who decided, and Open or
+`.jig/process/ledgers/buffer.md`: the claim at the pin, what the repo does now, who decided, and Open or
 Closed.
 
 Before its build, the pararepo's release puts every Open row into one metarepo proposal, except the

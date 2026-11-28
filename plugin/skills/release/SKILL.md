@@ -1,6 +1,6 @@
 ---
 name: release
-description: Release this repo with jig release - its own build and version bump from .jig/scripts/release.sh, then a vX.Y.Z tag, then what .jig/scripts/publish.sh sends out. Defines the release protocol with the owner the first time. Use on "/jig:release", "cut a release", or "ship a version".
+description: Release this repo with jig release - its own build and version bump from .jig/process/scripts/release.sh, then a vX.Y.Z tag, then what .jig/process/scripts/publish.sh sends out. Defines the release protocol with the owner the first time. Use on "/jig:release", "cut a release", or "ship a version".
 disable-model-invocation: true
 ---
 
@@ -16,9 +16,9 @@ Run the repo's copy, from trunk with a clean tree:
 python3 .jig/jig.py release            # --feature, --milestone, or --version X.Y.Z for the first
 ```
 
-The release renames `## Unreleased` in `.jig/decisions.md` to `## vX.Y.Z - <date>` and adds an
+The release renames `## Unreleased` in `.jig/product/decisions.md` to `## vX.Y.Z - <date>` and adds an
 empty one above it. Before it runs, read Unreleased with the owner. Propose the level as
-`.jig/rules/rules-release.md` § Versioning says: the highest level of any change in Unreleased, with a
+`.jig/process/rules/rules-release.md` § Versioning says: the highest level of any change in Unreleased, with a
 one-line reason. A `**Breaking:**` line tells readers what to do and doesn't raise the level.
 The owner's yes releases it. In a
 metarepo, report the line the release prints for each pararepo: a pin-bump request staged
@@ -29,7 +29,7 @@ and followed by the board's rewrite on trunk before the release.
 
 ## Before it runs
 
-When the release protocol is being defined (below), or `.jig/scripts/publish.sh` still holds
+When the release protocol is being defined (below), or `.jig/process/scripts/publish.sh` still holds
 its `# TODO: publish steps.` line, ask what a release publishes and where: a push, a GitHub
 release with the artifacts, a store or registry upload. Write the steps into `publish.sh`,
 which receives `<version> <artifact>…` after the tag, and delete the TODO line. If the answer
@@ -43,10 +43,10 @@ is "nothing", delete the line and leave no steps. Commit it before the release.
     `package.json` scripts, `electron-builder`, `Cargo.toml`, `pyproject.toml`, a `Makefile`,
     an existing `scripts/` release step.
   - Ask where the version is written. Every file that holds it gets a line in
-    `.jig/scripts/release.sh`, which receives the version as `$1` (`X.Y.Z`, no "v").
+    `.jig/process/scripts/release.sh`, which receives the version as `$1` (`X.Y.Z`, no "v").
   - Write the build into `release.sh`. The artifacts go to a folder git ignores (`dist/`), and
     the TODO line goes.
-  - Set `release.artifacts` in `.jig/config.json` to globs that match what the build
+  - Set `release.artifacts` in `.jig/process/config.json` to globs that match what the build
     produces, one per kind of file: `["dist/*.dmg", "dist/*.exe"]`.
   - Run `release.sh` once by hand with a throwaway version if the owner agrees, then put the
     tracked files back with `git checkout -- .`.
@@ -57,7 +57,7 @@ is "nothing", delete the line and leave no steps. Commit it before the release.
 - **no v\* tag yet**: ask for the first version and pass `--version X.Y.Z` (or `--feature`
   for 0.1.0).
 - **merges owe the batch's check** (`Check: batch`): jobs merged on one complete check of the
-  trunk they made, and it hasn't run. The check role runs `jig queue --full -- ./.jig/scripts/check.sh --full` in a
+  trunk they made, and it hasn't run. The check role runs `jig queue --full -- ./.jig/process/scripts/check.sh --full` in a
   detached worktree of trunk's tip, then `jig checked --tier N --effort N --seconds S` there
   (`/jig:check`); then run the release again. When it fails, `jig checked --trace "<failing
   command>"` there prints the bisect that names the merge.
@@ -69,12 +69,12 @@ is "nothing", delete the line and leave no steps. Commit it before the release.
 
 Steps and artifacts are optional: with `release.sh` untouched and none named, jig's own checks
 are the release. It refuses when the metarepo can't be reached (`jig repos add meta` in its
-checkout), when the pin in `.jig/para.json` isn't one of its releases (set a released tag, then
+checkout), when the pin in `.jig/process/para.json` isn't one of its releases (set a released tag, then
 `jig init --para`), on a stale or hand-edited `AGENTS.md` header (P1: `jig init --para`, then
-commit), a tracked `.jig/meta-cache/` (P3), or a malformed `buffer.md` row (P2). A newer
+commit), a tracked `.jig/process/meta-cache/` (P3), or a malformed `buffer.md` row (P2). A newer
 metarepo release is reported, not refused.
 
-Before the build, the release puts every `Open` row of `.jig/ledgers/buffer.md`, but a move-in
+Before the build, the release puts every `Open` row of `.jig/process/ledgers/buffer.md`, but a move-in
 row (`jig move-in`'s), into one metarepo proposal: a `propose/<repo>-buffer-vX.Y.Z` branch there, and a spec here listing the
 rows, committed with the release. With no open row it just releases. After the release,
 the change is written on that branch by the metarepo's own process; `jig sync` on trunk closes the

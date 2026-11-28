@@ -2,7 +2,7 @@
 
 ## Inbox
 
-`.jig/inbox/` holds messages to this repo's hubnode, one Markdown file each, written by the
+`.jig/project/inbox/` holds messages to this repo's hubnode, one Markdown file each, written by the
 session that sends it (`<YYYY-MM-DD>-<slug>.md`), with a header naming it `inbox: true`, `to` (a
 repo name or alias from `jig repos`), `from` and `sent`. Like staging, it is never committed.
 A message is not a staged file: it is read and done with, never landed or resolved, and
@@ -10,8 +10,8 @@ nothing else (a commit, a gate, a release) looks at the inbox. It is one-way, to
 the hubnode answers only through the owner.
 
 `jig inbox`, in the trunk checkout only, prints each unread message in full, oldest first, and
-moves it to `.jig/inbox/read/`, where it can be read again. A message whose `to` isn't this repo
-is moved to `.jig/inbox/misaddressed/` and named: it is no ruling here, and the owner places it. A tool may announce unread messages with each
+moves it to `.jig/project/inbox/read/`, where it can be read again. A message whose `to` isn't this repo
+is moved to `.jig/project/inbox/misaddressed/` and named: it is no ruling here, and the owner places it. A tool may announce unread messages with each
 of the owner's prompts, but only `jig inbox` marks one read, and it refuses outside the trunk
 checkout: a subnode marking a message read would hide a ruling from the hubnode. In a message, the owner's own words appear as
 `The owner, <date>: "<words>"`; those are the owner's ruling, as if given in the hubnode's own

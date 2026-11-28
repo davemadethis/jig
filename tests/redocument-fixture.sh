@@ -57,14 +57,14 @@ EOF
   # A check of the old shape, and a page below store that covers no file: a holder and a section.
   mkdir -p tests && printf 'HEADS = ["Now", "Rules", "%s"]\n' Checks > tests/test_docs.py
   printf '# Cache\n\nThe cache keeps recent rows.\n\n## Rows\n\nx\n' > docs/store/cache.md
-  python3 -c "import json; f='.jig/config.json'; b=json.load(open(f)); b.setdefault('docmap', {}).update({'docs/store/store.md': ['src/store/**'], 'docs/store/cache.md': []}); json.dump(b, open(f, 'w'), indent=2)"
+  python3 -c "import json; f='.jig/process/config.json'; b=json.load(open(f)); b.setdefault('docmap', {}).update({'docs/store/store.md': ['src/store/**'], 'docs/store/cache.md': []}); json.dump(b, open(f, 'w'), indent=2)"
   git add -A && git commit -qm 'old docs'
 }
 
 # Before starting, as the skill words it. Prints the decision and the exact refusal string.
 start() {
-  if git cat-file -e main:.jig/redocument.md 2>/dev/null; then
-    echo "resume: .jig/redocument.md is on trunk; refusals skipped"; return
+  if git cat-file -e main:.jig/project/redocument.md 2>/dev/null; then
+    echo "resume: .jig/project/redocument.md is on trunk; refusals skipped"; return
   fi
   # The skill goes on only when survey's last line names it: jig.py alone decides.
   if ! $J survey | tail -1 | grep -q '/jig:redocument'; then
@@ -85,10 +85,10 @@ import json, pathlib, re, sys
 r = json.loads(sys.argv[1])
 # In a pararepo, the grep the skill names: every cached pointer into this repo's docs.
 cited = {}
-if pathlib.Path(".jig/para.json").exists():
-    name = json.load(open(".jig/config.json"))["name"]
+if pathlib.Path(".jig/process/para.json").exists():
+    name = json.load(open(".jig/process/config.json"))["name"]
     ptr = re.compile(rf"(?i:(?<![\w-]){re.escape(name)})[/:](docs/[^\s`|§]+\.md)(?:\s*§\s*([^`|]+))?")
-    for f in sorted(pathlib.Path(".jig/meta-cache").rglob("*.md")):
+    for f in sorted(pathlib.Path(".jig/process/meta-cache").rglob("*.md")):
         for m in ptr.finditer(f.read_text()):
             cited.setdefault(m[1], []).append(f"§ {m[2].strip()}" if m[2] else "(path)")
 cite = lambda p: ", ".join(cited.get(p, []))
@@ -141,7 +141,7 @@ $J status; start
 
 echo; echo "== resume: the remap is on trunk and the run's own job is open"
 repo "$T/resume" && old_pages
-printf '## Sources\n\n| Old path(s) | New path | Verb | Notes |\n|---|---|---|---|\n| `docs/store/store.md` | `docs/store/store.md` | rewrite | |\n' > .jig/redocument.md
+printf '## Sources\n\n| Old path(s) | New path | Verb | Notes |\n|---|---|---|---|\n| `docs/store/store.md` | `docs/store/store.md` | rewrite | |\n' > .jig/project/redocument.md
 git add -A && git commit -qm 'redocument: remap'
 $J open store --spec "redocument: docs/store/store.md" --owns docs/store/store.md >/dev/null 2>&1
 git add -A && git commit -qm 'open store'
@@ -151,7 +151,7 @@ echo; echo "== resume: every page rewritten in place, before cleanup"
 printf '# Store\n\nThe store keeps rows in SQLite.\n\n## Schema\n\nVersion 3.\n' > docs/store/store.md
 printf '# Sync\n\nSync pulls, then pushes.\n\n## Order\n\nPull first.\n' > docs/notes/sync.md
 python3 - <<'EOF'
-import json; p = ".jig/jobs.json"; json.dump({}, open(p, "w"))
+import json; p = ".jig/project/jobs.json"; json.dump({}, open(p, "w"))
 EOF
 git add -A && git commit -qm 'store and sync merged (simulated)'
 $J survey | grep -q 'old contract' && echo "survey: old-contract pages remain" || echo "survey: no old-contract page left"
@@ -161,7 +161,7 @@ echo; echo "== pararepo: a metarepo decision cites the store page's Rules headin
 repo "$T/hm" && $J init --meta --name hm >/dev/null
 python3 - <<'PY'
 from pathlib import Path
-f = Path(".jig/decisions.md")
+f = Path(".jig/product/decisions.md")
 entry = ("### D-001 the store rule\nAccepted (owner, 2026-11-01).\nTouches: docs/products/store.md\n"
          "The store rule (`app/docs/store/store.md § Rules`).\n")
 f.write_text(f.read_text().replace("## Unreleased\n", "## Unreleased\n\n" + entry, 1))
@@ -172,16 +172,16 @@ PY
 git add -A && git commit -qm meta-init && $J release >/dev/null
 repo "$T/app" && old_pages
 $J init --para hm --location "$T/hm" --contract 'docs/store/**' >/dev/null && git add -A && git commit -qm 'init --para'
-echo "-- the cache grep"; grep -rniE '(^|[^[:alnum:]_-])app[/:]docs/' .jig/meta-cache/
+echo "-- the cache grep"; grep -rniE '(^|[^[:alnum:]_-])app[/:]docs/' .jig/process/meta-cache/
 echo "-- remap seed, with Cited"; seed
 echo "-- at approval: the pointers spec and its pointers branch"
-mkdir -p .jig/specs
-printf '# redocument: pointers\n\n- docs/store/store.md § Rules → docs/store/store.md § ___\n' > .jig/specs/redocument-pointers.md
-$J propose .jig/specs/redocument-pointers.md redocument-pointers --pointers | head -1
-meta="$(sed -n 's/^- \(meta: .*\)$/\1/p' .jig/specs/redocument-pointers.md)"
-printf '# redocument: docs/store/store.md\n\n## Decisions\n- %s\n- cited: docs/store/store.md § Rules\n' "$meta" > .jig/specs/redocument-store.md
+mkdir -p .jig/project/specs
+printf '# redocument: pointers\n\n- docs/store/store.md § Rules → docs/store/store.md § ___\n' > .jig/project/specs/redocument-pointers.md
+$J propose .jig/project/specs/redocument-pointers.md redocument-pointers --pointers | head -1
+meta="$(sed -n 's/^- \(meta: .*\)$/\1/p' .jig/project/specs/redocument-pointers.md)"
+printf '# redocument: docs/store/store.md\n\n## Decisions\n- %s\n- cited: docs/store/store.md § Rules\n' "$meta" > .jig/project/specs/redocument-store.md
 git add -A && git commit -qm 'redocument: remap, pointers proposal'
-$J open store --spec .jig/specs/redocument-store.md --owns docs/store/store.md >/dev/null 2>&1
+$J open store --spec .jig/project/specs/redocument-store.md --owns docs/store/store.md >/dev/null 2>&1
 git add -A && git commit -qm 'open store'
 cd .git/jig/worktrees/store
 printf '# Store\n\nThe store keeps rows in SQLite.\n\n## Schema\n\nSchema changes go through a migration step.\n' > docs/store/store.md
@@ -191,7 +191,7 @@ if git commit -qm 'store: page contract'; then echo "committed: P2 answered by $
 else echo "FAIL: the job's trunk spec did not answer P2" >&2; exit 1; fi
 echo "-- hand off, gate and merge store, the pointers branch unreleased"
 $J reviewed >/dev/null && $J handoff >/dev/null 2>&1
-sed -i.bak -e 's/^- \[ \]/- [x]/' -e 's/___/fixture/g' .jig/handoffs/*.md && rm .jig/handoffs/*.bak
+sed -i.bak -e 's/^- \[ \]/- [x]/' -e 's/___/fixture/g' .jig/process/handoffs/*.md && rm .jig/process/handoffs/*.bak
 git add -A && git commit -qm 'note store'
 cd "$T/app"
 if gated="$($J gate store 2>&1)"; then echo "$gated" | grep "^job store: gate"; git worktree remove --force .git/jig/worktrees/gate-store

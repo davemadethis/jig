@@ -1,6 +1,6 @@
 ---
 name: send
-description: Show the reply to a relayed hubnode question in an approval window the owner edits and sends, then write it as one message into that repo's .jig/inbox/. Use on "/jig:send", typed by the owner once a /jig:relay thread is settled.
+description: Show the reply to a relayed hubnode question in an approval window the owner edits and sends, then write it as one message into that repo's .jig/project/inbox/. Use on "/jig:send", typed by the owner once a /jig:relay thread is settled.
 disable-model-invocation: true
 ---
 
@@ -34,10 +34,10 @@ followed by the text, as it stands or as you edit it.
 Only once the owner has sent `send to <repo>: <text>`:
 
 1. Find the repo's path with `jig repos which <repo>`, as `/jig:relay` does. Request access to exactly
-   `<repo>/.jig/inbox/` with the host's folder-access tool (in the Claude desktop app,
+   `<repo>/.jig/project/inbox/` with the host's folder-access tool (in the Claude desktop app,
    `request_directory`). If the host has no such tool, ask the owner to add the folder. If the
-   repo has no `.jig/inbox/`, say so and suggest `/jig:update` in that repo; don't create it.
-2. Write `<repo>/.jig/inbox/<YYYY-MM-DD>-<slug>.md`, the slug a few words of the question,
+   repo has no `.jig/project/inbox/`, say so and suggest `/jig:update` in that repo; don't create it.
+2. Write `<repo>/.jig/project/inbox/<YYYY-MM-DD>-<slug>.md`, the slug a few words of the question,
    never overwriting a file there:
 
    ```yaml

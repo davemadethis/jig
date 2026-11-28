@@ -7,7 +7,7 @@
 # A repo that publishes nothing deletes the line and leaves no steps.
 # A non-zero exit leaves the tag in place: jig prints the command to run this again.
 set -eu
-cd "$(dirname "$0")/../.."
+cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 version="$1"
 shift
 

@@ -4,7 +4,7 @@
 # run twice and cheap when everything is already current. It takes no arguments; run it by
 # hand after changing dependencies. A failure is reported and fails nothing.
 set -eu
-cd "$(dirname "$0")/../.."
+cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 
 # The main checkout, for the examples that copy or link from it.
 main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
