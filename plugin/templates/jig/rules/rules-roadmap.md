@@ -55,8 +55,10 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   in place to `spec:<name>`, all in one commit; `jig staging drop <held file> --reason "<the
   owner's words>"` removes it and its entry in one commit carrying the reason.
 - **Dependencies**: a scope's `after` names what it waits on; a phase's `after` applies to each
-  of its scopes. A ref is `<phase>/<scope>` or `<phase>` in the same roadmap; nothing waits on a
-  No phase entry.
+  of its scopes. A ref is `<phase>/<scope>`, `<phase>`, or a No phase entry,
+  `<list>/<entry>` (`No phase/staged:<file>`), in the same roadmap; an entry waits on nothing
+  itself. A wait on an entry is done when the entry is, follows it to the first spec it resolves
+  into, and goes when it drops.
   A wait written as prose is no wait: jig reads only `after`. On trunk, when the roadmap
   changes, the hook refuses a ref naming nothing the roadmap has, a ref to itself (a scope
   naming its own phase too), and a ring, named once with all its members; `jig roadmap` reports
