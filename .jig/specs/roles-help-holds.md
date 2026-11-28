@@ -80,13 +80,12 @@ From roadmap-holds:
   0.17 No phase item into a held staged doc, a `feature-request` whose prose is the item's
   `text`, `stopped_at` and `parked`, committed in the update's commit, and names each one
   (smoke).
-- [ ] **A 0.17 scope comes out holding its own work.** `jig update --apply` writes each scope's
-  `text` (with its `touches`, `after`, `needed_by` and `labels` as prose) into a
-  `feature-request` staged doc that the scope holds, committed in the update's commit. A spec
-  taking the scope by its `Scope:` line is held after it, so a scope taken today holds the
-  staged doc and that spec; a scope a completed spec took holds the spec alone, done. The scope
-  keeps its id, its fields and its place, and its `text` stays as what the scope is for. The
-  update names each scope and what it now holds (smoke).
+- [ ] **A 0.17 scope comes out holding its own work.** A scope a spec takes (by its `Scope:`
+  line, under way or done) holds that spec alone, and writes no staged doc. A scope nothing takes
+  holds one `feature-request` staged doc that `jig update --apply` writes from its `text` (with
+  its `touches` and `labels` as prose), committed in the update's commit. The scope keeps its id,
+  its fields and its place; its `text` is only what the container is for. The update names each
+  scope and what it now holds (smoke: a taken scope holds its spec alone and reads taken).
 - [ ] **Holding a staged doc tracks it.** `jig roadmap hold <phase>/<scope> <entry>…` (or
   `No phase`) adds entries in place, and stages a held staged doc with `git add -f` at its own
   path, `.jig/staging/<file>`, so the entry never moves; a feedback report waiting in the
@@ -113,6 +112,12 @@ From roadmap-holds:
   `rules-roadmap.md` defines it). A scope with entries is done when all of them are done;
   open while none is under way or done; taken otherwise. `jig roadmap show` lists each scope's
   entries in order with their states, and `jig roadmap --json` carries them (smoke).
+- [ ] **A page's move leaves the roadmap where it is.** `jig move` of a page (down, up or
+  sideways) moves no scope, entry or held doc: a scope belongs to its phase, and a phase to one
+  product. The only roadmap change is that a `touches` path naming the moved page is rewritten to
+  the page's new path, in the same commit or proposal. Nothing describes roadmap items following
+  a moved page (smoke: a page moved with a scope touching it leaves that scope and its holds in
+  place, with the new path).
 - [ ] **Rig gets what's ready going, then lines up more.** `/jig:rig` and `jig rig` keep their
   shape (the picture, one batch of decisions, then acting on the answers) and order the work as
   holds have it:
@@ -239,6 +244,9 @@ From roadmap-holds:
 
 - The owner, 2026-11-28, on how 0.17 scopes convert: "phase and scopes are just containers", "only staged and specs are actually items that contain work". So a scope a spec takes holds that spec alone; a scope nothing takes holds one staged doc of its sentence; a scope's `text` is only what the container is for (holds fork 4a).
 - The owner, 2026-11-28, on rig: "I do not want no-phase items to be offered first … The earliest scheduled work in a scope in a phase should be offered first. Then rig should show me staged and suggest what might be ready to spec and get my input. Then it should look at no_phase and offer strong placement choices if there are any or just ask. The idea of rig is to get what's ready going then line up more to be ready. Try not to change it too much from what it was before because it worked well."
+
+- The owner, 2026-11-28, on holds fork 2: "a page isn't moving from product a to product b, you're mixing products and repos … the page can move without any scope or roadmap item being affected. The scope still holds a phase and is still tied to one product." So roadmap items never follow a moved page; this reverses 0.16's "its roadmap items follow the page".
+- The owner, 2026-11-28, on fork 4: "you wouldn't turn an old scope into both a staged doc and a spec, just stage it and it'll get added to a scope from there."
 
 From the consolidation:
 - Interpreted: role-names is built first within the job, so roadmap-holds' skill edits land in
