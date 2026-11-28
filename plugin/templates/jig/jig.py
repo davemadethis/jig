@@ -11302,10 +11302,12 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
         for sc in said if f in written else []:
             if sc in holders and sc not in held:
                 # A roadmap from before the holds takes no hold until `jig update` converts it.
+                # A hold on an unheld roadmap would read it converted, and the update would skip it.
                 fix = ("convert the roadmap first (`jig update --apply`), which holds each taking spec"
-                       if old_shape else f"hold it (`jig roadmap hold {sc} {e}`"
-                       + ("; a roadmap from before the holds converts by `jig update --apply` first" if unheld else "")
-                       + ")")
+                       if old_shape else
+                       f"convert the roadmap first (`jig update --apply`), which holds each taking spec; "
+                       f"once it holds, `jig roadmap hold {sc} {e}`" if unheld else
+                       f"hold it (`jig roadmap hold {sc} {e}`)")
                 out.append(f"{f} says `Scope: {sc}`, and {sc}'s holds don't list {e}: {fix}, "
                            f"or take {sc} off its line")
         for h in held:
@@ -20354,20 +20356,29 @@ def follow_items(road: str, page: str, to_page: str, taken: set[str],
 
 
 def add_items(road: str, items: list[tuple[str, dict]], there: Path | None = None,
-              strip: bool = False) -> tuple[str, dict[str, str]]:
+              carry: "Callable[[str], str] | None" = None) -> tuple[str, dict[str, str]]:
     """The roadmap file ROAD with each (key, record) added to its section, and the staged docs
     {name: text} it holds that the receiving repo, THERE, writes and tracks with it. A scope
     landing in a phase stays a scope; one landing in a list is held there as entries: what it
     held, or a `feature-request` staged doc of its own text, as `jig update` makes of an item.
-    STRIP: the records come from another repo's roadmap, so what they held is that repo's own
-    files, never named here (as a move-in drops them)."""
+    CARRY, for records from another repo's roadmap, reads a staged file there: each staged doc a
+    record held comes here as its own doc, renamed when the name is taken, while a spec it held
+    stays that repo's and is named here no more (as a move-in drops it)."""
     data = roadmap_load(road) or copy.deepcopy(ROADMAP_SEED_DATA)
     used, specs_used = staged_names(there), spec_names(there)
     docs: dict[str, str] = {}
     for key, rec in items:
         rec = dict(rec)
-        if strip:
+        if carry is not None:
+            hs = []
+            for e in strs(rec.get("holds")):
+                if e.startswith("staged:"):
+                    name = free_md(Path(e.split(":", 1)[1]).stem, used)
+                    docs[name] = carry(f"{STAGING}/{e.split(':', 1)[1]}")
+                    hs.append(f"staged:{name}")
             rec.pop("holds", None)
+            if hs:
+                rec["holds"] = hs
         phase = next((p for p in data.get("phases") or [] if isinstance(p, dict) and phase_key(p) == key), None)
         if phase is not None and not is_list_heading(key):
             text = item_said(rec)
@@ -20388,6 +20399,18 @@ def add_items(road: str, items: list[tuple[str, dict]], there: Path | None = Non
         if prod and prod not in (data.get("products") or []):
             data.setdefault("products", []).append(prod)
     return roadmap_dumps(data), docs
+
+
+def held_staged(recs: list[tuple[str, dict]]) -> list[str]:
+    """The staged files ({STAGING}/<name>) the records RECS hold."""
+    return list(dict.fromkeys(f"{STAGING}/{e.split(':', 1)[1]}" for _, r in recs
+                              for e in strs(r.get("holds")) if e.startswith("staged:")))
+
+
+def staged_body(text: str) -> str:
+    """A staged file's text without its header."""
+    m = re.match(r"---\n.*?\n---\n", text, re.S)
+    return text[m.end():] if m else text
 
 
 def staged_names(root: Path | None) -> set[str]:
@@ -20471,6 +20494,12 @@ def items_follow_moves(road: str, fam: "Family") -> str:
         if product:
             road, docs = add_items(road, moved, main_root())
             write_held(main_root(), docs)
+        else:
+            # The items left this roadmap for the receiver's plan, which got what they held by
+            # its route: their staged docs leave with them, in this same commit.
+            for f in held_staged(moved):
+                if git("ls-files", "--", f, cwd=str(main_root())):
+                    git("rm", "-q", "-f", "--", f, check=True, cwd=str(main_root()))
     return road
 
 
@@ -20514,18 +20543,26 @@ def plan_items(fam: "Family", to: str, loc: Path, meta_loc: Path | None, path: s
     kept: list[str] = []
     lost, moved = follow_items(road, path, as_, taken,
                                lambda h: move_target_heading(phase_part(h, fam.owners), product, there), keep, kept)
+    # Where a moved item's held staged docs are read: the roadmap's own repo.
+    read = (lambda f: in_index(f, True) or "") if losing == "mine" else (lambda f: trunk_show(meta_loc, f) or "")
     return {"losing": losing, "lost": lost, "moved": moved, "receiver": receiver, "product": product,
-            "kept": kept, "road": road}
+            "kept": kept, "road": road, "read": read}
 
 
-def meta_road_after(plan: dict, meta_text: str, meta_loc: Path) -> tuple[str, dict[str, str]] | None:
+def meta_road_after(plan: dict, meta_text: str, meta_loc: Path) -> tuple[str, dict[str, str | None]] | None:
     """The metarepo's roadmap once a pararepo's page moved: its sections losing the items, the
     receiver's gaining them, with the staged docs the metarepo's staging takes for them; None
     when it doesn't change. Written only by a `propose/` commit."""
     text, docs = plan["lost"] if plan["losing"] == "meta" else meta_text, {}
     if plan["receiver"] == "meta" and plan["moved"]:
-        # Items from this repo's own roadmap held this repo's files: the metarepo never names them.
-        text, docs = add_items(text, plan["moved"], meta_loc, strip=plan["losing"] == "mine")
+        # Items from this repo's own roadmap held this repo's files: the docs come along, renamed
+        # where the metarepo's staging has the name; the specs stay here.
+        text, docs = add_items(text, plan["moved"], meta_loc,
+                               carry=plan["read"] if plan["losing"] == "mine" else None)
+    elif plan["losing"] == "meta":
+        # The items leave the metarepo's roadmap for a receiver keeping its own, which gets what
+        # they held in its staged change: their docs leave here in the same proposal.
+        docs = {f.split("/")[-1]: None for f in held_staged(plan["moved"])}
     return (text, docs) if not same_roadmap(text, meta_text) else None
 
 
@@ -20888,8 +20925,12 @@ def move_items_here(me, to, plan, spec) -> list[str]:
         moved.append(f"{', '.join(plan['kept'])} stay, taken, losing the page from their `touches`")
     if plan["receiver"] == "own" and plan["moved"]:
         name = f"{spec.stem}-roadmap.md"
+        # What each item held comes along as prose: the receiver's plan gives it its own holds.
         body = (f"Items follow a page moved here from {me}:\n\n"
-                + "".join(f"## {h}\n{record_line(r, item_said(r))}\n\n" for h, r in plan["moved"]))
+                + "".join(f"## {h}\n{record_line(r, item_said(r))}\n\n"
+                          + "".join(f"What it held, {f.split('/')[-1]}:\n\n{staged_body(plan['read'](f)).strip()}\n\n"
+                                    for f in held_staged([(h, r)]))
+                          for h, r in plan["moved"]))
         # The job may never merge: the hubnode forwards it after the merge, by staging resolve.
         stage_roadmap(main_root(), to, name, body, forward_it=False)
         out.append(f"staged {STAGING}/{name} for {to}, the page's items for its roadmap: once this job "

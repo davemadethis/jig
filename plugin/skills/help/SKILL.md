@@ -22,9 +22,10 @@ python3 .jig/jig.py staging
 The second is the plugin's update dry run: it changes nothing. Then say the one command the
 repo needs now, first match wins:
 
-- the dry run's first line isn't "up to date" (it prints a plan or a refusal): **`/jig:update`**,
-  the plugin is newer than the repo's copy. Warnings after "up to date" are standing ones an
-  update won't clear: they don't send the owner there;
+- the dry run prints anything but "up to date" and `warning:` lines (a plan, a refusal, or
+  "up to date" followed by approved moves or "Run again with --apply"): **`/jig:update`**, it
+  has something to carry out. Warnings alone are standing ones an update won't clear: they
+  don't send the owner there;
 - `jig staging` lists a staged file: **`/jig:rig`**, to land or drop it;
 - otherwise: **nothing waiting: say what you want to build.**
 
