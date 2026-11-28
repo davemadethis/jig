@@ -12086,7 +12086,7 @@ mkdir -p docs && printf '# Q\n\nQ is.\n' > docs/q.md && printf '# Q2\n\nQ2 is.\n
 printf '# Roadmap\n\n## alpha\nScopes:\n- `q1`: q one (touches docs/q.md)\n- `q2`: q two (touches docs/q.md)\n- `q3`: q three (touches docs/q2.md)\n' > .jig/roadmap.md && rj
 mkdir -p .jig/specs .jig/staging && printf '# t\n\nSource: smoke\nScope: alpha/q2\n\n## Intent\nx\n' > .jig/specs/t.md
 # q1 holds its own doc, as every open scope does once converted.
-gplant "Q's own roadmap" && stage q1doc.md this feature-request new .jig/specs/q1doc.md 'the held q1 work\n'
+gplant "Q's own roadmap" && stage q1doc.md this feature-request new .jig/specs/b.md 'the held q1 work\n'
 $J roadmap hold alpha/q1 staged:q1doc.md || echo "the fixture's hold failed" >&2; gplant "q1 holds its doc"
 GQ="$T/Q"
 ( cd "$GM" && python3 -c "import json; f='.jig/meta.json'; d=json.load(open(f)); d['pararepos'].append('Q'); json.dump(d, open(f,'w'), indent=2)" \
@@ -12097,17 +12097,22 @@ out=$($J move docs/q.md --to M --apply 2>&1); rc=$?
 mr=$(git -C "$GM" show propose/Q-move-docs-q-md:.jig/roadmap.json | $RMAP md 2>/dev/null)
 expect_pass sh -c "test $rc = 0 && echo \"\$1\" | sed -n '/^## alpha/,/^## /p' | grep -qx -- '- .q1.: q one (touches docs/q.md)' && ! echo \"\$1\" | grep -q q2 \
   && ! ls '$GM/.jig/staging' | grep roadmap | grep -vqx roadmap-tamble-no-phase-glow.md && grep -q \"^## M's citations\" .jig/specs/move-docs-q-md.md && grep -q 'docs/products/tamble/tamble.md:.*Q/docs/q.md' .jig/specs/move-docs-q-md.md" "$out" "$mr"; [ $rc = 0 ] || echo "$out"
-msg="move (up, own roadmap, a held doc): the proposal carries q1's own staged doc into M's staging, tracked, its text whole, and M's q1 holds it there"
-expect_pass sh -c "git -C '$GM' show propose/Q-move-docs-q-md:.jig/staging/q1doc.md | grep -qx 'the held q1 work' \
+msg="move (up, own roadmap, a held doc): the proposal carries q1's own staged doc into M's staging, tracked, its text whole, its destination a spec name M hasn't (b.md is M's), and M's q1 holds it there; the spec records it carried, by its entry"
+expect_pass sh -c "git -C '$GM' show propose/Q-move-docs-q-md:.jig/staging/q1doc.md | grep -qx 'the held q1 work' && git -C '$GM' cat-file -e main:.jig/specs/b.md \
+  && git -C '$GM' show propose/Q-move-docs-q-md:.jig/staging/q1doc.md | grep -qx 'destination: .jig/specs/b-2.md' && grep -qE '^- carried: staged:q1doc.md \(sha256 [0-9a-f]{12}\)\$' .jig/specs/move-docs-q-md.md \
   && git -C '$GM' show propose/Q-move-docs-q-md:.jig/roadmap.json | python3 -c \"import json,sys; d = json.load(sys.stdin); q = [s for p in d['phases'] for s in p.get('scopes') or [] if s.get('id') == 'q1']; assert q and q[0].get('holds') == ['staged:q1doc.md'], q\""
 git commit -qm "specs: move q" >/dev/null 2>&1
+# Held after the proposal carried q1's: the merge doesn't remove it.
+stage late.md this feature-request new .jig/specs/late.md 'late work\n' && $J roadmap hold alpha/q1 staged:late.md >/dev/null 2>&1 && git commit -qm "hold late" >/dev/null 2>&1
 ( cd "$GM" && git switch -q propose/Q-move-docs-q-md && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit propose/Q-move-docs-q-md ) >/dev/null 2>&1
 msg="move (up, own roadmap): step 2 in Q's job leaves Q's roadmap alone; jig merge takes q1 out of it, drops the page from the taken q2, and keeps the spec naming the proposal"
 GARGS="docs/q.md --to M"; gjob qj .jig/specs/move-docs-q-md.md "q up to M" docs/q.md .jig/decisions.md
 expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$0\" | grep -q 'jig merge. moves them in this job.s merge commit' && test ! -e docs/q.md \
   && ! $RMAP md .jig/roadmap.json | grep -q q1 && $RMAP md .jig/roadmap.json | grep -qx -- '- .q2.: q two' && echo \"\$0\" | grep -q 'kept .jig/specs/move-docs-q-md.md' && test '$(rigquiet move-docs-q-md && echo quiet)' = quiet" "$gout $gcom $mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
-msg="move (up, own roadmap, a held doc): Q's merge commit removes q1's doc with q1, so nothing tracked is left unheld"
-expect_pass sh -c "test -z \"\$(git ls-files .jig/staging/q1doc.md)\" && git diff --name-status HEAD^1 HEAD | grep -q '^D.*.jig/staging/q1doc.md'"
+msg="move (up, own roadmap, a held doc): Q's merge commit removes the doc the proposal carried, saying so; late.md, held after, stays, held in No phase, and the merge says so"
+expect_pass sh -c "test -z \"\$(git ls-files .jig/staging/q1doc.md)\" && git diff --name-status HEAD^1 HEAD | grep -q '^D.*.jig/staging/q1doc.md' \
+  && echo \"\$0\" | grep -q 'removed .jig/staging/q1doc.md: the move of docs/q.md carried it' && echo \"\$0\" | grep -q '.jig/staging/late.md stays, held in No phase' \
+  && git ls-files --error-unmatch .jig/staging/late.md >/dev/null && python3 -c \"import json; d = json.load(open('.jig/roadmap.json')); assert {'entry': 'staged:late.md'} in d['no_phase'], d\"" "$mout"
 msg="move (sideways, own roadmap): Q moves docs/q2.md to K, which plans from M; step 2 in Q's job proposes q3 under ## Kite alpha in M, jig merge takes it out of Q's roadmap and keeps the spec, and nothing is staged in K"
 $J move docs/q2.md --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move q2" >/dev/null 2>&1
 ( cd "$GK" && gland move-docs-q2-md.md )
