@@ -213,10 +213,9 @@ From roadmap-holds:
   doc says what waited.
 - Interpreted (worker): "one entry held twice" is an entry twice in one list, or a staged doc in
   two places; a spec taking several scopes is held by each, so every spec on trunk stays valid.
-- Interpreted (worker): the trunk pre-commit hook does the holding of a spec committed with a
-  `Scope:` line, appending `spec:<name>` to each holder it names and staging the roadmap. The
-  hook refuses a spec whose line its holder doesn't hold only for a spec the commit writes, so a
-  spec from before the holds reads as it did.
+- Interpreted (worker): the hook refuses a spec whose `Scope:` line its holder doesn't hold only
+  for a spec the commit writes, so a spec from before the holds reads as it did until it is
+  written again.
 - Interpreted (worker): No phase entries are no step of rig's walk (they name no pages; rig lists
   them as staged files or specs already). Fold-in asks about a scope holding a spec not yet done
   as about a taken one, since working alone no job ever opens a spec. The gate's refusal of

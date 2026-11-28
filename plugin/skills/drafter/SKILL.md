@@ -31,8 +31,9 @@ Before anything is built:
 2. Copy the spec template to `.jig/specs/<kebab-task-name>.md` (create `.jig/specs/` if it isn't there yet) and fill it: copy `.jig/templates/spec.md`, the repo's copy of jig's template (`jig update` reports a `.jig/specs/_template.md` of the repo's own that differs). "Done when" must be checkable by running something.
 3. Replace the template's comments under `Source:` with a
    `Scope:` line naming the scope that holds this task, as `<phase>/<scope>` from it
-   (`Scope: alpha/screen`), or `No phase` for No phase's list. A spec committed with the line is
-   held by that scope in the same commit, last in its order; one written from a held staged doc
+   (`Scope: alpha/screen`), or `No phase` for No phase's list. Hold it there before committing it
+   (`jig roadmap hold <phase>/<scope> spec:<name>`, on the owner's yes): the hook refuses a spec
+   whose line its scope doesn't hold; one written from a held staged doc
    takes the doc's place when it resolves. A pararepo with no `.jig/roadmap.json` of its own
    plans from its metarepo's (`jig roadmap` prints it): its ids carry the product, `App
    alpha/pairing` or `App No phase`, and the hook checks them against the metarepo's trunk. A task that

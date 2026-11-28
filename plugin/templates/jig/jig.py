@@ -1334,8 +1334,6 @@ def cmd_hook(root: Path, args) -> int:
     if name == "pre-merge-commit":
         global AUTO_MERGE
         AUTO_MERGE = True
-    if git("branch", "--show-current") == board.trunk:
-        hold_committed_specs(board)
     refusals = check_rules(root, board, staged=True)
     for r in refusals:
         print(f"jig: {r}", file=sys.stderr)
@@ -11245,50 +11243,6 @@ def holds_roadmap(staged: bool = True) -> str:
     return raw if roadmap_records(raw) else ""
 
 
-def hold_committed_specs(board: "Board") -> None:
-    """A spec committed on trunk with a `Scope:` line is added to each holder it names, last in
-    its order, in that same commit: the line and the holds say one thing, so the spec never
-    waits on a roadmap change of its own. The index is written; a work tree file the commit
-    leaves alone isn't."""
-    raw = holds_roadmap()
-    if not raw:
-        return
-    data = roadmap_load(raw)
-    holders = roadmap_holders(raw)
-    added = []
-    for f in changed_paths(board.trunk, True):
-        if not is_spec(f):
-            continue
-        e = spec_entry(f)
-        for sc in spec_scopes(in_index(f, True)):
-            if sc in holders and e not in holders[sc]:
-                holders[sc].append(e)
-                added.append((e, sc))
-    if not added:
-        return
-    for e, sc in added:
-        if "/" in sc:                      # a scope; a No phase list's key has no `/`
-            for ph in data.get("phases") or []:
-                for x in ph.get("scopes") or []:
-                    if isinstance(x, dict) and f"{phase_key(ph)}/{x.get('id')}" == sc:
-                        x["holds"] = list(x.get("holds") or []) + [e]
-        else:
-            product = sc.removesuffix(NO_PHASE).strip()
-            data.setdefault("no_phase", []).append({"entry": e, **({"product": product} if product else {})})
-    new = roadmap_dumps(data)
-    work = main_root() / ROADMAP
-    # git() strips its output, so the index's text is compared without its last newline.
-    if work.is_file() and read_raw(work).strip() == raw.strip():
-        work.write_text(new)
-        git("add", "--", ROADMAP, check=True)
-    else:
-        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], input=new, capture_output=True,
-                              text=True).stdout.strip()
-        git("update-index", "--cacheinfo", f"100644,{blob},{ROADMAP}", check=True)
-    for e, sc in added:
-        print(f"jig: {sc} holds {e} now, by its Scope: line ({ROADMAP} is in this commit)", file=sys.stderr)
-
-
 def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[str]:
     """On trunk, the roadmap's entries and the files they name say one thing: a tracked staged
     doc is held, a held one is tracked, a held spec is on trunk, merged or open, no entry sits
@@ -11336,8 +11290,9 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
             out.append(f"{ROADMAP}: {', '.join(hs)} holds {e}, which is not on {board.trunk}, merged or "
                        "open: commit the spec, or let it go (`jig roadmap unhold`)")
     # Both ways, so a spec's line and its holder never disagree: a held spec's line, every one
-    # when the roadmap changes; a line naming a holder, for the specs this commit writes, which
-    # the hook has just held. A spec from before the holds, its line unheld, reads as it did.
+    # when the roadmap changes; a line naming a holder, for the specs this commit writes. The
+    # hook writes nothing: the hold is a roadmap change, `jig roadmap hold`. A spec from before
+    # the holds, its line unheld, reads as it did until it is written again.
     written = {f for f in paths if f in specs}
     judged = specs if ROADMAP in guarded else written
     for f in sorted(judged):
@@ -14219,7 +14174,8 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
                 git("rm", "-q", "--cached", "--", f, check=True)
         elif (root / f).is_file():
             text = read_raw(root / f)
-            scopes = [x for x in spec_scopes(text) if x != holder] + ([holder] if take else [])
+            had = spec_scopes(text)
+            scopes = (had + ([holder] if holder not in had else [])) if take else [x for x in had if x != holder]
             write_raw(root / f, with_scope_line(text, scopes))
             git("add", "--", f, check=True)
         said.append(f"{'held' if take else 'let go'} {e} {'in' if take else 'from'} {holder}")
