@@ -140,9 +140,15 @@ This changes what produces the sites, not each symptom.
 3. **A guard, so a fourth round can't happen by omission.** A smoke case parses jig.py (`ast`) and
    fails on any `git(...)` call that names a jig path constant (or a `{DIR}/product|project|process`
    literal), at a revision or in a pathspec, without going through these helpers.
-   - It covers show, log, ls-tree, cat-file, grep, diff, rev-parse with `rev:path`, and blame.
-   - Exemptions are by function name, each with its reason in a comment. For example, `trunk_path`
-     probes both on purpose.
+   - It covers show, log, ls-tree, cat-file, grep, diff, rev-parse, blame, rev-list, diff-tree,
+     whatchanged, shortlog, archive and merge-tree, called through `git`, `git_raw`,
+     `subprocess.run(["git", …])`, and the wrappers that pass paths on as they are (`grep_hits`,
+     `blob`). An unpacked list (`*args`) is read back to where the function builds it.
+   - It fires on a `rev:path` built any way (an f-string, a concatenation, a literal naming a jig
+     path), on a jig name anywhere in a read call's arguments, `--` or not, and on any non-literal
+     argument after `--`.
+   - Exemptions are per call: a `# jig-path: <reason>` comment on the call's own lines (round 4's
+     S1). A function named like a reader gets nothing from its name.
    - It lives in `tests/smoke.sh`, which the job shares. `.jig/scripts/check.sh` is jig's
      installed copy and changes only by `/jig:update` (AGENTS.md).
 4. **One fixture runs every input.** The `folders` section gains a 0.17 history moved by `jig
@@ -183,6 +189,53 @@ fixed in `.jig/ledgers/deferred.md`, which is an append file.
 Every place a 0.18 jig meets a 0.17 path reads it where it is: in history, tags, notes, the window
 between update's runs, and (as the owner rules) a family repo not yet updated. A smoke guard
 refuses any new raw read, so the class stays closed.
+
+## Every way a jig path reaches git
+Round 4 asked for this list first, and the fix is checked against it. Line numbers are at this
+correction's head, in `plugin/templates/jig/jig.py`. The guard (Correction 3) finds each shape below,
+so a new call of any shape either reads through a two-layout reader or carries its reason.
+
+The shapes, and the calls of each:
+- **Readers that know both layouts.** `show_at` (`rev:path`, then 0.17's), `exists_at`
+  (`cat-file -t`, the same), `body_at` (through `exists_at`), `Snapshot.ls` and `Snapshot.show`,
+  `Board.load` (trunk's board at either layout), `flat_layout` (asks trunk for each board), and
+  `trunk_show`: this repo's own trunk through `show_at` (round 4's S2), another family repo's plainly,
+  since `family_loc` lets only a repo on the folders be read. 69 functions read through these.
+- **Pathspecs, with `--`.** Through `flat_paths`, which adds each jig path's 0.17 twin, `:!`
+  exclusions too: `has_log`, `existed_on_trunk`, `opened`, `job_chain`, `this_part`,
+  `bug_specs_at`, `cmd_survey`, `in_log_history`, `removed_entry`, `converted_versions`,
+  `para_problems`, `para_rules` (twice), `sync_meta`, `merged_registers` (twice), `body_at`,
+  `removal` (round 4's B1), `contract_removals`, `cmd_staging` (twice), `highest_id`.
+- **Pathspecs without `--`.** None. The guard flags a jig name anywhere in a read call's arguments.
+- **`rev:path` f-strings, concatenations and literals.** Every one left is in a reader above, or is
+  marked with its reason (below). No concatenation and no literal `rev:.jig/…` is left.
+- **Wrappers that pass paths on as they are.** `git`, `git_raw`, `grep_hits` (`git grep`), `blob`
+  (`git show` as bytes), `subprocess.run(["git", …])` (`replay_sync`, `is_ancestor` and the remote
+  test: no paths). `changed_paths` takes no path; its `*args` are read back by the guard.
+- **Unpacked arguments.** `changed_paths` and `Snapshot.ls` (`*args`), `changed_rows`,
+  `terms_changed` and `entries_moved` (`*paths`), `meta_rules` (`*md`), `contract_removals`
+  (`*flat_paths(...)`).
+- **The index (`:path`).** `in_index`, `roadmap_raw`, `number_placeholders`, `Snapshot.show`: an
+  update stages the folders, so the index is on them.
+
+The marked calls, by their reason:
+- A job's branch or its merge (update refuses open jobs, so a job's history is on the folders):
+  `handoff_notes`, `gate_holds`, `cmd_merge`, `job_specs`, `sync_resolutions`, `changed_since`,
+  `deferred_deleted`'s rows, `bug_spec_for`, `next_step`, `chain_step`, `review_shortfall`,
+  `cmd_gate`, `para_rules`' job diffs, `unreleased_proposals`.
+- The staged change against trunk (the move's own commit is judged at the new paths):
+  `check_rules`, `meta_rules`, `added_lines`.
+- Files the folders don't move: CHANGELOG.md (`changelog_only_grows`, `made_by_release`), pages and
+  registers (`changed_rows`, `decision_citers`, `terms_changed`' register, `accepted_before`), the
+  glossary (`glossary_at`), decision records (`record_plan`, `stale_board_names`), and `.jig/jig.py`
+  (`trunk_stamp`).
+- Entry files as `entry_paths` names them now (`terms_changed`, `entries_moved`): of jig's files
+  only the log and ideas file are entries, and `entries_at` reads those.
+- A path the same revision's own listing gave (`highest_on_trunk`, `bug_specs_at`'s show).
+- Another family repo, read only once its trunk is on the folders (`stage_pin_bumps`' grep,
+  `cmd_move_in`'s branch, `trunk_show`'s plain read).
+- 0.16's roadmap path itself (`meta_problems`), and a pattern, not a path, after `--` (`used_in`).
+- The readers' and wrappers' own raw calls.
 
 ## Done when
 - [ ] Fixture: a 0.17 repo whose log has `D-006 … Supersedes D-005`, with D-005's block removed,
@@ -238,6 +291,22 @@ refuses any new raw read, so the class stays closed.
 - Refuse to run 0.18 at all over a repo with pre-move history — rejected because every adopting
   repo has that history, so 0.18 could never run — this reason is [seen].
 
+## Round 4's findings, and what happens to each
+| Finding | What happens |
+|---|---|
+| B1 `removal()` reads a pointer's history at the new path | `*flat_paths(path)`; the function exemption is gone. Two `folders` cases: update's dry runs, before and after the move, name the commit that took D-005 and offer its buffer row |
+| B2 Done-when 5 and 6 had no real case | `folders` cases on a 0.17.1 family: no live pointer (D-004) listed as dangling in the dry runs, the release after M's move asks R about D-002 and not the citation already dangling, and R's sync reads M's register as a register |
+| S1 the guard covers only its own shapes | Rewritten as Correction 3 says; it fails on each of the reviewer's six probes (a `folders` case) |
+| S2 `trunk_show` lost this repo's fallback | `show_at` when the checkout is this repo: the smaller of the two |
+| S3 unreachable sites don't name `/jig:update` | `unreached()` on each name, and `reach_fix()` in place of "`jig repos add meta`" for a repo already listed |
+| O1 staging's forward decides by the working tree | It refuses through `refuse_flat`, by trunk; the docstring says so |
+| O2 three cases retyped the expression | They run `jig staging resolve`, `converted_versions` and `jig merge` (D-013) |
+| O3 exemptions with no site | Gone with S1's per-call marks |
+| O4 the merge-log mkdir | Named in the handoff note |
+
+Also found while fixing: own-history reads at `highest_on_trunk` (trunk's listing matched where it
+is now), `bug_specs_at` (`flat_paths`) and `cmd_survey` (`flat_paths`).
+
 ## Decisions
 - The inputs that hold 0.17 paths are named once, in Done when, and the guard is the proof that no
   new read skips them. A review-change checks against the list, not against the last review.
@@ -248,6 +317,9 @@ refuses any new raw read, so the class stays closed.
   out; this repo's own history keeps its fallbacks. Once that repo's update is committed on its
   trunk, the same commands read it with no warning and no refusal.
 - Question 2: answered by 1(b): move-in into a 0.17 metarepo refuses, as `move` and `roadmap --edit` do.
+- Round 4 (review-change of 48d360c, 2 blocking): the owner saw every finding and said "Yes, send
+  both": B1, B2, S1–S3, and O1, O2 and O4 are taken, O3 with S1. S2 takes `show_at` for this repo's
+  own trunk, the smaller choice.
 
 ## Roles
 spec: tier 2, effort 2
