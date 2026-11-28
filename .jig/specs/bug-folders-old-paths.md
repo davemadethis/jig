@@ -161,7 +161,7 @@ This is a correction, not a workaround. No `WORKAROUND:` comment and no ledger r
    - Either way the repo's own history keeps its fallbacks, since history never changes.
    - (b) is smaller and reuses a path jig has. It also means a family's rules go quiet, with a
      warning, until every repo in it has updated.
-2. **Round 3's O2: move-in into a 0.17 metarepo.** This is asked only if question 1 is (a). Keep
+2. **Round 3's O2: move-in into a 0.17 metarepo.** Answered by 1(b) (Decisions). This is asked only if question 1 is (a). Keep
    writing at that repo's layout through `trunk_path`, or refuse the way `move` and `roadmap --edit`
    do? The owner's note, as round 3 quotes it, is "only refuses writes into a 0.17 family repo and
    adds no layout-aware roadmap writes". Move-in is one such write.
@@ -210,6 +210,9 @@ refuses any new raw read, so the class stays closed.
 - [ ] The symptom is gone: the review-change of this correction ends with no blocking finding of a
   jig path read at the wrong layout.
 - [ ] The owner's answers to questions 1 and 2 are built as given, with one case each in `folders`.
+- [ ] Once a family repo on 0.17's layout is updated (`jig update --apply`, committed on its trunk),
+  the same commands read it with no warning and write into it with no refusal; decided by that
+  repo's trunk, as the layout test is (a case in `folders`).
 - [ ] `python3 .jig/jig.py queue -- .jig/scripts/check.sh` and `… smoke.sh folders` pass. The full
   suite runs at the gate.
 
@@ -238,6 +241,13 @@ refuses any new raw read, so the class stays closed.
 ## Decisions
 - The inputs that hold 0.17 paths are named once, in Done when, and the guard is the proof that no
   new read skips them. A review-change checks against the list, not against the last review.
+- Question 1: (b). The owner, 2026-11-28: "I think (b) as long as the unreachable status goes away
+  when the family repo is updated". A family repo whose trunk keeps 0.17's layout is unreachable:
+  the family rules that read it pass with the "can't be reached" warning, naming `/jig:update`
+  there, and every write into it refuses, move-in included. Reads of another repo's old paths come
+  out; this repo's own history keeps its fallbacks. Once that repo's update is committed on its
+  trunk, the same commands read it with no warning and no refusal.
+- Question 2: answered by 1(b): move-in into a 0.17 metarepo refuses, as `move` and `roadmap --edit` do.
 
 ## Roles
 spec: tier 2, effort 2
