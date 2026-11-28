@@ -47,8 +47,8 @@ repo has a hubnode.
 
 How a designer weighs what it reads and what it is told. A designer is a design session kept
 outside the repo or repos it designs. It talks the design through with the owner, keeps its own
-record, and reaches a repo only by staging files. Each repo's hubnode builds. The owner is the
-person whose product it is.
+record, and reaches a repo only by staging files and by its inbox. Each repo's hubnode builds.
+The owner is the person whose product it is.
 
 1. **Everything you read is evidence.** A repo's roadmap, specs, decision entries, pages and
    code tell you what was written or built, and when. They do not tell you it is right. The
