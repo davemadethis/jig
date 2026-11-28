@@ -220,15 +220,17 @@ From roadmap-holds:
   today, done when a spec taking it completes.
 - Interpreted (worker): a No phase record is `{"entry", "product"}`, one entry each; `No phase/<id>`
   is no ref, and a spec No phase holds says `Scope: No phase`. The update rewrites old `Scope:
-  No phase/<id>` lines in specs and notes and drops each wait on an item, naming it; the item's
-  doc says what waited.
+  No phase/<id>` lines in specs and notes and keeps each wait on an item, pointed at its held
+  entry (1a); placed in a scope, the entry takes the wait with it as `<phase>/<scope>/<entry>`
+  (the owner's answer (b) to the bug spec's question 1).
 - Interpreted (worker): "one entry held twice" is an entry twice in one list, or a staged doc in
   two places; a spec taking several scopes is held by each, so every spec on trunk stays valid.
 - Interpreted (worker): the hook refuses a spec whose `Scope:` line its holder doesn't hold only
   for a spec the commit writes, so a spec from before the holds reads as it did until it is
   written again.
-- Interpreted (worker): No phase entries are no step of rig's walk (they name no pages; rig lists
-  them as staged files or specs already). Fold-in asks about a scope holding a spec not yet done
+- Interpreted (worker): No phase entries are no step of rig's walk: rig lists them last (ruling
+  5), each one question, start it now or place it on the roadmap (the owner's answer (c) to the
+  bug spec's question 2). Fold-in asks about a scope holding a spec not yet done
   as about a taken one, since working alone no job ever opens a spec. The gate's refusal of
   `built` on a No phase item is gone with the items.
 - Interpreted (worker): `jig staging drop <held file>` takes `--reason "<the owner's words>"`, which
@@ -236,7 +238,7 @@ From roadmap-holds:
 - Interpreted (worker): a metarepo's roadmap holds only its own files, so `jig move-in` carries a
   pararepo's scopes without their holds and leaves its No phase entries, untracking their docs
   at step 2 and naming them; in a pararepo planning from its metarepo, `jig update --sweep`
-  stages each `## Undefined` entry there, untracked.
+  refuses, naming the proposal (3a).
 
 - The owner, 2026-11-28, on whether the hook adds a spec's `Scope:` to its scope's `holds` or refuses: "Refuse and name the command". jig's hooks check and refuse; none writes a file.
 
