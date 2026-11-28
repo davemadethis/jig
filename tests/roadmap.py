@@ -104,6 +104,7 @@ def convert(md: str, before: str = "") -> str:
 
 what = sys.argv[1] if len(sys.argv) > 1 else ""
 if what == "json":
+    JSON.parent.mkdir(parents=True, exist_ok=True)
     JSON.write_text(convert(MD.read_text(), JSON.read_text() if JSON.is_file() else ""))
     MD.unlink()
 elif what == "open":
