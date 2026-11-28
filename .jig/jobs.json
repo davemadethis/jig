@@ -47,7 +47,7 @@
   },
   "designer-evidence-and-direction": {
     "spec": ".jig/specs/designer-evidence-and-direction.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
