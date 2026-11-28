@@ -51,9 +51,8 @@ Its job is to find the reason this change is wrong. Its questions:
    any wording ("later", "a follow-up", "once this lands"), whether in `Out of scope`, another
    section of the spec, or the handoff note. That prose closes with the spec or sits in a note
    nothing reads, and the work with it; work worth building later goes onto the roadmap
-   as a scope or No phase item on the owner's word. So is a spec taking a scope it builds only
-   part of: a spec takes only what it builds, and a roadmap change on the owner's yes splits the
-   scope first.
+   as a scope or a held staged doc on the owner's word. A spec builds what it builds: what its
+   scope still plans stays in the scope's other entries and its text, never in the spec.
 2. Did anything change outside "touches" / "out of scope"?
 3. Is there a sibling path that does the same job differently now? Asymmetry is a finding.
 4. If this is a fix: is `Alternatives considered` filled, and is each rejection reason

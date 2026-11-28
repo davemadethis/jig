@@ -41,9 +41,10 @@ listed under Waiting on, and gets no judgment and no question):
   file whose every question its owner's words answer is `ready`. A ready file gets its
   recommendation: the spec it becomes, in one line. A judgment handed to a subagent gets this
   paragraph and Is it open? in its brief.
-- **The next step** (the open one): a No phase item naming pages, or a roadmap scope. Its
-  question: take it now (a spec for it, whose `Scope:` line takes it, `No phase/<id>` for an
-  item, so it reads done once built), or leave it where it is, with one recommended and why.
+- **The next step** (the open one): a scope's first waiting entry, or a roadmap scope that
+  holds none. Its question: take the step it names now (resolve the staged doc, `/jig:fix` a
+  report, open the spec, or, for a scope with no entries, a spec whose `Scope:` line takes it),
+  or leave it where it is, with one recommended and why.
 
 Store each: `jig rig --store-put <path>` with a JSON object on stdin,
 `{"call": "ready"|"open", "about": "…", "context": "…", "questions": [{"ask": "…", "options": ["…"], "recommended": 0, "because": "…"}], "recommend": "…"}`.

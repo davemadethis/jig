@@ -167,5 +167,10 @@ For each file, with the owner:
   in a session there.
 - **not wanted**: show it, ask, then `jig staging drop <file>`. Nothing records it: it was
   never committed.
+- **held by the roadmap** (`jig roadmap` lists it under a scope or No phase): it is tracked, so it
+  leaves by one trunk commit, in the trunk checkout. `resolve` turns its entry into the spec it
+  became; `drop` takes `--reason "<the owner's words>"`, which the commit carries. Holding or
+  letting go of a staged doc (`jig roadmap hold`, `unhold`) is a roadmap change: only on the
+  owner's yes.
 
 Resolve one file per step and show the result before the next.

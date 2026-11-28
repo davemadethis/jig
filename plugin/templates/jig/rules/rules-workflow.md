@@ -86,7 +86,8 @@ with the defaults.
 A review with no blocking findings ends the fixing: the job hands off, as `jig next` says.
 Should-fix and optional findings get one round per part; what is left after it gets DEFERRED
 rows. A finding that needs behavior the spec never names is a spec change before it is built
-(an `Interpreted:` line the hubnode accepts, or the owner's answer), or a No phase item.
+(an `Interpreted:` line the hubnode accepts, or the owner's answer), or a staged doc the
+roadmap holds.
 
 **Ranking settings.** A setting ranks by tier first, then effort: a better tier at any effort
 ranks above a worse tier at any effort, and within one tier the higher effort ranks above.

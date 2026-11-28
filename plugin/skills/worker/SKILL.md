@@ -31,14 +31,11 @@ parallel jobs don't fight for its cores.
 - Your files are your `owns`, your `shares`, `common`, and anything new you create. If you
   need another, ask the hubnode to add it to `shares` and build elsewhere meanwhile.
 - Your numbers are the board's. Never take one by looking at what seems free.
-- Build all of what the spec takes: a spec takes only what it builds. Part of a scope you
-  find you won't build goes to the hubnode, whose roadmap change on the owner's yes splits the
-  scope on trunk, the rest staying under its id, its text unchanged. When the hubnode says the
-  split landed, `jig sync`, then re-point the spec's `Scope:` line from the original id to the
-  new one: left on the original, the merge reads the unbuilt rest done and releases its waits,
-  and no hook catches it. Out of scope never defers: never write work you skipped there, or
+- Build all of what the spec says. Its scope holds it among other entries, in order, and what
+  the spec doesn't build stays in the scope's other entries and its text, never in the spec.
+  Out of scope never defers: never write work you skipped there, or
   anywhere in the spec or the note, as "later". Work worth building later goes onto the roadmap
-  as a scope or No phase item on the owner's word.
+  as a scope or a held staged doc on the owner's word.
 - A choice that outlives your spec, or a change a release's reader can act on, goes in
   `.jig/decisions.md` (`.jig/rules/rules-decisions.md`, Decision log), which any job may add to. Write a new
   decision as `### D-?<slug> <title>`; `jig merge` numbers it. To change an accepted entry

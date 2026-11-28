@@ -12,8 +12,7 @@ conversion writes them as roadmap.json: the one place the old parser runs.
     python3 tests/roadmap.py loads ARGS…  runs `jig ARGS…` in-process and prints the most times
                                     any one roadmap file was parsed: 1 when every reader shared it
     python3 tests/roadmap.py values  adds to .jig/roadmap.json a Widget phase per VALUES entry, its
-                                    note, exit text and scope text that value, and two No phase
-                                    items per value, Widget's and the repo's own, interleaved
+                                    note, exit text and scope text that value
     python3 tests/roadmap.py checkvalues  reads `jig roadmap --json --product Widget` on stdin: each
                                     value comes back as written, with nothing read from it
     python3 tests/roadmap.py lossy  the conversion's check fires on its output: a conversion that
@@ -27,6 +26,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import importlib.util
 import sys
 from pathlib import Path
@@ -87,6 +87,32 @@ def owners() -> dict:
     return jig.term_owners(GLOSSARY.read_text()) if Path(jig.META).is_file() and GLOSSARY.is_file() else {}
 
 
+def held(data: dict, old: dict) -> None:
+    """DATA as roadmap.json holds work: the old form draws no `holds` and no No phase entry, so
+    BEFORE's are carried through an edit made in it, and each item the old form writes becomes
+    a staged doc No phase holds, tracked, as `jig update --apply` converts one."""
+    holds = {f"{jig.phase_key(p)}/{s.get('id')}": s["holds"] for p in old.get("phases") or []
+             for s in p.get("scopes") or [] if isinstance(s, dict) and s.get("holds")}
+    for p in data["phases"]:
+        for s in p.get("scopes") or []:
+            if f"{jig.phase_key(p)}/{s.get('id')}" in holds:
+                s["holds"] = holds[f"{jig.phase_key(p)}/{s.get('id')}"]
+    rows = [r for r in old.get("no_phase") or [] if isinstance(r, dict) and "entry" in r]
+    for i in data["no_phase"]:
+        at = jig.list_key(str(i.get("product") or ""))
+        name = f"roadmap-{jig.move_slug(at)}-{jig.move_slug(str(i['id']))}.md"
+        doc = Path(jig.STAGING) / name
+        doc.parent.mkdir(parents=True, exist_ok=True)
+        doc.write_text(f"---\nstaged: true\ntarget: this\nkind: feature-request\nchange: new\n"
+                       f"destination: {jig.SPECS}{i['id']}.md\nsource: smoke, {at}/{i['id']}\n"
+                       f"status: staged\n---\n{jig.work_said(i)}")
+        subprocess.run(["git", "add", "-f", "--", str(doc)], check=True)
+        e = {"entry": f"staged:{name}", **({"product": i["product"]} if i.get("product") else {})}
+        if e not in rows:
+            rows.append(e)
+    data["no_phase"] = rows
+
+
 def convert(md: str, before: str = "") -> str:
     """MD converted as jig's conversion does. A fixture editing a roadmap.json (BEFORE) keeps its
     products: their headings are placed under them, and its `products` list stays."""
@@ -96,6 +122,7 @@ def convert(md: str, before: str = "") -> str:
     if named:
         sys.exit("the conversion names: " + "; ".join(named))
     data = jig.roadmap_data(md, placed)
+    held(data, jig.roadmap_load(before) or {} if before else {})
     # A kept product no record names and the glossary no longer holds is a rename's old name.
     used = {r.get("product") for r in data["phases"] + data["no_phase"]}
     data["products"] = [p for p in dict.fromkeys(kept + data["products"]) if p in used or p in owners()]
@@ -136,19 +163,15 @@ elif what == "values":
     d = json.loads(JSON.read_text())
     d["phases"] += [{"product": "Widget", "name": f"v{n}", "note": v, "exit": [{"text": v, "done": False}],
                      "scopes": [{"id": "s", "text": v}]} for n, v in enumerate(VALUES)]
-    d["no_phase"] += [r for n, v in enumerate(VALUES)
-                     for r in ({"id": f"i{n}", "text": v, "product": "Widget"}, {"id": f"j{n}", "text": v})]
     JSON.write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
 elif what == "checkvalues":
     d = json.load(sys.stdin)
     got = {p["key"]: p for p in d["phases"]}
-    items = {i["id"]: i["record"] for i in d["no_phase"]}
     for n, v in enumerate(VALUES):
         p = got[f"Widget v{n}"]
         rec = p["scopes"][0]["record"]
         assert p["record"]["note"] == v and p["record"]["exit"][0]["text"] == v and rec["text"] == v, (n, p)
         assert not {"after", "labels", "needed_by", "touches"} & set(rec) and not p["scopes"][0]["state"] == "blocked", p
-        assert items[f"Widget No phase/i{n}"]["text"] == v, items
 elif what == "lossy":
     real = jig.roadmap_data
 
