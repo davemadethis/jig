@@ -39,7 +39,9 @@
       "docs/**",
       "README.md",
       "tests/**",
-      ".jig/decisions.md"
+      ".jig/decisions.md",
+      "plugin/templates/jig/process/**",
+      "plugin/templates/jig/project/**"
     ],
     "reserved": {}
   },
