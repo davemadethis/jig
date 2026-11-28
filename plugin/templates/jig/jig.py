@@ -20374,7 +20374,10 @@ def add_items(road: str, items: list[tuple[str, dict]], there: Path | None = Non
             for e in strs(rec.get("holds")):
                 if e.startswith("staged:"):
                     name = free_md(Path(e.split(":", 1)[1]).stem, used)
-                    docs[name] = carry(f"{STAGING}/{e.split(':', 1)[1]}")
+                    # Its destination lands among the receiver's specs: a name none of them has.
+                    docs[name] = re.sub(rf"^destination: {re.escape(SPECS)}(\S+)\.md$",
+                                        lambda m: f"destination: {SPECS}{free_md(m.group(1), specs_used)}",
+                                        carry(f"{STAGING}/{e.split(':', 1)[1]}"), count=1, flags=re.M)
                     hs.append(f"staged:{name}")
             rec.pop("holds", None)
             if hs:
@@ -20405,6 +20408,23 @@ def held_staged(recs: list[tuple[str, dict]]) -> list[str]:
     """The staged files ({STAGING}/<name>) the records RECS hold."""
     return list(dict.fromkeys(f"{STAGING}/{e.split(':', 1)[1]}" for _, r in recs
                               for e in strs(r.get("holds")) if e.startswith("staged:")))
+
+
+# A move spec's record of a held staged doc its step copied to the receiver, as it was then.
+# Named as its entry: a committed doc never cites a staged path.
+CARRIED = re.compile(r"^- carried: staged:(?P<name>\S+) \(sha256 (?P<sha>[0-9a-f]{12})\)\s*$", re.M)
+
+
+def doc_sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def carried_lines(plan: dict) -> list[str]:
+    """The `- carried:` lines for the held docs PLAN's items take out of this repo's roadmap,
+    each as the step read it: `jig merge` removes a doc only while it still reads so."""
+    if not plan.get("leaves"):
+        return []
+    return [f"- carried: staged:{Path(f).name} (sha256 {doc_sha(plan['read'](f))})\n" for f in held_staged(plan["moved"])]
 
 
 def staged_body(text: str) -> str:
@@ -20495,12 +20515,31 @@ def items_follow_moves(road: str, fam: "Family") -> str:
             road, docs = add_items(road, moved, main_root())
             write_held(main_root(), docs)
         else:
-            # The items left this roadmap for the receiver's plan, which got what they held by
-            # its route: their staged docs leave with them, in this same commit.
-            for f in held_staged(moved):
-                if git("ls-files", "--", f, cwd=str(main_root())):
-                    git("rm", "-q", "-f", "--", f, check=True, cwd=str(main_root()))
+            road = drop_carried(road, held_staged(moved), to_page)
     return road
+
+
+def drop_carried(road: str, held: list[str], page: str) -> str:
+    """`jig merge`: of the staged docs HELD by items that left ROAD for another plan, each a move
+    spec records as carried, still as it read then, leaves in this commit; any other (held or
+    edited after the step copied) stays, held in {NO_PHASE} here, and the merge says so."""
+    mr = main_root()
+    carried = {f"{STAGING}/{m.group('name')}": m.group("sha") for f in sorted((mr / SPECS).glob("*.md"))
+               for m in CARRIED.finditer(read_raw(f))}
+    data = roadmap_load(road) or {}
+    kept = []
+    for f in held:
+        if not git("ls-files", "--", f, cwd=str(mr)):
+            continue
+        if carried.get(f) == doc_sha(git("show", f":{f}", cwd=str(mr))):
+            git("rm", "-q", "-f", "--", f, check=True, cwd=str(mr))
+            print(f"removed {f}: the move of {page} carried it")
+            continue
+        data.setdefault("no_phase", []).append({"entry": f"staged:{Path(f).name}"})
+        kept.append(f)
+        print(f"{f} stays, held in {NO_PHASE}: it was held or edited after the move of {page} carried "
+              "what its item held; hold it where it belongs, or drop it")
+    return roadmap_dumps(data) if kept else road
 
 
 def receiver_plan(fam: "Family", to: str, loc: Path, meta_loc: Path | None) -> tuple[str, str]:
@@ -20545,8 +20584,10 @@ def plan_items(fam: "Family", to: str, loc: Path, meta_loc: Path | None, path: s
                                lambda h: move_target_heading(phase_part(h, fam.owners), product, there), keep, kept)
     # Where a moved item's held staged docs are read: the roadmap's own repo.
     read = (lambda f: in_index(f, True) or "") if losing == "mine" else (lambda f: trunk_show(meta_loc, f) or "")
+    # The items leave this repo's own roadmap file: its merge removes the docs they held.
+    leaves = losing == "mine" and not (receiver == "meta" and fam.kind == "meta")
     return {"losing": losing, "lost": lost, "moved": moved, "receiver": receiver, "product": product,
-            "kept": kept, "road": road, "read": read}
+            "kept": kept, "road": road, "read": read, "leaves": leaves}
 
 
 def meta_road_after(plan: dict, meta_text: str, meta_loc: Path) -> tuple[str, dict[str, str | None]] | None:
@@ -20811,6 +20852,7 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
             else:
                 files[as_] = text if not section else (trunk_show(loc, as_) or "").rstrip("\n") + "\n\n" + text
             files[LOG] = log_with_line(there_log, "Added", f"- {there}: moved from {mine_ptr}.")
+            plan = None
             if path != LOG and not section:
                 # The page's items join the metarepo's own phases in this proposal, whatever
                 # roadmap this repo keeps: the metarepo's roadmap changes only by `propose/`.
@@ -20826,7 +20868,7 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
         if not ok:
             drop_proposal(loc, branch)
             die(f"{meta_name}'s hook refused the proposal's commit, so nothing was proposed:\n{out}", 1)
-        note += f"- meta: {meta_name} proposal {branch}\n"
+        note += f"- meta: {meta_name} proposal {branch}\n" + "".join(carried_lines(plan) if plan else [])
         if citations:
             note += (f"\n## {meta_name}'s citations\nIts hubnode points these at the landed text in the "
                      "job that takes the proposal:\n" + "".join(f"- {c}\n" for c in citations))
@@ -20893,6 +20935,11 @@ def move_step2(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
     plan = plan_items(family(), to, loc, meta_loc, path, as_) if path != LOG and not section else None
     if plan and plan["losing"]:
         notes += move_items_here(me, to, plan, spec)
+        if not up and (lines := carried_lines(plan)):
+            # Copied now, into the receiver's staged change or the pointers proposal: the merge
+            # removes these, as they were, and nothing held since.
+            spec.write_text(spec.read_text().rstrip("\n") + "\n" + "".join(lines))
+            git("add", "--", str(spec), check=True)
     branch = spec_proposal(spec.read_text(errors="replace"), para["meta"])[0] if up else None
     if not meta and not up and meta_loc is not None:
         # Sideways: built from the metarepo's trunk now the receiver holds the thing, so the
