@@ -24,13 +24,19 @@ claude plugin install jig@davemadethis
 To try it for one session without installing, clone this repo and run
 `claude --plugin-dir ./jig/plugin`.
 
+Already on jig? Run `/jig:update` in each repo. Coming from 0.17 or older, run it twice: the
+first run installs the new checker, and the second moves `.jig/` into its folders. Update a
+metarepo and its pararepos in one sitting, the metarepo first.
+
 ## 🧭 A first job
 
 We'll walk one small job from start to finish, in a repo with a `src/app.py` and a `src/other.py`.
 
 **1. Set up.** You run `/jig:init` in the repo. It writes a hidden `.jig/` folder (the checker,
 the rulebook, the [board](docs/glossary.md#board), an empty [roadmap](docs/glossary.md#roadmap)
-and an [ideas log](docs/glossary.md#ideas-log)) and installs the git hooks. Your root gets a
+and an [ideas log](docs/glossary.md#ideas-log)) and installs the git hooks. Inside `.jig/`,
+`product/` holds what you decide about the product, `project/` holds the plan and the work in
+it, and `process/` holds how the repo is worked. Your root gets a
 short `AGENTS.md` and a one-line `CLAUDE.md`. Commit what it wrote. Lost later? `/jig:help`
 names the few commands you type, and the one the repo needs now.
 
@@ -93,7 +99,7 @@ takes it.
 
 - [Jobs](docs/jobs.md): the board, owned files, the rules, handoff, gate and merge.
 - [Workflows](docs/workflows.md): [nodes](docs/glossary.md#node), roles, workflows, and who takes each step.
-- [Records](docs/records.md): pages, the [decision log](docs/glossary.md#decision-log), the ideas log, the [roadmap](docs/glossary.md#roadmap), [staging](docs/glossary.md#staging) and releases.
+- [Records](docs/records.md): pages, the [decision log](docs/glossary.md#decision-log), the ideas log, the [roadmap](docs/glossary.md#roadmap) (its scopes hold the staged docs and specs they plan, in the order they start), [staging](docs/glossary.md#staging) and releases.
 - [Metarepos](docs/metarepos.md): several repos sharing one set of decisions and one roadmap through a [metarepo](docs/glossary.md#metarepo), and moving a claim from one repo to another.
 - [Commands](docs/commands.md): every skill and checker command.
 - [Hooks](docs/hooks.md): what runs, when, and why it's safe.
