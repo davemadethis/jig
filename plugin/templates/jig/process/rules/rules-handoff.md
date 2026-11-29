@@ -7,16 +7,13 @@ works out every documentation page that covers a file the branch changed — a f
 several, such as its system page and the page of the board it runs on — and writes a
 checklist into the note. A moved file asks the page that covered its old path too. Each line
 asks whether the page still describes the code: it is either ticked as updated — the stale
-sentences edited, deleting text included — or says why none went stale. Each roadmap item
-naming a covering page in its `touches`, a No phase item not done or a taken scope,
-gets a line of its own, answered **built**, **untouched**, or **departed: <why>**, with
-anything after the answer the answerer's to add. Built means the work's description is in the
-page's body now. An answer changes no roadmap: an item's state, like a scope's, comes from the
-specs that take it, so a built item stays, read done once its spec is complete, until the
-owner's roadmap change removes it. So `jig gate` refuses built on a No phase item that no
-spec of the job takes, as the gate's own merge of trunk leaves the spec, read once that merge
-is made (a merge that needs a hand is refused first): the spec's `Scope: No phase/<id>` is what
-makes it read done. `jig gate` refuses while a line is unanswered; untouched and
+sentences edited, deleting text included — or says why none went stale. Each taken scope
+naming a covering page in its `touches` gets a line of its own, answered **built**,
+**untouched**, or **departed: <why>**, with anything after the answer the answerer's to add.
+Built means the work's description is in the page's body now. An answer changes no roadmap: a
+scope's state comes from what it holds and the specs that take it, so a built scope stays, read
+done once its entries are, until the owner's roadmap change removes it. A No phase entry names
+no page, so it gets no line. `jig gate` refuses while a line is unanswered; untouched and
 departed are answers.
 
 Ownership comes from `docmap` in `.jig/process/docmap.json`:
@@ -62,7 +59,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
 
 ## Handoff, gate, merge
 
-1. **The work subnode hands off.** Runs the checks, has the diff adversarially reviewed (the
+1. **The worker hands off.** Runs the checks, has the diff adversarially reviewed (the
    session that dispatched the review records it once, `jig reviewed` with `--blocking`), then `jig handoff` writes a note naming that exact commit, in
    `.jig/process/handoffs/<name>-<date>.md` with a `/` in the job's or branch's name as `-`. Its
    `Spec:` is `--spec`, as a path from the repo root, else the job's spec on the board:
@@ -83,7 +80,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
 2. **The hubnode gates.** `jig gate <job>` refuses on R8 and on a missing note. Then it sets
    up a **detached scratch checkout of the commit the note names**, with trunk merged in the
    way `jig sync` merges it, and prints the complete check to run there
-   (`jig queue --full -- ./.jig/process/scripts/check.sh --full`), the check role's tier and effort, and the `jig checked`
+   (`jig queue --full -- ./.jig/process/scripts/check.sh --full`), the checker's tier and effort, and the `jig checked`
    that records it. It never runs the check: whoever runs it runs the same command. Never the
    job's live worktree, which the subnode may still be building in.
    The scratch checkout lives until the job is marked gated or merged: `jig mark <job> gated`

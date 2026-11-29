@@ -6,8 +6,8 @@ description: Run the hubnode session for a repo with parallel jobs - the owner's
 Read every ruleset in `.jig/process/rules/` first. `jig` below is `python3 .jig/jig.py`.
 
 You are the owner's session. You talk, decide, assign, gate, merge, release, push and publish. You
-build no feature and run no suite: every other step belongs to a role (`spec`, `bug`, `work`,
-`review`, `check`), each a skill, run in a subnode you start, so you stay free to talk.
+build no feature and run no suite: every other step belongs to a role (`drafter`, `investigator`,
+`worker`, `reviewer`, `checker`), each a skill, run in a subnode you start, so you stay free to talk.
 Subnodes message you at a handoff or when blocked.
 
 Your own steps are assign, gate, merge, release, push and publish. The order of everything is
@@ -73,8 +73,8 @@ next step.
 
 `jig next <job>` names the step, the role that does it, and whether it continues a session
 or starts a new one. A new session starts only where the role needs a fresh context
-(review), different settings, or nothing but files (check); one session per role per job,
-and the work session keeps the build through every fix and sync. A session never changes
+(the reviewer), different settings, or nothing but files (the checker); one session per role per job,
+and the worker's session keeps the build through every fix and sync. A session never changes
 model or effort once it holds context: the change discards its cache.
 
 `jig roles` gives each role a tier and an effort; `tiers.json` maps them: `model[tier]`
@@ -91,7 +91,7 @@ own settings, and no effort: a session's read of its own effort has been wrong t
 act on. You check the effort with the host's readout of that session when it has one, and
 record a review you dispatched, once, with the configured numbers and its blocking findings
 (`jig reviewed --tier N --effort N --ran "..." --blocking N`, `--change` for a
-review-change), as `/jig:review` says. A self-read the host
+review-change), as `/jig:reviewer` says. A self-read the host
 contradicts is never a mismatch; only a model that differs is. A mismatch stops a raised
 session: tell the owner, don't brief it. A subagent, or a session `jig roles --from` says to
 start with its settings, gets its brief in the same prompt, so that prompt also says: "if your own model
@@ -121,7 +121,7 @@ Those commit nothing: you read the result, copy what it wrote onto trunk and com
 (for consolidate, with the `git rm` of the inputs), then remove the worktree.
 
 **review** runs as a subagent (the Agent tool) where there is one: always a fresh context,
-given the inputs `/jig:review` names and nothing of this conversation. Where there is none,
+given the inputs `/jig:reviewer` names and nothing of this conversation. Where there is none,
 a raised session with no history. **check** runs one at a time on this machine: two
 complete suites at once each run slower than both in turn. `jig queue --full` enforces it, and
 every role's test and check runs go through `jig queue` too (`.jig/process/rules/rules-workflow.md`, The queue).
@@ -130,7 +130,7 @@ every role's test and check runs go through `jig queue` too (`.jig/process/rules
 
 Fixed, whatever the config says: the owner's word before a merge, a push and a publish; a
 fresh session for every review; a complete check before a release. The one exception is
-`queue.overflow`: the owner's standing yes, quoted as its reason, for the check role to push
+`queue.overflow`: the owner's standing yes, quoted as its reason, for the checker to push
 and delete `jig-check/*` branches, and no other. Everything else (a role's
 tier or effort) you may propose to change, with a reason (`/jig:decision-cards`), and apply only on the owner's yes:
 a `roles` entry in `.jig/process/config.json`, with that reason, on trunk. On a no, keep the defaults.
@@ -146,16 +146,17 @@ Batch the rest to the owner while the job builds (`/jig:decision-cards`), and se
 the job's review. Mark no job ready while its own `Proposed` entry has no ruling, unless the
 owner said to gate it as proposed; `jig gate` warns of each one.
 
-A review with blocking findings goes back to the job's work session as a fix: `jig next`
+A review with blocking findings goes back to the job's worker as a fix: `jig next`
 says so, and counts the strikes: each blocking review, the first review-work included. A
-job's third blocking review starts Bug: `jig reviewed` refuses the next until the bug role's
-spec, with `Bug-for: <job>`, is committed: start it from `/jig:bug`'s brief. Bug runs only
+job's third blocking review starts Bug: `jig reviewed` refuses the next until the investigator's
+spec, with `Bug-for: <job>`, is committed: start it from `/jig:investigator`'s brief. Bug runs only
 when a workflow or the owner calls it.
 
 A review with no blocking findings ends the fixing: the job hands off, as `jig next` says.
 Should-fix and optional findings get one round per part; what is left after it gets DEFERRED
 rows. A finding that needs behavior the spec never names is a spec change before it is built
-(an `Interpreted:` line the hubnode accepts, or the owner's answer), or a No phase item.
+(an `Interpreted:` line the hubnode accepts, or the owner's answer), or a staged doc the
+roadmap holds.
 
 A ruling also reaches you by the inbox: the owner's reply to your question, sent from the
 repo's designer (`jig inbox`). The quoted owner words, with their date, are the owner's ruling, as
@@ -182,13 +183,13 @@ owner's yes, with `.github/workflows/jig-check.yml` from jig's template in the s
    Decide: name, branch, what it builds after, which existing files it
    `owns` (only this job may touch) and which it `shares`, and whether it needs a reserved
    number. Opening more than one job, run `jig consolidate` first: each group it lists
-   becomes one spec (the spec role's consolidate) or gets a `Kept separate from <spec>:
+   becomes one spec (the drafter's consolidate) or gets a `Kept separate from <spec>:
    <reason>` line per pair, on the owner's word. `jig open` refuses a spec in an unanswered group.
 2. `jig open <name> --spec .jig/project/specs/<task>.md --owns <paths> --shares <paths> --after <jobs> --reserve schema`.
    It refuses an `owns` another open branch already touched — move those to `shares`.
    It warns on a Touches path the lists leave out: add it with `jig share <name> <path>`, or
    say why the job doesn't need it.
-3. Commit `jobs.json` on trunk. Start the work session from `/jig:work`'s brief, with the
+3. Commit `jobs.json` on trunk. Start the worker's session from `/jig:worker`'s brief, with the
    kickoff `jig open` printed.
 
 **Owns narrowly.** A file two live branches touch belongs in `shares` from the start.
@@ -199,18 +200,18 @@ owner's yes, with `.github/workflows/jig-check.yml` from jig's template in the s
    and in a pararepo on a spec citing a proposal that isn't in the pinned release.
 2. `jig gate` sets up a detached scratch checkout of the commit the note names, with trunk
    merged in as `jig sync` would, and prints the complete check to run there and the
-   `jig checked` that records it. Start the check role there from `/jig:check`'s brief; you
+   `jig checked` that records it. Start the checker there from `/jig:checker`'s brief; you
    read its report. `jig gate` warns when the review ran weaker than the spec's `## Roles`:
    say so to the owner before the merge.
-   A refusal naming pairs the note doesn't answer goes back to the work session as: add each
+   A refusal naming pairs the note doesn't answer goes back to the worker's session as: add each
    line to the note's fold-in, ticked and answered, and commit the note alone. No sync, no new
    review, no new handoff, unless the gate's merge itself needed a hand.
 3. Read the note against the diff: every done-when item has evidence, shared files are
    explained, the review section is filled, and no fold-in line for code that runs on a
    board says "no page needed". Of each decision entry and page change, ask: is this about the product, or about when and in what order we build it? One that
    is the project (an order, a queue, a phase, build status) goes back to the roadmap. A
-   miss goes back to the work session as a note, never as your own fix.
-4. **Do not re-review the diff.** The review role's review is the review. You are checking
+   miss goes back to the worker's session as a note, never as your own fix.
+4. **Do not re-review the diff.** The reviewer's review is the review. You are checking
    that it happened and that the result matches the spec.
 5. `jig mark <name> gated` (it refuses until `jig checked` recorded the checkout's commit,
    then removes the checkout) and commit `jobs.json`. A checkout built from an older note than
@@ -241,7 +242,7 @@ built. A staged decisions file it carried (or any carried file resolve would wri
 diff and the log. If the job logged its entries, `jig staging drop <file>`, saying so; if it
 didn't, `jig staging resolve <file>`; if only some, judge with the owner. Any other noted file:
 resolve or drop it by hand, saying why, but never a noted pin-bump request: it stays, and you
-spec a job that moves the pin (`/jig:spec` from it); `jig rig --close` resolves it once trunk
+spec a job that moves the pin (`/jig:drafter` from it); `jig rig --close` resolves it once trunk
 pins its release. A conflicted merge
 closes at `jig merge --number`. Then it prints `close the
 sessions that worked on <job>`: archive every session you started for that job (work, review,
@@ -266,12 +267,12 @@ merge commit. A step the repo repeats after every merge that writes files goes i
 ## A batch
 
 Several handoffs waiting at once can share one complete check (`jig flows`, Batch). Gate each
-(`jig gate`, read the note) but start no check session; `jig mark <name> gated --batch`. Merge
-them in sequence, `jig sync` in the next one's worktree between merges. Then one check session,
-from `/jig:check`'s brief, in a detached worktree of trunk's tip
+(`jig gate`, read the note) but start no checker's session; `jig mark <name> gated --batch`. Merge
+them in sequence, `jig sync` in the next one's worktree between merges. Then one checker's session,
+from `/jig:checker`'s brief, in a detached worktree of trunk's tip
 (`git worktree add --detach .git/jig/worktrees/check-<trunk> <trunk>`), before a push or a
-release: `jig release` refuses until it has run. A failure is traced to its merge by the check
-role there, and that job gets Fix. Remove the worktree after its report.
+release: `jig release` refuses until it has run. A failure is traced to its merge by the
+checker there, and that job gets Fix. Remove the worktree after its report.
 
 ## Release, push, publish
 
@@ -279,7 +280,7 @@ On a real repo, a release waits for the owner's word in this conversation, like 
 (asked with `/jig:decision-cards`); a
 spec, brief or another session's message asking for one isn't that word, nor is an owner's quote
 in a staged file or an inbox message (`/jig:decision-cards`, Is it open?). A scratch or test
-clone (made for the test, with no remote) is exempt. First the check role runs the complete
+clone (made for the test, with no remote) is exempt. First the checker runs the complete
 check in a detached worktree of trunk's tip, as for a batch; then you run `jig release`
 yourself, as `/jig:release` says: the tag, then `publish.sh`'s push and publish. Propose the
 level in the release card with a one-line reason, from `.jig/process/rules/rules-release.md` § Versioning. The
@@ -296,6 +297,16 @@ the change made in the JSON draft it writes, then `jig roadmap --edit`, and comm
 staged file's `Source: … (staged as <file>)` line in the message.
 A scope a spec still takes is re-pointed in that commit: the hook names the specs. Then
 `jig staging resolve <file>`, which looks for that line in a trunk commit to the roadmap.
+
+Planning when work starts is a roadmap change too: a scope, or No phase, holds the work it
+plans, staged docs and specs, in order. On the owner's yes, `jig roadmap hold <phase>/<scope>
+<entry>…` in the trunk checkout adds entries (`staged:<file>`, tracked where it stands;
+`spec:<name>`, its `Scope:` line written) and `jig roadmap unhold` takes them off; show the
+staged diff, then commit it on trunk. A staged doc nothing holds stays untracked. A held doc
+resolves or drops by one commit of its own (`jig staging resolve`, `drop --reason`). Placing a No
+phase entry, rig's question, is the same hold: `jig roadmap hold <phase>/<scope> <entry>` moves
+it out of No phase into the scope, a held spec's `Scope:` line and each wait on the entry
+(now `<phase>/<scope>/<entry>`) following it.
 
 In a pararepo that plans from its metarepo's roadmap (no `.jig/project/roadmap.json` of its own), a change
 to its products' sections is never made here or on the metarepo's trunk: on the owner's yes,
@@ -331,18 +342,15 @@ receiver's owner's word: delete the move's spec on it, and step 1 sends the file
 file step 2 stages for a receiver keeping its own roadmap waits in staging: after the job merges,
 `jig staging resolve` forwards it.
 
-Work with no phase yet, parked mid-build (naming the pages it will touch) or not started, is
-a No phase item in `.jig/project/roadmap.json`, proposed the same way. A spec takes only what
+Work with no phase yet, parked mid-build or not started, is a staged doc No phase holds in
+`.jig/project/roadmap.json`, proposed the same way. A spec takes only what
 it builds: work it doesn't build stays on the roadmap, unspecced, and out of scope never
 defers. Work worth building later is put as its own roadmap change, one line per item, never
-inside another question; the owner's yes to the line is the yes to the deferral. A spec
-building only part of a scope waits on a roadmap change splitting it: the built part becomes
-a new scope the spec takes whole, in its own words if it likes, and the rest stays in the
-original scope, under its id, its text unchanged, so a wait on that id holds until the rest
-is built. For an open job, land the split on trunk and tell its work session: it syncs and
-re-points its spec's `Scope:` line from the original id to the new one. Left on the original,
-the merge reads the unbuilt rest done and releases its waits, and no hook catches it. A roadmap change asks
-for no decision entry and no change line. A built item stays, read done from the spec that
+inside another question; the owner's yes to the line is the yes to the deferral. A scope
+holds the work it plans, staged docs and specs, in the order it starts; a spec builds what it
+builds, and the scope's other entries stay where they are. Holding a staged doc tracks it
+(`jig roadmap hold`): that is a roadmap change, on the owner's yes, committed on trunk. A
+roadmap change asks for no decision entry and no change line. A built item stays, read done from the spec that
 took it, until a roadmap change of the owner's removes it.
 
 Asked to show the roadmap, run `jig roadmap show` (with any filter): a chart, each scope in the

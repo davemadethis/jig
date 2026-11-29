@@ -61,21 +61,18 @@ is its owner's: the plan says whether it is still in the receiver's staging, and
 owner's word, given by deleting the move's spec, after which step 1 sends it again. Sideways from a
 pararepo, step 2 also writes, from the metarepo's trunk once the receiver holds the thing, the
 metarepo's rewrites of its pointers to the moved thing (an entry's by its landed id, a section's
-and a page's by the landed path; every other pointer into that page or log stays) and its roadmap
-items, on `propose/<repo>-move-<slug>-pointers`, recorded as `meta: <meta> pointers <branch>`,
+and a page's by the landed path; every other pointer into that page or log stays) and its roadmap's
+touches naming the page, on `propose/<repo>-move-<slug>-pointers`, recorded as `meta: <meta> pointers <branch>`,
 which P2 accepts; with nothing to propose, the spec answers P2 with `meta: none — <meta> names
 nothing of <pointer>; it moved to <pointer>`.
 
-A moved page's roadmap items follow it. An item a spec or note takes stays, the page dropped from its `touches`; any other goes to the receiver's plan, in its phase of the same name, else its
-No phase list: the receiver's product section of the metarepo's roadmap, the metarepo's own
-phases when it moves up, or, for a receiver keeping a roadmap of its own, a `kind: roadmap` file
-staged in the sender's main checkout, unforwarded until the job merges, when `jig staging
-resolve` forwards it. The metarepo's roadmap changes only by its own merge or a `propose/` branch:
-a page moving up takes its items in step 1's proposal, and sideways in step 2's pointers proposal,
-whatever roadmap the sending pararepo keeps; no roadmap file is staged to it. The losing roadmap
-changes by its own route: in a pararepo planning from the metarepo, in the step's proposal;
-otherwise `jig merge` moves the items in the job's merge commit, read from the move lines the
-merge adds, as it re-points a renamed page.
+A moved page leaves the roadmap as it is: every scope keeps its phase and its product, and every
+entry and held doc stays where it is. Only a `touches` naming the page changes, to its new path:
+bare where the scope's pages are the receiver's, else as the move's pointer, `<repo>/<path>`,
+looked up on that repo's trunk. The metarepo's roadmap changes only by its own merge or a
+`propose/` branch: in a pararepo planning from it, step 1's proposal (up) or step 2's pointers
+proposal (sideways) re-points this repo's sections; otherwise `jig merge` re-points the roadmap in
+the job's merge commit, read from the move lines the merge adds, as it re-points a renamed page.
 
 ### Its own and the metarepo's decisions
 

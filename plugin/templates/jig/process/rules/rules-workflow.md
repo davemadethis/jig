@@ -18,22 +18,22 @@ order.
 
 | Node | Settings | What it does | Roles it may load |
 |---|---|---|---|
-| hubnode | the owner's session; tier 2, effort 1 or better, ranked as below | talks, decides, assigns, gates, merges, releases, pushes, publishes | spec (only for specs drafted from the conversation) |
+| hubnode | the owner's session; tier 2, effort 1 or better, ranked as below | talks, decides, assigns, gates, merges, releases, pushes, publishes | drafter (only for specs drafted from the conversation) |
 | subnode | the role's | takes one role on one job, works only in its worktree, reports back, never touches trunk | any of the five |
 
 **Roles.**
 
 | Role | Tier, effort | Steps it owns | An override must keep |
 |---|---|---|---|
-| spec | 2, 2 | spec, consolidate | — |
-| bug | 2, 1 | bug, then the spec for what it found | tier no worse than spec's; effort no lower |
-| work | 2, 3 | work, handoff, fixes, hand-resolved syncs | tier no better than spec's; effort lower |
-| review | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review); always a fresh session | tier no worse than work's; any effort |
-| check | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey | nothing: fixed commands |
+| drafter | 2, 2 | spec, consolidate | — |
+| investigator | 2, 1 | bug, then the spec for what it found | tier no worse than the drafter's; effort no lower |
+| worker | 2, 3 | work, handoff, fixes, hand-resolved syncs | tier no better than the drafter's; effort lower |
+| reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review); always a fresh session | tier no worse than the worker's; any effort |
+| checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey | nothing: fixed commands |
 
 The hubnode's own steps, which are no role's: assign, gate, merge, release, push, publish. jig itself
 (no model) refuses a step out of order, and removes a merged job's clean worktree and branch.
-One push is the check role's: with `queue.overflow` set (The queue), it pushes and deletes
+One push is the checker's: with `queue.overflow` set (The queue), it pushes and deletes
 `jig-check/*` branches for an overflowed complete check, and no other branch.
 
 Tier 1 is the best model the tool has; a higher number is a lesser model. Effort 0 is the
@@ -42,15 +42,15 @@ repo can raise any role. Which model and level a number means is the tool's busi
 `.jig/`'s: the plugin maps them in `plugin/tiers.json`.
 
 **Workflows.** `→` continues a session that already exists (the same one, the hubnode, the
-job's work session); `⇢` starts a new one.
+job's worker); `⇢` starts a new one.
 
 | Workflow | Steps | Trigger | Controls |
 |---|---|---|---|
 | Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `jig open` | merge only on the owner's word |
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a job's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
-| Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:bug` | never on a session's own reading that something is broken |
-| Feedback | consolidate ⇢ bug + spec → consolidate ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it; `/jig:fix` by hand too) | one bug + spec per group; overlaps answered before any job opens |
+| Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
+| Feedback | consolidate ⇢ bug + spec → consolidate ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one bug + spec per group; overlaps answered before any job opens |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
@@ -67,9 +67,9 @@ with the defaults.
 **Session rules.**
 1. A session never changes model or effort once it holds context: a model change discards its
    cache, and the next turn re-reads everything at full price.
-2. One session per role per job. The work session keeps the build through every fix and sync.
+2. One session per role per job. The worker's session keeps the build through every fix and sync.
 3. A new session starts only when the role changes and the new role needs a fresh context
-   (review), different settings, or nothing but files (check).
+   (the reviewer), different settings, or nothing but files (the checker).
 
 **Contracts.** Each is a refusal naming the missing step.
 - `jig merge <job>` refuses a job not marked gated.
@@ -86,7 +86,8 @@ with the defaults.
 A review with no blocking findings ends the fixing: the job hands off, as `jig next` says.
 Should-fix and optional findings get one round per part; what is left after it gets DEFERRED
 rows. A finding that needs behavior the spec never names is a spec change before it is built
-(an `Interpreted:` line the hubnode accepts, or the owner's answer), or a No phase item.
+(an `Interpreted:` line the hubnode accepts, or the owner's answer), or a staged doc the
+roadmap holds.
 
 **Ranking settings.** A setting ranks by tier first, then effort: a better tier at any effort
 ranks above a worse tier at any effort, and within one tier the higher effort ranks above.
@@ -99,16 +100,20 @@ review-line warning (below) compare tier and effort apart.
 
 **Settings in effect.** `jig roles` prints each role's tier and effort. A repo overrides them
 in `config.json`, each entry with its reason:
-`"roles": {"review": {"tier": 1, "effort": 0, "reason": "..."}}`. An override that breaks the
+`"roles": {"reviewer": {"tier": 1, "effort": 0, "reason": "..."}}`. An override that breaks the
 last column, has no reason, or weakens a fixed rule is refused by `jig roles` and by the
 commit hook. There is no per-task override: an instruction about settings for one run stays in
 that run's sessions, and `roles` changes only on the owner's word that a setting is standing.
 The key's older name, `workflow`, is not read: `jig update --apply` removes it, and jig's
 standard replaces what it held; the hook refuses a config holding it. `jig workflow`, the older
 command, prints the settings under the old step names (`execute` for work), then the flows.
+A role's name before 2026-11-27, its first step's (`spec`, `bug`, `work`, `review`, `check`), is
+still read as the role's name now, in `roles` and in a spec's `## Roles` lines; `jig update
+--apply` rewrites each `roles` key to the new name, its value and reason unchanged, and the hook
+refuses a role set under both names.
 
 A spec's `## Roles` section is `jig roles`' output when it was written. The review records the
-review role's configured settings (`jig reviewed --tier N --effort N --ran "..."`), the
+reviewer's configured settings (`jig reviewed --tier N --effort N --ran "..."`), the
 handoff note carries them, and `jig gate` warns when they are a worse tier or a lower effort
 than the spec asks. So the warning catches a review recorded without them, or a config
 changed after the spec was written; it can't see a review that actually ran weaker than it
@@ -117,7 +122,7 @@ lines), read alike.
 
 The first review of a job is review-work. After it, a round costs what it changed: a fix, or
 a sync resolved by hand, takes a **review-change**, a fresh review of the delta against the
-previous findings, at the review role's settings: `git diff <last recorded review>..HEAD` for
+previous findings, at the reviewer's settings: `git diff <last recorded review>..HEAD` for
 a fix, and for a sync resolved by hand `git show --remerge-diff <merge>` and what follows it,
 never trunk's work. `jig reviewed --change --tier N --effort N` records it, refused unless a
 full review of the job is on HEAD's first-parent chain. The note carries a `Review-change:`
@@ -145,9 +150,12 @@ job, named or by its spec's name, or on an item not ready, waits on it, and a de
 cycle waits on the owner. A move's spec (a `- move:` line) waits on its receiver until step 2
 is next, read by `jig move`'s own reader (`rules-pararepo.md`, Moving a claim). An item that could start but overlaps any waiting spec, one that
 waits included, is to answer first, since `jig open` refuses it. The order is
-fixed (kind, dependency, path), so the same state prints the same bytes. Its count of what
+fixed, so the same state prints the same bytes: what's ready in a scope first (the roadmap's
+next step, then the specs scopes hold, in walk order, then the specs nothing holds), then the staged docs, held ones in their
+scopes' order and then loose, then No phase; within each, kind, dependency, path. Its count of what
 waits on the owner's answers counts every question: each open or unjudged staged file, each
-`noted` file and `concluded` feedback report, the open next step, each group with an overlap (once, however many pairs it holds: one job for its
+`noted` file and `concluded` feedback report, the open next step, each No phase entry (one
+question: start it now, or place it on the roadmap to start later), each group with an overlap (once, however many pairs it holds: one job for its
 items, or keep some apart) and each dependency cycle, a ring once; `--json` prints it as
 data, each group with, per member, the Touches it shares with the rest and whether all of them
 are append files (`append_only`): a member that meets its group only in the log is the one most
@@ -167,7 +175,9 @@ what carried it, takes no judgment (`--store-put` refuses it, as it does a taken
 opens nothing, and counts as the hubnode's step (`rules-staging.md`, Staging). Only what the tree holds now counts: nothing is read from
 history. In the jig repo a
 staged feedback report not taken is a **feedback** item, in no group and counted only as
-`feedback`: the hubnode starts `/jig:fix` on it and stores the call `fixing` (keyed on the
+`feedback`: the hubnode starts `/jig:fix` on it and stores the call `fixing`. One No phase holds
+is the owner's question first, one question, fix it now or place it on the roadmap to start
+later; a yes to fixing starts `/jig:fix` and stores `fixing` as for any report (keyed on the
 report alone, so opening a job doesn't start a second fix), which `--store-put` takes for a
 feedback item only. A report `/jig:fix` ends with still staged (nothing reproduced, a note of
 what's missing) is stored `concluded`, with what it found as `about`: it leaves Running and
@@ -193,13 +203,13 @@ it refuses and writes nothing.
 `.jig/process/scripts/check.sh` has two levels. With no argument it runs the quick part: what runs
 on every stop and while working (lint, type-check, unit tests). With `--full` it runs the
 quick part, then the complete one (the full suite, slow and end-to-end tests). While working,
-the work role runs `check.sh` and the parts its change touched, never `--full`. Review
-reruns no check the builder's report shows for the same commit. Only the check role runs
+the worker runs `check.sh` and the parts its change touched, never `--full`. Review
+reruns no check the builder's report shows for the same commit. Only the checker runs
 `--full`.
 
 `jig checked --tier N --effort N --seconds S` records a complete run that passed: HEAD, the
-check role's numbers, the seconds and the date, in `.git/jig/checked.log` (never committed;
-shared by every worktree). It warns when the numbers differ from the check role's. In a
+checker's numbers, the seconds and the date, in `.git/jig/checked.log` (never committed;
+shared by every worktree). It warns when the numbers differ from the checker's. In a
 job's gate checkout that no longer holds the commit the job's newest note names, it records
 nothing and names `jig gate <job>`. `jig
 status` prints the last one's seconds and date: what a complete check costs here.
@@ -230,7 +240,7 @@ The complete check runs as `jig queue --full -- check.sh --full`: it also takes 
 full lock, so two complete checks never run at once. With `queue.overflow: {"to": "github",
 "reason": "<the owner's words>"}` set on trunk, a complete check that finds every slot held, or
 another complete check running, doesn't wait: it exits 3 and prints the route. A wait for
-the load alone is still a wait. The check role
+the load alone is still a wait. The checker
 pushes HEAD as `jig-check/<sha>`, where `.github/workflows/jig-check.yml` (copied from jig's
 template in the same commit as the key) runs setup and the complete check; records the run
 with `jig checked --ci` once it passes; and deletes the branch. Without the key it waits.

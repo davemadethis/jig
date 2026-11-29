@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 
 An entry point: what its dry run finds starts the Survey workflow (`jig flows`) when it needs
-a plan, which is the spec role's; the `--apply` and the fixes after it are the work role's.
+a plan, which is the drafter's; the `--apply` and the fixes after it are the worker's.
 
 Run the plugin's copy, not the repo's — the repo's is older and may have no `update`:
 
@@ -115,11 +115,11 @@ pages and out of decisions, one item at a time, each only on a yes. jig lists on
 never product text, and searches no words: a heading like `## Status`, "phase 3" or "launch" in
 old text is left alone unless the owner raises it.
 
-- An **`## Undefined` entry** is listed as the No phase item it would become. Ask per entry:
+- An **`## Undefined` entry** is listed as the held staged doc it would become. Ask per entry:
   parked work goes to No phase (the default); an open product question becomes an idea in
   `.jig/product/ideas.md` that the page cites; a present-tense product fact goes into the page body,
   undated. Make the second and third by hand first. Then `jig update --apply --sweep` moves the
-  rest to `no_phase` in `.jig/project/roadmap.json`, creating it when absent, and removes the emptied
+  rest to staged docs `no_phase` in `.jig/project/roadmap.json` holds, creating it when absent, and removes the emptied
   sections; a section holding other text stays, to move by hand. In a pararepo with no roadmap
   of its own it writes nothing and refuses: propose the product to the metarepo first (a
   glossary product with a `Repo:` line naming this repo), then `jig move-in`, then sweep again. The roadmap is trunk's (R5), so
@@ -128,7 +128,7 @@ old text is left alone unless the owner raises it.
   entries trunk's roadmap holds. A clean tree is required.
 - A **page line** naming a spec, a handoff, the roadmap or a scope id in code quotes: propose
   the rewrite that drops the reference and keeps the product fact. A sentence that is all project leaves the
-  page, and if its work is still live it becomes a No phase item.
+  page, and if its work is still live it becomes a held staged doc.
 - A **decision entry** the owner names as project scope (none is listed): sort it with them. **Strike**, the
   whole entry is project: remove it, and add under `## Unreleased` `### Removed` the line
   `- D-040: project scope, not a product decision.` in the same commit (that line is what lets

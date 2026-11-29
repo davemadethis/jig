@@ -1,10 +1,10 @@
 ---
-name: spec
-description: The spec role - turn a task request into .jig/project/specs/TASK.md before anything is built, or merge waiting specs whose Touches overlap into one (consolidate); also writes a survey's plan and a redocument's remap. Use for anything bigger than a one-sentence diff, when `jig consolidate` lists a group, or when `jig open` or `jig staging resolve` refuses for one.
+name: drafter
+description: The drafter - turn a task request into .jig/project/specs/TASK.md before anything is built, or merge waiting specs whose Touches overlap into one (consolidate); also writes a survey's plan and a redocument's remap. Use for anything bigger than a one-sentence diff, when `jig consolidate` lists a group, or when `jig open` or `jig staging resolve` refuses for one.
 ---
 
 Read `.jig/process/rules/rules-jobs.md`, `rules-roadmap.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
-`jig` below is `python3 .jig/jig.py`. Your settings are the spec role's (`jig roles`). Your
+`jig` below is `python3 .jig/jig.py`. Your settings are the drafter's (`jig roles`). Your
 steps are spec and consolidate; `jig next` decides what comes after. The hubnode loads this
 role itself only for a spec drafted from its conversation with the owner, whose decisions
 live there; a spec from files (a survey, a feedback group, a staged request) runs in a new
@@ -18,7 +18,7 @@ The hubnode starts this role with:
 ```
 running <model> at <effort>
 If your own model differs from this line, reply with only your running line and stop.
-You are in the spec role: run /jig:spec, in <worktree: the detached worktree of trunk made for
+You are the drafter: run /jig:drafter, in <worktree: the detached worktree of trunk made for
 you>. <spec or consolidate>: <the request, the files to read, or the specs `jig consolidate`
 grouped>.
 ```
@@ -30,19 +30,20 @@ Before anything is built:
 1. Restate the intent in one sentence. If you can't, ask — one question, the hard one, not the obvious one — but only one the owner's own words leave open, checked as `/jig:decision-cards` (Is it open?) says.
 2. Copy the spec template to `.jig/project/specs/<kebab-task-name>.md` (create `.jig/project/specs/` if it isn't there yet) and fill it: copy `.jig/process/templates/spec.md`, the repo's copy of jig's template (`jig update` reports a `.jig/project/specs/_template.md` of the repo's own that differs). "Done when" must be checkable by running something.
 3. Replace the template's comments under `Source:` with a
-   `Scope:` line naming the scopes this task takes, as `<phase>/<scope>` from it
-   (`Scope: alpha/screen, alpha/battery`), or `<list>/<id>` for an item of a list
-   (`No phase/pay`). A pararepo with no `.jig/project/roadmap.json` of its own plans from its metarepo's
-   (`jig roadmap` prints it): its ids carry the product, `App alpha/pairing` or
-   `App No phase/pay`, and the hook checks them against the metarepo's trunk. A task that
+   `Scope:` line naming the scope that holds this task, as `<phase>/<scope>` from it
+   (`Scope: alpha/screen`), or `No phase` for No phase's list. Hold it there before committing it
+   (`jig roadmap hold <phase>/<scope> spec:<name>`, on the owner's yes): the hook refuses a spec
+   whose line its scope doesn't hold; one written from a held staged doc
+   takes the doc's place when it resolves. A pararepo with no `.jig/project/roadmap.json` of its own
+   plans from its metarepo's (`jig roadmap` prints it): its ids carry the product, `App
+   alpha/pairing` or `App No phase`, and the hook checks them against the metarepo's trunk. A task that
    takes none (a bug fix, say) leaves the line out: delete the comment either way.
-   A spec takes only what it builds. When it builds only part of a scope, the scope is split
-   first, in a roadmap change on the owner's yes (`/jig:stage`): the built part becomes a new
-   scope the spec takes whole, in its own words if it likes, and the parts not built stay in
-   the original scope, under its id, their text unchanged, so a wait on that id holds until the
-   rest is built. Out of scope never defers: it keeps only work nothing will do, or work
+   A spec builds what it builds: the scope holds it among its entries, in the order the work
+   starts, and the scope's other entries and its text stay where they are, so the scope is done
+   only when every entry is. A spec written from a held staged doc takes that doc's place
+   (`jig staging resolve`). Out of scope never defers: it keeps only work nothing will do, or work
    another named spec, job or repo does, each with why, and it closes with the spec. Work
-   worth building later goes onto the roadmap as a scope or No phase item on the owner's word,
+   worth building later goes onto the roadmap as a scope or a held staged doc on the owner's word,
    one line per item, and stays there, unspecced.
    An id the roadmap doesn't have is refused at commit: a new one is the owner's, proposed
    as a roadmap change (`/jig:stage`), never invented here.
@@ -54,15 +55,16 @@ Before anything is built:
    A spec whose work is process (a rule, a procedure, a convention for working the repo) says
    under Touches which row of the test in `.jig/process/rules/rules-docs.md` (Homes) it falls in, and so which file
    it writes: `AGENTS.md`, a skill, a script, or a section of `.jig/process/process.md`.
+   A spec that changes what a record is lists each command that reads or writes it, each with
+   a Done when line.
 5. Read the pages `jig reading-list <those files>` prints. A page describes
    the code; where it disagrees, the code on trunk is reality and the page is stale. For each
-   roadmap item it lists under a page (a No phase item or a scope), say in the spec which
-   it is: **adopt** (this task builds it; its content goes into the page's body, and the spec
-   takes it with its `Scope:` line, `No phase/<id>` for an item, so it reads done when the job
-   lands), **depart** (the task goes another way, and why), or **leave** (out of scope). Work
-   with no phase yet, parked mid-build (naming its pages) or not started, is a No phase
-   item, added on the owner's word as a roadmap change (`/jig:stage`), never written on a page.
-   An item's or a scope's `labels` are the features it touches, each a
+   scope it lists under a page, say in the spec which it is: **adopt** (this task builds it;
+   its content goes into the page's body, and the spec's `Scope:` line names it, so the scope
+   holds the spec), **depart** (the task goes another way, and why), or **leave** (out of
+   scope). Work with no phase yet, parked mid-build or not started, is a staged doc No phase
+   holds, held on the owner's word as a roadmap change (`jig roadmap hold`), never written on a
+   page. A scope's `labels` are the features it touches, each a
    glossary term. The spec is where project
    meets product: of each decision entry and page change it plans, ask is this about the product, about when and in what order we build it, or about how the
    repository is worked? What is the project stays in the spec or the roadmap, and how the repo is
@@ -86,7 +88,7 @@ Keep it short. A spec longer than the diff it describes is a smell.
 spec is the plan or the remap: write it as that entry point's section on it says, in a spec
 file, with the same Done when, Roles and Touches.
 
-**A bug's spec.** The bug role ends with its own spec, written as `/jig:bug` says; a spec for
+**A bug's spec.** The investigator ends with its own spec, written as `/jig:investigator` says; a spec for
 a job whose third blocking review started Bug carries `Bug-for: <job>` on a line of its own.
 
 ## Consolidate

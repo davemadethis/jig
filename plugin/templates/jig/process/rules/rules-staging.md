@@ -3,7 +3,8 @@
 ## Staging
 
 `.jig/project/staging/` is where a chat drops a file meant for a repo: a spec, a doc, decision entries, a
-user story, a feature request, a roadmap change, a metarepo's pin-bump request. It is never committed, and nothing in it is decided — read it
+user story, a feature request, a roadmap change, a metarepo's pin-bump request. A staged doc is untracked until a
+roadmap entry holds it (`rules-roadmap.md`, Holds); held, it is committed where it stands, and either way nothing in it is decided — read it
 for context, never cite it — but for the owner's own words, quoted as `The owner, <date>: "<words>"`:
 as in an inbox message (`rules-inbox.md`, Inbox), those are the owner's ruling, and the rest is context from the
 stager. A question goes to the owner only when the owner's own words leave it open. A word a
@@ -23,6 +24,10 @@ decision entries are added to the log; an update, a story's or request's spec, o
 with other content wait until the work is done and the
 source is in it; a file for another repo moves into that repo's staging, found through
 `jig repos`. `jig staging drop <file>` deletes it and records nothing: it was never committed.
+A held file leaves by one trunk commit with its entry: `resolve` writes or finds its spec, removes
+the file with `git rm` and rewrites the entry in place to the spec, and `drop <file> --reason
+"<the owner's words>"` removes the file and its entry, the reason in the commit's message.
+Holding a staged doc is a roadmap change: on the owner's yes, in the trunk checkout.
 Those are a staged file's only exits: a merge or a close deletes nothing in staging. When a
 spec carrying a file closes, its note's header keeps the file's mark, and `resolve` lands a
 story, request or report from there (`carried by <note>`). A decisions file is never resolved
@@ -51,7 +56,7 @@ and fails on an unknown kind, a missing key, a destination outside the target (a
 climbing out with `..`, as `resolve` judges it), a target `jig repos` doesn't list (case ignored, as
 `resolve` matches it), an `after` naming no file in the batch or the target's staging, or a cycle.
 A spec resolved new, whose `## Roles` (or an older `## Workflow`) is empty or missing, gets
-`jig roles`' lines, as `/jig:spec` writes them; while `jig roles` refuses, so does `resolve`. `jig repos`, `repos add`
+`jig roles`' lines, as `/jig:drafter` writes them; while `jig roles` refuses, so does `resolve`. `jig repos`, `repos add`
 and `repos rename` warn when two names are equal once case and punctuation are dropped, printing
 both paths, and `check` warns on a target that has such a twin: a file staged for one lands in the
 other. The warning doesn't fail anything, since both may be meant.
@@ -66,7 +71,7 @@ never offered again. In the jig repo, a feedback report is `/jig:fix`'s, which r
 A pin-bump request (`kind: pin-bump`) is the one kind jig itself stages: a metarepo's release
 writes it in a pararepo (`rules-metarepo.md`, A pin-bump request). Its destination is `.jig/process/para.json` and its
 change `update`, and `check` accepts no other. `resolve` refuses it until trunk's `para.json`
-pins its release or a later one, naming how it lands: a job (`/jig:spec` from it) whose pin
+pins its release or a later one, naming how it lands: a job (`/jig:drafter` from it) whose pin
 commit carries the request as its body, with the uses it lists rewritten. Once that job has
 merged and trunk pins the release, the request is built, and `jig rig --close` resolves it; a
 job that merged without moving the pin leaves it noted, the hubnode's step. `drop` works as for

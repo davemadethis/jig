@@ -1,10 +1,10 @@
 ---
-name: work
-description: The work role - build a job's spec in its worktree, prove it with evidence, hand off, fix blocking findings and resolve syncs, all in one session. Use when a kickoff or the hubnode assigns the work role, or working alone on "build this", "hand off", "fix the findings", "sync my job".
+name: worker
+description: The worker - build a job's spec in its worktree, prove it with evidence, hand off, fix blocking findings and resolve syncs, all in one session. Use when a kickoff or the hubnode assigns the worker, or working alone on "build this", "hand off", "fix the findings", "sync my job".
 ---
 
 Read `.jig/process/rules/rules-jobs.md`, `rules-handoff.md` and `rules-workflow.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
-`jig` below is `python3 .jig/jig.py`. Your settings are the work role's (`jig roles`). Your
+`jig` below is `python3 .jig/jig.py`. Your settings are the worker's (`jig roles`). Your
 steps are work, handoff, fix and sync; `jig next` decides what comes after each. One session
 keeps the build through every fix and sync: you are that session.
 
@@ -15,7 +15,7 @@ The hubnode starts this role with:
 ```
 running <model> at <effort>
 If your own model differs from this line, reply with only your running line and stop.
-You are the subnode for job <name>, in the work role. Run /jig:subnode, then /jig:work.
+You are the subnode for job <name>, as the worker. Run /jig:subnode, then /jig:worker.
 <the kickoff jig open printed: worktree, spec, owns, shares, reserved numbers>
 ```
 
@@ -24,21 +24,18 @@ A fix or a sync on the same job continues this session with a message, never a n
 ## Work
 
 While working, run `.jig/process/scripts/check.sh` and the parts of the suite your change touched,
-never `check.sh --full`: the complete check is the check role's, once per gate or batch. Run
+never `check.sh --full`: the complete check is the checker's, once per gate or batch. Run
 each through the queue, `jig queue -- <command>`: it waits for one of the machine's slots, so
 parallel jobs don't fight for its cores.
 
 - Your files are your `owns`, your `shares`, `common`, and anything new you create. If you
   need another, ask the hubnode to add it to `shares` and build elsewhere meanwhile.
 - Your numbers are the board's. Never take one by looking at what seems free.
-- Build all of what the spec takes: a spec takes only what it builds. Part of a scope you
-  find you won't build goes to the hubnode, whose roadmap change on the owner's yes splits the
-  scope on trunk, the rest staying under its id, its text unchanged. When the hubnode says the
-  split landed, `jig sync`, then re-point the spec's `Scope:` line from the original id to the
-  new one: left on the original, the merge reads the unbuilt rest done and releases its waits,
-  and no hook catches it. Out of scope never defers: never write work you skipped there, or
+- Build all of what the spec says. Its scope holds it among other entries, in order, and what
+  the spec doesn't build stays in the scope's other entries and its text, never in the spec.
+  Out of scope never defers: never write work you skipped there, or
   anywhere in the spec or the note, as "later". Work worth building later goes onto the roadmap
-  as a scope or No phase item on the owner's word.
+  as a scope or a held staged doc on the owner's word.
 - A choice that outlives your spec, or a change a release's reader can act on, goes in
   `.jig/product/decisions.md` (`.jig/process/rules/rules-decisions.md`, Decision log), which any job may add to. Write a new
   decision as `### D-?<slug> <title>`; `jig merge` numbers it. To change an accepted entry
@@ -66,7 +63,7 @@ Pick the cheapest check that is actually evidence:
 - Prefer a check the next agent can re-run from `.jig/process/scripts/check.sh` over one that lived only in this session.
 
 When the checks pass, report the commit and the commands with their output to the hubnode:
-the review role runs next in a fresh session (`jig next`). Working alone, run `/jig:review`
+the reviewer runs next in a fresh session (`jig next`). Working alone, run `/jig:reviewer`
 yourself.
 
 ## Handoff
@@ -92,7 +89,7 @@ gets a row in `.jig/process/ledgers/deferred.md` with its rank and one reason, t
 `[assumed]`; the first row creates the file from
 `.jig/process/templates/deferred.md`. A review with no blocking findings ends
 the fixing (`.jig/process/rules/rules-workflow.md`, Workflow). A job's third blocking review, counting its first
-review-work, starts Bug: jig refuses the next review until the bug role's spec for the job is
+review-work, starts Bug: jig refuses the next review until the investigator's spec for the job is
 committed.
 
 ## Sync
