@@ -1,7 +1,7 @@
 {
   "jig-folders": {
     "spec": ".jig/specs/jig-folders.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -23,6 +23,7 @@
       "plugin/templates/jig/staging/**",
       "AGENTS.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
