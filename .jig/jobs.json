@@ -1,7 +1,7 @@
 {
   "roles-help-holds": {
     "spec": ".jig/specs/roles-help-holds.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -20,7 +20,8 @@
       ".jig/decisions.md",
       "plugin/.claude-plugin/plugin.json"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "jig-folders": {
     "spec": ".jig/specs/jig-folders.md",
