@@ -1,6 +1,6 @@
 # Pararepo rules
 
-These are a pararepo's rules. What its metarepo is and holds is in the metarepo's `.jig/rules/rules-metarepo.md`.
+These are a pararepo's rules. What its metarepo is and holds is in the metarepo's `.jig/process/rules/rules-metarepo.md`.
 
 ## Pararepo
 
@@ -43,7 +43,7 @@ reads the pointer's new home in the pin-bump request.
 `jig move <what> --to <repo> [--as <path>]` does both ends, one step per `--apply`; without it,
 it prints each step's state and what the next would write, read from the repos each run. `<what>`
 is an entry id, a page, or `<page> § <heading>`; `--as` is the page's path there (the same path by
-default). Step 1 writes `.jig/specs/move-<slug>.md` here, the job that removes the claim, its
+default). Step 1 writes `.jig/project/specs/move-<slug>.md` here, the job that removes the claim, its
 Touches the moved thing alone (the move line is a log append any job may make), and
 sends the text with its `moved-from:` pointer by the route for its direction: a file staged with
 `target: <repo>` and forwarded down or sideways (an entry as `### <their prefix>?<slug>`, who and
@@ -86,14 +86,14 @@ accepts it, a new entry here supersedes it and points to the metarepo's id witho
 
 ### Gates
 
-A pararepo's gates are on only when `.jig/para.json` is on trunk; `jig init --para <metarepo>` writes it and the pararepo's header in `AGENTS.md`, whose lines are jig's (P1).
+A pararepo's gates are on only when `.jig/process/para.json` is on trunk; `jig init --para <metarepo>` writes it and the pararepo's header in `AGENTS.md`, whose lines are jig's (P1).
 
 | Gate | Refuses |
 |---|---|
-| P1 | an `AGENTS.md` header that differs from what `.jig/para.json` generates |
-| P2 | a contract-path change (an edit, a delete, or a rename from one) with none of: a row added or changed in `.jig/ledgers/buffer.md` in the same commit, or a spec saying `meta: buffered <row id>`, `meta: <name> proposal <branch>`, `meta: <name> pointers <branch>` or `meta: none — <reason>` (a spec the change touches, or the job's own: the board's `spec`, read as trunk has it, a one-line spec being its own text; in a merge, the one job whose branch tip is what is merged in, or whose own first-parent line holds it, and none for an octopus); the same for a change that deletes or renames a file a cached metarepo pointer names, or the heading its `§` names; a lost file counts even when its heading was already missing. Also, in `buffer.md`: a state other than `Open`, `Closed` or `Closed (answered in <release>: <reason>)`, a repeated id, an `Open` row deleted, or one closed with its other cells changed, in a commit that changes a contract path, or by anything but `jig sync`: a `Closed` row needs the pin to hold a proposal that carried it as it stands (checked against the metarepo's checkout), an answered one a release at or below the pin |
+| P1 | an `AGENTS.md` header that differs from what `.jig/process/para.json` generates |
+| P2 | a contract-path change (an edit, a delete, or a rename from one) with none of: a row added or changed in `.jig/process/ledgers/buffer.md` in the same commit, or a spec saying `meta: buffered <row id>`, `meta: <name> proposal <branch>`, `meta: <name> pointers <branch>` or `meta: none — <reason>` (a spec the change touches, or the job's own: the board's `spec`, read as trunk has it, a one-line spec being its own text; in a merge, the one job whose branch tip is what is merged in, or whose own first-parent line holds it, and none for an octopus); the same for a change that deletes or renames a file a cached metarepo pointer names, or the heading its `§` names; a lost file counts even when its heading was already missing. Also, in `buffer.md`: a state other than `Open`, `Closed` or `Closed (answered in <release>: <reason>)`, a repeated id, an `Open` row deleted, or one closed with its other cells changed, in a commit that changes a contract path, or by anything but `jig sync`: a `Closed` row needs the pin to hold a proposal that carried it as it stands (checked against the metarepo's checkout), an answered one a release at or below the pin |
 | P4 | a contract-path change while a file targeting the metarepo is staged |
-| P3 | the metarepo's cache (`.jig/meta-cache/`) or its checkout committed into the pararepo |
+| P3 | the metarepo's cache (`.jig/process/meta-cache/`) or its checkout committed into the pararepo |
 
 A pararepo pins a release, never `main`, and bumps it in a commit of its own, `meta: <name> v0.3.0 →
 v0.4.0`, with the report `jig sync` prints on its trunk as the body: each decision id and glossary
@@ -120,7 +120,7 @@ change, so review holds a `pointers` spec to this sentence.
 
 **The sync buffer.** A pararepo may work ahead of its metarepo: change what a metarepo claim
 describes, as often as testing needs, and commit and push each change. Every such difference
-is a row in `.jig/ledgers/buffer.md` (the first row creates it from jig's ledger template): the
+is a row in `.jig/process/ledgers/buffer.md` (the first row creates it from jig's ledger template): the
 claim at the pin, what this repo does now, who decided, and a state, `Open` or `Closed`. A change
 of mind edits the row. `jig release` in the pararepo, before its build, puts every `Open` row
 no proposal carries yet, as it stands, but a move-in row (`jig move-in`'s alone), into one metarepo proposal (`jig propose --buffer`, also
@@ -153,7 +153,7 @@ after it is exact. The line asks: the hubnode puts it to the owner with what the
 and adds the path only if the decision describes something this repo can change there.
 
 **A staged label.** A pararepo's roadmap edit naming a label the metarepo's glossary lacks
-stages `label-<term>.md` in the metarepo's `.jig/staging/` (`rules-roadmap.md`, Roadmap, Edits): a `kind: doc`
+stages `label-<term>.md` in the metarepo's `.jig/project/staging/` (`rules-roadmap.md`, Roadmap, Edits): a `kind: doc`
 update to `docs/glossary.md`, the metarepo hubnode's, since a new term is. The label is added
 by the pararepo's next edit once the term lands. A repo puts an existing term on its own
 scopes freely.
@@ -163,7 +163,7 @@ scopes freely.
 every run, `jig sync` and the release name each citation in this repo's tracked files, specs and
 ledgers included, whose file or heading the pin doesn't have, and each bare path that names an
 entry file at the pin and no file here, as `write it as <meta>/<path>`. A cite of the metarepo's
-roadmap (`<meta>/.jig/roadmap.json`) is read on the metarepo's trunk, not at
+roadmap (`<meta>/.jig/project/roadmap.json`) is read on the metarepo's trunk, not at
 the pin: it is project data no release holds, so a pin bump never changes it. Handoffs, `Closed`
 BUFFER rows and a buffer proposal's copies of the rows it lists are left out: they cite the pin
 they were written at. Reported; nothing refuses.

@@ -35,7 +35,7 @@ short `AGENTS.md` and a one-line `CLAUDE.md`. Commit what it wrote. Lost later? 
 names the few commands you type, and the one the repo needs now.
 
 **2. Write the spec.** You run `/jig:drafter greeting`, and describe the task. It writes
-`.jig/specs/greeting.md`: what the task is, the files it touches, and how you'll know it's done.
+`.jig/project/specs/greeting.md`: what the task is, the files it touches, and how you'll know it's done.
 You read it, fix what it got wrong, and commit it.
 
 **3. Open the job.** Your session is the [hubnode](docs/glossary.md#hubnode): the one that owns
@@ -43,8 +43,8 @@ trunk, the board and every merge. It opens the job, which may change
 only `src/app.py`:
 
 ```sh
-python3 .jig/jig.py open greeting --spec .jig/specs/greeting.md --owns src/app.py
-git add .jig/jobs.json && git commit -m "open greeting"
+python3 .jig/jig.py open greeting --spec .jig/project/specs/greeting.md --owns src/app.py
+git add .jig/project/jobs.json && git commit -m "open greeting"
 ```
 
 That makes a branch and a worktree at `.git/jig/worktrees/greeting`, and prints a kickoff
@@ -80,7 +80,7 @@ to run there.
 checkout. When it passes, the subnode records it there, with the checker's tier and
 effort:
 `python3 .jig/jig.py checked --tier 3 --effort 4 --seconds <s>`. Then the hubnode runs
-`python3 .jig/jig.py mark greeting gated` and commits `.jig/jobs.json` on trunk.
+`python3 .jig/jig.py mark greeting gated` and commits `.jig/project/jobs.json` on trunk.
 
 **9. Merge.** On your word, the hubnode runs `python3 .jig/jig.py merge greeting`. The job's
 entry leaves the board in the merge commit, and its worktree and branch go away.
@@ -99,7 +99,7 @@ takes it.
 - [Hooks](docs/hooks.md): what runs, when, and why it's safe.
 - [Glossary](docs/glossary.md): every jig term, and what it isn't.
 
-After init, the rulesets in `.jig/rules/` hold every rule the hooks enforce.
+After init, the rulesets in `.jig/process/rules/` hold every rule the hooks enforce.
 
 **On trust.** All but one of jig's plugin hooks run only in a repo that opted in, with a marker git
 never clones. The session-start hook only reads and prints one line. [More](docs/hooks.md).

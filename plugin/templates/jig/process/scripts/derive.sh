@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Writes the files this repo derives from several sources that separate jobs change (an index
 # of a folder, a reference built from every module), in the checkout it runs in.
-# .jig/rules/rules-jobs.md (Keeping merges mechanical) says which files those are, and which aren't.
+# .jig/process/rules/rules-jobs.md (Keeping merges mechanical) says which files those are, and which aren't.
 # It takes no arguments and must be safe to run twice.
-# List every file this writes in `derived_files` in .jig/config.json (globs): jig commits
+# List every file this writes in `derived_files` in .jig/process/config.json (globs): jig commits
 # exactly what they match, as it is after this runs, and nothing else this writes.
 # `jig merge` runs it on trunk, after setup.sh, and commits what `derived_files` matches in the
 # merge commit.
@@ -16,7 +16,7 @@
 # A tracked file left changed and not in `derived_files` is named on stderr and not committed.
 # A generator that setup.sh runs moves here: setup.sh must leave tracked files alone.
 set -eu
-cd "$(dirname "$0")/../.."
+cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 
 # --- regenerate a reference from the sources, for example:
 # python3 tools/gen_reference.py > docs/reference/index.md

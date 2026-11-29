@@ -10,9 +10,9 @@ every commit.
 
 ## The board
 
-The board is two files on [trunk](glossary.md#trunk). `.jig/config.json`
-holds the settings that rarely change. `.jig/jobs.json` holds the open jobs, and nothing else.
-Only the [hubnode](glossary.md#hubnode) edits either one, on trunk, and `.jig/docmap.json`,
+The board is two files on [trunk](glossary.md#trunk). `.jig/process/config.json`
+holds the settings that rarely change. `.jig/project/jobs.json` holds the open jobs, and nothing else.
+Only the [hubnode](glossary.md#hubnode) edits either one, on trunk, and `.jig/process/docmap.json`,
 the map of which docs page covers which files, the same way.
 
 Each job on the board has:
@@ -26,7 +26,7 @@ Each job on the board has:
 | `shares` | files it may change alongside other jobs |
 | `reserved` | scarce numbers it holds, like migration steps |
 
-Merging a job deletes its entry in the merge commit. So `git log .jig/jobs.json` is the board's
+Merging a job deletes its entry in the merge commit. So `git log .jig/project/jobs.json` is the board's
 whole history.
 
 ## Owns and shares
@@ -45,7 +45,7 @@ one that another open job owns.
 
 Every job is built in its own worktree, at `.git/jig/worktrees/<branch>`. The trunk checkout
 stays on trunk. A [subnode](glossary.md#subnode) works only in its job's worktree and never
-touches trunk. When a new worktree is made, a hook runs `.jig/scripts/setup.sh` there, so
+touches trunk. When a new worktree is made, a hook runs `.jig/process/scripts/setup.sh` there, so
 every job starts with its dependencies installed.
 
 ## Rules from trunk
@@ -95,7 +95,7 @@ there, but it never runs it. A session in the checker [role](glossary.md#role) r
 there and records the pass with `python3 .jig/jig.py checked`.
 
 Then the hubnode runs `python3 .jig/jig.py mark <job> gated`, which removes the scratch
-checkout, and commits `.jig/jobs.json` on trunk. The mark refuses until the check is recorded.
+checkout, and commits `.jig/project/jobs.json` on trunk. The mark refuses until the check is recorded.
 
 ## Merge
 
@@ -127,5 +127,5 @@ never starts one on its own hunch that something is broken.
 ## Workarounds
 
 A patch is allowed. Each one is a workaround: a `WORKAROUND:`
-comment in the code, and a row in `.jig/ledgers/workarounds.md`. The hook refuses the commit if
+comment in the code, and a row in `.jig/process/ledgers/workarounds.md`. The hook refuses the commit if
 the row is missing, so nothing gets patched quietly.

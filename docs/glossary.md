@@ -35,13 +35,13 @@ checks, and the choices it made.
 
 ## Decision log
 
-One file per repo, `.jig/decisions.md`, holding every decision (who, when, what it replaced)
+One file per repo, `.jig/product/decisions.md`, holding every decision (who, when, what it replaced)
 and every change line, grouped by release. It isn't a wiki. A changed mind is a new entry
 that replaces the old one.
 
 ### Ideas log
 
-One file per repo, `.jig/ideas.md`, beside the decision log. It holds the questions and ideas
+One file per repo, `.jig/product/ideas.md`, beside the decision log. It holds the questions and ideas
 still to research before they can be decided, scoped, built and documented. Each keeps a
 decision id and can carry labels. Deciding one moves it into the decision log.
 
@@ -57,9 +57,9 @@ is traced to the merge that caused it. A batch isn't a release.
 
 ### Board
 
-The two files on trunk that say what's going on: `.jig/config.json` for the settings that
-rarely change, and `.jig/jobs.json` for the open jobs. Only the hubnode edits them, and
-`.jig/docmap.json`, the docs tree's map, the same way. The board isn't a kanban view, and
+The two files on trunk that say what's going on: `.jig/process/config.json` for the settings that
+rarely change, and `.jig/project/jobs.json` for the open jobs. Only the hubnode edits them, and
+`.jig/process/docmap.json`, the docs tree's map, the same way. The board isn't a kanban view, and
 nobody ticks anything on it.
 
 ### Gate
@@ -118,7 +118,7 @@ ticket, and nobody marks it done.
 
 ## Staging
 
-A folder, `.jig/staging/`, where a file written in another chat waits for a session in the repo
+A folder, `.jig/project/staging/`, where a file written in another chat waits for a session in the repo
 to land it or drop it. It's untracked until the roadmap holds it, and nothing in it is decided
 yet.
 
@@ -129,7 +129,7 @@ of the product and reaches the repo only through staging and the inbox. It never
 
 ### Inbox
 
-A folder, `.jig/inbox/`, of messages to a repo's hubnode from sessions elsewhere. The hubnode
+A folder, `.jig/project/inbox/`, of messages to a repo's hubnode from sessions elsewhere. The hubnode
 reads them; it answers only through the owner. It's never committed.
 
 ## Workflow

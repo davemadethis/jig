@@ -1,17 +1,17 @@
 """Smoke's roadmap fixtures. A fixture says its phases in the old roadmap.md form, and jig's own
 conversion writes them as roadmap.json: the one place the old parser runs.
 
-    python3 tests/roadmap.py json   .jig/roadmap.md becomes .jig/roadmap.json by jig's conversion,
+    python3 tests/roadmap.py json   .jig/roadmap.md becomes .jig/project/roadmap.json by jig's conversion,
                                     products placed as Family places them (a metarepo's glossary,
                                     none elsewhere), the .md removed; it fails on anything the
                                     conversion would name and wait on
-    python3 tests/roadmap.py open   .jig/roadmap.json drawn as .jig/roadmap.md, for an edit in that form
+    python3 tests/roadmap.py open   .jig/project/roadmap.json drawn as .jig/roadmap.md, for an edit in that form
     python3 tests/roadmap.py md [FILE]  FILE (or stdin), a roadmap.json, drawn in that form on stdout
     python3 tests/roadmap.py edit FILE CODE  FILE, a roadmap JSON draft, edited in that form: CODE
                                     runs on its text as `s`, and the result is converted back
     python3 tests/roadmap.py loads ARGS…  runs `jig ARGS…` in-process and prints the most times
                                     any one roadmap file was parsed: 1 when every reader shared it
-    python3 tests/roadmap.py values  adds to .jig/roadmap.json a Widget phase per VALUES entry, its
+    python3 tests/roadmap.py values  adds to .jig/project/roadmap.json a Widget phase per VALUES entry, its
                                     note, exit text and scope text that value
     python3 tests/roadmap.py checkvalues  reads `jig roadmap --json --product Widget` on stdin: each
                                     value comes back as written, with nothing read from it
@@ -39,7 +39,7 @@ spec = importlib.util.spec_from_file_location(
 jig = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(jig)
 
-MD, JSON, GLOSSARY = Path(".jig/roadmap.md"), Path(".jig/roadmap.json"), Path("docs/glossary.md")
+MD, JSON, GLOSSARY = Path(".jig/roadmap.md"), Path(".jig/project/roadmap.json"), Path("docs/glossary.md")
 # What the old form read as syntax, each to be a JSON text, note and exit text as it is.
 VALUES = ["x (after y)", "x (touches docs/a.md)", "x (labels ui)", "a\nb", "  lead",
           "x; stops at y; parked 2026-01-01", "## h", "Exit when:", "- `z`: w", "\u0002"]
@@ -131,6 +131,7 @@ def convert(md: str, before: str = "") -> str:
 
 what = sys.argv[1] if len(sys.argv) > 1 else ""
 if what == "json":
+    JSON.parent.mkdir(parents=True, exist_ok=True)
     JSON.write_text(convert(MD.read_text(), JSON.read_text() if JSON.is_file() else ""))
     MD.unlink()
 elif what == "open":

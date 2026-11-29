@@ -6,12 +6,18 @@ what's true, what was decided, and what comes next. They are the pages, the
 [decision log](glossary.md#decision-log), the [roadmap](glossary.md#roadmap), [staging](glossary.md#staging), and
 releases.
 
+Inside `.jig/`, the checker `jig.py` sits at the root and everything else is sorted three ways.
+`product/` holds what the product is and why: the decision log and the ideas. `project/` holds
+what gets built and when, plus the talk that decides it: the roadmap, the jobs, the specs,
+staging and the inbox. `process/` holds how the work gets done and the records it leaves: the
+config, the rulebook, the templates, the scripts, the handoff notes and the ledgers.
+
 ## The always-loaded file
 
 Agents read one instructions file at the root on every task, and a long one gets ignored
 wholesale. jig keeps it under 40 lines: what the project is, its commands, and the rules every
 task needs. Everything else loads only when a task calls for it. The rulebook,
-`.jig/rules/`, one ruleset a file, holds every rule the hooks enforce.
+`.jig/process/rules/`, one ruleset a file, holds every rule the hooks enforce.
 
 ## Pages
 
@@ -38,13 +44,13 @@ out. A page also never names a plan, a [phase](glossary.md#phase) or a [handoff]
 
 ## Docs move with code
 
-`.jig/docmap.json`'s `docmap` maps each page to the source files it covers. A handoff has to answer for
+`.jig/process/docmap.json`'s `docmap` maps each page to the source files it covers. A handoff has to answer for
 every page its change touched: still true, or updated. `python3 .jig/jig.py reading-list <files>`
 prints which pages to read before touching those files, including the system page above each.
 
 ## Decision log
 
-Every repo keeps one decision log, `.jig/decisions.md`. It holds
+Every repo keeps one decision log, `.jig/product/decisions.md`. It holds
 decision entries, each saying who decided, when, and what it replaced. It also holds plain change
 lines in Keep a Changelog's groups, under one heading per release.
 
@@ -56,7 +62,7 @@ the pages it touches. When two entries touch one page, the handoff has to say wh
 you say yes.
 
 What you still need to research before you can decide it lives beside the log, in the
-[ideas log](glossary.md#ideas-log), `.jig/ideas.md`. An idea keeps its decision id, so deciding
+[ideas log](glossary.md#ideas-log), `.jig/product/ideas.md`. An idea keeps its decision id, so deciding
 it moves it into the log under that id. Ideas carry labels the way scopes do, and
 `python3 .jig/jig.py ideas` lists them. A log from an older jig kept its open questions in a
 section of its own, and `python3 .jig/jig.py update` moves them over, word for word.
@@ -68,14 +74,14 @@ Every stand-alone repo and metarepo keeps a roadmap, with its empty structure if
 trunk writes it then. A pararepo keeps none: it plans from its metarepo's. The roadmap lists
 phases in order, and each phase lists its
 [scopes](glossary.md#scope). A scope's text says what it is for, and its `holds` lists the work it
-plans, in the order it starts: staged docs (`staged:<file>`, a file in `.jig/staging/`) and
+plans, in the order it starts: staged docs (`staged:<file>`, a file in `.jig/project/staging/`) and
 [specs](glossary.md#spec) (`spec:<name>`). A scope holding entries is done when every one is, so
 nobody ticks a box to show progress: a staged doc is waiting, a spec is waiting until a job
 opens it, under way while that job builds it, and done once it has landed.
 
 `python3 .jig/jig.py roadmap hold alpha/screen staged:screen-request.md` puts an entry at the end
 of a scope's list, and `roadmap unhold` takes it off. Holding a staged doc tracks it: it's
-committed where it is, in `.jig/staging/`, with the roadmap change, on your yes. Staged docs
+committed where it is, in `.jig/project/staging/`, with the roadmap change, on your yes. Staged docs
 nobody holds stay untracked. When a held doc becomes its spec (`jig staging resolve`), the
 entry turns into the spec in the same commit, and a held doc you drop (`jig staging drop
 <file> --reason "…"`) takes its entry with it. A spec's `Scope:` line names the scope holding
@@ -124,8 +130,8 @@ staged.
 ## Releases
 
 Every repo ships its own way, through one command. `python3 .jig/jig.py release` runs the repo's
-own `.jig/scripts/release.sh`. That could build a plugin file for one repo, or a `.dmg` and an
+own `.jig/process/scripts/release.sh`. That could build a plugin file for one repo, or a `.dmg` and an
 `.exe` for another. jig checks that the files it promised came out, then tags `vX.Y.Z`. After
-the tag, `.jig/scripts/publish.sh` sends it out.
+the tag, `.jig/process/scripts/publish.sh` sends it out.
 
 The first time, `/jig:release` asks what the repo builds and writes the script with you.

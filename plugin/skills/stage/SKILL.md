@@ -1,12 +1,12 @@
 ---
 name: stage
-description: Stage a chat-born file (spec, doc, decisions, user story, feature request, roadmap change) for a jig repo, or resolve what sits in .jig/staging/ - land each in its target or drop it with a reason. Use when a chat produced something meant for a repo, at session start when files are staged, or on "resolve staging".
+description: Stage a chat-born file (spec, doc, decisions, user story, feature request, roadmap change) for a jig repo, or resolve what sits in .jig/project/staging/ - land each in its target or drop it with a reason. Use when a chat produced something meant for a repo, at session start when files are staged, or on "resolve staging".
 ---
 
-A staged file is a Markdown file in `.jig/staging/` with this header. Nothing in it is
+A staged file is a Markdown file in `.jig/project/staging/` with this header. Nothing in it is
 decided until it is resolved: read it for context, never cite it as decided. The owner's quoted
 words (Whose words) are the exception: they are the owner's ruling, as in an inbox message
-(`.jig/rules/rules-inbox.md`, Inbox), and settle what they say, within the limits `/jig:decision-cards`
+(`.jig/process/rules/rules-inbox.md`, Inbox), and settle what they say, within the limits `/jig:decision-cards`
 (Is it open?) sets; the rest is context from the stager.
 
 ```yaml
@@ -29,7 +29,7 @@ repos list (`jig repos` prints where), which `jig staging` lists too.
 ## Staging a file
 
 **Target, kind, status.** The target is the repo that owns the subject: the one that builds it,
-or in a set, the metarepo for a product, definition or contract the set shares (`.jig/rules/rules-metarepo.md`,
+or in a set, the metarepo for a product, definition or contract the set shares (`.jig/process/rules/rules-metarepo.md`,
 What the metarepo holds). Never the repo just because the chat runs there: when the owner isn't
 this repo, ask the owner one question naming the candidate. Pick the kind by what the content is,
 not by what's nearest: a spec is a task the target will build; a doc is a page in the target's
@@ -42,13 +42,13 @@ the date: `The owner, <YYYY-MM-DD>: "<exact words>"`. Everything else is plain i
 with no headings about whose words they are. Resolving, the hubnode sorts what is settled from
 what is open, as below; only the quoted words are the owner's.
 
-The file goes into the target's `.jig/staging/`, found with `jig repos`, which reads
+The file goes into the target's `.jig/project/staging/`, found with `jig repos`, which reads
 `~/.config/jig/`. Draft it first and write it there only after the Second reader (A batch): one
 file is a batch of one. Request access to each folder you need with the host's folder-access tool (in
 the Claude desktop app, `request_directory`): `~/.config/jig/` first if you can't read it, then
-exactly `<repo>/.jig/staging/`. If the host has no such tool, ask the owner to add the folder to
+exactly `<repo>/.jig/project/staging/`. If the host has no such tool, ask the owner to add the folder to
 the session. Never stop at "no access": the folder is the owner's to grant. If the repo has no
-`.jig/staging/` yet, there is nothing to grant: say so and suggest `/jig:update` in that repo;
+`.jig/project/staging/` yet, there is nothing to grant: say so and suggest `/jig:update` in that repo;
 don't create the folder. Say `new` or `update`, and make `destination` as precise as you can,
 never an absolute path.
 
@@ -65,7 +65,7 @@ that spec carries the mark.
   describes it. `jig staging` lists the batch in that order, and `resolve` refuses a file while
   one it waits for is still staged. Leave `after:` out when the files are independent, and never
   make two files wait on each other.
-- **Second reader.** Before you write anything into the target's `.jig/staging/`, start a fresh
+- **Second reader.** Before you write anything into the target's `.jig/project/staging/`, start a fresh
   worker that has not seen your reasoning, at tier 2, effort 2, as `${CLAUDE_PLUGIN_ROOT}/tiers.json`
   maps them. Hand it every draft of the batch and a record of the conversation: the owner's
   messages verbatim and in order, with your own proposals between them, marked as yours. The
@@ -104,8 +104,8 @@ that spec carries the mark.
   the owner that they accepted it; one they didn't becomes `Proposed`.
 - **Roles.** Leave a spec's `## Roles` empty: you can't run `jig roles` against the
   target's config, and `resolve` fills it.
-- **A sweep** that skips work the target already has must read its `.jig/specs/`,
-  `.jig/roadmap.json` and `.jig/decisions.md`: this runs in a chat with no jig to ask, so the
+- **A sweep** that skips work the target already has must read its `.jig/project/specs/`,
+  `.jig/project/roadmap.json` and `.jig/product/decisions.md`: this runs in a chat with no jig to ask, so the
   roadmap file is read as it is, where a repo session asks `jig roadmap --json`. Request read
   access to each; if you can't get it,
   say the skip step wasn't done, so the resolving session checks for duplicates.
@@ -134,14 +134,14 @@ For each file, with the owner:
   (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) is loaded on every turn, so the line never goes in
   it: commit the edit with the line in the message (on trunk, or in a job merged to trunk),
   then `resolve` finds that commit. A new one is written with no line; commit it the same way.
-- **decisions**: `destination: .jig/decisions.md`, the one log; any other is refused. The
-  body is entries, each `### D-?<slug> <title>` with its status line under it (`.jig/rules/rules-decisions.md`,
-  Decision log). `resolve` adds an open or proposed one as an idea in `.jig/ideas.md` and an
+- **decisions**: `destination: .jig/product/decisions.md`, the one log; any other is refused. The
+  body is entries, each `### D-?<slug> <title>` with its status line under it (`.jig/process/rules/rules-decisions.md`,
+  Decision log). `resolve` adds an open or proposed one as an idea in `.jig/product/ideas.md` and an
   accepted one under `## Unreleased`. Lines before the first entry (doc edits listed with them) are refused:
   apply those with the owner, delete them from the staged file, resolve again. An `update`
-  changes an idea in `.jig/ideas.md` in place, or supersedes an accepted one with a new accepted
+  changes an idea in `.jig/product/ideas.md` in place, or supersedes an accepted one with a new accepted
   entry that removes it in the same commit; write it, then `resolve`. The entry is the change's line, so M3 needs no other.
-- **roadmap**: `destination: .jig/roadmap.json`, `change: update`; the body says what to add,
+- **roadmap**: `destination: .jig/project/roadmap.json`, `change: update`; the body says what to add,
   rename, reorder or drop (a phase, a scope, an exit box) and why. It is the owner's decision,
   made on trunk: the hubnode applies it and commits with the file's `Source:` line in the
   message (its skill, "A roadmap change"), then `resolve` finds that commit. Any other
@@ -157,13 +157,13 @@ For each file, with the owner:
 - A story's, request's or report's `resolve` refuses while its spec overlaps another waiting
   spec unanswered: run `jig consolidate`, then the drafter's consolidate (`/jig:drafter`) or a `Kept separate` line.
 - **pin-bump**: written by a metarepo's release, never by a chat. `destination:
-  .jig/para.json`, `change: update`. It lands as a job: run `/jig:drafter` from it, carrying its
+  .jig/process/para.json`, `change: update`. It lands as a job: run `/jig:drafter` from it, carrying its
   mark, for the rewrites it lists and the pin commit, whose body is the request. `resolve`
   refuses until trunk's `para.json` pins its release or a later one; once the job has merged and
   the pin holds it, `jig rig --close` resolves it. A later release of the metarepo rewrites it in place, covering the gap from the pin, when something in that gap breaks what this repo cites; when nothing does, it leaves the file as it is.
 - **feedback**: work through it with `/jig:fix` in the jig repo. Elsewhere, `resolve` forwards it
   there.
-- **another repo's**: `resolve` forwards it into that repo's `.jig/staging/`; it is resolved
+- **another repo's**: `resolve` forwards it into that repo's `.jig/project/staging/`; it is resolved
   in a session there.
 - **not wanted**: show it, ask, then `jig staging drop <file>`. Nothing records it: it was
   never committed.

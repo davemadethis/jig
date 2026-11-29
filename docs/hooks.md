@@ -14,7 +14,7 @@ so a branch can't weaken the rules it's judged by.
   no ledger row is refused, with the reason.
 - **commit-msg** checks a [metarepo](glossary.md#metarepo)'s commit subjects.
 - **pre-push** checks what a metarepo pushes to trunk.
-- **post-checkout** runs `.jig/scripts/setup.sh` in a new worktree. It warns when the trunk
+- **post-checkout** runs `.jig/process/scripts/setup.sh` in a new worktree. It warns when the trunk
   checkout has moved off trunk.
 - **post-merge** runs the setup script again after a merge.
 
@@ -25,8 +25,8 @@ A repo that already had hooks keeps them: jig chains each one as a `.local` hook
 The plugin's whole hook config is `plugin/hooks/hooks.json`, and it's short enough to read in a
 minute. It has four hooks:
 
-- **After an edit**, it runs the repo's own `.jig/scripts/format.sh`.
-- **When the agent stops**, it runs the repo's own `.jig/scripts/check.sh`, the quick level.
+- **After an edit**, it runs the repo's own `.jig/process/scripts/format.sh`.
+- **When the agent stops**, it runs the repo's own `.jig/process/scripts/check.sh`, the quick level.
   A failure there keeps the agent from finishing.
 - **With each prompt**, in the trunk checkout, it prints a count of unread messages in the
   repo's [inbox](glossary.md#inbox). It reads nothing else and moves nothing.

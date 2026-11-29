@@ -8,7 +8,7 @@ A handoff is a *pull request*; the gate is a *merge queue* with *branch protecti
 *orchestrator*, or *manager*; a **subnode** is a *teammate* or *worker*. If you already run any of those, you already run most
 of a job — `jig survey` names what you have and what it maps to.
 
-The rulebook is the files in `.jig/rules/`, one ruleset each; this is `rules-jobs.md`. Each role's skill names the rulesets it reads.
+The rulebook is the files in `.jig/process/rules/`, one ruleset each; this is `rules-jobs.md`. Each role's skill names the rulesets it reads.
 
 ## Nodes
 
@@ -28,16 +28,16 @@ identical; only the coordination disappears.
 
 ## The board
 
-Two files on trunk, written only by the hubnode. `.jig/config.json` holds what rarely
+Two files on trunk, written only by the hubnode. `.jig/process/config.json` holds what rarely
 changes: `name`, `trunk`, `common`, `append_files`, `reserve`, `release`,
 `reference_files`, `roles` (optional; see Workflow), `findings` (optional; see
-Documentation), `derived_files` (optional; globs naming every file `.jig/scripts/derive.sh`
+Documentation), `derived_files` (optional; globs naming every file `.jig/process/scripts/derive.sh`
 writes, which `jig merge` commits) and the layout's `version`.
-`.jig/jobs.json` holds the open jobs, nothing else. Per job:
+`.jig/project/jobs.json` holds the open jobs, nothing else. Per job:
 
 | Key | Meaning |
 |---|---|
-| `spec` | its spec: a path under `.jig/specs/`, or one line |
+| `spec` | its spec: a path under `.jig/project/specs/`, or one line |
 | `state` | claimed → building → ready → gated (or parked) |
 | `after` | jobs this one is gated behind |
 | `owns` | existing files only this job may change while it is open |
@@ -51,7 +51,7 @@ job deletes its entry in the merge commit, so git log of `jobs.json` is the boar
 
 `common` and `append_files` are repo-wide. A file new to the repo belongs to whoever makes it.
 
-The docs tree's map is not configuration, so it has its own file, `.jig/docmap.json`, written
+The docs tree's map is not configuration, so it has its own file, `.jig/process/docmap.json`, written
 like the board on trunk only (R5). It holds `docmap` (each page's globs), `not_docs`, and the
 optional `deep_subsystems` and `boards` (see Documentation), and no other key: the hook refuses
 a key jig doesn't know or a value of another shape. `jig docmap <page>` prints a page's globs
@@ -93,13 +93,13 @@ a rename changes both of its paths: R3–R5, P1, P2 and P4 count each.
 - **R2** A job is built in its own worktree. Off trunk, a branch on no job is refused while
   jobs are open, except a `propose/` branch in a metarepo (`rules-metarepo.md`, Metarepo, rule 1).
 - **R3** A job changes only its `owns`, its `shares`, `common`, or files new to the repo, and
-  adds to `.jig/decisions.md` (`rules-decisions.md`, Decision log), whatever its lists say. There it changes in place
+  adds to `.jig/product/decisions.md` (`rules-decisions.md`, Decision log), whatever its lists say. There it changes in place
   only a line it added itself, and removes an entry only in adding the accepted one that
   supersedes it; but a log not folded yet keeps its open entries under `## Open`, where they
-  change in place or leave (dropped, or moved to `.jig/ideas.md` by the fold), heading and all. It may add to `.jig/ideas.md` (`rules-decisions.md`, Decision log, Ideas) and change it in place.
+  change in place or leave (dropped, or moved to `.jig/product/ideas.md` by the fold), heading and all. It may add to `.jig/product/ideas.md` (`rules-decisions.md`, Decision log, Ideas) and change it in place.
 - **R4** Another open job's `owns` is refused even if this job also lists it.
 - **R5** The board is the hubnode's: `config.json`, `docmap.json` and `jobs.json` are edited on trunk only.
-  So is the roadmap, the owner's: `.jig/roadmap.json` (`rules-roadmap.md`, Roadmap).
+  So is the roadmap, the owner's: `.jig/project/roadmap.json` (`rules-roadmap.md`, Roadmap).
 - **R6** A scarce number belongs to the one job that reserved it. A change that makes a
   number matching a counter's `pattern` exist where trunk had none, and the branch doesn't
   hold it, is refused; merging a job takes the numbers it holds, and so does the gate's
@@ -108,7 +108,7 @@ a rename changes both of its paths: R3–R5, P1, P2 and P4 count each.
   adding a rule under an existing section, takes nothing. A counter marked `"unique"` also
   refuses a change that adds a second match of one number. Two branches that each take
   migration step 17 corrupt the first database that runs both.
-- **R7** A change adding a `WORKAROUND:` comment to code must stage `.jig/ledgers/workarounds.md` too;
+- **R7** A change adding a `WORKAROUND:` comment to code must stage `.jig/process/ledgers/workarounds.md` too;
   its first row creates the file. jig's own `jig.py` quotes the marker and is not checked.
   Prose may quote the marker.
 - **R8** A job is gated only after the jobs in its `after` have merged.
@@ -118,7 +118,7 @@ cannot weaken the rules it is judged by, and a stale checkout is still judged by
 While a merge of trunk is being finished, a change is judged against trunk, so what trunk
 brought in is not the job's.
 
-**A bug in `.jig/jig.py`, a ruleset in `.jig/rules/` or a skill is the tool's, not this repo's.** Say what
+**A bug in `.jig/jig.py`, a ruleset in `.jig/process/rules/` or a skill is the tool's, not this repo's.** Say what
 in jig broke and tell the owner, then stop; the owner decides whether to run `/jig:feedback`.
 Don't patch them; don't ledger it.
 
@@ -135,7 +135,7 @@ Conventions so two jobs rarely meet in one hunk:
 - Scarce numbers come from the board (`--reserve`, `jig reserve`), never from looking at what seems free.
   Two branches that both take migration 17 corrupt the first database that runs both.
 - A file generated from several sources that separate jobs change (an index of a folder, a
-  reference built from every module) is written on trunk by `.jig/scripts/derive.sh` at each
+  reference built from every module) is written on trunk by `.jig/process/scripts/derive.sh` at each
   merge and listed in `derived_files`, never on a branch: each job's copy differs, and two
   branches' copies merge into a wrong file, or conflict. Not such a file: one built from a
   single source, regenerated in the job that changes that source (`check.sh` may compare it);
@@ -175,5 +175,5 @@ database already past a number never runs a step of that number that merges late
 ## Hooks are opt-in per checkout
 
 `jig install-hooks` writes `.git/jig/enabled`. Anything outside this repo that hooks into
-your editor or agent runs this repo's `.jig/scripts/` only when that marker exists; `.git/` is never
+your editor or agent runs this repo's `.jig/process/scripts/` only when that marker exists; `.git/` is never
 cloned, so a fetched repo cannot enable itself.

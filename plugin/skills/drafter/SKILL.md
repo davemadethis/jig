@@ -1,9 +1,9 @@
 ---
 name: drafter
-description: The drafter - turn a task request into .jig/specs/TASK.md before anything is built, or merge waiting specs whose Touches overlap into one (consolidate); also writes a survey's plan and a redocument's remap. Use for anything bigger than a one-sentence diff, when `jig consolidate` lists a group, or when `jig open` or `jig staging resolve` refuses for one.
+description: The drafter - turn a task request into .jig/project/specs/TASK.md before anything is built, or merge waiting specs whose Touches overlap into one (consolidate); also writes a survey's plan and a redocument's remap. Use for anything bigger than a one-sentence diff, when `jig consolidate` lists a group, or when `jig open` or `jig staging resolve` refuses for one.
 ---
 
-Read `.jig/rules/rules-jobs.md`, `rules-roadmap.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
+Read `.jig/process/rules/rules-jobs.md`, `rules-roadmap.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
 `jig` below is `python3 .jig/jig.py`. Your settings are the drafter's (`jig roles`). Your
 steps are spec and consolidate; `jig next` decides what comes after. The hubnode loads this
 role itself only for a spec drafted from its conversation with the owner, whose decisions
@@ -28,13 +28,13 @@ grouped>.
 Before anything is built:
 
 1. Restate the intent in one sentence. If you can't, ask — one question, the hard one, not the obvious one — but only one the owner's own words leave open, checked as `/jig:decision-cards` (Is it open?) says.
-2. Copy the spec template to `.jig/specs/<kebab-task-name>.md` (create `.jig/specs/` if it isn't there yet) and fill it: copy `.jig/templates/spec.md`, the repo's copy of jig's template (`jig update` reports a `.jig/specs/_template.md` of the repo's own that differs). "Done when" must be checkable by running something.
+2. Copy the spec template to `.jig/project/specs/<kebab-task-name>.md` (create `.jig/project/specs/` if it isn't there yet) and fill it: copy `.jig/process/templates/spec.md`, the repo's copy of jig's template (`jig update` reports a `.jig/project/specs/_template.md` of the repo's own that differs). "Done when" must be checkable by running something.
 3. Replace the template's comments under `Source:` with a
    `Scope:` line naming the scope that holds this task, as `<phase>/<scope>` from it
    (`Scope: alpha/screen`), or `No phase` for No phase's list. Hold it there before committing it
    (`jig roadmap hold <phase>/<scope> spec:<name>`, on the owner's yes): the hook refuses a spec
    whose line its scope doesn't hold; one written from a held staged doc
-   takes the doc's place when it resolves. A pararepo with no `.jig/roadmap.json` of its own
+   takes the doc's place when it resolves. A pararepo with no `.jig/project/roadmap.json` of its own
    plans from its metarepo's (`jig roadmap` prints it): its ids carry the product, `App
    alpha/pairing` or `App No phase`, and the hook checks them against the metarepo's trunk. A task that
    takes none (a bug fix, say) leaves the line out: delete the comment either way.
@@ -47,14 +47,14 @@ Before anything is built:
    one line per item, and stays there, unspecced.
    An id the roadmap doesn't have is refused at commit: a new one is the owner's, proposed
    as a roadmap change (`/jig:stage`), never invented here.
-4. List the files you expect to touch. If the list is long or you're unsure, inspect first and revise. In a pararepo, say whether any is a contract path (`.jig/para.json`): then the change needs a row in `.jig/ledgers/buffer.md` (or `meta: buffered <row id>` here), a metarepo proposal (`jig propose`), `meta: <name> pointers <branch>` (`jig propose --pointers`) when it only moves what metarepo pointers point at, or `meta: none — <reason>`. Working ahead of the metarepo while behavior settles is the buffer's job. In a metarepo, a spec that changes a claim lists every place that states it, found by meaning and not only by its words, and its done-when covers each one (`.jig/rules/rules-metarepo.md`: Every copy). Each changed claim is stated only at its home, with a pointer everywhere else (`.jig/rules/rules-metarepo.md`: What the metarepo holds): a contract lives in the metarepo, where a decision row and the pages citing it as their source are one home; a claim one pararepo owns lives in that pararepo.
+4. List the files you expect to touch. If the list is long or you're unsure, inspect first and revise. In a pararepo, say whether any is a contract path (`.jig/process/para.json`): then the change needs a row in `.jig/process/ledgers/buffer.md` (or `meta: buffered <row id>` here), a metarepo proposal (`jig propose`), `meta: <name> pointers <branch>` (`jig propose --pointers`) when it only moves what metarepo pointers point at, or `meta: none — <reason>`. Working ahead of the metarepo while behavior settles is the buffer's job. In a metarepo, a spec that changes a claim lists every place that states it, found by meaning and not only by its words, and its done-when covers each one (`.jig/process/rules/rules-metarepo.md`: Every copy). Each changed claim is stated only at its home, with a pointer everywhere else (`.jig/process/rules/rules-metarepo.md`: What the metarepo holds): a contract lives in the metarepo, where a decision row and the pages citing it as their source are one home; a claim one pararepo owns lives in that pararepo.
    In a repo with a decision log or a glossary, run `jig reading-list --claims <id or term>…`
    for each decision id and glossary term the spec changes. List each `copy` it prints in
    Touches, and give each a done-when item: updated with the home, or made a pointer to it.
    The command finds names only; a copy in other words is still yours to find by meaning.
    A spec whose work is process (a rule, a procedure, a convention for working the repo) says
-   under Touches which row of the test in `.jig/rules/rules-docs.md` (Homes) it falls in, and so which file
-   it writes: `AGENTS.md`, a skill, a script, or a section of `.jig/process.md`.
+   under Touches which row of the test in `.jig/process/rules/rules-docs.md` (Homes) it falls in, and so which file
+   it writes: `AGENTS.md`, a skill, a script, or a section of `.jig/process/process.md`.
    A spec that changes what a record is lists each command that reads or writes it, each with
    a Done when line.
 5. Read the pages `jig reading-list <those files>` prints. A page describes
@@ -68,17 +68,17 @@ Before anything is built:
    glossary term. The spec is where project
    meets product: of each decision entry and page change it plans, ask is this about the product, about when and in what order we build it, or about how the
    repository is worked? What is the project stays in the spec or the roadmap, and how the repo is
-   worked goes to its home by the test in `.jig/rules/rules-docs.md` (Homes), never a page; the pages and entries it writes describe the
+   worked goes to its home by the test in `.jig/process/rules/rules-docs.md` (Homes), never a page; the pages and entries it writes describe the
    product, and never name the spec, a phase or a scope.
 6. Fill `## Roles` with `jig roles`'s output, as printed (add the heading if the template has
    none). If it exits non-zero, the config breaks a rule: stop and give the owner its refusal;
    write no Roles lines. It's the repo's settings at writing time: never change a role for one
-   task. A task that needs others is the owner's change to `.jig/config.json`.
+   task. A task that needs others is the owner's change to `.jig/process/config.json`.
 7. Show the spec. Proceed unless told otherwise.
 
-A file in `.jig/staging/` is context, not a decision: never cite it as decided. The owner's
+A file in `.jig/project/staging/` is context, not a decision: never cite it as decided. The owner's
 quoted words in it (`The owner, <date>: "…"`) are the exception: they are the owner's ruling,
-as in an inbox message (`.jig/rules/rules-inbox.md`, Inbox), within the limits `/jig:decision-cards`
+as in an inbox message (`.jig/process/rules/rules-inbox.md`, Inbox), within the limits `/jig:decision-cards`
 (Is it open?) sets, and the rest is context from the stager.
 
 Keep it short. A spec longer than the diff it describes is a smell.
@@ -94,7 +94,7 @@ a job whose third blocking review started Bug carries `Bug-for: <job>` on a line
 ## Consolidate
 
 Merge waiting specs whose Touches overlap into one, so they run as one job: one gate, one test
-run, one merge. Read `.jig/rules/rules-jobs.md` (The board, "Overlapping specs are answered before they
+run, one merge. Read `.jig/process/rules/rules-jobs.md` (The board, "Overlapping specs are answered before they
 open"). Run in the detached worktree of trunk the hubnode names, and commit nothing.
 
 1. **List.** `jig consolidate`. Each group is specs no job has taken whose `## Touches` meet,
@@ -104,7 +104,7 @@ open"). Run in the detached worktree of trunk the hubnode names, and commit noth
    on the way. Keep a pair apart only for a reason the owner gives (one must ship first, they
    need different reviewers): add `Kept separate from <other spec>: <reason>` to either spec.
    A group can split: merge some, keep others apart, one line per pair kept.
-3. **Write the merged spec** at `.jig/specs/<name>.md`, from the template's headings:
+3. **Write the merged spec** at `.jig/project/specs/<name>.md`, from the template's headings:
    - Title and `## Intent`: one intent covering every input. Show it to the owner.
    - Every input's `Source:` lines, unchanged, at the top: they are how `jig staging resolve`
      finds the spec carrying a report, and the record of who asked. An input may be a staged
