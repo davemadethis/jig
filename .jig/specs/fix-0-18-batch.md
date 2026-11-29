@@ -2,6 +2,8 @@
 
 Source: the batch check of trunk 0806b20, 2026-11-28, after roles-help-holds and jig-folders merged: exit 2, 2548 PASS and 19 FAIL, in `derive` (17), `entry globs` (1) and `agents lines` (1) (`.git/jig/gate-check-main.out`). The owner, on fixing it in a job before the release: "Yes, go ahead".
 
+Kept separate from .jig/specs/review-cost.md: this fixes trunk before 0.18.0 and ships first; review-cost waits for its own job (the owner's "Yes, go ahead" to one small fix job, then the release).
+
 ## Intent
 The complete suite passes on trunk with both 0.18 jobs merged, so 0.18.0 can be released.
 
