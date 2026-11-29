@@ -5,6 +5,8 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+## v0.18.0 - 2026-11-29
+
 ### Added
 - `/jig:help` guides a person through jig: the one command the repo needs now (read from `jig status`, the plugin's update dry run and `jig staging`), the slash commands a person types grouped by when each is needed, the phrases said to the hubnode for everything else, and where the full lists are. It reads only.
 - `jig roadmap hold <phase>/<scope> <entry>…` (or `No phase`) adds entries to what a scope or No phase holds, in order, and `jig roadmap unhold` takes them off: `staged:<file>`, a staged doc it tracks with `git add -f` where it stands, or `spec:<name>`, whose `Scope:` line it writes. `jig roadmap`, `show` and `--json` list each scope's entries with their states (waiting, under way, done).
