@@ -1,7 +1,7 @@
 {
   "fix-0-18-batch": {
     "spec": ".jig/specs/fix-0-18-batch.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
