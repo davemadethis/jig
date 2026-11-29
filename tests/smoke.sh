@@ -3587,6 +3587,11 @@ msg="staging: forwarding to a repo on an older layout names jig update there"
 stage f1.md oldrepo doc new docs/x.md
 out=$($J staging resolve f1.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'older jig layout (jig/lanes.json): run /jig:update in oldrepo first' && test -f .jig/project/staging/f1.md" "$out"
+msg="staging: forwarding to a listed repo whose checkout is gone is refused cleanly, naming jig repos add, with no traceback"
+mkdir -p "$T/fu-gone" && $J repos add gone "$T/fu-gone" >/dev/null && rm -rf "$T/fu-gone"
+stage f2.md gone doc new docs/y.md
+out=$($J staging resolve f2.md 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"gone is listed at .*, but that isn't a jig repo (no .jig/): fix it with .jig repos add gone <path>.\" && ! echo \"\$0\" | grep -q Traceback && test -f .jig/project/staging/f2.md" "$out"
 
 # Decisions: M2's message, M3 on a cited file renamed away or deleted, sync's terms by the prefix.
 FD="$T/fu-dec"; pcnew "$FD" && git add -A && git commit -qm init && $J init --meta --name fd --prefix dec- >/dev/null \
@@ -12513,8 +12518,10 @@ CONSTS = {"DIR", "CONFIG", "JOBS", "DOCMAP", "LOG", "IDEAS", "ROADMAP", "PROCESS
 # Every git verb that reads a revision's tree or a path's history.
 VERBS = {"show", "log", "ls-tree", "cat-file", "grep", "diff", "rev-parse", "blame", "rev-list", "diff-tree",
          "whatchanged", "shortlog", "archive", "merge-tree"}
-# The wrappers that hand their arguments to git as they are: git's own list, or one path argument.
-WRAPS = {"git": "args", "git_raw": "args", "grep_hits": "grep", "blob": 1}
+# The wrappers that hand their arguments to git as they are: git's own list, one path argument
+# (its index), or a list of paths (("paths", its index, the rev's index; a rev of ':' is the index)).
+WRAPS = {"git": "args", "git_raw": "args", "grep_hits": "grep", "blob": 1,
+         "head_texts": ("paths", 0, 1), "head_texts_at": ("paths", 1, 0)}
 # The readers that know both layouts take any path: show_at, exists_at, body_at, Snapshot's ls
 # and show, trunk_show. Their own raw calls carry the mark.
 MARK = "# jig-path:"
@@ -12526,6 +12533,12 @@ def is_flat(a):
     return isinstance(a, ast.Call) and getattr(a.func, "id", "") in ("flat_paths", "flat_of")
 def text(a):
     return isinstance(a, ast.Constant) and isinstance(a.value, str)
+def gitcall(n):
+    return isinstance(n, ast.Call) and getattr(n.func, "attr", None) in ("run", "check_output", "Popen") and n.args \
+        and isinstance(n.args[0], (ast.List, ast.Tuple)) and n.args[0].elts and text(n.args[0].elts[0]) and n.args[0].elts[0].value == "git"
+# A function nested in another whose body runs git is a wrapper too, called by its bare name there.
+LOCAL = {(f.name, g.name) for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)
+         for g in ast.walk(f) if isinstance(g, ast.FunctionDef) and g is not f and any(gitcall(x) for x in ast.walk(g))}
 def revpath(a):
     """`<rev>:<path>` built any way: an f-string, a concatenation, or a literal naming a jig path."""
     if isinstance(a, ast.JoinedStr):
@@ -12546,8 +12559,19 @@ def index(a):
     """`:path`, the index: an update stages the folders, so the index is on them."""
     first = a.values[0] if isinstance(a, ast.JoinedStr) and a.values else a
     return text(first) and first.value.startswith(":") and not first.value.startswith(":!")
+def strings_of(fn):
+    """Each local name assigned a string in FN (a literal, an f-string, a concatenation), with every
+    value any assignment gives it: a rev:path is often built first and passed after."""
+    out = {}
+    for n in ast.walk(fn):
+        if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name) \
+                and isinstance(n.value, (ast.JoinedStr, ast.BinOp)) or (isinstance(n, ast.Assign) and len(n.targets) == 1
+                and isinstance(n.targets[0], ast.Name) and text(n.value)):
+            out.setdefault(n.targets[0].id, []).append(n.value)
+    return out
 def lists_of(fn):
-    """Each local name assigned a list in FN, with every element any assignment gives it."""
+    """Each local name assigned a list in FN, with every element any assignment, `+=`, `.append`
+    or `.extend` gives it."""
     out = {}
     def elts(v):
         if isinstance(v, (ast.List, ast.Tuple)): return list(v.elts)
@@ -12559,17 +12583,27 @@ def lists_of(fn):
             out.setdefault(n.targets[0].id, []).extend(elts(n.value))
         elif isinstance(n, ast.AugAssign) and isinstance(n.target, ast.Name):
             out.setdefault(n.target.id, []).extend(elts(n.value))
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name) \
+                and n.func.attr in ("append", "extend") and n.args:
+            out.setdefault(n.func.value.id, []).extend([n.args[0]] if n.func.attr == "append" else elts(n.args[0]))
     return out
-def expand(args, local):
+def expand(args, local, strs=None):
     out = []
+    strs = strs or {}
     for a in args:
+        if isinstance(a, ast.Name) and a.id in strs:          # a ref or path built into a name first
+            out += strs[a.id]
+            continue
+        if isinstance(a, ast.IfExp):                          # either arm may be what git gets
+            out += expand([a.body, a.orelse], local, strs)
+            continue
         if isinstance(a, ast.Starred) and isinstance(a.value, (ast.List, ast.Tuple)):
-            out += expand(a.value.elts, local)
+            out += expand(a.value.elts, local, strs)
         elif isinstance(a, ast.Starred) and isinstance(a.value, ast.Name) and a.value.id in local:
-            out += expand(local[a.value.id], local)
+            out += expand(local[a.value.id], local, strs)
         elif isinstance(a, ast.Starred) and isinstance(a.value, (ast.IfExp, ast.BinOp)):
             out += expand([ast.Starred(value=x) for x in (
-                [a.value.body, a.value.orelse] if isinstance(a.value, ast.IfExp) else [a.value.left, a.value.right])], local)
+                [a.value.body, a.value.orelse] if isinstance(a.value, ast.IfExp) else [a.value.left, a.value.right])], local, strs)
         else:
             out.append(a)
     return out
@@ -12578,29 +12612,47 @@ def marked(node):
     return any(MARK in lines[i - 1] for i in range(lo, hi + 1))   # on the call's own lines: never a neighbour's
 out = []
 class V(ast.NodeVisitor):
-    fn, local = [], [{}]
+    fn, local, strs = [], [{}], [{}]
     def visit_FunctionDef(self, node):
         self.fn.append(node.name); self.local.append({**self.local[-1], **lists_of(node)})
-        self.generic_visit(node); self.fn.pop(); self.local.pop()
+        self.strs.append({**self.strs[-1], **strings_of(node)})
+        self.generic_visit(node); self.fn.pop(); self.local.pop(); self.strs.pop()
     def visit_Call(self, node):
         self.generic_visit(node)
         f = node.func; name = getattr(f, "id", None) or getattr(f, "attr", None)
-        if name in WRAPS:
-            args, kind = expand(node.args, self.local[-1]), WRAPS[name]
+        if isinstance(f, ast.Name) and any((outer, f.id) in LOCAL for outer in self.fn):
+            args, kind = expand(node.args, self.local[-1], self.strs[-1]), "args"
+        elif name in WRAPS:
+            args, kind = expand(node.args, self.local[-1], self.strs[-1]), WRAPS[name]
         elif name in ("run", "check_output", "Popen") and node.args and isinstance(node.args[0], (ast.List, ast.Tuple)) \
                 and node.args[0].elts and text(node.args[0].elts[0]) and node.args[0].elts[0].value == "git":
-            args, kind = expand(node.args[0].elts[1:], self.local[-1]), "args"
+            args, kind = expand(node.args[0].elts[1:], self.local[-1], self.strs[-1]), "args"
         else:
             return
         if marked(node):
             return
         where = f"{node.lineno}: {self.fn[-1] if self.fn else '<module>'}"
+        if isinstance(kind, tuple):
+            _, pi, ri = kind
+            raw = node.args
+            if len(raw) > ri and text(raw[ri]) and raw[ri].value == ":":
+                return                                        # the index
+            ps = raw[pi:pi + 1]
+            if any(not (isinstance(a, (ast.List, ast.Tuple)) and all(text(x) and ".jig/" not in x.value for x in a.elts)) for a in ps):
+                out.append(f"{where}: {name}() reads paths at a revision as they are")
+            return
         if isinstance(kind, int):
             if any(not is_flat(a) and (jigname(a) or not text(a)) for a in args[kind:kind + 1]):
                 out.append(f"{where}: {name}() hands git a path as it is")
             return
         verb = kind if kind == "grep" else next((a.value for a in args if text(a) and a.value in VERBS), None)
         if verb is None:
+            # A subcommand that reads nothing (add, commit, merge-base) is a literal not taken by -c;
+            # with none, the verb comes from outside (a parameter) and can't be judged here.
+            sub = [a for k, a in enumerate(args) if text(a) and not a.value.startswith("-")
+                   and not (k and text(args[k - 1]) and args[k - 1].value == "-c")]
+            if not sub:
+                out.append(f"{where}: {name} with a verb the guard can't resolve: mark it with its reason")
             return
         dd = next((i for i, a in enumerate(args) if text(a) and a.value == "--"), None)
         for i, a in enumerate(args):
@@ -12622,10 +12674,10 @@ msg="folders: the guard fires on 0990c24's jig.py, naming in_log_history, remove
 git -C "$JR" show 0990c24:plugin/templates/jig/jig.py > "$T/jig-0990c24.py"
 out=$(lguard "$T/jig-0990c24.py" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && for f in in_log_history removed_entry highest_id body_at waiting_specs removal; do echo \"\$0\" | grep -q \": \$f: \" || exit 1; done" "$out"
-msg="folders: the guard fires on each shape a raw read can take: a wrapper, a literal rev:path, no --, a concatenation, an unpacked list, a function named like a reader"
+msg="folders: the guard fires on each shape it checks: a wrapper, a literal rev:path, no --, a concatenation, an unpacked list, a function named like a reader, a ref built into a name, a list built by .append, a verb passed in, and both head_texts forms"
 bad=""; n=0
 while IFS= read -r body; do
-  n=$((n+1)); { cat "$P/jig/jig.py"; printf '\n\n%s\n' "$body"; } > "$T/jig-probe.py"
+  n=$((n+1)); { cat "$P/jig/jig.py"; printf '\n\n%b\n' "$body"; } > "$T/jig-probe.py"
   lguard "$T/jig-probe.py" >/dev/null 2>&1 || continue; bad="$bad $n"
 done <<'EOF'
 def probe1(rev, x): return grep_hits("-F", x, rev, "--", LOG)
@@ -12634,8 +12686,13 @@ def probe3(rev): return git("log", rev, LOG)
 def probe4(rev): return git("show", rev + ":" + LOG)
 def probe5(): return git(*["log", "--", LOG])
 def load(rev): return git("log", "--", LOG)
+def probe7(loc, path):\n    ref = f"{Board.trunk_name(loc)}:{path}"\n    return git("show", ref, cwd=str(loc))
+def probe8(path):\n    spec = ["log", "--format=%h", "--"]\n    spec.append(path)\n    return git(*spec)
+def probe9(*rng): return git("-c", "core.quotePath=false", *rng, "--name-only", "--", SPECS)
+def probe10(rev): return head_texts([LOG], rev)
+def probe11(rev): return head_texts_at(rev, [LOG])
 EOF
-expect_pass test "$n:$bad" = "6:"
+expect_pass test "$n:$bad" = "11:"
 # flat <dir> <tag>: a repo set up by <tag>'s init skill and init, with a spec, a staged file and
 # a script of the repo's own naming an old path, committed through that tag's hooks.
 flat() {

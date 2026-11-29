@@ -140,13 +140,22 @@ This changes what produces the sites, not each symptom.
 3. **A guard, so a fourth round can't happen by omission.** A smoke case parses jig.py (`ast`) and
    fails on any `git(...)` call that names a jig path constant (or a `{DIR}/product|project|process`
    literal), at a revision or in a pathspec, without going through these helpers.
-   - It covers show, log, ls-tree, cat-file, grep, diff, rev-parse, blame, rev-list, diff-tree,
-     whatchanged, shortlog, archive and merge-tree, called through `git`, `git_raw`,
-     `subprocess.run(["git", …])`, and the wrappers that pass paths on as they are (`grep_hits`,
-     `blob`). An unpacked list (`*args`) is read back to where the function builds it.
-   - It fires on a `rev:path` built any way (an f-string, a concatenation, a literal naming a jig
-     path), on a jig name anywhere in a read call's arguments, `--` or not, and on any non-literal
-     argument after `--`.
+   - The verbs: show, log, ls-tree, cat-file, grep, diff, rev-parse, blame, rev-list, diff-tree,
+     whatchanged, shortlog, archive and merge-tree.
+   - The calls: `git`, `git_raw`, `subprocess.run`/`check_output`/`Popen` with a literal list
+     starting `"git"`, a function nested in another whose body runs git (called by its bare name
+     there), and the wrappers that pass paths on as they are: `grep_hits`, `blob`, and
+     `head_texts`/`head_texts_at` (their path list; `head_texts_at` with the index, `":"`, is fine).
+   - The arguments it reads: literals, f-strings, `+` concatenations, a conditional's two arms, a
+     literal list unpacked (`*[…]`), and a local name: a list name is read back to every list
+     assignment, `+=`, `.append` and `.extend` in the same function; a bare name to every string,
+     f-string or concatenation assigned to it there.
+   - It fires on a `rev:path` of those forms (a `:` followed by a value, or a literal `rev:.jig/…`),
+     on a jig name anywhere in a read call's arguments, `--` or not, on any non-literal argument
+     after `--`, and on a call whose verb it can't find among those arguments (a verb passed in).
+   - What it can't see: a path that comes from a listing and is filtered (round 5's O1), and an
+     argument built by a call it doesn't follow (a function returning a ref). Those are judged by
+     the inventory below, not by the guard.
    - Exemptions are per call: a `# jig-path: <reason>` comment on the call's own lines (round 4's
      S1). A function named like a reader gets nothing from its name.
    - It lives in `tests/smoke.sh`, which the job shares. `.jig/scripts/check.sh` is jig's
@@ -190,10 +199,10 @@ Every place a 0.18 jig meets a 0.17 path reads it where it is: in history, tags,
 between update's runs, and (as the owner rules) a family repo not yet updated. A smoke guard
 refuses any new raw read, so the class stays closed.
 
-## Every way a jig path reaches git
-Round 4 asked for this list first, and the fix is checked against it. Line numbers are at this
-correction's head, in `plugin/templates/jig/jig.py`. The guard (Correction 3) finds each shape below,
-so a new call of any shape either reads through a two-layout reader or carries its reason.
+## The ways a jig path reaches git, as the guard checks them
+Round 4 asked for this list first, and the fix is checked against it. The guard (Correction 3)
+checks the shapes it names there, so a new call of those shapes either reads through a two-layout
+reader or carries its reason; what it can't see is said there too.
 
 The shapes, and the calls of each:
 - **Readers that know both layouts.** `show_at` (`rev:path`, then 0.17's), `exists_at`
@@ -210,8 +219,13 @@ The shapes, and the calls of each:
 - **`rev:path` f-strings, concatenations and literals.** Every one left is in a reader above, or is
   marked with its reason (below). No concatenation and no literal `rev:.jig/…` is left.
 - **Wrappers that pass paths on as they are.** `git`, `git_raw`, `grep_hits` (`git grep`), `blob`
-  (`git show` as bytes), `subprocess.run(["git", …])` (`replay_sync`, `is_ancestor` and the remote
-  test: no paths). `changed_paths` takes no path; its `*args` are read back by the guard.
+  (`git show` as bytes), `head_texts` (`cat-file --batch`, `rev:path` on stdin) and `head_texts_at`
+  (`git show` per path; called only with the index), the local `run()` helpers that write a
+  proposal's commit (in a worktree) and a branch's tree (by plumbing), and
+  `subprocess.run(["git", …])` elsewhere (`replay_sync`, `is_ancestor` and the remote test: no
+  paths). `changed_paths` takes no path; its `*args` are read back by the guard.
+- **A verb passed in.** `trunk_answers`' `specs_of(*rng)`: its callers pass `show` and `diff`, and its
+  pathspec is `spec_dirs`, both layouts' spec folders. Marked with that reason.
 - **Unpacked arguments.** `changed_paths` and `Snapshot.ls` (`*args`), `changed_rows`,
   `terms_changed` and `entries_moved` (`*paths`), `meta_rules` (`*md`), `contract_removals`
   (`*flat_paths(...)`).
@@ -221,8 +235,10 @@ The shapes, and the calls of each:
 The marked calls, by their reason:
 - A job's branch or its merge (update refuses open jobs, so a job's history is on the folders):
   `handoff_notes`, `gate_holds`, `cmd_merge`, `job_specs`, `sync_resolutions`, `changed_since`,
-  `deferred_deleted`'s rows, `bug_spec_for`, `next_step`, `chain_step`, `review_shortfall`,
-  `cmd_gate`, `para_rules`' job diffs, `unreleased_proposals`.
+  `deferred_deleted`'s rows, `bug_spec_for`, `next_step`, `chain_step`, `cmd_gate`, `para_rules`'
+  job diffs, `unreleased_proposals`' job diff.
+- Trunk, read only while a job is open (`jig open` dies on a 0.17 board, so no job exists while
+  trunk is still on 0.17's layout): `review_shortfall`, `unreleased_proposals` (twice).
 - The staged change against trunk (the move's own commit is judged at the new paths):
   `check_rules`, `meta_rules`, `added_lines`.
 - Files the folders don't move: CHANGELOG.md (`changelog_only_grows`, `made_by_release`), pages and
@@ -235,7 +251,8 @@ The marked calls, by their reason:
 - Another family repo, read only once its trunk is on the folders (`stage_pin_bumps`' grep,
   `cmd_move_in`'s branch, `trunk_show`'s plain read).
 - 0.16's roadmap path itself (`meta_problems`), and a pattern, not a path, after `--` (`used_in`).
-- The readers' and wrappers' own raw calls.
+- Paths from the same revision's own listing, read at that revision (`meta_citations`' `head_texts`).
+- The readers' and wrappers' own raw calls, `run()` helpers included.
 
 ## Done when
 - [ ] Fixture: a 0.17 repo whose log has `D-006 … Supersedes D-005`, with D-005's block removed,
@@ -307,6 +324,16 @@ The marked calls, by their reason:
 Also found while fixing: own-history reads at `highest_on_trunk` (trunk's listing matched where it
 is now), `bug_specs_at` (`flat_paths`) and `cmd_survey` (`flat_paths`).
 
+## Round 5's findings, and what happens to each
+| Finding | What happens |
+|---|---|
+| S1 staging's forward runs the layout test before it knows the checkout is there | The `.jig/` check comes first, as at every other `refuse_flat` caller; a `report_fixes` case: a listed repo whose checkout is gone gets the clean refusal, no traceback |
+| S2 the guard misses shapes Correction 3 claims | The middle option: `head_texts`/`head_texts_at` and nested git helpers are followed, an unresolved verb fails unless marked (`specs_of` marked and listed), names are read back to string assignments and `.append`/`.extend`; the five new probes fail it (a `folders` case); Correction 3 and the inventory name exactly those shapes |
+| O1 `meta_citations` skips this repo's own 0.17 files between update's runs | A deferred.md row at the handoff, with its reason |
+| O2 the id-only pointer | A deferred.md row (older than this job) |
+| O3 three marks named a job's branch for a trunk read | Reworded to say trunk |
+| O4 `removal()`'s rename for a whole-file pointer from before the move | A deferred.md row at the handoff, with its reason |
+
 ## Decisions
 - The inputs that hold 0.17 paths are named once, in Done when, and the guard is the proof that no
   new read skips them. A review-change checks against the list, not against the last review.
@@ -320,6 +347,10 @@ is now), `bug_specs_at` (`flat_paths`) and `cmd_survey` (`flat_paths`).
 - Round 4 (review-change of 691bdfc, 2 blocking): the owner saw every finding and said "Yes, send
   both": B1, B2, S1–S3, and O1, O2 and O4 are taken, O3 with S1. S2 takes `show_at` for this repo's
   own trunk, the smaller choice.
+- Round 5 (review-change of 3b117a4, 0 blocking): the owner saw its findings and said "Yes, both"
+  to the hubnode's picks: S1, S2 by its middle option (follow the wrappers and builds, fail an
+  unresolved verb, and say exactly what the guard checks), O2 and O3 now, O1 and O4 as deferred.md
+  rows at the handoff.
 
 ## Roles
 spec: tier 2, effort 2
