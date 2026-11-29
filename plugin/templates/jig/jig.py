@@ -11797,16 +11797,30 @@ def records_in(data: dict, keep=lambda heading: True):
 
 
 def retarget_touches(raw: str, moves: dict[str, str], keep=lambda heading: True) -> str:
-    """The roadmap file RAW with each `touches` page MOVES renames written at its new path, in the
-    sections whose key KEEP accepts: a section another repo owns names that repo's pages, which
-    this repo's move never renames."""
+    """The roadmap file RAW with each `touches` page MOVES renames written at its new path: bare in
+    the sections whose key KEEP accepts (a section another repo owns names that repo's pages,
+    which this repo's move never renames), and as this repo's pointer in any section."""
     data = roadmap_load(raw)
     if not moves or data is None:
         return raw
-    for _, r in records_in(data, keep):
+    mine = this_repo_names(main_root())
+
+    def renamed(t: str, bare: bool) -> str:
+        # A page bare in the sections KEEP accepts, or as this repo's pointer in any section,
+        # as `touches_follow_moves` reads it at the same merge.
+        t = str(t).strip("`")
+        first, _, rest = t.partition("/")
+        for old, to in moves.items():
+            if bare and same_page(t, old):
+                return to
+            if rest and name_in(first, mine) and same_page(rest, old):
+                return f"{first}/{to}"
+        return t
+    for key, r in records_in(data):
         if r.get("touches"):
-            r["touches"] = [next((to for old, to in moves.items() if same_page(str(p).strip("`"), old)), p)
-                            for p in r["touches"]]
+            new = [renamed(t, keep(key)) for t in r["touches"]]
+            if new != [str(t).strip("`") for t in r["touches"]]:
+                r["touches"] = new
     return roadmap_dumps(data)
 
 
@@ -14214,6 +14228,19 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
                     f"a held spec is on {trunk}, merged or open")
         elif holder not in where:
             die(f"{holder} doesn't hold {e}" + (f": {', '.join(where)} does" if where else ""))
+        else:
+            # A wait on the entry goes with it, as `jig staging drop` takes a dropped doc's waits:
+            # each named, so the change says what it let go.
+            gone = f"{holder}/{e}"
+            for who, rec in [(f"phase {phase_key(p)}", p) for p in data.get("phases") or [] if isinstance(p, dict)] + \
+                    [(f"{phase_key(p)}/{x.get('id')}", x) for p in data.get("phases") or [] if isinstance(p, dict)
+                     for x in p.get("scopes") or [] if isinstance(x, dict)]:
+                for k in ("after", "needed_by"):
+                    if gone in strs(rec.get(k)):
+                        rec[k] = [r for r in rec[k] if r != gone]
+                        if not rec[k]:
+                            rec.pop(k)
+                        said.append(f"dropped {who}'s {'wait' if k == 'after' else 'needed-by'} on {gone}")
         if moving:
             data["no_phase"] = [r for r in data.get("no_phase") or [] if not (
                 isinstance(r, dict) and r.get("entry") == e and list_key(str(r.get("product") or "")) in moving)]
