@@ -19,16 +19,16 @@ Report the output, then say what it means in a few lines:
 
 - **Oversized always-loaded file.** Over 40 rule lines and the whole file starts getting
   ignored, so every rule in it is weakened by the ones around it. Highest-value fix. A cut line
-  goes where survey's line says (`.jig/rules/rules-docs.md`, Homes): never to a page.
+  goes where survey's line says (`.jig/process/rules/rules-docs.md`, Homes): never to a page.
 - **No home in the taxonomy.** Each document gets one job and one home — AGENTS.md rules,
-  `docs/` what the code is now, `.jig/specs/` a task in flight, `.jig/ledgers/workarounds.md` patches in the code,
-  `.jig/ledgers/deferred.md` review findings not in it,
-  a skill a procedure agents run, `.jig/process.md` the rest of how the repo is worked, `README.md` outsiders, git for history. Zero inbound links plus
+  `docs/` what the code is now, `.jig/project/specs/` a task in flight, `.jig/process/ledgers/workarounds.md` patches in the code,
+  `.jig/process/ledgers/deferred.md` review findings not in it,
+  a skill a procedure agents run, `.jig/process/process.md` the rest of how the repo is worked, `README.md` outsiders, git for history. Zero inbound links plus
   a stale last-commit is a document written once and never read again; git keeps it either way.
-  If a directory ships markdown as code, list it under `not_docs` in `.jig/docmap.json` as a glob
+  If a directory ships markdown as code, list it under `not_docs` in `.jig/process/docmap.json` as a glob
   such as `dir/**`. Survey names any `not_docs` glob that matches no file.
 - **Rules files, copies, pages.** Survey checks every Markdown file against the homes
-  `.jig/rules/rules-docs.md` (Documentation) lists, by shape. An `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` off
+  `.jig/process/rules/rules-docs.md` (Documentation) lists, by shape. An `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` off
   root is a second rulebook; a file with three of the rulesets' sentences is a copy that froze; a
   page in the wrong folder (an Invariants section or a retired Undefined one, the old Now/Rules/Checks, or
   any file `docmap` names, whatever its format) is printed with where it goes. Each line carries its fix; `/jig:update` proposes the same ones
@@ -54,18 +54,18 @@ Report the output, then say what it means in a few lines:
   other. `--levels` prints every page's level with its evidence (own files, maps, CODEOWNERS,
   manifests, imports); the owner approves a level, survey only proposes it.
 - **The project in the product.** A page or a decision entry says what the product does
-  today; phases, order and parked work are `.jig/roadmap.json`'s. Survey names an
+  today; phases, order and parked work are `.jig/project/roadmap.json`'s. Survey names an
   `## Undefined` heading on a page or an entry file, and a spec, handoff or roadmap path or a
   quoted scope id on a page or in the log, each with where it goes. It searches no words that
   may be the product's ("phase 3", `## Status`, "launch"): leave those unless the owner asks.
 - **Each finding's state.** A file finding carries its id, `<kind>:<path>`, and the owner's
-  recorded answer from `findings` in `.jig/config.json`: not answered, approved and not done,
+  recorded answer from `findings` in `.jig/process/config.json`: not answered, approved and not done,
   deferred and where, or an exception with the owner's reason. An answer given in chat and not
   recorded there is not answered. The last line counts the unanswered and the approved-not-done.
 - **Exceptions that answer no finding.** The page moved, by a job or a remap, or no longer
   breaks the rule. jig never drops an exception: the owner drops it on trunk, or records it
   again at the page's new path. Not listed while a redocument run's remap is on trunk.
-- **Remap rows that keep a page where survey moves it.** `.jig/redocument.md` on trunk keeps a
+- **Remap rows that keep a page where survey moves it.** `.jig/project/redocument.md` on trunk keeps a
   page in a form jig's rule moves it from, and no exception is recorded. Say so plainly: an
   approval left it, silently. The owner moves it in the remap or records the reason.
 - **No docmap.** Handoff can't tell which page a change touches until pages are mapped to globs.

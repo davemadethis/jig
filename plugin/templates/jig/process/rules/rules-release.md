@@ -23,10 +23,10 @@ Y and Z work as above, and X stays 0. Releasing `1.0.0` is the owner's call that
 ## Release
 
 `jig release` runs the repo's own protocol. On trunk, with a clean tree and nothing staged but what the roadmap holds, it
-runs `.jig/scripts/check.sh`, then `.jig/scripts/release.sh <version>`: the build and the version
+runs `.jig/process/scripts/check.sh`, then `.jig/process/scripts/release.sh <version>`: the build and the version
 bump, which only the repo knows how to do. It commits the tracked files the script changed,
 checks that each glob in `release.artifacts` matched a file, turns `## Unreleased` in
-`.jig/decisions.md` into `## vX.Y.Z - YYYY-MM-DD` with an empty one above it, and tags
+`.jig/product/decisions.md` into `## vX.Y.Z - YYYY-MM-DD` with an empty one above it, and tags
 `vX.Y.Z`. A failure puts the tracked files back and tags nothing. The version is the last tag
 bumped by `--patch` (the default), `--feature` or `--milestone` (Versioning); the first is `--version X.Y.Z`, or `--feature` (0.1.0). Before 1.0.0, `--milestone` refuses: `--version 1.0.0` is the owner's call. `--minor` and `--major` still work, as `--feature` and `--milestone`.
 
@@ -36,13 +36,13 @@ a pararepo release with defaults: steps and artifacts are optional (any that are
 and must match), and jig's own checks run before the tag. A metarepo's are its history checks
 (`rules-metarepo.md`). A pararepo's refuse when the metarepo can't be reached (`jig repos add meta`), when the
 pin isn't one of its releases (`main`, a hand-made tag), when the `AGENTS.md` header isn't the
-generated one (P1), when `.jig/meta-cache/` is tracked (P3), or when a `buffer.md` row is neither
+generated one (P1), when `.jig/process/meta-cache/` is tracked (P3), or when a `buffer.md` row is neither
 Open nor Closed or shares its id (P2); a newer metarepo release, a cited path outside
 `contract_paths`, or a metarepo pointer to a file or heading this repo doesn't have, is reported as `jig sync` reports it and refuses nothing. So is a staged pin-bump request:
 the release names it, and isn't held by it. Then the release
 settles the sync buffer (`rules-pararepo.md`, The sync buffer).
 
-After the tag, the release runs `.jig/scripts/publish.sh <version> <artifact>…`: what the repo
+After the tag, the release runs `.jig/process/scripts/publish.sh <version> <artifact>…`: what the repo
 sends out (a push, a hosted release, a store upload), with the files this run built as paths
 from the repo root. While the script still holds its `# TODO: publish steps.` line, the
 publish isn't decided yet: jig skips it and prints the push command. A repo that publishes

@@ -163,7 +163,7 @@ likely kept apart. In a family, after Waiting on you, rig prints one line when t
 report (`rules-metarepo.md`, The family report) holds a stale staged file, a stale or empty proposal, an entry
 or a pair: `Family: <n> stale staged, <m> stale or empty proposals, <k> entries touch labelled
 work, <j> pairs of names: jig family`. It counts in neither number: a report, not a question. A staged decisions file's Touches are its entries' `Touches:` lines, less a
-pointer into another repo, plus `.jig/decisions.md`, so it meets the spec written from it by
+pointer into another repo, plus `.jig/product/decisions.md`, so it meets the spec written from it by
 the same rule. A staged file a spec in the tree or an open job's spec carries, by its exact
 mark, is **taken**: it waits on that spec or job, in no group, and counts nowhere. A spec in
 flight carries: a waiting spec, an open job's spec, or one whose only notes are partial. One a
@@ -200,7 +200,7 @@ it refuses and writes nothing.
 
 ### Two levels of check
 
-`.jig/scripts/check.sh` has two levels. With no argument it runs the quick part: what runs
+`.jig/process/scripts/check.sh` has two levels. With no argument it runs the quick part: what runs
 on every stop and while working (lint, type-check, unit tests). With `--full` it runs the
 quick part, then the complete one (the full suite, slow and end-to-end tests). While working,
 the worker runs `check.sh` and the parts its change touched, never `--full`. Review
@@ -230,7 +230,7 @@ them, not the command, so a process the command leaves behind never keeps a slot
 that finds none free prints `waiting for a slot: N running, M waiting` and waits. `jig queue`
 with no command prints the slots, who holds them, who waits, and whether a complete check runs.
 
-`queue` in `.jig/config.json` sets it: `width` is the cores one run uses (default 1, `"all"`
+`queue` in `.jig/process/config.json` sets it: `width` is the cores one run uses (default 1, `"all"`
 for every core), and the slots are the core count over the width, at least 1; `slots` sets
 the number outright. `max_load`, a load average per core, stops handing out slots while the
 machine's 1-minute load is above it; unset, only the queue counts. The Stop hook's quick check
@@ -245,7 +245,7 @@ pushes HEAD as `jig-check/<sha>`, where `.github/workflows/jig-check.yml` (copie
 template in the same commit as the key) runs setup and the complete check; records the run
 with `jig checked --ci` once it passes; and deletes the branch. Without the key it waits.
 
-A single job keeps its own gate check: `jig queue --full -- ./.jig/scripts/check.sh --full`
+A single job keeps its own gate check: `jig queue --full -- ./.jig/process/scripts/check.sh --full`
 once in the gate's checkout, `jig
 checked` there, then `jig mark <job> gated`, which refuses without that record.
 

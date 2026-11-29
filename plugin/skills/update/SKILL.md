@@ -27,7 +27,7 @@ That is a dry run. It changes nothing, and its exit code says what you have:
   repo: a file at an old path, an unknown board key, a hook jig didn't write, code that names
   a moved path.
 - **2, refused or blocked.** A refusal has a fix the owner knows: merge each open job
-  (`jig merge`) or delete its entry from `.jig/jobs.json` on trunk, give each counter a
+  (`jig merge`) or delete its entry from `.jig/project/jobs.json` on trunk, give each counter a
   `pattern` and `files`, move an untracked file out of a move's way, or update the plugin.
   Each worktree line names its own command — `git worktree remove` for one that is there,
   `repair` then `remove` for one that moved with the repo folder, `prune` for one that is gone,
@@ -42,11 +42,11 @@ That is a dry run. It changes nothing, and its exit code says what you have:
   owner's word, the owner runs `/jig:feedback`. Apply nothing, and stop.
 
 **Roles and workflows: jig's standard, in every repo.** A `workflow` key in
-`.jig/config.json` (the old system's) is replaced with jig's standard, with no keep option and
+`.jig/process/config.json` (the old system's) is replaced with jig's standard, with no keep option and
 no exception: an entry carries no reason, so nothing tells a one-run instruction written there
 from a choice. The plan lists it under Removed with its old values and the standard; say both
 out loud. An owner who wants other settings sets `roles` afterwards, each entry with a reason
-(`.jig/rules/rules-workflow.md`, Workflow). A `roles` key is the new system's and stays as it is. jig's
+(`.jig/process/rules/rules-workflow.md`, Workflow). A `roles` key is the new system's and stays as it is. jig's
 retired AGENTS.md lines are jig's words, so the plan replaces each with the template line that
 took its place, and `--apply` makes it (in a metarepo they are a job's, M4); the old `check:`
 line waits, listed, until `check.sh` reads `--full`.
@@ -61,7 +61,7 @@ a skill that does none of jig's steps is not listed at all.
 Then, after the dry run, read this project's memory index, which the host loaded into the
 session. List each entry that sets a model, tier or effort, says who runs a step or when to
 merge, or names `jig workflow`, with what owns that step now (`jig roles`, the role or node,
-`.jig/rules/rules-workflow.md` § Workflow). Retire an entry only on the owner's yes; jig.py never reads memory.
+`.jig/process/rules/rules-workflow.md` § Workflow). Retire an entry only on the owner's yes; jig.py never reads memory.
 
 **Repo files to review** are the repo's own files an old convention left behind. Show each
 one's proposed edit and ask about each; make it only on a yes.
@@ -71,7 +71,7 @@ recorded state. List the findings with their ids and take one answer for each: y
 to where (`redocument`, a later job); or an exception, with the owner's reason in their words.
 A recommendation is not an answer, and no question covers some findings and leaves the rest:
 "apply the update?" answers the layout only. Record the answers on trunk in one commit, as
-`findings` in `.jig/config.json` (`.jig/rules/rules-docs.md`, Documentation: The findings record):
+`findings` in `.jig/process/config.json` (`.jig/process/rules/rules-docs.md`, Documentation: The findings record):
 `"approved"`, `"deferred: <where>"`, `"exception: <reason>"`. A deep page's exception is not a
 `findings` entry: it is its folder in `deep_subsystems`, with the rationale. Then run `--apply`: it carries out
 each approved move itself — the `git mv`, the `docmap` key, the `boards` entry, the entry
@@ -82,24 +82,24 @@ the list (an edit, a fold, a nest) you make by hand on its yes; jig acts on the 
 on an answer in chat.
 
 Some of them are survey's home findings. A **rules** file off root: sort it line
-by line by the test in `.jig/rules/rules-docs.md` (Homes): a rule every task needs into `AGENTS.md`, the
-rest of how the repo is worked into `.jig/process.md` (from `.jig/templates/process.md`
-when absent, and add `AGENTS.md`'s pointer line naming its trigger ("Before a release, read `.jig/process.md` § Release")), and only a fact the product must keep into its page's Invariants; repoint the lines named, delete it — but a package's own rules
+by line by the test in `.jig/process/rules/rules-docs.md` (Homes): a rule every task needs into `AGENTS.md`, the
+rest of how the repo is worked into `.jig/process/process.md` (from `.jig/process/templates/process.md`
+when absent, and add `AGENTS.md`'s pointer line naming its trigger ("Before a release, read `.jig/process/process.md` § Release")), and only a fact the product must keep into its page's Invariants; repoint the lines named, delete it — but a package's own rules
 file in a monorepo may stay on the owner's word, so ask before proposing the delete. A **copy** of jig's rules:
-delete it and point what names it at the ruleset in `.jig/rules/` that holds it. A page at home but **off the page contract** (no lead paragraph, an invariant with
+delete it and point what names it at the ruleset in `.jig/process/rules/` that holds it. A page at home but **off the page contract** (no lead paragraph, an invariant with
 no why or holder, the old Now / Rules / Checks shape) is fixed where it sits: show its problems and the
 edit that answers each, and make it on a yes. A folder of **pages**: before the moves,
 ask whether each page is a subsystem to nest under its system's folder rather than a system of
 its own. Nest only system/subsystem: a page **below a subsystem** (survey's `deep`) folds into
 its subsystem's page, unless the owner approves its folder for `deep_subsystems` with a rationale
-as `.jig/rules/rules-docs.md` (Documentation) says; that entry lands on trunk on a yes. A page in the
+as `.jig/process/rules/rules-docs.md` (Documentation) says; that entry lands on trunk on a yes. A page in the
 **wrong shape**: a folder page with nothing else in its folder goes flat beside its parent's
 page, and a flat page with a folder of its own name moves into it, each with its docmap key
 and `boards` entry; ask before each, and record each answer.
 A **holder of the old page contract** (a check of the Now / Rules / Checks headings, a counter
 over numbered headings, an always-loaded line that makes page rules bind or cites a page by
 number) is listed with its fix and never proposed for deletion: it converts with the pages,
-accepting both shapes while a `/jig:redocument` run is under way (`.jig/redocument.md` on
+accepting both shapes while a `/jig:redocument` run is under way (`.jig/project/redocument.md` on
 trunk) and the new one once no page is in the old shape. A counter that matches no line, with
 no run under way, numbers nothing: the plan lists its removal under Removed and `--apply`
 removes it from the board, which is jig's. Once no run is under way, the rest are edited where
@@ -108,18 +108,18 @@ that **covers no file** is a section of the page above it: propose the fold, wit
 touches, on a yes.
 Then make every line the proposal names in one commit — the `git mv`s, the docmap keys,
 `contract_paths`, the stale lines and, in a pararepo, a `buffer.md` row per cached pointer. Carry
-out each finding on a yes. Never propose adding a line that restates a ruleset in `.jig/rules/`: point at it.
+out each finding on a yes. Never propose adding a line that restates a ruleset in `.jig/process/rules/`: point at it.
 
-**The project in the product** (`.jig/rules/rules-docs.md`, Documentation: Product and project) comes off
+**The project in the product** (`.jig/process/rules/rules-docs.md`, Documentation: Product and project) comes off
 pages and out of decisions, one item at a time, each only on a yes. jig lists only what is
 never product text, and searches no words: a heading like `## Status`, "phase 3" or "launch" in
 old text is left alone unless the owner raises it.
 
 - An **`## Undefined` entry** is listed as the held staged doc it would become. Ask per entry:
   parked work goes to No phase (the default); an open product question becomes an idea in
-  `.jig/ideas.md` that the page cites; a present-tense product fact goes into the page body,
+  `.jig/product/ideas.md` that the page cites; a present-tense product fact goes into the page body,
   undated. Make the second and third by hand first. Then `jig update --apply --sweep` moves the
-  rest to staged docs `no_phase` in `.jig/roadmap.json` holds, creating it when absent, and removes the emptied
+  rest to staged docs `no_phase` in `.jig/project/roadmap.json` holds, creating it when absent, and removes the emptied
   sections; a section holding other text stays, to move by hand. In a pararepo with no roadmap
   of its own it writes nothing and refuses: propose the product to the metarepo first (a
   glossary product with a `Repo:` line naming this repo), then `jig move-in`, then sweep again. The roadmap is trunk's (R5), so
@@ -140,15 +140,15 @@ old text is left alone unless the owner raises it.
   a struck row supersedes is struck too, or the merge refuses: it would come back accepted. A
   register section that is a delivery queue goes to the roadmap or is deleted before the merge.
 - A **plan or register file** is listed with where its content goes: `TODO.md`, `BACKLOG.md`,
-  `STATUS.md`, `PLAN.md` or a hand-written `ROADMAP.md` to `.jig/roadmap.json`; `FEATURES.md` to its
+  `STATUS.md`, `PLAN.md` or a hand-written `ROADMAP.md` to `.jig/project/roadmap.json`; `FEATURES.md` to its
   systems' pages, each row's who and why to a decision entry; a root `RULES.md`, `CONVENTIONS.md`,
-  `CONTRIBUTING.md` sorted line by line by the test in `.jig/rules/rules-docs.md` (Homes), its overflow past
-  `AGENTS.md`'s 40 lines to `.jig/process.md`. Propose each conversion;
+  `CONTRIBUTING.md` sorted line by line by the test in `.jig/process/rules/rules-docs.md` (Homes), its overflow past
+  `AGENTS.md`'s 40 lines to `.jig/process/process.md`. Propose each conversion;
   remove the file in the same change once all of it moved. A file that holds pages goes to
   `/jig:redocument`.
 
 A root **`CHANGELOG.md`** and a **decision register** (`DECISIONS.md`, or a metarepo's entry file
-of decision rows) merge into `.jig/decisions.md`, the one log (`.jig/rules/rules-decisions.md`, Decision log). Run
+of decision rows) merge into `.jig/product/decisions.md`, the one log (`.jig/process/rules/rules-decisions.md`, Decision log). Run
 `jig update --merge-log` and show what it prints: where each row lands, each rejected row it
 leaves out, each superseded row git couldn't say who accepted or when (check its status line
 before the commit), each piece with no home (it stays in its old file, to move by hand), the
@@ -165,11 +165,11 @@ Then, on a yes each, move what had no home and repoint the files it named. A ref
 pass M2 with: show them, and fix the register with the owner first.
 
 A log from before the **ideas file** keeps its open questions under the log's `## Open`. `jig
-update` lists the fold: every entry there moves to `.jig/ideas.md`, ids and blocks byte for
+update` lists the fold: every entry there moves to `.jig/product/ideas.md`, ids and blocks byte for
 byte, and the heading goes; from then the hook refuses an `## Open` heading or an open entry the
 log adds. Say which ids move. On a yes: elsewhere, `jig update --apply` folds it on trunk with
 the rest of the update; **in a metarepo**, whose log changes only in a job, ask the hubnode to
-open one sharing `.jig/decisions.md` and `.jig/ideas.md`, run `jig update --apply --fold-ideas`
+open one sharing `.jig/product/decisions.md` and `.jig/product/ideas.md`, run `jig update --apply --fold-ideas`
 in its worktree, commit there, and hand it off and merge it like any job.
 
 A **folder of decision records** (ADRs: one file per decision, `0001-slug.md`, each with a
@@ -210,16 +210,16 @@ too. Pararepos' citations of `<meta>/README.md § <term>` are theirs: each is na
 home, at that pararepo's pin bump.
 
 The **AGENTS.md** lines are the few the template still needs there: the Rulebook line, a
-Commands line for a `.jig/scripts/` file the repo has or this run adds, and a block jig retired
+Commands line for a `.jig/process/scripts/` file the repo has or this run adds, and a block jig retired
 to replace with the Rulebook line, or delete when the line is already outside it. Show each line
-with where it goes and make it only on a yes. Then read `AGENTS.md` against `.jig/rules/`: a
+with where it goes and make it only on a yes. Then read `AGENTS.md` against `.jig/process/rules/`: a
 line that restates what a ruleset holds (where documents live, the docs shape, a board's page,
 the job rules) is an old template line frozen in place; offer, one at a time, to replace it with
 the template's line that points at the ruleset instead. Every other line is the repo's wording,
 and there is no template diff to read.
 
 **Metarepo pointers**, in a pararepo, are the cached metarepo pointers that dangle. Show each
-line. One that names the commit that removed what it points to offers a `.jig/ledgers/buffer.md`
+line. One that names the commit that removed what it points to offers a `.jig/process/ledgers/buffer.md`
 row: ask, and add the row as offered only on a yes (the next `jig release` proposes it). One the
 repo never had is the metarepo's to fix, by `jig propose`. One that says "pending on <branch>"
 was covered by a `pointers` or `proposal` answer whose branch the pin doesn't hold yet: offer
@@ -233,7 +233,7 @@ with nothing answering them. Each offers one `buffer.md` row: add it only on a y
 
 ## After `--apply`
 
-`update` stages its changes, commits nothing, and runs `.jig/scripts/check.sh`. Then:
+`update` stages its changes, commits nothing, and runs `.jig/process/scripts/check.sh`. Then:
 
 1. Fix the stale references in code with the owner, in the same uncommitted change, until the
    check passes. Those are the repo's files: you edit them with the owner; `jig.py` never does.
@@ -241,28 +241,28 @@ with nothing answering them. Each offers one `buffer.md` row: add it only on a y
    A warning that a moved file finds paths from its own location (`$0`, `BASH_SOURCE`,
    `__file__`, `__dirname`, `import.meta.url`, ...) is code to fix the same way: its folder depth changed, so a
    `/..` count in that line is off. Offer the edit.
-2. If `update` added `.jig/scripts/setup.sh`, fill it the way `/jig:init` does. Then name
+2. If `update` added `.jig/process/scripts/setup.sh`, fill it the way `/jig:init` does. Then name
    anything in the repo that already does its job by hand — a check script that borrows the
    main checkout's environment, `ln -s` steps in a skill — and offer to remove each once
    `setup.sh` covers it.
-   If it added `.jig/roadmap.json`, the roadmap's empty structure, as a new `jig init` writes
+   If it added `.jig/project/roadmap.json`, the roadmap's empty structure, as a new `jig init` writes
    it, say so in one line and ask nothing: every stand-alone repo and metarepo keeps one,
    phases and items added later on the owner's word. A hand-written root `ROADMAP.md` holds it
-   back: it is listed under the files to review, its content to move into `.jig/roadmap.json`
+   back: it is listed under the files to review, its content to move into `.jig/project/roadmap.json`
    first. A pararepo gets none: it plans from its metarepo's.
-   If it added `.jig/scripts/release.sh`, leave the TODO: `/jig:release` fills it on the first
-   release. If it added `.jig/scripts/publish.sh`, leave its TODO too: `/jig:release` asks what
+   If it added `.jig/process/scripts/release.sh`, leave the TODO: `/jig:release` fills it on the first
+   release. If it added `.jig/process/scripts/publish.sh`, leave its TODO too: `/jig:release` asks what
    a release publishes on the next release.
-   If it added `.jig/scripts/derive.sh`, don't ask the owner whether the repo regenerates
+   If it added `.jig/process/scripts/derive.sh`, don't ask the owner whether the repo regenerates
    files: look. Find the tracked files that are generated: a "generated" or "do not edit"
    header, a `linguist-generated` line in `.gitattributes`, an output path in a tracked script
    or build file, a file `check.sh` rebuilds and compares. Read each one's generator and judge
-   it by the test in `.jig/rules/rules-jobs.md` (Keeping merges mechanical): built from several sources
+   it by the test in `.jig/process/rules/rules-jobs.md` (Keeping merges mechanical): built from several sources
    that separate jobs change, and rebuildable at every merge. Show each file with its verdict
    and the reason, such as "one source each: regenerated in its job" or "rendered by hand: the
    merge can't rebuild it", or "a lockfile: the branch's own build needs it, so its job
    commits it". For the files that pass, propose filling `derive.sh`, listing
-   them in `derived_files` in `.jig/config.json`, and removing the hand-run step it replaces;
+   them in `derived_files` in `.jig/process/config.json`, and removing the hand-run step it replaces;
    a file `check.sh` compares with its sources loses that comparison when it moves. Make it on
    a yes. If no file passes, say so in one line, leave the template, and ask nothing. A
    generator in `setup.sh` moves to `derive.sh`: `setup.sh` must leave tracked files alone.
@@ -273,15 +273,21 @@ with nothing answering them. Each offers one `buffer.md` row: add it only on a y
    refuses the new `jig.py` under R7, because that copy checks jig's own file: if R7 on
    `.jig/jig.py` is its only refusal, commit this one with `--no-verify` and say why. The
    next commit is checked by the new copy.
-4. If the Steps listed `.jig/roadmap.md` as waiting to convert to `.jig/roadmap.json`, run
+   Coming from 0.17 or 0.16, with every file at `.jig/`'s root, while trunk's checker is older
+   than this one: that checker refuses a commit moving the log, the ideas log and the roadmap,
+   so the first run writes `.jig/jig.py` alone and lists the move into `.jig/product/`,
+   `.jig/project/` and `.jig/process/` as waiting. Commit it, then run `/jig:update` again now:
+   that run makes the move and every other step due, and the checker this commit installed
+   judges its commit.
+4. If the Steps listed `.jig/roadmap.md` as waiting to convert to `.jig/project/roadmap.json`, run
    `/jig:update` again now: with step 3's commit on trunk the new checker judges the
    conversion, which an older one refuses. Only this second run, the checker on trunk reading
    JSON, lists what the conversion can't carry as it is (`.jig/roadmap.md waits to convert …,
    which can't carry these as they are`). Show the owner each line it names, and for each take
    their word: move it into its phase's note, fix it, or delete it. Edit `.jig/roadmap.md` as
-   they say, commit it on trunk, and run update again; it converts once nothing is listed. That run writes `.jig/roadmap.json`, removes
+   they say, commit it on trunk, and run update again; it converts once nothing is listed. That run writes `.jig/project/roadmap.json`, removes
    `.jig/roadmap.md` and a `ROADMAP.md` jig generated (the first run already added the
    `roadmap:` line to AGENTS.md's Commands); show `jig roadmap show` and the diff, and commit on the owner's yes.
-5. In a pararepo (`.jig/para.json`), then run `jig init --para` and commit only what it
-   changed (`AGENTS.md`, and `.jig/para.json` if it rewrote it). Its header is generated by
+5. In a pararepo (`.jig/process/para.json`), then run `jig init --para` and commit only what it
+   changed (`AGENTS.md`, and `.jig/process/para.json` if it rewrote it). Its header is generated by
    the new checker, which judges it only once step 3's commit is on trunk.

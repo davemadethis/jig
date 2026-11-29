@@ -1,6 +1,6 @@
 ---
 name: feedback
-description: Report a bug in the jig tool itself (.jig/jig.py, its rulesets in .jig/rules/, its hooks, or a skill) for the plugin owner. Use when the tool, not the repo's code, misbehaved. Changes nothing in the repo.
+description: Report a bug in the jig tool itself (.jig/jig.py, its rulesets in .jig/process/rules/, its hooks, or a skill) for the plugin owner. Use when the tool, not the repo's code, misbehaved. Changes nothing in the repo.
 disable-model-invocation: true
 ---
 
@@ -11,7 +11,7 @@ This is a wrapper: it loads the investigator (`/jig:investigator`), pointed at t
 it finds. The owner decides which one applies; don't guess.
 
 Load `/jig:investigator` and investigate exactly as it says — whys, givens tagged `[seen]`/`[assumed]`,
-one layer up, workaround or correction, spec — reading `.jig/jig.py`, `.jig/rules/`, the
+one layer up, workaround or correction, spec — reading `.jig/jig.py`, `.jig/process/rules/`, the
 hook output, and the skill involved. Its spec is not written into this repo: it becomes the
 staged report below.
 
@@ -37,17 +37,17 @@ Then:
    ```
 
 2. Find the jig repo with `python3 .jig/jig.py repos` (it reads `~/.config/jig/`). It is
-   the entry named `jig`, or the one whose own name (`name` in its `.jig/config.json`) is
+   the entry named `jig`, or the one whose own name (`name` in its `.jig/process/config.json`) is
    `jig`; `jig repos` shows it is registered by not printing where tool reports wait. Request
    access to each folder you need with the host's folder-access tool (in the Claude desktop app,
    `request_directory`), `~/.config/jig/` first if you can't read it; if the host has none, ask
    the owner to add the folder to the session. Never stop at "no access": the folder is the
-   owner's to grant. If it is registered, write the file into `<its path>/.jig/staging/`
-   (request exactly that folder; if it has no `.jig/staging/` yet, say so and suggest
+   owner's to grant. If it is registered, write the file into `<its path>/.jig/project/staging/`
+   (request exactly that folder; if it has no `.jig/project/staging/` yet, say so and suggest
    `/jig:update` in that repo, and don't create it). If not, write it into the `feedback/`
    folder beside your repos list (`jig repos` prints where; `~/.config/jig/feedback/` by
    default), requesting that folder the same way. Never a temp folder: reports there were lost
    when it was cleared.
 3. Print the path. The report waits there until `/jig:fix` runs in the jig repo.
-4. Stop. Do not edit `.jig/jig.py` or `.jig/rules/`, do not add a `WORKAROUND:` or a ledger row, do not commit.
+4. Stop. Do not edit `.jig/jig.py` or `.jig/process/rules/`, do not add a `WORKAROUND:` or a ledger row, do not commit.
    If the job is blocked, say so and ask the hubnode to park it.

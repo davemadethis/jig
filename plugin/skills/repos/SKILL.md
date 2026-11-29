@@ -19,8 +19,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" repos <args>
   - `add meta` or `add para` beside an older jig's board (it names the file): offer
     `/jig:update` first, then a commit, then the init. `jig init` refuses until then, since
     it would write a second board.
-  - `add meta` in a repo with no `.jig/meta.json`: offer `jig init --meta`.
-  - `add para` with no `.jig/para.json`: list the meta entries, ask which metarepo it cites,
+  - `add meta` in a repo with no `.jig/process/meta.json`: offer `jig init --meta`.
+  - `add para` with no `.jig/process/para.json`: list the meta entries, ask which metarepo it cites,
     and offer `jig init --para <name> --contract <globs>`.
 - **`rename <name>`**: give this folder's entry a new name to call it by. **`rename <old>
   <new>`** renames any entry. A rename is an alias in this list only. The repo's own name
@@ -36,5 +36,5 @@ The list, `add`, `rename` and `alias` warn when two names are equal once case an
 (`NorthStar`, `north-star`), printing both paths. Show the warning: ask whether both are meant,
 and offer a `rename` so the two read apart.
 
-Report the entry as it now stands. If the repo has no `.jig/staging/`, say so: `/jig:update`
+Report the entry as it now stands. If the repo has no `.jig/project/staging/`, say so: `/jig:update`
 adds it.

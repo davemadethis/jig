@@ -27,7 +27,7 @@ repo has a hubnode.
    name is refused), refuses a metarepo, makes the folder without overwriting anything, writes
    the folder's path on the repo's entry as `designer`, and prints the facts: the folder, every
    repo by its listed name and which you may read, who else is staging to the repo, and whether
-   it has `.jig/staging/` and `.jig/inbox/`. The first designer passes `--folder`, outside every
+   it has `.jig/project/staging/` and `.jig/project/inbox/`. The first designer passes `--folder`, outside every
    repo; later ones default beside it. A refusal: show it and stop.
 3. Request access to the folder it printed, then, read-only, the narrowest folder that does
    the job in each repo it marked `yours` or `reads:`.
@@ -110,8 +110,8 @@ Outside every repo, so drafting never reaches one; no repo session can open it.
 ## Touches
 
 - Your folder: freely.
-- A repo's `.jig/staging/`: on the owner's word, through `/jig:stage`.
-- Your own repo's `.jig/inbox/`: through `/jig:send`. No other repo's inbox.
+- A repo's `.jig/project/staging/`: on the owner's word, through `/jig:stage`.
+- Your own repo's `.jig/project/inbox/`: through `/jig:send`. No other repo's inbox.
 - Reading: your own repo, its metarepo and the metarepo's other pararepos; any other repo only
   when the owner asks. Never edit a repo.
 - jig's config: nothing but your own pointer, through the command.

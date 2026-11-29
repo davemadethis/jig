@@ -16,7 +16,7 @@ done once its entries are, until the owner's roadmap change removes it. A No pha
 no page, so it gets no line. `jig gate` refuses while a line is unanswered; untouched and
 departed are answers.
 
-Ownership comes from `docmap` in `.jig/docmap.json`:
+Ownership comes from `docmap` in `.jig/process/docmap.json`:
 
 ```json
 "docmap": {"docs/storage/storage.md": ["server/storage.py", "server/migrations/**"]}
@@ -24,11 +24,11 @@ Ownership comes from `docmap` in `.jig/docmap.json`:
 
 `docmap` can name any file, config such as `sdkconfig` included; a page is asked about
 whenever a file it names changes. A changed source file nothing covers is listed as
-`UNOWNED` — add it to `docmap`, starting a new page from `.jig/templates/page.md`, or answer why
+`UNOWNED` — add it to `docmap`, starting a new page from `.jig/process/templates/page.md`, or answer why
 it needs no page.
 
 A decision entry and the pages citing it are one home, so a branch that adds, edits or removes
-an entry in `.jig/decisions.md` also asks each page whose text cites that id, even in passing,
+an entry in `.jig/product/decisions.md` also asks each page whose text cites that id, even in passing,
 with the ids on its line; an entry that supersedes another asks for the old id too. The pages
 are a metarepo's entry pages, and `docmap`'s pages in any other repo. The id matches whole:
 `D-7` is not `D-70`. The log itself is not asked.
@@ -37,7 +37,7 @@ An entry the branch adds or changes also gets one line per page it meets peers o
 (`rules-decisions.md`, Decision log), naming the entry, every peer there and the page:
 
 ```
-- [ ] D-?id-lock vs <meta>/.jig/decisions.md § D-033, D-041 (<meta>/docs/features/gestures.md): ___
+- [ ] D-?id-lock vs <meta>/.jig/product/decisions.md § D-033, D-041 (<meta>/docs/features/gestures.md): ___
 ```
 
 It is answered once for every id on it: **agrees**, **narrows: <how>** (one is an exception the
@@ -61,11 +61,11 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
 
 1. **The worker hands off.** Runs the checks, has the diff adversarially reviewed (the
    session that dispatched the review records it once, `jig reviewed` with `--blocking`), then `jig handoff` writes a note naming that exact commit, in
-   `.jig/handoffs/<name>-<date>.md` with a `/` in the job's or branch's name as `-`. Its
+   `.jig/process/handoffs/<name>-<date>.md` with a `/` in the job's or branch's name as `-`. Its
    `Spec:` is `--spec`, as a path from the repo root, else the job's spec on the board:
    working alone, pass `--spec`. A chunk that doesn't finish its spec hands off with
    `--partial`. Fill every heading, commit the note with the work, tell the hubnode the job
-   and the commit. The note and the review's `.jig/ledgers/deferred.md` rows may be one
+   and the commit. The note and the review's `.jig/process/ledgers/deferred.md` rows may be one
    commit after the reviewed one. deferred.md is judged by its net change from the reviewed
    commit to the branch, not commit by commit: a row edited and restored later deleted
    nothing, and only a line the net change deletes, one trunk didn't delete, counts as a
@@ -80,7 +80,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
 2. **The hubnode gates.** `jig gate <job>` refuses on R8 and on a missing note. Then it sets
    up a **detached scratch checkout of the commit the note names**, with trunk merged in the
    way `jig sync` merges it, and prints the complete check to run there
-   (`jig queue --full -- ./.jig/scripts/check.sh --full`), the checker's tier and effort, and the `jig checked`
+   (`jig queue --full -- ./.jig/process/scripts/check.sh --full`), the checker's tier and effort, and the `jig checked`
    that records it. It never runs the check: whoever runs it runs the same command. Never the
    job's live worktree, which the subnode may still be building in.
    The scratch checkout lives until the job is marked gated or merged: `jig mark <job> gated`
@@ -95,7 +95,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    After the check lines the gate prints `Closes with the spec at merge:`, every `## Out of
    scope` line of the job's spec: the owner's last look at what the merge deletes with the
    spec. A spec with none prints no such block.
-   The hooks set that checkout up with `.jig/scripts/setup.sh`, when it is added and again
+   The hooks set that checkout up with `.jig/process/scripts/setup.sh`, when it is added and again
    after its merge of trunk, so the checks run in an environment built from the job's own
    manifests.
    That means a merge runs the merged-in `setup.sh`: review a change to it like any other
@@ -118,7 +118,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    `--subject <ids>` is the ids the subject leads with, e.g. `D-001, D-002`, for a repo whose
    subjects lead with ids: the subject becomes `<ids>: merge <job>`. `: merge <job>` is added
    unless the text already ends with it, so pass the ids and don't write the merge yourself.
-   Before its commit the merge runs `.jig/scripts/setup.sh`, then `.jig/scripts/derive.sh`,
+   Before its commit the merge runs `.jig/process/scripts/setup.sh`, then `.jig/process/scripts/derive.sh`,
    and commits what the board's `derived_files` globs match in the merge commit, and nothing
    else it wrote: a tracked file left changed outside them is named and not committed. A failing
    derive stops the merge before its commit, as a conflict does: fix it, `jig merge --number`,
@@ -135,7 +135,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    `Source: … (staged as …)` line the spec carried, which `resolve` then reads (`rules-staging.md`, Staging). In a
    pararepo a spec naming a metarepo proposal or pointers branch stays: `jig sync` follows the
    branch through it. A conflicted merge closes at `jig merge --number`, its last step before
-   the commit. A merge writes nothing in `.jig/staging/`. `jig rig --close` closes the rest
+   the commit. A merge writes nothing in `.jig/project/staging/`. `jig rig --close` closes the rest
    (`rules-workflow.md`, Workflow).
    `jig open` refuses a name whose earlier job's `Bug-for:` spec is still on trunk, which would
    be read as the new job's own (closed by its merge), naming `jig rig --close`. The job's sessions end at its merge: the merge
