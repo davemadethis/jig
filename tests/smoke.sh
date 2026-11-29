@@ -10526,6 +10526,9 @@ stage dd.md this feature-request new .jig/specs/dd.md 'dd\n' && $J roadmap hold 
 out=$($J staging drop dd.md --reason "the owner: not wanted" 2>&1); rc=$?
 msg="rig placement: dropping a doc a scope holds takes the wait on it away with it, and the commit passes"
 expect_pass sh -c "test $rc = 0 && python3 -c \"import json; d = json.load(open('.jig/roadmap.json')); s = {x['id']: x for x in d['phases'][0]['scopes']}; assert 'after' not in s['w2'], s\"" "$out"; [ $rc = 0 ] || echo "$out"
+out=$($J roadmap unhold one/panel spec:offline 2>&1); git commit -qm "let offline go" >/dev/null 2>&1; rc=$?
+msg="rig placement: unhold takes the wait on the entry with it, naming it, as staging drop does, and the commit passes"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q \"dropped one/w's wait on one/panel/spec:offline\" && python3 -c \"import json; d = json.load(open('.jig/roadmap.json')); s = {x['id']: x for x in d['phases'][0]['scopes']}; assert 'after' not in s['w'], s\"" "$out"; [ $rc = 0 ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- versions measure the product
@@ -12269,6 +12272,14 @@ $J move docs/products/tamble/o9.md --to L --as docs/o9.md --apply >/dev/null 2>&
 msg="move (a pointer touch, moved home): M moves o9, which Tamble alpha/o9 touches as M's pointer, to L, Tamble's own repo; jig merge re-points it bare, docs/o9.md, and the merge commit passes"
 GARGS="docs/products/tamble/o9.md --to L --as docs/o9.md"; gjob o9j .jig/specs/move-docs-products-tamble-o9-md.md "DOCS: o9 to L" docs/products/tamble/o9.md .jig/decisions.md
 expect_pass sh -c "test $grc = 0 && test $mrc = 0 && test \"\$1\" = \"[['docs/o9.md']]\"" "$gout $mout" "$(wscope main o9)"; [ $mrc = 0 ] || echo "$gout $mout"
+# M renames a page another repo's section touches as M's pointer: jig merge re-points it.
+printf '# O10\n\nO10 is.\n' > docs/products/tamble/o10.md && python3 -c "import json; f='.jig/roadmap.json'; d=json.load(open(f)); [p['scopes'].append({'id': 'o10', 'text': 'o ten', 'touches': ['M/docs/products/tamble/o10.md']}) for p in d['phases'] if p.get('product') == 'Tamble' and p['name'] == 'alpha']; json.dump(d, open(f,'w'), indent=2)" && gplant "o10 page"
+$J open rn --owns 'docs/products/tamble/**' >/dev/null 2>&1 && git add -A && git commit -qm "TOOL: open rn" >/dev/null 2>&1
+( cd .git/jig/worktrees/rn && git mv docs/products/tamble/o10.md docs/products/tamble/o10b.md && git commit -qm "DOCS: o10 is o10b" \
+  && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "TOOL: note rn" ) >/dev/null 2>&1
+gated rn; mout=$($J merge rn 2>&1); mrc=$?
+msg="move (a pointer touch, renamed): M renames o10, which Tamble alpha/o10 touches as M's pointer; jig merge re-points it to M/docs/products/tamble/o10b.md, and the merge commit passes"
+expect_pass sh -c "test $mrc = 0 && test \"\$1\" = \"[['M/docs/products/tamble/o10b.md']]\"" "$mout" "$(wscope main o10)"; [ $mrc = 0 ] || echo "$mout"
 # L moves back up the page M moved down: its proposal changes only L's sections, and M's hook
 # asks for its own sections' touches at its merge.
 cd "$GL"

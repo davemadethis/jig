@@ -96,7 +96,8 @@ Waits:
 - `unconfirmed` (cross-product waits): a held-entry ref is read as its scope's (S2).
 - `roadmap_hold` (writes): placing a No phase entry rewrites `<list>/<entry>` to
   `<phase>/<scope>/<entry>`; a wait the holder or its phase has on it is dropped, the entry
-  first in its holds (B1).
+  first in its holds (B1). `unhold` drops each wait on `<holder>/<entry>`, naming it, as
+  `jig staging drop` takes a dropped doc's waits (round 6, O1).
 - `finish_held` (resolve/drop, writes): a `<list>/<entry>` or `<phase>/<scope>/<entry>` ref
   follows a doc to its first spec, or goes when it drops (O4).
 - `convert_holds`, `item_ref`, `holds_step_label` (`jig update`, writes): a 0.17 item's wait
@@ -116,9 +117,8 @@ Touches:
 - `repoint_moved`, `touches_follow_moves`, `moved_page_road` (`jig move`, `jig merge`, writes):
   bare or this repo's pointer; at a merge in any section of this repo's own roadmap, in a
   proposal only the proposer's sections (B3).
-- `retarget_touches` (`jig merge`, a rename in this repo): bare paths in this repo's sections;
-  a pointer to this repo from another's section isn't rewritten, and the hook refuses the
-  rename until it is re-pointed by hand.
+- `retarget_touches` (`jig merge`, a rename in this repo): bare paths in this repo's sections,
+  and this repo's pointer in any section, re-pointed in the merge commit (round 6, S1).
 - `roadmap_items` (fold-in, reading-list): reads touches as this repo's pages; a pointer names
   no page here, so it is asked about nowhere.
 - `rig_items`' next step (overlaps): a pointer meets no spec's Touches.
@@ -231,6 +231,13 @@ pattern its sibling already has:
 - A smoke case per inventory path: rejected because four reviews and the gate's suite cover them. Only the cases that stop before the hook's commit were blind — [assumed]
 
 ## Decisions
+- The owner, 2026-11-28, on round 6's findings: "Yes, both", taking the hubnode's picks. S1:
+  `retarget_touches` reads the pointer form at `jig merge`, as `touches_follow_moves` does. O1:
+  `jig roadmap unhold` handles the waits naming the entry as `jig staging drop` does a held
+  doc's: it drops each, naming it, since a drop takes the waits on the dropped doc away
+  (`finish_held`). O2 to O5 get deferred.md rows at the handoff, each with its reason, the S1
+  smoke that can pass vacuously (O3) among them: with one should-fix, the owner's cap allows
+  one optional, O1.
 - The owner, 2026-11-28, on round 5's findings, all seen: "Yes, send both", taking the hubnode's
   picks. B1, option a: placing an entry into a scope that waits on it drops that wait and puts
   the entry first in its holds, saying so, as for a phase's wait on an entry its scope holds;
