@@ -1,6 +1,6 @@
 ---
 name: subnode
-description: Check in as a subnode - a session that takes one role (spec, bug, work, review or check) on one job, works only in its worktree, and reports back to the hubnode. Use at the start of any session a hubnode started, on a kickoff message, or on "work on job X".
+description: Check in as a subnode - a session that takes one role (drafter, investigator, worker, reviewer or checker) on one job, works only in its worktree, and reports back to the hubnode. Use at the start of any session a hubnode started, on a kickoff message, or on "work on job X".
 ---
 
 Read `.jig/process/rules/rules-jobs.md` and `rules-workflow.md` first, then the rulesets your role's skill names. `jig` below is `python3 .jig/jig.py`.
@@ -23,10 +23,10 @@ briefing it.
    checkout, or a detached worktree of trunk for a check, a spec from files or a feedback
    group's bug. Never the trunk checkout. In a detached worktree you commit nothing: the
    hubnode commits what you wrote.
-3. `jig rules`. If you are behind trunk and your role builds (work), `jig sync` and run the
+3. `jig rules`. If you are behind trunk and your role builds (the worker), `jig sync` and run the
    checks before changing anything.
-4. Load the role your brief names: `/jig:spec`, `/jig:bug`, `/jig:work`, `/jig:review` or
-   `/jig:check`. No role named (a session resumed after compaction, say): ask the hubnode which.
+4. Load the role your brief names: `/jig:drafter`, `/jig:investigator`, `/jig:worker`, `/jig:reviewer` or
+   `/jig:checker`. No role named (a session resumed after compaction, say): ask the hubnode which.
 5. Say in three lines: the job, your role, and what you will do first.
 
 ## Report back

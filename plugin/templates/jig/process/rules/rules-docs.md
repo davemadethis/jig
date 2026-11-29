@@ -115,8 +115,8 @@ A page has no `## Undefined` section, and no section that holds the project: bui
 (done, pending, not built yet), or when and in what order work will happen. What the section
 says decides, not its heading: a `## Status` or `## Current state` describing the product's own
 thing (a status call, a state machine's states) is product. Work with no phase yet, parked
-mid-build (naming the pages it will touch) or not started, is a No phase item (`no_phase`) in
-`.jig/project/roadmap.json` (`rules-roadmap.md`, Roadmap), written only on the owner's word. An open
+mid-build or not started, is a staged doc No phase holds (`no_phase`) in
+`.jig/project/roadmap.json` (`rules-roadmap.md`, Roadmap), held only on the owner's word. An open
 product question is an idea in `.jig/product/ideas.md`, which the page may cite. Review
 findings not taken go in `.jig/process/ledgers/deferred.md`. `jig survey` lists a `## Undefined`
 heading, jig's own retired one, with where its content goes; it searches no other heading,
@@ -354,7 +354,7 @@ log, each with where it goes. It searches no words that may be the product's. `j
 changes a page only by `--sweep`, below, on the owner's yes, and reshaping a repo's pages is a job of its own there.
 
 `jig update` sweeps a repo onto the boundary, each move on the owner's yes. Under Repo files to
-review it lists each page's `## Undefined` entry as the No phase item it would become, the
+review it lists each page's `## Undefined` entry as the held staged doc it would become, the
 project paths and quoted scope ids above, and the repo's plan and register files with where
 each one's content goes: `TODO.md`, `BACKLOG.md`, `STATUS.md`, `PLAN.md` and a hand-written
 `ROADMAP.md` to `.jig/project/roadmap.json`; `FEATURES.md` to its systems' pages and decision entries;

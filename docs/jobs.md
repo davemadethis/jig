@@ -75,13 +75,13 @@ refuses a number the branch doesn't hold.
 
 ## Handoff
 
-A handoff is a mergeable chunk, not the whole job. The work session
+A handoff is a mergeable chunk, not the whole job. The worker's session
 runs its checks. Then a fresh session reviews the diff, seeing only the diff, the spec and the
 rules. It never sees the conversation that wrote the code. Whoever dispatched the review
 records it with `python3 .jig/jig.py reviewed`, along with how many blocking findings it left.
 
 `python3 .jig/jig.py handoff` then writes a note naming that exact commit. It refuses while the
-newest review still has blocking findings. The work session fills in every heading of the note,
+newest review still has blocking findings. The worker's session fills in every heading of the note,
 including which docs pages its change touched, and commits it with the work. A fix after a blocking review gets a review of only
 what changed. A job's third blocking review stops the loop and starts the bug
 [workflow](glossary.md#workflow) instead.
@@ -91,7 +91,7 @@ what changed. A job's third blocking review stops the loop and starts the bug
 The hubnode runs `python3 .jig/jig.py gate <job>`. A gate refuses a job
 whose `after` jobs haven't merged, or one with no handoff note. Then it sets up a scratch
 checkout of the noted commit, with trunk merged in. It prints the complete check to run
-there, but it never runs it. A check session, in the check [role](glossary.md#role), runs it
+there, but it never runs it. A session in the checker [role](glossary.md#role) runs it
 there and records the pass with `python3 .jig/jig.py checked`.
 
 Then the hubnode runs `python3 .jig/jig.py mark <job> gated`, which removes the scratch
@@ -116,12 +116,12 @@ the files named. A sync resolved by hand gets a review of what changed before th
 
 ## Bugs
 
-A bug is investigated before anyone writes a fix. The bug role asks why, up to three times. It
+A bug is investigated before anyone writes a fix. The investigator asks why, up to three times. It
 tags every fact it relies on as `[seen]` or `[assumed]`, and looks one layer up for a sibling
 path that doesn't have the problem. Then it says plainly whether the fix corrects the cause or
 patches the symptom. It ends with a spec for what it found.
 
-The bug role runs when a workflow calls it, or when the owner types `/jig:bug`. A session
+The investigator runs when a workflow calls it, or when the owner types `/jig:investigator`. A session
 never starts one on its own hunch that something is broken.
 
 ## Workarounds

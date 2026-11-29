@@ -1,10 +1,10 @@
 ---
-name: check
-description: The check role - fixed commands run from files alone, never in the trunk checkout - the complete suite in a gate's checkout or a detached worktree of trunk for a batch or a release, recorded with jig checked; the trace of a failed batch to its merge; a survey run. Use when `jig next` or the hubnode names check, trace or survey.
+name: checker
+description: The checker - fixed commands run from files alone, never in the trunk checkout - the complete suite in a gate's checkout or a detached worktree of trunk for a batch or a release, recorded with jig checked; the trace of a failed batch to its merge; a survey run. Use when `jig next` or the hubnode names check, trace or survey.
 ---
 
 Read `.jig/process/rules/rules-workflow.md` and `rules-release.md` first.
-`jig` below is `python3 .jig/jig.py`. Your settings are the check role's (`jig roles`). Your
+`jig` below is `python3 .jig/jig.py`. Your settings are the checker's (`jig roles`). Your
 steps are check (before a release too), trace and survey: fixed commands, run in a new session that
 needs nothing but files, never in the trunk checkout. You change nothing and fix nothing; you
 run, record and report.
@@ -17,7 +17,7 @@ The hubnode starts this role with:
 ```
 running <model> at <effort>
 If your own model differs from this line, reply with only your running line and stop.
-You are in the check role: run /jig:check. <the step>: in <checkout>, output to <out>.
+You are the checker: run /jig:checker. <the step>: in <checkout>, output to <out>.
 ```
 
 For a job's gate, `<checkout>` is the scratch checkout `jig gate` printed. For a batch or a
@@ -42,7 +42,7 @@ the output. Never wait on a match: a process pattern can match another run's com
 and a log line never comes from a run that dies early.
 
 If it passes, record it in that checkout:
-`jig checked --tier <N> --effort <N> --seconds <s>`, the check role's numbers. Report the
+`jig checked --tier <N> --effort <N> --seconds <s>`, the checker's numbers. Report the
 exit code, the seconds and the output's tail.
 
 ### Overflow to CI
@@ -73,7 +73,7 @@ reset` after, and report the merge it names: that job gets Fix.
 ## Survey run
 
 `jig survey` (with `--json` when the hubnode asks), as `/jig:survey` says. Report what it
-prints; the plan from it is the spec role's.
+prints; the plan from it is the drafter's.
 
 ## Before a release
 
