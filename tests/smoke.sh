@@ -3370,7 +3370,7 @@ out=$($J release $(mf) 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'nothing
 msg="entry globs: with '**/*.md', a pararepo's cache holds no .jig/ file but the decision log and the ideas file"
 EK="$T/ek"; pcnew "$EK" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para ej --location "$EJ" >/dev/null 2>&1
-expect_pass sh -c "test -f .jig/process/meta-cache/p.md && test \"\$(find .jig/process/meta-cache -path '*/.jig/*' | sort | tr '\n' ' ')\" = '.jig/process/meta-cache/.jig/product/decisions.md .jig/process/meta-cache/.jig/product/ideas.md '"
+expect_pass sh -c "test -f .jig/process/meta-cache/p.md && test \"\$(find .jig/process/meta-cache -type f -path '*/.jig/*' | sort | tr '\n' ' ')\" = '.jig/process/meta-cache/.jig/product/decisions.md .jig/process/meta-cache/.jig/product/ideas.md '"
 }
 
 # ---------------------------------------------------------------- report-fixes follow-up
@@ -4688,7 +4688,7 @@ expect_pass sh -c "! echo \"\$0\" | grep -qE 'against the template|filled-' && t
 grep '^- setup:' "$P/AGENTS.md" > s.tmp && sed -i.bak '/^- check:/r s.tmp' AGENTS.md && rm s.tmp AGENTS.md.bak && git commit -qam setup
 msg="agents lines: with the setup: line restored, no AGENTS.md line prints"
 out=$(alines); expect_pass test -z "$out"
-sed -i.bak 's/^- Rulebook .*/- Read `.jig\/rules\/` (the rulebook) first./' AGENTS.md && rm AGENTS.md.bak && git commit -qam aside
+sed -i.bak 's/^- Rulebook .*/- Read `.jig\/process\/rules\/` (the rulebook) first./' AGENTS.md && rm AGENTS.md.bak && git commit -qam aside
 msg="agents lines: a mention of .jig/process/rules/ with an aside after it counts as the Rulebook line"
 out=$(alines); expect_pass test -z "$out"
 git checkout -q HEAD~1 -- AGENTS.md && git commit -qm "rulebook back"
@@ -8452,7 +8452,7 @@ expect_pass sh -c "! echo \"\$0\" | grep -q '^derived:' && test \"\$(git diff --
 cat > .jig/process/scripts/derive.sh <<DER
 #!/bin/sh
 set -eu
-cd "\$(dirname "\$0")/../.."
+cd "\$(git -C "\$(dirname "\$0")" rev-parse --show-toplevel)"
 [ ! -e "$FLAG" ] || exit 3
 { echo "count: \$(ls src | wc -l | tr -d ' ')"; ls src; } > INDEX.md
 DER
@@ -8526,7 +8526,7 @@ git checkout -q -- lock.json && printf '#!/bin/sh\nexit 0\n' > .jig/process/scri
 cat > .jig/process/scripts/derive.sh <<DER
 #!/bin/sh
 set -eu
-cd "\$(dirname "\$0")/../.."
+cd "\$(git -C "\$(dirname "\$0")" rev-parse --show-toplevel)"
 { echo "count: \$(ls src | wc -l | tr -d ' ')"; ls src; } > INDEX.md
 [ ! -e "$FLAG" ] || exit 3
 DER
@@ -8547,7 +8547,7 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx 'derived: INDEX.md, o
 cat > .jig/process/scripts/derive.sh <<DER
 #!/bin/sh
 set -eu
-cd "\$(dirname "\$0")/../.."
+cd "\$(git -C "\$(dirname "\$0")" rev-parse --show-toplevel)"
 tmp=\$(mktemp); { echo "count: \$(ls src | wc -l | tr -d ' ')"; ls src; } > "\$tmp"
 cmp -s "\$tmp" INDEX.md && rm -f "\$tmp" || mv "\$tmp" INDEX.md
 rm -rf gen && mkdir gen && : > gen/index.md
@@ -8563,7 +8563,7 @@ expect_pass sh -c "test $rc = 0 && git commit -q --no-edit && test -z \"\$(git s
 cat > .jig/process/scripts/derive.sh <<DER
 #!/bin/sh
 set -eu
-cd "\$(dirname "\$0")/../.."
+cd "\$(git -C "\$(dirname "\$0")" rev-parse --show-toplevel)"
 tmp=\$(mktemp INDEX.md.XXXXXX)
 { echo "count: \$(ls src | wc -l | tr -d ' ')"; ls src; } > "\$tmp"
 [ ! -e "$FLAG" ] || exit 3
