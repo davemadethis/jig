@@ -1,6 +1,6 @@
 # Commands
 
-jig has two kinds of command. Skills are slash commands in Claude Code, like `/jig:review`. The
+jig has two kinds of command. Skills are slash commands in Claude Code, like `/jig:reviewer`. The
 checker's commands run anywhere as `python3 .jig/jig.py <command>`, by hand or from any agent
 tool. Most skills are thin wrappers around the checker. Every command below either opens a
 [job](glossary.md#job), moves one along to its [gate](glossary.md#gate), or keeps the repo's
@@ -9,6 +9,10 @@ records straight.
 Only the owner runs the owner-only skills. The model never starts one on its own, so type it
 yourself. Each one changes the repo, tags a release, writes your repo list, speaks for a
 [hubnode](glossary.md#hubnode), or files a report on jig.
+
+## Where to start
+
+- `/jig:help` names the commands you type yourself, grouped by when you need each, the phrases that do everything else, and the one command the repo needs now. It changes nothing.
 
 ## Setting a repo up
 
@@ -21,11 +25,11 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 
 ## Day to day
 
-- `/jig:spec <task>` writes the [spec](glossary.md#spec) before anything is built.
-- `/jig:bug <symptom>` looks into the cause before any fix exists.
-- `/jig:work` builds a job's spec, hands it off, and fixes what review finds.
-- `/jig:review` gives the diff a fresh-context review, once per [handoff](glossary.md#handoff).
-- `/jig:check` runs the complete suite for a gate, a [batch](glossary.md#batch) or a release.
+- `/jig:drafter <task>` writes the [spec](glossary.md#spec) before anything is built.
+- `/jig:investigator <symptom>` looks into the cause before any fix exists.
+- `/jig:worker` builds a job's spec, hands it off, and fixes what review finds.
+- `/jig:reviewer` gives the diff a fresh-context review, once per [handoff](glossary.md#handoff).
+- `/jig:checker` runs the complete suite for a gate, a [batch](glossary.md#batch) or a release.
 - `/jig:subnode` checks a session in as a [subnode](glossary.md#subnode): one [role](glossary.md#role) on one job.
 - `/jig:retro` turns a repeated fix into a skill or a line of process, and sorts the ledgers.
 
@@ -46,7 +50,7 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 ## Release and feedback
 
 - `/jig:release` builds and tags a version, the way this repo ships. The first time, it writes the release script with you. **Owner-only.**
-- `/jig:feedback` reports a bug in jig itself. It looks into the cause the way `/jig:bug` does, and stages the report in the jig repo without patching your copy. **Owner-only.**
+- `/jig:feedback` reports a bug in jig itself. It looks into the cause the way `/jig:investigator` does, and stages the report in the jig repo without patching your copy. **Owner-only.**
 - `/jig:fix`, in the jig repo, turns staged feedback into specs.
 
 ## The checker
@@ -90,15 +94,16 @@ Records:
 
 - `python3 .jig/jig.py decision <id>` prints a decision and what it replaced. `--page <page>` prints each decision whose `Touches:` names the page, or a term on it.
 - `python3 .jig/jig.py glossary "<term>"` prints a glossary term: where it sits (product, feature), its definition, its fields and the repo that controls it. `glossary add "<term>" --text <t> [--under <product>[/<feature>]]` writes a term in its sorted place, and `--repo <repo|none> --kind <software|hardware>` writes a product. The glossary is one form: the `# Glossary` title, `# Basic terms`, then a product per `#` with its `Repo:` and `Kind:` lines, a feature per `##`, a term per `###`. `jig merge` re-sorts it.
-- `python3 .jig/jig.py roadmap` prints the [roadmap](glossary.md#roadmap)'s states, each phase with its type (Prototype, Pilot or Production). `--product`, `--phase`, `--type`, `--state`, `--owner` and `--label` narrow what it prints, each repeatable. `jig roadmap show` prints what they choose as a chart with no dates, each scope one column past what it waits on, one band per phase past 100 columns (`--width`). `--json` prints the records they choose as JSON, each with its key and state, and `--id <id>` only the phase, scope or item named. `--draft` and `--edit` change it: a JSON draft, checked and written. Run in the trunk checkout on a trunk with no roadmap, it commits the roadmap's empty structure first, as the other commands that read the roadmap do.
+- `python3 .jig/jig.py roadmap` prints the [roadmap](glossary.md#roadmap)'s states, each phase with its type (Prototype, Pilot or Production). `--product`, `--phase`, `--type`, `--state`, `--owner` and `--label` narrow what it prints, each repeatable. `jig roadmap show` prints what they choose as a chart with no dates, each scope one column past what it waits on, one band per phase past 100 columns (`--width`). `--json` prints the records they choose as JSON, each with its key and state, and `--id <id>` only the phase, scope or No phase list named. Each scope lists its entries in order with their states. `--draft` and `--edit` change it: a JSON draft, checked and written. Run in the trunk checkout on a trunk with no roadmap, it commits the roadmap's empty structure first, as the other commands that read the roadmap do.
   `--label <term>` keeps the scopes and items carrying that [label](glossary.md#label), across every product,
   headed by the term's owner.
+- `python3 .jig/jig.py roadmap hold <phase>/<scope> <entry>…` (or `"No phase"`) adds entries to the end of what a scope or No phase holds: `staged:<file>` for a staged doc, which it tracks with `git add -f`, or `spec:<name>`, whose `Scope:` line it writes. Holding in a scope an entry No phase holds moves it there (placing it): the No phase record goes, a held spec's `Scope:` line names the scope, and a wait on the entry follows it as `<phase>/<scope>/<entry>`. `roadmap unhold` takes them off and untracks a staged doc, leaving the file. Both stage the change, in the trunk checkout, for you to commit on trunk.
 - `python3 .jig/jig.py roadmap --draft` writes the roadmap this repo plans from to a draft outside the tree, and
   names the headings this repo may change. `--edit` checks the draft and writes it: on trunk's checkout, or in a
   [pararepo](glossary.md#pararepo), on its open roadmap proposal in the metarepo.
 - `python3 .jig/jig.py family` reports what a [metarepo](glossary.md#metarepo)'s family has let sit: staged files and
   proposals with their ages, entries touching labelled work, and two names for one thing.
-- `python3 .jig/jig.py staging` lists staged files. `resolve` lands one and `drop` deletes one.
+- `python3 .jig/jig.py staging` lists staged files. `resolve` lands one and `drop` deletes one. A file the roadmap holds leaves in one commit with its entry: `resolve` turns the entry into the spec, and `drop` needs `--reason "<your words>"`, which the commit carries.
 - `python3 .jig/jig.py inbox` prints the hubnode's unread messages and marks them read.
 - `python3 .jig/jig.py release` runs the repo's release and tags it.
 

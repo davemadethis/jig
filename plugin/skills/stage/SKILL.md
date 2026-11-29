@@ -146,18 +146,18 @@ For each file, with the owner:
   made on trunk: the hubnode applies it and commits with the file's `Source:` line in the
   message (its skill, "A roadmap change"), then `resolve` finds that commit. Any other
   destination is refused.
-- **user-story**: run `/jig:spec` with the story as input — a new spec, or an amendment to
+- **user-story**: run `/jig:drafter` with the story as input — a new spec, or an amendment to
   the spec it extends — carrying `Source: <source> (staged as <file name>)`. Then `resolve`.
-- **feature-request**: run `/jig:spec` with the request as input. The spec quotes the request
+- **feature-request**: run `/jig:drafter` with the request as input. The spec quotes the request
   in the owner's words after its mark, `Source: <source> (staged as <file name>): "<request>"`
   (as `/jig:fix` does a report's symptom); restates it as the Intent (if that won't fit in a
   sentence, ask the owner one question first; for an update, add to the amended spec's Intent,
   don't replace it); and lists under that spec's Decisions each thing it filled in that the request didn't say, starting `Interpreted:`.
   Show the spec; `resolve` once the owner accepts it. It refuses until a spec carries the mark.
 - A story's, request's or report's `resolve` refuses while its spec overlaps another waiting
-  spec unanswered: run `jig consolidate`, then the spec role's consolidate (`/jig:spec`) or a `Kept separate` line.
+  spec unanswered: run `jig consolidate`, then the drafter's consolidate (`/jig:drafter`) or a `Kept separate` line.
 - **pin-bump**: written by a metarepo's release, never by a chat. `destination:
-  .jig/para.json`, `change: update`. It lands as a job: run `/jig:spec` from it, carrying its
+  .jig/para.json`, `change: update`. It lands as a job: run `/jig:drafter` from it, carrying its
   mark, for the rewrites it lists and the pin commit, whose body is the request. `resolve`
   refuses until trunk's `para.json` pins its release or a later one; once the job has merged and
   the pin holds it, `jig rig --close` resolves it. A later release of the metarepo rewrites it in place, covering the gap from the pin, when something in that gap breaks what this repo cites; when nothing does, it leaves the file as it is.
@@ -167,5 +167,10 @@ For each file, with the owner:
   in a session there.
 - **not wanted**: show it, ask, then `jig staging drop <file>`. Nothing records it: it was
   never committed.
+- **held by the roadmap** (`jig roadmap` lists it under a scope or No phase): it is tracked, so it
+  leaves by one trunk commit, in the trunk checkout. `resolve` turns its entry into the spec it
+  became; `drop` takes `--reason "<the owner's words>"`, which the commit carries. Holding or
+  letting go of a staged doc (`jig roadmap hold`, `unhold`) is a roadmap change: only on the
+  owner's yes.
 
 Resolve one file per step and show the result before the next.

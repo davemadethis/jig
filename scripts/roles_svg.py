@@ -21,14 +21,14 @@ OUT = {"light": ROOT / "assets" / "roles-and-flows-light.svg",
 THEMES = {
     "light": {"bg": "#ffffff", "text": "#1f2328", "muted": "#59636e", "line": "#d1d9e0",
               "new": "#cf222e",
-              "hubnode": "#9a6700", "spec": "#8250df", "bug": "#cf222e", "work": "#1a7f37",
-              "review": "#bf3989", "check": "#0969da"},
+              "hubnode": "#9a6700", "drafter": "#8250df", "investigator": "#cf222e", "worker": "#1a7f37",
+              "reviewer": "#bf3989", "checker": "#0969da"},
     "dark": {"bg": "#0d1117", "text": "#e6edf3", "muted": "#9198a1", "line": "#3d444d",
              "new": "#f85149",
-             "hubnode": "#d29922", "spec": "#ab7df8", "bug": "#f85149", "work": "#3fb950",
-             "review": "#db61a2", "check": "#4493f8"},
+             "hubnode": "#d29922", "drafter": "#ab7df8", "investigator": "#f85149", "worker": "#3fb950",
+             "reviewer": "#db61a2", "checker": "#4493f8"},
 }
-LETTER = {"hubnode": "H", "spec": "S", "bug": "B", "work": "W", "review": "R", "check": "C"}
+LETTER = {"hubnode": "H", "drafter": "D", "investigator": "I", "worker": "W", "reviewer": "R", "checker": "C"}
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
 BIG, SMALL = 13, 11          # the two type sizes
 W = 880                      # the picture's width
@@ -79,7 +79,7 @@ def sessions(jig, flow: str) -> list[tuple[str, str, str, str]]:
             elif i > 0:                     # "a + b": one session takes both in turn
                 letter = prev
             elif link == "⇢" or (not link and owner not in have):
-                if owner == "review":
+                if owner == "reviewer":
                     reviews += 1
                     letter = f"R{reviews}"
                 else:

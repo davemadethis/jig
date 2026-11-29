@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Turn a repeated fix or discovery into a reusable skill, a section of .jig/process.md or a line in a board's page, and triage the two ledgers and the roadmap's No phase items. Use at the end of a task, or when you notice "I've done this before."
+description: Turn a repeated fix or discovery into a reusable skill, a section of .jig/process.md or a line in a board's page, and triage the two ledgers and the roadmap's No phase entries. Use at the end of a task, or when you notice "I've done this before."
 ---
 
 Ask: did anything in this task get solved that will need solving again?
@@ -20,12 +20,12 @@ Then read `.jig/ledgers/deferred.md` (likewise):
 - Deferred rows for a scope that has closed → re-rank together; take, or reject with a reason.
 - Rejected with `[assumed]` → can it be converted now? A wrong assumption puts the finding back.
 
-Then read the No phase items, `jig roadmap --json --phase "No phase"` (a pararepo's are its metarepo's):
-- An item read done → its spec built it: propose removing the item (the roadmap changes on trunk, on the owner's word).
-- An item the code now does but no spec took → it was built without its fold-in: put its content in the body of the pages it touches, and propose removing the item (the roadmap changes on trunk, on the owner's word).
-- An item that has sat unclaimed for months → a delete candidate. Propose it; delete only on the owner's word, as it was written on the owner's word.
-- An item that is really a review finding → it belongs in `.jig/ledgers/deferred.md`, not both.
-- A page still carrying `## Undefined` (`jig survey` lists it) → each entry is a No phase item or an idea in `.jig/ideas.md` to propose, and the section goes. A `## Status` or `## Roadmap` section that says what is built or when is the same; one that describes the product's own thing (a status call, a state machine) stays.
+Then read the No phase entries, `jig roadmap --json --phase "No phase"` (a pararepo's are its metarepo's):
+- An entry read done → its spec built it: propose removing the entry (the roadmap changes on trunk, on the owner's word).
+- A staged doc the code now does but no spec took → it was built without its fold-in: put its content in the body of the pages it names, and propose dropping it (`jig staging drop --reason`, on the owner's word).
+- A staged doc that has sat waiting for months → a drop candidate. Propose it; drop only on the owner's word, as it was held on the owner's word.
+- An entry that is really a review finding → it belongs in `.jig/ledgers/deferred.md`, not both.
+- A page still carrying `## Undefined` (`jig survey` lists it) → each entry is a held staged doc or an idea in `.jig/ideas.md` to propose, and the section goes. A `## Status` or `## Roadmap` section that says what is built or when is the same; one that describes the product's own thing (a status call, a state machine) stays.
 
 In a pararepo: the same cross-repo confusion twice is a glossary entry, a term in the metarepo's `docs/glossary.md`, proposed to the metarepo with `jig propose`.
 

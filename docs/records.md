@@ -67,8 +67,19 @@ Every stand-alone repo and metarepo keeps a roadmap, with its empty structure if
 `jig init` writes it, `jig update` adds it where it's missing, and a command that finds none on
 trunk writes it then. A pararepo keeps none: it plans from its metarepo's. The roadmap lists
 phases in order, and each phase lists its
-[scopes](glossary.md#scope). A [spec](glossary.md#spec) says which scopes it takes. A scope is done when every spec
-taking it has landed, so nobody ticks a box to show progress.
+[scopes](glossary.md#scope). A scope's text says what it is for, and its `holds` lists the work it
+plans, in the order it starts: staged docs (`staged:<file>`, a file in `.jig/staging/`) and
+[specs](glossary.md#spec) (`spec:<name>`). A scope holding entries is done when every one is, so
+nobody ticks a box to show progress: a staged doc is waiting, a spec is waiting until a job
+opens it, under way while that job builds it, and done once it has landed.
+
+`python3 .jig/jig.py roadmap hold alpha/screen staged:screen-request.md` puts an entry at the end
+of a scope's list, and `roadmap unhold` takes it off. Holding a staged doc tracks it: it's
+committed where it is, in `.jig/staging/`, with the roadmap change, on your yes. Staged docs
+nobody holds stay untracked. When a held doc becomes its spec (`jig staging resolve`), the
+entry turns into the spec in the same commit, and a held doc you drop (`jig staging drop
+<file> --reason "…"`) takes its entry with it. A spec's `Scope:` line names the scope holding
+it, and the hook keeps the line and the holds saying the same thing.
 
 Each phase has a type, read from its name: a Greek letter (`alpha`, `beta`) is Prototype,
 `Pilot A` is Pilot, and any other name, such as `Launch`, is Production. Within a product the
@@ -82,19 +93,19 @@ draws it as a chart, each scope in the column one past what it waits on.
 what's in Widget alpha, and `--type`, `--state` and `--owner` narrow it the same way, with or
 without `show`.
 
-Work you've named but haven't placed in a phase yet is an item in the roadmap's `no_phase` list.
+Work you've named but haven't placed in a phase yet is held by the roadmap's `no_phase` list, as
+entries of the same two kinds: a spec it holds says `Scope: No phase`.
 `python3 .jig/jig.py roadmap` prints the roadmap's states.
 
-A scope or a No phase item can name the features it touches as [labels](glossary.md#label),
+A scope can name the features it touches as [labels](glossary.md#label),
 its `labels` list (`["teleport", "wallet-compatibility"]`), each a term of the glossary (the metarepo's, in a
 family). A misspelt label is refused, and a label orders nothing. `roadmap --label <term>` lists
 the work carrying one, across every product.
 
-A spec takes only what it builds. Work it doesn't build stays on the roadmap, unspecced, until a
-later spec takes it. When a spec builds only part of a scope, the owner's roadmap change splits
-the scope first: the built part becomes a new scope the spec takes, and the rest stays under the
-original id, its text unchanged. `## Out of scope` never defers: it closes with the spec, so work
-worth building later goes onto the roadmap as a scope or No phase item. The gate shows what
+A spec builds what it builds. Its scope holds it among the scope's other entries, and the work
+it doesn't build stays there, in those entries and the scope's text, until a later entry takes
+it. `## Out of scope` never defers: it closes with the spec, so work
+worth building later goes onto the roadmap as a scope or a held staged doc. The gate shows what
 closes with the spec.
 
 Pages and decisions describe the product. The roadmap holds the project: what comes next, and
