@@ -189,7 +189,7 @@ def git(*args: str, check: bool = False, cwd: str | None = None) -> str:
     # A tracked file may be in any encoding, and git hands its bytes back as they are. jig only
     # matches ASCII ids, paths and headings here, so a byte it can't decode becomes U+FFFD
     # rather than a crash. Text jig writes back into a file is read with git_raw instead.
-    p = subprocess.run(["git", *args], capture_output=True, text=True, errors="replace", cwd=cwd, env=cwd_env(cwd))
+    p = subprocess.run(["git", *args], capture_output=True, text=True, errors="replace", cwd=cwd, env=cwd_env(cwd))  # jig-path: the wrapper: each call of it is checked
     if check and p.returncode:
         die(f"git {' '.join(args)}: {p.stderr.strip()}", 2)
     return p.stdout.strip()
@@ -207,7 +207,7 @@ def git_raw(*args: str, errors: str = "replace", cwd: str | Path | None = None) 
     """git's stdout as it is: no newline translation (text mode turns a lone CR or a CRLF into
     a line break) and nothing stripped. errors="surrogateescape" keeps bytes that aren't UTF-8,
     for text that write_raw puts back into a file unchanged."""
-    return subprocess.run(["git", *args], capture_output=True, cwd=cwd, env=cwd_env(cwd)).stdout.decode(errors=errors)
+    return subprocess.run(["git", *args], capture_output=True, cwd=cwd, env=cwd_env(cwd)).stdout.decode(errors=errors)  # jig-path: the wrapper: each call of it is checked
 
 
 def read_raw(path: Path) -> str:
@@ -3630,7 +3630,7 @@ def review_shortfall(root: Path, branch: str, name: str, note: str) -> str:
     paths = [(trunk_board.jobs.get(name) or {}).get("spec") or "", m.group(1) if m else ""]
     text = ""
     for path in filter(None, paths):
-        text = git("show", f"{trunk_board.trunk}:{path}") or git("show", f"{branch}:{path}")  # jig-path: a job's branch or its merge: update refuses open jobs, so a job's history is on the folders
+        text = git("show", f"{trunk_board.trunk}:{path}") or git("show", f"{branch}:{path}")  # jig-path: trunk, read only while a job is open: jig open dies on a 0.17 board, so no job exists while trunk is still on 0.17's layout
         if text:
             break
     # A spec from before roles has `## Workflow`, with execute and recheck lines; a newer one
@@ -7664,7 +7664,7 @@ def head_texts_at(rev: str, paths: list[str]) -> list[tuple[str, str]]:
     """PATHS' text at REV (':' the index), binary files left out."""
     out = []
     for p in paths:
-        body = subprocess.run(["git", "show", f"{rev}{p}" if rev == ":" else f"{rev}:{p}"],
+        body = subprocess.run(["git", "show", f"{rev}{p}" if rev == ":" else f"{rev}:{p}"],  # jig-path: the wrapper: each call of it is checked
                               capture_output=True).stdout
         if body and b"\0" not in body:
             out.append((p, body.decode(errors="replace")))
@@ -9685,9 +9685,9 @@ def unreleased_proposals(root: Path, para: dict, trunk: str, commit: str, named:
                               f"{DIR}/project/specs/").splitlines() if p.endswith(".md")]
     specs = list(dict.fromkeys([*filter(None, named), *changed]))
     found = [(s, m) for s in specs
-             for m in PROPOSAL.finditer(git("show", f"{commit}:{s}") or git("show", f"{trunk}:{s}") or s)]  # jig-path: a job's branch or its merge: update refuses open jobs, so a job's history is on the folders
+             for m in PROPOSAL.finditer(git("show", f"{commit}:{s}") or git("show", f"{trunk}:{s}") or s)]  # jig-path: trunk, read only while a job is open: jig open dies on a 0.17 board, so no job exists while trunk is still on 0.17's layout
     # A withdrawal is the owner's word on trunk: it wins over a job's copy from before it.
-    gone = {w.group("branch") for s in specs for w in WITHDRAWN.finditer(git("show", f"{trunk}:{s}") or "")  # jig-path: a job's branch or its merge: update refuses open jobs, so a job's history is on the folders
+    gone = {w.group("branch") for s in specs for w in WITHDRAWN.finditer(git("show", f"{trunk}:{s}") or "")  # jig-path: trunk, read only while a job is open: jig open dies on a 0.17 board, so no job exists while trunk is still on 0.17's layout
             if w.group("meta") == para.get("meta")}
     cited = [(s, m) for s, m in found if m.group("branch") and m.group("branch") not in gone]
     ahead = [(s, m) for s, m in found if m.group("pbranch")]
@@ -10235,7 +10235,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
     gloss = glossary_terms(meta_text(GLOSSARY) or "")
     moves = moves_in(meta_text(LOG) or "")
     out = []
-    for f, text in head_texts([p for p in small if not p.startswith(f"{DIR}/")
+    for f, text in head_texts([p for p in small if not p.startswith(f"{DIR}/")  # jig-path: paths from this revision's own listing (ls-tree), read at that revision
                                or p.startswith((f"{DIR}/project/specs/", f"{DIR}/process/ledgers/", LOG, IDEAS, PROCESS))],
                               rev, str(root)):
         folded = text.casefold()
@@ -10562,7 +10562,7 @@ def trunk_answers(commit: str, trunk: str, spec_dirs: list[str]) -> list["re.Mat
     (a one-line spec is its own text). Update reads these so it never offers a BUFFER row for
     what an answer already covered."""
     def specs_of(*rng: str) -> list[str]:
-        return [p for p in git("-c", "core.quotePath=false", *rng, "--name-only", "--diff-filter=ACMRT",
+        return [p for p in git("-c", "core.quotePath=false", *rng, "--name-only", "--diff-filter=ACMRT",  # jig-path: the verb is its caller's (show, diff); spec_dirs holds both layouts' spec folders
                                "--", *spec_dirs).splitlines() if p.endswith(".md")]
     full = git("rev-parse", "-q", "--verify", f"{commit}^{{commit}}") or commit
     texts = [at_rev(full, s) for s in specs_of("show", "--format=", full)]
@@ -11426,11 +11426,16 @@ def forward(root: Path, path: Path, head: dict) -> int:
         die(f"{target} isn't this repo and isn't in {repos_file()}: "
             f"jig repos add {target} <path>", 2)
     there = Path(there)
+    gone = (f"{target} is listed at {there}, but that isn't a jig repo (no {DIR}/): fix it "
+            f"with `jig repos add {target} <path>`")
+    # The layout test runs git in the checkout, so it must be there first; an older layout keeps
+    # no .jig/ (jig/, .aidev/), so that test comes before the .jig/ one.
+    if not there.is_dir():
+        die(gone, 2)
     # Decided by the target's trunk, as every write into a family repo is.
     refuse_flat(there, target)
     if not (there / DIR).is_dir():
-        die(f"{target} is listed at {there}, but that isn't a jig repo (no {DIR}/): fix it "
-            f"with `jig repos add {target} <path>`", 2)
+        die(gone, 2)
     me = Board.load(root, working_tree=True).data.get("name") or main_root().name
     para = json.loads(jp(root, PARA).read_text()) if jp(root, PARA).exists() else None
     meta = json.loads(jp(root, META).read_text()) if jp(root, META).exists() else None
@@ -13865,7 +13870,7 @@ def plumb_commit(loc: Path, branch: str, path: str, text: str, message: str) -> 
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(d) / "index")}
 
         def run(*a: str, stdin: str | None = None) -> str:
-            p = subprocess.run(["git", *a], cwd=str(loc), env=env, input=stdin, capture_output=True, text=True)
+            p = subprocess.run(["git", *a], cwd=str(loc), env=env, input=stdin, capture_output=True, text=True)  # jig-path: the wrapper: each call of it is checked
             if p.returncode:
                 raise RuntimeError(p.stderr.strip() or f"git {a[0]} failed")
             return p.stdout.strip()
@@ -19671,7 +19676,7 @@ def proposal_commit(loc: Path, branch: str, files: dict[str, str | None], subjec
     env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE")}
 
     def run(*args: str, cwd: Path) -> subprocess.CompletedProcess:
-        return subprocess.run(["git", *args], cwd=str(cwd), env=env, capture_output=True, text=True)
+        return subprocess.run(["git", *args], cwd=str(cwd), env=env, capture_output=True, text=True)  # jig-path: the wrapper: each call of it is checked
     try:
         # Hooks off for the checkout alone: a post-checkout setup.sh would run for a commit's
         # sake. The commit below runs that repo's hooks as any commit there does.
