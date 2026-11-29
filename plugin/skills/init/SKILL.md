@@ -38,7 +38,7 @@ templates/CLAUDE.md → CLAUDE.md
 
 Nothing else. Each record's template is in `.jig/templates/` (a page, a spec, a handoff note,
 the process page, a hardware page, a skill, the ledgers, a glossary term and product, and the
-roadmap's records as JSON examples): `/jig:spec` copies the spec's, the first ledger row creates
+roadmap's records as JSON examples): `/jig:drafter` copies the spec's, the first ledger row creates
 its ledger from its template, and the first process placed there creates `.jig/process.md`.
 
 Then run `python3 .jig/jig.py init` — it writes the board, the decision log, the roadmap's
@@ -71,7 +71,7 @@ Then:
 3. **Fill what the code tells you.** In `AGENTS.md` Commands and `.jig/scripts/check.sh`: detect the build system (`package.json`, `Cargo.toml`, `pyproject.toml`, `CMakeLists.txt`, `idf.py`, `platformio.ini`) and replace the matching `TODO` lines. Leave anything you can't infer as `TODO` — don't guess.
    `check.sh` has two parts: the quick one (build, lint, fast unit tests) runs on every stop;
    the complete one, after `--full`, holds the full suite and slow or end-to-end tests, run only
-   by the check role at a gate. A suite you can't split yet goes in the complete part, and the
+   by the checker at a gate. A suite you can't split yet goes in the complete part, and the
    quick part keeps the build.
    In `.jig/scripts/setup.sh`, install from what is there, and leave a TODO for anything else:
    `uv.lock` → `uv sync`; `poetry.lock` → `poetry install`; `requirements*.txt` → a venv and

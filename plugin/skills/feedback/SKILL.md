@@ -7,10 +7,10 @@ disable-model-invocation: true
 Runs only when the owner asks for it. A session that finds a bug in jig says what broke and
 tells the owner; it never starts this on its own.
 
-This is a wrapper: it loads the bug role (`/jig:bug`), pointed at the tool, and stages what
+This is a wrapper: it loads the investigator (`/jig:investigator`), pointed at the tool, and stages what
 it finds. The owner decides which one applies; don't guess.
 
-Load `/jig:bug` and investigate exactly as it says — whys, givens tagged `[seen]`/`[assumed]`,
+Load `/jig:investigator` and investigate exactly as it says — whys, givens tagged `[seen]`/`[assumed]`,
 one layer up, workaround or correction, spec — reading `.jig/jig.py`, `.jig/rules/`, the
 hook output, and the skill involved. Its spec is not written into this repo: it becomes the
 staged report below.

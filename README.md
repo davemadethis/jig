@@ -31,9 +31,10 @@ We'll walk one small job from start to finish, in a repo with a `src/app.py` and
 **1. Set up.** You run `/jig:init` in the repo. It writes a hidden `.jig/` folder (the checker,
 the rulebook, the [board](docs/glossary.md#board), an empty [roadmap](docs/glossary.md#roadmap)
 and an [ideas log](docs/glossary.md#ideas-log)) and installs the git hooks. Your root gets a
-short `AGENTS.md` and a one-line `CLAUDE.md`. Commit what it wrote.
+short `AGENTS.md` and a one-line `CLAUDE.md`. Commit what it wrote. Lost later? `/jig:help`
+names the few commands you type, and the one the repo needs now.
 
-**2. Write the spec.** You run `/jig:spec greeting`, and describe the task. It writes
+**2. Write the spec.** You run `/jig:drafter greeting`, and describe the task. It writes
 `.jig/specs/greeting.md`: what the task is, the files it touches, and how you'll know it's done.
 You read it, fix what it got wrong, and commit it.
 
@@ -50,7 +51,7 @@ That makes a branch and a worktree at `.git/jig/worktrees/greeting`, and prints 
 naming both. The board is committed on trunk, because the hooks read trunk's copy.
 
 **4. Build it.** The hubnode starts a second session in that worktree with the kickoff. That's
-a [subnode](docs/glossary.md#subnode), in the work [role](docs/glossary.md#role). Say it edits `src/app.py`, and also
+a [subnode](docs/glossary.md#subnode), the worker [role](docs/glossary.md#role). Say it edits `src/app.py`, and also
 strays into `src/other.py`. The commit is refused:
 
 ```
@@ -61,13 +62,13 @@ jig: R3 src/other.py is not job greeting's: ask the hubnode to add it to shares
 The subnode puts `src/other.py` back and commits again. If the job really needs that file, the
 hubnode adds it with `python3 .jig/jig.py share greeting src/other.py`.
 
-**5. Review.** The hubnode starts a fresh session for `/jig:review`. It sees the diff, the spec
+**5. Review.** The hubnode starts a fresh session for `/jig:reviewer`. It sees the diff, the spec
 and the rules, and none of the conversation. The hubnode records the review in the job's
-worktree. The record says the review role's [tier](docs/glossary.md#tier) and
+worktree. The record says the reviewer's [tier](docs/glossary.md#tier) and
 [effort](docs/glossary.md#effort), and how many blocking findings it left:
 `python3 .jig/jig.py reviewed --tier 2 --effort 2 --blocking 0`.
 
-**6. Hand off.** The work subnode runs `python3 .jig/jig.py handoff`, which writes a note naming
+**6. Hand off.** The worker runs `python3 .jig/jig.py handoff`, which writes a note naming
 the reviewed commit. The subnode fills in every heading of the note and commits it. That's the
 [handoff](docs/glossary.md#handoff).
 
@@ -75,8 +76,8 @@ the reviewed commit. The subnode fills in every heading of the note and commits 
 sets up a scratch checkout of that commit with trunk merged in, and prints the complete check
 to run there.
 
-**8. Check.** The hubnode starts a check subnode, which runs that printed check in the scratch
-checkout. When it passes, the subnode records it there, with the check role's tier and
+**8. Check.** The hubnode starts a checker, which runs that printed check in the scratch
+checkout. When it passes, the subnode records it there, with the checker's tier and
 effort:
 `python3 .jig/jig.py checked --tier 3 --effort 4 --seconds <s>`. Then the hubnode runs
 `python3 .jig/jig.py mark greeting gated` and commits `.jig/jobs.json` on trunk.

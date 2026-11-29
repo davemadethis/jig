@@ -5,8 +5,8 @@ disable-model-invocation: true
 ---
 
 An entry point: it starts the Survey workflow (`jig flows`: survey ⇢ spec ⇢ Jobs). Steps 1–3
-are the survey and its reading; the plan (step 4) is the spec role's, written as that step
-says; step 6's stages are Jobs, each with its own work role.
+are the survey and its reading; the plan (step 4) is the drafter's, written as that step
+says; step 6's stages are Jobs, each with its own worker.
 
 Produce a migration plan. Steps 1–5 **change nothing**: the deliverable is
 `.jig/specs/adopt-<repo>.md`, which the owner reads and approves before step 6 carries out any
@@ -108,9 +108,9 @@ must say two more things, or the repo ends up stating one rule and living anothe
    the new rule applies to changed code and old code migrates as touched. Grandfather by
    default for style rules — an agent rewriting comments it did not write will invent reasons.
 
-## 4. Write the plan (the spec role's)
+## 4. Write the plan (the drafter's)
 
-`.jig/specs/adopt-<repo>.md`, using the spec template as `/jig:spec` finds it, plus:
+`.jig/specs/adopt-<repo>.md`, using the spec template as `/jig:drafter` finds it, plus:
 
 - **Inventory** — a table: file, lines, inbound links, verdict, destination, why.
 - **AGENTS.md before/after** — the proposed 40-line version in full, and a list of what left

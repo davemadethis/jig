@@ -111,13 +111,16 @@ Production (any other name), in that order within a product. `jig roadmap --prod
 
 ### Scope
 
-A named piece of a phase, written `<phase>/<scope>`. A spec takes one or more scopes, and a scope
-is done when every spec taking it has landed. A scope isn't a ticket, and nobody marks it done.
+A named piece of a phase, written `<phase>/<scope>`. Its text says what it is for, and it holds
+the work it plans, staged docs and specs, in the order that work starts. A scope holding work is
+done when every entry is; a spec takes one or more scopes, each holding it. A scope isn't a
+ticket, and nobody marks it done.
 
 ## Staging
 
 A folder, `.jig/staging/`, where a file written in another chat waits for a session in the repo
-to land it or drop it. It's never committed, and nothing in it is decided yet.
+to land it or drop it. It's untracked until the roadmap holds it, and nothing in it is decided
+yet.
 
 ### Designer
 
@@ -152,9 +155,10 @@ an agent. It isn't a machine or a process.
 
 ### Role
 
-The kind of step a subnode takes: spec, bug, work, review or check. Each role runs at its own
-tier and effort. A role isn't a person or a permission, and the hubnode's own steps (gate,
-merge, release) belong to no role.
+Who a subnode is for its steps: the drafter (spec), investigator (bug), worker (work), reviewer
+(review-work, review-change) or checker (check). A role is named for who takes it, a step for
+what is done. Each role runs at its own tier and effort. A role isn't a person or a permission,
+and the hubnode's own steps (gate, merge, release) belong to no role.
 
 ### Subnode
 
