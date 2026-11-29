@@ -13232,10 +13232,10 @@ FHO="$T/fo-holds"; flat "$FHO" v0.17.1
 python3 -c "import json; p='.jig/roadmap.json'; d=json.load(open(p)); d['no_phase'].append({'id': 'q', 'text': 'payments'}); open(p, 'w').write(json.dumps(d, indent=2) + '\n')" && nh "ROADMAP: q"
 $UP --apply >/dev/null 2>&1; c1=$(code git commit -qm 'jig update: the checker'); out=$($UP 2>&1)
 msg="folders holds: after the checker's commit, the dry run on the 0.17 tree names both the move and the holds step"
-expect_pass sh -c "test $c1 = 0 && echo \"\$0\" | grep -q 'give each scope and No phase item' && echo \"\$0\" | grep -q 'roadmap-no-phase-q.md'" "$out"
+expect_pass sh -c "test $c1 = 0 && echo \"\$0\" | grep -qxF '  .jig/roadmap.json → .jig/project/roadmap.json' && echo \"\$0\" | grep -q 'give each scope and No phase item' && echo \"\$0\" | grep -q 'roadmap-no-phase-q.md'" "$out"
 $UP --apply >/dev/null 2>&1
 msg="folders holds: the second run moves the roadmap into project/ with q an entry, its staged doc staged in project/staging/"
-expect_pass sh -c "test ! -e .jig/roadmap.json && python3 -c \"import json; d = json.load(open('.jig/project/roadmap.json')); assert d['no_phase'] == [{'entry': 'staged:roadmap-no-phase-q.md'}], d\" && git ls-files --error-unmatch .jig/project/staging/roadmap-no-phase-q.md >/dev/null 2>&1 || git diff --cached --name-only | grep -qx .jig/project/staging/roadmap-no-phase-q.md" 
+expect_pass sh -c "test ! -e .jig/roadmap.json && python3 -c \"import json; d = json.load(open('.jig/project/roadmap.json')); assert d['no_phase'] == [{'entry': 'staged:roadmap-no-phase-q.md'}], d\" && { git ls-files --error-unmatch .jig/project/staging/roadmap-no-phase-q.md >/dev/null 2>&1 || git diff --cached --name-only | grep -qx .jig/project/staging/roadmap-no-phase-q.md; }"
 msg="folders holds: that commit passes the hook"
 expect_pass git commit -qm 'jig update: the folders and the holds'
 
