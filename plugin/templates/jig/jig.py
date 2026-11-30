@@ -1437,6 +1437,8 @@ def cmd_hook(root: Path, args) -> int:
     if name == "commit-msg":
         refusals = check_subject(args.rest[0], meta) if meta and args.rest else []
         refusals += idea_drop_problems(args.rest[0]) if args.rest else []
+        para = load_para(board.trunk)
+        refusals += claim_drop_problems(root, para, args.rest[0]) if para and args.rest else []
         for r in refusals:
             print(f"jig: {r}", file=sys.stderr)
         return 1 if refusals else 0
@@ -6506,6 +6508,46 @@ def idea_drop_problems(msg_file: str) -> list[str]:
     return out
 
 
+ANSWERED_LINE = re.compile(r"(?m)^Answered (B\d+) in (\S+): *(\S.*)$")
+
+
+def claim_drop_problems(root: Path, para: dict, msg_file: str) -> list[str]:
+    """A buffer claim no proposal carried leaves only as `jig sync --answered` deletes it: its
+    message says `Answered B3 in <release>: <reason>`, a release of the metarepo the pin holds.
+    P2 judges the claims a proposal carried; a new claim whose Replaces names one is a change of
+    mind. From the commit-msg hook, the one place the message is read."""
+    if merging_commits() or os.environ.get("GIT_REFLOG_ACTION", "").startswith("merge"):
+        return []
+    was = {r[0]: r for r in buffer_rows(buffer_at("HEAD")) if r[-1] == "Open"}
+    now = {r[0] for r in buffer_rows(buffer_staged(True))}
+    gone = [i for i in was if i not in now and i not in buffer_replaces(True)]
+    if not gone:
+        return []
+    specs = [at_rev("HEAD", s) for s in git("ls-tree", "-r", "--name-only", "HEAD", "--", SPECS).splitlines()]
+    carried = {r[0] for t in specs for r in proposed_copy(t).values()}
+    answered = {m.group(1): m.group(2) for m in ANSWERED_LINE.finditer(Path(msg_file).read_text(errors="replace"))}
+    try:
+        pin = json.loads(in_index(PARA, True) or "null").get("pin", "") or para.get("pin", "")
+    except (ValueError, AttributeError):
+        pin = para.get("pin", "")
+    loc = meta_checkout(root, para) if answered else None
+    out = []
+    for i in gone:
+        if i in carried and tuple(was[i]) in proposed_rows(specs):
+            continue
+        tag = answered.get(i)
+        if not tag:
+            out.append(f"P2 {BUFFER_DIR}/ claim {i} is deleted with no proposal that carried it and no "
+                       f"`Answered {i} in <release>: <reason>` line: `jig sync --answered {i} --in <release> "
+                       f"--reason <text>` deletes one the metarepo answered some other way")
+        elif loc is not None and tag not in released_tags(str(loc)):
+            out.append(f"P2 claim {i} is answered in {tag}, which is not a release of {para.get('meta')}: "
+                       f"name the release that answered it")
+        elif version_key(tag) > version_key(pin):
+            out.append(f"P2 claim {i} is answered in {tag}, which the pin {pin} doesn't hold: take that release first")
+    return out
+
+
 def check_subject(msg_file: str, meta: dict) -> list[str]:
     """M6, from the commit-msg hook. Merge commits are exempt: their branches carry the ids."""
     if merging_commits() or os.environ.get("GIT_REFLOG_ACTION", "").startswith("merge"):
@@ -8946,6 +8988,87 @@ WITHDRAWN = re.compile(r"^\s*-?\s*meta: (?P<meta>\S+) withdrawn (?P<branch>\S+) 
 BUFFER_ROWS = re.compile(r"^## Buffer rows\s*\n((?:- \S+.*\n?)*)", re.M)
 
 
+BUFFER_HEAD = ("| Id | Metarepo claim (`<meta>/<path> § section`, at the pin) | This repo now (source, commit) "
+               "| Decided (who, date) | State |\n|---|---|---|---|---|\n")
+
+
+def claim_row(path: str, text: str) -> str:
+    """A buffer claim as the row every reader of the buffer reads: `| B3 | claim | now | decided
+    | Open |`. A claim is open while its file stays: the metarepo taking it deletes it."""
+    rec = read_record(path, text)
+    num = int(BUFFER_FILE.fullmatch(path.rpartition("/")[2]).group(1))
+    cell = lambda sec: " ".join(rec["sections"].get(sec, "").split()).replace("|", "\\|")
+    return f"| B{num} | {cell('Metarepo claim')} | {cell('This repo now')} | {cell('Decided')} | Open |"
+
+
+def buffer_table(files: dict[str, str]) -> str:
+    """The buffer's claims as one table, in number order."""
+    claims = sorted((p for p in files if is_buffer_claim(p)),
+                    key=lambda p: int(BUFFER_FILE.fullmatch(p.rpartition("/")[2]).group(1)))
+    return BUFFER_HEAD + "".join(claim_row(p, files[p]) + "\n" for p in claims) if claims else ""
+
+
+def buffer_at(rev: str, cwd: "str | Path | None" = None) -> str:
+    """The buffer at REV as a table: its claims, or the single ledger a rev from before held."""
+    kw = {"cwd": str(cwd)} if cwd else {}
+    names = [f for f in git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", rev, "--",
+                            f"{BUFFER_DIR}/", **kw).splitlines() if is_buffer_claim(f)]
+    return buffer_table(blobs_at(rev, names, cwd)) if names else show_at(rev, BUFFER, cwd)
+
+
+def buffer_in(root: Path) -> str:
+    """The buffer in the checkout at ROOT, as a table."""
+    d = root / BUFFER_DIR
+    files = {f"{BUFFER_DIR}/{f.name}": f.read_text(errors="replace") for f in sorted(d.glob("*.md"))} if d.is_dir() else {}
+    files = {p: t for p, t in files.items() if is_buffer_claim(p)}
+    if files:
+        return buffer_table(files)
+    old = jp(root, BUFFER)
+    return old.read_text(errors="replace") if old.is_file() else ""
+
+
+def buffer_staged(staged: bool) -> str:
+    """The buffer as the change being judged has it, as a table."""
+    if not staged:
+        return buffer_in(Path("."))
+    names = [f for f in git("-c", "core.quotePath=false", "ls-files", "--", f"{BUFFER_DIR}/").splitlines()
+             if is_buffer_claim(f)]
+    return buffer_table(blobs_at(":", names)) if names else in_index(BUFFER, staged)
+
+
+def buffer_replaces(staged: bool) -> set[str]:
+    """The row ids (B3) the claims of the change being judged name under `## Replaces`."""
+    names = [f for f in (git("-c", "core.quotePath=false", "ls-files", "--", f"{BUFFER_DIR}/").splitlines()
+                         if staged else [f"{BUFFER_DIR}/{x.name}" for x in sorted(Path(BUFFER_DIR).glob("*.md"))])
+             if is_buffer_claim(f)]
+    texts = blobs_at(":", names) if staged else {f: Path(f).read_text(errors="replace") for f in names}
+    return {f"B{int(m.group(1))}" for t in texts.values()
+            for m in re.finditer(r"\bB-?0*(\d+)\b", read_record("", t)["sections"].get("Replaces", ""))}
+
+
+def claim_files(root: Path) -> dict[str, Path]:
+    """Each buffer claim here, by its row id (B3), to its file."""
+    d = root / BUFFER_DIR
+    return {f"B{int(m.group(1))}": f for f in (sorted(d.glob("*.md")) if d.is_dir() else [])
+            if (m := BUFFER_FILE.fullmatch(f.name))}
+
+
+def write_claim(root: Path, claim: str, now: str, decided: str, replaces: str = "") -> str:
+    """A new buffer claim, past the highest number the folder ever held: its row id."""
+    num = max([int(r[0][1:]) for r in buffer_rows(buffer_in(root)) if re.fullmatch(r"B\d+", r[0])]
+              + [int(m.group(1)) for f in git("-c", "core.quotePath=false", "log", "--all", "--format=",
+                                               "--name-only", "--", f"{BUFFER_DIR}/").splitlines()
+                 if (m := BUFFER_FILE.fullmatch(f.rpartition("/")[2]))],
+              default=0) + 1
+    slug = re.sub(r"[^a-z0-9]+", "-", claim.lower()).strip("-")[:40].strip("-") or "claim"
+    path = root / BUFFER_DIR / f"B-{num:02d}-{slug}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"# B-{num:02d}. {claim[:80]}\n\n- **Date:** {date.today().isoformat()}\n- **Status:** open\n\n"
+                    f"## Metarepo claim\n\n{claim}\n\n## This repo now\n\n{now}\n\n## Decided\n\n{decided}\n"
+                    + (f"\n## Replaces\n\n{replaces}\n" if replaces else ""))
+    return f"B{num}"
+
+
 def buffer_rows(text: str) -> list[list[str]]:
     """The ledger's rows as cells, header and separator left out."""
     rows = [table_cells(l) for l in text.splitlines() if l.lstrip().startswith("|")]
@@ -9426,7 +9549,7 @@ def para_problems(root: Path, para: dict, trunk: str) -> tuple[list[str], Path |
     tracked = git("ls-files", "--", *flat_paths(f"{CACHE}/")).splitlines()
     if tracked:
         out.append(f"P3 {', '.join(tracked)} is the metarepo's: pararepos cite it at a tag, never copy it")
-    rows = buffer_rows(show_at(trunk, BUFFER))
+    rows = buffer_rows(buffer_at(trunk))
     for r in rows:
         if not row_state(r[-1]):
             out.append(f"P2 {BUFFER} row {r[0]} is {r[-1] or 'empty'}: a row is {STATE_FORMS}")
@@ -9532,66 +9655,57 @@ def para_rules(root: Path, board: "Board", para: dict, staged: bool) -> list[str
                        "`jig init --para` regenerates it")
     # P2 a contract change carries its metarepo proposal, its buffer row, or says why it needs none
     touched = [p for p in diffed if matches(p, para.get("contract_paths", []))]
-    rows = buffer_rows(in_index(BUFFER, staged))
-    if BUFFER in paths:
+    rows = buffer_rows(buffer_staged(staged))
+    if any(is_buffer_claim(p) for p in paths) or BUFFER in paths:
         for r in rows:
             if not row_state(r[-1]):
                 out.append(f"P2 {BUFFER} row {r[0]} is {r[-1] or 'empty'}: a row is {STATE_FORMS}")
         # Parallel jobs each appending "the next id" merge cleanly into two rows of one id.
         for i in sorted({r[0] for r in rows if [x[0] for x in rows].count(r[0]) > 1}):
             out.append(f"P2 {BUFFER} has more than one row {i}: each row has an id of its own")
-    # An Open row is drift still owed to the metarepo, and it never disappears. It closes only
-    # through jig, its other cells as they were, in a commit that changes no contract path: as
-    # `jig sync` closes it, once the pin holds a proposal that carried it as it stands; or as
-    # `jig sync --answered` closes it, naming a release the pin holds and why. A deleted ledger
-    # isn't in `paths`, so the old rows are read whatever changed.
+    # An open claim is drift still owed to the metarepo. It is never edited but on its status
+    # line, and it leaves only as jig deletes it, in a commit that changes no contract path:
+    # `jig sync`, once the pin holds a proposal that carried it as it stands; `jig sync
+    # --answered`, naming a release the pin holds and why, which the commit-msg hook checks; or
+    # a change of mind, a new claim whose `## Replaces` names it.
     now = {r[0]: r for r in rows}
-    was = [r for r in buffer_rows(at_rev(base(trunk), BUFFER)) if r[-1] == "Open"]
-    closing = [(r, now[r[0]]) for r in was if r[0] in now and row_state(now[r[0]][-1]) == "Closed"]
+    was = [r for r in buffer_rows(buffer_at(base(trunk))) if r[-1] == "Open"]
+    claimed = buffer_replaces(staged)
+    how = ("`jig sync` deletes a claim once the pin holds the proposal that carried it as it "
+           "stands; `jig sync --answered <id> --in <release> --reason <text>` deletes one a "
+           "release the pin holds answered some other way; a change of mind writes a new claim "
+           "whose `## Replaces` names it")
     for r in was:
-        if r[0] not in now:
-            out.append(f"P2 {BUFFER} row {r[0]} is Open and is gone: an Open row stays until "
-                       "`jig sync` closes it")
-    if closing:
+        if r[0] in now and now[r[0]][:-1] != r[:-1] and BUFFER not in paths:
+            out.append(f"P2 {BUFFER_DIR}/ claim {r[0]} is edited: a claim changes only on its status "
+                       f"line; a change of mind deletes it and writes a new one whose `## Replaces` names it")
+    gone = [r for r in was if r[0] not in now and r[0] not in claimed]
+    if gone and BUFFER not in paths:
         try:
             pin = (json.loads(in_index(PARA, staged) or "null") or para).get("pin", "")
         except ValueError:
             pin = para.get("pin", "")
         specs_then = [at_rev(base(trunk), s) for s in git("ls-tree", "-r", "--name-only", base(trunk),
                                                          "--", *flat_paths(SPECS)).splitlines()]
-        how = ("`jig sync` closes a row once the pin holds the proposal that carried it as it "
-               "stands; `jig sync --answered <id> --in <release> --reason <text>` closes one a "
-               "release the pin holds answered some other way")
         loc = None
-    for r, n in closing:
-        answered = ANSWERED.match(n[-1])
-        if touched or n[:-1] != r[:-1]:
-            out.append(f"P2 {BUFFER} row {r[0]} closed by hand: {how}")
-        elif answered:
-            # A tag that isn't a version sorts below every pin, so it must be a real release: the
-            # metarepo's own list when its checkout is here, else at least a release's shape.
-            tag = answered.group("tag")
-            loc = loc or meta_checkout(root, para)
-            real = tag in released_tags(str(loc)) if loc else bool(re.match(META_DEFAULTS["tag_pattern"], tag))
-            if not real:
-                out.append(f"P2 {BUFFER} row {r[0]} is answered in {tag}, which is not a release of "
-                           f"{para.get('meta')}: name the release that answered it")
-            elif version_key(tag) > version_key(pin):
-                out.append(f"P2 {BUFFER} row {r[0]} is answered in {tag}, which "
-                           f"the pin {pin} doesn't hold: take that release first")
-        else:
+        for r in gone:
+            if touched:
+                out.append(f"P2 {BUFFER_DIR}/ claim {r[0]} is deleted beside a contract change: {how}")
+                continue
             # Only the metarepo knows whether a release holds the branch; sync fetched it first.
             branches = [m.group("branch") for t in specs_then if tuple(r) in proposed_rows([t])
                         for m in PROPOSAL.finditer(t) if m.group("branch") and m.group("meta") == para.get("meta")]
-            loc = loc or meta_checkout(root, para)
             if not branches:
-                out.append(f"P2 {BUFFER} row {r[0]} closed by hand: no proposal carried it as it stands. {how}")
-            elif loc is None:
-                out.append(f"P2 {BUFFER} row {r[0]} is closed, and {para.get('meta')} can't be reached "
+                continue        # answered, or deleted by hand: the commit-msg hook reads which
+            loc = loc or meta_checkout(root, para)
+            if loc is None:
+                out.append(f"P2 {BUFFER_DIR}/ claim {r[0]} is deleted, and {para.get('meta')} can't be reached "
                            f"to check that the pin holds its proposal: {reach_fix(para.get('meta', ''), '`jig repos add meta` in its checkout')}")
             elif not any(proposal_in(loc, b, pin) for b in branches):
-                out.append(f"P2 {BUFFER} row {r[0]} closed by hand: {para.get('meta')} {pin} doesn't "
+                out.append(f"P2 {BUFFER_DIR}/ claim {r[0]} deleted by hand: {para.get('meta')} {pin} doesn't "
                            f"hold {', '.join(branches)}. {how}")
+    claim_paths = [p for p in paths if is_buffer_claim(p)]
+    out += [x for p in claim_paths for x in record_shape(p, in_index(p, staged), True)]
     # A pointer this change leaves dangling: the metarepo now points at nothing, so it is owed
     # what a contract change is.
     # The cache lives in the primary checkout: it is ignored, so a job's worktree has none.
@@ -9624,12 +9738,10 @@ def para_rules(root: Path, board: "Board", para: dict, staged: bool) -> list[str
                        for t in texts for m in PROPOSAL.finditer(t))
         # A row added or changed in this commit answers it, the way R7's ledger row does.
         # -M with both paths: over the update's move the buffer is renamed, no row added.
-        diff = git("diff", "-M", "-U0", base(trunk), *(["--cached"] if staged else []), "--", *flat_paths(BUFFER)) \
-            if BUFFER in paths else ""
-        rowed = any(r[-1] == "Open" for l in diff.splitlines() if l.startswith("+|")
-                    for r in buffer_rows(l[1:]))
-        answer = (f"add or edit its row in {BUFFER} in this commit (the first row creates the "
-                  "file from jig's ledger template), or a spec in this change, or the job's own "
+        before = {tuple(r) for r in buffer_rows(buffer_at(base(trunk)))}
+        rowed = any(tuple(r) not in before for r in rows if r[-1] == "Open")
+        answer = (f"add a claim in {BUFFER_DIR}/ in this commit (B-NN-<slug>.md, from "
+                  f"{TEMPLATES}/buffer.md), or a spec in this change, or the job's own "
                   "spec on trunk, needs `meta: buffered <row id>`, `meta: <name> proposal "
                   "<branch>` (`jig propose`), `meta: <name> pointers <branch>` (`jig propose "
                   "--pointers`) or `meta: none — <reason>`")
@@ -10007,7 +10119,7 @@ def sync_meta(root: Path) -> int:
     tags = released_tags(str(loc))
     latest = tags[-1] if tags else pin
     buffered = []          # (spec, branch, the rows it carried that are still Open, unchanged)
-    still = {tuple(r) for r in buffer_rows(jp(root, BUFFER).read_text() if jp(root, BUFFER).exists() else "")
+    still = {tuple(r) for r in buffer_rows(buffer_in(root))
              if r[-1] == "Open"}
     open_ids = {r[0] for r in still}
     for spec in sorted((root / SPECS).glob("*.md")):
@@ -10069,7 +10181,7 @@ def sync_meta(root: Path) -> int:
         if busy := in_progress(root):
             print(f"{name} {settles} releases {', '.join(b for _, b, _ in closing)}: {busy} is in progress "
                   f"here: finish it first, so jig sync can close its rows in a commit of their own")
-        elif git("status", "--porcelain", "--", PARA, "AGENTS.md", BUFFER) or git("diff", "--cached", "--name-only"):
+        elif git("status", "--porcelain", "--", PARA, "AGENTS.md", f"{BUFFER_DIR}/") or git("diff", "--cached", "--name-only"):
             print(f"{name} {settles} releases {', '.join(b for _, b, _ in closing)}: commit or stash first, "
                   f"so jig sync can close its rows in a commit of their own")
         else:
@@ -10080,23 +10192,21 @@ def sync_meta(root: Path) -> int:
             (root / PARA).write_text(json.dumps(para, indent=2) + "\n")
             agents.write_text(with_header(agents.read_text() if agents.exists() else "# AGENTS.md\n",
                                           para_header(para)))
-            ledger = jp(root, BUFFER).read_text().splitlines(keepends=True)
-            for n, l in enumerate(ledger):
-                r = buffer_rows(l)
-                if r and r[0][0] in ids and r[0][-1] == "Open":
-                    ledger[n] = re.sub(r"\bOpen(\s*\|?\s*)$", r"Closed\1", l.rstrip("\n")) + "\n"
-            (root / BUFFER).write_text("".join(ledger))
+            files = claim_files(root)
+            for i in ids:
+                if i in files:
+                    git("rm", "-q", "--", str(files[i].relative_to(root)), check=True)
             fill_cache(root, loc, settles)
-            git("add", "--", PARA, "AGENTS.md", BUFFER, check=True)
-            subject = f"meta: {name} {pin} → {settles}" if moved else f"meta: {name} {pin}: close {', '.join(ids)}"
+            git("add", "--", PARA, "AGENTS.md", check=True)
+            subject = f"meta: {name} {pin} → {settles}" if moved else f"meta: {name} {pin}: take {', '.join(ids)}"
             done = subprocess.run(["git", "commit", "-q", "-m", subject, "-m",
-                                   "\n".join(body + ["", f"Closed {', '.join(ids)}: "
+                                   "\n".join(body + ["", f"Took {', '.join(ids)}: "
                                                       f"{', '.join(b for _, b, _ in closing)} released "
                                                       f"in {settles}."]).strip()],
                                   cwd=root)
             if done.returncode:
-                die(f"the commit was refused: {PARA}, AGENTS.md and {BUFFER} are staged as jig wrote them", 1)
-            print(f"{subject}: committed, closing {', '.join(ids)}.")
+                die(f"the commit was refused: {PARA}, AGENTS.md and {BUFFER_DIR}/ are staged as jig wrote them", 1)
+            print(f"{subject}: committed, deleting the claims {', '.join(ids)}.")
             pin = settles
     for line in [*yanked_pin(loc, pin, name), *stale_pointers(root), *meta_citations(root, para, decision_ids(loc, pin), loc)]:
         print(line)
@@ -10136,24 +10246,20 @@ def sync_answered(root: Path, ids: str, release: str | None, reason: str | None)
     if busy := in_progress(root):
         die(f"{busy} is in progress here: finish it first, so the answered rows close in a commit of their own", 2)
     want = [i for i in re.split(r"[,\s]+", ids) if i]
-    ledger = jp(root, BUFFER).read_text().splitlines(keepends=True) if jp(root, BUFFER).exists() else []
-    state = {r[0]: r[-1] for l in ledger for r in buffer_rows(l)}
-    bad = [i for i in want if state.get(i) != "Open"]
+    want = [f"B{int(i.lstrip('Bb-'))}" if i.lstrip("Bb-").isdigit() else i for i in want]
+    files = claim_files(root)
+    bad = [i for i in want if i not in files]
     if bad:
-        die(f"not an Open row of {BUFFER}: {', '.join(bad)}", 2)
-    cell = f"Closed (answered in {release}: {reason})"
-    for n, l in enumerate(ledger):
-        r = buffer_rows(l)
-        if r and r[0][0] in want:
-            ledger[n] = re.sub(r"\bOpen(\s*\|?\s*)$", lambda m: cell + m.group(1), l.rstrip("\n")) + "\n"
-    (root / BUFFER).write_text("".join(ledger))
-    git("add", "--", BUFFER, check=True)
+        die(f"not an open claim in {BUFFER_DIR}/: {', '.join(bad)}", 2)
+    for i in want:
+        git("rm", "-q", "--", str(files[i].relative_to(root)), check=True)
     subject = f"meta: {name} {pin}: {', '.join(want)} answered in {release}"
-    if subprocess.run(["git", "commit", "-q", "-m", subject, "-m", reason], cwd=root).returncode:
-        die(f"the commit was refused: {BUFFER} is staged as jig wrote it", 1)
-    print(f"{subject}: committed.")
-    # A buffer proposal left carrying no Open row waits on nothing; withdrawing it is the owner's.
-    still = {r[0] for l in ledger for r in buffer_rows(l) if r[-1] == "Open"}
+    lines = "\n".join(f"Answered {i} in {release}: {reason}" for i in want)
+    if subprocess.run(["git", "commit", "-q", "-m", subject, "-m", lines], cwd=root).returncode:
+        die(f"the commit was refused: {BUFFER_DIR}/ is staged as jig wrote it", 1)
+    print(f"{subject}: committed, deleting the claims.")
+    # A buffer proposal left carrying no open claim waits on nothing; withdrawing it is the owner's.
+    still = set(claim_files(root))
     for spec in sorted((root / SPECS).glob("*.md")):
         text = spec.read_text()
         listed = set(listed_rows(text))
@@ -10384,7 +10490,7 @@ def entries_moved(loc: Path, old: str, new: str) -> list[tuple[str, str | None]]
 
 
 def closed_row(path: str, line: str) -> bool:
-    """A Closed BUFFER row cites the pin it was written at: history, not a use."""
+    """A Closed row of the single buffer ledger cites the pin it was written at: history, not a use."""
     return path == BUFFER and line.lstrip().startswith("|") and row_state((table_cells(line) or [""])[-1]) == "Closed"
 
 
@@ -10807,17 +10913,16 @@ def naming_row(rows: list[list[str]], path: str, section: str | None = None,
 
 
 def row_offer(claim: str, now: str) -> str:
-    return f"offer a row for {BUFFER}: claim \"{claim}\", this repo now \"{now}\""
+    return f"offer a claim for {BUFFER_DIR}/: claim \"{claim}\", this repo now \"{now}\""
 
 
 def buffer_offer(root: Path, claim: str, path: str, now: str, section: str | None = None) -> str:
     """What to do about a claim this repo moved away from: the Open row that already names PATH
     (and SECTION, for a heading), or the row to add to buffer.md, the owner's to accept. Never
     written here."""
-    ledger = root / BUFFER
-    row = naming_row(buffer_rows(ledger.read_text()) if ledger.exists() else [], path, section)
+    row = naming_row(buffer_rows(buffer_in(root)), path, section)
     if row:
-        return f"Open row {row[0]} in {BUFFER} already names it"
+        return f"open claim {row[0]} in {BUFFER_DIR}/ already names it"
     return row_offer(claim, now)
 
 
@@ -10917,7 +11022,7 @@ def contract_removals(root: Path, trunk: str) -> list[str]:
     spec_dirs = [f"{DIR}/project/specs/", *olds[f"{DIR}/project/specs/"]]
     ledgers = [BUFFER, f"{DIR}/process/ledgers/BUFFER.md"] + [f"{d}{n}" for d in olds[f"{DIR}/process/ledgers/"]
                                                               for n in ("BUFFER.md", "buffer.md")]
-    rows = buffer_rows(at_rev(trunk, BUFFER))
+    rows = buffer_rows(buffer_at(trunk))
     # The Metarepo pointers block already speaks for a path a cached pointer names.
     pointed = {p for _, p, _, _, _, _ in dangling(root)}
     # A path trunk has again, restored or re-added, was put back: nothing is owed.
@@ -10993,14 +11098,15 @@ def cmd_propose(root: Path, args) -> int:
         made = buffer_proposal(root, para, loc, slug)
         moving = move_in_left(root, para["meta"])
         if made is None:
-            print(f"nothing to propose: {BUFFER} has no Open row that a proposal doesn't already carry as it stands"
+            print(f"nothing to propose: {BUFFER_DIR}/ has no open claim that a proposal doesn't already carry as it stands"
                   + (f"; {moving}." if moving else "."))
             return 0
         spec, branch = made
-        print(f"made {branch} in {para['meta']} for every Open row of {BUFFER} but a move-in row, listed in "
-              f"{spec.relative_to(root)}. Commit that spec." + (f" {moving[0].upper()}{moving[1:]}." if moving else ""))
+        print(f"made {branch} in {para['meta']} for every open claim in {BUFFER_DIR}/ but a move-in one, listed in "
+              f"{spec.relative_to(root)}. Commit that spec with the claims' status lines."
+              + (f" {moving[0].upper()}{moving[1:]}." if moving else ""))
         print(f"Write the change there on that branch (git -C {loc} worktree add <dir> {branch}); "
-              f"the rows close when `jig sync` takes the release that holds it.")
+              f"`jig sync` deletes the claims when it takes the release that holds it.")
         return 0
     if not (args.spec and args.slug):
         die("usage: jig propose <spec> <slug> [--pointers], or jig propose --buffer [slug]", 2)
@@ -11047,7 +11153,7 @@ def withdraw_proposal(root: Path, para: dict, loc: Path, branch: str, reason: st
         line = re.sub(r"meta: \S+ proposal \S+", lambda _: f"meta: {name} withdrawn {branch} — {reason}",
                       m.group(0), count=1)
         spec.write_text(text[:m.start()] + line + text[m.end():])
-        open_rows = {r[0]: r for r in buffer_rows(jp(root, BUFFER).read_text() if jp(root, BUFFER).exists() else "")
+        open_rows = {r[0]: r for r in buffer_rows(buffer_in(root))
                      if r[-1] == "Open"}
         rows = [i for i in listed_rows(text) if i in open_rows]
         # A move-in row is `jig move-in`'s alone: no release or buffer proposal carries it.
@@ -11079,7 +11185,7 @@ def unproposed(root: Path, moving_in: bool = False) -> tuple[list[str], list[str
     proposal already carries unchanged waits for that one; an edited row goes again. A move-in
     row (`jig move-in`'s) is that command's alone: only MOVING_IN lists it, so a release or
     `jig propose --buffer` never carries one into a proposal step 2 would take for its own."""
-    text = jp(root, BUFFER).read_text() if jp(root, BUFFER).exists() else ""
+    text = buffer_in(root)
     lines = [l for l in text.splitlines() if l.lstrip().startswith("|")]
     sent = proposed_rows([s.read_text() for s in sorted((root / SPECS).glob("*.md"))])
     return ([l for l in lines if not buffer_rows(l)],
@@ -11102,6 +11208,11 @@ def buffer_proposal(root: Path, para: dict, loc: Path, slug: str,
         die(f"{spec.relative_to(root)} already exists: name the proposal (`jig propose --buffer <slug>`)", 2)
     branch = open_proposal(para, loc, slug)
     ids = "".join(f"- {buffer_rows(l)[0][0]}\n" for l in open_)
+    # Each claim's status says where it went; the row the proposal copies is unchanged.
+    files = claim_files(root)
+    for l in open_:
+        if (f := files.get(buffer_rows(l)[0][0])) is not None:
+            f.write_text(re.sub(r"(?m)^- \*\*Status:\*\* .*$", f"- **Status:** proposed in {branch}", f.read_text(), count=1))
     table = "\n".join([*head, *open_])
     spec.parent.mkdir(parents=True, exist_ok=True)
     spec.write_text(
@@ -14487,10 +14598,6 @@ def plumb_commit(loc: Path, branch: str, path: str, text: str, message: str) -> 
     return ""
 
 
-BUFFER_HEAD = ("# Buffer\n\n| Id | Metarepo claim (`<meta>/<path> § section`, at the pin) | This repo now "
-               "(source, commit) | Decided (who, date) | State |\n|---|---|---|---|---|\n")
-
-
 def open_roadmap_proposal(root: Path, meta: str, loc: Path) -> tuple[Path | None, str]:
     """(spec, branch) of this repo's open roadmap proposal: an unmerged
     `propose/<repo>-roadmap-<date>` branch a `roadmap-<date>.md` spec here cites; (None, "")
@@ -14528,18 +14635,14 @@ def roadmap_spec_path(root: Path, loc: Path) -> Path:
     return root / SPECS / f"{slug}.md"
 
 
-def record_roadmap_row(root: Path, meta: str, spec: Path, branch: str, row: list[str]) -> None:
-    """ROW added to the buffer and to SPEC, the record of BRANCH, this repo's open roadmap
-    proposal. The spec lists roadmap rows only, so a buffer proposal, which leaves out rows a
-    proposal carries, never sweeps them."""
-    ledger = root / BUFFER
-    text = ledger.read_text() if ledger.exists() else BUFFER_HEAD
-    ledger.parent.mkdir(parents=True, exist_ok=True)
-    ledger.write_text(text.rstrip("\n") + "\n| " + " | ".join(row) + " |\n")
-    rows = {r[0]: r for r in buffer_rows(ledger.read_text())}
-    ids = (listed_rows(spec.read_text()) if spec.exists() else []) + [row[0]]
-    head = [l for l in ledger.read_text().splitlines() if l.lstrip().startswith("|") and not buffer_rows(l)]
-    table = "\n".join(head + ["| " + " | ".join(rows[i]) + " |" for i in ids if i in rows])
+def record_roadmap_row(root: Path, meta: str, spec: Path, branch: str, row: list[str]) -> str:
+    """ROW's claim written to the buffer and listed in SPEC, the record of BRANCH, this repo's
+    open roadmap proposal, and its id. The spec lists roadmap rows only, so a buffer proposal,
+    which leaves out rows a proposal carries, never sweeps them."""
+    rid = write_claim(root, row[1], row[2], row[3])
+    rows = {r[0]: r for r in buffer_rows(buffer_in(root))}
+    ids = (listed_rows(spec.read_text()) if spec.exists() else []) + [rid]
+    table = BUFFER_HEAD.rstrip("\n") + "\n" + "\n".join("| " + " | ".join(rows[i]) + " |" for i in ids if i in rows)
     spec.parent.mkdir(parents=True, exist_ok=True)
     spec.write_text(
         f"# Roadmap proposal: {spec.stem}\n\n"
@@ -14797,7 +14900,7 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
         draft.unlink()
         print("no change: nothing written")
         return 0
-    num = max([int(r[0][1:]) for r in buffer_rows(jp(root, BUFFER).read_text() if jp(root, BUFFER).exists() else "")
+    num = max([int(r[0][1:]) for r in buffer_rows(buffer_in(root))
                if re.fullmatch(r"B\d+", r[0])] or [0]) + 1
     if ids:
         row = [f"B{num}", ", ".join(f"{fam.meta_name}/{ROADMAP} § {h}" for h in heads), "; ".join(ids),
@@ -14817,9 +14920,9 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
             print(f"{branch} in {fam.meta_name} wasn't written ({why}): nothing written; "
                   "`jig roadmap --edit` again")
             return 1
-        record_roadmap_row(root, para["meta"], spec, branch, row)
+        rid = record_roadmap_row(root, para["meta"], spec, branch, row)
         print(f"wrote {branch} in {fam.meta_name}: {'; '.join(ids)}")
-        print(f"added {BUFFER} row B{num} and {spec.relative_to(root)}: commit them here")
+        print(f"added the claim {rid} in {BUFFER_DIR}/ and {spec.relative_to(root)}: commit them here")
     for label, sids in sorted(staged.items()):
         path = stage_label(fam, label, sids, root.name)
         print(f"staged {path} for {fam.meta_name}: the label {label} is added once the term lands")
@@ -20695,7 +20798,17 @@ MOVE_IN_NOW = "its phases and list, moving in"
 BUFFER_SEED = ("# Buffer\n\n| Id | Metarepo claim (`<meta>/<path> § section`, at the pin) | This repo now "
                "(source, commit) | Decided (who, date) | State |\n|---|---|---|---|---|\n")
 # The pararepo's buffer ledger as its template: written only where `para.json` is.
-BUFFER_TEMPLATE = "# Buffer\n\nThe sync buffer: every metarepo claim this pararepo has moved away from, one row each, made in the\ncommit that moves away (P2). A row records a claim the metarepo states, even when the fix there\nwill be a pointer to this repo rather than new text (rules-metarepo.md: What the metarepo holds). A change\nof mind edits the row's middle columns. `jig release` proposes every Open row at once, but a move-in row,\n`jig move-in`'s; `jig sync`\ncloses them when the metarepo releases that proposal. A row the metarepo answered some other way\ncloses by `jig sync --answered`, its State then `Closed (answered in <release>: <reason>)`. Ids\nare B1, B2, … in order; a row keeps its id.\n\n| Id | Metarepo claim (`<meta>/<path> § section`, at the pin) | This repo now (source, commit) | Decided (who, date) | State |\n|---|---|---|---|---|\n"
+BUFFER_TEMPLATE = (
+    "# B-NN. The claim this repo moved away from, in a line\n\n"
+    "- **Date:** YYYY-MM-DD\n- **Status:** open\n\n"
+    "## Metarepo claim\n\n`<meta>/<path> § section`, at the pin, and what it says.\n\n"
+    "## This repo now\n\nWhat this repo does instead: the source, the commit.\n\n"
+    "## Decided\n\nWho decided, and the date.\n\n"
+    "<!-- The sync buffer, one claim a file: every metarepo claim this pararepo has moved away from, made in\n"
+    "the commit that moves away (P2). `jig release` proposes every open claim at once (`proposed in <branch>`);\n"
+    "`jig sync` deletes each one the metarepo's release took, and `jig sync --answered` one it answered some\n"
+    "other way. A claim is never edited but its status line: a change of mind deletes it and writes a new one\n"
+    "with a `## Replaces` naming it. -->\n")
 
 
 def glossary_rules(meta: bool, staged: bool) -> list[str]:
@@ -20895,7 +21008,7 @@ def move_in_takers(snap_files: list[str], read) -> dict[str, list[str]]:
 def move_in_left(root: Path, meta: str) -> str:
     """What `jig propose --buffer` says of the Open move-in rows it leaves out, "" for none: a
     live move-in proposal carries one already; with none, `jig move-in` proposes it again."""
-    rows = [r[0] for r in buffer_rows(jp(root, BUFFER).read_text() if jp(root, BUFFER).exists() else "")
+    rows = [r[0] for r in buffer_rows(buffer_in(root))
             if r[-1] == "Open" and r[2:3] == [MOVE_IN_NOW]]
     if not rows:
         return ""
@@ -21048,7 +21161,7 @@ def cmd_move_in(root: Path, args) -> int:
                 print(f"   needs --definition \"<one sentence>\": {meta_name} has no {product} term yet")
         else:
             print(f"   the term {product} is {me}'s already in {meta_name}'s {GLOSSARY}: no glossary change")
-        print(f"   would write: a {BUFFER} row and {spec.relative_to(root)} here, and {branch} in "
+        print(f"   would write: a claim in {BUFFER_DIR}/ and {spec.relative_to(root)} here, and {branch} in "
               f"{meta_name} with {', '.join(f'## {h}' for h in hmap.values())} appended to its {ROADMAP}")
     # Step 2.
     missing = sorted(s for s, n in sid_map.items() if n not in roadmap_scopes(meta_road))
@@ -21127,25 +21240,23 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
     """Step 1: the buffer row here, and the proposal there carrying it under SPEC's name, its one
     commit judged by the metarepo's hook. Refused or stopped, what it wrote is undone on both
     sides; an interrupt may still leave an empty branch or the row, which a rerun recovers from."""
-    ledger = root / BUFFER
-    before = ledger.read_text() if ledger.exists() else None
-    text = before or BUFFER_SEED
+    text = buffer_in(root)
     claim = f"{para['meta']}/{ROADMAP} § {product}: none yet"
-    # A run stopped part way, or a withdrawn proposal, left its row Open: it is this one, never a
-    # second. Step 1 runs only while no proposal carries a move-in row live, so any Open one is
-    # this repo's; under another product, the row is edited, as a change of mind edits any row.
+    # A run stopped part way, or a withdrawn proposal, left its claim open: it is this one, never a
+    # second. Step 1 runs only while no proposal carries a move-in claim live, so any open one is
+    # this repo's; under another product, a change of mind: the old claim is deleted and a new
+    # one names it under Replaces.
     moving = [r for r in buffer_rows(text) if r[-1] == "Open" and r[2:3] == [MOVE_IN_NOW]
               and re.fullmatch(rf"{re.escape(para['meta'])}/{ROADMAP_EITHER} § .+: none yet", r[1])]
     again = next((r for r in moving if r[1] == claim), moving[0] if moving else None)
-    nums = [int(r[0][1:]) for r in buffer_rows(text) if re.fullmatch(r"B\d+", r[0])]
-    rid = again[0] if again else f"B{max(nums, default=0) + 1}"
-    ledger.parent.mkdir(parents=True, exist_ok=True)
-    if again is None:
-        ledger.write_text(text.rstrip("\n") + "\n" + f"| {rid} | {claim} | {MOVE_IN_NOW} | "
-                          f"owner, {date.today().isoformat()} | Open |\n")
-    elif again[1] != claim:
-        ledger.write_text("".join(l.replace(again[1], claim, 1) if buffer_rows(l) and buffer_rows(l)[0][0] == rid
-                                  else l for l in text.splitlines(keepends=True)))
+    files = claim_files(root)
+    gone_claim = None
+    if again is not None and again[1] != claim and again[0] in files:
+        gone_claim = (files[again[0]], files[again[0]].read_text())
+        files[again[0]].unlink()
+    rid = again[0] if again is not None and again[1] == claim else \
+        write_claim(root, claim, MOVE_IN_NOW, f"owner, {date.today().isoformat()}", again[0] if again else "")
+    made_claim = None if again is not None and again[1] == claim else claim_files(root)[rid]
     slug = spec.stem
     branch = f"propose/{main_root().name}-{slug}"
     # Only a live record's spec is ever here: one whose run stopped before its commit.
@@ -21159,16 +21270,16 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
             spec.unlink(missing_ok=True)
         else:
             spec.write_text(was)
-        if before is None:
-            ledger.unlink(missing_ok=True)
-        else:
-            ledger.write_text(before)
+        if made_claim is not None:
+            made_claim.unlink(missing_ok=True)
+        if gone_claim is not None:
+            gone_claim[0].write_text(gone_claim[1])
     try:
         spec.unlink(missing_ok=True)
         made = buffer_proposal(root, para, loc, slug, only={rid})
         if made is None:
             undo()
-            die(f"{rid} in {BUFFER} is already proposed as it stands: `jig propose --withdraw` its proposal first", 2)
+            die(f"{rid} in {BUFFER_DIR}/ is already proposed as it stands: `jig propose --withdraw` its proposal first", 2)
         spec, branch = made
         meta_road = trunk_show(loc, ROADMAP) or ""
         files: dict[str, str | None] = {ROADMAP: moved_in(meta_road, own, hmap, mine | {product})}
@@ -21185,10 +21296,10 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
     if not ok:
         undo()
         die(f"{para['meta']}'s hook refused the proposal's commit, so nothing was proposed:\n{out}", 1)
-    git("add", "--", str(ledger), str(spec), check=True)
+    git("add", "-A", "--", BUFFER_DIR, str(spec), check=True)
     print(f"made {branch} in {para['meta']}: {', '.join(f'## {h}' for h in hmap.values())}"
           + (f", and the term {product}" if carries else "") + f", one commit its hook passed.")
-    print(f"staged here: {rid} in {BUFFER}, and {spec.relative_to(root)} listing it. The hubnode commits them "
+    print(f"staged here: {rid} in {BUFFER_DIR}/, and {spec.relative_to(root)} listing it. The hubnode commits them "
           f"on the owner's yes; {para['meta']}'s hubnode merges {branch} in a job opened on it "
           f"(`jig open <job> --branch {branch}`), or on its trunk, deciding the name, the definition and the phases there.")
     return 0
