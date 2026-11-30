@@ -109,6 +109,11 @@ stage() {  # stage <file> <target> <kind> <change> <destination> [body]
   printf -- '---\nstaged: true\ntarget: %s\nkind: %s\nchange: %s\ndestination: %s\nsource: chat %s\nstatus: staged\n---\n%b' \
     "$2" "$3" "$4" "$5" "$1" "${6:-# Title\n\nbody\n}" > ".jig/project/staging/$1"
   case "${6:-}" in *"Touches: docs/shared.md"*) [ -f docs/shared.md ] || { mkdir -p docs && printf '# Shared\n' > docs/shared.md; } ;; esac; }
+# srec <title> [status] [touches]: a record (or an idea, with status open) as a staged decisions file
+# holds one, its number `?` until the merge numbers it.
+srec() { if [ "${2:-in force}" = open ] || [ "${2:-}" = proposed ]; then
+    printf '# ?. %s\n\n- **Date:** 2026-10-30\n- **Status:** %s\n- **Touches:** %s\n\n## Question\n\nx\n\n## What leans on it\n\nx\n\n## How it'"'"'s settled\n\nx\n' "$1" "$2" "${3:-docs/shared.md}"
+  else printf '# ?. %s\n\n- **Date:** 2026-10-29\n- **Status:** %s\n- **Touches:** %s\n\n## Context\n\nx\n\n## Decision\n\ny\n\n## Consequences\n\nz\n\n## Replaces\n\nnothing\n' "$1" "${2:-in force}" "${3:-docs/shared.md}"; fi; }
 # sphold <spec name>: hold the spec in each holder its Scope: line names, as the drafter does
 # before committing it; nothing where the roadmap isn't this checkout's to change (a branch, a job).
 sphold() { [ -f .jig/project/roadmap.json ] || return 0; for sc in $(sed -n 's/^Scope:[ \t]*//p' ".jig/project/specs/$1.md" | head -1 | tr ',' '\n' | sed 's/^ *//; s/ *$//; s/ /%20/g'); do
@@ -1058,14 +1063,14 @@ cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git c
 $J init --meta --name docs >/dev/null && git add -A && git commit -qm "meta-init"
 msg="meta: init --meta writes docs/glossary.md, no GLOSSARY.md or README.md, and entry_files names the glossary, not README.md"
 expect_pass sh -c "test ! -e GLOSSARY.md && test ! -e README.md && test \"\$(grep '^#' docs/glossary.md | tr '\n' '|')\" = '# Glossary|# Basic terms|' && grep -q '\"docs/glossary.md\"' .jig/process/meta.json && ! grep -q '\"README.md\"' .jig/process/meta.json"
-msg="meta: init --meta writes the decision log, and no CHANGELOG.md or DECISIONS.md"
-expect_pass sh -c "grep -qx '## Unreleased' .jig/product/decisions.md && test ! -e CHANGELOG.md && test ! -e DECISIONS.md"
+msg="meta: init --meta writes CHANGELOG.md, and no single log or DECISIONS.md"
+expect_pass sh -c "grep -qx '## Unreleased' CHANGELOG.md && test ! -e .jig/product/decisions.md && test ! -e DECISIONS.md"
 
 msg="meta: init --meta then release tags v0.1.0, with no release.sh steps to fill, and says it's a metarepo"
 out=$($JREL $(mf) 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '(metarepo)' && git tag | grep -qx v0.1.0 && grep -q '^## v0.1.0 - ' .jig/product/decisions.md" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '(metarepo)' && git tag | grep -qx v0.1.0 && grep -q '^## v0.1.0 - ' CHANGELOG.md" "$out"
 msg="meta: the release leaves an empty ## Unreleased above its heading for the next entries"
-expect_pass sh -c "grep -A2 '^## Unreleased\$' .jig/product/decisions.md | grep -q '^## v0.1.0 - '"
+expect_pass sh -c "grep -A2 '^## Unreleased\$' CHANGELOG.md | grep -q '^## v0.1.0 - '"
 msg="meta: a second release with no entry-file change says nothing to release"
 out=$(mrel); expect_pass sh -c "echo \"\$0\" | grep -q 'nothing to release'" "$out"
 
@@ -1079,11 +1084,7 @@ expect_refuse m2 '### D-001 use JSON'
 msg="meta M2: an open question is an idea, in .jig/product/ideas.md"
 ulog '### D-001 which wire format?
 Open (2026-10-29).
-Touches: docs/shared.md' Open && git add -A; expect_pass $J rules --staged; git reset -q; git checkout -q -- .jig/product/decisions.md .jig/product/ideas.md
-msg="meta M2: an open entry under ## Unreleased is refused"
-expect_refuse m2 '### D-001 which wire format?
-Open (2026-10-29).
-Touches: docs/shared.md'
+Touches: docs/shared.md' Open && git add -A; expect_pass $J rules --staged; undo
 msg="meta M2: an accepted entry with who, and one superseding another, are accepted"
 expect_pass m2 '### D-001 x
 Accepted (owner, 2026-10-29).
@@ -1095,7 +1096,7 @@ Touches: docs/shared.md
 ### D-001 x
 Accepted (owner, 2026-10-29).
 Touches: docs/shared.md'
-msg="meta M2: an accepted entry that doesn't say who decided is refused"
+msg="meta M2: a record with no Touches is refused"
 expect_refuse m2 '### D-001 x
 Accepted (2026-10-29).'
 msg="meta M2: a title that merely starts with a status word is no status in the heading"
@@ -1117,7 +1118,7 @@ Touches: docs/shared.md' && git add -A
 expect_pass git commit -qm "D-?wire-json: config is JSON"
 msg="meta M2: a plain git merge bringing an unnumbered id onto main is refused"
 git switch -q main && out=$(git merge -q --no-ff --no-edit b1p 2>&1); git merge --abort 2>/dev/null
-expect_pass sh -c "echo \"\$0\" | grep -q \"D-?wire-json isn't numbered\"" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q \"?-wire-json.md isn't numbered\"" "$out"
 git switch -q main
 git switch -q -c b4
 msg="meta M3: a README.md change needs no log line: the README is no entry file"
@@ -1152,7 +1153,7 @@ git switch -q -c b2 && printf '\n### grain\n' >> docs/glossary.md && ulog '- gra
 git merge -q --ff-only b2
 git init -q --bare "$T/meta-remote.git" && git remote add origin "$T/meta-remote.git"
 msg="meta: a fast-forward of an unreviewed branch: release refuses, naming the commit"
-out=$(mrel); c=$(git rev-parse --short=12 HEAD)
+c=$(git rev-parse --short=12 HEAD); out=$(mrel)
 expect_pass sh -c "echo \"\$0\" | grep -q '$c is on main without a reviewed merge'" "$out"
 msg="meta: and pre-push refuses it"
 expect_refuse git push -q origin main
@@ -1179,20 +1180,20 @@ cd .git/jig/worktrees/b-gl && $J sync >/dev/null 2>&1
 printf '\n## mote\n' >> GLOSSARY.md && ulog '- mote' && git add -A
 expect_pass git commit -qm "GLOSSARY: mote"
 msg="meta R3: the same job rewriting a line already in the log is refused"
-printf '\n## seam\n' >> GLOSSARY.md && sed -i.bak 's/^A breaking change/Breaking/' .jig/product/decisions.md && rm .jig/product/decisions.md.bak && git add -A
-out=$(git commit -qm "GLOSSARY: seam" 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'R3 .jig/product/decisions.md'" "$out"
+printf '\n## seam\n' >> GLOSSARY.md && sed -i.bak 's/^A breaking change/Breaking/' CHANGELOG.md && rm CHANGELOG.md.bak && git add -A
+out=$(git commit -qm "GLOSSARY: seam" 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'R3 CHANGELOG.md'" "$out"
 msg="meta R3: the same job editing a line it added itself is accepted"
-sed -i.bak 's/^- mote$/- mote, again/' .jig/product/decisions.md && rm .jig/product/decisions.md.bak && git add -A
+sed -i.bak 's/^- mote$/- mote, again/' CHANGELOG.md && rm CHANGELOG.md.bak && git add -A
 expect_pass git commit -qm "GLOSSARY: mote again"
-msg="meta R3: the same job deleting the log is refused"
-git rm -q .jig/product/decisions.md && printf 'x\n' > notes.txt && git add -A
-out=$(git commit -qm "TOOL: notes" 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'R3 .jig/product/decisions.md'" "$out"
+msg="meta R3: the same job deleting the changelog is refused"
+git rm -q CHANGELOG.md && printf 'x\n' > notes.txt && git add -A
+out=$(git commit -qm "TOOL: notes" 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'CHANGELOG.md is the repo.s changelog: it is never deleted'" "$out"
 cd "$M"
 
 # A decision entry and the pages citing it are one home: changing the entry asks those pages.
 MF="$T/meta-fold"; mkdir -p "$MF" && cd "$MF" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
-$J init --meta --name docs >/dev/null && setentry .jig/product/decisions.md README.md 'pages/*.md'
+$J init --meta --name docs >/dev/null && setentry '.jig/product/decisions/*.md' README.md 'pages/*.md'
 mkdir -p pages notes && ulog '### D-007 x
 Accepted (owner, 2026-11-01).
 Touches: docs/shared.md
@@ -1212,11 +1213,11 @@ Touches: docs/shared.md'
 git add -A && git commit -qm "D-?retry-cap: y" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1
 note=$(ls .jig/process/handoffs/*.md)
 msg="meta fold-in: an entry superseding D-007 asks the entry page citing it in passing, naming the ids"
-expect_pass grep -qx -- '- \[ \] pages/a.md — updated / no change because ___   (D-007)' "$note"
+expect_pass grep -qx -- '- \[ \] pages/a.md — updated / no change because ___   (D-0007)' "$note"
 msg="meta fold-in: a page asked only for a decision it cites gets one line, none for its Undefined entries"
 expect_pass test "$(grep -c 'pages/a.md' "$note")" = 1
 msg="meta fold-in: no line for D-0070's page, a page outside entry_files, or the log"
-expect_pass sh -c "! grep -qE 'pages/b.md|notes/c.md|decisions.md|no code changed' '$note'"
+expect_pass sh -c "! grep -qE 'pages/b.md|notes/c.md|decisions/|no code changed' '$note'"
 git add -A && git commit -qm "TOOL: note d7" && cd "$MF"
 msg="meta fold-in: the gate refuses the note while the line is unanswered"
 expect_refuse gate_ok d7
@@ -1228,11 +1229,11 @@ msg="merge: jig merge numbers D-?retry-cap after the log's highest, in the log a
 mkdir -p .jig/project/specs && printf 'x\n' > .jig/project/specs/d7.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "TOOL: page d"
 cd .git/jig/worktrees/b-d7 && printf '# E\n\nAs D-?retry-cap says.\n' > pages/e.md && git add -A && git commit -qm "D-?retry-cap: page" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "TOOL: note again" && cd "$MF"
 gated d7; out=$($J merge d7 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'D-?retry-cap → D-021' && grep -qx '### D-021 retries are capped' .jig/product/decisions.md && grep -q 'As D-021 says' pages/e.md && test \"\$(git log -1 --format=%P | wc -w | tr -d ' ')\" = 2 && ! git status --porcelain | grep -q ." "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'D-?retry-cap → D-0021' && grep -qx '# 0021. retries are capped' .jig/product/decisions/0021-retry-cap.md && grep -q 'As D-0021 says' pages/e.md && test \"\$(git log -1 --format=%P | wc -w | tr -d ' ')\" = 2 && ! git status --porcelain | grep -q ." "$out"
 msg="merge: a page on trunk the merge didn't change keeps its placeholder"
 expect_pass grep -q 'D-?retry-cap' pages/d.md
 msg="decision: jig decision D-007 names the entry that supersedes it"
-out=$($J decision D-007 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'D-007 is superseded by D-021'" "$out"
+out=$($J decision D-007 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'D-0007 is superseded by D-0021'" "$out"
 # AGENTS.md's metarepo block: jig's words for the rules every task meets, written at setup,
 # refreshed only in a job (M4), and no line of it read as the repo's procedure.
 MB="$T/mab"; mkdir -p "$MB" && cd "$MB" && git init -q -b main && git config user.email t@t && git config user.name t
@@ -1244,7 +1245,7 @@ blk=$(sed -n '/^<!-- jig:meta — /,/^<!-- jig:meta end -->/p' AGENTS.md)
 msg="meta block: init --meta writes one block under AGENTS.md's title, at most 5 lines between its markers"
 expect_pass sh -c "test \"\$(grep -c '^<!-- jig:meta — ' AGENTS.md)\" = 1 && sed -n 3p AGENTS.md | grep -q '^<!-- jig:meta — .*jig init --meta' && test \$(echo \"\$0\" | wc -l) -le 7" "$blk"
 msg="meta block: it states M1, M4, M6 with the E- prefix, M3, that only jig release tags, and names .jig/process/rules/rules-metarepo.md"
-expect_pass sh -c "echo \"\$0\" | grep -q 'docs only.*(M1).*never copied' && echo \"\$0\" | grep -q 'reviewed merges.*branch (M4)' && echo \"\$0\" | grep -q 'E-012: .*(M6)' && echo \"\$0\" | grep -q 'entry_files.*## Unreleased.*decisions.md. (M3)' && echo \"\$0\" | grep -qx -- '- Only .jig release. tags.' && echo \"\$0\" | grep -q '.jig/process/rules/rules-metarepo.md.*Metarepo'" "$blk"
+expect_pass sh -c "echo \"\$0\" | grep -q 'docs only.*(M1).*never copied' && echo \"\$0\" | grep -q 'reviewed merges.*branch (M4)' && echo \"\$0\" | grep -q 'E-012: .*(M6)' && echo \"\$0\" | grep -q 'entry_files.*## Unreleased.*CHANGELOG.md., or a decision record (M3)' && echo \"\$0\" | grep -qx -- '- Only .jig release. tags.' && echo \"\$0\" | grep -q '.jig/process/rules/rules-metarepo.md.*Metarepo'" "$blk"
 msg="meta block: the console names AGENTS.md among the files to commit"
 expect_pass sh -c "echo \"\$0\" | tail -1 | grep -q 'Commit these on main, AGENTS.md among them'" "$out"
 # trunk gets an older wording, as a repo set up by an earlier jig has
@@ -1375,20 +1376,22 @@ stage fk.md this feature new 'x'
 out=$($J staging resolve fk.md 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'feature-request' && echo \"\$0\" | grep -q 'is not one of'" "$out"; rm .jig/project/staging/fk.md
 
-msg="staging: decision entries land in the log; other body lines refuse until handled"
-stage r.md this decisions new .jig/product/decisions.md 'and edit the glossary\n### D-001 one\nAccepted (owner, 2026-10-29).\nTouches: docs/shared.md\n'
+msg="staging: decision records land in the decisions folder; other body lines refuse until handled"
+stage r.md this decisions new .jig/product/decisions/ "and edit the glossary
+$(srec one)"
 expect_refuse $J staging resolve r.md
-stage r.md this decisions new .jig/product/decisions.md '### D-001 one\nAccepted (owner, 2026-10-29).\nTouches: docs/shared.md\n'
-expect_pass sh -c "$J staging resolve r.md && sed -n '/^## Unreleased/,\$p' .jig/product/decisions.md | grep -qx '### D-001 one'"
-msg="staging: a decision id already in the log is refused as new"
-stage r.md this decisions new .jig/product/decisions.md '### D-001 again\nAccepted (owner, 2026-10-29).\nTouches: docs/shared.md\n'
+stage r.md this decisions new .jig/product/decisions/ "$(srec one)"
+expect_pass sh -c "$J staging resolve r.md && grep -qx '# ?. one' '.jig/product/decisions/?-one.md'"
+msg="staging: a record whose file exists already is refused as new"
+stage r.md this decisions new .jig/product/decisions/ "$(srec one)"
 expect_refuse $J staging resolve r.md
-msg="staging: decisions for any file but the log are refused, naming it"
-stage r.md this decisions new docs/decisions.md '### D-002 two\nAccepted (owner, 2026-10-29).\nTouches: docs/shared.md\n'
-out=$($J staging resolve r.md 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'not .jig/product/decisions.md' && test ! -e docs/decisions.md" "$out"
-msg="staging: an entry with no status line is refused"
-stage r.md this decisions new .jig/product/decisions.md '### D-003 three\n'
+msg="staging: decisions for any folder but the decisions folder are refused, naming it"
+stage r.md this decisions new docs/decisions.md "$(srec two)"
+out=$($J staging resolve r.md 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'not .jig/product/decisions/' && test ! -e docs/decisions.md" "$out"
+msg="staging: a record with no Status field is refused"
+stage r.md this decisions new .jig/product/decisions/ "$(srec three | grep -v Status)"
 expect_refuse $J staging resolve r.md; rm .jig/project/staging/r.md
+rm -f '.jig/product/decisions/?-one.md'
 
 msg="staging: drop deletes the file and records nothing"
 stage q.md this doc new docs/q.md
@@ -1419,14 +1422,14 @@ cd "$M" && stage m.md this doc new GUIDE.md
 out=$($JREL 2>&1); out2=$($JREL --force 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'release waits while' && ! echo \"\$1\" | grep -q 'waits while'" "$out" "$out2"
 rm .jig/project/staging/m.md
-msg="staging: an open decision resolved into a metarepo lands in .jig/product/ideas.md, an idea"
-stage dm.md this decisions new .jig/product/decisions.md '### D-?wire which wire format?\nOpen (2026-10-30).\nTouches: docs/shared.md\n'
+msg="staging: an open decision resolved into a metarepo lands in the ideas folder, an idea"
+stage dm.md this decisions new .jig/product/decisions/ "$(srec 'which wire format?' open)"
 out=$($J staging resolve dm.md 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '1 idea added to .jig/product/ideas.md' && grep -qx '### D-?wire which wire format?' .jig/product/ideas.md && ! grep -q 'D-?wire' .jig/product/decisions.md" "$out"
-# Resolved in the trunk checkout, the entry is committed by a job, as M4 asks.
-git diff -- .jig/product/ideas.md > "$T/dm.patch" && git checkout -q -- .jig/product/ideas.md
-cd .git/jig/worktrees/b-gl && git apply -C1 "$T/dm.patch" && git add -A
-msg="staging: and a job's commit of it passes M3 and R3, the entry being its line"; expect_pass git commit -qm "D-?wire: x"
+expect_pass sh -c "echo \"\$0\" | grep -q '.jig/product/ideas/?-which-wire-format.md written' && grep -qx '# ?. which wire format?' '.jig/product/ideas/?-which-wire-format.md' && test ! -e .jig/product/decisions" "$out"
+# Resolved in the trunk checkout, the idea is committed by a job, as M4 asks.
+mv .jig/product/ideas "$T/dm-ideas"
+cd .git/jig/worktrees/b-gl && mkdir -p .jig/product && cp -R "$T/dm-ideas" .jig/product/ideas && git add -A
+msg="staging: and a job's commit of it passes M3 and R3, the idea being its own record"; expect_pass git commit -qm "idea-?which-wire-format: x"
 cd "$M"
 
 msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner or report on jig are user-only; read-only ones stay listed"
