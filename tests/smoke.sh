@@ -1876,10 +1876,13 @@ git add -A && git commit -qm init && $J init >/dev/null && git add -A && git com
 git clone -q "$RM" hubclone && $J init --para hub --location hubclone --contract 'api/**' >/dev/null && git add -A && git commit -qm para-init
 stage widget-power.md this spec new widget-power.md '# Widget power\n\n## Intent\nPower the widget.\n'
 stage widget-radio.md this spec new widget-radio.md '# Widget radio\n\n## Intent\nA radio for the widget.\n'
-stage widget-dec.md this decisions new .jig/product/decisions.md '### D-?cell one cell\nAccepted (Dave, 2026-11-13).\n\n### D-?usb usb charge\nAccepted (Dave, 2026-11-13).\n\n### D-?ant chip antenna\nAccepted (Dave, 2026-11-13).\n\n### D-?mcu one mcu\nAccepted (Dave, 2026-11-13).\n'
-msg="staging replay: the pararepo's own batch passes check with four warnings, one per Accepted entry"
+stage widget-dec.md this decisions new .jig/product/decisions/ "$(srec cell)
+$(srec usb)
+$(srec ant)
+$(srec mcu)"
+msg="staging replay: the pararepo's own batch passes check with four warnings, one per record in force"
 out=$(cd .jig/project/staging && python3 "$P/jig/jig.py" staging check widget-power.md widget-radio.md widget-dec.md 2>&1); rc=$?
-expect_pass sh -c "test $rc -eq 0 && test \$(echo \"\$0\" | grep -c 'says Accepted (Dave') = 4 && for i in cell usb ant mcu; do echo \"\$0\" | grep -q \"warning: D-?\$i says Accepted\" || exit 1; done" "$out"
+expect_pass sh -c "test $rc -eq 0 && test \$(echo \"\$0\" | grep -c 'is in force') = 4 && for i in cell usb ant mcu; do echo \"\$0\" | grep -q \"warning: .\$i. is in force\" || exit 1; done" "$out"
 for f in widget-power widget-radio widget-dec; do $J staging drop $f.md >/dev/null; done
 stage widget-research.md hub doc new docs/products/widget/widget-research.md '# Widget research\n\nProposed: one cell, USB charge, a chip antenna.\n'
 stage widget-page.md hub doc update docs/products/widget/widget.md '- Link widget-research.md from the page.\n'
@@ -4399,7 +4402,7 @@ $J init --para hm --location "$HM" --contract 'docs/systems/a.md' >/dev/null && 
 behind
 msg="homes: in a pararepo, a page's proposal names the cached pointer, buffer.md and the contract path"
 out=$($UP 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '^      .jig/process/meta-cache/.jig/product/decisions.md points at docs/systems/a.md § Rules' && echo \"\$0\" | grep -q '^      the move.s commit carries a .jig/process/ledgers/buffer.md row' && echo \"\$0\" | grep -q '^      .jig/process/para.json contract_paths: docs/systems/a.md'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '^      .jig/process/meta-cache/.jig/product/decisions/0001-[a-z0-9-]*.md points at docs/systems/a.md § Rules' && echo \"\$0\" | grep -q '^      the move.s commit carries a .jig/process/ledgers/buffer.md row' && echo \"\$0\" | grep -q '^      .jig/process/para.json contract_paths: docs/systems/a.md'" "$out"
 # A glossary is docs/glossary.md, a ## heading or a table row per term, in any repo.
 HG="$T/homes-glossary"; pcnew "$HG" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 mkdir -p docs && printf '# Glossary\n\n# Basic terms\n\n**mote** — x\n\n**seam** (join): y\n\n**not** a term here\n\n### grain\n\n**grain** — under its own heading\n' > docs/glossary.md
@@ -5505,12 +5508,11 @@ msg="family report: once meta merges a written propose/pa-z, it isn't listed"
 git -c core.hooksPath=/dev/null worktree add -q "$T/mz" propose/pa-z && (cd "$T/mz" && printf '\nWritten.\n' >> docs/glossary.md && git -c core.hooksPath=/dev/null commit -qam "GLOSSARY: z") && git worktree remove "$T/mz"
 git -c core.hooksPath=/dev/null merge -q --no-ff --no-edit propose/pa-z
 expect_pass sh -c "! $J family | grep -q 'propose/pa-z'"
-python3 - <<'PY'
-p='.jig/product/ideas.md'; s=open(p).read()
-s=s.rstrip('\n')+'\n\n### D-?tp Teleport keeps the session\nProposed (owner, 2026-11-23).\nTouches: docs/glossary.md § Teleport\n\nIt keeps it.\n'
-open(p,'w').write(s)
-PY
-git add -A && git -c core.hooksPath=/dev/null commit -qm "D-?tp"
+ulog '### D-?tp Teleport keeps the session
+Proposed (owner, 2026-11-23).
+Touches: docs/glossary.md § Teleport
+
+It keeps it.' && git add -A && git -c core.hooksPath=/dev/null commit -qm "idea-?tp"
 msg="family report: a proposed idea touching the Teleport term lists Walyt alpha/pairing and pa"
 expect_pass sh -c "$J family | sed -n '/^Entries/,/^Two/p' | grep -q 'Teleport keeps the session  (docs/glossary.md § Teleport): Walyt alpha/pairing (pa)'"
 msg="family report: once pairing is done, the entry isn't listed"
@@ -6651,9 +6653,9 @@ out=$(git commit -qm status 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q 'jig'" "$out"
 msg="boundary: the hook refuses a decision-log line naming a spec or a quoted scope"
 ulog '- The panel ships, per .jig/project/specs/x.md.' && git add -A && refused log1
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/product/decisions.md line .* names .jig/project/specs/'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'CHANGELOG.md line .* names .jig/project/specs/'" "$out"
 ulog '- Demo priorities: `phase-1/screen`, then the rest.' && git add -A && refused log2
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/product/decisions.md line .* names .phase-1/screen.'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'CHANGELOG.md line .* names .phase-1/screen.'" "$out"
 msg="boundary: the same references in a spec pass"
 mkdir -p .jig/project/specs && printf '# y\n\nSource: smoke\nScope: phase-1/screen\n\nSee .jig/project/specs/x.md, ROADMAP.md, docs/a.md and `phase-1/screen`.\n' > .jig/project/specs/y.md && sphold y && git add -A
 expect_pass git commit -qm spec
@@ -6670,7 +6672,7 @@ p = {e['path']: ' | '.join(e['problems']) for e in r['project_in_product']}
 b = p['docs/b.md']
 assert '\"phase-1/screen\"' in b and '## Undefined is the project' in b and 'No phase' in b, b
 assert 'phase 3' not in b and 'spec step' not in b and '## Status' not in b, b
-assert 'docs/a.md' not in p and '.jig/product/decisions.md' not in p and '\".jig/project/specs/\"' in p['docs/older.md'], p"
+assert 'docs/a.md' not in p and 'CHANGELOG.md' not in p and '\".jig/project/specs/\"' in p['docs/older.md'], p"
 s=$($J survey 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/b.md: ## Undefined is the project' && ! echo \"\$0\" | grep -q 'Status is the project'" "$s"
 msg="boundary: update lists the old quoted scope id under Repo files to review, and not phase 3"
 out=$($J update 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/b.md: line 5: \"phase-1/screen\" names the plan' && ! echo \"\$0\" | grep -q '\"phase 3\"'" "$out"
@@ -6756,84 +6758,22 @@ $J open PR --spec .jig/project/specs/p.md --owns 'scripts/**' >/dev/null && git 
 ( cd .git/jig/worktrees/PR && mkdir -p scripts && printf 'print(1)\n' > scripts/release.py && git add -A && git commit -qm rel && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 )
 expect_pass grep -q "UNOWNED scripts/release.py — .*no page needed because ___ (the repository's own tooling, its build, CI, release and dev scripts, needs none)" .git/jig/worktrees/PR/.jig/process/handoffs/PR-*.md
 
-# A line only moved within a file isn't added: accepting entries moves them, and old text moves with them.
+# A line only moved within a file isn't added: old text moves with it. A record is new text.
 BV="$T/boundary-move"; pcnew "$BV" && mkdir -p docs && printf '# Shared\n\nThe shared page.\n\nSee `exits/capital-event` for the plan.\n\nAnother paragraph.\n' > docs/shared.md
 printf '# Roadmap\n\n## exits\nScopes:\n- `capital-event`: the capital event (touches docs/shared.md)\n' > .jig/roadmap.md && rj
 git add -A && git -c core.hooksPath=/dev/null commit -qm init && $J init >/dev/null && git add -A && git -c core.hooksPath=/dev/null commit -qm board
-logset() { python3 -c "import sys; f='.jig/product/decisions.md'; s=open(f).read(); a, b = sys.argv[1:]; assert a in s, a; open(f,'w').write(s.replace(a, b, 1))" "$1" "$2"; }
-ent() { printf '### D-%s %s\n%s\nTouches: docs/shared.md\n\n%s\n' "$1" "$2" "$3" "$4"; }
-OP='Open (2026-11-01).'; AC='Accepted (owner, 2026-11-16).'
-RS=$(printf "Line 1 of the entry's reasoning.\nLine 2 of the entry's reasoning.")
-A=$(ent 003 alpha "$OP" "$RS"); C=$(ent 004 charlie "$OP" "$RS"); X=$(ent 002 xray "$AC" 'Already accepted.')
-B=$(printf '### D-001 bravo\n%s\n\nWaits on `exits/capital-event`, the project.s.' "$OP")
-# A log from before the ideas file, its open entries under ## Open, planted with the hooks off.
-logset $'## Unreleased\n' "## Open
-
-$A
-
-$B
-
-$C
-
-## Unreleased
-
-$X
-" && git add -A && git -c core.hooksPath=/dev/null commit -qm "log before the rules"
-msg="boundary: accepting A and C moves them past B, which names a quoted scope; it commits, jig rules says ok, and B is unchanged"
-logset "## Open
-
-$A
-
-$B
-
-$C
-
-## Unreleased
-
-$X
-" "## Open
-
-$B
-
-## Unreleased
-
-${A/$OP/$AC}
-
-${C/$OP/$AC}
-
-$X
-" && git add -A
-out=$(git commit -qm "D-003, D-004: accepted" 2>&1); rc=$?; r=$($J rules 2>&1)
-expect_pass sh -c "test $rc = 0 && test \"\$1\" = ok && ! echo \"\$0\" | grep -q 'capital-event' && python3 -c 'import sys; assert sys.argv[1] in open(\".jig/product/decisions.md\").read()' \"\$2\"" "$out" "$r" "$B"
-msg="boundary: an entry whose own body names the quoted scope, moved and accepted, commits"
-E=$(ent 005 echo "$OP" 'Built for `exits/capital-event`.')
-logset $'## Open\n' "## Open
-
-$E
-" && git add -A && git -c core.hooksPath=/dev/null commit -qm "E before the rules"
-logset "$E
-
-" "" && logset $'## Unreleased\n' "## Unreleased
-
-${E/$OP/$AC}
-" && git add -A && expect_pass git commit -qm "D-005: accepted"
 msg="boundary: a page's old line naming the quoted scope, moved within the page, commits"
 printf '# Shared\n\nThe shared page.\n\nAnother paragraph.\n\nSee `exits/capital-event` for the plan.\n' > docs/shared.md && git add -A && expect_pass git commit -qm "shared: reorder"
-msg="boundary: a new log line naming the quoted scope is still refused"
-logset $'## Unreleased\n' "## Unreleased
+msg="boundary: a new record naming the quoted scope is refused"
+ulog '### D-006 new
+Accepted (owner, 2026-11-16).
+Touches: docs/shared.md
 
-$(ent 006 new "$AC" 'Built for `exits/capital-event` again.')
-" && git add -A && refused new
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'names .exits/capital-event., the project'" "$out"
-msg="boundary: a second copy of an old line naming the quoted scope, in a new entry, is still refused"
-logset $'## Unreleased\n' "## Unreleased
-
-$(ent 006 new "$AC" 'Waits on `exits/capital-event`, the project.s.')
-" && git add -A && refused copy
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'names .exits/capital-event., the project'" "$out"
+Built for `exits/capital-event` again.' && git add -A && refused new
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'decisions/0006-new.md line .* names .exits/capital-event., the project'" "$out"
 BM="$T/boundary-meta"; mkdir -p "$BM" && cd "$BM" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --meta >/dev/null 2>&1 && git add -A && git commit -qm "GLOSSARY: board"
-setentry .jig/product/decisions.md README.md 'products/**' ROADMAP.md && git add -A && git commit -qm "GLOSSARY: entry files"
+setentry '.jig/product/decisions/*.md' README.md 'products/**' ROADMAP.md && git add -A && git commit -qm "GLOSSARY: entry files"
 git rm -q .jig/project/roadmap.json && git -c core.hooksPath=/dev/null commit -qm "GLOSSARY: no roadmap, from before the rule"
 msg="boundary: in a metarepo, the hook refuses products/roadmap.md when entry_files match it"
 mkdir -p products && printf '# Plan\n' > products/roadmap.md && git add -A && refused "GLOSSARY: plan"
@@ -7986,14 +7926,16 @@ expect_pass sh -c "$J repos rename other north.star | grep -q 'warning: .*north.
 
 # A chat writes Accepted for what was only discussed; resolve would log it as decided.
 dhdr() { printf -- '---\nstaged: true\ntarget: this\nkind: %s\nchange: new\ndestination: %s\nsource: chat\nstatus: staged\n---\n%b' "$2" "$3" "$4" > "$OUT/$1"; }
-dhdr dec.md decisions .jig/product/decisions.md '### D-?a a\nAccepted (Dave, 2026-11-13).\n\n### D-?b b\nProposed (2026-11-13).\n'
-msg="staging check: a decisions file warns once, on the Accepted entry, naming its id and who, and passes"
+dhdr dec.md decisions .jig/product/decisions/ "$(srec a)
+$(srec b proposed)"
+msg="staging check: a decisions file warns once, on the record in force, naming its title, and passes"
 out=$(cd "$OUT" && python3 "$P/jig/jig.py" staging check dec.md 2>&1); rc=$?
-expect_pass sh -c "test $rc -eq 0 && test \$(echo \"\$0\" | grep -c 'warning:') = 1 && echo \"\$0\" | grep -q 'warning: D-?a says Accepted (Dave, 2026-11-13): .*confirm Dave accepted it'" "$out"
-dhdr xdec.md decisions .jig/product/decisions.md '### X-?a a\nAccepted (Dave, 2026-11-13).\n\n### X-?b b\nAccepted (Ann, 2026-11-14).\n'
-msg="staging check: entries with another prefix are warned alike, run outside any repo"
+expect_pass sh -c "test $rc -eq 0 && test \$(echo \"\$0\" | grep -c 'warning:') = 1 && echo \"\$0\" | grep -q 'warning: .a. is in force (2026-10-29): resolve writes it as decided; confirm it was'" "$out"
+dhdr xdec.md decisions .jig/product/decisions/ "$(srec a)
+$(srec c)"
+msg="staging check: each record in force is warned alike, run outside any repo"
 out=$(cd "$OUT" && python3 "$P/jig/jig.py" staging check xdec.md 2>&1); rc=$?
-expect_pass sh -c "test $rc -eq 0 && echo \"\$0\" | grep -q 'warning: X-?a says Accepted (Dave' && echo \"\$0\" | grep -q 'warning: X-?b says Accepted (Ann'" "$out"
+expect_pass sh -c "test $rc -eq 0 && echo \"\$0\" | grep -q 'warning: .a. is in force' && echo \"\$0\" | grep -q 'warning: .c. is in force'" "$out"
 dhdr ddoc.md doc docs/d.md '### D-?a a\nAccepted (Dave, 2026-11-13).\n'
 msg="staging check: a file of another kind gets no Accepted warning"
 out=$(cd "$OUT" && python3 "$P/jig/jig.py" staging check ddoc.md 2>&1); rc=$?
