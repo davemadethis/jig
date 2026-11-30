@@ -65,9 +65,14 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    `Spec:` is `--spec`, as a path from the repo root, else the job's spec on the board:
    working alone, pass `--spec`. A chunk that doesn't finish its spec hands off with
    `--partial`. Fill every heading, commit the note with the work, tell the hubnode the job
-   and the commit. The note and the review's `.jig/process/ledgers/deferred.md` rows may be one
-   commit after the reviewed one. deferred.md is judged by its net change from the reviewed
-   commit to the branch, not commit by commit: a row edited and restored later deleted
+   and the commit. The note also writes `.jig/process/deferred/<job>.md` from the template, which
+   lists every finding the review rounds didn't take (round, rank, finding, where, reason
+   tagged [seen] or [assumed]); the note's `Deferred:` line names it, or, with none, says
+   `none` and the file is deleted. A second note names the first on its `Replaces:` line. The
+   note is never edited after it is committed: the deferred file waits for the release's retro,
+   which settles each finding and deletes the file. The note and the deferred file may be one
+   commit after the reviewed one. The deferred files are judged by their net change from the
+   reviewed commit to the branch, not commit by commit: a row edited and restored later deleted
    nothing, and only a line the net change deletes, one trunk didn't delete, counts as a
    change since the check. A job may hand off several times, but not while trunk's board has
    it gated: the hubnode marks it back (`jig mark <job> ready`) first, and the new note is
