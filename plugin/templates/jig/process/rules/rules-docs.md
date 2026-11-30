@@ -117,8 +117,8 @@ says decides, not its heading: a `## Status` or `## Current state` describing th
 thing (a status call, a state machine's states) is product. Work with no phase yet, parked
 mid-build or not started, is a staged doc No phase holds (`no_phase`) in
 `.jig/project/roadmap.json` (`rules-roadmap.md`, Roadmap), held only on the owner's word. An open
-product question is an idea in `.jig/product/ideas.md`, which the page may cite. Review
-findings not taken go in `.jig/process/ledgers/deferred.md`. `jig survey` lists a `## Undefined`
+product question is an idea in `.jig/product/ideas/`, which the page may cite. Review
+findings not taken go in the job's `.jig/process/deferred/<job>.md`. `jig survey` lists a `## Undefined`
 heading, jig's own retired one, with where its content goes; it searches no other heading,
 since a heading's word alone says nothing. A page that still carries a project section works as
 before until it is moved.
@@ -239,9 +239,10 @@ that name.
 
 Each kind of document has one home: rules in `AGENTS.md`, and the rules about documentation
 here; what the code is now and its invariants in `docs/`; a task in flight in
-`.jig/project/specs/`, removed once its job merges, its scopes kept on its handoff note; decisions that outlive their spec, and what a release changed, in
-`.jig/product/decisions.md`; the phases, scopes and parked work ahead in `.jig/project/roadmap.json`; patches in the code in `.jig/process/ledgers/workarounds.md`; review findings not taken
-in `.jig/process/ledgers/deferred.md`; a procedure an agent runs in a skill, and the rest of how the
+`.jig/project/specs/`, removed once its job merges, its scopes kept on its handoff note; decisions that outlive their spec in
+`.jig/product/decisions/`, one record each, and what a release changed in `CHANGELOG.md`; open
+questions in `.jig/product/ideas/`; the phases, scopes and parked work ahead in `.jig/project/roadmap.json`; patches in the code in `.jig/process/workarounds/`; review findings not taken
+in `.jig/process/deferred/`, until the release's retro, recorded in `.jig/process/retros/`, settles them; a procedure an agent runs in a skill, and the rest of how the
 repo is worked in `.jig/process/process.md`, never in `docs/`; what outsiders need in `README.md`;
 history in git.
 
