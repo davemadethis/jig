@@ -25,6 +25,8 @@ J="python3 .jig/jig.py"
 # The roadmap is JSON; fixtures say it in the form jig's checks read (tests/roadmap.py): rj after
 # writing .jig/roadmap.md, rmd before editing it in place, `$RMAP md <file>` to read it back.
 RMAP="python3 $(cd "$(dirname "$0")" && pwd)/roadmap.py"
+TESTS="$(cd "$(dirname "$0")" && pwd)"
+JREL="bash $TESTS/jrel.sh"   # jig release, its retro written first (tests/jrel.sh)
 rj() { $RMAP json; }
 rmd() { $RMAP open; }
 # Old layouts are rebuilt from this repo's own history, so the smoke test needs a full clone.
@@ -97,12 +99,12 @@ fixture() {  # fixture <generation>: a fresh repo from tests/fixtures/<generatio
   git add -A && git commit -qm init && cp -R "$FX/$1/git/." .git/
 }
 lines() { wc -l < "$LOG" | tr -d ' '; }
-mrel() { $J release $(mf) 2>&1; }
+mrel() { $JREL $(mf) 2>&1; }
 mf() { [ -f .jig/process/meta.json ] && echo --feature; }  # a metarepo release these cases expect to be a feature
 branch_commit() {  # branch_commit <branch> <subject>: commit what's staged on a new branch
   git switch -q -c "$1" && git commit -qm "$2"; }
 m2() { ulog "$1" && git add -A
-  $J rules --staged; local rc=$?; git reset -q; git checkout -q -- .jig/product/decisions.md; return $rc; }
+  $J rules --staged; local rc=$?; git reset -q; git checkout -q -- .; git clean -fdq .jig/product CHANGELOG.md; return $rc; }
 stage() {  # stage <file> <target> <kind> <change> <destination> [body]
   printf -- '---\nstaged: true\ntarget: %s\nkind: %s\nchange: %s\ndestination: %s\nsource: chat %s\nstatus: staged\n---\n%b' \
     "$2" "$3" "$4" "$5" "$1" "${6:-# Title\n\nbody\n}" > ".jig/project/staging/$1"
@@ -159,17 +161,12 @@ emerge() {  # emerge <branch> <subject> <file>...: commit the staged change on a
   b=$1 s=$2; shift 2; git switch -q -c "$b" && git add -- "$@" && git commit -qm "$s" && $J reviewed >/dev/null \
     && git switch -q main && git merge -q --no-ff --no-edit "$b"; }
 underhead() { ulog "$1"; }
-ulog() {  # ulog <text> [section]: add text at the top of a section of the decision log (default Unreleased);
-  # section Open, in a log with no ## Open, appends to the ideas file instead: an open question is an idea.
-  # an entry touching a shared fixture page (docs/shared.md, docs/other.md) writes it when the repo has none
-  python3 -c "
-import sys, os
-f='.jig/product/decisions.md'; s=open(f).read(); h='## '+sys.argv[2]+'\n'
-if sys.argv[2] == 'Open' and h not in s:
-    i='.jig/product/ideas.md'; t=open(i).read() if os.path.exists(i) else '# Ideas\n'
-    open(i,'w').write(t.rstrip('\n')+'\n\n'+sys.argv[1]+'\n')
-else:
-    assert h in s, h; open(f,'w').write(s.replace(h, h+'\n'+sys.argv[1]+'\n', 1))" "$1" "${2:-Unreleased}"
+ulog() {  # ulog <text> [section]: a change line goes at the top of a section of CHANGELOG.md (default
+  # Unreleased); an entry in the single log's old shape (`### D-007 title`, its status line, Touches, body) is
+  # written as a record in .jig/product/decisions/ (accepted) or an idea in .jig/product/ideas/ (open or
+  # proposed), its `Supersedes` a Replaces and the old record's status line. A shared fixture page
+  # (docs/shared.md, docs/other.md) a Touches line names is written when the repo has none.
+  python3 "$TESTS/records.py" "$1" "${2:-Unreleased}"
   case "$1" in *"Touches: docs/"*) for pg in $(echo "$1" | sed -n 's/^Touches: //p' | tr ',' ' '); do
     case "$pg" in docs/shared.md|docs/other.md) [ -f "$pg" ] || { mkdir -p "$(dirname "$pg")" && printf '# Shared\n' > "$pg"; } ;; esac; done ;; esac; }
 emergejob() {  # emergejob <job> <subject>: open a job in $EM, hand it off, and merge it with --subject
@@ -182,7 +179,7 @@ brow() { printf '| %s | DECISIONS.md § D-001: %s | api/a.py, %s (%s) | owner, 2
 sbland() {  # sbland <proposal branch> <term>: the metarepo writes it, merges and releases
   (cd "$SM" && git switch -q "$1" && printf '\n### %s\n' "$2" >> README.md && ulog "- $2" \
     && git add -A && git commit -qm "GLOSSARY: $2" && $J reviewed >/dev/null && git switch -q main \
-    && git merge -q --no-ff --no-edit "$1" && $J release $(mf) >/dev/null); }
+    && git merge -q --no-ff --no-edit "$1" && $JREL $(mf) >/dev/null); }
 sbbump() { setjson .jig/process/para.json pin "$1" && $J init --para >/dev/null 2>&1 && git add -A && git commit -qm "meta: sbm → $1"; }
 fb() {  # fb <dir> <file> [from]: a feedback report, with a from: line when given one
   mkdir -p "$1" && printf -- '---\nstaged: true\ntarget: this\nkind: feedback\nchange: new\ndestination: a fix in jig\nsource: chat %s\n%bjig_version: abc123\nstatus: staged\n---\n# R\n' \
@@ -1051,7 +1048,7 @@ msg="meta: init --meta writes the decision log, and no CHANGELOG.md or DECISIONS
 expect_pass sh -c "grep -qx '## Unreleased' .jig/product/decisions.md && test ! -e CHANGELOG.md && test ! -e DECISIONS.md"
 
 msg="meta: init --meta then release tags v0.1.0, with no release.sh steps to fill, and says it's a metarepo"
-out=$($J release $(mf) 2>&1)
+out=$($JREL $(mf) 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '(metarepo)' && git tag | grep -qx v0.1.0 && grep -q '^## v0.1.0 - ' .jig/product/decisions.md" "$out"
 msg="meta: the release leaves an empty ## Unreleased above its heading for the next entries"
 expect_pass sh -c "grep -A2 '^## Unreleased\$' .jig/product/decisions.md | grep -q '^## v0.1.0 - '"
@@ -1135,7 +1132,7 @@ git switch -q -c b3 && printf '\n### seam\n' >> docs/glossary.md && ulog '- seam
 expect_pass git pull -q --no-ff --no-edit . b3
 
 msg="meta: release --feature tags v0.2.0"
-expect_pass sh -c "$J release $(mf) && git tag | grep -qx v0.2.0"
+expect_pass sh -c "$JREL $(mf) && git tag | grep -qx v0.2.0"
 
 git switch -q -c b2 && printf '\n### grain\n' >> docs/glossary.md && ulog '- grain' && git add -A && git commit -qm "GLOSSARY: grain" && git switch -q main
 git merge -q --ff-only b2
@@ -1405,7 +1402,7 @@ rm .jig/project/staging/w.md
 
 msg="staging: a metarepo's release refuses while anything is staged; --force gets past it"
 cd "$M" && stage m.md this doc new GUIDE.md
-out=$($J release 2>&1); out2=$($J release --force 2>&1)
+out=$($JREL 2>&1); out2=$($JREL --force 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'release waits while' && ! echo \"\$1\" | grep -q 'waits while'" "$out" "$out2"
 rm .jig/project/staging/m.md
 msg="staging: an open decision resolved into a metarepo lands in .jig/product/ideas.md, an idea"
@@ -1430,7 +1427,7 @@ sec_pararepo() {
 export JIG_CONFIG="$T/repos.json"     # never the user's real list
 MR="$T/mr"; mkdir -p "$MR" && cd "$MR" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
-$J init --meta --name docs >/dev/null && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+$J init --meta --name docs >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 PR="$T/pr"; mkdir -p "$PR" && cd "$PR" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api && printf 'x=1\n' > api/a.py
 git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -1446,48 +1443,48 @@ expect_pass sh -c "! grep -q 'jig init --meta' AGENTS.md"
 git add -A && git commit -qm "para-init"
 
 msg="release: a pararepo says so"
-expect_pass sh -c "$J release $(mf) 2>&1 | grep -q '(pararepo)'"
+expect_pass sh -c "$JREL $(mf) 2>&1 | grep -q '(pararepo)'"
 msg="para release: release.sh untouched from the template and no artifacts: tags v0.1.0"
-out=$($J release --version 0.1.0 2>&1); rc=$?
+out=$($JREL --version 0.1.0 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && git tag | grep -qx v0.1.0 && grep -q 'TODO: release protocol' .jig/process/scripts/release.sh" "$out"
 msg="para release: with two Open rows it also makes the one proposal branch"
 mkdir -p .jig/process/ledgers && buft > .jig/process/ledgers/buffer.md
 for i in 1 2; do printf '| B%s | DECISIONS.md § D-001: x | api/a.py, y | owner, 2026-11-02 | Open |\n' $i >> .jig/process/ledgers/buffer.md; done
-git add -A && git commit -qm "buffer: B1, B2" && $J release $(mf) >/dev/null 2>&1
+git add -A && git commit -qm "buffer: B1, B2" && $JREL $(mf) >/dev/null 2>&1
 expect_pass sh -c "git tag | grep -qx v0.1.1 && test \$(git -C mrclone branch --list 'propose/*' | wc -l) = 1 && git -C mrclone rev-parse -q --verify refs/heads/propose/pr-buffer-v0.1.1"
 paratip=$(git rev-parse HEAD)
 msg="para release: pin set to main is refused, naming the pin, and tags nothing"
 python3 -c "import json; p = json.load(open('.jig/process/para.json')); p['pin'] = 'main'; json.dump(p, open('.jig/process/para.json', 'w'), indent=2)"
 $J init --para >/dev/null 2>&1 && git add -A && git commit -qm "pin main" >/dev/null 2>&1
-out=$($J release $(mf) 2>&1); rc=$?
+out=$($JREL $(mf) 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'refused: the pin main' && ! git tag | grep -qx v0.1.2" "$out"
 git reset -q --hard "$paratip" && $J init --para >/dev/null 2>&1
 msg="para release: a hand-edited header committed with --no-verify is refused, naming P1"
 sed -i.bak 's/is written only by branch/is written by anyone/' AGENTS.md && rm AGENTS.md.bak && git commit -qam header --no-verify
-out=$($J release $(mf) 2>&1); rc=$?
+out=$($JREL $(mf) 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'refused: P1' && ! git tag | grep -qx v0.1.2" "$out"
 git reset -q --hard "$paratip"
 msg="para release: a metarepo that isn't registered is refused, naming jig repos add meta"
-out=$(JIG_CONFIG="$T/none.json" $J release $(mf) 2>&1); rc=$?
+out=$(JIG_CONFIG="$T/none.json" $JREL $(mf) 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'refused: .*jig repos add meta' && ! git tag | grep -qx v0.1.2" "$out"
 msg="para release: a tracked cache and a malformed buffer row are refused, naming P3 and P2"
 git add -f .jig/process/meta-cache/PIN && printf '| B3 | x | y | z | Settling |\n' >> .jig/process/ledgers/buffer.md && git commit -qam cache --no-verify
-out=$($J release $(mf) 2>&1); rc=$?
+out=$($JREL $(mf) 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'refused: P3 .jig/process/meta-cache/PIN' && echo \"\$0\" | grep -q 'refused: P2 .*row B3 is Settling' && ! git tag | grep -qx v0.1.2" "$out"
 msg="para release: a P3 refusal leaves the tree clean, so the next release names P3 again"
-out=$($J release $(mf) 2>&1)
+out=$($JREL $(mf) 2>&1)
 expect_pass sh -c "test -z \"\$(git status --porcelain)\" && echo \"\$1\" | grep -q 'refused: P3' && ! echo \"\$1\" | grep -q 'commit or stash'" "" "$out"
 git reset -q --hard "$paratip" && $J init --para >/dev/null 2>&1
 msg="para release: a second row with an id already taken is refused, naming P2"
 printf '| B1 | DECISIONS.md § D-001: twin | api/a.py | owner, 2026-11-02 | Open |\n' >> .jig/process/ledgers/buffer.md && git commit -qam twin --no-verify
-out=$($J release $(mf) 2>&1); rc=$?
+out=$($JREL $(mf) 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'refused: P2 .*more than one row B1' && ! git tag | grep -qx v0.1.2" "$out"
 git reset -q --hard "$paratip"
 msg="para release: a pin on a tag made by hand in the metarepo is refused, naming the pin"
 git -C mrclone tag v0.5.0
 python3 -c "import json; p = json.load(open('.jig/process/para.json')); p['pin'] = 'v0.5.0'; json.dump(p, open('.jig/process/para.json', 'w'), indent=2)"
 $J init --para >/dev/null 2>&1 && git add -A && git commit -qm "pin v0.5.0" >/dev/null 2>&1
-out=$($J release $(mf) 2>&1); rc=$?
+out=$($JREL $(mf) 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'refused: the pin v0.5.0' && ! git tag | grep -qx v0.1.2" "$out"
 git -C mrclone tag -d v0.5.0 >/dev/null && git reset -q --hard "$paratip" && $J init --para >/dev/null 2>&1
 
@@ -1589,7 +1586,7 @@ expect_pass sh -c "cd '$T' && python3 '$P/jig/jig.py' repos"
 cd "$MR" && git switch -q -c d1 && ulog '### D-001 ids are numbers
 Accepted (owner, 2026-10-29).
 Touches: docs/shared.md' && git add -A && git commit -qm "D-001: ids" && $J reviewed >/dev/null
-git switch -q main && git merge -q --no-ff --no-edit d1 2>/dev/null && $J release $(mf) >/dev/null
+git switch -q main && git merge -q --no-ff --no-edit d1 2>/dev/null && $JREL $(mf) >/dev/null
 cd "$PR" && printf 'D-001 is how ids work\n' > api/ids.md && git add api/ids.md && git commit -qm "api: ids" >/dev/null 2>&1
 msg="sync on a pararepo trunk: after a release it reports the change in this repo's terms, its BUFFER rows and specs included, and proposes the bump; the pin stays"
 out=$($J sync 2>&1)
@@ -1755,7 +1752,7 @@ cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .
 printf '# Tamble\n\nA board.\n\n## Two stages\n\nOne, then two.\n\n## Interaction (rev 2)\n\nPress, then hold.\n\n## Power\n\nUSB.\n' > products/hardware/tamble.md
 printf '# Gone\n\nSoon.\n' > products/gone.md && git add -A && git commit -qm init
 $J init --meta --name mm >/dev/null && setentry DECISIONS.md README.md 'products/**/*.md'
-git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 PP="$T/pp"; mkdir -p "$PP" && cd "$PP" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api docs .jig/project/specs .jig/process/ledgers .jig/process/handoffs && printf 'x=1\n' > api/a.py
 git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -1773,7 +1770,7 @@ sed -i.bak 's/^## Interaction (rev 2)$/## Interaction/' products/tamble/tamble.m
 ulog '- TAMBLE: Move it to products/tamble/, and remove products/gone.md.' && ulog '### D-001 tamble moves
 Accepted (owner, 2026-11-10).
 Touches: docs/shared.md' && git add -A && git commit -qm "D-001, TAMBLE: move it, drop gone" && $J reviewed >/dev/null
-git switch -q main && git merge -q --no-ff --no-edit mv 2>/dev/null && $J release $(mf) >/dev/null
+git switch -q main && git merge -q --no-ff --no-edit mv 2>/dev/null && $JREL $(mf) >/dev/null
 cd "$PP" && out=$($J sync 2>&1)
 msg="para sync: a newer release lists an entry file it moved, with every file here citing it, specs and ledgers included"
 expect_pass sh -c "echo \"\$0\" | grep -qF 'products/hardware/tamble.md (now products/tamble/tamble.md): used in .jig/process/ledgers/buffer.md, .jig/project/specs/s.md, docs/a.md'" "$out"
@@ -1824,7 +1821,7 @@ Accepted (owner, 2026-11-11).
 Touches: docs/shared.md' && ulog '### Changed
 - API: The page moved from `pp/docs/gone2.md`.' && printf 'More.\n' >> products/tamble/tamble.md \
   && git add -A && git commit -qm "D-002, D-003, D-004, TAMBLE: api pages" && $J reviewed >/dev/null
-git switch -q main && git merge -q --no-ff --no-edit sup 2>/dev/null && $J release $(mf) >/dev/null
+git switch -q main && git merge -q --no-ff --no-edit sup 2>/dev/null && $JREL $(mf) >/dev/null
 cd "$PP" && git -C mmclone pull -q 2>/dev/null; out=$($J sync 2>&1)
 msg="para sync: a release changing the log and another entry file reports the log's ids too"
 expect_pass sh -c "echo \"\$0\" | grep -q '^  D-003: ' && echo \"\$0\" | grep -q '^  D-002: '" "$out"
@@ -1854,7 +1851,7 @@ export JIG_CONFIG="$T/rp-repos.json"
 RM="$T/rm"; mkdir -p "$RM/docs/products/widget" && cd "$RM" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && printf '# Widget\n\nA board.\n' > docs/products/widget/widget.md
 git add -A && git commit -qm init && $J init --meta --name hub >/dev/null
-python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['pararepos']=['rp']; json.dump(d, open(f,'w'), indent=2)" && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['pararepos']=['rp']; json.dump(d, open(f,'w'), indent=2)" && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 RP="$T/rp"; mkdir -p "$RP" && cd "$RP" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api && printf 'x=1\n' > api/a.py
 git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -1890,51 +1887,51 @@ RL="$T/rl"; mkdir -p "$RL" && cd "$RL" && git init -q -b main && git config user
 cp -r "$P/jig" .jig && printf 'dist/\n' > .gitignore && printf '0.0.0\n' > VERSION && git add -A && git commit -qm init
 $J init >/dev/null && git add -A && git commit -qm board
 msg="release: an undefined protocol refuses and points to /jig:release, naming the kind"
-out=$($J release --version 1.0.0 2>&1)
+out=$($JREL --version 1.0.0 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'jig release: rl (repo)' && echo \"\$0\" | grep -q \"isn't defined (.jig/process/scripts/release.sh still holds the template's TODO).*/jig:release\" && ! git tag | grep -q ." "$out"
 sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
 git add -A && git commit -qm "release.sh: no steps yet"
 msg="release: no artifacts named on the board refuses too"
-out=$($J release --version 1.0.0 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'release.artifacts is empty'" "$out"
+out=$($JREL --version 1.0.0 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'release.artifacts is empty'" "$out"
 printf 'printf "%%s\\n" "$version" > VERSION\nmkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh
 board "b['release'] = {'artifacts': ['dist/app-*.zip']}"
 # A step under the TODO line proves the script is skipped, not merely empty.
 printf 'touch "%s"\n' "$T/rl-published" >> .jig/process/scripts/publish.sh
 git add -A && git commit -qm "release protocol"
 msg="release: a dirty tree refuses"
-printf 'x\n' >> VERSION; expect_refuse $J release --version 1.0.0; git checkout -q -- VERSION
+printf 'x\n' >> VERSION; expect_refuse $JREL --version 1.0.0; git checkout -q -- VERSION
 msg="release: a failing check.sh refuses, and release.sh never runs"
 cp .jig/process/scripts/check.sh "$T/rl-check.sh"; sed -i.bak 's/^exit 0$/exit 4/' .jig/process/scripts/check.sh && rm .jig/process/scripts/check.sh.bak; git add -A && git commit -qm "check: broken"
-out=$($J release --version 1.0.0 2>&1)
+out=$($JREL --version 1.0.0 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'check.sh exited 4' && test ! -e dist && ! git tag | grep -q ." "$out"
 cp "$T/rl-check.sh" .jig/process/scripts/check.sh; git add -A && git commit -qm "check: fixed"
 msg="release: the first needs --version"
-out=$($J release 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'no v\* tag yet'" "$out"
+out=$($JREL 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'no v\* tag yet'" "$out"
 msg="release: --version 1.0.0 runs the script, commits what it changed, tags v1.0.0, prints the artifact"
-out=$($J release --version 1.0.0 2>&1)
+out=$($JREL --version 1.0.0 2>&1)
 expect_pass sh -c "git tag | grep -qx v1.0.0 && test \"\$(git show v1.0.0:VERSION)\" = 1.0.0 && test \"\$(git log -1 --format=%s v1.0.0)\" = 'release v1.0.0' && echo \"\$0\" | grep -q 'dist/app-1.0.0.zip' && test -z \"\$(git status --porcelain)\"" "$out"
 msg="release: publish.sh still holding its TODO line is skipped, and the push line printed"
 expect_pass sh -c "test ! -e '$T/rl-published' && echo \"\$0\" | grep -q 'Push it: git push --follow-tags'" "$out"
 msg="release: patch is the default; --feature and --milestone bump their part"
-expect_pass sh -c "$J release >/dev/null && $J release --feature >/dev/null && $J release --milestone >/dev/null && git tag | grep -qx v1.0.1 && git tag | grep -qx v1.1.0 && git tag | grep -qx v2.0.0"
+expect_pass sh -c "$JREL >/dev/null && $JREL --feature >/dev/null && $JREL --milestone >/dev/null && git tag | grep -qx v1.0.1 && git tag | grep -qx v1.1.0 && git tag | grep -qx v2.0.0"
 msg="release: refused while a file is staged, listing it"
 mkdir -p .jig/project/staging && printf -- '---\nstaged: true\n---\nx\n' > .jig/project/staging/s.md
-out=$($J release 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'release waits while 1 file.*s.md' && ! git tag | grep -qx v2.0.1" "$out"
+out=$($JREL 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'release waits while 1 file.*s.md' && ! git tag | grep -qx v2.0.1" "$out"
 msg="release: --force releases anyway and names the staged file in the release commit"
-expect_pass sh -c "$J release --force >/dev/null && git log -1 --format=%B v2.0.1 | grep -q 'left unresolved: s.md'"
+expect_pass sh -c "$JREL --force >/dev/null && git log -1 --format=%B v2.0.1 | grep -q 'left unresolved: s.md'"
 rm .jig/project/staging/s.md
 msg="release: a failing release.sh tags nothing and puts the tracked files back"
 cp .jig/process/scripts/release.sh "$T/rl-release.sh"; printf 'exit 3\n' >> .jig/process/scripts/release.sh; git add -A && git commit -qm "release: broken"
-out=$($J release 2>&1)
+out=$($JREL 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'release.sh exited 3' && ! git tag | grep -qx v2.0.2 && test \"\$(cat VERSION)\" = 2.0.1 && test -z \"\$(git status --porcelain)\"" "$out"
 cp "$T/rl-release.sh" .jig/process/scripts/release.sh; git add -A && git commit -qm "release: fixed"
 msg="release: an artifact glob that matches nothing tags nothing"
 board "b['release']['artifacts'].append('dist/*.dmg')"; git add -A && git commit -qm "release: dmg"
-out=$($J release 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'this release made no file matching dist/\*.dmg' && ! git tag | grep -qx v2.0.2" "$out"
+out=$($JREL 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'this release made no file matching dist/\*.dmg' && ! git tag | grep -qx v2.0.2" "$out"
 msg="release: last release's build left in dist/ doesn't count as this one's"
 cp .jig/process/scripts/release.sh "$T/rl-release.sh"; sed -i.bak '/dist\/app-/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
 board "b['release']['artifacts'] = ['dist/app-*.zip']"; git add -A && git commit -qm "release: no build"
-out=$($J release 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'this release made no file matching dist/app-\*.zip' && ! git tag | grep -qx v2.0.2" "$out"
+out=$($JREL 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'this release made no file matching dist/app-\*.zip' && ! git tag | grep -qx v2.0.2" "$out"
 cp "$T/rl-release.sh" .jig/process/scripts/release.sh; git add -A && git commit -qm "release: build again"
 msg="release: run from a subfolder, a refusal still puts every tracked file back"
 mkdir -p sub && board "b['release']['artifacts'].append('dist/*.dmg')"; git add -A && git commit -qm "release: dmg again"
@@ -1951,28 +1948,28 @@ set -eu
 git tag > "$T/rl-pub-tags"; echo "\$*" > "$T/rl-pub-args"
 PUB
 git add -A && git commit -qm "publish steps"
-out=$($J release 2>&1); rc=$?
+out=$($JREL 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && grep -qx v2.0.3 '$T/rl-pub-tags' && test \"\$(cat '$T/rl-pub-args')\" = '2.0.3 dist/app-2.0.3.zip' && ! echo \"\$0\" | grep -q 'Push it'" "$out"
 msg="release: a refused release never runs publish.sh"
 rm -f "$T/rl-pub-args"; cp .jig/process/scripts/release.sh "$T/rl-release.sh"; printf 'exit 3\n' >> .jig/process/scripts/release.sh; git add -A && git commit -qm "release: broken"
-out=$($J release 2>&1); rc=$?
+out=$($JREL 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && test ! -e '$T/rl-pub-args' && ! git tag | grep -qx v2.0.4" "$out"
 cp "$T/rl-release.sh" .jig/process/scripts/release.sh; git add -A && git commit -qm "release: fixed"
 msg="release: an artifact two globs match reaches publish.sh once"
 board "b['release']['artifacts'].append('dist/app-*')"; git add -A && git commit -qm "release: overlapping globs"
-out=$($J release 2>&1); rc=$?
+out=$($JREL 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && test \"\$(cat '$T/rl-pub-args')\" = '2.0.4 dist/app-2.0.4.zip' && test \"\$(echo \"\$0\" | grep -c 'dist/app-2.0.4.zip')\" = 1" "$out"
 board "b['release']['artifacts'] = ['dist/app-*.zip']"; git add -A && git commit -qm "release: zip only"
 msg="release: a publish.sh that exits 3 leaves the tag, prints a rerun command that works from anywhere, and exits 1; jig's lines come first"
 printf 'exit 3\n' >> .jig/process/scripts/publish.sh; git add -A && git commit -qm "publish: broken"
-out=$($J release 2>&1); rc=$?
+out=$($JREL 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && git tag | grep -qx v2.0.5 && echo \"\$0\" | head -1 | grep -q '^jig release: rl' && echo \"\$0\" | grep -q 'released v2.0.5 at [0-9a-f]*, but .jig/process/scripts/publish.sh exited 3' && echo \"\$0\" | grep -qx '  cd [^ ]*/rl && .jig/process/scripts/publish.sh 2.0.5 dist/app-2.0.5.zip'" "$out"
 msg="release: with publish.sh not executable, the rerun command runs it with bash"
 chmod -x .jig/process/scripts/publish.sh; git add -A && git commit -qm "publish: not executable"
 out=$(cd sub && python3 ../.jig/jig.py release 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q ' && bash .jig/process/scripts/publish.sh 2.0.6 dist/app-2.0.6.zip\$' && (cd / && sh -c \"\$(echo \"\$0\" | tail -1)\"; test \$? = 3)" "$out"
 msg="release: off trunk it refuses"
-git switch -q -c side && expect_refuse $J release; git switch -q main
+git switch -q -c side && expect_refuse $JREL; git switch -q main
 }
 
 # ---------------------------------------------------------------- R6 takes and unique numbers
@@ -2044,7 +2041,7 @@ msg="M5: jig merge of a job whose tip is the note committed after its review suc
 gated D; expect_pass sh -c "$J merge D >/dev/null 2>&1 && ! grep -q '\"D\"' .jig/project/jobs.json"
 msg="M5: jig release and pre-push accept that history"
 git init -q --bare "$T/metajob-remote.git" && git remote add origin "$T/metajob-remote.git"
-expect_pass sh -c "$J release >/dev/null 2>&1 && git tag | grep -qx v0.1.0 && git push -q origin main 2>/dev/null"
+expect_pass sh -c "$JREL >/dev/null 2>&1 && git tag | grep -qx v0.1.0 && git push -q origin main 2>/dev/null"
 $J open E --reserve decision=3 >/dev/null && git add -A && git commit -qm "TOOL: open E"
 cd "$MJ/.git/jig/worktrees/E"
 dec 003 && git commit -qm "D-003: x" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1
@@ -2061,7 +2058,7 @@ $J open F --reserve decision=4 >/dev/null && git add -A && git commit -qm "TOOL:
 printf '# u\n' > .jig/project/specs/u.md && git add -A && git commit -qm "TOOL: spec u"
 ( cd "$MJ/.git/jig/worktrees/F" && $J sync >/dev/null 2>&1 )
 msg="M5: review, then a note, then a sync of trunk: jig merge is accepted, and so is the release"
-gated F; expect_pass sh -c "$J merge F >/dev/null 2>&1 && ! grep -q '\"F\"' .jig/project/jobs.json && $J release --feature >/dev/null 2>&1 && git tag | grep -qx v0.2.0"
+gated F; expect_pass sh -c "$J merge F >/dev/null 2>&1 && ! grep -q '\"F\"' .jig/project/jobs.json && $JREL --feature >/dev/null 2>&1 && git tag | grep -qx v0.2.0"
 
 cd "$R" && mkdir -p .jig/project/staging
 msg="staging: a decisions destination with prose after the path refuses, naming the header field"
@@ -2609,7 +2606,7 @@ sec_init_old_board() {
 # Its own metarepo docs, listed in this section's repos.json, for the last case's init --para.
 MR="$T/mr"; mkdir -p "$MR" && cd "$MR" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
-$J init --meta --name docs >/dev/null && git add -A && git commit -qm meta-init && $J release >/dev/null && $J repos add meta >/dev/null
+$J init --meta --name docs >/dev/null && git add -A && git commit -qm meta-init && $JREL >/dev/null && $J repos add meta >/dev/null
 IJ="python3 $P/jig/jig.py"            # the plugin's copy: an old repo has no .jig/jig.py
 for gen in ai-dev jig-0.2; do
   d="$T/ib-$gen"; mkdir -p "$d" && cp -R "$FX/$gen/repo/." "$d/" && cd "$d"
@@ -2693,7 +2690,7 @@ PY
 git add -A && git -c core.hooksPath=/dev/null commit -qm "an older jig's citations"
 $UP --apply >/dev/null 2>&1
 expect_pass sh -c "grep -q 'rules/rules-release.md' .jig/product/decisions.md && ! grep -q 'RULES.md' .jig/product/decisions.md .jig/project/staging/.gitignore .jig/project/inbox/.gitignore && git commit -qm 'jig update' && $UP | grep -qx 'up to date'"
-RM_="$T/rules-meta"; pcnew "$RM_" && git add -A && git commit -qm init && $J init --meta --name rmeta >/dev/null 2>&1 && git add -A && git commit -qm meta-init && $J release >/dev/null 2>&1
+RM_="$T/rules-meta"; pcnew "$RM_" && git add -A && git commit -qm init && $J init --meta --name rmeta >/dev/null 2>&1 && git add -A && git commit -qm meta-init && $JREL >/dev/null 2>&1
 msg="rulesets: init --meta writes rules-metarepo.md and no rules-pararepo.md"
 expect_pass sh -c "test -f .jig/process/rules/rules-metarepo.md && test ! -e .jig/process/rules/rules-pararepo.md && test -f .jig/process/rules/rules-jobs.md"
 RP_="$T/rules-para"; pcnew "$RP_" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -3110,7 +3107,7 @@ sec_pararepo_commands() {
 export JIG_CONFIG="$T/pc-repos.json"
 
 PM="$T/pm"; pcnew "$PM" && git add -A && git commit -qm init
-$J init --meta --name pm >/dev/null && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+$J init --meta --name pm >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 PL="$T/pl"; pcnew "$PL" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 
 msg="sync: on trunk in a plain repo it is still refused: nothing is upstream"
@@ -3130,7 +3127,7 @@ msg="update: a metarepo with no release.sh gets one with no TODO line, and jig r
 PN="$T/pn"; pcnew "$PN" && git add -A && git commit -qm init
 $J init --meta --name pn >/dev/null && git rm -qf .jig/process/scripts/release.sh && git add -A && git commit -qm meta-init
 python3 "$P/jig/jig.py" update --apply >/dev/null 2>&1; git commit -qm "TOOL: update"
-out=$($J release $(mf) 2>&1); rc=$?
+out=$($JREL $(mf) 2>&1); rc=$?
 expect_pass sh -c "test -f .jig/process/scripts/release.sh && ! grep -q 'TODO: release protocol' .jig/process/scripts/release.sh && test $rc = 0 && ! echo \"\$0\" | grep -q '/jig:release'" "$out"
 
 # A pararepo citing pm, with the metarepo's own checkout as its location: proposals land there.
@@ -3153,7 +3150,7 @@ git worktree remove --force .git/jig/worktrees/gate-G1 2>/dev/null
 
 (cd "$PM" && git switch -q propose/pa-g && printf '\n### gee\n' >> README.md && ulog '- gee' \
   && git add -A && git commit -qm "GLOSSARY: gee" && $J reviewed >/dev/null && git switch -q main \
-  && git merge -q --no-ff --no-edit propose/pa-g && $J release $(mf) >/dev/null)
+  && git merge -q --no-ff --no-edit propose/pa-g && $JREL $(mf) >/dev/null)
 msg="gate: released after the pin, it is refused, saying to bump the pin"
 out=$($J gate G1 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'v0.2.0' && echo \"\$0\" | grep -q 'bump the pin'" "$out"
@@ -3206,7 +3203,7 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'propose/pa-t'" "$out
 (cd "$PM" && $J open tj --branch propose/pa-t --owns README.md CHANGELOG.md >/dev/null && git add -A && git commit -qm "TOOL: open tj" \
   && cd .git/jig/worktrees/propose/pa-t && printf '\n### tee\n' >> README.md && ulog '- tee' \
   && git add -A && git commit -qm "GLOSSARY: tee" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold \
-  && git add -A && git commit -qm "TOOL: note tj" && cd "$PM" && gated tj && $J merge tj >/dev/null && $J release $(mf) >/dev/null \
+  && git add -A && git commit -qm "TOOL: note tj" && cd "$PM" && gated tj && $J merge tj >/dev/null && $JREL $(mf) >/dev/null \
   && git worktree remove --force .git/jig/worktrees/propose/pa-t && git branch -q -D propose/pa-t)
 setjson .jig/process/para.json pin v0.3.0 && $J init --para >/dev/null 2>&1 && git add -A && git commit -qm "meta: pm v0.2.0 → v0.3.0"
 msg="gate: a proposal landed by jig merge, its branch deleted, is found by the merge's job and passes"
@@ -3228,7 +3225,7 @@ PT="$T/pt"; pcnew "$PT" && git add -A && git commit -qm init && $J init >/dev/nu
 $J init --para tp --location "$TP" --pin v0.1 >/dev/null && git add -A && git commit -qm "init --para"
 (cd "$TP" && git switch -q -c d1 && printf '| D-001 | ids are numbers | accepted | 2026-10-29 |\n' >> DECISIONS.md \
   && ulog '- D-001' && git add -A && git commit -qm "D-001: ids" && $J reviewed >/dev/null \
-  && git switch -q main && git merge -q --no-ff --no-edit d1 && $J release $(mf) >/dev/null)
+  && git switch -q main && git merge -q --no-ff --no-edit d1 && $JREL $(mf) >/dev/null)
 msg="sync: a pararepo pinned at a hand-made v0.1 sees v0.2.0, proposes the bump, and caches v0.1"
 out=$($J sync 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'tp v0.2.0 is out' && echo \"\$0\" | grep -q 'meta: tp v0.1 → v0.2.0' && head -1 .jig/process/meta-cache/PIN | grep -qx v0.1" "$out"
@@ -3265,14 +3262,14 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'was not refreshed' &&
 sec_entry_globs() {
 # A metarepo whose pages are a glob, so a new page needs no meta.json edit.
 EM="$T/em"; pcnew "$EM" && mkdir -p products/x && printf '# a\n' > products/a.md && printf '# b\n' > products/x/b.md && printf 'n\n' > notes.md
-$J init --meta --name em >/dev/null && setentry DECISIONS.md 'products/**/*.md' && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+$J init --meta --name em >/dev/null && setentry DECISIONS.md 'products/**/*.md' && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 printf 'more\n' >> products/a.md && ulog '- a'
 msg="entry globs: a change to products/a.md (directly under the glob's folder) releases the next minor"
-emerge ea "PRODUCTS: a" products/a.md .jig/product/decisions.md; out=$($J release --minor 2>&1)
+emerge ea "PRODUCTS: a" products/a.md .jig/product/decisions.md; out=$($JREL --minor 2>&1)
 expect_pass sh -c "git rev-parse -q --verify refs/tags/v0.2.0 >/dev/null" "$out"
 printf 'more\n' >> products/x/b.md && ulog '- b'
 msg="entry globs: a change to products/x/b.md releases the next minor"
-emerge eb "PRODUCTS: b" products/x/b.md .jig/product/decisions.md; $J release --minor >/dev/null 2>&1
+emerge eb "PRODUCTS: b" products/x/b.md .jig/product/decisions.md; $JREL --minor >/dev/null 2>&1
 expect_pass git rev-parse -q --verify refs/tags/v0.3.0
 git switch -q -c em3
 msg="entry globs: M3 refuses a change to products/a.md with no log line"
@@ -3315,13 +3312,13 @@ printf 's\n' >> products/a.md; git add -A; expect_refuse git commit -qm "PRODUCT
 git switch -q main && git branch -q --unset-upstream main
 printf '# b top\n' > products/b.md && ulog '- new page b'
 msg="entry globs: a new products/b.md needs no meta.json edit; the next release counts it"
-emerge ec "PRODUCTS: new b" products/b.md .jig/product/decisions.md; $J release $(mf) >/dev/null 2>&1
+emerge ec "PRODUCTS: new b" products/b.md .jig/product/decisions.md; $JREL $(mf) >/dev/null 2>&1
 expect_pass sh -c "git rev-parse -q --verify refs/tags/v0.4.0 >/dev/null && git diff --quiet v0.1.0 HEAD -- .jig/process/meta.json"
 
 msg="entry globs: a metarepo whose entry_files are all globs makes its first release from them"
 EG="$T/eg"; pcnew "$EG" && mkdir -p products && printf '# a\n' > products/a.md
 $J init --meta --name eg >/dev/null && setentry 'products/**/*.md' && git add -A && git commit -qm meta-init
-out=$($J release $(mf) 2>&1); expect_pass sh -c "git rev-parse -q --verify refs/tags/v0.1.0 >/dev/null" "$out"
+out=$($JREL $(mf) 2>&1); expect_pass sh -c "git rev-parse -q --verify refs/tags/v0.1.0 >/dev/null" "$out"
 
 EP="$T/ep"; pcnew "$EP" && mkdir -p api && printf 'x=1\n' > api/a.py
 git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -3337,7 +3334,7 @@ git add .jig/project/specs/t.md && git commit -qm "specs: t" && $J open E1 --spe
 (cd "$EM" && $J open J --branch propose/ep-t --owns products/t.md CHANGELOG.md >/dev/null && git add -A && git commit -qm "TOOL: open J" \
   && cd .git/jig/worktrees/propose/ep-t && printf '# t\n' > products/t.md && ulog '- t' \
   && git add -A && git commit -qm "PRODUCTS: t" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold \
-  && git add -A && git commit -qm "TOOL: note J" && cd "$EM" && gated J && $J merge J --subject "D-001, D-002" >/dev/null && $J release $(mf) >/dev/null \
+  && git add -A && git commit -qm "TOOL: note J" && cd "$EM" && gated J && $J merge J --subject "D-001, D-002" >/dev/null && $JREL $(mf) >/dev/null \
   && git worktree remove --force .git/jig/worktrees/propose/ep-t && git branch -q -D propose/ep-t)
 msg="merge --subject: the subject is '<ids>: merge J'"
 expect_pass sh -c "git -C '$EM' log -1 --merges --format=%s v0.5.0 | grep -qx 'D-001, D-002: merge J'"
@@ -3351,22 +3348,22 @@ emergejob S2 "D-001"; expect_pass sh -c "git -C '$EM' log -1 --merges --format=%
 
 msg="entry globs: a non-ASCII page name under the glob is counted by the release"
 cd "$EG" && printf '# c\n' > "products/café.md" && ulog '- café'
-emerge en "PRODUCTS: café" "products/café.md" .jig/product/decisions.md; $J release $(mf) >/dev/null 2>&1
+emerge en "PRODUCTS: café" "products/café.md" .jig/product/decisions.md; $JREL $(mf) >/dev/null 2>&1
 expect_pass git rev-parse -q --verify refs/tags/v0.2.0
 
 msg="entry globs: a cited file moved out of the exact entry_files still counts for the release"
-ER="$T/er"; pcnew "$ER" && $J init --meta --name er >/dev/null && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+ER="$T/er"; pcnew "$ER" && $J init --meta --name er >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 git switch -q -c mv && git mv docs/glossary.md glossary.md && ulog '- moved' \
   && git add -A && git commit -qm "GLOSSARY: move" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit mv
-$J release $(mf) >/dev/null 2>&1; expect_pass git rev-parse -q --verify refs/tags/v0.2.0
+$JREL $(mf) >/dev/null 2>&1; expect_pass git rev-parse -q --verify refs/tags/v0.2.0
 
 # A glob that would reach into .jig/: jig's own files still never count.
 EJ="$T/ej"; pcnew "$EJ" && printf '# p\n' > p.md
-$J init --meta --name ej >/dev/null && setentry '**/*.md' && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+$J init --meta --name ej >/dev/null && setentry '**/*.md' && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 msg="entry globs: with '**/*.md', a .jig/ file committed on trunk needs no changelog line"
 mkdir -p .jig/project/specs && printf '# s\n' > .jig/project/specs/s.md && git add -A; expect_pass git commit -qm "TOOL: spec s"
 msg="entry globs: with '**/*.md', a .jig/ change alone is nothing to release"
-out=$($J release $(mf) 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'nothing to release'" "$out"
+out=$($JREL $(mf) 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'nothing to release'" "$out"
 msg="entry globs: with '**/*.md', a pararepo's cache holds no .jig/ file but the decision log and the ideas file"
 EK="$T/ek"; pcnew "$EK" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para ej --location "$EJ" >/dev/null 2>&1
@@ -3407,7 +3404,7 @@ expect_pass sh -c "echo \"\$0\" | sed -n '/^Stale references/,/^\$/p' | grep -q 
 
 # M5 and pre-push: a detached checkout at trunk is trunk.
 FM="$T/fu-m5"; pcnew "$FM" && git add -A && git commit -qm init && $J init --meta --name fm >/dev/null \
-  && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+  && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 git init -q --bare "$T/fu-m5.git" && git remote add origin "$T/fu-m5.git" && git push -q origin main 2>/dev/null
 git switch -q -c ub && printf '\n### grain\n' >> README.md && ulog '- grain' \
   && git add -A && git commit -qm "GLOSSARY: grain" && git checkout -q --detach main
@@ -3605,14 +3602,14 @@ expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"gone is listed at .*
 
 # Decisions: M2's message, M3 on a cited file renamed away or deleted, sync's terms by the prefix.
 FD="$T/fu-dec"; pcnew "$FD" && git add -A && git commit -qm init && $J init --meta --name fd --prefix dec- >/dev/null \
-  && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+  && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 git switch -q -c m2 && ulog '### dec-1 x
 Accepted, owner, 2026-11-02.' && git add -A
 msg="M2: 'Accepted, owner, …' is refused, and the refusal shows the status line's form"
 out=$(git commit -qm "DECISIONS: dec-1" 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'Accepted (who, YYYY-MM-DD).'" "$out"
 perl -pi -e 's{^Accepted, owner, 2026-11-02\.$}{Accepted (owner, 2026-11-02).\nTouches: docs/shared.md}' .jig/product/decisions.md && mkdir -p docs && printf '# Shared\n' > docs/shared.md && git add -A && git commit -qm "DECISIONS: dec-1" \
-  && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit m2 && $J release $(mf) >/dev/null
+  && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit m2 && $JREL $(mf) >/dev/null
 git switch -q -c m3 && mkdir -p old && git mv docs/glossary.md old/glossary.md
 msg="M3: docs/glossary.md renamed out of entry_files, with no log line, is refused"
 expect_refuse git commit -qm "GLOSSARY: move"
@@ -3628,7 +3625,7 @@ Accepted (owner, 2026-11-03). Supersedes dec-1.
 Touches: docs/shared.md' \
   && printf '\n### grain\n\n### vault\nx\n' >> docs/glossary.md \
   && printf '# fd\n\n## Install\nrun it\n' > README.md \
-  && git add -A && git commit -qm "DECISIONS: dec-1 y" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit m4 && $J release $(mf) >/dev/null)
+  && git add -A && git commit -qm "DECISIONS: dec-1 y" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit m4 && $JREL $(mf) >/dev/null)
 out=$($J sync 2>&1)
 msg="sync: a lowercase decision_prefix's dec-1 is reported, used in api/one.md and not in api/twelve.md"
 expect_pass sh -c "echo \"\$0\" | grep -q 'dec-1: used in api/one.md\$'" "$out"
@@ -3659,7 +3656,7 @@ printf '| D-003 | the help page (`SB-Para/docs/z.md`) | accepted (owner) | 2026-
 printf "| D-011 | The sync rule sits at the top of every product repo's \`AGENTS.md\` | accepted (owner) | 2026-11-01 |\n" >> DECISIONS.md
 printf '| D-014 | the metarepo'"'"'s own agents file (`this/AGENTS.md`) | accepted (owner) | 2026-11-01 |\n' >> DECISIONS.md
 printf '| D-013 | the UI doc (`docs/ui.md`) | accepted (owner) | 2026-11-01 |\n' >> DECISIONS.md
-git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 SP="$T/sb-para"; pcnew "$SP" && mkdir -p api docs && printf 'x=1\n' > api/a.py && printf '# UI\n' > docs/ui.md && printf '# X\n' > docs/x.md && printf '# Z\n' > docs/z.md && printf 'dist/\n' > .gitignore
 git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para sbm --location "$SM" --contract 'api/**' >/dev/null && git add -A && git commit -qm "init --para"
@@ -3669,10 +3666,10 @@ board "b['release'] = {'artifacts': ['dist/app-*.zip']}" && git add -A && git co
 
 msg="buffer: a pararepo release with its own steps and a glob that matches nothing tags nothing"
 board "b['release']['artifacts'].append('dist/*.dmg')" && git add -A && git commit -qm "release: dmg"
-out=$($J release --version 0.9.0 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'made no file matching dist/\\*.dmg' && ! git tag | grep -qx v0.9.0" "$out"
+out=$($JREL --version 0.9.0 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'made no file matching dist/\\*.dmg' && ! git tag | grep -qx v0.9.0" "$out"
 git revert --no-edit HEAD >/dev/null
 msg="buffer: a pararepo release with no buffer runs its steps, checks the glob, and opens no proposal branch"
-out=$($J release --version 0.9.0 2>&1); expect_pass sh -c "git tag | grep -qx v0.9.0 && test $(sbprops) = 0 && echo \"\$0\" | grep -q 'dist/app-0.9.0.zip'" "$out"
+out=$($JREL --version 0.9.0 2>&1); expect_pass sh -c "git tag | grep -qx v0.9.0 && test $(sbprops) = 0 && echo \"\$0\" | grep -q 'dist/app-0.9.0.zip'" "$out"
 msg="buffer P2: a contract-path change with no buffer row and no spec answer is refused"
 printf 'y=2\n' >> api/a.py && git add -A; expect_refuse git commit -qm "api: y"
 msg="buffer P2: with a row added to buffer.md in the same commit it is accepted"
@@ -3704,7 +3701,7 @@ msg="buffer: pushing with open rows succeeds"
 git init -q --bare "$T/sb-remote.git" && git remote add origin "$T/sb-remote.git"; expect_pass git push -q origin main
 brow B2 'ids sorted' 'unsorted' 'second try' Open >> .jig/process/ledgers/buffer.md && printf 't=8\n' >> api/a.py && git add -A && git commit -qm "api: t"
 msg="buffer: jig release with two Open rows opens one metarepo proposal whose spec, in the release, lists both"
-out=$($J release --version 1.0.0 2>&1)
+out=$($JREL --version 1.0.0 2>&1)
 expect_pass sh -c "test \$(git -C '$SM' branch --list 'propose/*' | wc -l) = 1 && git -C '$SM' rev-parse -q --verify refs/heads/propose/sb-para-buffer-v1.0.0 >/dev/null && git show v1.0.0:.jig/project/specs/buffer-v1.0.0.md | grep -qx -- '- B1' && git show v1.0.0:.jig/project/specs/buffer-v1.0.0.md | grep -qx -- '- B2' && grep -q 'meta: sbm proposal propose/sb-para-buffer-v1.0.0' .jig/project/specs/buffer-v1.0.0.md && test -z \"\$(git status --porcelain)\"" "$out"
 msg="buffer: the release warns, as jig sync does, of a path a metarepo decision cites that contract_paths doesn't cover"
 expect_pass sh -c "echo \"\$0\" | grep -q 'docs/ui.md is not a contract path, and D-001, D-013 name it'" "$out"
@@ -3716,7 +3713,7 @@ brow B3 'ids paged' 'scrolled' 'third try' Open >> .jig/process/ledgers/buffer.m
 (cd "$SM" && git switch -q propose/sb-para-buffer-v1.0.0 && sed -i.bak 's/the list shows ids/the list shows ids and names, sorted/' DECISIONS.md && rm DECISIONS.md.bak \
   && printf '| D-012 | the agents file (`sb-para/AGENTS.md`) | accepted (owner) | 2026-11-02 |\n' >> DECISIONS.md \
   && ulog '- D-001: ids and names, sorted' && git add -A && git commit -qm "D-001: ids and names" && $J reviewed >/dev/null \
-  && git switch -q main && git merge -q --no-ff --no-edit propose/sb-para-buffer-v1.0.0 && $J release $(mf) >/dev/null)
+  && git switch -q main && git merge -q --no-ff --no-edit propose/sb-para-buffer-v1.0.0 && $JREL $(mf) >/dev/null)
 msg="buffer: after the metarepo releases it, jig sync moves the pin and closes B1 and B2 in one commit; B3 stays Open"
 before=$(git rev-parse HEAD); out=$($J sync 2>&1)
 expect_pass sh -c "test \"\$(git rev-list --count $before..HEAD)\" = 1 && git log -1 --format=%s | grep -qx 'meta: sbm v0.1.0 → v0.2.0' && grep -q '\"pin\": \"v0.2.0\"' .jig/process/para.json && grep -q 'at \`v0.2.0\`' AGENTS.md && grep -q '^| B1 .*| Closed |\$' .jig/process/ledgers/buffer.md && grep -q '^| B2 .*| Closed |\$' .jig/process/ledgers/buffer.md && grep -q '^| B3 .*| Open |\$' .jig/process/ledgers/buffer.md && test \"\$(git show --name-only --format= HEAD | sort | tr '\n' ' ')\" = '.jig/process/ledgers/buffer.md .jig/process/para.json AGENTS.md ' && test -z \"\$(git status --porcelain)\" && head -1 .jig/process/meta-cache/PIN | grep -qx v0.2.0" "$out"
@@ -3738,7 +3735,7 @@ msg="buffer: the proposal's spec names where each claim lives, and a pointer for
 expect_pass sh -c "grep -q 'What the metarepo holds' .jig/project/specs/later.md && grep -q 'pointer' .jig/project/specs/later.md"
 git add .jig/project/specs/later.md && git commit -qm "specs: later"
 msg="buffer: a release whose Open rows a proposal already carries unchanged opens no branch"
-$J release --version 1.0.1 >/dev/null 2>&1; rc=$?
+$JREL --version 1.0.1 >/dev/null 2>&1; rc=$?
 expect_pass sh -c "test $rc = 0 && git tag | grep -qx v1.0.1 && test \$(git -C '$SM' branch --list 'propose/*' | wc -l) = 2"
 sed -i.bak 's/scrolled (third try)/scrolled, then paged (fourth try)/' .jig/process/ledgers/buffer.md && rm .jig/process/ledgers/buffer.md.bak && printf 'r=10\n' >> api/a.py && git add -A && git commit -qm "api: r"
 sbland propose/sb-para-later later
@@ -3747,7 +3744,7 @@ before=$(git rev-parse HEAD); out=$($J sync 2>&1)
 expect_pass sh -c "test \"\$(git rev-parse HEAD)\" = $before && grep -q '^| B3 .*| Open |\$' .jig/process/ledgers/buffer.md && echo \"\$0\" | grep -q 'sbm v0.3.0 is out'" "$out"
 sbbump v0.3.0
 msg="buffer: the edited row goes again in the next release's proposal"
-$J release --version 1.0.2 >/dev/null 2>&1
+$JREL --version 1.0.2 >/dev/null 2>&1
 expect_pass sh -c "git -C '$SM' rev-parse -q --verify refs/heads/propose/sb-para-buffer-v1.0.2 >/dev/null && grep -qx -- '- B3' .jig/project/specs/buffer-v1.0.2.md && grep -q 'fourth try' .jig/project/specs/buffer-v1.0.2.md"
 sbland propose/sb-para-buffer-v1.0.2 again && sbbump v0.4.0
 msg="buffer: with the pin bumped by hand past the release, sync still closes the row, in one commit, the pin where it is"
@@ -3755,14 +3752,14 @@ before=$(git rev-parse HEAD); out=$($J sync 2>&1)
 expect_pass sh -c "test \"\$(git rev-list --count $before..HEAD)\" = 1 && git log -1 --format=%s | grep -qx 'meta: sbm v0.4.0: close B3' && grep -q '^| B3 .*| Closed |\$' .jig/process/ledgers/buffer.md && grep -q '\"pin\": \"v0.4.0\"' .jig/process/para.json && test -z \"\$(git status --porcelain)\"" "$out"
 git -C "$SM" branch propose/sb-para-extra main && sbland propose/sb-para-extra extra
 msg="buffer: a release with every row Closed opens no branch"
-n=$(git -C "$SM" branch --list 'propose/*' | wc -l); out=$($J release --version 1.0.3 2>&1)
+n=$(git -C "$SM" branch --list 'propose/*' | wc -l); out=$($JREL --version 1.0.3 2>&1)
 expect_pass sh -c "git tag | grep -qx v1.0.3 && test \$(git -C '$SM' branch --list 'propose/*' | wc -l) = $n"
 msg="buffer: a release after a newer metarepo release, pin not bumped, warns as jig sync does and tags"
 expect_pass sh -c "echo \"\$0\" | grep -q 'sbm v0.5.0 is out; this repo pins v0.4.0' && git tag | grep -qx v1.0.3" "$out"
 (cd "$SM" && git switch -q -c d4 && mkdir -p .jig/project/specs .jig/process/handoffs && printf '# s\n\n## Done when\n\n## Touches\n' > .jig/project/specs/s.md \
   && printf '# h\n\n## Built\n\n## Left\n' > .jig/process/handoffs/h.md && printf '| D-004 | ids are links | accepted (owner) | 2026-11-03 |\n' >> DECISIONS.md \
   && ulog '- D-004' && git add -A && git commit -qm "D-004: links" && $J reviewed >/dev/null \
-  && git switch -q main && git merge -q --no-ff --no-edit d4 && $J release $(mf) >/dev/null)
+  && git switch -q main && git merge -q --no-ff --no-edit d4 && $JREL $(mf) >/dev/null)
 msg="sync: the changes report lists a new decision, and no heading from the metarepo's .jig/ files"
 out=$($J sync 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'sbm v0.6.0 is out' && echo \"\$0\" | grep -q 'D-004:' && ! echo \"\$0\" | grep -qE '(Built|Left|Done when|Touches):'" "$out"
@@ -3771,7 +3768,7 @@ mkdir -p docs/guide && printf '# B\n\n## Build (release)\n\n## The `run` step\n'
 (cd "$SM" && git switch -q -c ptr && printf '\n### Screens\nThe list: `sb-para/docs/ui.md § UI`. See sb-para/docs/ui.md § UI for the list.\n\n### Help\nSee `sb-para/docs/z.md`, `sb-para/docs/gone.md` and sb-para:docs/x.md § Colors.\n\n### Build\n`sb-para/docs/b.md § Build (release)`, then sb-para/docs/b.md § The `run` step, in sb-para/docs/guide. Use this/that wording.\n' >> README.md \
   && printf '| D-005 | the old page (`sb-para/docs/old.md`) | superseded by D-004 | 2026-11-03 |\n' >> DECISIONS.md \
   && ulog '- D-005, GLOSSARY: Screens, Help, Build' && git add -A && git commit -qm "D-005, GLOSSARY: Screens, Help, Build" && $J reviewed >/dev/null \
-  && git switch -q main && git merge -q --no-ff --no-edit ptr && $J release $(mf) >/dev/null)
+  && git switch -q main && git merge -q --no-ff --no-edit ptr && $JREL $(mf) >/dev/null)
 sbbump v0.7.0
 msg="pointers: sync reports a page pointer to a file this repo doesn't have, and to a heading a file lacks"
 out=$($J sync 2>&1)
@@ -3781,7 +3778,7 @@ expect_pass sh -c "! echo \"\$0\" | grep -qE 'points to docs/(ui|z|b)\.md|points
 msg="pointers: this/that is not a pointer, a superseded row's pointer isn't checked, and a page pointer gets no contract_paths advice"
 expect_pass sh -c "! echo \"\$0\" | grep -qE 'points to that|docs/old.md|docs/x.md is cited'" "$out"
 msg="pointers: the pararepo's release warns of a stale pointer and still tags"
-out=$($J release --version 1.0.4 2>&1)
+out=$($JREL --version 1.0.4 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'points to docs/gone.md' && git tag | grep -qx v1.0.4" "$out"
 msg="pointers P2: a commit deleting a file a page pointer names is refused, and the refusal names the pointer"
 git rm -q docs/z.md; out=$(git commit -qm "docs: drop z" 2>&1); rc=$?; undo
@@ -3804,7 +3801,7 @@ printf '# z\n\n- meta: buffered B4\n' > .jig/project/specs/z.md && git rm -q doc
 sec_buffer_answered() {
 # B1 and B2 are proposed; the metarepo answers D-001 on another branch, and never releases the proposal.
 SM="$T/ba-meta"; pcnew "$SM" && git add -A && git commit -qm init && $J init --meta --name bam >/dev/null && setentry .jig/product/decisions.md DECISIONS.md README.md
-printf '| D-001 | the list shows ids | accepted (owner) | 2026-11-01 |\n' >> DECISIONS.md && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+printf '| D-001 | the list shows ids | accepted (owner) | 2026-11-01 |\n' >> DECISIONS.md && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 SP="$T/ba-para"; pcnew "$SP" && mkdir -p api && printf 'x=1\n' > api/a.py && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para bam --location "$SM" --contract 'api/**' >/dev/null && git add -A && git commit -qm "init --para"
 mkdir -p .jig/process/ledgers && buft > .jig/process/ledgers/buffer.md
@@ -3814,9 +3811,9 @@ msg="answered P2: a bare Closed whose proposal the pin doesn't hold is refused, 
 sed -i.bak 's/| Open |$/| Closed |/' .jig/process/ledgers/buffer.md && rm .jig/process/ledgers/buffer.md.bak && git add -A; out=$(git commit -qm "buffer: close" 2>&1); rc=$?; undo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'P2 .*row B1 closed by hand: bam v0.1.0 doesn.t hold propose/ba-para-moot'" "$out"
 (cd "$SM" && git switch -q -c redoc && sed -i.bak 's/the list shows ids/the list shows ids and names/' DECISIONS.md && rm DECISIONS.md.bak && ulog '- D-001: ids and names' \
-  && git add -A && git commit -qm "D-001: ids and names" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit redoc && $J release $(mf) >/dev/null)
+  && git add -A && git commit -qm "D-001: ids and names" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit redoc && $JREL $(mf) >/dev/null)
 (cd "$SM" && git switch -q -c d2 && printf '| D-002 | ids are links | accepted (owner) | 2026-11-03 |\n' >> DECISIONS.md && ulog '- D-002' \
-  && git add -A && git commit -qm "D-002: links" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit d2 && $J release $(mf) >/dev/null)
+  && git add -A && git commit -qm "D-002: links" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit d2 && $JREL $(mf) >/dev/null)
 sbbump v0.2.0
 msg="answered: --in a release above the pin, a tag the metarepo doesn't have, no reason, or a row not Open, each refused, committing nothing"
 before=$(git rev-parse HEAD); f=0
@@ -3851,13 +3848,13 @@ msg="withdraw: the spec's line reads withdrawn; committed, sync no longer names 
 $J propose --withdraw propose/ba-para-moot --reason "answered by v0.2.0" >/dev/null && git add -A && git commit -qm "specs: withdraw moot"; out=$($J sync 2>&1)
 expect_pass sh -c "grep -qx -- '- meta: bam withdrawn propose/ba-para-moot — answered by v0.2.0' .jig/project/specs/moot.md && ! echo \"\$0\" | grep -q 'ba-para-moot' && git -C '$SM' rev-parse -q --verify refs/heads/propose/ba-para-moot >/dev/null" "$out"
 msg="answered: a release after it opens no proposal for B1 or B2"
-n=$(sbprops); $J release --version 1.0.0 >/dev/null 2>&1
+n=$(sbprops); $JREL --version 1.0.0 >/dev/null 2>&1
 expect_pass sh -c "git tag | grep -qx v1.0.0 && test $(sbprops) = $n"
 msg="withdraw: a withdrawn proposal's Open row goes again in the next release's proposal"
 brow B3 'help page' 'no help page' 'second' Open >> .jig/process/ledgers/buffer.md && printf 'w=4\n' >> api/a.py && git add -A && git commit -qm "api: w"
 $J propose --buffer b3 >/dev/null && git add -A && git commit -qm "specs: b3"
 $J propose --withdraw propose/ba-para-b3 --reason "redone" >/dev/null && git add -A && git commit -qm "specs: withdraw b3"
-$J release --version 1.0.1 >/dev/null 2>&1
+$JREL --version 1.0.1 >/dev/null 2>&1
 expect_pass sh -c "git -C '$SM' rev-parse -q --verify refs/heads/propose/ba-para-buffer-v1.0.1 >/dev/null && grep -qx -- '- B3' .jig/project/specs/buffer-v1.0.1.md"
 msg="withdraw: gate waits on a cited proposal, and not once it is withdrawn"
 printf '# w\n\n- meta: bam proposal propose/ba-para-buffer-v1.0.1\n' > .jig/project/specs/w.md && git add -A && git commit -qm "specs: w"
@@ -3907,7 +3904,7 @@ brow B8 'eight' 'not eight' 'sixth' Open >> .jig/process/ledgers/buffer.md && pr
 $J propose --buffer b8 >/dev/null && git add -A && git commit -qm "specs: b8"
 (cd "$SM" && git switch -q propose/ba-para-b8 && $J reviewed >/dev/null && git switch -q main \
   && git merge -q --no-ff --no-edit propose/ba-para-b8 && git switch -q -c n8 && ulog '- an empty merge' && git add -A \
-  && git commit -qm "TOOL: note" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit n8 && $J release $(mf)) >/dev/null 2>&1
+  && git commit -qm "TOOL: note" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit n8 && $JREL $(mf)) >/dev/null 2>&1
 out=$($J sync 2>&1)
 expect_pass sh -c "test -n \"\$(git -C '$SM' tag --contains propose/ba-para-b8)\" && grep -q '^| B8 .*| Open |\$' .jig/process/ledgers/buffer.md && echo \"\$0\" | grep -q 'proposal propose/ba-para-b8 (.jig/project/specs/b8.md): empty: '" "$out"
 msg="buffer: the same empty proposal, its branch deleted after the merge, still reads not released and closes nothing"
@@ -3923,7 +3920,7 @@ sec_pointers() {
 # today's pararepo; po is one on v0.6.0, whose P2 let removals through, for update to report.
 PM="$T/pm"; pcnew "$PM" && git add -A && git commit -qm init && $J init --meta --name pm >/dev/null
 printf '\n### Pointers\n`pp/docs/x.md §2.1`, `pp/docs/x.md §2`, `pp/docs/x.md § 10`, `pp/docs/x.md § 3` and `pp/docs/x.md §1`.\nThe rules: `pp/docs/r.md §1`. Gone: `pp/docs/g.md § Gone`.\nThe prose pp/docs/x.md §1.2 (cited by path, for now)\nTwice: `pp/docs/none.md § A` and `pp/docs/none.md § B`.\nWords, not numbers: `pp/docs/x.md § 2-factor` and `pp/docs/x.md § 2.a`.\nThe old app: `po/docs/x.md §2`, `po/docs/w.md §4`, `po/docs/r.md §1` and `po/docs/ui.md §4`.\nIts theme: po/docs/ui.md § Colors for the theme\n' >> docs/glossary.md
-ulog '- GLOSSARY: Pointers' && git add -A && git commit -qm "GLOSSARY: Pointers" && $J release $(mf) >/dev/null
+ulog '- GLOSSARY: Pointers' && git add -A && git commit -qm "GLOSSARY: Pointers" && $JREL $(mf) >/dev/null
 # docs <dir>: the pages the metarepo points into
 docs() { mkdir -p api docs && printf 'x=1\n' > api/a.py && printf '# X\n\n## 2. Motes\n\n### 2.1 Identity\n\n## 10. Open questions\n' > docs/x.md \
   && printf '# R\n\n## Rules\n\n### 1.1 One\n' > docs/r.md && printf '# G\n\n## Other\n' > docs/g.md && printf '# W\n\n## 4. Keys\n\n## 40 Other\n' > docs/w.md; }
@@ -4002,7 +3999,7 @@ sec_removals() {
 # path. rp is today's pararepo; po is one on v0.6.0, whose P2 let removals through.
 RM="$T/rm"; pcnew "$RM" && git add -A && git commit -qm init && $J init --meta --name rm >/dev/null
 printf '\n### Pointers\nThe old app: `po/api/e.py`.\n' >> docs/glossary.md
-ulog '- GLOSSARY: Pointers' && git add -A && git commit -qm "GLOSSARY: Pointers" && $J release $(mf) >/dev/null
+ulog '- GLOSSARY: Pointers' && git add -A && git commit -qm "GLOSSARY: Pointers" && $JREL $(mf) >/dev/null
 RP="$T/rp"; pcnew "$RP" && mkf api/a.py api/b.py && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para rm --location "$RM" --contract 'api/**' >/dev/null && git add -A && git commit -qm "init --para"
 msg="removals P2: git mv api/a.py lib/a.py is refused, naming P2 api/a.py"
@@ -4140,15 +4137,15 @@ FR="$T/fb-rel"; pcnew "$FR" && git add -A && git commit -qm init && $J init --me
 fb "$T/fb/feedback" other.md widget && sed -i.bak 's/^target: this$/target: elsewhere/' "$T/fb/feedback/other.md" && rm "$T/fb/feedback/other.md.bak"
 fb "$T/fb/feedback" mine.md widget && sed -i.bak 's/^target: this$/target: fr/' "$T/fb/feedback/mine.md" && rm "$T/fb/feedback/mine.md.bak"
 msg="feedback: release refuses while a report for this repo waits in the fallback, naming it and not another repo's"
-out=$($J release 2>&1); rc=$?
+out=$($JREL 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'release waits while 1 file.*mine.md' && ! echo \"\$0\" | grep -q other.md && ! git tag | grep -q ." "$out"
 msg="feedback: a report naming this repo in another case holds the release too"
 $J staging drop mine.md >/dev/null
 fb "$T/fb/feedback" upper.md widget && sed -i.bak 's/^target: this$/target: FR/' "$T/fb/feedback/upper.md" && rm "$T/fb/feedback/upper.md.bak"
-out=$($J release 2>&1); rc=$?
+out=$($JREL 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'release waits while 1 file.*upper.md' && ! git tag | grep -q ." "$out"
 msg="feedback: once it's dropped, the release goes through beside the other repo's report"
-expect_pass sh -c "$J staging drop upper.md >/dev/null && $J release >/dev/null && git tag | grep -q ."
+expect_pass sh -c "$J staging drop upper.md >/dev/null && $JREL >/dev/null && git tag | grep -q ."
 rm "$T/fb/feedback/other.md"
 msg="feedback: jig repos prints where tool reports wait"
 expect_pass sh -c "$J repos | grep -q 'tool reports wait in .*/fb/feedback while'"
@@ -4378,7 +4375,7 @@ HM="$T/homes-meta"; pcnew "$HM" && git add -A && git commit -qm init && $J init 
 ulog '### D-001 the list rule (`app/docs/systems/a.md § Rules`)
 Accepted (owner, 2026-11-01).
 Touches: docs/shared.md'
-git add -A && git commit -qm meta-init && $J release >/dev/null
+git add -A && git commit -qm meta-init && $JREL >/dev/null
 HA="$T/app"; pcnew "$HA" && page docs/systems/a.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para hm --location "$HM" --contract 'docs/systems/a.md' >/dev/null && git add -A && git commit -qm "init --para"
 behind
@@ -4915,7 +4912,7 @@ rc=$(code git commit -qm move)
 sed -i.bak -e 's/ and setup (README.md § Install)//' docs/c.md && sed -i.bak 's/What CHANGELOG.md keeps./What the changelog keeps./' docs/glossary.md && rm docs/*.bak && git add -A
 expect_pass sh -c "test $rc != 0 && git commit -qm move"
 
-GM="$T/gl-meta"; pcnew "$GM" && git add -A && git commit -qm init && $J init --meta --name gm --genres a,b >/dev/null 2>&1 && git add -A && git commit -qm meta-init && $J release >/dev/null
+GM="$T/gl-meta"; pcnew "$GM" && git add -A && git commit -qm init && $J init --meta --name gm --genres a,b >/dev/null 2>&1 && git add -A && git commit -qm meta-init && $JREL >/dev/null
 msg="glossary meta: init --meta seeds docs/glossary.md with a ### term per genre, and entry_files has no README.md"
 expect_pass sh -c "grep -qx '### a' docs/glossary.md && grep -qx '### b' docs/glossary.md && ! grep -q '\"README.md\"' .jig/process/meta.json"
 msg="glossary meta: survey doesn't hold docs/glossary.md to the page contract or call it a stray in docs/, and names a bold term in it"
@@ -4936,7 +4933,7 @@ git switch -q main
 # A metarepo on the old home, a pararepo citing it, and the release that moves it.
 GO="$T/gl-old"; pcnew "$GO" && git add -A && git commit -qm init && $J init --meta --name go >/dev/null 2>&1
 rm -r docs && setentry .jig/product/decisions.md README.md
-printf '# go\n\n## Glossary\n\n### mote\nA speck.\n\n### seam\nA join.\n\n**grain** — wood\n' > README.md && git add -A && nohook "meta-init" && $J release >/dev/null
+printf '# go\n\n## Glossary\n\n### mote\nA speck.\n\n### seam\nA join.\n\n**grain** — wood\n' > README.md && git add -A && nohook "meta-init" && $JREL >/dev/null
 GP="$T/gl-para"; pcnew "$GP" && mkdir -p api && printf 'x=1\n' > api/a.py && printf 'Each mote: `go/README.md § mote`.\n' > api/notes.md \
   && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para go --location "$GO" >/dev/null 2>&1 && git add -A && git commit -qm "init --para"
@@ -4953,7 +4950,7 @@ git switch -q -c mv >/dev/null 2>&1 && $J update --apply --glossary >/dev/null 2
 msg="glossary meta: on a branch the move rewrites entry_files in the same change"
 expect_pass sh -c "git diff --cached --name-only | grep -qx .jig/process/meta.json && python3 -c \"import json; e = json.load(open('.jig/process/meta.json'))['entry_files']; assert 'README.md' not in e and 'docs/glossary.md' in e, e\""
 ulog '- GLOSSARY: moved to docs/glossary.md' && git add -A && git commit -qm "GLOSSARY: move to docs/" && $J reviewed >/dev/null \
-  && git switch -q main >/dev/null 2>&1 && git merge -q --no-ff --no-edit mv && $J release --feature >/dev/null
+  && git switch -q main >/dev/null 2>&1 && git merge -q --no-ff --no-edit mv && $JREL --feature >/dev/null
 cd "$GP" && out=$($J sync 2>&1)
 msg="glossary meta: a release across the move reports each term as moved, a bold-paragraph one too, not removed or added"
 expect_pass sh -c "echo \"\$0\" | grep -q '^  mote (moved: README.md § mote → docs/glossary.md § mote): used in api/notes.md' && echo \"\$0\" | grep -q '^  seam (moved: ' && echo \"\$0\" | grep -q '^  grain (moved: ' && ! echo \"\$0\" | grep -q '^  grain: ' && ! echo \"\$0\" | grep -q '^  mote: '" "$out"
@@ -5181,7 +5178,7 @@ export JIG_CONFIG="$T/repos.json"
 fnew() { mkdir -p "$T/$1" && cd "$T/$1" && git init -q -b main && git config user.email t@t && git config user.name t \
   && cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
 plant() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
-FM="$T/meta"; fnew meta && git add -A && git commit -qm init && $J init --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+FM="$T/meta"; fnew meta && git add -A && git commit -qm init && $J init --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 printf '\n# Tamble\n\nRepo: pa\nKind: software\n\nThe wallet app.\n\n# Familiar App\n\nRepo: pb\nKind: software\n\nThe companion app.\n' >> docs/glossary.md
 python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['pararepos']=['pa','pb']; json.dump(d, open(f,'w'), indent=2)"
 plant "glossary and pararepos"
@@ -5441,7 +5438,7 @@ sec_family_report() {
 export JIG_CONFIG="$T/repos.json"
 rnew() { mkdir -p "$T/$1" && cd "$T/$1" && git init -q -b main && git config user.email t@t && git config user.name t \
   && cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
-RM="$T/meta"; rnew meta && git add -A && git commit -qm init && $J init --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+RM="$T/meta"; rnew meta && git add -A && git commit -qm init && $J init --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 printf '\n# Tamble\n\nRepo: pa\nKind: software\n\nThe wallet app.\n\n# Familiar App\n\nRepo: pb\nKind: software\n\nThe companion app.\n\n### Teleport\n\nMoving a session.\n' >> docs/glossary.md
 python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['pararepos']=['pa','pb']; json.dump(d, open(f,'w'), indent=2)"
 git add -A && git -c core.hooksPath=/dev/null commit -qm "glossary and pararepos"
@@ -5519,7 +5516,7 @@ sec_roadmap_edit() {
 export JIG_CONFIG="$T/repos.json"
 enew() { mkdir -p "$T/$1" && cd "$T/$1" && git init -q -b main && git config user.email t@t && git config user.name t \
   && cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
-EM="$T/meta"; enew meta && git add -A && git commit -qm init && $J init --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+EM="$T/meta"; enew meta && git add -A && git commit -qm init && $J init --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 printf '\n# Tamble\n\nRepo: pa\nKind: software\n\nThe wallet app.\n\n# Familiar App\n\nRepo: pb\nKind: software\n\nThe companion app.\n\n### Teleport\n\nMoving a session.\n' >> docs/glossary.md
 python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['pararepos']=['pa','pb']; json.dump(d, open(f,'w'), indent=2)"
 git add -A && git -c core.hooksPath=/dev/null commit -qm "glossary and pararepos"
@@ -6519,7 +6516,7 @@ expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -A99 '^Warnings:' | grep 
 # A metarepo planning two products: the order holds within each, never across them.
 fnew() { mkdir -p "$T/$1" && cd "$T/$1" && git init -q -b main && git config user.email t@t && git config user.name t \
   && cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
-PM="$T/meta"; fnew meta && git add -A && git commit -qm init && $J init --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+PM="$T/meta"; fnew meta && git add -A && git commit -qm init && $J init --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 printf '\n# Tamble\n\nRepo: pa\nKind: software\n\nThe wallet.\n\n# Familiar App\n\nRepo: pb\nKind: software\n\nThe companion app.\n' >> docs/glossary.md
 python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['pararepos']=['pa','pb']; json.dump(d, open(f,'w'), indent=2)"
 plant "glossary and pararepos"
@@ -6839,256 +6836,134 @@ expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q M3" "$out"
 # ---------------------------------------------------------------- the decision log, in a plain repo
 sec_decisions() {
 DL="$T/dl"; pcnew "$DL" && git add -A && git commit -qm init && $J init >/dev/null
-msg="decisions: init writes .jig/product/decisions.md with its preamble and ## Unreleased, no ## Open, and .jig/product/ideas.md beside it"
-expect_pass sh -c "grep -q 'Keep a Changelog' .jig/product/decisions.md && grep -q 'versions are MILESTONE.FEATURE.PATCH, set by how much the product changed' .jig/product/decisions.md && ! grep -q 'Semantic Versioning' .jig/product/decisions.md && ! grep -qx '## Open' .jig/product/decisions.md && grep -qx '## Unreleased' .jig/product/decisions.md && grep -qx '# Ideas' .jig/product/ideas.md"
+RD=.jig/product/decisions
+msg="decisions: init writes CHANGELOG.md with its preamble and ## Unreleased, and no single log or ideas file"
+expect_pass sh -c "grep -q 'Keep a Changelog' CHANGELOG.md && grep -q 'versions are MILESTONE.FEATURE.PATCH, set by how much the product changed' CHANGELOG.md && grep -qx '## Unreleased' CHANGELOG.md && test ! -e .jig/product/decisions.md && test ! -e .jig/product/ideas.md"
+msg="decisions: init copies the record and ledger templates"
+expect_pass sh -c "for t in decision idea workaround deferred retro; do test -f .jig/process/templates/\$t.md || exit 1; done"
 sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
 printf 'mkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh
 board "b['release']['artifacts'] = ['dist/*.zip']" && printf 'dist/\n' > .gitignore
 ulog '### D-001 ids are numbers
 Accepted (owner, 2026-11-01).
-Touches: docs/shared.md'
-git add -A && git commit -qm "board, D-001"
-msg="decisions: release --minor in a plain repo makes v0.1.0, names Unreleased for it, and adds an empty Unreleased above"
-day=$(date +%F); out=$($J release --minor 2>&1)
-expect_pass sh -c "git tag | grep -qx v0.1.0 && grep -A2 '^## Unreleased\$' .jig/product/decisions.md | grep -qx '## v0.1.0 - $day' && git show v0.1.0:.jig/product/decisions.md | grep -A3 '^## v0.1.0 - ' | grep -qx '### D-001 ids are numbers'" "$out"
+Touches: docs/shared.md
+
+Ids are numbers.' && ulog '- Ids are numbers.'
+msg="decisions: a record is its own file, numbered, with its fields and sections, and its commit passes"
+git add -A; expect_pass sh -c "git commit -qm 'board, D-0001' && test -f $RD/0001-ids-are-numbers.md && grep -qx '# 0001. ids are numbers' $RD/0001-ids-are-numbers.md"
+msg="decisions: release refuses with no retro for its version, naming /jig:retro"
+out=$($J release --minor 2>&1); expect_pass sh -c "! git tag | grep -qx v0.1.0 && echo \"\$0\" | grep -q 'no retro for v0.1.0: run /jig:retro'" "$out"
+msg="decisions: release --minor makes v0.1.0, naming CHANGELOG.md's Unreleased for it, with an empty Unreleased above"
+day=$(date +%F); out=$($JREL --minor 2>&1)
+expect_pass sh -c "git tag | grep -qx v0.1.0 && grep -A2 '^## Unreleased\$' CHANGELOG.md | grep -qx '## v0.1.0 - $day' && git show v0.1.0:CHANGELOG.md | grep -A2 '^## v0.1.0 - ' | grep -qx -- '- Ids are numbers.'" "$out"
+rec() {  # rec <name> <heading> <status> [replaces] [touches]: a record file, each part as given
+  printf '# %s\n\n- **Date:** 2026-11-02\n- **Status:** %s\n- **Touches:** %s\n\n## Context\n\nx\n\n## Decision\n\ny\n\n## Consequences\n\nz\n\n## Replaces\n\n%s\n' \
+    "$2" "$3" "${5:-docs/shared.md}" "${4:-nothing}" > "$RD/$1"; }
+r2() { rec "$@" && git add -A; $J rules --staged; local rc=$?; undo; return $rc; }
+rbak() { find "$RD" -name '*.bak' -delete; }
 msg="decisions M2: a status in the heading is refused"
-expect_refuse m2 '### D-002 Ports stay closed (Accepted)
-Accepted (owner, 2026-11-02).
-Touches: docs/shared.md'
-msg="decisions M2: an entry with no status line is refused"
-expect_refuse m2 '### D-002 ports stay closed'
-msg="decisions M2: a supersedes link to no entry is refused"
-expect_refuse m2 '### D-002 ports stay closed
-Accepted (owner, 2026-11-02). Supersedes D-009.
-Touches: docs/shared.md'
-msg="decisions M2: an open entry under a release heading is refused, as M2"
-ulog '### D-002 which port?
-Open (2026-11-02).
-Touches: docs/shared.md' "v0.1.0 - $day" && git add -A; out=$($J rules --staged 2>&1); git reset -q; git checkout -q -- .jig/product/decisions.md
-expect_pass sh -c "echo \"\$0\" | grep -q 'M2 .*D-002 is open: release v0.1.0 holds accepted entries only'" "$out"
-msg="decisions: a commit editing a line under ## v0.1.0 is refused"
-sed -i.bak 's/^### D-001 ids are numbers$/### D-001 ids are strings/' .jig/product/decisions.md && rm .jig/product/decisions.md.bak && git add -A
+expect_refuse r2 0002-ports.md '0002. Ports stay closed (accepted)' 'in force'
+msg="decisions M2: a heading numbered unlike its file is refused"
+expect_refuse r2 0002-ports.md '0003. Ports stay closed' 'in force'
+msg="decisions M2: a status other than in force or superseded by is refused"
+expect_refuse r2 0002-ports.md '0002. Ports stay closed' 'accepted'
+msg="decisions M2: a record missing a section is refused"
+rec 0002-ports.md '0002. Ports stay closed' 'in force' && sed -i.bak '/^## Consequences$/,/^z$/d' $RD/0002-ports.md && rbak && git add -A
+out=$($J rules --staged 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'has no .## Consequences. section'" "$out"
+msg="decisions M2: Replaces naming no record is refused"
+out=$(rec 0002-ports.md '0002. Ports stay closed' 'in force' 0009 && git add -A && $J rules --staged 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'replaces 0009, which has no record'" "$out"
+msg="decisions M2: a record marked superseded with no later record replacing it is refused"
+sed -i.bak 's/^- \*\*Status:\*\* in force$/- **Status:** superseded by 0002/' $RD/0001-ids-are-numbers.md && rbak && git add -A
+out=$($J rules --staged 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'superseded by 0002, which has no record'" "$out"
+msg="decisions M2: superseded by a record whose Replaces doesn't name it is refused"
+rec 0002-strings.md '0002. ids are strings' 'in force' && sed -i.bak 's/^- \*\*Status:\*\* in force$/- **Status:** superseded by 0002/' $RD/0001-ids-are-numbers.md && rbak && git add -A
+out=$($J rules --staged 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q \"whose .## Replaces. doesn't name 0001\"" "$out"
+msg="decisions: a record edited anywhere but its status line is refused"
+sed -i.bak 's/^Ids are numbers\.$/Ids are words./' $RD/0001-ids-are-numbers.md && rbak && git add -A
+out=$(git commit -qm edit 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'never edited but on its'" "$out"
+msg="decisions: a record deleted is refused"
+git rm -q $RD/0001-ids-are-numbers.md; out=$(git commit -qm gone 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'a decision record is never deleted'" "$out"
+msg="decisions: a commit editing a line under ## v0.1.0 in CHANGELOG.md is refused"
+sed -i.bak 's/^- Ids are numbers\.$/- Ids are strings./' CHANGELOG.md && rm CHANGELOG.md.bak && git add -A
 out=$(git commit -qm edit 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'release v0.1.0 is frozen on main'" "$out"
 msg="decisions: adding [YANKED] to the heading and one line under it is accepted"
-python3 -c "import re; f='.jig/product/decisions.md'; s=open(f).read(); open(f,'w').write(re.sub(r'^(## v0\.1\.0 - \S+)$', r'\1 [YANKED]\n\nIds broke; pin v0.2.0.', s, flags=re.M))"
+python3 -c "import re; f='CHANGELOG.md'; s=open(f).read(); open(f,'w').write(re.sub(r'^(## v0\.1\.0 - \S+)$', r'\1 [YANKED]\n\nIds broke; pin v0.2.0.', s, flags=re.M))"
 git add -A; expect_pass git commit -qm yank
 msg="decisions: a second line under a yanked release is refused"
-python3 -c "f='.jig/product/decisions.md'; s=open(f).read(); open(f,'w').write(s.replace('pin v0.2.0.\n', 'pin v0.2.0.\nAlso this.\n', 1))"
+python3 -c "f='CHANGELOG.md'; s=open(f).read(); open(f,'w').write(s.replace('pin v0.2.0.\n', 'pin v0.2.0.\nAlso this.\n', 1))"
 git add -A; expect_refuse git commit -qm more; undo
+msg="decisions: a later record superseding one, the old one's status line naming it, passes"
 ulog '### D-002 ids are strings
 Accepted (owner, 2026-11-03). Supersedes D-001.
-Touches: docs/shared.md' && git add -A && git commit -qm "D-002: strings"
-msg="decisions: jig decision D-001 prints the entry and names the one that supersedes it"
-out=$($J decision D-001 2>&1); expect_pass sh -c "echo \"\$0\" | grep -qx '### D-001 ids are numbers' && echo \"\$0\" | grep -q 'D-001 is superseded by D-002'" "$out"
+Touches: docs/shared.md' && git add -A
+expect_pass sh -c "git commit -qm 'D-0002: strings' && grep -qx -- '- \*\*Status:\*\* superseded by 0002' $RD/0001-ids-are-numbers.md && test -f $RD/0001-ids-are-numbers.md"
+msg="decisions: jig decision 1 prints the record and names the one that supersedes it"
+out=$($J decision 1 2>&1); expect_pass sh -c "echo \"\$0\" | grep -qx '# 0001. ids are numbers' && echo \"\$0\" | grep -q 'D-0001 is superseded by D-0002'" "$out"
+msg="decisions: jig decision --page lists only the records in force touching the page"
+out=$($J decision --page docs/shared.md 2>&1); expect_pass sh -c "echo \"\$0\" | grep -qx '# 0002. ids are strings' && ! echo \"\$0\" | grep -q '# 0001\.'" "$out"
 mkdir -p docs/store && printf '# Store\n\nThe store.\n' > docs/store/store.md && git add -A && git commit -qm "docs: store"
 $J open st >/dev/null && git add -A && git commit -qm "open st"
 cd .git/jig/worktrees/st
 ulog '### D-?store-ro the store opens read-only
 Accepted (owner, 2026-11-04).
-Touches: docs/shared.md' && printf '\nIt opens read-only (D-?store-ro).\n' >> docs/store/store.md \
-  && printf 'A placeholder shape, D-?not-an-entry, with no entry.\n' > docs/store/notes.md && git add -A
-msg="decisions: a job opened with no --shares commits an entry D-?store-ro and a page citing it"
+Touches: docs/shared.md' && printf '\nIt opens read-only (.jig/product/decisions/?-store-ro.md).\n' >> docs/store/store.md \
+  && printf 'A placeholder shape, D-?not-a-record, with no record.\n' > docs/store/notes.md && git add -A
+msg="decisions: a job opened with no --shares commits a record ?-store-ro.md and a page citing it"
 expect_pass git commit -qm "D-?store-ro: read-only"
-msg="decisions: the same job editing a released line is refused"
-sed -i.bak 's/^Ids broke; pin v0.2.0\.$/Ids broke./' .jig/product/decisions.md && rm .jig/product/decisions.md.bak && git add -A; expect_refuse git commit -qm edit; undo
+msg="decisions: a job's record over one page is refused"
+python3 -c "f='$RD/?-store-ro.md'; s=open(f).read(); open(f,'w').write(s.replace('## Consequences', 'line\n' * 60 + '\n## Consequences'))" && git add -A
+expect_refuse git commit -qm long; undo
+msg="decisions: a job adding a CHANGELOG.md line passes; rewriting a released line is refused"
+ulog '- The store opens read-only.' && git add -A && git commit -qm "line" >/dev/null 2>&1
+sed -i.bak 's/^Ids broke; pin v0.2.0\.$/Ids broke./' CHANGELOG.md && rm CHANGELOG.md.bak && git add -A
+out=$(git commit -qm edit 2>&1); undo; expect_pass sh -c "git log -1 --format=%s | grep -qx line && echo \"\$0\" | grep -q 'frozen'" "$out"
 $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note st" && cd "$DL"
-msg="decisions: jig merge numbers it D-003, in the log and the page, in the merge commit"
+msg="decisions: jig merge numbers it 0003, renaming the file and rewriting the page's citation, in the merge commit"
 gated st; out=$($J merge st 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'numbered D-?store-ro → D-003' && git show HEAD:.jig/product/decisions.md | grep -qx '### D-003 the store opens read-only' && git show HEAD:docs/store/store.md | grep -q '(D-003)' && ! grep -rq 'D-?store-ro' .jig/product/decisions.md docs && test \"\$(git log -1 --format=%P | wc -w | tr -d ' ')\" = 2 && test -z \"\$(git status --porcelain)\"" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'numbered D-?store-ro → D-0003' && git show HEAD:$RD/0003-store-ro.md | grep -qx '# 0003. the store opens read-only' && git show HEAD:docs/store/store.md | grep -q '(.jig/product/decisions/0003-store-ro.md)' && test ! -e '$RD/?-store-ro.md' && test \"\$(git log -1 --format=%P | wc -w | tr -d ' ')\" = 2 && test -z \"\$(git status --porcelain)\"" "$out"
 msg="decisions: the merge commit's message lists each number it gave"
-expect_pass sh -c "git log -1 --format=%B | grep -q 'Numbered: D-?store-ro → D-003'"
-msg="decisions: text shaped like a placeholder with no entry behind it is left as it is"
-expect_pass grep -q 'D-?not-an-entry' docs/store/notes.md
+expect_pass sh -c "git log -1 --format=%B | grep -q 'Numbered: D-?store-ro → D-0003'"
+msg="decisions: the merge writes the README, a row per record with its status"
+expect_pass sh -c "grep -q '^| \[0001\](0001-ids-are-numbers.md) | ids are numbers | 2026-11-01 | superseded by 0002 |\$' $RD/README.md && grep -q '^| \[0003\](0003-store-ro.md) | the store opens read-only | 2026-11-04 | in force |\$' $RD/README.md"
+msg="decisions: text shaped like a placeholder with no record behind it is left as it is"
+expect_pass grep -q 'D-?not-a-record' docs/store/notes.md
+msg="decisions: the README edited by hand is refused"
+printf '| x |\n' >> $RD/README.md && git add -A; out=$(git commit -qm readme 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'is written by .jig merge. from the records'" "$out"
+msg="decisions: a record that names another under Replaces without superseding it reads as amending it in the README"
+$J open am >/dev/null && git add -A && git commit -qm "open am"
+(cd .git/jig/worktrees/am && mkdir -p "$RD" && printf '# ?. ids carry a check digit\n\n- **Date:** 2026-11-05\n- **Status:** in force\n- **Touches:** docs/shared.md\n\n## Context\n\nx\n\n## Decision\n\ny\n\n## Consequences\n\nz\n\n## Replaces\n\nNarrows 0002, which stays in force.\n' > "$RD/?-check-digit.md" \
+  && git add -A && git commit -qm "D-?check-digit: x" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note am")
+gated am; $J merge am >/dev/null 2>&1
+expect_pass sh -c "grep -q '^| \[0002\](0002-ids-are-strings.md) | ids are strings | 2026-11-03 | in force, amended by 0004 |\$' $RD/README.md"
 
-# A conflicted merge: the hint names jig merge --number, and trunk refuses an unnumbered id.
+# A conflicted merge: the hint names jig merge --number, and trunk refuses an unnumbered record.
 $J open cf >/dev/null && git add -A && git commit -qm "open cf"
 (cd .git/jig/worktrees/cf && ulog '### D-?cache-off the cache is off
 Accepted (owner, 2026-11-05).
-Touches: docs/shared.md' && printf '# Store\n\nThe store, uncached (D-?cache-off).\n' > docs/store/store.md && git add -A \
+Touches: docs/shared.md' && printf '# Store\n\nThe store, uncached (.jig/product/decisions/?-cache-off.md).\n' > docs/store/store.md && git add -A \
   && git commit -qm "D-?cache-off: off" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note cf")
 printf '# Store\n\nThe store, on trunk.\n' > docs/store/store.md && git add -A && git commit -qm "docs: trunk edit"
 gated cf; out=$($J merge cf 2>&1)
 msg="decisions: a conflicted merge's hint names jig merge --number before the commit"
 expect_pass sh -c "echo \"\$0\" | grep -q 'jig merge --number'" "$out"
-printf '# Store\n\nThe store, on trunk, uncached (D-?cache-off).\n' > docs/store/store.md && git add -A
-msg="decisions: committing that merge with the id unnumbered is refused on trunk, naming jig merge --number"
-out=$(git commit -q --no-edit 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q \"D-?cache-off isn't numbered\"" "$out"
-msg="decisions: jig merge --number numbers it in the log and the resolved page, and the commit passes"
+printf '# Store\n\nThe store, on trunk, uncached (.jig/product/decisions/?-cache-off.md).\n' > docs/store/store.md && git add -A
+msg="decisions: committing that merge with the record unnumbered is refused on trunk, naming jig merge --number"
+out=$(git commit -q --no-edit 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q \"?-cache-off.md isn't numbered\"" "$out"
+msg="decisions: jig merge --number numbers it, file and citation, and the commit passes"
 out=$($J merge --number 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'D-?cache-off → D-004' && grep -qx '### D-004 the cache is off' .jig/product/decisions.md && grep -q '(D-004)' docs/store/store.md && git commit -q --no-edit && git log -1 --format=%B | grep -q 'Numbered: D-?cache-off → D-004'" "$out"
-msg="decisions: jig release refuses an unnumbered id in the log"
+expect_pass sh -c "echo \"\$0\" | grep -q 'D-?cache-off → D-0005' && test -f $RD/0005-cache-off.md && grep -q '(.jig/product/decisions/0005-cache-off.md)' docs/store/store.md && git commit -q --no-edit && git log -1 --format=%B | grep -q 'Numbered: D-?cache-off → D-0005'" "$out"
+msg="decisions: jig release refuses an unnumbered record"
 ulog '### D-?late x
 Accepted (owner, 2026-11-06).
 Touches: docs/shared.md' && git add -A && git -c core.hooksPath=/dev/null commit -qm "late, hooks off"
-out=$($J release --minor 2>&1); expect_pass sh -c "! git tag | grep -qx v0.2.0 && echo \"\$0\" | grep -q \"D-?late isn't numbered\"" "$out"
-git reset -q --hard HEAD~1
-
-# A metarepo set up before the log keeps its CHANGELOG.md and register until jig update moves them.
-OM="$T/old-meta"; mkdir -p "$OM/.t" && git -C "$JR" archive v0.9.0 plugin/templates | tar -x -C "$OM/.t"
-cd "$OM" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r .t/plugin/templates/jig .jig && cp .t/plugin/templates/AGENTS.md .t/plugin/templates/CLAUDE.md . && rm -rf .t
-git add -A && git commit -qm init && $J init --meta --name om >/dev/null && git add -A && git commit -qm meta-init && $J release >/dev/null
-cp "$P/jig/jig.py" .jig/jig.py && git add -A && git commit -qm "TOOL: this jig"
-$UP --apply >/dev/null 2>&1; git add -A && git commit -qm "TOOL: update" >/dev/null 2>&1
-$J open o1 --shares DECISIONS.md >/dev/null && git add -A && git commit -qm "TOOL: open o1"
-cd .git/jig/worktrees/o1
-msg="old shape: M2 still checks a register row"
-printf '| D-001 | ids |\n' >> DECISIONS.md && printf -- '- D-001\n' >> CHANGELOG.md && git add -A; expect_refuse git commit -qm "D-001: ids"; undo
-msg="old shape: M3 still asks for a CHANGELOG.md line"
-printf '| D-001 | ids | accepted | 2026-11-01 |\n' >> DECISIONS.md && git add -A; out=$(git commit -qm "D-001: ids" 2>&1); undo
-expect_pass sh -c "echo \"\$0\" | grep -q 'M3 DECISIONS.md changed: add a line to CHANGELOG.md'" "$out"
-msg="old shape: a job adds its row and its CHANGELOG.md line, R3 letting it add the line"
-printf '| D-001 | ids | accepted | 2026-11-01 |\n' >> DECISIONS.md && printf -- '- D-001\n' >> CHANGELOG.md && git add -A
-expect_pass git commit -qm "D-001: ids"
-$J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "TOOL: note o1" && cd "$OM"
-msg="old shape: it merges, and the release writes CHANGELOG.md's heading and no log"
-gated o1; $J merge o1 >/dev/null 2>&1; out=$($J release $(mf) 2>&1)
-expect_pass sh -c "git tag | grep -qx v0.2.0 && grep -q '^## v0.2.0 — ' CHANGELOG.md && test ! -e .jig/product/decisions.md && test -z \"\$(git status --porcelain)\"" "$out"
-
-# The migration: jig update lists both old files, changes nothing without a yes, and merges on one.
-board "b['reserve'] = {'decision': {'pattern': r'^\|\s*D-(\d+)\s*\|', 'files': ['DECISIONS.md']}}" && git add -A && git commit -qm "TOOL: decision counter"
-git switch -q -c rows && printf '| D-002 | which wire format? | proposed (Ann) | 2026-11-02 |\n| D-003 | use XML | rejected | 2026-11-02 |\n\nSource for D-002: the wire thread.\n' >> DECISIONS.md \
-  && printf -- '- D-002, D-003\n' >> CHANGELOG.md && printf '\nDecisions: DECISIONS.md.\n' >> README.md && git add -A && git commit -qm "D-002, D-003: rows" && $J reviewed >/dev/null \
-  && git switch -q main && git merge -q --no-ff --no-edit rows
-msg="old shape: a branch adding a .jig/product/decisions.md doesn't switch the old M2 off"
-git switch -q -c sneak && printf '| D-009 | x | maybe | 2026-11-02 |\n' >> DECISIONS.md && printf -- '- D-009\n' >> CHANGELOG.md && printf '# log\n' > .jig/product/decisions.md && git add -A
-expect_refuse git commit -qm "D-009: x"; undo; git switch -q main && git branch -qD sneak
-git worktree remove --force .git/jig/worktrees/o1 2>/dev/null   # jig merge removed it when it was clean
-# A pararepo pinned before the migration, to read the bump across it.
-PA="$T/old-para"; pcnew "$PA" && mkdir -p api && printf 'x=1\n' > api/a.py && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para om --location "$OM" --contract 'api/**' >/dev/null 2>&1 && git add -A && git commit -qm "init --para"; cd "$OM"
-UP="python3 $P/jig/jig.py update"
-oldfiles() { git status --porcelain; shasum CHANGELOG.md DECISIONS.md .jig/process/meta.json .jig/process/config.json 2>/dev/null; ls .jig; }
-before=$(oldfiles); out=$($UP 2>&1); after=$(oldfiles)
-msg="migration: update's dry run lists CHANGELOG.md and DECISIONS.md under Repo files to review, naming --merge-log, and changes nothing"
-expect_pass sh -c "echo \"\$0\" | grep -q '^  CHANGELOG.md: .*--merge-log' && echo \"\$0\" | grep -q '^  DECISIONS.md: a decision register, 3 rows' && test \"\$1\" = \"\$2\"" "$out" "$before" "$after"
-msg="migration: --apply without --merge-log leaves both old files, and writes no log"
-$UP --apply >/dev/null 2>&1; expect_pass sh -c "test -f CHANGELOG.md && test -f DECISIONS.md && test ! -e .jig/product/decisions.md"
-git add -A && git commit -qm "TOOL: update" >/dev/null 2>&1
-before=$(oldfiles); out=$($UP --merge-log 2>&1); after=$(oldfiles)
-msg="migration: --merge-log alone shows the log, the rejected id kept taken, what names the old files, and on a metarepo's trunk names a job, changing nothing"
-expect_pass sh -c "echo \"\$0\" | grep -qx '## v0.2.0 - [0-9-]*' && echo \"\$0\" | grep -q 'D-003: rejected, left out' && echo \"\$0\" | grep -q 'repoint what names the old files: README.md' && echo \"\$0\" | grep -q 'jig open merge-log' && test \"\$1\" = \"\$2\"" "$out" "$before" "$after"
-msg="migration: on a metarepo's trunk --apply --merge-log is refused, naming a job, and writes nothing"
-before=$(oldfiles); out=$($UP --apply --merge-log 2>&1); rc=$?; after=$(oldfiles)
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'M4' && echo \"\$0\" | grep -q 'jig open' && test \"\$1\" = \"\$2\"" "$out" "$before" "$after"
-$J open ml --shares CHANGELOG.md DECISIONS.md README.md >/dev/null && git add -A && git commit -qm "TOOL: open ml"
-cd .git/jig/worktrees/ml
-msg="migration: in the job's worktree --apply --merge-log writes the log, removes both files and rewrites entry_files, leaving the board for trunk"
-out=$($UP --apply --merge-log 2>&1)
-expect_pass sh -c "test ! -e CHANGELOG.md && test ! -e DECISIONS.md && git diff --cached --quiet -- .jig/process/config.json && echo \"\$0\" | grep -q 'on main, after the merge' && python3 -c \"import json; e=json.load(open('.jig/process/meta.json'))['entry_files']; assert e[0]=='.jig/product/decisions.md' and 'DECISIONS.md' not in e, e\"" "$out"
-msg="migration: releases keep their lines, re-headed; rows land by status; a note naming one id joins its entry; the proposer is kept"
-expect_pass sh -c "sed -n '/^## v0.1.0 - /,\$p' .jig/product/decisions.md | grep -qx '### D-001 ids' && sed -n '/^## v0.1.0 - /,\$p' .jig/product/decisions.md | grep -qx -- '- D-001' && grep -qx '## v0.2.0 - [0-9-]*' .jig/product/decisions.md && grep -qx '### D-002 which wire format?' .jig/product/ideas.md && ! grep -q '^### D-002' .jig/product/decisions.md && grep -qx 'Proposed (Ann, 2026-11-02).' .jig/product/ideas.md && sed -n '/^### D-002/,\$p' .jig/product/ideas.md | grep -qx 'Source for D-002: the wire thread.' && ! grep -q '^### D-003' .jig/product/decisions.md && grep -q 'left out of it: D-003' .jig/product/decisions.md && grep -qx -- '- D-002, D-003' .jig/product/decisions.md && ! grep -q '^## .*—' .jig/product/decisions.md"
-msg="migration: the job's commit of it passes, judged by the log's rules since it merges the old files away"
-expect_pass git commit -qm "TOOL: merge the log"
-# The branch is judged from where it left trunk: its own conversion isn't trunk's yet, so a
-# later commit on it may correct what the first got wrong, as the squash would.
-A=$(git rev-parse HEAD)
-restate() { python3 -c "import re; f='.jig/product/decisions.md'; s=open(f).read(); open(f,'w').write(re.sub(r'(?m)^(### D-001 ids\n\w+ \()', r'\1owner, ', s, count=1))"; }
-msg="branch log: a later commit on the job changing a status line in its converted release passes"
-restate && git add -A; expect_pass git commit -qm "D-001: restated"; git reset -q --hard "$A"
-msg="branch log: a later commit on the job adding ### Changed above its converted release's change line passes"
-python3 -c "f='.jig/product/decisions.md'; s=open(f).read(); open(f,'w').write(s.replace('\n- D-002, D-003\n', '\n### Changed\n- D-002, D-003\n', 1))" && git add -A
-expect_pass git commit -qm "TOOL: Changed above a release line"; git reset -q --hard "$A"
-msg="branch log: a later commit on the job retitling a converted entry with no Touches line passes"
-sed -i.bak 's/^### D-002 which wire format?$/### D-002 which wire format, then?/' .jig/product/ideas.md && rm .jig/product/ideas.md.bak && git add -A
-expect_pass git commit -qm "D-002: retitled"; git reset -q --hard "$A"
-msg="branch log: a new numbered entry with no Touches line on the converted branch is refused: only the register's ids are exempt"
-ulog '### D-009 x
-Accepted (owner, 2026-11-03).' && git add -A; out=$(git commit -qm "D-009: x" 2>&1); git reset -q --hard "$A"
-expect_pass sh -c "echo \"\$0\" | grep -q 'D-009 names no page it touches'" "$out"
-msg="branch log: reverting the conversion, staged and committed, passes with the counter on the register's rows"
-git revert --no-commit HEAD && ck=$($J rules 2>&1) && out=$(git commit -qm "TOOL: revert the log" 2>&1); rc=$?; git reset -q --hard "$A"
-expect_pass sh -c "test $rc = 0" "$out"
-msg="branch log: jig rules on the reverted tree, unstaged, agrees with the hook"
-expect_pass sh -c "test \"\$0\" = ok" "$ck"
-$J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "TOOL: note ml" && cd "$OM"
-msg="migration: the job merges into main, and --apply --merge-log there then rewrites only the board: append_files and the counter"
-gated ml; mout=$($J merge ml 2>&1) || echo "$mout"; out=$($UP --apply --merge-log 2>&1)
-expect_pass sh -c "git log -1 --format=%s | grep -qx 'merge ml' && python3 -c \"import json; c=json.load(open('.jig/process/config.json')); assert 'CHANGELOG.md' not in c['append_files'] and '.jig/product/decisions.md' in c['append_files'], c; assert c['reserve']['decision']['files']==['.jig/product/decisions.md'], c\" && git diff --cached --name-only | grep -qx .jig/process/config.json && git commit -qm 'TOOL: board after the log'" "$out"
-msg="branch log: on trunk after the merge, the status-line edit is refused as frozen on main"
-restate && git add -A; out=$(git commit -qm "D-001: restated" 2>&1); undo
-expect_pass sh -c "echo \"\$0\" | grep -q 'release v0.1.0 is frozen on main'" "$out"
-msg="migration: afterwards a job's entry is numbered above the rejected D-003, the counter agreeing, and the release takes the history"
-$J open o2 >/dev/null && git add -A && git commit -qm "TOOL: open o2"
-(cd .git/jig/worktrees/o2 && ulog '### D-?cache cache off
-Accepted (owner, 2026-11-03).
-Touches: docs/shared.md' && git add -A && git commit -qm "D-?cache: off" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "TOOL: note o2")
-gated o2; $J merge o2 >/dev/null 2>&1; out=$($J release $(mf) 2>&1)
-expect_pass sh -c "git tag | grep -qx v0.3.0 && grep -qx '### D-004 cache off' .jig/product/decisions.md && grep -A2 '^## Unreleased\$' .jig/product/decisions.md | grep -q '^## v0.3.0 - ' && $J status | grep -qx 'reserve decision: next free 5'" "$out"
-msg="migration: a second --merge-log has nothing to merge"
-out=$($UP --merge-log 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'nothing to merge'" "$out"
-msg="migration: a pararepo's bump across it reports the register's move on one line and only decisions new or changed since the pin (D-002, D-004), not D-001"
-cd "$PA" && out=$($J sync 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'DECISIONS.md (now .jig/product/decisions.md)' && echo \"\$0\" | grep -q '^  D-004: ' && echo \"\$0\" | grep -q '^  D-002: ' && ! echo \"\$0\" | grep -q '^  D-001: '" "$out"
-
-# A plain repo's own CHANGELOG.md and register, in Keep a Changelog's spelling, with words
-# that have no place in the log.
-PX="$T/old-plain"; pcnew "$PX"
-printf '# Changelog\n\nOwner note: older history is in the wiki.\n\n## [Unreleased]\n- D-003 later\n\n## [1.0.0] - 2026-01-01\n- D-001–D-002 the first rules\n' > CHANGELOG.md
-printf '# Decisions\n\n| # | Decision | Status | Binds | Date |\n|---|---|---|---|---|\n| D-001 | a | accepted (Ann) | api | 2026-01-01 |\n| D-002 | b | accepted (Ann) | api | 2026-01-01 |\n| D-003 | c | proposed (Bo) | ui | 2026-02-01 |\n| D-004 | d | Proposed (runtime team, from the 2026-10-27 identity research) | ui | 2026-10-27 |\n| D-005 | e | Accepted (the owner, after review) | ui | 2026-10-28 |\n\n## Pending delivery\n\nAccepted (the owner): hold the queue.\n' > DECISIONS.md
-git add -A && git commit -qm init
-out=$($J init 2>&1)
-msg="init: beside a CHANGELOG.md and a register, it writes no log, naming --merge-log"
-expect_pass sh -c "test ! -e .jig/product/decisions.md && echo \"\$0\" | grep -q 'merge-log'" "$out"
-git add -A && git commit -qm board
-msg="migration: an untracked CHANGELOG.md is refused before anything is written"
-git rm -q --cached CHANGELOG.md && git commit -qm untrack && out=$($UP --apply --merge-log 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"isn't tracked\" && test ! -e .jig/product/decisions.md" "$out"
-git add CHANGELOG.md && git commit -qm retrack
-msg="migration: a row the old M2 refused (no status) is refused too, before anything is written"
-PY2="$T/old-bad"; pcnew "$PY2" && printf '# Decisions\n\n| Id | Decision | Status | Date |\n|---|---|---|---|\n| D-001 | a |  | 2026-01-01 |\n' > DECISIONS.md \
-  && git add -A && git commit -qm init && $J init >/dev/null 2>&1 && git add -A && git commit -qm board
-out=$($UP --apply --merge-log 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'row D-001 has no status cell or no date' && test ! -e .jig/product/decisions.md && test -f DECISIONS.md" "$out"
-cd "$PX"
-msg="migration: a log holding only init's seed doesn't stop the merge"
-cp "$DL/.jig/product/decisions.md" /dev/null && python3 -c "import sys; sys.path.insert(0, '.jig'); import importlib.util as u; s=u.spec_from_file_location('j', '.jig/jig.py'); m=u.module_from_spec(s); s.loader.exec_module(m); open('.jig/product/decisions.md','w').write(m.LOG_SEED)" && git add -A && git commit -qm seed
-out=$($UP --apply --merge-log 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '^Written .jig/product/decisions.md'" "$out"
-msg="migration: a range in a release line places each id; [Unreleased] is the one Unreleased; a # column is the id and Binds stays named"
-expect_pass sh -c "sed -n '/^## v1.0.0 - 2026-01-01/,\$p' .jig/product/decisions.md | grep -qx '### D-001 a' && sed -n '/^## v1.0.0 - 2026-01-01/,\$p' .jig/product/decisions.md | grep -qx '### D-002 b' && test \$(grep -ci '^## \[*unreleased' .jig/product/decisions.md) = 1 && grep -qx -- '- D-003 later' .jig/product/decisions.md && cat .jig/product/decisions.md .jig/product/ideas.md | grep -qx 'Proposed (Bo, 2026-02-01).' && cat .jig/product/decisions.md .jig/product/ideas.md | grep -qx 'Binds: api'"
-msg="migration: a row's note with commas and a date in it converts to a status line M2 takes, and the result checks clean"
-expect_pass sh -c "grep -qx 'Proposed (runtime team, from the 2026-10-27 identity research, 2026-10-27).' .jig/product/ideas.md && grep -qx 'Accepted (the owner, after review, 2026-10-28).' .jig/product/decisions.md && $J rules --staged | grep -qx ok"
-msg="migration: what has no home stays in the old file, as written, and the run names it"
-expect_pass sh -c "echo \"\$0\" | grep -q 'no home, move by hand: DECISIONS.md' && grep -qx '## Pending delivery' DECISIONS.md && grep -qx 'Accepted (the owner): hold the queue.' DECISIONS.md && ! grep -q '^| D-' DECISIONS.md && grep -qx 'Owner note: older history is in the wiki.' CHANGELOG.md && ! grep -q '^## ' CHANGELOG.md" "$out"
-cd "$DL"
-# A sync that brings in trunk's in-place edit of an accepted entry is judged against trunk (R3, since_trunk).
-dlsync() {  # dlsync <dir> <conflict|clean>: a job adds D-? (and a DEFERRED row), trunk rewrites D-001's line (and adds one)
-  pcnew "$1" && mkdir -p docs .jig/process/ledgers && cp "$P/jig/process/templates/deferred.md" .jig/process/ledgers/ && printf '# Shared\n\nThe shared page.\n' > docs/shared.md
-  git add -A && git commit -qm init && $J init >/dev/null
-  ulog '### D-001 ids are numbers
-Accepted (owner, 2026-11-01).
-Touches: docs/shared.md
-
-Ids are numbers.'
-  git add -A && git commit -qm "board, D-001" && $J open tj >/dev/null && git add -A && git commit -qm "open tj"
-  ( cd .git/jig/worktrees/tj && ulog '### D-?tj-slug the job decides
-Accepted (owner, 2026-11-13).
-Touches: docs/shared.md' && { [ "$2" = clean ] || printf -- '| 2026-11-13 | tj | job finding | should-fix | deferred | why [seen] |\n' >> .jig/process/ledgers/deferred.md; } \
-    && git add -A && git commit -qm "tj: D-?tj-slug" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note tj" )
-  sed -i.bak 's/^Ids are numbers\.$/Ids are numbers, never reused./' .jig/product/decisions.md && rm .jig/product/decisions.md.bak
-  [ "$2" = clean ] || printf -- '| 2026-11-13 | other | trunk finding | should-fix | deferred | why [seen] |\n' >> .jig/process/ledgers/deferred.md
-  git add -A && git commit -qm "D-001: one line, on the owner's word"; }
-dlsync "$T/dl-sync" conflict >/dev/null 2>&1
-msg="decisions R3: a sync bringing in trunk's rewrite of an accepted line, with an append conflict, commits the merge"
-out=$(cd .git/jig/worktrees/tj && $J sync 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'append conflicts resolved automatically' && ! echo \"\$0\" | grep -q 'R3 .jig/product/decisions.md' && ! git -C .git/jig/worktrees/tj rev-parse -q --verify MERGE_HEAD && git -C .git/jig/worktrees/tj rev-parse -q --verify HEAD^2" "$out"
-msg="decisions R3: after that sync, jig merge merges with no new handoff, keeping trunk's line and numbering the job's entry"
-gated tj; out=$($J merge tj 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && grep -qx 'Ids are numbers, never reused.' .jig/product/decisions.md && grep -q '^### D-002 the job decides' .jig/product/decisions.md && ! grep -q 'D-?' .jig/product/decisions.md" "$out"
-dlsync "$T/dl-sync-clean" clean >/dev/null 2>&1
-msg="decisions R3: the same sync with nothing to resolve (pre-merge-commit) commits too"
-out=$(cd .git/jig/worktrees/tj && $J sync 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'nothing to resolve' && ! echo \"\$0\" | grep -q 'R3' && git -C .git/jig/worktrees/tj rev-parse -q --verify HEAD^2" "$out"
-msg="decisions R3: a sync merge whose resolution rewrites an accepted line trunk has is still refused"
-printf 'trunk\n' > docs/t.md && git add -A && git commit -qm "trunk page" >/dev/null
-out=$(cd .git/jig/worktrees/tj && git merge -q --no-commit main >/dev/null 2>&1; sed -i.bak 's/^Ids are numbers, never reused\.$/Ids are words./' .jig/product/decisions.md && rm .jig/product/decisions.md.bak && git add -A && git commit -q --no-edit 2>&1); rc=$?
-(cd .git/jig/worktrees/tj && git merge --abort 2>/dev/null; git reset -q --hard)
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R3 .jig/product/decisions.md'" "$out"
-msg="decisions R3: a plain job commit rewriting an accepted line is still refused"
-out=$(cd .git/jig/worktrees/tj && sed -i.bak 's/^Ids are numbers, never reused\.$/Ids are words./' .jig/product/decisions.md && rm .jig/product/decisions.md.bak && git add -A && git commit -qm rewrite 2>&1); rc=$?
-(cd .git/jig/worktrees/tj && git reset -q --hard)
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R3 .jig/product/decisions.md'" "$out"
+out=$($JREL --minor 2>&1); expect_pass sh -c "! git tag | grep -qx v0.2.0 && echo \"\$0\" | grep -q \"D-?late isn't numbered\"" "$out"
+git reset -q --hard HEAD~2
+msg="decisions: reading-list --claims lists a record's file as its home and a page citing its path as a pointer"
+out=$($J reading-list --claims D-0005 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '$RD/0005-cache-off.md:1' && echo \"\$0\" | grep -q 'pointer *docs/store/store.md:'" "$out"
 }
 
 # ---------------------------------------------------------------- a superseded entry is removed
@@ -7098,92 +6973,100 @@ for f in ('.jig/product/decisions.md', '.jig/product/ideas.md'):
     if os.path.exists(f):
         s = open(f).read(); open(f, 'w').write(re.sub(r'(?ms)^### '+sys.argv[1]+r' .*?(?=^##|\Z)', '', s))" "$1"; }  # from the log or the ideas file
 # ---------------------------------------------------------------- the ideas log
-uidea() { python3 -c "import sys; f='.jig/product/ideas.md'; s=open(f).read(); open(f,'w').write(s.rstrip('\n')+'\n\n'+sys.argv[1]+'\n')" "$1"; }
+uidea() { ulog "$1"; }   # an idea, in the single log's old shape, written as an idea file (ulog)
 sec_ideas() {
 ID="$T/ideas"; pcnew "$ID" && mkdir -p docs && printf '# X\n\nThe x page.\n' > docs/x.md && git add -A && git commit -qm init && $J init >/dev/null
+IR=.jig/product/ideas
 board "b['docmap'] = {'docs/x.md': ['src/**']}"
-msg="ideas: init writes .jig/product/ideas.md, and the log has no ## Open"
-expect_pass sh -c "grep -qx '# Ideas' .jig/product/ideas.md && ! grep -qx '## Open' .jig/product/decisions.md"
+msg="ideas: init writes no ideas file: the folder starts with the first idea"
+expect_pass sh -c "test ! -e .jig/product/ideas.md && test ! -e $IR"
 git add -A && git commit -qm board && $J open ij >/dev/null && git add -A && git commit -qm "open ij"
 msg="ideas: a job adds an unnumbered idea touching docs/x.md, and its commit passes"
 out=$(cd .git/jig/worktrees/ij && uidea '### D-?adapter-hid Does the adapter emulate a HID?
 Open (2026-11-23).
 Touches: docs/x.md
 
-Nobody has tried it yet.' && git add -A && git commit -qm "D-?adapter-hid" 2>&1); rc=$?
+Nobody has tried it yet.' && git add -A && git commit -qm "idea-?adapter-hid" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0" "$out"
 (cd .git/jig/worktrees/ij && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note ij")
-msg="ideas: jig merge numbers the idea D-001 in .jig/product/ideas.md"
+msg="ideas: jig merge numbers the idea 01, its file and heading"
 gated ij; out=$($J merge ij 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && grep -qx '### D-001 Does the adapter emulate a HID?' .jig/product/ideas.md && ! grep -q 'D-?' .jig/product/ideas.md" "$out"
+expect_pass sh -c "test $rc = 0 && grep -qx '# 01. Does the adapter emulate a HID?' $IR/01-adapter-hid.md && echo \"\$0\" | grep -q 'idea-?adapter-hid → idea-01'" "$out"
 $J open lj >/dev/null && git add -A && git commit -qm "open lj"
 (cd .git/jig/worktrees/lj && ulog '### D-?x-rules x rules
 Accepted (the owner, 2026-11-23).
 Touches: docs/x.md
 
 When x runs, it rules.' && git add -A && git commit -qm "D-?x-rules" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note lj")
-msg="ideas: the next entry the log gets is D-002, above the idea's number"
+msg="ideas: records count apart: the first record is 0001 though an idea holds 01"
 gated lj; out=$($J merge lj 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && grep -qx '### D-002 x rules' .jig/product/decisions.md" "$out"
+expect_pass sh -c "test $rc = 0 && test -f .jig/product/decisions/0001-x-rules.md" "$out"
 msg="ideas: an unnumbered idea committed on trunk is refused"
 uidea '### D-?x on trunk?
 Open (2026-11-23).
 Touches: docs/x.md' && git add -A; out=$(git commit -qm trunk 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'ideas.md.*D-?x isn.t numbered'" "$out"
-msg="ideas: an Accepted idea is refused, naming the log's ## Unreleased"
-uidea '### D-003 decided here
-Accepted (the owner, 2026-11-23).
-Touches: docs/x.md' && git add -A; out=$(git commit -qm acc 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D-003 is decided: move it to .jig/product/decisions.md .## Unreleased.'" "$out"
-msg="ideas: an idea with no status line is refused"
-uidea '### D-003 no status
-Touches: docs/x.md' && git add -A; out=$(git commit -qm nostatus 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D-003 needs a status line'" "$out"
-msg="ideas: an idea whose id the log also has is refused"
-uidea '### D-002 x again
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"?-x.md isn.t numbered\"" "$out"
+msg="ideas: an idea whose status is neither open nor proposed is refused"
+uidea '### D-002 decided here
 Open (2026-11-23).
-Touches: docs/x.md' && git add -A; out=$(git commit -qm dup 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D-002 is also an entry in .jig/product/decisions.md'" "$out"
-msg="ideas: jig decision prints an idea as one in .jig/product/ideas.md"
-out=$($J decision D-001 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qx '### D-001 Does the adapter emulate a HID?' && echo \"\$0\" | grep -q 'D-001 is an idea in .jig/product/ideas.md'" "$out"
+Touches: docs/x.md' && sed -i.bak 's/^- \*\*Status:\*\* open$/- **Status:** accepted/' $IR/02-decided-here.md && rm $IR/*.bak && git add -A
+out=$(git commit -qm acc 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"Status is .open. or .proposed., not .accepted.\"" "$out"
+msg="ideas: an idea with no Question section is refused"
+uidea '### D-002 no question
+Open (2026-11-23).
+Touches: docs/x.md' && sed -i.bak 's/^## Question$/## Something/' $IR/02-no-question.md && rm $IR/*.bak && git add -A
+out=$(git commit -qm noq 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'has no .## Question. section'" "$out"
+msg="ideas: an idea changes in place"
+sed -i.bak 's/^Nobody has tried it yet\.$/Ann tried it once./' $IR/01-adapter-hid.md && rm $IR/*.bak && git add -A; expect_pass git commit -qm "idea-01: tried"
+msg="ideas: jig decision prints an idea as one, from its file"
+out=$($J decision idea-1 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qx '# 01. Does the adapter emulate a HID?' && echo \"\$0\" | grep -q 'idea-01 is an idea in $IR/01-adapter-hid.md'" "$out"
 msg="ideas: reading-list lists the idea under the page it touches"
 out=$($J reading-list docs/x.md 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -A1 -x '  docs/x.md' | grep -q 'idea D-001: Does the adapter emulate a HID?   (.jig/product/ideas.md)'" "$out"
-msg="ideas: reading-list --claims names the idea's home in .jig/product/ideas.md"
-out=$($J reading-list --claims D-001 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'its home is .jig/product/ideas.md:5' && echo \"\$0\" | grep -q 'home *.jig/product/ideas.md:5'" "$out"
-msg="ideas: peers of an accepted entry list the idea, marked as one"
-out=$($J decision D-002 --peers 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '.jig/product/ideas.md § D-001 Does the adapter emulate a HID? (docs/x.md, an idea)'" "$out"
-msg="ideas: jig decision on the log's last entry prints none of the ideas file's header"
-out=$($J decision D-002 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qx 'When x runs, it rules.' && ! echo \"\$0\" | grep -q '# Ideas\|Questions and ideas'" "$out"
-msg="ideas: with two ideas added, the second's bad Touches is named in .jig/product/ideas.md, not in the page it cites"
+expect_pass sh -c "echo \"\$0\" | grep -A1 -x '  docs/x.md' | grep -q 'idea idea-01: Does the adapter emulate a HID?   ($IR/01-adapter-hid.md)'" "$out"
+msg="ideas: reading-list --claims names the idea's home in its file"
+out=$($J reading-list --claims idea-01 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'its home is $IR/01-adapter-hid.md' && echo \"\$0\" | grep -q 'home *$IR/01-adapter-hid.md:1'" "$out"
+msg="ideas: peers of a record list the idea, marked as one"
+out=$($J decision 1 --peers 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '$IR § idea-01 Does the adapter emulate a HID? (docs/x.md, an idea)'" "$out"
+msg="ideas: with two ideas added, the second's bad Touches is named by its file, not by the page it cites"
 uidea '### D-004 first of two
 Open (2026-11-23).
 Touches: docs/x.md' && uidea '### D-005 second of two
 Open (2026-11-23).
 Touches: docs/missing.md' && git add -A; out=$(git commit -qm two 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'M2 .jig/product/ideas.md:[0-9]* D-005 touches docs/missing.md' && ! echo \"\$0\" | grep -q 'M2 docs/'" "$out"
-msg="ideas: the log can't hold the heading jig joins the ideas file under"
-ulog '## .jig/product/ideas.md' && git add -A; out=$(git commit -qm join 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'the log can.t hold it'" "$out"
-msg="ideas: a commit moving D-001 to the log's ## Unreleased as accepted passes, and jig decision reads it there"
-python3 -c "import re; f='.jig/product/ideas.md'; s=open(f).read(); open(f,'w').write(re.sub(r'(?ms)^### D-001 .*?(?=^### |\Z)', '', s))"
-ulog '### D-001 The adapter emulates a HID
-Accepted (the owner, 2026-11-23).
-Touches: docs/x.md
-
-Nobody has tried it yet.' && git add -A
-out=$(git commit -qm "D-001 decided" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && $J decision D-001 | grep -qx 'Accepted (the owner, 2026-11-23).' && ! $J decision D-001 | grep -q 'an idea'" "$out"
-msg="ideas: a commit dropping an idea with no other change passes"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'M2 $IR/05-second-of-two.md touches docs/missing.md' && ! echo \"\$0\" | grep -q 'M2 docs/'" "$out"
+msg="ideas: deleting an idea with neither a record deciding it nor a reason is refused"
+git rm -q $IR/01-adapter-hid.md; out=$(git commit -qm "idea gone" 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'neither decided nor dropped'" "$out"
+msg="ideas: decided: deleting it with the record whose Replaces names it and its last commit passes"
+last=$(git log -1 --format=%h -- $IR/01-adapter-hid.md)
+git rm -q $IR/01-adapter-hid.md && ulog '### D-002 The adapter emulates a HID
+Accepted (the owner, 2026-11-24).
+Touches: docs/x.md' && sed -i.bak "s/^nothing\$/idea 1 ($last)/" .jig/product/decisions/0002-the-adapter-emulates-a-hid.md && rm .jig/product/decisions/*.bak && git add -A
+expect_pass git commit -qm "D-0002: decided, idea 01"
+msg="ideas: a record naming an idea at a commit that never held it is refused"
+ulog '### D-003 another
+Accepted (the owner, 2026-11-24).
+Touches: docs/x.md' && sed -i.bak "s/^nothing\$/idea 7 ($last)/" .jig/product/decisions/0003-another.md && rm .jig/product/decisions/*.bak && git add -A
+out=$(git commit -qm bad 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q \"replaces idea 7 ($last), which that commit doesn't hold\"" "$out"
+msg="ideas: jig decision idea-01 reads the deleted idea from git, and names the record that decided it"
+out=$($J decision idea-01 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qx '# 01. Does the adapter emulate a HID?' && echo \"\$0\" | grep -q 'decided by D-0002'" "$out"
+msg="ideas: dropped: deleting an idea with \`Dropped idea NN: <reason>\` in the message passes"
 uidea '### D-003 a passing thought
 Open (2026-11-23).
-Touches: docs/x.md' && git add -A && git commit -qm "D-003" >/dev/null
-python3 -c "import re; f='.jig/product/ideas.md'; s=open(f).read(); open(f,'w').write(re.sub(r'(?ms)^### D-003 .*?(?=^### |\Z)', '', s))"
-git add -A; expect_pass git commit -qm "drop D-003"
+Touches: docs/x.md' && git add -A && git commit -qm "idea-03" >/dev/null
+git rm -q $IR/03-a-passing-thought.md; expect_pass git commit -qm "drop idea 03" -m "Dropped idea 03: nobody needs it."
+$J open nj >/dev/null && git add -A && git commit -qm "open nj"
+(cd .git/jig/worktrees/nj && uidea '### D-?next the next idea
+Open (2026-11-24).
+Touches: docs/x.md' && git add -A && git commit -qm "idea-?next" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note nj")
+msg="ideas: a number is never reused: the next idea after deleted 01 and 03 is 04"
+gated nj; out=$($J merge nj 2>&1); expect_pass sh -c "test -f $IR/04-next.md" "$out"
 }
 
 # Ideas carry labels as scopes do, read and checked by the roadmap's one label reader, and
@@ -7265,7 +7148,7 @@ git add -A; out=$(git commit -qm "D-009: a bad label" 2>&1); rc=$?; undo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'M2 .jig/product/decisions.md:[0-9]* D-009 labels nosuchterm, which docs/glossary.md has no term for'" "$out"
 # A pararepo planning from its metarepo's roadmap: its ideas' labels name the metarepo's terms.
 IF2="$T/il-fam"; mkdir -p "$IF2"
-pcnew "$IF2/meta" && git add -A && git commit -qm init && $J init --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $J release --feature >/dev/null 2>&1
+pcnew "$IF2/meta" && git add -A && git commit -qm init && $J init --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL --feature >/dev/null 2>&1
 printf '\n### Teleport\n\nMoving a wallet.\n' >> docs/glossary.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "GLOSSARY: teleport"
 pcnew "$IF2/pa" && mkdir -p docs && printf '# X\n\nx\n' > docs/x.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para meta --location "$IF2/meta" >/dev/null 2>&1; git add -A && git commit -qm para-init
@@ -7364,7 +7247,7 @@ Touches: docs/products/x.md'
 # An older metarepo: its open question under ## Open, which today's hook would refuse to add.
 python3 -c "f='.jig/product/decisions.md'; s=open(f).read(); open(f,'w').write(s.replace('## Unreleased\n', '## Open\n\n### E-001 does x wake?\nOpen (2026-11-01).\nTouches: docs/products/x.md\n\n## Unreleased\n', 1))"
 git switch -q -c e1 && git add -A && git -c core.hooksPath=/dev/null commit -qm "E-001, E-002: start" && $J reviewed >/dev/null && git switch -q main && git -c core.hooksPath=/dev/null merge -q --no-ff --no-edit e1
-$J release >/dev/null 2>&1
+$JREL >/dev/null 2>&1
 L="$IMT/L"; mkdir -p "$L" && cd "$L" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para M --location "$M" --pin v0.1.0 >/dev/null && $J repos add repo "$L" --name L >/dev/null && git add -A && git commit -qm para
@@ -7378,7 +7261,7 @@ msg="ideas meta: the fold commits in a branch, as a job's change"
 git add -A; expect_pass git commit -qm "E-001: fold into ideas"
 $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit fold
 msg="ideas meta: the release after the fold asks L for no pin bump: E-001 reads as neither removed nor moved"
-out=$($J release 2>&1); rc=$?
+out=$($JREL 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && git tag | grep -qx v0.1.1 && echo \"\$0\" | grep -qx 'L: skipped, it cites nothing v0.1.1 broke' && test ! -e '$L/.jig/project/staging/pin-bump-M.md'" "$out"
 msg="ideas meta: and L's sync lists no removal of E-001"
 out=$(cd "$L" && $J sync 2>&1)
@@ -7393,7 +7276,7 @@ Accepted (owner, 2026-11-05).
 Touches: docs/products/x.md'
 emerge acc "E-001: decided" .jig/product/ideas.md .jig/product/decisions.md
 msg="ideas meta: accepting E-001 in place releases with no removal for L, and L's sync reads it as accepted"
-out=$($J release 2>&1); rc=$?; out2=$(cd "$L" && $J sync 2>&1)
+out=$($JREL 2>&1); rc=$?; out2=$(cd "$L" && $J sync 2>&1)
 expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q 'removed' && test ! -e '$L/.jig/project/staging/pin-bump-M.md' && echo \"\$1\" | grep -q 'E-001 (accepted): used in .jig/project/specs/l.md' && ! echo \"\$1\" | grep -q 'E-001 (removed)'" "$out" "$out2"
 msg="ideas meta: across releases that only added ideas beside it, the log's last entry E-002 reads as unchanged"
 expect_pass sh -c "! echo \"\$0\" | grep -q 'E-002'" "$out2"
@@ -7420,13 +7303,13 @@ cd "$M" && rment E-002 && ulog '### E-004 x runs, and wakes
 Accepted (owner, 2026-11-06). Supersedes E-002.
 Touches: docs/products/x.md' && emerge sup "E-004: supersedes E-002" .jig/product/decisions.md
 msg="ideas meta: a pararepo idea citing a superseded entry is named in the pin-bump request"
-out=$($J release 2>&1); rc=$?
+out=$($JREL 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^L: staged .jig/project/staging/pin-bump-M.md' && grep -qx -- '- E-002 (now E-004): cited in .jig/product/ideas.md:[0-9]*' '$L/.jig/project/staging/pin-bump-M.md'" "$out"
 msg="ideas meta: an idea citing a metarepo id bare only is named too (L's prefix differs from M's)"
 cd "$M" && rment E-001 && ulog '### E-005 x wakes on a long press
 Accepted (owner, 2026-11-07). Supersedes E-001.
 Touches: docs/products/x.md' && emerge sup2 "E-005: supersedes E-001" .jig/product/decisions.md
-out=$($J release 2>&1); rc=$?
+out=$($JREL 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && grep -qx -- '- E-001 (now E-005): cited in .*, .jig/product/ideas.md' '$L/.jig/project/staging/pin-bump-M.md'" "$out"
 msg="ideas meta: and L's jig sync names it, used in .jig/product/ideas.md"
 out=$(cd "$L" && $J sync 2>&1)
@@ -7435,228 +7318,86 @@ expect_pass sh -c "echo \"\$0\" | grep -q 'E-002: used in .*\.jig/product/ideas.
 
 sec_supersede() {
 SR="$T/sr"; pcnew "$SR" && git add -A && git commit -qm init && $J init >/dev/null
+RD=.jig/product/decisions
 sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
 printf 'mkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh
 board "b['release']['artifacts'] = ['dist/*.zip']" && printf 'dist/\n' > .gitignore
 ulog '### Added
 - IDS: Number them.' && ulog '### D-001 ids are numbers
 Accepted (owner, 2026-11-01).
-Touches: docs/shared.md' && git add -A && git commit -qm "board, D-001" && $J release --minor >/dev/null
-msg="supersede: removing a released entry with nothing superseding it is refused, naming it"
-rment D-001 && git add -A; out=$(git commit -qm drop 2>&1); undo
-expect_pass sh -c "echo \"\$0\" | grep -q 'D-001 is removed from release v0.1.0, and no entry in the log supersedes it'" "$out"
-msg="supersede: editing a released change line is still refused"
-sed -i.bak 's/^- IDS: Number them\.$/- IDS: Number all./' .jig/product/decisions.md && rm .jig/product/decisions.md.bak && git add -A
-out=$(git commit -qm edit 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'release v0.1.0 is frozen on main'" "$out"
-msg="supersede: a proposed entry naming Supersedes D-001 removes nothing: removing D-001 with it is refused"
-ulog '### D-002 maybe strings
-Proposed (2026-11-02). Supersedes D-001.
-Touches: docs/shared.md' Open && rment D-001 && git add -A; held=$(git show :.jig/product/ideas.md | grep -cx '### D-002 maybe strings'); out=$(git commit -qm proposal 2>&1); undo
-expect_pass sh -c "test \"\$1\" = 1 && echo \"\$0\" | grep -q 'D-001 is removed from release v0.1.0, and no entry in the log supersedes it'" "$out" "$held"
-msg="supersede: one commit adding D-002 that supersedes D-001 and removing D-001 from v0.1.0 is accepted, change lines kept"
+Touches: docs/shared.md' && git add -A && git commit -qm "board, D-0001" && $JREL --minor >/dev/null
+msg="supersede: one commit adding 0002, whose Replaces names 0001, and setting 0001's status passes; 0001 stays"
 ulog '### D-002 ids are strings
 Accepted (owner, 2026-11-02). Supersedes D-001.
-Touches: docs/shared.md' && rment D-001 && git add -A
-expect_pass sh -c "git commit -qm 'D-002: strings' && ! grep -q '^### D-001' .jig/product/decisions.md && grep -qx -- '- IDS: Number them.' .jig/product/decisions.md"
-msg="supersede: a later commit touching the log passes M2, Supersedes D-001 resolving through history"
-ulog '### Changed
-- IDS: Strings now.' && git add -A; expect_pass git commit -qm "IDS: strings"
-msg="supersede: a supersedes link to an id the log never had is refused"
-ulog '### D-003 x
-Accepted (owner, 2026-11-03). Supersedes D-099.
-Touches: docs/shared.md' && git add -A; out=$(git commit -qm d3 2>&1); undo
-expect_pass sh -c "echo \"\$0\" | grep -q 'supersedes D-099, which has no entry'" "$out"
-msg="supersede: jig decision D-001 prints it from git, the release it was in, and D-002 as what holds now"
-out=$($J decision D-001 2>&1); expect_pass sh -c "echo \"\$0\" | grep -qx '### D-001 ids are numbers' && echo \"\$0\" | grep -q 'in v0.1.0' && echo \"\$0\" | grep -q 'superseded by D-002' && echo \"\$0\" | grep -q 'What holds now is D-002'" "$out"
-msg="supersede: jig decision D-002 names D-001 as superseded and removed"
-out=$($J decision D-002 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'D-002 supersedes D-001, which is removed'" "$out"
-msg="supersede: jig decision of an id never in the log fails"
-expect_refuse $J decision D-077
+Touches: docs/shared.md' && git add -A
+expect_pass sh -c "git commit -qm 'D-0002: strings' && test -f $RD/0001-ids-are-numbers.md && grep -qx -- '- IDS: Number them.' CHANGELOG.md"
+msg="supersede: jig decision of a number no record has fails"
+expect_refuse $J decision 77
 $J open sj >/dev/null && git add -A && git commit -qm "open sj"
 cd .git/jig/worktrees/sj
-msg="supersede: a job removing an Unreleased entry nothing supersedes is refused (R3)"
-rment D-002 && git add -A; expect_refuse git commit -qm drop; undo
-msg="supersede: a job adding D-?ids-uuid that supersedes D-002 and removing D-002 is accepted, and merges"
+msg="supersede: a job adding ?-ids-uuid that replaces 0002, and setting 0002's status line to it, passes"
 ulog '### D-?ids-uuid ids are uuids
 Accepted (owner, 2026-11-04). Supersedes D-002.
-Touches: docs/shared.md' && rment D-002 && git add -A
-expect_pass git commit -qm "D-?ids-uuid: uuids"
+Touches: docs/shared.md' && git add -A
+expect_pass sh -c "git commit -qm 'D-?ids-uuid: uuids' && grep -qx -- '- \*\*Status:\*\* superseded by ?-ids-uuid' $RD/0002-ids-are-strings.md"
 $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note sj" && cd "$SR"
-msg="supersede: jig merge numbers it D-003, and trunk's log has no D-002"
-gated sj; out=$($J merge sj 2>&1); expect_pass sh -c "grep -qx '### D-003 ids are uuids' .jig/product/decisions.md && ! grep -q '^### D-002' .jig/product/decisions.md" "$out"
-msg="supersede: jig decision D-001 walks two removals to D-003"
-out=$($J decision D-001 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'D-002 is superseded by D-003' && echo \"\$0\" | grep -q 'What holds now is D-003'" "$out"
-msg="supersede: on trunk, D-004 superseding D-003, an id given only in a merge commit, removes it and passes M2"
-ulog '### D-004 ids are ulids
+msg="supersede: jig merge numbers it 0003, and 0002's status line names 0003"
+gated sj; out=$($J merge sj 2>&1); expect_pass sh -c "test -f $RD/0003-ids-uuid.md && grep -qx -- '- \*\*Status:\*\* superseded by 0003' $RD/0002-ids-are-strings.md && grep -qx '0002' $RD/0003-ids-uuid.md" "$out"
+msg="supersede: jig decision 1 walks the chain to 0003, oldest first"
+out=$($J decision 1 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'D-0001 is superseded by D-0002; what holds now is D-0003' && echo \"\$0\" | grep -A3 'Chain, oldest first' | grep -q 'D-0003 ids are uuids'" "$out"
+msg="supersede: a page citing a superseded record is asked about at fold-in"
+mkdir -p docs && printf '# Ids\n\nIds are uuids (.jig/product/decisions/0003-ids-uuid.md).\n' > docs/ids.md && board "b['docmap'] = {'docs/ids.md': ['src/**']}" && git add -A && git commit -qm "docs: ids"
+$J open s2 >/dev/null && git add -A && git commit -qm "open s2"
+(cd .git/jig/worktrees/s2 && ulog '### D-?ulid ids are ulids
 Accepted (owner, 2026-11-05). Supersedes D-003.
-Touches: docs/shared.md' && rment D-003 && git add -A; expect_pass git commit -qm "D-004: ulids"
-git clone -q --depth 1 "file://$SR" "$T/shallow" && cd "$T/shallow"
-msg="supersede: in a shallow clone, a log commit passes M2 though D-003's entry is in history it lacks"
-ulog '### Changed
-- IDS: Shallow.' && git add -A; expect_pass $J rules --staged; undo
-msg="supersede: in a shallow clone, jig decision D-003 says the clone is shallow"
-out=$($J decision D-003 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'this clone is shallow'" "$out"
-cd "$SR"
-msg="supersede: jig update lists a superseded entry the log still holds under Repo files to review"
-ulog '### D-006 keep the old way
-Accepted (owner, 2026-11-05). Supersedes D-005.
-Touches: docs/shared.md
+Touches: docs/shared.md' && git add -A && git commit -qm "D-?ulid" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1)
+expect_pass sh -c "grep -q 'docs/ids.md' .git/jig/worktrees/s2/.jig/process/handoffs/s2-*.md && grep -q 'D-0003' .git/jig/worktrees/s2/.jig/process/handoffs/s2-*.md"
 
-### D-005 the old way
-Accepted (owner, 2026-11-05).
-Touches: docs/shared.md' && ulog '### D-007 maybe go back
-Proposed (2026-11-06). Supersedes D-004.
-Touches: docs/shared.md' Open && git add -A && git commit -qm "D-005, D-006, D-007"
-out=$($J update 2>&1); expect_pass sh -c "echo \"\$0\" | grep -A9 'Repo files to review' | grep -q 'D-005 is superseded by D-006: remove it; the entry superseding it names it'" "$out"
-msg="supersede: jig update doesn't list an entry only a proposal supersedes, the proposal an idea it reads"
-expect_pass sh -c "grep -qx '### D-007 maybe go back' .jig/product/ideas.md && ! echo \"\$0\" | grep -q 'D-004 is superseded'" "$out"
-
-
+# A metarepo superseding a record its pararepo cites: the pin bump's sync names the successor.
 SM2="$T/sm"; mkdir -p "$SM2" && cd "$SM2" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
-$J init --meta --name sm >/dev/null && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+$J init --meta --name sm >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 git switch -q -c a && ulog '### D-001 ids are numbers
 Accepted (owner, 2026-11-01).
-Touches: docs/shared.md' && git add -A && git commit -qm "D-001: ids" && $J reviewed >/dev/null
-git switch -q main && git merge -q --no-ff --no-edit a && $J release $(mf) >/dev/null
+Touches: docs/shared.md' && git add -A && git commit -qm "D-0001: ids" && $J reviewed >/dev/null
+git switch -q main && git merge -q --no-ff --no-edit a && $JREL $(mf) >/dev/null
 SP="$T/sp"; mkdir -p "$SP" && cd "$SP" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api .jig/project/specs && printf 'x=1\n' > api/a.py
 git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 git clone -q "$SM2" smclone && $J init --para sm --location smclone --contract 'api/**' >/dev/null && git add -A && git commit -qm para-init
-printf '# s\n\nPer `sm/.jig/product/decisions.md § D-001`.\n' > .jig/project/specs/s.md && git add -A && git commit -qm "cite sm" >/dev/null 2>&1
+printf '# s\n\nPer `sm/.jig/product/decisions/0001-ids-are-numbers.md`.\n' > .jig/project/specs/s.md && git add -A && git commit -qm "cite sm" >/dev/null 2>&1
 cd "$SM2" && git switch -q -c b && ulog '### D-002 ids are strings
 Accepted (owner, 2026-11-02). Supersedes D-001.
-Touches: docs/shared.md' && rment D-001 && git add -A && git commit -qm "D-002: strings" && $J reviewed >/dev/null
-git switch -q main && git merge -q --no-ff --no-edit b && $J release $(mf) >/dev/null
+Touches: docs/shared.md' && git add -A && git commit -qm "D-0002: strings" && $J reviewed >/dev/null
+git switch -q main && git merge -q --no-ff --no-edit b && $JREL $(mf) >/dev/null
 cd "$SP" && git -C smclone pull -q 2>/dev/null && setjson .jig/process/para.json pin v0.3.0 && $J init --para sm >/dev/null 2>&1 \
   && git add -A && git commit -qm "meta: sm v0.2.0 → v0.3.0" >/dev/null 2>&1; out=$($J sync 2>&1)
-msg="supersede: a pararepo citing a removed metarepo entry is told after the pin bump, with the successor named"
-expect_pass sh -c "echo \"\$0\" | grep -qF '.jig/project/specs/s.md:3 cites sm/.jig/product/decisions.md § D-001, which sm' && echo \"\$0\" | grep -qF 'has no row for: now sm/.jig/product/decisions.md § D-002'" "$out"
-cd "$SM2" && git switch -q -c c && ulog '### D-003 ids are uuids
-Accepted (owner, 2026-11-03). Supersedes D-002.
-Touches: docs/shared.md' && rment D-002 && git add -A && git commit -qm "D-003: uuids" && $J reviewed >/dev/null
-git switch -q main && git merge -q --no-ff --no-edit c && $J release $(mf) >/dev/null
-cd "$SP" && git -C smclone pull -q 2>/dev/null && setjson .jig/process/para.json pin v0.4.0 && $J init --para sm >/dev/null 2>&1 \
-  && git add -A && git commit -qm "meta: sm v0.3.0 → v0.4.0" >/dev/null 2>&1; out=$($J sync 2>&1)
-msg="supersede: a citation two removals back walks the metarepo's history to the entry that holds at the pin"
-expect_pass sh -c "echo \"\$0\" | grep -qF 'has no row for: now sm/.jig/product/decisions.md § D-003'" "$out"
+msg="supersede: a pararepo citing a record its metarepo superseded is told after the pin bump, with the successor named"
+expect_pass sh -c "echo \"\$0\" | grep -qF '.jig/project/specs/s.md:3 cites sm/.jig/product/decisions/0001-ids-are-numbers.md, which sm v0.3.0 supersedes: now sm/.jig/product/decisions/0002-ids-are-strings.md'" "$out"
 
-# A job's branch is judged from where it left trunk, migration or not: a later commit may
-# undo or correct a supersede that trunk never had, with a counter over the log.
+# A branch can hold a release its local trunk lacks: made from origin's trunk, or pulled. That
+# release is trunk's, and frozen, though the merge base doesn't have it.
 SU="$T/su"; pcnew "$SU" && git add -A && git commit -qm init && $J init >/dev/null
 sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
 printf 'mkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh && printf 'dist/\n' > .gitignore
-board "b['release']['artifacts'] = ['dist/*.zip']; b['reserve'] = {'decision': {'pattern': r'^### D-(\d+)', 'files': ['.jig/product/decisions.md']}}"
-ulog '### Added
-- PORTS: Closed.'
-ulog '### D-002 ports stay closed
-Accepted (owner, 2026-11-01).
-Touches: docs/shared.md
-
-### D-001 ids are numbers
-Accepted (owner, 2026-11-01).
-Touches: docs/shared.md' && git add -A && git commit -qm "board, D-001, D-002"; out=$($J release --minor 2>&1)
-msg="branch log: the set-up releases D-001 and D-002 in v0.1.0"
-expect_pass sh -c "git tag | grep -qx v0.1.0" "$out"
-$J open su >/dev/null && git add -A && git commit -qm "open su"
-cd .git/jig/worktrees/su
-ulog '### D-?str ids are strings
-Accepted (owner, 2026-11-02). Supersedes D-001.
-Touches: docs/shared.md' && rment D-001 && git add -A && git commit -qm "D-?str: strings"
-msg="branch log: the job's commit A supersedes D-001 and removes it"
-expect_pass sh -c "! grep -q '^### D-001' .jig/product/decisions.md && test -z \"\$(git status --porcelain)\""
-msg="branch log: reverting a job's supersede, staged and committed, passes with no R6"
-git revert --no-commit HEAD && out=$(git commit -qm "revert D-?str" 2>&1); rc=$?; git reset -q --hard HEAD~$((rc == 0))
-expect_pass sh -c "test $rc = 0" "$out"
-msg="branch log: correcting a job's supersede to supersede D-002 instead passes with no R6"
-git show HEAD~1:.jig/product/decisions.md > .jig/product/decisions.md && ulog '### D-?str ports are open
-Accepted (owner, 2026-11-02). Supersedes D-002.
-Touches: docs/shared.md' && rment D-002 && git add -A
-out=$(git commit -qm "D-?str: D-002 instead" 2>&1); rc=$?; git reset -q --hard HEAD~$((rc == 0))
-expect_pass sh -c "test $rc = 0" "$out"
-msg="branch log: editing an entry trunk released is still refused on the branch, frozen on main"
-sed -i.bak 's/^### D-002 ports stay closed$/### D-002 ports stay shut/' .jig/product/decisions.md && rm .jig/product/decisions.md.bak && git add -A
-out=$(git commit -qm edit 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'release v0.1.0 is frozen on main'" "$out"
-msg="branch log: removing a released entry nothing supersedes is still refused on the branch"
-rment D-002 && git add -A; out=$(git commit -qm drop 2>&1); undo
-expect_pass sh -c "echo \"\$0\" | grep -q 'D-002 is removed from release v0.1.0, and no entry in the log supersedes it'" "$out"
-msg="branch log: deleting a log trunk has is still refused on the branch"
-git rm -q .jig/product/decisions.md; out=$(git commit -qm gone 2>&1); undo
-expect_pass sh -c "echo \"\$0\" | grep -q 'it is never deleted'" "$out"
-msg="branch log: a new entry with no Touches line is still refused on the branch"
-ulog '### D-?x x
-Accepted (owner, 2026-11-03).' && git add -A; out=$(git commit -qm x 2>&1); undo
-expect_pass sh -c "echo \"\$0\" | grep -q 'D-?x names no page it touches'" "$out"
-# A branch can hold a release its local trunk lacks: made from origin's trunk, or pulled. That
-# release is trunk's, and frozen, though the merge base doesn't have it.
-cd "$SU" && printf '# Reqs\n\n| Id | What |\n|---|---|\n| REQ-1 | boot in 2s |\n' > docs/reqs.md && git add -A && git commit -qm "docs: reqs"
+board "b['release']['artifacts'] = ['dist/*.zip']" && git add -A && git commit -qm board
 $J open sv >/dev/null && git add -A && git commit -qm "open sv"; was=$(git rev-parse HEAD)
 ulog '### Added
-- PORTS: Open on request.' && git add -A && git commit -qm "PORTS: open on request"; $J release --minor >/dev/null 2>&1
+- PORTS: Open on request.' && git add -A && git commit -qm "PORTS: open on request"; $JREL --minor >/dev/null 2>&1
 cd .git/jig/worktrees/sv && git merge -q --ff-only main && git update-ref refs/heads/main "$was"
 msg="branch log: a branch holding a release its stale local trunk lacks finds it frozen"
-sed -i.bak 's/^- PORTS: Open on request\.$/- PORTS: Open./' .jig/product/decisions.md && rm .jig/product/decisions.md.bak && git add -A
+sed -i.bak 's/^- PORTS: Open on request\.$/- PORTS: Open./' CHANGELOG.md && rm CHANGELOG.md.bak && git add -A
 out=$(git commit -qm "PORTS: open" 2>&1); undo
-expect_pass sh -c "grep -qx '## v0.2.0 - [0-9-]*' .jig/product/decisions.md && echo \"\$0\" | grep -q 'release v0.2.0 is frozen on main'" "$out"
-# A table in an ordinary page is no register: changing it doesn't make a commit a conversion.
-msg="branch log: with a stale trunk, rewording a table row beside an edit to trunk's later release doesn't unfreeze it"
-sed -i.bak 's/^- PORTS: Open on request\.$/- PORTS: Open./' .jig/product/decisions.md && sed -i.bak 's/^| REQ-1 | boot in 2s |$/- REQ-1: boot in 2s/' docs/reqs.md && rm .jig/product/decisions.md.bak docs/reqs.md.bak && git add -A
-out=$(git commit -qm "PORTS: open" 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'release v0.2.0 is frozen on main'" "$out"
-# The stale merge base can predate the log: only the releases its CHANGELOG.md held are ones a
-# conversion on this branch wrote. What trunk released after converting stays frozen.
-SV="$T/sv"; pcnew "$SV" && git add -A && git commit -qm init && $J init >/dev/null
-sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
-printf 'mkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh && printf 'dist/\n' > .gitignore
-board "b['release']['artifacts'] = ['dist/*.zip']" && git add -A && git commit -qm board
-$J open feat >/dev/null && git add -A && git commit -qm "open feat"; cp .jig/product/decisions.md "$T/sv-log"
-nohook() { git -c core.hooksPath=/dev/null commit -qm "$1"; }
-git rm -q .jig/product/decisions.md && printf '# Changelog\n\n## v0.0.1 - 2026-11-01\n\n### Added\n- IDS: Number them.\n' > CHANGELOG.md && git add -A && nohook "pre-log"; was=$(git rev-parse HEAD)
-git rm -q CHANGELOG.md && cp "$T/sv-log" .jig/product/decisions.md && ulog '## v0.0.1 - 2026-11-01
-
-### Added
-- IDS: Number them.' && git add -A && nohook "TOOL: merge the log"
-ulog '### D-002 ports stay shut
-Accepted (owner, 2026-11-05).
-Touches: docs/shared.md' && ulog '### Added
-- PORTS: Closed.' && git add -A && git commit -qm "D-002: ports" && $J release --minor >/dev/null 2>&1
-cd .git/jig/worktrees/feat && git merge -q --ff-only main && git update-ref refs/heads/main "$was"
-msg="branch log: with a stale trunk from before the log, the set-up holds v0.1.0 beyond it"
-expect_pass sh -c "grep -qx '## v0.1.0 - [0-9-]*' .jig/product/decisions.md && test \$(git merge-base main HEAD) = $was"
-msg="branch log: with a stale trunk from before the log, a status in trunk's later release is frozen"
-sed -i.bak 's/^Accepted (owner, 2026-11-05)\.$/Accepted (owner, 2026-11-06)./' .jig/product/decisions.md && rm .jig/product/decisions.md.bak && git add -A
-out=$(git commit -qm "D-002: restated" 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'release v0.1.0 is frozen on main'" "$out"
-msg="branch log: with a stale trunk from before the log, dropping trunk's later release is refused"
-python3 -c "import re; f='.jig/product/decisions.md'; s=open(f).read(); open(f,'w').write(re.sub(r'(?s)## v0\.1\.0 .*?(?=## v0\.0\.1)', '', s))" && git add -A
-out=$(git commit -qm "drop v0.1.0" 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'release v0.1.0 is gone'" "$out"
-msg="branch log: with a stale trunk from before the log, deleting the log is refused, alone or beside an old CHANGELOG.md or a table"
-r1=$(git rm -q .jig/product/decisions.md; git commit -qm gone 2>&1); undo
-r2=$(git rm -q .jig/product/decisions.md; printf '# Changelog\n\n## v0.0.1 - 2026-11-01\n\n### Added\n- IDS: Number them.\n' > CHANGELOG.md; git add -A; git commit -qm gone 2>&1); undo
-r3=$(git rm -q .jig/product/decisions.md; printf '# Notes\n\n| REQ-1 | x |\n' > notes.md; git add -A; git commit -qm gone 2>&1); undo
-expect_pass sh -c "for r in \"\$0\" \"\$1\" \"\$2\"; do echo \"\$r\" | grep -q 'it is never deleted' || exit 1; done" "$r1" "$r2" "$r3"
-msg="branch log: with a stale trunk, a conversion a remote's trunk already holds is trunk's: its releases are frozen"
-git update-ref refs/remotes/origin/main HEAD && sed -i.bak 's/^- IDS: Number them\.$/- IDS: Number all./' .jig/product/decisions.md && rm .jig/product/decisions.md.bak && git add -A
-out=$(git commit -qm "IDS: all" 2>&1); undo; git update-ref -d refs/remotes/origin/main
-expect_pass sh -c "echo \"\$0\" | grep -q 'release v0.0.1 is frozen on main'" "$out"
-# The base's CHANGELOG.md had a v0.1.0; trunk dropped it, started a fresh log and released its
-# own v0.1.0. Only what the commit adding the log wrote is a conversion's, so trunk's is frozen.
-SW="$T/sw"; pcnew "$SW" && git add -A && git commit -qm init && $J init >/dev/null
-sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
-printf 'mkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh && printf 'dist/\n' > .gitignore
-board "b['release']['artifacts'] = ['dist/*.zip']" && git add -A && git commit -qm board
-$J open feat >/dev/null && git add -A && git commit -qm "open feat"; cp .jig/product/decisions.md "$T/sw-log"
-git rm -q .jig/product/decisions.md && printf '# Changelog\n\n## v0.1.0 - 2026-11-01\n\n### Added\n- IDS: Number them.\n' > CHANGELOG.md && git add -A && nohook "pre-log"; was=$(git rev-parse HEAD)
-git rm -q CHANGELOG.md && cp "$T/sw-log" .jig/product/decisions.md && git add -A && nohook "fresh log"
-ulog '### Added
-- TRUNK: Its own v0.1.0.' && git add -A && git commit -qm "TRUNK: own" && $J release --minor >/dev/null 2>&1
-cd .git/jig/worktrees/feat && git merge -q --ff-only main && git update-ref refs/heads/main "$was"
-msg="branch log: a release trunk made after dropping the base's CHANGELOG.md, under a version it held, is frozen"
-sed -i.bak 's/^- TRUNK: Its own v0\.1\.0\.$/- TRUNK: Rewritten./' .jig/product/decisions.md && rm .jig/product/decisions.md.bak && git add -A
-out=$(git commit -qm "TRUNK: rewritten" 2>&1); undo
-expect_pass sh -c "grep -q '^- TRUNK: Its own v0.1.0.' .jig/product/decisions.md && echo \"\$0\" | grep -q 'release v0.1.0 is frozen on main'" "$out"
+expect_pass sh -c "grep -qx '## v0.1.0 - [0-9-]*' CHANGELOG.md && echo \"\$0\" | grep -q 'release v0.1.0 is frozen on main'" "$out"
+msg="branch log: deleting a changelog trunk has is refused on the branch"
+git rm -q CHANGELOG.md; out=$(git commit -qm gone 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'it is never deleted'" "$out"
+msg="branch log: a new record with no Touches field is refused on the branch"
+ulog '### D-?x x
+Accepted (owner, 2026-11-03).' && git add -A; out=$(git commit -qm x 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'has no .- \*\*Touches:\*\*. field'" "$out"
 cd "$SR"
 }
-
-
 
 sec_touches() {
 # A decision names the pages it touches; jig puts each pair touching one page in front of a reader.
@@ -7735,7 +7476,7 @@ expect_pass sh -c "echo \"\$0\" | grep -q 'D-001 old one has no Touches line'" "
 sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
 printf 'mkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh
 board "b['release']['artifacts'] = ['dist/*.zip']" && printf 'dist/\n' >> .gitignore && git add -A \
-  && git commit -qm "release protocol" && $J release --minor >/dev/null 2>&1
+  && git commit -qm "release protocol" && $JREL --minor >/dev/null 2>&1
 touch_d1() { python3 -c "import sys; f='.jig/product/decisions.md'; s=open(f).read(); a='### D-001 old one\nAccepted (owner, 2026-11-01).\n'; assert a in s; s=s.replace(a, a+'Touches: '+sys.argv[1]+'\n'); open(f,'w').write(s.replace('log it.', sys.argv[2]) if len(sys.argv) > 2 else s)" "$@"; }
 msg="touches release: backfilling Touches on a released entry passes"
 touch_d1 docs/a.md && git add -A; out=$($J rules --staged 2>&1); rc=$?; git reset -q; git checkout -q -- .jig/product/decisions.md
@@ -7755,7 +7496,7 @@ Accepted (owner, 2026-11-01).
 Touches: docs/features/gestures.md
 
 When the device sees a gesture, it counts as activity.'
-git add -A && git -c core.hooksPath=/dev/null commit -qm "meta-init" && $J release >/dev/null
+git add -A && git -c core.hooksPath=/dev/null commit -qm "meta-init" && $JREL >/dev/null
 TQ="$T/tq"; pcnew "$TQ" && mkdir -p docs && printf '# Identity\n' > docs/identity.md && git add -A && git commit -qm init \
   && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para hub --location "$TM" >/dev/null 2>&1 && git add -A && git commit -qm "init --para"
@@ -7914,7 +7655,7 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | head -1 | grep -qx 'pb/.jig/pr
 # A metarepo named docs: a bare docs/… path is the pararepo's own page; the metarepo's is docs:<path>.
 TD="$T/td"; pcnew "$TD" && git add -A && git commit -qm init && $J init --meta --name docs --genres features >/dev/null
 mkdir -p docs/features && printf '# Gestures\n' > docs/features/gestures.md && git add -A \
-  && git -c core.hooksPath=/dev/null commit -qm "meta-init" && $J release >/dev/null
+  && git -c core.hooksPath=/dev/null commit -qm "meta-init" && $JREL >/dev/null
 TR="$T/tr"; pcnew "$TR" && mkdir -p docs && printf '# Own\n' > docs/own.md && git add -A && git commit -qm init \
   && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para docs --location "$TD" >/dev/null 2>&1 && git add -A && git commit -qm "init --para" && git switch -q -c x
@@ -7995,7 +7736,7 @@ export JIG_CONFIG="$T/tt-repos.json" XDG_CONFIG_HOME="$T/tt-config"
 TA="$T/ta"; pcnew "$TA" && git add -A && git commit -qm init && $J init --meta --name ta --genres products,features >/dev/null
 mkdir -p docs/features && printf '# Pay\n' > docs/features/pay.md
 printf '# Glossary\n\n# Basic terms\n\n### products\n\nWhat we sell.\n\n### features\n\nWhat a product does.\n' > docs/glossary.md
-git add -A && git -c core.hooksPath=/dev/null commit -qm "meta-init" && $J release >/dev/null && git switch -q -c m2   # M4: trunk takes only merges
+git add -A && git -c core.hooksPath=/dev/null commit -qm "meta-init" && $JREL >/dev/null && git switch -q -c m2   # M4: trunk takes only merges
 msg="touches terms M2: an entry naming a glossary term passes, in any case"
 expect_pass m2 '### D-001 naming
 Accepted (owner, 2026-11-13).
@@ -8312,7 +8053,7 @@ Touches: docs/p.md
 
 The launch base is a TEE; the motor driver commutates three phases; a demo mode loops the screens.' && ulog '### D-001 Demo priorities: A, then B
 Accepted (owner, 2026-11-01).
-Touches: docs/p.md' && git add -A && git commit -qm "D-001, D-002, D-003" && $J release --minor >/dev/null
+Touches: docs/p.md' && git add -A && git commit -qm "D-001, D-002, D-003" && $JREL --minor >/dev/null
 msg="sweep: no released entry is listed by its words, launch, phases and demo included, in update or survey"
 out=$($UP 2>&1); expect_pass sh -c "! echo \"\$0\" | grep -q 'project scope\\|D-00[123]' && echo \"\$1\" | grep -q '^  docs/p.md: line 5: \".jig/project/specs/\" names the plan' && ! echo \"\$1\" | grep -q 'D-00[123]'" "$out" "$($J survey 2>&1)"
 msg="sweep: removing released D-001 with no ### Removed line naming it is refused"
@@ -8369,7 +8110,7 @@ ulog '### D-002 ids are numbers
 Accepted (owner, 2026-11-01).
 Touches: docs/q.md' && ulog '### D-001 Demo priorities: A, then B
 Accepted (owner, 2026-11-01).
-Touches: docs/q.md' && git add -A && git commit -qm "D-001, D-002" && $J release --minor >/dev/null
+Touches: docs/q.md' && git add -A && git commit -qm "D-001, D-002" && $JREL --minor >/dev/null
 ulog '### Removed
 - The JSON fallback D-001 left in place.' && rment D-001 && git add -A; out=$(git commit -qm drop 2>&1); rc=$?; undo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D-001 is removed from release.*in the same commit'" "$out"
@@ -8393,7 +8134,7 @@ expect_pass sh -c "echo \"\$0\" | grep -q '^  products/w.md: ## Undefined entry'
 SO="$T/sweep-old"; mkdir -p "$SO/.t" && git -C "$JR" archive v0.9.0 plugin/templates | tar -x -C "$SO/.t"
 cd "$SO" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r .t/plugin/templates/jig .jig && cp .t/plugin/templates/AGENTS.md .t/plugin/templates/CLAUDE.md . && rm -rf .t
-git add -A && git commit -qm init && $J init --meta --name so >/dev/null && git add -A && git commit -qm meta-init && $J release >/dev/null
+git add -A && git commit -qm init && $J init --meta --name so >/dev/null && git add -A && git commit -qm meta-init && $JREL >/dev/null
 cp "$P/jig/jig.py" .jig/jig.py && git add -A && git commit -qm "TOOL: this jig"
 $UP --apply >/dev/null 2>&1; git add -A && git commit -qm "TOOL: update" >/dev/null 2>&1
 $J open o1 --shares DECISIONS.md CHANGELOG.md >/dev/null && git add -A && git commit -qm "TOOL: open o1"
@@ -9494,7 +9235,7 @@ expect_pass sh -c "test $before != 0 && grep -q 'app/src/x.ts' .jig/project/jobs
 
 # Metarepo: two pararepo proposals, consolidated into one job there, merged and released.
 PM="$T/pm"; pcnew "$PM" && git add -A && git commit -qm init
-$J init --meta --name pm >/dev/null && git add -A && git commit -qm meta-init && $J release >/dev/null
+$J init --meta --name pm >/dev/null && git add -A && git commit -qm meta-init && $JREL >/dev/null
 PA="$T/pa"; pcnew "$PA" && mkdir -p api && printf 'x=1\n' > api/a.py
 git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para pm --location "$PM" --contract 'api/**' >/dev/null && git add -A && git commit -qm "init --para"
@@ -9516,7 +9257,7 @@ expect_pass sh -c "echo \"\$0\" | grep -q 'Run .jig sync., then merge each propo
 git add -A && git commit -qm "TOOL: open M"
 (cd .git/jig/worktrees/M && $J sync && git merge -q --no-ff --no-edit propose/pa-two && git merge -q --no-ff --no-edit propose/pa-one \
   && $J reviewed >/dev/null) >/dev/null 2>&1
-git merge -q --no-ff --no-edit M >/dev/null 2>&1 && $J release --feature >/dev/null 2>&1
+git merge -q --no-ff --no-edit M >/dev/null 2>&1 && $JREL --feature >/dev/null 2>&1
 git branch -q -D propose/pa-one propose/pa-two
 cd "$PA"
 msg="metarepo: after the release, the pararepo's sync reports both proposals released"
@@ -9623,7 +9364,7 @@ msg="merge: a job gated --batch merges with a Check: batch trailer"
 expect_pass sh -c "git log -1 --format='%(trailers:key=Check,valueonly)' | grep -qx batch"
 for j in M N; do $J mark $j gated --batch >/dev/null && git add -A && git commit -qm "$j gated" && $J merge $j >/dev/null 2>&1; done
 msg="release: refuses while merges since the last checked trunk commit carry Check: batch, naming them"
-out=$($J release --version 1.0.0 2>&1); rc=$?
+out=$($JREL --version 1.0.0 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"3 merges since the last complete check.*merge L.*merge M.*merge N.*check.sh --full\" && ! git tag | grep -q ." "$out"
 msg="checked --trace: lists the merges since the last checked trunk commit, oldest first"
 out=$($J checked --trace 'test ! -f broken' 2>&1)
@@ -9643,14 +9384,14 @@ expect_pass sh -c "echo \"\$0\" | grep -A3 'oldest first' | sed -n '2,4p' | sed 
 git worktree remove --force .git/jig/worktrees/check-main
 msg="release: after check.sh --full and jig checked on trunk HEAD, it passes"
 bash .jig/process/scripts/check.sh --full >/dev/null && $J checked --tier 3 --effort 4 --seconds 3 >/dev/null 2>&1
-expect_pass sh -c "$J release --version 1.0.0 >/dev/null 2>&1 && git tag | grep -qx v1.0.0"
+expect_pass sh -c "$JREL --version 1.0.0 >/dev/null 2>&1 && git tag | grep -qx v1.0.0"
 msg="release: --force still overrides the batch's owed check"
 $J open O >/dev/null; git add -A && git commit -qm "open O"
 ( cd .git/jig/worktrees/O && printf 'x=1\n' > O.py && git add -A && git commit -qm O && $J reviewed >/dev/null \
   && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note O" )
 $J mark O gated --batch >/dev/null && git add -A && git commit -qm "O gated" && $J merge O >/dev/null 2>&1
-expect_refuse $J release --version 1.1.0
-expect_pass sh -c "$J release --version 1.1.0 --force >/dev/null 2>&1 && git tag | grep -qx v1.1.0"
+expect_refuse $JREL --version 1.1.0
+expect_pass sh -c "$JREL --version 1.1.0 --force >/dev/null 2>&1 && git tag | grep -qx v1.1.0"
 
 # The Stop hook, against a check that counts its own runs.
 HK="$T/cl-hook"; pcnew "$HK" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -10562,19 +10303,19 @@ msg="versioning: the log header names MILESTONE.FEATURE.PATCH and Versioning, ne
 expect_pass sh -c "grep -q 'versions are MILESTONE.FEATURE.PATCH' .jig/product/decisions.md && grep -q 'Versioning' .jig/product/decisions.md && ! grep -q 'Semantic Versioning' .jig/product/decisions.md && ! grep -q 'released as a major' .jig/product/decisions.md"
 msg="versioning: rules-release.md has ## Versioning just before ## Release"
 expect_pass sh -c "grep '^## ' .jig/process/rules/rules-release.md | grep -B1 -x '## Release' | head -1 | grep -qx '## Versioning'"
-$J release --version 0.3.0 >/dev/null 2>&1
+$JREL --version 0.3.0 >/dev/null 2>&1
 ulog '- **Breaking:** the x setting is renamed y.' && git add -A && git commit -qm "x is y"
 msg="versioning: a Breaking line doesn't raise the level: no flag tags the patch"
-expect_pass sh -c "$J release >/dev/null 2>&1 && git tag | grep -qx v0.3.1"
+expect_pass sh -c "$JREL >/dev/null 2>&1 && git tag | grep -qx v0.3.1"
 msg="versioning: --feature tags the next feature"
-expect_pass sh -c "$J release --feature >/dev/null 2>&1 && git tag | grep -qx v0.4.0"
+expect_pass sh -c "$JREL --feature >/dev/null 2>&1 && git tag | grep -qx v0.4.0"
 msg="versioning: --milestone before 1.0.0 is refused, naming --version 1.0.0, and tags nothing"
-out=$($J release --milestone 2>&1); rc=$?
+out=$($JREL --milestone 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q -- '--version 1.0.0' && ! git tag | grep -qx v1.0.0" "$out"
 msg="versioning: after --version 1.0.0, --milestone tags v2.0.0"
-expect_pass sh -c "$J release --version 1.0.0 >/dev/null 2>&1 && $J release --milestone >/dev/null 2>&1 && git tag | grep -qx v2.0.0"
+expect_pass sh -c "$JREL --version 1.0.0 >/dev/null 2>&1 && $JREL --milestone >/dev/null 2>&1 && git tag | grep -qx v2.0.0"
 msg="versioning: --minor and --major still work, as --feature and --milestone"
-expect_pass sh -c "$J release --minor >/dev/null 2>&1 && git tag | grep -qx v2.1.0 && $J release --major >/dev/null 2>&1 && git tag | grep -qx v3.0.0"
+expect_pass sh -c "$JREL --minor >/dev/null 2>&1 && git tag | grep -qx v2.1.0 && $JREL --major >/dev/null 2>&1 && git tag | grep -qx v3.0.0"
 msg="versioning: no rule text, header or skill tells the hubnode a Breaking line or SemVer sets the level"
 expect_pass sh -c "! grep -rn -e 'means \`--major\`' -e 'is a major release' -e 'released as a major' -e 'so it is a major' -e 'Semantic Versioning' -e 'follow SemVer' '$P/jig/process/rules' '$P/../skills' && ! grep -q 'Semantic Versioning' .jig/product/decisions.md"
 
@@ -10642,7 +10383,7 @@ Accepted (owner, 2026-11-01).
 Touches: docs/products/x.md' && ulog '### E-002 two
 Accepted (owner, 2026-11-01).
 Touches: docs/products/x.md'
-emerge e1 "E-001, E-002: start" .jig/process/meta.json .jig/product/decisions.md; $J release >/dev/null 2>&1
+emerge e1 "E-001, E-002: start" .jig/process/meta.json .jig/product/decisions.md; $JREL >/dev/null 2>&1
 for r in A B C D; do
   mkdir -p "$PBT/$r" && cd "$PBT/$r" && git init -q -b main && git config user.email t@t && git config user.name t
   cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -10665,7 +10406,7 @@ open(f, 'w').write(s.replace("Touches: docs/products/x.md", "Touches: docs/produ
 PY
 git switch -q -c mv && git add -A && git commit -qm "E-003: move x" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit mv
 msg="pin bump: a metarepo release with only a move and its Breaking line tags the patch, and names each pararepo"
-out=$($J release 2>&1); rc=$?
+out=$($JREL 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && git tag | grep -qx v0.1.1 && echo \"\$0\" | grep -qx 'A: staged .jig/project/staging/pin-bump-M.md (1 rewrite)' \
   && echo \"\$0\" | grep -qx 'B: staged .jig/project/staging/pin-bump-M.md (1 superseded id)' && echo \"\$0\" | grep -qx 'C: skipped, it cites nothing v0.1.1 broke' \
   && echo \"\$0\" | grep -qx 'D: skipped, it defers M until 2999-01-01'" "$out"
@@ -10692,14 +10433,14 @@ mkdir -p .jig/project/specs && printf '# pin\n\n%s\n\n## Touches\n- `docs/a.md`\
 printf '{"call": "ready"}' | $J rig --store-put .jig/project/staging/pin-bump-M.md >/dev/null
 msg="pin bump: with a waiting spec carrying its mark, the request is taken"
 expect_pass sh -c "$J rig --json | python3 -c \"import json,sys; i={x['path']: x for x in json.load(sys.stdin)['items']}; x=i['.jig/project/staging/pin-bump-M.md']; assert x['state'] == 'taken' and x['waits_on'] == ['spec .jig/project/specs/pin.md'], x\""
-cd "$M" && printf 'More.\n' >> docs/products/w.md && ulog '- w says more.' && emerge w "E-003: w" docs/products/w.md .jig/product/decisions.md && $J release >/dev/null 2>&1
+cd "$M" && printf 'More.\n' >> docs/products/w.md && ulog '- w says more.' && emerge w "E-003: w" docs/products/w.md .jig/product/decisions.md && $JREL >/dev/null 2>&1
 cd "$PBT/A"
 msg="pin bump: a second release rewrites the one file, covering v0.1.0 to v0.1.2"
 expect_pass sh -c "test \$(ls .jig/project/staging | grep -c pin-bump) = 1 && grep -qx 'release: v0.1.2' .jig/project/staging/pin-bump-M.md && grep -qx 'pin: v0.1.0' .jig/project/staging/pin-bump-M.md && grep -q 'v0.1.1: \*\*Breaking:\*\*' .jig/project/staging/pin-bump-M.md"
 msg="pin bump: the rewritten request is no longer taken, and its stored judgment is void"
 expect_pass sh -c "$J rig --json | python3 -c \"import json,sys; i={x['path']: x for x in json.load(sys.stdin)['items']}; x=i['.jig/project/staging/pin-bump-M.md']; assert x['state'] == 'unjudged' and x['judged'] is None, x\""
 msg="pin bump: A's own release isn't refused by the staged request, and names it"
-out=$($J release --version 0.1.0 2>&1); rc=$?
+out=$($JREL --version 0.1.0 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'staged pin-bump-M.md: M v0.1.2' && git tag | grep -qx v0.1.0" "$out"
 [ "$rc" = 0 ] || echo "$out"
 msg="pin bump: jig sync on A prints the Breaking lines under the release that is out, and no level"
@@ -10724,21 +10465,21 @@ expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -qi 'drop' && test -f .
 msg="pin bump: jig rig --close resolves it, the pin holding its release"
 expect_pass sh -c "$J rig --close | grep -q '^resolved pin-bump-M.md: main pins v0.1.2' && test ! -e .jig/project/staging/pin-bump-M.md"
 msg="pin bump: a request whose release the pin holds resolves"
-cd "$M" && printf 'Again.\n' >> docs/products/w.md && ulog '- w again.' && emerge w2 "E-003: w again" docs/products/w.md .jig/product/decisions.md && $J release >/dev/null 2>&1
+cd "$M" && printf 'Again.\n' >> docs/products/w.md && ulog '- w again.' && emerge w2 "E-003: w again" docs/products/w.md .jig/product/decisions.md && $JREL >/dev/null 2>&1
 cd "$PBT/B" && setjson .jig/process/para.json pin v0.1.3 && $J init --para >/dev/null 2>&1 && git add -A && git commit -qm "meta: M v0.1.0 → v0.1.3" >/dev/null 2>&1
 expect_pass sh -c "$J staging resolve pin-bump-M.md && test ! -e .jig/project/staging/pin-bump-M.md"
 msg="pin bump: a same-named file that isn't the metarepo's request is left alone, and named"
 printf -- '---\nstaged: true\ntarget: C\nkind: spec\nchange: new\ndestination: .jig/project/specs/x.md\nsource: chat\nstatus: staged\n---\n# mine\n' > "$PBT/C/.jig/project/staging/pin-bump-M.md"
 cd "$PBT/C" && printf 'Per `M/docs/products/w.md § W`.\n' > docs.md 2>/dev/null; mkdir -p docs && printf '# C\n\nC reads `M/docs/products/w.md`.\n' > docs/c.md && git add -A && git commit -qm "c cites w" >/dev/null
 printf -- '---\nstaged: true\ntarget: A\nkind: pin-bump\nchange: update\ndestination: .jig/process/para.json\nsource: M release v0.1.2 / 2026-11-18\nfrom: M\npin: v0.1.0\nrelease: v0.1.2\nstatus: staged\n---\n# old\n' > "$PBT/A/.jig/project/staging/pin-bump-M.md"
-cd "$M" && git mv docs/products/w.md docs/products/v.md && ulog '- **Breaking:** w is v.' && emerge mvw "E-003: w is v" docs .jig/product/decisions.md && out=$($J release 2>&1)
+cd "$M" && git mv docs/products/w.md docs/products/v.md && ulog '- **Breaking:** w is v.' && emerge mvw "E-003: w is v" docs .jig/product/decisions.md && out=$($JREL 2>&1)
 msg="pin bump: a request the pin already holds isn't asked again by a release that breaks nothing it cites"
 expect_pass sh -c "echo \"\$0\" | grep -qx 'A: skipped, it cites nothing v0.1.4 broke' && grep -qx 'release: v0.1.2' '$PBT/A/.jig/project/staging/pin-bump-M.md'" "$out"
 msg="pin bump: a same-named file that isn't the metarepo's request is left alone, and named"
 expect_pass sh -c "echo \"\$0\" | grep -q \"C: not staged, .jig/project/staging/pin-bump-M.md there isn't M's pin bump\" && grep -q '^# mine' '$PBT/C/.jig/project/staging/pin-bump-M.md'" "$out"
 
 # An answered request of ours (the pin holds it) is overwritten when a release breaks something.
-cd "$M" && git mv docs/products/z.md docs/products/u.md && ulog '- **Breaking:** z is u.' && emerge mvz "E-003: z is u" docs .jig/product/decisions.md && out=$($J release 2>&1)
+cd "$M" && git mv docs/products/z.md docs/products/u.md && ulog '- **Breaking:** z is u.' && emerge mvz "E-003: z is u" docs .jig/product/decisions.md && out=$($JREL 2>&1)
 msg="pin bump: an answered request (release equal to the pin) is overwritten when the next release breaks a citation"
 expect_pass sh -c "echo \"\$0\" | grep -qx 'A: staged .jig/project/staging/pin-bump-M.md (1 rewrite)' && grep -qx 'release: v0.1.5' '$PBT/A/.jig/project/staging/pin-bump-M.md' && grep -q 'now .M/docs/products/u.md.' '$PBT/A/.jig/project/staging/pin-bump-M.md'" "$out"
 [ "$fail" = 0 ] || echo "$out"
@@ -10750,7 +10491,7 @@ f = '.jig/product/decisions.md'; s = open(f).read()
 s = re.sub(r"### E-003 [^\n]*\n(?:(?!#)[^\n]*\n)*", "", s)
 open(f, 'w').write(s.replace("## Unreleased\n", "## Unreleased\n\n### E-004 two, once more\nAccepted (owner, 2026-11-03). Supersedes E-003.\nTouches: none — smoke\n", 1))
 PY
-emerge sup3 "E-004: supersede E-003" .jig/product/decisions.md && out=$($J release 2>&1)
+emerge sup3 "E-004: supersede E-003" .jig/product/decisions.md && out=$($JREL 2>&1)
 msg="pin bump: one whose release is below the pin is overwritten the same way, never called foreign"
 expect_pass sh -c "echo \"\$0\" | grep -q '^A: staged .jig/project/staging/pin-bump-M.md (' && ! echo \"\$0\" | grep -q '^A: not staged' && grep -qx 'release: v0.1.6' '$PBT/A/.jig/project/staging/pin-bump-M.md' && grep -q 'E-003 (now E-004)' '$PBT/A/.jig/project/staging/pin-bump-M.md'" "$out"
 [ "$fail" = 0 ] || echo "$out"
@@ -10758,11 +10499,11 @@ expect_pass sh -c "echo \"\$0\" | grep -q '^A: staged .jig/project/staging/pin-b
 # Only what it broke: an open request whose gap from the pin breaks nothing it cites is left as
 # it stands, though the gap holds a Breaking line (a move, then the move undone).
 cd "$PBT/A" && setjson .jig/process/para.json pin v0.1.6 && $J init --para >/dev/null 2>&1 && printf '# D\n\nD reads `M/docs/products/v.md`.\n' > docs/d.md && git add -A && git commit -qm "meta: M → v0.1.6; d cites v" >/dev/null 2>&1
-cd "$M" && git mv docs/products/v.md docs/products/t.md && ulog '- **Breaking:** v is t.' && emerge mvv "E-004: v is t" docs .jig/product/decisions.md && out=$($J release 2>&1)
+cd "$M" && git mv docs/products/v.md docs/products/t.md && ulog '- **Breaking:** v is t.' && emerge mvv "E-004: v is t" docs .jig/product/decisions.md && out=$($JREL 2>&1)
 msg="pin bump: a release that breaks a citation opens a request above the pin"
 expect_pass sh -c "echo \"\$0\" | grep -qx 'A: staged .jig/project/staging/pin-bump-M.md (1 rewrite)' && grep -qx 'release: v0.1.7' '$PBT/A/.jig/project/staging/pin-bump-M.md'" "$out"
 held=$(shasum < "$PBT/A/.jig/project/staging/pin-bump-M.md")
-cd "$M" && git mv docs/products/t.md docs/products/v.md && ulog '- t is v again.' && emerge mvt "E-004: t is v again" docs .jig/product/decisions.md && out=$($J release 2>&1)
+cd "$M" && git mv docs/products/t.md docs/products/v.md && ulog '- t is v again.' && emerge mvt "E-004: t is v again" docs .jig/product/decisions.md && out=$($JREL 2>&1)
 msg="pin bump: an open request whose gap from the pin breaks nothing it cites is left as it is, Breaking line and all"
 expect_pass sh -c "echo \"\$0\" | grep -qx 'A: skipped, nothing from v0.1.6 to v0.1.8 breaks what it cites; .jig/project/staging/pin-bump-M.md left as it is' && test \"\$(shasum < '$PBT/A/.jig/project/staging/pin-bump-M.md')\" = '$held'" "$out"
 [ "$fail" = 0 ] || echo "$out"
@@ -10776,7 +10517,7 @@ ulog '### D-001 one
 Accepted (owner, 2026-11-01).
 Touches: docs/products/x.md' && ulog '### D-002 two
 Accepted (owner, 2026-11-01).
-Touches: docs/products/x.md' && emerge n1 "D-001, D-002: start" .jig/process/meta.json .jig/product/decisions.md && $J release >/dev/null 2>&1
+Touches: docs/products/x.md' && emerge n1 "D-001, D-002: start" .jig/process/meta.json .jig/product/decisions.md && $JREL >/dev/null 2>&1
 mkdir -p "$PBT/Q" && cd "$PBT/Q" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para N --location "$N" --pin v0.1.0 >/dev/null && $J repos add repo "$PBT/Q" --name Q >/dev/null && git add -A && git commit -qm para
@@ -10788,7 +10529,7 @@ open(f, 'w').write(s.replace("## Unreleased\n", "## Unreleased\n\n### D-003 two,
 PY
 emerge sup "D-003: supersede D-002" .jig/product/decisions.md
 msg="pin bump: with D- on both sides, a qualified citation of a superseded id selects; the bare one isn't counted"
-out=$($J release 2>&1)
+out=$($JREL 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'Q: staged .jig/project/staging/pin-bump-N.md (1 superseded id)' && grep -q '^- D-002 (now D-003): cited in .jig/project/specs/q.md:5$' '$PBT/Q/.jig/project/staging/pin-bump-N.md'" "$out"
 }
 
@@ -10834,7 +10575,7 @@ Touches: docs/products/tamble/tamble.md
 
 Which mods ship?' Open
 emerge e2 "E-002, E-003, E-004: battery" .jig/product/decisions.md .jig/product/ideas.md
-$J release >/dev/null 2>&1
+$JREL >/dev/null 2>&1
 $J repos add repo "$M" --name M >/dev/null
 
 L="$MV/L"; mkdir -p "$L" && cd "$L" && git init -q -b main && git config user.email t@t && git config user.name t
@@ -10983,7 +10724,7 @@ Five.' && git add -A && git -c core.hooksPath=/dev/null commit -qm "l page, D-00
 printf '\nSee `L/docs/l.md` and `L/.jig/product/decisions.md § D-005`.\n' >> docs/products/tamble/tamble.md && ulog '- docs/products/tamble/tamble.md: cites L/docs/l.md and L/.jig/product/decisions.md § D-005.' \
   && emerge cite "E-003: cite L's page" docs/products/tamble/tamble.md .jig/product/decisions.md >/dev/null 2>&1
 msg="moves: the release stages L's pin bump, every id and page moved, nothing removed or missing"
-out=$($J release 2>&1)
+out=$($JREL 2>&1)
 PB="$L/.jig/project/staging/pin-bump-M.md"
 expect_pass sh -c "echo \"\$0\" | grep -q '^L: staged .jig/project/staging/pin-bump-M.md (.*moved)' && grep -q 'E-002 (moved: .jig/product/decisions.md § D-002, this repo)' '$PB' && grep -qx -- '- E-001 (moved: .jig/product/decisions.md § D-002, this repo): cited in docs/dock.md' '$PB' && ! grep -q '.jig/process/scripts' '$PB' && grep -q 'E-004 (moved: .jig/product/decisions.md § D-001, this repo)' '$PB' && grep -q 'battery.md, which M v0.1.1 moved: now docs/battery.md, this repo' '$PB' && grep -q 'tamble.md § Mods, which M v0.1.1 moved: now docs/tamble.md § Mods, this repo' '$PB' && ! grep -q 'removed)\\|doesn.t have\\|has no heading for' '$PB'" "$out"; [ "$fail" = 0 ] || cat "$PB"
 cd "$L"
@@ -11837,7 +11578,7 @@ mpara() {  # mpara <name> <roadmap>: a pararepo of M keeping a roadmap of its ow
   printf "$2" > .jig/roadmap.md && rj && git add -A && git commit -qm own
   ( cd "$MM" && python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['pararepos'].append('$1'); json.dump(d, open(f,'w'), indent=2)" && mplant "$1 joins" ); }
 MM="$T/M"; mnew M && git add -A && git commit -qm init && $J init --meta --name M >/dev/null && git add -A && git commit -qm meta-init
-$J release $(mf) >/dev/null
+$JREL $(mf) >/dev/null
 python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['decision_prefix']='E-'; d['pararepos']=['L']; json.dump(d, open(f,'w'), indent=2)"
 printf '\n# Tamble\n\nRepo: L\nKind: software\n\nThe wallet app.\n' >> docs/glossary.md && mplant "glossary"
 mnew L && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -11992,7 +11733,7 @@ msg="movein: --apply stages Scope: Foxy alpha/a in sa.md, and the commit passes"
 out=$($J move-in --apply 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && grep -qx 'Scope: Foxy alpha/a' .jig/project/specs/sa.md && git commit -qm 'move in' >/dev/null 2>&1" "$out"
 # A withdrawn proposal, then step 1 again, against a metarepo of its own that can release.
-MM2="$T/M2"; mnew M2 && git add -A && git commit -qm init && $J init --meta --name M2 >/dev/null && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+MM2="$T/M2"; mnew M2 && git add -A && git commit -qm init && $J init --meta --name M2 >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 python3 .jig/jig.py repos add meta "$MM2" --name M2 >/dev/null
 mnew pw && mkdir -p docs && printf '# P\n\nP is.\n' > docs/p.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para M2 --location "$MM2" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add para "$T/pw" --name pw >/dev/null
@@ -12028,7 +11769,7 @@ expect_pass sh -c "test $rc = 0 && git -C '$MM2' rev-parse -q --verify refs/head
 msg="movein: the re-proposal as Wex reuses its own Open row, B1, alone in move-in-2.md"
 expect_pass sh -c "grep -qx -- '- B1' .jig/project/specs/move-in-2.md && test \"\$(sed -n '/^## Buffer rows/,/^\$/p' .jig/project/specs/move-in-2.md | grep -c '^- B')\" = 1"
 git commit -qm "specs: move-in-2" >/dev/null 2>&1
-( cd "$MM2" && git switch -q propose/pw-move-in-2 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit propose/pw-move-in-2 && $J release $(mf) >/dev/null ) >/dev/null 2>&1
+( cd "$MM2" && git switch -q propose/pw-move-in-2 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit propose/pw-move-in-2 && $JREL $(mf) >/dev/null ) >/dev/null 2>&1
 msg="movein: after M2 merges and releases it, pw's sync says propose/pw-move-in-2 is released, with no 'withdrawn, but released' advice"
 out=$($J sync 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'propose/pw-move-in-2 (.jig/project/specs/move-in-2.md): released by' && ! echo \"\$0\" | grep -q 'withdrawn, but released'" "$out"
@@ -12045,7 +11786,7 @@ gplant() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
 gland() {  # gland <file>: this repo resolves a staged file on a branch and merges it, numbering its entry
   git switch -q -c "land-$1" && $J staging resolve "$1" >/dev/null 2>&1 && git add -A && git commit -qm "D-?x: land $1" >/dev/null 2>&1 \
     && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit "land-$1" && $J merge --number >/dev/null 2>&1; git commit -qm "merge land-$1" >/dev/null 2>&1; }
-GM="$T/M"; gnew M && git add -A && git commit -qm init && $J init --meta --name M >/dev/null && git add -A && git commit -qm meta-init && $J release $(mf) >/dev/null
+GM="$T/M"; gnew M && git add -A && git commit -qm init && $J init --meta --name M >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 python3 .jig/jig.py repos add meta "$GM" --name M >/dev/null
 python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['decision_prefix']='E-'; d['pararepos']=['L', 'K', 'U']; json.dump(d, open(f,'w'), indent=2)"
 mkdir -p docs/products/tamble && printf '# Battery\n\nThe battery.\n' > docs/products/tamble/battery.md && printf '# Tamble\n\nThe tamble.\n\nSee `L/docs/l.md`.\n' > docs/products/tamble/tamble.md
@@ -12403,7 +12144,7 @@ expect_pass sh -c "test -n '$kid' && test $grc = 0 && test $gcrc = 0 && test $mr
 cd "$GM"
 # The up move of a contract page, in a family of its own: N's history is only reviewed merges
 # and .jig/ bookkeeping, so N can release the proposal for V's pin.
-GN="$T/N"; gnew N && git add -A && git commit -qm init && $J init --meta --name N >/dev/null && git add -A && git commit -qm meta-init && $J release --feature >/dev/null
+GN="$T/N"; gnew N && git add -A && git commit -qm init && $J init --meta --name N >/dev/null && git add -A && git commit -qm meta-init && $JREL --feature >/dev/null
 python3 .jig/jig.py repos add meta "$GN" --name N >/dev/null
 python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['pararepos']=['V']; json.dump(d, open(f,'w'), indent=2)" && gplant "N's pararepos"
 gnew V && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -12422,7 +12163,7 @@ msg="move (up, a contract page): the gate refuses while the pin doesn't hold the
 out=$($J gate vj 2>&1); rc=$?; git worktree remove --force .git/jig/worktrees/gate-vj 2>/dev/null
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'cites proposal propose/V-move-docs-v-md, which is not in N v0.1.0, the pin'" "$out"
 msg="move (up, a contract page): once a release of N holding the proposal is pinned, the gate passes and jig merge keeps the spec"
-rel=$(cd "$GN" && $J release --feature 2>&1); ntag=$(git -C "$GN" describe --tags --abbrev=0)
+rel=$(cd "$GN" && $JREL --feature 2>&1); ntag=$(git -C "$GN" describe --tags --abbrev=0)
 python3 -c "import json,sys; f='.jig/process/para.json'; d=json.load(open(f)); d['pin']=sys.argv[1]; json.dump(d, open(f,'w'), indent=2)" "$ntag" && $J init --para N >/dev/null 2>&1 && git add -A && git commit -qm "TOOL: pin N $ntag" >/dev/null 2>&1
 gate_ok vj; grc2=$?; gated vj; mout=$($J merge vj 2>&1); mrc=$?
 expect_pass sh -c "test '$ntag' != v0.1.0 && test $grc2 = 0 && test $mrc = 0 && echo \"\$0\" | grep -q 'kept .jig/project/specs/move-docs-v-md.md' && test ! -e docs/v.md" "$mout"; [ "$fail" = 0 ] || echo "$ntag $rel $out $mout"
@@ -12433,7 +12174,7 @@ printf '\n### D-001 does v wake?\nOpen (2026-11-05).\nTouches: none — a questi
 ( cd "$GN" && git switch -q -c cite && python3 -c "
 f = '.jig/product/decisions.md'; s = open(f).read()
 s = s.replace('## Unreleased\n', '## Unreleased\n\n### D-001 cites\nAccepted (owner, 2026-11-05).\nTouches: none — cites V\n\nPer \`V/.jig/product/ideas.md § D-001\`.\n', 1)
-open(f, 'w').write(s)" && git add -A && git commit -qm "D-001: cites V's idea" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit cite && $J release --feature ) >/dev/null 2>&1
+open(f, 'w').write(s)" && git add -A && git commit -qm "D-001: cites V's idea" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit cite && $JREL --feature ) >/dev/null 2>&1
 ntag=$(git -C "$GN" describe --tags --abbrev=0)
 python3 -c "import json,sys; f='.jig/process/para.json'; d=json.load(open(f)); d['pin']=sys.argv[1]; json.dump(d, open(f,'w'), indent=2)" "$ntag" && $J init --para N >/dev/null 2>&1 && git add -A && git commit -qm "TOOL: pin N $ntag" >/dev/null 2>&1
 $J move D-001 --to N --apply >/dev/null 2>&1 && git commit -qm "specs: move D-001" >/dev/null 2>&1
@@ -13134,7 +12875,7 @@ expect_pass sh -c "echo \"\$0\" | grep -q 'numbered D-?thirteen → D-013' && gr
 # A family repo on 0.17's layout is unreachable (the owner, 2026-11-28): read with the "can't be
 # reached" warning naming /jig:update, written into by nothing, until its update lands on its trunk.
 FM="$T/fo-fam"; mkdir -p "$FM"
-pcnew "$FM/M" && git add -A && git commit -qm init && $J init --meta --name M >/dev/null && git add -A && git commit -qm meta-init && $J release --feature >/dev/null 2>&1
+pcnew "$FM/M" && git add -A && git commit -qm init && $J init --meta --name M >/dev/null && git add -A && git commit -qm meta-init && $JREL --feature >/dev/null 2>&1
 $J repos add meta "$FM/M" --name M >/dev/null 2>&1
 python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['pararepos']=['P', 'P2']; json.dump(d, open(f,'w'), indent=2)" && git add -A && git -c core.hooksPath=/dev/null commit -qm "TOOL: pararepos"
 for r in P P2; do
@@ -13182,7 +12923,7 @@ v17 "$FR/N" && $J init --meta --name N >/dev/null 2>&1 && git add -A && git comm
 mkdir -p docs && printf '# N\n\nQ keeps it: Q/.jig/decisions.md § D-004 four, and Q/.jig/decisions.md § D-005 five.\n' > docs/m.md
 printf '# Decisions\n\n| Id | Decision | Status | Date |\n|---|---|---|---|\n| D-010 | ten | accepted | 2026-11-01 |\n' > DECISIONS.md
 python3 -c "import json; f='.jig/meta.json'; d=json.load(open(f)); d['pararepos']=['Q', 'R']; d['entry_files'] += ['docs/m.md', 'DECISIONS.md']; json.dump(d, open(f,'w'), indent=2)"
-fmerge e1 "TOOL: entries" && $J release --feature >/dev/null 2>&1 && $J repos add meta "$FR/N" --name N >/dev/null 2>&1
+fmerge e1 "TOOL: entries" && $JREL --feature >/dev/null 2>&1 && $J repos add meta "$FR/N" --name N >/dev/null 2>&1
 v17 "$FR/Q" && $J init >/dev/null 2>&1 && nh board
 { fentry 4 four; fentry 5 five; } | fadd .jig/decisions.md && nh "D-004, D-005"
 fdrop .jig/decisions.md D-005 && nh "D-005 dropped" && r5=$(git rev-parse --short HEAD)
@@ -13201,7 +12942,7 @@ $J init --para N --location "$FR/N" --pin v0.1.0 >/dev/null 2>&1 && git add -A &
 mkdir -p docs && printf '# R\n\nAs N/.jig/product/decisions.md § D-002 says, and N/docs/none.md, and D-010.\n' > docs/r.md && git add -A && git commit -qm "page r" >/dev/null 2>&1
 cd "$FR/N" && fdrop .jig/product/decisions.md D-002 && fentry 3 three ' Supersedes D-002.' | fadd .jig/product/decisions.md \
   && sed -i.bak 's/| D-010 | ten | accepted |/| D-010 | ten | rejected |/' DECISIONS.md && rm DECISIONS.md.bak && fmerge e2 "TOOL: D-003 supersedes D-002; D-010 rejected"
-out=$($J release --feature 2>&1); req="$FR/R/.jig/project/staging/pin-bump-N.md"
+out=$($JREL --feature 2>&1); req="$FR/R/.jig/project/staging/pin-bump-N.md"
 msg="folders release: N's first release after its move reads R's citations at its 0.17 tag: R is asked to move its pin for D-002 (now D-003), cited in docs/r.md"
 expect_pass sh -c "echo \"\$0\" | grep -q '^R: staged .jig/project/staging/pin-bump-N.md' && grep -qx -- '- D-002 (now D-003): cited in docs/r.md:3' '$req'" "$out"
 msg="folders release: a citation that already dangled at the 0.17 tag (N/docs/none.md) isn't in the request"
