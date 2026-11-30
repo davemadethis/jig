@@ -237,7 +237,7 @@ msg="R7: a code file holding a Latin-1 byte commits"
 printf '/* caf\xe9 */\nint x;\n' > src/l1.h; git add -A; expect_pass git commit -qm l1
 msg="R7: the marker beside a Latin-1 byte is still refused, by R7"
 printf '/* %s caf\xe9 */\n' "$W" > src/l2.c; git add -A; out=$(git commit -qm t 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'R7 the diff adds' && ! echo \"\$0\" | grep -q Traceback" "$out"; undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'R7 .*: this change adds a WORKAROUND: comment with no record' && ! echo \"\$0\" | grep -q Traceback" "$out"; undo
 msg="R7: the marker after a lone CR on an added line is still refused"
 printf 'int x;\r/* %s y */\n' "$W" > src/cr.c; git add -A; expect_refuse git commit -qm t; undo
 msg="survey: a citation after a form feed on its line counts as inbound"
@@ -247,30 +247,42 @@ git rm -q notes.md src/cite.txt && git commit -qm uncite >/dev/null 2>&1
 msg="R7: // in a URL before a string with the marker is accepted"
 printf 'u = "http://h"; s = "WORKAROUND: y"\n' > src/u.py; git add -A; expect_pass git commit -qm t
 msg="R7: jig's own R7 message line, outside the exempt checker, is accepted"
-grep 'R7 the diff adds' "$P/jig/jig.py" > src/check.py; git add -A; expect_pass git commit -qm t
+grep 'R7 {f}: this change adds a' "$P/jig/jig.py" > src/check.py && test -s src/check.py; git add -A; expect_pass git commit -qm t
 
-msg="R7: WORKAROUND: in code without a ledger row is refused"
+msg="R7: WORKAROUND: in code without a workaround record is refused"
 printf '# %s x\n' "$W" >> src/a.py; git add -A; expect_refuse git commit -qm py
-msg="R7: the refusal says where the row goes, and that the first row creates the ledger"
+msg="R7: the refusal says where the record goes, from which template"
 out=$(git commit -qm py 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'R7 .*\.jig/process/ledgers/workarounds.md is not staged: add its row there in this commit (the first row creates'" "$out"
-
-msg="R7: the first row creates the ledger from the plugin's template, and the commit is accepted"
+expect_pass sh -c "echo \"\$0\" | grep -q 'R7 src/a.py: this change adds a WORKAROUND: comment with no record: add .jig/process/workarounds/?-<slug>.md from .jig/process/templates/workaround.md'" "$out"
+wrec() {  # wrec <name> <where>: a workaround record from the template's shape
+  mkdir -p .jig/process/workarounds && printf '# %s. x\n\n- **Date:** 2026-10-29\n- **Status:** in force\n- **Where:** %s\n\n## Context\n\nx\n\n## Patch\n\nx\n\n## Consequences\n\nx\n\n## Alternative rejected\n\nx [seen]\n' \
+    "$(echo "$1" | cut -d- -f1)" "$2" > ".jig/process/workarounds/$1.md"; }
+msg="R7: the comment with its record naming the file is accepted"
 keep=$(git rev-parse HEAD)
-mkdir -p .jig/process/ledgers && cp "$P/jig/process/templates/workarounds.md" .jig/process/ledgers/ && printf '| 2026-10-29 | src/a.py | x | t | t | t [seen] | t |\n' >> .jig/process/ledgers/workarounds.md
-git add -A; expect_pass git commit -qm py
+wrec 01-a-patch src/a.py && git add -A; expect_pass git commit -qm py
+msg="R7: removing the comment while its record stays is refused"
+sed -i.bak "/$W/d" src/a.py && rm src/a.py.bak && git add -A; out=$(git commit -qm unpatch 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'R7 src/a.py: this change removes a WORKAROUND: comment: delete its record'" "$out"
+msg="R7: deleting the record while its comment stays is refused"
+git rm -q .jig/process/workarounds/01-a-patch.md; out=$(git commit -qm unrecord 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'a workaround record naming it is deleted, but its WORKAROUND: comment stays'" "$out"
+msg="R7: removing the comment and deleting its record in one commit passes"
+sed -i.bak "/$W/d" src/a.py && rm src/a.py.bak && git rm -q .jig/process/workarounds/01-a-patch.md && git add -A; expect_pass git commit -qm fixed
+msg="R7: a workaround record missing a section is refused"
+printf '# %s x\n' "$W" >> src/a.py && wrec 02-b src/a.py && sed -i.bak '/^## Patch$/d' .jig/process/workarounds/02-b.md && rm .jig/process/workarounds/02-b.md.bak && git add -A
+out=$(git commit -qm py 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'has no .## Patch. section'" "$out"
 git reset -q --hard "$keep"
 
 keep=$(git rev-parse HEAD)
 printf 'def a():\n    # %s x\n    return 1\n\ndef b():\n    y = 2\n    z = 3\n    w = 4\n    return y + z + w\n' "$W" > src/mv.py && git add -A && git -c core.hooksPath=/dev/null commit -qm planted
 msg="R7: moving a WORKAROUND: comment and adding a second copy of it in the same commit is refused"
 printf 'def b():\n    y = 2\n    z = 3\n    w = 4\n    return y + z + w\n\ndef a():\n    # %s x\n    return 1\n\ndef c():\n    # %s x\n    return 3\n' "$W" "$W" > src/mv.py && git add -A; out=$(git commit -qm copy 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R7 the diff adds'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R7 .*: this change adds a WORKAROUND: comment with no record'" "$out"
 msg="R7: a WORKAROUND: comment only moved within its file (functions reordered) commits with no ledger row"
 printf 'def b():\n    y = 2\n    z = 3\n    w = 4\n    return y + z + w\n\ndef a():\n    # %s x\n    return 1\n' "$W" > src/mv.py && git add -A; expect_pass git commit -qm reorder
 msg="R7: a WORKAROUND: comment in a file whose name holds a space is refused"
 printf '# %s x\n' "$W" > 'src/my file.py' && git add -A; out=$(git commit -qm space 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R7 the diff adds'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R7 .*: this change adds a WORKAROUND: comment with no record'" "$out"
 git reset -q --hard "$keep"
 
 msg="sync: a conflicted merge of trunk can be committed"
@@ -300,11 +312,13 @@ msg="gate does not refuse a job behind trunk"
 ( cd "$T" && printf 'r\n' > r.txt && git add -A && git commit -qm trunk5 )
 out=$(cd "$T" && $J gate L1 2>&1); if echo "$out" | grep -q behind; then bad "$msg"; else ok "$msg"; fi
 
-msg="R3: outside a metarepo, a CHANGELOG.md the job doesn't own or share is refused"
-( cd "$T" && printf '# C\n' > CHANGELOG.md && git add -A && git commit -qm trunk6 )
+msg="R3: any job adds lines to CHANGELOG.md, whatever its lists say"
+( cd "$T" && printf -- '- t\n' >> CHANGELOG.md && git add -A && git commit -qm trunk6 )
 $J sync >/dev/null 2>&1
-printf -- '- x\n' >> CHANGELOG.md; git add -A; out=$(git commit -qm cl 2>&1); undo
-expect_pass sh -c "echo \"\$0\" | grep -q 'R3 CHANGELOG.md is not job L1'" "$out"
+printf -- '- x\n' >> CHANGELOG.md; git add -A; expect_pass git commit -qm cl
+msg="R3: a job rewriting a CHANGELOG.md line is refused"
+sed -i.bak 's/^- t$/- u/' CHANGELOG.md && rm CHANGELOG.md.bak; git add -A; out=$(git commit -qm cl 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'R3 CHANGELOG.md: a job adds lines to the changelog; it rewrites none'" "$out"
 
 msg="fold-in: a change to .jig/jig.py is the tool's, not unowned code"
 printf '# job edit\n' >> .jig/jig.py; printf 'x=7\n' > src/a.py; git add -A; git commit -qm tool
@@ -318,13 +332,13 @@ mkdir -p "$I" && cd "$I" && git init -q -b main && git config user.email t@t && 
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .
 git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 
-msg="init: root holds only AGENTS.md, CLAUDE.md, .jig/ and docs/: the roadmap is .jig/project/roadmap.json, with no view file"
-expect_pass test "$(ls -A | grep -v '^\.git$' | LC_ALL=C sort | tr '\n' ' ')" = ".jig AGENTS.md CLAUDE.md docs "
+msg="init: root holds only AGENTS.md, CHANGELOG.md, CLAUDE.md, .jig/ and docs/: the roadmap is .jig/project/roadmap.json, with no view file"
+expect_pass test "$(ls -A | grep -v '^\.git$' | LC_ALL=C sort | tr '\n' ' ')" = ".jig AGENTS.md CHANGELOG.md CLAUDE.md docs "
 msg="init: the glossary is seeded in the one form: # Glossary, then # Basic terms, then the repo's software product named for the board"
 expect_pass sh -c "test \"\$(ls docs)\" = glossary.md && head -1 docs/glossary.md | grep -qx '# Glossary' && grep '^# ' docs/glossary.md | sed -n 2p | grep -qx '# Basic terms' && grep -qx '# '\"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" docs/glossary.md && grep -qx 'Kind: software' docs/glossary.md && $J glossary \"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" | grep -qx 'Kind: software'"
 
-msg="init: .jig/ holds jig.py, the rulesets but the family two, config.json, docmap.json, jobs.json, decisions.md, ideas.md, roadmap.json, the five scripts, staging/.gitignore, inbox/.gitignore and the templates, nothing else"
-expect_pass test "$(find .jig -type f | LC_ALL=C sort | tr '\n' ' ')" = ".jig/jig.py .jig/process/config.json .jig/process/docmap.json .jig/process/rules/rules-decisions.md .jig/process/rules/rules-docs.md .jig/process/rules/rules-handoff.md .jig/process/rules/rules-inbox.md .jig/process/rules/rules-jobs.md .jig/process/rules/rules-release.md .jig/process/rules/rules-roadmap.md .jig/process/rules/rules-staging.md .jig/process/rules/rules-workflow.md .jig/process/scripts/check.sh .jig/process/scripts/derive.sh .jig/process/scripts/format.sh .jig/process/scripts/publish.sh .jig/process/scripts/release.sh .jig/process/scripts/setup.sh .jig/process/templates/deferred.md .jig/process/templates/glossary-product.md .jig/process/templates/glossary-term.md .jig/process/templates/handoff.md .jig/process/templates/hardware.md .jig/process/templates/no-phase-item.json .jig/process/templates/page.md .jig/process/templates/phase.json .jig/process/templates/process.md .jig/process/templates/scope.json .jig/process/templates/skill.md .jig/process/templates/spec.md .jig/process/templates/workarounds.md .jig/product/decisions.md .jig/product/ideas.md .jig/project/inbox/.gitignore .jig/project/jobs.json .jig/project/roadmap.json .jig/project/staging/.gitignore "
+msg="init: .jig/ holds jig.py, the rulesets but the family two, config.json, docmap.json, jobs.json, roadmap.json, the five scripts, staging/.gitignore, inbox/.gitignore and the templates, nothing else"
+expect_pass test "$(find .jig -type f | LC_ALL=C sort | tr '\n' ' ')" = ".jig/jig.py .jig/process/config.json .jig/process/docmap.json .jig/process/rules/rules-decisions.md .jig/process/rules/rules-docs.md .jig/process/rules/rules-handoff.md .jig/process/rules/rules-inbox.md .jig/process/rules/rules-jobs.md .jig/process/rules/rules-release.md .jig/process/rules/rules-roadmap.md .jig/process/rules/rules-staging.md .jig/process/rules/rules-workflow.md .jig/process/scripts/check.sh .jig/process/scripts/derive.sh .jig/process/scripts/format.sh .jig/process/scripts/publish.sh .jig/process/scripts/release.sh .jig/process/scripts/setup.sh .jig/process/templates/decision.md .jig/process/templates/deferred.md .jig/process/templates/glossary-product.md .jig/process/templates/glossary-term.md .jig/process/templates/handoff.md .jig/process/templates/hardware.md .jig/process/templates/idea.md .jig/process/templates/no-phase-item.json .jig/process/templates/page.md .jig/process/templates/phase.json .jig/process/templates/process.md .jig/process/templates/retro.md .jig/process/templates/scope.json .jig/process/templates/skill.md .jig/process/templates/spec.md .jig/process/templates/workaround.md .jig/project/inbox/.gitignore .jig/project/jobs.json .jig/project/roadmap.json .jig/project/staging/.gitignore "
 
 msg="init: specs/ and ledgers/ wait for first use; each record's template is in .jig/process/templates/, the JSON records' from jig.py's one example, and no pararepo buffer template"
 expect_pass sh -c "test ! -e .jig/project/specs -a ! -e .jig/process/ledgers -a ! -e .jig/process/templates/buffer.md && cmp -s .jig/process/templates/spec.md '$P/jig/process/templates/spec.md' && python3 -c \"import json, sys; sys.path.insert(0, '.jig'); import jig; assert json.load(open('.jig/process/templates/scope.json')) == jig.ROADMAP_RECORDS['scope']\""

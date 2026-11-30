@@ -1027,9 +1027,13 @@ def workaround_rules(trunk: str, staged: bool, guarded: list[str]) -> list[str]:
     workaround records it adds or deletes naming that file. A comment needs its record, and a
     record is deleted only in the commit removing its comment. Counted per file, net, so a
     comment only moved within its file is neither."""
-    since = since_trunk(trunk)
-    code = [p for p in guarded if (p.endswith(CODE_EXT) or Path(p).name == "Kconfig") and p != f"{DIR}/jig.py"]
-    recs = [p for p in guarded if is_workaround(p)]
+    # Judged commit by commit, not from where the branch left trunk: the comment and its record
+    # move together in one commit, so a branch never holds one without the other.
+    since = "HEAD" if git("rev-parse", "-q", "--verify", "HEAD") else since_trunk(trunk)
+    changed = git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", since,
+                  *(["--cached"] if staged else [])).splitlines() if since == "HEAD" else guarded
+    code = [p for p in changed if (p.endswith(CODE_EXT) or Path(p).name == "Kconfig") and p != f"{DIR}/jig.py"]
+    recs = [p for p in changed if is_workaround(p)]
     if not code and not recs:
         return []
     before = {p: at_rev(since, p) for p in recs}
@@ -1048,15 +1052,18 @@ def workaround_rules(trunk: str, staged: bool, guarded: list[str]) -> list[str]:
         delta = now[f] - was[f]
         if delta == named[f]:
             continue
-        if delta > named[f]:
+        if delta > named[f] and delta > 0:
             out.append(f"R7 {f}: this change adds a WORKAROUND: comment with no record: add "
                        f"{WORKAROUNDS}/?-<slug>.md from {TEMPLATES}/workaround.md, its `- **Where:**` naming {f}")
-        elif delta < 0 and named[f] > delta:
+        elif delta > named[f]:
+            out.append(f"R7 {f}: a workaround record naming it is deleted, but its WORKAROUND: "
+                       f"comment stays: a record leaves only with the comment it records")
+        elif delta < 0:
             out.append(f"R7 {f}: this change removes a WORKAROUND: comment: delete its record in "
                        f"{WORKAROUNDS}/ in the same commit")
         else:
-            out.append(f"R7 {f}: a workaround record naming it is deleted, but its WORKAROUND: "
-                       f"comment stays: a record leaves only with the comment it records")
+            out.append(f"R7 {f}: a workaround record added names it, but the change adds no "
+                       f"WORKAROUND: comment there: the record goes in the commit adding the comment")
     return out
 
 
