@@ -9823,13 +9823,14 @@ def terms_changed(loc: Path, old: str, new: str) -> list[str]:
     elif log:
         # An entry added, edited or removed, and what a new entry supersedes: a pararepo cites
         # the old id, and needs to hear that it no longer holds.
-        prefix = decision_prefix_at(loc, new)
-        was, now = ({e["id"]: e for e in log_entries(entries_at(r, str(loc)), prefix)}
-                    for r in (old, new))
-        for i in sorted({*was, *now}, key=lambda i: (now.get(i) or was[i])["line"]):
+        # A record added, superseded or amended, or an idea added, changed or deleted: named by its
+        # file, which is how a pararepo cites it, with what a new record supersedes.
+        was, now = ({e["id"]: e for e in log_entries(entries_at(r, str(loc)))} for r in (old, new))
+        for i in sorted({*was, *now}, key=lambda i: ((now.get(i) or was[i])["section"] == IDEAS, i)):
             if (was.get(i) or {}).get("block") != (now.get(i) or {}).get("block"):
-                found.append(i)
-                found += (status_parts((now.get(i) or {}).get("status", ""), prefix) or ("", "", "", []))[3]
+                found.append((now.get(i) or was[i])["file"])
+                found += [(now.get(s) or was.get(s) or {"file": s})["file"]
+                          for s in (status_parts((now.get(i) or {}).get("status", ""), REC) or ("", "", "", []))[3]]
     if paths:
         diff = git("--literal-pathspecs", "diff", old, new, "--", *paths, cwd=str(loc))  # jig-path: entry_paths' names, as they are now: of jig's files only the log and ideas file are entries, read by entries_at
         found += re.findall(rf"^[+-]\s*\|\s*({decision_ids(loc, new)})\s*\|", diff, re.M)

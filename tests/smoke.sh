@@ -1452,7 +1452,7 @@ git clone -q "$MR" mrclone
 
 msg="para: init --para writes para.json, the AGENTS.md header, the cache, and ignores the cache"
 $J init --para docs --location mrclone --contract 'api/**' >/dev/null
-expect_pass sh -c "grep -q '\"pin\": \"v0.1.0\"' .jig/process/para.json && ! grep -q location .jig/process/para.json && grep -q '\"docs\"' '$T/repos.json' && grep -q 'jig:meta' AGENTS.md && test -f .jig/process/meta-cache/.jig/product/decisions.md && grep -qx '.jig/process/meta-cache/' .gitignore && grep -qx 'mrclone/' .gitignore"
+expect_pass sh -c "grep -q '\"pin\": \"v0.1.0\"' .jig/process/para.json && ! grep -q location .jig/process/para.json && grep -q '\"docs\"' '$T/repos.json' && grep -q 'jig:meta' AGENTS.md && test -f .jig/process/meta-cache/CHANGELOG.md && grep -qx '.jig/process/meta-cache/' .gitignore && grep -qx 'mrclone/' .gitignore"
 msg="para: the generated header is at most 6 lines"
 expect_pass test "$(sed -n '/jig:meta —/,/jig:meta end/p' AGENTS.md | wc -l | tr -d ' ')" -le 6
 msg="para: init --para writes no metarepo block"
@@ -1594,7 +1594,7 @@ expect_pass git commit -qm "api: more"
 msg="para: a new worktree gets the main checkout's cache; propose there names the repo, not the folder"
 git worktree add -q --detach "$T/pr-job" HEAD 2>/dev/null
 (cd "$T/pr-job" && $J propose .jig/project/specs/x.md lanefix >/dev/null)
-expect_pass sh -c "test -f '$T/pr-job/.jig/process/meta-cache/.jig/product/decisions.md' && git -C mrclone rev-parse -q --verify refs/heads/propose/pr-lanefix"
+expect_pass sh -c "test -f '$T/pr-job/.jig/process/meta-cache/CHANGELOG.md' && git -C mrclone rev-parse -q --verify refs/heads/propose/pr-lanefix"
 git worktree remove --force "$T/pr-job"
 
 msg="repos: works outside any git repo"
@@ -1604,15 +1604,16 @@ cd "$MR" && git switch -q -c d1 && ulog '### D-001 ids are numbers
 Accepted (owner, 2026-10-29).
 Touches: docs/shared.md' && git add -A && git commit -qm "D-001: ids" && $J reviewed >/dev/null
 git switch -q main && git merge -q --no-ff --no-edit d1 2>/dev/null && $JREL $(mf) >/dev/null
-cd "$PR" && printf 'D-001 is how ids work\n' > api/ids.md && git add api/ids.md && git commit -qm "api: ids" >/dev/null 2>&1
-msg="sync on a pararepo trunk: after a release it reports the change in this repo's terms, its BUFFER rows and specs included, and proposes the bump; the pin stays"
+cd "$PR" && printf 'docs/.jig/product/decisions/0001-ids-are-numbers.md is how ids work\n' > api/ids.md && git add api/ids.md && git commit -qm "api: ids" >/dev/null 2>&1
+msg="sync on a pararepo trunk: after a release it reports the change in this repo's terms, a record by its file, and proposes the bump; the pin stays"
 out=$($J sync 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'docs v0.2.0 is out' && echo \"\$0\" | grep -qF 'D-001: used in .jig/process/ledgers/buffer.md, .jig/project/specs/buffer-v0.1.1.md, api/ids.md' && echo \"\$0\" | grep -q 'meta: docs v0.1.0 → v0.2.0' && grep -q '\"pin\": \"v0.1.0\"' .jig/process/para.json" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'docs v0.2.0 is out' && echo \"\$0\" | grep -qF '.jig/product/decisions/0001-ids-are-numbers.md: used in api/ids.md' && echo \"\$0\" | grep -q 'meta: docs v0.1.0 → v0.2.0' && grep -q '\"pin\": \"v0.1.0\"' .jig/process/para.json" "$out"
 msg="sync on a pararepo trunk: a tracked file not in UTF-8, or with a form feed or a lone CR on the matching line, is named, not a crash"
-mkdir -p notes && printf 'caf\xe9 D-001\n' > notes/latin1.txt && printf 'D-001 is\x0chow\n' > notes/ff.txt && printf 'D-001 is\rhow\n' > notes/cr.txt
+R1=.jig/product/decisions/0001-ids-are-numbers.md
+mkdir -p notes && printf 'caf\xe9 %s\n' $R1 > notes/latin1.txt && printf '%s is\x0chow\n' $R1 > notes/ff.txt && printf '%s is\rhow\n' $R1 > notes/cr.txt
 git add notes && git commit -qm "notes: encodings" >/dev/null 2>&1
 out=$($J sync 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -F 'D-001: used in' | grep -F notes/cr.txt | grep -F notes/ff.txt | grep -qF notes/latin1.txt" "$out"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -F '0001-ids-are-numbers.md: used in' | grep -F notes/cr.txt | grep -F notes/ff.txt | grep -qF notes/latin1.txt" "$out"
 git rm -rq notes && git commit -qm "notes: gone" >/dev/null 2>&1
 
 msg="repos: lists each repo and flags a path that no longer exists"
@@ -1798,7 +1799,7 @@ expect_pass sh -c "echo \"\$0\" | grep -qF 'products/gone.md (removed): not used
 setjson .jig/process/para.json pin v0.2.0 && $J init --para mm >/dev/null 2>&1 && git add -A && git commit -qm "meta: mm v0.1.0 → v0.2.0" >/dev/null 2>&1
 printf '# s2\n\nPer `mm/products/walyt/walyt.md § Interaction`.\n' > .jig/project/specs/s2.md
 printf '# s3\n\nPer products/walyt/walyt.md.\n' > .jig/project/specs/s3.md
-printf '# s4\n\nPer `mm/.jig/product/decisions.md § D-001`,\nnot `mm/.jig/product/decisions.md § D-009`.\n' > .jig/project/specs/s4.md
+printf '# s4\n\nPer `mm/.jig/product/decisions/0001-walyt-moves.md`,\nnot `mm/.jig/product/decisions/0009-nope.md`.\n' > .jig/project/specs/s4.md
 mkdir -p mm && printf '# notes\n' > mm/notes.md && printf 'See mm/notes.md.\n' > docs/b.md && git add -A && git commit -qm "specs: s2, s3" >/dev/null 2>&1
 out=$($J sync 2>&1)
 msg="para sync: a spec citing <meta>/<path> the pin no longer has is named"
@@ -1807,8 +1808,8 @@ msg="para sync: a citation the pin has, file and heading, is not named"
 expect_pass sh -c "! echo \"\$0\" | grep -q 's2.md'" "$out"
 msg="para sync: a bare path naming a metarepo entry file is named, with the form to write"
 expect_pass sh -c "echo \"\$0\" | grep -qF '.jig/project/specs/s3.md:3 cites products/walyt/walyt.md bare: write it as \`mm/products/walyt/walyt.md\`'" "$out"
-msg="para sync: a citation of a decision id checks the log for its entry, not a heading"
-expect_pass sh -c "echo \"\$0\" | grep -qF '.jig/project/specs/s4.md:4 cites mm/.jig/product/decisions.md § D-009, which mm v0.2.0 has no row for' && ! echo \"\$0\" | grep -q 's4.md:3'" "$out"
+msg="para sync: a citation of a decision record checks the record's file"
+expect_pass sh -c "echo \"\$0\" | grep -qF \".jig/project/specs/s4.md:4 cites mm/.jig/product/decisions/0009-nope.md, which mm v0.2.0 doesn't have\" && ! echo \"\$0\" | grep -q 's4.md:3'" "$out"
 msg="para sync: a path in a folder here named like the metarepo is this repo's own, not a citation"
 expect_pass sh -c "! echo \"\$0\" | grep -q 'docs/b.md'" "$out"
 msg="para sync: a Closed BUFFER row and a handoff citing the old path are not named"
@@ -1840,24 +1841,24 @@ Touches: docs/shared.md' && ulog '### Changed
   && git add -A && git commit -qm "D-002, D-003, D-004, WALYT: api pages" && $J reviewed >/dev/null
 git switch -q main && git merge -q --no-ff --no-edit sup 2>/dev/null && $JREL $(mf) >/dev/null
 cd "$PP" && git -C mmclone pull -q 2>/dev/null; out=$($J sync 2>&1)
-msg="para sync: a release changing the log and another entry file reports the log's ids too"
-expect_pass sh -c "echo \"\$0\" | grep -q '^  D-003: ' && echo \"\$0\" | grep -q '^  D-002: '" "$out"
+msg="para sync: a release changing records and another entry file reports the records too, by file"
+expect_pass sh -c "echo \"\$0\" | grep -q '^  .jig/product/decisions/0003-[a-z0-9-]*.md: ' && echo \"\$0\" | grep -q '^  .jig/product/decisions/0002-[a-z0-9-]*.md: '" "$out"
 setjson .jig/process/para.json pin v0.3.0 && $J init --para mm >/dev/null 2>&1 && git add -A && git commit -qm "meta: mm v0.2.0 → v0.3.0" >/dev/null 2>&1
 out=$($J sync 2>&1)
-msg="para sync: a log entry's pointer to a file this repo lacks is named; a superseded entry's isn't"
-expect_pass sh -c "echo \"\$0\" | grep -q 'decisions.md points to docs/none.md' && ! echo \"\$0\" | grep -q 'docs/old.md'" "$out"
+msg="para sync: a record's pointer to a file this repo lacks is named; a superseded record's isn't"
+expect_pass sh -c "echo \"\$0\" | grep -q 'decisions/0004-[a-z0-9-]*.md points to docs/none.md' && ! echo \"\$0\" | grep -q 'docs/old.md'" "$out"
 msg="para sync: a released section's change line is history, so its path isn't a pointer"
 expect_pass sh -c "! echo \"\$0\" | grep -q 'gone2.md'" "$out"
-cd "$MM" && git switch -q -c yank && python3 -c "import re; f='.jig/product/decisions.md'; s=open(f).read(); open(f,'w').write(re.sub(r'^(## v0\.3\.0 - \S+)$', r'\1 [YANKED]\n\nThe api pages were wrong; pin v0.2.0.', s, flags=re.M))" \
+cd "$MM" && git switch -q -c yank && python3 -c "import re; f='CHANGELOG.md'; s=open(f).read(); open(f,'w').write(re.sub(r'^(## v0\.3\.0 - \S+)$', r'\1 [YANKED]\n\nThe api pages were wrong; pin v0.2.0.', s, flags=re.M))" \
   && git add -A && git commit -qm "TOOL: yank v0.3.0" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit yank
 cd "$PP" && git -C mmclone pull -q 2>/dev/null; out=$($J sync 2>&1)
 msg="para sync: a pin to a release yanked since says so, with its line"
 expect_pass sh -c "echo \"\$0\" | grep -q 'mm v0.3.0, the pin, is yanked: The api pages were wrong; pin v0.2.0.'" "$out"
-printf '\n## v1.0.0 - 2026-01-01\n\n### Changed\n- Cite `mm/products/hardware/walyt.md` for the board.\n' >> .jig/product/decisions.md
+printf '\n## v1.0.0 - 2026-01-01\n\n### Changed\n- Cite `mm/products/hardware/walyt.md` for the board.\n' >> CHANGELOG.md
 ulog '- Cite `mm/products/hardware/walyt.md` again.' && git add -A && git -c core.hooksPath=/dev/null commit -qm "log: released and unreleased citations"
 out=$($J sync 2>&1)
-msg="para sync: this repo's own released log lines aren't named; an Unreleased one is"
-expect_pass sh -c "test \"\$(echo \"\$0\" | grep -c '^.jig/product/decisions.md:.* cites mm/products/hardware/walyt.md')\" = 1 && echo \"\$0\" | grep -q '^.jig/product/decisions.md:8 cites'" "$out"
+msg="para sync: this repo's own released changelog lines aren't named; an Unreleased one is"
+expect_pass sh -c "test \"\$(echo \"\$0\" | grep -c '^CHANGELOG.md:.* cites mm/products/hardware/walyt.md')\" = 1 && echo \"\$0\" | grep -q \"^CHANGELOG.md:\$(grep -n 'again\\.' CHANGELOG.md | cut -d: -f1) cites\"" "$out"
 
 msg="plugin: no instance names or the instance's decision prefix"
 expect_refuse grep -rnE 'Maige|maige|"E-' "$P/.."
