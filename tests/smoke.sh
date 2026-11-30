@@ -2706,13 +2706,13 @@ import importlib.util; s = importlib.util.spec_from_file_location('j', '$P/jig/j
 assert j.table_cells(r'| a | b \| c | \`x|y\` |') == ['a', 'b | c', '\`x', 'y\`'], j.table_cells(r'| a | b \| c | \`x|y\` |')"
 LN="$T/ledger-names"; pcnew "$LN" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 mkdir -p .jig/ledgers && printf '# DEFERRED\n\n| Date | Lane / handoff | Finding |\n|---|---|---|\n| 2026-01-01 | a | b |\n' > .jig/ledgers/DEFERRED.md
-printf '# WORKAROUNDS\n\n| a |\n|---|\n' > .jig/ledgers/WORKAROUNDS.md && sed -i.bak 's|\.jig/process/ledgers/deferred.md|.jig/ledgers/DEFERRED.md|' AGENTS.md && rm AGENTS.md.bak
+printf '# WORKAROUNDS\n\n| a |\n|---|\n' > .jig/ledgers/WORKAROUNDS.md && python3 -c "import re; f='AGENTS.md'; s=open(f).read(); open(f,'w').write(re.sub(r'(?m)^- A review finding you defer.*\$', '- A review finding you defer or reject gets a row in \`.jig/ledgers/DEFERRED.md\` at handoff.', s))"
 rm .jig/process/templates/page.md && printf 'old\n' > .jig/process/templates/buffer.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "an older jig's ledgers and templates"
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
 msg="ledger names: update moves the deferred ledger with git mv to the deferred file before records, its header cell rewritten and no row changed, and turns the empty workarounds ledger into no record"
 expect_pass sh -c "git diff --cached -M --name-status | grep -q '^R.*.jig/ledgers/DEFERRED.md.*.jig/process/deferred/before-records.md' && git diff --cached -M --name-status | grep -q '^D.*.jig/ledgers/WORKAROUNDS.md' && test ! -e .jig/process/workarounds && grep -q '| Job / handoff |' .jig/process/deferred/before-records.md && grep -qx '| 2026-01-01 | a | b |' .jig/process/deferred/before-records.md" "$out"
-msg="ledger names: AGENTS.md's line citing a ledger by its old name names it lowercase"
-expect_pass sh -c "grep -q '\.jig/process/ledgers/deferred.md' AGENTS.md && ! grep -q 'ledgers/DEFERRED.md' AGENTS.md"
+msg="ledger names: AGENTS.md's line citing the deferred ledger by its old name is the template's line now, naming the job's deferred file"
+expect_pass sh -c "grep -q '\.jig/process/deferred/<job>.md' AGENTS.md && ! grep -qi 'ledgers/deferred.md' AGENTS.md"
 msg="templates: update writes a missing template back and removes one of a kind the repo isn't (a buffer outside a pararepo), and its commit passes"
 expect_pass sh -c "cmp -s .jig/process/templates/page.md '$P/jig/process/templates/page.md' && test ! -e .jig/process/templates/buffer.md && git commit -qm 'jig update' && $(declare -f recs); UP='$UP'; recs && $UP | grep -qx 'up to date'"
 msg="rulesets: survey reports each ruleset over 200 lines, rules-decisions.md among them, and refuses nothing"
@@ -3954,7 +3954,7 @@ sec_pointers() {
 # Numbered pointers: `§2` names `## 2. Motes`, as the Documentation rule cites rules. pp is
 # today's pararepo; po is one on v0.6.0, whose P2 let removals through, for update to report.
 PM="$T/pm"; pcnew "$PM" && git add -A && git commit -qm init && $J init --meta --name pm >/dev/null
-printf '\n### Pointers\n`pp/docs/x.md §2.1`, `pp/docs/x.md §2`, `pp/docs/x.md § 10`, `pp/docs/x.md § 3` and `pp/docs/x.md §1`.\nThe rules: `pp/docs/r.md §1`. Gone: `pp/docs/g.md § Gone`.\nThe prose pp/docs/x.md §1.2 (cited by path, for now)\nTwice: `pp/docs/none.md § A` and `pp/docs/none.md § B`.\nWords, not numbers: `pp/docs/x.md § 2-factor` and `pp/docs/x.md § 2.a`.\nThe old app: `po/docs/x.md §2`, `po/docs/w.md §4`, `po/docs/r.md §1` and `po/docs/ui.md §4`.\nIts theme: po/docs/ui.md § Colors for the theme\n' >> docs/glossary.md
+printf '\n### Pointers\n`pp/docs/x.md §2.1`, `pp/docs/x.md §2`, `pp/docs/x.md § 10`, `pp/docs/x.md § 3` and `pp/docs/x.md §1`.\nThe rules: `pp/docs/r.md §1`. Gone: `pp/docs/g.md § Gone`.\nThe prose pp/docs/x.md §1.2 (cited by path, for now)\nTwice: `pp/docs/none.md § A` and `pp/docs/none.md § B`.\nWords, not numbers: `pp/docs/x.md § 2-factor` and `pp/docs/x.md § 2.a`.\nThe old app: `po/docs/x.md §2`, `po/docs/w.md §4`, `po/docs/r.md §1` and `po/docs/ui.md §4`.\nIts theme: po/docs/ui.md § Colors for the theme\nRecords: `pp/.jig/product/decisions/0001-one.md`, `pp/.jig/product/ideas/01-q.md`, `pp/.jig/product/decisions.md § D-001` and `pp/.jig/product/decisions/0009-nine.md`.\n' >> docs/glossary.md
 ulog '- GLOSSARY: Pointers' && git add -A && git commit -qm "GLOSSARY: Pointers" && $JREL $(mf) >/dev/null
 # docs <dir>: the pages the metarepo points into
 docs() { mkdir -p api docs && printf 'x=1\n' > api/a.py && printf '# X\n\n## 2. Motes\n\n### 2.1 Identity\n\n## 10. Open questions\n' > docs/x.md \
@@ -3962,6 +3962,21 @@ docs() { mkdir -p api docs && printf 'x=1\n' > api/a.py && printf '# X\n\n## 2. 
 PP="$T/pp"; pcnew "$PP" && docs && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para pm --location "$PM" --contract 'api/**' >/dev/null && git add -A && git commit -qm "init --para"
 G=".jig/process/meta-cache/docs/glossary.md points to"
+ulog '### D-001 one
+Accepted (owner, 2026-11-01).
+Touches: none — a rule for the repo
+
+One.' && ulog '### D-001 q
+Open (2026-11-01).
+Touches: none — a question
+
+Q?' && git add -A && git commit -qm "D-0001, idea-01: records" >/dev/null
+msg="pointers: sync resolves a record and an idea cited by path, and an old log pointer § D-001 by its record's number; a record pp never had is reported"
+out=$($J sync 2>&1)
+expect_pass sh -c "! echo \"\$0\" | grep -qE '0001-one.md|01-q.md|decisions.md § D-001' && echo \"\$0\" | grep -qx '$G .jig/product/decisions/0009-nine.md, which this repo doesn.t have'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="pointers P2: dropping idea 01, which the metarepo cites by path, is refused: it leaves the metarepo pointing at nothing"
+git rm -q .jig/product/ideas/01-q.md; out=$(git commit -qm "idea-01: drop" -m "Dropped idea 01: not needed" 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'P2 this change leaves the metarepo pointing at nothing (.*01-q.md'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="pointers: sync resolves §2.1, §2 and § 10 by number, and reports § 3 and §1, which ## 10. doesn't satisfy"
 out=$($J sync 2>&1)
 expect_pass sh -c "! echo \"\$0\" | grep -qE 'docs/x.md § (2|2.1|10),' && echo \"\$0\" | grep -qx '$G docs/x.md § 3, which docs/x.md has no heading for' && echo \"\$0\" | grep -qx '$G docs/x.md § 1, which docs/x.md has no heading for'" "$out"
@@ -6928,14 +6943,14 @@ msg="decisions: jig merge --number numbers it, file and citation, and the commit
 out=$($J merge --number 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'D-?cache-off → D-0005' && test -f $RD/0005-cache-off.md && grep -q '(.jig/product/decisions/0005-cache-off.md)' docs/store/store.md && git commit -q --no-edit && git log -1 --format=%B | grep -q 'Numbered: D-?cache-off → D-0005'" "$out"
 msg="decisions: jig release refuses an unnumbered record"
-ulog '### D-?late x
+h0=$(git rev-parse HEAD); ulog '### D-?late x
 Accepted (owner, 2026-11-06).
 Touches: docs/shared.md' && git add -A && git -c core.hooksPath=/dev/null commit -qm "late, hooks off"
 out=$($JREL --minor 2>&1); expect_pass sh -c "! git tag | grep -qx v0.2.0 && echo \"\$0\" | grep -q \"D-?late isn't numbered\"" "$out"
-git reset -q --hard HEAD~2
+git reset -q --hard "$h0"
 msg="decisions: reading-list --claims lists a record's file as its home and a page citing its path as a pointer"
 out=$($J reading-list --claims D-0005 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '$RD/0005-cache-off.md:1' && echo \"\$0\" | grep -q 'pointer *docs/store/store.md:'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '$RD/0005-cache-off.md:1' && echo \"\$0\" | grep -q 'pointer *docs/store/store.md:'" "$out"; [ "$fail" = 0 ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- a superseded entry is removed
@@ -7907,7 +7922,7 @@ msg="staging check: a file of another kind gets no Accepted warning"
 out=$(cd "$OUT" && python3 "$P/jig/jig.py" staging check ddoc.md 2>&1); rc=$?
 expect_pass sh -c "test $rc -eq 0 && echo \"\$0\" | grep -q '^ddoc.md: ok' && ! echo \"\$0\" | grep -q 'says Accepted'" "$out"
 msg="stage skill: the target rule names What the metarepo holds, Accepted only for what was accepted, and Resolving asks"
-expect_pass sh -c "f='$P/../skills/stage/SKILL.md'; grep -q 'repo that owns the subject' \"\$f\" && grep -q 'What the metarepo holds' \"\$f\" && grep -q 'only for what that person accepted' \"\$f\" && grep -q 'is it as settled as it says' \"\$f\""
+expect_pass sh -c "f='$P/../skills/stage/SKILL.md'; grep -q 'repo that owns the subject' \"\$f\" && grep -q 'What the metarepo holds' \"\$f\" && grep -q 'only for what the owner decided' \"\$f\" && grep -q 'is it as settled as it says' \"\$f\""
 msg="stage skill: a batch gets a second reader at tier 2, effort 2, from a verbatim record, and a host with no worker stages it unreviewed, which Resolving names"
 expect_pass sh -c "f='$P/../skills/stage/SKILL.md'; sed -n '/^### A batch/,/^## Resolving/p' \"\$f\" | tr '\n' ' ' > '$T/sr' && grep -q 'Second reader' '$T/sr' && grep -q 'tier 2, effort 2' '$T/sr' && grep -q 'tiers.json' '$T/sr' && grep -q 'messages verbatim' '$T/sr' && grep -q '; unreviewed' '$T/sr' && sed -n '/^## Resolving/,\$p' \"\$f\" | grep -q 'unreviewed' && ! grep -qiE 'opus|sonnet|haiku' \"\$f\""
 msg="stage skill: the reader reads drafts before staging; no reader, or a record that isn't verbatim, means ; unreviewed from the start, and source: is final once written"
@@ -7924,7 +7939,7 @@ expect_refuse $J staging resolve un.md
 cp "$T/un.md" .jig/project/staging/un.md
 expect_pass sh -c "$J staging resolve un.md && test ! -e .jig/project/staging/un.md"
 msg="rules-staging.md § Staging: the target sentence and the Accepted warning"
-expect_pass sh -c "sed -n '/^## Staging/,\$p' '$P/jig/process/rules/rules-staging.md' | tr '\n' ' ' > '$T/st' && grep -q 'repo that owns the subject' '$T/st' && grep -q 'warns on each entry of a .decisions. file whose status says Accepted' '$T/st'"
+expect_pass sh -c "sed -n '/^## Staging/,\$p' '$P/jig/process/rules/rules-staging.md' | tr '\n' ' ' > '$T/st' && grep -q 'repo that owns the subject' '$T/st' && grep -q 'warns on each record of a .decisions. file whose status says .in force.' '$T/st'"
 }
 
 
@@ -10410,12 +10425,16 @@ MV="$T/moves"; mkdir -p "$MV"
 emerge() { b=$1 s=$2; shift 2; git switch -q -c "$b" && git add -A -- "$@" && git commit -qm "$s" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit "$b"; }
 mvjson() { python3 -c "import json,sys; f=sys.argv[1]; d=json.load(open(f)); d[sys.argv[2]]=json.loads(sys.argv[3]); json.dump(d, open(f,'w'), indent=2)" "$@"; }
 stagef() {  # stagef <name> <target> <kind> <destination> <body> [moved-from]: a staged file in this repo
-  mkdir -p .jig/project/staging && printf -- '---\nstaged: true\ntarget: %s\nkind: %s\nchange: %s\ndestination: %s\nsource: owner / 2026-11-21\nstatus: staged\n%s---\n%b' "$2" "$3" "$([ "$3" = roadmap ] && echo update || echo new)" "$4" "${6:+moved-from: $6
+  mkdir -p .jig/project/staging && printf -- '---\nstaged: true\ntarget: %s\nkind: %s\nchange: %s\ndestination: %s\nsource: owner / 2026-11-21\nstatus: staged\n%s---\n%s' "$2" "$3" "$([ "$3" = roadmap ] && echo update || echo new)" "$4" "${6:+moved-from: $6
 }" "$5" > ".jig/project/staging/$1"; }
+mvrec() {  # mvrec <record>: the record as it lands in another repo, unnumbered, its Touches and Replaces its own
+  sed -e '1s/^# [0-9]*\./# ?./' -e 's/^- \*\*Touches:\*\* .*/- **Touches:** none — moved from M/' "$1" \
+    | python3 -c "import re,sys; s=sys.stdin.read(); print(re.sub(r'(?ms)^## Replaces\n.*?(?=^## |\Z)', '## Replaces\n\nnothing\n', s).rstrip())"; }
+D=.jig/product/decisions; I=.jig/product/ideas
 mvlines() { ulog "### Removed
 
-- E-2: moved to ${1:-L/.jig/product/decisions.md § D-002}.
-- E-004: moved to ${2:-L/.jig/product/decisions.md § D-001}.
+- D-2: moved to ${1:-L/$D/0001-two.md}.
+- idea-04: moved to ${2:-L/$I/01-four.md}.
 - docs/products/walyt/battery.md: moved to ${3:-L/docs/battery.md}.
 - docs/products/walyt/walyt.md § Mods: moved to ${4:-L/docs/walyt.md § Mods}."; }
 
@@ -10424,67 +10443,65 @@ cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/produ
 printf '# Battery\n\nThe battery.\n' > docs/products/walyt/battery.md
 printf '# Walyt\n\nThe walyt.\n\n## Mods\n\nMods snap on.\n\n## Body\n\nRound.\n' > docs/products/walyt/walyt.md
 printf '# Roadmap\n\n## alpha\nScopes:\n- `battery`: the battery (touches docs/products/walyt/battery.md)\n\n## No phase\n- `charge`: Charging; parked 2026-11-01 (touches docs/products/walyt/battery.md)\n' > .jig/roadmap.md.keep
-git add -A && git commit -qm init && $J init --meta --name M --prefix E- >/dev/null && mv .jig/roadmap.md.keep .jig/roadmap.md && rj && git add -A && git commit -qm "TOOL: meta-init"
-mvjson .jig/process/meta.json pararepos '["L"]' && mvjson .jig/process/meta.json entry_files '[".jig/product/decisions.md", "docs/glossary.md", "docs/**/*.md"]'
-ulog '### E-001 one
+git add -A && git commit -qm init && $J init --meta --name M >/dev/null && mv .jig/roadmap.md.keep .jig/roadmap.md && rj && git add -A && git commit -qm "TOOL: meta-init"
+mvjson .jig/process/meta.json pararepos '["L"]' && mvjson .jig/process/meta.json entry_files '[".jig/product/decisions/*.md", ".jig/product/ideas/*.md", "docs/glossary.md", "docs/**/*.md"]'
+ulog '### D-001 one
 Accepted (owner, 2026-11-01).
 Touches: docs/products/walyt/battery.md
 
 The battery is 300 mAh.'
-emerge e1 "E-001: start" .jig/process/meta.json .jig/product/decisions.md
-rment E-001 && ulog '### E-003 three
+emerge e1 "D-0001: start" .jig/process/meta.json $D
+ulog '### D-003 three
 Accepted (owner, 2026-11-01).
 Touches: docs/products/walyt/walyt.md
 
-Builds on E-002 and E-004.' && ulog '### E-002 two
-Accepted (owner, 2026-11-02). Supersedes E-001.
+Builds on D-0002 and idea 04.' && ulog '### D-002 two
+Accepted (owner, 2026-11-02). Supersedes D-001.
 Touches: docs/products/walyt/battery.md
 
-The battery is 400 mAh.' && ulog '### E-004 four
+The battery is 400 mAh.' && ulog '### D-004 four
 Open (owner, 2026-11-02).
 Touches: docs/products/walyt/walyt.md
 
-Which mods ship?' Open
-emerge e2 "E-002, E-003, E-004: battery" .jig/product/decisions.md .jig/product/ideas.md
+Which mods ship?'
+emerge e2 "D-0002, D-0003, idea-04: battery" $D $I
 $JREL >/dev/null 2>&1
 $J repos add repo "$M" --name M >/dev/null
 
 L="$MV/L"; mkdir -p "$L" && cd "$L" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para M --location "$M" --pin v0.1.0 >/dev/null && $J repos add repo "$L" --name L >/dev/null && git add -A && git commit -qm para
-mkdir -p docs && printf '# Dock\n\nPer `M/.jig/product/decisions.md § E-002`, and E-001 before it, and E-004 open.\nSee `M/docs/products/walyt/battery.md` and `M/docs/products/walyt/walyt.md § Mods`.\n' > docs/dock.md && git add -A && git commit -qm "dock cites M"
+mkdir -p docs && printf '# Dock\n\nPer `M/%s/0002-two.md`, and `M/%s/0001-one.md` before it, and `M/%s/04-four.md` open.\nSee `M/docs/products/walyt/battery.md` and `M/docs/products/walyt/walyt.md § Mods`.\n' $D $D $I > docs/dock.md && git add -A && git commit -qm "dock cites M"
 
 cd "$M"
-msg="moves: a strike line giving another reason doesn't let released E-002 go, and the refusal names both lines"
-git switch -q -c t1 && rment E-002 && ulog '### Removed
-
-- E-002: moved to L as D-001.' && git add -A; out=$(git commit -qm "E-002: try" 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'E-002: project scope, not a product decision' && echo \"\$0\" | grep -q 'E-002: moved to <repo of its family>/.jig/product/decisions.md § <its id there>'" "$out"
-[ $rc != 0 ] || echo "$out"
-msg="moves: the strike line still lets it go"
-git reset -q --hard && rment E-002 && ulog '### Removed
-
-- E-002: project scope, not a product decision.' && git add -A
-expect_pass git commit -qm "E-002: struck"
+msg="moves: released record 0002 deleted with no move line is refused, the refusal naming the move line"
+git switch -q -c t1 && git rm -q $D/0002-two.md; out=$(git commit -qm "D-0002: try" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q -- '- D-0002: moved to <repo>/<its path there>.'" "$out"; [ "$fail" = 0 ] || echo "$out"
 git reset -q --hard main && git switch -q main && git branch -qD t1
 
 # The text lands first: staged in M to L, then a job there.
-stagef mv-entries.md L decisions .jig/product/decisions.md '### D-?battery two\nAccepted (owner, 2026-11-02).\nTouches: none — moved\n\nThe battery is 400 mAh.\n' 'M/.jig/product/decisions.md § E-002'
-stagef mv-mods.md L decisions .jig/product/decisions.md '### D-?mods four\nOpen (owner, 2026-11-02).\nTouches: none — moved\n\nWhich mods ship?\n' 'M/.jig/product/decisions.md § E-004'
-stagef mv-battery.md L doc docs/battery.md '# Battery\n\nThe battery.\n' 'M/docs/products/walyt/battery.md'
-stagef mv-walyt.md L doc docs/walyt.md '# Walyt\n\n## Mods\n\nMods snap on.\n' 'M/docs/products/walyt/walyt.md § Mods'
+stagef mv-two.md L decisions $D/ "$(mvrec $D/0002-two.md)" "M/$D/0002-two.md"
+stagef mv-four.md L decisions $I/ "$(mvrec $I/04-four.md)" "M/$I/04-four.md"
+stagef mv-battery.md L doc docs/battery.md '# Battery
+
+The battery.' 'M/docs/products/walyt/battery.md'
+stagef mv-walyt.md L doc docs/walyt.md '# Walyt
+
+## Mods
+
+Mods snap on.' 'M/docs/products/walyt/walyt.md § Mods'
 msg="moves: the four staged files forward to L"
-out=$(for f in mv-entries.md mv-mods.md mv-battery.md mv-walyt.md; do $J staging resolve $f; done 2>&1)
-expect_pass sh -c "test -f '$L/.jig/project/staging/mv-entries.md' && test -f '$L/.jig/project/staging/mv-walyt.md' && test ! -e .jig/project/staging/mv-battery.md"
+out=$(for f in mv-two.md mv-four.md mv-battery.md mv-walyt.md; do $J staging resolve $f; done 2>&1)
+expect_pass sh -c "test -f '$L/.jig/project/staging/mv-two.md' && test -f '$L/.jig/project/staging/mv-walyt.md' && test ! -e .jig/project/staging/mv-battery.md" "$out"; [ "$fail" = 0 ] || echo "$out"
 cd "$L" && git switch -q -c land
-for f in mv-entries.md mv-mods.md mv-battery.md mv-walyt.md; do $J staging resolve $f >/dev/null 2>&1; done
-git add -A && git commit -qm "D-?battery, D-?mods: land from M" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit land && $J merge --number >/dev/null && git commit -qm "merge land"
-msg="moves: L numbers the landed entries, accepted D-002 keeping E-002's who and date, and Open D-001, an idea"
-expect_pass sh -c "grep -qx '### D-002 two' .jig/product/decisions.md && grep -qx '### D-001 four' .jig/product/ideas.md && grep -qx 'Accepted (owner, 2026-11-02).' .jig/product/decisions.md && test -f docs/battery.md && grep -qx '## Mods' docs/walyt.md"
-msg="moves: L's log has a moved-from line for each, under ## Unreleased ### Added, the ids numbered with their entries"
-expect_pass sh -c "sed -n '/^## Unreleased/,/^## v/p' .jig/product/decisions.md | sed -n '/^### Added/,/^### [A-Z]/p' > $T/mf; grep -qx -- '- D-002: moved from M/.jig/product/decisions.md § E-002.' $T/mf && grep -qx -- '- D-001: moved from M/.jig/product/decisions.md § E-004.' $T/mf && grep -qx -- '- docs/battery.md: moved from M/docs/products/walyt/battery.md.' $T/mf && grep -qx -- '- docs/walyt.md § Mods: moved from M/docs/products/walyt/walyt.md § Mods.' $T/mf; r=\$?; rm -f $T/mf; exit \$r"
-msg="moves: jig decision D-002 in L prints where it moved from, and reading-list --claims D-002 names it"
-expect_pass sh -c "$J decision D-002 | grep -q 'D-002 moved from M/.jig/product/decisions.md § E-002' && $J reading-list --claims D-002 | grep -q 'D-002 moved from M/.jig/product/decisions.md § E-002'"
+out=$(for f in mv-two.md mv-four.md mv-battery.md mv-walyt.md; do $J staging resolve $f 2>&1; done)
+git add -A && git commit -qm "two, four: land from M" >/dev/null 2>&1 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit land && $J merge --number >/dev/null && git commit -qm "merge land" >/dev/null
+msg="moves: L numbers the landed record and idea, the record keeping 0002's date, its Replaces its own"
+expect_pass sh -c "grep -qx '# 0001. two' $D/0001-two.md && grep -qx '# 01. four' $I/01-four.md && grep -qx -- '- \*\*Date:\*\* 2026-11-02' $D/0001-two.md && grep -qx -- '- \*\*Touches:\*\* none — moved from M' $D/0001-two.md && test -f docs/battery.md && grep -qx '## Mods' docs/walyt.md" "$out"; [ "$fail" = 0 ] || { echo "$out"; ls $D $I; }
+msg="moves: L's changelog has a moved-from line for each, under ## Unreleased ### Added, the paths numbered with their records"
+expect_pass sh -c "sed -n '/^## Unreleased/,/^## v/p' CHANGELOG.md | sed -n '/^### Added/,/^### [A-Z]/p' > $T/mf; grep -qx -- '- $D/0001-two.md: moved from M/$D/0002-two.md.' $T/mf && grep -qx -- '- $I/01-four.md: moved from M/$I/04-four.md.' $T/mf && grep -qx -- '- docs/battery.md: moved from M/docs/products/walyt/battery.md.' $T/mf && grep -qx -- '- docs/walyt.md § Mods: moved from M/docs/products/walyt/walyt.md § Mods.' $T/mf; r=\$?; rm -f $T/mf; exit \$r"; [ "$fail" = 0 ] || cat CHANGELOG.md
+msg="moves: jig decision D-0001 in L prints where it moved from, and reading-list --claims D-1 names it"
+expect_pass sh -c "$J decision D-0001 | grep -q 'moved from M/$D/0002-two.md' && $J reading-list --claims D-1 | grep -q 'moved from M/$D/0002-two.md'"
 
 cd "$M"
 # A job moving only a section leaves its page, so it moves no roadmap item.
@@ -10492,18 +10509,18 @@ msg="moves: a job moving only walyt.md § Mods merges with the roadmap untouched
 git switch -q -c mods && python3 -c "f='docs/products/walyt/walyt.md'; s=open(f).read(); open(f,'w').write(s.replace('## Mods\\n\\nMods snap on.\\n\\n',''))" \
   && ulog '### Removed
 
-- docs/products/walyt/walyt.md § Mods: moved to L/docs/walyt.md § Mods.' && git add -A && git commit -qm "E-003: Mods to L" >/dev/null 2>&1 && $J reviewed >/dev/null
+- docs/products/walyt/walyt.md § Mods: moved to L/docs/walyt.md § Mods.' && git add -A && git commit -qm "D-0003: Mods to L" >/dev/null 2>&1 && $J reviewed >/dev/null
 git switch -q main && git merge -q --no-ff --no-commit mods; out=$(git commit -qm "merge mods" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && git diff --quiet HEAD~1 HEAD -- .jig/project/roadmap.json" "$out"; [ $rc = 0 ] || echo "$out"
 git reset -q --hard HEAD~1 && git branch -qD mods
 
-moveit() {  # moveit [pointers…]: on branch mv, E-002 and E-004 out of the log, the page and section out, the move lines in
+moveit() {  # moveit [pointers…]: on branch mv, record 0002 and idea 04 out, the page and section out, the move lines in
   git switch -q -c mv 2>/dev/null || git switch -q mv
-  rment E-002 && rment E-004 && git rm -q docs/products/walyt/battery.md \
+  git rm -q $D/0002-two.md $I/04-four.md docs/products/walyt/battery.md \
     && python3 -c "f='docs/products/walyt/walyt.md'; s=open(f).read(); open(f,'w').write(s.replace('## Mods\n\nMods snap on.\n\n',''))" \
     && mvlines "$@" && git add -A; }
-tryit() { out=$(git commit -qm "E-002, E-004: move to L" 2>&1); rc=$?; git reset -q --hard; }
-for bad in "§ D-009:L/.jig/product/decisions.md § D-009::::has no entry D-009" "nope.md::L/docs/nope.md:::has no docs/nope.md" "§ Nope::::L/docs/walyt.md § Nope:has no heading Nope" "X::X/.jig/product/decisions.md § D-001:::which isn.t of this repo.s family"; do
+tryit() { out=$(git commit -qm "D-0002, idea-04: move to L" 2>&1); rc=$?; git reset -q --hard; }
+for bad in "0009:L/$D/0009-nine.md::::has no $D/0009-nine.md" "nope.md:::L/docs/nope.md::has no docs/nope.md" "§ Nope::::L/docs/walyt.md § Nope:has no heading Nope" "X:X/$D/0001-two.md::::which isn.t of this repo.s family"; do
   IFS=: read -r name a b c d want <<<"$bad"
   msg="moves: a move line naming $name is refused, naming what it read"
   moveit "${a:-}" "${b:-}" "${c:-}" "${d:-}"; tryit
@@ -10511,97 +10528,104 @@ for bad in "§ D-009:L/.jig/product/decisions.md § D-009::::has no entry D-009"
 done
 msg="moves: a move line under a section of its own above ## Unreleased is refused: only ## Unreleased holds one"
 git switch -q -c mv 2>/dev/null || git switch -q mv
-rment E-004 && python3 -c "f='.jig/product/decisions.md'; s=open(f).read(); open(f,'w').write(s.replace('## Unreleased\n', '## Later\n\n### Removed\n\n- E-004: moved to L/.jig/product/decisions.md § D-009.\n\n## Unreleased\n', 1))" && git add -A; tryit
+git rm -q $I/04-four.md && python3 -c "f='CHANGELOG.md'; s=open(f).read(); open(f,'w').write(s.replace('## Unreleased\n', '## Later\n\n### Removed\n\n- idea-04: moved to L/$I/01-four.md.\n\n## Unreleased\n', 1))" && git add -A; tryit
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'is under ## Later ### Removed: a move line goes under ## Unreleased'" "$out"; [ $rc != 0 ] || echo "$out"
-msg="moves: two move lines for one id in one change are refused"
-moveit && ulog '### Removed
+msg="moves: two move lines for one record in one change are refused"
+moveit && ulog "### Removed
 
-- E-002: moved to L/.jig/product/decisions.md § D-001.' && git add -A; tryit
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'adds 2 move lines for E-00\\?2'" "$out"; [ $rc != 0 ] || echo "$out"
-msg="moves: a move of an id a live entry supersedes is refused"
-git switch -q mv && ulog '### Removed
+- D-0002: moved to L/$D/0001-two.md." && git add -A; tryit
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'adds 2 move lines for D-0*2'" "$out"; [ $rc != 0 ] || echo "$out"
+msg="moves: a move of a record a live record supersedes is refused"
+git switch -q mv && ulog "### Removed
 
-- E-001: moved to L/.jig/product/decisions.md § D-002.' && git add -A; tryit
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'E-001, which an accepted entry supersedes'" "$out"; [ $rc != 0 ] || echo "$out"
-msg="moves: a move of an id this change doesn't remove from the log is refused"
-ulog '### Removed
+- D-0001: moved to L/$D/0001-two.md." && git add -A; tryit
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D-0001, which an accepted entry supersedes'" "$out"; [ $rc != 0 ] || echo "$out"
+msg="moves: a move of a record decisions/ still holds is refused"
+ulog "### Removed
 
-- E-009: moved to L/.jig/product/decisions.md § D-002.' && git add -A; tryit
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"E-009, which this change doesn't remove\"" "$out"; [ $rc != 0 ] || echo "$out"
+- D-0003: moved to L/$D/0001-two.md." && git add -A; tryit
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D-0003, which $D/ still holds'" "$out"; [ $rc != 0 ] || echo "$out"
+msg="moves: a move of a record this repo never had is refused"
+ulog "### Removed
+
+- D-0009: moved to L/$D/0001-two.md." && git add -A; tryit
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"D-0009, which this change doesn't remove\"" "$out"; [ $rc != 0 ] || echo "$out"
 msg="moves: with L out of the repos file, the move passes with a warning naming L"
-moveit; out=$(JIG_CONFIG="$MV/none.json" git commit -qm "E-002, E-004: move to L" 2>&1); rc=$?; git reset -q --hard HEAD~1 2>/dev/null
+moveit; out=$(JIG_CONFIG="$MV/none.json" git commit -qm "D-0002, idea-04: move to L" 2>&1); rc=$?; git reset -q --hard HEAD~1 2>/dev/null
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'warning: .*L isn.t reachable here'" "$out"; [ $rc = 0 ] || echo "$out"
-msg="moves: removing E-002 and E-004, the page and the section, with move lines naming L's trunk, commits"
-moveit; out=$(git commit -qm "E-002, E-004: move to L" 2>&1); rc=$?
+msg="moves: removing record 0002 and idea 04, the page and the section, with move lines naming L's trunk, commits"
+moveit; out=$(git commit -qm "D-0002, idea-04: move to L" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q warning" "$out"; [ $rc = 0 ] || echo "$out"
-msg="moves: the frozen E-003, citing E-002 and E-004, is unchanged and the log passes"
-expect_pass sh -c "grep -qx 'Builds on E-002 and E-004.' .jig/product/decisions.md && $J check"
+msg="moves: record 0003, citing D-0002 and idea 04, is unchanged and the repo passes"
+expect_pass sh -c "grep -qx 'Builds on D-0002 and idea 04.' $D/0003-three.md && $J check"
 $J reviewed >/dev/null && git switch -q main
 msg="moves: the merge is refused while the roadmap touches the moved page, naming the scope, the pointer and its new touch"
 git merge -q --no-ff --no-commit mv; out=$(git commit -qm "merge mv" 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.alpha/battery. touches docs/products/walyt/battery.md, moved to L/docs/battery.md: re-point its .touches. to L/docs/battery.md in this commit; the scope stays'" "$out"; [ $rc != 0 ] || echo "$out"
 msg="moves: a staged roadmap change to L forwards there"
-stagef mv-roadmap.md L roadmap .jig/project/roadmap.json '## No phase\n- `charge`: Charging; parked 2026-11-01 (touches docs/battery.md)\n'
+stagef mv-roadmap.md L roadmap .jig/project/roadmap.json '## No phase
+- `charge`: Charging; parked 2026-11-01 (touches docs/battery.md)'
 expect_pass sh -c "$J staging resolve mv-roadmap.md && test -f '$L/.jig/project/staging/mv-roadmap.md'"
 msg="moves: with alpha/battery's touches re-pointed to L/docs/battery.md in the merge commit, the scope staying in alpha, the merge passes"
 python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); d['phases'][0]['scopes'][0]['touches'] = ['L/docs/battery.md']; json.dump(d, open(f,'w'), indent=2)" && git add .jig/project/roadmap.json
 out=$(git commit -qm "merge mv" 2>&1); rc=$?
 expect_pass test $rc = 0; [ $rc = 0 ] || echo "$out"
 
-msg="moves: a second move line for an id the log already moves is refused"
-git switch -q -c again && ulog '### Removed
+msg="moves: a second move line for a record the changelog already moves is refused"
+git switch -q -c again && ulog "### Removed
 
-- E-002: moved to L/.jig/product/decisions.md § D-001.' && git add -A; tryit
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'which the log already moves to L/.jig/product/decisions.md § D-002'" "$out"; [ $rc != 0 ] || echo "$out"
+- D-0002: moved to L/$D/0001-two.md." && git add -A; tryit
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'which the log already moves to L/$D/0001-two.md'" "$out"; [ $rc != 0 ] || echo "$out"
 git switch -q main && git branch -qD again
-msg="moves: a merged, unreleased move line corrected in place commits, its target id matched by number (§ D-2 is D-002)"
-git switch -q -c fix && sed -i.bak 's/^- E-2: moved to L\/.jig\/product\/decisions.md § D-002\.$/- E-2: moved to L\/.jig\/product\/decisions.md § D-2./' .jig/product/decisions.md && rm .jig/product/decisions.md.bak && git add -A
-out=$(git commit -qm "E-002: correct its move" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && grep -qx -- '- E-2: moved to L/.jig/product/decisions.md § D-2.' .jig/product/decisions.md" "$out"; [ $rc = 0 ] || echo "$out"
+msg="moves: a merged, unreleased move line corrected in place commits, its id matched by number (D-2 is D-0002)"
+git switch -q -c fix && sed -i.bak "s|^- D-2: moved to L/$D/0001-two.md\.\$|- D-0002: moved to L/$D/0001-two.md.|" CHANGELOG.md && rm CHANGELOG.md.bak && git add -A
+out=$(git commit -qm "D-0002: correct its move" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && grep -qx -- '- D-0002: moved to L/$D/0001-two.md.' CHANGELOG.md" "$out"; [ $rc = 0 ] || echo "$out"
 git switch -q main && git branch -qD fix
-msg="moves: a later entry superseding a moved id is refused: its home is the pararepo"
-git switch -q -c sup && ulog '### E-005 five
-Accepted (owner, 2026-11-03). Supersedes E-002.
+msg="moves: a later record replacing a moved one is refused: its home is the pararepo"
+git switch -q -c sup && ulog '### D-005 five
+Accepted (owner, 2026-11-03). Supersedes D-002.
 Touches: docs/products/walyt/walyt.md
 
 The battery is 500 mAh.' && git add -A; tryit
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'E-005 supersedes E-002, which the log moved to L/.jig/product/decisions.md § D-002'" "$out"; [ $rc != 0 ] || echo "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'replaces 0002, which the changelog moved to L/$D/0001-two.md'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="moves: a move-shaped line naming a pararepo under ### Changed is refused"
-ulog '### Changed
+ulog "### Changed
 
-- E-003: moved to L/.jig/product/decisions.md § D-001.' && git add -A; tryit
+- D-0003: moved to L/$D/0001-two.md." && git add -A; tryit
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'is under ## Unreleased ### Changed: a move line goes under ## Unreleased ### Removed'" "$out"; [ $rc != 0 ] || echo "$out"
 git switch -q main && git branch -qD sup
-# jig's own files in the pararepo are no citation: an id there alone asks for nothing.
-(cd "$L" && printf '# per E-001 and E-004\n' >> .jig/process/scripts/setup.sh && git add -A && git commit -qm "setup mentions E-001" >/dev/null 2>&1)
-msg="moves: jig decision E-002 names the release it stood in and the move"
-out=$($J decision E-002 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'stood last at .*, in v0.1.0' && echo \"\$0\" | grep -q 'moved to L/.jig/product/decisions.md § D-002'" "$out"
-msg="moves: jig decision E-001 walks to E-002, then the move"
-out=$($J decision E-001 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'E-001 is superseded by E-002' && echo \"\$0\" | grep -q 'E-002 moved to L/.jig/product/decisions.md § D-002'" "$out"
-msg="moves: jig decision E-004 names § D-001"
-expect_pass sh -c "$J decision E-004 | grep -q 'E-004 moved to L/.jig/product/decisions.md § D-001'"
-msg="moves: reading-list --claims E-002 names the move in its note"
-out=$($J reading-list --claims E-002 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'E-002 moved to L/.jig/product/decisions.md § D-002' && ! echo \"\$0\" | grep -q 'no entry'" "$out"
+# jig's own files in the pararepo are no citation: a path there alone asks for nothing.
+(cd "$L" && printf "# per M/$D/0001-one.md\n" >> .jig/process/scripts/setup.sh && git add -A && git commit -qm "setup mentions 0001" >/dev/null 2>&1)
+msg="moves: jig decision D-0002 names the release it stood in and the move"
+out=$($J decision D-0002 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'stood last at .*, released in v0.1.0' && echo \"\$0\" | grep -q 'moved to L/$D/0001-two.md'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="moves: jig decision D-0001 walks to D-0002, then the move"
+out=$($J decision D-0001 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'superseded by D-0002' && echo \"\$0\" | grep -q 'moved to L/$D/0001-two.md'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="moves: jig decision idea-04 names L's idea"
+out=$($J decision idea-04 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'moved to L/$I/01-four.md'" "$out"
+msg="moves: reading-list --claims D-0002 names the move in its note"
+out=$($J reading-list --claims D-0002 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'moved to L/$D/0001-two.md' && ! echo \"\$0\" | grep -q 'no entry'" "$out"
 
 # A page of M cites one of L's, so L's cache points at it once its pin takes this release.
 ( cd "$L" && printf '# L\n\nL is.\n' > docs/l.md && ulog '### D-005 five
 Accepted (owner, 2026-11-03).
 Touches: none — up
 
-Five.' && git add -A && git -c core.hooksPath=/dev/null commit -qm "l page, D-005" )
-printf '\nSee `L/docs/l.md` and `L/.jig/product/decisions.md § D-005`.\n' >> docs/products/walyt/walyt.md && ulog '- docs/products/walyt/walyt.md: cites L/docs/l.md and L/.jig/product/decisions.md § D-005.' \
-  && emerge cite "E-003: cite L's page" docs/products/walyt/walyt.md .jig/product/decisions.md >/dev/null 2>&1
-msg="moves: the release stages L's pin bump, every id and page moved, nothing removed or missing"
+Five.' && git add -A && git -c core.hooksPath=/dev/null commit -qm "l page, D-0005" )
+printf '\nSee `L/docs/l.md` and `L/%s/0005-five.md`.\n' $D >> docs/products/walyt/walyt.md && ulog "- docs/products/walyt/walyt.md: cites L/docs/l.md and L/$D/0005-five.md." \
+  && emerge cite "D-0003: cite L's page" docs/products/walyt/walyt.md CHANGELOG.md >/dev/null 2>&1
+msg="moves: the release stages L's pin bump, every record and page moved, nothing removed or missing"
 out=$($JREL 2>&1)
 PB="$L/.jig/project/staging/pin-bump-M.md"
-expect_pass sh -c "echo \"\$0\" | grep -q '^L: staged .jig/project/staging/pin-bump-M.md (.*moved)' && grep -q 'E-002 (moved: .jig/product/decisions.md § D-002, this repo)' '$PB' && grep -qx -- '- E-001 (moved: .jig/product/decisions.md § D-002, this repo): cited in docs/dock.md' '$PB' && ! grep -q '.jig/process/scripts' '$PB' && grep -q 'E-004 (moved: .jig/product/decisions.md § D-001, this repo)' '$PB' && grep -q 'battery.md, which M v0.1.1 moved: now docs/battery.md, this repo' '$PB' && grep -q 'walyt.md § Mods, which M v0.1.1 moved: now docs/walyt.md § Mods, this repo' '$PB' && ! grep -q 'removed)\\|doesn.t have\\|has no heading for' '$PB'" "$out"; [ "$fail" = 0 ] || cat "$PB"
+expect_pass sh -c "echo \"\$0\" | grep -q '^L: staged .jig/project/staging/pin-bump-M.md (.*moved)' && grep -q '0002-two.md, which M v0.1.1 moved: now $D/0001-two.md, this repo' '$PB' && grep -qx -- '- D-0002 (moved: $D/0001-two.md, this repo): cited in docs/dock.md' '$PB' && ! grep -q '.jig/process/scripts' '$PB' && grep -q '04-four.md, which M v0.1.1 moved: now $I/01-four.md, this repo' '$PB' && grep -q 'battery.md, which M v0.1.1 moved: now docs/battery.md, this repo' '$PB' && grep -q 'walyt.md § Mods, which M v0.1.1 moved: now docs/walyt.md § Mods, this repo' '$PB' && ! grep -q 'removed)\\|doesn.t have\\|has no heading for' '$PB'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$PB"; }
 cd "$L"
-msg="moves: L's jig sync lists E-002 and E-004 as moved"
+msg="moves: L's jig sync lists 0002 and 04 as moved, never as used in its changelog"
 out=$($J sync 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'E-002 (moved: .jig/product/decisions.md § D-002, this repo)' && echo \"\$0\" | grep -q 'E-004 (moved: .jig/product/decisions.md § D-001, this repo)'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '0002-two.md (moved: $D/0001-two.md, this repo)' && echo \"\$0\" | grep -q '04-four.md (moved: $I/01-four.md, this repo)' && ! echo \"\$0\" | grep -q 'used in CHANGELOG'" "$out"; [ "$fail" = 0 ] || echo "$out"
 # Moves in every direction, both ends recorded.
 rm -f .jig/project/staging/pin-bump-M.md && setjson .jig/process/para.json pin v0.1.1 && $J init --para >/dev/null 2>&1 && git add -A && git commit -qm "meta: M v0.1.0 → v0.1.1" >/dev/null 2>&1
 K="$MV/K"; mkdir -p "$K" && cd "$K" && git init -q -b main && git config user.email t@t && git config user.name t
@@ -10609,69 +10633,69 @@ cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git c
 $J init --para M --location "$M" --pin v0.1.1 >/dev/null && $J repos add repo "$K" --name K >/dev/null && git add -A && git commit -qm para
 ( cd "$M" && mvjson .jig/process/meta.json pararepos '["L", "K"]' && git add -A && git -c core.hooksPath=/dev/null commit -qm "TOOL: K joins" )
 cd "$M"
-msg="moves B (both ends): M's move of E-003 to L is refused while L's trunk has D-003 but no moved-from line for it"
-( cd "$L" && ulog '### D-003 three
+msg="moves B (both ends): M's move of 0003 to L is refused while L's trunk has 0006 but no moved-from line for it"
+( cd "$L" && ulog '### D-006 three
 Accepted (owner, 2026-11-01).
 Touches: none — moved
 
-Builds on D-002 and D-001.' && git add -A && git -c core.hooksPath=/dev/null commit -qm "D-003 planted" )
-git switch -q -c e3 && rment E-003 && ulog '### Removed
+Builds on D-0001.' && git add -A && git -c core.hooksPath=/dev/null commit -qm "D-0006 planted" )
+git switch -q -c e3 && git rm -q $D/0003-three.md && ulog "### Removed
 
-- E-003: moved to L/.jig/product/decisions.md § D-003.' && git add -A
-out=$(git commit -qm "E-003: move to L" 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'has no moved-from line for D-003 naming this repo.s E-003'" "$out"; [ $rc != 0 ] || echo "$out"
+- D-0003: moved to L/$D/0006-three.md." && git add -A
+out=$(git commit -qm "D-0003: move to L" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'has no moved-from line for $D/0006-three.md naming this repo.s D-0003'" "$out"; [ $rc != 0 ] || echo "$out"
 msg="moves B (both ends): once L's trunk has the moved-from line, the same move commits"
-( cd "$L" && ulog '### Added
+( cd "$L" && ulog "### Added
 
-- D-003: moved from M/.jig/product/decisions.md § E-003.' && git add -A && git -c core.hooksPath=/dev/null commit -qm "D-003 moved-from" )
-out=$(git commit -qm "E-003: move to L" 2>&1); rc=$?
+- $D/0006-three.md: moved from M/$D/0003-three.md." && git add -A && git -c core.hooksPath=/dev/null commit -qm "D-0006 moved-from" )
+out=$(git commit -qm "D-0003: move to L" 2>&1); rc=$?
 expect_pass test $rc = 0; [ $rc = 0 ] || echo "$out"
 git switch -q main && git branch -q -D e3
 cd "$L"
-msg="moves B (source checked): in L, a moved-from line naming M's E-009, which M neither has nor moves to L, is refused, naming M's file"
-ulog '### Added
+msg="moves B (source checked): in L, a moved-from line naming M's 0009, which M neither has nor moves to L, is refused, naming M's file"
+ulog "### Added
 
-- D-003: moved from M/.jig/product/decisions.md § E-009.' && git add -A; out=$(git commit -qm "D-003: from E-009" 2>&1); rc=$?; git reset -q --hard
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"M's .jig/product/decisions.md on main (read .*/M/.jig/product/decisions.md) neither has E-009\"" "$out"; [ $rc != 0 ] || echo "$out"
-msg="moves B (both ends): in L, removing D-002's moved-from line, the receiving end of M's move line on its trunk, is refused"
-sed -i.bak '/^- D-002: moved from M\/.jig\/product\/decisions.md § E-002\.$/d' .jig/product/decisions.md && rm .jig/product/decisions.md.bak && git add -A
+- $D/0006-three.md: moved from M/$D/0009-nine.md." && git add -A; out=$(git commit -qm "D-0006: from 0009" 2>&1); rc=$?; git reset -q --hard
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"M's .* on main (read .*/M/.*) neither has\"" "$out"; [ $rc != 0 ] || echo "$out"
+msg="moves B (both ends): in L, removing 0001's moved-from line, the receiving end of M's move line on its trunk, is refused"
+sed -i.bak "\|^- $D/0001-two.md: moved from M/$D/0002-two.md\.\$|d" CHANGELOG.md && rm CHANGELOG.md.bak && git add -A
 out=$(git commit -qm "drop the record" 2>&1); rc=$?; git reset -q --hard
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'is the receiving end of M.s move line on its main'" "$out"; [ $rc != 0 ] || echo "$out"
 msg="moves B (placed): in L, a moved-from line under ### Changed is refused: it goes under ## Unreleased ### Added"
-ulog '### Changed
+ulog "### Changed
 
-- D-001: moved from M/.jig/product/decisions.md § E-004.' && git add -A; out=$(git commit -qm "misplaced" 2>&1); rc=$?; git reset -q --hard
+- $I/01-four.md: moved from M/$I/04-four.md." && git add -A; out=$(git commit -qm "misplaced" 2>&1); rc=$?; git reset -q --hard
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'is under ## Unreleased ### Changed: a moved-from line goes under ## Unreleased ### Added'" "$out"; [ $rc != 0 ] || echo "$out"
-msg="moves B (up): M's job lands E-010 with its moved-from line, its hook checking L's trunk still has D-005"
-out=$(cd "$M" && ulog '### E-010 ten
+msg="moves B (up): M's job lands record 0010 with its moved-from line, its hook checking L's trunk still has 0005"
+out=$(cd "$M" && ulog '### D-010 ten
 Accepted (owner, 2026-11-03).
 Touches: none — up
 
-Five.' && ulog '### Added
+Five.' && ulog "### Added
 
-- E-010: moved from L/.jig/product/decisions.md § D-005.' && emerge e10 "E-010: from L" .jig/product/decisions.md 2>&1); rc=$?
+- $D/0010-ten.md: moved from L/$D/0005-five.md." && emerge e10 "D-0010: from L" $D CHANGELOG.md 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && git -C '$M' log -1 --format=%P main | grep -q ' '" "$out"; [ $rc = 0 ] || echo "$out"
-msg="moves B (up): in L, D-005 moved to M as E-010 commits once M's trunk has E-010 with its moved-from line"
-rment D-005 && ulog '### Removed
+msg="moves B (up): in L, 0005 moved to M's 0010 commits once M's trunk has it with its moved-from line"
+git rm -q $D/0005-five.md && ulog "### Removed
 
-- D-005: moved to M/.jig/product/decisions.md § E-010.' && git add -A; out=$(git commit -qm "D-005: up to M" 2>&1); rc=$?
+- D-0005: moved to M/$D/0010-ten.md." && git add -A; out=$(git commit -qm "D-0005: up to M" 2>&1); rc=$?
 expect_pass test $rc = 0; [ $rc = 0 ] || echo "$out"
-msg="moves B (up): jig decision D-005 in L names the move"
-expect_pass sh -c "$J decision D-005 | grep -q 'D-005 moved to M/.jig/product/decisions.md § E-010'"
+msg="moves B (up): jig decision D-0005 in L names the move"
+expect_pass sh -c "$J decision D-0005 | grep -q 'moved to M/$D/0010-ten.md'"
 msg="moves B (family): in L, a move line naming a repo outside the family is refused"
-ulog '### D-006 six
+ulog '### D-007 seven
 Accepted (owner, 2026-11-03).
 Touches: none — up
 
-Six.' && git add -A && git -c core.hooksPath=/dev/null commit -qm "D-006 planted"
-rment D-006 && ulog '### Removed
+Seven.' && git add -A && git -c core.hooksPath=/dev/null commit -qm "D-0007 planted"
+git rm -q $D/0007-seven.md && ulog "### Removed
 
-- D-006: moved to X/.jig/product/decisions.md § D-001.' && git add -A; out=$(git commit -qm "D-006: away" 2>&1); rc=$?; git reset -q --hard
+- D-0007: moved to X/$D/0001-x.md." && git add -A; out=$(git commit -qm "D-0007: away" 2>&1); rc=$?; git reset -q --hard
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"moves to X, which isn.t of this repo's family (K, M)\"" "$out"; [ $rc != 0 ] || echo "$out"
 msg="moves B (family): with M out of the repos file, a move line in L passes with a warning that M's family wasn't read"
-rment D-006 && ulog '### Removed
+git rm -q $D/0007-seven.md && ulog "### Removed
 
-- D-006: moved to K/.jig/product/decisions.md § D-001.' && git add -A; out=$(JIG_CONFIG="$MV/none.json" git commit -qm "D-006: away" 2>&1); rc=$?; { [ $rc = 0 ] && git reset -q --hard HEAD~1; } || git reset -q --hard
+- D-0007: moved to K/$D/0001-x.md." && git add -A; out=$(JIG_CONFIG="$MV/none.json" git commit -qm "D-0007: away" 2>&1); rc=$?; { [ $rc = 0 ] && git reset -q --hard HEAD~1; } || git reset -q --hard
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'warning: .*M isn.t reachable here (.jig repos.), so this repo.s family wasn.t read'" "$out"; [ $rc = 0 ] || echo "$out"
 msg="moves B (family): with M out of the repos file, a move line for docs/l.md, which the commit keeps, is still refused"
 ulog '### Removed
@@ -10683,7 +10707,7 @@ cd "$K" && mkdir -p docs && printf '# L\n\nL is.\n' > docs/l.md && ulog '### Add
 
 - docs/l.md: moved from L/docs/l.md.' && git add -A; out=$(git commit -qm "l from L" 2>&1); rc=$?
 expect_pass test $rc = 0; [ $rc = 0 ] || echo "$out"
-msg="moves B (sideways): in L, docs/l.md moved to K/docs/l.md commits, P2 answered by a buffer row for M's pointer"
+msg="moves B (sideways): in L, docs/l.md moved to K/docs/l.md commits, P2 answered by a buffer claim for M's pointer"
 cd "$L" && git rm -q docs/l.md && ulog '### Removed
 
 - docs/l.md: moved to K/docs/l.md.' && mkdir -p .jig/project/buffer \
@@ -10693,8 +10717,10 @@ expect_pass test $rc = 0; [ $rc = 0 ] || echo "$out"
 msg="moves B (sideways): L's jig sync lists M's cached pointer to docs/l.md as moved to K/docs/l.md, not as missing"
 out=$($J sync 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'docs/l.md (moved: K/docs/l.md)'" "$out"; [ "$fail" = 0 ] || echo "$out"
-msg="moves B (up): L's jig sync lists M's cached pointer to its D-005 as moved to M's E-010, matched by id"
-expect_pass sh -c "echo \"\$0\" | grep -q '.jig/product/decisions.md § D-005 (moved: M/.jig/product/decisions.md § E-010)'" "$out"
+msg="moves B (up): L's jig sync lists M's cached pointer to its 0005 as moved to M's 0010, matched by number"
+expect_pass sh -c "echo \"\$0\" | grep -q '0005-five.md (moved: M/$D/0010-ten.md)'" "$out"
+msg="moves: on the new pin, L's citation of superseded 0001 names its successor's move"
+expect_pass sh -c "echo \"\$0\" | grep -q '0001-one.md, which M v0.1.1 supersedes by D-0002, which it moved: now $D/0001-two.md, this repo'" "$out"
 msg="moves B (no family): a move line in a stand-alone repo is refused, saying it has no family"
 S="$MV/S"; mkdir -p "$S" && cd "$S" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs && printf '# A\n\nA is.\n' > docs/a.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -11635,6 +11661,7 @@ expect_pass sh -c "echo \"\$0\" | grep -q 'as Wex\$' && echo \"\$0\" | grep -q '
 
 sec_move() {
 export JIG_CONFIG="$T/repos.json"
+D=.jig/product/decisions; I=.jig/product/ideas
 gnew() { mkdir -p "$T/$1" && cd "$T/$1" && git init -q -b main && git config user.email t@t && git config user.name t \
   && cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
 gplant() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
@@ -11643,20 +11670,20 @@ gland() {  # gland <file>: this repo resolves a staged file on a branch and merg
     && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit "land-$1" && $J merge --number >/dev/null 2>&1; git commit -qm "merge land-$1" >/dev/null 2>&1; }
 GM="$T/M"; gnew M && git add -A && git commit -qm init && $J init --meta --name M >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 python3 .jig/jig.py repos add meta "$GM" --name M >/dev/null
-python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['decision_prefix']='E-'; d['pararepos']=['L', 'K', 'U']; json.dump(d, open(f,'w'), indent=2)"
+python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['pararepos']=['L', 'K', 'U']; json.dump(d, open(f,'w'), indent=2)"
 mkdir -p docs/products/walyt && printf '# Battery\n\nThe battery.\n' > docs/products/walyt/battery.md && printf '# Walyt\n\nThe walyt.\n\nSee `L/docs/l.md`.\n' > docs/products/walyt/walyt.md
 printf '\n# Walyt\n\nRepo: L\nKind: software\n\nThe wallet app.\n\n# Kite\n\nRepo: K\nKind: software\n\nThe kite.\n' >> docs/glossary.md
-ulog '### E-001 one
+ulog '### D-001 one
 Accepted (owner, 2026-11-01).
 Touches: docs/products/walyt/battery.md
 
 The battery is 300 mAh.'
-gplant "pages and E-001"
-ulog '### E-002 two
-Accepted (owner, 2026-11-02). Supersedes E-001.
+gplant "pages and D-0001"
+ulog '### D-002 two
+Accepted (owner, 2026-11-02). Supersedes D-001.
 Touches: docs/products/walyt/battery.md
 
-The battery is 400 mAh.' && rment E-001 && gplant "E-002"
+The battery is 400 mAh.' && gplant "D-0002"
 printf '# Roadmap\n\n## alpha\nScopes:\n- `battery`: the battery (touches docs/products/walyt/battery.md)\n- `charge`: charging (touches docs/products/walyt/battery.md)\n- `later`: later work (touches docs/products/walyt/battery.md)\n\n## Walyt alpha\nScopes:\n- `pair`: pairing\n\n## Kite alpha\nScopes:\n- `k1`: k one\n\n## beta\nScopes:\n- `glow`: glowing (touches docs/products/walyt/battery.md)\n' > .jig/roadmap.md && rj
 mkdir -p .jig/project/specs && printf '# b\n\nSource: smoke\nScope: alpha/battery, alpha/later\n\n## Intent\nx\n' > .jig/project/specs/b.md && gplant "roadmap"
 for r in L K U; do
@@ -11671,25 +11698,25 @@ rigquiet() {  # rigquiet <spec name>: jig rig offers it nowhere (Can start now, 
   ! echo "$r" | grep -q "$1" && ! echo "$c" | grep -q "^closed.*$1" && test "$(git rev-parse HEAD)" = "$h" && test -z "$(git status --porcelain)" \
     || { echo "rigquiet $1: $r // $c // $(git status --porcelain)" >&2; return 1; }; }
 cd "$GM"
-msg="move (down): jig move E-002 --to L lists both steps, the first next, and writes nothing"
-out=$($J move E-002 --to L 2>&1); rc=$?
+msg="move (down): jig move D-0002 --to L lists both steps, the first next, and writes nothing"
+out=$($J move D-0002 --to L 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^1. land it in L: next' && echo \"\$0\" | grep -q '^2. remove it here: waiting on step 1' && test -z \"\$(git status --porcelain)\"" "$out"
-msg="move (down): --apply writes move-e-002.md here and stages in L a decisions file with moved-from:, who and date kept, no Supersedes E-001"
-out=$($J move E-002 --to L --apply 2>&1); rc=$?
-SL="$GL/.jig/project/staging/move-e-002.md"
-expect_pass sh -c "test $rc = 0 && test -f .jig/project/specs/move-e-002.md && grep -qx 'moved-from: M/.jig/product/decisions.md § E-002' '$SL' && grep -qx 'Accepted (owner, 2026-11-02).' '$SL' && ! grep -q 'Supersedes' '$SL'" "$out"; [ $rc = 0 ] || echo "$out"
-git commit -qm "TOOL: move E-002" >/dev/null 2>&1
+msg="move (down): --apply writes move-d-0002.md here and stages in L the record unnumbered with moved-from:, its date kept, its Replaces nothing"
+out=$($J move D-0002 --to L --apply 2>&1); rc=$?
+SL="$GL/.jig/project/staging/move-d-0002.md"
+expect_pass sh -c "test $rc = 0 && test -f .jig/project/specs/move-d-0002.md && grep -qx 'moved-from: M/$D/0002-two.md' '$SL' && grep -qx 'destination: $D/' '$SL' && grep -qx '# ?. two' '$SL' && grep -qx -- '- \*\*Date:\*\* 2026-11-02' '$SL' && grep -qx -- '- \*\*Touches:\*\* none — moved from M' '$SL' && ! grep -qx '0001' '$SL'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$SL"; }
+git commit -qm "TOOL: move D-0002" >/dev/null 2>&1
 msg="move (down): before L lands it, step 2 waits on L's owner"
-expect_pass sh -c "$J move E-002 --to L | grep -q '^2. remove it here: waiting on L'"
+expect_pass sh -c "$J move D-0002 --to L | grep -q '^2. remove it here: waiting on L'"
 msg="move (rig, down): before L lands it, rig in M lists the move's spec under Waiting on, naming L, and not under Can start now"
-expect_pass sh -c "echo \"\$0\" | grep 'move-e-002' | grep -q \"L's moved-from line for E-002\" && ! echo \"\$1\" | grep -q move-e-002" "$(rigsec 'Waiting on')" "$(rigsec 'Can start now')"
-( cd "$GL" && gland move-e-002.md )
+expect_pass sh -c "echo \"\$0\" | grep 'move-d-0002' | grep -q \"L's moved-from line for D-0002\" && ! echo \"\$1\" | grep -q move-d-0002" "$(rigsec 'Waiting on')" "$(rigsec 'Can start now')"
+( cd "$GL" && gland move-d-0002.md )
 msg="move (rig, down): once L's trunk holds the numbered moved-from line, rig in M lists the move's spec under Can start now"
-expect_pass sh -c "echo \"\$0\" | grep -q move-e-002 && ! echo \"\$1\" | grep -q move-e-002" "$(rigsec 'Can start now')" "$(rigsec 'Waiting on')"
-msg="move (down): L resolved and merged it: D-001 with its moved-from line"
-expect_pass sh -c "grep -q '^### D-001 ' '$GL/.jig/product/decisions.md' && grep -qx -- '- D-001: moved from M/.jig/product/decisions.md § E-002.' '$GL/.jig/product/decisions.md'"
+expect_pass sh -c "echo \"\$0\" | grep -q move-d-0002 && ! echo \"\$1\" | grep -q move-d-0002" "$(rigsec 'Can start now')" "$(rigsec 'Waiting on')"
+msg="move (down): L resolved and merged it: record 0001 with its moved-from line"
+expect_pass sh -c "grep -qx '# 0001. two' '$GL/$D/0001-two.md' && grep -qx -- '- $D/0001-two.md: moved from M/$D/0002-two.md.' '$GL/CHANGELOG.md'"
 msg="move (down): run in M's trunk checkout, step 2 is refused, naming M4"
-out=$($J move E-002 --to L --apply 2>&1); rc=$?
+out=$($J move D-0002 --to L --apply 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'M4' && test -z \"\$(git status --porcelain)\"" "$out"
 gjob() {  # gjob <job> <spec> <subject> <files…>: here, a job opened from SPEC runs step 2 of `jig move` ($GARGS), commits it, and hands off; jig merge merges it unless GNOMERGE is set
   j=$1 sp=$2 sub=$3; shift 3; gw=".git/jig/worktrees/$j"
@@ -11700,12 +11727,12 @@ gjob() {  # gjob <job> <spec> <subject> <files…>: here, a job opened from SPEC
     && sed -i.bak 's/ — built \/ untouched \/ departed: smoke/ — departed: moved/' .jig/process/handoffs/$j-*.md && rm -f .jig/process/handoffs/*.bak && git add -A && git commit -qm "TOOL: note $j" ) >/dev/null 2>&1
   [ -n "${GNOMERGE:-}" ] && return 0
   gated "$j"; mout=$($J merge "$j" 2>&1); mrc=$?; }
-msg="move (down): step 2 in M's job opened from the move's spec removes E-002 with its move line naming D-001; jig merge merges it and closes the spec, so rig doesn't offer it"
-GARGS="E-002 --to L"; gjob e2 .jig/project/specs/move-e-002.md "E-002: moved to L" .jig/product/decisions.md
-expect_pass sh -c "test $grc = 0 && test $mrc = 0 && ! grep -q '^### E-002' .jig/product/decisions.md && grep -qx -- '- E-002: moved to L/.jig/product/decisions.md § D-001.' .jig/product/decisions.md \
-  && test ! -e .jig/project/specs/move-e-002.md && ! $J rig | grep -q move-e-002" "$gout $mout"; [ $mrc = 0 ] || echo "$gout $mout"
+msg="move (down): step 2 in M's job opened from the move's spec removes record 0002 with its move line naming L's 0001; jig merge merges it and closes the spec, so rig doesn't offer it"
+GARGS="D-0002 --to L"; gjob e2 .jig/project/specs/move-d-0002.md "D-0002: moved to L" $D/0002-two.md CHANGELOG.md
+expect_pass sh -c "test $grc = 0 && test $mrc = 0 && test ! -e $D/0002-two.md && grep -qx -- '- D-0002: moved to L/$D/0001-two.md.' CHANGELOG.md \
+  && test ! -e .jig/project/specs/move-d-0002.md && ! $J rig | grep -q move-d-0002" "$gout $mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
 msg="move (rig, a finished move): after that merge, rig in M lists no move spec, and rig --close closes none and changes nothing"
-expect_pass rigquiet move-e-002
+expect_pass rigquiet move-d-0002
 msg="move (a page down): step 1 stages docs/battery.md in L with its moved-from line"
 out=$($J move docs/products/walyt/battery.md --to L --as docs/battery.md --apply 2>&1); rc=$?
 SB="$GL/.jig/project/staging/move-docs-products-walyt-battery-md.md"
@@ -11713,7 +11740,7 @@ expect_pass sh -c "test $rc = 0 && grep -qx 'destination: docs/battery.md' '$SB'
 git commit -qm "TOOL: move battery" >/dev/null 2>&1
 ( cd "$GL" && gland move-docs-products-walyt-battery-md.md )
 msg="move (a page down): step 2 in M's job removes the page with its move line, says jig merge re-points the touches and every scope stays, and leaves .jig/project/roadmap.json alone"
-GARGS="docs/products/walyt/battery.md --to L --as docs/battery.md"; gjob bat .jig/project/specs/move-docs-products-walyt-battery-md.md "DOCS: battery to L" docs/products/walyt/battery.md .jig/product/decisions.md
+GARGS="docs/products/walyt/battery.md --to L --as docs/battery.md"; gjob bat .jig/project/specs/move-docs-products-walyt-battery-md.md "DOCS: battery to L" docs/products/walyt/battery.md CHANGELOG.md
 expect_pass sh -c "test $grc = 0 && echo \"\$0\" | grep -q 'roadmap touches naming docs/products/walyt/battery.md: .jig merge. re-points them to its path in L in this job.s merge commit; every scope stays where it is'" "$gout"; [ $grc = 0 ] || echo "$gout"
 msg="move (a page down): jig merge's merge commit leaves every scope in its phase, taken or not (battery, charge, later in alpha, glow in beta), each touching the page as L/docs/battery.md, adds nothing to Walyt's sections or staging, closes the spec, and passes"
 expect_pass sh -c "test $mrc = 0 && git log -1 --format=%P | grep -q ' ' && test ! -e docs/products/walyt/battery.md \
@@ -11721,7 +11748,7 @@ expect_pass sh -c "test $mrc = 0 && git log -1 --format=%P | grep -q ' ' && test
 assert [s['id'] for s in ph['alpha']['scopes']] == ['battery', 'charge', 'later'] and [s['id'] for s in ph['beta']['scopes']] == ['glow'], ph; \
 assert all(t[x] == ['L/docs/battery.md'] for x in ('battery', 'charge', 'later', 'glow')), t; \
 assert not [p for p in d['phases'] if p.get('product') == 'Walyt' and any(s['id'] in t for s in p['scopes'])] and not d.get('no_phase'), d\" \
-  && grep -qx -- '- docs/products/walyt/battery.md: moved to L/docs/battery.md.' .jig/product/decisions.md && git diff HEAD~1 HEAD --name-only | grep -qx .jig/project/roadmap.json && ! git diff HEAD~1 HEAD --name-only | grep -q '^.jig/project/staging/' \
+  && grep -qx -- '- docs/products/walyt/battery.md: moved to L/docs/battery.md.' CHANGELOG.md && git diff HEAD~1 HEAD --name-only | grep -qx .jig/project/roadmap.json && ! git diff HEAD~1 HEAD --name-only | grep -q '^.jig/project/staging/' \
   && test ! -e .jig/project/specs/move-docs-products-walyt-battery-md.md && ! $J rig | grep -q move-docs-products" "$mout"; [ $mrc = 0 ] || echo "$mout"
 msg="move (a page down): jig roadmap reports no touched page missing: L/docs/battery.md is read on L's trunk"
 expect_pass sh -c "! $J roadmap 2>&1 | grep -q 'battery.md.*no page\\|battery.md.*missing\\|doesn.t exist'"
@@ -11731,48 +11758,52 @@ ulog '### D-002 two-up
 Accepted (owner, 2026-11-03).
 Touches: none — up
 
-Up.' && gplant "l page and D-002"
-msg="move (up): in L, jig move D-002 --to M makes propose/L-move-d-002 in M, the entry as E-? with its moved-from line, passed by M's hook"
-out=$($J move D-002 --to M --apply 2>&1); rc=$?
-mb=$(git -C "$GM" show propose/L-move-d-002:.jig/product/decisions.md 2>/dev/null)
-expect_pass sh -c "test $rc = 0 && echo \"\$1\" | grep -q '^### E-?two-up two-up' && echo \"\$1\" | grep -qx -- '- E-?two-up: moved from L/.jig/product/decisions.md § D-002.' \
-  && test \"\$(git -C '$GM' log --format=%s main..propose/L-move-d-002 | wc -l | tr -d ' ')\" = 2 && grep -qx -- '- meta: M proposal propose/L-move-d-002' .jig/project/specs/move-d-002.md" "$out" "$mb"; [ $rc = 0 ] || echo "$out"
-git commit -qm "specs: move D-002" >/dev/null 2>&1
-( cd "$GM" && git switch -q propose/L-move-d-002 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit propose/L-move-d-002 && $J merge --number >/dev/null 2>&1; git commit -qm "merge L's D-002" >/dev/null 2>&1 )
-msg="move (up): once M's job numbers it, step 2 in L's job removes D-002 with its move line, the commit passes, and jig merge keeps the spec naming the proposal"
-GARGS="D-002 --to M"; gjob d2 .jig/project/specs/move-d-002.md "D-002: up to M" .jig/product/decisions.md
-expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && grep -qx -- '- D-002: moved to M/.jig/product/decisions.md § E-003.' .jig/product/decisions.md \
-  && echo \"\$0\" | grep -q 'kept .jig/project/specs/move-d-002.md'" "$gout $gcom $mout"; [ $mrc = 0 ] || echo "$gout $gcom $mout"
-msg="move (up, withdrawn): a withdrawn up move reads step 1 next, and --apply proposes it again as move-d-003-2, the withdrawn spec untouched"
+Up.' && gplant "l page and D-0002"
+msg="move (up): in L, jig move D-0002 --to M makes propose/L-move-d-0002 in M, the record as ?-two-up with its moved-from line, passed by M's hook"
+out=$($J move D-0002 --to M --apply 2>&1); rc=$?
+mb=$(git -C "$GM" show "propose/L-move-d-0002:$D/?-two-up.md" 2>/dev/null); ml=$(git -C "$GM" show propose/L-move-d-0002:CHANGELOG.md 2>/dev/null)
+expect_pass sh -c "test $rc = 0 && echo \"\$1\" | grep -qx '# ?. two-up' && echo \"\$2\" | grep -qx -- '- $D/?-two-up.md: moved from L/$D/0002-two-up.md.' \
+  && test \"\$(git -C '$GM' log --format=%s main..propose/L-move-d-0002 | wc -l | tr -d ' ')\" = 2 && grep -qx -- '- meta: M proposal propose/L-move-d-0002' .jig/project/specs/move-d-0002.md" "$out" "$mb" "$ml"; [ "$fail" = 0 ] || echo "$out // $mb // $ml"
+git commit -qm "specs: move D-0002" >/dev/null 2>&1
+( cd "$GM" && git switch -q propose/L-move-d-0002 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit propose/L-move-d-0002 && $J merge --number >/dev/null 2>&1; git commit -qm "merge L's D-0002" >/dev/null 2>&1 )
+msg="move (up): once M's job numbers it, step 2 in L's job removes record 0002 with its move line, the commit passes, and jig merge keeps the spec naming the proposal"
+GARGS="D-0002 --to M"; gjob d2 .jig/project/specs/move-d-0002.md "D-0002: up to M" $D/0002-two-up.md CHANGELOG.md
+expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && grep -qx -- '- D-0002: moved to M/$D/0003-two-up.md.' CHANGELOG.md && test -f '$GM/$D/0003-two-up.md' \
+  && echo \"\$0\" | grep -q 'kept .jig/project/specs/move-d-0002.md'" "$gout $gcom $mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
+msg="move (up, withdrawn): a withdrawn up move reads step 1 next, and --apply proposes it again as move-d-0003-2, the withdrawn spec untouched"
 ulog '### D-003 three-up
 Accepted (owner, 2026-11-03).
 Touches: none — up
 
-Three.' && gplant "D-003"
-$J move D-003 --to M --apply >/dev/null 2>&1 && git commit -qm "specs: move D-003" >/dev/null 2>&1
-$J propose --withdraw propose/L-move-d-003 --reason r >/dev/null 2>&1 && git add -A && git commit -qm "specs: withdraw" >/dev/null 2>&1
-o1=$($J move D-003 --to M 2>&1); out=$($J move D-003 --to M --apply 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^1. land it in M: next' && test -f .jig/project/specs/move-d-003-2.md && grep -qx -- '- meta: M proposal propose/L-move-d-003-2' .jig/project/specs/move-d-003-2.md \
-  && git -C '$GM' rev-parse -q --verify refs/heads/propose/L-move-d-003-2 >/dev/null && test -z \"\$(git diff HEAD -- .jig/project/specs/move-d-003.md)\" && grep -q 'meta: M withdrawn propose/L-move-d-003 ' .jig/project/specs/move-d-003.md" "$o1"; [ $rc = 0 ] || echo "$out"
-git commit -qm "specs: move D-003 again" >/dev/null 2>&1
-msg="move (up, withdrawn): once M's job numbers the re-proposal, the job opens from move-d-003-2.md unrefused, and after its merge rig offers neither spec"
-( cd "$GM" && git switch -q propose/L-move-d-003-2 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit propose/L-move-d-003-2 && $J merge --number >/dev/null 2>&1; git commit -qm "merge L's D-003" >/dev/null 2>&1 )
-GARGS="D-003 --to M"; gjob d3 .jig/project/specs/move-d-003-2.md "D-003: up to M" .jig/product/decisions.md
+Three.' && gplant "D-0003"
+$J move D-0003 --to M --apply >/dev/null 2>&1 && git commit -qm "specs: move D-0003" >/dev/null 2>&1
+$J propose --withdraw propose/L-move-d-0003 --reason r >/dev/null 2>&1 && git add -A && git commit -qm "specs: withdraw" >/dev/null 2>&1
+o1=$($J move D-0003 --to M 2>&1); out=$($J move D-0003 --to M --apply 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^1. land it in M: next' && test -f .jig/project/specs/move-d-0003-2.md && grep -qx -- '- meta: M proposal propose/L-move-d-0003-2' .jig/project/specs/move-d-0003-2.md \
+  && git -C '$GM' rev-parse -q --verify refs/heads/propose/L-move-d-0003-2 >/dev/null && test -z \"\$(git diff HEAD -- .jig/project/specs/move-d-0003.md)\" && grep -q 'meta: M withdrawn propose/L-move-d-0003 ' .jig/project/specs/move-d-0003.md" "$o1"; [ "$fail" = 0 ] || echo "$o1 $out"
+git commit -qm "specs: move D-0003 again" >/dev/null 2>&1
+msg="move (up, withdrawn): once M's job numbers the re-proposal, the job opens from move-d-0003-2.md unrefused, and after its merge rig offers neither spec"
+( cd "$GM" && git switch -q propose/L-move-d-0003-2 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit propose/L-move-d-0003-2 && $J merge --number >/dev/null 2>&1; git commit -qm "merge L's D-0003" >/dev/null 2>&1 )
+GARGS="D-0003 --to M"; gjob d3 .jig/project/specs/move-d-0003-2.md "D-0003: up to M" $D/0003-three-up.md CHANGELOG.md
 rs=$($J rig 2>&1 | sed -n '/^Can start now:/,/^Waiting on you:/p')
-expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && grep -q -- '- D-003: moved to M/.jig/product/decisions.md § E-' .jig/product/decisions.md && ! echo \"\$1\" | grep -q 'move-d-003'" "$gout $gcom $mout" "$rs"; [ "$fail" = 0 ] || echo "$gout $gcom $mout $rs"
-msg="move (an idea up): L's open D-004, in its ideas file, is proposed into M's .jig/product/ideas.md with its moved-from line in M's log"
-printf '\n### D-004 four-up\nOpen (2026-11-03).\nTouches: none — up\n\nFour?\n' >> .jig/product/ideas.md && gplant "idea D-004"
-( cd "$GM" && printf '\nIdea: `L/.jig/product/ideas.md § D-004`.\n' >> docs/products/walyt/walyt.md && gplant "M cites L's idea" )
-out=$($J move D-004 --to M --apply 2>&1); rc=$?
-mi=$(git -C "$GM" show propose/L-move-d-004:.jig/product/ideas.md 2>/dev/null); ml=$(git -C "$GM" show propose/L-move-d-004:.jig/product/decisions.md 2>/dev/null)
-expect_pass sh -c "test $rc = 0 && echo \"\$1\" | grep -q '^### E-?four-up four-up' && echo \"\$2\" | grep -qx -- '- E-?four-up: moved from L/.jig/product/decisions.md § D-004.' && ! echo \"\$2\" | grep -q '^### E-?four-up' \
-  && sed -n \"/^## M's citations/,\\\$p\" .jig/project/specs/move-d-004.md | grep -q 'walyt.md:.*L/.jig/product/ideas.md § D-004'" "$out" "$mi" "$ml"; [ "$fail" = 0 ] || { echo "$out"; cat .jig/project/specs/move-d-004.md; }
-git commit -qm "specs: move D-004" >/dev/null 2>&1
-( cd "$GM" && git switch -q propose/L-move-d-004 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit propose/L-move-d-004 && $J merge --number >/dev/null 2>&1; git commit -qm "merge L's D-004" >/dev/null 2>&1 )
-msg="move (an idea up): once M numbers it, step 2 in L's job takes D-004 out of L's ideas file with its move line, and the commit passes"
-GARGS="D-004 --to M"; gjob d4 .jig/project/specs/move-d-004.md "D-004: up to M" .jig/product/decisions.md .jig/product/ideas.md
-expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && ! grep -q '^### D-004' .jig/product/ideas.md && grep -q -- '- D-004: moved to M/.jig/product/decisions.md § E-' .jig/product/decisions.md \
-  && grep -q '^### E-[0-9]* four-up' '$GM/.jig/product/ideas.md'" "$gout $gcom $mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
+expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && grep -qx -- '- D-0003: moved to M/$D/0004-three-up.md.' CHANGELOG.md && ! echo \"\$1\" | grep -q 'move-d-0003'" "$gout $gcom $mout" "$rs"; [ "$fail" = 0 ] || echo "$gout $gcom $mout $rs"
+msg="move (an idea up): L's open idea 01 is proposed into M's ideas folder with its moved-from line in M's changelog, and the spec lists M's citation"
+ulog '### D-001 four-up
+Open (2026-11-03).
+Touches: none — up
+
+Four?' && gplant "idea 01"
+( cd "$GM" && printf '\nIdea: `L/%s/01-four-up.md`.\n' $I >> docs/products/walyt/walyt.md && gplant "M cites L's idea" )
+out=$($J move idea-01 --to M --apply 2>&1); rc=$?
+mi=$(git -C "$GM" show "propose/L-move-idea-01:$I/?-four-up.md" 2>/dev/null); ml=$(git -C "$GM" show propose/L-move-idea-01:CHANGELOG.md 2>/dev/null)
+expect_pass sh -c "test $rc = 0 && echo \"\$1\" | grep -qx '# ?. four-up' && echo \"\$2\" | grep -qx -- '- $I/?-four-up.md: moved from L/$I/01-four-up.md.' \
+  && sed -n \"/^## M's citations/,\\\$p\" .jig/project/specs/move-idea-01.md | grep -q 'walyt.md:.*L/$I/01-four-up.md'" "$out" "$mi" "$ml"; [ "$fail" = 0 ] || { echo "$out // $mi // $ml"; cat .jig/project/specs/move-idea-01.md; }
+git commit -qm "specs: move idea-01" >/dev/null 2>&1
+( cd "$GM" && git switch -q propose/L-move-idea-01 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit propose/L-move-idea-01 && $J merge --number >/dev/null 2>&1; git commit -qm "merge L's idea-01" >/dev/null 2>&1 )
+msg="move (an idea up): once M numbers it, step 2 in L's job takes idea 01 out of L's ideas with its move line, and the commit passes"
+GARGS="idea-01 --to M"; gjob d4 .jig/project/specs/move-idea-01.md "idea-01: up to M" $I/01-four-up.md CHANGELOG.md
+expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && test ! -e $I/01-four-up.md && grep -qx -- '- idea-01: moved to M/$I/01-four-up.md.' CHANGELOG.md \
+  && grep -qx '# 01. four-up' '$GM/$I/01-four-up.md'" "$gout $gcom $mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
 msg="move (sideways): in L, jig move docs/l.md --to K stages it in K"
 out=$($J move docs/l.md --to K --apply 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && grep -qx 'moved-from: L/docs/l.md' '$GK/.jig/project/staging/move-docs-l-md.md'" "$out"; [ $rc = 0 ] || echo "$out"
@@ -11783,8 +11814,8 @@ expect_pass sh -c "echo \"\$0\" | grep 'move-docs-l-md' | grep -q \"K's moved-fr
 msg="move (rig, sideways): once K's trunk holds the moved-from line, rig in L lists the move's spec under Can start now"
 expect_pass sh -c "echo \"\$0\" | grep -q move-docs-l-md && ! echo \"\$1\" | grep -q move-docs-l-md" "$(rigsec 'Can start now')" "$(rigsec 'Waiting on')"
 msg="move (sideways): after K lands it, step 2 in L's job removes the page with its move line and proposes M's pointer rewrite, recorded on the branch; P2 passes"
-GNOMERGE=1 GARGS="docs/l.md --to K"; gjob lj .jig/project/specs/move-docs-l-md.md "l to K" docs/l.md .jig/product/decisions.md; GNOMERGE=
-expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test ! -e .git/jig/worktrees/lj/docs/l.md && grep -qx -- '- docs/l.md: moved to K/docs/l.md.' .git/jig/worktrees/lj/.jig/product/decisions.md \
+GNOMERGE=1 GARGS="docs/l.md --to K"; gjob lj .jig/project/specs/move-docs-l-md.md "l to K" docs/l.md CHANGELOG.md; GNOMERGE=
+expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test ! -e .git/jig/worktrees/lj/docs/l.md && grep -qx -- '- docs/l.md: moved to K/docs/l.md.' .git/jig/worktrees/lj/CHANGELOG.md \
   && git -C '$GM' show propose/L-move-docs-l-md-pointers:docs/products/walyt/walyt.md | grep -q 'K/docs/l.md' \
   && git show lj:.jig/project/specs/move-docs-l-md.md | grep -qx -- '- meta: M pointers propose/L-move-docs-l-md-pointers'" "$gout $gcom"; [ "$fail" = 0 ] || echo "$gout $gcom"
 msg="move (sideways): jig merge keeps the spec naming the pointers branch, rig doesn't list it, and jig sync follows the branch through it"
@@ -11812,14 +11843,14 @@ expect_pass sh -c "test $rc = 0 && ! git -C '$GM' diff --name-only main propose/
 git commit -qm "specs: move q" >/dev/null 2>&1
 ( cd "$GM" && git switch -q propose/Q-move-docs-q-md && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit propose/Q-move-docs-q-md ) >/dev/null 2>&1
 msg="move (up, own roadmap): step 2 in Q's job leaves Q's roadmap alone; jig merge re-points q1's and the taken q2's touches to M/docs/q.md, both staying in alpha and q1 holding its doc, and keeps the spec naming the proposal"
-GARGS="docs/q.md --to M"; gjob qj .jig/project/specs/move-docs-q-md.md "q up to M" docs/q.md .jig/product/decisions.md
+GARGS="docs/q.md --to M"; gjob qj .jig/project/specs/move-docs-q-md.md "q up to M" docs/q.md CHANGELOG.md
 expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$0\" | grep -q 'jig merge. re-points them to its path in M' && test ! -e docs/q.md \
   && python3 -c \"import json; d = json.load(open('.jig/project/roadmap.json')); s = {x['id']: x for x in d['phases'][0]['scopes']}; assert list(s) == ['q1', 'q2', 'q3'] and s['q1']['touches'] == ['M/docs/q.md'] and s['q2']['touches'] == ['M/docs/q.md'] and s['q1']['holds'] == ['staged:q1doc.md'], s\" \
   && git ls-files --error-unmatch .jig/project/staging/q1doc.md >/dev/null && echo \"\$0\" | grep -q 'kept .jig/project/specs/move-docs-q-md.md' && test '$(rigquiet move-docs-q-md && echo quiet)' = quiet" "$gout $gcom $mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
 msg="move (sideways, own roadmap): Q moves docs/q2.md to K, which plans from M; M names nothing of it, so step 2 proposes nothing there (meta: none), jig merge re-points q3's touches to K/docs/q2.md in Q's roadmap, q3 staying, and nothing is staged in K"
 $J move docs/q2.md --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move q2" >/dev/null 2>&1
 ( cd "$GK" && gland move-docs-q2-md.md )
-GARGS="docs/q2.md --to K"; gjob q2j .jig/project/specs/move-docs-q2-md.md "q2 to K" docs/q2.md .jig/product/decisions.md
+GARGS="docs/q2.md --to K"; gjob q2j .jig/project/specs/move-docs-q2-md.md "q2 to K" docs/q2.md CHANGELOG.md
 expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && ! git -C '$GM' rev-parse -q --verify refs/heads/propose/Q-move-docs-q2-md-pointers >/dev/null \
   && python3 -c \"import json; d = json.load(open('.jig/project/roadmap.json')); s = {x['id']: x for x in d['phases'][0]['scopes']}; assert s['q3']['touches'] == ['K/docs/q2.md'], s\" \
   && ! ls '$GK/.jig/project/staging' | grep -q roadmap && git show HEAD^2:.jig/project/specs/move-docs-q2-md.md | grep -q '^- meta: none'" "$gout $gcom $mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
@@ -11829,7 +11860,7 @@ printf '# QQ\n\nQQ is.\n' > docs/products/walyt/qq.md \
 $J move docs/products/walyt/qq.md --to Q --as docs/qq.md --apply >/dev/null 2>&1 && git commit -qm "TOOL: move qq" >/dev/null 2>&1
 ( cd "$GQ" && gland move-docs-products-walyt-qq-md.md )
 msg="move (down to a repo with its own roadmap): M's job stages nothing for Q's roadmap; jig merge re-points qq's touches to Q/docs/qq.md, qq staying in M's alpha"
-GARGS="docs/products/walyt/qq.md --to Q --as docs/qq.md"; gjob qqj .jig/project/specs/move-docs-products-walyt-qq-md.md "DOCS: qq to Q" docs/products/walyt/qq.md .jig/product/decisions.md
+GARGS="docs/products/walyt/qq.md --to Q --as docs/qq.md"; gjob qqj .jig/project/specs/move-docs-products-walyt-qq-md.md "DOCS: qq to Q" docs/products/walyt/qq.md CHANGELOG.md
 expect_pass sh -c "test $grc = 0 && test $mrc = 0 && ! ls .jig/project/staging | grep -q roadmap.md\$ && ! ls '$GQ/.jig/project/staging' | grep -q qq \
   && python3 -c \"import json; d = json.load(open('.jig/project/roadmap.json')); s = [x for p in d['phases'] if p['name'] == 'alpha' and not p.get('product') for x in p['scopes'] if x['id'] == 'qq']; assert s and s[0]['touches'] == ['Q/docs/qq.md'], d\"" "$gout $mout"; [ $mrc = 0 ] || echo "$gout $mout"
 # L plans from M: its page's scopes live in M's Walyt sections, and stay there.
@@ -11845,20 +11876,20 @@ git commit -qm "specs: move lu" >/dev/null 2>&1
 msg="move (sideways, planning from M): once K lands docs/ls.md, step 2 in L's job proposes ls1's touches as K/docs/ls.md, ls1 staying in ## Walyt alpha"
 $J move docs/ls.md --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move ls" >/dev/null 2>&1
 ( cd "$GK" && gland move-docs-ls-md.md )
-GARGS="docs/ls.md --to K"; gjob lsj .jig/project/specs/move-docs-ls-md.md "ls to K" docs/ls.md .jig/product/decisions.md
+GARGS="docs/ls.md --to K"; gjob lsj .jig/project/specs/move-docs-ls-md.md "ls to K" docs/ls.md CHANGELOG.md
 w=$(wscope propose/L-move-docs-ls-md-pointers ls1)
 expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && test \"\$1\" = \"[['K/docs/ls.md']]\"" "$gout $gcom $mout" "$w"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
 msg="move (sideways to a repo keeping its own roadmap): step 2 in L's job stages nothing for Q's roadmap, and its pointers proposal leaves lq1 in ## Walyt alpha, touching Q/docs/lq.md"
 $J move docs/lq.md --to Q --apply >/dev/null 2>&1 && git commit -qm "specs: move lq" >/dev/null 2>&1
 ( cd "$GQ" && gland move-docs-lq-md.md )
-GARGS="docs/lq.md --to Q"; gjob lqj .jig/project/specs/move-docs-lq-md.md "lq to Q" docs/lq.md .jig/product/decisions.md
+GARGS="docs/lq.md --to Q"; gjob lqj .jig/project/specs/move-docs-lq-md.md "lq to Q" docs/lq.md CHANGELOG.md
 expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && test ! -e .jig/project/staging/move-docs-lq-md-roadmap.md && test ! -e '$GQ/.jig/project/staging/move-docs-lq-md-roadmap.md' \
   && test \"\$1\" = \"[['Q/docs/lq.md']]\"" "$gout $gcom $mout" "$(wscope propose/L-move-docs-lq-md-pointers lq1)"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
 # M takes each proposal: its hook reads a touch naming M itself in the commit's own files.
 mtake() {  # mtake <branch>: M reviews and merges a proposal, a log both sides added to keeping both lines; mrc and mout set
   mout=$(cd "$GM" && git switch -q "$1" && $J reviewed >/dev/null && git switch -q main && { git merge -q --no-ff --no-edit "$1" 2>&1 \
-    || { [ "$(git diff --name-only --diff-filter=U)" = .jig/product/decisions.md ] && sed -i.bak '/^<<<<<<< /d; /^=======$/d; /^>>>>>>> /d' .jig/product/decisions.md \
-         && rm .jig/product/decisions.md.bak && git add .jig/product/decisions.md && git commit -q --no-edit 2>&1; }; }); mrc=$?; }
+    || { [ "$(git diff --name-only --diff-filter=U)" = CHANGELOG.md ] && sed -i.bak '/^<<<<<<< /d; /^=======$/d; /^>>>>>>> /d' CHANGELOG.md \
+         && rm CHANGELOG.md.bak && git add CHANGELOG.md && git commit -q --no-edit 2>&1; }; }); mrc=$?; }
 mtake propose/L-move-docs-lu-md
 msg="move (up, planning from M): M merges L's proposal, lu1 touching M/docs/lu.md, and the merge commit passes M's hook"
 expect_pass sh -c "test $mrc = 0 && git -C '$GM' log -1 --format=%P | grep -q ' '" "$mout"; [ $mrc = 0 ] || echo "$mout"
@@ -11881,13 +11912,13 @@ printf '# O8\n\nO8 is.\n' > docs/products/walyt/o8.md && python3 -c "import json
 $J move docs/products/walyt/o8.md --to K --as docs/o8.md --apply >/dev/null 2>&1 && git commit -qm "TOOL: move o8" >/dev/null 2>&1
 ( cd "$GK" && gland move-docs-products-walyt-o8-md.md )
 msg="move (a pointer touch, moved): M moves docs/products/walyt/o8.md, which Walyt alpha/o8 touches as M's pointer, to K; jig merge re-points it to K/docs/o8.md, o8 staying in Walyt alpha, and the merge commit passes"
-GARGS="docs/products/walyt/o8.md --to K --as docs/o8.md"; gjob o8j .jig/project/specs/move-docs-products-walyt-o8-md.md "DOCS: o8 to K" docs/products/walyt/o8.md .jig/product/decisions.md
+GARGS="docs/products/walyt/o8.md --to K --as docs/o8.md"; gjob o8j .jig/project/specs/move-docs-products-walyt-o8-md.md "DOCS: o8 to K" docs/products/walyt/o8.md CHANGELOG.md
 expect_pass sh -c "test $grc = 0 && test $mrc = 0 && test \"\$1\" = \"[['K/docs/o8.md']]\"" "$gout $mout" "$(wscope main o8)"; [ $mrc = 0 ] || echo "$gout $mout"
 printf '# O9\n\nO9 is.\n' > docs/products/walyt/o9.md && python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); [p['scopes'].append({'id': 'o9', 'text': 'o nine', 'touches': ['M/docs/products/walyt/o9.md']}) for p in d['phases'] if p.get('product') == 'Walyt' and p['name'] == 'alpha']; json.dump(d, open(f,'w'), indent=2)" && gplant "o9 page"
 $J move docs/products/walyt/o9.md --to L --as docs/o9.md --apply >/dev/null 2>&1 && git commit -qm "TOOL: move o9" >/dev/null 2>&1
 ( cd "$GL" && gland move-docs-products-walyt-o9-md.md )
 msg="move (a pointer touch, moved home): M moves o9, which Walyt alpha/o9 touches as M's pointer, to L, Walyt's own repo; jig merge re-points it bare, docs/o9.md, and the merge commit passes"
-GARGS="docs/products/walyt/o9.md --to L --as docs/o9.md"; gjob o9j .jig/project/specs/move-docs-products-walyt-o9-md.md "DOCS: o9 to L" docs/products/walyt/o9.md .jig/product/decisions.md
+GARGS="docs/products/walyt/o9.md --to L --as docs/o9.md"; gjob o9j .jig/project/specs/move-docs-products-walyt-o9-md.md "DOCS: o9 to L" docs/products/walyt/o9.md CHANGELOG.md
 expect_pass sh -c "test $grc = 0 && test $mrc = 0 && test \"\$1\" = \"[['docs/o9.md']]\"" "$gout $mout" "$(wscope main o9)"; [ $mrc = 0 ] || echo "$gout $mout"
 # M renames a page another repo's section touches as M's pointer: jig merge re-points it.
 printf '# O10\n\nO10 is.\n' > docs/products/walyt/o10.md && python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); [p['scopes'].append({'id': 'o10', 'text': 'o ten', 'touches': ['M/docs/products/walyt/o10.md']}) for p in d['phases'] if p.get('product') == 'Walyt' and p['name'] == 'alpha']; json.dump(d, open(f,'w'), indent=2)" && gplant "o10 page"
@@ -11927,9 +11958,9 @@ printf '\n## Mods\n\nMods snap on.\n' >> docs/products/walyt/walyt.md && gplant 
 msg="move (a section down): walyt.md § Mods lands in L as a page with its moved-from line, and M's job removes the section with its move line; jig merge passes"
 $J move 'docs/products/walyt/walyt.md § Mods' --to L --as docs/mods.md --apply >/dev/null 2>&1 && git commit -qm "TOOL: move Mods" >/dev/null 2>&1
 ( cd "$GL" && gland move-docs-products-walyt-walyt-md-mods.md )
-GARGS="'docs/products/walyt/walyt.md § Mods' --to L --as docs/mods.md"; gjob mods .jig/project/specs/move-docs-products-walyt-walyt-md-mods.md "DOCS: Mods to L" docs/products/walyt/walyt.md .jig/product/decisions.md
-expect_pass sh -c "test $grc = 0 && test $mrc = 0 && grep -qx -- '- docs/mods.md § Mods: moved from M/docs/products/walyt/walyt.md § Mods.' '$GL/.jig/product/decisions.md' \
-  && ! grep -q '^## Mods' docs/products/walyt/walyt.md && grep -qx -- '- docs/products/walyt/walyt.md § Mods: moved to L/docs/mods.md § Mods.' .jig/product/decisions.md" "$gout $mout"; [ $mrc = 0 ] || echo "$gout $mout"
+GARGS="'docs/products/walyt/walyt.md § Mods' --to L --as docs/mods.md"; gjob mods .jig/project/specs/move-docs-products-walyt-walyt-md-mods.md "DOCS: Mods to L" docs/products/walyt/walyt.md CHANGELOG.md
+expect_pass sh -c "test $grc = 0 && test $mrc = 0 && grep -qx -- '- docs/mods.md § Mods: moved from M/docs/products/walyt/walyt.md § Mods.' '$GL/CHANGELOG.md' \
+  && ! grep -q '^## Mods' docs/products/walyt/walyt.md && grep -qx -- '- docs/products/walyt/walyt.md § Mods: moved to L/docs/mods.md § Mods.' CHANGELOG.md" "$gout $mout"; [ $mrc = 0 ] || echo "$gout $mout"
 msg="move (dropped, on the owner's word): L drops the file step 1 sent; the plan still says step 1 is done, says the file isn't in L's staging, names deleting the spec, and --apply sends nothing"
 printf '# DD\n\nDD is.\n' > docs/products/walyt/dd.md && gplant "dd page"
 DS=.jig/project/specs/move-docs-products-walyt-dd-md.md
@@ -11944,7 +11975,7 @@ out=$($J move docs/products/walyt/dd.md --to L --apply 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && test -f '$GL/.jig/project/staging/move-docs-products-walyt-dd-md.md' && test -f $DS && ! ls .jig/project/specs | grep -q 'move-docs-products-walyt-dd-md-2'" "$out"; [ $rc = 0 ] || echo "$out"
 git commit -qm "TOOL: move dd again" >/dev/null 2>&1
 # U's pages are all contract paths: every change to one needs P2's answer.
-cd "$GM" && printf '# U5\n\nSee `U/.jig/product/decisions.md § D-001` and `U/.jig/product/decisions.md § D-002`.\n\nSee `U/docs/s.md § A` and `U/docs/s.md § B`.\n\nPower: U/docs/p.md § Power of the cell.\n\nTrain: U/docs/p.md § Powertrain of the cart.\n\nCode: `U/docs/p.md § Powertrain`.\n\nIdea: `U/.jig/product/ideas.md § D-003` and `U/.jig/product/ideas.md § D-004`.\n' > docs/products/walyt/u5.md && gplant "M cites U"
+cd "$GM" && printf '# U5\n\nSee `U/.jig/product/decisions/0001-one.md` and `U/.jig/product/decisions/0002-two.md`.\n\nSee `U/docs/s.md § A` and `U/docs/s.md § B`.\n\nPower: U/docs/p.md § Power of the cell.\n\nTrain: U/docs/p.md § Powertrain of the cart.\n\nCode: `U/docs/p.md § Powertrain`.\n\nIdea: `U/.jig/product/ideas/01-three.md` and `U/.jig/product/ideas/02-four.md`.\n' > docs/products/walyt/u5.md && gplant "M cites U"
 cd "$GU" && mkdir -p docs && for f in n b; do printf '# %s\n\n%s is.\n' $f $f > docs/$f.md; done && printf '# S\n\n## A\n\nA is.\n\n## B\n\nB is.\n' > docs/s.md && printf '# P\n\n## Power\n\nPower is.\n\n## Powertrain\n\nPowertrain is.\n' > docs/p.md
 ulog '### D-001 one
 Accepted (owner, 2026-11-03).
@@ -11954,7 +11985,15 @@ One.' && ulog '### D-002 two
 Accepted (owner, 2026-11-03).
 Touches: none — two
 
-Two.' && printf '\n### D-003 three\nOpen (2026-11-03).\nTouches: none — three\n\nThree?\n\n### D-004 four\nOpen (2026-11-03).\nTouches: none — four\n\nFour?\n' >> .jig/product/ideas.md && gplant "U's pages, D-001, D-002, ideas D-003, D-004"
+Two.' && ulog '### D-001 three
+Open (2026-11-03).
+Touches: none — three
+
+Three?' && ulog '### D-002 four
+Open (2026-11-03).
+Touches: none — four
+
+Four?' && gplant "U's pages, D-0001, D-0002, ideas 01, 02"
 msg="move (records aren't work): a jig propose --buffer spec committed on U's trunk is listed neither under Can start now nor under Waiting on"
 printf '# b\n\nb is, changed.\n' > docs/b.md && mkdir -p .jig/project/buffer \
   && printf '| B1 | M/docs/products/walyt/walyt.md § Walyt | b changed | owner, 2026-11-24 | Open |\n' | bclaim
@@ -11964,38 +12003,38 @@ expect_pass sh -c "test -n '$bs' && ! echo \"\$0\" | grep -q '$bs' && ! echo \"\
 msg="move (sideways, nothing to propose): M names nothing of docs/n.md and holds no item for it; step 2 in U's job writes meta: none into the spec, makes no branch in M, and the commit passes"
 $J move docs/n.md --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move n" >/dev/null 2>&1
 ( cd "$GK" && gland move-docs-n-md.md )
-GNOMERGE=1 GARGS="docs/n.md --to K"; gjob nj .jig/project/specs/move-docs-n-md.md "n to K" docs/n.md .jig/product/decisions.md; GNOMERGE=
+GNOMERGE=1 GARGS="docs/n.md --to K"; gjob nj .jig/project/specs/move-docs-n-md.md "n to K" docs/n.md CHANGELOG.md; GNOMERGE=
 expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && git show nj:.jig/project/specs/move-docs-n-md.md | grep -qx -- '- meta: none — M names nothing of U/docs/n.md; it moved to K/docs/n.md' \
   && ! git -C '$GM' rev-parse -q --verify refs/heads/propose/U-move-docs-n-md-pointers >/dev/null" "$gout $gcom"; [ "$fail" = 0 ] || echo "$gout $gcom"
 msg="move (sideways, nothing to propose): jig merge removes the spec in its merge commit, and rig lists no move spec"
 gated nj; mout=$($J merge nj 2>&1); mrc=$?
 expect_pass sh -c "test $mrc = 0 && test ! -e .jig/project/specs/move-docs-n-md.md && git diff HEAD~1 HEAD --name-status | grep -q '^D.*move-docs-n-md.md' && test '$(rigquiet move-docs-n-md && echo quiet)' = quiet" "$mout"; [ "$fail" = 0 ] || echo "$mout"
-msg="move (pointers by the thing): U moves D-002 to K; the pointers proposal names K's id for it and leaves U/.jig/product/decisions.md § D-001 as it was"
-$J move D-002 --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move D-002" >/dev/null 2>&1
-( cd "$GK" && gland move-d-002.md ); kid=$(sed -n 's/^- \(D-[0-9]*\): moved from U\/.jig\/product\/decisions.md § D-002.$/\1/p' "$GK/.jig/product/decisions.md")
-GARGS="D-002 --to K"; gjob d2k .jig/project/specs/move-d-002.md "D-002: to K" .jig/product/decisions.md
-mp=$(git -C "$GM" show propose/U-move-d-002-pointers:docs/products/walyt/u5.md 2>/dev/null)
-expect_pass sh -c "test -n '$kid' && test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$0\" | grep -q 'See .U/.jig/product/decisions.md § D-001. and .K/.jig/product/decisions.md § $kid.\.'" "$mp"; [ "$fail" = 0 ] || echo "$kid $gout $gcom $mout $mp"
+msg="move (pointers by the thing): U moves D-0002 to K; the pointers proposal names K's record for it and leaves U's 0001 as it was"
+$J move D-0002 --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move D-0002" >/dev/null 2>&1
+( cd "$GK" && gland move-d-0002.md ); kid=$(sed -n "s|^- \(.*\): moved from U/$D/0002-two.md.\$|\1|p" "$GK/CHANGELOG.md")
+GARGS="D-0002 --to K"; gjob d2k .jig/project/specs/move-d-0002.md "D-0002: to K" $D/0002-two.md CHANGELOG.md
+mp=$(git -C "$GM" show propose/U-move-d-0002-pointers:docs/products/walyt/u5.md 2>/dev/null)
+expect_pass sh -c "test -n '$kid' && test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$0\" | grep -qF 'See \`U/$D/0001-one.md\` and \`K/$kid\`.'" "$mp"; [ "$fail" = 0 ] || echo "$kid $gout $gcom $mout $mp"
 msg="move (pointers by the thing): U moves docs/s.md § A to K; the pointers proposal rewrites only the pointer to § A"
 $J move 'docs/s.md § A' --to K --as docs/sa.md --apply >/dev/null 2>&1 && git commit -qm "specs: move A" >/dev/null 2>&1
 ( cd "$GK" && gland move-docs-s-md-a.md )
-GARGS="'docs/s.md § A' --to K --as docs/sa.md"; gjob saj .jig/project/specs/move-docs-s-md-a.md "A to K" docs/s.md .jig/product/decisions.md
+GARGS="'docs/s.md § A' --to K --as docs/sa.md"; gjob saj .jig/project/specs/move-docs-s-md-a.md "A to K" docs/s.md CHANGELOG.md
 mp=$(git -C "$GM" show propose/U-move-docs-s-md-a-pointers:docs/products/walyt/u5.md 2>/dev/null)
 expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$0\" | grep -q 'See .K/docs/sa.md § A. and .U/docs/s.md § B.\.'" "$mp"; [ "$fail" = 0 ] || echo "$gout $gcom $mout $mp"
 msg="move (pointers by the thing): U moves docs/p.md § Power to K; the prose pointer to § Power is rewritten, and § Powertrain, in prose and in code, stays"
 $J move 'docs/p.md § Power' --to K --as docs/power.md --apply >/dev/null 2>&1 && git commit -qm "specs: move Power" >/dev/null 2>&1
 ( cd "$GK" && gland move-docs-p-md-power.md )
-GARGS="'docs/p.md § Power' --to K --as docs/power.md"; gjob pwj .jig/project/specs/move-docs-p-md-power.md "Power to K" docs/p.md .jig/product/decisions.md
+GARGS="'docs/p.md § Power' --to K --as docs/power.md"; gjob pwj .jig/project/specs/move-docs-p-md-power.md "Power to K" docs/p.md CHANGELOG.md
 mp=$(git -C "$GM" show propose/U-move-docs-p-md-power-pointers:docs/products/walyt/u5.md 2>/dev/null)
 expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$0\" | grep -qx 'Power: K/docs/power.md § Power of the cell.' \
   && echo \"\$0\" | grep -qx 'Train: U/docs/p.md § Powertrain of the cart.' && echo \"\$0\" | grep -qx 'Code: .U/docs/p.md § Powertrain..'" "$mp"; [ "$fail" = 0 ] || echo "$gout $gcom $mout $mp"
-msg="move (pointers by the thing, an idea): U moves idea D-003 to K; the pointers proposal names K's id in M's ideas-file citation, and leaves U/.jig/product/ideas.md § D-004 as it was"
-$J move D-003 --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move D-003" >/dev/null 2>&1
-( cd "$GK" && gland move-d-003.md ); kid=$(sed -n 's/^- \(D-[0-9]*\): moved from U\/.jig\/product\/decisions.md § D-003.$/\1/p' "$GK/.jig/product/decisions.md")
-GARGS="D-003 --to K"; gjob d3k .jig/project/specs/move-d-003.md "D-003: to K" .jig/product/decisions.md .jig/product/ideas.md
-mp=$(git -C "$GM" show propose/U-move-d-003-pointers:docs/products/walyt/u5.md 2>/dev/null)
-expect_pass sh -c "test -n '$kid' && test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && grep -q '^### $kid three' '$GK/.jig/product/ideas.md' \
-  && echo \"\$0\" | grep -qx 'Idea: .K/.jig/product/ideas.md § $kid. and .U/.jig/product/ideas.md § D-004..'" "$mp"; [ "$fail" = 0 ] || echo "$kid $gout $gcom $mout $mp"
+msg="move (pointers by the thing, an idea): U moves idea 01 to K; the pointers proposal names K's idea in M's citation, and leaves U's idea 02 as it was"
+$J move idea-01 --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move idea-01" >/dev/null 2>&1
+( cd "$GK" && gland move-idea-01.md ); kid=$(sed -n "s|^- \(.*\): moved from U/$I/01-three.md.\$|\1|p" "$GK/CHANGELOG.md")
+GARGS="idea-01 --to K"; gjob d3k .jig/project/specs/move-idea-01.md "idea-01: to K" $I/01-three.md CHANGELOG.md
+mp=$(git -C "$GM" show propose/U-move-idea-01-pointers:docs/products/walyt/u5.md 2>/dev/null)
+expect_pass sh -c "test -n '$kid' && test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && test -f '$GK/$kid' \
+  && echo \"\$0\" | grep -qxF 'Idea: \`K/$kid\` and \`U/$I/02-four.md\`.'" "$mp"; [ "$fail" = 0 ] || echo "$kid $gout $gcom $mout $mp"
 cd "$GM"
 # The up move of a contract page, in a family of its own: N's history is only reviewed merges
 # and .jig/ bookkeeping, so N can release the proposal for V's pin.
@@ -12011,8 +12050,8 @@ $J move docs/v.md --to N --apply >/dev/null 2>&1 && git commit -qm "specs: move 
 out=$($J move docs/v.md --to N --apply 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"the move's spec is a job's\" && echo \"\$0\" | grep -q 'jig open move-docs-v-md --spec .jig/project/specs/move-docs-v-md.md' && test -z \"\$(git status --porcelain)\"" "$out"
 msg="move (up, a contract page): in the job opened from the move's spec, step 2 stages the removal and its move line, the commit passes, and the spec is trunk's"
-GNOMERGE=1 GARGS="docs/v.md --to N"; gjob vj .jig/project/specs/move-docs-v-md.md "v up to N" docs/v.md .jig/product/decisions.md; GNOMERGE=
-expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test ! -e .git/jig/worktrees/vj/docs/v.md && grep -qx -- '- docs/v.md: moved to N/docs/v.md.' .git/jig/worktrees/vj/.jig/product/decisions.md \
+GNOMERGE=1 GARGS="docs/v.md --to N"; gjob vj .jig/project/specs/move-docs-v-md.md "v up to N" docs/v.md CHANGELOG.md; GNOMERGE=
+expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test ! -e .git/jig/worktrees/vj/docs/v.md && grep -qx -- '- docs/v.md: moved to N/docs/v.md.' .git/jig/worktrees/vj/CHANGELOG.md \
   && test -z \"\$(git -C .git/jig/worktrees/vj diff main -- .jig/project/specs/move-docs-v-md.md)\"" "$gout $gcom"; [ "$fail" = 0 ] || echo "$gout $gcom"
 msg="move (up, a contract page): the gate refuses while the pin doesn't hold the proposal, naming it and the pin"
 out=$($J gate vj 2>&1); rc=$?; git worktree remove --force .git/jig/worktrees/gate-vj 2>/dev/null
@@ -12024,19 +12063,24 @@ gate_ok vj; grc2=$?; gated vj; mout=$($J merge vj 2>&1); mrc=$?
 expect_pass sh -c "test '$ntag' != v0.1.0 && test $grc2 = 0 && test $mrc = 0 && echo \"\$0\" | grep -q 'kept .jig/project/specs/move-docs-v-md.md' && test ! -e docs/v.md" "$mout"; [ "$fail" = 0 ] || echo "$ntag $rel $out $mout"
 msg="move (up, a contract page): rig then doesn't list the spec, and jig sync says the proposal is released"
 expect_pass sh -c "test '$(rigquiet move-docs-v-md && echo quiet)' = quiet && echo \"\$0\" | grep -q 'proposal propose/V-move-docs-v-md (.jig/project/specs/move-docs-v-md.md): released by'" "$($J sync 2>&1)"
-msg="move (an idea up, a cached pointer): after N releases an entry citing V/.jig/product/ideas.md § D-001 and V pins it, V moves the idea up; V's jig sync reads that pointer as moved, not missing"
-printf '\n### D-001 does v wake?\nOpen (2026-11-05).\nTouches: none — a question for V.\n' >> .jig/product/ideas.md && gplant "V: idea D-001"
-( cd "$GN" && git switch -q -c cite && python3 -c "
-f = '.jig/product/decisions.md'; s = open(f).read()
-s = s.replace('## Unreleased\n', '## Unreleased\n\n### D-001 cites\nAccepted (owner, 2026-11-05).\nTouches: none — cites V\n\nPer \`V/.jig/product/ideas.md § D-001\`.\n', 1)
-open(f, 'w').write(s)" && git add -A && git commit -qm "D-001: cites V's idea" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit cite && $JREL --feature ) >/dev/null 2>&1
+msg="move (an idea up, a cached pointer): after N releases a record citing V's idea 01 and V pins it, V moves the idea up; V's jig sync reads that pointer as moved, not missing"
+ulog '### D-001 does v wake?
+Open (2026-11-05).
+Touches: none — a question for V.
+
+Does it?' && gplant "V: idea 01"
+( cd "$GN" && git switch -q -c cite && ulog '### D-001 cites
+Accepted (owner, 2026-11-05).
+Touches: none — cites V
+
+Per `V/.jig/product/ideas/01-does-v-wake.md`.' && git add -A && git commit -qm "D-0001: cites V's idea" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit cite && $JREL --feature ) >/dev/null 2>&1
 ntag=$(git -C "$GN" describe --tags --abbrev=0)
 python3 -c "import json,sys; f='.jig/process/para.json'; d=json.load(open(f)); d['pin']=sys.argv[1]; json.dump(d, open(f,'w'), indent=2)" "$ntag" && $J init --para N >/dev/null 2>&1 && git add -A && git commit -qm "TOOL: pin N $ntag" >/dev/null 2>&1
-$J move D-001 --to N --apply >/dev/null 2>&1 && git commit -qm "specs: move D-001" >/dev/null 2>&1
-( cd "$GN" && git switch -q propose/V-move-d-001 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit propose/V-move-d-001 && $J merge --number >/dev/null 2>&1; git commit -qm "merge V's D-001" >/dev/null 2>&1 )
-GARGS="D-001 --to N"; gjob v1 .jig/project/specs/move-d-001.md "D-001: up to N" .jig/product/decisions.md .jig/product/ideas.md
+$J move idea-01 --to N --apply >/dev/null 2>&1 && git commit -qm "specs: move idea-01" >/dev/null 2>&1
+( cd "$GN" && git switch -q propose/V-move-idea-01 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit propose/V-move-idea-01 && $J merge --number >/dev/null 2>&1; git commit -qm "merge V's idea-01" >/dev/null 2>&1 )
+GARGS="idea-01 --to N"; gjob v1 .jig/project/specs/move-idea-01.md "idea-01: up to N" $I/01-does-v-wake.md CHANGELOG.md
 out=$($J sync 2>&1)
-expect_pass sh -c "test '$ntag' != v0.2.0 && test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$0\" | grep -q '.jig/product/ideas.md § D-001 (moved: N/.jig/product/decisions.md § D-[0-9]*)' && ! echo \"\$0\" | grep -q 'ideas.md has no heading'" "$out"; [ "$fail" = 0 ] || echo "$ntag $gout $gcom $mout $out"
+expect_pass sh -c "test '$ntag' != v0.2.0 && test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$0\" | grep -q '$I/01-does-v-wake.md (moved: N/$I/01-does-v-wake.md)' && ! echo \"\$0\" | grep -q '01-does-v-wake.md.*doesn.t have'" "$out"; [ "$fail" = 0 ] || echo "$ntag $gout $gcom $mout $out"
 cd "$GM"
 # roadmap-labels' rule on a propose/ branch: a move's proposal changes only the proposing repo's
 # sections, as any proposal does; no scope follows a moved page into the receiver's.
@@ -12053,7 +12097,7 @@ s = s.replace(k1, (k1 + ', changed' if change else k1) + ('\n' + item if item el
 open(f, 'w').write(s)
 if ptr:
     sys.path.insert(0, '.jig'); import jig
-    f = '.jig/product/decisions.md'; log = open(f).read()
+    f = 'CHANGELOG.md'; log = open(f).read()
     open(f, 'w').write(jig.log_with_line(log, 'Changed', f'- Pointers to {ptr}/docs/l.md name K/docs/l.md, where it moved.'))
 PY
   rj; git add -A; out=$(git commit -qm "POINTERS: guard" 2>&1); rc=$?; [ $rc = 0 ] && git reset -q --hard HEAD~1; }
@@ -12079,7 +12123,7 @@ ktry() {  # ktry <scope line>: on the branch, Kite2 (K's) in the glossary and th
     && rmd && printf '\n## Kite2 alpha\nScopes:\n%s\n' "$1" >> .jig/roadmap.md && python3 - <<'PY'
 import sys
 sys.path.insert(0, '.jig'); import jig
-f = '.jig/product/decisions.md'; log = open(f).read()
+f = 'CHANGELOG.md'; log = open(f).read()
 open(f, 'w').write(jig.log_with_line(log, 'Changed', '- Pointers to L/docs/l.md name K/docs/l.md, where it moved.'))
 PY
   rj; git add -A; out=$(git commit -qm "POINTERS: guard" 2>&1); rc=$?; [ $rc = 0 ] && git reset -q --hard HEAD~1; }
@@ -12088,7 +12132,7 @@ ktry '- `g4`: g four (touches docs/l2.md)'
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \".products. adds or drops a product L doesn't own: a product's inclusion is the metarepo hubnode's\"" "$out"
 git reset -q --hard && git switch -q main  # end of the propose/ branch tries
 msg="move: a repo outside the family is refused, naming the family"
-expect_pass sh -c "$J move D-001 --to X 2>&1 | grep -q \"X isn't of this repo's family\""
+expect_pass sh -c "$J move D-0001 --to X 2>&1 | grep -q \"X isn't of this repo's family\""
 # A pararepo converting a roadmap of its own: the metarepo's products place none of its phases.
 gnew PP && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para M --location "$GM" >/dev/null 2>&1 && git add -A && git commit -qm para-init
@@ -12159,10 +12203,10 @@ ulog '### D-091 flat-up
 Accepted (owner, 2026-11-28).
 Touches: none — up
 
-Up.' && gplant "D-091"
+Up.' && gplant "D-0091"
 msg="move (up) into a 0.17 metarepo is refused, naming /jig:update in M, and makes no branch there"
-out=$($J move D-091 --to M --apply 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qE 'run /jig:update (in M first|there)' && test -z \"\$(git -C '$GM' branch --list 'propose/L-move-d-091')\" && test -z \"\$(git status --porcelain)\"" "$out"
+out=$($J move D-0091 --to M --apply 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qE 'run /jig:update (in M first|there)' && test -z \"\$(git -C '$GM' branch --list 'propose/L-move-d-0091')\" && test -z \"\$(git status --porcelain)\"" "$out"
 
 msg="move (sideways) whose pointers a 0.17 metarepo holds is refused at step 1: no spec here, nothing staged in K"
 mkdir -p docs && printf '# Flatlz\n\nFlatlz is.\n' > docs/flatlz.md && gplant "flatlz"

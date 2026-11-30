@@ -171,6 +171,7 @@ Every command and function in `plugin/templates/jig/jig.py` that reads or writes
 
 **Metarepo and pararepo.**
 - [ ] `meta_citations`, `pointers`, `dangling`, `fill_cache`, `changes_report`, `para_problems`, `para_rules` (P1–P3), `stage_pin_bumps`: a pararepo cites `<meta>/.jig/product/decisions/NNNN-<slug>.md`; a pin bump rewrites its `§ D-NNN` citations of a converted metarepo (smoke: pin_bump).
+- [ ] `pointer_gap` and its readers (`dangling`, `removal`, P2, `meta_citations`, `move_rules`): a metarepo pointer to a pararepo's decision record or idea by path resolves while the file is there, and an old `<repo>/.jig/product/decisions.md § D-NNN` pointer resolves by its record's number; a pointer to a record or idea that's gone is reported, and P2 refuses the change that removes it. This answers the closed spec `bug-id-pointers` (smoke: pointers).
 - [ ] `BUFFER`, `buffer_offer`, `row_offer`, `closed_row`, `buffer_copy`, `unproposed`, `cmd_propose`, `withdraw_proposal`, `trunk_answers`, `contract_removals`, `sync_meta`, `sync_answered`, `record_roadmap_row`, `roadmap_edit`, `moving_in`, `roadmap_rules`, `project_review`, `cmd_sweep`, `move_in_left`, `move_in_records`, `cmd_move_in`, `move_in_propose`, `move_lines`: a claim is a `B-NN-<slug>.md` file; P2 counts open claims; propose lists them; sync deletes a taken claim in the pin bump's commit (smoke: sync_buffer, buffer_answered, movein).
 
 **Ledgers: workarounds, deferred, retros.**
