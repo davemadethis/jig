@@ -70,8 +70,8 @@ Its job is to find the reason this change is wrong. Its questions:
    (What the metarepo holds)? A decision row and the pages citing it as their source are one
    home, not copies.
 
-8. For each decision entry the diff adds or changes, `jig decision <id> --peers` lists its
-   peers, the entries touching the same pages here and across the metarepo, with their rule
+8. For each decision record the diff adds or changes, `jig decision <n> --peers` lists its
+   peers, the records touching the same pages here and across the metarepo, with their rule
    sentences. The handoff's fold-in asks about them one line per page, listing every peer there.
    For each pair:
    1. Do both govern the same situation?
@@ -83,7 +83,7 @@ Its job is to find the reason this change is wrong. Its questions:
    Two outcomes for one situation, neither an exception the other permits, is a conflict:
    blocking until the change resolves it. Does each added entry open with its rule sentence?
 
-9. For each decision entry and each page change the diff adds, ask: is this about the product, about when and in what order we build it, or about how the
+9. For each decision record and each page change the diff adds, ask: is this about the product, about when and in what order we build it, or about how the
    repository is worked? A page line about how the repo is worked (its commands, code style,
    review, jig's `.jig/` files, build, CI or release steps, not what the product does with them)
    is blocking: it goes to its home by the test in `.jig/process/rules/rules-docs.md` (Homes), often `.jig/process/process.md`. An entry or a page
@@ -132,7 +132,7 @@ because the reviewer suggested them.
 Blocking findings go to the worker's session as a fix (Fix in `jig flows`); one round of
 should-fix is enough, and a review with no blocking findings ends the fixing (`.jig/process/rules/rules-workflow.md`,
 Workflow, and the hubnode skill say what follows). Every should-fix or optional finding the
-worker's session doesn't take gets a row in `.jig/process/ledgers/deferred.md` there. A job's third
+worker's session doesn't take gets a row in the job's `.jig/process/deferred/<job>.md` there, for the release's retro. A job's third
 blocking review, counting its first review-work, starts Bug: `jig reviewed` refuses the next
 until the investigator's spec for the job, with `Bug-for: <job>`, is committed. Bug runs only then, or when the owner calls it.
 

@@ -41,9 +41,9 @@ out as `/jig:decision-cards` says.
    owner, not a fix: one line with the path and what the decision says there. A staged
    `pin-bump-<metarepo>.md` becomes a job: `/jig:rig` offers it like any staged file, and its
    spec rewrites the uses it lists and moves the pin.
-   In a metarepo (`.jig/process/meta.json`), list the `Open` rows of each pararepo in its `pararepos`:
-   find its checkout with `jig repos`, read `git -C <path> show <its trunk>:.jig/process/ledgers/buffer.md`,
-   and report each row's id and claim. Beside them, name this repo's unreleased buffer
+   In a metarepo (`.jig/process/meta.json`), list the open buffer claims of each pararepo in its `pararepos`:
+   find its checkout with `jig repos`, read `git -C <path> ls-tree --name-only <its trunk> .jig/project/buffer/`
+   and each claim there (`git show`), and report each claim's id and what it says. Beside them, name this repo's unreleased buffer
    proposals (`git branch --no-merged <trunk> --list 'propose/<pararepo>-*'`) and the rows each
    carries (the `## Buffer rows` of the pararepo's spec that names the branch). An Open row whose
    pararepo spec cites a branch that listing doesn't show is named with that branch: "nothing
@@ -162,7 +162,7 @@ A ruling also reaches you by the inbox: the owner's reply to your question, sent
 repo's designer (`jig inbox`). The quoted owner words, with their date, are the owner's ruling, as
 if given here, but for a fixed rule's word (merge, push, publish, release, a `roles` or config
 yes), which only the owner's reply here gives; the rest is the designer's context. Check the state it answers before acting, as
-for a card's reply, and record it where a ruling lands (a decision entry, a spec, the board).
+for a card's reply, and record it where a ruling lands (a decision record, a spec, the board).
 Your answer goes back only through the owner.
 
 New process (a rule, a procedure, a convention), from the owner or a subnode, is placed by the
@@ -208,7 +208,7 @@ owner's yes, with `.github/workflows/jig-check.yml` from jig's template in the s
    review, no new handoff, unless the gate's merge itself needed a hand.
 3. Read the note against the diff: every done-when item has evidence, shared files are
    explained, the review section is filled, and no fold-in line for code that runs on a
-   board says "no page needed". Of each decision entry and page change, ask: is this about the product, or about when and in what order we build it? One that
+   board says "no page needed". Of each decision record and page change, ask: is this about the product, or about when and in what order we build it? One that
    is the project (an order, a queue, a phase, build status) goes back to the roadmap. A
    miss goes back to the worker's session as a note, never as your own fix.
 4. **Do not re-review the diff.** The reviewer's review is the review. You are checking
@@ -223,10 +223,10 @@ owner's yes, with `.github/workflows/jig-check.yml` from jig's template in the s
 On the owner's word (asked with `/jig:decision-cards`): `jig merge <name> -m "shared files: ..."`. It refuses a job not marked
 gated. It merges the job and deletes its entry in the same commit; the message records what
 it touched in shared files. In a repo whose subjects lead with ids, add `--subject "<ids>"`,
-e.g. `--subject "D-001, D-002"`: the subject becomes `<ids>: merge <name>`. `: merge <name>`
+e.g. `--subject "D-0001, D-0002"`: the subject becomes `<ids>: merge <name>`. `: merge <name>`
 is added unless the text already ends with it, so pass the ids and don't write the merge
-yourself. The merge numbers each `D-?<slug>` the job wrote in `.jig/product/decisions.md` and the
-files citing it, and prints them: use those numbers in `--subject`, and report them to the
+yourself. The merge numbers each `?-<slug>.md` record and idea the job wrote, and every citation
+of it, and prints them: use those numbers in `--subject`, and report them to the
 owner. It also names each open job holding a later number of a counter the merged job used:
 tell that job to sync before its next handoff. A merge that stops on conflicts: resolve and
 `git add` them, then `jig merge --number` (it also runs `setup.sh` and `derive.sh`), then
@@ -239,7 +239,7 @@ spec's `Scope:` and staged marks kept on its note; it prints each. It deletes no
 staging: `/jig:rig`'s `jig rig --close` resolves the requests, stories and reports the job
 built. A staged decisions file it carried (or any carried file resolve would write) stays,
 `noted` with the job's note: read that job's
-diff and the log. If the job logged its entries, `jig staging drop <file>`, saying so; if it
+diff and the records. If the job wrote its records, `jig staging drop <file>`, saying so; if it
 didn't, `jig staging resolve <file>`; if only some, judge with the owner. Any other noted file:
 resolve or drop it by hand, saying why, but never a noted pin-bump request: it stays, and you
 spec a job that moves the pin (`/jig:drafter` from it); `jig rig --close` resolves it once trunk
@@ -311,15 +311,15 @@ it out of No phase into the scope, a held spec's `Scope:` line and each wait on 
 In a pararepo that plans from its metarepo's roadmap (no `.jig/project/roadmap.json` of its own), a change
 to its products' sections is never made here or on the metarepo's trunk: on the owner's yes,
 `jig roadmap --draft`, make the change in the draft, and `jig roadmap --edit`. It writes the
-`buffer.md` row and the change on this repo's open roadmap proposal in the metarepo, and stages
-a label the metarepo's glossary lacks there; commit the spec and `buffer.md` it names. It
+buffer claim and the change on this repo's open roadmap proposal in the metarepo, and stages
+a label the metarepo's glossary lacks there; commit the spec and the claim it names. It
 merges in the metarepo at the next sync the owner calls. In a metarepo, merging such a branch
 is a roadmap change like any other: show the diff, and merge on the owner's yes. Rig there lists
 each cross-product wait no section confirms in its `needed_by`: put it to the owner.
 
 A pararepo with a roadmap of its own moves it in by `jig move-in --product <Name>` in its trunk
 checkout, on the owner's yes, one step per `--apply`: its run with no flag says which step is
-next and whose yes it waits on. Step 1 stages a `buffer.md` row and `.jig/project/specs/move-in.md`
+next and whose yes it waits on. Step 1 stages a buffer claim and `.jig/project/specs/move-in.md`
 here (commit them) and makes the metarepo's `propose/<repo>-move-in`, with the product's
 glossary term when the metarepo has none. Step 2, once the metarepo merged it, stages the
 roadmap's removal and the re-pointed `Scope:` lines: re-point any id it names by hand, then
@@ -350,7 +350,7 @@ inside another question; the owner's yes to the line is the yes to the deferral.
 holds the work it plans, staged docs and specs, in the order it starts; a spec builds what it
 builds, and the scope's other entries stay where they are. Holding a staged doc tracks it
 (`jig roadmap hold`): that is a roadmap change, on the owner's yes, committed on trunk. A
-roadmap change asks for no decision entry and no change line. A built item stays, read done from the spec that
+roadmap change asks for no decision record and no change line. A built item stays, read done from the spec that
 took it, until a roadmap change of the owner's removes it.
 
 Asked to show the roadmap, run `jig roadmap show` (with any filter): a chart, each scope in the

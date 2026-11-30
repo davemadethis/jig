@@ -30,10 +30,11 @@ A claim found to have one owner moves to it, released or not, in any direction: 
 metarepo to a pararepo, up from a pararepo to its metarepo, or sideways between two pararepos
 of one metarepo. The receiving repo lands the text first, with its moved-from line: down or
 sideways through staging (`target: <repo>`, `moved-from: <pointer>`) and a job there, up by a
-`propose/` branch in the metarepo. Its entry keeps who and date and drops a `Supersedes` of the
-sending log's ids, since that chain stays there. The sending repo then removes the entry, page
-or section with its move line (`rules-decisions.md`, Decision log, Released sections), in one commit, which the hook
-refuses until the receiver's trunk has the moved-from line. Frozen citations of the old id keep
+`propose/` branch in the metarepo. A record lands unnumbered, its date kept, its Touches
+`none — moved from <repo>` and its Replaces `nothing`, since its chain stays in the sending repo.
+The sending repo then deletes the record or idea, or removes the page or section, with its move
+line (`rules-decisions.md`, Moves), in one commit, which the hook refuses until the receiver's
+trunk has the moved-from line. Frozen citations of the old path keep
 resolving through the line, so nothing released is rewritten. A metarepo pointer to a page or
 section a pararepo moved away reads `(moved: <pointer>)` in `jig sync`, the release and P2,
 never as missing. The answer is a removal's: the metarepo's rewrite as a pointers proposal
@@ -42,16 +43,16 @@ reads the pointer's new home in the pin-bump request.
 
 `jig move <what> --to <repo> [--as <path>]` does both ends, one step per `--apply`; without it,
 it prints each step's state and what the next would write, read from the repos each run. `<what>`
-is an entry id, a page, or `<page> § <heading>`; `--as` is the page's path there (the same path by
+is a record (`D-0012`, its number or its path), an idea (`idea-03`), a page, or `<page> § <heading>`; `--as` is the page's path there (the same path by
 default). Step 1 writes `.jig/project/specs/move-<slug>.md` here, the job that removes the claim, its
-Touches the moved thing alone (the move line is a log append any job may make), and
+Touches the moved thing alone (the move line is a changelog append any job may make), and
 sends the text with its `moved-from:` pointer by the route for its direction: a file staged with
-`target: <repo>` and forwarded down or sideways (an entry as `### <their prefix>?<slug>`, who and
-date kept, a `Supersedes` of this log's ids dropped); up, a `propose/<repo>-move-<slug>` branch in
-the metarepo whose one commit, the entry or page with its moved-from line, the metarepo's hook
+`target: <repo>` and forwarded down or sideways (a record or idea as `?-<slug>.md`, as it lands);
+up, a `propose/<repo>-move-<slug>` branch in
+the metarepo whose one commit, the record, idea or page with its moved-from line, the metarepo's hook
 judges, recorded as `meta: <meta> proposal <branch>` with the metarepo's own citations of it
-listed. Step 2 waits for the receiver's trunk to hold the moved-from line, its id numbered; it
-then removes the entry, page or section here and writes the move line, staged in the job opened
+listed. Step 2 waits for the receiver's trunk to hold the moved-from line, its record numbered; it
+then deletes the record or idea, or removes the page or section, here and writes the move line, staged in the job opened
 from the move's spec, in any repo: in a trunk checkout it is refused, naming that job (in a
 metarepo, M4). `jig merge` closes the spec as it closes any job's, keeping it in a pararepo while
 it names a metarepo branch. The spec's `- move:` and `meta:` lines are the move's record, found
@@ -60,8 +61,8 @@ or sideways, step 1 is done once its spec records the move. What the receiver do
 is its owner's: the plan says whether it is still in the receiver's staging, and a drop is the
 owner's word, given by deleting the move's spec, after which step 1 sends it again. Sideways from a
 pararepo, step 2 also writes, from the metarepo's trunk once the receiver holds the thing, the
-metarepo's rewrites of its pointers to the moved thing (an entry's by its landed id, a section's
-and a page's by the landed path; every other pointer into that page or log stays) and its roadmap's
+metarepo's rewrites of its pointers to the moved thing (by the landed path, a section's with its
+heading; every other pointer into that page stays) and its roadmap's
 touches naming the page, on `propose/<repo>-move-<slug>-pointers`, recorded as `meta: <meta> pointers <branch>`,
 which P2 accepts; with nothing to propose, the spec answers P2 with `meta: none — <meta> names
 nothing of <pointer>; it moved to <pointer>`.
