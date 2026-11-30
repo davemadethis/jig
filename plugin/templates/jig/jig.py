@@ -1618,7 +1618,7 @@ def cmd_open(root: Path, args) -> int:
           f"Owns: {', '.join(owns) or '-'}\nShares: {', '.join(args.shares or []) or '-'}\n"
           f"{merges}Read {RULES_DIR}/rules-jobs.md, rules-handoff.md and rules-workflow.md, and the "
           f"rulesets your role's skill names, then `python3 {DIR}/jig.py rules`.\n"
-          f"When you write or change a Proposed idea in {IDEAS}, or meet a question only the "
+          f"When you write or change a Proposed idea in {IDEAS}/, or meet a question only the "
           "owner can answer, message the hubnode then, with the rule sentence and the "
           "alternative you rejected, and keep building.")
     return 0
@@ -3093,15 +3093,21 @@ NOTE = """# Handoff: {job}
 Commit: {head}
 Date: {today}
 Spec: {spec}
-{partial}{ran}
+{partial}{replaces}Deferred: {deferred}
+{ran}
 ## Built
 <!-- what this delivers, in a few lines -->
 
 ## Done-when evidence
-<!-- one line per spec item: the command run and what it printed -->
+<!-- one line per spec item: the command run and what it printed. One more line names the
+     test sections run, or says the change's touched set can't be named (a move or rename
+     across the tree). -->
 
 ## Review
-<!-- findings from the adversarial review, and what you did about each -->
+<!-- findings from the adversarial review, and what you did about each. One line per round:
+     `Round N, <review> <range>: B blocking … taken: N should-fix, M optional; deferred: K`.
+     Every finding not taken is a row of the Deferred file above, with its round, rank, where
+     and reason [seen/assumed]; with none, delete that file and write `Deferred: none`. -->
 
 ## Fold-in
 <!-- Every documentation page that covers code this changed: does it still describe the
@@ -3328,11 +3334,22 @@ def cmd_handoff(root: Path, args) -> int:
                       if "tier" in change else "Review-change: tier and effort not recorded\n")
         if change.get("ran"):
             ran_lines += f"Review-change ran: {change['ran']}\n"
+    # The job's untaken findings wait in a file of their own for the release's retro: the note
+    # is a log, never edited, while that file is deleted once the retro settles it.
+    deferred = root / DEFERRED_DIR / f"{file_safe(name)}.md"
+    if not deferred.exists():
+        deferred.parent.mkdir(parents=True, exist_ok=True)
+        template = root / TEMPLATES / "deferred.md"
+        text = template.read_text() if template.exists() else "# Deferred: <job>\n"
+        deferred.write_text(text.replace("<job>", name, 1))
+    earlier = handoff_notes("HEAD", name)
     path.write_text(NOTE.format(job=name, head=head, today=date.today().isoformat(),
                                 spec=spec or "(none)", ran=ran_lines,
+                                deferred=deferred.relative_to(root).as_posix(),
+                                replaces=f"Replaces: {earlier[-1]}\n" if earlier else "",
                                 partial="Partial: yes\n" if args.partial else "",
                                 foldin=foldin_lines(root, board, branch)))
-    print(f"wrote {path.relative_to(root)}")
+    print(f"wrote {path.relative_to(root)} and {deferred.relative_to(root)}")
     if job is not None:
         print("Fill every heading, commit it, then tell the hubnode the job and the commit.")
     else:
@@ -11640,7 +11657,7 @@ def cmd_staging(root: Path, args) -> int:
         for s in specs:
             unanswered(s.relative_to(root).as_posix())
         return done(f"carried by {specs[0].relative_to(root)}", [s.relative_to(root).as_posix() for s in specs])
-    if kind in ("spec", "doc") and not bare_path(dest):
+    if kind in ("spec", "doc") and not bare_path(dest) or kind == "decisions" and re.search(r"[\s:,;]|^$", dest):
         die(f"destination {dest!r} isn't a path yet: find the page, put its path in the header, "
             "then resolve again", 1)
     if kind == "decisions" and jp(root, OLD_LOG).exists():
@@ -16848,7 +16865,9 @@ def template_sources(root: Path, here: Path) -> dict[str, "Path | bytes"]:
     out |= {f"{TEMPLATES}/{n}": roadmap_dumps(ROADMAP_RECORDS[k]).encode() for n, k in JSON_TEMPLATES.items()}
     out[f"{TEMPLATES}/handoff.md"] = NOTE.format(
         job="<job>", head="<the commit it hands off>", today="<YYYY-MM-DD>", spec=f"{DIR}/project/specs/<task>.md",
-        partial="", ran="", foldin="- [ ] <page> — updated / no change because ___").encode()
+        partial="", replaces="Replaces: <the job's earlier note, when it hands off again>\n",
+        deferred=f"{DEFERRED_DIR}/<job>.md, or none", ran="",
+        foldin="- [ ] <page> — updated / no change because ___").encode()
     if (jp(root, PARA)).is_file():
         out[f"{TEMPLATES}/buffer.md"] = BUFFER_TEMPLATE.encode()
     return out

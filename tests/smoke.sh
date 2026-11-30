@@ -2085,17 +2085,17 @@ gated F; expect_pass sh -c "$J merge F >/dev/null 2>&1 && ! grep -q '\"F\"' .jig
 
 cd "$R" && mkdir -p .jig/project/staging
 msg="staging: a decisions destination with prose after the path refuses, naming the header field"
-stage dd.md this decisions new '.jig/product/decisions.md, on branch x' '### D-009 x\nAccepted (owner, 2026-10-30).\nTouches: docs/shared.md\n'
+stage dd.md this decisions new '.jig/product/decisions/, on branch x' "$(srec nine)"
 out=$($J staging resolve dd.md 2>&1)
-expect_pass sh -c "! $J staging resolve dd.md >/dev/null 2>&1 && echo \"\$0\" | grep -q 'destination:' && ! grep -q 'D-009' .jig/product/decisions.md" "$out"
-msg="staging: destination .jig/product/decisions.md resolves there"
-stage dd.md this decisions new .jig/product/decisions.md '### D-009 x\nAccepted (owner, 2026-10-30).\nTouches: docs/shared.md\n'
-expect_pass sh -c "$J staging resolve dd.md && grep -qx '### D-009 x' .jig/product/decisions.md"
+expect_pass sh -c "! $J staging resolve dd.md >/dev/null 2>&1 && echo \"\$0\" | grep -q 'destination' && test ! -e '.jig/product/decisions/?-nine.md'" "$out"
+msg="staging: destination .jig/product/decisions/ resolves there"
+stage dd.md this decisions new .jig/product/decisions/ "$(srec nine)"
+expect_pass sh -c "$J staging resolve dd.md && grep -qx '# ?. nine' '.jig/product/decisions/?-nine.md'"
 msg="staging: an empty decisions destination is still refused by the header check"
-stage de.md this decisions new '' '### D-010 x\nAccepted (owner, 2026-10-30).\nTouches: docs/shared.md\n'
+stage de.md this decisions new '' "$(srec ten)"
 expect_refuse $J staging resolve de.md
-msg="staging: D-9 is the D-009 already in the log, and is refused as new"
-stage de.md this decisions new .jig/product/decisions.md '### D-9 again\nAccepted (owner, 2026-10-30).\nTouches: docs/shared.md\n'
+msg="staging: a record whose file is there already is refused as new"
+stage de.md this decisions new .jig/product/decisions/ "$(srec nine)"
 expect_refuse $J staging resolve de.md; rm .jig/project/staging/de.md
 }
 
@@ -3447,11 +3447,11 @@ git checkout -q main
 
 # jig merge: an unsynced job whose only conflicts are appends is resolved as sync would; any
 # other conflict beside an append is sent to jig sync.
-FS="$T/fu-sync"; pcnew "$FS" && printf '# Changelog\n' > CHANGELOG.md && printf 'base\n' > common.txt && git add -A && git commit -qm init \
-  && $J init >/dev/null && board "b['append_files'].append('CHANGELOG.md')" && git add -A && git commit -qm board
-for j in K L M N O; do $J open $j --shares CHANGELOG.md common.txt >/dev/null; done; git add -A && git commit -qm "open K L M N O"
+FS="$T/fu-sync"; pcnew "$FS" && printf '# Notes\n' > NOTES.md && printf 'base\n' > common.txt && git add -A && git commit -qm init \
+  && $J init >/dev/null && board "b['append_files'].append('NOTES.md')" && git add -A && git commit -qm board
+for j in K L M N O; do $J open $j --shares NOTES.md common.txt >/dev/null; done; git add -A && git commit -qm "open K L M N O"
 for j in K L M N O; do
-  ( cd "$FS/.git/jig/worktrees/$j" && { [ $j = O ] && git rm -q CHANGELOG.md || printf -- '- %s\n' "$j" >> CHANGELOG.md; } \
+  ( cd "$FS/.git/jig/worktrees/$j" && { [ $j = O ] && git rm -q NOTES.md || printf -- '- %s\n' "$j" >> NOTES.md; } \
     && printf 'x=1\n' > "$j.py" && { [ $j = L ] || [ $j = N ] || [ $j = O ] || printf '%s\n' "$j" > common.txt; } && git add -A \
     && git commit -qm "$j" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note $j" )
 done
@@ -3468,31 +3468,31 @@ out=$($J gate M 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'needs a hand in common.txt' && echo \"\$0\" | grep -q 'The checkout is removed' && test ! -e .git/jig/worktrees/gate-M && ! git worktree list | grep -q gate-M" "$out"
 SHIM="$T/fu-shim"; mkdir -p "$SHIM" && realgit=$(command -v git)
 printf '#!/bin/sh\n[ "$1" = version ] && { echo "git version 2.30.0"; exit 0; }\nfor a in "$@"; do [ "$a" = --write-tree ] && exit 129; done\nexec %s "$@"\n' "$realgit" > "$SHIM/git" && chmod +x "$SHIM/git"
-msg="merge: with a git older than 2.38, L, unsynced, conflicting only in CHANGELOG.md, is refused, naming jig sync, with trunk left clean"
+msg="merge: with a git older than 2.38, L, unsynced, conflicting only in NOTES.md, is refused, naming jig sync, with trunk left clean"
 gated L; out=$(PATH="$SHIM:$PATH" $J merge L 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'jig sync. the job, then merge' && ! git rev-parse -q --verify MERGE_HEAD && test -z \"\$(git status --porcelain --untracked-files=no)\" && grep -q '\"L\"' .jig/project/jobs.json" "$out"
 ltip=$(git rev-parse L)
-msg="merge: L, unsynced, conflicts only in CHANGELOG.md: merged with no sync, K's line then L's, L's branch merged as it was"
+msg="merge: L, unsynced, conflicts only in NOTES.md: merged with no sync, K's line then L's, L's branch merged as it was"
 gated L; out=$($J merge L 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && ! grep -q '\"L\"' .jig/project/jobs.json && test \"\$(grep '^- ' CHANGELOG.md | tr '\n' ' ')\" = '- K - L ' && ! grep -q '^[<|=>]\\{7\\}' CHANGELOG.md && git merge-base --is-ancestor $ltip HEAD^2 && test \"\$(git rev-parse HEAD^2)\" = $ltip" "$out"
-msg="merge: it says it resolved CHANGELOG.md as jig sync would, and the commit is 'merge L' with no Conflicts lines"
-expect_pass sh -c "echo \"\$0\" | grep -q 'resolved CHANGELOG.md as .jig sync. would' && test \"\$(git log -1 --format=%B | sed '/^\$/d')\" = 'merge L'" "$out"
-msg="merge: O deleted CHANGELOG.md, which trunk appended to: refused, naming jig sync, trunk clean and the file kept"
+expect_pass sh -c "test $rc = 0 && ! grep -q '\"L\"' .jig/project/jobs.json && test \"\$(grep '^- ' NOTES.md | tr '\n' ' ')\" = '- K - L ' && ! grep -q '^[<|=>]\\{7\\}' NOTES.md && git merge-base --is-ancestor $ltip HEAD^2 && test \"\$(git rev-parse HEAD^2)\" = $ltip" "$out"
+msg="merge: it says it resolved NOTES.md as jig sync would, and the commit is 'merge L' with no Conflicts lines"
+expect_pass sh -c "echo \"\$0\" | grep -q 'resolved NOTES.md as .jig sync. would' && test \"\$(git log -1 --format=%B | sed '/^\$/d')\" = 'merge L'" "$out"
+msg="merge: O deleted NOTES.md, which trunk appended to: refused, naming jig sync, trunk clean and the file kept"
 gated O; out=$($J merge O 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'append files (CHANGELOG.md): .jig sync.' && ! echo \"\$0\" | grep -q resolved && ! git rev-parse -q --verify MERGE_HEAD && test -z \"\$(git status --porcelain --untracked-files=no)\" && test -f CHANGELOG.md" "$out"
-msg="merge: M conflicts in CHANGELOG.md and common.txt: refused, naming jig sync and only the append file"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'append files (NOTES.md): .jig sync.' && ! echo \"\$0\" | grep -q resolved && ! git rev-parse -q --verify MERGE_HEAD && test -z \"\$(git status --porcelain --untracked-files=no)\" && test -f NOTES.md" "$out"
+msg="merge: M conflicts in NOTES.md and common.txt: refused, naming jig sync and only the append file"
 gated M; out=$($J merge M 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'append files (CHANGELOG.md): .jig sync.' && ! git rev-parse -q --verify MERGE_HEAD && grep -q '\"M\"' .jig/project/jobs.json" "$out"
-msg="merge: M's sync resolves CHANGELOG.md and stops on common.txt"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'append files (NOTES.md): .jig sync.' && ! git rev-parse -q --verify MERGE_HEAD && grep -q '\"M\"' .jig/project/jobs.json" "$out"
+msg="merge: M's sync resolves NOTES.md and stops on common.txt"
 out=$(cd "$FS/.git/jig/worktrees/M" && $J sync 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '^  common.txt' && ! echo \"\$0\" | grep -q '^  CHANGELOG.md'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '^  common.txt' && ! echo \"\$0\" | grep -q '^  NOTES.md'" "$out"
 (cd "$FS/.git/jig/worktrees/M" && git merge --abort)
 (cd "$FS/.git/jig/worktrees/N" && $J sync >/dev/null 2>&1)
 msg="merge: with a git older than 2.38, a synced job is refused, saying 2.38 is needed"
 gated N; out=$(PATH="$SHIM:$PATH" $J merge N 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'needs git 2.38'" "$out"
 msg="merge: once synced, N merges with no new handoff"
-gated N; expect_pass sh -c "$J merge N && ! grep -q '\"N\"' .jig/project/jobs.json && grep -q '^- K' CHANGELOG.md && grep -q '^- N' CHANGELOG.md"
+gated N; expect_pass sh -c "$J merge N && ! grep -q '\"N\"' .jig/project/jobs.json && grep -q '^- K' NOTES.md && grep -q '^- N' NOTES.md"
 
 # An append file holding bytes that aren't UTF-8: merge and sync write them back unchanged.
 FE="$T/fu-bytes"; pcnew "$FE" && printf '# Changelog\n' > CHANGELOG.md && git add -A && git commit -qm init \
@@ -3512,44 +3512,39 @@ msg="sync: S, which appended a Latin-1 line, resolves CHANGELOG.md with every li
 printf '# Changelog\n- Q caf\xe9\n- R caf\xe9\n- S caf\xe9\n' > "$T/fu-bytes.want"
 expect_pass sh -c "test $rc = 0 && git -C '$FE/.git/jig/worktrees/S' show HEAD:CHANGELOG.md | cmp -s - '$T/fu-bytes.want'"
 
-# deferred.md rows: two jobs' rows merge back to back; rows added beside the note don't count.
+# Deferred files: each job's own, so two jobs' findings never meet; rows added beside the note don't count.
 FD="$T/fu-defer"; pcnew "$FD" && git add -A && git commit -qm init && $J init >/dev/null \
-  && mkdir -p .jig/process/ledgers && cp "$P/jig/process/templates/deferred.md" .jig/process/ledgers/ && printf '| 2026-11-01 | base | f0 | should-fix | deferred | r |\n' >> .jig/process/ledgers/deferred.md && git add -A && git commit -qm board
-DROW='| 2026-11-13 | %s | f | optional | deferred | r |\n'
-for j in A B E C C2 X; do $J open $j >/dev/null; done; git add -A && git commit -qm "open jobs"
-for j in A B E C C2 X; do
+  && mkdir -p .jig/process/deferred && printf '# Deferred: before records\n\n| Round | Rank | Finding | Where | Reason [seen/assumed] |\n|---|---|---|---|---|\n| 1 | should-fix | f0 | x | r [seen] |\n' > .jig/process/deferred/before-records.md && git add -A && git commit -qm board
+DROW='| 1 | optional | f | %s.py | r [seen] |\n'
+for j in A B C C2 X; do $J open $j >/dev/null; done; git add -A && git commit -qm "open jobs"
+for j in A B C C2 X; do
   ( cd "$FD/.git/jig/worktrees/$j" && printf 'x=1\n' > "$j.py" \
-    && { case $j in A|B) printf "$DROW" "$j" >> .jig/process/ledgers/deferred.md;; E) sed -i.bak 's/| f0 |/| f0 edited |/' .jig/process/ledgers/deferred.md && rm .jig/process/ledgers/deferred.md.bak;; esac; } \
     && git add -A && git commit -qm "$j" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold \
-    && { case $j in C|C2) printf "$DROW" "$j" >> .jig/process/ledgers/deferred.md;; esac; } \
-    && { [ $j = C2 ] && sed -i.bak 's/| f0 |/| f0 reworded |/' .jig/process/ledgers/deferred.md && rm .jig/process/ledgers/deferred.md.bak || true; } \
+    && printf "$DROW" "$j" >> .jig/process/deferred/$j.md \
+    && { [ $j = C2 ] && sed -i.bak 's/| f0 |/| f0 reworded |/' .jig/process/deferred/before-records.md && rm .jig/process/deferred/before-records.md.bak || true; } \
     && git add -A && git commit -qm "note $j" \
     && { [ $j = X ] && printf 'more\n' >> AGENTS.md && git commit -qam "after the note" || true; } )
 done
-msg="merge: A's deferred.md row merges"
-gated A; expect_pass $J merge A
-msg="merge: with a git older than 2.38, B, whose row meets A's, is refused, naming jig sync, trunk clean"
-gated B; out=$(PATH="$SHIM:$PATH" $J merge B 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'jig sync. the job, then merge' && ! git rev-parse -q --verify MERGE_HEAD && test -z \"\$(git status --porcelain --untracked-files=no)\"" "$out"
-btip=$(git rev-parse B)
-msg="merge: then B merges with no sync and no new note: the base row, A's, then B's, B's branch merged as it was"
-gated B; out=$($J merge B 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && test \"\$(grep -o '| \\(base\\|A\\|B\\) |' .jig/process/ledgers/deferred.md | tr -d '| ' | tr '\n' ' ')\" = 'base A B ' && ! grep -q '^[<|=>]\\{7\\}' .jig/process/ledgers/deferred.md && test \"\$(git rev-parse HEAD^2)\" = $btip && echo \"\$0\" | grep -q 'resolved .jig/process/ledgers/deferred.md as .jig sync. would'" "$out"
-msg="merge: B's merge tree is the one jig sync, then jig merge, writes"
-git ls-tree -r HEAD > "$T/fu-defer.fix" && git reset -q --hard HEAD^ && { git rev-parse -q --verify refs/heads/B >/dev/null || wt -b B .git/jig/worktrees/B $btip; } && (cd "$FD/.git/jig/worktrees/B" && $J sync >/dev/null 2>&1) \
-  && gated B && $J merge B >/dev/null 2>&1 && git ls-tree -r HEAD > "$T/fu-defer.sync"
-expect_pass cmp "$T/fu-defer.fix" "$T/fu-defer.sync"
-msg="merge: E, whose edit of the base row meets A's append, is refused, naming jig sync, trunk clean"
-gated E; out=$($J merge E 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'jig sync. the job, then merge' && ! git rev-parse -q --verify MERGE_HEAD && test -z \"\$(git status --porcelain --untracked-files=no)\" && grep -q '\"E\"' .jig/project/jobs.json" "$out"
-msg="merge: C, its note and a deferred.md row in one commit after the review, merges with no second record"
+msg="handoff: the note names the job's deferred file, which jig handoff wrote from the template"
+expect_pass sh -c "grep -qx 'Deferred: .jig/process/deferred/A.md' .git/jig/worktrees/A/.jig/process/handoffs/A-*.md && grep -qx '# Deferred: A' .git/jig/worktrees/A/.jig/process/deferred/A.md && grep -q '^| Round | Rank | Finding | Where |' .git/jig/worktrees/A/.jig/process/deferred/A.md"
+msg="merge: A's and B's deferred files, written beside their notes, merge with no sync"
+gated A; $J merge A >/dev/null 2>&1; a=$?; gated B; $J merge B >/dev/null 2>&1; b=$?
+expect_pass sh -c "test $a$b = 00 && grep -q '| A.py |' .jig/process/deferred/A.md && grep -q '| B.py |' .jig/process/deferred/B.md && grep -q '| f0 |' .jig/process/deferred/before-records.md"
+msg="merge: C, its note and a deferred row in one commit after the review, merges with no second record"
 gated C; expect_pass $J merge C
-msg="merge: C2, whose note commit also rewords the base row, is refused, naming deferred.md"
+msg="merge: C2, whose note commit also rewords a row of another deferred file, is refused, naming the deferred folder"
 gated C2; out=$($J merge C2 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'changed since.*deferred.md'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'changed since.*deferred/'" "$out"
 msg="merge: X, with a line added to AGENTS.md after its note, is refused, naming AGENTS.md"
 gated X; out=$($J merge X 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'changed since.*AGENTS.md'" "$out"
+$J open R >/dev/null && git add -A && git commit -qm "open R"
+msg="handoff: a second handoff's note names the first under Replaces, and leaves the deferred file as it is"
+out=$(cd .git/jig/worktrees/R && printf 'r=1\n' > R.py && git add -A && git commit -qm R && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold \
+  && printf "$DROW" R >> .jig/process/deferred/R.md && git add -A && git commit -qm "note R" && first=$(ls .jig/process/handoffs/R-*.md) \
+  && printf 'r=2\n' >> R.py && git commit -qam "R again" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 \
+  && second=$(ls .jig/process/handoffs/R-*.md | grep -vx "$first") && grep -x "Replaces: $first" "$second" && grep -c '| R.py |' .jig/process/deferred/R.md)
+expect_pass sh -c "echo \"\$0\" | grep -q '^Replaces: .jig/process/handoffs/R-' && echo \"\$0\" | tail -1 | grep -qx 1" "$out"
 
 # The plugin's hooks: a repo's check.sh may be in another language.
 FH="$T/fu-hook"; pcnew "$FH" && git add -A && git commit -qm init && $J init >/dev/null
@@ -3583,7 +3578,7 @@ printf '\n### 3.1 Three\n' >> docs/b/b.md; git add -A; expect_pass git commit -q
 # Staging: a destination with prose in it, a register in a new folder, a misspelt register.
 FT="$T/fu-st"; pcnew "$FT" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 msg="staging: decisions destination 'the register in docs/DECISIONS.md' is refused as not a path, with no traceback"
-stage p1.md this decisions new 'the register in docs/DECISIONS.md' '### D-001 x\nAccepted (owner, 2026-11-02).\nTouches: docs/shared.md\n'
+stage p1.md this decisions new 'the register in docs/DECISIONS.md' "$(srec x)"
 out=$($J staging resolve p1.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"isn't a path\" && ! echo \"\$0\" | grep -q Traceback && test ! -e docs/DECISIONS.md" "$out"
 msg="staging: doc destination 'see docs/x.md' is refused as not a path, and writes no file"
@@ -3592,18 +3587,18 @@ out=$($J staging resolve p2.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"isn't a path\" && test ! -e 'see docs/x.md'" "$out"
 msg="staging: the bare path docs/x.md resolves"
 stage p2.md this doc new docs/x.md; expect_pass sh -c "$J staging resolve p2.md && test -f docs/x.md"
-msg="staging: decisions staged for docs/reg/DECISIONS.md are refused, naming the log, and make no folder"
-stage p1.md this decisions new docs/reg/DECISIONS.md '### D-001 x\nAccepted (owner, 2026-11-02).\nTouches: docs/shared.md\n'
+msg="staging: decisions staged for docs/reg/DECISIONS.md are refused, naming the decisions folder, and make no folder"
+stage p1.md this decisions new docs/reg/DECISIONS.md "$(srec x)"
 out=$($J staging resolve p1.md 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/product/decisions.md' && test ! -e docs/reg" "$out"; rm .jig/project/staging/p1.md
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/product/decisions/' && test ! -e docs/reg" "$out"; rm .jig/project/staging/p1.md
 FV="$T/fu-stm"; pcnew "$FV" && git add -A && git commit -qm init && $J init --meta --name fv >/dev/null && git add -A && git commit -qm meta-init
-msg="staging: in a metarepo, a misspelt destination (DECISION.md) is refused, naming the log"
-stage p3.md this decisions new DECISION.md '### D-001 x\nAccepted (owner, 2026-11-02).\nTouches: docs/shared.md\n'
+msg="staging: in a metarepo, a misspelt destination (DECISION.md) is refused, naming the decisions folder"
+stage p3.md this decisions new DECISION.md "$(srec x)"
 out=$($J staging resolve p3.md 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/product/decisions.md' && test ! -e DECISION.md" "$out"
-msg="staging: in a metarepo, destination .jig/product/decisions.md resolves"
-stage p3.md this decisions new .jig/product/decisions.md '### D-001 x\nAccepted (owner, 2026-11-02).\nTouches: docs/shared.md\n'
-expect_pass sh -c "$J staging resolve p3.md && grep -qx '### D-001 x' .jig/product/decisions.md"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/product/decisions/' && test ! -e DECISION.md" "$out"
+msg="staging: in a metarepo, destination .jig/product/decisions/ resolves"
+stage p3.md this decisions new .jig/product/decisions/ "$(srec x)"
+expect_pass sh -c "$J staging resolve p3.md && grep -qx '# ?. x' '.jig/product/decisions/?-x.md'"
 
 # Advice in an old-layout repo names jig update first.
 R="$JR" old "$T/fu-old" 5d955a2 jig2
@@ -3623,15 +3618,17 @@ stage f2.md gone doc new docs/y.md
 out=$($J staging resolve f2.md 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"gone is listed at .*, but that isn't a jig repo (no .jig/): fix it with .jig repos add gone <path>.\" && ! echo \"\$0\" | grep -q Traceback && test -f .jig/project/staging/f2.md" "$out"
 
-# Decisions: M2's message, M3 on a cited file renamed away or deleted, sync's terms by the prefix.
-FD="$T/fu-dec"; pcnew "$FD" && git add -A && git commit -qm init && $J init --meta --name fd --prefix dec- >/dev/null \
+# Decisions: M2's message, M3 on a cited file renamed away or deleted, sync's terms.
+FD="$T/fu-dec"; pcnew "$FD" && git add -A && git commit -qm init && $J init --meta --name fd >/dev/null \
   && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
-git switch -q -c m2 && ulog '### dec-1 x
-Accepted, owner, 2026-11-02.' && git add -A
-msg="M2: 'Accepted, owner, …' is refused, and the refusal shows the status line's form"
-out=$(git commit -qm "DECISIONS: dec-1" 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'Accepted (who, YYYY-MM-DD).'" "$out"
-perl -pi -e 's{^Accepted, owner, 2026-11-02\.$}{Accepted (owner, 2026-11-02).\nTouches: docs/shared.md}' .jig/product/decisions.md && mkdir -p docs && printf '# Shared\n' > docs/shared.md && git add -A && git commit -qm "DECISIONS: dec-1" \
+RD=.jig/product/decisions
+git switch -q -c m2 && ulog '### D-001 x
+Accepted (owner, 2026-11-02).
+Touches: docs/shared.md' && sed -i.bak 's/^- \*\*Status:\*\* in force$/- **Status:** Accepted, owner/' $RD/0001-x.md && rm $RD/*.bak && mkdir -p docs && printf '# Shared\n' > docs/shared.md && git add -A
+msg="M2: a Status of 'Accepted, owner' is refused, and the refusal shows the field's form"
+out=$(git commit -qm "D-0001: x" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'its Status is' && echo \"\$0\" | grep -qF 'not \`Accepted, owner\`'" "$out"
+sed -i.bak 's/^- \*\*Status:\*\* Accepted, owner$/- **Status:** in force/' $RD/0001-x.md && rm $RD/*.bak && git add -A && git commit -qm "D-0001: x" \
   && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit m2 && $JREL $(mf) >/dev/null
 git switch -q -c m3 && mkdir -p old && git mv docs/glossary.md old/glossary.md
 msg="M3: docs/glossary.md renamed out of entry_files, with no log line, is refused"
@@ -3640,18 +3637,18 @@ git mv old/glossary.md docs/glossary.md && git rm -q docs/glossary.md
 msg="M3: docs/glossary.md deleted, with no log line, is refused"
 expect_refuse git commit -qm "GLOSSARY: drop"
 git reset -q --hard && git switch -q main
-FE="$T/fu-para"; pcnew "$FE" && mkdir -p api && printf 'x=1\n' > api/a.py && printf 'see dec-12\n' > api/twelve.md && printf 'see dec-1.\n' > api/one.md && printf 'two grains\n' > api/g.md \
+FE="$T/fu-para"; pcnew "$FE" && mkdir -p api && printf 'x=1\n' > api/a.py && printf 'see fd/.jig/product/decisions/0002-y.md\n' > api/twelve.md && printf 'see fd/.jig/product/decisions/0001-x.md.\n' > api/one.md && printf 'two grains\n' > api/g.md \
   && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para fd --location "$FD" >/dev/null 2>&1 && git add -A && git commit -qm "init --para"
-(cd "$FD" && git switch -q -c m4 && ulog '### dec-2 y
-Accepted (owner, 2026-11-03). Supersedes dec-1.
+(cd "$FD" && git switch -q -c m4 && ulog '### D-002 y
+Accepted (owner, 2026-11-03). Supersedes D-001.
 Touches: docs/shared.md' \
   && printf '\n### grain\n\n### vault\nx\n' >> docs/glossary.md \
   && printf '# fd\n\n## Install\nrun it\n' > README.md \
-  && git add -A && git commit -qm "DECISIONS: dec-1 y" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit m4 && $JREL $(mf) >/dev/null)
+  && git add -A && git commit -qm "D-0002: y" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit m4 && $JREL $(mf) >/dev/null)
 out=$($J sync 2>&1)
-msg="sync: a lowercase decision_prefix's dec-1 is reported, used in api/one.md and not in api/twelve.md"
-expect_pass sh -c "echo \"\$0\" | grep -q 'dec-1: used in api/one.md\$'" "$out"
+msg="sync: the records a release changed are reported by file, 0001 used in api/one.md, 0002 in api/twelve.md"
+expect_pass sh -c "echo \"\$0\" | grep -q '^  .jig/product/decisions/0001-x.md: used in api/one.md\$' && echo \"\$0\" | grep -q '^  .jig/product/decisions/0002-y.md: used in api/twelve.md\$'" "$out"
 msg="sync: a glossary heading still counts an inflected use (grain in 'grains')"
 expect_pass sh -c "echo \"\$0\" | grep -q 'grain: used in api/g.md'" "$out"
 msg="sync: a ## term in docs/glossary.md is in the term report"
@@ -8981,7 +8978,7 @@ expect_pass sh -c "\$0 2>&1 | grep -F 'reserve.section' | grep -qF \"refuses a p
 sec_cheaper_rounds() {
 # A main/ folder beside trunk main, as firmware has: job_chain, changed_since and deferred_deleted must not read trunk as a path.
 CR="$T/cr"; pcnew "$CR" && mkdir -p docs nums main .jig/process/ledgers && printf 'x\n' > main/x.txt && printf '# A\n' > docs/a.md && printf '# B\n' > docs/b.md && printf 'x\n' > shared.txt \
-  && cp "$P/jig/process/templates/deferred.md" .jig/process/ledgers/ && printf '| 2026-11-01 | base | f0 | should-fix | deferred | r |\n' >> .jig/process/ledgers/deferred.md \
+  && mkdir -p .jig/process/deferred && cp "$P/jig/process/templates/deferred.md" .jig/process/deferred/before-records.md && printf '| 1 | base | f0 | should-fix | r |\n' >> .jig/process/deferred/before-records.md \
   && git add -A && git commit -qm init && $J init >/dev/null
 board "b['reserve'] = {'section': {'pattern': r'^## (\\d+) ', 'files': ['nums/**']}}"
 ulog '### D-001 a rules
@@ -9007,7 +9004,7 @@ printf 'other\n' > other.txt && git add -A && git commit -qm "trunk: other"
 (cd $W1 && $J sync >/dev/null 2>&1)
 msg="cheaper rounds: a clean sync of a reviewed commit hands off with no new jig reviewed"
 expect_pass sh -c "cd $W1 && $J handoff >/dev/null && grep -qx 'Review: tier 2, effort 1' .jig/process/handoffs/j1-*.md && ! grep -q '^Review-change:' .jig/process/handoffs/j1-*.md"
-(cd $W1 && rm .jig/process/handoffs/*.md && printf 'job\n' > shared.txt && git commit -qam "j1 shared" && $J reviewed --tier 2 --effort 1 >/dev/null)
+(cd $W1 && rm .jig/process/handoffs/*.md .jig/process/deferred/j1.md && printf 'job\n' > shared.txt && git commit -qam "j1 shared" && $J reviewed --tier 2 --effort 1 >/dev/null)
 printf 'trunk\n' > shared.txt && git commit -qam "trunk: shared"
 (cd $W1 && $J sync >/dev/null 2>&1; printf 'both\n' > shared.txt && git add -A && git commit -q --no-edit)
 msg="cheaper rounds: a hand-resolved sync is refused at handoff, naming jig reviewed --change"
@@ -9024,21 +9021,21 @@ msg="cheaper rounds: jig merge names the open job holding a later number of a co
 gated j1; out=$($J merge j1 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx 'job j2 holds section 2, after j1.s 1: it syncs before its next handoff'" "$out"
 
-# deferred.md is judged by its net change since the gated commit.
+# A deferred file is judged by its net change since the gated commit.
 (cd $W2 && printf 'j2\n' > j2.txt && git add -A && git commit -qm j2 && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 \
   && foldin && git add -A && git commit -qm "note j2" \
-  && sed -i.bak 's/| f0 |/| f0 edited |/' .jig/process/ledgers/deferred.md && git commit -qam "edit row" \
-  && sed -i.bak 's/| f0 edited |/| f0 |/' .jig/process/ledgers/deferred.md && rm .jig/process/ledgers/deferred.md.bak && git commit -qam "restore row")
-msg="cheaper rounds: a deferred.md row edited and restored later, net append-only, merges with no new handoff"
+  && sed -i.bak 's/| f0 |/| f0 edited |/' .jig/process/deferred/before-records.md && git commit -qam "edit row" \
+  && sed -i.bak 's/| f0 edited |/| f0 |/' .jig/process/deferred/before-records.md && rm .jig/process/deferred/before-records.md.bak && git commit -qam "restore row")
+msg="cheaper rounds: a deferred row edited and restored later, net append-only, merges with no new handoff"
 gated j2; expect_pass $J merge j2
 $J open j3 >/dev/null && git add -A && git commit -qm "open j3"
 (cd .git/jig/worktrees/j3 && printf 'j3\n' > j3.txt && git add -A && git commit -qm j3 && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 \
   && foldin && git add -A && git commit -qm "note j3" \
-  && printf '| 2026-11-02 | j3 | f1 | nit | rejected | r |\n' >> .jig/process/ledgers/deferred.md && git commit -qam "add row" \
-  && sed -i.bak '/| base |/d' .jig/process/ledgers/deferred.md && rm .jig/process/ledgers/deferred.md.bak && git commit -qam "drop base row")
-msg="cheaper rounds: a line the net change deletes still counts, naming deferred.md"
+  && printf '| 1 | j3 | f1 | nit | r |\n' >> .jig/process/deferred/before-records.md && git commit -qam "add row" \
+  && sed -i.bak '/| base |/d' .jig/process/deferred/before-records.md && rm .jig/process/deferred/before-records.md.bak && git commit -qam "drop base row")
+msg="cheaper rounds: a line the net change deletes still counts, naming the deferred folder"
 gated j3; out=$($J merge j3 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'changed since.*deferred.md'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'changed since.*deferred/'" "$out"
 
 # Pairs: answered at commit, and a pair found at the gate answered in the note alone.
 for j in p1 p2; do
@@ -9052,7 +9049,7 @@ done
 cd .git/jig/worktrees/p1 && sed -i.bak -e 's/^- \[ \]/- [x]/' -e '/ vs .* § /!s/___/smoke/g' .jig/process/handoffs/*.md && rm .jig/process/handoffs/*.bak && git add -A
 msg="cheaper rounds: the commit hook refuses a note whose pair line has no agrees, narrows: or conflicts:, naming the line"
 out=$(git commit -qm "note p1" 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'fold-in line \`- [x] D-?p1 vs .jig/product/decisions.md § D-001 (docs/a.md): ___\`'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'fold-in line \`- [x] D-?p1 vs .jig/product/decisions § D-0001 (docs/a.md): ___\`'" "$out"
 sed -i.bak 's/___/agrees/' .jig/process/handoffs/*.md && rm .jig/process/handoffs/*.bak && git add -A
 msg="cheaper rounds: the same note answered agrees commits"
 expect_pass git commit -qm "note p1"
@@ -9063,7 +9060,7 @@ msg="cheaper rounds: a pair found at the gate says to answer it in the note and 
 out=$($J gate p2 2>&1); rc=$?; git worktree remove --force .git/jig/worktrees/gate-p2 2>/dev/null
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'add each to the fold-in of .jig/process/handoffs/p2-.*, ticked and answered agrees' && echo \"\$0\" | grep -q 'jig sync. only when the merge itself needs a hand'" "$out"
 msg="cheaper rounds: a generated pair line deleted is named as left out of the note, and the merged job's as new on trunk"
-expect_pass sh -c "echo \"\$0\" | grep -A1 -x 'left out of the note, though jig listed them at the handoff:' | grep -qxF '  - [ ] D-?p2 vs .jig/product/decisions.md § D-001 (docs/a.md): ___' && echo \"\$0\" | grep -A1 -x \"new on main since the job's base:\" | grep -qxF '  - [ ] D-?p2 vs .jig/product/decisions.md § D-002 (docs/a.md): ___' && ! echo \"\$0\" | grep -q 'moved since'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -A1 -x 'left out of the note, though jig listed them at the handoff:' | grep -qxF '  - [ ] D-?p2 vs .jig/product/decisions § D-0001 (docs/a.md): ___' && echo \"\$0\" | grep -A1 -x \"new on main since the job's base:\" | grep -qxF '  - [ ] D-?p2 vs .jig/product/decisions § D-0002 (docs/a.md): ___' && ! echo \"\$0\" | grep -q 'moved since'" "$out"
 pair=$(echo "$out" | grep ' vs ' | sed -e 's/^ *//' -e 's/^- \[ \]/- [x]/' -e 's/___$/agrees/')
 (cd .git/jig/worktrees/p2 && python3 -c "import sys,glob; f=glob.glob('.jig/process/handoffs/p2-*.md')[0]; s=open(f).read(); open(f,'w').write(s.replace('## Fold-in\n', '## Fold-in\n'+sys.argv[1]+'\n', 1))" "$pair" \
   && git add -A && git commit -qm "p2: answer the pair")
@@ -9080,11 +9077,11 @@ Touches: docs/b.md
 When b starts, it asks first.' Open && git add -A && git commit -qm "D-?q: q" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 \
   && foldin && git add -A && git commit -qm "note q")
 msg="cheaper rounds: a sync bringing in another's note with an unanswered pair line isn't refused by the hook"
-printf '# Handoff: solo\n\n## Fold-in\n- [ ] D-009 vs .jig/product/decisions.md § D-001 (docs/a.md): ___\n\n## Left\n' > .jig/process/handoffs/solo-2026-11-01.md && git add -A && git commit -qm "trunk: a solo note"
+printf '# Handoff: solo\n\n## Fold-in\n- [ ] D-009 vs .jig/product/decisions § D-0001 (docs/a.md): ___\n\n## Left\n' > .jig/process/handoffs/solo-2026-11-01.md && git add -A && git commit -qm "trunk: a solo note"
 expect_pass sh -c "cd .git/jig/worktrees/q && $J sync"
-msg="cheaper rounds: the gate warns of a Proposed idea the job adds, naming it in .jig/product/ideas.md, and passes"
+msg="cheaper rounds: the gate warns of a Proposed idea the job adds, naming its file in .jig/product/ideas/, and passes"
 out=$($J gate q 2>&1); rc=$?; git worktree remove --force .git/jig/worktrees/gate-q 2>/dev/null
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'warning: .jig/product/ideas.md § D-?q which b? is Proposed'" "$out"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'warning: .jig/product/ideas/?-q.md § idea-?q which b? is Proposed'" "$out"
 # Working alone, a review-change leans only on a full review of this task, made since the last note.
 SO="$T/solo"; pcnew "$SO" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 printf 'a\n' > a.txt && git add -A && git commit -qm A && $J reviewed --tier 2 --effort 1 >/dev/null
@@ -9100,7 +9097,7 @@ msg="cheaper rounds: working alone, a new task's review-change against the last 
 expect_refuse $J reviewed --change --tier 2 --effort 1
 cd "$CR"
 msg="cheaper rounds: the kickoff jig open prints says to message the hubnode on a Proposed idea"
-expect_pass sh -c "$J open k2 2>&1 | grep -q 'When you write or change a Proposed idea in .jig/product/ideas.md'"
+expect_pass sh -c "$J open k2 2>&1 | grep -q 'When you write or change a Proposed idea in .jig/product/ideas/,'"
 git checkout -q -- .jig/project/jobs.json 2>/dev/null
 }
 
