@@ -20,7 +20,7 @@ PY
 REAL_CFG="$HOME/.config/jig"
 P="$(cd "$(dirname "$0")/.." && pwd)/plugin/templates"
 # The pararepo's buffer ledger as jig's template holds it (jig.py builds it: no file in the plugin).
-buft() { python3 -c "import sys; sys.path.insert(0, '$P/jig'); import jig; sys.stdout.write(jig.BUFFER_TEMPLATE)"; }
+buft() { python3 -c "import sys; sys.path.insert(0, '$P/jig'); import jig; sys.stdout.write('# Sync buffer\\n\\n' + jig.BUFFER_HEAD)"; }   # an older jig's single ledger
 # bclaim: each buffer row on stdin (`| B1 | claim | now | decided | Open |`) written as a claim file (tests/claims.py)
 bclaim() { python3 "$TESTS/claims.py"; }
 J="python3 .jig/jig.py"
@@ -1466,7 +1466,7 @@ expect_pass sh -c "$JREL $(mf) 2>&1 | grep -q '(pararepo)'"
 msg="para release: release.sh untouched from the template and no artifacts: tags v0.1.0"
 out=$($JREL --version 0.1.0 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && git tag | grep -qx v0.1.0 && grep -q 'TODO: release protocol' .jig/process/scripts/release.sh" "$out"
-msg="para release: with two Open rows it also makes the one proposal branch"
+msg="para release: with two open claims it also makes the one proposal branch"
 mkdir -p .jig/project/buffer
 for i in 1 2; do printf '| B%s | DECISIONS.md § D-001: x | api/a.py, y | owner, 2026-11-02 | Open |\n' $i | bclaim; done
 git add -A && git commit -qm "buffer: B1, B2" && $JREL $(mf) >/dev/null 2>&1
@@ -1487,17 +1487,17 @@ msg="para release: a metarepo that isn't registered is refused, naming jig repos
 out=$(JIG_CONFIG="$T/none.json" $JREL $(mf) 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'refused: .*jig repos add meta' && ! git tag | grep -qx v0.1.2" "$out"
 msg="para release: a tracked cache and a malformed buffer row are refused, naming P3 and P2"
-git add -f .jig/process/meta-cache/PIN && printf '| B3 | x | y | z | Settling |\n' | bclaim && git commit -qam cache --no-verify
+git add -f .jig/process/meta-cache/PIN && printf '| B3 | x | y | z | Open |\n' | bclaim && sed -i.bak 's/^- \*\*Status:\*\* open$/- **Status:** settling/' .jig/project/buffer/B-03-x.md && rm .jig/project/buffer/*.bak && git add -A && git commit -qm cache --no-verify
 out=$($JREL $(mf) 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'refused: P3 .jig/process/meta-cache/PIN' && echo \"\$0\" | grep -q 'refused: P2 .*row B3 is Settling' && ! git tag | grep -qx v0.1.2" "$out"
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'refused: P3 .jig/process/meta-cache/PIN' && echo \"\$0\" | grep -q 'refused: P2 .*B-03-x.md: its Status is .open. or .proposed in <branch>., not .settling.' && ! git tag | grep -qx v0.1.2" "$out"
 msg="para release: a P3 refusal leaves the tree clean, so the next release names P3 again"
 out=$($JREL $(mf) 2>&1)
 expect_pass sh -c "test -z \"\$(git status --porcelain)\" && echo \"\$1\" | grep -q 'refused: P3' && ! echo \"\$1\" | grep -q 'commit or stash'" "" "$out"
 git reset -q --hard "$paratip" && $J init --para >/dev/null 2>&1
 msg="para release: a second row with an id already taken is refused, naming P2"
-printf '| B1 | DECISIONS.md § D-001: twin | api/a.py | owner, 2026-11-02 | Open |\n' | bclaim && git commit -qam twin --no-verify
+printf '# B-01. twin\n\n- **Date:** 2026-11-02\n- **Status:** open\n\n## Metarepo claim\n\nDECISIONS.md § D-001: twin\n\n## This repo now\n\napi/a.py\n\n## Decided\n\nowner, 2026-11-02\n' > .jig/project/buffer/B-01-twin.md && git add -A && git commit -qm twin --no-verify
 out=$($JREL $(mf) 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'refused: P2 .*more than one row B1' && ! git tag | grep -qx v0.1.2" "$out"
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'refused: P2 .*more than one claim B1' && ! git tag | grep -qx v0.1.2" "$out"
 git reset -q --hard "$paratip"
 msg="para release: a pin on a tag made by hand in the metarepo is refused, naming the pin"
 git -C mrclone tag v0.5.0
@@ -1706,9 +1706,9 @@ out=$($J gate pr 2>&1); rc=$?; git worktree remove --force .git/jig/worktrees/ga
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'pointers branch propose/pr-ptr on other, but this repo.s metarepo is docs'" "$out"
 
 pnote() { (cd .git/jig/worktrees/$1 && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note $1" >/dev/null 2>&1); }
-msg="update: a cited heading a pointers answer covered is pending on its branch, with no buffer.md row offered"
+msg="update: a cited heading a pointers answer covered is pending on its branch, with no buffer claim offered"
 pointed=$($UP 2>&1 | sed -n '/^Metarepo pointers/,/^$/p')
-expect_pass sh -c "echo \"\$0\" | grep 'api/doc.md § Old' | grep -q 'pending on propose/pr-ptr' && ! echo \"\$0\" | grep 'api/doc.md' | grep -q 'buffer.md'" "$pointed"
+expect_pass sh -c "echo \"\$0\" | grep 'api/doc.md § Old' | grep -q 'pending on propose/pr-ptr' && ! echo \"\$0\" | grep 'api/doc.md' | grep -q 'project/buffer/'" "$pointed"
 msg="update: a contract file a job deleted, answered by its trunk spec, is not a Contract removal"
 printf 'dead=1\n' > api/dead.py && printf '# dead\n\n- meta: none — a file to delete\n' > .jig/project/specs/dead.md && git add -A && git commit -qm "api: dead" >/dev/null 2>&1
 $J open p1 --spec "meta: none — dead code, no contract" --owns api/dead.py >/dev/null 2>&1 && git add -A && git commit -qm "open p1" >/dev/null 2>&1
@@ -1752,11 +1752,11 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"pointers branch pro
 printf '| D-077 | the api doc (`pr/api/doc.md § Old`) | accepted | 2026-11-01 |\n' >> .jig/process/meta-cache/DECISIONS.md
 git -C mrclone tag v9.9.9 main
 cp .jig/process/para.json "$T/para.keep" && setjson .jig/process/para.json pin v9.9.9
-msg="update: a pointer still dangling once the pin holds its pointers branch gets a buffer.md row, naming the missed rewrite"
+msg="update: a pointer still dangling once the pin holds its pointers branch gets a buffer claim offered, naming the missed rewrite"
 pointed=$($UP 2>&1 | sed -n '/^Metarepo pointers/,/^$/p')
-expect_pass sh -c "echo \"\$0\" | grep 'api/doc.md § Old' | grep \"rewrite in propose/pr-ptr missed it\" | grep -q 'buffer.md' && ! echo \"\$0\" | grep 'api/doc.md' | grep -q 'pending on'" "$pointed"
+expect_pass sh -c "echo \"\$0\" | grep 'api/doc.md § Old' | grep \"rewrite in propose/pr-ptr missed it\" | grep -q 'project/buffer/' && ! echo \"\$0\" | grep 'api/doc.md' | grep -q 'pending on'" "$pointed"
 cp "$T/para.keep" .jig/process/para.json; git -C mrclone tag -d v9.9.9 >/dev/null
-msg="update: a pointer removal its job answered with meta: none still gets a buffer.md row"
+msg="update: a pointer removal its job answered with meta: none still gets a buffer claim offered"
 printf '# None\n\nThe api.\n\n## Gone\n\nx\n' > api/none.md && printf '# none\n\n- meta: none — a page to rename\n' > .jig/project/specs/none.md
 git add api/none.md .jig/project/specs/none.md && git commit -qm "api: none" >/dev/null 2>&1
 $J open pn --spec "meta: none — rename inside the api docs" --owns api/none.md >/dev/null 2>&1 && git add -A && git commit -qm "open pn" >/dev/null 2>&1
@@ -1764,7 +1764,7 @@ printf '| D-078 | the none doc (`pr/api/none.md § Gone`) | accepted | 2026-11-0
 (cd .git/jig/worktrees/pn && sed -i.bak 's/^## Gone$/## Here/' api/none.md && rm api/none.md.bak && git add api/none.md && git commit -qm "api: rename Gone" >/dev/null 2>&1); pnote pn
 gated pn; $J merge pn >/dev/null 2>&1
 pointed=$($UP 2>&1 | sed -n '/^Metarepo pointers/,/^$/p')
-expect_pass sh -c "git log --oneline -1 | grep -q 'merge pn' && echo \"\$0\" | grep 'api/none.md § Gone' | grep -q 'buffer.md' && ! echo \"\$0\" | grep 'api/none.md' | grep -q 'pending on'" "$pointed"
+expect_pass sh -c "git log --oneline -1 | grep -q 'merge pn' && echo \"\$0\" | grep 'api/none.md § Gone' | grep -q 'offer a claim for .jig/project/buffer/' && ! echo \"\$0\" | grep 'api/none.md' | grep -q 'pending on'" "$pointed"
 
 # A metarepo release that moves one page and deletes another, and a pararepo citing both.
 MM="$T/mm"; mkdir -p "$MM/products/hardware" && cd "$MM" && git init -q -b main && git config user.email t@t && git config user.name t
@@ -1793,10 +1793,10 @@ Touches: docs/shared.md' && git add -A && git commit -qm "D-001, WALYT: move it,
 git switch -q main && git merge -q --no-ff --no-edit mv 2>/dev/null && $JREL $(mf) >/dev/null
 cd "$PP" && out=$($J sync 2>&1)
 msg="para sync: a newer release lists an entry file it moved, with every file here citing it, specs and ledgers included"
-expect_pass sh -c "echo \"\$0\" | grep -qF 'products/hardware/walyt.md (now products/walyt/walyt.md): used in .jig/process/ledgers/buffer.md, .jig/project/specs/s.md, docs/a.md'" "$out"
-msg="para sync: a heading only a BUFFER row cites is used there, not 'not used here'"
-expect_pass sh -c "echo \"\$0\" | grep -qF 'Interaction (rev 2): used in .jig/process/ledgers/buffer.md'" "$out"
-msg="para sync: a deleted entry file mentioned only in a handoff and a Closed BUFFER row reads (removed): not used here"
+expect_pass sh -c "echo \"\$0\" | grep -qE 'products/hardware/walyt.md \\(now products/walyt/walyt.md\\): used in .jig/project/buffer/B-01-[^,]*, .jig/project/specs/s.md, docs/a.md'" "$out"
+msg="para sync: a heading only a buffer claim cites is used there, not 'not used here'"
+expect_pass sh -c "echo \"\$0\" | grep -qE 'Interaction \\(rev 2\\): used in .jig/project/buffer/B-01-'" "$out"
+msg="para sync: a deleted entry file mentioned only in a handoff and a taken claim reads (removed): not used here"
 expect_pass sh -c "echo \"\$0\" | grep -qF 'products/gone.md (removed): not used here'" "$out"
 setjson .jig/process/para.json pin v0.2.0 && $J init --para mm >/dev/null 2>&1 && git add -A && git commit -qm "meta: mm v0.1.0 → v0.2.0" >/dev/null 2>&1
 printf '# s2\n\nPer `mm/products/walyt/walyt.md § Interaction`.\n' > .jig/project/specs/s2.md
@@ -1814,8 +1814,8 @@ msg="para sync: a citation of a decision record checks the record's file"
 expect_pass sh -c "echo \"\$0\" | grep -qF \".jig/project/specs/s4.md:4 cites mm/.jig/product/decisions/0009-nope.md, which mm v0.2.0 doesn't have\" && ! echo \"\$0\" | grep -q 's4.md:3'" "$out"
 msg="para sync: a path in a folder here named like the metarepo is this repo's own, not a citation"
 expect_pass sh -c "! echo \"\$0\" | grep -q 'docs/b.md'" "$out"
-msg="para sync: a Closed BUFFER row and a handoff citing the old path are not named"
-expect_pass sh -c "echo \"\$0\" | grep -q 'buffer.md:.*walyt' && ! echo \"\$0\" | grep -qE 'Closedonly|Handoffonly|handoffs/'" "$out"
+msg="para sync: a taken claim and a handoff citing the old path are not named"
+expect_pass sh -c "echo \"\$0\" | grep -q 'project/buffer/B-01-.*walyt' && ! echo \"\$0\" | grep -qE 'Closedonly|Handoffonly|handoffs/'" "$out"
 # The metarepo's roadmap is in no release: a cite of it is read on its trunk, in its checkout.
 (cd mmclone && mkdir -p .jig && printf '# Roadmap\n\n## alpha\nScopes:\n- `x`: x\n' > .jig/roadmap.md && rj && git add .jig/project/roadmap.json \
   && git -c core.hooksPath=/dev/null commit -qm "roadmap") >/dev/null 2>&1
@@ -3758,7 +3758,7 @@ expect_pass sh -c "git -C '$SM' rev-parse -q --verify refs/heads/propose/sb-para
 msg="buffer: the proposal's spec names where each claim lives, and a pointer for one this repo owns"
 expect_pass sh -c "grep -q 'What the metarepo holds' .jig/project/specs/later.md && grep -q 'pointer' .jig/project/specs/later.md"
 git add .jig/project/specs/later.md .jig/project/buffer && git commit -qm "specs: later"
-msg="buffer: a release whose Open rows a proposal already carries unchanged opens no branch"
+msg="buffer: a release whose open claims a proposal already carries unchanged opens no branch"
 $JREL --version 1.0.1 >/dev/null 2>&1; rc=$?
 expect_pass sh -c "test $rc = 0 && git tag | grep -qx v1.0.1 && test \$(git -C '$SM' branch --list 'propose/*' | wc -l) = 2"
 git rm -q .jig/project/buffer/B-03-ids-paged.md && brow B6 'ids paged' 'scrolled, then paged' 'fourth try' Open | bclaim && printf '\n## Replaces\n\nB3\n' >> .jig/project/buffer/B-06-ids-paged.md && printf 'r=10\n' >> api/a.py && git add -A && git commit -qm "api: r"
@@ -3831,50 +3831,50 @@ $J init --para bam --location "$SM" --contract 'api/**' >/dev/null && git add -A
 mkdir -p .jig/project/buffer
 brow B1 'ids shown' 'names shown' 'first' Open | bclaim && brow B2 'a tools page' 'no tools page' 'first' Open | bclaim
 printf 'y=2\n' >> api/a.py && git add -A && git commit -qm "api: y" && $J propose --buffer moot >/dev/null && git add -A && git commit -qm "specs: moot"
-msg="answered P2: a bare Closed whose proposal the pin doesn't hold is refused, naming the branch"
-sed -i.bak 's/| Open |$/| Closed |/' .jig/process/ledgers/buffer.md && rm .jig/process/ledgers/buffer.md.bak && git add -A; out=$(git commit -qm "buffer: close" 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'P2 .*row B1 closed by hand: bam v0.1.0 doesn.t hold propose/ba-para-moot'" "$out"
+msg="answered P2: a claim deleted bare, its proposal not in the pin, is refused, naming the branch"
+git rm -q .jig/project/buffer/B-01-ids-shown.md; out=$(git commit -qm "buffer: drop B1" 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'P2 .*claim B1 deleted by hand: bam v0.1.0 doesn.t hold propose/ba-para-moot'" "$out"
 (cd "$SM" && git switch -q -c redoc && sed -i.bak 's/the list shows ids/the list shows ids and names/' DECISIONS.md && rm DECISIONS.md.bak && ulog '- D-001: ids and names' \
   && git add -A && git commit -qm "D-001: ids and names" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit redoc && $JREL $(mf) >/dev/null)
 (cd "$SM" && git switch -q -c d2 && printf '| D-002 | ids are links | accepted (owner) | 2026-11-03 |\n' >> DECISIONS.md && ulog '- D-002' \
   && git add -A && git commit -qm "D-002: links" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit d2 && $JREL $(mf) >/dev/null)
 sbbump v0.2.0
-msg="answered: --in a release above the pin, a tag the metarepo doesn't have, no reason, or a row not Open, each refused, committing nothing"
+msg="answered: --in a release above the pin, a tag the metarepo doesn't have, no reason, or a claim not open, each refused, committing nothing"
 before=$(git rev-parse HEAD); f=0
 for a in "B1 --in v0.3.0 --reason r" "B1 --in v9.9.9 --reason r" "B1 --in v0.2.0 --reason ''" "B9 --in v0.2.0 --reason r"; do
   eval "$J sync --answered $a" >/dev/null 2>&1 && f=1; done
 expect_pass sh -c "test $f = 0 && test \"\$(git rev-parse HEAD)\" = $before && test -z \"\$(git status --porcelain)\""
 msg="answered P2: by hand, an answer with no reason, one above the pin, one naming no release, and one beside a contract change are each refused naming P2"
 f=0
-for st in 'Closed (answered in v0.2.0: )' 'Closed (answered in v0.3.0: later)' 'Closed (answered in elsewhere: done)' 'Closed (answered in v0.2.0: rewritten)'; do
-  sed -i.bak "s/| Open |\$/| $st |/" .jig/process/ledgers/buffer.md && rm .jig/process/ledgers/buffer.md.bak
+for st in 'v0.2.0: ' 'v0.3.0: later' 'elsewhere: done' 'v0.2.0: rewritten'; do
+  git rm -q .jig/project/buffer/B-01-ids-shown.md
   case "$st" in *rewritten*) printf 'z=3\n' >> api/a.py ;; esac
-  git add -A; out=$(git commit -qm x 2>&1) && f=1; echo "$out" | grep -q '^jig: P2 .*row B1' || f=1; undo; done
+  git add -A; out=$(git commit -qm x -m "Answered B1 in $st" 2>&1) && f=1; echo "$out" | grep -q '^jig: P2 .*claim B1' || f=1; undo; done
 expect_pass test $f = 0
 msg="answered P2: naming no release, the refusal says so"
-sed -i.bak 's/| Open |$/| Closed (answered in elsewhere: done) |/' .jig/process/ledgers/buffer.md && rm .jig/process/ledgers/buffer.md.bak && git add -A; out=$(git commit -qm x 2>&1); undo
+git rm -q .jig/project/buffer/B-01-ids-shown.md; out=$(git commit -qm x -m "Answered B1 in elsewhere: done" 2>&1); undo
 expect_pass sh -c "echo \"\$0\" | grep -q 'answered in elsewhere, which is not a release of bam'" "$out"
-msg="answered: during a merge in progress, sync --answered commits nothing: the merge stays the user's, the rows stay Open"
+msg="answered: during a merge in progress, sync --answered commits nothing: the merge stays the user's, the claims stay"
 before=$(git rev-parse HEAD); side=$(git commit-tree "HEAD^{tree}" -p HEAD -m side)
 git merge -q --no-commit --no-ff "$side" >/dev/null 2>&1; out=$($J sync --answered B1,B2 --in v0.2.0 --reason "D-001 rewritten" 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && test \"\$(git rev-parse HEAD)\" = $before && git rev-parse -q --verify MERGE_HEAD >/dev/null && grep -q '^| B1 .*| Open |\$' .jig/process/ledgers/buffer.md && echo \"\$0\" | grep -q 'a merge is in progress here'" "$out"
+expect_pass sh -c "test $rc != 0 && test \"\$(git rev-parse HEAD)\" = $before && git rev-parse -q --verify MERGE_HEAD >/dev/null && test -f .jig/project/buffer/B-01-ids-shown.md && echo \"\$0\" | grep -q 'a merge is in progress here'" "$out"
 git merge --abort
-msg="answered: sync --answered closes B1 and B2 in one commit, recording the release and the reason, and offers the withdraw"
+msg="answered: sync --answered deletes B1 and B2 in one commit, its message recording the release and the reason, and offers the withdraw"
 before=$(git rev-parse HEAD); out=$($J sync --answered B1,B2 --in v0.2.0 --reason "D-001 rewritten" 2>&1)
-expect_pass sh -c "test \"\$(git rev-list --count $before..HEAD)\" = 1 && git log -1 --format=%s | grep -qx 'meta: bam v0.2.0: B1, B2 answered in v0.2.0' && grep -q '^| B1 | DECISIONS.md § D-001: ids shown | .*| Closed (answered in v0.2.0: D-001 rewritten) |\$' .jig/process/ledgers/buffer.md && grep -q '^| B2 .*| Closed (answered in v0.2.0: D-001 rewritten) |\$' .jig/process/ledgers/buffer.md && test -z \"\$(git status --porcelain)\" && echo \"\$0\" | grep -q 'jig propose --withdraw propose/ba-para-moot'" "$out"
-msg="answered: a row already Closed is refused, committing nothing"
+expect_pass sh -c "test \"\$(git rev-list --count $before..HEAD)\" = 1 && git log -1 --format=%s | grep -qx 'meta: bam v0.2.0: B1, B2 answered in v0.2.0' && test ! -e .jig/project/buffer/B-01-ids-shown.md && test -z \"\$(ls .jig/project/buffer 2>/dev/null)\" && git log -1 --format=%b | grep -qx 'Answered B1 in v0.2.0: D-001 rewritten' && git log -1 --format=%b | grep -qx 'Answered B2 in v0.2.0: D-001 rewritten' && test -z \"\$(git status --porcelain)\" && echo \"\$0\" | grep -q 'jig propose --withdraw propose/ba-para-moot'" "$out"
+msg="answered: a claim already deleted is refused, committing nothing"
 before=$(git rev-parse HEAD); out=$($J sync --answered B1 --in v0.2.0 --reason again 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && test \"\$(git rev-parse HEAD)\" = $before && echo \"\$0\" | grep -q 'not an Open row of .jig/process/ledgers/buffer.md: B1'" "$out"
-msg="answered: sync names the proposal as carrying no Open row, with the withdraw"
+expect_pass sh -c "test $rc != 0 && test \"\$(git rev-parse HEAD)\" = $before && echo \"\$0\" | grep -q 'not an open claim in .jig/project/buffer/: B1'" "$out"
+msg="answered: sync names the proposal as carrying no open claim, with the withdraw"
 out=$($J sync 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'proposal propose/ba-para-moot (.jig/project/specs/moot.md): empty: .*or .jig propose --withdraw propose/ba-para-moot --reason <text>.; it carries no Open row\$' && test \$(echo \"\$0\" | grep 'ba-para-moot (' | grep -o 'propose --withdraw' | wc -l) = 1" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'proposal propose/ba-para-moot (.jig/project/specs/moot.md): empty: .*or .jig propose --withdraw propose/ba-para-moot --reason <text>.; it carries no open claim\$' && test \$(echo \"\$0\" | grep 'ba-para-moot (' | grep -o 'propose --withdraw' | wc -l) = 1" "$out"
 msg="withdraw: the spec's line reads withdrawn; committed, sync no longer names the branch, and the metarepo still has it"
 $J propose --withdraw propose/ba-para-moot --reason "answered by v0.2.0" >/dev/null && git add -A && git commit -qm "specs: withdraw moot"; out=$($J sync 2>&1)
 expect_pass sh -c "grep -qx -- '- meta: bam withdrawn propose/ba-para-moot — answered by v0.2.0' .jig/project/specs/moot.md && ! echo \"\$0\" | grep -q 'ba-para-moot' && git -C '$SM' rev-parse -q --verify refs/heads/propose/ba-para-moot >/dev/null" "$out"
 msg="answered: a release after it opens no proposal for B1 or B2"
 n=$(sbprops); $JREL --version 1.0.0 >/dev/null 2>&1
 expect_pass sh -c "git tag | grep -qx v1.0.0 && test $(sbprops) = $n"
-msg="withdraw: a withdrawn proposal's Open row goes again in the next release's proposal"
+msg="withdraw: a withdrawn proposal's open claim goes again in the next release's proposal"
 brow B3 'help page' 'no help page' 'second' Open | bclaim && printf 'w=4\n' >> api/a.py && git add -A && git commit -qm "api: w"
 $J propose --buffer b3 >/dev/null && git add -A && git commit -qm "specs: b3"
 $J propose --withdraw propose/ba-para-b3 --reason "redone" >/dev/null && git add -A && git commit -qm "specs: withdraw b3"
@@ -3894,21 +3894,21 @@ git revert --no-edit HEAD >/dev/null
 sbland propose/ba-para-buffer-v1.0.1 Help && sbbump v0.4.0
 msg="withdraw: a proposal the pin's release holds is refused"
 expect_refuse $J propose --withdraw propose/ba-para-buffer-v1.0.1 --reason late
-msg="answered P2: sync's own close, the pin holding the proposal, still commits"
+msg="answered P2: sync's own delete, the pin holding the proposal, still commits"
 before=$(git rev-parse HEAD); out=$($J sync 2>&1)
-expect_pass sh -c "git log -1 --format=%s | grep -qx 'meta: bam v0.4.0: close B3' && grep -q '^| B3 .*| Closed |\$' .jig/process/ledgers/buffer.md" "$out"
+expect_pass sh -c "git log -1 --format=%s | grep -qx 'meta: bam v0.4.0: take B3' && test ! -e .jig/project/buffer/B-03-help-page.md" "$out"
 msg="withdraw: a proposal a release above the pin holds is refused, saying to bump the pin"
 brow B5 'five' 'not five' 'third' Open | bclaim && printf 'v=5\n' >> api/a.py && git add -A && git commit -qm "api: v"
 $J propose --buffer b5 >/dev/null && git add -A && git commit -qm "specs: b5" && sbland propose/ba-para-b5 Five
 out=$($J propose --withdraw propose/ba-para-b5 --reason late 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'bam v0.5.0 released propose/ba-para-b5: bump the pin' && grep -q 'meta: bam proposal propose/ba-para-b5' .jig/project/specs/b5.md" "$out"
 $J sync >/dev/null 2>&1
-msg="withdraw: a withdrawn proposal released anyway is reported, naming --answered for its Open row"
+msg="withdraw: a withdrawn proposal released anyway is reported, naming --answered for its open claim"
 brow B6 'six' 'not six' 'fourth' Open | bclaim && printf 'u=6\n' >> api/a.py && git add -A && git commit -qm "api: u"
 $J propose --buffer b6 >/dev/null && git add -A && git commit -qm "specs: b6"
 $J propose --withdraw propose/ba-para-b6 --reason moot >/dev/null && git add -A && git commit -qm "specs: withdraw b6" && sbland propose/ba-para-b6 Six
 out=$($J sync 2>&1)
-expect_pass sh -c "grep -q '^| B5 .*| Closed |\$' .jig/process/ledgers/buffer.md && echo \"\$0\" | grep -q 'proposal propose/ba-para-b6 (.jig/project/specs/b6.md): withdrawn, but released by v0.6.0: .*jig sync --answered B6 --in v0.6.0'" "$out"
+expect_pass sh -c "test ! -e .jig/project/buffer/B-05-five.md && echo \"\$0\" | grep -q 'proposal propose/ba-para-b6 (.jig/project/specs/b6.md): withdrawn, but released by v0.6.0: .*jig sync --answered B6 --in v0.6.0'" "$out"
 msg="withdraw: a job that hasn't synced since its proposal was withdrawn on trunk isn't told to wait for it"
 printf '# gj\n\n## Decisions\n' > .jig/project/specs/gj.md && $J propose .jig/project/specs/gj.md gj >/dev/null && git add -A && git commit -qm "specs: gj"
 $J open gj --spec .jig/project/specs/gj.md --owns 'api/gj.py' >/dev/null && git add -A && git commit -qm "open gj"
@@ -3917,25 +3917,25 @@ out=$($J gate gj 2>&1); git worktree remove --force .git/jig/worktrees/gate-gj 2
 $J propose --withdraw propose/ba-para-gj --reason "no longer needed" >/dev/null && git add -A && git commit -qm "specs: withdraw gj"
 out2=$($J gate gj 2>&1); git worktree remove --force .git/jig/worktrees/gate-gj 2>/dev/null
 expect_pass sh -c "echo \"\$0\" | grep -q 'cites proposal propose/ba-para-gj' && ! echo \"\$1\" | grep -q 'cites proposal propose/ba-para-gj' && ! git -C .git/jig/worktrees/gj show HEAD:.jig/project/specs/gj.md | grep -q withdrawn" "$out" "$out2"
-msg="buffer cites: a buffer proposal spec's copy of a row it lists is history; the Open BUFFER row and a DEFERRED row with the same cite are named"
+msg="buffer cites: a buffer proposal spec's copy of a claim it lists is history; the open claim and a deferred finding with the same cite are named"
 brow B7 '`bam/docs/nopage.md`' 'seven' 'fifth' Open | bclaim
-printf '# cp\n\n## Buffer rows\n- B7\n\n' > .jig/project/specs/cp.md && tail -1 .jig/process/ledgers/buffer.md >> .jig/project/specs/cp.md
-printf '# Deferred\n\n| Finding | Why |\n|---|---|\n| see `bam/docs/nopage.md` | later |\n' > .jig/process/ledgers/deferred.md
+printf '# cp\n\n## Buffer rows\n- B7\n\n' > .jig/project/specs/cp.md && brow B7 '`bam/docs/nopage.md`' 'seven' 'fifth' Open >> .jig/project/specs/cp.md
+mkdir -p .jig/process/deferred && printf '# Deferred: cp\n\n\n\nsee `bam/docs/nopage.md`, later\n' > .jig/process/deferred/cp.md
 git add -A && git commit -qm "buffer: B7, copied" >/dev/null 2>&1; out=$($J sync 2>&1)
-expect_pass sh -c "! echo \"\$0\" | grep -q 'specs/cp.md' && echo \"\$0\" | grep -q \"buffer.md:[0-9]* cites bam/docs/nopage.md, which bam v[0-9.]* doesn't have\" && echo \"\$0\" | grep -q \"deferred.md:5 cites bam/docs/nopage.md, which bam v[0-9.]* doesn't have\"" "$out"
-msg="buffer: an empty proposal merged into the metarepo and released closes none of its rows"
+expect_pass sh -c "! echo \"\$0\" | grep -q 'specs/cp.md' && echo \"\$0\" | grep -q \"project/buffer/B-07-[a-z0-9-]*.md:[0-9]* cites bam/docs/nopage.md, which bam v[0-9.]* doesn't have\" && echo \"\$0\" | grep -q \"deferred/cp.md:5 cites bam/docs/nopage.md, which bam v[0-9.]* doesn't have\"" "$out"
+msg="buffer: an empty proposal merged into the metarepo and released deletes none of its claims"
 brow B8 'eight' 'not eight' 'sixth' Open | bclaim && printf 't=8\n' >> api/a.py && git add -A && git commit -qm "api: t"
 $J propose --buffer b8 >/dev/null && git add -A && git commit -qm "specs: b8"
 (cd "$SM" && git switch -q propose/ba-para-b8 && $J reviewed >/dev/null && git switch -q main \
-  && git merge -q --no-ff --no-edit propose/ba-para-b8 && git switch -q -c n8 && ulog '- an empty merge' && git add -A \
+  && git merge -q --no-ff --no-edit propose/ba-para-b8 && git switch -q -c n8 && printf '\nAn empty merge.\n' >> README.md && ulog '- an empty merge' && git add -A \
   && git commit -qm "TOOL: note" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit n8 && $JREL $(mf)) >/dev/null 2>&1
 out=$($J sync 2>&1)
-expect_pass sh -c "test -n \"\$(git -C '$SM' tag --contains propose/ba-para-b8)\" && grep -q '^| B8 .*| Open |\$' .jig/process/ledgers/buffer.md && echo \"\$0\" | grep -q 'proposal propose/ba-para-b8 (.jig/project/specs/b8.md): empty: '" "$out"
-msg="buffer: the same empty proposal, its branch deleted after the merge, still reads not released and closes nothing"
+expect_pass sh -c "test -n \"\$(git -C '$SM' tag --contains propose/ba-para-b8)\" && test -f .jig/project/buffer/B-08-eight.md && echo \"\$0\" | grep -q 'proposal propose/ba-para-b8 (.jig/project/specs/b8.md): empty: '" "$out"
+msg="buffer: the same empty proposal, its branch deleted after the merge, still reads not released and deletes nothing"
 git -C "$SM" branch -q -D propose/ba-para-b8; out=$($J sync 2>&1)
-expect_pass sh -c "grep -q '^| B8 .*| Open |\$' .jig/process/ledgers/buffer.md && echo \"\$0\" | grep -qF 'proposal propose/ba-para-b8 (.jig/project/specs/b8.md): not released' && ! echo \"\$0\" | grep 'ba-para-b8' | grep -q 'released by'" "$out"
+expect_pass sh -c "test -f .jig/project/buffer/B-08-eight.md && echo \"\$0\" | grep -qF 'proposal propose/ba-para-b8 (.jig/project/specs/b8.md): not released' && ! echo \"\$0\" | grep 'ba-para-b8' | grep -q 'released by'" "$out"
 msg="answered: rules-pararepo.md names the answered state and the withdrawn line, and jig -h both commands"
-expect_pass sh -c "grep -q 'Closed (answered in <release>: <reason>)' '$P/jig/process/rules/rules-pararepo.md' && grep -q 'meta: <name> withdrawn <branch>' '$P/jig/process/rules/rules-pararepo.md' && python3 '$P/jig/jig.py' propose -h | grep -q -- '--withdraw' && python3 '$P/jig/jig.py' sync -h | grep -q -- '--answered'"
+expect_pass sh -c "grep -q 'Answered <id> in <release>: <reason>' '$P/jig/process/rules/rules-pararepo.md' && grep -q 'meta: <name> withdrawn <branch>' '$P/jig/process/rules/rules-pararepo.md' && python3 '$P/jig/jig.py' propose -h | grep -q -- '--withdraw' && python3 '$P/jig/jig.py' sync -h | grep -q -- '--answered'"
 }
 
 # ---------------------------------------------------------------- pointers
@@ -3994,26 +3994,26 @@ expect_pass test "$a$b" = 00
 printf '# UI\n\n## Colors\n\n## Values\n\n## 4: Keys\n' > docs/ui.md && git add -A && git commit -qm "docs: ui" >/dev/null 2>&1
 mkdir -p .jig/specs && printf '# ui\n\n- meta: none — smoke\n' > .jig/specs/ui.md && printf '# UI\n\n## Keystone\n' > docs/ui.md
 git add -A && git commit -qm "docs: ui rework" >/dev/null 2>&1; ui_hash=$(git log -1 --format=%h --grep='^docs: ui rework$')
-msg="pointers: update's dry run lists Metarepo pointers: the rename and the heading, each with its commit and a buffer.md row"
+msg="pointers: update's dry run lists Metarepo pointers: the rename and the heading, each with its commit and a buffer claim offered"
 # v0.6.0 reads no metarepo on the folders, so its cache holds the pin as this jig fills it,
 # at the cache's 0.17 path, where the move takes it from.
 python3 -c "import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path; jig.fill_cache(Path('.'), Path('$PM'), 'v0.1.0')" && rm -rf .jig/meta-cache && mv .jig/process/meta-cache .jig/meta-cache && rmdir .jig/process
 $UP --apply >/dev/null 2>&1 && git commit -qm "jig update: the checker" >/dev/null 2>&1
 out=$($UP 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '^Metarepo pointers' && echo \"\$0\" | grep 'docs/x.md, which' | grep \"$mv_hash\" | grep 'docs/y.md' | grep -q 'buffer.md' && echo \"\$0\" | grep 'docs/w.md § 4,' | grep \"$keys_hash\" | grep -q 'buffer.md'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '^Metarepo pointers' && echo \"\$0\" | grep 'docs/x.md, which' | grep \"$mv_hash\" | grep 'docs/y.md' | grep -q 'project/buffer/' && echo \"\$0\" | grep 'docs/w.md § 4,' | grep \"$keys_hash\" | grep -q 'project/buffer/'" "$out"
 msg="pointers: update finds the commit that removed a prose heading (§ Colors for the theme) and a 4: heading, by the resolver"
-expect_pass sh -c "test -n '$ui_hash' && echo \"\$0\" | grep 'docs/ui.md § Colors for the theme,' | grep \"$ui_hash\" | grep -q 'buffer.md' && echo \"\$0\" | grep 'docs/ui.md § 4,' | grep \"$ui_hash\" | grep -q 'buffer.md'" "$out"
+expect_pass sh -c "test -n '$ui_hash' && echo \"\$0\" | grep 'docs/ui.md § Colors for the theme,' | grep \"$ui_hash\" | grep -q 'project/buffer/' && echo \"\$0\" | grep 'docs/ui.md § 4,' | grep \"$ui_hash\" | grep -q 'project/buffer/'" "$out"
 msg="pointers: update says this repo never had docs/r.md § 1, names jig propose, offers no row, and changes nothing"
 expect_pass sh -c "echo \"\$0\" | grep 'docs/r.md § 1,' | grep 'never had it' | grep -q 'jig propose' && ! echo \"\$0\" | grep 'docs/r.md § 1,' | grep -q 'BUFFER' && test -z \"\$(git status --porcelain)\"" "$out"
-msg="pointers: with an Open row naming docs/x.md committed, update offers no row for it, and --apply leaves buffer.md alone"
+msg="pointers: with an open claim naming docs/x.md committed, update offers no claim for it, and --apply leaves the claims alone"
 mkdir -p .jig/project/buffer \
   && printf '| B1 | %s: the pointer to docs/x.md | docs/y.md, %s | owner, 2026-11-05 | Open |\n' "$G" "$mv_hash" | bclaim \
   && printf '| B2 | %s: the pointer to docs/w.md § 9 | deleted, abc1234 | owner, 2026-11-05 | Open |\n' "$G" | bclaim \
   && git add -A && git commit -qm "buffer: B1, B2" >/dev/null
-out=$($UP 2>&1); before=$(shasum .jig/process/ledgers/buffer.md); $UP --apply >/dev/null 2>&1
-expect_pass sh -c "echo \"\$0\" | grep 'docs/x.md, which' | grep -q 'Open row B1' && ! echo \"\$0\" | grep 'docs/x.md, which' | grep -q 'offer a row' && test \"\$(shasum .jig/process/ledgers/buffer.md)\" = '$before' && test -z \"\$(git status --porcelain -- .jig/process/ledgers/buffer.md)\"" "$out"
-msg="pointers: an Open row about another heading of the file (w.md § 9) doesn't stand in for § 4"
-expect_pass sh -c "echo \"\$0\" | grep 'docs/w.md § 4,' | grep -q 'offer a row'" "$out"
+out=$($UP 2>&1); before=$(cat .jig/project/buffer/* | shasum); $UP --apply >/dev/null 2>&1
+expect_pass sh -c "echo \"\$0\" | grep 'docs/x.md, which' | grep -q 'open claim B1' && ! echo \"\$0\" | grep 'docs/x.md, which' | grep -q 'offer a claim' && test \"\$(cat .jig/project/buffer/* | shasum)\" = '$before' && test -z \"\$(git status --porcelain -- .jig/project/buffer)\"" "$out"
+msg="pointers: an open claim about another heading of the file (w.md § 9) doesn't stand in for § 4"
+expect_pass sh -c "echo \"\$0\" | grep 'docs/w.md § 4,' | grep -q 'offer a claim'" "$out"
 msg="pointers: rules-pararepo.md has the number rule and P2's lost-file rule"
 expect_pass sh -c "grep -q '\`## 2. Motes\`, not \`### 2.1\`' '$P/jig/process/rules/rules-pararepo.md' && grep '^| P2 |' '$P/jig/process/rules/rules-pararepo.md' | grep -q 'a lost file counts even when its heading was already missing'"
 }
@@ -4099,19 +4099,19 @@ python3 -c "import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib i
 $UP --apply >/dev/null 2>&1 && git commit -qm "jig update: the checker" >/dev/null 2>&1
 out=$($UP 2>&1)
 removals=$(echo "$out" | sed -n '/^Contract removals/,/^$/p'); pointed=$(echo "$out" | sed -n '/^Metarepo pointers/,/^$/p')
-msg="removals: update's dry run lists the move with its hash, api/a.py → lib/a.py, that lib/a.py isn't a contract path, and a buffer.md row"
-expect_pass sh -c "echo \"\$0\" | grep \"$mv_hash\" | grep 'api/a.py → lib/a.py' | grep \"lib/a.py isn't a contract path\" | grep -q 'buffer.md'" "$removals"
-msg="removals: it lists the drop with its hash, api/b.py deleted, and a buffer.md row"
-expect_pass sh -c "echo \"\$0\" | grep \"$b_hash\" | grep 'api/b.py deleted' | grep -q 'buffer.md'" "$removals"
+msg="removals: update's dry run lists the move with its hash, api/a.py → lib/a.py, that lib/a.py isn't a contract path, and a buffer claim offered"
+expect_pass sh -c "echo \"\$0\" | grep \"$mv_hash\" | grep 'api/a.py → lib/a.py' | grep \"lib/a.py isn't a contract path\" | grep -q 'project/buffer/'" "$removals"
+msg="removals: it lists the drop with its hash, api/b.py deleted, and a buffer claim offered"
+expect_pass sh -c "echo \"\$0\" | grep \"$b_hash\" | grep 'api/b.py deleted' | grep -q 'project/buffer/'" "$removals"
 msg="removals: no line for the answered drop (api/c.py), the rowed one (api/d.py) or the restored one (api/f.py), and update changes nothing"
 expect_pass sh -c "! echo \"\$0\" | grep -qE 'api/(c|d|f).py' && test -z \"\$(git status --porcelain)\"" "$removals"
 msg="removals: a contract path a cached pointer names (po/api/e.py) is under Metarepo pointers, not Contract removals"
 expect_pass sh -c "echo \"\$0\" | grep -q 'api/e.py' && ! echo \"\$1\" | grep -q 'api/e.py'" "$pointed" "$removals"
-msg="removals: with an Open row naming api/b.py committed, update offers no row for it, and --apply leaves buffer.md alone"
-printf '| B2 | the contract: api/b.py | deleted, %s | owner, 2026-11-05 | Open |\n' "$b_hash" >> .jig/ledgers/buffer.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "buffer: B2" >/dev/null 2>&1
-out=$($UP 2>&1); before=$(shasum < .jig/ledgers/buffer.md); $UP --apply >/dev/null 2>&1
+msg="removals: with an open claim naming api/b.py committed, update offers no claim for it, and --apply leaves the claims alone"
+printf '| B2 | the contract: api/b.py | deleted, %s | owner, 2026-11-05 | Open |\n' "$b_hash" | bclaim && git add -A && git -c core.hooksPath=/dev/null commit -qm "buffer: B2" >/dev/null 2>&1
+out=$($UP 2>&1); before=$(cat .jig/project/buffer/* | shasum); $UP --apply >/dev/null 2>&1
 removals=$(echo "$out" | sed -n '/^Contract removals/,/^$/p')
-expect_pass sh -c "echo \"\$0\" | grep -q \"$mv_hash\" && ! echo \"\$0\" | grep -q 'api/b.py' && test \"\$(shasum < .jig/process/ledgers/buffer.md)\" = '$before'" "$removals"
+expect_pass sh -c "echo \"\$0\" | grep -q \"$mv_hash\" && ! echo \"\$0\" | grep -q 'api/b.py' && test \"\$(cat .jig/project/buffer/* | shasum)\" = '$before'" "$removals"
 msg="removals: once the update is committed, update is up to date and still lists the unanswered move and the pointer"
 git add -A && git -c core.hooksPath=/dev/null commit -qm update; out=$($UP 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'up to date' && echo \"\$0\" | sed -n '/^Contract removals/,/^\$/p' | grep -q \"$mv_hash\" && echo \"\$0\" | sed -n '/^Metarepo pointers/,/^\$/p' | grep -q 'api/e.py'" "$out"
@@ -4403,9 +4403,9 @@ git add -A && git commit -qm meta-init && $JREL >/dev/null
 HA="$T/app"; pcnew "$HA" && page docs/systems/a.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para hm --location "$HM" --contract 'docs/systems/a.md' >/dev/null && git add -A && git commit -qm "init --para"
 behind
-msg="homes: in a pararepo, a page's proposal names the cached pointer, buffer.md and the contract path"
+msg="homes: in a pararepo, a page's proposal names the cached pointer, the buffer claim and the contract path"
 out=$($UP 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '^      .jig/process/meta-cache/.jig/product/decisions/0001-[a-z0-9-]*.md points at docs/systems/a.md § Rules' && echo \"\$0\" | grep -q '^      the move.s commit carries a .jig/process/ledgers/buffer.md row' && echo \"\$0\" | grep -q '^      .jig/process/para.json contract_paths: docs/systems/a.md'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '^      .jig/process/meta-cache/.jig/product/decisions/0001-[a-z0-9-]*.md points at docs/systems/a.md § Rules' && echo \"\$0\" | grep -q '^      the move.s commit carries a claim in .jig/project/buffer/' && echo \"\$0\" | grep -q '^      .jig/process/para.json contract_paths: docs/systems/a.md'" "$out"
 # A glossary is docs/glossary.md, a ## heading or a table row per term, in any repo.
 HG="$T/homes-glossary"; pcnew "$HG" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 mkdir -p docs && printf '# Glossary\n\n# Basic terms\n\n**mote** — x\n\n**seam** (join): y\n\n**not** a term here\n\n### grain\n\n**grain** — under its own heading\n' > docs/glossary.md
@@ -5584,17 +5584,17 @@ assert rest(show("main")) == rest(show(sys.argv[2])), (rest(show("main")), rest(
 PY
 msg="roadmap edit: meta's trunk and every checkout's HEAD are unchanged, and the draft is gone"
 expect_pass sh -c "test \"\$(git -C '$EM' rev-parse main)\" = '$metamain' && test \"\$(git -C '$EM' rev-parse HEAD) \$(git rev-parse HEAD)\" = '$heads' && test ! -e '$draft' && test -z \"\$(git -C '$EM' status --porcelain)\""
-msg="roadmap edit: pa has a new Open buffer.md row and a roadmap-<date>.md spec citing the branch, uncommitted"
-expect_pass sh -c "grep -q '^| B1 | meta/.jig/project/roadmap.json § Walyt alpha | added Walyt alpha/z3 | hubnode, ' .jig/process/ledgers/buffer.md && grep -qx -- '- meta: meta proposal $br' .jig/project/specs/roadmap-*.md && git status --porcelain -uall | grep -q 'specs/roadmap-'"
+msg="roadmap edit: pa has a new buffer claim and a roadmap-<date>.md spec citing the branch, uncommitted"
+expect_pass sh -c "grep -qx 'meta/.jig/project/roadmap.json § Walyt alpha' .jig/project/buffer/B-01-*.md && grep -qx 'added Walyt alpha/z3' .jig/project/buffer/B-01-*.md && grep -qx -- '- meta: meta proposal $br' .jig/project/specs/roadmap-*.md && git status --porcelain -uall | grep -q 'specs/roadmap-'"
 git add -A
-msg="roadmap edit: the spec and the buffer.md row commit in pa"
+msg="roadmap edit: the spec and the buffer claim commit in pa"
 expect_pass git commit -qm "specs: roadmap proposal"
 $J roadmap --draft >/dev/null 2>&1
 edraft "s = s.replace('- \`z3\`: the z3 work (labels teleport)', '- \`z3\`: the z3 work (labels teleport)\n- \`z4\`: the z4 work')"
 tip=$(git -C "$EM" rev-parse "$br")
 $J roadmap --edit >/dev/null 2>&1
 msg="roadmap edit: a second --draft shows the open proposal's lines, and a second --edit adds a commit to the same branch and a row to the same spec"
-expect_pass sh -c "test \"\$(git -C '$EM' rev-parse '$br~1')\" = '$tip' && git -C '$EM' show '$br:.jig/project/roadmap.json' | $RMAP md | grep -qx -- '- \`z4\`: the z4 work' && test \$(git -C '$EM' show '$br:.jig/project/roadmap.json' | $RMAP md | grep -c z3) = 1 && grep -q '^| B2 | .* | added Walyt alpha/z4 |' .jig/process/ledgers/buffer.md && test \$(git -C '$EM' for-each-ref 'refs/heads/propose/pa-roadmap-*' | wc -l) = 1 && test \$(ls .jig/project/specs/roadmap-*.md | wc -l) = 1 && grep -qx -- '- B2' .jig/project/specs/roadmap-*.md && grep -qx -- '- B1' .jig/project/specs/roadmap-*.md"
+expect_pass sh -c "test \"\$(git -C '$EM' rev-parse '$br~1')\" = '$tip' && git -C '$EM' show '$br:.jig/project/roadmap.json' | $RMAP md | grep -qx -- '- \`z4\`: the z4 work' && test \$(git -C '$EM' show '$br:.jig/project/roadmap.json' | $RMAP md | grep -c z3) = 1 && grep -qx 'added Walyt alpha/z4' .jig/project/buffer/B-02-*.md && test \$(git -C '$EM' for-each-ref 'refs/heads/propose/pa-roadmap-*' | wc -l) = 1 && test \$(ls .jig/project/specs/roadmap-*.md | wc -l) = 1 && grep -qx -- '- B2' .jig/project/specs/roadmap-*.md && grep -qx -- '- B1' .jig/project/specs/roadmap-*.md"
 git add -A && git commit -qm "specs: roadmap proposal B2"
 msg="roadmap edit: jig propose --buffer in pa afterwards doesn't take the roadmap rows"
 out=$($J propose --buffer later 2>&1)
@@ -5604,13 +5604,13 @@ reditb() { $J roadmap --draft >/dev/null 2>&1; edraft "$1"; out=$($J roadmap --e
 n0=$(git -C "$EM" rev-list --count "$br")
 reditb "s = s.replace('- \`pairing\`: pairing (touches docs/p.md)', '- \`pairing\`: pairing (touches docs/p.md) (labels teleport)')" label
 msg="roadmap edit: a label added to an existing scope is written on the branch, its row naming the scope changed"
-expect_pass sh -c "test $rc = 0 && git -C '$EM' show '$br:.jig/project/roadmap.json' | $RMAP md | grep -q 'pairing (labels teleport) (touches docs/p.md)' && grep -q '| changed Walyt alpha/pairing |' .jig/process/ledgers/buffer.md" "$out"
+expect_pass sh -c "test $rc = 0 && git -C '$EM' show '$br:.jig/project/roadmap.json' | $RMAP md | grep -q 'pairing (labels teleport) (touches docs/p.md)' && cat .jig/project/buffer/*.md | grep -qx 'changed Walyt alpha/pairing'" "$out"
 reditb "s = s.replace('(labels teleport) (touches docs/p.md)', '(labels teleport) (after Walyt alpha/z3) (touches docs/p.md)')" after
 msg="roadmap edit: an (after …) added to an existing scope is written on the branch"
 expect_pass sh -c "test $rc = 0 && git -C '$EM' show '$br:.jig/project/roadmap.json' | $RMAP md | grep -q 'after Walyt alpha/z3'" "$out"
 reditb "s = s.replace('## Walyt alpha\n\nScopes:', '## Walyt alpha\n\nExit when:\n- [ ] pairs two phones\nScopes:')" exit
 msg="roadmap edit: an exit box added is written on the branch, its row saying the section changed"
-expect_pass sh -c "test $rc = 0 && git -C '$EM' show '$br:.jig/project/roadmap.json' | $RMAP md | grep -qF -- '- [ ] pairs two phones' && grep -q '| changed § Walyt alpha |' .jig/process/ledgers/buffer.md && test \$(git -C '$EM' rev-list --count '$br') = $((n0 + 3))" "$out"
+expect_pass sh -c "test $rc = 0 && git -C '$EM' show '$br:.jig/project/roadmap.json' | $RMAP md | grep -qF -- '- [ ] pairs two phones' && cat .jig/project/buffer/*.md | grep -qx 'changed § Walyt alpha' && test \$(git -C '$EM' rev-list --count '$br') = $((n0 + 3))" "$out"
 msg="roadmap edit: a hand commit on pa's proposal branch changing pb's section is refused by meta's hook, as --edit refuses it"
 out=$(cd "$EM" && git switch -q "$br" && rmd && sed -i.bak 's/the host/the big host/' .jig/roadmap.md && rm .jig/roadmap.md.bak && rj && git add -A && git commit -qm "GLOSSARY: host" 2>&1); rc=$?
 (cd "$EM" && git reset -q --hard && git switch -q main)
@@ -10724,7 +10724,7 @@ expect_pass test $rc = 0; [ $rc = 0 ] || echo "$out"
 msg="moves B (sideways): in L, docs/l.md moved to K/docs/l.md commits, P2 answered by a buffer row for M's pointer"
 cd "$L" && git rm -q docs/l.md && ulog '### Removed
 
-- docs/l.md: moved to K/docs/l.md.' && mkdir -p .jig/process/ledgers && { [ -f .jig/process/ledgers/buffer.md ] || mkdir -p .jig/project/buffer; } \
+- docs/l.md: moved to K/docs/l.md.' && mkdir -p .jig/project/buffer \
   && printf '| B9 | M/docs/products/walyt/walyt.md § Walyt: its pointer to L/docs/l.md | docs/l.md moved to K/docs/l.md | owner, 2026-11-23 | Open |\n' | bclaim && git add -A
 out=$(git commit -qm "l to K" 2>&1); rc=$?
 expect_pass test $rc = 0; [ $rc = 0 ] || echo "$out"
@@ -11499,16 +11499,16 @@ out=$($J move-in --product Delta --definition "The delta app." --apply 2>&1); rc
 ml=$(git -C "$MM" log --format=%s main..propose/pd-move-in)
 expect_pass sh -c "test $rc = 0 && test \"\$(echo \"\$1\" | wc -l | tr -d ' ')\" = 2 && echo \"\$1\" | head -1 | grep -q '^GLOSSARY: '" "$out" "$ml"
 [ $rc = 0 ] || echo "$out"
-mg=$(git -C "$MM" show propose/pd-move-in:docs/glossary.md); md=$(git -C "$MM" show propose/pd-move-in:.jig/product/decisions.md); mr=$(git -C "$MM" show propose/pd-move-in:.jig/project/roadmap.json | $RMAP md)
+mg=$(git -C "$MM" show propose/pd-move-in:docs/glossary.md); md=$(git -C "$MM" show propose/pd-move-in:CHANGELOG.md); mr=$(git -C "$MM" show propose/pd-move-in:.jig/project/roadmap.json | $RMAP md)
 msg="movein: the proposal adds # Delta, with Repo: pd, Kind: software and its sentence, to M's glossary, with a line under ## Unreleased ### Added"
 expect_pass sh -c "echo \"\$0\" | grep -A6 '^# Delta\$' | grep -q 'The delta app.' && echo \"\$0\" | grep -A3 '^# Delta\$' | grep -qx 'Repo: pd' && echo \"\$0\" | grep -A4 '^# Delta\$' | grep -qx 'Kind: software' \
   && echo \"\$1\" | sed -n '/^## Unreleased/,\$p' | grep -A2 '^### Added' | grep -q '§ Delta'" "$mg" "$md"
 msg="movein: the proposal holds ## Delta alpha with y (after Delta alpha/x), its scopes holding nothing of pd's, and none of pd's No phase entries"
 expect_pass sh -c "echo \"\$0\" | grep -qx '## Delta alpha' && echo \"\$0\" | grep -qx -- '- \`y\`: the y (after Delta alpha/x)' \
   && echo \"\$0\" | grep -qx -- '- \`x\`: the x (touches docs/p.md)' && ! echo \"\$0\" | grep -q 'v.: later v' && ! git -C '$MM' show propose/pd-move-in:.jig/project/roadmap.json | grep -q 'staged:\\|spec:'" "$mr"
-msg="movein: M's trunk is unchanged and nothing is staged there; pd's buffer has the row, and move-in.md lists it alone, B0 left out"
+msg="movein: M's trunk is unchanged and nothing is staged there; pd's buffer has the claim, and move-in.md lists it alone, B0 left out"
 expect_pass sh -c "test \"\$(git -C '$MM' rev-parse main)\" = '$mhead' && test -z \"\$(git -C '$MM' status --porcelain)\" \
-  && grep -q '| B1 | M/.jig/project/roadmap.json § Delta: none yet' .jig/process/ledgers/buffer.md && sed -n '/^## Buffer rows/,/^\$/p' .jig/project/specs/move-in.md | grep -c '^- B' | grep -qx 1 \
+  && grep -q '^M/.jig/project/roadmap.json § Delta: none yet' .jig/project/buffer/B-01-*.md && sed -n '/^## Buffer rows/,/^\$/p' .jig/project/specs/move-in.md | grep -c '^- B' | grep -qx 1 \
   && grep -qx -- '- B1' .jig/project/specs/move-in.md && ! grep -q '^| B0' .jig/project/specs/move-in.md && git diff --cached --name-only | grep -q move-in.md"
 git commit -qm "specs: move-in" >/dev/null 2>&1
 msg="movein (records aren't work): once step 1 is committed, jig rig lists move-in.md neither under Can start now nor under Waiting on"
@@ -11636,31 +11636,31 @@ $J move-in --product Wex --definition "The wex." --apply >/dev/null 2>&1 && git 
 msg="movein: a move-in branch reset to its opening commit reads empty in M2, and step 1 is next"
 git -C "$MM2" branch -q -f propose/pw-move-in propose/pw-move-in~1; out=$($J move-in 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'propose/pw-move-in is empty in M2' && echo \"\$0\" | grep -q '^1. product and phases proposed: next'" "$out"
-msg="movein: step 1 again on that empty record with --product Wox proposes Wox under move-in.md, its row alone; buffer.md holds one move-in row, B1, now Wox"
+msg="movein: step 1 again on that empty record with --product Wox proposes Wox under move-in.md, its claim alone; the buffer holds one move-in claim, B2, now Wox, replacing B1"
 out=$($J move-in --product Wox --definition "The wox." --apply 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && grep -q '§ Wox: none yet' .jig/project/specs/move-in.md && sed -n '/^## Buffer rows/,/^\$/p' .jig/project/specs/move-in.md | grep -c '^- B' | grep -qx 1 \
-  && grep -q '| B1 | M2/.jig/project/roadmap.json § Wox: none yet .* | Open |' .jig/process/ledgers/buffer.md && test \"\$(grep -c 'moving in' .jig/process/ledgers/buffer.md)\" = 1" "$out"
+  && grep -q '^M2/.jig/project/roadmap.json § Wox: none yet' .jig/project/buffer/B-02-*.md && grep -qx B1 .jig/project/buffer/B-02-*.md && ! ls .jig/project/buffer | grep -q '^B-01-' && test \"\$(cat .jig/project/buffer/*.md | grep -c 'moving in')\" = 1" "$out"
 git commit -qm "specs: move-in as Wox" >/dev/null 2>&1
 msg="movein: deleted unmerged, the branch reads gone"
 git -C "$MM2" branch -q -D propose/pw-move-in; out=$($J move-in 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'propose/pw-move-in, which .jig/project/specs/move-in.md records, is gone from M2 unmerged'" "$out"
 $J move-in --definition "The wox." --apply >/dev/null 2>&1 && git commit -qm "specs: move-in again" >/dev/null 2>&1
-msg="movein: jig propose --buffer leaves the move-in row out while its live proposal carries it, and says so, not that jig move-in proposes it again"
+msg="movein: jig propose --buffer leaves the move-in claim out while its live proposal carries it, and says so, not that jig move-in proposes it again"
 nbr=$(git -C "$MM2" branch | wc -l); out=$($J propose --buffer 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'nothing to propose' && echo \"\$0\" | grep -q 'a move-in row (B1) is carried by propose/pw-move-in (.jig/project/specs/move-in.md)' && ! echo \"\$0\" | grep -q 'proposes it again' && ! ls .jig/project/specs | grep -q '^buffer-' && test \"\$(git -C '$MM2' branch | wc -l)\" = '$nbr'" "$out"
-msg="movein: the withdrawal says its move-in row goes again by jig move-in, not in the next proposal"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'nothing to propose' && echo \"\$0\" | grep -q 'a move-in claim (B2) is carried by propose/pw-move-in (.jig/project/specs/move-in.md)' && ! echo \"\$0\" | grep -q 'proposes it again' && ! ls .jig/project/specs | grep -q '^buffer-' && test \"\$(git -C '$MM2' branch | wc -l)\" = '$nbr'" "$out"
+msg="movein: the withdrawal says its move-in claim goes again by jig move-in, not in the next proposal"
 out=$($J propose --withdraw propose/pw-move-in --reason r 2>&1); git add -A && git commit -qm "specs: withdraw" >/dev/null 2>&1
-expect_pass sh -c "echo \"\$0\" | grep -q 'Its move-in row (B1) goes again by .jig move-in.' && ! echo \"\$0\" | grep -q 'go again in the next proposal'" "$out"
-msg="movein: withdrawn, jig propose --buffer still leaves the move-in row out, and says it is left to jig move-in"
+expect_pass sh -c "echo \"\$0\" | grep -q 'Its move-in claim (B2) goes again by .jig move-in.' && ! echo \"\$0\" | grep -q 'go again in the next proposal'" "$out"
+msg="movein: withdrawn, jig propose --buffer still leaves the move-in claim out, and says it is left to jig move-in"
 out=$($J propose --buffer 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'nothing to propose' && echo \"\$0\" | grep -q 'a move-in row (B1) is left to .jig move-in., which proposes it again' && ! ls .jig/project/specs | grep -q '^buffer-' && test \"\$(git -C '$MM2' branch | wc -l)\" = '$nbr'" "$out"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'nothing to propose' && echo \"\$0\" | grep -q 'a move-in claim (B2) is left to .jig move-in., which proposes it again' && ! ls .jig/project/specs | grep -q '^buffer-' && test \"\$(git -C '$MM2' branch | wc -l)\" = '$nbr'" "$out"
 msg="movein: withdrawn, M2 keeping the old branch, step 1 makes propose/pw-move-in-2 and move-in-2.md; the withdrawn spec is untouched"
 out=$($J move-in --product Wex --definition "The wex." --apply 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && git -C '$MM2' rev-parse -q --verify refs/heads/propose/pw-move-in-2 >/dev/null && test -f .jig/project/specs/move-in-2.md \
   && test -z \"\$(git diff HEAD -- .jig/project/specs/move-in.md)\" && grep -q 'meta: M2 withdrawn propose/pw-move-in ' .jig/project/specs/move-in.md && ! ls .jig/project/specs/ | grep -q withdrawn" "$out"
 [ $rc = 0 ] || echo "$out"
-msg="movein: the re-proposal as Wex reuses its own Open row, B1, alone in move-in-2.md"
-expect_pass sh -c "grep -qx -- '- B1' .jig/project/specs/move-in-2.md && test \"\$(sed -n '/^## Buffer rows/,/^\$/p' .jig/project/specs/move-in-2.md | grep -c '^- B')\" = 1"
+msg="movein: the re-proposal as Wex writes B3, replacing B2, alone in move-in-2.md"
+expect_pass sh -c "grep -qx -- '- B3' .jig/project/specs/move-in-2.md && grep -qx B2 .jig/project/buffer/B-03-*.md && test \"\$(sed -n '/^## Buffer rows/,/^\$/p' .jig/project/specs/move-in-2.md | grep -c '^- B')\" = 1"
 git commit -qm "specs: move-in-2" >/dev/null 2>&1
 ( cd "$MM2" && git switch -q propose/pw-move-in-2 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit propose/pw-move-in-2 && $JREL $(mf) >/dev/null ) >/dev/null 2>&1
 msg="movein: after M2 merges and releases it, pw's sync says propose/pw-move-in-2 is released, with no 'withdrawn, but released' advice"
@@ -11994,7 +11994,7 @@ Touches: none — two
 
 Two.' && printf '\n### D-003 three\nOpen (2026-11-03).\nTouches: none — three\n\nThree?\n\n### D-004 four\nOpen (2026-11-03).\nTouches: none — four\n\nFour?\n' >> .jig/product/ideas.md && gplant "U's pages, D-001, D-002, ideas D-003, D-004"
 msg="move (records aren't work): a jig propose --buffer spec committed on U's trunk is listed neither under Can start now nor under Waiting on"
-printf '# b\n\nb is, changed.\n' > docs/b.md && mkdir -p .jig/process/ledgers && buft | sed -n '1,/^|---/p' > .jig/process/ledgers/buffer.md \
+printf '# b\n\nb is, changed.\n' > docs/b.md && mkdir -p .jig/project/buffer \
   && printf '| B1 | M/docs/products/walyt/walyt.md § Walyt | b changed | owner, 2026-11-24 | Open |\n' | bclaim
 git add -A && git commit -qm "b changes, buffered" >/dev/null 2>&1; $J propose --buffer >/dev/null 2>&1; git add -A && git commit -qm "specs: buffer" >/dev/null 2>&1
 bs=$(ls .jig/project/specs | grep '^buffer' | head -1)
@@ -12822,7 +12822,7 @@ v17 "$FR/Q" && $J init >/dev/null 2>&1 && nh board
 fdrop .jig/decisions.md D-005 && nh "D-005 dropped" && r5=$(git rev-parse --short HEAD)
 $J init --para N --location "$FR/N" >/dev/null 2>&1 && nh para-init && $J repos add para "$FR/Q" --name Q >/dev/null 2>&1
 $UP --apply >/dev/null 2>&1; git commit -qm 'jig update: the checker' >/dev/null 2>&1
-fptr() { echo "$1" | grep 'decisions.md § D-005 five, which' | grep "removed in $r5" | grep -q 'offer a row for .jig/process/ledgers/buffer.md' \
+fptr() { echo "$1" | grep 'decisions.md § D-005 five, which' | grep "removed in $r5" | grep -q 'offer a claim for .jig/project/buffer/' \
   && ! echo "$1" | grep -q 'D-004' && ! echo "$1" | grep -q 'never had'; }
 msg="folders pointers: between update's runs the dry run names the commit that took D-005 before the move, offers its buffer row, and lists no live pointer (D-004)"
 out=$($UP 2>&1); expect_pass fptr "$out"
