@@ -33,8 +33,8 @@ or in a set, the metarepo for a product, definition or contract the set shares (
 What the metarepo holds). Never the repo just because the chat runs there: when the owner isn't
 this repo, ask the owner one question naming the candidate. Pick the kind by what the content is,
 not by what's nearest: a spec is a task the target will build; a doc is a page in the target's
-shape; a decision entry says `Accepted (who, date).` only for what that person accepted in this
-chat, else `Proposed` or `Open`. Material that is none of these is no file for the nearest kind:
+shape; a decision record says `in force` only for what the owner decided in this chat, else it is
+an idea, `proposed` or `open`. Material that is none of these is no file for the nearest kind:
 ask the owner where it lives.
 
 **Whose words.** Where the owner asked for something, the file quotes the owner exactly, with
@@ -100,12 +100,12 @@ that spec carries the mark.
   target, a target `jig repos` doesn't list, an `after` naming no file in the batch, a cycle. Fix
   each, run it again, and say the batch is staged only once it passes. A warning that the target
   has a near-identical name beside it doesn't fail the check: confirm with the owner that the
-  target is the repo they mean. Nor does a warning on each Accepted decision entry: confirm with
-  the owner that they accepted it; one they didn't becomes `Proposed`.
+  target is the repo they mean. Nor does a warning on each decision record in force: confirm with
+  the owner that they decided it; one they didn't becomes an idea, `proposed`.
 - **Roles.** Leave a spec's `## Roles` empty: you can't run `jig roles` against the
   target's config, and `resolve` fills it.
 - **A sweep** that skips work the target already has must read its `.jig/project/specs/`,
-  `.jig/project/roadmap.json` and `.jig/product/decisions.md`: this runs in a chat with no jig to ask, so the
+  `.jig/project/roadmap.json` and `.jig/product/decisions/`: this runs in a chat with no jig to ask, so the
   roadmap file is read as it is, where a repo session asks `jig roadmap --json`. Request read
   access to each; if you can't get it,
   say the skip step wasn't done, so the resolving session checks for duplicates.
@@ -134,13 +134,14 @@ For each file, with the owner:
   (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) is loaded on every turn, so the line never goes in
   it: commit the edit with the line in the message (on trunk, or in a job merged to trunk),
   then `resolve` finds that commit. A new one is written with no line; commit it the same way.
-- **decisions**: `destination: .jig/product/decisions.md`, the one log; any other is refused. The
-  body is entries, each `### D-?<slug> <title>` with its status line under it (`.jig/process/rules/rules-decisions.md`,
-  Decision log). `resolve` adds an open or proposed one as an idea in `.jig/product/ideas.md` and an
-  accepted one under `## Unreleased`. Lines before the first entry (doc edits listed with them) are refused:
-  apply those with the owner, delete them from the staged file, resolve again. An `update`
-  changes an idea in `.jig/product/ideas.md` in place, or supersedes an accepted one with a new accepted
-  entry that removes it in the same commit; write it, then `resolve`. The entry is the change's line, so M3 needs no other.
+- **decisions**: `destination: .jig/product/decisions/`; any other is refused. The body is records,
+  each `# ?. <title>` first with the template's fields and sections (`.jig/process/templates/decision.md`,
+  an idea's `.jig/process/templates/idea.md`; `.jig/process/rules/rules-decisions.md`). `resolve` writes each as
+  `?-<slug>.md`, an open or proposed one in `.jig/product/ideas/`. Lines before the first record (doc
+  edits listed with them) are refused: apply those with the owner, delete them from the staged file,
+  resolve again. An `update` is new records, each one replacing what it changes (its `## Replaces`
+  names it, the old one's status `superseded by` it), never an edit; write them, then `resolve`
+  confirms them by title. A record is the change's own record, so M3 needs no line for it.
 - **roadmap**: `destination: .jig/project/roadmap.json`, `change: update`; the body says what to add,
   rename, reorder or drop (a phase, a scope, an exit box) and why. It is the owner's decision,
   made on trunk: the hubnode applies it and commits with the file's `Source:` line in the

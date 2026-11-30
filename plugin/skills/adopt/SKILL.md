@@ -39,8 +39,8 @@ Each one gets exactly one job and one home:
 | `README.md` | for people outside the repo |
 | `docs/<system>.md` | what the code is now, one page per system; a subsystem stays a section until it has something to say that its system's page doesn't, then gets `docs/<system>/<subsystem>.md`, no deeper without the owner's `deep_subsystems` entry; a page is flat until it holds other files (subsystem pages, files it links, `datasheets/`), then moves into a folder named for it, `docs/<system>/<system>.md`, with them beside it |
 | `.jig/project/specs/` | a task in flight |
-| `.jig/process/ledgers/workarounds.md` | patches that are in the code |
-| `.jig/process/ledgers/deferred.md` | review findings that are not |
+| `.jig/process/workarounds/` | patches that are in the code, a record each |
+| `.jig/process/deferred/` | review findings that are not, a file per job until the release's retro |
 | `docs/<board>.md` | one per board, a system or a subsystem like any other, in its folder once it holds files (`docs/<board>/<board>.md` beside its `datasheets/`), listed in `boards` in `.jig/process/docmap.json`: components, wiring, toolchain, flash |
 | `docs/…/datasheets/` | the vendor documents a page leans on, in that page's folder; one two pages use, in the nearest folder both share |
 | `docs/datasheets/` | a vendor document two systems use: reference files only, never a page |
@@ -139,7 +139,7 @@ the plan and never assume it calls anything a job. What matters is whether it ha
 | branch protection, required reviews, a merge queue | the gate |
 | husky, pre-commit, lefthook, or hooks in `.git/hooks` | the hooks (to be replaced) |
 | `CLAUDE.md`, `.cursorrules`, copilot instructions | `AGENTS.md` |
-| ADRs, a folder of decision records | `.jig/product/decisions.md`, through `jig update --merge-log` |
+| ADRs, a folder of decision records | `.jig/product/decisions/`, through `jig update --merge-log` |
 | branches not merged into trunk | jobs to adopt |
 | a homebrew board with owners and states | the board |
 | a step that links or installs into each new worktree | `.jig/process/scripts/setup.sh` |

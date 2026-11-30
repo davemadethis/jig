@@ -31,7 +31,7 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 - `/jig:reviewer` gives the diff a fresh-context review, once per [handoff](glossary.md#handoff).
 - `/jig:checker` runs the complete suite for a gate, a [batch](glossary.md#batch) or a release.
 - `/jig:subnode` checks a session in as a [subnode](glossary.md#subnode): one [role](glossary.md#role) on one job.
-- `/jig:retro` turns a repeated fix into a skill or a line of process, and sorts the ledgers.
+- `/jig:retro` settles a release's deferred findings (and, for a milestone, its workarounds) with you and writes the release's retro, which `jig release` waits for; at the end of a task it turns a repeated fix into a skill or a line of process.
 
 ## The hubnode's
 
@@ -57,11 +57,11 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 
 Setting up and checking:
 
-- `python3 .jig/jig.py init` writes the board, the decision log, the glossary (`# Glossary`, `# Basic terms` and the repo's software product) and the roadmap's empty structure, and installs the hooks. A pararepo gets no roadmap: it plans from its metarepo's.
+- `python3 .jig/jig.py init` writes the board, the changelog, the glossary (`# Glossary`, `# Basic terms` and the repo's software product) and the roadmap's empty structure, and installs the hooks. A pararepo gets no roadmap: it plans from its metarepo's.
 - `python3 .jig/jig.py install-hooks` rewrites the hooks.
 - `python3 .jig/jig.py rules` runs the rules here, as the hook does.
 - `python3 .jig/jig.py survey` inventories the repo against the jig shape.
-- `python3 .jig/jig.py update` lists what's needed to reach the current layout. `--apply` does it.
+- `python3 .jig/jig.py update` lists what's needed to reach the current layout, a single decision log's conversion to records included. `--apply` does it.
 
 Jobs, for the hubnode:
 
@@ -92,7 +92,7 @@ Jobs, for anyone:
 
 Records:
 
-- `python3 .jig/jig.py decision <id>` prints a decision and what it replaced. `--page <page>` prints each decision whose `Touches:` names the page, or a term on it.
+- `python3 .jig/jig.py decision <n>` prints a decision record and its chain of replacements (`12`, `D-0012` or its path; `idea-03` for an idea). `--page <page>` prints each record whose Touches names the page, or a term on it.
 - `python3 .jig/jig.py glossary "<term>"` prints a glossary term: where it sits (product, feature), its definition, its fields and the repo that controls it. `glossary add "<term>" --text <t> [--under <product>[/<feature>]]` writes a term in its sorted place, and `--repo <repo|none> --kind <software|hardware>` writes a product. The glossary is one form: the `# Glossary` title, `# Basic terms`, then a product per `#` with its `Repo:` and `Kind:` lines, a feature per `##`, a term per `###`. `jig merge` re-sorts it.
 - `python3 .jig/jig.py roadmap` prints the [roadmap](glossary.md#roadmap)'s states, each phase with its type (Prototype, Pilot or Production). `--product`, `--phase`, `--type`, `--state`, `--owner` and `--label` narrow what it prints, each repeatable. `jig roadmap show` prints what they choose as a chart with no dates, each scope one column past what it waits on, one band per phase past 100 columns (`--width`). `--json` prints the records they choose as JSON, each with its key and state, and `--id <id>` only the phase, scope or No phase list named. Each scope lists its entries in order with their states. `--draft` and `--edit` change it: a JSON draft, checked and written. Run in the trunk checkout on a trunk with no roadmap, it commits the roadmap's empty structure first, as the other commands that read the roadmap do.
   `--label <term>` keeps the scopes and items carrying that [label](glossary.md#label), across every product,
@@ -105,7 +105,7 @@ Records:
   proposals with their ages, entries touching labelled work, and two names for one thing.
 - `python3 .jig/jig.py staging` lists staged files. `resolve` lands one and `drop` deletes one. A file the roadmap holds leaves in one commit with its entry: `resolve` turns the entry into the spec, and `drop` needs `--reason "<your words>"`, which the commit carries.
 - `python3 .jig/jig.py inbox` prints the hubnode's unread messages and marks them read.
-- `python3 .jig/jig.py release` runs the repo's release and tags it.
+- `python3 .jig/jig.py release` runs the repo's release and tags it, once the version's retro (`/jig:retro`) has settled the deferred findings.
 
 Across repos:
 
@@ -113,4 +113,4 @@ Across repos:
 - `python3 .jig/jig.py designer <repo>` sets up a designer's folder for a repo.
 - `python3 .jig/jig.py propose <spec> <slug>` opens a proposal branch on the [metarepo](glossary.md#metarepo).
 - `python3 .jig/jig.py move-in --product <Name>` moves a pararepo's [roadmap](glossary.md#roadmap) into its metarepo's. It shows each step and its state. `--apply` does the next one.
-- `python3 .jig/jig.py move <what> --to <repo>` moves a decision entry, a page or a section to another repo of its family, both ends. It shows each step and its state. `--apply` does the next one.
+- `python3 .jig/jig.py move <what> --to <repo>` moves a decision record, an idea, a page or a section to another repo of its family, both ends. It shows each step and its state. `--apply` does the next one.

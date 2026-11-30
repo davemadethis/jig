@@ -22,14 +22,15 @@ A pointer's form, and how a pararepo checks it, are in `rules-pararepo.md` (Citi
 
 A claim found to have one owner moves to it, down to a pararepo as well as up or sideways: `jig move` does both ends, one step per `--apply`, as `rules-pararepo.md` (Moving a claim) says.
 
-The metarepo's decisions are its `.jig/product/decisions.md` (`rules-decisions.md`, Decision log), cited as
-`<meta>/.jig/product/decisions.md § D-012`.
+The metarepo's decisions are its records in `.jig/product/decisions/` (`rules-decisions.md`,
+Decision records), cited by path, `<meta>/.jig/product/decisions/0012-<slug>.md`.
 
-A question that binds the pararepos is an idea in the metarepo's `.jig/product/ideas.md` when it is asked,
-cited as `<meta>/.jig/product/ideas.md § E-012` or by its id before it is answered; it moves to `Proposed`,
-then is accepted (its block moved, id kept, to the log's `## Unreleased`) or removed. The ideas file
-is an entry file always, as the log is, and recorded by itself: M3 asks no change line for it.
-A reversed decision is a new entry that supersedes the old.
+A question that binds the pararepos is an idea in the metarepo's `.jig/product/ideas/` when it is
+asked, cited as `<meta>/.jig/product/ideas/03-<slug>.md` before it is answered; it moves to
+`proposed`, then is decided (deleted in the commit adding the record whose Replaces names it) or
+dropped. Records and ideas are entry files always, and each is recorded by itself: M3 asks no
+change line for one. A reversed decision is a new record that replaces the old, whose status
+then says `superseded by` it.
 
 Each side's gates are on only when its file is on trunk: `.jig/process/meta.json` or `.jig/process/para.json`.
 `jig init --meta` and `jig init --para <metarepo>` write them; every other command reads them and
@@ -58,12 +59,12 @@ holder is an accepted decision id; an open question is an idea in its repo's ide
 section is checked against the pararepo's trunk and folded into the body or dropped.
 
 `entry_files` in `meta.json` lists what pararepos cite: what a release counts, what M3 asks a
-log line for, and what a pararepo caches. Its entries are globs, matched the way `owns`
+changelog line for, and what a pararepo caches. Its entries are globs, matched the way `owns`
 is: a folder of pages goes in as `docs/**/*.md`, and a new page there needs no edit. Nothing
-under `.jig/` counts, whatever the globs say, except `.jig/product/decisions.md`, which always does.
-`jig init --meta` names `.jig/product/decisions.md` and `docs/glossary.md`, which holds the terms
+under `.jig/` counts, whatever the globs say, except the records, which always do.
+`jig init --meta` names `.jig/product/decisions/*.md` and `docs/glossary.md`, which holds the terms
 (`rules-docs.md`, Documentation), and writes the glossary. The README is for outsiders and no entry file, so its
-prose changes without a log line. A metarepo that hasn't moved its glossary still names
+prose changes without a changelog line. A metarepo that hasn't moved its glossary still names
 `README.md`, and pararepos cite only its `## Glossary` section: M3 counts a `README.md` change
 only there, until the move takes `README.md` out of `entry_files`. A release's term report reads the glossary's terms, its headings
 at the three levels, and names each term added, removed or reworded; across the release that
@@ -75,16 +76,16 @@ bump with the term's new home, `<meta>/docs/glossary.md § <term>`.
 | Gate | Refuses |
 |---|---|
 | M1 | a source file outside `.jig/` in the metarepo |
-| M2 | in every repo, a `.jig/product/decisions.md` entry with a status in its heading, no status line (`Accepted (who, YYYY-MM-DD).`, `Open (YYYY-MM-DD).`, `Proposed (YYYY-MM-DD).`), a supersedes link to no entry in the log or in trunk's history of it, an id used twice, an `## Open` heading or an open or proposed entry the log adds (an idea goes in `.jig/product/ideas.md`), a `.jig/product/ideas.md` entry with a status in its heading, no `Open` or `Proposed` status line, a decided status, an id the log also has, or a section, or an entry or idea added or changed with no `Touches:` line, or one naming what is no docs page there, a `§` that is no term of that glossary, or a `none` line not written `none — <reason>`, or beside pages (`rules-decisions.md`, Decision log) |
-| M3 | an entry file changed without a line or entry in `.jig/product/decisions.md` (of a `README.md` still listed, only its `## Glossary` section), judged on the branch since it left trunk: a line an earlier commit on the branch added covers this one, and a commit that drops the branch's only line is refused |
-| M4 | a commit on trunk that isn't a merge (jig's own files under `.jig/` excepted, but not `.jig/product/decisions.md`: a decision is reviewed work); a detached HEAD at trunk, or behind it, is trunk |
+| M2 | in every repo, a decision record deleted but by a move, or edited anywhere but its status line; a record or idea added or changed without its template's fields and sections, or with Touches naming what is no docs page there, a `§` that is no term of that glossary, or a `none` not written `none — <reason>`; a superseded status naming no later record whose Replaces names it back, a Replaces naming no record; an unnumbered record on trunk; the README by hand (`rules-decisions.md`, Decision records) |
+| M3 | an entry file changed without a line in `CHANGELOG.md` or a decision record (of a `README.md` still listed, only its `## Glossary` section), judged on the branch since it left trunk: a line an earlier commit on the branch added covers this one, and a commit that drops the branch's only line is refused; and any change to a released section of `CHANGELOG.md` but ` [YANKED]` |
+| M4 | a commit on trunk that isn't a merge (jig's own files under `.jig/` excepted, but not the records and ideas: a decision is reviewed work); a detached HEAD at trunk, or behind it, is trunk |
 | M5 | a merge into trunk of a commit `jig reviewed` never recorded. A commit counts as reviewed when a recorded one is its first-parent ancestor and nothing of the job's changed since: handoff notes and the deferred files they write in `.jig/process/deferred/` (committed after the review by design) and syncs of trunk that `jig sync` would make don't count. A job's sync of trunk and the gate's scratch merge aren't merges into trunk; a merge on a detached HEAD at trunk, or behind it, is |
-| M6 | a subject that doesn't start with the ids it touches (`D-022: …`, `GLOSSARY: …`; on a branch, `D-?store-ro: …`) |
+| M6 | a subject that doesn't start with the ids it touches (`D-0022: …`, `idea-03: …`, `GLOSSARY: …`; on a branch, `D-?store-ro: …`) |
 
 A fast-forward runs no hook, so a metarepo's release and its pre-push re-check every
 first-parent commit since the last release, and refuse any tag `jig release` didn't make: one
-whose `.jig/product/decisions.md` has no heading for it, unless it was made before the log and the
-`CHANGELOG.md` that tag holds has the heading the release wrote then.
+whose `CHANGELOG.md` has no heading for it (or, for a tag made before the records, whose
+single log `.jig/product/decisions.md` had none).
 Pre-push judges the commit pushed to the remote's trunk, which may not be the local trunk's;
 a chained `pre-push.local` hook gets the same pushed refs.
 In a metarepo the release needs no `release.sh` steps; its level is chosen as Versioning (`rules-release.md`) says.
@@ -100,7 +101,7 @@ reports those. The request is `.jig/project/staging/pin-bump-<metarepo>.md`, `ki
 .jig/process/para.json`, with `from`, `pin` and `release` in its header and, from the pin to the new tag,
 the `**Breaking:**` lines, the citations to rewrite with each new home jig can name, and the removed
 or superseded ids with the files that cite them. What the metarepo moved down is listed as moved,
-with its new home: `D-040 (moved: .jig/product/decisions.md § D-016, this repo)` in the repo that received
+with its new home: `D-0040 (moved: .jig/product/decisions/0016-<slug>.md, this repo)` in the repo that received
 it, and a page or heading cited ends `: now <home>`, never reading as removed or missing; the
 release's line counts them as `n moved`. A later release rewrites it in place, covering the whole
 gap from the pin, while it is open (its release above the pin) and something in that gap breaks what
@@ -121,8 +122,8 @@ committed), `stale` past 7 days; **Proposals**, every `propose/` branch in the m
 merged into its trunk, or with nothing written on it, with its age (its opening commit's date;
 for an older branch, its first commit past trunk), `empty`, `stale` past 7 days, and the
 pararepo specs citing it (`meta: <meta> proposal <branch>`) or `cited by no spec`; **Entries
-touching labelled work**, each idea in the metarepo's `.jig/product/ideas.md` and each entry in its log under `## Unreleased`
-whose `Touches:` names `docs/glossary.md § <term>` for a term labelling a scope or item not done
+touching labelled work**, each idea in the metarepo's `.jig/product/ideas/` and each record not yet released
+whose Touches names `docs/glossary.md § <term>` for a term labelling a scope or item not done
 (`rules-roadmap.md`, Roadmap, Labels), with those scopes and their owning repos: a pending ruling each should read
 before its next pin; **Two names**, two glossary terms equal once folded as labels are, and two
 scope or item ids under different products (the metarepo's own sections count as one) equal
@@ -137,15 +138,15 @@ Two rules for the metarepo's own pages:
   says it, and the metarepo points. Any restatement elsewhere becomes a pointer to the home. Only
   when the claim lives in the metarepo does the update give the new text, on the decision and the
   pages that cite it as their source; it keeps an old "Accepted (who, date)" only on what it
-  still covers. A decision changes only when the stale claim is one: the newer entry supersedes
-  it, and the old entry is removed (`rules-decisions.md`, Decision log, Released sections). A pararepo citing the
-  removed id hears of it at its next pin bump, with the successor named. A page update needs no new sign-off: the decision behind it is
+  still covers. A decision changes only when the stale claim is one: a new record replaces it,
+  and the old one's status says `superseded by` it (`rules-decisions.md`, Decision records). A
+  pararepo citing the old record hears of it at its next pin bump, with the successor named. A page update needs no new sign-off: the decision behind it is
   already the owner's.
 - **Every copy.** A metarepo spec that changes a claim lists every place that states it, found
   by meaning, not only by its words, and its done-when covers each one: the claim's home is
   updated (a decision and the pages citing it as their source; when the home is a pararepo, it
   already says it, and the metarepo points), and every other place becomes a pointer to it.
   The list starts from `jig reading-list --claims <id or term>…`: every tracked line naming
-  the decision id (a superseded id hops to its successor) or the glossary term, its peer
-  entries by `Touches:`, each marked `home`, `pointer` (a `§` reference or a link to the home)
+  the decision record (a superseded one hops to its successor) or the glossary term, its peer
+  records by Touches, each marked `home`, `pointer` (a `§` reference or a link to the home)
   or `copy`. It finds names only; a copy in other words is the spec writer's to find.

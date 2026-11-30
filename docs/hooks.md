@@ -11,7 +11,7 @@ so a branch can't weaken the rules it's judged by.
 
 - **pre-commit** and **pre-merge-commit** run the rules on what's staged. A commit outside the
   [job](glossary.md#job)'s files, a scarce number the branch doesn't hold, or a [workaround](glossary.md#workaround) with
-  no ledger row is refused, with the reason.
+  no workaround record is refused, with the reason.
 - **commit-msg** checks a [metarepo](glossary.md#metarepo)'s commit subjects.
 - **pre-push** checks what a metarepo pushes to trunk.
 - **post-checkout** runs `.jig/process/scripts/setup.sh` in a new worktree. It warns when the trunk

@@ -47,7 +47,7 @@ Before anything is built:
    one line per item, and stays there, unspecced.
    An id the roadmap doesn't have is refused at commit: a new one is the owner's, proposed
    as a roadmap change (`/jig:stage`), never invented here.
-4. List the files you expect to touch. If the list is long or you're unsure, inspect first and revise. In a pararepo, say whether any is a contract path (`.jig/process/para.json`): then the change needs a row in `.jig/process/ledgers/buffer.md` (or `meta: buffered <row id>` here), a metarepo proposal (`jig propose`), `meta: <name> pointers <branch>` (`jig propose --pointers`) when it only moves what metarepo pointers point at, or `meta: none — <reason>`. Working ahead of the metarepo while behavior settles is the buffer's job. In a metarepo, a spec that changes a claim lists every place that states it, found by meaning and not only by its words, and its done-when covers each one (`.jig/process/rules/rules-metarepo.md`: Every copy). Each changed claim is stated only at its home, with a pointer everywhere else (`.jig/process/rules/rules-metarepo.md`: What the metarepo holds): a contract lives in the metarepo, where a decision row and the pages citing it as their source are one home; a claim one pararepo owns lives in that pararepo.
+4. List the files you expect to touch. If the list is long or you're unsure, inspect first and revise. In a pararepo, say whether any is a contract path (`.jig/process/para.json`): then the change needs a claim in `.jig/project/buffer/` (or `meta: buffered <claim id>` here), a metarepo proposal (`jig propose`), `meta: <name> pointers <branch>` (`jig propose --pointers`) when it only moves what metarepo pointers point at, or `meta: none — <reason>`. Working ahead of the metarepo while behavior settles is the buffer's job. In a metarepo, a spec that changes a claim lists every place that states it, found by meaning and not only by its words, and its done-when covers each one (`.jig/process/rules/rules-metarepo.md`: Every copy). Each changed claim is stated only at its home, with a pointer everywhere else (`.jig/process/rules/rules-metarepo.md`: What the metarepo holds): a contract lives in the metarepo, where a decision record and the pages citing it as their source are one home; a claim one pararepo owns lives in that pararepo.
    In a repo with a decision log or a glossary, run `jig reading-list --claims <id or term>…`
    for each decision id and glossary term the spec changes. List each `copy` it prints in
    Touches, and give each a done-when item: updated with the home, or made a pointer to it.
@@ -66,7 +66,7 @@ Before anything is built:
    holds, held on the owner's word as a roadmap change (`jig roadmap hold`), never written on a
    page. A scope's `labels` are the features it touches, each a
    glossary term. The spec is where project
-   meets product: of each decision entry and page change it plans, ask is this about the product, about when and in what order we build it, or about how the
+   meets product: of each decision record and page change it plans, ask is this about the product, about when and in what order we build it, or about how the
    repository is worked? What is the project stays in the spec or the roadmap, and how the repo is
    worked goes to its home by the test in `.jig/process/rules/rules-docs.md` (Homes), never a page; the pages and entries it writes describe the
    product, and never name the spec, a phase or a scope.

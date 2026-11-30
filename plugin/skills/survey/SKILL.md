@@ -21,8 +21,8 @@ Report the output, then say what it means in a few lines:
   ignored, so every rule in it is weakened by the ones around it. Highest-value fix. A cut line
   goes where survey's line says (`.jig/process/rules/rules-docs.md`, Homes): never to a page.
 - **No home in the taxonomy.** Each document gets one job and one home — AGENTS.md rules,
-  `docs/` what the code is now, `.jig/project/specs/` a task in flight, `.jig/process/ledgers/workarounds.md` patches in the code,
-  `.jig/process/ledgers/deferred.md` review findings not in it,
+  `docs/` what the code is now, `.jig/project/specs/` a task in flight, `.jig/process/workarounds/` patches in the code,
+  `.jig/process/deferred/` review findings not in it,
   a skill a procedure agents run, `.jig/process/process.md` the rest of how the repo is worked, `README.md` outsiders, git for history. Zero inbound links plus
   a stale last-commit is a document written once and never read again; git keeps it either way.
   If a directory ships markdown as code, list it under `not_docs` in `.jig/process/docmap.json` as a glob
@@ -53,10 +53,10 @@ Report the output, then say what it means in a few lines:
   the docs structure beside the docmap must change with it: keep one, or derive one from the
   other. `--levels` prints every page's level with its evidence (own files, maps, CODEOWNERS,
   manifests, imports); the owner approves a level, survey only proposes it.
-- **The project in the product.** A page or a decision entry says what the product does
+- **The project in the product.** A page or a decision record says what the product does
   today; phases, order and parked work are `.jig/project/roadmap.json`'s. Survey names an
   `## Undefined` heading on a page or an entry file, and a spec, handoff or roadmap path or a
-  quoted scope id on a page or in the log, each with where it goes. It searches no words that
+  quoted scope id on a page or in a record, each with where it goes. It searches no words that
   may be the product's ("phase 3", `## Status`, "launch"): leave those unless the owner asks.
 - **Each finding's state.** A file finding carries its id, `<kind>:<path>`, and the owner's
   recorded answer from `findings` in `.jig/process/config.json`: not answered, approved and not done,

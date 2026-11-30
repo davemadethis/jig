@@ -12,7 +12,7 @@ a release: a release is a tag on trunk.
 ### Workaround
 
 A patch for a symptom when the cause isn't fixed yet. It gets a `WORKAROUND:` comment in
-the code and a row in a ledger, or the commit is refused. It isn't a bug fix.
+the code and a workaround record beside it, or the commit is refused. It isn't a bug fix.
 
 # jig
 
@@ -33,17 +33,22 @@ A short Markdown file, written before anything is built, saying what the task is
 you'll know it's done. It isn't a design document. It names the files it touches, its done
 checks, and the choices it made.
 
-## Decision log
+## Record
 
-One file per repo, `.jig/product/decisions.md`, holding every decision (who, when, what it replaced)
-and every change line, grouped by release. It isn't a wiki. A changed mind is a new entry
-that replaces the old one.
+A file written once and never deleted, changing only on its status line: a decision record in
+`.jig/product/decisions/` (when, what it decided and why, what it replaced), a handoff note, a
+release's retro. It isn't a wiki page. A changed mind is a new record that replaces the old one.
 
-### Ideas log
+### Idea
 
-One file per repo, `.jig/product/ideas.md`, beside the decision log. It holds the questions and ideas
-still to research before they can be decided, scoped, built and documented. Each keeps a
-decision id and can carry labels. Deciding one moves it into the decision log.
+A question still to research before it can be decided, scoped, built and documented: a file in
+`.jig/product/ideas/`, a ledger item. It can carry labels. Deciding one deletes it in the commit
+adding the record that replaces it.
+
+### Ledger
+
+What holds an item only while it is open: ideas, workarounds, a pararepo's buffer claims, a job's
+deferred findings. A settled item's file is deleted, and git keeps it. It isn't a record.
 
 ## Job
 

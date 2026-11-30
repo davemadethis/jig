@@ -20,11 +20,11 @@ Three rules do the work:
 
 ## Citations
 
-A pararepo cites the metarepo as `<metarepo>/<path> § <heading>`, or a decision as
-`<metarepo>/.jig/product/decisions.md § D-012`. Each claim has one home and is stated only there.
-Everywhere else is a pointer to it. A question the pararepos have to wait on is an idea in the
-metarepo's `.jig/product/ideas.md`, cited the same way before it's answered, and it keeps its id when
-it's decided.
+A pararepo cites the metarepo as `<metarepo>/<path> § <heading>`, or a decision by its record's
+path, `<metarepo>/.jig/product/decisions/0012-<slug>.md`. Each claim has one home and is stated
+only there. Everywhere else is a pointer to it. A question the pararepos have to wait on is an
+idea in the metarepo's `.jig/product/ideas/`, cited by its path before it's answered; once it's
+decided, the record that replaces it is what to cite.
 
 A claim lives in the metarepo when another repo has to agree with it or build against it.
 Otherwise it lives with its one owner, and the metarepo points there.
@@ -50,14 +50,13 @@ pinned release holds it.
 ## The buffer
 
 A pararepo may work ahead of its metarepo while behavior settles. It can change what a metarepo
-claim describes, as often as testing needs. Every such difference is a row in
-`.jig/process/ledgers/buffer.md`: the claim at the pin, what the repo does now, who decided, and Open or
-Closed.
+claim describes, as often as testing needs. Every such difference is a claim of its own in
+`.jig/project/buffer/`: the claim at the pin, what the repo does now, and who decided. It lives
+only while it's open: a change of mind deletes it and writes a new one that replaces it.
 
-Before its build, the pararepo's release puts every Open row into one metarepo proposal, except the
-row `jig move-in` keeps for itself. When
-the metarepo releases it, the pararepo's next sync moves the pin and closes those rows in one
-commit.
+Before its build, the pararepo's release puts every open claim into one metarepo proposal, except
+the claim `jig move-in` keeps for itself. When the metarepo releases it, the pararepo's next sync
+moves the pin and deletes those claims in one commit.
 
 ## Moving claims
 
@@ -84,7 +83,7 @@ product it lists.
 
 `python3 .jig/jig.py roadmap --draft` writes the roadmap a repo plans from to a draft outside its
 tree, and `roadmap --edit` checks it and writes it. A pararepo may change only its own products'
-sections. Its edit lands as a `buffer.md` row and a commit on its open roadmap proposal in the
+sections. Its edit lands as a buffer claim and a commit on its open roadmap proposal in the
 metarepo, so nothing moves on the metarepo's trunk until its owner merges it at the next sync. A
 label the metarepo's glossary lacks is left off and staged there as a new term.
 

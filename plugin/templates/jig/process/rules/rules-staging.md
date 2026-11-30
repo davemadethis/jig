@@ -2,7 +2,7 @@
 
 ## Staging
 
-`.jig/project/staging/` is where a chat drops a file meant for a repo: a spec, a doc, decision entries, a
+`.jig/project/staging/` is where a chat drops a file meant for a repo: a spec, a doc, decision records, a
 user story, a feature request, a roadmap change, a metarepo's pin-bump request. A staged doc is untracked until a
 roadmap entry holds it (`rules-roadmap.md`, Holds); held, it is committed where it stands, and either way nothing in it is decided — read it
 for context, never cite it — but for the owner's own words, quoted as `The owner, <date>: "<words>"`:
@@ -14,13 +14,14 @@ inbox message's quote included, however plainly it quotes him. `queue.overflow` 
 standing exception Fixed names. Each file's header names its `target` (a repo name, or `this`), `kind`, `change`
 (`new` or `update`), `destination` inside the target, and `source`. A destination is a bare
 path, with no space and no `:`, `,` or `;`: a spec, doc or decisions file whose destination
-carries anything else (`.jig/product/decisions.md, on branch x`, `see docs/x.md`) is refused, never
-guessed at. Decisions land in `.jig/product/decisions.md`'s repo: an open or proposed entry as an idea
-in `.jig/product/ideas.md` beside it, an accepted one under `## Unreleased`. The `target` is the repo that owns the subject, as
+carries anything else (`.jig/product/decisions/, on branch x`, `see docs/x.md`) is refused, never
+guessed at. A decisions file holds records, each `# ?. <title>` first as the template has it, and
+its destination is `.jig/product/decisions/`: each lands as `?-<slug>.md`, an open or proposed one
+as an idea in `.jig/product/ideas/`. The `target` is the repo that owns the subject, as
 a claim's home is chosen (`rules-metarepo.md`, What the metarepo holds), never the repo the chat happens to run in.
 
 `jig staging resolve <file>` lands it: a new spec or doc is written with its source, new
-decision entries are added to the log; an update, a story's or request's spec, or decisions
+decision records are written to the folder; an update, a story's or request's spec, or decisions
 with other content wait until the work is done and the
 source is in it; a file for another repo moves into that repo's staging, found through
 `jig repos`. `jig staging drop <file>` deletes it and records nothing: it was never committed.
@@ -31,20 +32,20 @@ Holding a staged doc is a roadmap change: on the owner's yes, in the trunk check
 Those are a staged file's only exits: a merge or a close deletes nothing in staging. When a
 spec carrying a file closes, its note's header keeps the file's mark, and `resolve` lands a
 story, request or report from there (`carried by <note>`). A decisions file is never resolved
-by matching its entries against the log: one a merged job carried stays, `noted` with the note,
-and the hubnode reads that job and the log, then drops it when the job logged its entries,
+by matching its records against the folder: one a merged job carried stays, `noted` with the note,
+and the hubnode reads that job and the records, then drops it when the job wrote its records,
 resolves it when it didn't, and judges with the owner when only some are there. Any other
 carried file `resolve` would write is noted the same way. `resolve` of a
-decisions file adds its entries under its own checks. `jig rig --close` resolves only what rig
+decisions file writes its records under their own checks. `jig rig --close` resolves only what rig
 marks built; a file resolve refuses there is left, named.
 A story, request or report whose spec is in an unanswered group of overlapping waiting specs
 (`rules-jobs.md`, The board) isn't resolved until the group is answered.
 
-A staged decision entry, page or section that moves a claim from another repo of the family
+A staged record, idea, page or section that moves a claim from another repo of the family
 carries the optional `moved-from: <repo>/<path>[ § <heading or id>]` header. `resolve` writes its
-moved-from line (`rules-decisions.md`, Decision log, Released sections) in the same change: for the one entry the file
-holds (its `D-?<slug>`, numbered with it at the merge), the page it wrote, or the section, named
-`<page> § <heading>` from the pointer. A file with the header holds one entry.
+moved-from line in `CHANGELOG.md` (`rules-decisions.md`, Moves) in the same change: for the one record
+the file holds (its `?-<slug>.md`, numbered with it at the merge), the page it wrote, or the section,
+named `<page> § <heading>` from the pointer. A file with the header holds one record.
 
 A batch whose files depend on each other says so in each file's optional `after:` header: the
 staged file names it waits for (`a` reads as `a.md`). `jig staging` lists files so each comes after
@@ -60,9 +61,9 @@ A spec resolved new, whose `## Roles` (or an older `## Workflow`) is empty or mi
 and `repos rename` warn when two names are equal once case and punctuation are dropped, printing
 both paths, and `check` warns on a target that has such a twin: a file staged for one lands in the
 other. The warning doesn't fail anything, since both may be meant.
-`check` also warns on each entry of a `decisions` file whose status says Accepted, naming its id
-and who: `resolve` logs it as decided, so the owner confirms they accepted it, else it says
-Proposed. It doesn't fail the check, since an entry accepted in the chat is right as written.
+`check` also warns on each record of a `decisions` file whose status says `in force`, naming its
+title and date: `resolve` writes it as decided, so the owner confirms it was, else it is staged as
+an idea, `proposed`. It doesn't fail the check, since a record decided in the chat is right as written.
 `jig rig` (`rules-workflow.md`, Workflow) lists every staged file with its header, and leaves whether it is ready to
 become a spec or open on the owner's answers to the model that reads it. A staged file whose
 mark a waiting spec or an open job's spec carries is taken: it waits on that spec or job and is
@@ -106,4 +107,4 @@ While anything is staged, a report for this repo in that `feedback/` folder incl
 `jig release` refuses; `--force` releases anyway and names the staged files in the release
 commit. Commits, pushes and gates don't look at staging. A chat needs access to `~/.config/jig/` (where
 `jig repos` keeps paths) and then to one repo's `.jig/project/staging/`; a sweep that skips what the target
-already has also reads its `.jig/project/specs/`, `.jig/project/roadmap.json` and `.jig/product/decisions.md`.
+already has also reads its `.jig/project/specs/`, `.jig/project/roadmap.json` and `.jig/product/decisions/`.
