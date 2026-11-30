@@ -11343,16 +11343,13 @@ def cmd_staging_check(args) -> int:
         head, body, problems = read_staged(f)
         notes = []
         if head.get("kind") == "decisions":
-            # A warning only: resolve logs an Accepted entry as decided, and a chat can write
-            # Accepted for what was only discussed; the owner says which. Outside any repo no
-            # config names the prefix, so the entries' own headings do.
-            prefix = log_prefix_of(body)
-            for e in log_entries(body, prefix):
-                parts = status_parts(e["status"], prefix)
-                if parts and parts[0] == "Accepted":
-                    said = f"{parts[1]}, {parts[2]}" if parts[1] else parts[2]
-                    notes.append(f"{e['id']} says Accepted ({said}): resolve logs it as decided; "
-                                 f"confirm {parts[1] or 'who'} accepted it, else write Proposed")
+            # A warning only: resolve writes a record in force as decided, and a chat can write
+            # one for what was only discussed; the owner says which.
+            for _, r in staged_records(body):
+                if status_of(r).strip() == "in force":
+                    notes.append(f"`{r['title']}` is in force ({r['fields'].get('Date', 'no date')}): "
+                                 f"resolve writes it as decided; confirm it was, else stage it as an idea "
+                                 f"(`- **Status:** proposed`)")
         dest = head.get("destination", "")
         if dest and escapes(dest):
             problems.append(f"destination {dest!r} is outside the target: give a path relative "
