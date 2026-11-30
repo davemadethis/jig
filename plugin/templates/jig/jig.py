@@ -985,7 +985,9 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
                 continue
             if p == CHANGELOG:
                 since = since_trunk(trunk)
-                if only_grows(at_rev(since, CHANGELOG), in_index(CHANGELOG, staged)):
+                was = at_rev(since, CHANGELOG)
+                # A release log the repo kept before jig becomes jig's in `jig update --merge-log`.
+                if only_grows(was, in_index(CHANGELOG, staged)) or (was and LOG_HEAD not in was):
                     continue
                 out.append(f"R3 {CHANGELOG}: a job adds lines to the changelog; it rewrites none")
                 continue
@@ -5742,10 +5744,10 @@ COORDINATION = [
     ("agent instructions", "AGENTS.md",
      ["CLAUDE.md", "AGENTS.md", ".cursorrules", ".cursor/rules", ".windsurfrules",
       ".github/copilot-instructions.md", "GEMINI.md", ".kiro/steering"]),
-    ("decision records (ADRs)", f"{DIR}/product/decisions.md: `jig update --merge-log` merges a folder of "
-     "decision records into it", ["docs/adr", "docs/decisions", "doc/adr", "adr", "decisions"]),
-    ("changelog", f"{DIR}/product/decisions.md: `jig update --merge-log` merges a root CHANGELOG.md into it",
-     ["CHANGELOG.md", "CHANGES.md", "HISTORY.md"]),
+    ("decision records (ADRs)", f"{DECISIONS}/: `jig update --merge-log` makes each record of a folder of "
+     "decision records one of jig's", ["docs/adr", "docs/decisions", "doc/adr", "adr", "decisions"]),
+    ("changelog", f"{CHANGELOG}: `jig update --merge-log` makes a release log kept before jig jig's",
+     ["CHANGES.md", "HISTORY.md"]),
     ("handoff / round records", f"{DIR}/process/handoffs/",
      [".claude/handoffs", "handoffs", "docs/handoffs", "records", "docs/records"]),
     ("skills directory", ".claude/skills/ (kept as is)",
@@ -6361,9 +6363,9 @@ DECISION_STATUSES = ("open", "proposed", "accepted", "superseded", "rejected")
 # A register row may also be struck: project scope, not a decision, which --merge-log leaves out.
 ROW_STATUSES = (*DECISION_STATUSES, "struck")
 STATUS_CELL = re.compile(rf"(?:{'|'.join(ROW_STATUSES)})(?:\s*\(.*\)|\s+by\s+\S+)?")
-# A commit's subject starts with the ids it touches (D-022: …, GLOSSARY: …), so git log is
-# the decision index. A branch's entry isn't numbered yet: its subject leads with D-?<slug>.
-SUBJECT_ID = r"(?:[A-Z][A-Z0-9_-]*|[A-Za-z][\w-]*\?[a-z0-9]+(?:-[a-z0-9]+)*)"
+# A commit's subject starts with the ids it touches (D-0022: …, idea-03: …, GLOSSARY: …), so git
+# log is the decision index. A branch's record isn't numbered yet: its subject leads with D-?<slug>.
+SUBJECT_ID = r"(?:[A-Z][A-Z0-9_-]*|(?:idea|workaround)-\d+|[A-Za-z][\w-]*\?[a-z0-9]+(?:-[a-z0-9]+)*)"
 SUBJECT_IDS = re.compile(rf"^{SUBJECT_ID}(?:, ?{SUBJECT_ID})*: \S")
 
 
@@ -9948,8 +9950,10 @@ def terms_changed(loc: Path, old: str, new: str) -> list[str]:
         # Across the merge into the log the same decisions changed shape, not meaning: only an
         # entry whose title or status differs from its row is news.
         prefix = decision_prefix_at(loc, new)
-        def shape(title: str, status: str) -> tuple[str, str]:
-            return title.strip(), re.sub(r" Supersedes .*$", "", status.strip())
+        def shape(title: str, status: str) -> tuple[str, str, str]:
+            # Who decided reads only in the register: a record's status names no one.
+            m = re.match(r"(\w+) \((?:.*, )?(\d{4}-\d{2}-\d{2})\)", status.strip())
+            return (title.strip(), *(m.groups() if m else (status.strip(), "")))
         was = {}
         for r in regs:
             # Dated from history as the merge dated them, or every superseded row reads as news.
@@ -10496,9 +10500,12 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
 
 
 def merged_registers(loc: Path, old: str, new: str) -> list[str]:
-    """The registers OLD held rows in that the merge into the log, between OLD and NEW, took."""
-    if git("ls-tree", "--name-only", old, "--", *flat_paths(OLD_LOG), cwd=str(loc)) or \
-            not git("ls-tree", "--name-only", new, "--", *flat_paths(OLD_LOG), cwd=str(loc)):
+    """The registers OLD held rows in that the merge into the log, between OLD and NEW, took: NEW
+    has the decisions, as the single log or as records, and OLD had neither."""
+    def decided(rev: str) -> bool:
+        return bool(git("ls-tree", "--name-only", rev, "--", *flat_paths(OLD_LOG), cwd=str(loc))
+                    or record_paths_at(rev, loc))
+    if decided(old) or not decided(new):
         return []
     prefix = decision_prefix_at(loc, old)
     return [f for f in entry_paths(old, str(loc)) if f != OLD_LOG and f.endswith(".md")
@@ -16281,23 +16288,6 @@ def handoff_rows(root: Path, files: list[str]) -> tuple[list[tuple[str, list[str
     return rows, folders
 
 
-def log_head(root: Path) -> str:
-    """The log's header, above its first section: where the versioning lines are."""
-    return read_raw(jp(root, OLD_LOG)).split("\n## ", 1)[0] if (jp(root, OLD_LOG)).is_file() else ""
-
-
-def swap_log_head(root: Path, here: Path) -> None:
-    # A metarepo's trunk takes its log only by merge (M4): there the swap is listed for a job.
-    if (jp(root, META)).exists():
-        return
-    text = read_raw(jp(root, OLD_LOG))
-    for was in (OLD_LOG_HEAD, *CITING_LOG_HEADS):
-        if was in log_head(root):
-            write_raw(jp(root, OLD_LOG), text.replace(was, LOG_HEAD, 1))
-            git("add", "--", OLD_LOG, check=True)
-            return
-
-
 # The first line of the .gitignore jig wrote in staging/ and inbox/, as it read before the
 # rulebook became rulesets and before the rulesets moved into process/: rewritten where it is
 # jig's text, word for word. Keyed on where the file is now; the steps read it before the move.
@@ -16481,79 +16471,6 @@ def knows_roadmap_json(root: Path) -> bool:
     """Whether trunk's committed checker reads roadmap.json: an older one refuses the commit
     removing roadmap.md, so the conversion waits for the commit installing this one."""
     return (trunk_stamp(root) or 0) >= ROADMAP_JSON_STAMP
-
-
-OPEN_HEADING = re.compile(r"^##[ \t]+Open[ \t]*$", re.I)
-
-
-def fold_open(log: str, ideas: str) -> tuple[str, str]:
-    """OLD_LOG with its `## Open` sections gone, and OLD_IDEAS with what they held appended, entry
-    blocks byte for byte: the log keeps only decisions."""
-    lines = log.split("\n")
-    moved, keep, inside, cuts = [], [], False, []
-    for l in lines:
-        if l.startswith("## ") or l.startswith("##\t"):
-            inside = bool(OPEN_HEADING.match(l.rstrip("\r")))
-            if inside:
-                cuts.append(len(keep))
-                # A second ## Open's blocks follow the first's after one blank line.
-                if trimmed(moved):
-                    moved = trimmed(moved) + [""]
-                continue
-        (moved if inside else keep).append(l)
-    body = "\n".join(trimmed(moved))
-    ideas = ideas or OLD_IDEAS_SEED
-    if body.strip():
-        ideas = ideas.rstrip("\r\n") + "\n\n" + body + "\n"
-    # Where a section left, the blank lines on either side become one; the rest stays as written.
-    for c in reversed(cuts):
-        a = c
-        while a > 0 and not keep[a - 1].strip():
-            a -= 1
-        b = c
-        while b < len(keep) and not keep[b].strip():
-            b += 1
-        # One blank line between what was before and after; at the end, the final newline.
-        keep[a:b] = [""] if 0 < a and b < len(keep) else [""] if b == len(keep) and a > 0 else []
-    return "\n".join(keep), ideas
-
-
-def has_open(root: Path) -> bool:
-    return (jp(root, OLD_LOG)).is_file() and any(OPEN_HEADING.match(l.rstrip("\r"))
-                                          for l in read_raw(jp(root, OLD_LOG)).split("\n"))
-
-
-def fold_ideas(root: Path, here: Path | None = None) -> list[str]:
-    """Move the log's `## Open` entries into the ideas file, and stage both. The ids moved."""
-    log, ideas = read_raw(jp(root, OLD_LOG)), read_raw(jp(root, OLD_IDEAS)) if (jp(root, OLD_IDEAS)).is_file() else ""
-    prefix = log_prefix_of(log)
-    ids = [e["id"] for e in log_entries(log, prefix) if e["section"] == "Open"]
-    new_log, new_ideas = fold_open(log, ideas)
-    write_raw(jp(root, OLD_LOG), new_log)
-    write_raw(jp(root, OLD_IDEAS), new_ideas)
-    git("add", "--", OLD_LOG, OLD_IDEAS, check=True)
-    return ids
-
-
-def cmd_fold_ideas(root: Path, apply: bool) -> int:
-    """`jig update --fold-ideas`: the fold where `jig update --apply` can't make it, a metarepo,
-    whose log changes only in a job (M4). Run in that job's worktree, or on trunk elsewhere."""
-    if not has_open(root):
-        print(f"{OLD_LOG} has no ## Open: nothing to fold")
-        return 0
-    trunk = Board.trunk_name(root)
-    prefix = log_prefix_of(read_raw(jp(root, OLD_LOG)))
-    ids = [e["id"] for e in log_entries(read_raw(jp(root, OLD_LOG)), prefix) if e["section"] == "Open"]
-    print(f"Folding {OLD_LOG}'s ## Open into {OLD_IDEAS}: " + (", ".join(ids) or "no entries") + ", ids and blocks kept.")
-    if not apply:
-        print("Dry run: nothing changed. Run it again with --apply.")
-        return 0
-    if (jp(root, META)).exists() and git("branch", "--show-current") == trunk:
-        die(f"in a metarepo the fold is a change to its log (M4): open a job sharing {OLD_LOG} and {OLD_IDEAS}, "
-            f"run `jig update --apply --fold-ideas` in its worktree, and merge it", 2)
-    fold_ideas(root)
-    print(f"Staged {OLD_LOG} and {OLD_IDEAS}, nothing committed: commit them.")
-    return 0
 
 
 def later_lines(root: Path) -> list[tuple[str, str]]:
@@ -17071,12 +16988,13 @@ def old_entries(text: str, prefix: str) -> tuple[list[dict], list[str]]:
         else:
             keep.append(line)
     for e in out:
-        lines = list(e["lines"])
+        lines = [deeper_links(l) for l in e["lines"]]
         status = next((l.strip() for l in lines if l.strip()), "")
         m = OLD_STATUS.match(status)
         if m:
             lines.remove(next(l for l in lines if l.strip() == status))
         e["word"] = m.group(1) if m else "Accepted"
+        e["who"] = (m.group(2) or "").strip() if m else ""
         e["date"] = m.group(3) if m else date.today().isoformat()
         e["supersedes"] = [int(n) for n in re.findall(rf"{re.escape(prefix)}(\d+)", m.group(4) or "")] if m else []
         e["touches"] = next((l[len("Touches:"):].strip() for l in lines if l.startswith("Touches:")), "")
@@ -17108,6 +17026,28 @@ def superseded_from_history(decisions: list[dict], prefix: str) -> list[dict]:
     return list(found.values())
 
 
+def live_touches(root: Path, touches: str, default: str) -> str:
+    """A converted entry's Touches: the pages it names that are still here; those gone are named
+    in a `none —` reason when nothing else is left, as the hook would refuse them. DEFAULT is
+    the reason when the entry named none."""
+    if not touches:
+        return default
+    if touches.startswith("none"):
+        return touches
+    parts = [t.strip() for t in touches.split(",") if t.strip()]
+    here = [t for t in parts if (root / t.split(" § ")[0].strip().strip("`")).exists()]
+    gone = [t for t in parts if t not in here]
+    if here:
+        return ", ".join(here)
+    return f"none — it touched {', '.join(gone)}, which {'is' if len(gone) == 1 else 'are'} no page now (converted by `jig update`)"
+
+
+def deeper_links(prose: str) -> str:
+    """PROSE's relative Markdown links, written from the single log's folder, as a record one
+    folder deeper reads them."""
+    return re.sub(r"(\]\()(?![a-z][\w+.-]*:|[#/])([^)\s]+)\)", r"\1../\2)", prose)
+
+
 def placed(prose: str) -> tuple[str, str, str]:
     """(context, decision, consequences) from an entry's prose: a paragraph leading with why or
     context is the context, one leading with so or consequences the consequences, the rest the
@@ -17115,9 +17055,9 @@ def placed(prose: str) -> tuple[str, str, str]:
     ctx, dec, con = [], [], []
     for para in [p.strip() for p in re.split(r"\n\s*\n", prose) if p.strip()]:
         if CONTEXT_LEAD.match(para):
-            ctx.append(CONTEXT_LEAD.sub("", para, count=1))
+            ctx.append(para)
         elif CONSEQUENCE_LEAD.match(para):
-            con.append(CONSEQUENCE_LEAD.sub("", para, count=1))
+            con.append(para)
         else:
             dec.append(para)
     return "\n\n".join(ctx), "\n\n".join(dec), "\n\n".join(con)
@@ -17127,15 +17067,22 @@ def record_slug(title: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:48].strip("-") or "record"
 
 
-def converted(root: Path) -> dict:
+def converted(root: Path, texts: "dict[str, str | None] | None" = None) -> dict:
     """What the conversion writes and removes, read before anything changes: each record and
-    item as its file's text, CHANGELOG.md, the moves, and what the owner should read."""
-    prefix = old_prefix(root) or META_DEFAULTS["decision_prefix"]
+    item as its file's text, CHANGELOG.md, the moves, and what the owner should read. TEXTS
+    stands in for a file's text as it would be (--merge-log's plan), None for no file."""
+    texts = texts or {}
+    def read(f: str) -> str | None:
+        if f in texts:
+            return texts[f]
+        return jp(root, f).read_text(errors="replace") if jp(root, f).is_file() else None
+    prefix = texts.get("prefix") or old_prefix(root) or META_DEFAULTS["decision_prefix"]
     write: dict[str, str] = {}
     notes: list[str] = []
     renames: dict[str, str] = {}      # old citation (`<file> § <id>`, or a bare id) → the record's path
-    log = jp(root, OLD_LOG).read_text(errors="replace") if jp(root, OLD_LOG).is_file() else ""
-    ideas = jp(root, OLD_IDEAS).read_text(errors="replace") if jp(root, OLD_IDEAS).is_file() else ""
+    log = read(OLD_LOG) or ""
+    ideas = read(OLD_IDEAS) or ""
+    changelog = read(CHANGELOG)
     entries, keep = old_entries(log, prefix)
     idea_entries_, _ = old_entries(ideas, prefix)
     decisions = [e for e in entries if e["word"] == "Accepted"]
@@ -17158,8 +17105,10 @@ def converted(root: Path) -> dict:
         if not ctx and not con and e["prose"]:
             whole.append(f"{prefix}{e['num']}")
         status = f"superseded by {by[e['num']]:04d}" if e["num"] in by else "in force"
-        touches = e["touches"] or "none — the log's entry named no page (converted by `jig update`)"
+        touches = live_touches(root, e["touches"], "none — the log's entry named no page (converted by `jig update`)")
         fields = [f"- **Date:** {e['date']}", f"- **Status:** {status}", f"- **Touches:** {touches}"]
+        if e["who"] and e["who"] != "not recorded":
+            fields.append(f"- **Decided by:** {e['who']}")
         if e["labels"]:
             fields.append(f"- **Labels:** {e['labels']}")
         replaces = ", ".join(f"{n:04d}" for n in e["supersedes"] if n in path_of) or "nothing"
@@ -17171,7 +17120,7 @@ def converted(root: Path) -> dict:
         renames[e["id"]] = path_of[e["num"]]
     for e in opened:
         path = f"{IDEAS}/{e['num']:02d}-{record_slug(e['title'])}.md"
-        touches = e["touches"] or "none — the entry named no page (converted by `jig update`)"
+        touches = live_touches(root, e["touches"], "none — the entry named no page (converted by `jig update`)")
         write[path] = "\n".join([
             f"# {e['num']:02d}. {e['title']}", "", f"- **Date:** {e['date']}",
             f"- **Status:** {'proposed' if e['word'] == 'Proposed' else 'open'}", f"- **Touches:** {touches}",
@@ -17186,14 +17135,22 @@ def converted(root: Path) -> dict:
                      f"## Decision, with Context and Consequences not recorded: {', '.join(whole)}. "
                      "Read each, and move what belongs there")
     # The change lines and release headings, under the changelog's own title and header.
-    if log:
+    # jig's own changelog keeps its lines; the seed init wrote holds none, so the log's replace it.
+    if log and not (changelog is not None and LOG_HEAD in changelog and changelog != LOG_SEED):
         text = "\n".join(keep)
         text = re.sub(r"(?m)\A# .*$", "# Changelog", text, count=1)
         for h in OLD_LOG_HEADS:
             text = text.replace(h, LOG_HEAD)
+        # A release log the repo kept before jig, its preamble left there by --merge-log: that
+        # prose opens the changelog, under jig's header.
+        if changelog is not None and LOG_HEAD not in changelog and LOG_HEAD in text:
+            pre = changelog.split("\n", 1)
+            pre = pre[1].strip() if len(pre) > 1 and pre[0].startswith("# ") else "\n".join(pre).strip()
+            if pre:
+                text = text.replace(LOG_HEAD, LOG_HEAD + "\n" + pre + "\n", 1)
         text = re.sub(r"(?m)^## Open[ \t]*\n", "", text)
         write[CHANGELOG] = re.sub(r"\n{3,}", "\n\n", text).rstrip("\n") + "\n"
-    elif not jp(root, CHANGELOG).is_file():
+    elif changelog is None:
         write[CHANGELOG] = LOG_SEED
     # Workarounds: a row each, a record each, numbered in the ledger's order.
     if jp(root, OLD_WORKAROUNDS).is_file():
@@ -17271,6 +17228,33 @@ def record_citations(root: Path, renames: dict[str, str], prefix: str) -> dict[s
     return out
 
 
+def converted_board(data: dict, emptied: bool, files: list[str]) -> bool:
+    """The board's lists naming each converted file by its folder, or not at all when the folder
+    holds nothing (FILES, the repo's after the conversion); records never meet in one file, so
+    append_files keeps only the change lines'. EMPTIED: the conversion emptied the ledgers'
+    folder. Changes DATA in place; whether it changed."""
+    folder = {OLD_LOG: CHANGELOG, OLD_IDEAS: f"{IDEAS}/**", OLD_WORKAROUNDS: f"{WORKAROUNDS}/**",
+              BUFFER: f"{BUFFER_DIR}/**", DEFERRED: f"{DEFERRED_DIR}/**"}
+    changed = False
+    for key in ("common", "append_files", "not_docs"):
+        was = data.get(key)
+        if not isinstance(was, list):
+            continue
+        now = []
+        for g in was:
+            g = folder.get(g, g)
+            if key == "append_files" and g != CHANGELOG and g.startswith((f"{IDEAS}/", f"{WORKAROUNDS}/", f"{BUFFER_DIR}/", f"{DEFERRED_DIR}/")):
+                continue
+            if (emptied and g.startswith(f"{DIR}/process/ledgers/")) or (
+                    g in folder.values() and g != CHANGELOG and not any(matches(f, [g]) for f in files)):
+                continue
+            now.append(g)
+        now = list(dict.fromkeys(now))
+        if now != was:
+            data[key], changed = now, True
+    return changed
+
+
 def convert_records(root: Path, here: Path) -> None:
     """Update's conversion: every item of the single files its own record, the old files gone."""
     c = converted(root)
@@ -17285,33 +17269,11 @@ def convert_records(root: Path, here: Path) -> None:
         jp(root, f).parent.mkdir(parents=True, exist_ok=True)
         jp(root, f).write_text(text)
         git("add", "--", f, check=True)
-    # The board's lists name each converted file by its folder now, or not at all when the folder
-    # holds nothing; records never meet in one file, so append_files keeps only the change lines'.
     board = jp(root, CONFIG)
     if board.is_file():
         data = json.loads(board.read_text() or "{}")
-        folder = {OLD_LOG: CHANGELOG, OLD_IDEAS: f"{IDEAS}/**", OLD_WORKAROUNDS: f"{WORKAROUNDS}/**",
-                  BUFFER: f"{BUFFER_DIR}/**", DEFERRED: f"{DEFERRED_DIR}/**"}
-        emptied = had and not git("ls-files", "--", f"{DIR}/process/ledgers/")
-        files = git("ls-files").splitlines()
-        changed = False
-        for key in ("common", "append_files", "not_docs"):
-            was = data.get(key)
-            if not isinstance(was, list):
-                continue
-            now = []
-            for g in was:
-                g = folder.get(g, g)
-                if key == "append_files" and g != CHANGELOG and g.startswith((f"{IDEAS}/", f"{WORKAROUNDS}/", f"{BUFFER_DIR}/", f"{DEFERRED_DIR}/")):
-                    continue
-                if (emptied and g.startswith(f"{DIR}/process/ledgers/")) or (
-                        g in folder.values() and g != CHANGELOG and not any(matches(f, [g]) for f in files)):
-                    continue
-                now.append(g)
-            now = list(dict.fromkeys(now))
-            if now != was:
-                data[key], changed = now, True
-        if changed:
+        emptied = bool(had) and not git("ls-files", "--", f"{DIR}/process/ledgers/")
+        if converted_board(data, emptied, git("ls-files").splitlines()):
             board.write_text(json.dumps(data, indent=2) + "\n")
             git("add", "--", CONFIG, check=True)
     meta = jp(root, META)
@@ -17858,9 +17820,9 @@ def files_to_review(root: Path, plan: dict, template: Path | None = None,
                        f"lines it rewrites, `jig update --apply --glossary` makes it")
                     + (f"; in a metarepo, in a job's worktree (M4)" if (jp(root, META)).exists() else "")))
     for f, what in log_sources(root):
-        out.append((f, f"{what}: merged into {LOG} on a yes — `jig update --merge-log` shows the "
-                       f"log it would write, `jig update --apply --merge-log` writes it and removes "
-                       f"the old files"))
+        out.append((f, f"{what}: merged into {DECISIONS}/ on a yes — `jig update --merge-log` shows the "
+                       f"log it would convert, `jig update --apply --merge-log` writes its records and "
+                       f"removes the old files"))
     return out + meta_block_lines(root) + agents_lines(root, template, arriving)
 
 
@@ -18459,8 +18421,6 @@ def cmd_update(root: Path, args) -> int:
         return cmd_merge_log(root, args.apply)
     if getattr(args, "sweep", False):
         return cmd_sweep(root, args.apply)
-    if getattr(args, "fold_ideas", False):
-        return cmd_fold_ideas(root, args.apply)
     if getattr(args, "glossary", False):
         return cmd_glossary(root, args.apply)
     if steps := glossary_job_steps(root):
@@ -18972,6 +18932,8 @@ def highest_id(text: str, prefix: str, history: bool = False) -> int:
     if history:
         seen |= {int(n) for n in re.findall(rf"(?<![\w-]){re.escape(prefix)}(\d+)(?!\d)",
                                             git("log", "-p", "--format=", "HEAD", "--", *flat_paths(OLD_LOG, OLD_IDEAS)))}
+        # Once records hold the decisions, their numbers are taken too.
+        seen |= {highest_in_history(DECISIONS, ["HEAD"]), highest_in_history(IDEAS, ["HEAD"])}
     return max(seen, default=0)
 
 
@@ -19309,7 +19271,7 @@ def record_plan(root: Path, log: str, prefix: str, seed: dict[str, str] | None =
                                     + ("which is left out of the log" if new else "which is no record here"))
     # Above the ideas' ids too, the planned ones a register brings among them: one counter names
     # an entry or an idea.
-    next_id = highest_id(with_ideas(log, read(OLD_IDEAS)), prefix, history=True) + 1
+    next_id = highest_id(log + "\n" + (read(OLD_IDEAS) or ""), prefix, history=True) + 1
     paths, nums, left = {}, {}, []
     for r in recs:
         if r["kind"] == "left":
@@ -19621,6 +19583,7 @@ def merged_log(root: Path) -> dict:
     """The log `--merge-log` writes, what it says about each row, and what found no home."""
     prefix = old_prefix(root)
     old = (root / CHANGELOG).read_text(errors="replace") if (root / CHANGELOG).is_file() else ""
+    old = "" if LOG_HEAD in old else old      # jig's own changelog is no source: the release log already
     sections: list[list] = []      # [heading, body lines, is a release]
     preamble: list[tuple[int, str]] = []
     unreleased: list[str] = []
@@ -19750,14 +19713,14 @@ def board_rewrite(root: Path, merged: set[str], prefix: str) -> tuple[dict, list
     instead, the counter counting every number the log names, a rejected one's included."""
     data = json.loads(jp(root, CONFIG).read_text())
     said = []
-    appends = list(dict.fromkeys(OLD_LOG if a in merged else a for a in data.get("append_files", [])))
+    appends = list(dict.fromkeys(CHANGELOG if a in merged else a for a in data.get("append_files", [])))
     if appends != data.get("append_files", []):
         said.append(f"{CONFIG} append_files: {data.get('append_files')} → {appends}")
         data["append_files"] = appends
     for k, v in (data.get("reserve") or {}).items():
         if isinstance(v, dict) and any(f in merged for f in v.get("files") or []):
-            data["reserve"][k] = {**v, "files": [OLD_LOG], "pattern": rf"(?<![\w-]){re.escape(prefix)}(\d+)(?!\d)"}
-            said.append(f"{CONFIG} reserve.{k}: files {v.get('files')} → [{OLD_LOG}], counting every id the log names")
+            data["reserve"][k] = {**v, "files": [f"{DECISIONS}/**"], "pattern": rf"(?<![\w-]){re.escape(prefix)}(\d+)(?!\d)"}
+            said.append(f"{CONFIG} reserve.{k}: files {v.get('files')} → [{DECISIONS}/**], counting every id the records name")
     return data, said
 
 
@@ -19768,7 +19731,9 @@ def stale_board_names(root: Path) -> set[str]:
     entry = json.loads(meta.read_text() or "{}").get("entry_files", []) if meta.exists() else []
     named = set(data.get("append_files", [])) | {f for v in (data.get("reserve") or {}).values()
                                                  if isinstance(v, dict) for f in v.get("files") or []}
-    old = {f for f in named if f == CHANGELOG or Path(f).name.lower() == "decisions.md" or f in entry}
+    # jig's own changelog is the release log already, never a file the merge took.
+    ours = (root / CHANGELOG).is_file() and LOG_HEAD in (root / CHANGELOG).read_text(errors="replace")
+    old = {f for f in named if (f == CHANGELOG and not ours) or Path(f).name.lower() == "decisions.md" or f in entry}
     out = {f for f in old if f != OLD_LOG and not ((root / f).is_file() and holds_old_log(
         (root / f).read_text(errors="replace"), f, old_prefix(root)))}
     # A folder of records merged on a branch: the board still names a record that is gone, or
@@ -19800,7 +19765,9 @@ def cmd_merge_log(root: Path, apply: bool) -> int:
         die("run `jig update --apply` first: the merge runs on the current layout", 2)
     trunk = Board.trunk_name(root)
     on_trunk_now = git("branch", "--show-current") == trunk
-    in_use = jp(root, OLD_LOG).exists() and not log_is_seed(root)
+    # Records in use count as a log in use: a merge appends to them, numbered past the highest.
+    records = bool(record_files_in(root))
+    in_use = (jp(root, OLD_LOG).exists() and not log_is_seed(root)) or records
     sources = log_sources(root)
     files_in = [(f, w) for f, w in sources if not f.endswith("/")]
     folders_in = [(f, w) for f, w in sources if f.endswith("/")]
@@ -19813,9 +19780,9 @@ def cmd_merge_log(root: Path, apply: bool) -> int:
     if in_use and not folders_in:
         stale = stale_board_names(root)
         if not stale:
-            print(f"{OLD_LOG} exists: nothing to merge")
+            print(f"{DECISIONS}/ holds the records: nothing to merge" if records else f"{OLD_LOG} exists: nothing to merge")
             return 0
-        data, said = board_rewrite(root, stale, log_prefix_of(jp(root, OLD_LOG).read_text()))
+        data, said = board_rewrite(root, stale, REC if records else log_prefix_of(jp(root, OLD_LOG).read_text()))
         print("The board still names files the log took:")
         for line in said:
             print(f"  {line}")
@@ -19857,8 +19824,9 @@ def cmd_merge_log(root: Path, apply: bool) -> int:
     else:
         m = {"notes": [], "undated": [], "homeless": [], "ideas": []}
         keep = {}
-        text = jp(root, OLD_LOG).read_text() if in_use else LOG_SEED
-        prefix = log_prefix_of(text) if in_use else (old_prefix(root) or META_DEFAULTS["decision_prefix"])
+        # With records in use, the merge builds a log of the new entries alone, numbered past them.
+        text = OLD_LOG_SEED if records else jp(root, OLD_LOG).read_text() if in_use else OLD_LOG_SEED
+        prefix = REC if records else log_prefix_of(text) if in_use else (old_prefix(root) or META_DEFAULTS["decision_prefix"])
     # One plan of every file's final text, as glossary_plan builds its own: the log and what the
     # old files keep go in before the citation pass, which reads them first and skips what goes.
     gone = [f for f, _ in files_in if f not in keep]
@@ -19888,8 +19856,6 @@ def cmd_merge_log(root: Path, apply: bool) -> int:
     # One answer per path: a file both written and removed would show one thing and do another.
     if clash := sorted(set(planned) & set(removals)):
         die(f"merge-log planned both a text and a removal for {', '.join(clash)}: a jig bug, nothing written", 2)
-    if not rp["problems"]:
-        problems += log_problems(text, prefix) + ideas_problems(ideas_text, text, prefix)
     print("Merging into " + OLD_LOG + ":")
     for f, what in sources:
         print(f"  {f} ({what}), " + ("kept for what has no home" if f in keep else "removed after"))
@@ -19906,7 +19872,8 @@ def cmd_merge_log(root: Path, apply: bool) -> int:
     entry = json.loads(meta.read_text() or "{}").get("entry_files", []) if meta.exists() else None
     # An item is dropped only when it is a path the run removes: a glob names a place, and a
     # new file there is meant to match.
-    kept_entry = [OLD_LOG, *[e for e in entry if e not in removals and e != OLD_LOG]] if entry is not None else None
+    kept_entry = ([f"{DECISIONS}/*.md", *[e for e in entry if e not in removals and e not in (OLD_LOG, f"{DECISIONS}/*.md")]]
+                  if entry is not None else None)
     # A folder-only run rewrites META only when it names something removed: kept_entry puts the
     # log first, which would reorder the owner's list for nothing.
     entry_changes = entry is not None and bool(files_in or any(e in removals for e in entry))
@@ -19945,10 +19912,10 @@ def cmd_merge_log(root: Path, apply: bool) -> int:
             print(f"  {p}", file=sys.stderr)
         return 2
     if not apply:
-        if not in_use:
-            print(f"\n--- {OLD_LOG}, as it would be written ---\n{text}")
+        print(f"\n--- the merged log, which --apply writes as records in {DECISIONS}/ and its change "
+              f"lines in {CHANGELOG} ---\n{text}")
         if new_ideas:
-            print(f"\n--- {OLD_IDEAS}, as it would be written ---\n{ideas_text}")
+            print(f"\n--- the merged ideas, which --apply writes as ideas in {IDEAS}/ ---\n{ideas_text}")
         print("Dry run: nothing changed. On the owner's yes: "
               + (job if branch_needed else "jig update --apply --merge-log"))
         return 0
@@ -19958,15 +19925,35 @@ def cmd_merge_log(root: Path, apply: bool) -> int:
         planned[META] = json.dumps(d, indent=2) + "\n"
     if on_trunk_now:
         planned[CONFIG] = json.dumps(data, indent=2) + "\n"
+    # The merged log and ideas file are the conversion's input, never written: their entries
+    # land as records and ideas, their change lines in CHANGELOG.md, in this same one write.
+    c = converted(root, {OLD_LOG: text, OLD_IDEAS: planned.get(OLD_IDEAS, ideas_text),
+                         CHANGELOG: None if CHANGELOG in removals else planned.get(CHANGELOG, read_raw(root / CHANGELOG)
+                                                                                   if (root / CHANGELOG).is_file() else None),
+                         "prefix": prefix})
+    planned = {f: t for f, t in planned.items() if f not in (OLD_LOG, OLD_IDEAS)}
+    planned |= {f: t for f, t in c["write"].items() if f == CHANGELOG or is_record(f) or is_idea(f)}
+    removals = [f for f in removals if f != CHANGELOG or CHANGELOG not in planned]
+    removals += [f for f in (OLD_LOG, OLD_IDEAS) if (root / f).is_file() and f not in removals]
+    recs = {**record_files_in(root), **{f: t for f, t in planned.items() if is_record(f) or is_idea(f)}}
+    if any(is_record(f) for f in recs):
+        planned[DECISIONS_INDEX] = decisions_index(recs)
+    if CONFIG in planned:
+        d = json.loads(planned[CONFIG])
+        after = [f for f in tracked(root) if f not in removals] + list(planned)
+        if converted_board(d, False, after):
+            planned[CONFIG] = json.dumps(d, indent=2) + "\n"
     # What the run removes, then each path once, from the plan.
     for f in removals:
-        git("rm", "-q", "--", f, check=True)
+        git("rm", "-q", "-f", "--", f, check=True)
     for f, new in planned.items():
-        # A repo from before the log has no product/ folder yet: the log is its first file.
         (root / f).parent.mkdir(parents=True, exist_ok=True)
         (root / f).write_text(new)
     git("add", "--", *planned, check=True)
-    print(f"\nWritten {', '.join(planned)}"
+    # The release log the repo kept is jig's changelog now, its preamble opening it.
+    keep = {f: t for f, t in keep.items() if f != CHANGELOG}
+    print(f"\nConverted the merged log into records in {DECISIONS}/ and {IDEAS}/, its change lines in {CHANGELOG}.")
+    print(f"\nWritten {', '.join(planned) or 'nothing else'}"
           + (f"; {', '.join(removals)} removed" if removals else "")
           + (f"; {', '.join(keep)} kept, holding only what has no home: move it by hand" if keep else "")
           + ". Staged, nothing committed: commit it here"
@@ -22409,7 +22396,6 @@ def main(argv: list[str] | None = None) -> int:
     up = sub.add_parser("update", help="bring this repo to the current jig layout (dry run)")
     up.add_argument("--apply", action="store_true", help="make the changes the dry run lists")
     up.add_argument("--merge-log", action="store_true", help=f"on the owner's yes: merge CHANGELOG.md and the decision register into {LOG}")
-    up.add_argument("--fold-ideas", action="store_true", help=f"in a metarepo's job: fold {LOG}'s ## Open into {IDEAS}")
     up.add_argument("--sweep", action="store_true", help=f"on the owner's yes: move pages' ## Undefined entries to {NO_PHASE} in {ROADMAP}")
     up.add_argument("--glossary", action="store_true", help=f"on the owner's yes: move the README's glossary, or GLOSSARY.md, to {GLOSSARY}, rewriting what points to it")
     rg = sub.add_parser("rig", help="the repo's picture: what can start, what waits on what and on the owner")
