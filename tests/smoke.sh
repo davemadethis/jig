@@ -7089,35 +7089,35 @@ Open (2026-11-24).
 Touches: docs/x.md
 
 (labels flight)' && git add -A; out=$(git commit -qm bad 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'M2 .jig/product/ideas.md:[0-9]* D-002 labels flight, which docs/glossary.md has no term for: a label is a term of it, any case and spacing'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'M2 .jig/product/ideas/02-does-it-fly.md idea-02 labels flight, which docs/glossary.md has no term for: a label is a term of it, any case and spacing'" "$out"
 msg="ideas labels: so is (labels) naming nothing, as a scope's"
 uidea '### D-002 Does it fly?
 Open (2026-11-24).
 Touches: docs/x.md
 (labels)' && git add -A; out=$(git commit -qm empty 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D-002 has (labels) naming nothing'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'idea-02 has (labels) naming nothing'" "$out"
 msg="ideas labels: a glossary commit dropping the term a label names is refused, naming the idea"
 printf '# Glossary\n\n# Basic terms\n' > docs/glossary.md && git add -A; out=$(git commit -qm "glossary: drop teleport" 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D-001 labels teleport, which docs/glossary.md has no term for'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'idea-01 labels teleport, which docs/glossary.md has no term for'" "$out"
 msg="ideas labels: one label reader: LABELS is compiled once, and the ideas code reads and checks labels only through split_labels and label_problems"
 expect_pass python3 -c "
 import sys
 s = open(sys.argv[1]).read()
 assert s.count('LABELS = re.compile') == 1
 fns = {c.split('(', 1)[0]: c for c in s.split('def ')}
-for f in ('idea_labels', 'cmd_ideas', 'ideas_problems', 'idea_glossary'):
+for f in ('idea_labels', 'cmd_ideas', 'ideas_rules', 'idea_glossary'):
     assert 'LABELS' not in fns[f] and 're.' not in fns[f], f
-assert 'split_labels(' in fns['idea_labels'] and 'label_problems(' in fns['ideas_problems']
+assert 'split_labels(' in fns['idea_labels'] and 'label_problems(' in fns['ideas_rules']
 assert 'label_problems(' in fns['cmd_ideas'] and 'label_fold(' in fns['cmd_ideas']" "$P/jig/jig.py"
 uidea '### D-002 Does it fly?
 Open (2026-11-24).
 Touches: docs/x.md' && git add -A && git commit -qm "D-002" >/dev/null
 msg="ideas labels: jig ideas lists every idea, with its status, labels and touched pages"
 out=$($J ideas 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qx 'D-001 Can a wallet teleport?' && echo \"\$0\" | grep -qx '    Open (2026-11-24).  labels: teleport  touches: docs/x.md' && echo \"\$0\" | grep -qx 'D-002 Does it fly?'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qx 'idea-01 Can a wallet teleport?' && echo \"\$0\" | grep -qx '    open, 2026-11-24  labels: teleport  touches: docs/x.md' && echo \"\$0\" | grep -qx 'idea-02 Does it fly?'" "$out"
 msg="ideas labels: --label teleport, any case and spacing, lists only the ideas carrying it"
 out=$($J ideas --label Teleport 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qx 'D-001 Can a wallet teleport?' && ! echo \"\$0\" | grep -q 'D-002'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qx 'idea-01 Can a wallet teleport?' && ! echo \"\$0\" | grep -q 'idea-02'" "$out"
 msg="ideas labels: --label naming no term is refused, as jig roadmap --label is"
 out=$($J ideas --label flight 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q -- '--label flight: no glossary term; known: Teleport'" "$out"
@@ -7125,27 +7125,21 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q -- '--label flight: n
 IM="$T/il-meta"; pcnew "$IM" && mkdir -p docs && printf '# Glossary\n\n# Basic terms\n\n### Teleport\n\nMoving a wallet.\n' > docs/glossary.md
 git add -A && git commit -qm init && $J init --meta --name IM --prefix E- >/dev/null && git add -A && git commit -qm "TOOL: meta-init"
 python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['pararepos']=['IL']; json.dump(d, open(f,'w'), indent=2)"
-printf '\n### E-001 Do all products teleport?\nOpen (2026-11-24).\nTouches: none — a family question.\n(labels teleport)\n' >> .jig/product/ideas.md
+ulog '### E-001 Do all products teleport?
+Open (2026-11-24).
+Touches: none — a family question.
+(labels teleport)'
 git add -A && git -c core.hooksPath=/dev/null commit -qm "E-001" && $J repos add repo "$IL" --name IL >/dev/null
 msg="ideas labels: in a metarepo, jig ideas lists its own ideas and each pararepo's, named by repo"
 out=$($J ideas 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qx 'E-001 Do all products teleport?' && echo \"\$0\" | grep -qx 'IL/D-001 Can a wallet teleport?' && echo \"\$0\" | grep -qx 'IL/D-002 Does it fly?'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qx 'idea-01 Do all products teleport?' && echo \"\$0\" | grep -qx 'IL/idea-01 Can a wallet teleport?' && echo \"\$0\" | grep -qx 'IL/idea-02 Does it fly?'" "$out"
 msg="ideas labels: and --label teleport keeps the family's ideas carrying it, across repos"
 out=$($J ideas --label teleport 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qx 'E-001 Do all products teleport?' && echo \"\$0\" | grep -qx 'IL/D-001 Can a wallet teleport?' && ! echo \"\$0\" | grep -q 'D-002'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qx 'idea-01 Do all products teleport?' && echo \"\$0\" | grep -qx 'IL/idea-01 Can a wallet teleport?' && ! echo \"\$0\" | grep -q 'idea-02'" "$out"
 msg="ideas labels: with the pararepo dropped from the repos file, it is named as not read"
 python3 -c "import json, sys; f=sys.argv[1]; d=json.load(open(f)); d.pop('IL'); json.dump(d, open(f,'w'))" "$JIG_CONFIG"
 out=$($J ideas 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qx 'E-001 Do all products teleport?' && echo \"\$0\" | grep -q '^not read: IL' && ! echo \"\$0\" | grep -q 'IL/D-001'" "$out"
-msg="ideas labels: jig ideas lists a log's open entries too while it isn't folded yet"
-cd "$IL" && python3 -c "f='.jig/product/decisions.md'; s=open(f).read(); open(f,'w').write(s.replace('## Unreleased\n', '## Open\n\n### D-009 still in the old log\nOpen (2026-11-01).\nTouches: docs/x.md\n(labels teleport)\n\n## Unreleased\n', 1))"
-git add -A && git -c core.hooksPath=/dev/null commit -qm "an old open entry"
-out=$($J ideas --label teleport 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qx 'D-009 still in the old log' && echo \"\$0\" | grep -qx 'D-001 Can a wallet teleport?'" "$out"
-msg="ideas labels: a label line added to an unfolded log's open entry is judged too: naming no term, it is refused by line"
-python3 -c "f='.jig/product/decisions.md'; s=open(f).read(); open(f,'w').write(s.replace('(labels teleport)\n\n## Unreleased', '(labels teleport)\n(labels nosuchterm)\n\n## Unreleased', 1))"
-git add -A; out=$(git commit -qm "D-009: a bad label" 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'M2 .jig/product/decisions.md:[0-9]* D-009 labels nosuchterm, which docs/glossary.md has no term for'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qx 'idea-01 Do all products teleport?' && echo \"\$0\" | grep -q '^not read: IL' && ! echo \"\$0\" | grep -q 'IL/idea-01'" "$out"
 # A pararepo planning from its metarepo's roadmap: its ideas' labels name the metarepo's terms.
 IF2="$T/il-fam"; mkdir -p "$IF2"
 pcnew "$IF2/meta" && git add -A && git commit -qm init && $J init --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL --feature >/dev/null 2>&1
@@ -7165,19 +7159,14 @@ uidea '### D-002 Can it teleport twice?
 Open (2026-11-24).
 Touches: docs/x.md
 (labels teleport)' && git add -A; out=$(git commit -qm "D-002" 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"D-002 labels teleport, which meta's docs/glossary.md has no term for\"" "$out"
-msg="ideas labels: a labelled open entry in an unfolded log folds after the metarepo dropped its term: the fold moves the label unchanged"
-python3 -c "f='.jig/product/decisions.md'; s=open(f).read(); open(f,'w').write(s.replace('## Unreleased\n', '## Open\n\n### D-009 still in the old log\nOpen (2026-11-01).\nTouches: docs/x.md\n(labels teleport)\n\n## Unreleased\n', 1))"
-git add -A && git -c core.hooksPath=/dev/null commit -qm "an old open entry"
-$UP --apply >/dev/null 2>&1
-expect_pass sh -c "grep -qx '### D-009 still in the old log' .jig/product/ideas.md && ! grep -qx '## Open' .jig/product/decisions.md && git commit -qm 'jig update: fold'"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"idea-02 labels teleport, which meta's docs/glossary.md has no term for\"" "$out"
 msg="ideas labels: with the metarepo unreachable, a labelled idea's commit passes, warning that its labels pass unchecked"
 python3 -c "import json, sys; f=sys.argv[1]; d=json.load(open(f)); d.pop('meta'); json.dump(d, open(f,'w'))" "$JIG_CONFIG"
 uidea '### D-002 Can it teleport twice?
 Open (2026-11-24).
 Touches: docs/x.md
 (labels teleport)' && git add -A; out=$(git commit -qm "D-002" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q \"meta isn't reachable here (.jig repos.), so the (labels …) lines in .jig/product/ideas.md pass unchecked\" && ! echo \"\$0\" | grep -q 'no meta.s docs/glossary.md'" "$out"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q \"meta isn't reachable here (.jig repos.), so the (labels …) lines in .jig/product/ideas pass unchecked\" && ! echo \"\$0\" | grep -q 'no meta.s docs/glossary.md'" "$out"
 msg="ideas labels: and jig ideas --label says the metarepo can't be reached, not that there is no glossary"
 out=$($J ideas --label teleport 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"meta isn't reachable here\"" "$out"
@@ -11132,30 +11121,21 @@ sec_claims() {
 CL="$T/claims"; pcnew "$CL" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 nohook() { git -c core.hooksPath=/dev/null commit -qm "$1"; }
 mkdir -p docs/store
-cat > .jig/product/decisions.md <<'EOF'
-# Decisions and changes
-
-## Open
-
-## Unreleased
-
-### D-003 The store is read-only
+ulog '### D-003 The store is read-only
 Accepted (owner, 2026-11-10).
 Touches: docs/store/store.md, docs/glossary.md § mote
 
-Nothing writes the store after boot.
-
-### D-004 Caches flush hourly
+Nothing writes the store after boot.' && ulog '### D-004 Caches flush hourly
 Accepted (owner, 2026-11-11).
 Touches: docs/store/store.md
 
-Every cache flushes once an hour.
-EOF
+Every cache flushes once an hour.'
+R3=.jig/product/decisions/0003-the-store-is-read-only.md R4=.jig/product/decisions/0004-caches-flush-hourly.md
 printf '# Glossary\n\n# Basic terms\n\n### mote\n\nThe smallest unit a store holds.\n\n### seam\n\nWhere two systems meet.\n' > docs/glossary.md
 cat > docs/store/store.md <<'EOF'
 # Store
 
-Source: `.jig/product/decisions.md § D-3`.
+Source: `.jig/product/decisions/0003-the-store-is-read-only.md`.
 
 The store is read-only after boot (D-003).
 
@@ -11168,7 +11148,7 @@ See `docs/glossary.md § mote`.
 Read [mote](../glossary.md) there.
 The [entry](../glossary.md#mote) says more.
 See docs/store/other.md § mote.
-Decided in [D-3](../../.jig/product/decisions.md).
+Decided in [D-3](../../.jig/product/decisions/0003-the-store-is-read-only.md).
 
 ```
 mote quoted in code, D-3 too
@@ -11178,12 +11158,12 @@ EOF
 git add -A && nohook fixture
 out=$($J reading-list --claims D-3)
 msg="claims id: the entry, a page's sentence, a table row, a source line and a peer entry are each listed"
-expect_pass sh -c "echo \"\$0\" | grep -q '^  home     .jig/product/decisions.md:7 ' \
+expect_pass sh -c "echo \"\$0\" | grep -q '^  home     $R3:1 ' \
   && echo \"\$0\" | grep -q '^  copy     docs/store/store.md:5 ' \
   && echo \"\$0\" | grep -q '^  copy     docs/store/store.md:9 ' \
   && echo \"\$0\" | grep -q '^  pointer  docs/store/store.md:3 .*cites it as its source' \
-  && echo \"\$0\" | grep -q '^  copy     .jig/product/decisions.md:13 .*peers by Touches on docs/store/store.md'" "$out"
-msg="claims id: a link to the log is a pointer, and an id in code is listed (a name is a name)"
+  && echo \"\$0\" | grep -q '^  copy     $R4:1 .*peers by Touches on docs/store/store.md'" "$out"
+msg="claims id: a link to the record is a pointer, and an id in code is listed (a name is a name)"
 expect_pass sh -c "echo \"\$0\" | grep -q '^  pointer  docs/store/store.md:16 ' && echo \"\$0\" | grep -q '^  copy     docs/store/store.md:19 '" "$out"
 msg="claims id: a longer id and another prefix are not D-3"
 expect_refuse sh -c "echo \"\$0\" | grep -q 'D-30'" "$out"
@@ -11200,7 +11180,7 @@ out=$($J reading-list --claims mote)
 msg="claims term: the glossary heading is home, a use is a copy, an entry whose Touches names it is listed"
 expect_pass sh -c "echo \"\$0\" | grep -q '^  home     docs/glossary.md:5 ' \
   && echo \"\$0\" | grep -q '^  copy     docs/store/store.md:11 ' \
-  && echo \"\$0\" | grep -q '^  copy     .jig/product/decisions.md:7 .*its Touches names it'" "$out"
+  && echo \"\$0\" | grep -q '^  copy     $R3:1 .*its Touches names it'" "$out"
 msg="claims term: a § pointer, a link naming it and a link to its anchor are each a pointer"
 expect_pass sh -c "echo \"\$0\" | grep -q '^  pointer  docs/store/store.md:12 ' \
   && echo \"\$0\" | grep -q '^  pointer  docs/store/store.md:13 ' \
@@ -11212,26 +11192,19 @@ expect_refuse sh -c "echo \"\$0\" | grep -qE 'store.md:19 |store.md:21 |\.jig/pr
 msg="claims term: a glossary heading at ### is the term's home"
 expect_pass sh -c "$J reading-list --claims Seam | grep -q '^  home     docs/glossary.md:9 '"
 
-# D-004, superseded by D-005, superseded in turn by D-006: each removed as it is superseded.
-python3 - <<'EOF'
-f = '.jig/product/decisions.md'; s = open(f).read()
-s = s.replace("### D-004 Caches flush hourly\nAccepted (owner, 2026-11-11).",
-              "### D-005 Caches flush daily\nAccepted (owner, 2026-11-12). Supersedes D-004.")
-open(f, 'w').write(s)
-EOF
+# D-004, superseded by D-005, superseded in turn by D-006: each stays, its status naming the next.
+ulog '### D-005 Caches flush daily
+Accepted (owner, 2026-11-12). Supersedes D-004.
+Touches: docs/store/store.md'
 echo "Caches flush hourly (D-4)." >> docs/store/store.md && git add -A && nohook supersede
-python3 - <<'EOF'
-f = '.jig/product/decisions.md'; s = open(f).read()
-s = s.replace("### D-005 Caches flush daily\nAccepted (owner, 2026-11-12). Supersedes D-004.",
-              "### D-006 Caches flush weekly\nAccepted (owner, 2026-11-13). Supersedes D-005.")
-open(f, 'w').write(s)
-EOF
+ulog '### D-006 Caches flush weekly
+Accepted (owner, 2026-11-13). Supersedes D-005.
+Touches: docs/store/store.md'
 echo "Daily, as D-005 says." >> docs/store/store.md && git add -A && nohook supersede-again
 out=$($J reading-list --claims D-4)
 msg="claims id: a superseded id walks its whole chain, listing lines naming any id in it"
-expect_pass sh -c "echo \"\$0\" | grep -q 'what holds now is D-006: lines naming any of D-004, D-005, D-006' \
-  && echo \"\$0\" | grep -q '^  home     .jig/product/decisions.md:13 ' \
-  && echo \"\$0\" | grep -q '^  home     .jig/product/decisions.md:14 ' \
+expect_pass sh -c "echo \"\$0\" | grep -q 'what holds now is D-0006: lines naming any of D-0004, D-0005, D-0006' \
+  && echo \"\$0\" | grep -q '^  home     .jig/product/decisions/0006-caches-flush-weekly.md:1 ' \
   && echo \"\$0\" | grep -q '^  copy     docs/store/store.md:22 ' \
   && echo \"\$0\" | grep -q '^  copy     docs/store/store.md:23 '" "$out"
 
