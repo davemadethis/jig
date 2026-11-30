@@ -51,6 +51,7 @@ hook covers a branch moved backwards, and nothing covers uncommitted work.
 - The owner, on resets (item 6): "yea, reset should require my approval. You could erase more than
   an afternoon, that shouldn't be possible."
 - The owner, 2026-11-25: "Build these as one spec, then save it for later."
+- The owner, 2026-11-30, reviewing the waiting work ("Batch 2: agreed on all, settled"): taken, as a spec of its own, built after the staged `jig-modules`, so the hook lives in its module.
 
 ## Roles
 spec: tier 2, effort 2
