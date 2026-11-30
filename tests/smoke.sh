@@ -35,6 +35,9 @@ rmd() { $RMAP open; }
 R="$(cd "$(dirname "$P")/.." && pwd)"
 JR="$R"                                # $R is reused as a repo by the R6 sections
 UP="python3 $P/jig/jig.py update"     # the plugin's copy, as the update skill runs it
+# recs: update's second run after the first one's commit, which turns the single log, the ideas
+# file and the ledgers into records once trunk's checker reads them, committed with the hooks on.
+recs() { $UP --apply >/dev/null 2>&1; git diff --cached --quiet || git commit -qm "jig update: records" >/dev/null 2>&1; }
 FX="$R/tests/fixtures"
 fail=0
 ok()   { echo "PASS  $1"; }
@@ -527,12 +530,15 @@ for layout in "eaec973 dot" "66a044c dot" "62c8d9f jig" "eaec973 aidev" "5d955a2
   expect_pass python3 -c "
 import subprocess
 allowed = {'$board', '.jig/process/config.json', '.jig/project/jobs.json', '.aidev/aidev.py', 'jig/jig.py', '.jig/jig.py',
-           '.aidev/RULES.md', 'jig/RULES.md', '.jig/RULES.md', '.jig/process/templates/page.md', '.gitignore', '.jig/process/scripts/setup.sh', '.jig/process/scripts/derive.sh', '.jig/process/scripts/release.sh', '.jig/process/scripts/publish.sh', '.jig/project/staging/.gitignore', '.jig/project/inbox/.gitignore', '.jig/product/decisions.md', '.jig/product/ideas.md',
+           '.aidev/RULES.md', 'jig/RULES.md', '.jig/RULES.md', '.jig/process/templates/page.md', '.gitignore', '.jig/process/scripts/setup.sh', '.jig/process/scripts/derive.sh', '.jig/process/scripts/release.sh', '.jig/process/scripts/publish.sh', '.jig/project/staging/.gitignore', '.jig/project/inbox/.gitignore', 'CHANGELOG.md',
            '.jig/project/roadmap.json', 'ROADMAP.md', '.jig/process/docmap.json', '.jig/process/ledgers/deferred.md'}
 for line in subprocess.check_output(['git', 'diff', '--cached', '-M', '--name-status'], text=True).splitlines():
     status, *paths = line.split('\t')
     # A ledger's header cell, and a script's line finding the repo two levels up, are jig's own edits.
-    assert status == 'R100' or status.startswith('R') and (paths[-1] == '.jig/process/ledgers/deferred.md' or paths[-1].startswith('.jig/process/scripts/')) or set(paths) <= allowed | {'AGENTS.md'} or all(x.startswith(('.jig/process/templates/', '.jig/process/rules/')) or x == '.jig/docs-page.md' for x in paths), line
+    # With no checker committed on trunk, the first run converts too: the ledgers leave as records.
+    converted = status == 'D' and paths[0].lower().endswith(('workarounds.md', 'buffer.md', 'deferred.md', 'decisions.md', 'ideas.md')) \
+        or paths[-1].startswith(('.jig/process/workarounds/', '.jig/process/deferred/', '.jig/product/'))
+    assert converted or status == 'R100' or status.startswith('R') and (paths[-1] == '.jig/process/ledgers/deferred.md' or paths[-1].startswith('.jig/process/scripts/')) or set(paths) <= allowed | {'AGENTS.md'} or all(x.startswith(('.jig/process/templates/', '.jig/process/rules/')) or x == '.jig/docs-page.md' for x in paths), line
 # AGENTS.md changes only where a line is one jig's template retired.
 import importlib.util
 s = importlib.util.spec_from_file_location('j', '$P/jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
@@ -548,8 +554,8 @@ assert all(j.squeeze(l) in j.RETIRED for l in gone), gone"
   msg="update $name: hooks read trunk's .jig/jig.py and none was kept as .local; .git/jig/enabled, no .git/aidev, no old ignore line"
   expect_pass sh -c "grep -q 'git show main:.jig/jig.py' .git/hooks/pre-commit && ! ls .git/hooks/*.local && test -f .git/jig/enabled && test ! -e .git/aidev && ! grep -q worktrees .gitignore"
 
-  msg="update $name: nothing tracked is left in jig/, .aidev/, specs/ or ledgers/; the config is stamped 13, with release.sh, publish.sh, an empty decision log and its ideas file added"
-  expect_pass sh -c "test -z \"\$(git ls-files jig .aidev specs ledgers .jig/lanes.json)\" && ! grep -q payload .jig/process/config.json && grep -q '\"version\": 16' .jig/process/config.json && git ls-files --error-unmatch .jig/process/scripts/release.sh .jig/process/scripts/publish.sh .jig/product/decisions.md .jig/product/ideas.md"
+  msg="update $name: nothing tracked is left in jig/, .aidev/, specs/ or ledgers/; the config is stamped 17, with release.sh and publish.sh added"
+  expect_pass sh -c "test -z \"\$(git ls-files jig .aidev specs ledgers .jig/lanes.json)\" && ! grep -q payload .jig/process/config.json && grep -q '\"version\": 17' .jig/process/config.json && git ls-files --error-unmatch .jig/process/scripts/release.sh .jig/process/scripts/publish.sh"
 
   msg="update $name: publish.sh is added from the template, TODO line included, and staged"
   expect_pass sh -c "git diff --cached --name-status | grep -q '^A.\.jig/process/scripts/publish.sh$' && grep -q '^# TODO: publish steps\.' .jig/process/scripts/publish.sh && test -x .jig/process/scripts/publish.sh"
@@ -565,12 +571,10 @@ assert all(j.squeeze(l) in j.RETIRED for l in gone), gone"
     expect_pass sh -c "cmp -s .jig/process/scripts/setup.sh '$P/jig/process/scripts/setup.sh' && test -x .jig/process/scripts/setup.sh && git diff --cached --name-status | grep -q '^A.\.jig/process/scripts/setup.sh' && grep -q 'hook post-merge' .git/hooks/post-merge"
   fi
 
-  git ls-files | grep -vx docs/README.md > "$T/$name.paths"   # 0.2.x seeded none
-  python3 -c "import json; print(sorted(json.load(open('.jig/process/config.json'))))" > "$T/$name.keys"
-
-  msg="update $name: a second --apply is up to date and changes nothing"
-  before=$(git status --porcelain); out=$($UP --apply 2>&1); after=$(git status --porcelain)
-  expect_pass test "$(echo "$out" | head -1)" = "up to date" -a "$before" = "$after"
+  msg="update $name: a second run, before the commit, names at most the ledgers waiting for the checker, and changes nothing"
+  before=$(git status --porcelain); out=$($UP 2>&1); after=$(git status --porcelain)
+  expect_pass sh -c "! echo \"\$0\" | sed -n '/^Steps:/,/^\$/p' | grep '^  ' | grep -v 'wait to become one file per item'" "$out"
+  [ "$before" = "$after" ] || echo "FAIL  update $name: the second --apply changed the tree"
 
   if [ "$style" = dot ]; then          # see the update skill, step 3
     msg="update $name: trunk's old checker refuses the update commit on R7 alone"
@@ -581,6 +585,11 @@ assert all(j.squeeze(l) in j.RETIRED for l in gone), gone"
     msg="update $name: the update commits with the hooks on"
     expect_pass git commit -qm update
   fi
+  msg="update $name: by the next --apply the ledgers are records, the deferred ledger moved whole, committed with the hooks on"
+  $UP --apply >/dev/null 2>&1
+  expect_pass sh -c "test -f .jig/process/deferred/before-records.md && test ! -e .jig/process/ledgers/deferred.md && test ! -e .jig/process/ledgers/workarounds.md && { git diff --cached --quiet || git commit -qm records; } && test \"\$($UP 2>&1 | head -1)\" = 'up to date'"
+  git ls-files | grep -vx docs/README.md > "$T/$name.paths"   # 0.2.x seeded none
+  python3 -c "import json; print(sorted(json.load(open('.jig/process/config.json'))))" > "$T/$name.keys"
 
   # Every layout but 0.2.x's seeded docs/README.md, a copy of the rules that froze.
   want=$([ "$style" = jig2 ] && echo '[]' || echo "[('docs/README.md', 'copy')]")
@@ -718,7 +727,7 @@ msg="update: --apply leaves the files to review alone; a failing check is report
 out=$($UP --apply 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '.jig/process/scripts/check.sh FAILED (exit 2)' && test -f docs/HARDWARE.md && test -f .claude/skills/_skill-template/SKILL.md && git diff --cached --name-status | grep -q 'R100.*\.jig/project/specs/_template.md'" "$out"
 
-cd "$T/up-warn" && git commit -qm applied
+cd "$T/up-warn" && git commit -qm applied && recs
 msg="update: after --apply, a kept warning still reads up to date, exit 0"
 out=$($UP 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | head -1 | grep -qx 'up to date'" "$out"
@@ -759,16 +768,18 @@ EOF
 import subprocess, sys
 removed = set(sys.argv[1].split())
 jig = {'.jig/process/config.json', '.jig/project/jobs.json', '.jig/jig.py', '.jig/RULES.md', '.jig/process/templates/page.md', '.jig/process/scripts/setup.sh', '.jig/process/scripts/derive.sh', '.jig/process/scripts/release.sh', '.jig/process/scripts/publish.sh',
-       '.jig/process/ledgers/deferred.md', '.jig/project/staging/.gitignore', '.jig/project/inbox/.gitignore', '.gitignore', '.jig/product/decisions.md', '.jig/product/ideas.md',
+       '.jig/process/ledgers/deferred.md', '.jig/process/deferred/before-records.md', '.jig/project/staging/.gitignore', '.jig/project/inbox/.gitignore', '.gitignore', 'CHANGELOG.md',
        '.jig/project/roadmap.json', 'ROADMAP.md', '.jig/process/docmap.json'}
+# The conversion's sources: the ledgers it turns into records leave, git keeping them.
+ledgers = ('workarounds.md', 'buffer.md', 'decisions.md', 'ideas.md')
 for line in subprocess.check_output(['git', 'diff', '--cached', '-M', '--name-status'], text=True).splitlines():
     status, *paths = line.split('\t')
-    assert status == 'R100' or (status == 'D' and paths[0] in removed) or paths[-1] in jig or paths[-1].startswith(('.jig/process/templates/', '.jig/process/rules/')), line" "$removed $board"
+    assert status == 'R100' or (status == 'D' and (paths[0] in removed or paths[0].lower().endswith(ledgers))) or paths[-1] in jig or paths[-1].startswith(('.jig/process/workarounds/', '.jig/product/decisions/', '.jig/product/ideas/')) or paths[-1].startswith(('.jig/process/templates/', '.jig/process/rules/')), line" "$removed $board"
 
   case $gen in
     ai-dev)
-      msg="update $gen: REVIEW_LEDGER.md's untaken rows are deferred.md; its taken rows are gone"
-      expect_pass sh -c "grep -q L-001 .jig/process/ledgers/deferred.md && grep -q L-003 .jig/process/ledgers/deferred.md && grep -q L-005 .jig/process/ledgers/deferred.md && ! grep -q 'L-00[24]' .jig/process/ledgers/deferred.md && test ! -e docs/REVIEW_LEDGER.md"
+      msg="update $gen: REVIEW_LEDGER.md's untaken rows are the deferred file before records; its taken rows are gone"
+      expect_pass sh -c "grep -q L-001 .jig/process/deferred/before-records.md && grep -q L-003 .jig/process/deferred/before-records.md && grep -q L-005 .jig/process/deferred/before-records.md && ! grep -q 'L-00[24]' .jig/process/deferred/before-records.md && test ! -e docs/REVIEW_LEDGER.md"
       msg="update $gen: a root HARDWARE.md naming a board moves to docs/<board>.md, flat, byte for byte, and is registered in boards"
       expect_pass sh -c "git diff --cached -M --name-status | grep -q '^R100.HARDWARE.md.docs/devkit-s3.md' && python3 -c \"import json; assert json.load(open('.jig/process/docmap.json'))['boards'] == ['docs/devkit-s3.md']\"";;
     claude-lane)
@@ -776,17 +787,21 @@ for line in subprocess.check_output(['git', 'diff', '--cached', '-M', '--name-st
       expect_pass sh -c "python3 -c \"import json; b = json.load(open('.jig/process/config.json')); assert b['trunk'] == 'main' and 'lanes' not in b and 'seen' not in b and 'main' not in b and 'next' not in b['reserve']['section'], b\" && test ! -e .claude/claude-lane && git diff --cached -M --name-status | grep -q '^R100.*old-2026-01-01.md'";;
     dot-jig-v7)
       msg="update $gen: the one-file board splits: config.json without jobs or log, an empty jobs.json, no lanes.json"
-      expect_pass sh -c "python3 -c \"import json; c = json.load(open('.jig/process/config.json')); assert c['version'] == 16 and not {'lanes', 'log'} & set(c) and json.load(open('.jig/project/jobs.json')) == {}, c\" && test ! -e .jig/lanes.json && echo \"\$0\" | grep -q 'board: lanes.old (merged)' && echo \"\$0\" | grep -q 'board: log'" "$out";;
+      expect_pass sh -c "python3 -c \"import json; c = json.load(open('.jig/process/config.json')); assert c['version'] == 17 and not {'lanes', 'log'} & set(c) and json.load(open('.jig/project/jobs.json')) == {}, c\" && test ! -e .jig/lanes.json && echo \"\$0\" | grep -q 'board: lanes.old (merged)' && echo \"\$0\" | grep -q 'board: log'" "$out";;
   esac
 
-  msg="update $gen: a second update is up to date"
-  expect_pass test "$($UP 2>&1 | head -1)" = "up to date"
+  msg="update $gen: a second dry run names at most the ledgers waiting for the checker"
+  out=$($UP 2>&1)
+  expect_pass sh -c "! echo \"\$0\" | sed -n '/^Steps:/,/^\$/p' | grep '^  ' | grep -v 'wait to become one file per item'" "$out"
 
   msg="update $gen: the update commits with the hooks on, and survey then finds no homeless files"
   expect_pass sh -c "git commit -qm update && python3 -c \"
 import json, subprocess
 r = json.loads(subprocess.check_output(['python3', '.jig/jig.py', 'survey', '--json']))
 assert r['homeless'] == [], r['homeless']\""
+  recs
+  msg="update $gen: once the records run is committed, update is up to date"
+  expect_pass test "$($UP 2>&1 | head -1)" = "up to date"
   git ls-files .jig > "$T/fx-$gen.paths"
   # boards is the repo's content, not jig's layout: only ai-dev's fixture has a board.
   python3 -c "import json; print(sorted(json.load(open('.jig/process/config.json'))), sorted(set(json.load(open('.jig/process/docmap.json'))) - {'boards'}), json.load(open('.jig/project/jobs.json')))" > "$T/fx-$gen.keys"
@@ -2655,7 +2670,7 @@ for gen in ai-dev jig-0.2; do
   expect_pass sh -c "echo \"\$0\" | grep -q 'run .jig update. there, commit, then .jig init --para' && ! echo \"\$0\" | grep -q 'not a pararepo yet'" "$out"
 done
 msg="init --para after update and a commit succeeds, and the next update is up to date"
-$UP --apply >/dev/null 2>&1; git add -A && git commit -qm update >/dev/null 2>&1
+$UP --apply >/dev/null 2>&1; git add -A && git commit -qm update >/dev/null 2>&1; recs
 out=$($J init --para docs --contract 'src/**' 2>&1); rc=$?     # docs: this section's metarepo
 expect_pass sh -c "test $rc = 0 && test -f .jig/process/para.json && test \"\$($UP 2>&1 | head -1)\" = 'up to date'" "$out"
 }
@@ -2684,7 +2699,7 @@ msg="ledger: the step line counts what carries over, what is dropped, and the ma
 expect_pass sh -c "echo \"\$0\" | grep -q 'its 1 untaken row .* carry over, its 2 taken rows are dropped, 1 malformed kept'" "$out"
 msg="ledger: the fold drops L-1 and L-3 (escaped pipe), and keeps L-2 and L-4"
 $UP --apply >/dev/null 2>&1
-expect_pass sh -c "f=.jig/process/ledgers/deferred.md; grep -q '| L-2 ' \$f && grep -q '| L-4 ' \$f && ! grep -q '| L-1 ' \$f && ! grep -q '| L-3 ' \$f"
+expect_pass sh -c "f=.jig/process/deferred/before-records.md; grep -q '| L-2 ' \$f && grep -q '| L-4 ' \$f && ! grep -q '| L-1 ' \$f && ! grep -q '| L-3 ' \$f"
 msg="table_cells: \\| is one cell's literal pipe; a backtick pipe splits; outer pipes go"
 expect_pass python3 -c "
 import importlib.util; s = importlib.util.spec_from_file_location('j', '$P/jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
@@ -2694,25 +2709,24 @@ mkdir -p .jig/ledgers && printf '# DEFERRED\n\n| Date | Lane / handoff | Finding
 printf '# WORKAROUNDS\n\n| a |\n|---|\n' > .jig/ledgers/WORKAROUNDS.md && sed -i.bak 's|\.jig/process/ledgers/deferred.md|.jig/ledgers/DEFERRED.md|' AGENTS.md && rm AGENTS.md.bak
 rm .jig/process/templates/page.md && printf 'old\n' > .jig/process/templates/buffer.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "an older jig's ledgers and templates"
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
-msg="ledger names: update renames each ledger with git mv, rewrites the deferred header cell, and changes no row"
-expect_pass sh -c "git diff --cached -M --name-status | grep -q '^R.*.jig/ledgers/DEFERRED.md.*.jig/process/ledgers/deferred.md' && git diff --cached -M --name-status | grep -q '^R100.*WORKAROUNDS.md.*workarounds.md' && grep -q '| Job / handoff |' .jig/process/ledgers/deferred.md && grep -qx '| 2026-01-01 | a | b |' .jig/process/ledgers/deferred.md" "$out"
+msg="ledger names: update moves the deferred ledger with git mv to the deferred file before records, its header cell rewritten and no row changed, and turns the empty workarounds ledger into no record"
+expect_pass sh -c "git diff --cached -M --name-status | grep -q '^R.*.jig/ledgers/DEFERRED.md.*.jig/process/deferred/before-records.md' && git diff --cached -M --name-status | grep -q '^D.*.jig/ledgers/WORKAROUNDS.md' && test ! -e .jig/process/workarounds && grep -q '| Job / handoff |' .jig/process/deferred/before-records.md && grep -qx '| 2026-01-01 | a | b |' .jig/process/deferred/before-records.md" "$out"
 msg="ledger names: AGENTS.md's line citing a ledger by its old name names it lowercase"
 expect_pass sh -c "grep -q '\.jig/process/ledgers/deferred.md' AGENTS.md && ! grep -q 'ledgers/DEFERRED.md' AGENTS.md"
 msg="templates: update writes a missing template back and removes one of a kind the repo isn't (a buffer outside a pararepo), and its commit passes"
-expect_pass sh -c "cmp -s .jig/process/templates/page.md '$P/jig/process/templates/page.md' && test ! -e .jig/process/templates/buffer.md && git commit -qm 'jig update' && $UP | grep -qx 'up to date'"
+expect_pass sh -c "cmp -s .jig/process/templates/page.md '$P/jig/process/templates/page.md' && test ! -e .jig/process/templates/buffer.md && git commit -qm 'jig update' && $(declare -f recs); UP='$UP'; recs && $UP | grep -qx 'up to date'"
 msg="rulesets: survey reports each ruleset over 200 lines, rules-decisions.md among them, and refuses nothing"
 out=$($J survey 2>&1); rc=$?
 expect_pass sh -c "echo \"\$0\" | sed -n '/^Rulesets over 200 lines/,/^\$/p' | grep -qE '^  .jig/process/rules/rules-decisions.md +[0-9]+ lines' && ! echo \"\$0\" | sed -n '/^Rulesets over 200 lines/,/^\$/p' | grep -q 'rules-inbox.md'" "$out"
-msg="rulesets: update cites rules-release.md in the log header and the rulesets in staging's and inbox's .gitignore, where jig wrote the old file, and is then up to date"
+msg="rulesets: update cites the rulesets in staging's and inbox's .gitignore, where jig wrote the old file, and is then up to date"
 python3 - <<'PY'
 import sys; sys.path.insert(0, '.jig'); import jig
-p = '.jig/product/decisions.md'; s = open(p).read(); open(p, 'w').write(s.replace(jig.LOG_HEAD, jig.RULES_MD_LOG_HEAD, 1))
 for f, (olds, new) in jig.OLD_IGNORE_LINES.items():
     s = open(f).read(); open(f, 'w').write(s.replace(new, olds[0], 1))
 PY
 git add -A && git -c core.hooksPath=/dev/null commit -qm "an older jig's citations"
 $UP --apply >/dev/null 2>&1
-expect_pass sh -c "grep -q 'rules/rules-release.md' .jig/product/decisions.md && ! grep -q 'RULES.md' .jig/product/decisions.md .jig/project/staging/.gitignore .jig/project/inbox/.gitignore && git commit -qm 'jig update' && $UP | grep -qx 'up to date'"
+expect_pass sh -c "! grep -q 'RULES.md' .jig/project/staging/.gitignore .jig/project/inbox/.gitignore && git commit -qm 'jig update' && $UP | grep -qx 'up to date'"
 RM_="$T/rules-meta"; pcnew "$RM_" && git add -A && git commit -qm init && $J init --meta --name rmeta >/dev/null 2>&1 && git add -A && git commit -qm meta-init && $JREL >/dev/null 2>&1
 msg="rulesets: init --meta writes rules-metarepo.md and no rules-pararepo.md"
 expect_pass sh -c "test -f .jig/process/rules/rules-metarepo.md && test ! -e .jig/process/rules/rules-pararepo.md && test -f .jig/process/rules/rules-jobs.md"
@@ -4106,11 +4120,11 @@ msg="removals: a contract path a cached pointer names (po/api/e.py) is under Met
 expect_pass sh -c "echo \"\$0\" | grep -q 'api/e.py' && ! echo \"\$1\" | grep -q 'api/e.py'" "$pointed" "$removals"
 msg="removals: with an open claim naming api/b.py committed, update offers no claim for it, and --apply leaves the claims alone"
 printf '| B2 | the contract: api/b.py | deleted, %s | owner, 2026-11-05 | Open |\n' "$b_hash" | bclaim && git add -A && git -c core.hooksPath=/dev/null commit -qm "buffer: B2" >/dev/null 2>&1
-out=$($UP 2>&1); before=$(cat .jig/project/buffer/* | shasum); $UP --apply >/dev/null 2>&1
+out=$($UP 2>&1); before=$(cat .jig/project/buffer/B-02-*.md | shasum); $UP --apply >/dev/null 2>&1
 removals=$(echo "$out" | sed -n '/^Contract removals/,/^$/p')
-expect_pass sh -c "echo \"\$0\" | grep -q \"$mv_hash\" && ! echo \"\$0\" | grep -q 'api/b.py' && test \"\$(cat .jig/project/buffer/* | shasum)\" = '$before'" "$removals"
+expect_pass sh -c "echo \"\$0\" | grep -q \"$mv_hash\" && ! echo \"\$0\" | grep -q 'api/b.py' && test \"\$(cat .jig/project/buffer/B-02-*.md | shasum)\" = '$before'" "$removals"
 msg="removals: once the update is committed, update is up to date and still lists the unanswered move and the pointer"
-git add -A && git -c core.hooksPath=/dev/null commit -qm update; out=$($UP 2>&1)
+git add -A && git -c core.hooksPath=/dev/null commit -qm update; recs; out=$($UP 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'up to date' && echo \"\$0\" | sed -n '/^Contract removals/,/^\$/p' | grep -q \"$mv_hash\" && echo \"\$0\" | sed -n '/^Metarepo pointers/,/^\$/p' | grep -q 'api/e.py'" "$out"
 
 msg="removals M1: a metarepo branch removing a code file committed with --no-verify commits"
@@ -12581,8 +12595,8 @@ flat() {
 FI="$T/fo-init"; pcnew "$FI" && git add -A && git commit -qm init && $J init >/dev/null
 msg="folders: a fresh init's .jig/ holds exactly jig.py, product, project and process"
 expect_pass test "$(ls -A .jig | tr '\n' ' ')" = "jig.py process product project "
-msg="folders: product/ holds the two logs, project/ the plan and its talk, process/ the rest"
-expect_pass sh -c "test -f .jig/product/decisions.md && test -f .jig/product/ideas.md && test -f .jig/project/roadmap.json && test -f .jig/project/jobs.json && test -f .jig/project/staging/.gitignore && test -f .jig/project/inbox/.gitignore && test -f .jig/process/config.json && test -f .jig/process/docmap.json && test -f .jig/process/rules/rules-jobs.md && test -f .jig/process/templates/spec.md && test -x .jig/process/scripts/setup.sh"
+msg="folders: CHANGELOG.md is at the root, project/ holds the plan and its talk, process/ the rest"
+expect_pass sh -c "test -f CHANGELOG.md && test ! -e .jig/product/decisions.md && test ! -e .jig/product/ideas.md && test -f .jig/project/roadmap.json && test -f .jig/project/jobs.json && test -f .jig/project/staging/.gitignore && test -f .jig/project/inbox/.gitignore && test -f .jig/process/config.json && test -f .jig/process/docmap.json && test -f .jig/process/rules/rules-jobs.md && test -f .jig/process/templates/spec.md && test -x .jig/process/scripts/setup.sh"
 msg="folders: its commit passes the hook, and update has nothing to do"
 expect_pass sh -c "git add -A && git commit -qm board && test \"\$($UP 2>&1 | head -1)\" = 'up to date'"
 
@@ -12597,20 +12611,22 @@ $UP --apply >/dev/null 2>&1
 expect_pass python3 -c "
 import subprocess
 st = subprocess.check_output(['git', 'diff', '--cached', '-M', '--name-status'], text=True).splitlines()
-edited = {'AGENTS.md', '.jig/process/config.json', '.jig/product/decisions.md', '.jig/project/staging/.gitignore', '.jig/project/inbox/.gitignore'}
+edited = {'AGENTS.md', '.jig/process/config.json', 'CHANGELOG.md', '.jig/project/staging/.gitignore', '.jig/project/inbox/.gitignore'}
 for line in st:
     s, *p = line.split('\t')
     # A three-line .gitignore with its one line rewritten is too changed for git to call a rename.
     gone = s == 'D' and p[0] in ('.jig/staging/.gitignore', '.jig/inbox/.gitignore')
     # jig's own template rewritten past git's rename threshold (the holds' no-phase-item.json) shows as a delete and an add.
     gone = gone or s == 'D' and p[0].startswith(('.jig/templates/', '.jig/rules/', '.jig/scripts/'))
+    # The second run converts too: the single log and the ideas file become records and CHANGELOG.md.
+    gone = gone or s == 'D' and p[0] in ('.jig/decisions.md', '.jig/ideas.md')
     assert s == 'R100' or gone or p[-1] in edited or p[-1].startswith(('.jig/process/scripts/', '.jig/process/rules/', '.jig/process/templates/')), line
 assert open('.jig/project/staging/note.md').read() == 'staged\n'
-import os; assert sorted(os.listdir('.jig')) == ['jig.py', 'process', 'product', 'project'], os.listdir('.jig')"
+import os; assert {'jig.py', 'process', 'project'} <= set(os.listdir('.jig')) <= {'jig.py', 'process', 'product', 'project'}, os.listdir('.jig')"
 msg="folders: it rewrites what jig wrote naming an old path: AGENTS.md's lines, both .gitignores, the log's header, the scripts' comment and root line"
-expect_pass sh -c "! grep -qE '\.jig/(specs|rules|scripts|decisions\.md|config\.json|docmap\.json|ledgers|process\.md)' AGENTS.md .jig/project/staging/.gitignore .jig/project/inbox/.gitignore .jig/process/scripts/derive.sh && sed -n 3p .jig/product/decisions.md | grep -qF '.jig/process/rules/rules-release.md' && grep -qx 'cd \"\$(git -C \"\$(dirname \"\$0\")\" rev-parse --show-toplevel)\"' .jig/process/scripts/setup.sh && bash .jig/process/scripts/setup.sh"
-msg="folders: the board's globs follow, a folder with no file yet too: append_files names .jig/process/ledgers/** and the log's new path"
-expect_pass python3 -c "import json; a = json.load(open('.jig/process/config.json'))['append_files']; assert '.jig/process/ledgers/**' in a and '.jig/product/decisions.md' in a and not [g for g in a if g.startswith(('.jig/ledgers', '.jig/decisions'))], a"
+expect_pass sh -c "! grep -qE '\.jig/(specs|rules|scripts|decisions\.md|config\.json|docmap\.json|ledgers|process\.md)' AGENTS.md .jig/project/staging/.gitignore .jig/project/inbox/.gitignore .jig/process/scripts/derive.sh && sed -n 3p CHANGELOG.md | grep -qF '.jig/process/rules/rules-release.md' && grep -qx 'cd \"\$(git -C \"\$(dirname \"\$0\")\" rev-parse --show-toplevel)\"' .jig/process/scripts/setup.sh && bash .jig/process/scripts/setup.sh"
+msg="folders: the board's globs follow, a folder with no file yet too: append_files names .jig/process/ledgers/** and CHANGELOG.md, the log's change lines"
+expect_pass python3 -c "import json; a = json.load(open('.jig/process/config.json'))['append_files']; assert '.jig/process/ledgers/**' in a and 'CHANGELOG.md' in a and '.jig/product/decisions.md' not in a and not [g for g in a if g.startswith(('.jig/ledgers', '.jig/decisions'))], a"
 msg="folders: the move's commit passes the hook of the checker the first run installed, and update is then up to date"
 expect_pass sh -c "git commit -qm 'jig update: the folders' && test \"\$($UP 2>&1 | head -1)\" = 'up to date'"
 F7b="$T/fo-017b"; flat "$F7b" v0.17.1
@@ -12646,7 +12662,7 @@ FR="$T/fo-read"; flat "$FR" v0.17.1
 msg="folders: at a 0.17 trunk, show_at reads the roadmap, the log and the board, and the layout test names its board"
 expect_pass python3 -c "
 import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path
-assert jig.show_at('main', jig.ROADMAP) and jig.show_at('main', jig.LOG) and jig.show_at('main', jig.CONFIG)
+assert jig.show_at('main', jig.ROADMAP) and jig.show_at('main', jig.OLD_LOG) and jig.show_at('main', jig.CONFIG)
 assert jig.flat_layout(Path('.')) == '.jig/config.json'
 assert jig.flat_of('.jig/specs/s.md', back=True) == '.jig/project/specs/s.md' and jig.note_spec('./.jig/specs/s.md') == '.jig/project/specs/s.md'"
 msg="folders: a metarepo's entry_files naming the log at 0.17's path are rewritten, every other glob kept"
@@ -12687,7 +12703,7 @@ printf '\nA pre-move edit.\n' >> .jig/decisions.md && git add -A && git -c core.
 printf '\nAn idea edited.\n' >> .jig/ideas.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "ideas edited on trunk" && ideas_edit=$(git rev-parse HEAD)
 $UP --apply >/dev/null 2>&1; c1=$(code git commit -qm 'TOOL: jig update, the checker'); $UP --apply >/dev/null 2>&1; c2=$(code git commit -qm 'TOOL: jig update, the folders')
 msg="folders: in that metarepo the move's commit passes M4 on trunk, and history names the pre-move log and ideas edits, never the move"
-expect_pass sh -c "test $c1 = 0 && test $c2 = 0 && test -f .jig/product/decisions.md && python3 -c \"
+expect_pass sh -c "test $c1 = 0 && test $c2 = 0 && test -f CHANGELOG.md && test ! -e .jig/product/decisions.md && python3 -c \"
 import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path
 meta = jig.load_meta('main'); out = jig.meta_problems(Path('.'), meta, 'main')
 move = jig.git('rev-parse', 'HEAD')
@@ -12717,15 +12733,15 @@ printf '# a\n\nSource: smoke\n\n## Intent\nx\n' > .jig/specs/a.md && nh "spec a"
 mkdir -p .jig/handoffs && printf '# Handoff: main\n\nSpec: .jig/specs/a.md\nCommit: %s\nDate: 2026-11-03\n' "$a_sha" > .jig/handoffs/main-2026-11-03.md && nh "note a" && note_sha=$(git rev-parse HEAD)
 printf '# b\n\nSource: smoke\n\n## Intent\nx\n' > .jig/specs/b.md && nh "spec b" && git tag v0.1.0 && flat_sha=$(git rev-parse HEAD)
 $UP --apply >/dev/null 2>&1; git commit -qm 'jig update: the checker'; $UP --apply >/dev/null 2>&1; c2=$(code git commit -qm 'jig update: the folders')
-msg="folders history: the move's commit passes the hook, and a later edit of the log passes too"
-expect_pass sh -c "test $c2 = 0 && printf '\nMore.\n' >> .jig/product/decisions.md && git commit -qam 'log: more'"
+msg="folders history: the move's commit, converting the log, passes the hook, and a later change line passes too"
+expect_pass sh -c "test $c2 = 0 && printf -- '- More.\n' >> CHANGELOG.md && git commit -qam 'log: more'"
 printf 'w\n' > w.txt && git add w.txt && git commit -qm work
-msg="folders history: the log's ids read across the move: D-005's successor is D-006, and D-005 is in history"
+msg="folders history: the conversion brings back D-005, which the log removed, from history: superseded by 0006, whose Replaces names it"
 expect_pass python3 -c "
 import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path
-text = jig.read_raw(Path(jig.LOG))
-assert jig.holds_now('D-005', text, 'D-', rev='HEAD') == 'D-006', jig.holds_now('D-005', text, 'D-', rev='HEAD')
-assert jig.in_log_history('D-005', 'HEAD')"
+text = jig.read_entries_text(Path('.'))
+assert jig.holds_now('D-0005', text, 'D-') == 'D-0006', jig.holds_now('D-0005', text, 'D-')
+assert '- **Status:** superseded by 0006' in open('.jig/product/decisions/0005-five.md').read()"
 msg="folders history: a job opened before the move keeps its day, and the move adds no log: no release reads as converted since the 0.17 tag"
 expect_pass python3 -c "
 import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path
@@ -12743,7 +12759,7 @@ assert not [f for f in w if f.endswith(('/a.md', '/b.md'))], w\" && ! $J rig 2>&
 msg="folders history: body_at and exists_at read the log at a commit from before the folders, and at the 0.17 tag"
 expect_pass python3 -c "
 import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path
-assert jig.body_at('$flat_sha', jig.LOG) and jig.exists_at('v0.1.0', jig.LOG) == 'blob' and jig.show_at('v0.1.0', jig.LOG)
+assert jig.body_at('$flat_sha', jig.OLD_LOG) and jig.exists_at('v0.1.0', jig.OLD_LOG) == 'blob' and jig.show_at('v0.1.0', jig.OLD_LOG)
 assert jig.merged_registers(Path('.'), 'v0.1.0', 'HEAD') == []"
 msg="folders history: working alone across the move, the part runs back to the last real note, not to the move"
 expect_pass python3 -c "
@@ -12752,7 +12768,7 @@ chain = jig.job_chain('HEAD', jig.Board.load(Path('.')))
 moves = jig.git('log', '--format=%H', '--grep=jig update: the folders').split()
 assert moves and moves[0] in chain and '$note_sha' not in chain, (chain, moves)
 assert moves[0] in jig.this_part(chain)"
-msg="folders history: jig merge numbers a job's new entry D-013, above D-012, which only the history before the move holds"
+msg="folders history: jig merge numbers a job's new record 0013, above D-012, which only the log's history before the move holds"
 $J open n13 >/dev/null 2>&1 && git add -A && git commit -qm "open n13" >/dev/null 2>&1
 (cd .git/jig/worktrees/n13 && ulog '### D-?thirteen thirteen
 Accepted (owner, 2026-11-04).
@@ -12760,7 +12776,7 @@ Touches: none — smoke
 
 Thirteen.' && git add -A && git commit -qm "D-?thirteen" >/dev/null 2>&1 && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note n13" >/dev/null 2>&1)
 gated n13; out=$($J merge n13 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'numbered D-?thirteen → D-013' && grep -qx '### D-013 thirteen' .jig/product/decisions.md" "$out"
+expect_pass sh -c "grep -qx '# 0013. thirteen' .jig/product/decisions/0013-thirteen.md" "$out"
 
 # A family repo on 0.17's layout is unreachable (the owner, 2026-11-28): read with the "can't be
 # reached" warning naming /jig:update, written into by nothing, until its update lands on its trunk.
@@ -12830,11 +12846,13 @@ cd "$FR/N" && $UP --apply >/dev/null 2>&1 && git commit -qm 'TOOL: jig update, t
 pcnew "$FR/R" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para N --location "$FR/N" --pin v0.1.0 >/dev/null 2>&1 && git add -A && git commit -qm para-init >/dev/null 2>&1 && $J repos add para "$FR/R" --name R >/dev/null 2>&1
 mkdir -p docs && printf '# R\n\nAs N/.jig/product/decisions.md § D-002 says, and N/docs/none.md, and D-010.\n' > docs/r.md && git add -A && git commit -qm "page r" >/dev/null 2>&1
-cd "$FR/N" && fdrop .jig/product/decisions.md D-002 && fentry 3 three ' Supersedes D-002.' | fadd .jig/product/decisions.md \
+cd "$FR/N" && ulog '### D-003 three
+Accepted (owner, 2026-11-01). Supersedes D-002.
+Touches: none — smoke' \
   && sed -i.bak 's/| D-010 | ten | accepted |/| D-010 | ten | rejected |/' DECISIONS.md && rm DECISIONS.md.bak && fmerge e2 "TOOL: D-003 supersedes D-002; D-010 rejected"
 out=$($JREL --feature 2>&1); req="$FR/R/.jig/project/staging/pin-bump-N.md"
-msg="folders release: N's first release after its move reads R's citations at its 0.17 tag: R is asked to move its pin for D-002 (now D-003), cited in docs/r.md"
-expect_pass sh -c "echo \"\$0\" | grep -q '^R: staged .jig/project/staging/pin-bump-N.md' && grep -qx -- '- D-002 (now D-003): cited in docs/r.md:3' '$req'" "$out"
+msg="folders release: N's first release after its move reads R's citations at its 0.17 tag: R is asked to move its pin for D-002 (now record D-0003), cited in docs/r.md"
+expect_pass sh -c "echo \"\$0\" | grep -q '^R: staged .jig/project/staging/pin-bump-N.md' && grep -qx -- '- D-002 (now D-0003): cited in docs/r.md:3' '$req'" "$out"
 msg="folders release: a citation that already dangled at the 0.17 tag (N/docs/none.md) isn't in the request"
 expect_pass sh -c "! grep -q 'none.md' '$req'"
 msg="folders release: across the 0.17 tag, R's sync reads N's register as a register: D-010's row change is news"
@@ -12855,7 +12873,7 @@ FN="$T/fo-none"; flat "$FN" v0.17.1
 git rm -q --cached .jig/jig.py && git -c core.hooksPath=/dev/null commit -qm 'no committed checker'
 msg="folders: with no checker committed on trunk, one run makes the move, and its commit passes"
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
-expect_pass sh -c "! echo \"\$0\" | grep -q 'waits' && test \"\$(ls -A .jig | tr '\n' ' ')\" = 'jig.py process product project ' && git ls-files --error-unmatch .jig/jig.py .jig/process/config.json .jig/product/decisions.md && git commit -qm 'jig update: the folders' && test \"\$($UP 2>&1 | head -1)\" = 'up to date'" "$out"
+expect_pass sh -c "! echo \"\$0\" | grep -q 'waits' && test -d .jig/process -a -d .jig/project -a ! -e .jig/decisions.md && git ls-files --error-unmatch .jig/jig.py .jig/process/config.json CHANGELOG.md && git commit -qm 'jig update: the folders' && test \"\$($UP 2>&1 | head -1)\" = 'up to date'" "$out"
 
 # A 0.17.1 roadmap still in 0.17's shape: the second run moves it into project/ and gives its
 # No phase item an entry in the same update, decided on the tree before the moves.
@@ -12874,7 +12892,7 @@ F6="$T/fo-016"; flat "$F6" v0.16.0
 printf '# Roadmap\n\n## a\nScopes:\n- `s`: x\n' > .jig/roadmap.md && git add -A && git commit -qm roadmap
 msg="folders: a 0.16.0 repo reaches the layout through the same two runs, its roadmap.md converted on the second"
 $UP --apply >/dev/null 2>&1; c1=$(code git commit -qm 'jig update: the checker'); $UP --apply >/dev/null 2>&1
-expect_pass sh -c "test $c1 = 0 && test \"\$(ls -A .jig | tr '\n' ' ')\" = 'jig.py process product project ' && test ! -e .jig/roadmap.md && $RMAP md .jig/project/roadmap.json | grep -q '^- .s.: x' && git commit -qm 'jig update: the folders' && test \"\$($UP 2>&1 | head -1)\" = 'up to date'"
+expect_pass sh -c "test $c1 = 0 && test -d .jig/process -a -d .jig/project -a ! -e .jig/decisions.md && test ! -e .jig/roadmap.md && $RMAP md .jig/project/roadmap.json | grep -q '^- .s.: x' && git commit -qm 'jig update: the folders' && test \"\$($UP 2>&1 | head -1)\" = 'up to date'"
 }
 
 UNITS="rules merge_derived update board_split docmap worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders"
