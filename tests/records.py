@@ -70,7 +70,7 @@ for a, b in zip(starts, starts[1:] + [len(lines)]):
     if touches is not None:
         fields.append(f"- **Touches:** {touches[len('Touches:'):].strip()}")
     if labels is not None:
-        fields.append(f"- **Labels:** {labels.strip()[1:-1].split(' ', 1)[1]}")
+        fields.append(f"- **Labels:** {(labels.strip()[1:-1].split(' ', 1) + [''])[1]}".rstrip())
     replaced = []
     for old in re.findall(r"[A-Za-z][\w]*-(?:\d+|\?[a-z0-9-]+)", sup):
         f = find(DEC, old)

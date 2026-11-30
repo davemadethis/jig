@@ -6837,8 +6837,8 @@ def render_entry(path: str, rec: dict, supersedes: list[str]) -> str:
     out = [f"### {record_id(path)} {rec['title']} <!-- jig:file {path} -->", status]
     if "Touches" in rec["fields"]:
         out.append(f"Touches: {rec['fields']['Touches']}")
-    if labels := rec["fields"].get("Labels"):
-        out.append(f"(labels {labels})")
+    if "Labels" in rec["fields"]:
+        out.append(f"(labels {rec['fields']['Labels']})".replace("(labels )", "(labels)"))
     body = rec["text"].splitlines()[rec["body_at"]:]
     out += ["", *[("##" + l) if l.startswith("## ") else l for l in body]]
     return "\n".join(out).rstrip() + "\n"
@@ -7221,6 +7221,12 @@ def idea_glossary(staged: bool | None = None) -> tuple[str | None, str]:
     return in_index(GLOSSARY, staged) or None, GLOSSARY
 
 
+def idea_state(e: dict) -> str:
+    """An idea's status and date as `jig ideas` shows them: `open, 2026-11-24`."""
+    m = re.match(r"(\w+) \(.*?(\d{4}-\d{2}-\d{2})\)", e["status"])
+    return f"{m.group(1).lower()}, {m.group(2)}" if m else e["status"]
+
+
 def cmd_ideas(root: Path, args) -> int:
     """`jig ideas [--label L]…`: the research list. Each idea with its id, title, status, labels
     and the pages it touches; in a metarepo each registered pararepo's too, read on its trunk as
@@ -7254,7 +7260,7 @@ def cmd_ideas(root: Path, args) -> int:
             shown += 1
             touches = entry_touches(e["block"])
             print(f"{repo}{e['id']} {e['title']}")
-            print(f"    {e['status'].split(' (')[0].lower()}, {e['file']}"
+            print(f"    {idea_state(e)}"
                   + (f"  labels: {', '.join(labels)}" if labels else "")
                   + (f"  touches: {', '.join(touches)}" if touches else ""))
     if not shown:
