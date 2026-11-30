@@ -6512,10 +6512,10 @@ ANSWERED_LINE = re.compile(r"(?m)^Answered (B\d+) in (\S+): *(\S.*)$")
 
 
 def claim_drop_problems(root: Path, para: dict, msg_file: str) -> list[str]:
-    """A buffer claim no proposal carried leaves only as `jig sync --answered` deletes it: its
-    message says `Answered B3 in <release>: <reason>`, a release of the metarepo the pin holds.
-    P2 judges the claims a proposal carried; a new claim whose Replaces names one is a change of
-    mind. From the commit-msg hook, the one place the message is read."""
+    """A deleted buffer claim left as `jig sync` deletes it, the pin holding a proposal that
+    carried it as it stands, or as `jig sync --answered` does: its message says `Answered B3 in
+    <release>: <reason>`, a release of the metarepo the pin holds. A new claim whose Replaces
+    names one is a change of mind. From the commit-msg hook, the one place the message is read."""
     if merging_commits() or os.environ.get("GIT_REFLOG_ACTION", "").startswith("merge"):
         return []
     was = {r[0]: r for r in buffer_rows(buffer_at("HEAD")) if r[-1] == "Open"}
@@ -6524,7 +6524,6 @@ def claim_drop_problems(root: Path, para: dict, msg_file: str) -> list[str]:
     if not gone:
         return []
     specs = [at_rev("HEAD", s) for s in git("ls-tree", "-r", "--name-only", "HEAD", "--", SPECS).splitlines()]
-    carried = {r[0] for t in specs for r in proposed_copy(t).values()}
     answered = {m.group(1): m.group(2) for m in ANSWERED_LINE.finditer(Path(msg_file).read_text(errors="replace"))}
     try:
         pin = json.loads(in_index(PARA, True) or "null").get("pin", "") or para.get("pin", "")
@@ -6533,9 +6532,20 @@ def claim_drop_problems(root: Path, para: dict, msg_file: str) -> list[str]:
     loc = meta_checkout(root, para) if answered else None
     out = []
     for i in gone:
-        if i in carried and tuple(was[i]) in proposed_rows(specs):
-            continue
         tag = answered.get(i)
+        branches = [m.group("branch") for t in specs if tuple(was[i]) in proposed_rows([t])
+                    for m in PROPOSAL.finditer(t) if m.group("branch") and m.group("meta") == para.get("meta")]
+        if branches and not tag:
+            # Only the metarepo knows whether a release holds the branch; sync fetched it first.
+            loc = loc or meta_checkout(root, para)
+            if loc is None:
+                out.append(f"P2 {BUFFER_DIR}/ claim {i} is deleted, and {para.get('meta')} can't be reached "
+                           f"to check that the pin holds its proposal: {reach_fix(para.get('meta', ''), '`jig repos add meta` in its checkout')}")
+            elif not any(proposal_in(loc, b, pin) for b in branches):
+                out.append(f"P2 {BUFFER_DIR}/ claim {i} deleted by hand: {para.get('meta')} {pin} doesn't "
+                           f"hold {', '.join(branches)}: `jig sync` deletes it once the pin does; "
+                           f"`jig sync --answered {i} --in <release> --reason <text>` if a release answered it some other way")
+            continue
         if not tag:
             out.append(f"P2 {BUFFER_DIR}/ claim {i} is deleted with no proposal that carried it and no "
                        f"`Answered {i} in <release>: <reason>` line: `jig sync --answered {i} --in <release> "
@@ -9550,11 +9560,12 @@ def para_problems(root: Path, para: dict, trunk: str) -> tuple[list[str], Path |
     if tracked:
         out.append(f"P3 {', '.join(tracked)} is the metarepo's: pararepos cite it at a tag, never copy it")
     rows = buffer_rows(buffer_at(trunk))
-    for r in rows:
-        if not row_state(r[-1]):
-            out.append(f"P2 {BUFFER} row {r[0]} is {r[-1] or 'empty'}: a row is {STATE_FORMS}")
+    claims = [f for f in git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", trunk, "--",
+                             f"{BUFFER_DIR}/").splitlines() if is_buffer_claim(f)]
+    out += [f"P2 {x[3:]}" if x.startswith("M2 ") else x
+            for f, t in blobs_at(trunk, claims).items() for x in record_shape(f, t, False)]
     for i in sorted({r[0] for r in rows if [x[0] for x in rows].count(r[0]) > 1}):
-        out.append(f"P2 {BUFFER} has more than one row {i}: each row has an id of its own")
+        out.append(f"P2 {BUFFER_DIR}/ has more than one claim {i}: each claim has a number of its own")
     loc = meta_checkout(root, para)
     if loc is None:
         return out + [f"can't reach {name} to check the pin against: {reach_fix(name, 'run `jig repos add meta` in its checkout')}"], None
@@ -9657,12 +9668,9 @@ def para_rules(root: Path, board: "Board", para: dict, staged: bool) -> list[str
     touched = [p for p in diffed if matches(p, para.get("contract_paths", []))]
     rows = buffer_rows(buffer_staged(staged))
     if any(is_buffer_claim(p) for p in paths) or BUFFER in paths:
-        for r in rows:
-            if not row_state(r[-1]):
-                out.append(f"P2 {BUFFER} row {r[0]} is {r[-1] or 'empty'}: a row is {STATE_FORMS}")
-        # Parallel jobs each appending "the next id" merge cleanly into two rows of one id.
+        # Parallel jobs each taking "the next number" merge cleanly into two claims of one number.
         for i in sorted({r[0] for r in rows if [x[0] for x in rows].count(r[0]) > 1}):
-            out.append(f"P2 {BUFFER} has more than one row {i}: each row has an id of its own")
+            out.append(f"P2 {BUFFER_DIR}/ has more than one claim {i}: each claim has a number of its own")
     # An open claim is drift still owed to the metarepo. It is never edited but on its status
     # line, and it leaves only as jig deletes it, in a commit that changes no contract path:
     # `jig sync`, once the pin holds a proposal that carried it as it stands; `jig sync
@@ -9681,31 +9689,12 @@ def para_rules(root: Path, board: "Board", para: dict, staged: bool) -> list[str
                        f"line; a change of mind deletes it and writes a new one whose `## Replaces` names it")
     gone = [r for r in was if r[0] not in now and r[0] not in claimed]
     if gone and BUFFER not in paths:
-        try:
-            pin = (json.loads(in_index(PARA, staged) or "null") or para).get("pin", "")
-        except ValueError:
-            pin = para.get("pin", "")
-        specs_then = [at_rev(base(trunk), s) for s in git("ls-tree", "-r", "--name-only", base(trunk),
-                                                         "--", *flat_paths(SPECS)).splitlines()]
-        loc = None
-        for r in gone:
-            if touched:
-                out.append(f"P2 {BUFFER_DIR}/ claim {r[0]} is deleted beside a contract change: {how}")
-                continue
-            # Only the metarepo knows whether a release holds the branch; sync fetched it first.
-            branches = [m.group("branch") for t in specs_then if tuple(r) in proposed_rows([t])
-                        for m in PROPOSAL.finditer(t) if m.group("branch") and m.group("meta") == para.get("meta")]
-            if not branches:
-                continue        # answered, or deleted by hand: the commit-msg hook reads which
-            loc = loc or meta_checkout(root, para)
-            if loc is None:
-                out.append(f"P2 {BUFFER_DIR}/ claim {r[0]} is deleted, and {para.get('meta')} can't be reached "
-                           f"to check that the pin holds its proposal: {reach_fix(para.get('meta', ''), '`jig repos add meta` in its checkout')}")
-            elif not any(proposal_in(loc, b, pin) for b in branches):
-                out.append(f"P2 {BUFFER_DIR}/ claim {r[0]} deleted by hand: {para.get('meta')} {pin} doesn't "
-                           f"hold {', '.join(branches)}. {how}")
+        # Whether the pin holds a proposal that carried it, or a release answered it, the
+        # commit-msg hook reads: only there is the message, `jig sync --answered`'s answer, known.
+        out += [f"P2 {BUFFER_DIR}/ claim {r[0]} is deleted beside a contract change: {how}" for r in gone if touched]
     claim_paths = [p for p in paths if is_buffer_claim(p)]
-    out += [x for p in claim_paths for x in record_shape(p, in_index(p, staged), True)]
+    out += [f"P2 {x[3:]}" if x.startswith("M2 ") else x
+            for p in claim_paths for x in record_shape(p, in_index(p, staged), True)]
     # A pointer this change leaves dangling: the metarepo now points at nothing, so it is owed
     # what a contract change is.
     # The cache lives in the primary checkout: it is ignored, so a job's worktree has none.
@@ -10151,12 +10140,12 @@ def sync_meta(root: Path) -> int:
                                       *flat_paths(spec.relative_to(root).as_posix())) or "uncommitted")
                     state = (f"empty: nothing written on it in {name} since {since}; write the change "
                              f"there (git -C {loc} worktree add <dir> {b}), or {withdraw_line(b)}"
-                             + ("; it carries no Open row" if idle else ""))
+                             + ("; it carries no open claim" if idle else ""))
                     idle = False
                 else:
                     state = "not released"
                 print(f"proposal {b} ({spec.relative_to(root)}): {state}"
-                      + (f", and carries no Open row: {withdraw_line(m.group('branch'))} if it won't be"
+                      + (f", and carries no open claim: {withdraw_line(m.group('branch'))} if it won't be"
                          if idle else ""))
                 rows = [i for i, r in proposed_copy(text).items() if tuple(r) in still]
                 if rows:
@@ -10222,9 +10211,10 @@ def withdraw_line(branch: str) -> str:
 
 
 def sync_answered(root: Path, ids: str, release: str | None, reason: str | None) -> int:
-    """`jig sync --answered`: close Open rows the metarepo answered by a change other than the
-    proposal that carried them, on the owner's word. The row keeps its claim and records the
-    release and the reason, in a commit of its own that P2 checks against the pin."""
+    """`jig sync --answered`: delete open claims the metarepo answered by a change other than the
+    proposal that carried them, on the owner's word, in a commit of their own whose message
+    records the release and the reason (`Answered B3 in <release>: <reason>`), which P2 checks
+    against the pin."""
     os.chdir(root)
     para = json.loads(jp(root, PARA).read_text())
     name, pin = para["meta"], para["pin"]
@@ -10266,7 +10256,7 @@ def sync_answered(root: Path, ids: str, release: str | None, reason: str | None)
         if listed & set(want) and not listed & still:
             for m in PROPOSAL.finditer(text):
                 if m.group("branch") and m.group("meta") == name and not proposal_in(loc, m.group("branch"), pin):
-                    print(f"{m.group('branch')} ({spec.relative_to(root)}) carries no Open row now: "
+                    print(f"{m.group('branch')} ({spec.relative_to(root)}) carries no open claim now: "
                           f"{withdraw_line(m.group('branch'))} if {name} won't release it")
     return 0
 
@@ -10489,23 +10479,18 @@ def entries_moved(loc: Path, old: str, new: str) -> list[tuple[str, str | None]]
     return out
 
 
-def closed_row(path: str, line: str) -> bool:
-    """A Closed row of the single buffer ledger cites the pin it was written at: history, not a use."""
-    return path == BUFFER and line.lstrip().startswith("|") and row_state((table_cells(line) or [""])[-1]) == "Closed"
-
-
 def buffer_copy(listed: set[str], line: str) -> bool:
     """A buffer proposal spec's copy of a row it lists under `## Buffer rows`: history, as a
-    Closed row is. The BUFFER row itself is still checked while it is Open."""
+    taken claim is. The claim itself is still checked while its file is there."""
     return bool(listed) and line.lstrip().startswith("|") and (table_cells(line) or [""])[0] in listed
 
 
 def used_in(text: str, whole: bool = False) -> list[str]:
     """This repo's files that use TEXT. Of jig's own files only specs and ledgers count: the
-    rulebook's examples and the cache aren't the repo's use, but a spec or an Open BUFFER row is."""
+    rulebook's examples and the cache aren't the repo's use, but a spec or a buffer claim is."""
     keep = REPO_TEXT_DIRS
-    return list(dict.fromkeys(f for f, _, line in grep_hits("-I", "-F", *(["-w"] if whole else []), "--", text)  # jig-path: a pattern over the working tree: what follows `--` is the text, not a path
-                              if (not f.startswith(f"{DIR}/") or f.startswith(keep)) and not closed_row(f, line)))
+    return list(dict.fromkeys(f for f, _, _ in grep_hits("-I", "-F", *(["-w"] if whole else []), "--", text)  # jig-path: a pattern over the working tree: what follows `--` is the text, not a path
+                              if not f.startswith(f"{DIR}/") or f.startswith(keep)))
 
 
 def changes_report(root: Path, loc: Path, old: str, new: str) -> list[str]:
@@ -10564,7 +10549,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
     stale_pointers. A citation is `<meta>/<path> § <section>`; a section that is a decision id
     (IDS, the metarepo's prefix) names a row, any other a heading. A bare path that names an
     entry file at the pin and nothing here is named too, since it can't be told from this repo's
-    own. Handoffs, Closed BUFFER rows and a buffer proposal's copies of its rows cite the pin
+    own. Handoffs and a buffer proposal's copies of its claims cite the pin
     they were written at, so they are left out. A cite of the metarepo's roadmap is read on its
     trunk, not at the pin.
     Reported, never refused. Read at HEAD against the cache, as stale_pointers reads it; with AT,
@@ -10626,7 +10611,8 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
         frozen = released_lines(text) if f == LOG else set()
         copies = set(listed_rows(text)) if f.startswith(f"{DIR}/project/specs/") else set()
         for n, line in enumerate(text.splitlines(), 1):
-            if closed_row(f, line) or buffer_copy(copies, line) or n - 1 in frozen:
+            # A claim's heading repeats its claim, which the claim's own section cites.
+            if buffer_copy(copies, line) or n - 1 in frozen or (n == 1 and is_buffer_claim(f)):
                 continue
             # A move's two records, its move line and its moved-from line, say where a claim went
             # and came from: history, frozen once released, never a citation to rewrite.
@@ -10917,8 +10903,8 @@ def row_offer(claim: str, now: str) -> str:
 
 
 def buffer_offer(root: Path, claim: str, path: str, now: str, section: str | None = None) -> str:
-    """What to do about a claim this repo moved away from: the Open row that already names PATH
-    (and SECTION, for a heading), or the row to add to buffer.md, the owner's to accept. Never
+    """What to do about a claim this repo moved away from: the open claim that already names PATH
+    (and SECTION, for a heading), or the claim to add, the owner's to accept. Never
     written here."""
     row = naming_row(buffer_rows(buffer_in(root)), path, section)
     if row:
@@ -10944,7 +10930,7 @@ def trunk_answers(commit: str, trunk: str, spec_dirs: list[str]) -> list["re.Mat
     """The P2 answers that covered COMMIT on trunk, read the way P2 read them: the specs it
     touched; and, for a commit a merge brought in, the specs its branch changed and the spec of
     the job whose entry that merge deleted (`jig merge` deletes it there), as trunk held it then
-    (a one-line spec is its own text). Update reads these so it never offers a BUFFER row for
+    (a one-line spec is its own text). Update reads these so it never offers a claim for
     what an answer already covered."""
     def specs_of(*rng: str) -> list[str]:
         return [p for p in git("-c", "core.quotePath=false", *rng, "--name-only", "--diff-filter=ACMRT",  # jig-path: the verb is its caller's (show, diff); spec_dirs holds both layouts' spec folders
@@ -11014,7 +11000,7 @@ def pointer_cleanup(root: Path) -> list[str]:
 
 def contract_removals(root: Path, trunk: str) -> list[str]:
     """Update's Contract removals block: each trunk commit that took a contract path away while
-    nothing answered it, which an older P2 let through, and the one buffer.md row to offer for
+    nothing answered it, which an older P2 let through, and the one buffer claim to offer for
     it. Each commit is judged by the contract_paths its parent's para.json held, which is what P2
     read then. Writes nothing."""
     olds = dict(LAYOUT)
@@ -11052,6 +11038,9 @@ def contract_removals(root: Path, trunk: str) -> list[str]:
         added = git("show", "--format=", "-U0", commit, "--", *flat_paths(*ledgers))
         if any(r[-1] == "Open" for l in added.splitlines() if l.startswith("+|") for r in buffer_rows(l[1:])):
             continue
+        if any(p.startswith(f"{BUFFER_DIR}/") for p in git("-c", "core.quotePath=false", "show", "--name-only",
+                                                         "--diff-filter=A", "--format=", commit).splitlines()):
+            continue                    # a claim written with the commit answered it
         what = "; ".join(f"{o} → {n}" if n else f"{o} deleted" for o, n in gone)
         pin = json.loads(raw).get("pin") or "the pin"
         now = "; ".join(f"moved to {n}" if n else "deleted" for _, n in gone)
@@ -11160,8 +11149,8 @@ def withdraw_proposal(root: Path, para: dict, loc: Path, branch: str, reason: st
         moving = [i for i in rows if open_rows[i][2:3] == [MOVE_IN_NOW]]
         rest = [i for i in rows if i not in moving]
         print(f"withdrew {branch} in {spec.relative_to(root)}. Commit that spec."
-              + (f" Its Open rows ({', '.join(rest)}) go again in the next proposal." if rest else "")
-              + (f" Its move-in row ({', '.join(moving)}) goes again by `jig move-in`." if moving else ""))
+              + (f" Its open claims ({', '.join(rest)}) go again in the next proposal." if rest else "")
+              + (f" Its move-in claim ({', '.join(moving)}) goes again by `jig move-in`." if moving else ""))
     print(f"The branch stays in {name}; its owner deletes it there: git -C {loc} branch -D {branch}")
     return 0
 
@@ -15536,7 +15525,7 @@ def moving_in(para: dict, staged: bool, removed: str | None = None, old_form: bo
     if not mine:
         return [f"{ROADMAP}: this commit removes it, but {para['meta']}'s roadmap holds none of this repo's "
                 f"products yet, so its phases would be on no trunk: name the product in {para['meta']}'s "
-                f"glossary with its `Repo:` line, and propose its phases there first ({BUFFER}, `jig propose`)"]
+                f"glossary with its `Repo:` line, and propose its phases there first (a claim in {BUFFER_DIR}/, `jig propose`)"]
     known = roadmap_scopes(text)
     out = []
     for f in git("-c", "core.quotePath=false", "ls-files", "--", SPECS, HANDOFFS).splitlines():
@@ -15631,7 +15620,7 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
         # Moved in, its plan is the metarepo's: a roadmap here would be a second copy to drift.
         return [f"{ROADMAP}: this repo plans from {fam.meta_name}'s roadmap, which holds its products "
                 f"({', '.join(p for p in fam.products_in() if fam.ours(p))}): change them there, by a "
-                f"{BUFFER} row and `jig propose`, never in a roadmap of its own"]
+                f"claim in {BUFFER_DIR}/ and `jig propose`, never in a roadmap of its own"]
     removed = on_trunk and old and not in_index(ROADMAP, staged)
     para = (load_para(trunk) or json_or_none(in_index(PARA, staged))) if removed else None
     if para is not None:
@@ -17904,12 +17893,12 @@ def move_lines(root: Path, board: dict, board_at: str, after: list[str], para: d
               if any(matches(o, [g]) and not matches(n, [g]) for o, n in moves.items())]
     stale = stale_references(root, {"rows": [*moves.items(), *[(d, "") for d in emptied]],
                                     "moves": moves, "after": left}, board_at)
-    lines += [f"{f}:{i}: {line}" for f, hits in stale.items() if f not in (PARA, BUFFER)
+    lines += [f"{f}:{i}: {line}" for f, hits in stale.items() if f != PARA and not f.startswith(f"{BUFFER_DIR}/")
               for i, line in hits]
     ptrs = [(c, p, s) for c, p, s, _ in cached if p in moves]
     lines += [f"{c} points at {p}{f' § {s}' if s else ''}" for c, p, s in ptrs]
     if ptrs:
-        lines.append(f"the move's commit carries a {BUFFER} row for each pointer, "
+        lines.append(f"the move's commit carries a claim in {BUFFER_DIR}/ for each pointer, "
                      "and the next `jig release` proposes them")
     return lines
 
@@ -19697,7 +19686,7 @@ def project_review(root: Path, files: list[str], reviewed: list[str]) -> list[tu
             out += [(s["page"], f"## Undefined entry, held by {moved[0]}'s roadmap: `jig update --apply --sweep` "
                      f"removes the section: {i['line']}" if i["there"] else
                      f"## Undefined entry → {moved[0]}'s {ROADMAP} ## {moved[1]} {NO_PHASE}, proposed by a "
-                     f"{BUFFER} row and `jig propose`: {i['line']}") for i in s["items"]]
+                     f"claim in {BUFFER_DIR}/ and `jig propose`: {i['line']}") for i in s["items"]]
         else:
             out += [(s["page"], f"## Undefined entry → {ROADMAP} ## {NO_PHASE}, on a yes "
                      f"(`jig update --sweep`): {i['line']}") for i in s["items"]]
@@ -19826,7 +19815,7 @@ def cmd_sweep(root: Path, apply: bool) -> int:
         where = f"{moved[0]}'s {ROADMAP} ## {moved[1]} {NO_PHASE}" if moved else f"{ROADMAP} ## {NO_PHASE}"
         for i in s["items"]:
             print(f"  → {where}: {i['line']}" + ("  (already there)" if i["there"] else
-                                                 f"  (to propose: {BUFFER} row, `jig propose`)" if moved else ""))
+                                                 f"  (to propose: a claim in {BUFFER_DIR}/, `jig propose`)" if moved else ""))
     job = (f"open a job for the pages on {trunk} (`jig open project-sweep --shares "
            f"{' '.join(dict.fromkeys(s['page'] for s in movable))}`), and run `jig update --apply --sweep` in its "
            "worktree: it removes the sections whose entries the roadmap holds")
@@ -19838,7 +19827,7 @@ def cmd_sweep(root: Path, apply: bool) -> int:
                     + (f"{fam.meta_name}'s holds none of its products" if fam.meta_loc is not None
                        else f"{unreached(fam.meta_name or 'its metarepo')} can't be reached here (`jig repos`)")
                     + f": propose the product to {fam.meta_name or 'the metarepo'} first, a glossary term "
-                    f"with a `Repo:` line naming this repo, by a {BUFFER} row and `jig propose` "
+                    f"with a `Repo:` line naming this repo, by a claim in {BUFFER_DIR}/ and `jig propose` "
                     "(`jig move-in --product <Name> --definition <text>` proposes it with the phases of a "
                     "roadmap this repo keeps); then sweep again. Nothing is written here")
     if not apply and homeless:
@@ -19862,7 +19851,7 @@ def cmd_sweep(root: Path, apply: bool) -> int:
         # doc here no roadmap holds is committed text gone nowhere. A section whose entries the
         # metarepo already holds goes once they are all there.
         die(f"this repo plans from {moved[0]}'s roadmap: propose these items under ## {moved[1]} "
-            f"{NO_PHASE} there, each a staged doc it holds, by a {BUFFER} row and `jig propose`, then "
+            f"{NO_PHASE} there, each a staged doc it holds, by a claim in {BUFFER_DIR}/ and `jig propose`, then "
             "sweep again to remove the sections; nothing is written here", 2)
     if new and not on_trunk_now:
         die(f"{ROADMAP} is edited on {trunk} only (R5): run `jig update --apply --sweep` there "
@@ -21014,9 +21003,9 @@ def move_in_left(root: Path, meta: str) -> str:
         return ""
     live = [r for r in move_in_records(root, meta) if r["live"]]
     if live:
-        return (f"a move-in row ({', '.join(rows)}) is carried by {live[0]['branch']} "
+        return (f"a move-in claim ({', '.join(rows)}) is carried by {live[0]['branch']} "
                 f"({live[0]['spec'].relative_to(root)}): `jig move-in` says where it stands")
-    return f"a move-in row ({', '.join(rows)}) is left to `jig move-in`, which proposes it again"
+    return f"a move-in claim ({', '.join(rows)}) is left to `jig move-in`, which proposes it again"
 
 
 # A buffer row names the roadmap file: rows written before the conversion name roadmap.md.
@@ -21029,7 +21018,7 @@ def move_in_records(root: Path, meta: str) -> list[dict]:
     whose `## Buffer rows` lists a row its own table reads as `<meta>/.jig/project/roadmap.json §
     <Product>: none yet` (or roadmap.md, a row written before the conversion), moving in, with
     the `meta:` line naming its branch, live or withdrawn. The product is read from the spec's
-    own copy of the row: `jig sync` may close buffer.md's."""
+    own copy of the claim: `jig sync` may delete the claim's file."""
     claim = re.compile(rf"{re.escape(meta)}/{ROADMAP_EITHER} § (.+): none yet")
     out = []
     for spec in sorted((root / SPECS).glob("*.md")):
@@ -22034,7 +22023,7 @@ def main(argv: list[str] | None = None) -> int:
     pp = sub.add_parser("propose", help="pararepo: open a proposal branch on the metarepo for a spec")
     pp.add_argument("spec", nargs="?")
     pp.add_argument("slug", nargs="?")
-    pp.add_argument("--buffer", action="store_true", help="every Open row of the sync buffer but a move-in row, `jig move-in`'s, in one proposal")
+    pp.add_argument("--buffer", action="store_true", help="every open claim of the sync buffer but a move-in claim, `jig move-in`'s, in one proposal")
     pp.add_argument("--withdraw", metavar="BRANCH", help="mark a proposal the metarepo won't release as withdrawn")
     pp.add_argument("--reason", help="why it is withdrawn, recorded in its spec")
     pp.add_argument("--pointers", action="store_true",
