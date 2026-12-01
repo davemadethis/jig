@@ -71,7 +71,7 @@ shares, refusing one another open job owns.
 it, no handoff note's `Spec:` line names it, and the newest release tag doesn't hold it (any spec,
 with no tag yet), unless it carries `Bug-for: <job>` on a line of its own, outside fenced code: a bug spec
 is built in the job it names and reaches trunk only when that job merges, so it never waits. Nor
-does a spec listing buffer rows (`jig propose --buffer`, `jig move-in`), or a move's spec whose
+does a spec listing buffer claims (`jig propose --buffer`, `jig move-in`), or a move's spec whose
 proposal was withdrawn (a `- move:` line and a `meta: … withdrawn` line): each is a proposal's
 record, and no job takes it. Two waiting specs overlap when their Touches sections meet, at any heading level: one path, a glob
 covering the other's path, or the same `<page> § <term>` (a whole page meets any term on it).
@@ -93,10 +93,11 @@ a rename changes both of its paths: R3–R5, P1, P2 and P4 count each.
 - **R2** A job is built in its own worktree. Off trunk, a branch on no job is refused while
   jobs are open, except a `propose/` branch in a metarepo (`rules-metarepo.md`, Metarepo, rule 1).
 - **R3** A job changes only its `owns`, its `shares`, `common`, or files new to the repo, and
-  adds to `.jig/product/decisions.md` (`rules-decisions.md`, Decision log), whatever its lists say. There it changes in place
-  only a line it added itself, and removes an entry only in adding the accepted one that
-  supersedes it; but a log not folded yet keeps its open entries under `## Open`, where they
-  change in place or leave (dropped, or moved to `.jig/product/ideas.md` by the fold), heading and all. It may add to `.jig/product/ideas.md` (`rules-decisions.md`, Decision log, Ideas) and change it in place.
+  adds decision records, ideas and `CHANGELOG.md` lines (`rules-decisions.md`), whatever its lists
+  say: a record never changes but on its status line, a superseded one's status naming the new
+  record that replaces it; an idea changes in place and leaves as `rules-decisions.md` (Ideas)
+  says; in `CHANGELOG.md` it changes in place only a line it added itself. A workaround record
+  comes and goes with its comment (R7), and a buffer claim as `rules-pararepo.md` says.
 - **R4** Another open job's `owns` is refused even if this job also lists it.
 - **R5** The board is the hubnode's: `config.json`, `docmap.json` and `jobs.json` are edited on trunk only.
   So is the roadmap, the owner's: `.jig/project/roadmap.json` (`rules-roadmap.md`, Roadmap).
@@ -108,9 +109,11 @@ a rename changes both of its paths: R3–R5, P1, P2 and P4 count each.
   adding a rule under an existing section, takes nothing. A counter marked `"unique"` also
   refuses a change that adds a second match of one number. Two branches that each take
   migration step 17 corrupt the first database that runs both.
-- **R7** A change adding a `WORKAROUND:` comment to code must stage `.jig/process/ledgers/workarounds.md` too;
-  its first row creates the file. jig's own `jig.py` quotes the marker and is not checked.
-  Prose may quote the marker.
+- **R7** Workaround comments and records move together, per file: a change adding a
+  `WORKAROUND:` comment to code adds its record, `.jig/process/workarounds/?-<slug>.md` from
+  `.jig/process/templates/workaround.md`, whose Where names the file; a record is deleted only in
+  the commit removing its comment. jig's own `jig.py` quotes the marker and is not checked. Prose
+  may quote the marker.
 - **R8** A job is gated only after the jobs in its `after` have merged.
 
 **The hooks run trunk's copy of `jig.py`** (`git show <trunk>:.jig/jig.py`). A branch

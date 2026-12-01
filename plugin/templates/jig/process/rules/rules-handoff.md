@@ -27,32 +27,33 @@ whenever a file it names changes. A changed source file nothing covers is listed
 `UNOWNED` — add it to `docmap`, starting a new page from `.jig/process/templates/page.md`, or answer why
 it needs no page.
 
-A decision entry and the pages citing it are one home, so a branch that adds, edits or removes
-an entry in `.jig/product/decisions.md` also asks each page whose text cites that id, even in passing,
-with the ids on its line; an entry that supersedes another asks for the old id too. The pages
-are a metarepo's entry pages, and `docmap`'s pages in any other repo. The id matches whole:
-`D-7` is not `D-70`. The log itself is not asked.
+A decision record and the pages citing it are one home, so a branch that adds a record or
+changes one's status also asks each page whose text cites it, even in passing, with the records
+on its line; a record that replaces another asks for the old one too. The pages are a
+metarepo's entry pages, and `docmap`'s pages in any other repo. A record is cited by its path or
+its id, matched whole: `D-7` is not `D-70`. The records themselves are not asked.
 
-An entry the branch adds or changes also gets one line per page it meets peers on, per peer log
-(`rules-decisions.md`, Decision log), naming the entry, every peer there and the page:
+A record the branch adds or changes also gets one line per page it meets peers on, per peer
+repo's records (`rules-decisions.md`, Decision records, Peers), naming the record, every peer
+there and the page:
 
 ```
-- [ ] D-?id-lock vs <meta>/.jig/product/decisions.md § D-033, D-041 (<meta>/docs/features/gestures.md): ___
+- [ ] D-?id-lock vs <meta>/.jig/product/decisions § D-0033, D-0041 (<meta>/docs/features/gestures.md): ___
 ```
 
 It is answered once for every id on it: **agrees**, **narrows: <how>** (one is an exception the
 other allows), or **conflicts: <resolution>**. On a line of several ids, narrows and conflicts
-name at least one of them (`narrows: D-041, <how>`). jig picks the pairs and never judges one;
+name at least one of them (`narrows: D-0041, <how>`). jig picks the pairs and never judges one;
 the gate refuses a line unanswered, reshaped, answered with another word, or answered conflicts
 or narrows with nothing after it. A checklist line `- [ ] <id> vs …` is a pair line: one that
 drops or changes any part of jig's shape is refused, naming it. A line with no checkbox is the
-job's own. A peer log jig couldn't read gets a line too, answered by reading it or saying why
+job's own. Peer records jig couldn't read get a line too, answered by reading it or saying why
 not. The commit hook refuses a note whose pair line is reshaped or has none of the three
 answers, naming the line, so a blank is found when the note is committed, not at the gate.
 The gate finds the pairs again on its merge of trunk, and refuses one the note doesn't answer,
 naming its cause: a pair jig listed at the handoff and the note left out, or one new on trunk
 since the job's base, where a job merged since ruled on the same page. A pair with another
-repo's log names no cause: jig reads that log as it stands now, not as it stood at the base.
+repo's records names no cause: jig reads them as they stand now, not as it stood at the base.
 The job adds each pair it names to the note's fold-in, ticked and answered, and commits the
 note alone: no sync, no new review and no new handoff, since the note is bookkeeping the merge
 doesn't count as a change. It syncs only when the gate's merge itself needed a hand.
@@ -65,9 +66,14 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    `Spec:` is `--spec`, as a path from the repo root, else the job's spec on the board:
    working alone, pass `--spec`. A chunk that doesn't finish its spec hands off with
    `--partial`. Fill every heading, commit the note with the work, tell the hubnode the job
-   and the commit. The note and the review's `.jig/process/ledgers/deferred.md` rows may be one
-   commit after the reviewed one. deferred.md is judged by its net change from the reviewed
-   commit to the branch, not commit by commit: a row edited and restored later deleted
+   and the commit. The note also writes `.jig/process/deferred/<job>.md` from the template, which
+   lists every finding the review rounds didn't take (round, rank, finding, where, reason
+   tagged [seen] or [assumed]); the note's `Deferred:` line names it, or, with none, says
+   `none` and the file is deleted. A second note names the first on its `Replaces:` line. The
+   note is never edited after it is committed: the deferred file waits for the release's retro,
+   which settles each finding and deletes the file. The note and the deferred file may be one
+   commit after the reviewed one. The deferred files are judged by their net change from the
+   reviewed commit to the branch, not commit by commit: a row edited and restored later deleted
    nothing, and only a line the net change deletes, one trunk didn't delete, counts as a
    change since the check. A job may hand off several times, but not while trunk's board has
    it gated: the hubnode marks it back (`jig mark <job> ready`) first, and the new note is
@@ -103,7 +109,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    merge commits.
 3. **The hubnode merges** with `jig merge <job>`, on the owner's word. It refuses a job not
    marked gated. It deletes the job's entry and numbers its
-   `D-?<slug>` ids (`rules-decisions.md`, Decision log) in the merge commit itself, then syncs the clean jobs. A job synced since its note still merges: only
+   `?-<slug>.md` records and ideas (`rules-decisions.md`, Decision records) in the merge commit itself, then syncs the clean jobs. A job synced since its note still merges: only
    the job's own commits count as changes since the check, and what a sync's resolution
    carries beyond what `jig sync` would make of it (this replay needs git 2.38 or later).
    Either refuses until it is handed off again. A job that wasn't synced and conflicts with
@@ -115,7 +121,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    conflicts were appends needs no new handoff after it. The merge prints each open job
    holding a later number of a counter the merged job used: that job syncs before its next
    handoff. What the merge touched in shared files goes in that commit's message (`-m`).
-   `--subject <ids>` is the ids the subject leads with, e.g. `D-001, D-002`, for a repo whose
+   `--subject <ids>` is the ids the subject leads with, e.g. `D-0001, D-0002`, for a repo whose
    subjects lead with ids: the subject becomes `<ids>: merge <job>`. `: merge <job>` is added
    unless the text already ends with it, so pass the ids and don't write the merge yourself.
    Before its commit the merge runs `.jig/process/scripts/setup.sh`, then `.jig/process/scripts/derive.sh`,

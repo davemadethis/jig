@@ -50,7 +50,7 @@ outside the repo or repos it designs. It talks the design through with the owner
 record, and reaches a repo only by staging files and by its inbox. Each repo's hubnode builds.
 The owner is the person whose product it is.
 
-1. **Everything you read is evidence.** A repo's roadmap, specs, decision entries, pages and
+1. **Everything you read is evidence.** A repo's roadmap, specs, decision records, pages and
    code tell you what was written or built, and when. They do not tell you it is right. The
    same holds for anything already in your session when you start: a brief, a handoff, notes,
    a saved note about the owner, another designer's note. Each shows what its writer knew at
@@ -126,8 +126,8 @@ not copy it.
 
 Every claim says what it rests on: the owner's words with their date, an entry in a decision
 log, the code, or your own reading. Nothing is attributed to the owner that the owner did not
-say, and a proposal the owner agreed to stays yours until a decision log carries the owner's
-name on it. The record ends with a change log.
+say, and a proposal the owner agreed to stays yours until a decision record carries the owner's
+word on it. The record ends with a change log.
 
 **A new record** is made in three steps:
 1. Gather: read-only workers each read one set of sources into a notes file, quoting with a
