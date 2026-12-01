@@ -85,7 +85,7 @@ Jobs, for anyone:
 - `python3 .jig/jig.py reviewed` records that a commit had its review.
 - `python3 .jig/jig.py checked` records that the complete check passed.
 - `python3 .jig/jig.py handoff` writes the handoff note.
-- `python3 .jig/jig.py queue -- <command>` runs a test or check in one of the machine's slots, so parallel jobs don't fight for cores.
+- `python3 .jig/jig.py queue -- <command>` runs a test or check in one of the machine's slots, shared by every repo on it, so parallel jobs don't fight for cores. Inside a run, `queue --token -- <command>` holds one of the machine's tokens while one section runs. With no command it prints the settings (`~/.config/jig/queue.json`) and every run.
 - `python3 .jig/jig.py reading-list <files>` lists the pages to read before touching those files, and the ideas still open on them.
 - `python3 .jig/jig.py docmap <page or path>` queries `.jig/process/docmap.json`: a page's globs and whether it is a board or a deep subsystem, or the pages covering a file.
 - `python3 .jig/jig.py ideas [--label <term>]` lists the ideas still to research, with their labels. In a metarepo it lists its pararepos' too.
