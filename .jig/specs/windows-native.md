@@ -50,7 +50,7 @@ Two helpers, `read_text(p)` and `write_text(p, s)`, that name UTF-8 and `\n`. Ev
 - [ ] `CHANGELOG.md` has a Fixed line (records-and-ledgers moved the changelog there).
 
 **Line endings in adopting repos (owner, 2026-11-30):**
-- [ ] jig reads every file it reads the same whether its lines end in CRLF or LF, and writes LF. Smoke shows this in a throwaway repo whose jig files and templates are CRLF, as a Windows checkout with `core.autocrlf=true` leaves them, including the comparisons `jig update`, rules and roadmap make. That section runs on every OS, so the Mac's CI catches a regression too.
+- [ ] jig reads every file it reads the same whether its lines end in CRLF or LF, writes new files LF, and an edit keeps a file's own endings. Smoke shows this in a throwaway repo whose jig files and templates are CRLF, as a Windows checkout with `core.autocrlf=true` leaves them, including the comparisons `jig update`, rules and roadmap make. That section runs on every OS, so the Mac's CI catches a regression too.
 
 ## Out of scope
 - A repo's own scripts: Daisy's `.venv/bin/python` path in its `check.sh` is Daisy's.
