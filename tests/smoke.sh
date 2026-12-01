@@ -11795,6 +11795,11 @@ endall r2; wait $p2
 # A command that never asks for a token holds a block of them, told by JIG_QUEUE_WIDTH.
 $Jq queue -- sh -c "$Jq queue --token -- true; $(waitfor endT1)" & p1=$!
 upto "$Jq queue | grep -q 'tokens 0'"
+# A block file emptied but not removed, as when Windows refuses the removal: it holds no tokens.
+r1=$(python3 -c "import glob, json; print([json.load(open(f))['run'] for f in glob.glob('$QD/slot-*.lock') if 'endT1' in open(f).read()][0])")
+echo 0 > "$QD/block-$r1"
+msg="tokens: a run's block file holding 0 counts as no tokens"
+expect_pass sh -c "$Jq queue | grep -q 'endT1.*tokens 0  for'"
 $Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > $T/w2; $(waitfor endT2)" & p2=$!
 msg="tokens: a command that takes none, with no run waiting behind it, holds every free token"
 expect_pass sh -c "for i in \$(seq 50); do test -s '$T/w2' && $Jq queue | grep -q 'tokens 5' && break; sleep 0.2; done; test \$(cat '$T/w2') = 5 && $Jq queue | grep -q 'tokens 5'"

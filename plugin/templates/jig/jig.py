@@ -2150,8 +2150,9 @@ def held(path: Path) -> dict | None:
 
 
 def remove_file(path: Path) -> None:
-    """Remove PATH if it is there. On Windows a file another process has open for a moment (a
-    probe reading who holds it) can't be removed: a later scan removes it once it is free."""
+    """Remove PATH if it is there. On Windows a file another process has open (a probe reading
+    who holds it, a virus scanner) can't be removed, and stays: a lock file until a later sweep
+    finds it free and old, a run's block or taking file until a scan finds its run ended."""
     try:
         path.unlink(missing_ok=True)
     except OSError:
@@ -2319,7 +2320,12 @@ def cmd_queue(root: Path, args) -> int:
         # sections take theirs one at a time from here.
         with PoolLock(qdir):
             (qdir / f"taking-{run}").touch()
-            remove_file(qdir / f"block-{run}")
+            # Emptied before it is removed: a block file Windows won't remove yet would still
+            # count its tokens while the run holds its slot, and no token would be granted again.
+            block = qdir / f"block-{run}"
+            if block.exists():
+                block.write_text("0")
+            remove_file(block)
         tok = take_token(qdir, run, s)
         try:
             return run_command(cmd)
