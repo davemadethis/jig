@@ -1,7 +1,7 @@
 {
   "records-and-ledgers": {
     "spec": ".jig/specs/records-and-ledgers.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -22,7 +22,8 @@
       "docs/**",
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "systems-map": {
     "spec": ".jig/specs/systems-map.md",
