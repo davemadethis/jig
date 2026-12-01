@@ -47,7 +47,8 @@
       "tests/smoke.sh",
       "tests/redocument-fixture.sh",
       "plugin/skills/**",
-      "docs/**"
+      "docs/**",
+      "tests/roadmap.py"
     ],
     "reserved": {}
   },
