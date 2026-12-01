@@ -2377,19 +2377,19 @@ msg="repos add after remove: the board's name is the new one, staged"
 $J repos add repo --name new >/dev/null
 expect_pass sh -c "grep -q '\"name\": \"new\"' .jig/process/config.json && git diff --cached --name-only | grep -qx .jig/process/config.json"
 
-# A metarepo's own name is in its board and its meta.json; its pararepos are listed, not edited.
+# A metarepo's own name is in its board and its meta.json.
 export JIG_CONFIG="$T/repos-meta.json"
-MR="$T/mr/m"; PR="$T/mr/p"; mkdir -p "$MR" "$PR/.jig/process" && echo '{"meta": "m"}' > "$PR/.jig/process/para.json"
+MR="$T/mr/m"; mkdir -p "$MR"
 cd "$MR" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init >/dev/null
-echo '{"name": "m", "pararepos": ["p"]}' > .jig/process/meta.json && git add -A && git -c core.hooksPath=/dev/null commit -qm meta
-$J repos add meta >/dev/null && $J repos add p "$PR" >/dev/null
+echo '{"name": "m", "pararepos": []}' > .jig/process/meta.json && git add -A && git -c core.hooksPath=/dev/null commit -qm meta
+$J repos add meta >/dev/null && mkdir -p "$T/mr/p" && $J repos add p "$T/mr/p" >/dev/null
 mname() { python3 -c "import json; print(json.load(open('$MR/.jig/process/$1'))['name'])"; }
-msg="repos rename in a metarepo: board and meta.json take the name, both staged, and its pararepo is listed"
-out=$($J repos rename M-New)
-expect_pass sh -c "test $(mname config.json) = M-New && test $(mname meta.json) = M-New && test \"\$(git diff --cached --name-only | sort | tr '\n' ' ')\" = '.jig/process/config.json .jig/process/meta.json ' && echo \"\$0\" | grep -q 'p (.*) cites m in its .jig/process/para.json'" "$out"
-msg="repos rename in a metarepo: the pararepo's para.json is untouched, and the old and new names find the checkout"
-expect_pass sh -c "grep -qx '{\"meta\": \"m\"}' '$PR/.jig/process/para.json' && test \"\$($J repos which m)\" = \"\$($J repos which M-New)\" && $J repos which m >/dev/null"
+msg="repos rename in a metarepo: board and meta.json take the name, both staged"
+$J repos rename M-New >/dev/null
+expect_pass sh -c "test $(mname config.json) = M-New && test $(mname meta.json) = M-New && test \"\$(git diff --cached --name-only | sort | tr '\n' ' ')\" = '.jig/process/config.json .jig/process/meta.json '"
+msg="repos rename in a metarepo: the old name, as an alias, and the new one find the checkout"
+expect_pass sh -c "$J repos which m >/dev/null && test \"\$($J repos which m)\" = \"\$($J repos which M-New)\""
 msg="repos rename by case only: no alias added, and the name in any case still finds it"
 $J repos rename m-new >/dev/null
 expect_pass sh -c "test $(mname meta.json) = m-new && python3 -c \"import json; assert json.load(open('$JIG_CONFIG'))['m-new']['aliases'] == ['m']\" && $J repos which M-NEW >/dev/null"

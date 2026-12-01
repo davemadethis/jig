@@ -83,8 +83,8 @@ The board's `name` follows the name a repo is registered under. When `jig repos 
 form) or `jig repos rename` leaves an entry with a listed name different from its checkout's board
 `name`, jig writes the new name into that checkout's `.jig/config.json`, and in a metarepo its
 `meta.json`, and stages them, provided the checkout is on its trunk. The old name joins the
-entry's aliases unless it differs only in case. In a metarepo, each reachable pararepo whose
-`para.json` cites the old spelling is listed, never edited. Aliases and removal never touch the
+entry's aliases unless it differs only in case, so a pararepo's `para.json` citing it still
+finds the metarepo. Aliases and removal never touch the
 board. `jig repos remove <name>` deletes an entry by its listed name or an alias. The registry
 keeps every key an entry holds, so no write drops what another command added.
 
@@ -98,10 +98,7 @@ keeps every key an entry holds, so no write drops what another command added.
    nothing there and prints one line saying the board still says `<old>`, and that re-running the
    same `jig repos add`/`rename` on `<trunk>` brings it in line (re-adding is idempotent). A
    checkout with no board, or that isn't a git repo, gets no write and no line. In a metarepo
-   the helper does the same for `meta.json`'s `name`, staged with the board. It then prints each
-   pararepo in `meta.json`'s `pararepos` that `jig repos` reaches and whose `para.json` `meta`
-   cites the old name in another spelling than the new one; it never edits them, since each
-   pararepo's files are its own and it updates at its own pace.
+   the helper does the same for `meta.json`'s `name`, staged with the board.
 2. **The old name stays findable.** When the board's name changes, the entry gains the old name as
    an alias, unless it differs from the new one only in case: every lookup ignores case. An alias
    equal to the entry's own listed name, case ignored, is dropped, so renaming back and forth
@@ -137,14 +134,11 @@ keeps every key an entry holds, so no write drops what another command added.
   name and `main`.
 - [ ] `jig repos remove nosuch` exits 2 with `unknown_repo`'s text. `remove` by an alias deletes
   the entry the alias names.
-- [ ] In a metarepo `m` on `main` whose pararepo `p` cites `m`: `jig repos rename M-New` sets
-  `name` to `M-New` in `.jig/process/config.json` and `.jig/process/meta.json`, both staged, and
-  prints `p` citing `m`. `p`'s `para.json` is unchanged; `jig repos which m` and `which M-New`
-  print the checkout.
+- [ ] In a metarepo `m` on `main`: `jig repos rename M-New` sets `name` to `M-New` in
+  `.jig/process/config.json` and `.jig/process/meta.json`, both staged; `jig repos which m` and
+  `which M-New` print the checkout.
 - [ ] A rename that differs only in case (`M-New` to `m-new`) adds no alias, and the name in any
   case still finds the checkout.
-- [ ] The pararepo is listed only: its `para.json` is byte for byte as it was (the metarepo case
-  above checks it).
 - [ ] A key `jig repos` doesn't know, on an entry, survives a `rename` and an `add` of another
   checkout, as do the aliases.
 - [ ] The existing `sec_repos` observables pass, including "repos rename: the repo's own name
@@ -153,8 +147,9 @@ keeps every key an entry holds, so no write drops what another command added.
   `python3 .jig/jig.py queue -- .jig/scripts/check.sh` pass. The complete smoke is the gate's.
 
 ## Out of scope
-- Pararepos' files stay as they are. A renamed metarepo lists the pararepos whose `para.json`
-  cites its old name; each changes it itself. A renamed pararepo's old name stays in its
+- Pararepos' files stay as they are, and nothing lists them: the old name, kept as an alias,
+  still finds the metarepo for a pararepo citing it (the owner, 2026-12-01: "if updating adds an
+  alias then this is unnecessary"). A renamed pararepo's old name stays in its
   metarepo's `pararepos` until the metarepo's hubnode changes it. The staging forward's existing
   refusal ("doesn't list <name> as a pararepo: add it there first", 10741) already names the
   fix, and the alias from Change 2 keeps the old name resolving meanwhile. Rewriting another
