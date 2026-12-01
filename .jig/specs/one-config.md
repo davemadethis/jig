@@ -52,7 +52,7 @@ A repo's `.jig/process/config.json` says what kind of repo it is (`ortho`, `meta
 - Interpreted: `contract_paths` is `null` in a metarepo too. A contract path is a pararepo file whose change needs a metarepo proposal; a metarepo's own changes answer to M3 and M4 instead.
 - Interpreted: "changelog suffices" means the fixed set replaces `entry_files`, and M3 still asks a change line for each change to it. A metarepo that listed fewer files (Guild-Rulebook lists `decisions.md` and the glossary) now has its pages in the set too.
 - Interpreted: the registry stops storing a kind, since the repo's config now says it. One fact, one home.
-- Proposed: `genres` moves into `config.json` like the others. The owner hasn't ruled on it; Maige-Eco sets it.
+- `genres` moves into `config.json`, set only in a metarepo. The owner, 2026-12-01: "`genres` refers to genre folders, which are not allowed in normal jig docs but are allowed in meta docs." Maige-Eco sets it.
 - Builds after standard-decision-prefix (which drops `decision_prefix`) and bug-board-name-follows-registry (which writes `meta.json`'s `name` on a rename) merge: all three change the same readers.
 
 ## Roles
