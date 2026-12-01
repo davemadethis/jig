@@ -26,7 +26,7 @@
   },
   "queue-machine-wide": {
     "spec": ".jig/specs/queue-machine-wide.md",
-    "state": "building",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -42,7 +42,8 @@
       ".jig/config.json",
       "marketing/FEATURES.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "systems-map": {
     "spec": ".jig/specs/systems-map.md",
