@@ -126,8 +126,8 @@ not copy it.
 
 Every claim says what it rests on: the owner's words with their date, an entry in a decision
 log, the code, or your own reading. Nothing is attributed to the owner that the owner did not
-say, and a proposal the owner agreed to stays yours until a decision log carries the owner's
-name on it. The record ends with a change log.
+say, and a proposal the owner agreed to stays yours until a decision record carries the owner's
+word on it. The record ends with a change log.
 
 **A new record** is made in three steps:
 1. Gather: read-only workers each read one set of sources into a notes file, quoting with a

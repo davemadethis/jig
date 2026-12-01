@@ -67,7 +67,7 @@ Its job is to find the reason this change is wrong. Its questions:
 7. In a metarepo: does a changed claim still stand, in other words, anywhere the spec didn't
    list (Every copy)? Does older text it contradicts still read as current, Accepted or not
    (Newer wins)? Is each changed claim stated only at its home, with a pointer everywhere else
-   (What the metarepo holds)? A decision row and the pages citing it as their source are one
+   (What the metarepo holds)? A decision record and the pages citing it as their source are one
    home, not copies.
 
 8. For each decision record the diff adds or changes, `jig decision <n> --peers` lists its

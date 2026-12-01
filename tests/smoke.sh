@@ -7215,7 +7215,7 @@ import sys; sys.path.insert(0, sys.argv[1]); import jig
 open(jig.OLD_LOG, 'w').write(jig.OLD_LOG_SEED.replace('## Unreleased\n', '## Unreleased\n\n### D-001 cited\nAccepted (owner, 2026-11-01).\nTouches: none — a rule\n\nCited.\n', 1))
 PY
 }
-IC="$T/ic"; pcnew "$IC" && mkdir -p docs && printf '# C\n\nPer `.jig/product/decisions.md § D-001`, and the log at .jig/product/decisions.md.\n\nGone: `.jig/product/decisions.md § D-009`.\n' > docs/c.md \
+IC="$T/ic"; pcnew "$IC" && mkdir -p docs && printf '# C\n\nPer `.jig/product/decisions.md § D-001`, and the log at .jig/product/decisions.md.\n\nGone: `.jig/product/decisions.md § D-009`.\n\nTheirs: `M/.jig/product/decisions.md § D-001`, `M/.jig/product/decisions.md § D-007` and M/.jig/product/decisions.md.\n' > docs/c.md \
   && git add -A && git commit -qm init && $J init >/dev/null && oldlog
 mkdir -p .jig/process/deferred .jig/process/ledgers && printf '# Deferred: earlier\n\n| earlier row |\n' > .jig/process/deferred/before-records.md \
   && printf '# Deferred\n\n| Date | Job / handoff | Finding |\n|---|---|---|\n| 2026-01-01 | j | the kept row |\n' > .jig/process/ledgers/deferred.md \
@@ -7223,14 +7223,31 @@ mkdir -p .jig/process/deferred .jig/process/ledgers && printf '# Deferred: earli
 $UP --apply >/dev/null 2>&1; git -c core.hooksPath=/dev/null commit -qm "jig update: records" >/dev/null 2>&1
 msg="log cites: the conversion rewrites a § D-001 citation as its record and the log named whole as the folder"
 expect_pass sh -c "grep -qF 'Per \`.jig/product/decisions/0001-cited.md\`, and the log at .jig/product/decisions/.' docs/c.md" || cat docs/c.md
+msg="log cites: another repo's pointers into its log are left as written, the pin bump's to rewrite"
+expect_pass grep -qxF 'Theirs: `M/.jig/product/decisions.md § D-001`, `M/.jig/product/decisions.md § D-007` and M/.jig/product/decisions.md.' docs/c.md
 msg="log cites: the next jig update lists the citation no record took, and flags no record path as process"
 out=$($UP 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'docs/c.md:5: cites .\.jig/product/decisions.md § D-009., the single log, which the records replaced: no record took its number' && ! echo \"\$0\" | grep -q 'names how the repository is worked' && ! echo \"\$0\" | grep -q 'docs/c.md:3'" "$out"; [ "$fail" = 0 ] || echo "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'docs/c.md:5: cites .\.jig/product/decisions.md § D-009., the single log, which the records replaced: no record took its number' && ! echo \"\$0\" | grep -q 'names how the repository is worked' && ! echo \"\$0\" | grep -q 'docs/c.md:[37]'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="log cites: a deferred file before records already there keeps its rows, and the old ledger's join it"
 expect_pass sh -c "grep -qF '| earlier row |' .jig/process/deferred/before-records.md && grep -qF '| 2026-01-01 | j | the kept row |' .jig/process/deferred/before-records.md && test ! -e .jig/process/ledgers/deferred.md"
 msg="log cites: once the citation is fixed, jig update lists no line citing the log"
 sed -i.bak 's|`.jig/product/decisions.md § D-009`|record 0001|' docs/c.md && rm docs/c.md.bak && git add -A && git -c core.hooksPath=/dev/null commit -qm "c: fixed"
 expect_pass sh -c "! $UP 2>&1 | grep -q 'the single log'"
+# A log renumbered past a folder of records: an old id left unrewritten names its own record,
+# read through Formerly, never the folder's record of that number.
+adrs() {  # adrs: docs/decisions/, a folder of three decision records
+  mkdir -p docs/decisions && for n in 1 2 3; do printf '# 000%s. Use %s\n\n- **Date:** 2026-01-0%s\n- **Status:** in force\n\n## Context\n\nWhy %s.\n' $n $n $n $n > docs/decisions/000$n-use-$n.md; done; }
+IA="$T/ia"; pcnew "$IA" && git add -A && git commit -qm init && $J init >/dev/null && oldlog && adrs && git add -A && git -c core.hooksPath=/dev/null commit -qm "a log and a folder"
+$UP --apply >/dev/null 2>&1; git -c core.hooksPath=/dev/null commit -qm "jig update: records" >/dev/null 2>&1
+printf '# Late\n\nPer `.jig/product/decisions.md § D-001`.\n' > docs/late.md && git add -A && git -c core.hooksPath=/dev/null commit -qm late
+thing() { python3 -c "import sys; sys.path.insert(0, '.jig'); import jig; print(jig.thing_of('.jig/product/decisions.md § D-001')[0])"; }
+msg="log cites, renumbered: record 0004 says it was D-001; update lists the late citation as 0004, and it resolves there"
+out=$($UP 2>&1)
+expect_pass sh -c "grep -qx -- '- \*\*Formerly:\*\* D-001' .jig/product/decisions/0004-cited.md && echo \"\$0\" | grep -q 'docs/late.md:3: cites .\.jig/product/decisions.md § D-001., the single log, which the records replaced: rewrite it as .\.jig/product/decisions/0004-cited.md.' && test \"\$1\" = .jig/product/decisions/0004-cited.md" "$out" "$(thing)"; [ "$fail" = 0 ] || { echo "$out"; thing; }
+$UP --apply --merge-log >/dev/null 2>&1; git -c core.hooksPath=/dev/null commit -qm "TOOL: merge the records" >/dev/null 2>&1
+msg="log cites, renumbered: after --merge-log writes the folder's 0001, the citation still names 0004, and 0004 is unchanged"
+out=$($UP 2>&1)
+expect_pass sh -c "test -f .jig/product/decisions/0001-use-1.md && echo \"\$0\" | grep -q 'rewrite it as .\.jig/product/decisions/0004-cited.md.' && test \"\$1\" = .jig/product/decisions/0004-cited.md && git diff --quiet HEAD~2 HEAD -- .jig/product/decisions/0004-cited.md" "$out" "$(thing)"; [ "$fail" = 0 ] || { echo "$out"; thing; ls .jig/product/decisions; }
 MC="$T/mc"; pcnew "$MC" && mkdir -p docs/products && printf '# P\n\nPer `.jig/product/decisions.md § D-001`.\n' > docs/products/p.md \
   && git add -A && git commit -qm init && $J init --meta --name mc >/dev/null 2>&1 && oldlog && git add -A && git -c core.hooksPath=/dev/null commit -qm "an old log"
 msg="log cites, a metarepo: the conversion leaves its page, saying a job rewrites it"
