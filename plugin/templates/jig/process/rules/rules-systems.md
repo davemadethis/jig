@@ -52,7 +52,8 @@ The hook refuses a key jig doesn't know, a value of another shape, a system with
 - `jig reading-list <files>` prints the systems those files belong to, with their pages and
   tests, then the pages to read first.
 - `jig next` names the tests a job's change runs while it is built: the changed systems'
-  tests first, then those of the systems that depend on them. A change that touches every
+  tests first, then those of the systems that depend on them. A change to a subsystem changes
+  its system too: the system's tests run, and so do those of the systems depending on it. A change that touches every
   system, a move or a rename across the tree, runs every system's tests. The complete suite
   stays the gate's (`rules-workflow.md`, Two levels of check).
 - The handoff's fold-in asks each page whose system's code the change touched
@@ -62,7 +63,10 @@ The hook refuses a key jig doesn't know, a value of another shape, a system with
 
 `jig survey` lists, and the hook refuses where a commit adds one:
 
-- a code file in no system: a product source file no system's `code` or `tests` claims;
+- a code file in no system: a product source file no system's `code` or `tests` claims. The
+  repository's own tooling, its build, CI, release and dev scripts, lives in `scripts/`,
+  `tools/` or `ci/`, where it is no product code and needs no system; so do tests, vendored and
+  built files. Fold-in's "no page needed" is for those;
 - a system with no tests;
 - a system's page covering no code: its `code` globs match no file.
 

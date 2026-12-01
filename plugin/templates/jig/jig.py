@@ -605,7 +605,8 @@ def coverage_rules(trunk: str, staged: bool, paths: list[str]) -> list[str]:
         return []
     out: list[str] = []
     claimed = system_files(systems)
-    added = git("diff", "--name-only", "--diff-filter=A", base(trunk), *(["--cached"] if staged else [])).splitlines()
+    # A rename is an add at its new path: moving a code file out of every system is refused too.
+    added = git("diff", "--name-only", "--diff-filter=AR", base(trunk), *(["--cached"] if staged else [])).splitlines()
     out += [f"{f} is a code file in no system: add it to a system's code or tests in {SYSTEMS} "
             f"({RULES_DIR}/rules-systems.md)"
             for f in added if is_code(f) and not matches(f, claimed)]
@@ -3380,7 +3381,10 @@ def cmd_next(root: Path, args) -> int:
 def test_lines(data: dict, files: list[str]) -> list[str]:
     """The tests a change to FILES runs while it is built: its systems' tests, then those of the
     systems that depend on them. The complete suite stays the gate's."""
-    hit = {n for f in files for n in systems_of(data, f)}
+    # A subsystem is part of its system: a change to it changes the system too, so the system's
+    # tests run and the systems depending on it are reached.
+    hit = {"/".join(n.split("/")[:i]) for f in files for n in systems_of(data, f)
+           for i in range(1, n.count("/") + 2)}
     # In the map's order, so the same change names its systems the same way whatever its files.
     changed = [n for n in system_index(data) if n in hit]
     if not changed:
@@ -3556,7 +3560,7 @@ def foldin_lines(root: Path, board: Board, branch: str) -> str:
         out.append(gone)
     out += [f"- [ ] UNOWNED {f} — add to a system in {SYSTEMS} (a new system's page starts from {PAGE_TEMPLATE}), "
             "or no page needed because ___ (the repository's own tooling, its build, CI, release "
-            "and dev scripts, needs none)"
+            "and dev scripts, needs none: it lives in scripts/, tools/ or ci/, where no system claims it)"
             for f in sorted(unowned)]
     return "\n".join(out + pairs)
 
@@ -6283,12 +6287,17 @@ def datasheet_links(root: Path, files: list[str], pages: list[str], deep: dict,
     return unlinked, missing, misplaced
 
 
+# The folders whose code is the repository's own tooling or isn't the product's: no system
+# claims it, and fold-in's "no page needed" answers it (rules-systems.md, What the map leaves out).
+NOT_PRODUCT = ("tests", "test", "__tests__", "node_modules", "vendor", "build", "dist", "scripts", "tools", "ci")
+
+
 def is_code(f: str) -> bool:
-    """A product source file: survey counts it, and a system claims it. Tests, scripts, vendored
-    and built files are not, nor anything hidden."""
+    """A product source file: survey counts it, and a system claims it. Tests, the repo's own
+    tooling (scripts/, tools/, ci/), vendored and built files are not, nor anything hidden."""
     return (f.endswith(SRC_EXT) and not f.startswith((".", f"{DIR}/"))
             and not re.search(r"(^|/)\.", f)
-            and not re.search(r"(^|/)(tests?|__tests__|node_modules|vendor|build|dist|scripts)/", f)
+            and not re.search(r"(^|/)(" + "|".join(map(re.escape, NOT_PRODUCT)) + r")/", f)
             and not re.search(r"\.(test|spec)\.", f))
 
 
@@ -6543,7 +6552,7 @@ def cmd_survey(root: Path, args) -> int:
     below = [e for e in report["homeless"] if e["kind"] == "deep"]
     if below:
         print(f"\nPages below a subsystem ({RULES_DIR}/rules-docs.md, Documentation). Each line says what to do; "
-              f"only a page\nwith files of its own may be proposed to the owner for {DOCMAP} deep_subsystems:")
+              f"only a page\nwith files of its own may be proposed to the owner for {SYSTEMS} deep_subsystems:")
         levels = {e["path"]: e for e in report["levels"]}
         for e in below:
             print(f"  {e['path']}: {deep_fix(e, deep, levels.get(e['path']))}{state_tag(e, rec)}")
