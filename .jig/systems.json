@@ -1,0 +1,205 @@
+{
+  "not_docs": [
+    "plugin/**",
+    "tests/fixtures/**"
+  ],
+  "systems": {
+    "commands": {
+      "code": [
+        "plugin/templates/jig/jig.py",
+        "plugin/skills/**",
+        "plugin/templates/github/**",
+        "plugin/templates/jig/process/templates/hardware.md",
+        "plugin/templates/skills/**"
+      ],
+      "depends": [
+        "jobs",
+        "records"
+      ],
+      "page": "docs/commands.md",
+      "tests": [
+        "update",
+        "update_per_file",
+        "init_old_board",
+        "folders",
+        "feedback",
+        "hardware",
+        "tests/redocument-fixture.sh"
+      ]
+    },
+    "hooks": {
+      "code": [
+        "plugin/templates/jig/jig.py",
+        "plugin/hooks/**",
+        "plugin/scripts/**",
+        "plugin/templates/jig/process/scripts/**"
+      ],
+      "page": "docs/hooks.md",
+      "tests": [
+        "worktree_setup"
+      ]
+    },
+    "jobs": {
+      "code": [
+        "plugin/templates/jig/jig.py",
+        "plugin/templates/jig/process/rules/rules-jobs.md",
+        "plugin/templates/jig/process/rules/rules-handoff.md",
+        "plugin/skills/worker/**",
+        "plugin/skills/reviewer/**",
+        "plugin/skills/subnode/**",
+        "plugin/skills/investigator/**"
+      ],
+      "page": "docs/jobs.md",
+      "tests": [
+        "rules",
+        "board_split",
+        "r6_takes",
+        "r6_ints",
+        "merge_after_sync",
+        "merge_derived",
+        "touches",
+        "touches_terms",
+        "consolidate",
+        "holds",
+        "holds_update",
+        "holders",
+        "slash_names"
+      ]
+    },
+    "metarepos": {
+      "code": [
+        "plugin/templates/jig/jig.py",
+        "plugin/templates/jig/process/rules/rules-metarepo.md",
+        "plugin/templates/jig/process/rules/rules-pararepo.md",
+        "plugin/templates/jig/process/rules/rules-inbox.md",
+        "plugin/skills/relay/**",
+        "plugin/skills/send/**",
+        "plugin/skills/designer/**",
+        "plugin/skills/repos/**"
+      ],
+      "depends": [
+        "jobs",
+        "records"
+      ],
+      "page": "docs/metarepos.md",
+      "tests": [
+        "metarepo",
+        "pararepo",
+        "pararepo_commands",
+        "entry_globs",
+        "sync_buffer",
+        "buffer_answered",
+        "pointers",
+        "meta_docs",
+        "family",
+        "family_report",
+        "ideas_meta",
+        "moves",
+        "move",
+        "movein",
+        "inbox",
+        "designer",
+        "pin_bump",
+        "repos"
+      ]
+    },
+    "records": {
+      "code": [
+        "plugin/templates/jig/jig.py",
+        "plugin/templates/jig/process/rules/rules-docs.md",
+        "plugin/templates/jig/process/rules/rules-roadmap.md",
+        "plugin/templates/jig/process/rules/rules-decisions.md",
+        "plugin/templates/jig/process/rules/rules-staging.md",
+        "plugin/templates/jig/process/rules/rules-release.md",
+        "plugin/templates/jig/process/templates/page.md",
+        "plugin/templates/jig/process/templates/spec.md",
+        "plugin/templates/jig/process/templates/deferred.md",
+        "plugin/templates/jig/process/templates/workarounds.md",
+        "plugin/templates/jig/process/templates/process.md",
+        "plugin/templates/jig/process/templates/glossary-term.md",
+        "plugin/templates/jig/process/templates/glossary-product.md",
+        "plugin/templates/jig/process/templates/skill.md",
+        "plugin/templates/AGENTS.md",
+        "plugin/templates/CLAUDE.md",
+        "plugin/skills/stage/**",
+        "plugin/skills/retro/**",
+        "plugin/skills/redocument/**",
+        "plugin/skills/survey/**",
+        "plugin/skills/release/**",
+        "plugin/templates/jig/process/rules/rules-systems.md"
+      ],
+      "depends": [
+        "jobs"
+      ],
+      "page": "docs/records.md",
+      "tests": [
+        "systems",
+        "homes",
+        "structure",
+        "page_contract",
+        "agents_lines",
+        "headings",
+        "findings",
+        "decisions",
+        "supersede",
+        "ideas",
+        "ideas_fold",
+        "ideas_labels",
+        "roadmap",
+        "roadmap_edit",
+        "labels",
+        "phase_types",
+        "glossary",
+        "glossary_form",
+        "staging",
+        "staging_batches",
+        "merge_log",
+        "release",
+        "versioning",
+        "claims",
+        "sweep",
+        "ledger_rows",
+        "report_fixes",
+        "removals",
+        "boundary",
+        "tests/roadmap.py"
+      ]
+    },
+    "workflows": {
+      "code": [
+        "plugin/templates/jig/jig.py",
+        "plugin/templates/jig/process/rules/rules-workflow.md",
+        "plugin/tiers.json",
+        "scripts/roles_svg.py",
+        "assets/**",
+        "plugin/skills/hubnode/**",
+        "plugin/skills/subnode/**",
+        "plugin/skills/drafter/**",
+        "plugin/skills/investigator/**",
+        "plugin/skills/worker/**",
+        "plugin/skills/reviewer/**",
+        "plugin/skills/checker/**",
+        "plugin/skills/rig/**",
+        "plugin/skills/decision-cards/**"
+      ],
+      "depends": [
+        "jobs"
+      ],
+      "page": "docs/workflows.md",
+      "tests": [
+        "workflow",
+        "next",
+        "cheaper_rounds",
+        "role_line",
+        "check_levels",
+        "queue",
+        "rig",
+        "rig_batch",
+        "close",
+        "svg",
+        "update_roles",
+        "help"
+      ]
+    }
+  }
+}

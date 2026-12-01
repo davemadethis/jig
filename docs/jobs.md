@@ -12,8 +12,8 @@ every commit.
 
 The board is two files on [trunk](glossary.md#trunk). `.jig/process/config.json`
 holds the settings that rarely change. `.jig/project/jobs.json` holds the open jobs, and nothing else.
-Only the [hubnode](glossary.md#hubnode) edits either one, on trunk, and `.jig/process/docmap.json`,
-the map of which docs page covers which files, the same way.
+Only the [hubnode](glossary.md#hubnode) edits either one, on trunk, and `.jig/process/systems.json`,
+the map of the repo's [systems](glossary.md#system), the same way.
 
 Each job on the board has:
 
@@ -36,7 +36,7 @@ Before a job opens, `python3 .jig/jig.py open` checks every open branch. It refu
 job a file that another branch has already touched. Those files go in shares from the start.
 
 A file that's new to the repo belongs to whoever makes it. A few paths are common to every job,
-listed in `common` in the config. Any job may add to the [decision log](glossary.md#decision-log).
+listed in `common` in the config. Any job may add [decision records](glossary.md#record), ideas and changelog lines.
 
 `python3 .jig/jig.py share <job> <path>` adds a path to an open job's shares later. It refuses
 one that another open job owns.
@@ -58,7 +58,7 @@ The git hooks check eight rules before every commit:
 - **R4.** Another open job's owned file is refused, even if this job lists it too.
 - **R5.** The board and the [roadmap](glossary.md#roadmap) change on trunk only.
 - **R6.** A scarce number belongs to the one job that reserved it.
-- **R7.** A new [workaround](glossary.md#workaround)'s `WORKAROUND:` comment needs its ledger row in the same commit.
+- **R7.** A new [workaround](glossary.md#workaround)'s `WORKAROUND:` comment needs its workaround record in the same commit, and the record goes when the comment does.
 - **R8.** A job is gated only after the jobs in its `after` have merged.
 
 The hooks run trunk's copy of `jig.py`, not the branch's. A branch can't weaken the rules it's
@@ -110,7 +110,7 @@ trunk afterward. A batch that fails is traced to the merge that broke it.
 ## Sync
 
 `python3 .jig/jig.py sync` brings trunk into a job. In the append files (`append_files` in the
-config, plus the decision log), lines both sides only added resolve themselves. A clean sync
+config, plus the changelog), lines both sides only added resolve themselves. A clean sync
 needs no new review. Anything else stops with
 the files named. A sync resolved by hand gets a review of what changed before the next handoff.
 
@@ -127,5 +127,5 @@ never starts one on its own hunch that something is broken.
 ## Workarounds
 
 A patch is allowed. Each one is a workaround: a `WORKAROUND:`
-comment in the code, and a row in `.jig/process/ledgers/workarounds.md`. The hook refuses the commit if
+comment in the code, and a record in `.jig/process/workarounds/`. The hook refuses the commit if
 the row is missing, so nothing gets patched quietly.

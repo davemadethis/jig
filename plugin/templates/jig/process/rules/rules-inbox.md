@@ -18,7 +18,7 @@ checkout: a subnode marking a message read would hide a ruling from the hubnode.
 conversation, and the rest is context from the sender. They settle everything but a fixed rule's
 word (`rules-staging.md`, Staging), which only the owner's reply in the hubnode's conversation gives. Before acting on one, the hubnode checks
 the state it answers, as for any reply that may have gone stale. What it rules lands where any
-ruling does: a decision entry, a spec, the board.
+ruling does: a decision record, a spec, the board.
 
 A typed repo name, wherever jig takes one (a staged file's `target`, a message's `to`), is a
 name or alias in `jig repos`, or the name a listed checkout gives itself, with case ignored. A

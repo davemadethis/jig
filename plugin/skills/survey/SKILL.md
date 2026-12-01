@@ -21,17 +21,17 @@ Report the output, then say what it means in a few lines:
   ignored, so every rule in it is weakened by the ones around it. Highest-value fix. A cut line
   goes where survey's line says (`.jig/process/rules/rules-docs.md`, Homes): never to a page.
 - **No home in the taxonomy.** Each document gets one job and one home — AGENTS.md rules,
-  `docs/` what the code is now, `.jig/project/specs/` a task in flight, `.jig/process/ledgers/workarounds.md` patches in the code,
-  `.jig/process/ledgers/deferred.md` review findings not in it,
+  `docs/` what the code is now, `.jig/project/specs/` a task in flight, `.jig/process/workarounds/` patches in the code,
+  `.jig/process/deferred/` review findings not in it,
   a skill a procedure agents run, `.jig/process/process.md` the rest of how the repo is worked, `README.md` outsiders, git for history. Zero inbound links plus
   a stale last-commit is a document written once and never read again; git keeps it either way.
-  If a directory ships markdown as code, list it under `not_docs` in `.jig/process/docmap.json` as a glob
+  If a directory ships markdown as code, list it under `not_docs` in `.jig/process/systems.json` as a glob
   such as `dir/**`. Survey names any `not_docs` glob that matches no file.
 - **Rules files, copies, pages.** Survey checks every Markdown file against the homes
   `.jig/process/rules/rules-docs.md` (Documentation) lists, by shape. An `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` off
   root is a second rulebook; a file with three of the rulesets' sentences is a copy that froze; a
   page in the wrong folder (an Invariants section or a retired Undefined one, the old Now/Rules/Checks, or
-  any file `docmap` names, whatever its format) is printed with where it goes. Each line carries its fix; `/jig:update` proposes the same ones
+  any file a system names as its page, whatever its format) is printed with where it goes. Each line carries its fix; `/jig:update` proposes the same ones
   with everything they touch.
 - **Pages off the page contract.** A page describes what is built: a lead paragraph, sections
   named for what its code has, optional Talks to (what crosses the boundary), optional
@@ -46,17 +46,17 @@ Report the output, then say what it means in a few lines:
   job, or `/jig:update` lists them once no old page is left. Never propose deleting one; such a
   file holds more than the contract. The exception is a counter that matches no line, with no
   run under way: it numbers nothing, and `/jig:update --apply` removes it from the board.
-- **Pages that own no files, and structure maps.** A page below a system whose docmap globs
-  cover no file is a section of the page above it; one with no docmap key is unmapped, its files
+- **Pages that own no files, and structure maps.** A page below a system whose system's code
+  covers no file is a section of the page above it; one no system names is unmapped, its files
   unknown until they are named; one whose every file another page covers is the same
   subsystem as that page, or a seam. Each folds on the owner's yes. A JSON file that declares
-  the docs structure beside the docmap must change with it: keep one, or derive one from the
+  the docs structure beside `systems.json` must change with it: keep one, or derive one from the
   other. `--levels` prints every page's level with its evidence (own files, maps, CODEOWNERS,
   manifests, imports); the owner approves a level, survey only proposes it.
-- **The project in the product.** A page or a decision entry says what the product does
+- **The project in the product.** A page or a decision record says what the product does
   today; phases, order and parked work are `.jig/project/roadmap.json`'s. Survey names an
   `## Undefined` heading on a page or an entry file, and a spec, handoff or roadmap path or a
-  quoted scope id on a page or in the log, each with where it goes. It searches no words that
+  quoted scope id on a page or in a record, each with where it goes. It searches no words that
   may be the product's ("phase 3", `## Status`, "launch"): leave those unless the owner asks.
 - **Each finding's state.** A file finding carries its id, `<kind>:<path>`, and the owner's
   recorded answer from `findings` in `.jig/process/config.json`: not answered, approved and not done,
@@ -68,7 +68,9 @@ Report the output, then say what it means in a few lines:
 - **Remap rows that keep a page where survey moves it.** `.jig/project/redocument.md` on trunk keeps a
   page in a form jig's rule moves it from, and no exception is recorded. Say so plainly: an
   approval left it, silently. The owner moves it in the remap or records the reason.
-- **No docmap.** Handoff can't tell which page a change touches until pages are mapped to globs.
+- **No systems, or gaps in them.** Handoff can't tell which page a change touches, nor `jig next`
+  which tests it runs, until systems are mapped (`.jig/process/rules/rules-systems.md`). Survey lists a
+  code file in no system, a system with no tests, and a system's page covering no code.
 - **Missing pieces.** What `/jig:init` would add.
 - **How parallel work is coordinated today.** What the repo already has, under its standard
   name (`CODEOWNERS`, PR template, husky, worktrees, unmerged branches, a homebrew board), and

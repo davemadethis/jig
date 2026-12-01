@@ -137,8 +137,8 @@ Nothing is ever dropped for it.
 ## 4. Act on the answers
 
 - **A noted file** (no question, your own step, as `/jig:hubnode`'s Merging gives it): read the
-  job that note names and the log. A decisions file whose entries that job logged: `jig staging
-  drop <file>`, saying so; none logged: `jig staging resolve <file>`; some: put it to the owner.
+  job that note names and the records. A decisions file whose records that job wrote: `jig staging
+  drop <file>`, saying so; none written: `jig staging resolve <file>`; some: put it to the owner.
   A noted pin-bump request (its job merged without moving the pin) is never dropped: keep it,
   and spec a job that moves the pin. Any other noted file: resolve or drop it by hand, saying why.
 
@@ -167,7 +167,7 @@ Nothing is ever dropped for it.
 - **An unconfirmed wait's ruling:** show it; rig changes no roadmap. Keep: the waited-on
   product's repo adds the waiter to its `needed_by`; drop: the waiter's repo removes it from its `after`.
   The repo whose section changes proposes it, as any change to a product's section goes: a
-  `buffer.md` row and `jig propose --buffer` there, the change on the `propose/` branch it
+  buffer claim and `jig propose --buffer` there, the change on the `propose/` branch it
   makes, merged in the metarepo at the next sync the owner calls. For the metarepo's own
   sections, or a product it owns as `this repo`, the hubnode makes it as its skill's "A roadmap
   change" says: the diff shown, applied on the owner's yes.

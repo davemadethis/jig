@@ -12,7 +12,7 @@ a release: a release is a tag on trunk.
 ### Workaround
 
 A patch for a symptom when the cause isn't fixed yet. It gets a `WORKAROUND:` comment in
-the code and a row in a ledger, or the commit is refused. It isn't a bug fix.
+the code and a workaround record beside it, or the commit is refused. It isn't a bug fix.
 
 # jig
 
@@ -33,18 +33,6 @@ A short Markdown file, written before anything is built, saying what the task is
 you'll know it's done. It isn't a design document. It names the files it touches, its done
 checks, and the choices it made.
 
-## Decision log
-
-One file per repo, `.jig/product/decisions.md`, holding every decision (who, when, what it replaced)
-and every change line, grouped by release. It isn't a wiki. A changed mind is a new entry
-that replaces the old one.
-
-### Ideas log
-
-One file per repo, `.jig/product/ideas.md`, beside the decision log. It holds the questions and ideas
-still to research before they can be decided, scoped, built and documented. Each keeps a
-decision id and can carry labels. Deciding one moves it into the decision log.
-
 ## Job
 
 One piece of work in flight: a branch, its own git worktree, and a claim on the files it may
@@ -59,7 +47,7 @@ is traced to the merge that caused it. A batch isn't a release.
 
 The two files on trunk that say what's going on: `.jig/process/config.json` for the settings that
 rarely change, and `.jig/project/jobs.json` for the open jobs. Only the hubnode edits them, and
-`.jig/process/docmap.json`, the docs tree's map, the same way. The board isn't a kanban view, and
+`.jig/process/systems.json`, the map of the repo's [systems](#system), the same way. The board isn't a kanban view, and
 nobody ticks anything on it.
 
 ### Gate
@@ -88,6 +76,23 @@ share. It holds no code and copies nothing from them.
 
 A code, firmware or hardware repo that cites a metarepo at a released tag. It changes the
 metarepo only through a proposal branch. It isn't a fork or a submodule.
+
+## Record
+
+A file written once and never deleted, changing only on its status line: a decision record in
+`.jig/product/decisions/` (when, what it decided and why, what it replaced), a handoff note, a
+release's retro. It isn't a wiki page. A changed mind is a new record that replaces the old one.
+
+### Idea
+
+A question still to research before it can be decided, scoped, built and documented: a file in
+`.jig/product/ideas/`, a ledger item. It can carry labels. Deciding one deletes it in the commit
+adding the record that replaces it.
+
+### Ledger
+
+What holds an item only while it is open: ideas, workarounds, a pararepo's buffer claims, a job's
+deferred findings. A settled item's file is deleted, and git keeps it. It isn't a record.
 
 ## Roadmap
 
@@ -164,6 +169,12 @@ and the hubnode's own steps (gate, merge, release) belong to no role.
 
 Every other session. A subnode takes one role on one job, works only in that job's worktree, and
 reports back to the hubnode. It never commits on trunk, pushes or merges.
+
+### System
+
+A part of the product that works on its own, with its code, its tests and its page, mapped in
+`.jig/process/systems.json`. A subsystem is a system inside one. A system isn't a folder: its code
+globs may reach anywhere.
 
 ### Tier
 

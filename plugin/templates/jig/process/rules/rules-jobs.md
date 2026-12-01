@@ -51,13 +51,11 @@ job deletes its entry in the merge commit, so git log of `jobs.json` is the boar
 
 `common` and `append_files` are repo-wide. A file new to the repo belongs to whoever makes it.
 
-The docs tree's map is not configuration, so it has its own file, `.jig/process/docmap.json`, written
-like the board on trunk only (R5). It holds `docmap` (each page's globs), `not_docs`, and the
-optional `deep_subsystems` and `boards` (see Documentation), and no other key: the hook refuses
-a key jig doesn't know or a value of another shape. `jig docmap <page>` prints a page's globs
-and whether it is a board or an approved deep subsystem; `jig docmap <path>` prints the pages
-covering a file. `not_docs` lists globs where markdown ships as code (skills, templates,
-fixtures); `survey` does not look for a home for those files.
+The repo's map of systems is not configuration, so it has its own file,
+`.jig/process/systems.json`, written like the board on trunk only (R5): each system's page, code
+and tests, with `boards`, `deep_subsystems` and `not_docs` beside them (`rules-systems.md`, The
+map). `not_docs` lists globs where markdown ships as code (skills, templates, fixtures);
+`survey` does not look for a home for those files.
 
 **Owns is narrow on purpose.** Before opening a job, `jig open` diffs every open job's
 branch against trunk and refuses an `owns` entry another live branch already touched. Those
@@ -71,7 +69,7 @@ shares, refusing one another open job owns.
 it, no handoff note's `Spec:` line names it, and the newest release tag doesn't hold it (any spec,
 with no tag yet), unless it carries `Bug-for: <job>` on a line of its own, outside fenced code: a bug spec
 is built in the job it names and reaches trunk only when that job merges, so it never waits. Nor
-does a spec listing buffer rows (`jig propose --buffer`, `jig move-in`), or a move's spec whose
+does a spec listing buffer claims (`jig propose --buffer`, `jig move-in`), or a move's spec whose
 proposal was withdrawn (a `- move:` line and a `meta: … withdrawn` line): each is a proposal's
 record, and no job takes it. Two waiting specs overlap when their Touches sections meet, at any heading level: one path, a glob
 covering the other's path, or the same `<page> § <term>` (a whole page meets any term on it).
@@ -93,12 +91,13 @@ a rename changes both of its paths: R3–R5, P1, P2 and P4 count each.
 - **R2** A job is built in its own worktree. Off trunk, a branch on no job is refused while
   jobs are open, except a `propose/` branch in a metarepo (`rules-metarepo.md`, Metarepo, rule 1).
 - **R3** A job changes only its `owns`, its `shares`, `common`, or files new to the repo, and
-  adds to `.jig/product/decisions.md` (`rules-decisions.md`, Decision log), whatever its lists say. There it changes in place
-  only a line it added itself, and removes an entry only in adding the accepted one that
-  supersedes it; but a log not folded yet keeps its open entries under `## Open`, where they
-  change in place or leave (dropped, or moved to `.jig/product/ideas.md` by the fold), heading and all. It may add to `.jig/product/ideas.md` (`rules-decisions.md`, Decision log, Ideas) and change it in place.
+  adds decision records, ideas and `CHANGELOG.md` lines (`rules-decisions.md`), whatever its lists
+  say: a record never changes but on its status line, a superseded one's status naming the new
+  record that replaces it; an idea changes in place and leaves as `rules-decisions.md` (Ideas)
+  says; in `CHANGELOG.md` it changes in place only a line it added itself. A workaround record
+  comes and goes with its comment (R7), and a buffer claim as `rules-pararepo.md` says.
 - **R4** Another open job's `owns` is refused even if this job also lists it.
-- **R5** The board is the hubnode's: `config.json`, `docmap.json` and `jobs.json` are edited on trunk only.
+- **R5** The board is the hubnode's: `config.json`, `systems.json` and `jobs.json` are edited on trunk only.
   So is the roadmap, the owner's: `.jig/project/roadmap.json` (`rules-roadmap.md`, Roadmap).
 - **R6** A scarce number belongs to the one job that reserved it. A change that makes a
   number matching a counter's `pattern` exist where trunk had none, and the branch doesn't
@@ -108,9 +107,11 @@ a rename changes both of its paths: R3–R5, P1, P2 and P4 count each.
   adding a rule under an existing section, takes nothing. A counter marked `"unique"` also
   refuses a change that adds a second match of one number. Two branches that each take
   migration step 17 corrupt the first database that runs both.
-- **R7** A change adding a `WORKAROUND:` comment to code must stage `.jig/process/ledgers/workarounds.md` too;
-  its first row creates the file. jig's own `jig.py` quotes the marker and is not checked.
-  Prose may quote the marker.
+- **R7** Workaround comments and records move together, per file: a change adding a
+  `WORKAROUND:` comment to code adds its record, `.jig/process/workarounds/?-<slug>.md` from
+  `.jig/process/templates/workaround.md`, whose Where names the file; a record is deleted only in
+  the commit removing its comment. jig's own `jig.py` quotes the marker and is not checked. Prose
+  may quote the marker.
 - **R8** A job is gated only after the jobs in its `after` have merged.
 
 **The hooks run trunk's copy of `jig.py`** (`git show <trunk>:.jig/jig.py`). A branch
@@ -118,7 +119,7 @@ cannot weaken the rules it is judged by, and a stale checkout is still judged by
 While a merge of trunk is being finished, a change is judged against trunk, so what trunk
 brought in is not the job's.
 
-**`jig` is `python3 .jig/jig.py`** where `python3` runs Python 3.10+. Elsewhere it is the first
+**`jig` is `python3 .jig/jig.py`** where `python3` runs Python 3.9+. Elsewhere it is the first
 of `python` and `py -3` that does, the hooks' own lookup: on Windows `python3` may be the Store's
 stub. The commands jig prints name the one that runs here. jig starts the repo's `.sh` scripts
 through bash, on Windows Git for Windows' own.

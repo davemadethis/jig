@@ -1,5 +1,52 @@
 {
   "products": [],
-  "phases": [],
+  "phases": [
+    {
+      "name": "1.0.0",
+      "note": "One version for every repo, the architecture rebuilt on it, and none of the code that carried older versions. The owner, 2026-12-01: \"convert every repo, and stop supporting jig older than that version, and trim out aaaaalll the excess code. That'll be version 1.0.0.\" Then: \"let's include 'After 1.0.0' and 'Independent of order' before cutting 1.0.0\", and the prefix before the release.",
+      "exit": [
+        {
+          "text": "Every registered repo runs the release before 1.0.0, applied by its own jig update",
+          "done": false
+        },
+        {
+          "text": "jig.py and the smoke hold no migration path for a layout older than that release",
+          "done": false
+        },
+        {
+          "text": "v1.0.0 is tagged and published",
+          "done": false
+        }
+      ],
+      "scopes": [
+        {
+          "id": "release-0-18",
+          "text": "The last pre-1.0 release: the jobs in motion, then the release and every repo's update onto it. Holds, in order: spec: .jig/specs/windows-native.md; spec: .jig/specs/standard-decision-prefix.md; spec: .jig/specs/bug-board-name-follows-registry.md; spec: .jig/specs/one-config.md; then staged: release-and-rollout.md."
+        },
+        {
+          "id": "build",
+          "text": "The 1.0 work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: staged: trim.md; staged: worker-chain.md; staged: jig-modules.md; staged: tests-by-module.md; staged: check-records.md; staged: handoff-review-flow.md; spec: .jig/specs/hubnode-guardrails.md; staged: skills-point-only.md (after build-any-order).",
+          "after": [
+            "1.0.0/release-0-18"
+          ]
+        },
+        {
+          "id": "build-any-order",
+          "text": "1.0 work that takes any time after the release. Holds: staged: cross-system-guides.md; staged: rules-code-and-tests.md (a feature request).",
+          "after": [
+            "1.0.0/release-0-18"
+          ]
+        },
+        {
+          "id": "release-1-0",
+          "text": "Release 1.0.0. Holds: staged: update-1-0.md.",
+          "after": [
+            "1.0.0/build",
+            "1.0.0/build-any-order"
+          ]
+        }
+      ]
+    }
+  ],
   "no_phase": []
 }

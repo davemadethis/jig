@@ -33,8 +33,6 @@ order.
 
 The hubnode's own steps, which are no role's: assign, gate, merge, release, push, publish. jig itself
 (no model) refuses a step out of order, and removes a merged job's clean worktree and branch.
-One push is the checker's: with `queue.overflow` set (The queue), it pushes and deletes
-`jig-check/*` branches for an overflowed complete check, and no other branch.
 
 Tier 1 is the best model the tool has; a higher number is a lesser model. Effort 0 is the
 tool's highest; each number up is one level lower. The defaults leave effort 0 free, so a
@@ -57,10 +55,8 @@ job's worker); `⇢` starts a new one.
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:redocument` | the spec is the remap; the last job is the cleanup |
 
 **Fixed, whatever the config says:** the owner's word before merge, push and publish; a fresh
-session for every review; a complete check before a release. The one exception is the owner's
-word given once: `queue.overflow`, with the owner's words as its reason, stands for every push of
-a `jig-check/*` branch, and for nothing wider. The commit hook refuses it without a reason, and
-refuses any other key that weakens a fixed rule. Everything else the hubnode may
+session for every review; a complete check before a release. The commit hook refuses any
+key that weakens a fixed rule. Everything else the hubnode may
 propose to reconfigure, with a reason, and apply only on the owner's yes; on a no it continues
 with the defaults.
 
@@ -129,12 +125,12 @@ full review of the job is on HEAD's first-parent chain. The note carries a `Revi
 line beside `Review:` (an older note's `Recheck:` reads alike), and `jig gate` warns when
 either is below the spec's review line. A review-change widens to a review-work when the diff
 changes anything the findings didn't name. What needs no new review at all: a clean `jig sync`
-of a reviewed commit, and deferred.md rows whose net change deletes no line (`rules-handoff.md`, Handoff, gate,
+of a reviewed commit, and deferred-file rows whose net change deletes no line (`rules-handoff.md`, Handoff, gate,
 merge). Working alone, a review-change leans only on a full review made since the last
 handoff note: history can't tell a new task from a fix after a note, so either gets a full
 review.
 
-A `Proposed` entry the job adds or changes is a ruling the owner still owes. The job tells the
+A `proposed` idea the job adds or changes is a ruling the owner still owes. The job tells the
 hubnode when it writes one, the hubnode sends it up while the job builds, and `jig gate` warns,
 naming each, but never refuses: the owner may say to gate a job as proposed.
 
@@ -158,12 +154,12 @@ waits on the owner's answers counts every question: each open or unjudged staged
 question: start it now, or place it on the roadmap to start later), each group with an overlap (once, however many pairs it holds: one job for its
 items, or keep some apart) and each dependency cycle, a ring once; `--json` prints it as
 data, each group with, per member, the Touches it shares with the rest and whether all of them
-are append files (`append_only`): a member that meets its group only in the log is the one most
+are append files (`append_only`): a member that meets its group only in the records or the changelog is the one most
 likely kept apart. In a family, after Waiting on you, rig prints one line when the family
-report (`rules-metarepo.md`, The family report) holds a stale staged file, a stale or empty proposal, an entry
+report (`rules-metarepo.md`, The family report) holds a stale staged file, a stale or empty proposal, a record
 or a pair: `Family: <n> stale staged, <m> stale or empty proposals, <k> entries touch labelled
-work, <j> pairs of names: jig family`. It counts in neither number: a report, not a question. A staged decisions file's Touches are its entries' `Touches:` lines, less a
-pointer into another repo, plus `.jig/product/decisions.md`, so it meets the spec written from it by
+work, <j> pairs of names: jig family`. It counts in neither number: a report, not a question. A staged decisions file's Touches are its records' Touches, less a
+pointer into another repo, plus `.jig/product/decisions/`, so it meets the spec written from it by
 the same rule. A staged file a spec in the tree or an open job's spec carries, by its exact
 mark, is **taken**: it waits on that spec or job, in no group, and counts nowhere. A spec in
 flight carries: a waiting spec, an open job's spec, or one whose only notes are partial. One a
@@ -214,36 +210,44 @@ job's gate checkout that no longer holds the commit the job's newest note names,
 nothing and names `jig gate <job>`. `jig
 status` prints the last one's seconds and date: what a complete check costs here.
 
-`jig checked --ci <run url> --tier N --effort N --seconds S` records a complete check that ran
-on GitHub Actions (The queue). jig reads the run with `gh run view` and refuses unless it is
-this repo's `origin`'s, is the `jig check` workflow on `jig-check/<HEAD's short sha>`, ran HEAD,
-completed and succeeded, or when `gh` is missing or can't read it; the record carries the
-run's URL as a sixth field. `jig status` and the gate's mark read it as they read a local one.
-
 ### The queue
 
 Every test or check run a role starts goes through `jig queue -- <command…>`: it waits for one
 of the machine's slots, runs the command holding it, and returns the command's exit code. jig
-holds the slot; it never chooses what runs. The slots are OS file locks in `.git/jig/queue/`,
-shared by every worktree, so a run that dies frees its slot with nothing to clean up. jig holds
-them, not the command, so a process the command leaves behind never keeps a slot. A run
-that finds none free prints `waiting for a slot: N running, M waiting` and waits. `jig queue`
-with no command prints the slots, who holds them, who waits, and whether a complete check runs.
+holds slots and tokens; it never chooses what runs. The queue is the machine's, not a repo's:
+every run from every repo and worktree on it shares one line, in `~/.local/state/jig/queue/`
+(`XDG_STATE_HOME` honored). Slots and tokens are OS file locks, so a run that dies frees what it
+held with nothing to clean up. jig holds them, not the command, so a process the command leaves
+behind never keeps one. `jig queue` with no command prints the settings and every run, holding
+or waiting, with its repo and its tokens.
 
-`queue` in `.jig/process/config.json` sets it: `width` is the cores one run uses (default 1, `"all"`
-for every core), and the slots are the core count over the width, at least 1; `slots` sets
-the number outright. `max_load`, a load average per core, stops handing out slots while the
-machine's 1-minute load is above it; unset, only the queue counts. The Stop hook's quick check
-doesn't queue: it has a time limit, and waiting would spend it.
+The machine's settings are `~/.config/jig/queue.json`, `{"reserve": R, "width": W}`, both
+optional. The **budget** is the cores but the reserve, at least 1 (default reserve 0: every
+core); the **width** is the most runs at once (default 3); the **minimum** each run is
+guaranteed is the budget over the width, rounded down, at least 1.
 
-The complete check runs as `jig queue --full -- check.sh --full`: it also takes the single
-full lock, so two complete checks never run at once. With `queue.overflow: {"to": "github",
-"reason": "<the owner's words>"}` set on trunk, a complete check that finds every slot held, or
-another complete check running, doesn't wait: it exits 3 and prints the route. A wait for
-the load alone is still a wait. The checker
-pushes HEAD as `jig-check/<sha>`, where `.github/workflows/jig-check.yml` (copied from jig's
-template in the same commit as the key) runs setup and the complete check; records the run
-with `jig checked --ci` once it passes; and deletes the branch. Without the key it waits.
+**The line.** A run takes a free slot at once. With every slot held, runs wait, saying `waiting
+for a slot: N running, M waiting`, and take slots strictly in arrival order: a later run never
+starts before an earlier one that still waits.
+
+**Tokens.** The runs share the budget as tokens, one per core. Inside a run, `JIG_QUEUE_RUN`
+names it, and `jig queue --token -- <cmd>` holds one token while `<cmd>` runs, returning it
+however `<cmd>` ends: one section of a suite. A running section is never paused or killed. Each
+free token goes first to the earliest run below its minimum that waits for one, otherwise to
+the earliest run that waits for one. So a run alone uses the whole budget, a run that arrives
+gets its minimum as the earlier run's sections end, and the earliest run finishes first.
+
+A command that never asks for a token (`cargo`, `npm test`, `pytest -n`) still uses cores, so
+its run holds a block of tokens from its start to its end: every free one when no run waits
+behind it, its minimum when one does. It starts on the first, the rest arriving as the pool
+hands them over. `JIG_QUEUE_WIDTH` tells the command how many it holds; pass it to the
+command's own parallelism (`cargo -j "$JIG_QUEUE_WIDTH"`, `--maxWorkers`, `pytest -n`), since
+a command that ignores it uses every core anyway. A run whose command asks for a token gives
+its block back, and takes its tokens one section at a time from then on.
+
+The Stop hook's quick check doesn't queue: it has a time limit, and waiting would spend it. The
+complete check runs as `jig queue --full -- check.sh --full`: `--full` marks it in the listing
+and takes no lock of its own, so two complete checks queue like any two runs.
 
 A single job keeps its own gate check: `jig queue --full -- ./.jig/process/scripts/check.sh --full`
 once in the gate's checkout, `jig

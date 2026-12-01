@@ -47,9 +47,9 @@ Before anything is built:
    one line per item, and stays there, unspecced.
    An id the roadmap doesn't have is refused at commit: a new one is the owner's, proposed
    as a roadmap change (`/jig:stage`), never invented here.
-4. List the files you expect to touch. If the list is long or you're unsure, inspect first and revise. In a pararepo, say whether any is a contract path (`.jig/process/para.json`): then the change needs a row in `.jig/process/ledgers/buffer.md` (or `meta: buffered <row id>` here), a metarepo proposal (`jig propose`), `meta: <name> pointers <branch>` (`jig propose --pointers`) when it only moves what metarepo pointers point at, or `meta: none — <reason>`. Working ahead of the metarepo while behavior settles is the buffer's job. In a metarepo, a spec that changes a claim lists every place that states it, found by meaning and not only by its words, and its done-when covers each one (`.jig/process/rules/rules-metarepo.md`: Every copy). Each changed claim is stated only at its home, with a pointer everywhere else (`.jig/process/rules/rules-metarepo.md`: What the metarepo holds): a contract lives in the metarepo, where a decision row and the pages citing it as their source are one home; a claim one pararepo owns lives in that pararepo.
-   In a repo with a decision log or a glossary, run `jig reading-list --claims <id or term>…`
-   for each decision id and glossary term the spec changes. List each `copy` it prints in
+4. List the files you expect to touch. If the list is long or you're unsure, inspect first and revise. In a pararepo, say whether any is a contract path (`.jig/process/para.json`): then the change needs a claim in `.jig/project/buffer/` (or `meta: buffered <claim id>` here), a metarepo proposal (`jig propose`), `meta: <name> pointers <branch>` (`jig propose --pointers`) when it only moves what metarepo pointers point at, or `meta: none — <reason>`. Working ahead of the metarepo while behavior settles is the buffer's job. In a metarepo, a spec that changes a claim lists every place that states it, found by meaning and not only by its words, and its done-when covers each one (`.jig/process/rules/rules-metarepo.md`: Every copy). Each changed claim is stated only at its home, with a pointer everywhere else (`.jig/process/rules/rules-metarepo.md`: What the metarepo holds): a contract lives in the metarepo, where a decision record and the pages citing it as their source are one home; a claim one pararepo owns lives in that pararepo.
+   In a repo with decision records or a glossary, run `jig reading-list --claims <record or term>…`
+   for each decision record and glossary term the spec changes. List each `copy` it prints in
    Touches, and give each a done-when item: updated with the home, or made a pointer to it.
    The command finds names only; a copy in other words is still yours to find by meaning.
    A spec whose work is process (a rule, a procedure, a convention for working the repo) says
@@ -57,7 +57,9 @@ Before anything is built:
    it writes: `AGENTS.md`, a skill, a script, or a section of `.jig/process/process.md`.
    A spec that changes what a record is lists each command that reads or writes it, each with
    a Done when line.
-5. Read the pages `jig reading-list <those files>` prints. A page describes
+5. Read the pages `jig reading-list <those files>` prints, after the systems those files belong
+   to, each with its tests (`.jig/process/rules/rules-systems.md`): the spec's Touches names the systems it
+   changes, and a new system's page, code and tests. A page describes
    the code; where it disagrees, the code on trunk is reality and the page is stale. For each
    scope it lists under a page, say in the spec which it is: **adopt** (this task builds it;
    its content goes into the page's body, and the spec's `Scope:` line names it, so the scope
@@ -66,7 +68,7 @@ Before anything is built:
    holds, held on the owner's word as a roadmap change (`jig roadmap hold`), never written on a
    page. A scope's `labels` are the features it touches, each a
    glossary term. The spec is where project
-   meets product: of each decision entry and page change it plans, ask is this about the product, about when and in what order we build it, or about how the
+   meets product: of each decision record and page change it plans, ask is this about the product, about when and in what order we build it, or about how the
    repository is worked? What is the project stays in the spec or the roadmap, and how the repo is
    worked goes to its home by the test in `.jig/process/rules/rules-docs.md` (Homes), never a page; the pages and entries it writes describe the
    product, and never name the spec, a phase or a scope.
