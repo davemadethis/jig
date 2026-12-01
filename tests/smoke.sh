@@ -7292,6 +7292,22 @@ $UP --apply --merge-log >/dev/null 2>&1; git -c core.hooksPath=/dev/null commit 
 msg="log cites, renumbered: after --merge-log writes the folder's 0001, the citation still names 0004, and 0004 is unchanged"
 out=$($UP 2>&1)
 expect_pass sh -c "test -f .jig/product/decisions/0001-use-1.md && echo \"\$0\" | grep -q 'rewrite it as .\.jig/product/decisions/0004-cited.md.' && test \"\$1\" = .jig/product/decisions/0004-cited.md && git diff --quiet HEAD~2 HEAD -- .jig/product/decisions/0004-cited.md" "$out" "$(thing)"; [ "$fail" = 0 ] || { echo "$out"; thing; ls .jig/product/decisions; }
+# Two entries under one title, renumbered (r5): D-003 supersedes D-001, and the log dropped D-001.
+# Each old id names its own record, the earliest the lowest number.
+sqlite() {  # sqlite <ids>: the single log holding "Use SQLite" under each id given, the later superseding the earlier
+  python3 - "$P/jig" "$@" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1]); import jig
+e = {'1': '### D-001 Use SQLite\nAccepted (owner, 2026-11-01).\nTouches: none — a rule\n\nSQLite.\n',
+     '3': '### D-003 Use SQLite\nAccepted (owner, 2026-11-03). Supersedes D-001.\nTouches: none — a rule\n\nSQLite, again.\n'}
+open(jig.OLD_LOG, 'w').write(jig.OLD_LOG_SEED.replace('## Unreleased\n', '## Unreleased\n\n' + '\n'.join(e[i] for i in sys.argv[2:]), 1))
+PY
+}
+IS="$T/is"; pcnew "$IS" && git add -A && git commit -qm init && $J init >/dev/null && sqlite 1 && adrs \
+  && git add -A && git -c core.hooksPath=/dev/null commit -qm "D-001" && sqlite 3 && git add -A && git -c core.hooksPath=/dev/null commit -qm "D-003 supersedes D-001"
+$UP --apply >/dev/null 2>&1; git -c core.hooksPath=/dev/null commit -qm "jig update: records" >/dev/null 2>&1
+msg="log cites, one title twice, renumbered: D-001 names record 0004 and D-003 record 0005"
+th=$(python3 -c "import sys; sys.path.insert(0, '.jig'); import jig; print(jig.thing_of('.jig/product/decisions.md § D-001')[0], jig.thing_of('.jig/product/decisions.md § D-003')[0])")
+expect_pass test "$th" = ".jig/product/decisions/0004-use-sqlite.md .jig/product/decisions/0005-use-sqlite.md"; [ "$fail" = 0 ] || { echo "$th"; ls .jig/product/decisions; }
 MC="$T/mc"; pcnew "$MC" && mkdir -p docs/products && printf '# P\n\nPer `.jig/product/decisions.md § D-001`, and D-002.\n' > docs/products/p.md \
   && printf '# Q\n\nPer `P/.jig/product/decisions.md § D-001`.\n' > docs/products/q.md \
   && git add -A && git commit -qm init && $J init --meta --name mc >/dev/null 2>&1 && oldlog && oldideas && git add -A && git -c core.hooksPath=/dev/null commit -qm "an old log"

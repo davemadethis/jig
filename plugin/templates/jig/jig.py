@@ -7065,13 +7065,18 @@ def old_records(files: dict[str, str], rev: "str | None" = "HEAD", cwd: "str | P
             nums.setdefault(number_of(p), []).append(p)
     titles = old_titles(rev, cwd) if rev is not None else {}
     slug = lambda p: p.rpartition("/")[2].split("-", 1)[1][:-3]
+    by_slug: dict[str, list[str]] = {}
+    for p in sorted((p for ps in nums.values() for p in ps), key=number_of):
+        by_slug.setdefault(slug(p), []).append(p)
     out = {}
-    for n, title in titles.items():
-        want = record_slug(title)
-        here = [p for p in nums.get(n, []) if slug(p) == want]
-        moved = [p for ps in nums.values() for p in ps if slug(p) == want]
-        if len(here) == 1 or len(moved) == 1:
-            out[n] = here[0] if len(here) == 1 else moved[0]
+    for want in {record_slug(t) for t in titles.values()}:
+        ids = sorted(n for n, t in titles.items() if record_slug(t) == want)
+        files = by_slug.get(want, [])
+        # An id whose own number holds its title is that file; entries sharing a title take the
+        # rest in order, the earliest id the lowest number, as the conversion numbered them.
+        own = {n: p for n in ids for p in files if number_of(p) == n}
+        out.update(own)
+        out.update(zip([n for n in ids if n not in own], [p for p in files if p not in own.values()]))
     return out
 
 
