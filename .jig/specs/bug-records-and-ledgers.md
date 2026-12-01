@@ -62,8 +62,12 @@ Every old id from the single log (`D-NNN`, a decision or an idea, from `decision
 - [ ] `jig update` lists both citations with "rewrite it as `.jig/product/ideas/02-…md`";
 - [ ] a pararepo's `M/.jig/product/ideas.md § D-002` resolves at the pin, and its pin bump says "now `M/.jig/product/ideas/02-…md`".
 
+**Bare old ids (the owner: "renumber").**
+- [ ] The conversion rewrites a bare old id (`D-002`, no path) in this repo's own text, through the same `Formerly:` map, wherever the thing holding it now has another id: a renumbered decision becomes its record's id (`D-0004`), an idea its idea's (`idea-02`). An id that names its own record already (an unrenumbered decision) stays as written. It reads the files `record_citations` reads, plus the converted records and ideas. It skips fenced code blocks, and a `§ <id>` (another repo's pointer, or one the `§` rewrite took) (smoke: update, a renumbered repo whose page says `D-001` and `D-002` ends up naming the log's record and the idea, not the ADRs 0001 and 0002).
+- [ ] `jig update` lists each bare old id (the old ids' prefix, 1 to 3 digits) still in this repo's text that the map can't place, and each that names something under another id now (a metarepo's pages outside `.jig/`, which only a job edits), with the id to write (smoke: update).
+
 **r3's other findings.**
-- [ ] S1: `PROCESS_PATH` exempts `(product/)?ideas.md` as it does `decisions.md`. The repro's "names how the repository is worked" line is gone (smoke: update).
+- [ ] S1: `PROCESS_PATH` exempts `(product/)?ideas.md` as it does `decisions.md`: the old ideas file is product, not process (the owner). The repro's "names how the repository is worked" line is gone (smoke: update).
 - [ ] O2: `converted()`'s metarepo note counts only pages `old_log_citations` would list (own-path citations, the log's or the ideas file's), so its count matches the listing (smoke: update, the metarepo case at smoke.sh:7251).
 - [ ] O3: a renumbered metarepo (ADR folder plus log), converted, with a pararepo citing `M/.jig/product/decisions.md § D-001`: `old_log_view` resolves it to the `Formerly: D-001` record, and the pin bump's "now" names that record, not the folder's 0001 (smoke: pin_bump).
 
@@ -71,11 +75,11 @@ Every old id from the single log (`D-NNN`, a decision or an idea, from `decision
 - [ ] `python3 .jig/jig.py queue -- .jig/scripts/check.sh` passes, and so do the touched sections: update, merge_log, pointers, pin_bump, moves, move, decisions, and any the worker's diff shows reading `old_records`.
 
 ## Out of scope
-- Bare old ids (`D-002` with no path) in pages the conversion doesn't rewrite. The spec's done-when names only `§ D-NNN` and the log's path. With the counter fixed, a bare old id in an unrenumbered repo names its old entry's number, which no new record takes. In a renumbered repo it can name a folder's ADR, which is the owner's ruling to keep ADR numbers (r1 #1). Raised for the owner, not built.
+- r1 #9 and r2 O1 stay deferred, on the hubnode's word.
 - A pointer to an idea that a later record decided and deleted is reported as gone, as spec line 174 says. It isn't followed to the record whose Replaces names it.
 
 ## Touches
-- `plugin/templates/jig/jig.py`: `converted`, `old_records`, `old_log_view`, `thing_of`, `old_log_citations`, the pin bump in `stage_pin_bumps`, `highest_in_history`, `moving_record`, `PROCESS_PATH`
+- `plugin/templates/jig/jig.py`: `converted`, `log_cites_rewritten`, `record_citations`, `old_records`, `old_log_view`, `thing_of`, `old_log_citations`, the pin bump in `stage_pin_bumps`, `highest_in_history`, `moving_record`, `PROCESS_PATH`, `meta_header`
 - `tests/smoke.sh`, `tests/records.py`
 
 ## Alternatives considered
@@ -85,6 +89,10 @@ Every old id from the single log (`D-NNN`, a decision or an idea, from `decision
 - Fix only the counter — rejected because renumbered repos still resolve by number, and `decisions.md § D-002` naming an idea still misses — [seen: thing_of's fallback is `OLD_IDEAS` only].
 
 ## Decisions
+- The owner, 2026-11-30, on this spec's findings: "1 yes; 2 yes, product not process; 3 yes; 4 yes; 5 renumber". B1, S1 and O2 are fixed, O3 is taken as B1's proof in `old_log_view` and the pin bump, and bare old ids are rewritten in this job (moved here from Out of scope).
+- Interpreted: a bare old id whose number is its record's already (an unrenumbered decision) is left as written: `norm_id` reads it as that record, and rewriting every page's ids would churn text for nothing.
+- Interpreted: a bare old id has 1 to 3 digits (the log wrote `{prefix}{n:03d}`), a record's id 4, so `jig update` can tell an old id left in text from a record's.
+- Found while building: the metarepo AGENTS header's M6 example was `<prefix>012`, the log's id form, which the bare-id listing names as an old id. A record's id is `D-0012` in every repo (`log_prefix`), so the header says that.
 - One old id names one entry, whichever old file a pointer names: ideas moved between `decisions.md`'s `## Open` and `ideas.md` over time, under one sequence.
 
 ## Roles
