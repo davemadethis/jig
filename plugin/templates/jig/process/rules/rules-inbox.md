@@ -31,8 +31,7 @@ such a name, and `add` refuses a checkout whose own name another entry answers t
 `add` and `rename` write it into the checkout's board `name`, and a metarepo's `meta.json`, when
 that checkout is on its trunk, staged for the owner to commit, and keep the old name as an alias
 unless it differs only in case, so text citing it still finds the repo; off trunk they write
-nothing and say so. A metarepo's rename lists each pararepo whose `para.json` cites the old
-name, for that pararepo to change itself. An alias never touches the board, and
+nothing and say so. An alias never touches the board, and
 `jig repos remove <name>` deletes an entry, by its name or an alias, changing nothing in the
 checkout. `jig inbox check <file>…` checks a
 message's header from outside any repo, as `staging check` does: a missing key, a `to` no entry

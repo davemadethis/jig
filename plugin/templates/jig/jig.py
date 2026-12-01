@@ -10096,7 +10096,8 @@ def board_follows(repos: dict, name: str) -> None:
     """A repo's listed name is its name, so the name it gives itself follows: the board's `name`,
     and in a metarepo meta.json's too. Both are edited on trunk only and their commit is the
     owner's, so this writes and stages them on trunk and leaves them alone elsewhere. A name
-    given up becomes an alias, so text that still cites it keeps finding the repo; one that
+    given up becomes an alias, so text that still cites it (a pararepo's para.json, a staged
+    target) keeps finding the repo; one that
     differs only in case needs none, since every lookup ignores case."""
     path = Path(repos[name]["path"])
     if not (path / CONFIG).exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
@@ -10128,13 +10129,6 @@ def board_follows(repos: dict, name: str) -> None:
     if aliases != repo_names(repos[name]):
         repos[name]["aliases"] = sorted(aliases)
         save_repos(repos)
-    # A pararepo's para.json is its own, so its citation of the old name is listed, never edited.
-    gone = {o.casefold() for o in old.values() if o}
-    for p in data.get(META, {}).get("pararepos") or []:
-        loc = repo_path(p)
-        cited = read_json(loc / PARA).get("meta") if loc else None
-        if isinstance(cited, str) and cited != name and cited.casefold() in gone:
-            print(f"  {p} ({loc}) cites {cited} in its {PARA}: it changes that itself")
 
 
 def refuse_taken(repos: dict, label: str, mine: str) -> None:
