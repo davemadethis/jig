@@ -579,8 +579,8 @@ assert all(j.squeeze(l) in j.RETIRED for l in gone), gone"
   msg="update $name: hooks read trunk's .jig/jig.py and none was kept as .local; .git/jig/enabled, no .git/aidev, no old ignore line"
   expect_pass sh -c "grep -q 'git show main:.jig/jig.py' .git/hooks/pre-commit && ! ls .git/hooks/*.local && test -f .git/jig/enabled && test ! -e .git/aidev && ! grep -q worktrees .gitignore"
 
-  msg="update $name: nothing tracked is left in jig/, .aidev/, specs/ or ledgers/; the config is stamped 17, with release.sh and publish.sh added"
-  expect_pass sh -c "test -z \"\$(git ls-files jig .aidev specs ledgers .jig/lanes.json)\" && ! grep -q payload .jig/process/config.json && grep -q '\"version\": 17' .jig/process/config.json && git ls-files --error-unmatch .jig/process/scripts/release.sh .jig/process/scripts/publish.sh"
+  msg="update $name: nothing tracked is left in jig/, .aidev/, specs/ or ledgers/; the config is stamped 18, with release.sh and publish.sh added"
+  expect_pass sh -c "test -z \"\$(git ls-files jig .aidev specs ledgers .jig/lanes.json)\" && ! grep -q payload .jig/process/config.json && grep -q '\"version\": 18' .jig/process/config.json && git ls-files --error-unmatch .jig/process/scripts/release.sh .jig/process/scripts/publish.sh"
 
   msg="update $name: publish.sh is added from the template, TODO line included, and staged"
   expect_pass sh -c "git diff --cached --name-status | grep -q '^A.\.jig/process/scripts/publish.sh$' && grep -q '^# TODO: publish steps\.' .jig/process/scripts/publish.sh && test -x .jig/process/scripts/publish.sh"
