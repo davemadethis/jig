@@ -59,10 +59,10 @@ Its job is to find the reason this change is wrong. Its questions:
    tagged `[seen]`? An empty slot, or an `[assumed]` reason the fix depends on, is blocking.
 5. What would make this fail that the author didn't consider? One concrete scenario, or say
    there isn't one.
-6. In a pararepo: does it change a contract path without a buffer row, a metarepo
+6. In a pararepo: does it change a contract path without a buffer claim, a metarepo
    proposal, a `meta: <name> pointers <branch>`, or a `meta: none` reason that holds? Does a
-   buffer row say what the code now does? A `pointers` spec moves pointers only: if its diff
-   changes a metarepo claim, that is a finding (the claim change needs a buffer row or a
+   buffer claim say what the code now does? A `pointers` spec moves pointers only: if its diff
+   changes a metarepo claim, that is a finding (the claim change needs a buffer claim or a
    proposal).
 7. In a metarepo: does a changed claim still stand, in other words, anywhere the spec didn't
    list (Every copy)? Does older text it contradicts still read as current, Accepted or not

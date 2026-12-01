@@ -34,8 +34,8 @@ out as `/jig:decision-cards` says.
    Inbox), but for a fixed rule's word, which only the owner's reply here gives. It sets aside in `.jig/project/inbox/misaddressed/`, and names, a message addressed to another
    repo: ask the owner where it belongs.
 5. In a pararepo (`.jig/process/para.json`), `jig sync` on trunk; report a newer release, and a
-   header it says is out of date, in one line each; a pin it moved and the buffer rows it
-   closed, in one line each. A proposal it says carries no Open row goes to the owner: withdraw
+   header it says is out of date, in one line each; a pin it moved and the buffer claims it
+   deleted, in one line each. A proposal it says carries no open claim goes to the owner: withdraw
    it (`jig propose --withdraw`) only on a yes. One it names as empty goes to the owner too:
    write it (a job in the metarepo, or by hand there), or withdraw it on a yes. Each file it names as not a contract path is a question for the
    owner, not a fix: one line with the path and what the decision says there. A staged
@@ -44,11 +44,11 @@ out as `/jig:decision-cards` says.
    In a metarepo (`.jig/process/meta.json`), list the open buffer claims of each pararepo in its `pararepos`:
    find its checkout with `jig repos`, read `git -C <path> ls-tree --name-only <its trunk> .jig/project/buffer/`
    and each claim there (`git show`), and report each claim's id and what it says. Beside them, name this repo's unreleased buffer
-   proposals (`git branch --no-merged <trunk> --list 'propose/<pararepo>-*'`) and the rows each
-   carries (the `## Buffer rows` of the pararepo's spec that names the branch). An Open row whose
+   proposals (`git branch --no-merged <trunk> --list 'propose/<pararepo>-*'`) and the claims each
+   carries (the `## Buffer rows` list of the pararepo's spec that names the branch). An open claim whose
    pararepo spec cites a branch that listing doesn't show is named with that branch: "nothing
    unmerged here: empty, or merged and awaiting a release". One that spec
-   marks `withdrawn` isn't listed: name it as a branch to delete, on the owner's word. Read-only: rows
+   marks `withdrawn` isn't listed: name it as a branch to delete, on the owner's word. Read-only: claims
    reach this repo only as a proposal.
 6. `jig roles`, and read `${CLAUDE_PLUGIN_ROOT}/tiers.json`. Say what you run on:
    `running <model>`, from your own system prompt, and your effort from the host's readout of

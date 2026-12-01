@@ -102,9 +102,9 @@ A retro before each release settles what the ledgers hold, and the changelog lea
 - `plugin/templates/jig/process/templates/`: `decision.md`, `idea.md`, `workaround.md`, `buffer.md`, `deferred.md` and `retro.md`, new or replaced.
 - `plugin/templates/jig/process/rules/*.md`
 - `plugin/templates/jig/product/`, `process/` and `project/` (the init seeds), `plugin/templates/AGENTS.md`
-- `plugin/skills/*/SKILL.md`: retro, release, worker, reviewer, hubnode, update, drafter and investigator
-- `tests/smoke.sh`
-- `docs/records.md`, `docs/commands.md`, `docs/metarepos.md`, `docs/glossary.md`, `README.md`
+- `plugin/skills/*/SKILL.md`: retro, release, worker, reviewer, hubnode, update, drafter and investigator; and, for "nothing describes `decisions.md`, `ideas.md` or a ledger row", adopt, decision-cards, designer, feedback, init, redocument, rig, stage and survey
+- `tests/smoke.sh`, and its helpers `tests/records.py` (ulog's writer), `tests/claims.py` (a buffer claim) and `tests/jrel.sh` (a release with its retro)
+- `docs/records.md`, `docs/commands.md`, `docs/metarepos.md`, `docs/glossary.md`, `docs/hooks.md`, `docs/jobs.md`, `README.md`
 - `marketing/FEATURES.md`
 - `CHANGELOG.md` (new)
 
