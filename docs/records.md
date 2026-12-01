@@ -44,9 +44,15 @@ out. A page also never names a plan, a [phase](glossary.md#phase) or a [handoff]
 
 ## Docs move with code
 
-`.jig/process/docmap.json`'s `docmap` maps each page to the source files it covers. A handoff has to answer for
-every page its change touched: still true, or updated. `python3 .jig/jig.py reading-list <files>`
-prints which pages to read before touching those files, including the system page above each.
+A repo is a tree of [systems](glossary.md#system) and subsystems. `.jig/process/systems.json` gives each
+one its page, its code and its tests, and what it depends on. A handoff has to answer for every
+page whose system's code its change touched: still true, or updated.
+`python3 .jig/jig.py reading-list <files>` prints the systems those files belong to, with their
+pages and tests, then which pages to read before touching them, including the system page above
+each. `python3 .jig/jig.py next` names the tests a job's change runs: its systems' tests, then
+those of the systems that depend on them. `jig survey` lists a code file in no system, a system
+with no tests and a page covering no code. The hook refuses a commit that adds either of the
+first two; a new system's page covers no code until its job writes it, so survey alone lists that.
 
 ## Records and ledgers
 

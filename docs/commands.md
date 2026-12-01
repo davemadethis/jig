@@ -78,7 +78,7 @@ Jobs, for anyone:
 
 - `python3 .jig/jig.py status` lists the jobs, their states, and how far behind trunk each is.
 - `python3 .jig/jig.py job` prints this branch's entry on the board.
-- `python3 .jig/jig.py next` names each job's next step and who takes it.
+- `python3 .jig/jig.py next` names each job's next step and who takes it, and the tests its change runs: its systems' tests, then those of the systems that depend on them.
 - `python3 .jig/jig.py roles` prints each role's [tier](glossary.md#tier) and [effort](glossary.md#effort).
 - `python3 .jig/jig.py flows` prints each [workflow](glossary.md#workflow)'s steps.
 - `python3 .jig/jig.py sync` brings trunk into a job.
@@ -86,8 +86,8 @@ Jobs, for anyone:
 - `python3 .jig/jig.py checked` records that the complete check passed.
 - `python3 .jig/jig.py handoff` writes the handoff note.
 - `python3 .jig/jig.py queue -- <command>` runs a test or check in one of the machine's slots, shared by every repo on it, so parallel jobs don't fight for cores. Inside a run, `queue --token -- <command>` holds one of the machine's tokens while one section runs. With no command it prints the settings (`~/.config/jig/queue.json`) and every run.
-- `python3 .jig/jig.py reading-list <files>` lists the pages to read before touching those files, and the ideas still open on them.
-- `python3 .jig/jig.py docmap <page or path>` queries `.jig/process/docmap.json`: a page's globs and whether it is a board or a deep subsystem, or the pages covering a file.
+- `python3 .jig/jig.py reading-list <files>` lists the systems those files belong to, with their pages and tests, then the pages to read before touching them, and the ideas still open on them.
+- `python3 .jig/jig.py systems [<system, page or path>]` queries `.jig/process/systems.json`: a system's page, code, tests, subsystems and neighbours, and whether its page is a board or a deep subsystem, or the systems claiming a file. `jig docmap` is its older name.
 - `python3 .jig/jig.py ideas [--label <term>]` lists the ideas still to research, with their labels. In a metarepo it lists its pararepos' too.
 
 Records:

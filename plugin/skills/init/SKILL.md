@@ -90,10 +90,17 @@ Then:
    each one's generator, judge it by that test, and show each with its verdict and reason.
    Propose `derive.sh` only for those that pass; if none does, ask nothing. The generator goes there, never in `setup.sh`, which must leave tracked files alone,
    and every file it writes is listed in `derived_files` in `.jig/process/config.json`.
-4. Write one sentence for the Project line in `AGENTS.md` from the README or the code. Mark it `(inferred)` so the owner corrects it.
-5. If the repo already has a `CLAUDE.md` with content, don't replace it; append `@AGENTS.md` and say so.
-6. Offer to register the repo with `/jig:repos add repo` (or `add meta` / `add para`), so a chat can find its `.jig/project/staging/`.
-7. Report: files created, TODOs remaining, the git hooks installed, and that jobs are available (`/jig:hubnode`, `/jig:subnode`) but need no setup until a second session starts.
+4. **Lay out the systems.** `init` wrote an empty `.jig/process/systems.json`. Propose the repo's
+   tree of systems (`.jig/process/rules/rules-systems.md`): each part of the product that works on
+   its own, with its page (`docs/<system>.md`), its code globs and its tests (the test files, or
+   the suite's sections, that guard it), a subsystem nested where one part of a system has files
+   of its own, and `depends` where a change to one can break another. A repo with no code yet
+   gets the systems the owner names, or none. Write it on the owner's word and commit it on
+   trunk; survey lists what it leaves out.
+5. Write one sentence for the Project line in `AGENTS.md` from the README or the code. Mark it `(inferred)` so the owner corrects it.
+6. If the repo already has a `CLAUDE.md` with content, don't replace it; append `@AGENTS.md` and say so.
+7. Offer to register the repo with `/jig:repos add repo` (or `add meta` / `add para`), so a chat can find its `.jig/project/staging/`.
+8. Report: files created, TODOs remaining, the git hooks installed, and that jobs are available (`/jig:hubnode`, `/jig:subnode`) but need no setup until a second session starts.
 
 Keep `AGENTS.md` under 40 rule lines (blank lines, headings and table rows don't count), as
 `jig survey` counts them. If it's longer after filling, move lines out: a rule every task needs

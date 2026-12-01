@@ -28,7 +28,7 @@ the code always matches it, and the check at the gate would catch nothing.
    folder. A page that holds none — the definition pasted or a URL, no datasheet saved — is
    flat instead, `docs/<board>.md` or `docs/<system>/<board>.md`, and wherever
    `<home><board>.md` appears below, it is that path; it moves into its folder with a
-   `git mv` in the change that saves its first file. Its `boards` and `docmap` keys stay as
+   `git mv` in the change that saves its first file. Its `boards` entry and its system's `page` stay as
    they are: either form names the page:
    - **The definition.** A file the owner wrote is saved to `<home>`. A vendor's (a dev
      board's spec sheet, a reference manual) is saved to `<home>datasheets/`, with its source
@@ -57,7 +57,7 @@ the code always matches it, and the check at the gate would catch nothing.
      already committed there leaves the index with `git rm --cached` (the file stays on
      disk); the page keeps the URL and hash, so the file can be fetched again. The
      `reference_files` line and the `.gitignore` edit are trunk files: in a job, hand both
-     to the hubnode with the `boards` and `docmap` lines in step 6; working solo on trunk,
+     to the hubnode with the `boards` and system lines in step 6; working solo on trunk,
      make them yourself.
 3. **Check it against the code.** Read what the code assumes about the board: `sdkconfig`,
    `platformio.ini`, `Kconfig`, devicetree overlays, pin and bus defines. Then show every
@@ -75,11 +75,12 @@ the code always matches it, and the check at the gate would catch nothing.
 5. **Install.** Copy each listed skill that jig ships and `.claude/skills/` lacks to
    `.claude/skills/<name>/`. Never overwrite one that is there; once installed it is the
    repo's.
-6. **Register it and tie it to the code.** Add the page to `boards` in `.jig/process/docmap.json`
+6. **Register it and tie it to the code.** Add the page to `boards` in `.jig/process/systems.json`
    (`"boards": ["<home><board>.md"]`, appending to the list when there is one): that is
-   what makes it a board page. Then propose the `docmap` entry for the page, naming the code
-   that targets this board, its build files among it: `"<home><board>.md": ["main/**",
-   "sdkconfig*"]`. Every handoff that changes that code then asks whether the page still
+   what makes it a board page. Then propose the board's system (`.jig/process/rules/rules-systems.md`),
+   its page this one, its code the code that targets this board, its build files among it, and
+   its tests: `"<board>": {"page": "<home><board>.md", "code": ["main/**", "sdkconfig*"],
+   "tests": [...]}`. Every handoff that changes that code then asks whether the page still
    matches, the gate refuses until it is answered, and "no page needed" is never an answer
    for that code. The gate also refuses a board-build file (`sdkconfig*`, `platformio.ini`,
    `idf_component.yml`, `west.yml`, `*.ino`, `*.overlay`) no registered board page's globs
@@ -88,13 +89,13 @@ the code always matches it, and the check at the gate would catch nothing.
 
 Report the page, the reference files saved and their hashes, each mismatch and how it was
 settled, the code to change, the skills listed and installed, and the `boards`,
-`docmap` and `reference_files` lines.
+system and `reference_files` lines.
 
 ## Install skills only
 
 Asked to install hardware skills ("install the ESP-IDF skill"), no definition is needed.
 Install the named skill from `${CLAUDE_PLUGIN_ROOT}/templates/skills/`, or, with none named,
-every skill the board pages (the pages `boards` in `.jig/process/docmap.json` lists) list that
+every skill the board pages (the pages `boards` in `.jig/process/systems.json` lists) list that
 `.claude/skills/` lacks. Never
 overwrite. If a skill fits a board whose page doesn't list it, offer to add it to that
 page's Skills.

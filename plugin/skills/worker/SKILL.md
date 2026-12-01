@@ -23,8 +23,9 @@ A fix or a sync on the same job continues this session with a message, never a n
 
 ## Work
 
-While working, run `.jig/process/scripts/check.sh` and the parts of the suite your change touched,
-never `check.sh --full`: the complete check is the checker's, once per gate or batch. Run
+While working, run `.jig/process/scripts/check.sh` and the tests `jig next` names for your change
+(its systems' tests, then those of the systems that depend on them: a change across every system
+runs every system's tests), never `check.sh --full`: the complete check is the checker's, once per gate or batch. Run
 each through the queue, `jig queue -- <command>`: it waits for one of the machine's slots, so
 parallel jobs don't fight for its cores.
 
@@ -54,7 +55,7 @@ Pick the cheapest check that is actually evidence:
 |---|---|
 | Pure logic (parsing, hashing, state machines) | Unit test. Write it first if the behavior is non-obvious. |
 | Display / UI rendering | Emulator screenshot, then hardware when it looks right. |
-| Driver, bus, peripheral, timing | Hardware. Serial log the agent can read. Emulation only if the board's page (the one `boards` in `.jig/process/docmap.json` lists for it) says that peripheral is modeled. |
+| Driver, bus, peripheral, timing | Hardware. Serial log the agent can read. Emulation only if the board's page (the one `boards` in `.jig/process/systems.json` lists for it) says that peripheral is modeled. |
 | Build config, linker, partitions | Build + flash + boot log. |
 
 - Compiled is not verified. A green build earns the right to flash, nothing more.
