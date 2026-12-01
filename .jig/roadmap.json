@@ -3,7 +3,7 @@
   "phases": [
     {
       "name": "1.0.0",
-      "note": "One version for every repo, and none of the code that carried older ones. The owner, 2026-12-01: \"convert every repo, and stop supporting jig older than that version, and trim out aaaaalll the excess code. That'll be version 1.0.0. Within the next month, we should get there.\" The architecture specs (worker-chain, jig-modules, tests-by-module, skills-point-only and the rest) build after it, on the trimmed code.",
+      "note": "One version for every repo, the architecture rebuilt on it, and none of the code that carried older versions. The owner, 2026-12-01: \"convert every repo, and stop supporting jig older than that version, and trim out aaaaalll the excess code. That'll be version 1.0.0.\" Then: \"let's include 'After 1.0.0' and 'Independent of order' before cutting 1.0.0\", and the prefix before the release.",
       "exit": [
         {
           "text": "Every registered repo runs the release before 1.0.0, applied by its own jig update",
@@ -20,14 +20,28 @@
       ],
       "scopes": [
         {
-          "id": "release",
-          "text": "Release records-and-ledgers, systems-map, queue-machine-wide and windows-native together, after one complete check on trunk"
+          "id": "fix-trunk-smoke",
+          "text": "Clear the six smoke cases trunk fails after the batch-gated merges (job fix-trunk-smoke)"
+        },
+        {
+          "id": "windows",
+          "text": "jig on native Windows: queue lock, Python finder, Git Bash, smoke on Windows, UTF-8 everywhere (spec windows-native, building on the owner's PC)"
         },
         {
           "id": "prefix",
-          "text": "Standard D-#### decision ids, custom prefixes removed (staged: standard-decision-prefix)",
+          "text": "Standard D-#### decision ids, custom prefixes removed (staged: standard-decision-prefix)"
+        },
+        {
+          "id": "board-name",
+          "text": "A repo's board name follows its jig repos name, and jig repos remove (spec bug-board-name-follows-registry)"
+        },
+        {
+          "id": "release",
+          "text": "Release queue-machine-wide, records-and-ledgers, systems-map and the scopes above together, after one complete check on trunk",
           "after": [
-            "1.0.0/release"
+            "1.0.0/fix-trunk-smoke",
+            "1.0.0/windows",
+            "1.0.0/prefix"
           ]
         },
         {
@@ -39,10 +53,71 @@
         },
         {
           "id": "trim",
-          "text": "Remove every pre-1.0 migration path from jig.py and its smoke cases: update's old-layout steps, retired-key handling, old-id readers",
+          "text": "Remove every pre-1.0 migration path from jig.py and its smoke cases; keep update's refresh of jig's own files",
           "after": [
-            "1.0.0/rollout",
-            "1.0.0/prefix"
+            "1.0.0/rollout"
+          ]
+        },
+        {
+          "id": "worker-chain",
+          "text": "A worker until its third strike, the investigator's one fix round, every role a subnode (staged: worker-chain)",
+          "after": [
+            "1.0.0/trim"
+          ]
+        },
+        {
+          "id": "jig-modules",
+          "text": "jig.py as modules built into one file (staged: jig-modules)",
+          "after": [
+            "1.0.0/worker-chain"
+          ]
+        },
+        {
+          "id": "tests-by-module",
+          "text": "Smoke split by module, on stock setups (staged: tests-by-module)",
+          "after": [
+            "1.0.0/jig-modules"
+          ]
+        },
+        {
+          "id": "check-records",
+          "text": "Checks recorded by part, complete checks on trunk (staged: check-records)",
+          "after": [
+            "1.0.0/tests-by-module"
+          ]
+        },
+        {
+          "id": "guides",
+          "text": "docs/guides/ for pages that cross systems (staged: cross-system-guides)",
+          "after": [
+            "1.0.0/tests-by-module"
+          ]
+        },
+        {
+          "id": "handoff-review-flow",
+          "text": "The handoff commit, evidence findings with no strike, docs and records changes needing no review (staged: handoff-review-flow)",
+          "after": [
+            "1.0.0/check-records"
+          ]
+        },
+        {
+          "id": "hubnode-guardrails",
+          "text": "Hooks and merge's branch deletion (spec hubnode-guardrails)",
+          "after": [
+            "1.0.0/handoff-review-flow"
+          ]
+        },
+        {
+          "id": "rules-code-and-tests",
+          "text": "rules-code.md and rules-tests.md, from the owner's standards (staged feature request)"
+        },
+        {
+          "id": "skills-point-only",
+          "text": "Every rule stated once, skills only point, rulesets under 200 lines, gate and sync one meaning each (staged: skills-point-only)",
+          "after": [
+            "1.0.0/hubnode-guardrails",
+            "1.0.0/rules-code-and-tests",
+            "1.0.0/guides"
           ]
         }
       ]
