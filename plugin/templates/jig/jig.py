@@ -9937,8 +9937,8 @@ def unknown_repo(name: str) -> str:
         # A checkout's own name is committed in it: renaming the entry can't change that.
         own = [n for n in many if name_in(name, repo_identity(Path(repos[n]["path"])))]
         configs = ", ".join(f"{repos[n]['path']}/{CONFIG}" for n in own)
-        fix = (f"change `name` in one checkout's config ({configs}), or remove one entry from "
-               f"{repos_file()}" if own else
+        fix = (f"change `name` in one checkout's config ({configs}), or remove one entry "
+               f"(`jig repos remove <entry>`)" if own else
                "rename one entry (`jig repos rename`) or drop its alias (`jig repos alias --remove`)")
         return f"{name!r} names more than one repo ({', '.join(many)}): {fix}"
     near = near_miss(name)
@@ -10033,6 +10033,7 @@ def cmd_repos(root: Path, args) -> int:
         repos[name] = {**kept, **(own or {}), "path": str(path), "kind": kind}
         save_repos(repos)
         print(f"{name} ({kind}) → {path}")
+        board_follows(repos, name)
         warn_near_duplicates(repos, name)
         old = old_board(path) if kind in ("meta", "para") else None
         if old:
@@ -10058,7 +10059,18 @@ def cmd_repos(root: Path, args) -> int:
         repos[new] = repos.pop(old)
         save_repos(repos)
         print(f"{old} is now {new} → {repos[new]['path']}")
+        board_follows(repos, new)
         warn_near_duplicates(repos, new)
+        return 0
+    if args.action == "remove":
+        if not args.kind:
+            die("usage: jig repos remove <name>", 2)
+        name = next((n for n, e in repos.items() if name_in(args.kind, {n} | repo_names(e))), None)
+        if name is None:
+            die(unknown_repo(args.kind), 2)
+        e = repos.pop(name)
+        save_repos(repos)
+        print(f"removed {name} ({e['path']})")
         return 0
     if args.action == "alias":
         return repos_alias(repos, args)
@@ -10078,6 +10090,36 @@ def cmd_repos(root: Path, args) -> int:
     if repo_path("jig") is None:
         print(f"tool reports wait in {feedback_dir()} while the jig repo isn't registered")
     return 0
+
+
+def board_follows(repos: dict, name: str) -> None:
+    """A repo's listed name is its name, so the board's `name` follows it. The board is edited
+    on trunk only and its commit is the owner's, so this writes and stages it on trunk and
+    leaves it alone elsewhere. The name the board gives up becomes an alias: text that still
+    cites it keeps finding the repo."""
+    path = Path(repos[name]["path"])
+    f = path / CONFIG
+    if not f.exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
+        return
+    try:
+        data = json.loads(f.read_text())
+    except ValueError:
+        return
+    old = data.get("name", "")
+    if old == name:
+        return
+    trunk = Board.trunk_name(path)
+    if git("branch", "--show-current", cwd=str(path)) != trunk:
+        print(f"  the board in {path} still says {old}: run this again with that checkout on "
+              f"{trunk} to bring it in line")
+        return
+    data["name"] = name
+    f.write_text(json.dumps(data, indent=2) + "\n")
+    git("add", "--", CONFIG, check=True, cwd=str(path))
+    if old:
+        repos[name]["aliases"] = sorted((repo_names(repos[name]) | {old}) - {name})
+        save_repos(repos)
+    print(f"{f}: name {old or '(none)'} → {name}. Staged, nothing committed: commit it on {trunk}.")
 
 
 def refuse_taken(repos: dict, label: str, mine: str) -> None:
@@ -10101,7 +10143,7 @@ def refuse_own_names(repos: dict, path: Path, mine: str) -> None:
         for n, e in repos.items():
             if n != mine and name_in(own, {n} | repo_names(e) | repo_identity(Path(e["path"]))):
                 die(f"{path} calls itself {own}, which already names {n}, {e['path']}: change "
-                    f"`name` in one checkout's {CONFIG}, or list only one of them", 2)
+                    f"`name` in one checkout's {CONFIG}, or `jig repos remove {n}`", 2)
 
 
 def repos_which(name: str | None) -> int:
@@ -23290,9 +23332,9 @@ def main(argv: list[str] | None = None) -> int:
     rg2 = sub.add_parser("designer", help="make this session the designer for a repo: its folder, the pointer, the facts")
     rg2.add_argument("repo")
     rg2.add_argument("--folder", help="the designer's folder, outside every repo (default: the pointer, else beside the others)")
-    rp = sub.add_parser("repos", help="list, or add to, where your repos live (user config)")
-    rp.add_argument("action", nargs="?", choices=["add", "rename", "alias", "which"])
-    rp.add_argument("kind", nargs="?", help="add: repo, meta or para; rename: the new name; alias, which: the repo")
+    rp = sub.add_parser("repos", help="list, add to or remove from where your repos live (user config)")
+    rp.add_argument("action", nargs="?", choices=["add", "rename", "alias", "which", "remove"])
+    rp.add_argument("kind", nargs="?", help="add: repo, meta or para; rename: the new name; alias, which, remove: the repo")
     rp.add_argument("path", nargs="?", help="add: the checkout (default: this one); alias: the alias")
     rp.add_argument("--remove", action="store_true", help="alias: drop it")
     rp.add_argument("--name", help="add: the name to call it by (default: its own)")

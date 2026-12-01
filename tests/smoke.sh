@@ -2325,10 +2325,57 @@ expect_pass sh -c "$J repos | grep -q 'jig .*← here'"
 msg="repos: with an entry named jig, it doesn't say reports wait in a folder"
 expect_refuse sh -c "$J repos | grep -q 'tool reports wait'"
 msg="repos: a repo whose own name is jig, under an alias, counts as the jig repo"
-$J repos rename tools >/dev/null
+$J repos rename tools >/dev/null && $J repos alias tools jig --remove >/dev/null
 JD="$T/jigdev"; mkdir -p "$JD/.jig/process" && echo '{"name": "jig"}' > "$JD/.jig/process/config.json"
 $J repos add jigdev "$JD" >/dev/null
 expect_refuse sh -c "$J repos | grep -q 'tool reports wait'"
+
+# The board's name follows the listed name, on trunk, staged for the owner to commit.
+export JIG_CONFIG="$T/repos-board.json"
+BN="$T/bn/rp"; mkdir -p "$BN" && cd "$BN" && git init -q -b main && git config user.email t@t && git config user.name t
+cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+bname() { python3 -c "import json; print(json.load(open('$BN/.jig/process/config.json'))['name'])"; }
+aliases() { python3 -c "import json; print(' '.join(json.load(open('$JIG_CONFIG'))['$1'].get('aliases', [])))"; }
+head=$(git rev-parse HEAD)
+msg="repos add --name: the board takes the listed name, staged, nothing committed"
+out=$($J repos add repo --name tools)
+expect_pass sh -c "test $(bname) = tools && git diff --cached --name-only | grep -qx .jig/process/config.json && test \"\$(git rev-parse HEAD)\" = $head && echo \"\$0\" | grep -q 'Staged, nothing committed'" "$out"
+msg="repos add --name: the board's old name is an alias, and finds the checkout"
+expect_pass sh -c "test \"$(aliases tools)\" = rp && test \"\$($J repos which rp)\" = \"\$(pwd -P)\" -o \"\$($J repos which rp)\" = '$BN'"
+msg="repos rename: the board follows, and the old names are aliases"
+$J repos rename tools2 >/dev/null
+expect_pass sh -c "test $(bname) = tools2 && test \"$(aliases tools2)\" = 'rp tools'"
+msg="repos rename back: the entry's own name is never its alias"
+$J repos rename tools >/dev/null
+expect_pass sh -c "test $(bname) = tools && test \"$(aliases tools)\" = 'rp tools2'"
+msg="repos alias: the board is untouched"
+cp .jig/process/config.json "$T/bn/before.json"; $J repos alias tools t >/dev/null
+expect_pass cmp -s .jig/process/config.json "$T/bn/before.json"
+msg="repos remove: an unknown name exits 2 with the unknown-repo text"
+out=$($J repos remove nosuch 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"'nosuch' isn't in\"" "$out"
+msg="repos remove: by an alias, it deletes the entry the alias names, and the board is untouched"
+$J repos remove t >/dev/null
+expect_pass sh -c "python3 -c \"import json; assert json.load(open('$JIG_CONFIG')) == {}\" && cmp -s .jig/process/config.json '$T/bn/before.json'"
+git commit -qm "board name"
+msg="repos add off trunk: registered, the board unchanged, the line names its name and main"
+git switch -q -c x; out=$($J repos add repo --name other)
+expect_pass sh -c "test $(bname) = tools && python3 -c \"import json; assert 'other' in json.load(open('$JIG_CONFIG'))\" && echo \"\$0\" | grep -q 'still says tools' && echo \"\$0\" | grep -q ' on main'" "$out"
+git switch -q main
+# The report: a renamed folder whose stale entry blocks the re-add.
+export JIG_CONFIG="$T/repos-moved.json"
+OL="$T/mv/old"; mkdir -p "$OL" && cd "$OL" && git init -q -b main && git config user.email t@t && git config user.name t
+cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+$J repos add repo >/dev/null && cd "$T/mv" && mv old new && cd new
+msg="repos: re-adding a moved checkout under a new name is refused, naming jig repos remove"
+out=$($J repos add repo --name new 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'jig repos remove old'" "$out"
+msg="repos remove: deletes the stale entry, nothing in the checkout changes"
+$J repos remove old >/dev/null
+expect_pass sh -c "python3 -c \"import json; assert json.load(open('$JIG_CONFIG')) == {}\" && test -z \"\$(git status --porcelain)\""
+msg="repos add after remove: the board's name is the new one, staged"
+$J repos add repo --name new >/dev/null
+expect_pass sh -c "grep -q '\"name\": \"new\"' .jig/process/config.json && git diff --cached --name-only | grep -qx .jig/process/config.json"
 
 # Aliases, and the one name rule every typed repo name goes through.
 export JIG_CONFIG="$T/repos-alias.json"
