@@ -58,6 +58,7 @@ Every jig repo is a tree of systems and subsystems, each owning its code, its te
 - The owner, 2026-11-30: "Keep systems.json."
 - The owner, 2026-11-30, moved this job ahead of `worker-chain` ("Could systems-map go before worker-chain?", then "Let's start systems-map on my PC"). It builds under today's worker process; the hubnode follows worker-chain's design by hand: at a third strike, the investigator takes one fix round, then briefs a fresh worker.
 - The owner, 2026-11-30: the release may wait for this job and `queue-machine-wide` ("I might wait for queue-machine-wide and systems-map, then release"), replacing "no release when records-and-ledgers merges" as the last word on timing.
+- The owner, 2026-12-01, on review r1's B1 (a new system couldn't be made: the hook refused its code before trunk named it, and refused the system before its code existed): "drop the refusal for a new system, survey reports it". The hook no longer refuses a new system whose code globs match no file; survey lists it. This narrows the third Done-when's hook refusal to the first two cases.
 
 ## Roles
 spec: tier 2, effort 2
