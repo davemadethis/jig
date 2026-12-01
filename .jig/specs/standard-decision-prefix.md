@@ -3,7 +3,7 @@
 Source: jig hubnode session / 2026-11-30 / the owner (owner) (staged as standard-decision-prefix.md)
 
 Source: The owner (owner), 2026-11-30, in jig's hubnode session, ruling on records-and-ledgers' review r4 (the pin bump assumed `D-`): "The D prefix should be standard though...", then, asked whether to remove custom prefixes from jig altogether: "yes remove custom and standardize it". And on the id form: "must be D-#### (4 digits)".
-Scope: 1.0.0/prefix
+Scope: 1.0.0/release-0-18
 Kept separate from .jig/specs/windows-native.md: windows-native is building on the owner's PC as its own job (owner, 2026-12-01: "It's already started windows-native"); this one builds here (owner, 2026-12-01: "start standard-decision-prefix").
 
 ## Intent
