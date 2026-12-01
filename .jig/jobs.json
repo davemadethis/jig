@@ -26,7 +26,8 @@
       "plugin/skills/repos/**",
       "tests/**",
       "CHANGELOG.md",
-      "docs/**"
+      "docs/**",
+      ".jig/decisions.md"
     ],
     "reserved": {}
   }
