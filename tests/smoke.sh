@@ -842,9 +842,9 @@ git add -A && git commit -qm init && $J init >/dev/null
 
 msg="init: config.json holds the settings, no jobs and no log; jobs.json is empty"
 expect_pass python3 -c "
-import json; c = json.load(open('.jig/process/config.json')); j = json.load(open('.jig/project/jobs.json'))
+import json, sys; sys.path.insert(0, '.jig'); import jig; c = json.load(open('.jig/process/config.json')); j = json.load(open('.jig/project/jobs.json'))
 assert sorted(c) == sorted(['version', 'name', 'trunk', 'common', 'append_files', 'reserve', 'release', 'reference_files']), c
-assert c['version'] == 16 and j == {}, (c, j)"
+assert c['version'] == jig.STAMP and j == {}, (c, j)"
 python3 - <<'EOF'
 import json; c = json.load(open('.jig/process/config.json'))
 c['reserve'] = {'section': {'pattern': r'^## (\d+) ', 'files': ['docs/**']}, 'loose': {}}
@@ -1008,9 +1008,9 @@ msg="docmap: update --apply moves all four keys from config.json to docmap.json,
 python3 -c "import json; c = json.load(open('.jig/process/config.json')); json.dump({k: c[k] for k in ('docmap', 'not_docs', 'boards', 'deep_subsystems')}, open('$T/dm-before.json', 'w'))"
 dry=$($UP 2>&1); $UP --apply >/dev/null 2>&1
 expect_pass sh -c "echo \"\$0\" | grep -q 'move docmap, boards, deep_subsystems and not_docs from .jig/process/config.json to .jig/process/docmap.json' && python3 -c \"
-import json; c = json.load(open('.jig/process/config.json')); d = json.load(open('.jig/process/docmap.json'))
+import json, sys; sys.path.insert(0, '.jig'); import jig; c = json.load(open('.jig/process/config.json')); d = json.load(open('.jig/process/docmap.json'))
 assert d == json.load(open('$T/dm-before.json')), d
-assert not {'docmap', 'not_docs', 'boards', 'deep_subsystems'} & set(c) and c['version'] == 16, c\" && git diff --cached --name-only | grep -qx .jig/process/docmap.json" "$dry"
+assert not {'docmap', 'not_docs', 'boards', 'deep_subsystems'} & set(c) and c['version'] == jig.STAMP, c\" && git diff --cached --name-only | grep -qx .jig/process/docmap.json" "$dry"
 msg="docmap: a second update reports nothing to do"
 git commit -qm update --no-verify
 expect_pass test "$($UP 2>&1 | head -1)" = "up to date"
@@ -7571,7 +7571,7 @@ git add -A && git commit -qm "D-?id-lock: ignore gestures" && $J reviewed >/dev/
 cp .jig/process/meta-cache/PIN "$T/pin" && printf 'v0.0.9\n' > .jig/process/meta-cache/PIN && $J handoff >/dev/null 2>&1
 msg="touches fold-in: a cache at another pin is a line to answer, naming both pins, and gives no pair"
 expect_pass sh -c "grep -qF -- '- [ ] not read for peers: hub'\''s log: .jig/process/meta-cache/ is at v0.0.9, the pin is v0.1.0' .jig/process/handoffs/*.md && ! grep -q '§ D-0033' .jig/process/handoffs/*.md"
-rm -f .jig/process/handoffs/*.md && cp "$T/pin" .jig/process/meta-cache/PIN && $J handoff >/dev/null 2>&1
+rm -f .jig/process/handoffs/*.md .jig/process/deferred/lock.md && cp "$T/pin" .jig/process/meta-cache/PIN && $J handoff >/dev/null 2>&1
 note=$(ls .jig/process/handoffs/*.md)
 msg="touches fold-in: a pararepo entry touching the metarepo's page gets a pair line with the metarepo's entry"
 expect_pass grep -qxF -- '- [ ] D-?id-lock vs hub/.jig/product/decisions § D-0033 (hub/docs/features/gestures.md): ___' "$note"
