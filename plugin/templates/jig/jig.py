@@ -16842,12 +16842,6 @@ def stale_header(root: Path) -> bool:
     return bool(para and para["meta"]) and para_header(para) not in agents
 
 
-def rewrite_header(root: Path, here: Path) -> None:
-    agents = read_raw(root / "AGENTS.md") if (root / "AGENTS.md").is_file() else "# AGENTS.md\n"
-    write_raw(root / "AGENTS.md", with_header(agents, para_header(para_of(config_here(root)))))
-    git("add", "--", "AGENTS.md", check=True, cwd=str(root))
-
-
 REVIEW_LEDGER = "docs/REVIEW_LEDGER.md"
 # A review ledger's row is taken when its last word on the finding is "taken" ("taken by …",
 # "deferred then taken"); "not taken" is not. Only taken rows are in the code, so only they go.
@@ -18171,8 +18165,11 @@ STEPS: list = [
      "/jig:release fills in", lambda root, after: PUBLISH not in after
      and not (jp(root, PUBLISH)).exists()
      and (Path(__file__).resolve().parent / "process" / "scripts" / "publish.sh").exists(), add_publish),
-    (f"regenerate AGENTS.md's header from {CONFIG}, the pararepo's settings; no other line changes",
-     lambda root, after: stale_header(root), rewrite_header),
+    # P1 on trunk's older checker reads the header from what trunk holds, so the header can't
+    # change in the commit that moves the settings: it is regenerated in the next.
+    (f"AGENTS.md's header waits: once this update is committed, run `jig init --para` and commit "
+     f"AGENTS.md, its header regenerated from {CONFIG}",
+     lambda root, after: stale_header(root), lambda root, here: None),
     (ledger_step, lambda root, after: REVIEW_LEDGER in after, fold_ledger),
     (f"cite the rulesets in the .gitignore jig wrote in {STAGING}/ and {DIR}/project/inbox/, where it "
      f"names the rulebook at an old path", lambda root, after: bool(old_ignore_lines(root)), rewrite_ignore_lines),
