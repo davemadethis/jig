@@ -2149,6 +2149,15 @@ def held(path: Path) -> dict | None:
         return {}
 
 
+def remove_file(path: Path) -> None:
+    """Remove PATH if it is there. On Windows a file another process has open for a moment (a
+    probe reading who holds it) can't be removed: a later scan removes it once it is free."""
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 class PoolLock:
     """The one lock every change to the token pool is made under, so two sections never take
     the last token, and the rule that picks a run reads one state."""
@@ -2177,7 +2186,7 @@ def live(paths, keep: bool = False) -> list[tuple[Path, dict]]:
         elif not keep:
             try:
                 if time.time() - p.stat().st_mtime > 5:
-                    p.unlink(missing_ok=True)
+                    remove_file(p)
             except OSError:
                 pass
     return out
@@ -2193,7 +2202,7 @@ def pool_state(qdir: Path) -> dict:
     for p in [*qdir.glob("block-*"), *qdir.glob("taking-*")]:
         r = p.name.partition("-")[2]
         if r not in runs:
-            p.unlink(missing_ok=True)       # its run ended
+            remove_file(p)       # its run ended
         elif p.name.startswith("block-"):
             tokens[r] += int(p.read_text() or 0)
     for p, h in live(qdir.glob("tok-*.lock")):
@@ -2222,11 +2231,13 @@ def run_id() -> str:
     return f"{int(time.time() * 1000):013d}-{os.getpid()}"
 
 
-def take_token(qdir: Path, run: str, s: dict, block: bool = False) -> object | None:
+def take_token(qdir: Path, run: str, s: dict, block: bool = False, size: bool = False):
     """Wait for one token for RUN, in the pool's order. A section's token is a lock file it
     holds, returned, however it ends, when the lock frees; a run's block of tokens (block=True)
     is a count in block-<run>, which lives as long as the run's slot, and which a run that
-    asks for its own tokens (taking-<run>) stops adding to."""
+    asks for its own tokens (taking-<run>) stops adding to. With SIZE, the block's first token,
+    it returns the block's size, read under the same lock that grants the token: every free
+    token when no run waits behind, else the minimum."""
     ask = try_lock(qdir / f"ask-{run_id()}.lock")
     stamp(ask, {"run": run, "pid": os.getpid()})
     try:
@@ -2238,17 +2249,20 @@ def take_token(qdir: Path, run: str, s: dict, block: bool = False) -> object | N
                 if block and (qdir / f"taking-{run}").exists():
                     return None
                 if next_token_to(st, s["budget"], s["minimum"]) == Path(ask.name):
+                    want = s["minimum"] if st["waiting"] else \
+                        max(s["minimum"], s["budget"] - sum(st["tokens"].values()))
                     if block:
                         b = qdir / f"block-{run}"
                         b.write_text(str(int(b.read_text() or 0) + 1 if b.exists() else 1))
-                        return None
+                        return want if size else None
                     tok = try_lock(qdir / f"tok-{run_id()}.lock")
                     stamp(tok, {"run": run, "pid": os.getpid()})
                     return tok
             time.sleep(POLL)
     finally:
-        Path(ask.name).unlink(missing_ok=True)
+        # Closed before it is removed: Windows refuses to remove a file still open.
         ask.close()
+        remove_file(Path(ask.name))
 
 
 def run_line(h: dict, tokens: int | None = None) -> str:
@@ -2305,13 +2319,13 @@ def cmd_queue(root: Path, args) -> int:
         # sections take theirs one at a time from here.
         with PoolLock(qdir):
             (qdir / f"taking-{run}").touch()
-            (qdir / f"block-{run}").unlink(missing_ok=True)
+            remove_file(qdir / f"block-{run}")
         tok = take_token(qdir, run, s)
         try:
             return run_command(cmd)
         finally:
-            Path(tok.name).unlink(missing_ok=True)
             tok.close()
+            remove_file(Path(tok.name))
 
     retired = [k for k in RETIRED_QUEUE_KEYS if k in (Board.load(root).data.get("queue") or {})]
     for k in retired:
@@ -2360,26 +2374,25 @@ def cmd_queue(root: Path, args) -> int:
                 time.sleep(POLL)
         stamp(slot, info)
     finally:
-        Path(wait.name).unlink(missing_ok=True)
         wait.close()
+        remove_file(Path(wait.name))
     try:
         # A command that never asks for a token still uses cores: it holds a block of them from
         # its start to its end. All that are free when no run waits behind it, else its minimum.
         # It starts on the first; the rest arrive as the pool hands them over, and stop arriving
-        # once the command asks for tokens itself, so a run that does starts on one token.
-        with PoolLock(qdir):
-            st = pool_state(qdir)
-            free = s["budget"] - sum(st["tokens"].values())
-            want = s["minimum"] if st["waiting"] else max(s["minimum"], free)
-        take_token(qdir, me, s, block=True)
+        # once the command asks for tokens itself, so a run that does starts on one token. Its
+        # size is read when the first is granted, not when the slot was: a run that waited for a
+        # token while an earlier one held them all finds them free once it ends.
+        want = take_token(qdir, me, s, block=True, size=True)
         import threading
         threading.Thread(target=lambda: [take_token(qdir, me, s, block=True) for _ in range(want - 1)],
                          daemon=True).start()
         env = dict(os.environ, JIG_QUEUE_RUN=me, JIG_QUEUE_WIDTH=str(want))
         return run_command(cmd, env)
     finally:
-        for f in (f"block-{me}", f"taking-{me}"):
-            (qdir / f).unlink(missing_ok=True)
+        with PoolLock(qdir):
+            for f in (f"block-{me}", f"taking-{me}"):
+                remove_file(qdir / f)
         slot.close()
 
 

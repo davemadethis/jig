@@ -74,6 +74,7 @@ Every jig run on a machine shares one queue: at most `width` runs at once, the r
 - `plugin/skills/hubnode`, `checker`, `decision-cards`, `worker` (`SKILL.md`)
 - `tests/smoke.sh`: the runner, and the queue and checked sections
 - `docs/commands.md`, `AGENTS.md`, `.jig/config.json`, `marketing/FEATURES.md`
+- `tests/queue-experiment.sh`: the experiment behind the ruling, which gave both machines' tables; it stays as a rerunnable experiment that nothing runs automatically
 
 ## Alternatives considered
 - No queue at all: not rejected yet; the experiment decides. The OS shares every core among every run at once, so the total time is about the same, but every run finishes late, together, and the first result arrives later. Whether contention also slows the total, or makes the Mac crawl, is unmeasured. [assumed: the 2026-11-29 overnight run took 33734s at a load of 19 to 21, but the machine may have slept]
