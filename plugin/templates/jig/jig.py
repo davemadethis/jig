@@ -106,6 +106,20 @@ DOCMAP_OPTIONAL = (
     "boards",              # ["docs/<board>/<board>.md", "docs/<system>/<board>/<board>.md"]: the pages that are boards, never inferred from a path
 )
 DOCMAP_KEYS = (*DOCMAP_DEFAULTS, *DOCMAP_OPTIONAL)
+# The repo as a tree of systems (rules-systems.md): each system owns its code, its tests and its
+# page, so a change's pages and tests follow from the systems it touches. It replaces the docmap:
+# the page map every page rule reads is derived from it (a page covers its system's code), and
+# `boards`, `deep_subsystems` and `not_docs` keep their meaning beside it. DOCMAP stays only as
+# the file `jig update --apply` converts, and is read until it does.
+SYSTEMS = f"{DIR}/process/systems.json"
+SYSTEMS_DEFAULTS = {
+    "systems": {},         # {"<name>": {"page", "code", "tests", "depends", "subsystems"}}
+    "not_docs": [],
+}
+SYSTEMS_KEYS = ("systems", "not_docs", "deep_subsystems", "boards")
+# A system's own keys. `depends` names the systems whose change can break this one, so a change
+# to them runs its tests too; `subsystems` nests the same shape one level down.
+SYSTEM_FIELDS = ("page", "code", "tests", "depends", "subsystems")
 # Who does each step. Every session is a node: the hubnode (the owner's) or a subnode, which
 # takes one role on one job. Settings are numbers the tool maps to its own models and efforts:
 # tier 1 is the tool's best model, a higher number a lesser one; effort 0 is its highest, each
@@ -316,11 +330,35 @@ def save_docmap(root: Path, data: dict) -> None:
 
 
 def save_board(root: Path, data: dict) -> None:
-    """Write and stage the board's config and the docmap DATA holds, each in its own file."""
+    """Write and stage the board's config and the systems map DATA holds, each in its own file.
+    A repo still on the docmap is converted here: the systems map replaces it, and it goes."""
     (root / CONFIG).parent.mkdir(parents=True, exist_ok=True)
     (root / CONFIG).write_text(json.dumps(config_only(data), indent=2) + "\n")
-    save_docmap(root, data)
-    git("add", "--", CONFIG, DOCMAP, check=True)
+    save_systems(root, data)
+    git("add", "--", CONFIG, SYSTEMS, check=True)
+
+
+def board_systems(data: dict) -> dict:
+    """The systems map DATA holds: its systems where it has them, else its docmap converted,
+    each page a system with its globs as code and its tests empty for the owner to fill."""
+    if isinstance(data.get("systems"), dict):
+        out = {"systems": data["systems"]}
+    else:
+        out = docmap_to_systems({"docmap": data.get("docmap") if isinstance(data.get("docmap"), dict) else {}})
+        out = {"systems": out["systems"]}
+    out.update({k: data[k] for k in ("not_docs", "deep_subsystems", "boards") if k in data})
+    out.setdefault("not_docs", [])
+    return out
+
+
+def save_systems(root: Path, data: dict) -> None:
+    """Write systems.json from DATA, and remove the docmap it replaces."""
+    (root / SYSTEMS).parent.mkdir(parents=True, exist_ok=True)
+    (root / SYSTEMS).write_text(systems_json(board_systems(data)))
+    for old in {DOCMAP, OLD_FLAT[DOCMAP]}:
+        if (root / old).is_file():
+            git("rm", "-q", "-f", "--ignore-unmatch", "--", old, cwd=str(root))
+            (root / old).unlink(missing_ok=True)
 
 
 def config_docmap_keys(root: Path) -> list[str]:
@@ -357,8 +395,8 @@ def board_moves_docmap(root: Path) -> bool:
 
 
 def config_only(data: dict) -> dict:
-    """DATA without the docmap's keys: what config.json holds."""
-    return {k: v for k, v in data.items() if k not in DOCMAP_KEYS}
+    """DATA without the map's keys: what config.json holds."""
+    return {k: v for k, v in data.items() if k not in DOCMAP_KEYS and k not in SYSTEMS_KEYS}
 
 
 def docmap_problems(raw: str) -> list[str]:
@@ -386,6 +424,213 @@ def docmap_problems(raw: str) -> list[str]:
     return out
 
 
+def walk_systems(systems, parent: str = ""):
+    """Each system and subsystem as (its name, `system/subsystem` below the top, its entry)."""
+    if not isinstance(systems, dict):
+        return
+    for name, entry in systems.items():
+        if not isinstance(entry, dict):
+            continue
+        full = f"{parent}/{name}" if parent else name
+        yield full, entry
+        yield from walk_systems(entry.get("subsystems"), full)
+
+
+def systems_docmap(systems) -> dict:
+    """The page map the page rules read: each system's page covers its own code globs. Two
+    systems naming one page share it, their globs together."""
+    out: dict[str, list[str]] = {}
+    for _, e in walk_systems(systems):
+        page = e.get("page")
+        if isinstance(page, str) and page:
+            code = e.get("code") if isinstance(e.get("code"), list) else []
+            out.setdefault(page, [])
+            out[page] += [g for g in code if isinstance(g, str) and g not in out[page]]
+    return out
+
+
+def systems_board(raw: str) -> dict:
+    """The board keys systems.json gives: its own four, and `docmap` derived from its systems."""
+    try:
+        sm = json.loads(raw) if raw.strip() else {}
+    except ValueError:
+        return {}
+    if not isinstance(sm, dict):
+        return {}
+    out = {k: v for k, v in sm.items() if k in SYSTEMS_KEYS}
+    out["docmap"] = systems_docmap(sm.get("systems"))
+    return out
+
+
+def with_map(config: dict, systems_raw: str, docmap_raw: str) -> dict:
+    """CONFIG with the repo's map laid over it: systems.json where the repo has one, else the
+    docmap it held before `jig update --apply` converted it."""
+    if systems_raw.strip():
+        config.update(systems_board(systems_raw))
+        return config
+    return with_docmap(config, docmap_raw)
+
+
+def read_systems_text(root: Path) -> str:
+    p = jp(root, SYSTEMS)
+    return p.read_text(errors="replace") if p.is_file() else ""
+
+
+def systems_json(data: dict) -> str:
+    """systems.json as jig writes it: keys sorted, so two jobs' hand edits merge as text."""
+    return json.dumps(data, indent=2, sort_keys=True) + "\n"
+
+
+def system_name(page: str) -> list[str]:
+    """The system path a page names, by where it sits under docs/: `docs/<s>.md` and
+    `docs/<s>/<s>.md` are system s, `docs/<s>/<sub>.md` its subsystem sub. Any other page is a
+    system named for its path, since no folder says what it belongs to."""
+    parts = [p for p in re.sub(r"\.md$", "", page).split("/") if p]
+    if parts[:1] == ["docs"] and len(parts) > 1:
+        parts = parts[1:]
+        if len(parts) > 1 and parts[-1] == parts[-2]:
+            parts = parts[:-1]
+        return parts
+    return ["-".join(parts) or page]
+
+
+def docmap_to_systems(dm: dict) -> dict:
+    """systems.json from a docmap: each page a system (or a subsystem, by its folder), its globs
+    as its code, and its tests an empty list for the owner to fill."""
+    out = {k: dm[k] for k in ("not_docs", "deep_subsystems", "boards") if k in dm}
+    systems: dict = {}
+    pages = dm.get("docmap") if isinstance(dm.get("docmap"), dict) else {}
+    # Shallow pages first, so a subsystem lands under the system its folder names.
+    for page in sorted(pages, key=lambda p: (len(system_name(p)), p)):
+        path, level = system_name(page), systems
+        for part in path[:-1]:
+            level = level.setdefault(part, {"page": "", "code": [], "tests": []}).setdefault("subsystems", {})
+        entry = level.setdefault(path[-1], {"page": "", "code": [], "tests": []})
+        if entry["page"] and entry["page"] != page:
+            # A second page by the same name keeps its own system, named for its whole path.
+            entry = level.setdefault("-".join(re.sub(r"\.md$", "", page).split("/")),
+                                     {"page": "", "code": [], "tests": []})
+        entry["page"] = page
+        entry["code"] = [g for g in pages[page] if isinstance(g, str)] if isinstance(pages[page], list) else []
+    out["systems"] = systems
+    out.setdefault("not_docs", [])
+    return out
+
+
+def systems_problems(raw: str) -> list[str]:
+    """Why systems.json can't be committed: a key jig doesn't know, a value of another shape
+    than the one each key reads, or a page two systems claim."""
+    try:
+        sm = json.loads(raw)
+    except ValueError as e:
+        return [f"{SYSTEMS} is not JSON: {e}"]
+    if not isinstance(sm, dict):
+        return [f"{SYSTEMS} is not a JSON object"]
+    out = [f"{SYSTEMS}: `{k}` is not a key it holds; it holds only {', '.join(SYSTEMS_KEYS)}"
+           for k in sm if k not in SYSTEMS_KEYS]
+    strs = lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v)
+    shape = {
+        "systems": (lambda v: isinstance(v, dict), "an object mapping each system's name to its entry"),
+        "not_docs": (strs, "a list of globs"),
+        "deep_subsystems": (lambda v: isinstance(v, dict) and all(isinstance(x, str) for x in v.values()),
+                            "an object mapping each folder to its rationale"),
+        "boards": (strs, "a list of page paths"),
+    }
+    out += [f"{SYSTEMS}: `{k}` must be {why}" for k, (ok, why) in shape.items()
+            if k in sm and not ok(sm[k])]
+    if not isinstance(sm.get("systems", {}), dict):
+        return out
+
+    def check(level: dict, parent: str) -> None:
+        for name, e in level.items():
+            full = f"{parent}/{name}" if parent else name
+            if not isinstance(e, dict):
+                out.append(f"{SYSTEMS}: system `{full}` must be an object with page, code and tests")
+                continue
+            out.extend(f"{SYSTEMS}: system `{full}`: `{k}` is not a system's key; it holds only "
+                       f"{', '.join(SYSTEM_FIELDS)}" for k in e if k not in SYSTEM_FIELDS)
+            if not isinstance(e.get("page"), str) or not e.get("page"):
+                out.append(f"{SYSTEMS}: system `{full}` needs `page`, the path of its page")
+            for k in ("code", "tests"):
+                if not strs(e.get(k)):
+                    out.append(f"{SYSTEMS}: system `{full}` needs `{k}`, a list of "
+                               + ("globs" if k == "code" else "test files or smoke sections"))
+            if "depends" in e and not strs(e["depends"]):
+                out.append(f"{SYSTEMS}: system `{full}`: `depends` must be a list of system names")
+            if "subsystems" in e:
+                if isinstance(e["subsystems"], dict):
+                    check(e["subsystems"], full)
+                else:
+                    out.append(f"{SYSTEMS}: system `{full}`: `subsystems` must be an object of systems")
+
+    check(sm.get("systems", {}), "")
+    names = {n for n, _ in walk_systems(sm.get("systems"))} | {n.split("/")[-1] for n, _ in walk_systems(sm.get("systems"))}
+    for full, e in walk_systems(sm.get("systems")):
+        for d in e.get("depends") or [] if isinstance(e.get("depends"), list) else []:
+            if d not in names:
+                out.append(f"{SYSTEMS}: system `{full}` depends on `{d}`, which no system is")
+    seen: dict[str, str] = {}
+    for full, e in walk_systems(sm.get("systems")):
+        page = e.get("page")
+        if isinstance(page, str) and page:
+            if page in seen:
+                out.append(f"{SYSTEMS}: `{page}` is the page of both `{seen[page]}` and `{full}`: "
+                           "a page is one system's")
+            seen.setdefault(page, full)
+    return out
+
+
+def system_files(systems) -> list[str]:
+    """Every glob a system claims a file by: its code, and its tests that are paths (a smoke
+    section's name holds no file)."""
+    return [g for _, e in walk_systems(systems) for k in ("code", "tests")
+            for g in (e.get(k) if isinstance(e.get(k), list) else []) if isinstance(g, str)]
+
+
+def coverage_rules(trunk: str, staged: bool, paths: list[str]) -> list[str]:
+    """What a change adds that the systems map doesn't hold: a code file in no system, and,
+    where it adds a system, one with no tests or whose code globs match no file. Only what it
+    adds: a repo converting its docmap fills its tests in its own time, and survey lists them."""
+    raw = in_index(SYSTEMS, staged) if SYSTEMS in paths else at_rev(trunk, SYSTEMS)
+    try:
+        sm = json.loads(raw) if raw.strip() else {}
+    except ValueError:
+        return []
+    systems = sm.get("systems") if isinstance(sm, dict) else None
+    if not isinstance(systems, dict) or not systems:
+        return []
+    out: list[str] = []
+    claimed = system_files(systems)
+    added = git("diff", "--name-only", "--diff-filter=A", base(trunk), *(["--cached"] if staged else [])).splitlines()
+    out += [f"{f} is a code file in no system: add it to a system's code or tests in {SYSTEMS} "
+            f"({RULES_DIR}/rules-systems.md)"
+            for f in added if is_code(f) and not matches(f, claimed)]
+    if SYSTEMS in paths:
+        try:
+            had = json.loads(at_rev(trunk, SYSTEMS) or "{}")
+        except ValueError:
+            had = {}
+        # A system converted from the docmap was there already: its page names it on trunk.
+        old_pages = set(systems_docmap(had.get("systems") if isinstance(had, dict) else {}))
+        try:
+            dm = json.loads(at_rev(trunk, DOCMAP) or "{}")
+            old_pages |= set(dm.get("docmap") or {}) if isinstance(dm, dict) else set()
+        except ValueError:
+            pass
+        files = git("ls-files", *([] if staged else ["--cached", "--others", "--exclude-standard"])).splitlines()
+        for full, e in walk_systems(systems):
+            if e.get("page") in old_pages:
+                continue
+            if isinstance(e.get("tests"), list) and not e["tests"]:
+                out.append(f"{SYSTEMS}: new system `{full}` has no tests: list its test files or "
+                           "smoke sections under `tests`")
+            code = e.get("code") if isinstance(e.get("code"), list) else []
+            if not any(matches(f, code) for f in files):
+                out.append(f"{SYSTEMS}: new system `{full}`'s page {e.get('page')} covers no code: "
+                           "its `code` globs match no file")
+    return out
+
+
 class Board:
     """The config and the open jobs, read together: every rule needs both."""
     def __init__(self, root: Path, data: dict, jobs: dict):
@@ -403,14 +648,16 @@ class Board:
             if not raw:
                 raw, flat = git("show", f"{trunk}:{OLD_FLAT[CONFIG]}"), True  # jig-path: the reader itself: the new path, then 0.17's (the window between update's runs)
             if raw:
-                return cls(base, with_docmap(json.loads(raw), git("show", f"{trunk}:{OLD_FLAT[DOCMAP] if flat else DOCMAP}")),  # jig-path: the reader itself: the new path, then 0.17's
+                return cls(base, with_map(json.loads(raw), show_at(trunk, SYSTEMS),
+                                          git("show", f"{trunk}:{OLD_FLAT[DOCMAP] if flat else DOCMAP}")),  # jig-path: the reader itself: the new path, then 0.17's
                            json.loads(git("show", f"{trunk}:{OLD_FLAT[JOBS] if flat else JOBS}") or "{}"))  # jig-path: the reader itself: the new path, then 0.17's
         if not jp(base, CONFIG).exists():
             old = old_board(base)
             die(f"an older jig's board is at {old}: run /jig:update first" if old
                 else f"no board at {CONFIG}. Run: jig init", 2)
         jobs = jp(base, JOBS)
-        return cls(base, with_docmap(json.loads(jp(base, CONFIG).read_text()), read_docmap_text(base)),
+        return cls(base, with_map(json.loads(jp(base, CONFIG).read_text()), read_systems_text(base),
+                                  read_docmap_text(base)),
                    json.loads(jobs.read_text()) if jobs.exists() else {})
 
     @staticmethod
@@ -830,7 +1077,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
         )
 
     # R5 the board is the hubnode's
-    for f in (CONFIG, DOCMAP, JOBS):
+    for f in (CONFIG, DOCMAP, SYSTEMS, JOBS):
         if f in guarded and branch != trunk:
             out.append(f"R5 the board is the hubnode's: {f} is edited on {trunk} only")
     # A phase or a scope is the owner's decision: the roadmap changes on trunk alone.
@@ -878,19 +1125,23 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
                 had = json.loads(at_rev(trunk, CONFIG) or "{}")
             except ValueError:
                 had = {}
-            out += [f"{CONFIG}: `{k}` lives in {DOCMAP} now: move it there "
+            out += [f"{CONFIG}: `{k}` lives in {SYSTEMS} now: move it there "
                     "(`jig update --apply` does)" for k in DOCMAP_KEYS if k in new_cfg and k not in had]
         except ValueError as e:
             out.append(f"{CONFIG} is not JSON: {e}")
     if DOCMAP in paths and (raw := in_index(DOCMAP, staged)):
         out += docmap_problems(raw)
+    if SYSTEMS in paths and (raw := in_index(SYSTEMS, staged)):
+        out += systems_problems(raw)
+    out += coverage_rules(trunk, staged, paths)
     # A remap that keeps a page where survey moves it overrides jig's rule: the owner's
     # exception must be on record first, or one line of prose approves it unseen.
     if REMAP in paths and (raw := in_index(REMAP, staged)):
         cfg = board.data
-        if (CONFIG in paths or DOCMAP in paths) and branch == trunk:
+        if (CONFIG in paths or DOCMAP in paths or SYSTEMS in paths) and branch == trunk:
             try:
-                cfg = with_docmap(json.loads(in_index(CONFIG, staged)), in_index(DOCMAP, staged))
+                cfg = with_map(json.loads(in_index(CONFIG, staged)), in_index(SYSTEMS, staged),
+                               in_index(DOCMAP, staged))
             except ValueError:
                 pass
         out += [f"the remap contradicts survey: {contradiction_fix(c, trunk)}"
@@ -1161,13 +1412,13 @@ def cmd_init(root: Path, args) -> int:
     if not jp(root, JOBS).exists():
         (root / JOBS).write_text("{}\n")
         print(f"wrote {JOBS}")
-    if not jp(root, DOCMAP).exists() and (held := config_docmap_keys(root)):
-        # Written now, its defaults would stand over the map config.json still holds.
-        print(f"{DOCMAP} not written: {CONFIG} still holds {', '.join(held)}; "
-              "`jig update --apply` moves them there")
-    elif not jp(root, DOCMAP).exists():
-        (root / DOCMAP).write_text(docmap_json(json.loads(json.dumps(DOCMAP_DEFAULTS))))
-        print(f"wrote {DOCMAP}")
+    if not jp(root, SYSTEMS).exists() and (jp(root, DOCMAP).exists() or config_docmap_keys(root)):
+        # Written now, its empty map would stand over the docmap the repo still holds.
+        print(f"{SYSTEMS} not written: the repo still holds a docmap; "
+              "`jig update --apply` converts it")
+    elif not jp(root, SYSTEMS).exists():
+        (root / SYSTEMS).write_text(systems_json(json.loads(json.dumps(SYSTEMS_DEFAULTS))))
+        print(f"wrote {SYSTEMS}")
     if not jp(root, LOG).exists() and old_log_files(root):
         # A seed here would leave nothing for the merge to fill: the old files go in first.
         print(f"{LOG} not written: {', '.join(f for f, _ in old_log_files(root))} merge into it "
@@ -3033,10 +3284,40 @@ def cmd_next(root: Path, args) -> int:
     if not names:
         print("no open jobs: the next job starts at `jig open`")
         return 0
+    here = git("branch", "--show-current")
     for name in names:
         step, who, session, why = next_step(root, board, name)
         print(f"{name}: {step} — {who}, {session}" + (f" ({why})" if why else ""))
+        branch = board.jobs[name].get("branch", name) if isinstance(board.jobs.get(name), dict) else name
+        files = (changed_paths(board.trunk, staged=False, removed=True) if branch == here else
+                 git("diff", "--name-only", "--no-renames", f"{board.trunk}...{branch}").splitlines())
+        for line in test_lines(board.data, files):
+            print(f"  {line}")
     return 0
+
+
+def test_lines(data: dict, files: list[str]) -> list[str]:
+    """The tests a change to FILES runs while it is built: its systems' tests, then those of the
+    systems that depend on them. The complete suite stays the gate's."""
+    changed: list[str] = []
+    for f in files:
+        changed += [n for n in systems_of(data, f) if n not in changed]
+    if not changed:
+        return []
+    out = []
+    own = system_tests(data, changed)
+    out.append("tests: " + (", ".join(own) if own else "none listed")
+               + f" (changed: {', '.join(changed)})")
+    users = dependents(data, changed)
+    if users:
+        theirs = [t for t in system_tests(data, users) if t not in own]
+        out.append("then: " + (", ".join(theirs) if theirs else "none listed")
+                   + f" (depend on them: {', '.join(users)})")
+    bare = [n for n in changed + users if not system_tests(data, [n])]
+    if bare:
+        out.append(f"no tests listed for {', '.join(bare)}: list them in {SYSTEMS}")
+    out.append("the complete suite is the gate's")
+    return out
 
 
 NOTE = """# Handoff: {job}
@@ -3539,46 +3820,108 @@ def print_claims(root: Path, claims: list[str]) -> int:
     return 0
 
 
-def cmd_docmap(root: Path, args) -> int:
-    """`jig docmap <page or path>…`: a page docmap names prints its globs and whether it is a
-    board or an approved deep subsystem; any other path prints the pages covering it. Only the
-    map: `reading-list` adds the pages above and what to read first."""
+def system_index(data: dict) -> dict[str, dict]:
+    """Every system and subsystem by its full name (`system/subsystem`)."""
+    return dict(walk_systems(data.get("systems")))
+
+
+def systems_of(data: dict, path: str) -> list[str]:
+    """The systems claiming PATH: its code or tests cover it, or it is their page. A subsystem
+    claims its own files; its system is above it, not beside it."""
+    return [n for n, e in walk_systems(data.get("systems"))
+            if (isinstance(e.get("code"), list) and matches(path, e["code"]))
+            or (isinstance(e.get("tests"), list) and matches(path, [t for t in e["tests"] if isinstance(t, str)]))
+            or (isinstance(e.get("page"), str) and same_page(path, e["page"]))]
+
+
+def dependents(data: dict, names: list[str]) -> list[str]:
+    """The systems that depend on NAMES, and on those, in the order they are reached. A
+    `depends` entry names a system by its full name or its last part."""
+    idx = system_index(data)
+    seen, out, todo = set(names), [], list(names)
+    while todo:
+        n = todo.pop(0)
+        for full, e in idx.items():
+            deps = e.get("depends") if isinstance(e.get("depends"), list) else []
+            if full not in seen and (n in deps or n.split("/")[-1] in deps):
+                seen.add(full)
+                out.append(full)
+                todo.append(full)
+    return out
+
+
+def system_tests(data: dict, names: list[str]) -> list[str]:
+    """The tests NAMES list, each once, in their order."""
+    idx = system_index(data)
+    out: list[str] = []
+    for n in names:
+        tests = idx.get(n, {}).get("tests")
+        out += [t for t in (tests if isinstance(tests, list) else []) if isinstance(t, str) and t not in out]
+    return out
+
+
+def cmd_systems(root: Path, args) -> int:
+    """`jig systems <system, page or path>…`: a system (by name or by its page) prints its page,
+    code, tests, subsystems, what it depends on and what depends on it; any other path prints
+    the systems claiming it. Only the map: `reading-list` adds what to read first. With no
+    argument, every system's name and page."""
     data = Board.load(root).data
-    docmap = data.get("docmap") if isinstance(data.get("docmap"), dict) else {}
     deep = data.get("deep_subsystems") if isinstance(data.get("deep_subsystems"), dict) else {}
     boards = board_pages(data)
+    idx = system_index(data)
+    if not args.paths:
+        if not idx:
+            print(f"no systems: {SYSTEMS} names none")
+        for n, e in idx.items():
+            print(f"{n}: {e.get('page') or '(no page)'}")
+        return 0
     for i, arg in enumerate(args.paths):
         if i:
             print()
-        # Only a page is a board or a deep subsystem: a figure in a deep folder is a covered file.
-        is_page = arg.endswith(".md") or page_forms(arg) != (arg,)
-        kinds = [w for w, yes in (("board", is_page and any(same_page(arg, b) for b in boards)),
-                                  ("deep subsystem", is_page and any(os.path.dirname(f).rstrip("/") in
-                                                         {d.rstrip("/") for d in deep}
-                                                         for f in page_forms(arg)))) if yes]
-        # A page boards or deep_subsystems names is a page whether or not docmap maps it yet.
-        if kinds or any(same_page(arg, k) for k in docmap):
-            print(f"{arg}: page" + (f" ({', '.join(kinds)})" if kinds else ""))
-            globs = page_globs(docmap, arg)
-            for g in globs:
-                print(f"  {g}")
-            if not globs:
-                print(f"  no globs: {DOCMAP} maps no files to it")
+        name = arg if arg in idx else next((n for n, e in idx.items()
+                                            if isinstance(e.get("page"), str) and same_page(arg, e["page"])), "")
+        if name:
+            e = idx[name]
+            page = e.get("page") or ""
+            # Only a page is a board or a deep subsystem: a figure in a deep folder is a covered file.
+            kinds = [w for w, yes in (("board", any(same_page(page, b) for b in boards)),
+                                      ("deep subsystem", any(os.path.dirname(f).rstrip("/") in
+                                                             {d.rstrip("/") for d in deep}
+                                                             for f in page_forms(page)))) if yes]
+            print(f"{name}: system" + (f" ({', '.join(kinds)})" if kinds else ""))
+            print(f"  page: {page}")
+            for key, label in (("code", "code"), ("tests", "tests")):
+                vals = e.get(key) if isinstance(e.get(key), list) else []
+                print(f"  {label}: " + (", ".join(vals) if vals else
+                                       "none" + (": list its test files or smoke sections" if key == "tests" else "")))
+            subs = e.get("subsystems") if isinstance(e.get("subsystems"), dict) else {}
+            if subs:
+                print("  subsystems: " + ", ".join(f"{name}/{s}" for s in subs))
+            deps = e.get("depends") if isinstance(e.get("depends"), list) else []
+            if deps:
+                print("  depends on: " + ", ".join(deps))
+            if users := dependents(data, [name]):
+                print("  depended on by: " + ", ".join(users))
             continue
-        pages = [p for p, globs in docmap.items() if isinstance(globs, list) and matches(arg, globs)]
-        print(f"{arg}: " + ("covered by" if pages else f"no page in {DOCMAP} covers it"))
-        for p in pages:
-            print(f"  {p}")
+        owners = systems_of(data, arg)
+        # A page boards names is a board's page even before a system claims it.
+        if not owners and any(same_page(arg, b) for b in boards):
+            print(f"{arg}: a board page no system in {SYSTEMS} names")
+            continue
+        print(f"{arg}: " + ("in" if owners else f"in no system in {SYSTEMS}"))
+        for n in owners:
+            print(f"  {n} ({idx[n].get('page') or 'no page'})")
     return 0
 
 
 def cmd_reading_list(root: Path, args) -> int:
-    """Given the files a task will touch, print the docmap pages to read first."""
+    """Given the files a task will touch, print the systems they belong to, with their pages and
+    tests, then the pages to read first."""
     if args.claims:
         return print_claims(root, args.paths)
     board = Board.load(root)
     ensure_roadmap(root, board.trunk)
-    want, unowned = [], []
+    want, unowned, touched = [], [], []
     for pattern in args.paths:
         hits = [f for f in tracked(root) if matches(f, [pattern])] or [pattern]
         for f in hits:
@@ -3588,8 +3931,18 @@ def cmd_reading_list(root: Path, args) -> int:
             owners = [q for p in dict.fromkeys(pages)
                       if (q := next((g for g in page_forms(p) if (root / g).exists()), ""))]
             want += [p for p in owners if p not in want]
+            touched += [n for n in systems_of(board.data, f) if n not in touched]
             if not owners and f.endswith(SRC_EXT):
                 unowned.append(f)
+    if touched:
+        # The systems first: a change is described, tested and documented by the systems it touches.
+        idx = system_index(board.data)
+        print("Systems:")
+        for n in touched:
+            tests = system_tests(board.data, [n])
+            print(f"  {n}: page {idx[n].get('page') or '(none)'}; tests "
+                  + (", ".join(tests) if tests else "none listed"))
+        print()
     print("Read first:")
     for core in ("AGENTS.md", RULES_DIR):
         if (root / core).exists():
@@ -5206,6 +5559,9 @@ def carry_out(root: Path, board: dict, moves: list[dict], gone: list[str]) -> li
             d.rmdir()
         if isinstance(board.get("docmap"), dict) and e["path"] in board["docmap"]:
             board["docmap"] = {(e["to"] if k == e["path"] else k): v for k, v in board["docmap"].items()}
+        for _, sy in walk_systems(board.get("systems")):
+            if sy.get("page") == e["path"]:
+                sy["page"] = e["to"]
         if isinstance(board.get("boards"), list):
             board["boards"] = [e["to"] if b == e["path"] else b for b in board["boards"]]
     if rec:
@@ -5819,15 +6175,36 @@ def datasheet_links(root: Path, files: list[str], pages: list[str], deep: dict,
     return unlinked, missing, misplaced
 
 
+def is_code(f: str) -> bool:
+    """A product source file: survey counts it, and a system claims it. Tests, scripts, vendored
+    and built files are not, nor anything hidden."""
+    return (f.endswith(SRC_EXT) and not f.startswith((".", f"{DIR}/"))
+            and not re.search(r"(^|/)\.", f)
+            and not re.search(r"(^|/)(tests?|__tests__|node_modules|vendor|build|dist|scripts)/", f)
+            and not re.search(r"\.(test|spec)\.", f))
+
+
+def systems_findings(board: dict, files: list[str], src: list[str]) -> dict:
+    """What the systems map leaves out (rules-systems.md): a code file in no system, a system
+    with no tests, a page covering no code. A repo with no systems yet has none of these: its
+    finding is that it has no map."""
+    systems = board.get("systems") if isinstance(board.get("systems"), dict) else {}
+    if not systems:
+        return {"code_unclaimed": [], "systems_untested": [], "pages_no_code": []}
+    claimed = system_files(systems)
+    return {
+        "code_unclaimed": [f for f in src if not matches(f, claimed)],
+        "systems_untested": [n for n, e in walk_systems(systems) if not e.get("tests")],
+        "pages_no_code": [{"system": n, "page": e.get("page") or ""} for n, e in walk_systems(systems)
+                          if not any(matches(f, e.get("code") if isinstance(e.get("code"), list) else [])
+                                     for f in files)],
+    }
+
+
 def cmd_survey(root: Path, args) -> int:
     files = tracked(root)
     md = [f for f in files if f.endswith(".md")]
-    src = [f for f in files
-           if f.endswith(SRC_EXT)
-           and not f.startswith((".", f"{DIR}/"))
-           and not re.search(r"(^|/)\.", f)
-           and not re.search(r"(^|/)(tests?|__tests__|node_modules|vendor|build|dist|scripts)/", f)
-           and not re.search(r"\.(test|spec)\.", f)]
+    src = [f for f in files if is_code(f)]
     # Survey runs on repos that have no board yet; then nothing is declared.
     try:
         board = Board.load(root).data
@@ -5882,6 +6259,7 @@ def cmd_survey(root: Path, args) -> int:
     report["boards_unmapped"] = [f for f in boards if not any(same_page(k, f) for k in (board.get("docmap") or {}))]
     report["boards_missing"] = [f for f in boards if page_in(f, set(files)) not in files]
     report["boards_unpaged"] = [{"path": f, "page": p} for f, p in unpaged_build(board, files)]
+    report.update(systems_findings(board, files, src))
     have = set(files)
 
     def read(f: str) -> str:
@@ -6086,8 +6464,20 @@ def cmd_survey(root: Path, args) -> int:
         for g in report["not_docs_unmatched"]:
             print(f"  {g}")
     if src and not report["docmap_present"]:
-        print("\nNo docmap: handoff cannot tell which docs page a change touches."
-              f"\nMap pages to globs in {DOCMAP} (see {RULES_DIR}/rules-handoff.md, Fold-in).")
+        print("\nNo systems: handoff cannot tell which page a change touches, nor next which tests it runs."
+              f"\nName each system's page, code and tests in {SYSTEMS} (see {RULES_DIR}/rules-systems.md).")
+    if report["code_unclaimed"]:
+        print(f"\nCode files in no system ({RULES_DIR}/rules-systems.md): add each to a system's code in {SYSTEMS}:")
+        for f in report["code_unclaimed"]:
+            print(f"  {f}")
+    if report["systems_untested"]:
+        print(f"\nSystems with no tests: list each one's test files or smoke sections under `tests` in {SYSTEMS}:")
+        for n in report["systems_untested"]:
+            print(f"  {n}")
+    if report["pages_no_code"]:
+        print(f"\nSystem pages covering no code: each one's `code` globs in {SYSTEMS} match no tracked file:")
+        for e in report["pages_no_code"]:
+            print(f"  {e['system']}: {e['page']}")
     if report["boards_missing"]:
         print(f"\n{DOCMAP} boards entries that name no tracked page:")
         for f in report["boards_missing"]:
@@ -15370,7 +15760,7 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
 CLAUDE_LANE = ".claude/claude-lane/"
 # 0.17's path of each file the folders sorted, by its path now: .jig/'s root, under the same name.
 OLD_FLAT = {new: f"{DIR}/{new.rstrip('/').rsplit('/', 1)[1]}" + "/" * new.endswith("/")
-            for new in (CONFIG, JOBS, DOCMAP, LOG, IDEAS, ROADMAP, PROCESS, REMAP, META, PARA,
+            for new in (CONFIG, JOBS, DOCMAP, SYSTEMS, LOG, IDEAS, ROADMAP, PROCESS, REMAP, META, PARA,
                         f"{RULES_DIR}/", f"{TEMPLATES}/", HANDOFFS, SPECS, f"{DIR}/process/ledgers/",
                         f"{DIR}/process/scripts/", f"{STAGING}/", f"{DIR}/project/inbox/", f"{CACHE}/")}
 OLD_CONFIG = OLD_FLAT[CONFIG]
@@ -16586,9 +16976,12 @@ STEPS: list = [
      f"as `Job / handoff`, and AGENTS.md's lines citing a ledger by its old capital name; no row changes",
      lambda root, after: ledger_header_stale(root) or agents_old_ledgers(root), rename_ledger_cites),
     # save_board writes the split: the step names it, so the plan says what moves where.
-    (f"move docmap, boards, deep_subsystems and not_docs from {CONFIG} to {DOCMAP}, each value "
-     "unchanged: the docs tree's map is not configuration",
-     lambda root, after: board_moves_docmap(root), lambda root, here: None),
+    (f"convert the docmap ({DOCMAP}, or the keys {CONFIG} still holds) to {SYSTEMS}: each page a "
+     "system named for it (a subsystem by its folder), its globs as the system's code, its tests an "
+     "empty list for the owner to fill; boards, deep_subsystems and not_docs unchanged; a "
+     f"{SYSTEMS} already there is kept, and the docmap goes",
+     lambda root, after: (jp(root, CONFIG).is_file() and not jp(root, SYSTEMS).is_file())
+     or jp(root, DOCMAP).is_file() or bool(config_docmap_keys(root)), lambda root, here: None),
     (f"convert {OLD_ROADMAP} to {ROADMAP}: every phase, scope, item, suffix, note and exit check with "
      f"its text unchanged, each phase under its product, an old ## {UP_NEXT} folded into ## {NO_PHASE}; "
      f"{OLD_ROADMAP} goes, and so does a {OLD_ROADMAP_VIEW} jig generated (`jig roadmap show` charts it now)",
@@ -16936,13 +17329,22 @@ def rewrite_board(data: dict, files: list[str], plan: dict) -> tuple[dict, list[
     for name, spec in (new.get("reserve") or {}).items():
         if isinstance(spec, dict) and "files" in spec:
             spec["files"] = many(f"reserve.{name}.files", spec["files"])
-    if isinstance(new.get("docmap"), dict):
+    if isinstance(new.get("docmap"), dict) and not isinstance(new.get("systems"), dict):
         docmap = {}
         for page, globs in new["docmap"].items():
             if one(page) != page:
                 edits.append(f"docmap: `{page}` → `{one(page)}`")
             docmap[one(page)] = many(f"docmap[{one(page)}]", globs)
         new["docmap"] = docmap
+    for full, e in walk_systems(new.get("systems")):
+        if isinstance(e.get("page"), str) and one(e["page"]) != e["page"]:
+            edits.append(f"systems.{full}.page: `{e['page']}` → `{one(e['page'])}`")
+            e["page"] = one(e["page"])
+        for k in ("code", "tests"):
+            if isinstance(e.get(k), list):
+                e[k] = many(f"systems.{full}.{k}", e[k])
+    if isinstance(new.get("systems"), dict):
+        new["docmap"] = systems_docmap(new["systems"])
     # A board page is registered, not inferred: the page update moves in becomes one.
     for o, n in rows:
         if o != "HARDWARE.md":
@@ -16991,7 +17393,7 @@ def rewrite_board(data: dict, files: list[str], plan: dict) -> tuple[dict, list[
         new["version"] = STAMP
     for key in data:
         if key not in BOARD_DEFAULTS and key not in BOARD_OPTIONAL \
-                and key not in RETIRED_BOARD_KEYS and key not in DOCMAP_KEYS:
+                and key not in RETIRED_BOARD_KEYS and key not in DOCMAP_KEYS and key not in SYSTEMS_KEYS:
             warn.append(f"board key `{key}` is not one jig knows: kept, and the checker ignores it")
     return new, edits, warn, gone
 
@@ -17511,7 +17913,7 @@ def move_lines(root: Path, board: dict, board_at: str, after: list[str], para: d
     lines = [f"{'fold' if h['fold'] else 'git mv'} {h['path']} {'into ' if h['fold'] else ''}{h['to']}"
              + state_tag(h, rec) for h in group]
     lines += [f"git mv {p} {to}" for p, to in reforms(after, left, [x for h in group for x in (h["path"], h["to"])])]
-    lines += [f"{DOCMAP} docmap: {o}" for o in moves if o in (board.get("docmap") or {})]
+    lines += [f"{SYSTEMS} page: {o}" for o in moves if o in (board.get("docmap") or {})]
     lines += [f"{PARA} contract_paths: {g}" for g in para.get("contract_paths", [])
               if any(matches(o, [g]) and not matches(n, [g]) for o, n in moves.items())]
     stale = stale_references(root, {"rows": [*moves.items(), *[(d, "") for d in emptied]],
@@ -17620,7 +18022,7 @@ def home_findings(root: Path, plan: dict, board: dict, board_at: str,
             continue
         # docmap and boards name a page in either form, so the move needs no config edit.
         lines = [l for l in commit_lines(os.path.dirname(e["path"]) + "/", [e])
-                 if not l.startswith(f"{DOCMAP} docmap:")]
+                 if not l.startswith(f"{SYSTEMS} page:")]
         out.append((e["path"], f"{shape_fix(e)} ({RULES_DIR}/rules-docs.md, Documentation). "
                     "On the owner's yes, in one commit:" + "".join(f"\n      {l}" for l in lines)))
     # A page at home but off the contract is fixed where it sits; redocument only converts.
@@ -17758,8 +18160,9 @@ def cmd_update(root: Path, args) -> int:
     board_gone: list[str] = []
     if board_at.startswith(CLAUDE_LANE):
         data, board_gone = from_claude_lane(data)
-    # Read as one, written as two: config.json's own keys, and the docmap's in DOCMAP.
-    data = with_docmap(data, read_docmap_text(root))
+    # Read as one, written as two: config.json's own keys, and the map's in SYSTEMS (a docmap
+    # not converted yet is read, and save_board converts it).
+    data = with_map(data, read_systems_text(root), read_docmap_text(root))
 
     refused = []
     version = data.get("version") if isinstance(data.get("version"), int) else 0
@@ -17984,7 +18387,7 @@ def cmd_update(root: Path, args) -> int:
     left = [l for e in carried
             for l in move_lines(root, new_board, board_at, plan["after"], para, cached,
                                 os.path.dirname(e["path"]) + "/", [e], {})
-            if not l.startswith(("git mv ", "fold ", f"{DOCMAP} docmap:"))]
+            if not l.startswith(("git mv ", "fold ", f"{SYSTEMS} page:"))]
 
     recorded = new_board.get("findings") if isinstance(new_board.get("findings"), dict) else {}
     # What --apply will leave at its old id, said before it runs.
@@ -18182,7 +18585,7 @@ def cmd_update(root: Path, args) -> int:
         ignore.write_bytes(re.sub(r"(?m)^[ \t]*\.?jig/meta-cache/[ \t]*$", f"{CACHE}/", raw).encode())
     if retired:
         apply_retired(root, retired)
-    git("add", "--", CONFIG, DOCMAP, JOBS, *replace, *(["AGENTS.md"] if retired else []),
+    git("add", "--", CONFIG, SYSTEMS, JOBS, *replace, *(["AGENTS.md"] if retired else []),
         *([".gitignore"] if ignore_lines or cache_line or ref_line else []), check=True)
     # git mv leaves a flattened note's subfolder behind, empty.
     for folder in ({o for o, _ in plan["rows"] if o.endswith("/")} | flat
@@ -21615,8 +22018,10 @@ def main(argv: list[str] | None = None) -> int:
                                   "entries touching labelled work, two names for one thing")
     ie = sub.add_parser("ideas", help=f"the research list: each idea in {IDEAS}, and in a metarepo its pararepos'")
     ie.add_argument("--label", action="append", default=[], metavar="LABEL", help="only ideas carrying this label; repeatable")
-    dm = sub.add_parser("docmap", help=f"query {DOCMAP}: a page's globs, or the pages covering a path")
-    dm.add_argument("paths", nargs="+", metavar="page-or-path")
+    for verb in ("systems", "docmap"):
+        sy = sub.add_parser(verb, help=f"query {SYSTEMS}: a system's page, code, tests and neighbours, or the systems claiming a path"
+                            + (" (the older name of `jig systems`)" if verb == "docmap" else ""))
+        sy.add_argument("paths", nargs="*", metavar="system-page-or-path")
     rl = sub.add_parser("reading-list", help="what to read before touching these files")
     rl.add_argument("paths", nargs="+", metavar="path")
     rl.add_argument("--claims", action="store_true",
@@ -21706,7 +22111,7 @@ def main(argv: list[str] | None = None) -> int:
         "job": cmd_job, "sync": cmd_sync, "reviewed": cmd_reviewed,
         "handoff": cmd_handoff, "gate": cmd_gate, "hook": cmd_hook,
         "workflow": cmd_workflow, "roles": cmd_roles, "flows": cmd_flows, "next": cmd_next,
-        "survey": cmd_survey, "reading-list": cmd_reading_list, "docmap": cmd_docmap, "update": cmd_update, "repos": cmd_repos, "staging": cmd_staging,
+        "survey": cmd_survey, "reading-list": cmd_reading_list, "systems": cmd_systems, "docmap": cmd_systems, "update": cmd_update, "repos": cmd_repos, "staging": cmd_staging,
         "release": cmd_release, "propose": cmd_propose, "roadmap": cmd_roadmap, "family": cmd_family,
         "rig": cmd_rig, "inbox": cmd_inbox, "move-in": cmd_move_in, "move": cmd_move,
     }[args.cmd]
