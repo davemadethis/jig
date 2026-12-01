@@ -8738,7 +8738,7 @@ mlchangelog() {
 nocl() { python3 -c "
 import sys, importlib.util as u
 s = u.spec_from_file_location('j', '.jig/jig.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
-bad = [e['id'] for e in m.log_entries(m.read_entries_text(m.Path('.')), 'D-') if any(l.startswith('- ') for l in e['block'].splitlines())]
+bad = [e['id'] for e in m.log_entries(m.read_entries_text(m.Path('.'))) if any(l.startswith('- ') for l in e['block'].splitlines())]
 assert not bad, bad"; }
 # mlog: the records and CHANGELOG.md, read back into the single log's shape in $T/ml.view (each
 # record as `### D-NNN title`, `Accepted (who, date).`, its sections' prose), for the cases
@@ -8894,7 +8894,7 @@ msg="merge-log records: the log reads three entries, each with its Context parag
 expect_pass python3 -c "
 import importlib.util as u
 s = u.spec_from_file_location('j', '.jig/jig.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
-es = m.log_entries(open('$T/ml.view').read(), 'D-')
+es = m.log_entries(open('$T/ml.view').read())
 assert len(es) == 3 and all('**Context.**' in e['block'] for e in es), es
 assert '[the page](../../../docs/page.md)' in es[0]['block'] and es[0]['block'].endswith('Record 0001 before this log.'), es[0]['block']"
 msg="merge-log records: the records and the index are gone, the template kept and listed"
@@ -13046,7 +13046,7 @@ msg="folders history: the conversion brings back D-005, which the log removed, f
 expect_pass python3 -c "
 import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path
 text = jig.read_entries_text(Path('.'))
-assert jig.holds_now('D-0005', text, 'D-') == 'D-0006', jig.holds_now('D-0005', text, 'D-')
+assert jig.holds_now('D-0005', text) == 'D-0006', jig.holds_now('D-0005', text)
 assert '- **Status:** superseded by 0006' in open('.jig/product/decisions/0005-five.md').read()"
 msg="folders history: a job opened before the move keeps its day, and the move adds no log: no release reads as converted since the 0.17 tag"
 expect_pass python3 -c "
