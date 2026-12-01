@@ -28,8 +28,7 @@ The title states the decision. The Status is `in force`, or `superseded by NNNN`
 says what made a choice necessary, `## Decision` what was chosen, `## Consequences` what it
 forbids, what it costs and what it makes easy, and `## Replaces` the earlier record it replaces
 (its number), an idea as `idea NN (<its last commit>)`, or `nothing`. A record `jig update`
-converted from the single log keeps who decided as `- **Decided by:**`, and, where the conversion
-renumbered it past a folder of records, its old id as `- **Formerly:** D-001`. A record is about the
+converted from the single log keeps who decided as `- **Decided by:**`. A record is about the
 product (`rules-docs.md`, Documentation, Product and project): a priority order, a delivery
 queue or a phase is the roadmap's, never a record, and a record names no spec, handoff or scope.
 
@@ -234,9 +233,10 @@ the run names it); a superseded entry the log removed comes back from git as a s
 each idea becomes an idea file; the log's `## Unreleased` and release sections become
 `CHANGELOG.md`; and every citation `§ D-NNN` of the log becomes its record's path. A repo that
 also has a folder of decision records keeps the folder's numbers, its log entries taking the
-next ones, each with its old id as `- **Formerly:**`: a citation of `<log> § D-001` left
-unrewritten (a metarepo's page, a pararepo's) is read through that field, never by number, since
-the folder's record holds the number. A pointer into another repo's log (`M/.jig/product/decisions.md
+next ones. A citation of `<log> § D-001` left unrewritten (a metarepo's page, a pararepo's)
+names, by number, the record or idea that holds that entry now, since the log and the ideas file
+ran one sequence and the counter still counts it; in a repo that renumbered, the old log's title,
+which git keeps, names the record. A pointer into another repo's log (`M/.jig/product/decisions.md
 § D-001`) is that repo's pin bump's to rewrite, not this conversion's. Until trunk has the records, a pin of an older metarepo is read as records all the
 same.
 

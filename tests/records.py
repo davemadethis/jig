@@ -69,9 +69,6 @@ for a, b in zip(starts, starts[1:] + [len(lines)]):
     fields = [f"- **Date:** {date}", f"- **Status:** {'proposed' if word == 'Proposed' else 'open' if idea else 'in force'}"]
     if touches is not None:
         fields.append(f"- **Touches:** {touches[len('Touches:'):].strip()}")
-    if num != "?":
-        # A numbered entry stands for one the conversion turned into a file: it names its old id.
-        fields.append(f"- **Formerly:** {ident}")
     if labels is not None:
         fields.append(f"- **Labels:** {(labels.strip()[1:-1].split(' ', 1) + [''])[1]}".rstrip())
     replaced = []
