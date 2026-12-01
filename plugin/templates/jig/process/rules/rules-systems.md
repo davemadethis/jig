@@ -65,8 +65,8 @@ The hook refuses a key jig doesn't know, a value of another shape, a system with
 
 - a code file in no system: a product source file no system's `code` or `tests` claims. The
   repository's own tooling, its build, CI, release and dev scripts, lives in `scripts/`,
-  `tools/` or `ci/`, where it is no product code and needs no system; so do tests, vendored and
-  built files. Fold-in's "no page needed" is for those;
+  `tools/` or `ci/` at the repo's root, where it is no product code and needs no system; so do
+  tests, vendored and built files, at any depth. Fold-in asks about none of them;
 - a system with no tests.
 
 `jig survey` also lists a system's page covering no code: its `code` globs match no file. The

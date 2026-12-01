@@ -51,7 +51,8 @@ page whose system's code its change touched: still true, or updated.
 pages and tests, then which pages to read before touching them, including the system page above
 each. `python3 .jig/jig.py next` names the tests a job's change runs: its systems' tests, then
 those of the systems that depend on them. `jig survey` lists a code file in no system, a system
-with no tests and a page covering no code, and the hook refuses a commit that adds one.
+with no tests and a page covering no code. The hook refuses a commit that adds either of the
+first two; a new system's page covers no code until its job writes it, so survey alone lists that.
 
 ## Decision log
 
