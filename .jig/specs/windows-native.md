@@ -6,6 +6,7 @@ Source: Daisy PC session / 2026-11-26 (staged as feedback-daisy-2026-11-26-windo
 Source: Dave (owner), 2026-11-30, in jig's hubnode session, taking it as a fix of its own ("agreed on all, settled"), then: "Settled, finalize all specs."
 Source: the PC's jig hubnode, 2026-11-30: a local job `windows-support` (branch at 90cd933, from 276 commits behind origin/main, review-work strike 1 fixed, review-change not run), built from two Windows feedback reports (jig's own and Daisy's), merged there into `.jig/specs/windows-support.md`. It made jig and the hooks find a working Python, started the repo's `.sh` scripts through Git for Windows' bash, named UTF-8 at every text read and write with a `utf8_check` in `check.sh`, removed survey's SyntaxWarning, and gave `jig queue` an `msvcrt` lock. Never run there: smoke, or `claude plugin validate`.
 Source: Dave (owner), 2026-11-30, folding the PC's Windows problems in here: "could you build 1,2, and 4 into bug-utf8-text and let the PC start that one?" (1: `jig queue` crashes, no `fcntl`; 2: the hooks find no Python, only the Microsoft Store stub; 4: smoke has never run under Git for Windows' bash.)
+Source: Dave (owner), 2026-11-30, relayed by jig's hubnode to this job's work session: a box for line endings in adopting repos. jig is Mac-native and has to work on Windows with the same repos as they are; the root `.gitattributes` fixes only jig's own clone, so any repo adopting jig on Windows still checks out CRLF, and the first native smoke run showed jig mis-comparing those files.
 
 ## Intent
 jig works on native Windows: its hooks find a working Python, `jig queue` locks without `fcntl`, the repo's scripts run through Git for Windows' bash, smoke passes there, and every text read, write and `subprocess.run(..., text=True)` names UTF-8 with `\n` line endings, so a non-UTF-8 locale changes nothing.
@@ -47,6 +48,9 @@ Two helpers, `read_text(p)` and `write_text(p, s)`, that name UTF-8 and `\n`. Ev
 - [ ] Written files end their lines with `\n` (smoke).
 - [ ] A check in `check.sh` fails on any `open(`, `read_text(`, `write_text(` or `subprocess.run(..., text=True)` in `jig.py` without UTF-8 named, outside the two helpers. Jobs open when it merges are told at their next sync that the check names their lines.
 - [ ] `CHANGELOG.md` has a Fixed line (records-and-ledgers moved the changelog there).
+
+**Line endings in adopting repos (owner, 2026-11-30):**
+- [ ] jig reads every file it reads the same whether its lines end in CRLF or LF, and writes LF. Smoke shows this in a throwaway repo whose jig files and templates are CRLF, as a Windows checkout with `core.autocrlf=true` leaves them, including the comparisons `jig update`, rules and roadmap make. That section runs on every OS, so the Mac's CI catches a regression too.
 
 ## Out of scope
 - A repo's own scripts: Daisy's `.venv/bin/python` path in its `check.sh` is Daisy's.
