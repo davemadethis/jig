@@ -93,7 +93,7 @@ STATES = ["claimed", "building", "ready", "gated", "parked"]
 # glossary's title only from GLOSSARY_TITLE_STAMP (knows_glossary_title), gives the roadmap's
 # scopes and No phase entries to hold only from HOLDS_STAMP (knows_holds), and moves 0.17's files
 # into the folders only from FOLDERS_STAMP (knows_folders).
-STAMP = 17
+STAMP = 18
 BOARD_DEFAULTS = {
     "version": STAMP,
     "name": "",            # init and update fill it with the folder name; staging's targets match it
@@ -10556,7 +10556,9 @@ def cmd_para_init(root: Path, args) -> int:
         if not tags:
             die(f"{para['meta']} has no release yet: run `jig release` there first", 2)
         para["pin"] = tags[-1]
-    save_kind(root, conf, "para", meta=para["meta"], pin=para["pin"], contract_paths=para["contract_paths"])
+    # Rewritten only when it changes: a rerun in a job's worktree leaves the board as trunk has it.
+    if with_kind(conf, "para", meta=para["meta"], pin=para["pin"], contract_paths=para["contract_paths"]) != conf:
+        save_kind(root, conf, "para", meta=para["meta"], pin=para["pin"], contract_paths=para["contract_paths"])
     agents.write_text(with_header(agents.read_text() if agents.exists() else "# AGENTS.md\n",
                                   para_header(para)))
     ignore_line(root, f"{CACHE}/")
@@ -18219,7 +18221,7 @@ def para_repo(root: Path) -> bool:
 # What the family files held that the config doesn't, each with why it goes.
 DROPPED_FAMILY_KEYS = {
     "entry_files": "the files a pararepo cites are jig's fixed set: the records, the ideas and every page under docs/",
-    "tag_pattern": f"a release tag is vX.Y.Z in every repo",
+    "tag_pattern": "a release tag is vX.Y.Z in every repo",
     "decision_prefix": f"every repo's decision ids are {REC}####",
     "defer_until": "a date to defer the metarepo's news is roadmap information",
     "location": "where a repo lives is the machine's list, `jig repos`",
