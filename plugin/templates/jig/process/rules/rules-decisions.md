@@ -24,7 +24,7 @@ When anything but the indexer opens graph.sqlite, it opens it read-only. …
 
 **Touches** names the pages the decision rules on, comma-separated, as pointers
 (`<repo>/<path>`, `<repo>:<path>`, or a path of this repo's own), each page in either form. A
-page is a docs page: under `docs/`, or a file `docmap` names; in a metarepo, a page under
+page is a docs page: under `docs/`, or a system's page; in a metarepo, a page under
 `docs/`. A pararepo names its metarepo's page for anything they share (a product, feature,
 principle or concept: `<meta>/docs/<genre>/<page>.md`, read from the cache at the pin) and its
 own pages for what is its alone; a metarepo names only its own pages; a repo with neither names

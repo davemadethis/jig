@@ -99,7 +99,7 @@ takes it.
 
 - [Jobs](docs/jobs.md): the board, owned files, the rules, handoff, gate and merge.
 - [Workflows](docs/workflows.md): [nodes](docs/glossary.md#node), roles, workflows, and who takes each step.
-- [Records](docs/records.md): pages, the [decision log](docs/glossary.md#decision-log), the ideas log, the [roadmap](docs/glossary.md#roadmap) (its scopes hold the staged docs and specs they plan, in the order they start), [staging](docs/glossary.md#staging) and releases.
+- [Records](docs/records.md): the repo's [systems](docs/glossary.md#system), each with its code, tests and page; pages, the [decision log](docs/glossary.md#decision-log), the ideas log, the [roadmap](docs/glossary.md#roadmap) (its scopes hold the staged docs and specs they plan, in the order they start), [staging](docs/glossary.md#staging) and releases.
 - [Metarepos](docs/metarepos.md): several repos sharing one set of decisions and one roadmap through a [metarepo](docs/glossary.md#metarepo), and moving a claim from one repo to another.
 - [Commands](docs/commands.md): every skill and checker command.
 - [Hooks](docs/hooks.md): what runs, when, and why it's safe.

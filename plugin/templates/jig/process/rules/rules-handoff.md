@@ -16,21 +16,16 @@ done once its entries are, until the owner's roadmap change removes it. A No pha
 no page, so it gets no line. `jig gate` refuses while a line is unanswered; untouched and
 departed are answers.
 
-Ownership comes from `docmap` in `.jig/process/docmap.json`:
-
-```json
-"docmap": {"docs/storage/storage.md": ["server/storage.py", "server/migrations/**"]}
-```
-
-`docmap` can name any file, config such as `sdkconfig` included; a page is asked about
-whenever a file it names changes. A changed source file nothing covers is listed as
-`UNOWNED` — add it to `docmap`, starting a new page from `.jig/process/templates/page.md`, or answer why
-it needs no page.
+Ownership comes from the systems in `.jig/process/systems.json` (`rules-systems.md`): a
+system's page covers its code, any file, config such as `sdkconfig` included, and is asked
+about whenever one of them changes. A changed source file no system covers is listed as
+`UNOWNED` — add it to a system's code, starting a new system's page from
+`.jig/process/templates/page.md`, or answer why it needs no page.
 
 A decision entry and the pages citing it are one home, so a branch that adds, edits or removes
 an entry in `.jig/product/decisions.md` also asks each page whose text cites that id, even in passing,
 with the ids on its line; an entry that supersedes another asks for the old id too. The pages
-are a metarepo's entry pages, and `docmap`'s pages in any other repo. The id matches whole:
+are a metarepo's entry pages, and the systems' pages in any other repo. The id matches whole:
 `D-7` is not `D-70`. The log itself is not asked.
 
 An entry the branch adds or changes also gets one line per page it meets peers on, per peer log

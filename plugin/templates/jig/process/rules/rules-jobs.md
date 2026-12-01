@@ -51,13 +51,11 @@ job deletes its entry in the merge commit, so git log of `jobs.json` is the boar
 
 `common` and `append_files` are repo-wide. A file new to the repo belongs to whoever makes it.
 
-The docs tree's map is not configuration, so it has its own file, `.jig/process/docmap.json`, written
-like the board on trunk only (R5). It holds `docmap` (each page's globs), `not_docs`, and the
-optional `deep_subsystems` and `boards` (see Documentation), and no other key: the hook refuses
-a key jig doesn't know or a value of another shape. `jig docmap <page>` prints a page's globs
-and whether it is a board or an approved deep subsystem; `jig docmap <path>` prints the pages
-covering a file. `not_docs` lists globs where markdown ships as code (skills, templates,
-fixtures); `survey` does not look for a home for those files.
+The repo's map of systems is not configuration, so it has its own file,
+`.jig/process/systems.json`, written like the board on trunk only (R5): each system's page, code
+and tests, with `boards`, `deep_subsystems` and `not_docs` beside them (`rules-systems.md`, The
+map). `not_docs` lists globs where markdown ships as code (skills, templates, fixtures);
+`survey` does not look for a home for those files.
 
 **Owns is narrow on purpose.** Before opening a job, `jig open` diffs every open job's
 branch against trunk and refuses an `owns` entry another live branch already touched. Those
@@ -98,7 +96,7 @@ a rename changes both of its paths: R3–R5, P1, P2 and P4 count each.
   supersedes it; but a log not folded yet keeps its open entries under `## Open`, where they
   change in place or leave (dropped, or moved to `.jig/product/ideas.md` by the fold), heading and all. It may add to `.jig/product/ideas.md` (`rules-decisions.md`, Decision log, Ideas) and change it in place.
 - **R4** Another open job's `owns` is refused even if this job also lists it.
-- **R5** The board is the hubnode's: `config.json`, `docmap.json` and `jobs.json` are edited on trunk only.
+- **R5** The board is the hubnode's: `config.json`, `systems.json` and `jobs.json` are edited on trunk only.
   So is the roadmap, the owner's: `.jig/project/roadmap.json` (`rules-roadmap.md`, Roadmap).
 - **R6** A scarce number belongs to the one job that reserved it. A change that makes a
   number matching a counter's `pattern` exist where trunk had none, and the branch doesn't
