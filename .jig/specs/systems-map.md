@@ -65,3 +65,29 @@ bug: tier 2, effort 1
 work: tier 2, effort 3
 review: tier 2, effort 2
 check: tier 3, effort 4
+
+## Inventory: every command that reads or writes the docmap
+The work role's first commit (the drafter's rule: a spec that changes what a record is lists
+each command that reads or writes it). `DOCMAP` is `.jig/process/docmap.json` in `jig.py`;
+`SYSTEMS` replaces it. Each line is done when its reader or writer uses `SYSTEMS` and the smoke
+that covers it passes.
+
+- [ ] **Every command (`Board.load`, `with_docmap`).** Reads the map from trunk, or the working tree for the hubnode. Done when it reads `systems.json` and lays each system's and subsystem's page and code globs over the board as the page map every page rule reads; a repo `jig update --apply` hasn't converted keeps working from `docmap.json`, as today's config fallback does.
+- [ ] **Commit hook and `jig rules` (`check_rules`, `docmap_problems`, `touches_problems`, `doc_homes`, `page_levels`, `misfiled_seams`, `structure_maps`).** R5 lists the board's files; `docmap_problems` refuses an unknown key or a bad shape. Done when R5 names `systems.json`, its shape check refuses a system without `code`, `page` and `tests` of the right shape, an unknown key, and a page two systems claim, and the hook refuses, where a commit adds one: a code file in no system, a system with no tests, a page covering no code.
+- [ ] **`jig init` (`cmd_init`).** Writes an empty `docmap.json`. Done when it writes an empty `systems.json`, and never a `docmap.json`.
+- [ ] **`jig docmap` (`cmd_docmap`).** Prints a page's globs, or the pages covering a path. Done when `jig systems <system, page or path>…` prints the system, its page, its code globs, its tests, its subsystems and what depends on it, or the systems covering a path; `jig docmap` answers as the alias.
+- [ ] **`jig reading-list` (`cmd_reading_list`, `doc_owners`, `named_pages`).** Prints the pages covering the files. Done when it prints the systems those files belong to, each with its page and its tests, then the pages it reads today.
+- [ ] **`jig next` (`cmd_next`).** Names the next step; its fold-in text says "add it to docmap". Done when, for a job with a diff, it names the tests to run: the changed systems' tests first, then those of the systems that depend on them; a change touching every system names every system's tests; the complete suite stays the gate's.
+- [ ] **`jig handoff` (`foldin_lines`, `doc_owners`, `decision_citers`).** Asks each page covering a changed file; UNOWNED lines say "add to docmap". Done when it reads pages through the systems and an unowned file's line says to add it to a system in `systems.json`.
+- [ ] **`jig gate` (`cmd_gate`, `page_globs`, `unpaged_build`, `board_refusals`, `closes_with`).** Matches UNOWNED lines against a page's globs; refuses board build files no board page covers. Done when both read the systems' code globs and the messages name `systems.json`.
+- [ ] **`jig survey` (`cmd_survey`, `page_levels`, `unpaged_build`, `datasheet_links`, `meta_hidden`, `product_pages`).** Reports unmapped pages, board pages no entry names, no map at all. Done when it also reports a code file in no system, a system with no tests, a page covering no code, and names `systems.json` in every line that named the docmap.
+- [ ] **`jig update --apply` (`cmd_update`, `rewrite_board`, `save_board`, `save_docmap`, `config_docmap_keys`, `docmap_conflicts`, `board_moves_docmap`, `carry_out`, `move_lines`, `home_findings`, `stale_references`, `files_to_review`, `plan_files`, `glossary_plan`).** Moves the map's keys out of `config.json`, renames pages in it, carries page moves into it. Done when one step converts `docmap.json` (or the keys config.json still holds) to `systems.json`: each page a system named for it, its globs as `code`, `tests` an empty list for the owner to fill, `boards`, `deep_subsystems` and `not_docs` carried as they are; `docmap.json` removed; and every later step that renamed or moved a page in the docmap does it in `systems.json`.
+- [ ] **`jig move`, `jig merge`, `jig roadmap` (`page_forms`, `depth_ok`, `unapproved`).** Read `deep_subsystems` and the page names. Done when they read them from `systems.json` through the board, with no other change.
+- [ ] **`jig glossary`, `jig sweep` (`product_pages`, `named_pages`, `glossary_plan`).** Skip or read the pages the map names. Done when they read the systems' pages.
+- [ ] **Text: the rules (`rules-jobs.md`, `rules-docs.md`, `rules-handoff.md`, `rules-decisions.md`), the skills (`adopt`, `update`, `hardware`, `retro`, `redocument`, `worker`, `survey`, `init`, `drafter`), `plugin/templates/AGENTS.md`, `docs/` (`jobs.md`, `glossary.md`, `records.md`, `commands.md`) and the README.** Done when none describes the docmap except update's conversion, and each that described it describes `systems.json` or points to `rules-systems.md`.
+- [ ] **Smoke (`tests/smoke.sh`, `sec_docmap` and the 177 lines naming the docmap; fixtures under `tests/fixtures/` stay old repos for update to convert).** Done when the sections that wrote `docmap.json` write `systems.json`, and new cases cover each done-when above marked (smoke).
+
+Interpreted: `systems.json`'s shape, for the hubnode to accept or correct:
+`{"systems": {"<name>": {"page": "docs/<name>.md", "code": [globs], "tests": [paths or smoke sections], "depends": [system names], "subsystems": {"<name>": {same keys}}}}, "boards": [...], "deep_subsystems": {...}, "not_docs": [...]}`.
+`depends` is what `jig next` reads for "then those of systems that depend on them".
+Interpreted: jig's own map is a new `.jig/systems.json` on this branch (R5 keeps `.jig/docmap.json` trunk's, and a new file is the job's). The installed jig keeps reading `.jig/docmap.json` until `/jig:update` converts it; update keeps a `systems.json` that already exists and removes `docmap.json`.
