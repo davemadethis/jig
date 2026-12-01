@@ -90,7 +90,6 @@ BOARD_DEFAULTS = {
 BOARD_OPTIONAL = (
     "derived_files",       # globs derive.sh writes; jig merge commits what they match
     "roles",               # overrides ROLES' tiers and efforts, each with a reason
-    "queue",               # {"width": N | "all", "slots": N, "max_load": X, "overflow": {"to": "github", "reason": ...}}: jig queue
     "findings",            # {"<kind>:<path>": "approved" | "deferred: <where>" | "exception: <reason>"}: the owner's answer to each finding
 )
 # The docs tree's map is not configuration: which page covers which files, which pages are
@@ -865,7 +864,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     if CONFIG in paths and (raw := in_index(CONFIG, staged)):
         try:
             new_cfg = json.loads(raw)
-            out += role_settings(new_cfg)[1] + queue_problems(new_cfg)
+            out += role_settings(new_cfg)[1]
             # The old key isn't read: a commit carrying it keeps a setting that looks in effect
             # and isn't. `jig update --apply` removes it.
             if "workflow" in new_cfg:
@@ -880,6 +879,9 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
                 had = {}
             out += [f"{CONFIG}: `{k}` lives in {DOCMAP} now: move it there "
                     "(`jig update --apply` does)" for k in DOCMAP_KEYS if k in new_cfg and k not in had]
+            if "queue" in new_cfg and "queue" not in had:
+                out.append(f"{CONFIG}: `queue` is not read: the queue is the machine's, set in "
+                           "~/.config/jig/queue.json (`jig queue` prints its settings)")
         except ValueError as e:
             out.append(f"{CONFIG} is not JSON: {e}")
     if DOCMAP in paths and (raw := in_index(DOCMAP, staged)):
@@ -1943,7 +1945,7 @@ def checked_records() -> list[dict]:
     out = []
     for line in (log.read_text().splitlines() if log.exists() else []):
         f = line.split("\t")
-        # A sixth field is the CI run's URL: a run on GitHub Actions jig read through gh.
+        # A sixth field is a CI run's URL, from when a complete check could run on GitHub Actions.
         if len(f) in (5, 6) and all(x.isdigit() for x in f[1:4]):
             out.append({"commit": f[0], "tier": int(f[1]), "effort": int(f[2]),
                         "seconds": int(f[3]), "date": f[4], "url": f[5] if len(f) == 6 else ""})
@@ -1993,45 +1995,6 @@ def check_levels_review(root: Path) -> list[tuple[str, str]]:
              "full suite, slow or end-to-end tests: what the gate's check step runs)" + named)]
 
 
-def ci_run_passed(url: str, head: str) -> str:
-    """URL, once gh says its run finished and passed on HEAD. jig never records a run it
-    didn't read: a URL handed to it is a claim, and the run's own result is the evidence."""
-    m = re.search(r"github\.com/([^/\s]+/[^/\s]+)/actions/runs/(\d+)", url)
-    if not m:
-        die(f"--ci takes a GitHub Actions run's URL (https://github.com/<owner>/<repo>/actions/runs/<id>), not {url!r}")
-    origin = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", git("remote", "get-url", "origin"))
-    if not origin:
-        die("this repo has no GitHub origin: a CI run is recorded only from the repo it ran on")
-    if origin.group(1).casefold() != m.group(1).casefold():
-        die(f"run {m.group(2)} is {m.group(1)}'s, not this repo's origin, {origin.group(1)}")
-    if not shutil.which("gh"):
-        die("gh is not installed or not on PATH: jig checked --ci reads the run through gh, "
-            "and records nothing it can't read")
-    p = subprocess.run(["gh", "run", "view", m.group(2), "--repo", m.group(1),
-                        "--json", "headSha,conclusion,status,url,workflowName,headBranch"],
-                       capture_output=True, text=True)
-    try:
-        run = json.loads(p.stdout) if p.returncode == 0 else None
-    except ValueError:
-        run = None
-    if not isinstance(run, dict):
-        die(f"gh could not read run {m.group(2)}: {(p.stderr or p.stdout).strip() or f'exit {p.returncode}'}")
-    if run.get("headSha") != head:
-        die(f"run {m.group(2)} ran {str(run.get('headSha'))[:12]}, not HEAD {head[:12]}: "
-            "record it in a checkout of the commit it ran")
-    # Any green run on HEAD isn't the complete check: a lint workflow passes on the same
-    # commit, even one that also runs on the check branch.
-    branch = f"{CHECK_BRANCH}/{git('rev-parse', '--short=12', 'HEAD')}"
-    if run.get("workflowName") != CHECK_WORKFLOW or run.get("headBranch") != branch:
-        die(f"run {m.group(2)} is {run.get('workflowName')!r} on {run.get('headBranch')!r}: the complete "
-            f"check is the {CHECK_WORKFLOW!r} workflow on {branch}")
-    if run.get("status") != "completed":
-        die(f"run {m.group(2)} is {run.get('status')}, not completed: record it once it passes")
-    if run.get("conclusion") != "success":
-        die(f"run {m.group(2)} concluded {run.get('conclusion')}, not success: nothing to record")
-    return run.get("url") or url
-
-
 def gate_job(root: Path) -> None:
     """Refuse a check recorded in a job's gate checkout that doesn't hold the commit the job's
     newest note names: `jig mark gated` and `jig merge` would read it as covering that note."""
@@ -2076,19 +2039,16 @@ def cmd_checked(root: Path, args) -> int:
         print("  git bisect reset")
         return 0
     if args.tier is None or args.effort is None or args.seconds is None:
-        die("usage: jig checked --tier N --effort N --seconds S [--ci <run url>], or jig checked --trace [command]", 2)
+        die("usage: jig checked --tier N --effort N --seconds S, or jig checked --trace [command]", 2)
     head = git("rev-parse", "HEAD")
     if not head:
         die("no commit to record")
     gate_job(root)
-    url = ci_run_passed(args.ci, head) if args.ci else ""
     log = checked_log()
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a") as f:
-        f.write(f"{head}\t{args.tier}\t{args.effort}\t{args.seconds}\t{date.today().isoformat()}"
-                + (f"\t{url}" if url else "") + "\n")
-    print(f"checked {head[:12]}: tier {args.tier}, effort {args.effort}, {args.seconds}s"
-          + (f", on CI: {url}" if url else ""))
+        f.write(f"{head}\t{args.tier}\t{args.effort}\t{args.seconds}\t{date.today().isoformat()}\n")
+    print(f"checked {head[:12]}: tier {args.tier}, effort {args.effort}, {args.seconds}s")
     step = role_settings(Board.load(root).data)[0]["checker"]
     if (args.tier, args.effort) != (step["tier"], step["effort"]):
         print(f"warning: recorded tier {args.tier}, effort {args.effort}; the check step is "
@@ -2098,78 +2058,82 @@ def cmd_checked(root: Path, args) -> int:
 
 # ------------------------------------------------------------------- the queue
 
-# The queue's config keys. `overflow` is the one key that amends a fixed rule: with it, the
-# checker pushes and deletes jig-check/* branches on the owner's standing yes.
-QUEUE_KEYS = ("width", "slots", "max_load", "overflow")
-CHECK_BRANCH = "jig-check"
-CHECK_WORKFLOW = "jig check"         # the `name:` in templates/github/jig-check.yml
-# `jig queue --full` exits with this when the complete check overflows to CI: neither a pass
-# (0) nor the command's own failure (1), and not a usage error (2).
-OVERFLOW_EXIT = 3
+# The queue is the machine's, not a repo's: every jig run on it shares one line and one pool of
+# tokens, whichever repo or worktree started it. The 2026-11-30 experiment: three reruns at once
+# finished the batch sooner than a strict line, but the line gave the first result 1.75 to 2.7
+# times sooner, and a lone rerun can't use every core. So: at most `width` runs, in arrival
+# order, and a token per core that goes where it finishes work earliest.
+QUEUE_WIDTH = 3          # the experiment's ruling: three runs at once kept git status under 0.25s
+QUEUE_SETTINGS = ("reserve", "width")
+POLL = 0.2               # seconds between a waiter's looks; a section takes minutes
 
 
-def queue_problems(config: dict) -> list[str]:
-    """Every way the config's `queue` breaks the rules. The overflow key is the owner's standing
-    yes for a push, so like a `roles` entry it carries the owner's words as its reason."""
-    q = config.get("queue")
-    if q is None:
-        return []
-    if not isinstance(q, dict):
-        return ['queue: must be {"width": N or "all", "slots": N, "max_load": X, "overflow": {...}}']
-    bad = []
-    for k, v in q.items():
-        if k not in QUEUE_KEYS:
-            bad.append(f"queue.{k}: no such key; the keys are {', '.join(QUEUE_KEYS)}")
-        elif k == "width" and v != "all" and not (type(v) is int and v >= 1):
-            bad.append(f'queue.width: {v!r} is not a whole number from 1 up, or "all"')
-        elif k == "slots" and not (type(v) is int and v >= 1):
-            bad.append(f"queue.slots: {v!r} is not a whole number from 1 up")
-        elif k == "max_load" and not (type(v) in (int, float) and v >= 0):
-            bad.append(f"queue.max_load: {v!r} is not a load per core from 0 up")
-        elif k == "overflow":
-            if not isinstance(v, dict) or v.get("to") != "github":
-                bad.append('queue.overflow: must be {"to": "github", "reason": "<the owner\'s words>"}')
-            elif not (isinstance(v.get("reason"), str) and v["reason"].strip()):
-                bad.append("queue.overflow: no reason: quote the owner's yes to pushing "
-                           f"{CHECK_BRANCH}/* branches without asking each time")
-            elif set(v) - {"to", "reason"}:
-                bad.append(f"queue.overflow.{sorted(set(v) - {'to', 'reason'})[0]}: only to and reason are set; "
-                           f"the standing yes covers {CHECK_BRANCH}/* branches and nothing wider")
-    return bad
+def queue_settings_file() -> Path:
+    """The machine's settings, beside repos.json: a core count is one machine's, never a repo's."""
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "jig" / "queue.json"
 
 
-def queue_slots(q: dict) -> tuple[int, str]:
-    """The number of slots, and how it was reached: the cores over the cores one run uses."""
+def queue_settings() -> dict:
+    """The cores, the reserve, the budget (tokens), the width (runs at once) and the minimum
+    each run is guaranteed, from queue.json and its defaults."""
+    f = queue_settings_file()
+    raw = {}
+    if f.exists():
+        try:
+            raw = json.loads(f.read_text() or "{}")
+        except ValueError as e:
+            die(f"{f} is not JSON: {e}")
+        if not isinstance(raw, dict):
+            die(f'{f}: must be {{"reserve": R, "width": W}}, both optional')
+    for k, v in raw.items():
+        if k not in QUEUE_SETTINGS:
+            die(f"{f}: `{k}` is no setting; the settings are {', '.join(QUEUE_SETTINGS)}")
+        low = 0 if k == "reserve" else 1
+        if type(v) is not int or v < low:
+            die(f"{f}: {k} {v!r} is not a whole number from {low} up")
     cores = os.cpu_count() or 1
-    if "slots" in q:
-        return q["slots"], "queue.slots"
-    width = cores if q.get("width", 1) == "all" else q.get("width", 1)
-    return max(1, cores // width), f"{cores} cores / width {q.get('width', 1)}"
+    reserve, width = raw.get("reserve", 0), raw.get("width", QUEUE_WIDTH)
+    budget = max(1, cores - reserve)
+    return {"cores": cores, "reserve": reserve, "budget": budget, "width": width,
+            "minimum": max(1, budget // width)}
 
 
 def queue_dir() -> Path:
-    """Shared by every worktree of the repo, like checked.log: the machine's runs, not a branch's."""
-    return Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")) / "jig" / "queue"
+    """Machine state, so outside ~/.config/jig/, which holds settings and which smoke checks is
+    unchanged by a run."""
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "jig" / "queue"
+
+
+def lock_file(f) -> None:
+    """Take F's lock without waiting, or raise OSError. The OS frees it when its holder dies,
+    however it dies. On Windows, msvcrt locks a byte range other processes then can't read, so
+    it locks one byte far past any stamp, and held() still reads who holds it."""
+    try:
+        import fcntl
+    except ImportError:
+        import msvcrt
+        f.seek(1 << 30)
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        return
+    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 def try_lock(path: Path):
-    """An open file holding PATH's lock, or None if another process holds it. The OS frees the
-    lock when its holder dies, however it dies, so a killed run leaves nothing to clean up."""
-    import fcntl
+    """An open file holding PATH's lock, or None if another process holds it, so a killed run
+    leaves nothing to clean up."""
     f = path.open("a+")
     try:
-        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        lock_file(f)
         return f
-    except BlockingIOError:
+    except OSError:
         f.close()
         return None
 
 
-def stamp(f, cmd: list[str], full: bool) -> None:
+def stamp(f, data: dict) -> None:
     f.seek(0)
     f.truncate()
-    f.write(json.dumps({"cmd": shlex.join(cmd), "where": os.getcwd(), "pid": os.getpid(),
-                        "since": int(time.time()), "full": full}))
+    f.write(json.dumps(data))
     f.flush()
 
 
@@ -2185,149 +2149,238 @@ def held(path: Path) -> dict | None:
         return {}
 
 
-def queue_state(qdir: Path, slots: int) -> tuple[list[dict], list[dict], dict | None]:
-    """(the runs holding a slot, the runs waiting, the complete check holding the full lock)."""
-    running = [h for i in range(slots) if (h := held(qdir / f"slot-{i}.lock")) is not None]
-    waiting = []
-    for w in sorted(qdir.glob("wait-*.lock")):
-        h = held(w)
-        if h is None:
-            w.unlink(missing_ok=True)      # its waiter died before removing it
-        else:
-            waiting.append(h)
-    return running, waiting, held(qdir / "full.lock")
+class PoolLock:
+    """The one lock every change to the token pool is made under, so two sections never take
+    the last token, and the rule that picks a run reads one state."""
+    def __init__(self, qdir: Path):
+        self.path = qdir / "pool.lock"
+
+    def __enter__(self):
+        while (f := try_lock(self.path)) is None:
+            time.sleep(0.01)
+        self.f = f
+        return self
+
+    def __exit__(self, *_):
+        self.f.close()
 
 
-def over_load(q: dict) -> bool:
-    """Read only when the repo set a threshold: a browser or a build spikes the load, and the
-    right number differs per machine, so queue depth alone is the default."""
-    if "max_load" not in q:
-        return False
-    return os.getloadavg()[0] / (os.cpu_count() or 1) > q["max_load"]
+def live(paths, keep: bool = False) -> list[tuple[Path, dict]]:
+    """(path, stamp) for each lock file a live process holds. A free one is a dead holder's, and
+    is removed, unless KEEP or it is new: its maker opens it a moment before locking it, and a
+    file removed in that moment would hide its maker from every other process."""
+    out = []
+    for p in sorted(paths):
+        h = held(p)
+        if h is not None:
+            out.append((p, h))
+        elif not keep:
+            try:
+                if time.time() - p.stat().st_mtime > 5:
+                    p.unlink(missing_ok=True)
+            except OSError:
+                pass
+    return out
 
 
-def run_line(h: dict) -> str:
+def pool_state(qdir: Path) -> dict:
+    """The runs holding a slot (by run id, arrival order), the runs waiting for one, each run's
+    tokens, and the open asks for a token, oldest first. Read under PoolLock."""
+    # Slot files stay: one is a fixed name every waiter opens, so removing a free one could
+    # leave two runs each locking its own file of the same name.
+    runs = {h.get("run", p.stem): h for p, h in live(qdir.glob("slot-*.lock"), keep=True)}
+    tokens = {r: 0 for r in runs}
+    for p in [*qdir.glob("block-*"), *qdir.glob("taking-*")]:
+        r = p.name.partition("-")[2]
+        if r not in runs:
+            p.unlink(missing_ok=True)       # its run ended
+        elif p.name.startswith("block-"):
+            tokens[r] += int(p.read_text() or 0)
+    for p, h in live(qdir.glob("tok-*.lock")):
+        if h.get("run") in tokens:
+            tokens[h["run"]] += 1
+    asks = [(h.get("run", ""), p) for p, h in live(qdir.glob("ask-*.lock"))]
+    waiting = [h for _, h in live(qdir.glob("wait-*.lock"))]
+    return {"runs": dict(sorted(runs.items())), "tokens": tokens, "asks": asks, "waiting": waiting}
+
+
+def next_token_to(state: dict, budget: int, minimum: int) -> Path | None:
+    """The ask the next free token goes to: the earliest run under its minimum that asks, or
+    else the earliest run that asks; within a run, its oldest ask. None when no token is free."""
+    if sum(state["tokens"].values()) >= budget:
+        return None
+    asking = sorted({r for r, _ in state["asks"] if r in state["runs"]})
+    under = [r for r in asking if state["tokens"][r] < minimum]
+    if not asking:
+        return None
+    run = (under or asking)[0]
+    return min(p for r, p in state["asks"] if r == run)
+
+
+def run_id() -> str:
+    """Sorts by arrival: the order runs take slots and are handed tokens in."""
+    return f"{int(time.time() * 1000):013d}-{os.getpid()}"
+
+
+def take_token(qdir: Path, run: str, s: dict, block: bool = False) -> object | None:
+    """Wait for one token for RUN, in the pool's order. A section's token is a lock file it
+    holds, returned, however it ends, when the lock frees; a run's block of tokens (block=True)
+    is a count in block-<run>, which lives as long as the run's slot, and which a run that
+    asks for its own tokens (taking-<run>) stops adding to."""
+    ask = try_lock(qdir / f"ask-{run_id()}.lock")
+    stamp(ask, {"run": run, "pid": os.getpid()})
+    try:
+        while True:
+            with PoolLock(qdir):
+                st = pool_state(qdir)
+                if run not in st["runs"]:
+                    die(f"run {run} holds no slot: its `jig queue` ended", 1)
+                if block and (qdir / f"taking-{run}").exists():
+                    return None
+                if next_token_to(st, s["budget"], s["minimum"]) == Path(ask.name):
+                    if block:
+                        b = qdir / f"block-{run}"
+                        b.write_text(str(int(b.read_text() or 0) + 1 if b.exists() else 1))
+                        return None
+                    tok = try_lock(qdir / f"tok-{run_id()}.lock")
+                    stamp(tok, {"run": run, "pid": os.getpid()})
+                    return tok
+            time.sleep(POLL)
+    finally:
+        Path(ask.name).unlink(missing_ok=True)
+        ask.close()
+
+
+def run_line(h: dict, tokens: int | None = None) -> str:
     age = int(time.time()) - int(h.get("since") or time.time())
-    return f"{h.get('cmd', '?')}  in {h.get('where', '?')}  for {age}s" + ("  [complete check]" if h.get("full") else "")
+    return (f"{h.get('cmd', '?')}  in {h.get('where', '?')}"
+            + (f"  tokens {tokens}" if tokens is not None else "") + f"  for {age}s"
+            + ("  [complete check]" if h.get("full") else ""))
 
 
-def overflow_route(q: dict, root: Path) -> None:
-    short = git("rev-parse", "--short=12", "HEAD")
-    branch = f"{CHECK_BRANCH}/{short}"
-    remote = "origin" if "origin" in git("remote").split() else (git("remote").split() or ["<remote>"])[0]
-    step = role_settings(Board.load(root).data)[0]["checker"]
-    print(f"the queue is full or a complete check is running: this complete check overflows to "
-          f"GitHub Actions, on the owner's standing yes (queue.overflow: "
-          f"\"{q['overflow']['reason']}\"). The checker:")
-    print(f"  git push {remote} HEAD:refs/heads/{branch}")
-    print(f"  gh run list --branch {branch} --workflow jig-check.yml      (the run's id and URL: setup.sh, then check.sh --full)")
-    print(f"  gh run watch <id> --exit-status")
-    print(f"  python3 {DIR}/jig.py checked --ci <run url> --tier {step['tier']} --effort {step['effort']} --seconds <s>"
-          "      (s: the run's own duration)")
-    print(f"  git push {remote} --delete {branch}")
+def where_run() -> str:
+    """The repo a run is from, so a listing of the machine's queue says whose run it is."""
+    return git("rev-parse", "--show-toplevel") or os.getcwd()
+
+
+def run_command(cmd: list[str], env: dict | None = None) -> int:
+    """Run CMD and return its exit code, the shell's way for a signal. The command never
+    inherits a lock: a process it leaves behind would hold a slot or token long after the run.
+    The trade is that a jig killed outright frees them early."""
+    try:
+        proc = subprocess.Popen(cmd, env=env)
+    except OSError as e:
+        die(f"cannot run {cmd[0]}: {e.strerror}", 127)
+    # A stop sent to jig reaches the command too, so nothing is freed under a run still going.
+    import signal
+    def forward(sig, _frame):
+        proc.send_signal(sig)
+    for sig in (signal.SIGTERM, getattr(signal, "SIGHUP", None)):
+        if sig is not None:
+            signal.signal(sig, forward)
+    while True:
+        try:
+            rc = proc.wait()
+            return 128 - rc if rc < 0 else rc
+        except KeyboardInterrupt:
+            continue        # the terminal sent it to the command as well; wait for its exit
 
 
 def cmd_queue(root: Path, args) -> int:
-    """Run a command holding one of the machine's slots, and return its exit code; with no
-    command, print who holds and who waits. jig holds the slot; it never chooses what runs."""
-    q = Board.load(root).data.get("queue") or {}
-    if bad := queue_problems({"queue": q}):
-        die("; ".join(bad))
-    slots, how = queue_slots(q)
+    """Run a command holding one of the machine's slots and its tokens, and return its exit
+    code; with --token, one section of a run holding one token; with no command, the settings
+    and every run. jig holds slots and tokens; it never chooses what runs."""
+    s = queue_settings()
     qdir = queue_dir()
     qdir.mkdir(parents=True, exist_ok=True)
     cmd = args.command[1:] if args.command[:1] == ["--"] else args.command
+    if args.token:
+        run = os.environ.get("JIG_QUEUE_RUN", "")
+        if not cmd or args.full:
+            die("usage: jig queue --token -- <command…>, inside a `jig queue` run", 2)
+        if not run:
+            die("--token takes one of a run's tokens: run it inside `jig queue -- <command…>`, "
+                "which sets JIG_QUEUE_RUN", 2)
+        # A run whose command asks for tokens gives back the block it took at its start: its
+        # sections take theirs one at a time from here.
+        with PoolLock(qdir):
+            (qdir / f"taking-{run}").touch()
+            (qdir / f"block-{run}").unlink(missing_ok=True)
+        tok = take_token(qdir, run, s)
+        try:
+            return run_command(cmd)
+        finally:
+            Path(tok.name).unlink(missing_ok=True)
+            tok.close()
+
+    retired = [k for k in RETIRED_QUEUE_KEYS if k in (Board.load(root).data.get("queue") or {})]
+    for k in retired:
+        print(f"note: {CONFIG}: queue.{k} is no longer read: the queue is the machine's, set in "
+              f"{queue_settings_file()}; `jig update --apply` removes it", file=sys.stderr)
     if not cmd:
         if args.full:
             die("usage: jig queue --full -- <command…>", 2)
-        running, waiting, full = queue_state(qdir, slots)
-        print(f"slots: {slots} ({how})" + (f", no new slot above load {q['max_load']} per core" if "max_load" in q else ""))
-        print(f"running: {len(running)}")
-        for h in running:
+        with PoolLock(qdir):
+            st = pool_state(qdir)
+        print(f"budget: {s['budget']} tokens ({s['cores']} cores, reserve {s['reserve']})")
+        print(f"width: {s['width']} runs at once")
+        print(f"minimum: {s['minimum']} tokens a run")
+        print(f"settings: {queue_settings_file()}")
+        print(f"running: {len(st['runs'])}")
+        for r, h in st["runs"].items():
+            print(f"  {run_line(h, st['tokens'][r])}")
+        print(f"waiting: {len(st['waiting'])}")
+        for h in st["waiting"]:
             print(f"  {run_line(h)}")
-        print(f"waiting: {len(waiting)}")
-        for h in waiting:
-            print(f"  {run_line(h)}")
-        print(f"complete check: {'running' if full is not None else 'none'}")
         return 0
 
-    locks = []      # held for the command's length: closing them, or dying, frees them
-    wait_file = None
+    me = run_id()
+    info = {"cmd": shlex.join(cmd), "where": where_run(), "pid": os.getpid(),
+            "since": int(time.time()), "full": args.full, "run": me}
+    wait = try_lock(qdir / f"wait-{me}.lock")
+    stamp(wait, info)
+    slot = None
     said = False
-    misses = 0
     try:
-        while True:
-            if args.full and not any(l.name.endswith("full.lock") for l in locks):
-                f = try_lock(qdir / "full.lock")
-                if f is not None:
-                    locks.append(f)
-            have_full = not args.full or bool(locks)
-            slot = None
-            if have_full:
-                for i in range(slots):
+        # Strictly in arrival order: only the earliest waiter looks for a free slot, so a later
+        # run never starts before an earlier one that still waits.
+        while slot is None:
+            waiters = live(qdir.glob("wait-*.lock"))
+            if waiters and waiters[0][0].name == f"wait-{me}.lock":
+                for i in range(s["width"]):
                     if (slot := try_lock(qdir / f"slot-{i}.lock")) is not None:
                         break
-            # The machine is full only when every slot or the full lock is held. A wait for
-            # the load alone is a wait: a busy browser is no reason to push a check.
-            full_queue = slot is None
-            if slot is not None and over_load(q):
-                slot.close()
-                slot = None
-            if slot is not None:
-                locks.append(slot)
-                break
-            if full_queue and args.full and "overflow" in q:
-                # A run that just ended frees its slot a moment before the next takes it:
-                # look once more before sending a check off the machine.
-                misses += 1
-                if misses >= 2:
-                    for l in locks:
-                        l.close()
-                    overflow_route(q, root)
-                    return OVERFLOW_EXIT
-                time.sleep(0.2)
-                continue
-            if wait_file is None:
-                wait_file = try_lock(qdir / f"wait-{os.getpid()}-{int(time.time() * 1000)}.lock")
-                if wait_file is not None:
-                    stamp(wait_file, cmd, args.full)
-            if not said:
-                running, waiting, _ = queue_state(qdir, slots)
-                print(f"waiting for a slot: {len(running)} running, {len(waiting)} waiting", file=sys.stderr, flush=True)
-                said = True
-            time.sleep(0.5)
-        if wait_file is not None:
-            Path(wait_file.name).unlink(missing_ok=True)
-            wait_file.close()
-            wait_file = None
-        for l in locks:
-            stamp(l, cmd, args.full)
-        try:
-            # The command never inherits the locks: a process it leaves behind would hold the
-            # slot long after the run. The trade is that a jig killed outright frees it early.
-            proc = subprocess.Popen(cmd)
-        except OSError as e:
-            die(f"cannot run {cmd[0]}: {e.strerror}", 127)
-        # A stop sent to jig reaches the command too, so the slot is never freed under a run
-        # that is still going.
-        import signal
-        def forward(sig, _frame):
-            proc.send_signal(sig)
-        for sig in (signal.SIGTERM, signal.SIGHUP):
-            signal.signal(sig, forward)
-        while True:
-            try:
-                rc = proc.wait()
-                # A command killed by a signal exits as a shell reports it: 128 + the signal.
-                return 128 - rc if rc < 0 else rc
-            except KeyboardInterrupt:
-                continue        # the terminal sent it to the command as well; wait for its exit
+            if slot is None:
+                if not said:
+                    with PoolLock(qdir):
+                        st = pool_state(qdir)
+                    print(f"waiting for a slot: {len(st['runs'])} running, {len(st['waiting'])} waiting",
+                          file=sys.stderr, flush=True)
+                    said = True
+                time.sleep(POLL)
+        stamp(slot, info)
     finally:
-        if wait_file is not None:
-            Path(wait_file.name).unlink(missing_ok=True)
-            wait_file.close()
-        for l in locks:
-            l.close()
+        Path(wait.name).unlink(missing_ok=True)
+        wait.close()
+    try:
+        # A command that never asks for a token still uses cores: it holds a block of them from
+        # its start to its end. All that are free when no run waits behind it, else its minimum.
+        # It starts on the first; the rest arrive as the pool hands them over, and stop arriving
+        # once the command asks for tokens itself, so a run that does starts on one token.
+        with PoolLock(qdir):
+            st = pool_state(qdir)
+            free = s["budget"] - sum(st["tokens"].values())
+            want = s["minimum"] if st["waiting"] else max(s["minimum"], free)
+        take_token(qdir, me, s, block=True)
+        import threading
+        threading.Thread(target=lambda: [take_token(qdir, me, s, block=True) for _ in range(want - 1)],
+                         daemon=True).start()
+        env = dict(os.environ, JIG_QUEUE_RUN=me, JIG_QUEUE_WIDTH=str(want))
+        return run_command(cmd, env)
+    finally:
+        for f in (f"block-{me}", f"taking-{me}"):
+            (qdir / f).unlink(missing_ok=True)
+        slot.close()
 
 
 def cmd_merge(root: Path, args) -> int:
@@ -15891,9 +15944,6 @@ def rewrite_ignore_lines(root: Path, here: Path) -> None:
 # short from process/scripts/. The template's line now asks git, at any depth.
 OLD_ROOT_CD = 'cd "$(dirname "$0")/../.."'
 SCRIPT_NAMES = ("setup.sh", "derive.sh", "release.sh", "publish.sh", "check.sh", "format.sh")
-# The repo's copy of the overflow workflow (queue.overflow), made by hand from jig's template:
-# its run lines name the scripts by path.
-CHECK_WORKFLOW_COPY = ".github/workflows/jig-check.yml"
 
 
 def jig_copies(root: Path) -> list[tuple[str, Path, Path]]:
@@ -15904,7 +15954,7 @@ def jig_copies(root: Path) -> list[tuple[str, Path, Path]]:
     out = [(f"{DIR}/process/scripts/{n}", next((root / d / n for d in folders if (root / d / n).is_file()),
                                                root / folders[0] / n), here / "process" / "scripts" / n)
            for n in SCRIPT_NAMES]
-    return out + [(CHECK_WORKFLOW_COPY, root / CHECK_WORKFLOW_COPY, here.parent / "github" / "jig-check.yml")]
+    return out
 
 
 def flat_script_lines(root: Path) -> dict[str, list[tuple[str, str]]]:
@@ -16855,7 +16905,12 @@ def from_claude_lane(data: dict) -> tuple[dict, list[str]]:
 
 
 # Board keys update removes, each said under Removed: history git keeps, or an old system's.
-RETIRED_BOARD_KEYS = ("lanes", "log", "payload", "workflow")
+RETIRED_BOARD_KEYS = ("lanes", "log", "payload", "workflow", "queue")
+# The repo's queue keys from before the queue was the machine's, and the repo's copy of the
+# workflow that ran an overflowed complete check on GitHub Actions: nothing reads either now.
+# `jig queue` names each key still set; update removes the keys and the copy, under Removed.
+RETIRED_QUEUE_KEYS = ("width", "slots", "max_load", "overflow")
+OVERFLOW_WORKFLOW = ".github/workflows/jig-check.yml"
 
 
 def settings_said(config: dict) -> str:
@@ -16965,6 +17020,9 @@ def rewrite_board(data: dict, files: list[str], plan: dict) -> tuple[dict, list[
         gone.append(f"board: workflow ({workflow_said(new.pop('workflow'))}; "
                     + (f"`roles` stays: {settings_said(new)}" if "roles" in new
                        else f"jig's standard: {settings_said({})}") + ")")
+    if "queue" in new:
+        gone.append(f"board: queue ({json.dumps(new.pop('queue'))}; the queue is the machine's "
+                    f"now, set in {queue_settings_file()})")
     # A role's old name is rewritten to its new one, its value and reason unchanged. One set
     # under both names stays as it is: the hook refuses it, and the owner says which stands.
     if isinstance(new.get("roles"), dict):
@@ -17864,6 +17922,7 @@ def cmd_update(root: Path, args) -> int:
     # Read where the moves leave it: a folder row brings 0.17's rules/ and templates/ in whole.
     plan["gone"] += [n for f in files if (n := plan["moves"].get(f, f)).startswith((TEMPLATES + "/", RULES_DIR + "/"))
                      and n in TOOL_FILES and n not in sources]
+    plan["gone"] += [OVERFLOW_WORKFLOW] if OVERFLOW_WORKFLOW in files else []
     if (own := root / f"{DIR}/project/specs/_template.md").is_file() and (here / "process" / "templates" / "spec.md").is_file() \
             and own.read_bytes() != (here / "process" / "templates" / "spec.md").read_bytes():
         warnings.append(f"{DIR}/project/specs/_template.md is this repo's own spec template, and differs from jig's "
@@ -21541,10 +21600,10 @@ def main(argv: list[str] | None = None) -> int:
     ck.add_argument("--tier", type=int)
     ck.add_argument("--effort", type=int)
     ck.add_argument("--seconds", type=int)
-    ck.add_argument("--ci", metavar="URL", help="a GitHub Actions run of HEAD that passed: recorded only once gh confirms it")
     ck.add_argument("--trace", nargs="?", const="", metavar="COMMAND", help="on trunk: the merges since the last complete check, and the bisect that finds the one breaking COMMAND")
-    qu = sub.add_parser("queue", help="run a command holding one of the machine's slots; with none, who holds and who waits")
-    qu.add_argument("--full", action="store_true", help="the complete check: also the single full lock, or the CI route when the repo set queue.overflow")
+    qu = sub.add_parser("queue", help="run a command holding one of the machine's slots and its tokens; with none, the settings and every run")
+    qu.add_argument("--full", action="store_true", help="the complete check: marked so in the listing and the record")
+    qu.add_argument("--token", action="store_true", help="inside a run: hold one token while the command runs (one section)")
     qu.add_argument("command", nargs=argparse.REMAINDER, help="-- <command…>")
     mg = sub.add_parser("merge", help="hubnode: merge a job and delete its entry in that commit")
     mg.add_argument("name", nargs="?")
