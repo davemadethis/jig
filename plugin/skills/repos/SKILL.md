@@ -1,6 +1,6 @@
 ---
 name: repos
-description: List, register, rename or alias the repos jig knows by name (~/.config/jig/repos.json), so staged files, inbox messages and pararepos can find them. Use on "/jig:repos", "add this repo", "add meta", "add para", "rename repo" or "alias repo".
+description: List, register, rename or alias the repos jig knows by name (~/.config/jig/repos.json), so staged files, inbox messages and pararepos can find them. Use on "/jig:repos", "add this repo", "rename repo" or "alias repo".
 disable-model-invocation: true
 ---
 
@@ -12,16 +12,15 @@ python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" repos <args>
 
 - **No arguments**: list every entry with its kind, path and aliases. It flags missing paths
   and marks this folder's entry `← here`.
-- **`add repo`, `add meta`, `add para`**: register this folder's repo under its own name and
-  path, with that kind. Its own name is the board's `name`, else the folder's. Pass
-  `--name <name>` to choose another, or `--path <path>` for a checkout other than this one.
-  Adding the same checkout again replaces its entry, keeping its aliases.
-  - `add meta` or `add para` beside an older jig's board (it names the file): offer
-    `/jig:update` first, then a commit, then the init. `jig init` refuses until then, since
-    it would write a second board.
-  - `add meta` in a repo with no `.jig/process/meta.json`: offer `jig init --meta`.
-  - `add para` with no `.jig/process/para.json`: list the meta entries, ask which metarepo it cites,
-    and offer `jig init --para <name> --contract <globs>`.
+- **`add [<path>]`**: register this folder's repo, or the checkout at `<path>`, under its own
+  name and path. Its own name is the board's `name`, else the folder's. Pass `--name <name>` to
+  choose another; `add <name> <path>` names a checkout outright. The kind is never given: the
+  list reads it from each checkout's `.jig/process/config.json` (`kind`: `ortho`, `meta` or
+  `para`). Adding the same checkout again replaces its entry, keeping its aliases.
+  - Beside an older jig's board (it names the file): offer `/jig:update` there first, then a
+    commit. `jig init` refuses until then, since it would write a second board.
+  - To make a registered repo a metarepo or a pararepo, offer `jig init --meta`, or list the
+    metarepos and offer `jig init --para <name> --contract <globs>`.
 - **`rename <name>`**: give this folder's entry a new name to call it by. **`rename <old>
   <new>`** renames any entry. A rename is an alias in this list only. The repo's own name
   still finds it, so a pararepo citing a metarepo you renamed keeps working.

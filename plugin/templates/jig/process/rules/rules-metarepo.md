@@ -32,14 +32,27 @@ dropped. Records and ideas are entry files always, and each is recorded by itsel
 change line for one. A reversed decision is a new record that replaces the old, whose status
 then says `superseded by` it.
 
-Each side's gates are on only when its file is on trunk: `.jig/process/meta.json` or `.jig/process/para.json`.
-`jig init --meta` and `jig init --para <metarepo>` write them; every other command reads them and
-does what that kind of repo needs. Each also writes AGENTS.md's generated block, between
+A repo's kind is `kind` in `.jig/process/config.json`: `ortho` for an orthorepo, a repo of its
+own; `meta` for a metarepo; `para` for a pararepo. Each side's gates are on only when trunk's
+config says its kind. The config holds every family key in every kind, `null` where the kind
+takes none:
+
+| Key | `ortho` | `meta` | `para` |
+|---|---|---|---|
+| `name` | its name | its name | its name |
+| `paras` | `null` | the pararepos it leads | `null` |
+| `meta` | `null` | `null` | the metarepo it follows |
+| `pin` | `null` | `null` | the metarepo release it builds on |
+| `contract_paths` | `null` | `null` | its contract paths |
+
+The commit hook refuses a config whose `kind` is missing or unknown, or that sets a key its kind
+takes `null`. `jig init` writes `kind: ortho`; `jig init --meta` and `jig init --para <metarepo>`
+write their kind and keys; every other command reads them and does what that kind of repo needs. Each also writes AGENTS.md's generated block, between
 `<!-- jig:meta — ` and `<!-- jig:meta end -->`, so the rules every task meets are always loaded
 in jig's words: `jig init --para` the pararepo's header, `jig init --meta` the metarepo's block
 (M1, M4, M6, M3, and that only `jig release` tags). A block's lines are jig's, never read as
 the repo's procedure. `jig update` lists a metarepo's block when it is missing or older than
-this jig's; once `meta.json` is on trunk it is rewritten in a job, by `jig init --meta` in the
+this jig's; once trunk's config says `meta` it is rewritten in a job, by `jig init --meta` in the
 job's worktree (M4).
 
 **A metarepo's docs tree.** A metarepo's pages are under `docs/`, each in a genre folder:
@@ -48,36 +61,32 @@ with its subsystems below it. A genre is a folder directly under `docs/`, a cate
 ecosystem the metarepo defines (products, features, principles, concepts), so the opposite of a
 code repo holds: genre folders are required here, where a code repo's tree names one product's
 parts. A genre has no page of its own and adds no depth; its term is an `### <genre>` heading under
-`# Basic terms` in `docs/glossary.md`, the one file directly in `docs/`. `meta.json`'s optional `genres` lists them (`jig init --meta --genres
-a,b,c`, or `--genres product-ecosystem` for those four); without it, any folder under `docs/`
-is one. `jig survey` names a page directly in `docs/`, one in a folder `genres` doesn't declare,
+`# Basic terms` in `docs/glossary.md`, the one file directly in `docs/`. The optional `genres` in
+`.jig/process/systems.json`, beside `deep_subsystems`, lists them (`jig init --meta --genres a,b,c`,
+or `--genres product-ecosystem` for those four); without it, any folder under `docs/` is one. jig
+reads it only in a metarepo, and the hook refuses it in another kind's map. `jig survey` names a page directly in `docs/`, one in a folder `genres` doesn't declare,
 and every other Markdown file outside `docs/` that isn't a root document or a decision register
 (a file named `DECISIONS.md`, or holding decision rows), with `docs/<its top folder>/<name>.md`
-as where it goes; `/jig:redocument` moves them. `entry_files` never makes a page's home.
+as where it goes; `/jig:redocument` moves them.
 There, a claim's source is a decision record or the pararepo file a pointer names; an Invariant's
 holder is a decision record in force; an open question is an idea in its repo's `.jig/product/ideas/`. A dated state
 section is checked against the pararepo's trunk and folded into the body or dropped.
 
-`entry_files` in `meta.json` lists what pararepos cite: what a release counts, what M3 asks a
-changelog line for, and what a pararepo caches. Its entries are globs, matched the way `owns`
-is: a folder of pages goes in as `docs/**/*.md`, and a new page there needs no edit. Nothing
-under `.jig/` counts, whatever the globs say, except the records, which always do.
-`jig init --meta` names `.jig/product/decisions/*.md` and `docs/glossary.md`, which holds the terms
-(`rules-docs.md`, Documentation), and writes the glossary. The README is for outsiders and no entry file, so its
-prose changes without a changelog line. A metarepo that hasn't moved its glossary still names
-`README.md`, and pararepos cite only its `## Glossary` section: M3 counts a `README.md` change
-only there, until the move takes `README.md` out of `entry_files`. A release's term report reads the glossary's terms, its headings
-at the three levels, and names each term added, removed or reworded; across the release that
-moves a README glossary to `docs/glossary.md`, it reads the older side's README, and names each
-term as moved. The move, in a metarepo, runs in a job's worktree (M4), and rewrites
-`entry_files` in the same change; a pararepo's `<meta>/README.md § <term>` is named at its pin
-bump with the term's new home, `<meta>/docs/glossary.md § <term>`.
+A metarepo's entry files are what pararepos cite: what a release counts, what M3 asks a changelog
+line for, and what a pararepo caches. They are jig's fixed set, never a setting: the records, the
+ideas, and every page under `docs/`, the glossary (`rules-docs.md`, Documentation) included.
+Nothing else counts, `.jig/` and the README among them: the README is for outsiders, so its prose
+changes without a changelog line. A release's term report reads the glossary's terms, its
+headings at the three levels, and names each term added, removed or reworded; across a release
+that moved a README's glossary to `docs/glossary.md` (`jig update --glossary`, in a metarepo a
+job's, M4), it names each term as moved, and a pararepo's `<meta>/README.md § <term>` is named at
+its pin bump with the term's new home, `<meta>/docs/glossary.md § <term>`.
 
 | Gate | Refuses |
 |---|---|
 | M1 | a source file outside `.jig/` in the metarepo |
 | M2 | in every repo, a decision record deleted but by a move, or edited anywhere but its status line; a record or idea added or changed without its template's fields and sections, or with Touches naming what is no docs page there, a `§` that is no term of that glossary, or a `none` not written `none — <reason>`; a superseded status naming no later record whose Replaces names it back, a Replaces naming no record; an unnumbered record on trunk; the README by hand (`rules-decisions.md`, Decision records) |
-| M3 | an entry file changed without a line in `CHANGELOG.md` or a decision record (of a `README.md` still listed, only its `## Glossary` section), judged on the branch since it left trunk: a line an earlier commit on the branch added covers this one, and a commit that drops the branch's only line is refused; and any change to a released section of `CHANGELOG.md` but ` [YANKED]` |
+| M3 | an entry file changed without a line in `CHANGELOG.md` or a decision record, judged on the branch since it left trunk: a line an earlier commit on the branch added covers this one, and a commit that drops the branch's only line is refused; and any change to a released section of `CHANGELOG.md` but ` [YANKED]` |
 | M4 | a commit on trunk that isn't a merge (jig's own files under `.jig/` excepted, but not the records and ideas: a decision is reviewed work); a detached HEAD at trunk, or behind it, is trunk |
 | M5 | a merge into trunk of a commit `jig reviewed` never recorded. A commit counts as reviewed when a recorded one is its first-parent ancestor and nothing of the job's changed since: handoff notes and the deferred files they write in `.jig/process/deferred/` (committed after the review by design) and syncs of trunk that `jig sync` would make don't count. A job's sync of trunk and the gate's scratch merge aren't merges into trunk; a merge on a detached HEAD at trunk, or behind it, is |
 | M6 | a subject that doesn't start with the ids it touches (`D-0022: …`, `idea-03: …`, `GLOSSARY: …`; on a branch, `D-?store-ro: …`) |
@@ -91,14 +100,14 @@ a chained `pre-push.local` hook gets the same pushed refs.
 In a metarepo the release needs no `release.sh` steps; its level is chosen as Versioning (`rules-release.md`) says.
 
 **A pin-bump request.** After its tag, a metarepo's `jig release` stages a request in each pararepo
-`meta.json`'s `pararepos` lists, found through `jig repos`, whose trunk `para.json` cites it, when
+its config's `paras` lists, found through `jig repos`, whose trunk config names it as `meta`, when
 the release broke something that pararepo cites: a citation that resolved at the previous tag and
 dangles at the new one, or a decision id the release removed or superseded, cited as
 `<metarepo>/<path> § <id>`, or as a bare whole word where the pararepo's own decisions use another
 prefix (with the same prefix, only the qualified citation counts: a bare id is the pararepo's own).
 A rewording, an idea accepted or a glossary term reworded doesn't select it: its own `jig sync`
 reports those. The request is `.jig/project/staging/pin-bump-<metarepo>.md`, `kind: pin-bump`, `destination:
-.jig/process/para.json`, with `from`, `pin` and `release` in its header and, from the pin to the new tag,
+.jig/process/config.json`, with `from`, `pin` and `release` in its header and, from the pin to the new tag,
 the `**Breaking:**` lines, the citations to rewrite with each new home jig can name, and the removed
 or superseded ids with the files that cite them. What the metarepo moved down is listed as moved,
 with its new home: `D-0040 (moved: .jig/product/decisions/0016-<slug>.md, this repo)` in the repo that received
@@ -109,9 +118,10 @@ the pararepo cites; when nothing does, the release leaves it as it stands and pr
 Once the pin holds it, it is answered, and a later release rewrites it only when that release breaks
 something. A file of that name that isn't this metarepo's request is left alone and named.
 The release prints a line per pararepo: staged, with counts, or skipped and why (not in `jig repos`,
-on an older jig layout, not citing it, a future `defer_until`, already pinning the release, or
-citing nothing it broke). A request that can't be written doesn't undo the tag. jig commits nothing
-in a pararepo: the pin is its buffer.
+on an older jig layout, not citing it, already pinning the release, or citing nothing it broke).
+A request that can't be written doesn't undo the tag. jig commits nothing in a pararepo: the pin is
+its buffer. A job there rewrites the uses the request lists; the pin, in the config, moves on the
+pararepo's trunk when that job merges (R5), in a commit carrying the request as its body.
 
 **The family report.** `jig family`, in a metarepo or any of its pararepos, prints the same
 report from either, read through the metarepo's checkout and each pararepo `jig repos`

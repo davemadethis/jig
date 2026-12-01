@@ -7,10 +7,18 @@ points, and nothing copies it.
 
 ## Setup
 
+A repo's `.jig/process/config.json` says what kind of repo it is: `kind` is `ortho` for a repo of
+its own (an orthorepo, what `python3 .jig/jig.py init` makes), `meta` or `para`. Beside it are the
+family's settings, each in every kind's config and `null` where the kind has none: a metarepo's
+`paras`, the pararepos it leads; a pararepo's `meta`, `pin` and `contract_paths`.
+
 `python3 .jig/jig.py init --meta` makes a repo a metarepo. Its pages sit in genre folders under
-`docs/`, declared at init: products, features, principles and concepts, or your own.
+`docs/`, declared at init in `genres` in `.jig/process/systems.json`: products, features,
+principles and concepts, or your own. Its entry files, what pararepos cite and what a release
+counts, are fixed: its decision records, its ideas, and every page under `docs/`.
 `python3 .jig/jig.py init --para <metarepo>` makes a repo a pararepo of it, pinned to a release.
 Its `--contract` globs name the files whose changes the metarepo has to hear about.
+`python3 .jig/jig.py repos` lists the repos on this machine with the kind each one's config says.
 
 Three rules do the work:
 
@@ -36,7 +44,8 @@ release. It names a page the metarepo moved, a heading it renamed, or a decision
 change to a decision asks every page that cites it whether it still holds.
 
 When the metarepo releases, it stages a pin-bump request in each pararepo whose citations the
-release broke, with the list of rewrites.
+release broke, with the list of rewrites. A job rewrites them; the pin, in the config, moves on
+the pararepo's trunk when that job merges.
 
 ## Proposals
 

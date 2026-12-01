@@ -87,11 +87,11 @@ accepts it, a new record here supersedes it and points to the metarepo's id with
 
 ### Gates
 
-A pararepo's gates are on only when `.jig/process/para.json` is on trunk; `jig init --para <metarepo>` writes it and the pararepo's header in `AGENTS.md`, whose lines are jig's (P1).
+A pararepo's gates are on only when trunk's `.jig/process/config.json` says `kind: para`, with its `meta`, `pin` and `contract_paths` (`rules-metarepo.md`, Metarepo); `jig init --para <metarepo>` writes them and the pararepo's header in `AGENTS.md`, whose lines are jig's (P1).
 
 | Gate | Refuses |
 |---|---|
-| P1 | an `AGENTS.md` header that differs from what `.jig/process/para.json` generates |
+| P1 | an `AGENTS.md` header that differs from what the config generates |
 | P2 | a contract-path change (an edit, a delete, or a rename from one) with none of: a claim added in `.jig/project/buffer/` in the same commit, or a spec saying `meta: buffered <row id>`, `meta: <name> proposal <branch>`, `meta: <name> pointers <branch>` or `meta: none — <reason>` (a spec the change touches, or the job's own: the board's `spec`, read as trunk has it, a one-line spec being its own text; in a merge, the one job whose branch tip is what is merged in, or whose own first-parent line holds it, and none for an octopus); the same for a change that deletes or renames a file a cached metarepo pointer names, or the heading its `§` names; a lost file counts even when its heading was already missing. Also, in `.jig/project/buffer/`: a claim missing its template's fields or sections, a status other than `open` or `proposed in <branch>`, a repeated number, a claim edited anywhere but its status line, or one deleted in a commit that changes a contract path or by anything but `jig sync` or a change of mind: a deletion needs the pin to hold a proposal that carried it as it stands (checked against the metarepo's checkout), or an `Answered <id> in <release>: <reason>` line in the commit message naming a release at or below the pin, or a new claim whose `## Replaces` names it |
 | P4 | a contract-path change while a file targeting the metarepo is staged |
 | P3 | the metarepo's cache (`.jig/process/meta-cache/`) or its checkout committed into the pararepo |
@@ -100,12 +100,11 @@ A pararepo pins a release, never `main`, and bumps it in a commit of its own, `m
 v0.4.0`, with the report `jig sync` prints on its trunk as the body: each decision id and glossary
 term that changed, and each entry file the new release moved (`<old> (now <new>)`) or removed
 (`<old> (removed)`), with every file here that uses it, specs and ledgers included. A two-part pin
-(`v0.3`), from before releases had three parts, keeps working: it sorts below `v0.3.0`.
-`defer_until` in `para.json` is a date, `YYYY-MM-DD`: before it, the pararepo's `jig sync` reports
-nothing upstream and no metarepo release asks it to move.
+(`v0.3`), from before releases had three parts, keeps working: it sorts below `v0.3.0`. The pin
+is the config's, so it moves on trunk (R5).
 
-A metarepo release that breaks what this repo cites stages a pin-bump request here (the metarepo's `rules-metarepo.md`, A pin-bump request). A noted request (its job merged without moving the pin) is never dropped: the hubnode specs a job
-that moves the pin.
+A metarepo release that breaks what this repo cites stages a pin-bump request here (the metarepo's `rules-metarepo.md`, A pin-bump request). Its job rewrites the uses it lists; the hubnode moves the pin on trunk when that job merges. A noted
+request (its job merged, the pin not moved yet) is never dropped: the hubnode moves the pin.
 
 `jig gate` refuses a job whose spec cites a proposal that isn't in the pinned release, and one whose
 `pointers` branch isn't on the metarepo it names (one merged into its trunk counts, released or

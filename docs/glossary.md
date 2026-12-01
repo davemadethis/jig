@@ -77,6 +77,11 @@ share. It holds no code and copies nothing from them.
 A code, firmware or hardware repo that cites a metarepo at a released tag. It changes the
 metarepo only through a proposal branch. It isn't a fork or a submodule.
 
+### Orthorepo
+
+A repo of its own, in no metarepo's family: `kind: ortho` in its config, what `jig init` makes.
+It isn't a monorepo.
+
 ## Record
 
 A file written once and never deleted, changing only on its status line: a decision record in
