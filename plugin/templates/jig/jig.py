@@ -10479,9 +10479,8 @@ def cmd_para_init(root: Path, args) -> int:
     return 0
 
 
-# A metarepo release's decision ids: D-#### since every repo's are, and any uppercase prefix in
-# a release from before then, which a pararepo's pin may still name.
-DECISION_IDS = r"[A-Z][A-Z0-9]*-\d+"
+# A metarepo's decision ids, as a citation's section names them: every repo's are D-####.
+DECISION_IDS = rf"{re.escape(REC)}\d+"
 
 
 def changed_decisions(root: Path, rng: str) -> set[str]:
@@ -10509,8 +10508,8 @@ def decision_citers(root: Path, trunk: str, rng: str) -> dict[str, list[str]]:
     """Each page whose text cites a decision whose record RNG changed, with those ids: a
     metarepo's entry pages, or the docmap's pages anywhere else. An entry and the pages citing
     it are one home, and an entry is no file docmap can map. A passing mention is asked too:
-    "no change because" answers it. The prefix and pages are trunk's, so a branch can't narrow
-    them to escape the question."""
+    "no change because" answers it. The pages are trunk's, so a branch can't narrow them to
+    escape the question."""
     meta = load_meta(trunk)
     changed = changed_decisions(root, rng)
     if not changed:
@@ -11180,7 +11179,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
                    at: tuple[str, str] | None = None, ours: set[str] | None = None) -> list[str]:
     """This repo's citations of the metarepo checked against the cache: the mirror of
     stale_pointers. A citation is `<meta>/<path> § <section>`; a section that is a decision id
-    (IDS, the metarepo's prefix) names a row, any other a heading. A bare path that names an
+    (IDS, D-####) names a row, any other a heading. A bare path that names an
     entry file at the pin and nothing here is named too, since it can't be told from this repo's
     own. Handoffs and a buffer proposal's copies of its claims cite the pin
     they were written at, so they are left out. A cite of the metarepo's roadmap is read on its
@@ -19728,7 +19727,8 @@ def highest_id(text: str, prefix: str, history: bool = False) -> int:
 
 
 def rows_in(text: str, prefix: str | None) -> list[str]:
-    """A register's decision rows: the repo's prefix, or any uppercase one where none is set."""
+    """A register's decision rows, `| <PREFIX>N |`: with PREFIX None, any uppercase prefix, since a
+    register `jig update --merge-log` takes in numbers its rows its own way (ADR-7, DEC-12)."""
     p = re.escape(prefix) if prefix else r"[A-Z][A-Z0-9]*-"
     rx = re.compile(rf"^\s*\|\s*{p}\d+\s*\|")
     return [l.rstrip() for l in text.splitlines() if rx.match(l)]
