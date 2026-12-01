@@ -3526,14 +3526,14 @@ def foldin_lines(root: Path, board: Board, branch: str) -> str:
                               rng).splitlines()
                if f and not f.startswith((".", f"{DIR}/"))]
     at_head = set(git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", "HEAD").splitlines())
-    # A file docmap names is asked about whatever its type (sdkconfig, a devicetree
-    # overlay); only source files are flagged when no page covers them.
+    # A file a system's code names is asked about whatever its type (sdkconfig, a devicetree
+    # overlay); only product code is flagged when no page covers it.
     pages, unowned = {}, []
     for f in changed:
         owners = [page_in(p, at_head) for p in doc_owners(board, f)]
         for page in owners:
             pages.setdefault(page, []).append(f)
-        if not owners and f.endswith(SRC_EXT) and f in at_head:
+        if not owners and is_code(f) and f in at_head:
             unowned.append(f)
     cited = decision_citers(root, trunk, rng)
     pairs = pair_lines(root, trunk, rng)
@@ -3556,8 +3556,7 @@ def foldin_lines(root: Path, board: Board, branch: str) -> str:
     if gone := unreachable_line():
         out.append(gone)
     out += [f"- [ ] UNOWNED {f} — add to a system in {SYSTEMS} (a new system's page starts from {PAGE_TEMPLATE}), "
-            "or no page needed because ___ (the repository's own tooling, its build, CI, release "
-            "and dev scripts, needs none: it lives in scripts/, tools/ or ci/, where no system claims it)"
+            "or no page needed because ___"
             for f in sorted(unowned)]
     return "\n".join(out + pairs)
 
@@ -6284,17 +6283,21 @@ def datasheet_links(root: Path, files: list[str], pages: list[str], deep: dict,
     return unlinked, missing, misplaced
 
 
-# The folders whose code is the repository's own tooling or isn't the product's: no system
-# claims it, and fold-in's "no page needed" answers it (rules-systems.md, What the map leaves out).
-NOT_PRODUCT = ("tests", "test", "__tests__", "node_modules", "vendor", "build", "dist", "scripts", "tools", "ci")
+# Code that isn't the product's: no system claims it and fold-in asks about none of it
+# (rules-systems.md, What the map leaves out). Tests, vendored and built files at any depth; the
+# repository's own tooling only at its root, since src/agent/tools/ is the product's own code.
+NOT_PRODUCT = ("tests", "test", "__tests__", "node_modules", "vendor", "build", "dist")
+TOOLING = ("scripts", "tools", "ci")
 
 
 def is_code(f: str) -> bool:
-    """A product source file: survey counts it, and a system claims it. Tests, the repo's own
-    tooling (scripts/, tools/, ci/), vendored and built files are not, nor anything hidden."""
+    """A product source file: survey counts it, a system claims it, and fold-in asks about it.
+    Tests, vendored and built files are not, nor the repo's own tooling (scripts/, tools/ and ci/
+    at its root), nor anything hidden."""
     return (f.endswith(SRC_EXT) and not f.startswith((".", f"{DIR}/"))
             and not re.search(r"(^|/)\.", f)
             and not re.search(r"(^|/)(" + "|".join(map(re.escape, NOT_PRODUCT)) + r")/", f)
+            and not re.match(r"(" + "|".join(map(re.escape, TOOLING)) + r")/", f)
             and not re.search(r"\.(test|spec)\.", f))
 
 

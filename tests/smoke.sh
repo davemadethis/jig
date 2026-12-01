@@ -992,6 +992,9 @@ msg="systems: a code file a system claims commits"
 printf 'y=2\n' > src/net/b.py && git add -A; expect_pass git commit -qm b
 msg="systems: the repo's own tooling, in tools/, scripts/ or ci/, needs no system"
 mkdir -p tools ci && printf 'g=1\n' > tools/gen.py && printf 'l=1\n' > ci/lint.py && git add -A; expect_pass git commit -qm tooling
+msg="systems: tools/ deeper than the root is product code: src/tools/x.py in no system is refused"
+mkdir -p src/tools && printf 't=1\n' > src/tools/x.py && git add -A; out=$(git commit -qm deep-tools 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'src/tools/x.py is a code file in no system'" "$out"
 msg="systems: a rename that moves a code file out of every system is refused"
 git mv src/net/b.py lib.py 2>/dev/null; mkdir -p lib && git mv lib.py lib/b.py && out=$(git commit -qm moved 2>&1); rc=$?; git reset -q --hard
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'lib/b.py is a code file in no system'" "$out"
@@ -6833,11 +6836,11 @@ out=$($J update 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/a.md: 
 msg="process: survey's Too long line names where a cut line goes, and never a page"
 python3 -c "open('AGENTS.md','a').write(''.join(f'- rule {i}\n' for i in range(61)))" && git add -A && git -c core.hooksPath=/dev/null commit -qm long
 s=$($J survey 2>&1); expect_pass sh -c "echo \"\$0\" | grep -A4 '^Too long' | tr '\n' ' ' | grep -q '.jig/process/process.md.*.jig/process/scripts/release.sh.*system.s page.*git.*never goes *to a page'" "$s"
-msg="process: the fold-in's UNOWNED line names the repository's own tooling as needing no page"
+msg="process: the fold-in asks nothing of the repository's own tooling: scripts/ gets no UNOWNED line"
 mkdir -p .jig/project/specs && printf '# p\n\nSource: smoke\n\n## Intent\nx\n' > .jig/project/specs/p.md && git add -A && git commit -qm spec
 $J open PR --spec .jig/project/specs/p.md --owns 'scripts/**' >/dev/null && git add -A && git commit -qm "open PR"
 ( cd .git/jig/worktrees/PR && mkdir -p scripts && printf 'print(1)\n' > scripts/release.py && git add -A && git commit -qm rel && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 )
-expect_pass grep -q "UNOWNED scripts/release.py — .*no page needed because ___ (the repository's own tooling, its build, CI, release and dev scripts, needs none: it lives in scripts/, tools/ or ci/, where no system claims it)" .git/jig/worktrees/PR/.jig/process/handoffs/PR-*.md
+expect_pass sh -c "test -n \"\$(ls .git/jig/worktrees/PR/.jig/process/handoffs/PR-*.md)\" && ! grep -q 'UNOWNED scripts/release.py' .git/jig/worktrees/PR/.jig/process/handoffs/PR-*.md"
 
 # A line only moved within a file isn't added: accepting entries moves them, and old text moves with them.
 BV="$T/boundary-move"; pcnew "$BV" && mkdir -p docs && printf '# Shared\n\nThe shared page.\n\nSee `exits/capital-event` for the plan.\n\nAnother paragraph.\n' > docs/shared.md
