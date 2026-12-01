@@ -11806,6 +11806,15 @@ touch "$T/endT2"; wait $p2
 msg="tokens: with a run waiting behind it, it holds only its minimum"
 expect_pass sh -c "for i in \$(seq 50); do test -s '$T/w3' && break; sleep 0.2; done; test \$(cat '$T/w3') = 2"
 touch "$T/endT1"; wait $p1 $p3 $p4
+# Its block is sized when its first token is granted: one that waited behind a run holding
+# every token finds them all free once that run ends.
+$Jq queue -- sh -c "$(waitfor endW1)" & p1=$!
+upto "$Jq queue | grep -q 'tokens 5'"
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > $T/w5" & p2=$!
+upto "$Jq queue | grep -qx 'running: 2'"
+touch "$T/endW1"; wait $p1 $p2
+msg="tokens: a command that waited for its first token, with no run behind it once that came, holds every free token"
+expect_pass sh -c "test \$(cat '$T/w5') = 5"
 msg="queue: after the runs, nothing holds a slot or a token"
 expect_pass sh -c "$Jq queue | grep -qx 'running: 0' && $Jq queue | grep -qx 'waiting: 0'"
 

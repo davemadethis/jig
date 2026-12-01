@@ -74,6 +74,7 @@ Every jig run on a machine shares one queue: at most `width` runs at once, the r
 - `plugin/skills/hubnode`, `checker`, `decision-cards`, `worker` (`SKILL.md`)
 - `tests/smoke.sh`: the runner, and the queue and checked sections
 - `docs/commands.md`, `AGENTS.md`, `.jig/config.json`, `marketing/FEATURES.md`
+- `tests/queue-experiment.sh`: the experiment behind the ruling, which gave both machines' tables; it stays as a rerunnable experiment that nothing runs automatically
 
 ## Alternatives considered
 - No queue at all: not rejected yet; the experiment decides. The OS shares every core among every run at once, so the total time is about the same, but every run finishes late, together, and the first result arrives later. Whether contention also slows the total, or makes the Mac crawl, is unmeasured. [assumed: the 2026-11-29 overnight run took 33734s at a load of 19 to 21, but the machine may have slept]
@@ -84,7 +85,7 @@ Every jig run on a machine shares one queue: at most `width` runs at once, the r
 - The lock files in `~/.config/jig/queue/`: rejected, because smoke hashes that folder before and after a run. [seen]
 
 ## Decisions
-- The owner, 2026-11-30, on the experiment's tables: "Yes, build the token pool at width = 3". Seen, three reruns of nine sections, `ad9c6e4`:
+- The owner, 2026-11-30, on the experiment's tables: "Yes, build the token pool at width = 3". Seen, three reruns of nine sections, `ab93556`:
   - Mac, 10 cores: no queue finished first/last at 418s/419s; a line at 157s/470s. One run took 543s, 334s and 159s at 2, 4 and 10 jobs.
   - PC under WSL, 16 cores (with a native-Windows smoke suite running alongside): no queue 232s/236s; a line 132s/387s. One run took 439s, 241s and 116s at 2, 4 and 16 jobs.
   - Read: a line gives the first result 1.75 to 2.7 times sooner, and no queue finishes the batch 11 to 39% sooner, because a small rerun can't use every core. The token pool hands those idle cores to the next run. Three runs at once kept `git status` under 0.25s on both machines.
