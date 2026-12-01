@@ -9704,54 +9704,16 @@ msg="update: the template's check.sh, which reads --full, is not listed"
 cp "$P/jig/process/scripts/check.sh" .jig/process/scripts/check.sh && git commit -qam "two levels"
 expect_refuse sh -c "$UP 2>&1 | grep -q 'never reads --full'"
 
-# jig checked --ci: the run is read through gh, a stub here, and recorded only when it passed on HEAD.
+# The CI route is gone: a complete check runs on the machine's queue like any run.
 cd "$CL"
-mkdir -p "$T/ghbin" "$T/nogh"
-printf '#!/bin/sh\nprintf "%%s" "$GH_RUN"\nexit ${GH_RC:-0}\n' > "$T/ghbin/gh" && chmod +x "$T/ghbin/gh"
-ln -s "$(command -v git)" "$T/nogh/git"; ln -s "$(command -v python3)" "$T/nogh/python3"
-h=$(git rev-parse HEAD); u="https://github.com/o/r/actions/runs/42"
-ghrun() { printf '{"headSha": "%s", "status": "%s", "conclusion": "%s", "url": "%s", "workflowName": "%s", "headBranch": "%s"}' "$1" "$2" "$3" "$u" "${4:-jig check}" "${5:-jig-check/${1:0:12}}"; }
-cilines() { wc -l < .git/jig/checked.log | tr -d ' '; }
-n0=$(cilines)
-msg="checked --ci: a repo with no GitHub origin is refused"
-out=$(GH_RUN=$(ghrun $h completed success) PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no GitHub origin' && test $(cilines) = $n0" "$out"
-git remote add origin https://github.com/o/r.git
-msg="checked --ci: a run whose headSha isn't HEAD is refused, naming both, and nothing is recorded"
-out=$(GH_RUN=$(ghrun 0123456789abcdef0123456789abcdef01234567 completed success) PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'ran 0123456789ab, not HEAD ${h:0:12}' && test $(cilines) = $n0" "$out"
-msg="checked --ci: a run of another repo than origin is refused, naming both"
-out=$(GH_RUN=$(ghrun $h completed success) PATH="$T/ghbin:$PATH" $J checked --ci https://github.com/x/y/actions/runs/42 --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"run 42 is x/y's, not this repo's origin, o/r\" && test $(cilines) = $n0" "$out"
-msg="checked --ci: a green run of another workflow on another branch is refused, naming the jig check workflow"
-out=$(GH_RUN=$(ghrun $h completed success lint main) PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"is 'lint' on 'main': the complete check is the 'jig check' workflow\" && test $(cilines) = $n0" "$out"
-msg="checked --ci: a green run of another workflow on jig-check/<HEAD's sha> is refused"
-out=$(GH_RUN=$(ghrun $h completed success lint) PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"is 'lint' on 'jig-check/${h:0:12}'\" && test $(cilines) = $n0" "$out"
-msg="checked --ci: a green jig check run on another branch is refused, naming jig-check/<HEAD's sha>"
-out=$(GH_RUN=$(ghrun $h completed success "jig check" jig-check/0123456789ab) PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"the complete check is the 'jig check' workflow on jig-check/${h:0:12}\" && test $(cilines) = $n0" "$out"
-msg="checked --ci: a run still in progress is refused"
-out=$(GH_RUN=$(ghrun $h in_progress "") PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'is in_progress, not completed' && test $(cilines) = $n0" "$out"
-msg="checked --ci: a failed run is refused"
-out=$(GH_RUN=$(ghrun $h completed failure) PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'concluded failure, not success' && test $(cilines) = $n0" "$out"
-msg="checked --ci: a run gh can't read is refused, with gh's own words"
-out=$(GH_RUN="no such run" GH_RC=1 PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'gh could not read run 42: no such run' && test $(cilines) = $n0" "$out"
-msg="checked --ci: with no gh on PATH it is refused, naming gh"
-out=$(PATH="$T/nogh" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'gh is not installed' && test $(cilines) = $n0" "$out"
-msg="checked --ci: a passing run on HEAD is recorded with its URL as a sixth field"
-GH_RUN=$(ghrun $h completed success) PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 >/dev/null 2>&1
-expect_pass grep -qx "$h	3	4	9	$(date +%Y-%m-%d)	$u" .git/jig/checked.log
-msg="checked --ci: jig status shows the CI record"
-expect_pass sh -c "$J status 2>&1 | grep -qF \"last complete check: 9s on $(date +%Y-%m-%d) (${h:0:12}) on CI: $u\""
-msg="checked --ci: an old five-field line after it is still read"
-printf '%s\t3\t4\t11\t2026-01-02\n' "$h" >> .git/jig/checked.log
-expect_pass sh -c "$J status 2>&1 | grep -qF 'last complete check: 11s on 2026-01-02'"
+h=$(git rev-parse HEAD)
+msg="checked: --ci is no option, and records nothing"
+n0=$(cat .git/jig/checked.log 2>/dev/null | wc -l | tr -d ' ')
+out=$($J checked --ci https://github.com/o/r/actions/runs/42 --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && test \$(cat .git/jig/checked.log 2>/dev/null | wc -l | tr -d ' ') = $n0" "$out"
+msg="checked: a record from the CI route, with its URL as a sixth field, is still read"
+printf '%s\t3\t4\t9\t2026-01-02\thttps://github.com/o/r/actions/runs/42\n' "$h" >> .git/jig/checked.log
+expect_pass sh -c "$J status 2>&1 | grep -qF 'last complete check: 9s on 2026-01-02'"
 }
 
 # ---------------------------------------------------------------- the SessionStart role line
@@ -11708,121 +11670,172 @@ expect_pass sh -c "echo \"\$0\" | grep -q '_old/x' && test -d $T/_old/x/record &
 
 sec_queue() {
 QU="$T/qu"; pcnew "$QU" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-# The queue reads trunk's config, so each setting is committed, as the hubnode would.
-setq() { python3 -c "import json, sys; c = json.load(open('.jig/process/config.json')); c['queue'] = json.loads(sys.argv[1]); json.dump(c, open('.jig/process/config.json', 'w'), indent=2)" "$1" && git add -A && git commit -qm "queue $1"; }
-# untilout <file> <text>: wait up to 10s for a background run's output to say TEXT.
-untilout() { for i in $(seq 50); do grep -q "$2" "$1" 2>/dev/null && return 0; sleep 0.2; done; return 1; }
-# holding <n>: wait up to 10s until n runs hold a slot.
-holding() { for i in $(seq 50); do $J queue 2>/dev/null | grep -qx "running: $1" && return 0; sleep 0.2; done; return 1; }
-gone() { for i in $(seq 50); do kill -0 "$1" 2>/dev/null || return 0; sleep 0.2; done; return 1; }
+# The queue is the machine's: its state in XDG_STATE_HOME (this section's own, set by the
+# runner), its settings in XDG_CONFIG_HOME's jig/queue.json. Jq is jig on a 5-core machine, so
+# the budget and the minimum are the same wherever smoke runs.
+QD="$T/state/jig/queue"; QS="$T/config/jig/queue.json"; mkdir -p "$T/config/jig"
+printf 'import os, runpy, sys\nos.cpu_count = lambda: 5\nsys.argv = ["jig.py"] + sys.argv[1:]\nrunpy.run_path("%s/.jig/jig.py", run_name="__main__")\n' "$QU" > "$T/jq.py"
+Jq="python3 $T/jq.py"
+setqs() { printf '%s\n' "$1" > "$QS"; }
+# upto <cmd>: wait up to 10s for CMD to pass.
+upto() { for i in $(seq 50); do sh -c "$1" >/dev/null 2>&1 && return 0; sleep 0.2; done; return 1; }
+listing() { $Jq queue 2>&1; }
+# A section that runs upto told to end: sec.sh <run> <i> marks <run>.<i>.on while it runs.
+export SD="$T/secs"; mkdir -p "$SD"   # exported: the checks below run in sh -c
+printf 'touch %s/$1.$2.on\nwhile [ ! -e %s/end.$1.$2 ]; do sleep 0.05; done\nrm -f %s/$1.$2.on\n' "$SD" "$SD" "$SD" > "$T/sec.sh"
+on() { ls "$SD" | grep -c "^$1\..*\.on\$"; }
+# endone <run>: end one of the run's running sections.
+endone() { f=$(ls "$SD" | grep "^$1\..*\.on\$" | head -1); touch "$SD/end.${f%.on}"; }
+endall() { for i in 1 2 3 4 5 6 7 8; do touch "$SD/end.$1.$i"; done; }
+# A run of eight sections, each through a token: smoke's runner in small.
+eight() { echo "for i in 1 2 3 4 5 6 7 8; do $Jq queue --token -- sh $T/sec.sh $1 \$i & done; wait"; }
+# waitfor <file>: a run's command that holds its slot upto the file appears.
+waitfor() { echo "while [ ! -e $T/$1 ]; do sleep 0.05; done"; }
 
-setq '{"slots": 1}'
-$J queue -- sleep 30 & p1=$!
-holding 1
-$J queue -- touch second > "$T/q2.out" 2>&1 & p2=$!
-msg="queue: with one slot, a second run waits, printing that it waits and how many run and wait"
-expect_pass sh -c "untilout() { for i in \$(seq 50); do grep -q \"\$2\" \"\$1\" 2>/dev/null && return 0; sleep 0.2; done; return 1; }; untilout '$T/q2.out' 'waiting for a slot: 1 running, 1 waiting' && test ! -e second"
-msg="queue: with no command it lists the slots, the holder and the waiter"
-out=$($J queue 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '^slots: 1 (queue.slots)' && echo \"\$0\" | grep -A1 '^running: 1' | grep -q 'sleep 30  in .*/qu  for' && echo \"\$0\" | grep -A1 '^waiting: 1' | grep -q 'touch second  in .*/qu  for' && echo \"\$0\" | grep -qx 'complete check: none'" "$out"
-msg="queue: killing the holder lets the waiter run, and leaves no waiting file behind"
-kill $p1; wait $p1 2>/dev/null
-expect_pass sh -c "for i in \$(seq 50); do test -e second && break; sleep 0.2; done; test -e second && ! ls .git/jig/queue/wait-* 2>/dev/null | grep -q ."
-wait $p2 2>/dev/null
-msg="queue: after the kill, no run holds a slot"
-expect_pass sh -c "$J queue | grep -qx 'running: 0' && $J queue | grep -qx 'waiting: 0'"
+msg="queue: with no command it prints the budget, the width and the minimum: 5 cores, defaults reserve 0 and width 3"
+out=$(listing)
+expect_pass sh -c "echo \"\$0\" | grep -qx 'budget: 5 tokens (5 cores, reserve 0)' && echo \"\$0\" | grep -qx 'width: 3 runs at once' && echo \"\$0\" | grep -qx 'minimum: 1 tokens a run'" "$out"
+setqs '{"reserve": 1, "width": 2}'
+msg="queue settings: reserve 1 and width 2 on 5 cores give a budget of 4 and a minimum of 2"
+out=$(listing)
+expect_pass sh -c "echo \"\$0\" | grep -qx 'budget: 4 tokens (5 cores, reserve 1)' && echo \"\$0\" | grep -qx 'width: 2 runs at once' && echo \"\$0\" | grep -qx 'minimum: 2 tokens a run'" "$out"
+msg="queue settings: a width of 0, or a setting jig doesn't know, is refused, naming the file"
+setqs '{"width": 0}'; out1=$(listing); rc1=$?
+setqs '{"slots": 2}'; out2=$(listing); rc2=$?
+expect_pass sh -c "test $rc1 != 0 && test $rc2 != 0 && echo \"\$0\" | grep -q 'queue.json: width 0 is not a whole number from 1 up' && echo \"\$1\" | grep -q 'queue.json: .slots. is no setting'" "$out1" "$out2"
+msg="queue: its state lives in XDG_STATE_HOME, and nothing of it in the repo's git dir"
+setqs '{"width": 1}'
+$Jq queue -- true
+expect_pass sh -c "test -e '$QD/pool.lock' && test ! -e .git/jig/queue"
+
+# One queue per machine: a run in another repo waits on this one's slot.
+QB="$T/qb"; pcnew "$QB" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+cd "$QU"
+$Jq queue -- sh -c "$(waitfor endA)" & pa=$!
+upto "$Jq queue | grep -qx 'running: 1'"
+(cd "$QB" && $Jq queue -- touch "$T/fromB" > "$T/qb.out" 2>&1) & pb=$!
+msg="queue: with repo A's run holding the one slot, a run in repo B waits, saying so"
+expect_pass upto "grep -q 'waiting for a slot: 1 running, 1 waiting' '$T/qb.out' && test ! -e '$T/fromB'"
+msg="queue: the listing, from either repo, names every run's repo and tokens, holding or waiting"
+out=$(cd "$QB" && listing); qa=$(git rev-parse --show-toplevel); qb=$(git -C "$QB" rev-parse --show-toplevel)
+expect_pass sh -c "echo \"\$0\" | grep -A1 '^running: 1' | grep -qF 'in $qa  tokens 5  for' && echo \"\$0\" | grep -A1 '^waiting: 1' | grep -qF 'touch $T/fromB  in $qb  for'" "$out"
+touch "$T/endA"; wait $pa
+msg="queue: once A's run ends, B's runs"
+expect_pass upto "test -e '$T/fromB'"
+wait $pb
+
+# The line: strictly in arrival order.
+$Jq queue -- sh -c "$(waitfor endL1)" & p1=$!
+upto "$Jq queue | grep -qx 'running: 1'"
+$Jq queue -- sh -c "touch $T/L2; $(waitfor endL2)" & p2=$!
+upto "$Jq queue | grep -qx 'waiting: 1'"
+$Jq queue -- touch "$T/L3" & p3=$!
+upto "$Jq queue | grep -qx 'waiting: 2'"
+touch "$T/endL1"; wait $p1
+msg="queue: the earliest waiter takes the free slot, and a later one never starts before it"
+expect_pass sh -c "for i in \$(seq 50); do test -e '$T/L2' && break; sleep 0.2; done; test -e '$T/L2' && sleep 1 && test ! -e '$T/L3'"
+touch "$T/endL2"; wait $p2 $p3
+msg="queue: then the next"
+expect_pass test -e "$T/L3"
+
 msg="queue: the command's exit code passes through"
-expect_pass sh -c "$J queue -- false; test \$? = 1 && $J queue -- sh -c 'exit 7'; test \$? = 7 && $J queue -- true"
+expect_pass sh -c "$Jq queue -- false; test \$? = 1 && $Jq queue -- sh -c 'exit 7'; test \$? = 7 && $Jq queue -- true"
 msg="queue: a command killed by a signal exits 128 + the signal, as a shell reports it"
-expect_pass sh -c "$J queue -- sh -c 'kill -TERM \$\$'; test \$? = 143"
-msg="queue: a process the command leaves behind holds no slot and no full lock once the command returns"
-expect_pass sh -c "$J queue --full -- sh -c 'sleep 6 >/dev/null 2>&1 & echo bg' | grep -qx bg && $J queue | grep -qx 'running: 0' && $J queue | grep -qx 'complete check: none'"
+expect_pass sh -c "$Jq queue -- sh -c 'kill -TERM \$\$'; test \$? = 143"
+msg="queue: a process the command leaves behind holds no slot and no token once the command returns"
+expect_pass sh -c "$Jq queue -- sh -c 'sleep 6 >/dev/null 2>&1 & echo bg' | grep -qx bg && $Jq queue | grep -qx 'running: 0'"
 msg="queue: jig killed outright (SIGKILL) frees its slot, the trade for never handing the lock to the command"
-$J queue -- sh -c 'echo $$ > child.pid; exec sleep 30' & p1=$!
-holding 1
+$Jq queue -- sh -c 'echo $$ > child.pid; exec sleep 30' & p1=$!
+upto "test -s child.pid"
 kill -9 $p1; wait $p1 2>/dev/null
-expect_pass sh -c "$J queue | grep -qx 'running: 0'"
-kill $(cat child.pid) 2>/dev/null
-msg="queue: no command after --full is a usage error"
-expect_pass sh -c "$J queue --full >/dev/null 2>&1; test \$? = 2"
+expect_pass sh -c "$Jq queue | grep -qx 'running: 0'"
+kill $(cat child.pid) 2>/dev/null; rm -f child.pid
+msg="queue: no command after --full or --token is a usage error, and --token outside a run is refused"
+expect_pass sh -c "$Jq queue --full >/dev/null 2>&1; test \$? = 2 && $Jq queue --token >/dev/null 2>&1; test \$? = 2 && $Jq queue --token -- true 2>&1 | grep -q 'inside .jig queue'"
 
-cores=$(python3 -c "import os; print(os.cpu_count())")
-setq '{"width": "all"}'
-msg="queue: width all and no slots gives one slot"
-expect_pass sh -c "$J queue | grep -q '^slots: 1 ($cores cores / width all)'"
-setq '{"width": 2}'
-msg="queue: width 2 gives the core count divided by 2"
-expect_pass sh -c "$J queue | grep -q \"^slots: $(( cores / 2 > 0 ? cores / 2 : 1 )) ($cores cores / width 2)\""
+# --full takes no lock of its own: two complete checks run side by side like any two runs.
+# The first asks for a token as smoke's runner does, so it holds none while it waits.
+setqs '{"width": 2}'
+$Jq queue --full -- sh -c "$Jq queue --token -- true; $(waitfor endF)" & p1=$!
+upto "$Jq queue | grep -qx 'running: 1'"
+msg="queue --full: a second complete check runs beside the first, and the listing marks it"
+out=$(listing)
+expect_pass sh -c "$Jq queue --full -- touch '$T/F2' && test -e '$T/F2' && echo \"\$0\" | grep -q '\[complete check\]'" "$out"
+touch "$T/endF"; wait $p1
 
-setq '{"slots": 4}'
-$J queue --full -- sleep 30 & p1=$!
-holding 1
-$J queue --full -- touch full2 > "$T/qf.out" 2>&1 & p2=$!
-msg="queue --full: two complete checks never overlap, even with free slots: the second waits"
-expect_pass sh -c "for i in \$(seq 50); do grep -q 'waiting for a slot' '$T/qf.out' && break; sleep 0.2; done; grep -q 'waiting for a slot: 1 running, 1 waiting' '$T/qf.out' && test ! -e full2 && $J queue | grep -qx 'complete check: running'"
-msg="queue --full: an ordinary run still takes a free slot beside a complete check"
-expect_pass sh -c "$J queue -- touch beside && test -e beside"
-kill $p1; wait $p1 2>/dev/null
-msg="queue --full: once the first ends, the second runs"
-expect_pass sh -c "for i in \$(seq 50); do test -e full2 && break; sleep 0.2; done; test -e full2"
-wait $p2 2>/dev/null
+# Tokens: 5 cores, width 2, so a budget of 5 and a minimum of 2.
+$Jq queue -- sh -c "$(eight r1)" > /dev/null 2>&1 & p1=$!
+msg="tokens: a run alone runs its budget of sections at once, and no more"
+expect_pass sh -c "$(declare -f on); for i in \$(seq 50); do test \$(on r1) = 5 && break; sleep 0.2; done; sleep 1; test \$(on r1) = 5"
+$Jq queue -- sh -c "$(eight r2)" > /dev/null 2>&1 & p2=$!
+upto "$Jq queue | grep -qx 'running: 2'"
+sleep 1
+msg="tokens: a second run waits for a token while the first holds them all"
+expect_pass sh -c "$(declare -f on); test \$(on r2) = 0 && test \$(on r1) = 5"
+endone r1
+msg="tokens: the second run's first section starts when one of the first run's ends, before the first run finishes"
+expect_pass sh -c "$(declare -f on); for i in \$(seq 50); do test \$(on r2) = 1 && break; sleep 0.2; done; test \$(on r2) = 1 && test \$(on r1) = 4 && kill -0 $p1"
+endone r1
+msg="tokens: the second run reaches its minimum from the first run's next one"
+expect_pass sh -c "$(declare -f on); for i in \$(seq 50); do test \$(on r2) = 2 && break; sleep 0.2; done; sleep 0.5; test \$(on r2) = 2 && test \$(on r1) = 3"
+endone r1
+msg="tokens: with every run at its minimum, a returned token goes back to the first run"
+expect_pass sh -c "$(declare -f on); sleep 1; test \$(on r1) = 3 && test \$(on r2) = 2"
+endone r2
+msg="tokens: a run below its minimum gets the next token, so it keeps its minimum"
+expect_pass sh -c "$(declare -f on); for i in \$(seq 50); do test \$(on r2) = 2 && break; sleep 0.2; done; sleep 0.5; test \$(on r2) = 2 && test \$(on r1) = 3"
+msg="tokens: the listing shows each run's tokens"
+out=$(listing)
+expect_pass sh -c "echo \"\$0\" | grep -q 'r1 .*tokens 3  for' && echo \"\$0\" | grep -q 'r2 .*tokens 2  for'" "$out"
+endall r1; wait $p1
+msg="tokens: when the first run ends, its tokens go to the next earliest"
+expect_pass sh -c "$(declare -f on); for i in \$(seq 50); do test \$(on r2) = 5 && break; sleep 0.2; done; test \$(on r2) = 5"
+endall r2; wait $p2
 
-setq '{"slots": 4, "overflow": {"to": "github", "reason": "the owner: keep the standing yes"}}'
-$J queue --full -- sleep 30 & p1=$!
-holding 1
-msg="queue --full: with the overflow key and a complete check running, it exits 3 and prints the CI route for jig-check/<sha>"
-short=$(git rev-parse --short=12 HEAD)
-out=$($J queue --full -- touch over 2>&1); rc=$?
-expect_pass sh -c "test $rc = 3 && test ! -e over && echo \"\$0\" | grep -q 'keep the standing yes' && echo \"\$0\" | grep -qF 'HEAD:refs/heads/jig-check/$short' && echo \"\$0\" | grep -qF 'checked --ci <run url> --tier 3 --effort 4' && echo \"\$0\" | grep -qF -- '--delete jig-check/$short'" "$out"
-kill $p1; wait $p1 2>/dev/null
-setq '{"slots": 1, "overflow": {"to": "github", "reason": "the owner: keep the standing yes"}}'
-$J queue -- sleep 30 & p1=$!
-holding 1
-msg="queue --full: with the overflow key and every slot held by ordinary runs, it exits 3 too"
-short=$(git rev-parse --short=12 HEAD)
-out=$($J queue --full -- touch over 2>&1); rc=$?
-expect_pass sh -c "test $rc = 3 && test ! -e over && echo \"\$0\" | grep -qF 'jig-check/$short'" "$out"
-msg="queue: an ordinary run never overflows: it waits"
-$J queue -- touch plain > "$T/qp.out" 2>&1 & p2=$!
-expect_pass sh -c "for i in \$(seq 50); do grep -q 'waiting for a slot' '$T/qp.out' && break; sleep 0.2; done; grep -q 'waiting for a slot' '$T/qp.out' && test ! -e plain"
-kill $p1 $p2; wait $p1 $p2 2>/dev/null
+# A command that never asks for a token holds a block of them, told by JIG_QUEUE_WIDTH.
+$Jq queue -- sh -c "$Jq queue --token -- true; $(waitfor endT1)" & p1=$!
+upto "$Jq queue | grep -q 'tokens 0'"
+# A block file emptied but not removed, as when Windows refuses the removal: it holds no tokens.
+r1=$(python3 -c "import glob, json; print([json.load(open(f))['run'] for f in glob.glob('$QD/slot-*.lock') if 'endT1' in open(f).read()][0])")
+echo 0 > "$QD/block-$r1"
+msg="tokens: a run's block file holding 0 counts as no tokens"
+expect_pass sh -c "$Jq queue | grep -q 'endT1.*tokens 0  for'"
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > $T/w2; $(waitfor endT2)" & p2=$!
+msg="tokens: a command that takes none, with no run waiting behind it, holds every free token"
+expect_pass sh -c "for i in \$(seq 50); do test -s '$T/w2' && $Jq queue | grep -q 'tokens 5' && break; sleep 0.2; done; test \$(cat '$T/w2') = 5 && $Jq queue | grep -q 'tokens 5'"
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > $T/w3" & p3=$!
+upto "$Jq queue | grep -qx 'waiting: 1'"
+$Jq queue -- true & p4=$!
+upto "$Jq queue | grep -qx 'waiting: 2'"
+touch "$T/endT2"; wait $p2
+msg="tokens: with a run waiting behind it, it holds only its minimum"
+expect_pass sh -c "for i in \$(seq 50); do test -s '$T/w3' && break; sleep 0.2; done; test \$(cat '$T/w3') = 2"
+touch "$T/endT1"; wait $p1 $p3 $p4
+# Its block is sized when its first token is granted: one that waited behind a run holding
+# every token finds them all free once that run ends.
+$Jq queue -- sh -c "$(waitfor endW1)" & p1=$!
+upto "$Jq queue | grep -q 'tokens 5'"
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > $T/w5" & p2=$!
+upto "$Jq queue | grep -qx 'running: 2'"
+touch "$T/endW1"; wait $p1 $p2
+msg="tokens: a command that waited for its first token, with no run behind it once that came, holds every free token"
+expect_pass sh -c "test \$(cat '$T/w5') = 5"
+msg="queue: after the runs, nothing holds a slot or a token"
+expect_pass sh -c "$Jq queue | grep -qx 'running: 0' && $Jq queue | grep -qx 'waiting: 0'"
 
-# Run through a stand-in getloadavg, so the test knows whether jig read the load at all.
-loadrun() { python3 -c "import os, sys, runpy; os.getloadavg = lambda: sys.exit(9); sys.argv = ['jig.py', 'queue', '--', 'true']; runpy.run_path('.jig/jig.py', run_name='__main__')"; }
-setq '{"slots": 4}'
-msg="queue: with no max_load, the machine's load is never read"
-expect_pass sh -c "$(declare -f loadrun); loadrun"
-setq '{"slots": 4, "max_load": 0}'
-msg="queue: with max_load set, the load is read"
-expect_pass sh -c "$(declare -f loadrun); loadrun; test \$? = 9"
-msg="queue: with max_load 0, a run waits even with every slot free"
-$J queue -- touch loaded > "$T/ql.out" 2>&1 & p1=$!
-expect_pass sh -c "for i in \$(seq 50); do grep -q 'waiting for a slot' '$T/ql.out' && break; sleep 0.2; done; grep -q 'waiting for a slot: 0 running, 1 waiting' '$T/ql.out' && test ! -e loaded"
-kill $p1; wait $p1 2>/dev/null
-setq '{"slots": 4, "max_load": 0, "overflow": {"to": "github", "reason": "the owner: keep the standing yes"}}'
-msg="queue --full: with the overflow key, free slots and only the load over, it waits and never exits 3"
-$J queue --full -- touch loadfull > "$T/qlf.out" 2>&1 & p1=$!
-expect_pass sh -c "for i in \$(seq 50); do grep -q 'waiting for a slot' '$T/qlf.out' && break; sleep 0.2; done; grep -q 'waiting for a slot: 0 running, 1 waiting' '$T/qlf.out' && kill -0 $p1 && ! grep -q jig-check '$T/qlf.out' && test ! -e loadfull"
-kill $p1; wait $p1 2>/dev/null
-
-msg="queue config: an overflow key with no reason is refused by the commit hook"
-expect_refuse setq '{"overflow": {"to": "github"}}'
-undo
-msg="queue config: an overflow wider than its two keys is refused"
-expect_refuse setq '{"overflow": {"to": "github", "reason": "r", "branches": "*"}}'
-undo
-msg="queue config: an unknown queue key, or a bad width, is refused"
-expect_refuse setq '{"push": true}'
-undo
-expect_refuse setq '{"width": 0}'
-undo
-msg="queue config: a config that weakens another fixed rule is still refused"
-setroles '{"reviewer": {"fresh": false, "reason": "r"}}'
-expect_refuse sh -c "git add -A && git commit -qm weaken"
-undo
-msg="queue config: the overflow key with the owner's words commits"
-expect_pass setq '{"width": "all", "overflow": {"to": "github", "reason": "the owner: keep the standing yes"}}'
+# The repo's queue keys are retired: nothing reads them, jig queue names them.
+python3 -c "import json; c = json.load(open('.jig/process/config.json')); c['queue'] = {'width': 'all', 'overflow': {'to': 'github', 'reason': 'r'}}; json.dump(c, open('.jig/process/config.json', 'w'), indent=2)"
+msg="queue config: a commit that adds the retired queue key is refused, naming the machine's settings"
+out=$(git commit -qam 'queue key' 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.queue. is not read: the queue is the machine.s, set in ~/.config/jig/queue.json'" "$out"
+git -c core.hooksPath=/dev/null commit -qam 'queue key, from before'
+msg="queue: with the old keys still set, jig queue names each one and runs all the same"
+out=$($Jq queue -- true 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'queue.width is no longer read' && echo \"\$0\" | grep -q 'queue.overflow is no longer read' && echo \"\$0\" | grep -q 'jig update --apply. removes it'" "$out"
+msg="queue config: a commit that keeps the old key it had is not refused"
+expect_pass sh -c "python3 -c \"import json; c = json.load(open('.jig/process/config.json')); c['derived_files'] = []; json.dump(c, open('.jig/process/config.json', 'w'), indent=2)\" && git commit -qam 'another key'"
 }
+
 
 sec_movein() {
 export JIG_CONFIG="$T/repos.json"
@@ -12988,13 +13001,15 @@ msg="folders: the second run's plan lists the repo's own script naming an old pa
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
 expect_pass sh -c "echo \"\$0\" | sed -n '/^Stale references/,/^\$/p' | grep -q '^  tools/specs.sh  1' && ! echo \"\$0\" | sed -n '/^Stale references/,/^\$/p' | grep -qE '^  (AGENTS.md|\.jig/)' && grep -qx 'ls .jig/specs/' tools/specs.sh" "$out"
 
-# A repo with queue.overflow keeps its own copy of the workflow, one step of its own added.
+# A repo with queue.overflow kept a copy of the workflow that ran it, and the keys: update
+# removes both, under Removed.
 FW="$T/fo-wf"; flat "$FW" v0.17.1
 mkdir -p .github/workflows && git -C "$JR" show v0.17.1:plugin/templates/github/jig-check.yml > .github/workflows/jig-check.yml
-printf '      - name: board\n        run: cat .jig/config.json\n' >> .github/workflows/jig-check.yml && git add -A && git commit -qm 'the overflow workflow'
+python3 -c "import json; c = json.load(open('.jig/config.json')); c['queue'] = {'width': 'all', 'overflow': {'to': 'github', 'reason': 'the owner: keep the standing yes'}}; json.dump(c, open('.jig/config.json', 'w'), indent=2)"
+git add -A && git -c core.hooksPath=/dev/null commit -qm 'the overflow workflow'
 $UP --apply >/dev/null 2>&1; git commit -qm 'jig update: the checker'; out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
-msg="folders: the workflow copy's run lines, jig's, name .jig/process/scripts/; the repo's own step stays as it was, and is listed to rewrite"
-expect_pass sh -c "grep -qF 'run: if [ -x .jig/process/scripts/setup.sh ]; then ./.jig/process/scripts/setup.sh; else bash .jig/process/scripts/setup.sh; fi' .github/workflows/jig-check.yml && grep -qF -- '--full; else bash .jig/process/scripts/check.sh --full; fi' .github/workflows/jig-check.yml && ! grep -q '\.jig/scripts/' .github/workflows/jig-check.yml && grep -qx '        run: cat .jig/config.json' .github/workflows/jig-check.yml && echo \"\$0\" | grep -q '^  .github/workflows/jig-check.yml:23: names a 0.17 path in a line jig didn.t write: .run: cat .jig/config.json.' && git commit -qm 'jig update: the folders'" "$out"
+msg="update: the overflow workflow's copy and the queue keys are removed, each listed under Removed"
+expect_pass sh -c "echo \"\$0\" | sed -n '/^Removed:/,/^\$/p' | grep -q '^  .github/workflows/jig-check.yml' && echo \"\$0\" | sed -n '/^Removed:/,/^\$/p' | grep -q '^  board: queue (.*the queue is the machine.s now' && test ! -e .github/workflows/jig-check.yml && ! grep -q '\"queue\"' .jig/process/config.json && git commit -qm 'jig update: the folders'" "$out"
 
 # The plugin updates every repo at once, each repo's /jig:update comes later: its hooks still
 # find a 0.17 repo's scripts, board, staging and inbox where 0.17 keeps them.
@@ -13253,7 +13268,10 @@ if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, it
   T="$2/${3%%,*}"; mkdir -p "$T"
   # Before any jig command, so every case and any fragment copied out of this file writes
   # user-level state into the section's own folder. Sections still set their own lists.
-  export JIG_CONFIG="$T/repos.json" XDG_CONFIG_HOME="$T/config"
+  # The queue's state too: a section's own `jig queue` runs never wait on the machine's queue,
+  # or on the run and token this section itself holds there.
+  export JIG_CONFIG="$T/repos.json" XDG_CONFIG_HOME="$T/config" XDG_STATE_HOME="$T/state"
+  unset JIG_QUEUE_RUN JIG_QUEUE_WIDTH
   exec > "$2/$3.out" 2>&1 < /dev/null
   for s in $(echo "$3" | tr , ' '); do
     declare -F "sec_$s" >/dev/null || { bad "no section $s"; continue; }
@@ -13283,7 +13301,10 @@ jobs=${JIG_SMOKE_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 order=$(for u in $SLOW $pick; do echo $u; done | awk -v p=" $pick " 'index(p, " " $0 " ") && !seen[$0]++')
 # Its own process group, so a stopped run takes its units with it and no caller's processes.
 set -m
-echo "$order" | xargs -P "$jobs" -I{} bash "$0" --unit "$RUN" {} &
+# Inside `jig queue`, each unit holds one of the machine's tokens while it runs, so a run alone
+# uses the whole budget and shrinks as other runs arrive; outside it, JIG_SMOKE_JOBS wide.
+tok=""; [ -n "${JIG_QUEUE_RUN:-}" ] && tok="python3 $P/jig/jig.py queue --token --"
+echo "$order" | xargs -P "$jobs" -I{} $tok bash "$0" --unit "$RUN" {} &
 units=$!
 set +m
 trap 'kill -TERM -- -$units 2>/dev/null; wait $units; rm -rf "$RUN"; exit 130' INT TERM

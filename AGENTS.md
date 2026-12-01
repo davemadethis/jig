@@ -8,7 +8,7 @@ Risk: R0 — one user, nothing shipped. Optimize for simplicity and clarity, not
 `.jig/` is jig running on this repo — the installed release. `plugin/` is the product. Edit `plugin/`; `.jig/` changes only by `/jig:update`.
 
 ## Commands
-- smoke:  `python3 .jig/jig.py queue -- bash tests/smoke.sh` (the rules, end to end, in throwaway repos; sections run in parallel, ~2 min). `python3 .jig/jig.py queue -- bash tests/smoke.sh <section>…` reruns only those (`--list` names them). Every test or check run goes through `jig queue`, which waits for the machine's one slot (`queue.width: "all"`: smoke uses every core)
+- smoke:  `python3 .jig/jig.py queue -- bash tests/smoke.sh` (the rules, end to end, in throwaway repos; sections run in parallel, each holding one of the machine's tokens). `python3 .jig/jig.py queue -- bash tests/smoke.sh <section>…` reruns only those (`--list` names them). Every test or check run goes through `jig queue`, the machine's queue: a few runs at once, the cores going to the earliest (`jig queue` prints its settings and runs)
 - validate: `claude plugin validate ./plugin`
 - reload in a session: `/reload-plugins`
 - check: `python3 .jig/jig.py queue -- .jig/scripts/check.sh` (the validator and a syntax check of `jig.py`); the full smoke is the complete check
