@@ -11814,6 +11814,16 @@ expect_pass sh -c "$(declare -f loadrun); loadrun"
 setq '{"slots": 4, "max_load": 0}'
 msg="queue: with max_load set, the load is read"
 expect_pass sh -c "$(declare -f loadrun); loadrun; test \$? = 9"
+if command -v cygpath >/dev/null 2>&1; then
+# Windows has no load average: jig names max_load as unread there, and the queue's depth alone decides.
+msg="queue: on Windows, max_load is named unread and a run with every slot free doesn't wait"
+out=$($J queue -- touch loaded 2>&1); rc=$?; st=$($J queue 2>&1)
+expect_pass sh -c "test $rc = 0 && test -e loaded && ! echo \"\$0\" | grep -q 'waiting for a slot' && echo \"\$1\" | grep -qF \"queue.max_load (0) isn't read on this OS\"" "$out" "$st"
+setq '{"slots": 4, "max_load": 0, "overflow": {"to": "github", "reason": "the owner: keep the standing yes"}}'
+msg="queue --full: on Windows, with the overflow key, free slots and max_load set, it runs and never exits 3"
+out=$($J queue --full -- touch loadfull 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && test -e loadfull && ! echo \"\$0\" | grep -q 'waiting for a slot' && ! echo \"\$0\" | grep -q jig-check" "$out"
+else
 msg="queue: with max_load 0, a run waits even with every slot free"
 $J queue -- touch loaded > "$T/ql.out" 2>&1 & p1=$!
 expect_pass sh -c "for i in \$(seq 50); do grep -q 'waiting for a slot' '$T/ql.out' && break; sleep 0.2; done; grep -q 'waiting for a slot: 0 running, 1 waiting' '$T/ql.out' && test ! -e loaded"
@@ -11823,6 +11833,7 @@ msg="queue --full: with the overflow key, free slots and only the load over, it 
 $J queue --full -- touch loadfull > "$T/qlf.out" 2>&1 & p1=$!
 expect_pass sh -c "for i in \$(seq 50); do grep -q 'waiting for a slot' '$T/qlf.out' && break; sleep 0.2; done; grep -q 'waiting for a slot: 0 running, 1 waiting' '$T/qlf.out' && kill -0 $p1 && ! grep -q jig-check '$T/qlf.out' && test ! -e loadfull"
 kill $p1; wait $p1 2>/dev/null
+fi
 
 msg="queue config: an overflow key with no reason is refused by the commit hook"
 expect_refuse setq '{"overflow": {"to": "github"}}'
