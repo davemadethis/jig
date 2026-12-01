@@ -24,7 +24,7 @@ Every jig run on a machine shares one queue: at most `width` runs at once, the r
 - [ ] **One queue per machine.** Its lock files live in `~/.local/state/jig/queue/` (`XDG_STATE_HOME` honored), outside `~/.config/jig/`, which smoke checks is unchanged. With runs from repo A holding every slot, `jig queue -- <cmd>` in repo B waits. `jig queue` with no command lists every run, holding or waiting, with its repo's path and its tokens (smoke).
 - [ ] **The machine's settings** come from `~/.config/jig/queue.json`, `{"reserve": R, "width": W}`, both optional:
   - the **budget** is the cores but the reserve, at least 1 (default reserve 0: every core);
-  - the **width** is the most runs at once (default 3 or 4, from the experiment);
+  - the **width** is the most runs at once (default 3, from the experiment);
   - the **minimum** each run is guaranteed is the budget ÷ width, rounded down, at least 1.
 
   `jig queue` with no command prints all three (smoke).
@@ -84,6 +84,10 @@ Every jig run on a machine shares one queue: at most `width` runs at once, the r
 - The lock files in `~/.config/jig/queue/`: rejected, because smoke hashes that folder before and after a run. [seen]
 
 ## Decisions
+- The owner, 2026-11-30, on the experiment's tables: "Yes, build the token pool at width = 3". Seen, three reruns of nine sections, `ad9c6e4`:
+  - Mac, 10 cores: no queue finished first/last at 418s/419s; a line at 157s/470s. One run took 543s, 334s and 159s at 2, 4 and 10 jobs.
+  - PC under WSL, 16 cores (with a native-Windows smoke suite running alongside): no queue 232s/236s; a line 132s/387s. One run took 439s, 241s and 116s at 2, 4 and 16 jobs.
+  - Read: a line gives the first result 1.75 to 2.7 times sooner, and no queue finishes the batch 11 to 39% sooner, because a small rerun can't use every core. The token pool hands those idle cores to the next run. Three runs at once kept `git status` under 0.25s on both machines.
 - The owner, 2026-11-30, on the hubnode's five picks ("I like your 5 takes"):
   - cores and width set per machine, with `JIG_QUEUE_WIDTH` for commands;
   - the complete check rare under `check-records`, later made a run like any other by the token design;
