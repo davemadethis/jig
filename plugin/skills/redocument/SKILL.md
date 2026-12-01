@@ -60,7 +60,7 @@ Otherwise:
    page that links the part, or `docs/datasheets/` when two board pages link it. Survey's rows
    say where each file goes.
 
-   **In a pararepo** (`.jig/process/para.json` on trunk), also find every cached metarepo pointer into
+   **In a pararepo** (`kind: para` in trunk's `.jig/process/config.json`), also find every cached metarepo pointer into
    this repo's docs, `<repo>/<path> § <heading>`:
 
    ```sh
@@ -72,15 +72,15 @@ Otherwise:
    each old page's row, every `§ <heading>` a pointer names (or the bare path). The remap is
    then the pointer crosswalk too. Migration moves pointers; it never changes a claim.
 
-   **In a metarepo** (`.jig/process/meta.json` on trunk), first drop each `not_docs` glob survey says
+   **In a metarepo** (`kind: meta` in trunk's config), first drop each `not_docs` glob survey says
    hides pages (a code repo's reading of the tree, where they were content, not docs): on the
    owner's yes, on trunk, then survey again, so its rows seed the remap. Every page goes to
    `docs/<genre>/<name>.md`,
-   a genre being a folder `meta.json`'s `genres` declares (any folder under `docs/` when it
-   declares none): survey's `to` keeps a page's top folder as its genre, and a page at the root,
+   a genre being a folder `genres` in `.jig/process/systems.json` declares (any folder under
+   `docs/` when it declares none): survey's `to` keeps a page's top folder as its genre, and a page at the root,
    or a genre nested in a genre, is placed by the remap. Give the table a Cited-by column: on
    each moved page's row, every pararepo file that cites its path or one of its headings, one
-   `git grep` per pararepo in `meta.json`'s `pararepos`, on its trunk, at the checkout
+   `git grep` per pararepo in the config's `paras`, on its trunk, at the checkout
    `jig repos` lists:
 
    ```sh
@@ -187,8 +187,7 @@ Otherwise:
    report's Cited list, and write the same rewrite on the pointers branch in the metarepo
    checkout (`jig propose` printed where).
 6. **When every job has merged,** clean up in one change: a commit on trunk, or a final job
-   that owns every old path and `.jig/project/redocument.md`. In a metarepo (`.jig/process/meta.json` on
-   trunk), it is the final job: M4 refuses a trunk commit outside `.jig/`. In a pararepo it is
+   that owns every old path and `.jig/project/redocument.md`. In a metarepo, it is the final job: M4 refuses a trunk commit outside `.jig/`. In a pararepo it is
    the final job too, its spec carrying the pointers spec's `meta:` line: deleting a page a
    cached pointer names is the contract event, and a commit on trunk is no job, so P2 finds no
    spec to answer it. Open it only once every line of `.jig/project/specs/redocument-pointers.md` has
@@ -200,9 +199,6 @@ Otherwise:
    - removes every system whose page is an old path from `.jig/process/systems.json`, `drop` rows included, and
      every `findings` entry naming a path the remap moved or removed, its exceptions recorded
      again at the new page in step 2 (on trunk, by the hubnode, either route);
-   - in a metarepo, rewrites `meta.json`'s `entry_files` to the new paths (`docs/<genre>/**/*.md`
-     for a genre whose pages pararepos cite), in the same final job, so what pararepos cite
-     moves with the pages;
    - removes the old shape's acceptance from each holder's check, the counter over numbered
      headings from `reserve` (on trunk, as the systems), and the always-loaded lines that held the old contract;
    - repoints every tracked reference to an old path — README, `AGENTS.md`, other pages,

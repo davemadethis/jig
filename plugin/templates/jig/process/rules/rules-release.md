@@ -34,7 +34,7 @@ In a plain repo, until `release.sh` has steps and `config.json` names its artifa
 refuses and points to `/jig:release`, which asks what the repo builds and ships. A metarepo and
 a pararepo release with defaults: steps and artifacts are optional (any that are given still run
 and must match), and jig's own checks run before the tag. A metarepo's are its history checks
-(`rules-metarepo.md`). A pararepo's refuse when the metarepo can't be reached (`jig repos add meta`), when the
+(`rules-metarepo.md`). A pararepo's refuse when the metarepo can't be reached (`jig repos add` there), when the
 pin isn't one of its releases (`main`, a hand-made tag), when the `AGENTS.md` header isn't the
 generated one (P1), when `.jig/process/meta-cache/` is tracked (P3), or when a buffer claim's status is neither
 `open` nor `proposed in <branch>`, or two claims share a number (P2); a newer metarepo release, a cited path outside

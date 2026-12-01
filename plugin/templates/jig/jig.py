@@ -117,6 +117,7 @@ BOARD_DEFAULTS = {
 # An orthorepo stands alone; a metarepo holds a family's shared definitions, docs only; a
 # pararepo cites its metarepo at a released tag.
 REPO_KINDS = ("ortho", "meta", "para")
+KIND_NAMES = {"ortho": "an orthorepo", "meta": "a metarepo", "para": "a pararepo"}
 # Each family key and the one kind that sets it: the pararepos a metarepo leads, and a
 # pararepo's metarepo, the release it builds on, and the paths whose change needs a proposal.
 FAMILY_KEYS = {"paras": "meta", "meta": "para", "pin": "para", "contract_paths": "para"}
@@ -1154,7 +1155,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     if (SYSTEMS in paths or CONFIG in paths) and "genres" in config_of(in_index(SYSTEMS, staged)):
         kind = kind_of(config_of(in_index(CONFIG, staged)) or board.data)
         if kind != "meta":
-            out.append(f"{SYSTEMS}: `genres` names a metarepo's genre folders, and this is a {kind}repo: remove it")
+            out.append(f"{SYSTEMS}: `genres` names a metarepo's genre folders, and this is {KIND_NAMES[kind]}: remove it")
     out += coverage_rules(trunk, staged, paths)
     # A remap that keeps a page where survey moves it overrides jig's rule: the owner's
     # exception must be on record first, or one line of prose approves it unseen.
@@ -4947,7 +4948,7 @@ RETIRED_RULES = (
     # The docmap's sentences, before systems.json replaced it.
     "# Documentation rules ## Documentation One page per system, `docs/<system>.md`.",
     "- **R5** The board is the hubnode's: `config.json`, `docmap.json` and `jobs.json` are edited on trunk only.",
-    "- `.jig/process/` is how the work is carried out and the records the workflow writes: the config, the docmap, the rulesets, the templates, the scripts, the handoff notes, the ledgers, `process.md`, and a family's `meta.json`, `para.json` and `meta-cache/`.",
+    "- `.jig/process/` is how the work is carried out and the records the workflow writes: the config, the docmap, the rulesets, the templates, the scripts, the handoff notes, the ledgers, `process.md`, and a pararepo's `meta-cache/`.",
     "A **seam** page covers what crosses between two systems: in `docmap`, a page whose globs name files from both sides.",
     "A `docmap` entry ties each page to the code that targets its board, so every handoff that changes that code asks whether the page still matches.",
     "A changed source file nothing covers is listed as `UNOWNED` — add it to `docmap`, starting a new page from `.jig/process/templates/page.md`, or answer why it needs no page.",
@@ -7026,7 +7027,7 @@ def kind_problems(conf: dict) -> list[str]:
     if kind not in REPO_KINDS:
         return [f"{CONFIG}: `kind` must be one of {', '.join(REPO_KINDS)}"
                 + (f", not {json.dumps(kind)}" if "kind" in conf else ": it has none")]
-    out = [f"{CONFIG}: `{k}` is set, but only a {owner}repo sets it: in a {kind}repo it is null"
+    out = [f"{CONFIG}: `{k}` is set, but only {KIND_NAMES[owner]} sets it: in {KIND_NAMES[kind]} it is null"
            for k, owner in FAMILY_KEYS.items() if conf.get(k) is not None and owner != kind]
     strs = lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v)
     shape = {"paras": (strs, "a list of repo names"), "meta": (lambda v: isinstance(v, str), "the metarepo's name"),

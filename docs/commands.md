@@ -57,7 +57,7 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 
 Setting up and checking:
 
-- `python3 .jig/jig.py init` writes the board, the changelog, the glossary (`# Glossary`, `# Basic terms` and the repo's software product) and the roadmap's empty structure, and installs the hooks. A pararepo gets no roadmap: it plans from its metarepo's.
+- `python3 .jig/jig.py init` writes the board (an orthorepo's: `kind: ortho`), the changelog, the glossary (`# Glossary`, `# Basic terms` and the repo's software product) and the roadmap's empty structure, and installs the hooks. A pararepo gets no roadmap: it plans from its metarepo's.
 - `python3 .jig/jig.py install-hooks` rewrites the hooks.
 - `python3 .jig/jig.py rules` runs the rules here, as the hook does.
 - `python3 .jig/jig.py survey` inventories the repo against the jig shape.
@@ -109,7 +109,7 @@ Records:
 
 Across repos:
 
-- `python3 .jig/jig.py repos` lists, or adds to, where your repos live.
+- `python3 .jig/jig.py repos` lists, or adds to, where your repos live, with the kind each one's config says.
 - `python3 .jig/jig.py designer <repo>` sets up a designer's folder for a repo.
 - `python3 .jig/jig.py propose <spec> <slug>` opens a proposal branch on the [metarepo](glossary.md#metarepo).
 - `python3 .jig/jig.py move-in --product <Name>` moves a pararepo's [roadmap](glossary.md#roadmap) into its metarepo's. It shows each step and its state. `--apply` does the next one.

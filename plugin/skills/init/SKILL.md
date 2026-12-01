@@ -57,12 +57,13 @@ metarepo's docs tree), so ask which genres it uses, offering two templates:
 - **custom**: the folder names the owner gives.
 
 Then run `python3 .jig/jig.py init --meta --genres product-ecosystem`, or
-`--genres <a,b,c>`, in place of the plain `init`. It writes `.jig/process/meta.json` with the genres, and
+`--genres <a,b,c>`, in place of the plain `init`. It writes `kind: meta` in `.jig/process/config.json`, the
+genres in `.jig/process/systems.json`, and
 an `### <genre>` term for each under `# Basic terms` in `docs/glossary.md`, where each genre is defined
 once: a genre gets no page of its own. Fill each heading's TODO with the owner, or name it as
 remaining. It also writes the metarepo block under `AGENTS.md`'s title: jig's lines for the rules
 every commit meets (`.jig/process/rules/rules-metarepo.md`, Metarepo), kept current by rerunning
-`init --meta` (in a job's worktree once `.jig/process/meta.json` is on trunk), so write none of them by hand. Commit `AGENTS.md` with the rest.
+`init --meta` (in a job's worktree once trunk's config says `kind: meta`), so write none of them by hand. Commit `AGENTS.md` with the rest.
 
 Then:
 
@@ -99,7 +100,7 @@ Then:
    trunk; survey lists what it leaves out.
 5. Write one sentence for the Project line in `AGENTS.md` from the README or the code. Mark it `(inferred)` so the owner corrects it.
 6. If the repo already has a `CLAUDE.md` with content, don't replace it; append `@AGENTS.md` and say so.
-7. Offer to register the repo with `/jig:repos add repo` (or `add meta` / `add para`), so a chat can find its `.jig/project/staging/`.
+7. Offer to register the repo with `/jig:repos add`, so a chat can find its `.jig/project/staging/`.
 8. Report: files created, TODOs remaining, the git hooks installed, and that jobs are available (`/jig:hubnode`, `/jig:subnode`) but need no setup until a second session starts.
 
 Keep `AGENTS.md` under 40 rule lines (blank lines, headings and table rows don't count), as

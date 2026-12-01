@@ -29,7 +29,7 @@ identical; only the coordination disappears.
 ## The board
 
 Two files on trunk, written only by the hubnode. `.jig/process/config.json` holds what rarely
-changes: `name`, `trunk`, `common`, `append_files`, `reserve`, `release`,
+changes: `name`, `kind` and the family keys (`rules-metarepo.md`, Metarepo), `trunk`, `common`, `append_files`, `reserve`, `release`,
 `reference_files`, `roles` (optional; see Workflow), `findings` (optional; see
 Documentation), `derived_files` (optional; globs naming every file `.jig/process/scripts/derive.sh`
 writes, which `jig merge` commits) and the layout's `version`.
