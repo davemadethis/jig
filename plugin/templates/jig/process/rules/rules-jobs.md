@@ -71,7 +71,7 @@ shares, refusing one another open job owns.
 it, no handoff note's `Spec:` line names it, and the newest release tag doesn't hold it (any spec,
 with no tag yet), unless it carries `Bug-for: <job>` on a line of its own, outside fenced code: a bug spec
 is built in the job it names and reaches trunk only when that job merges, so it never waits. Nor
-does a spec listing buffer rows (`jig propose --buffer`, `jig move-in`), or a move's spec whose
+does a spec listing buffer claims (`jig propose --buffer`, `jig move-in`), or a move's spec whose
 proposal was withdrawn (a `- move:` line and a `meta: … withdrawn` line): each is a proposal's
 record, and no job takes it. Two waiting specs overlap when their Touches sections meet, at any heading level: one path, a glob
 covering the other's path, or the same `<page> § <term>` (a whole page meets any term on it).

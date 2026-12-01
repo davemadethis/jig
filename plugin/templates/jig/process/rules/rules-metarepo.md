@@ -55,7 +55,7 @@ and every other Markdown file outside `docs/` that isn't a root document or a de
 (a file named `DECISIONS.md`, or holding decision rows), with `docs/<its top folder>/<name>.md`
 as where it goes; `/jig:redocument` moves them. `entry_files` never makes a page's home.
 There, a claim's source is a decision row or the pararepo file a pointer names; an Invariant's
-holder is an accepted decision id; an open question is an idea in its repo's ideas log. A dated state
+holder is a decision record in force; an open question is an idea in its repo's `.jig/product/ideas/`. A dated state
 section is checked against the pararepo's trunk and folded into the body or dropped.
 
 `entry_files` in `meta.json` lists what pararepos cite: what a release counts, what M3 asks a
