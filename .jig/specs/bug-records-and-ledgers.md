@@ -36,43 +36,45 @@ Bug-for: records-and-ledgers
 - Existing pattern: a record carries its own facts in fields (Status, Replaces), never edited but the status line. Writing the old id there is that pattern, with no new file or ledger.
 
 ## Correction
-A correction. The conversion writes the map once, on the files, and every reader reads only that map, so no reader guesses. The counter counts the old sequence whole, as the base did, so no new record ever takes an old id's number.
+A correction. Every reader reads old ids through one function, by number, since the conversion kept each entry's number; where a folder of records held the number already, the old log's title in git names the record (the owner at r4: no `Formerly:`). The counter counts the old sequence whole, as the base did, so no new record ever takes an old id's number.
 
 ## Intent
 Every old id from the single log (`D-NNN`, a decision or an idea, from `decisions.md` or `ideas.md`) names exactly one file after conversion, read the same way by every reader in this repo and in its pararepos. No record a job adds later ever takes an old id's number.
 
 ## Done when
-**The map, written once.**
-- [ ] `converted()` writes `- **Formerly:** <old id>` on every record and idea it converts from an entry in the single log or ideas file, the superseded ones from history included, renumbered or not. It writes none on what `--merge-log` brings from a folder of records or a register: those ids aren't the log's (smoke: update, merge_log).
-- [ ] `moving_record` drops the `Formerly:` line. An old id is the sending repo's, and its moved-from line keeps the history (smoke: moves, a renumbered record moved down leaves the receiver's `§ D-001` naming its own record).
-- [ ] `tests/records.py` writes `Formerly:` on each numbered entry it converts, as the conversion does. A case that needs a record with no old id writes it as `?-<slug>`, numbered by merge.
+The owner's r4 rulings, 2026-11-30, replace this section's first form, which wrote the map on each converted file as `Formerly:`: "dont use formerly anywhere, we shouldn't add more text anywhere that's just to make it through a conversion, simplify dont complicate. If the numbers resolve then they're fine as it is."
 
-**One reader.**
-- [ ] `old_records` becomes the one map, `old id number → file`, over records and ideas, read from `Formerly:` alone, with no by-number fallback. A repo with no `Formerly:` line has no old ids.
-- [ ] `thing_of`, `old_log_citations`, `old_log_view` (and so `body_at`, `body_now`, `meta_text`) and the pin bump read only that map, whichever of `decisions.md` or `ideas.md` the pointer names, since one id named one entry in either file. Each reader's own idea fallback goes.
-- [ ] `old_log_view` shows each mapped file under its old id, an idea with its idea status. `§ D-002` finds the idea, and a record added after conversion isn't in the view.
-- [ ] The pin bump's "now" covers `<meta>/.jig/product/ideas.md § D-NNN` as well as `decisions.md` (smoke: pin_bump).
+**No `Formerly:`.**
+- [ ] The conversion writes no `Formerly:` field, `moving_record` and `tests/records.py` neither drop nor write one, and no reader reads one. A converted entry keeps its old number: `D-002` is record `0002`, or idea `02` when it was an idea (smoke: log_cites, moves).
+
+**One reader, by number.**
+- [ ] `old_records` is the one map, `old id number → file`, over records and ideas, every reader's: `thing_of`, `old_log_citations`, `old_log_view` (and so `body_at`, `body_now`, `meta_text`) and `meta_citations`. A number names one file, since the log and the ideas file ran one sequence and the counter still counts it.
+- [ ] A repo whose folder of records held a number already gave the log's entries the next ones (the owner's r1 ruling). The old log at its last revision, from git history, gives each old id's title, which names the record: never text added to a record. A record added after conversion holds no old id, so `old_log_view` leaves it out (smoke: log_cites, pin_bump).
 
 **The counter.**
-- [ ] `highest_in_history(DECISIONS, …)` counts the ids `OLD_IDEAS`' history held (both layouts' paths) as well as `OLD_LOG`'s. The first record after the repro's conversion is 0003 (smoke: decisions or update).
+- [ ] `highest_in_history` counts the ids the old log's and ideas file's history held, for records and ideas alike, so no record or idea a job adds takes an old id's number. The first record after r3's repro is 0003 (smoke: log_cites).
 
 **The symptom, gone (smoke, r3's repro as a case).** A log with D-001 accepted and ideas.md holding D-002 open, converted, then a record merged and a page citing both:
 - [ ] the record is `0003-…`, not 0002;
 - [ ] `thing_of` gives `ideas/02-…md` for both `ideas.md § D-002` and `decisions.md § D-002`;
-- [ ] `jig update` lists both citations with "rewrite it as `.jig/product/ideas/02-…md`";
-- [ ] a pararepo's `M/.jig/product/ideas.md § D-002` resolves at the pin, and its pin bump says "now `M/.jig/product/ideas/02-…md`".
+- [ ] `jig update` lists both citations with "rewrite it as `.jig/product/ideas/02-…md`".
+
+**B1 (r4, accepted): a pararepo's old pointer into a converted metarepo.**
+- [ ] `meta_citations` reads `M/<old log or ideas file> § D-NNN`, at a pin where M has records, by number through `old_records`, as `pointer_gap` reads it, and reports a rewrite, never a missing row: "cites `M/<old file> § D-001`, the log M converted to records: now `M/<path>`". A record superseded since is followed to its successor.
+- [ ] The pin bump lists it once, at the conversion release, with the path, and again only when the path changes (a record superseded after conversion: its successor's path) (smoke: pin_bump, the renumbered NR/RR case and a record superseded after conversion).
 
 **Bare old ids (the owner: "renumber").**
-- [ ] The conversion rewrites a bare old id (`D-002`, no path) in this repo's own text, through the same `Formerly:` map, wherever the thing holding it now has another id: a renumbered decision becomes its record's id (`D-0004`), an idea its idea's (`idea-02`). An id that names its own record already (an unrenumbered decision) stays as written. It reads the files `record_citations` reads, plus the converted records and ideas. It skips fenced code blocks, and a `§ <id>` (another repo's pointer, or one the `§` rewrite took) (smoke: update, a renumbered repo whose page says `D-001` and `D-002` ends up naming the log's record and the idea, not the ADRs 0001 and 0002).
-- [ ] `jig update` lists each bare old id (the old ids' prefix, 1 to 3 digits) still in this repo's text that the map can't place, and each that names something under another id now (a metarepo's pages outside `.jig/`, which only a job edits), with the id to write (smoke: update).
+- [ ] The conversion rewrites a bare old id (`D-002`, no path) in this repo's own text wherever the thing holding it now has another id: a renumbered decision becomes its record's id (`D-0004`), an idea its idea's (`idea-02`). An id that names its own record already stays as written. It skips fenced code blocks and a `§ <id>`.
+- [ ] S2 (r4): the rewrite and the listing touch only the old short form, `D-1` to `D-999`, never a record's `D-####`, so the metarepo note and the listing count the same thing (smoke: log_cites).
+- [ ] S1 (r4): `jig update` lists each bare old id still in this repo's text that `old_records` can't place, or that names something under another id now, outside the records and ideas folders, which are never edited (smoke: log_cites).
+- [ ] S3 (r4): the prefix is always `D-`: the old-id code assumes it and adds no prefix handling. Removing `decision_prefix` is its own staged spec.
 
 **r3's other findings.**
-- [ ] S1: `PROCESS_PATH` exempts `(product/)?ideas.md` as it does `decisions.md`: the old ideas file is product, not process (the owner). The repro's "names how the repository is worked" line is gone (smoke: update).
-- [ ] O2: `converted()`'s metarepo note counts only pages `old_log_citations` would list (own-path citations, the log's or the ideas file's), so its count matches the listing (smoke: update, the metarepo case at smoke.sh:7251).
-- [ ] O3: a renumbered metarepo (ADR folder plus log), converted, with a pararepo citing `M/.jig/product/decisions.md § D-001`: `old_log_view` resolves it to the `Formerly: D-001` record, and the pin bump's "now" names that record, not the folder's 0001 (smoke: pin_bump).
+- [ ] S1: `PROCESS_PATH` exempts `(product/)?ideas.md` as it does `decisions.md`: the old ideas file is product, not process (the owner).
+- [ ] O2: `converted()`'s metarepo note counts only pages `old_log_citations` would list.
 
 **Every part.**
-- [ ] `python3 .jig/jig.py queue -- .jig/scripts/check.sh` passes, and so do the touched sections: update, merge_log, pointers, pin_bump, moves, move, decisions, and any the worker's diff shows reading `old_records`.
+- [ ] `python3 .jig/jig.py queue -- .jig/scripts/check.sh` passes, and so do the touched sections: log_cites, pin_bump, moves, move, pointers, update, merge_log, decisions, ideas_meta, metarepo, folders, pararepo.
 
 ## Out of scope
 - r1 #9 and r2 O1 stay deferred, on the hubnode's word.
@@ -84,11 +86,13 @@ Every old id from the single log (`D-NNN`, a decision or an idea, from `decision
 
 ## Alternatives considered
 - Patch each reader for ideas (r3's own suggestion: count ideas, map ideas in or beside `old_records`) — rejected because that's the pattern that left a hole in each round. Five readers keep five derivations and the next case finds a sixth — [seen: r1-r3, the readers' separate idea fallbacks above].
-- One map file written at conversion (`.jig/product/decisions/formerly.md`) — rejected because it's a new file every reader must find at every rev and pin, and it can drift from the records. A field travels with its file, and no new ledger is the owner's rule — [seen: record_shape takes extra fields; the owner's memory "reuse existing processes"].
-- Keep the by-number fallback when no `Formerly:` exists — rejected because a moved-in record or a later record makes the guess wrong silently. Formerly-only is exact for every repo this job converts — [assumed: no repo was converted by an earlier build].
+- One map file written at conversion (`.jig/product/decisions/formerly.md`) — rejected because it's a new file every reader must find at every rev and pin, and it can drift from the records. No new ledger is the owner's rule — [seen: record_shape takes extra fields; the owner's memory "reuse existing processes"].
+- `Formerly:` on every converted record and idea, read by every reader (this spec's first form) — rejected by the owner at r4: "dont use formerly anywhere, we shouldn't add more text anywhere that's just to make it through a conversion, simplify dont complicate". By number is exact wherever the conversion kept the numbers, and git keeps the old log for the one case it didn't — [seen: the owner's r4 ruling].
 - Fix only the counter — rejected because renumbered repos still resolve by number, and `decisions.md § D-002` naming an idea still misses — [seen: thing_of's fallback is `OLD_IDEAS` only].
 
 ## Decisions
+- The owner, 2026-11-30, on review-change r4: "1 accept proposal; 2 accept proposal; 3 … must be D-#### (4 digits) … thats what I'm asking for; 4 The D prefix should be standard … yes remove custom and standardize it; 5 correct it; 6 dont use formerly anywhere, we shouldn't add more text anywhere that's just to make it through a conversion, simplify dont complicate. If the numbers resolve then they're fine as it is. But they should eventually update to match the new format. Until then they resolve still so it doesn't matter." B1 and S1 are taken as the investigator proposed; S2 touches only `D-1` to `D-999`; S3 assumes `D-`, and removing `decision_prefix` is its own staged spec; O1 is corrected; O2 is moot with no `Formerly:`. This replaces the first form's map written on the files.
+- Interpreted: in a renumbered repo, an old id's record is the one whose file is named for the entry's title in the old log's last revision (newest first in git's history of the log and ideas file), the one with the old number first.
 - The owner, 2026-11-30, on this spec's findings: "1 yes; 2 yes, product not process; 3 yes; 4 yes; 5 renumber". B1, S1 and O2 are fixed, O3 is taken as B1's proof in `old_log_view` and the pin bump, and bare old ids are rewritten in this job (moved here from Out of scope).
 - Interpreted: a bare old id whose number is its record's already (an unrenumbered decision) is left as written: `norm_id` reads it as that record, and rewriting every page's ids would churn text for nothing.
 - Interpreted: a bare old id has 1 to 3 digits (the log wrote `{prefix}{n:03d}`), a record's id 4, so `jig update` can tell an old id left in text from a record's.
