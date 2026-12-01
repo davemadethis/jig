@@ -811,7 +811,7 @@ for line in subprocess.check_output(['git', 'diff', '--cached', '-M', '--name-st
       expect_pass sh -c "python3 -c \"import json; b = json.load(open('.jig/process/config.json')); assert b['trunk'] == 'main' and 'lanes' not in b and 'seen' not in b and 'main' not in b and 'next' not in b['reserve']['section'], b\" && test ! -e .claude/claude-lane && git diff --cached -M --name-status | grep -q '^R100.*old-2026-01-01.md'";;
     dot-jig-v7)
       msg="update $gen: the one-file board splits: config.json without jobs or log, an empty jobs.json, no lanes.json"
-      expect_pass sh -c "python3 -c \"import json; c = json.load(open('.jig/process/config.json')); assert c['version'] == 17 and not {'lanes', 'log'} & set(c) and json.load(open('.jig/project/jobs.json')) == {}, c\" && test ! -e .jig/lanes.json && echo \"\$0\" | grep -q 'board: lanes.old (merged)' && echo \"\$0\" | grep -q 'board: log'" "$out";;
+      expect_pass sh -c "python3 -c \"import json, sys; sys.path.insert(0, '.jig'); import jig; c = json.load(open('.jig/process/config.json')); assert c['version'] == jig.STAMP and not {'lanes', 'log'} & set(c) and json.load(open('.jig/project/jobs.json')) == {}, c\" && test ! -e .jig/lanes.json && echo \"\$0\" | grep -q 'board: lanes.old (merged)' && echo \"\$0\" | grep -q 'board: log'" "$out";;
   esac
 
   msg="update $gen: a second dry run names at most the ledgers waiting for the checker"
@@ -6492,7 +6492,7 @@ expect_pass sh -c "$J roadmap | grep -qE '^  a/s +open' && test -z \"\$($J roadm
 git -C "$R" show b85e9cf:plugin/templates/jig/jig.py > "$T/jig-b85e9cf.py"
 msg="migration: an older plugin's update refuses the folded repo, finding no board where it looks, so it can't reinstall the old checker"
 out=$(python3 "$T/jig-b85e9cf.py" update --apply 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no board at any path jig has used' && grep -q '^STAMP = 16' .jig/jig.py && git diff --quiet" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no board at any path jig has used' && grep -qx \"\$(grep '^STAMP = ' '$P/jig/jig.py')\" .jig/jig.py && git diff --quiet" "$out"
 
 msg="no phase: the review, spec and roadmap rules texts send work with no phase, parked or not, to ## No phase"
 expect_pass sh -c "for f in '$P/../skills/reviewer/SKILL.md' '$P/../skills/drafter/SKILL.md' '$P/jig/process/rules/rules-roadmap.md'; do grep -q 'No phase' \"\$f\" || exit 1; done"
