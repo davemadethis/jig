@@ -991,12 +991,17 @@ mkdir -p lib && printf 'y=1\n' > lib/b.py && git add -A; out=$(git commit -qm li
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'lib/b.py is a code file in no system'" "$out"
 msg="systems: a code file a system claims commits"
 printf 'y=2\n' > src/net/b.py && git add -A; expect_pass git commit -qm b
+msg="systems: the repo's own tooling, in tools/, scripts/ or ci/, needs no system"
+mkdir -p tools ci && printf 'g=1\n' > tools/gen.py && printf 'l=1\n' > ci/lint.py && git add -A; expect_pass git commit -qm tooling
+msg="systems: a rename that moves a code file out of every system is refused"
+git mv src/net/b.py lib.py 2>/dev/null; mkdir -p lib && git mv lib.py lib/b.py && out=$(git commit -qm moved 2>&1); rc=$?; git reset -q --hard
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'lib/b.py is a code file in no system'" "$out"
 
 msg="systems: survey lists a code file in no system, a system with no tests, and a page covering no code"
 sj "d['systems']['lib'] = {'page': 'docs/lib.md', 'code': ['lib/**'], 'tests': []}"
-mkdir -p tools && printf 'z=1\n' > tools/c.py && git add -A && git -c core.hooksPath=/dev/null commit -qm gaps
+mkdir -p gen && printf 'z=1\n' > gen/c.py && git add -A && git -c core.hooksPath=/dev/null commit -qm gaps
 out=$($J survey 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -A1 '^Code files in no system' | grep -qx '  tools/c.py' && echo \"\$0\" | grep -A1 '^Systems with no tests' | grep -qx '  lib' && echo \"\$0\" | grep -A1 '^System pages covering no code' | grep -qx '  lib: docs/lib.md'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -A1 '^Code files in no system' | grep -qx '  gen/c.py' && echo \"\$0\" | grep -A1 '^Systems with no tests' | grep -qx '  lib' && echo \"\$0\" | grep -A1 '^System pages covering no code' | grep -qx '  lib: docs/lib.md'" "$out"
 git reset -q --hard HEAD~1
 
 msg="systems: next names a job's tests: its changed systems' first, then those of the systems that depend on them"
@@ -1007,6 +1012,11 @@ expect_pass test "$out" = "n: review-work — reviewer, new session (Job; once t
   tests: tests/test_net.py (changed: net)
   then: watch (depend on them: watch)
   the complete suite is the gate's"
+msg="systems: a change inside a subsystem runs its system's tests too, then those of the systems depending on the system"
+$J open m --owns 'docs/net/x/y/**' >/dev/null && git add -A && git commit -qm "open m"
+(cd .git/jig/worktrees/m && printf 'fig3\n' > docs/net/x/y/fig.png && git commit -qam fig)
+out=$($J next m 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qx '  tests: tests/test_net.py, y (changed: net, net/y)' && echo \"\$0\" | grep -qx '  then: watch (depend on them: watch)'" "$out"
 msg="systems: a change touching every system names every system's tests"
 (cd .git/jig/worktrees/n && printf 'int y;\n' > main/app.c && printf 'fig2\n' > docs/net/x/y/fig.png)
 out=$(cd .git/jig/worktrees/n && $J next 2>&1)

@@ -116,7 +116,7 @@ must say two more things, or the repo ends up stating one rule and living anothe
 - **AGENTS.md before/after** — the proposed 40-line version in full, and a list of what left
   and where it went.
 - **Gaps** — which jig pieces are missing and what `init` would add.
-- **Docmap** — which pages cover which files; propose the map, not new pages.
+- **Systems** — the repo's systems (`.jig/process/rules/rules-systems.md`): each one's page, code and tests, from the pages it has; propose the map, not new pages.
 - **Stages** — ordered, each independently mergeable. Deletions last, after the content that
   replaced them has landed.
 - **Risks** — anything a reader might disagree with, named rather than buried.
