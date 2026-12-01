@@ -74,7 +74,7 @@ A recommendation is not an answer, and no question covers some findings and leav
 `findings` in `.jig/process/config.json` (`.jig/process/rules/rules-docs.md`, Documentation: The findings record):
 `"approved"`, `"deferred: <where>"`, `"exception: <reason>"`. A deep page's exception is not a
 `findings` entry: it is its folder in `deep_subsystems`, with the rationale. Then run `--apply`: it carries out
-each approved move itself — the `git mv`, the `docmap` key, the `boards` entry, the entry
+each approved move itself — the `git mv`, the system's `page`, the `boards` entry, the entry
 dropped — and prints what is left to you for the same commit: the references in other files,
 `contract_paths`, the `buffer.md` rows. In a metarepo it lists the approved moves as a job's
 (M4): ask the hubnode to open one and make them there. Everything else on
@@ -94,7 +94,7 @@ its own. Nest only system/subsystem: a page **below a subsystem** (survey's `dee
 its subsystem's page, unless the owner approves its folder for `deep_subsystems` with a rationale
 as `.jig/process/rules/rules-docs.md` (Documentation) says; that entry lands on trunk on a yes. A page in the
 **wrong shape**: a folder page with nothing else in its folder goes flat beside its parent's
-page, and a flat page with a folder of its own name moves into it, each with its docmap key
+page, and a flat page with a folder of its own name moves into it, each with its system's `page`
 and `boards` entry; ask before each, and record each answer.
 A **holder of the old page contract** (a check of the Now / Rules / Checks headings, a counter
 over numbered headings, an always-loaded line that makes page rules bind or cites a page by
@@ -106,7 +106,7 @@ removes it from the board, which is jig's. Once no run is under way, the rest ar
 they sit. A page
 that **covers no file** is a section of the page above it: propose the fold, with every line it
 touches, on a yes.
-Then make every line the proposal names in one commit — the `git mv`s, the docmap keys,
+Then make every line the proposal names in one commit — the `git mv`s, the systems' pages,
 `contract_paths`, the stale lines and, in a pararepo, a `buffer.md` row per cached pointer. Carry
 out each finding on a yes. Never propose adding a line that restates a ruleset in `.jig/process/rules/`: point at it.
 
@@ -250,6 +250,13 @@ with nothing answering them. Each offers one `buffer.md` row: add it only on a y
    phases and items added later on the owner's word. A hand-written root `ROADMAP.md` holds it
    back: it is listed under the files to review, its content to move into `.jig/project/roadmap.json`
    first. A pararepo gets none: it plans from its metarepo's.
+   If it converted `.jig/process/docmap.json` to `.jig/process/systems.json`, each page is a system
+   now, its globs its code, its tests empty. Propose the tree to the owner
+   (`.jig/process/rules/rules-systems.md`): each system's tests (the test files, or the suite's
+   sections, that guard it; a test asserting a whole system's facts, a schema or a route table,
+   among them), a subsystem nested where the conversion left it a system, `depends` where a
+   change to one can break another, and a system for each code file survey lists in none. Make
+   it on the owner's word, in its own commit on trunk.
    If it added `.jig/process/scripts/release.sh`, leave the TODO: `/jig:release` fills it on the first
    release. If it added `.jig/process/scripts/publish.sh`, leave its TODO too: `/jig:release` asks what
    a release publishes on the next release.

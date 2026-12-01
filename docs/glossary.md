@@ -59,7 +59,7 @@ is traced to the merge that caused it. A batch isn't a release.
 
 The two files on trunk that say what's going on: `.jig/process/config.json` for the settings that
 rarely change, and `.jig/project/jobs.json` for the open jobs. Only the hubnode edits them, and
-`.jig/process/docmap.json`, the docs tree's map, the same way. The board isn't a kanban view, and
+`.jig/process/systems.json`, the map of the repo's [systems](#system), the same way. The board isn't a kanban view, and
 nobody ticks anything on it.
 
 ### Gate
@@ -169,3 +169,9 @@ reports back to the hubnode. It never commits on trunk, pushes or merges.
 
 A number standing for a model, from 1 (the strongest) down. `plugin/tiers.json` maps each
 number to a model, so the rules never name one. A tier isn't a price or a quality score.
+
+### System
+
+A part of the product that works on its own, with its code, its tests and its page, mapped in
+`.jig/process/systems.json`. A subsystem is a system inside one. A system isn't a folder: its code
+globs may reach anywhere.

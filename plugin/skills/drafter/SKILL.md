@@ -57,7 +57,9 @@ Before anything is built:
    it writes: `AGENTS.md`, a skill, a script, or a section of `.jig/process/process.md`.
    A spec that changes what a record is lists each command that reads or writes it, each with
    a Done when line.
-5. Read the pages `jig reading-list <those files>` prints. A page describes
+5. Read the pages `jig reading-list <those files>` prints, after the systems those files belong
+   to, each with its tests (`.jig/process/rules/rules-systems.md`): the spec's Touches names the systems it
+   changes, and a new system's page, code and tests. A page describes
    the code; where it disagrees, the code on trunk is reality and the page is stale. For each
    scope it lists under a page, say in the spec which it is: **adopt** (this task builds it;
    its content goes into the page's body, and the spec's `Scope:` line names it, so the scope

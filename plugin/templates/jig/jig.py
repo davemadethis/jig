@@ -53,7 +53,7 @@ TEMPLATE_FILES = ("page.md", "spec.md", "process.md", "hardware.md", "skill.md",
 # The rulebook, one ruleset a file, copied from this copy's rules/ folder. Every repo gets each
 # one but the two a family's repos alone follow, kept only beside the file that makes the kind.
 RULES_DIR = f"{DIR}/process/rules"
-RULE_FILES = tuple(f"rules-{n}.md" for n in ("jobs", "docs", "handoff", "workflow", "roadmap", "decisions",
+RULE_FILES = tuple(f"rules-{n}.md" for n in ("jobs", "systems", "docs", "handoff", "workflow", "roadmap", "decisions",
                                               "staging", "inbox", "release", "metarepo", "pararepo"))
 KIND_RULES = {"rules-metarepo.md": f"{DIR}/process/meta.json", "rules-pararepo.md": f"{DIR}/process/para.json"}
 # A role loads each ruleset it reads whole, so survey names one past this many lines. Reported,
@@ -3341,7 +3341,7 @@ Spec: {spec}
      counts), or none went stale and this says why. Each taken scope naming one of those
      pages has its own line: keep one answer, built, untouched or departed: <why>. A scope
      stays in the roadmap, read done once what it holds is. The gate refuses an unanswered line. An UNOWNED file has no page
-     covering it: add it to docmap in .jig/process/docmap.json, or say why it needs none. A pair line
+     covering it: add it to a system's code in .jig/process/systems.json, or say why it needs none. A pair line
      (`<id> vs <log> § <ids> (<page>): ___`) is answered after its colon, once for every id
      on it: agrees, narrows: <how>, or conflicts: <resolution>; on a line of several ids,
      narrows and conflicts name at least one of them. jig reads the rest of the line, so it
@@ -3473,7 +3473,7 @@ def foldin_lines(root: Path, board: Board, branch: str) -> str:
             for (kind, iid, what), hit in asked.items()]
     if gone := unreachable_line():
         out.append(gone)
-    out += [f"- [ ] UNOWNED {f} — add to docmap (a new page starts from {PAGE_TEMPLATE}), "
+    out += [f"- [ ] UNOWNED {f} — add to a system in {SYSTEMS} (a new system's page starts from {PAGE_TEMPLATE}), "
             "or no page needed because ___ (the repository's own tooling, its build, CI, release "
             "and dev scripts, needs none)"
             for f in sorted(unowned)]
@@ -4239,7 +4239,7 @@ DOC_HOMES = {
     "AGENTS.md": "rules, always loaded",
     "CLAUDE.md": "pointer to AGENTS.md",
     "README.md": "for people outside",
-    "docs/": f"what the code is now: docs/<system>.md each system, a board as much as any, docs/<system>/<subsystem>.md its subsystems one level down (deeper only where {DOCMAP} deep_subsystems approves it); a page holding other files moves into a folder named for it, docs/<system>/<system>.md, beside the files it links; any other file there has no home",
+    "docs/": f"what the code is now: docs/<system>.md each system, a board as much as any, docs/<system>/<subsystem>.md its subsystems one level down (deeper only where {SYSTEMS} deep_subsystems approves it); a page holding other files moves into a folder named for it, docs/<system>/<system>.md, beside the files it links; any other file there has no home",
     f"docs/…/{DATASHEETS}/": "the vendor documents a page leans on, in that page's folder; one two pages use, in the nearest folder both share",
     f"docs/{DATASHEETS}/": "a vendor document two systems use: reference files only, never a page",
     f"{DIR}/project/specs/": "a task in flight",
@@ -4273,7 +4273,7 @@ def naming(root: Path, path: str, files: list[str]) -> dict[str, list[int]]:
     out: dict[str, list[int]] = {}
     for f, line, text in grep_hits("-I", "-F", *[a for p in pats for a in ("-e", p)], "--", ".", cwd=root):
         if (not line.isdigit() or f == path or "/handoffs/" in f"/{f}"
-                or f in (*TOOL_FILES, CONFIG, DOCMAP, JOBS) or not bound.search(text)):
+                or f in (*TOOL_FILES, CONFIG, DOCMAP, SYSTEMS, JOBS) or not bound.search(text)):
             continue
         out.setdefault(f, []).append(int(line))
     return out
@@ -4669,7 +4669,7 @@ def deep_fix(h: dict, deep: dict, level: dict | None = None) -> str:
     ask = " and ".join(unapproved(page_folder(h["path"]), deep))
     have = (f", naming the files it has of its own ({', '.join(own[:3])}{' …' if len(own) > 3 else ''})"
             if own else "")
-    return f"{move}, or ask the owner to approve {ask} in {DOCMAP} deep_subsystems, with its rationale{have}"
+    return f"{move}, or ask the owner to approve {ask} in {SYSTEMS} deep_subsystems, with its rationale{have}"
 
 
 def at_home(path: str, registers: list[str], deep: dict, have: set[str] = frozenset()) -> bool:
@@ -5290,7 +5290,7 @@ def page_levels(root: Path, files: list[str], board: dict, read, imports: bool =
 def level_line(e: dict) -> str:
     """A page's level and its evidence, as survey and redocument's seed show it."""
     if e["level"] == "unmapped":
-        head = f"unmapped: no docmap key: name its files in docmap, or fold it into {e['into'] or 'its system page'}"
+        head = f"unmapped: no system names it: make it a system's page in {SYSTEMS}, or fold it into {e['into'] or 'its system page'}"
     elif e["level"] == "section":
         head = (f"section: covers no file: a section of {e['into'] or 'its system page'}; fold it "
                 "in on the owner's yes")
@@ -5310,7 +5310,7 @@ def shape_fix(e: dict) -> str:
         return (f"has a folder of its own name, {page_folder(e['path'])}/: "
                 f"{'fold it into' if e['fold'] else 'move it to'} {e['to']}")
     return (f"flat at {e['to']}: its folder holds nothing else"
-            + ("" if e["named"] else "; name it in docmap, or it reads as a note there"))
+            + ("" if e["named"] else f"; make it a system's page in {SYSTEMS}, or it reads as a note there"))
 
 
 # rules-docs.md (Documentation, The findings record): the owner's answer to each file finding, kept
@@ -5357,7 +5357,7 @@ def entry_problem(i: str, v) -> str:
     v = v.strip()
     if i.startswith("deep:") and v.startswith("exception:"):
         # One exception record per finding: the homes check reads deep_subsystems.
-        return f"a deep page's exception is its folder in {DOCMAP} deep_subsystems, with its rationale"
+        return f"a deep page's exception is its folder in {SYSTEMS} deep_subsystems, with its rationale"
     if v == "approved" or any(v.startswith(p) and v[len(p):].strip() for p in ("deferred:", "exception:")):
         return ""
     if any(v.startswith(p) for p in ("deferred:", "exception:")):
@@ -6049,7 +6049,7 @@ def board_like_json(root: Path, files: list[str]) -> list[str]:
     dirs — ai-dev kept its board in .aidev/, and a narrower check missed it."""
     out = []
     for f in files:
-        if f.endswith(".json") and f.startswith(".") and "/" in f and f not in (CONFIG, DOCMAP, JOBS):
+        if f.endswith(".json") and f.startswith(".") and "/" in f and f not in (CONFIG, DOCMAP, SYSTEMS, JOBS):
             try:
                 txt = (root / f).read_text(errors="replace")
             except OSError:
@@ -6076,9 +6076,9 @@ def unpaged_build(board: dict, files: list[str]) -> list[tuple[str, str]]:
 
 def unpaged_fix(f: str, page: str) -> str:
     if page:
-        return f"docmap maps {f} to {page}, which {DOCMAP} boards doesn't list: add it to boards"
-    return (f"write the board's page with /jig:hardware, list it in {DOCMAP} boards, and map "
-            f"{f} to it in docmap")
+        return f"{SYSTEMS} gives {f} to the system whose page is {page}, which its boards doesn't list: add it to boards"
+    return (f"write the board's page with /jig:hardware, list it in {SYSTEMS} boards, and add "
+            f"{f} to its system's code")
 
 
 def board_refusals(board: dict, trunk: str, at: str) -> list[str]:
@@ -6096,14 +6096,14 @@ def board_refusals(board: dict, trunk: str, at: str) -> list[str]:
                    "--diff-filter=D", rng).splitlines())
     # Flat to folder or back is the same page: boards names it in either form.
     there = set(git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", at).splitlines())
-    out += [f"{p} is a board page {DOCMAP} boards lists, and this branch deletes or moves it: "
-            "keep it, or move its boards and docmap entries with it on trunk first"
+    out += [f"{p} is a board page {SYSTEMS} boards lists, and this branch deletes or moves it: "
+            "keep it, or move its boards entry and its system's page with it on trunk first"
             for p in board_pages(board) if set(page_forms(p)) & gone and not set(page_forms(p)) & there]
     return out
 
 
 def board_pages(board: dict) -> list[str]:
-    """The pages docmap.json's boards names: a board is what a page is, never where it sits."""
+    """The pages systems.json's boards names: a board is what a page is, never where it sits."""
     boards = board.get("boards")
     return [b for b in boards if isinstance(b, str)] if isinstance(boards, list) else []
 
@@ -6245,7 +6245,7 @@ def cmd_survey(root: Path, args) -> int:
 
     # The spec template and the ledgers are made on first use, so their absence is no gap.
     for name in ("AGENTS.md", "CLAUDE.md", f"{DIR}/process/scripts/check.sh", f"{DIR}/process/scripts/setup.sh",
-                 f"{DIR}/jig.py", RULES_DIR, CONFIG, DOCMAP, JOBS):
+                 f"{DIR}/jig.py", RULES_DIR, CONFIG, SYSTEMS, JOBS):
         report["present"][name] = (root / name).exists()
     common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
     hook = common / "hooks" / "pre-commit"
@@ -6390,7 +6390,7 @@ def cmd_survey(root: Path, args) -> int:
     if report["old_boards"]:
         print(f"\nBoard files in the old {OLD_BOARDS} layout ({RULES_DIR}/rules-docs.md, Documentation): each "
               "board is a\nsystem now. Move each file (/jig:redocument carries the moves), and list "
-              f"each page\nunder boards in {DOCMAP}:")
+              f"each page\nunder boards in {SYSTEMS}:")
         for e in report["old_boards"]:
             print(f"  {e['path']} → {e['to'] or '? (' + e['why'] + ')'}"
                   + (f"   + boards: {e['to']}" if e["board"] else ""))
@@ -6416,17 +6416,17 @@ def cmd_survey(root: Path, args) -> int:
     # One answer per page: a deep page and a misfiled seam are answered under their own headings.
     nofiles = report["level_findings"]
     if nofiles:
-        print(f"\nPages below a system that own no files, or that docmap doesn't map ({RULES_DIR}/rules-docs.md, "
+        print(f"\nPages below a system that own no files, or that no system names ({RULES_DIR}/rules-docs.md, "
               "Documentation:\na subsystem has files of its own):")
         for e in nofiles:
             print(f"  {e['path']}: {level_line(e)}{state_tag(e, rec)}")
     if report["structure_maps"]:
-        print("\nFiles that declare the docs structure: one that declares the docmap's files is a second "
+        print("\nFiles that declare the docs structure: one that declares the systems' files is a second "
               "declaration,\nand the two must change together: keep one, or derive one from the other:")
         for m in report["structure_maps"]:
             print(f"  {m['path']}: declares {', '.join(m['declares'])}; "
-                  + (f"differs from the docmap for {', '.join(m['differs'])}" if m["differs"]
-                     else "the same files as the docmap")
+                  + (f"differs from {SYSTEMS} for {', '.join(m['differs'])}" if m["differs"]
+                     else f"the same files as {SYSTEMS}")
                   + named_by(m["naming"]))
     if args.levels:
         print("\nPage levels, from evidence (own files, structure maps, CODEOWNERS, manifests, imports):")
@@ -6452,10 +6452,10 @@ def cmd_survey(root: Path, args) -> int:
                   "\nGive each a job or let git keep it:")
             for e in cold:
                 print(f"  {e['path']:<44} {e['lines']:>5} lines  last {e['last_commit'] or '?'}")
-        print(f"\nIf a directory ships markdown as code, list it under `not_docs` in {DOCMAP}"
+        print(f"\nIf a directory ships markdown as code, list it under `not_docs` in {SYSTEMS}"
               " as a glob such as `dir/**`.")
     if report["deep_unmatched"]:
-        print(f"\n{DOCMAP} deep_subsystems keys that name no tracked folder (no trailing /, "
+        print(f"\n{SYSTEMS} deep_subsystems keys that name no tracked folder (no trailing /, "
               "and the path starts at docs/):")
         for k in report["deep_unmatched"]:
             print(f"  {k}")
@@ -6479,7 +6479,7 @@ def cmd_survey(root: Path, args) -> int:
         for e in report["pages_no_code"]:
             print(f"  {e['system']}: {e['page']}")
     if report["boards_missing"]:
-        print(f"\n{DOCMAP} boards entries that name no tracked page:")
+        print(f"\n{SYSTEMS} boards entries that name no tracked page:")
         for f in report["boards_missing"]:
             print(f"  {f}")
     if report["boards_unpaged"]:
@@ -6487,8 +6487,8 @@ def cmd_survey(root: Path, args) -> int:
         for e in report["boards_unpaged"]:
             print(f"  {e['path']}: {unpaged_fix(e['path'], e['page'])}")
     if report["boards_unmapped"]:
-        print("\nBoard pages no docmap entry names: no handoff will ask whether they still"
-              "\nmatch the code. Map each to the code that targets its board:")
+        print("\nBoard pages no system names: no handoff will ask whether they still"
+              "\nmatch the code. Make each a system's page, its code the code that targets its board:")
         for f in report["boards_unmapped"]:
             print(f"  {f}")
     if report["readme_glossary"]:
@@ -8670,7 +8670,7 @@ def touches_problems(old: str, new: str, prefix: str, trunk: str, staged: bool,
             elif repo not in ("", SELF):
                 why = "is a pararepo's page: a metarepo names only its own"
             elif not (docs or any(same_page(k, path) for k in docmap)):
-                why = "is no docs page: a page under docs/" + ("" if meta else " or one docmap names")
+                why = "is no docs page: a page under docs/" + ("" if meta else " or a system's page")
             else:
                 why = "" if any(body_now(f, staged) for f in page_forms(path)) else "is no page here"
             if why:
@@ -15843,7 +15843,7 @@ LAYOUT = [
     (PARA, ["jig/para.json", OLD_FLAT[PARA]]),
     ("docs/", ["jig/docs/"]),
     *[(new, [old]) for new, old in OLD_FLAT.items()
-      if new in (JOBS, DOCMAP, LOG, IDEAS, ROADMAP, PROCESS, REMAP, f"{RULES_DIR}/", f"{TEMPLATES}/",
+      if new in (JOBS, DOCMAP, SYSTEMS, LOG, IDEAS, ROADMAP, PROCESS, REMAP, f"{RULES_DIR}/", f"{TEMPLATES}/",
                  f"{DIR}/project/inbox/")],
 ]
 # Written from the running copy, never renamed: their content is jig's, not the repo's.
@@ -17426,7 +17426,7 @@ def stale_references(root: Path, plan: dict, board_at: str) -> dict[str, list[tu
         inside = ref if ref.endswith("/") else ref + "/"
         return not any(f.startswith(inside) for f in there)
     back = {n: o for o, n in plan["moves"].items()}
-    skip = {CONFIG, DOCMAP, JOBS, board_at, *TOOL_FILES}
+    skip = {CONFIG, DOCMAP, SYSTEMS, JOBS, board_at, *TOOL_FILES}
     # update rewrites these .gitignore lines itself.
     own_ignores = {*OLD_IGNORES, "jig/meta-cache/", OLD_FLAT[f"{CACHE}/"]}
     out: dict[str, list[tuple[int, str]]] = {}
@@ -17507,7 +17507,7 @@ def files_to_review(root: Path, plan: dict, template: Path | None = None,
             out.append(("docs/HARDWARE.md", "still the template's TODOs: remove it"))
         else:
             out.append(("docs/HARDWARE.md", f"holds a board: rename it to "
-                        f"{board_home(root, slug)}, list it under boards in {DOCMAP}, one page per "
+                        f"{board_home(root, slug)}, list it under boards in {SYSTEMS}, one page per "
                         f"board as {RULES_DIR}/rules-docs.md "
                         "(Documentation) says, then check it against the code"))
     if "HARDWARE.md" in plan["after"] and (root / "HARDWARE.md").exists():
@@ -17981,7 +17981,7 @@ def home_findings(root: Path, plan: dict, board: dict, board_at: str,
     old = [r for r in old_board_rows(after, read) if r["to"]]
     if old:
         lines = commit_lines(OLD_BOARDS, old)
-        lines += [f"{DOCMAP} boards: + {r['to']}" for r in old if r["board"]]
+        lines += [f"{SYSTEMS} boards: + {r['to']}" for r in old if r["board"]]
         if any(f"/{DATASHEETS}/" in r["to"] for r in old):
             lines.append(f"each link into a moved part or a {DATASHEETS}/ folder: repoint it; a PDF "
                          f"the repo wrote (a schematic) goes back beside the page, not in {DATASHEETS}/")
