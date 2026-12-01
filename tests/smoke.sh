@@ -1265,7 +1265,7 @@ blk=$(sed -n '/^<!-- jig:meta — /,/^<!-- jig:meta end -->/p' AGENTS.md)
 msg="meta block: init --meta writes one block under AGENTS.md's title, at most 5 lines between its markers"
 expect_pass sh -c "test \"\$(grep -c '^<!-- jig:meta — ' AGENTS.md)\" = 1 && sed -n 3p AGENTS.md | grep -q '^<!-- jig:meta — .*jig init --meta' && test \$(echo \"\$0\" | wc -l) -le 7" "$blk"
 msg="meta block: it states M1, M4, M6 with the E- prefix, M3, that only jig release tags, and names .jig/process/rules/rules-metarepo.md"
-expect_pass sh -c "echo \"\$0\" | grep -q 'docs only.*(M1).*never copied' && echo \"\$0\" | grep -q 'reviewed merges.*branch (M4)' && echo \"\$0\" | grep -q 'E-012: .*(M6)' && echo \"\$0\" | grep -q 'entry_files.*## Unreleased.*CHANGELOG.md., or a decision record (M3)' && echo \"\$0\" | grep -qx -- '- Only .jig release. tags.' && echo \"\$0\" | grep -q '.jig/process/rules/rules-metarepo.md.*Metarepo'" "$blk"
+expect_pass sh -c "echo \"\$0\" | grep -q 'docs only.*(M1).*never copied' && echo \"\$0\" | grep -q 'reviewed merges.*branch (M4)' && echo \"\$0\" | grep -q 'D-0012: .*(M6)' && echo \"\$0\" | grep -q 'entry_files.*## Unreleased.*CHANGELOG.md., or a decision record (M3)' && echo \"\$0\" | grep -qx -- '- Only .jig release. tags.' && echo \"\$0\" | grep -q '.jig/process/rules/rules-metarepo.md.*Metarepo'" "$blk"
 msg="meta block: the console names AGENTS.md among the files to commit"
 expect_pass sh -c "echo \"\$0\" | tail -1 | grep -q 'Commit these on main, AGENTS.md among them'" "$out"
 # trunk gets an older wording, as a repo set up by an earlier jig has
@@ -7215,6 +7215,12 @@ import sys; sys.path.insert(0, sys.argv[1]); import jig
 open(jig.OLD_LOG, 'w').write(jig.OLD_LOG_SEED.replace('## Unreleased\n', '## Unreleased\n\n### D-001 cited\nAccepted (owner, 2026-11-01).\nTouches: none — a rule\n\nCited.\n', 1))
 PY
 }
+oldideas() {  # oldideas: the ideas file, in its old shape, holding D-002 open: one id sequence with the log
+  python3 - "$P/jig" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1]); import jig
+open(jig.OLD_IDEAS, 'w').write(jig.OLD_IDEAS_SEED.rstrip('\n') + '\n\n### D-002 an open question\nOpen (owner, 2026-11-02).\nTouches: none — a question\n\nShould we?\n')
+PY
+}
 IC="$T/ic"; pcnew "$IC" && mkdir -p docs && printf '# C\n\nPer `.jig/product/decisions.md § D-001`, and the log at .jig/product/decisions.md.\n\nGone: `.jig/product/decisions.md § D-009`.\n\nTheirs: `M/.jig/product/decisions.md § D-001`, `M/.jig/product/decisions.md § D-007` and M/.jig/product/decisions.md.\n' > docs/c.md \
   && git add -A && git commit -qm init && $J init >/dev/null && oldlog
 mkdir -p .jig/process/deferred .jig/process/ledgers && printf '# Deferred: earlier\n\n| earlier row |\n' > .jig/process/deferred/before-records.md \
@@ -7233,12 +7239,38 @@ expect_pass sh -c "grep -qF '| earlier row |' .jig/process/deferred/before-recor
 msg="log cites: once the citation is fixed, jig update lists no line citing the log"
 sed -i.bak 's|`.jig/product/decisions.md § D-009`|record 0001|' docs/c.md && rm docs/c.md.bak && git add -A && git -c core.hooksPath=/dev/null commit -qm "c: fixed"
 expect_pass sh -c "! $UP 2>&1 | grep -q 'the single log'"
+# An idea's old id (r3): one sequence with the log's, so no record takes its number, and every
+# old pointer to it, through either file, names the idea.
+IB="$T/ib"; pcnew "$IB" && mkdir -p docs && printf '# B\n\nAsk D-002, per D-001.\n' > docs/b.md && git add -A && git commit -qm init && $J init >/dev/null && oldlog && oldideas \
+  && git add -A && git -c core.hooksPath=/dev/null commit -qm "an old log and ideas file"
+$UP --apply >/dev/null 2>&1; git -c core.hooksPath=/dev/null commit -qm "jig update: records" >/dev/null 2>&1
+I2=.jig/product/ideas/02-an-open-question.md
+pyj() { python3 -c "import sys; sys.path.insert(0, '.jig'); import jig; $1"; }
+msg="log cites, ideas: the idea and the record say their old ids, a bare D-002 names the idea, and D-001, its own record's, stays"
+expect_pass sh -c "grep -qx -- '- \*\*Formerly:\*\* D-002' $I2 && grep -qx -- '- \*\*Formerly:\*\* D-001' .jig/product/decisions/0001-cited.md && grep -qxF 'Ask idea-02, per D-001.' docs/b.md" || cat docs/b.md
+msg="log cites, ideas: the next record is 0003, past the idea's old id"
+expect_pass test "$(pyj "print(jig.highest_in_history(jig.DECISIONS, ['HEAD']) + 1)")" = 3
+printf '# 0003. Something else\n\n- **Date:** 2026-11-30\n- **Status:** in force\n- **Touches:** none\n\n## Context\n\nx\n\n## Decision\n\ny\n\n## Consequences\n\nz\n\n## Replaces\n\nnothing\n' > .jig/product/decisions/0003-something-else.md
+printf '# Late\n\nPer `.jig/product/ideas.md § D-002` and `.jig/product/decisions.md § D-002`.\n' > docs/late.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "a record, a late page"
+msg="log cites, ideas: both old pointers to D-002 resolve to the idea, and update lists both as the idea, neither as process"
+out=$($UP 2>&1); th=$(pyj "print(jig.thing_of('.jig/product/ideas.md § D-002')[0], jig.thing_of('.jig/product/decisions.md § D-002')[0])")
+expect_pass sh -c "test \"\$1\" = '$I2 $I2' && test \"\$(echo \"\$0\" | grep -c 'docs/late.md:3: cites .* rewrite it as .$I2.')\" = 2 && ! echo \"\$0\" | grep -q 'names how the repository is worked'" "$out" "$th"; [ "$fail" = 0 ] || { echo "$out"; echo "$th"; }
+msg="log cites, ideas: the old log's view holds the idea under D-0002, and no record added since"
+view=$(pyj "print(jig.old_log_view(jig.records_at('HEAD')))")
+expect_pass sh -c "echo \"\$0\" | grep -qF '### D-0002 an open question <!-- jig:file $I2 -->' && ! echo \"\$0\" | grep -q 'Something else'" "$view"; [ "$fail" = 0 ] || echo "$view"
 # A log renumbered past a folder of records: an old id left unrewritten names its own record,
 # read through Formerly, never the folder's record of that number.
 adrs() {  # adrs: docs/decisions/, a folder of three decision records
   mkdir -p docs/decisions && for n in 1 2 3; do printf '# 000%s. Use %s\n\n- **Date:** 2026-01-0%s\n- **Status:** in force\n\n## Context\n\nWhy %s.\n' $n $n $n $n > docs/decisions/000$n-use-$n.md; done; }
-IA="$T/ia"; pcnew "$IA" && git add -A && git commit -qm init && $J init >/dev/null && oldlog && adrs && git add -A && git -c core.hooksPath=/dev/null commit -qm "a log and a folder"
+IA="$T/ia"; pcnew "$IA" && git add -A && git commit -qm init && $J init >/dev/null && oldlog && oldideas && adrs \
+  && printf '# Bare\n\nPer D-001, and the question D-002; D-009 is gone.\n\n```\nD-001 in an example\n```\n' > docs/bare.md \
+  && git add -A && git -c core.hooksPath=/dev/null commit -qm "a log and a folder"
 $UP --apply >/dev/null 2>&1; git -c core.hooksPath=/dev/null commit -qm "jig update: records" >/dev/null 2>&1
+msg="log cites, renumbered: a bare old id names the log's record and the idea, not the folder's 0001 and 0002; a fenced example stays"
+expect_pass sh -c "grep -qxF 'Per D-0004, and the question idea-02; D-009 is gone.' docs/bare.md && grep -qx 'D-001 in an example' docs/bare.md" || cat docs/bare.md
+msg="log cites, renumbered: update lists the bare old id nothing holds"
+out=$($UP 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'docs/bare.md:3: names .D-009., an id of the single log that no record or idea holds'" "$out"; [ "$fail" = 0 ] || echo "$out"
 printf '# Late\n\nPer `.jig/product/decisions.md § D-001`.\n' > docs/late.md && git add -A && git -c core.hooksPath=/dev/null commit -qm late
 thing() { python3 -c "import sys; sys.path.insert(0, '.jig'); import jig; print(jig.thing_of('.jig/product/decisions.md § D-001')[0])"; }
 msg="log cites, renumbered: record 0004 says it was D-001; update lists the late citation as 0004, and it resolves there"
@@ -7248,14 +7280,17 @@ $UP --apply --merge-log >/dev/null 2>&1; git -c core.hooksPath=/dev/null commit 
 msg="log cites, renumbered: after --merge-log writes the folder's 0001, the citation still names 0004, and 0004 is unchanged"
 out=$($UP 2>&1)
 expect_pass sh -c "test -f .jig/product/decisions/0001-use-1.md && echo \"\$0\" | grep -q 'rewrite it as .\.jig/product/decisions/0004-cited.md.' && test \"\$1\" = .jig/product/decisions/0004-cited.md && git diff --quiet HEAD~2 HEAD -- .jig/product/decisions/0004-cited.md" "$out" "$(thing)"; [ "$fail" = 0 ] || { echo "$out"; thing; ls .jig/product/decisions; }
-MC="$T/mc"; pcnew "$MC" && mkdir -p docs/products && printf '# P\n\nPer `.jig/product/decisions.md § D-001`.\n' > docs/products/p.md \
-  && git add -A && git commit -qm init && $J init --meta --name mc >/dev/null 2>&1 && oldlog && git add -A && git -c core.hooksPath=/dev/null commit -qm "an old log"
+MC="$T/mc"; pcnew "$MC" && mkdir -p docs/products && printf '# P\n\nPer `.jig/product/decisions.md § D-001`, and D-002.\n' > docs/products/p.md \
+  && printf '# Q\n\nPer `P/.jig/product/decisions.md § D-001`.\n' > docs/products/q.md \
+  && git add -A && git commit -qm init && $J init --meta --name mc >/dev/null 2>&1 && oldlog && oldideas && git add -A && git -c core.hooksPath=/dev/null commit -qm "an old log"
 msg="log cites, a metarepo: the conversion leaves its page, saying a job rewrites it"
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1; c=$(git commit -qm "TOOL: jig update, records" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && grep -qF '.jig/product/decisions.md § D-001' docs/products/p.md && echo \"\$0\" | grep -q '1 page outside .jig/ cites the log (docs/products/p.md)'" "$out"; [ "$fail" = 0 ] || echo "$out $c"
+expect_pass sh -c "test $rc = 0 && grep -qF '.jig/product/decisions.md § D-001' docs/products/p.md && echo \"\$0\" | grep -q '1 page outside .jig/ cites the log or its ids (docs/products/p.md)'" "$out"; [ "$fail" = 0 ] || echo "$out $c"
 msg="log cites, a metarepo: the next jig update lists the line with its record, in a job"
 out=$($UP 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'docs/products/p.md:3: cites .\.jig/product/decisions.md § D-001., the single log, which the records replaced: rewrite it as .\.jig/product/decisions/0001-cited.md. in a job (M4'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="log cites, a metarepo: its bare old id of an idea is listed with the idea's id, in a job; another repo's pointer isn't"
+expect_pass sh -c "echo \"\$0\" | grep -q 'docs/products/p.md:3: names .D-002., the single log.s id: rewrite it as .idea-02. in a job (M4' && ! echo \"\$0\" | grep -q 'docs/products/q.md'" "$out"; [ "$fail" = 0 ] || echo "$out"
 }
 
 # A metarepo's ideas: cited by its pararepos, folded, decided in place, moved down.
@@ -10497,6 +10532,30 @@ emerge sup "D-0003: supersede 0002" .jig/product/decisions
 msg="pin bump: with D- on both sides, a citation of a superseded record by path selects; the bare id isn't counted"
 out=$($JREL 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'Q: staged .jig/project/staging/pin-bump-N.md (1 rewrite, 1 superseded id)' && grep -q '^- D-0002 (now D-0003): cited in .jig/project/specs/q.md' '$PBT/Q/.jig/project/staging/pin-bump-N.md'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$PBT/Q/.jig/project/staging/pin-bump-N.md"; }
+# A metarepo whose log converted past a folder of records (renumbered): a pararepo's old
+# pointers into its log and ideas file read through Formerly, never the folder's record of that number.
+N="$PBT/NR"; pcnew "$N" && git add -A && git commit -qm init && $J init --meta --name NR >/dev/null 2>&1 \
+  && git add -A && git commit -qm "TOOL: meta-init" >/dev/null && git switch -q -c e0 \
+  && python3 -c "import json; f='.jig/process/meta.json'; d=json.load(open(f)); d['pararepos']=['RR']; json.dump(d, open(f,'w'), indent=2)"
+python3 - "$P/jig" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1]); import jig
+open(jig.OLD_LOG, 'w').write(jig.OLD_LOG_SEED.replace('## Unreleased\n', '## Unreleased\n\n- a start\n\n### D-001 log one\nAccepted (owner, 2026-11-01).\nTouches: none — a rule\n\nOne.\n', 1))
+open(jig.OLD_IDEAS, 'w').write(jig.OLD_IDEAS_SEED.rstrip('\n') + '\n\n### D-002 an open question\nOpen (owner, 2026-11-02).\nTouches: none — a question\n\nShould we?\n')
+PY
+mkdir -p docs/decisions && for n in 1 2 3; do printf '# 000%s. Use %s\n\n- **Date:** 2026-01-0%s\n- **Status:** in force\n\n## Context\n\nWhy %s.\n' $n $n $n $n > docs/decisions/000$n-use-$n.md; done
+# Released with the log still single (v0.1.0), the pin R takes: its old pointers resolve there.
+git add -A && git -c core.hooksPath=/dev/null commit -qm "TOOL: an old log, its ideas, a folder of records" && $J reviewed >/dev/null \
+  && git switch -q main && git -c core.hooksPath=/dev/null merge -q --no-ff --no-edit e0 && $JREL --feature >/dev/null 2>&1
+R="$PBT/RR"; pcnew "$R" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+$J init --para NR --location "$N" --pin v0.1.0 >/dev/null && $J repos add repo "$R" --name RR >/dev/null && git add -A && git commit -qm para
+mkdir -p docs && printf '# R\n\nPer `NR/.jig/product/decisions.md § D-001` and `NR/.jig/product/ideas.md § D-002`.\n' > docs/r.md && git add -A && git commit -qm "r cites NR's log"
+cd "$N" && $UP --apply >/dev/null 2>&1; git commit -qm "TOOL: jig update, records" >/dev/null 2>&1
+msg="pin bump, renumbered: NR's old log reads D-001 as record 0004 (Formerly), and D-002 as its idea"
+view=$(python3 -c "import sys; sys.path.insert(0, '.jig'); import jig; print(jig.old_log_view(jig.records_at('HEAD')))")
+expect_pass sh -c "echo \"\$0\" | grep -qF '### D-0001 log one <!-- jig:file .jig/product/decisions/0004-log-one.md -->' && echo \"\$0\" | grep -qF '### D-0002 an open question <!-- jig:file .jig/product/ideas/02-an-open-question.md -->' && ! echo \"\$0\" | grep -q 'Use 1'" "$view"; [ "$fail" = 0 ] || echo "$view"
+msg="pin bump, renumbered: NR's release asks RR to move its pin, D-001 as record 0004 and D-002 as its idea, never the folder's 0001"
+out=$($JREL --feature 2>&1); req="$R/.jig/project/staging/pin-bump-NR.md"
+expect_pass sh -c "grep -qx -- '- D-001 (now D-0004): cited in docs/r.md:3' '$req' && grep -q -- '- D-002 (now idea-02' '$req' && ! grep -q 'D-0001\|0001-use' '$req'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$req"; }
 }
 
 # ---------------------------------------------------------------- moves: a metarepo hands a claim down to its pararepo
@@ -10507,8 +10566,8 @@ mvjson() { python3 -c "import json,sys; f=sys.argv[1]; d=json.load(open(f)); d[s
 stagef() {  # stagef <name> <target> <kind> <destination> <body> [moved-from]: a staged file in this repo
   mkdir -p .jig/project/staging && printf -- '---\nstaged: true\ntarget: %s\nkind: %s\nchange: %s\ndestination: %s\nsource: owner / 2026-11-21\nstatus: staged\n%s---\n%s' "$2" "$3" "$([ "$3" = roadmap ] && echo update || echo new)" "$4" "${6:+moved-from: $6
 }" "$5" > ".jig/project/staging/$1"; }
-mvrec() {  # mvrec <record>: the record as it lands in another repo, unnumbered, its Touches and Replaces its own
-  sed -e '1s/^# [0-9]*\./# ?./' -e 's/^- \*\*Touches:\*\* .*/- **Touches:** none — moved from M/' "$1" \
+mvrec() {  # mvrec <record>: the record as it lands in another repo, unnumbered, its Touches and Replaces its own, no old id
+  sed -e '1s/^# [0-9]*\./# ?./' -e 's/^- \*\*Touches:\*\* .*/- **Touches:** none — moved from M/' -e '/^- \*\*Formerly:\*\* /d' "$1" \
     | python3 -c "import re,sys; s=sys.stdin.read(); print(re.sub(r'(?ms)^## Replaces\n.*?(?=^## |\Z)', '## Replaces\n\nnothing\n', s).rstrip())"; }
 D=.jig/product/decisions; I=.jig/product/ideas
 mvlines() { ulog "### Removed
@@ -10577,7 +10636,7 @@ cd "$L" && git switch -q -c land
 out=$(for f in mv-two.md mv-four.md mv-battery.md mv-walyt.md; do $J staging resolve $f 2>&1; done)
 git add -A && git commit -qm "two, four: land from M" >/dev/null 2>&1 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit land && $J merge --number >/dev/null && git commit -qm "merge land" >/dev/null
 msg="moves: L numbers the landed record and idea, the record keeping 0002's date, its Replaces its own"
-expect_pass sh -c "grep -qx '# 0001. two' $D/0001-two.md && grep -qx '# 01. four' $I/01-four.md && grep -qx -- '- \*\*Date:\*\* 2026-11-02' $D/0001-two.md && grep -qx -- '- \*\*Touches:\*\* none — moved from M' $D/0001-two.md && test -f docs/battery.md && grep -qx '## Mods' docs/walyt.md" "$out"; [ "$fail" = 0 ] || { echo "$out"; ls $D $I; }
+expect_pass sh -c "grep -qx '# 0001. two' $D/0001-two.md && grep -qx '# 01. four' $I/01-four.md && grep -qx -- '- \*\*Date:\*\* 2026-11-02' $D/0001-two.md && grep -qx -- '- \*\*Touches:\*\* none — moved from M' $D/0001-two.md && ! grep -q Formerly $D/0001-two.md $I/01-four.md && test -f docs/battery.md && grep -qx '## Mods' docs/walyt.md" "$out"; [ "$fail" = 0 ] || { echo "$out"; ls $D $I; }
 msg="moves: L's changelog has a moved-from line for each, under ## Unreleased ### Added, the paths numbered with their records"
 expect_pass sh -c "sed -n '/^## Unreleased/,/^## v/p' CHANGELOG.md | sed -n '/^### Added/,/^### [A-Z]/p' > $T/mf; grep -qx -- '- $D/0001-two.md: moved from M/$D/0002-two.md.' $T/mf && grep -qx -- '- $I/01-four.md: moved from M/$I/04-four.md.' $T/mf && grep -qx -- '- docs/battery.md: moved from M/docs/products/walyt/battery.md.' $T/mf && grep -qx -- '- docs/walyt.md § Mods: moved from M/docs/products/walyt/walyt.md § Mods.' $T/mf; r=\$?; rm -f $T/mf; exit \$r"; [ "$fail" = 0 ] || cat CHANGELOG.md
 msg="moves: jig decision D-0001 in L prints where it moved from, and reading-list --claims D-1 names it"
