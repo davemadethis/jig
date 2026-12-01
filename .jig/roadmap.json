@@ -59,6 +59,20 @@
           ]
         },
         {
+          "id": "command-audit",
+          "text": "Inventory every command, flag and skill, and audit them to cut the total and settle when something is a command, a flag, a skill or something else (owner, 2026-12-01)",
+          "after": [
+            "1.0.0/trim"
+          ]
+        },
+        {
+          "id": "general-update",
+          "text": "A general update: jig.py refreshes jig's own files and lists every repo file off its template; the update skill migrates each to the template from a playbook of change patterns generalized from history, replacing per-shape conversion code (owner, 2026-12-01)",
+          "after": [
+            "1.0.0/trim"
+          ]
+        },
+        {
           "id": "worker-chain",
           "text": "A worker until its third strike, the investigator's one fix round, every role a subnode (staged: worker-chain)",
           "after": [
@@ -69,7 +83,8 @@
           "id": "jig-modules",
           "text": "jig.py as modules built into one file (staged: jig-modules)",
           "after": [
-            "1.0.0/worker-chain"
+            "1.0.0/worker-chain",
+            "1.0.0/command-audit"
           ]
         },
         {
@@ -115,9 +130,10 @@
           "id": "skills-point-only",
           "text": "Every rule stated once, skills only point, rulesets under 200 lines, gate and sync one meaning each (staged: skills-point-only)",
           "after": [
+            "1.0.0/general-update",
+            "1.0.0/guides",
             "1.0.0/hubnode-guardrails",
-            "1.0.0/rules-code-and-tests",
-            "1.0.0/guides"
+            "1.0.0/rules-code-and-tests"
           ]
         }
       ]
