@@ -223,7 +223,7 @@ Your spec carries the job's remap rows and the Sources. You write only your page
    `.jig/process/handoffs/`, `.jig/project/specs/`, the ledgers (`.jig/process/deferred/`, `.jig/process/workarounds/`, `.jig/project/buffer/`), and any
    source the `## Sources` names. **Tracing migrates and verifies; it never invents.** A
    claim with no source is flagged in the report, not written on the page.
-   In a metarepo there is no code, so a claim traces to its decision row or to the pararepo
+   In a metarepo there is no code, so a claim traces to its decision record or to the pararepo
    file a pointer names. A claim whose only record is the old page is kept as worded and
    flagged, never left off.
 2. **Write** the page from `.jig/process/templates/page.md`, to the contract: a lead paragraph, sections

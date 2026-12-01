@@ -6961,6 +6961,29 @@ def number_of(path: str) -> int:
     return int(num) if num.isdigit() else 10 ** 9
 
 
+FORMERLY = re.compile(r"(?m)^- \*\*Formerly:\*\* [A-Za-z][\w]*-0*(\d+)\s*$")
+
+
+def old_records(files: dict[str, str]) -> dict[int, str]:
+    """The single log's ids, by number, each to the record that holds that entry now. A record's
+    number is its old id's, unless the conversion renumbered the log past a folder of records:
+    then each converted record names its old id (`Formerly:`), and a number alone names nothing,
+    since the folder's records hold those numbers."""
+    formerly = {int(m.group(1)): p for p, t in files.items() if is_record(p) and (m := FORMERLY.search(t))}
+    if formerly:
+        return formerly
+    return {number_of(p): p for p in files if is_record(p) and record_id(p)[len(REC):].isdigit()}
+
+
+def old_log_view(files: dict[str, str]) -> str:
+    """The single log as its pointers read it, once records replaced it: each entry under its old
+    id, and each idea, so `<log> § D-001` finds the entry it named."""
+    old = {n: p for n, p in old_records(files).items()}
+    view = {f"{DECISIONS}/{n:04d}-{p.rpartition('/')[2].split('-', 1)[1]}": files[p] for n, p in old.items()}
+    view |= {p: t for p, t in files.items() if is_idea(p)}
+    return records_log("", view)
+
+
 def records_log(changelog: str, files: dict[str, str]) -> str:
     """The one text every reader of decisions reads: CHANGELOG.md, then each decision record as an
     entry, then the ideas file's join and each idea. FILES maps each record's path to its text."""
@@ -7566,9 +7589,14 @@ def thing_of(what: str) -> tuple[str, str | None]:
     path = path.strip()
     if not section and re.fullmatch(r"[A-Za-z][\w]*-(?:\d+|\?[a-z0-9-]+)", path):
         return (record_of(path) or OLD_LOG, None if record_of(path) else path)
-    # The single log's `§ <id>`, before records: the record of that number now.
-    if section and path in (OLD_LOG, OLD_IDEAS) and (rec := record_of(section.strip())):
-        return rec, None
+    # The single log's `§ <id>`, before records: the record that holds that entry now, read
+    # through its old id (an idea keeps its number).
+    if section and path in (OLD_LOG, OLD_IDEAS) and (num := id_number(section.strip(), REC)) is not None:
+        rec = old_records(records_staged(True) or records_at("HEAD")).get(num)
+        if rec is None and path == OLD_IDEAS:
+            rec = record_of(f"{IDEA}{num}")
+        if rec:
+            return rec, None
     return path, section.strip() or None
 
 
@@ -10411,8 +10439,8 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
         return out
     prefix = REC
     now_log = entries_at(tag)
-    records_by_number = {id_number(e["id"], REC): e["file"] for e in log_entries(now_log)
-                         if e["section"] != IDEAS and id_number(e["id"], REC) is not None}
+    # The single log's ids, before records, each to the record holding that entry at the tag.
+    records_by_number = old_records(records_at(tag))
     key = lambda line: line.split(", which ")[0]
 
     def broken(there: Path, para: dict, trunk: str, since: str, here: set[str]) -> tuple[list[str], list[str]]:
@@ -10475,7 +10503,7 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
             if files:
                 # An id from the single log, before records, is the record of its number now.
                 n = id_number(i, REC)
-                rec_id = f"{REC}{n:04d}" if n is not None and n in records_by_number else i
+                rec_id = record_id(records_by_number[n]) if n is not None and n in records_by_number else i
                 by = holds_now(rec_id, now_log, prefix, tag, str(root))
                 state = f" (moved: {shown_pointer(by, here)})" if by and "/" in by else f" (now {by})" if by else " (removed)"
                 ids.append(f"{i}{state}: cited in " + ", ".join(files))
@@ -10692,7 +10720,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
 
         def meta_text(path: str) -> str | None:
             if path not in have and path in (OLD_LOG, OLD_IDEAS) and (recs := records_at(pin, loc)):
-                return records_log("", recs)       # the single log, converted: its entries are records
+                return old_log_view(recs)       # the single log, converted: its entries are records, under their old ids
             return show_at(pin, path, loc) if path in have else "" if path.rstrip("/") in mdirs else None
     else:
         if not cache.is_dir():
@@ -10704,7 +10732,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
         def meta_text(path: str) -> str | None:
             target = cache / path
             if not target.exists() and path in (OLD_LOG, OLD_IDEAS) and (recs := record_files_in(cache)):
-                return records_log("", recs)       # the single log, converted: its entries are records
+                return old_log_view(recs)       # the single log, converted: its entries are records, under their old ids
             return target.read_text(errors="replace") if target.is_file() else "" if target.is_dir() else None
     sized = [l.split("\t", 1) for l in git("-c", "core.quotePath=false", "ls-tree", "-r", "-l", rev,
                                            cwd=str(root)).splitlines()]
@@ -10857,7 +10885,7 @@ def plain(text: str) -> str:
 
 
 def pointers(root: Path, home: Path | None = None) -> list[tuple[str, str, str | None, bool]]:
-    """Every pointer to this repo in HOME's cache (ROOT's by default), decision rows and pages
+    """Every pointer to this repo in HOME's cache (ROOT's by default), decision records and pages
     alike, as (cache file, path, section, whether the section is a code span's whole text). The
     changelog is history: a path it names was true when written. `this/that` is prose, not a
     repo called this."""
@@ -10907,7 +10935,7 @@ def body_at(rev: str, path: str) -> str | None:
     listed = git("ls-tree", "-r", "--name-only", rev, "--", *flat_paths(path)) if rev else git("ls-files", "--", path)
     if not listed and (flat_of(path, back=True) or path) in (OLD_LOG, OLD_IDEAS):
         files = records_at(rev) if rev else records_staged(True)
-        return records_log("", files) if files else None
+        return old_log_view(files) if files else None
     return "" if listed else None
 
 
@@ -10916,7 +10944,7 @@ def body_now(path: str, staged: bool) -> str | None:
         return body_at("", path)
     if (flat_of(path, back=True) or path) in (OLD_LOG, OLD_IDEAS) and not Path(path).exists():
         files = record_files_in(Path("."))
-        return records_log("", files) if files else None
+        return old_log_view(files) if files else None
     return Path(path).read_text(errors="replace") if Path(path).is_file() else "" if Path(path).is_dir() else None
 
 
@@ -17168,13 +17196,17 @@ def converted(root: Path, texts: "dict[str, str | None] | None" = None) -> dict:
     # folder in at its own. Not in --merge-log's own plan (TEXTS), which has numbered both.
     folders = record_folders(root, tracked(root)) if not texts else {}
     top = max((n for info in folders.values() for n, _ in info["records"]), default=0)
-    if top and decisions:
+    renumbered = bool(top and decisions)
+    if renumbered:
         shift = {n: top + i for i, n in enumerate(sorted({e["num"] for e in decisions}), 1)}
         new = lambda n: shift.get(n, n)
         ids = re.compile(rf"(?<![\w-]){re.escape(prefix)}0*(\d+)(?!\d)")
         decisions = [{**e, "num": new(e["num"]), "supersedes": [new(n) for n in e["supersedes"]],
                       "prose": ids.sub(lambda m: f"{prefix}{new(int(m.group(1))):04d}" if int(m.group(1)) in shift
                                        else m.group(0), e["prose"])} for e in decisions]
+        # An idea's prose names a decision by its old id too.
+        opened = [{**e, "prose": ids.sub(lambda m: f"{prefix}{new(int(m.group(1))):04d}" if int(m.group(1)) in shift
+                                         else m.group(0), e["prose"])} for e in opened]
         notes.append(f"{', '.join(sorted(folders))} hold{'s' if len(folders) == 1 else ''} decision records numbered "
                      f"to {top:04d}: the log's decisions take {top + 1:04d} on, so `jig update --merge-log` keeps "
                      "the folder's numbers")
@@ -17197,6 +17229,10 @@ def converted(root: Path, texts: "dict[str, str | None] | None" = None) -> dict:
         fields = [f"- **Date:** {e['date']}", f"- **Status:** {status}", f"- **Touches:** {touches}"]
         if e["who"] and e["who"] != "not recorded":
             fields.append(f"- **Decided by:** {e['who']}")
+        if renumbered:
+            # The log's id, renumbered past a folder of records: what a citation left unrewritten
+            # (a metarepo's page, a pararepo's) still names, read back through this field.
+            fields.append(f"- **Formerly:** {e['id']}")
         if e["labels"]:
             fields.append(f"- **Labels:** {e['labels']}")
         replaces = ", ".join(f"{n:04d}" for n in e["supersedes"] if n in path_of) or "nothing"
@@ -17326,15 +17362,20 @@ def record_citations(root: Path, renames: dict[str, str], prefix: str) -> dict[s
     return out
 
 
+# A path of this repo's own: not the tail of another repo's pointer (`M/.jig/…`, `M:.jig/…`),
+# which the pin bump rewrites from that repo's side.
+OWN_PATH = r"(?<![\w./:-])"
+
+
 def log_cites_rewritten(text: str, renames: dict[str, str], prefix: str) -> str:
     """TEXT with each `<log> § <id>` citation of a converted entry as the entry's file, and the
     log or ideas file named whole as its folder; an id no record took stays, for update to list."""
     if OLD_LOG not in text and OLD_IDEAS not in text:
         return text
-    cite = re.compile(rf"`?({re.escape(OLD_LOG)}|{re.escape(OLD_IDEAS)}) § ({re.escape(prefix)}\d+)`?")
+    cite = re.compile(rf"`?{OWN_PATH}({re.escape(OLD_LOG)}|{re.escape(OLD_IDEAS)}) § ({re.escape(prefix)}\d+)`?")
     new = cite.sub(lambda m: f"`{renames[f'{m.group(1)} § {m.group(2)}']}`"
                    if f"{m.group(1)} § {m.group(2)}" in renames else m.group(0), text)
-    return re.sub(rf"({re.escape(OLD_LOG)}|{re.escape(OLD_IDEAS)})(?! §)",
+    return re.sub(rf"{OWN_PATH}({re.escape(OLD_LOG)}|{re.escape(OLD_IDEAS)})(?! §)",
                   lambda m: f"{DECISIONS if m.group(1) == OLD_LOG else IDEAS}/", new)
 
 
@@ -17345,12 +17386,9 @@ def old_log_citations(root: Path) -> list[tuple[str, str]]:
     if jp(root, OLD_LOG).exists():
         return []
     recs = record_files_in(root)
-    by_num = {}
-    for f in recs:
-        m = re.match(r"(\d+)-", f.rpartition("/")[2])
-        if m:
-            by_num.setdefault((f.rpartition("/")[0], int(m.group(1))), f)
-    cite = re.compile(rf"({re.escape(OLD_LOG)}|{re.escape(OLD_IDEAS)})(?: § [A-Za-z][\w]*-0*(\d+))?")
+    old = old_records(recs)
+    ideas = {number_of(f): f for f in recs if is_idea(f)}
+    cite = re.compile(rf"{OWN_PATH}({re.escape(OLD_LOG)}|{re.escape(OLD_IDEAS)})(?: § [A-Za-z][\w]*-0*(\d+))?")
     out = []
     for f in tracked(root):
         # jig's rulebook and templates name the old log in update's own terms: not a citation.
@@ -17362,8 +17400,8 @@ def old_log_citations(root: Path) -> list[tuple[str, str]]:
                 folder = DECISIONS if m.group(1) == OLD_LOG else IDEAS
                 if m.group(2):
                     num = int(m.group(2))
-                    # A decided idea kept its number as a record.
-                    now = by_num.get((folder, num)) or by_num.get((DECISIONS, num))
+                    # The log's id names its record through old_records; an idea keeps its number.
+                    now = ideas.get(num) if folder == IDEAS and num in ideas else old.get(num)
                 else:
                     now = f"{folder}/"
                 job = " in a job (M4: a metarepo's trunk takes no edit outside .jig/)" if jp(root, META).exists() else ""
@@ -19441,7 +19479,7 @@ def record_plan(root: Path, log: str, prefix: str, seed: dict[str, str] | None =
     # A folder keeps its own numbers, which outside references cite, when the repo has never
     # given any of them; a folder whose numbers records already hold takes the next ones, whole.
     taken = {int(m.group(1)) for m in re.finditer(rf"(?<![\w-]){re.escape(prefix)}0*(\d+)(?!\d)", held)}
-    taken |= {int(m.group(1)) for f in git("log", "--format=", "--name-only", "--", f"{DECISIONS}/").splitlines()
+    taken |= {int(m.group(1)) for f in git("log", "--format=", "--name-only", "--", f"{DECISIONS}/").splitlines()  # jig-path: the records folder, which no layout before the folders held
               if (m := RECORD_FILE.fullmatch(f.rpartition("/")[2])) and m.group(1).isdigit()}
     keeps, given = set(), set(taken)
     for d in folders:
@@ -21354,7 +21392,7 @@ def glossary_rules(meta: bool, staged: bool) -> list[str]:
 
 
 def log_with_line(text: str, group: str, line: str) -> str:
-    """TEXT, a decision log, with LINE under ## Unreleased ### GROUP, the group made when it has none."""
+    """TEXT, the changelog, with LINE under ## Unreleased ### GROUP, the group made when it has none."""
     m = re.search(r"^## Unreleased[ \t]*\n", text, re.M)
     if not m:
         text = text.rstrip("\n") + "\n\n## Unreleased\n"

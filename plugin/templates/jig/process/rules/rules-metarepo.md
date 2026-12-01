@@ -16,7 +16,7 @@ hardware) cites it at a released tag. The metarepo points; nothing copies it. Th
 build against it: a contract, unless a decision makes a pararepo page its authority; then the
 metarepo holds the decision and points to the page. Otherwise a claim lives with its one owner, and
 the metarepo points to it (`<repo>/<path> § <section>`) instead of restating it. Each claim has one
-home and is stated only there; everywhere else is a pointer. Inside the metarepo, a decision row and
+home and is stated only there; everywhere else is a pointer. Inside the metarepo, a decision record and
 the pages that cite it as their source are one home.
 A pointer's form, and how a pararepo checks it, are in `rules-pararepo.md` (Citing the metarepo).
 
@@ -54,7 +54,7 @@ is one. `jig survey` names a page directly in `docs/`, one in a folder `genres` 
 and every other Markdown file outside `docs/` that isn't a root document or a decision register
 (a file named `DECISIONS.md`, or holding decision rows), with `docs/<its top folder>/<name>.md`
 as where it goes; `/jig:redocument` moves them. `entry_files` never makes a page's home.
-There, a claim's source is a decision row or the pararepo file a pointer names; an Invariant's
+There, a claim's source is a decision record or the pararepo file a pointer names; an Invariant's
 holder is a decision record in force; an open question is an idea in its repo's `.jig/product/ideas/`. A dated state
 section is checked against the pararepo's trunk and folded into the body or dropped.
 

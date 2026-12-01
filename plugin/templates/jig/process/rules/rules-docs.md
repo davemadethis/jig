@@ -249,7 +249,7 @@ history in git.
 `.jig/` holds `jig.py` at its root and every other jig file in one of three folders, by what
 the file is for:
 
-- `.jig/product/` is what the product is and why: the decision log and the ideas log.
+- `.jig/product/` is what the product is and why: the decision records and the ideas.
 - `.jig/project/` is what gets built and when, and the talk that decides it: the roadmap, the
   jobs, the specs, staging, the inbox, and a redocument run's remap while it lasts.
 - `.jig/process/` is how the work is carried out and the records the workflow writes: the
@@ -338,7 +338,7 @@ or file removed, and in the same change every pointer to the old home rewritten
 can't (a section naming no term, prose naming the README), and each line the hook would refuse in
 the move's commit (a term's text naming a root document), which it leaves for the session to edit
 before committing; and each pointer in history, left as written: fenced code, a handoff, a
-released section of the decision log or of a root `CHANGELOG.md`. A README `## Glossary` section
+released section of `CHANGELOG.md`. A README `## Glossary` section
 holding no term, only a link to `docs/glossary.md`, is no glossary.
 
 `jig survey` also reads each page at home under `docs/`, board pages included, against the
@@ -347,7 +347,7 @@ what it says into description, delete what no longer holds, keep as Invariants o
 passes the test), an Invariants entry with no why (` — `) or no holder (`held by`), or whose
 holder names review (listed: survey reads the word, never the other holders), and a
 page whose first line of text after its title is a heading rather than a lead paragraph. It
-lists, apart, a page line naming a `.jig/` path other than the decision log (Product and
+lists, apart, a page line naming a `.jig/` path other than a decision record or an idea (Product and
 process), and the project in the product: an `## Undefined` heading on a page or a metarepo's
 entry file, and what the hook refuses on an added line (a `.jig/project/specs/`, `.jig/process/handoffs/` or
 `.jig/project/roadmap.json` path, a scope id in code quotes) in old text on a page or in the decision
