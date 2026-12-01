@@ -2175,7 +2175,7 @@ class PoolLock:
         self.f.close()
 
 
-def live(paths, keep: bool = False) -> list[tuple[Path, dict]]:
+def live_locks(paths, keep: bool = False) -> list[tuple[Path, dict]]:
     """(path, stamp) for each lock file a live process holds. A free one is a dead holder's, and
     is removed, unless KEEP or it is new: its maker opens it a moment before locking it, and a
     file removed in that moment would hide its maker from every other process."""
@@ -2198,7 +2198,7 @@ def pool_state(qdir: Path) -> dict:
     tokens, and the open asks for a token, oldest first. Read under PoolLock."""
     # Slot files stay: one is a fixed name every waiter opens, so removing a free one could
     # leave two runs each locking its own file of the same name.
-    runs = {h.get("run", p.stem): h for p, h in live(qdir.glob("slot-*.lock"), keep=True)}
+    runs = {h.get("run", p.stem): h for p, h in live_locks(qdir.glob("slot-*.lock"), keep=True)}
     tokens = {r: 0 for r in runs}
     for p in [*qdir.glob("block-*"), *qdir.glob("taking-*")]:
         r = p.name.partition("-")[2]
@@ -2206,11 +2206,11 @@ def pool_state(qdir: Path) -> dict:
             remove_file(p)       # its run ended
         elif p.name.startswith("block-"):
             tokens[r] += int(p.read_text() or 0)
-    for p, h in live(qdir.glob("tok-*.lock")):
+    for p, h in live_locks(qdir.glob("tok-*.lock")):
         if h.get("run") in tokens:
             tokens[h["run"]] += 1
-    asks = [(h.get("run", ""), p) for p, h in live(qdir.glob("ask-*.lock"))]
-    waiting = [h for _, h in live(qdir.glob("wait-*.lock"))]
+    asks = [(h.get("run", ""), p) for p, h in live_locks(qdir.glob("ask-*.lock"))]
+    waiting = [h for _, h in live_locks(qdir.glob("wait-*.lock"))]
     return {"runs": dict(sorted(runs.items())), "tokens": tokens, "asks": asks, "waiting": waiting}
 
 
@@ -2365,7 +2365,7 @@ def cmd_queue(root: Path, args) -> int:
         # Strictly in arrival order: only the earliest waiter looks for a free slot, so a later
         # run never starts before an earlier one that still waits.
         while slot is None:
-            waiters = live(qdir.glob("wait-*.lock"))
+            waiters = live_locks(qdir.glob("wait-*.lock"))
             if waiters and waiters[0][0].name == f"wait-{me}.lock":
                 for i in range(s["width"]):
                     if (slot := try_lock(qdir / f"slot-{i}.lock")) is not None:
