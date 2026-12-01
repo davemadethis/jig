@@ -4129,12 +4129,12 @@ msg="removals P3: untracking a tracked .jig/process/meta-cache/PIN commits"
 git add -f .jig/process/meta-cache/PIN && git commit -q --no-verify -m cache && git rm -q --cached .jig/process/meta-cache/PIN
 expect_pass git commit -qm "untrack PIN"
 
-# Jobs: A owns src/ui/** and tools/**, shares lib/**; B owns src/core/**.
-PJ="$T/pj"; pcnew "$PJ" && mkf other/o.py src/core/b.py src/ui/a.py src/ui/w.py tools/t.py docs/ui/ui.md docs/lib/lib.md
+# Jobs: A owns src/ui/** and gen/**, shares lib/**; B owns src/core/**.
+PJ="$T/pj"; pcnew "$PJ" && mkf other/o.py src/core/b.py src/ui/a.py src/ui/w.py gen/t.py docs/ui/ui.md docs/lib/lib.md
 git add -A && git commit -qm init && $J init >/dev/null
 board "b['docmap'] = {'docs/ui/ui.md': ['src/ui/**'], 'docs/lib/lib.md': ['lib/**']}"
 git add -A && git -c core.hooksPath=/dev/null commit -qm board
-$J open A --spec t --owns 'src/ui/**' 'tools/**' --shares 'lib/**' >/dev/null 2>&1 && $J open B --spec t --owns 'src/core/**' >/dev/null 2>&1
+$J open A --spec t --owns 'src/ui/**' 'gen/**' --shares 'lib/**' >/dev/null 2>&1 && $J open B --spec t --owns 'src/core/**' >/dev/null 2>&1
 git add -A && git commit -qm "open A, B"
 cd .git/jig/worktrees/A
 # refused <rule> <what>: commit what's staged, expect a refusal naming the rule, undo
@@ -4147,10 +4147,10 @@ msg="removals R4: git mv src/core/b.py src/ui/b.py in A is refused"; git mv src/
 msg="removals R5: git rm .jig/process/config.json in A is refused"; git rm -q .jig/process/config.json; refused R5 rm-config
 msg="removals R3: git rm src/ui/w.py in A commits"; git rm -q src/ui/w.py; expect_pass git commit -qm "rm w"
 msg="removals fold-in: a move asks the old page and the new, and UNOWNED names only the new path"
-mkdir -p lib tools/x && git mv src/ui/a.py lib/a.py && git mv tools/t.py tools/x/t.py && git commit -qm "move a, t"
+mkdir -p lib gen/x && git mv src/ui/a.py lib/a.py && git mv gen/t.py gen/x/t.py && git -c core.hooksPath=/dev/null commit -qm "move a, t"
 $J reviewed >/dev/null 2>&1; $J handoff >/dev/null 2>&1; note=$(cat .jig/process/handoffs/A-*.md 2>/dev/null)
 # ui.md counts src/ui/w.py, dropped earlier, and src/ui/a.py's old side: two files, not one.
-expect_pass sh -c "echo \"\$0\" | grep 'docs/ui/ui.md' | grep -q '(2 files)' && echo \"\$0\" | grep -q 'docs/lib/lib.md' && echo \"\$0\" | grep -q 'UNOWNED tools/x/t.py' && ! echo \"\$0\" | grep -q 'UNOWNED tools/t.py'" "$note"
+expect_pass sh -c "echo \"\$0\" | grep 'docs/ui/ui.md' | grep -q '(2 files)' && echo \"\$0\" | grep -q 'docs/lib/lib.md' && echo \"\$0\" | grep -q 'UNOWNED gen/x/t.py' && ! echo \"\$0\" | grep -q 'UNOWNED gen/t.py'" "$note"
 msg="removals open: jig open C --owns src/ui/a.py is refused, naming job A, which moved it"
 cd "$PJ"; out=$($J open C --spec t --owns src/ui/a.py 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'open job A'" "$out"
