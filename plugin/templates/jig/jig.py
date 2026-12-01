@@ -195,16 +195,45 @@ def read_text(p, errors: str = "strict") -> str:
 
 
 def write_text(p, s: str) -> int:
-    """Write S to P as UTF-8, its lines ended by LF on every OS, or by CRLF where P's every line
-    already ended CRLF: an edit keeps a file's own endings, so a CRLF file isn't a diff on every line."""
-    nl = "\r\n" if Path(p).is_file() and crlf_only(Path(p).read_bytes()) else "\n"
-    with open(p, "w", encoding="utf-8", newline=nl) as f:
-        return f.write(s.replace("\r\n", "\n") if nl == "\r\n" else s)
+    """Write S to P as UTF-8. An edit keeps a file's own endings: a new or LF file's lines end LF on
+    every OS, a file whose every line ended CRLF keeps CRLF, and in a file with mixed endings each
+    line jig didn't change keeps its own, so its bytes outside the edit don't change."""
+    s = own_endings(Path(p), s)         # before open() empties the file it reads
+    with open(p, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+        return f.write(s)
+
+
+def own_endings(path: Path, text: str) -> str:
+    """TEXT, read as LF (read_text, read_raw), with PATH's own line endings put back: none for a
+    new or LF file, CRLF on every line for a file whose every line ended CRLF (a Windows checkout's,
+    core.autocrlf), and for a file with mixed endings, each line kept from it ending as it did there
+    and each line the edit wrote ending LF, so its bytes outside the edit don't change."""
+    old = path.read_bytes().decode("utf-8", errors="surrogateescape") if path.is_file() else ""
+    text = text.replace("\r\n", "\n")
+    if "\r\n" not in old:
+        return text
+    if crlf_only(old.encode("utf-8", errors="surrogateescape")):
+        return text.replace("\n", "\r\n")
+    from difflib import SequenceMatcher
+    o = old.split("\n")
+    o_lines = [l + "\n" for l in o[:-1]] + ([o[-1]] if o[-1] else [])
+    o_keys = [l.removesuffix("\n").removesuffix("\r") for l in o_lines]
+    n = text.split("\n")
+    n_lines = [l + "\n" for l in n[:-1]] + ([n[-1]] if n[-1] else [])
+    n_keys = [l.removesuffix("\n") for l in n_lines]
+    out = []
+    for tag, i1, i2, j1, j2 in SequenceMatcher(None, o_keys, n_keys, autojunk=False).get_opcodes():
+        if tag == "equal":
+            out += [ol if ol.endswith("\n") == nl.endswith("\n") else nl
+                    for ol, nl in zip(o_lines[i1:i2], n_lines[j1:j2])]
+        else:
+            out += n_lines[j1:j2]
+    return "".join(out)
 
 
 def crlf_only(b: bytes) -> bool:
     """B's lines all end CRLF: a Windows checkout's (core.autocrlf) text. A file with some lines
-    CRLF and some LF is neither, and jig keeps its bytes as they are."""
+    CRLF and some LF is neither: own_endings keeps each line's."""
     return b"\r\n" in b and b"\n" not in b.replace(b"\r\n", b"")
 
 
@@ -266,20 +295,15 @@ def git_raw(*args: str, errors: str = "replace", cwd: str | Path | None = None) 
 
 def read_raw(path: Path) -> str:
     """PATH's text for jig to edit and write back with write_raw: its bytes kept, a byte that isn't
-    UTF-8 included. A Windows checkout (core.autocrlf) leaves jig's files CRLF on disk, LF in git:
-    a file whose every line is CRLF reads as LF, the same text, and write_raw puts its CRLF back.
-    A file with mixed endings is read as it is, so its bytes outside an edit never change."""
-    b = path.read_bytes()
-    return b.decode(errors="surrogateescape").replace("\r\n", "\n") if crlf_only(b) else b.decode(errors="surrogateescape")
+    UTF-8 included, and CRLF read as LF. A Windows checkout (core.autocrlf) leaves jig's files CRLF
+    on disk, LF in git: jig reads them as the same text, and write_raw puts each line's ending back."""
+    return path.read_bytes().decode(errors="surrogateescape").replace("\r\n", "\n")
 
 
 def write_raw(path: Path, text: str) -> None:
-    """TEXT, read by read_raw, written back to PATH. A file whose every line ended CRLF keeps CRLF:
-    an edit to an owner's page changes only the lines it edits, not every line ending."""
-    b = text.encode(errors="surrogateescape")
-    if path.is_file() and crlf_only(path.read_bytes()):
-        b = b.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-    path.write_bytes(b)
+    """TEXT, read by read_raw, written back to PATH with its own line endings (own_endings): an edit
+    to an owner's page changes only the lines it edits, not their endings."""
+    path.write_bytes(own_endings(path, text).encode(errors="surrogateescape"))
 
 
 def die(msg: str, code: int = 1) -> None:
@@ -17462,7 +17486,7 @@ def retired_lines(root: Path, template: Path | None, check_full: bool) -> tuple[
 
 
 def apply_retired(root: Path, edits: list) -> None:
-    """Each edit in place; every other line keeps its bytes, a CRLF read as LF (read_raw)."""
+    """Each edit in place; every other line keeps its bytes, its ending too (read_raw, write_raw)."""
     path = root / "AGENTS.md"
     lines = read_raw(path).splitlines(keepends=True)
     for i, old, new in edits:
@@ -17471,7 +17495,7 @@ def apply_retired(root: Path, edits: list) -> None:
             i = next((j for j, l in enumerate(lines) if l.rstrip("\r\n") == old), i)
         end = lines[i][len(lines[i].rstrip("\r\n")):]
         lines[i] = "" if new is None else new + end
-    path.write_bytes("".join(lines).encode(errors="surrogateescape"))
+    write_raw(path, "".join(lines))
 
 
 # The words that run one of jig's steps: a node or role skill, a command that records a step,
@@ -18347,12 +18371,11 @@ def cmd_update(root: Path, args) -> int:
                 shutil.move(str(f), dest)
     if ignore_lines or cache_line or ref_line:
         raw = read_raw(ignore)
-        # A mixed file keeps its CRs: a line's end is matched before any \r.
         gone = "|".join(re.escape(l) for l in old_ignores)
         raw = re.sub(rf"(?m)^[ \t]*(?:{gone})[ \t]*(?:\r?\n|\Z)", "", raw)
-        raw = re.sub(rf"(?m)^[ \t]*{re.escape(OLD_REFERENCE_IGNORE)}[ \t]*(?=\r?$)",
+        raw = re.sub(rf"(?m)^[ \t]*{re.escape(OLD_REFERENCE_IGNORE)}[ \t]*$",
                      lambda _: "\n".join(REFERENCE_IGNORES), raw)
-        write_raw(ignore, re.sub(r"(?m)^[ \t]*\.?jig/meta-cache/[ \t]*(?=\r?$)", f"{CACHE}/", raw))
+        write_raw(ignore, re.sub(r"(?m)^[ \t]*\.?jig/meta-cache/[ \t]*$", f"{CACHE}/", raw))
     if retired:
         apply_retired(root, retired)
     git("add", "--", CONFIG, DOCMAP, JOBS, *replace, *(["AGENTS.md"] if retired else []),

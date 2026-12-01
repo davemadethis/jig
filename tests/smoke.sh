@@ -1525,8 +1525,13 @@ out=$(GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useCo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'Author identity unknown' && test \"\$(shasum .jig/project/specs/x.md)\" = '$specbefore' && test \"\$(git -C mrclone branch --list 'propose/*')\" = '$branchesbefore'" "$out"
 msg="propose: a branch on the metarepo, the id in the spec, the metarepo's main untouched"
 mainbefore=$(git -C mrclone rev-parse main)
+# The spec's title and last line end CRLF, the rest LF, as a block pasted from Windows leaves them.
+python3 -c "p = '.jig/project/specs/x.md'; b = open(p, 'rb').read(); l = b.split(b'\n'); l[0] += b'\r'; l[-2] += b'\r'; open(p, 'wb').write(b'\n'.join(l))"
+cp .jig/project/specs/x.md "$T/x-mixed.md"
 $J propose .jig/project/specs/x.md fmt >/dev/null
 expect_pass sh -c "git -C mrclone rev-parse -q --verify refs/heads/propose/pr-fmt && grep -q 'meta: docs proposal propose/pr-fmt' .jig/project/specs/x.md && test \"\$(git -C mrclone rev-parse main)\" = '$mainbefore' && test \"\$(git -C mrclone branch --show-current)\" = main"
+msg="propose: on a spec with mixed line endings, the bytes outside the line it adds don't change"
+expect_pass python3 -c "import sys; old = open(sys.argv[1], 'rb').read(); new = open('.jig/project/specs/x.md', 'rb').read(); want = old.replace(b'## Decisions\n', b'## Decisions\n- meta: docs proposal propose/pr-fmt\n', 1); assert old.count(b'\r\n') == 2 and new == want, (old, new)" "$T/x-mixed.md"
 git add -A && git commit -qm "specs: proposal"
 msg="propose: the branch opens with a commit of its own, so the metarepo's --no-merged lists it, the release's buffer branch too"
 expect_pass sh -c "git -C mrclone branch --no-merged main --list 'propose/pr-*' | grep -q 'propose/pr-fmt\$' && git -C mrclone branch --no-merged main --list 'propose/pr-*' | grep -q 'propose/pr-buffer-v0.1.1\$' && git -C mrclone log -1 --format=%s propose/pr-fmt | grep -q '^propose: .*nothing written yet\$'"
@@ -13481,6 +13486,9 @@ jig.write_text(crlf, jig.read_text(crlf) + "added\n")
 assert crlf.read_bytes() == b"# t\r\nline a\r\nLAST\r\nadded\r\n", crlf.read_bytes()
 new = d / "new.md"; jig.write_text(new, "a\nb\n")
 assert new.read_bytes() == b"a\nb\n", new.read_bytes()
+mixed.write_bytes(b"# t\nline a\r\nline b\n")
+jig.write_text(mixed, jig.read_text(mixed).rstrip("\n") + "\n- meta: x\n")
+assert mixed.read_bytes() == b"# t\nline a\r\nline b\n- meta: x\n", mixed.read_bytes()
 PY
 rm -rf crlf-edit
 }
