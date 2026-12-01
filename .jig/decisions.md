@@ -6,7 +6,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ## Unreleased
 
 ### Fixed
-- jig works on native Windows. Every text file it reads or writes, and every git output it reads, is UTF-8 with `\n` line ends, whatever the locale: a handoff note no longer holds a code-page dash. Its output reaches a cp1252 console or pipe without crashing. The hooks and the commands jig prints find a working Python (`python3`, then `python`, then `py -3`), skipping the Store's stub. jig starts the repo's `.sh` scripts through bash, Git for Windows' own on Windows. `jig queue` locks with `msvcrt` where there's no `fcntl`, and `jig survey` prints no SyntaxWarning about a repo's own Python. `jig update --apply` rewrites the hooks with the lookup.
+- jig works on native Windows. Every text file it reads or writes, and every git output it reads, is UTF-8 with `\n` line ends, whatever the locale: a handoff note no longer holds a code-page dash. Its output reaches a cp1252 console or pipe without crashing. The hooks and the commands jig prints find a working Python (`python3`, then `python`, then `py -3`), skipping the Store's stub. jig starts the repo's `.sh` scripts through bash, Git for Windows' own on Windows. `jig queue` locks with `msvcrt` where there's no `fcntl`, and `jig survey` prints no SyntaxWarning about a repo's own Python. `jig update --apply` rewrites the hooks with the lookup. A checkout whose files end their lines in CRLF (Git for Windows' `core.autocrlf`) reads as the same text. A new file jig writes is LF, and an edit keeps a file's own line endings.
 
 ## v0.18.0 - 2026-11-29
 

@@ -589,6 +589,12 @@ printf 'jig/meta-cache/\n' >> .gitignore && git commit -qam ignore
 printf -- '---\nstaged: true\n---\nx\n' > jig/staging/pending.md && mkdir -p jig/meta-cache && printf 'v0.1\n' > jig/meta-cache/PIN
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
 expect_pass sh -c "echo \"\$0\" | grep -q 'move the untracked files in jig/staging/ to .jig/project/staging/' && test -f .jig/project/staging/pending.md -a -f .jig/process/meta-cache/PIN -a ! -e jig && grep -qx '.jig/process/meta-cache/' .gitignore && ! grep -qx 'jig/meta-cache/' .gitignore && test -z \"\$(git status --porcelain --untracked-files=all | grep -v '^[RAMD] ')\"" "$out"
+msg="update: a CRLF .gitignore's ignore line follows the cache, and every line still ends CRLF"
+old "$T/up-staged-crlf" 5d955a2 jig2
+printf 'jig/meta-cache/\n' >> .gitignore && python3 -c "import sys; p = '.gitignore'; b = open(p, 'rb').read().replace(b'\r\n', b'\n'); open(p, 'wb').write(b.replace(b'\n', b'\r\n'))" && git commit -qam ignore
+mkdir -p jig/meta-cache && printf 'v0.1\n' > jig/meta-cache/PIN
+$UP --apply >/dev/null 2>&1
+expect_pass python3 -c "b = open('.gitignore', 'rb').read(); assert b'.jig/process/meta-cache/\r\n' in b and b'jig/meta-cache/\r\n' not in b.replace(b'.jig/process/meta-cache/', b''), b; assert b.count(b'\n') == b.count(b'\r\n'), b"
 
 msg="update: same stamp, different jig.py and rules-jobs.md: both replaced, hooks rewritten, nothing moves, the repo's setup.sh kept byte for byte"
 cd "$T/up-eaec973-dot"
@@ -13415,8 +13421,9 @@ echo "$out" | grep '^FAIL' | sed 's/^/  (from the copy) /'
 
 # ---------------------------------------------------------------- CRLF files, as a Windows checkout leaves them
 # git for Windows sets core.autocrlf=true: a repo adopting jig there checks its jig files out CRLF,
-# and a plugin installed from such a clone has CRLF templates. jig reads them as the same text and
-# writes LF. Runs on every OS: the repo is made CRLF by git's own setting, not by the machine's.
+# and a plugin installed from such a clone has CRLF templates. jig reads them as the same text,
+# writes a new file LF, and an edit keeps a file's own endings. Runs on every OS: the repo is made
+# CRLF by git's own setting, not by the machine's.
 sec_crlf() {
 # Git for Windows' grep reads \r\n as a line end and never sees the \r: tr and cmp do.
 has_cr() { ! tr -d '\r' < "$1" | cmp -s - "$1"; }
@@ -13450,13 +13457,32 @@ msg="crlf: the CRLF plugin's update finds the CRLF repo up to date"
 out=$(python3 "$CP/jig/jig.py" update 2>&1)
 expect_pass test "$(echo "$out" | head -1)" = "up to date"
 echo "$out" | head -1 | grep -vx 'up to date' | sed 's/^/  /'
-msg="crlf: jig open rewrites the board with LF line ends"
+msg="crlf: jig open edits the CRLF board and keeps its CRLF line ends"
 $J open CX --spec .jig/project/specs/cx.md --owns 'src/**' >/dev/null 2>&1
-expect_refuse has_cr .jig/project/jobs.json
+expect_pass python3 -c "b = open('.jig/project/jobs.json', 'rb').read(); assert b'\"CX\"' in b and b.count(b'\n') == b.count(b'\r\n'), b"
 msg="crlf: in the job's worktree, also CRLF, jig handoff writes its note with LF line ends"
 ( cd .git/jig/worktrees/CX && printf 'x = 2\n' > src/a.py && git commit -qam change && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 )
 note=$(ls .git/jig/worktrees/CX/.jig/process/handoffs/CX-*.md 2>/dev/null | head -1)
 expect_pass sh -c "test -n \"\$0\" && tr -d '\r' < \"\$0\" | cmp -s - \"\$0\"" "$note"
+msg="crlf: an edit keeps a file's own endings: a mixed file byte for byte outside the edit, a CRLF file CRLF; a new file is LF"
+expect_pass python3 - <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, ".jig")
+import jig
+d = Path("crlf-edit"); d.mkdir()
+mixed = d / "mixed.md"; mixed.write_bytes(b"# t\nline a\r\nline b\nlast\n")
+jig.write_raw(mixed, jig.read_raw(mixed).replace("last", "LAST"))
+assert mixed.read_bytes() == b"# t\nline a\r\nline b\nLAST\n", mixed.read_bytes()
+crlf = d / "crlf.md"; crlf.write_bytes(b"# t\r\nline a\r\nlast\r\n")
+jig.write_raw(crlf, jig.read_raw(crlf).replace("last", "LAST"))
+assert crlf.read_bytes() == b"# t\r\nline a\r\nLAST\r\n", crlf.read_bytes()
+jig.write_text(crlf, jig.read_text(crlf) + "added\n")
+assert crlf.read_bytes() == b"# t\r\nline a\r\nLAST\r\nadded\r\n", crlf.read_bytes()
+new = d / "new.md"; jig.write_text(new, "a\nb\n")
+assert new.read_bytes() == b"a\nb\n", new.read_bytes()
+PY
+rm -rf crlf-edit
 }
 
 UNITS="rules merge_derived update board_split docmap worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python spaces crlf"

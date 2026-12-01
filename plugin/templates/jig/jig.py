@@ -195,9 +195,17 @@ def read_text(p, errors: str = "strict") -> str:
 
 
 def write_text(p, s: str) -> int:
-    """Write S to P as UTF-8, each line ended by LF on every OS."""
-    with open(p, "w", encoding="utf-8", newline="\n") as f:
-        return f.write(s)
+    """Write S to P as UTF-8, its lines ended by LF on every OS, or by CRLF where P's every line
+    already ended CRLF: an edit keeps a file's own endings, so a CRLF file isn't a diff on every line."""
+    nl = "\r\n" if Path(p).is_file() and crlf_only(Path(p).read_bytes()) else "\n"
+    with open(p, "w", encoding="utf-8", newline=nl) as f:
+        return f.write(s.replace("\r\n", "\n") if nl == "\r\n" else s)
+
+
+def crlf_only(b: bytes) -> bool:
+    """B's lines all end CRLF: a Windows checkout's (core.autocrlf) text. A file with some lines
+    CRLF and some LF is neither, and jig keeps its bytes as they are."""
+    return b"\r\n" in b and b"\n" not in b.replace(b"\r\n", b"")
 
 
 def lf_bytes(b: bytes) -> bytes:
@@ -258,18 +266,19 @@ def git_raw(*args: str, errors: str = "replace", cwd: str | Path | None = None) 
 
 def read_raw(path: Path) -> str:
     """PATH's text for jig to edit and write back with write_raw: its bytes kept, a byte that isn't
-    UTF-8 included, and CRLF read as LF. A Windows checkout (core.autocrlf) leaves jig's files CRLF
-    on disk, LF in git: jig reads them as the same text, and write_raw keeps each file's endings."""
-    return path.read_bytes().decode(errors="surrogateescape").replace("\r\n", "\n")
+    UTF-8 included. A Windows checkout (core.autocrlf) leaves jig's files CRLF on disk, LF in git:
+    a file whose every line is CRLF reads as LF, the same text, and write_raw puts its CRLF back.
+    A file with mixed endings is read as it is, so its bytes outside an edit never change."""
+    b = path.read_bytes()
+    return b.decode(errors="surrogateescape").replace("\r\n", "\n") if crlf_only(b) else b.decode(errors="surrogateescape")
 
 
 def write_raw(path: Path, text: str) -> None:
     """TEXT, read by read_raw, written back to PATH. A file whose every line ended CRLF keeps CRLF:
     an edit to an owner's page changes only the lines it edits, not every line ending."""
     b = text.encode(errors="surrogateescape")
-    old = path.read_bytes() if path.is_file() else b""
-    if b"\r\n" in old and b"\n" not in old.replace(b"\r\n", b""):
-        b = b.replace(b"\n", b"\r\n")
+    if path.is_file() and crlf_only(path.read_bytes()):
+        b = b.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
     path.write_bytes(b)
 
 
@@ -2456,7 +2465,10 @@ def cmd_queue(root: Path, args) -> int:
         try:
             # The command never inherits the locks: a process it leaves behind would hold the
             # slot long after the run. The trade is that a jig killed outright frees it early.
-            proc = subprocess.Popen(script_cmd(cmd[0]) + cmd[1:] if cmd[0].endswith(".sh") else cmd)
+            # On Windows a bare `bash` would be found in System32 first, WSL's: bash() is Git's.
+            run = (script_cmd(cmd[0]) + cmd[1:] if cmd[0].endswith(".sh")
+                   else [bash(), *cmd[1:]] if cmd[0] == "bash" else cmd)
+            proc = subprocess.Popen(run)
         except OSError as e:
             die(f"cannot run {cmd[0]}: {e.strerror}", 127)
         # A stop sent to jig reaches the command too, so the slot is never freed under a run
@@ -18334,12 +18346,13 @@ def cmd_update(root: Path, args) -> int:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(f), dest)
     if ignore_lines or cache_line or ref_line:
-        raw = ignore.read_bytes().decode().replace("\r\n", "\n")
+        raw = read_raw(ignore)
+        # A mixed file keeps its CRs: a line's end is matched before any \r.
         gone = "|".join(re.escape(l) for l in old_ignores)
         raw = re.sub(rf"(?m)^[ \t]*(?:{gone})[ \t]*(?:\r?\n|\Z)", "", raw)
-        raw = re.sub(rf"(?m)^[ \t]*{re.escape(OLD_REFERENCE_IGNORE)}[ \t]*$",
+        raw = re.sub(rf"(?m)^[ \t]*{re.escape(OLD_REFERENCE_IGNORE)}[ \t]*(?=\r?$)",
                      lambda _: "\n".join(REFERENCE_IGNORES), raw)
-        ignore.write_bytes(re.sub(r"(?m)^[ \t]*\.?jig/meta-cache/[ \t]*$", f"{CACHE}/", raw).encode())
+        write_raw(ignore, re.sub(r"(?m)^[ \t]*\.?jig/meta-cache/[ \t]*(?=\r?$)", f"{CACHE}/", raw))
     if retired:
         apply_retired(root, retired)
     git("add", "--", CONFIG, DOCMAP, JOBS, *replace, *(["AGENTS.md"] if retired else []),
