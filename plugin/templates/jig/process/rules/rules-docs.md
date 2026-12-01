@@ -48,15 +48,15 @@ A page describes what is built: what is true of its system on trunk today, in pr
 prose. It is not a rulebook; this file holds the rules about documentation, and no page
 restates them.
 
-**Product and project.** A page and a decision entry are about the product: what it is and how
+**Product and project.** A page and a decision record are about the product: what it is and how
 it behaves today. Priorities, phases, ordering, delivery queues, build status and "not built
 yet, phase n" are the project, and live in `.jig/project/roadmap.json` only (`rules-roadmap.md`, Roadmap). A spec is where
 the two meet: it takes project items and turns them into product, as code, pages and decisions.
 A page may say what the product doesn't do today ("Changing the PIN isn't supported"); it never
 says when, or in what order, that will change. References run one way: a spec, a handoff or
-the roadmap cites pages and decisions freely, and a page or a decision entry never names
+the roadmap cites pages and decisions freely, and a page or a decision record never names
 `.jig/project/specs/`, `.jig/process/handoffs/`, `.jig/project/roadmap.json`, or a phase or scope, built or not. The
-hook refuses an added line in a page under `docs/`, in `.jig/product/decisions.md` or in a metarepo's
+hook refuses an added line in a page under `docs/`, in a decision record or in a metarepo's
 entry file that names `.jig/project/specs/`, `.jig/process/handoffs/` or `.jig/project/roadmap.json`, or a
 scope id the roadmap has in code quotes (`` `alpha/screen` ``), and names the line; a moved
 page's old lines, or a line moved within a file, aren't new. What can be product text too, it can't judge: `ROADMAP.md`, a
@@ -77,15 +77,15 @@ style included. What the product does with the same things is the product's: a p
 an app that runs a user's tests, a CI service, an app that reads a user's instruction files, or
 a tool whose product is jig. A board page's Toolchain and Flash / rollback belong to the board.
 Whoever writes the line judges it, and the spec and review ask. `jig survey` and `jig update`
-list a page line that names a path under `.jig/` other than `.jig/product/decisions.md`, outside fenced
+list a page line that names a path under `.jig/` other than a decision record, outside fenced
 code and HTML comments; the hook refuses nothing for it, since a product that reads jig's files
 names them too. It searches no words ("jig", "CI", a test runner's name): each may be the
 product's.
 
 **Docs point only at docs.** The root documents (`README.md`, `AGENTS.md`, `CLAUDE.md`,
 `GEMINI.md`, `CHANGELOG.md`) are for outsiders and for agents: they may point into `docs/`, and
-a page or a decision entry never names one. The hook refuses an added line in a page under
-`docs/` or in `.jig/product/decisions.md` that names a root document as a path, with or without `§`
+a page or a decision record never names one. The hook refuses an added line in a page under
+`docs/` or in a decision record that names a root document as a path, with or without `§`
 (`README.md § mote`, `../AGENTS.md`), and names the line; a file `not_docs` matches is exempt.
 A Markdown link resolves from the page's folder, so a page's link to its own folder's
 `README.md` is no root document; any other path is from the repo's root, as jig's pointers are.
@@ -118,8 +118,8 @@ says decides, not its heading: a `## Status` or `## Current state` describing th
 thing (a status call, a state machine's states) is product. Work with no phase yet, parked
 mid-build or not started, is a staged doc No phase holds (`no_phase`) in
 `.jig/project/roadmap.json` (`rules-roadmap.md`, Roadmap), held only on the owner's word. An open
-product question is an idea in `.jig/product/ideas.md`, which the page may cite. Review
-findings not taken go in `.jig/process/ledgers/deferred.md`. `jig survey` lists a `## Undefined`
+product question is an idea in `.jig/product/ideas/`, which the page may cite. Review
+findings not taken go in the job's `.jig/process/deferred/<job>.md`. `jig survey` lists a `## Undefined`
 heading, jig's own retired one, with where its content goes; it searches no other heading,
 since a heading's word alone says nothing. A page that still carries a project section works as
 before until it is moved.
@@ -208,8 +208,8 @@ URL and hash to fetch it again. Notes stay committed, and so does every file the
 `jig survey` checks each Markdown file the repo tracks against this list, outside tool folders
 (`.jig/`, `.claude/`, `.github/`, …) and `not_docs`:
 
-- `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and `README.md` at the root, a `CHANGELOG.md` there
-  until `jig update` merges it into `.jig/product/decisions.md` (`rules-decisions.md`, Decision log);
+- `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `README.md` and `CHANGELOG.md` at the root, the
+  changelog jig's (`rules-decisions.md`, The changelog);
 - under `docs/`, a page, flat or named for its folder: `docs/<system>.md` or
   `docs/<system>/<system>.md`, `docs/<system>/<subsystem>.md` or
   `docs/<system>/<subsystem>/<subsystem>.md`, and a deeper one only where `deep_subsystems`
@@ -222,7 +222,7 @@ URL and hash to fetch it again. Notes stay committed, and so does every file the
 - in a metarepo, its decision registers, and its pages under a genre folder (`rules-metarepo.md`, A
   metarepo's docs tree), not the code repo's tree;
 - a decision register (a `DECISIONS.md` with rows) or a folder of decision records, and every
-  file in that folder, until `jig update --merge-log` merges it into `.jig/product/decisions.md`.
+  file in that folder, until `jig update --merge-log` merges it into records in `.jig/product/decisions/`.
 
 Any other file has no home, and survey says which kind: an `AGENTS.md`, `CLAUDE.md` or
 `GEMINI.md` off root is a second rulebook; three or more sentences of this file word for word
@@ -240,16 +240,17 @@ that name.
 
 Each kind of document has one home: rules in `AGENTS.md`, and the rules about documentation
 here; what the code is now and its invariants in `docs/`; a task in flight in
-`.jig/project/specs/`, removed once its job merges, its scopes kept on its handoff note; decisions that outlive their spec, and what a release changed, in
-`.jig/product/decisions.md`; the phases, scopes and parked work ahead in `.jig/project/roadmap.json`; patches in the code in `.jig/process/ledgers/workarounds.md`; review findings not taken
-in `.jig/process/ledgers/deferred.md`; a procedure an agent runs in a skill, and the rest of how the
+`.jig/project/specs/`, removed once its job merges, its scopes kept on its handoff note; decisions that outlive their spec in
+`.jig/product/decisions/`, one record each, and what a release changed in `CHANGELOG.md`; open
+questions in `.jig/product/ideas/`; the phases, scopes and parked work ahead in `.jig/project/roadmap.json`; patches in the code in `.jig/process/workarounds/`; review findings not taken
+in `.jig/process/deferred/`, until the release's retro, recorded in `.jig/process/retros/`, settles them; a procedure an agent runs in a skill, and the rest of how the
 repo is worked in `.jig/process/process.md`, never in `docs/`; what outsiders need in `README.md`;
 history in git.
 
 `.jig/` holds `jig.py` at its root and every other jig file in one of three folders, by what
 the file is for:
 
-- `.jig/product/` is what the product is and why: the decision log and the ideas log.
+- `.jig/product/` is what the product is and why: the decision records and the ideas.
 - `.jig/project/` is what gets built and when, and the talk that decides it: the roadmap, the
   jobs, the specs, staging, the inbox, and a redocument run's remap while it lasts.
 - `.jig/process/` is how the work is carried out and the records the workflow writes: the
@@ -338,7 +339,7 @@ or file removed, and in the same change every pointer to the old home rewritten
 can't (a section naming no term, prose naming the README), and each line the hook would refuse in
 the move's commit (a term's text naming a root document), which it leaves for the session to edit
 before committing; and each pointer in history, left as written: fenced code, a handoff, a
-released section of the decision log or of a root `CHANGELOG.md`. A README `## Glossary` section
+released section of `CHANGELOG.md`. A README `## Glossary` section
 holding no term, only a link to `docs/glossary.md`, is no glossary.
 
 `jig survey` also reads each page at home under `docs/`, board pages included, against the
@@ -347,7 +348,7 @@ what it says into description, delete what no longer holds, keep as Invariants o
 passes the test), an Invariants entry with no why (` — `) or no holder (`held by`), or whose
 holder names review (listed: survey reads the word, never the other holders), and a
 page whose first line of text after its title is a heading rather than a lead paragraph. It
-lists, apart, a page line naming a `.jig/` path other than the decision log (Product and
+lists, apart, a page line naming a `.jig/` path other than a decision record or an idea (Product and
 process), and the project in the product: an `## Undefined` heading on a page or a metarepo's
 entry file, and what the hook refuses on an added line (a `.jig/project/specs/`, `.jig/process/handoffs/` or
 `.jig/project/roadmap.json` path, a scope id in code quotes) in old text on a page or in the decision
@@ -358,7 +359,7 @@ changes a page only by `--sweep`, below, on the owner's yes, and reshaping a rep
 review it lists each page's `## Undefined` entry as the held staged doc it would become, the
 project paths and quoted scope ids above, and the repo's plan and register files with where
 each one's content goes: `TODO.md`, `BACKLOG.md`, `STATUS.md`, `PLAN.md` and a hand-written
-`ROADMAP.md` to `.jig/project/roadmap.json`; `FEATURES.md` to its systems' pages and decision entries;
+`ROADMAP.md` to `.jig/project/roadmap.json`; `FEATURES.md` to its systems' pages and decision records;
 `RULES.md`, `CONVENTIONS.md` and `CONTRIBUTING.md` sorted line by line by the test under Homes.
 It lists, too, each page line naming a `.jig/` path (Product and process). It judges none of
 them. `jig update --apply --sweep` writes the items under No phase in `.jig/project/roadmap.json`, creating it when
@@ -409,7 +410,7 @@ is on trunk.
 the system's `page` and the `boards` entry naming the old path, drops the entry, and moves the page's
 other entries (an exception on its `contract` finding) to its new path. It drops an approval or
 a deferral whose finding no longer fires: that question is settled. What it can't do — a reference in another file, a
-`contract_paths` glob, a `buffer.md` row per cached pointer, an edit — it prints for the
+`contract_paths` glob, a buffer claim per cached pointer, an edit — it prints for the
 session to make in the same commit, and an approved finding it can't carry out stays recorded.
 The usual refusals apply (open jobs, tracked changes), and it commits nothing. In a metarepo a
 page moves only in a job (M4): `--apply` lists the approved moves as the job's and makes none,

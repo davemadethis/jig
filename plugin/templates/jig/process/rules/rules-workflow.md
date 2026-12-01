@@ -125,12 +125,12 @@ full review of the job is on HEAD's first-parent chain. The note carries a `Revi
 line beside `Review:` (an older note's `Recheck:` reads alike), and `jig gate` warns when
 either is below the spec's review line. A review-change widens to a review-work when the diff
 changes anything the findings didn't name. What needs no new review at all: a clean `jig sync`
-of a reviewed commit, and deferred.md rows whose net change deletes no line (`rules-handoff.md`, Handoff, gate,
+of a reviewed commit, and deferred-file rows whose net change deletes no line (`rules-handoff.md`, Handoff, gate,
 merge). Working alone, a review-change leans only on a full review made since the last
 handoff note: history can't tell a new task from a fix after a note, so either gets a full
 review.
 
-A `Proposed` entry the job adds or changes is a ruling the owner still owes. The job tells the
+A `proposed` idea the job adds or changes is a ruling the owner still owes. The job tells the
 hubnode when it writes one, the hubnode sends it up while the job builds, and `jig gate` warns,
 naming each, but never refuses: the owner may say to gate a job as proposed.
 
@@ -154,12 +154,12 @@ waits on the owner's answers counts every question: each open or unjudged staged
 question: start it now, or place it on the roadmap to start later), each group with an overlap (once, however many pairs it holds: one job for its
 items, or keep some apart) and each dependency cycle, a ring once; `--json` prints it as
 data, each group with, per member, the Touches it shares with the rest and whether all of them
-are append files (`append_only`): a member that meets its group only in the log is the one most
+are append files (`append_only`): a member that meets its group only in the records or the changelog is the one most
 likely kept apart. In a family, after Waiting on you, rig prints one line when the family
-report (`rules-metarepo.md`, The family report) holds a stale staged file, a stale or empty proposal, an entry
+report (`rules-metarepo.md`, The family report) holds a stale staged file, a stale or empty proposal, a record
 or a pair: `Family: <n> stale staged, <m> stale or empty proposals, <k> entries touch labelled
-work, <j> pairs of names: jig family`. It counts in neither number: a report, not a question. A staged decisions file's Touches are its entries' `Touches:` lines, less a
-pointer into another repo, plus `.jig/product/decisions.md`, so it meets the spec written from it by
+work, <j> pairs of names: jig family`. It counts in neither number: a report, not a question. A staged decisions file's Touches are its records' Touches, less a
+pointer into another repo, plus `.jig/product/decisions/`, so it meets the spec written from it by
 the same rule. A staged file a spec in the tree or an open job's spec carries, by its exact
 mark, is **taken**: it waits on that spec or job, in no group, and counts nowhere. A spec in
 flight carries: a waiting spec, an open job's spec, or one whose only notes are partial. One a
