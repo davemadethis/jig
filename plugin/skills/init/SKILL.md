@@ -37,11 +37,11 @@ templates/CLAUDE.md → CLAUDE.md
 ```
 
 Nothing else. Each record's template is in `.jig/process/templates/` (a page, a spec, a handoff note,
-the process page, a hardware page, a skill, the ledgers, a glossary term and product, and the
-roadmap's records as JSON examples): `/jig:drafter` copies the spec's, the first ledger row creates
-its ledger from its template, and the first process placed there creates `.jig/process/process.md`.
+the process page, a hardware page, a skill, a decision record, an idea, a workaround, a deferred file, a retro, a
+glossary term and product, and the roadmap's records as JSON examples): `/jig:drafter` copies the
+spec's, each record and ledger item starts from its template, and the first process placed there creates `.jig/process/process.md`.
 
-Then run `python3 .jig/jig.py init` — it writes the board, the decision log, the roadmap's
+Then run `python3 .jig/jig.py init` — it writes the board, `CHANGELOG.md`, the roadmap's
 empty structure (`.jig/project/roadmap.json`: every stand-alone repo and metarepo keeps one, and a
 pararepo plans from its metarepo's, so `init --para` writes none), and installs the git hooks
 that enforce the rules. A root `ROADMAP.md` of the repo's own holds the roadmap back: init says

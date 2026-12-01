@@ -137,7 +137,7 @@ Otherwise:
    ```markdown
    ## Sources
    The named sources valid for this redocument only, beyond the standard ones (code on
-   trunk, git log, .jig/process/handoffs/, .jig/project/specs/, .jig/process/ledgers/). One line each: its name,
+   trunk, git log, .jig/process/handoffs/, .jig/project/specs/, .jig/process/workarounds/, .jig/process/deferred/). One line each: its name,
    where it lives, how a citation recovers it.
    - <name> — <where>; cite as <the query that recovers it>
    ```
@@ -221,10 +221,10 @@ Your spec carries the job's remap rows and the Sources. You write only your page
 
 1. **Trace.** Read the old docs your rows name, then ground every claim in a source: the
    code on trunk first (the page describes trunk), then `git log` of the affected files,
-   `.jig/process/handoffs/`, `.jig/project/specs/`, the ledgers (DEFERRED, WORKAROUNDS, BUFFER), and any
+   `.jig/process/handoffs/`, `.jig/project/specs/`, the ledgers (`.jig/process/deferred/`, `.jig/process/workarounds/`, `.jig/project/buffer/`), and any
    source the `## Sources` names. **Tracing migrates and verifies; it never invents.** A
    claim with no source is flagged in the report, not written on the page.
-   In a metarepo there is no code, so a claim traces to its decision row or to the pararepo
+   In a metarepo there is no code, so a claim traces to its decision record or to the pararepo
    file a pointer names. A claim whose only record is the old page is kept as worded and
    flagged, never left off.
 2. **Write** the page from `.jig/process/templates/page.md`, to the contract: a lead paragraph, sections
@@ -240,7 +240,7 @@ Your spec carries the job's remap rows and the Sources. You write only your page
      section, "phase 3", a priority order) → a No phase candidate in the report, naming
      this page, added to `.jig/project/roadmap.json` on trunk only once the owner confirms it; never on
      the page, which says what the product does today;
-   - **an open product question** → an idea candidate for `.jig/product/ideas.md`;
+   - **an open product question** → an idea candidate for `.jig/product/ideas/`;
    - **how the repository is worked** (a reading order, commands, code style, review and
      handoff, jig and its `.jig/` files, build, CI and release steps), not what the product
      does → off the page, to its home by the test in `.jig/process/rules/rules-docs.md` (Homes): a rule every task
@@ -252,7 +252,7 @@ Your spec carries the job's remap rows and the Sources. You write only your page
    **A cited heading** (a pararepo's spec names it) adds one thing: say where its claim landed.
    A cited claim is never deleted as stale. If tracing finds the code diverges from it, that is
    a divergence that was already there, now found, not a format change: flag it, and on the
-   owner's word it is a row in `.jig/process/ledgers/buffer.md` in your change. Pointer moves go in the
+   owner's word it is a claim in `.jig/project/buffer/` in your change. Pointer moves go in the
    pointers branch; claim changes go in the buffer.
 
    Provenance lives in the report, not the page: the page is clean prose, with no rule

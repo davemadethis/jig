@@ -49,5 +49,5 @@ Then:
    default), requesting that folder the same way. Never a temp folder: reports there were lost
    when it was cleared.
 3. Print the path. The report waits there until `/jig:fix` runs in the jig repo.
-4. Stop. Do not edit `.jig/jig.py` or `.jig/process/rules/`, do not add a `WORKAROUND:` or a ledger row, do not commit.
+4. Stop. Do not edit `.jig/jig.py` or `.jig/process/rules/`, do not add a `WORKAROUND:` or a workaround record, do not commit.
    If the job is blocked, say so and ask the hubnode to park it.
