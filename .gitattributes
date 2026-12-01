@@ -1,0 +1,11 @@
+# Text files are LF in every checkout, Windows too: smoke copies the plugin's templates into its
+# test repos, and jig compares them byte for byte with the text it writes.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.plugin binary
