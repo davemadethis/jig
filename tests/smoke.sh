@@ -2377,6 +2377,27 @@ msg="repos add after remove: the board's name is the new one, staged"
 $J repos add repo --name new >/dev/null
 expect_pass sh -c "grep -q '\"name\": \"new\"' .jig/process/config.json && git diff --cached --name-only | grep -qx .jig/process/config.json"
 
+# A metarepo's own name is in its board and its meta.json; its pararepos are listed, not edited.
+export JIG_CONFIG="$T/repos-meta.json"
+MR="$T/mr/m"; PR="$T/mr/p"; mkdir -p "$MR" "$PR/.jig/process" && echo '{"meta": "m"}' > "$PR/.jig/process/para.json"
+cd "$MR" && git init -q -b main && git config user.email t@t && git config user.name t
+cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init >/dev/null
+echo '{"name": "m", "pararepos": ["p"]}' > .jig/process/meta.json && git add -A && git -c core.hooksPath=/dev/null commit -qm meta
+$J repos add meta >/dev/null && $J repos add p "$PR" >/dev/null
+mname() { python3 -c "import json; print(json.load(open('$MR/.jig/process/$1'))['name'])"; }
+msg="repos rename in a metarepo: board and meta.json take the name, both staged, and its pararepo is listed"
+out=$($J repos rename M-New)
+expect_pass sh -c "test $(mname config.json) = M-New && test $(mname meta.json) = M-New && test \"\$(git diff --cached --name-only | sort | tr '\n' ' ')\" = '.jig/process/config.json .jig/process/meta.json ' && echo \"\$0\" | grep -q 'p (.*) cites m in its .jig/process/para.json'" "$out"
+msg="repos rename in a metarepo: the pararepo's para.json is untouched, and the old and new names find the checkout"
+expect_pass sh -c "grep -qx '{\"meta\": \"m\"}' '$PR/.jig/process/para.json' && test \"\$($J repos which m)\" = \"\$($J repos which M-New)\" && $J repos which m >/dev/null"
+msg="repos rename by case only: no alias added, and the name in any case still finds it"
+$J repos rename m-new >/dev/null
+expect_pass sh -c "test $(mname meta.json) = m-new && python3 -c \"import json; assert json.load(open('$JIG_CONFIG'))['m-new']['aliases'] == ['m']\" && $J repos which M-NEW >/dev/null"
+msg="repos: keys an entry holds that jig doesn't know survive add and rename"
+python3 -c "import json; f='$JIG_CONFIG'; r=json.load(open(f)); r['p']['extra'] = 1; json.dump(r, open(f,'w'))"
+$J repos rename m-new2 >/dev/null && mkdir -p "$T/mr/q" && $J repos add q "$T/mr/q" >/dev/null
+expect_pass python3 -c "import json; r = json.load(open('$JIG_CONFIG')); assert r['p']['extra'] == 1 and r['m-new2']['aliases'] == ['m', 'm-new'], r"
+
 # Aliases, and the one name rule every typed repo name goes through.
 export JIG_CONFIG="$T/repos-alias.json"
 for n in app other; do mkdir -p "$T/al-$n" && (cd "$T/al-$n" && git init -q -b main); done

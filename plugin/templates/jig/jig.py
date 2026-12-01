@@ -10093,33 +10093,48 @@ def cmd_repos(root: Path, args) -> int:
 
 
 def board_follows(repos: dict, name: str) -> None:
-    """A repo's listed name is its name, so the board's `name` follows it. The board is edited
-    on trunk only and its commit is the owner's, so this writes and stages it on trunk and
-    leaves it alone elsewhere. The name the board gives up becomes an alias: text that still
-    cites it keeps finding the repo."""
+    """A repo's listed name is its name, so the name it gives itself follows: the board's `name`,
+    and in a metarepo meta.json's too. Both are edited on trunk only and their commit is the
+    owner's, so this writes and stages them on trunk and leaves them alone elsewhere. A name
+    given up becomes an alias, so text that still cites it keeps finding the repo; one that
+    differs only in case needs none, since every lookup ignores case."""
     path = Path(repos[name]["path"])
-    f = path / CONFIG
-    if not f.exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
+    if not (path / CONFIG).exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
         return
-    try:
-        data = json.loads(f.read_text())
-    except ValueError:
+    data = {}
+    for rel in (CONFIG, META):
+        try:
+            if (path / rel).exists():
+                data[rel] = json.loads((path / rel).read_text())
+        except ValueError:
+            return
+    stale = [rel for rel, d in data.items() if d.get("name", "") != name]
+    if not stale:
         return
-    old = data.get("name", "")
-    if old == name:
-        return
+    old = {rel: data[rel].get("name", "") for rel in stale}
     trunk = Board.trunk_name(path)
     if git("branch", "--show-current", cwd=str(path)) != trunk:
-        print(f"  the board in {path} still says {old}: run this again with that checkout on "
-              f"{trunk} to bring it in line")
+        print(f"  the board in {path} still says {old[stale[0]]}: run this again with that "
+              f"checkout on {trunk} to bring it in line")
         return
-    data["name"] = name
-    f.write_text(json.dumps(data, indent=2) + "\n")
-    git("add", "--", CONFIG, check=True, cwd=str(path))
-    if old:
-        repos[name]["aliases"] = sorted((repo_names(repos[name]) | {old}) - {name})
+    for rel in stale:
+        data[rel]["name"] = name
+        (path / rel).write_text(json.dumps(data[rel], indent=2) + "\n")
+        git("add", "--", rel, check=True, cwd=str(path))
+        print(f"{path / rel}: name {old[rel] or '(none)'} → {name}. Staged, nothing committed: "
+              f"commit it on {trunk}.")
+    aliases = {a for a in repo_names(repos[name]) | set(old.values())
+               if a and a.casefold() != name.casefold()}
+    if aliases != repo_names(repos[name]):
+        repos[name]["aliases"] = sorted(aliases)
         save_repos(repos)
-    print(f"{f}: name {old or '(none)'} → {name}. Staged, nothing committed: commit it on {trunk}.")
+    # A pararepo's para.json is its own, so its citation of the old name is listed, never edited.
+    gone = {o.casefold() for o in old.values() if o}
+    for p in data.get(META, {}).get("pararepos") or []:
+        loc = repo_path(p)
+        cited = read_json(loc / PARA).get("meta") if loc else None
+        if isinstance(cited, str) and cited != name and cited.casefold() in gone:
+            print(f"  {p} ({loc}) cites {cited} in its {PARA}: it changes that itself")
 
 
 def refuse_taken(repos: dict, label: str, mine: str) -> None:

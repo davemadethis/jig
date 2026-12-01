@@ -9,7 +9,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - `jig repos remove <name>` deletes an entry, by its name or an alias, changing nothing in the checkout.
 
 ### Fixed
-- A repo's board `name` follows the name it is registered under: `jig repos add` and `rename` write it into the checkout's board on trunk, staged for the owner to commit, and keep the old name as an alias so text citing it still finds the repo.
+- A repo's board `name` follows the name it is registered under: `jig repos add` and `rename` write it into the checkout's board on trunk, and a metarepo's `meta.json`, staged for the owner to commit, and keep the old name as an alias, unless it differs only in case, so text citing it still finds the repo. A metarepo's rename lists the pararepos whose `para.json` cites the old name; it never edits them.
 
 ## v0.18.0 - 2026-11-29
 
