@@ -2891,7 +2891,7 @@ expect_pass sh -c "$J survey | grep '^Doc homes: ' | grep -qF 'docs/…/datashee
 # The board rule: a fold-in may not answer "no page needed" for code a board page covers.
 # The note's UNOWNED line was written before trunk's docmap reached the file.
 $J open H3 --spec t --owns 'fw/**' >/dev/null 2>&1 && git add -A && git commit -qm "open H3"
-(cd .git/jig/worktrees/H3 && mkdir -p fw && printf 'int drv;\n' > fw/drv.c && git add -A && git commit -qm drv \
+(cd .git/jig/worktrees/H3 && mkdir -p fw && printf 'int drv;\n' > fw/drv.c && git add -A && git -c core.hooksPath=/dev/null commit -qm drv \
   && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 \
   && sed -i.bak 's|^- \[ \] UNOWNED fw/drv.c — .*|- [x] UNOWNED fw/drv.c — no page needed because it is scratch|' .jig/process/handoffs/H3-*.md \
   && rm .jig/process/handoffs/*.bak && git add -A && git commit -qm note)
@@ -2990,7 +2990,7 @@ expect_pass sh -c "echo \"\$0\" | grep -qF 'docs/hardware/watch.md → docs/watc
 board "b['version'] = 8" && git add -A && git -c core.hooksPath=/dev/null commit -qm older
 out=$($J update 2>&1)
 msg="old layout: update lists the moves for review with the docmap key, the stale reference and the boards lines"
-expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/hardware/: board files in the old layout' && echo \"\$0\" | grep -qF 'git mv docs/hardware/watch.md docs/watch/watch.md' && echo \"\$0\" | grep -qF 'git mv docs/hardware/components/rtc/r.pdf docs/datasheets/r.pdf' && echo \"\$0\" | grep -qF '.jig/process/systems.json page: docs/hardware/watch.md' && echo \"\$0\" | grep -qF 'README.md:1: See docs/hardware/watch.md' && echo \"\$0\" | grep -qF '.jig/process/docmap.json boards: + docs/watch/watch.md' && echo \"\$0\" | grep -q 'repoint it'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/hardware/: board files in the old layout' && echo \"\$0\" | grep -qF 'git mv docs/hardware/watch.md docs/watch/watch.md' && echo \"\$0\" | grep -qF 'git mv docs/hardware/components/rtc/r.pdf docs/datasheets/r.pdf' && echo \"\$0\" | grep -qF '.jig/process/systems.json page: docs/hardware/watch.md' && echo \"\$0\" | grep -qF 'README.md:1: See docs/hardware/watch.md' && echo \"\$0\" | grep -qF '.jig/process/systems.json boards: + docs/watch/watch.md' && echo \"\$0\" | grep -q 'repoint it'" "$out"
 
 # The reserved name, an orphan datasheets/ folder, and not_docs.
 HN="$T/hwname"; pcnew "$HN" && mkdir -p docs/x/datasheets docs/datasheets docs/stuff/datasheets docs/site
@@ -4409,7 +4409,7 @@ expect_pass homes "assert h['docs/a/b/c/c.md']['kind'] == 'deep', h"
 HE="$T/homes-deep-old"; pcnew "$HE" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 mkdir -p docs/e && printf '# E\n\nThe e system.\n' > docs/e/e.md && page docs/e/f/g/g.md && page docs/e/f/g/h/h.md
 board "b['docmap'] = {'docs/e/f/g/g.md': ['src/**']}; b['deep_subsystems'] = {'docs/e/f/g/h': 'own rig', 'docs/e/f/g/': 'typo'}"
-git add -A && git commit -qm deep-old
+git add -A && git -c core.hooksPath=/dev/null commit -qm deep-old
 msg="homes: a deep page in the old shape gets the contract check, and survey says /jig:redocument"
 out=$($J survey 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'run /jig:redocument' && python3 -c \"
@@ -4545,7 +4545,7 @@ expect_pass homes "assert not h, h"
 msg="flat: an approved deep folder page alone goes flat, and its approval still names a tracked page"
 expect_pass homes "assert r['deep_unmatched'] == [], r['deep_unmatched']"
 mkdir -p docs/a/b/f && printf '# F\n\nThe f part.\n' > docs/a/b/f.md && printf '# F2\n\nThe f part again.\n' > docs/a/b/f/f.md
-board "b['docmap']['docs/a/b/f.md'] = ['src/f/**']; b['deep_subsystems']['docs/a/b/f'] = 'own module'" && git add -A && git commit -qm "f twice"
+mkdir -p src/f && printf 'x\n' > src/f/f.rs && board "b['docmap']['docs/a/b/f.md'] = ['src/f/**']; b['deep_subsystems']['docs/a/b/f'] = 'own module'" && git add -A && git commit -qm "f twice"
 msg="flat: docs/a/b/f.md and docs/a/b/f/f.md together: the flat one folds into the folder page"
 expect_pass homes "assert [(e['path'], e['to'], e['into'], e['fold']) for e in r['page_shapes']] == [('docs/a/b/f.md', 'docs/a/b/f/f.md', True, True)], r['page_shapes']"
 
@@ -8791,7 +8791,7 @@ undo
 # An answer stays where the owner put it: jig moves one only with its own move, and never drops an exception.
 fpages() {  # fpages <dir>: a, and b off the contract with its exception recorded and its shape deferred
   pcnew "$1" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-  mkdir -p docs/a/b && printf '# A\n\nThe a system.\n' > docs/a/a.md && printf '# B\n\n## Part\n\nB, with no lead.\n' > docs/a/b/b.md
+  mkdir -p docs/a/b src/a src/b && printf 'x\n' > src/a/a.rs && printf 'x\n' > src/b/b.rs && printf '# A\n\nThe a system.\n' > docs/a/a.md && printf '# B\n\n## Part\n\nB, with no lead.\n' > docs/a/b/b.md
   board "b['docmap'] = {'docs/a/a.md': ['src/a/**'], 'docs/a/b/b.md': ['src/b/**']}; b['findings'] = {'contract:docs/a/b/b.md': 'exception: table lead', 'shape:docs/a/b/b.md': 'deferred: redocument'}"
   git add -A && git commit -qm "b and its answers"; }
 H='# Redocument: the remap\n\n| # | Old path(s) | New path | Verb | Notes |\n|---|---|---|---|---|\n'
@@ -13044,13 +13044,15 @@ $UP --apply >/dev/null 2>&1
 expect_pass python3 -c "
 import subprocess
 st = subprocess.check_output(['git', 'diff', '--cached', '-M', '--name-status'], text=True).splitlines()
-edited = {'AGENTS.md', '.jig/process/config.json', '.jig/product/decisions.md', '.jig/project/staging/.gitignore', '.jig/project/inbox/.gitignore'}
+edited = {'AGENTS.md', '.jig/process/config.json', '.jig/process/systems.json', '.jig/product/decisions.md', '.jig/project/staging/.gitignore', '.jig/project/inbox/.gitignore'}
 for line in st:
     s, *p = line.split('\t')
     # A three-line .gitignore with its one line rewritten is too changed for git to call a rename.
     gone = s == 'D' and p[0] in ('.jig/staging/.gitignore', '.jig/inbox/.gitignore')
     # jig's own template rewritten past git's rename threshold (the holds' no-phase-item.json) shows as a delete and an add.
     gone = gone or s == 'D' and p[0].startswith(('.jig/templates/', '.jig/rules/', '.jig/scripts/'))
+    # The docmap converts to systems.json: it goes, and systems.json is written new.
+    gone = gone or s == 'D' and p[0] == '.jig/docmap.json'
     assert s == 'R100' or gone or p[-1] in edited or p[-1].startswith(('.jig/process/scripts/', '.jig/process/rules/', '.jig/process/templates/')), line
 assert open('.jig/project/staging/note.md').read() == 'staged\n'
 import os; assert sorted(os.listdir('.jig')) == ['jig.py', 'process', 'product', 'project'], os.listdir('.jig')"

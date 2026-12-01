@@ -617,6 +617,8 @@ def coverage_rules(trunk: str, staged: bool, paths: list[str]) -> list[str]:
             had = {}
         # A system converted from the docmap was there already: its page names it on trunk.
         old_pages = set(systems_docmap(had.get("systems") if isinstance(had, dict) else {}))
+        # A system whose page moved is the same system: its name says so.
+        old_names = {n for n, _ in walk_systems(had.get("systems") if isinstance(had, dict) else {})}
         try:
             dm = json.loads(at_rev(trunk, DOCMAP) or "{}")
             old_pages |= set(dm.get("docmap") or {}) if isinstance(dm, dict) else set()
@@ -624,7 +626,7 @@ def coverage_rules(trunk: str, staged: bool, paths: list[str]) -> list[str]:
             pass
         files = git("ls-files", *([] if staged else ["--cached", "--others", "--exclude-standard"])).splitlines()
         for full, e in walk_systems(systems):
-            if e.get("page") in old_pages:
+            if e.get("page") in old_pages or full in old_names:
                 continue
             if isinstance(e.get("tests"), list) and not e["tests"]:
                 out.append(f"{SYSTEMS}: new system `{full}` has no tests: list its test files or "
@@ -4750,7 +4752,34 @@ def meta_hidden(root: Path, files: list[str], not_docs: list[str], read) -> list
 
 # Rulebook sentences jig reworded, as they stood: a copy that froze before the rewording still
 # shares them. A rewording adds the old sentence here in the same commit.
-RETIRED_RULES = ("The tree names the product's own parts, not its files, so a rule that touches several files lives once.",)
+RETIRED_RULES = (
+    "The tree names the product's own parts, not its files, so a rule that touches several files lives once.",
+    # The docmap's sentences, before systems.json replaced it.
+    "# Documentation rules ## Documentation One page per system, `docs/<system>.md`.",
+    "- **R5** The board is the hubnode's: `config.json`, `docmap.json` and `jobs.json` are edited on trunk only.",
+    "- `.jig/process/` is how the work is carried out and the records the workflow writes: the config, the docmap, the rulesets, the templates, the scripts, the handoff notes, the ledgers, `process.md`, and a family's `meta.json`, `para.json` and `meta-cache/`.",
+    "A **seam** page covers what crosses between two systems: in `docmap`, a page whose globs name files from both sides.",
+    "A `docmap` entry ties each page to the code that targets its board, so every handoff that changes that code asks whether the page still matches.",
+    "A changed source file nothing covers is listed as `UNOWNED` — add it to `docmap`, starting a new page from `.jig/process/templates/page.md`, or answer why it needs no page.",
+    "A page below a system whose docmap globs cover no file is a section of the page above it; one whose every file another page covers is that page's subsystem, or a seam; each folds on the owner's yes.",
+    "A page is a docs page: under `docs/`, or a file `docmap` names; in a metarepo, a page under `docs/`.",
+    "Any other file has no home, and survey says which kind: an `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` off root is a second rulebook; three or more sentences of this file word for word is a copy, which freezes while this file moves on; a page, flat or in its folder, below a subsystem, with no `deep_subsystems` entry, is deep: fold it into its subsystem's page, joining sections of one name, or propose its folder to the owner with its rationale; a page outside the tree — one with an Invariants section or a retired Undefined one, the old Now, Rules and Checks headings, or any file `docmap` names, whatever its format — goes flat beside the nearest page that has a folder, as a subsystem at most (into that page, where it would be deeper), or to `docs/<name>.md`, even when it quotes this file; anything else is a stray.",
+    "Both forms are one page, and that is about naming only: a `docmap` key or `boards` entry written in either names it in either, so a branch grows the folder with a `git mv` alone, and the key on trunk may be rewritten later or never.",
+    "In `docmap`, a subsystem's page names its own files and its system's page names the rest: fold-in asks every page that covers a changed file, so a system page whose globs reach into its subsystems is asked about every change made in them.",
+    "In a folder that has a page, another `.md` is a flat page when `docmap` or `boards` names it, or it has an Invariants section (or a retired `## Undefined`); anything else there is one of the folder page's files.",
+    "It also lists the repo's own files that still hold the old page shape — a check of the Now / Rules / Checks headings, a counter over numbered page headings, an always-loaded line that makes page rules bind or cites a page by number — and the files that declare the docs structure beside the docmap.",
+    "It holds `docmap` (each page's globs), `not_docs`, and the optional `deep_subsystems` and `boards` (see Documentation), and no other key: the hook refuses a key jig doesn't know or a value of another shape.",
+    "It is a board page because `docmap.json`'s `boards` lists it, never because of where it sits.",
+    "It makes the `git mv`, renames the `docmap` key and `boards` entry naming the old path, drops the entry, and moves the page's other entries (an exception on its `contract` finding) to its new path.",
+    "On a yes, it is recorded on trunk in `docmap.json`'s `deep_subsystems`, a map from its folder to that rationale: `{\"docs/power/battery/cells\": \"own firmware module and test rig; independent of pack thermal\"}`.",
+    "Ownership comes from `docmap` in `.jig/process/docmap.json`: ```json \"docmap\": {\"docs/storage/storage.md\": [\"server/storage.py\", \"server/migrations/**\"]} ``` `docmap` can name any file, config such as `sdkconfig` included; a page is asked about whenever a file it names changes.",
+    "The docs tree's map is not configuration, so it has its own file, `.jig/process/docmap.json`, written like the board on trunk only (R5).",
+    "The glossary is no system's page: it is not in `docmap`, covers no files, and the page contract doesn't apply to it.",
+    "The pages are a metarepo's entry pages, and `docmap`'s pages in any other repo.",
+    "`jig docmap <page>` prints a page's globs and whether it is a board or an approved deep subsystem; `jig docmap <path>` prints the pages covering a file.",
+    "`jig gate` refuses: - a branch that adds or changes a board-build file (`sdkconfig*`, `platformio.ini`, `idf_component.yml`, `west.yml`, `*.ino`, `*.overlay`) that no registered board page's `docmap` globs cover: write the board's page, list it in `boards`, map the file to it; - a branch that deletes or moves a page `boards` lists; - \"no page needed\" in the fold-in for a file a registered board page's `docmap` globs cover.",
+    "`jig survey` works out each page's level from evidence, never its path: the files it owns (its docmap globs' files that no page but those above it covers), the repo's structure maps and manifests, and with `--levels` its imports.",
+)
 
 
 def doc_homes(root: Path, files: list[str], not_docs: list[str],
@@ -17646,6 +17675,10 @@ RETIRED_LINES = {
     "- derive: `.jig/scripts/derive.sh` (writes the files derived from the whole tree; `jig merge` runs it and commits what `derived_files` in `.jig/config.json` lists; branches don't commit them)":
         "- derive:",
     "- Each board this repo builds for gets its page, `docs/<board>.md` (a subsystem's page in a larger system; in a folder of its own, `docs/<board>/<board>.md`, once it holds files), listed in `boards` in `.jig/config.json`, before code for it passes the gate (/jig:hardware). Where one exists, read it before touching a pin, bus, or peripheral, and load the skills it lists.":
+        "- Each board this repo builds for",
+    "- Each board this repo builds for gets its page, `docs/<board>.md` (a subsystem's page in a larger system; in a folder of its own, `docs/<board>/<board>.md`, once it holds files), listed in `boards` in `.jig/docmap.json`, before code for it passes the gate (/jig:hardware). Where one exists, read it before touching a pin, bus, or peripheral, and load the skills it lists.":
+        "- Each board this repo builds for",
+    "- Each board this repo builds for gets its page, `docs/<board>.md` (a subsystem's page in a larger system; in a folder of its own, `docs/<board>/<board>.md`, once it holds files), listed in `boards` in `.jig/process/docmap.json`, before code for it passes the gate (/jig:hardware). Where one exists, read it before touching a pin, bus, or peripheral, and load the skills it lists.":
         "- Each board this repo builds for",
 }
 
