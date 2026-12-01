@@ -37,11 +37,12 @@ Risk: R0 — personal prototype, single user, nothing shipped. Optimize for spee
 - A workaround is allowed when it's the right fix. It gets a `WORKAROUND:` comment and a record in `.jig/process/workarounds/`. Never silently.
 - A review finding you defer or reject gets a row in the job's `.jig/process/deferred/<job>.md` at handoff; the release's retro settles it.
 - No new dependencies without saying so in the spec.
+- The repo is a tree of systems, each owning its code, its tests and its page, as `.jig/process/rules/rules-systems.md` says; `jig reading-list <files>` names a change's systems and the tests it runs.
 - Documentation is shaped and housed as `.jig/process/rules/rules-docs.md` (Documentation) says; a change isn't done until its page is current. A page describes the code; where they disagree, the code on trunk is reality.
 - A new `.md` outside the homes `.jig/process/rules/rules-docs.md` (Documentation) lists means its home wasn't found. `jig survey` lists the strays.
 
 ## Firmware (delete if not applicable)
-- Each board this repo builds for gets its page, `docs/<board>.md` (a subsystem's page in a larger system; in a folder of its own, `docs/<board>/<board>.md`, once it holds files), listed in `boards` in `.jig/process/docmap.json`, before code for it passes the gate (/jig:hardware). Where one exists, read it before touching a pin, bus, or peripheral, and load the skills it lists.
+- Each board this repo builds for gets its page, `docs/<board>.md` (a subsystem's page in a larger system; in a folder of its own, `docs/<board>/<board>.md`, once it holds files), listed in `boards` in `.jig/process/systems.json`, before code for it passes the gate (/jig:hardware). Where one exists, read it before touching a pin, bus, or peripheral, and load the skills it lists.
 - Logic gets unit tests. Driver code gets run on hardware. Don't mock a bus to make a driver "testable."
 - Graphics: emulate first. Everything else: flash as soon as confident it won't brick.
 
