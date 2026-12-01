@@ -12,11 +12,11 @@ is the answer.
 A block is a decision the owner's own words leave open. Before writing one, search them: the
 quoted words (`The owner, <date>: "…"`) and `## Owner's answers` of a staged file, a spec's
 `Source:` quotes (its Intent is the drafter's wording, not the owner's), the entries the
-owner accepted in `.jig/product/decisions.md`, and the owner's rulings in this conversation. An `Open`
+owner decided in `.jig/product/decisions/`, and the owner's rulings in this conversation. An `Open`
 or `Proposed` entry is a ruling the owner still owes, so it answers nothing.
 
 A question they answer gets no block: act on it, and record it with the owner's words, quoted
-and dated, where the answer lands: the spec's Decisions, the decision entry, or the reply to
+and dated, where the answer lands: the spec's Decisions, the decision record, or the reply to
 the subnode. A finding they decide is a fix, not a question: it misses the spec
 (`/jig:reviewer`). If the recommended option restates the owner's words, the question is
 already answered. But the question stays open when:

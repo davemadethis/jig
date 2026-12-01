@@ -76,7 +76,7 @@ A recommendation is not an answer, and no question covers some findings and leav
 `findings` entry: it is its folder in `deep_subsystems`, with the rationale. Then run `--apply`: it carries out
 each approved move itself — the `git mv`, the `docmap` key, the `boards` entry, the entry
 dropped — and prints what is left to you for the same commit: the references in other files,
-`contract_paths`, the `buffer.md` rows. In a metarepo it lists the approved moves as a job's
+`contract_paths`, the buffer claims. In a metarepo it lists the approved moves as a job's
 (M4): ask the hubnode to open one and make them there. Everything else on
 the list (an edit, a fold, a nest) you make by hand on its yes; jig acts on the record, never
 on an answer in chat.
@@ -107,7 +107,7 @@ they sit. A page
 that **covers no file** is a section of the page above it: propose the fold, with every line it
 touches, on a yes.
 Then make every line the proposal names in one commit — the `git mv`s, the docmap keys,
-`contract_paths`, the stale lines and, in a pararepo, a `buffer.md` row per cached pointer. Carry
+`contract_paths`, the stale lines and, in a pararepo, a buffer claim per cached pointer. Carry
 out each finding on a yes. Never propose adding a line that restates a ruleset in `.jig/process/rules/`: point at it.
 
 **The project in the product** (`.jig/process/rules/rules-docs.md`, Documentation: Product and project) comes off
@@ -117,7 +117,7 @@ old text is left alone unless the owner raises it.
 
 - An **`## Undefined` entry** is listed as the held staged doc it would become. Ask per entry:
   parked work goes to No phase (the default); an open product question becomes an idea in
-  `.jig/product/ideas.md` that the page cites; a present-tense product fact goes into the page body,
+  `.jig/product/ideas/` that the page cites; a present-tense product fact goes into the page body,
   undated. Make the second and third by hand first. Then `jig update --apply --sweep` moves the
   rest to staged docs `no_phase` in `.jig/project/roadmap.json` holds, creating it when absent, and removes the emptied
   sections; a section holding other text stays, to move by hand. In a pararepo with no roadmap
@@ -129,31 +129,41 @@ old text is left alone unless the owner raises it.
 - A **page line** naming a spec, a handoff, the roadmap or a scope id in code quotes: propose
   the rewrite that drops the reference and keeps the product fact. A sentence that is all project leaves the
   page, and if its work is still live it becomes a held staged doc.
-- A **decision entry** the owner names as project scope (none is listed): sort it with them. **Strike**, the
-  whole entry is project: remove it, and add under `## Unreleased` `### Removed` the line
-  `- D-040: project scope, not a product decision.` in the same commit (that line is what lets
-  a released entry go); if the work is still live, it becomes a roadmap item. **Split**: a new
-  accepted entry superseding it keeps the product part, and the project part goes to the
-  roadmap. **Keep**: it is a product decision. Before `--merge-log`, a struck register row's
-  Status cell says `struck`, and the merge leaves it out; in a metarepo that edit is a job's
-  and, like any register change before the log, it takes a `CHANGELOG.md` line (M3). A row that
-  a struck row supersedes is struck too, or the merge refuses: it would come back accepted. A
-  register section that is a delivery queue goes to the roadmap or is deleted before the merge.
+- A **decision record** the owner names as project scope (none is listed): sort it with them. A record
+  is never deleted. **Split**: a new record replacing it keeps the product part, and the project
+  part goes to the roadmap. **All project**: a new record replacing it says the choice is the
+  roadmap's now, and the work, if still live, becomes a roadmap item. **Keep**: it is a product
+  decision. Before `--merge-log`, a register row the owner strikes has `struck` in its Status cell,
+  and the merge leaves it out; in a metarepo that edit is a job's and, like any register change
+  before the merge, it takes a `CHANGELOG.md` line (M3). A row that a struck row supersedes is
+  struck too, or the merge refuses: it would come back in force. A register section that is a
+  delivery queue goes to the roadmap or is deleted before the merge.
 - A **plan or register file** is listed with where its content goes: `TODO.md`, `BACKLOG.md`,
   `STATUS.md`, `PLAN.md` or a hand-written `ROADMAP.md` to `.jig/project/roadmap.json`; `FEATURES.md` to its
-  systems' pages, each row's who and why to a decision entry; a root `RULES.md`, `CONVENTIONS.md`,
+  systems' pages, each row's who and why to a decision record; a root `RULES.md`, `CONVENTIONS.md`,
   `CONTRIBUTING.md` sorted line by line by the test in `.jig/process/rules/rules-docs.md` (Homes), its overflow past
   `AGENTS.md`'s 40 lines to `.jig/process/process.md`. Propose each conversion;
   remove the file in the same change once all of it moved. A file that holds pages goes to
   `/jig:redocument`.
 
-A root **`CHANGELOG.md`** and a **decision register** (`DECISIONS.md`, or a metarepo's entry file
-of decision rows) merge into `.jig/product/decisions.md`, the one log (`.jig/process/rules/rules-decisions.md`, Decision log). Run
+The **single log**, `.jig/product/decisions.md` with `.jig/product/ideas.md` beside it, is jig's
+layout before records: `jig update --apply` converts it (STAMP 17), in two runs, like the folders.
+The first installs the checker; the second writes a record per entry (numbered as its `D-NNN`,
+its prose placed under Context, Decision and Consequences), an idea file per idea, `CHANGELOG.md`
+from the log's release sections, a workaround record per `workarounds.md` row, a buffer claim per
+open `buffer.md` row, and `deferred.md` moved whole to `.jig/process/deferred/before-records.md`,
+and rewrites every citation of the log to its record's path. Show what it lists: each part of an
+entry it couldn't place (left whole under `## Decision`), and each superseded entry it brought back
+from git. In a metarepo the conversion commit is jig's own on trunk (M4 keeps it); its pararepos
+read the old pin as records all the same, and their pin bump rewrites their citations.
+
+A root **`CHANGELOG.md`** jig didn't write and a **decision register** (`DECISIONS.md`, or a metarepo's
+entry file of decision rows) merge into records (`.jig/process/rules/rules-decisions.md`, Before records). Run
 `jig update --merge-log` and show what it prints: where each row lands, each rejected row it
-leaves out, each superseded row git couldn't say who accepted or when (check its status line
+leaves out, each superseded row git couldn't say who accepted or when (check its record
 before the commit), each piece with no home (it stays in its old file, to move by hand), the
 `entry_files`, `append_files` and counter rewrites, the files that still name the old ones, and
-the log itself. Say each removal out loud. On a yes:
+the records themselves. Say each removal out loud. On a yes:
 
 - **in a metarepo**, the merge is a job, as any change to its files is: ask the hubnode to open
   one (`jig open merge-log --shares CHANGELOG.md <register>`), run `--apply --merge-log` in its
@@ -161,23 +171,15 @@ the log itself. Say each removal out loud. On a yes:
   `--apply --merge-log` again rewrites the board (`append_files`, the counter): commit that;
 - **elsewhere**, `--apply --merge-log` on trunk does all of it: commit it there.
 
-Then, on a yes each, move what had no home and repoint the files it named. A refusal names rows the merged log wouldn't
-pass M2 with: show them, and fix the register with the owner first.
-
-A log from before the **ideas file** keeps its open questions under the log's `## Open`. `jig
-update` lists the fold: every entry there moves to `.jig/product/ideas.md`, ids and blocks byte for
-byte, and the heading goes; from then the hook refuses an `## Open` heading or an open entry the
-log adds. Say which ids move. On a yes: elsewhere, `jig update --apply` folds it on trunk with
-the rest of the update; **in a metarepo**, whose log changes only in a job, ask the hubnode to
-open one sharing `.jig/product/decisions.md` and `.jig/product/ideas.md`, run `jig update --apply --fold-ideas`
-in its worktree, commit there, and hand it off and merge it like any job.
+Then, on a yes each, move what had no home and repoint the files it named. A refusal names rows whose records wouldn't
+pass M2: show them, and fix the register with the owner first.
 
 A **folder of decision records** (ADRs: one file per decision, `0001-slug.md`, each with a
-status) merges the same way, into an empty log or one already in use, its records taking the
-next ids. Show the ids it appends, each record it leaves out or refuses (a status word jig
+status) merges the same way, into records, empty or already in use, its records taking the
+next numbers. Show the numbers it appends, each record it leaves out or refuses (a status word jig
 doesn't read, a superseder that isn't there, a numbered file with no status: fix those with the
 owner first), each citation it rewrites and each it can't, the files still naming the folder,
-what it keeps (a template, the index's prose), and each line of the new entries the hook would
+what it keeps (a template, the index's prose), and each line of the new records the hook would
 refuse. On a yes, `--apply --merge-log`, edit those lines, and commit.
 
 The **glossary's** one form is the `# Glossary` title, then `# Basic terms`, then a product per
@@ -189,7 +191,7 @@ each `Owner:` line as `Repo:` and `Kind: software`; where two products name one 
 `Kind:` off both, so ask the owner which is the software and which the hardware, and write those
 lines. In a metarepo both changes, the title and the `Owner:` rewrite, are a job's (M4): trunk's
 run lists them and writes neither. Once that update is committed, open a job sharing
-`docs/glossary.md` and the decision log, run `jig update --apply` in its worktree, which makes
+`docs/glossary.md` and `CHANGELOG.md`, run `jig update --apply` in its worktree, which makes
 them and nothing else, and commit with a changelog line, the subject starting `GLOSSARY:`. A
 glossary out of the form is reported and never re-formed: rebuilding it is the owner's call, a
 change of its own.
@@ -219,16 +221,16 @@ the template's line that points at the ruleset instead. Every other line is the 
 and there is no template diff to read.
 
 **Metarepo pointers**, in a pararepo, are the cached metarepo pointers that dangle. Show each
-line. One that names the commit that removed what it points to offers a `.jig/process/ledgers/buffer.md`
-row: ask, and add the row as offered only on a yes (the next `jig release` proposes it). One the
+line. One that names the commit that removed what it points to offers a buffer claim
+in `.jig/project/buffer/`: ask, and add the claim as offered only on a yes (the next `jig release` proposes it). One the
 repo never had is the metarepo's to fix, by `jig propose`. One that says "pending on <branch>"
 was covered by a `pointers` or `proposal` answer whose branch the pin doesn't hold yet: offer
 nothing, since it resolves when the pin moves. One that says "the metarepo's rewrite in <branch>
-missed it" is pinned and still dangling: offer its row like any other. Never edit the metarepo
+missed it" is pinned and still dangling: offer its claim like any other. Never edit the metarepo
 here.
 
 **Contract removals**, beside it, are trunk commits that deleted or moved away a contract path
-with nothing answering them. Each offers one `buffer.md` row: add it only on a yes, and change
+with nothing answering them. Each offers one buffer claim: add it only on a yes, and change
 `contract_paths` for a moved file only on the owner's word.
 
 ## After `--apply`
