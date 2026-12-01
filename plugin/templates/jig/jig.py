@@ -503,8 +503,13 @@ def docmap_to_systems(dm: dict) -> dict:
     # Shallow pages first, so a subsystem lands under the system its folder names.
     for page in sorted(pages, key=lambda p: (len(system_name(p)), p)):
         path, level = system_name(page), systems
+        # A page nests under the systems its folders name only where each is a page the map
+        # has: a folder no page names is no system, so the page is a system of its own there.
         for part in path[:-1]:
-            level = level.setdefault(part, {"page": "", "code": [], "tests": []}).setdefault("subsystems", {})
+            if part not in level:
+                path, level = ["-".join(path)], systems
+                break
+            level = level[part].setdefault("subsystems", {})
         entry = level.setdefault(path[-1], {"page": "", "code": [], "tests": []})
         if entry["page"] and entry["page"] != page:
             # A second page by the same name keeps its own system, named for its whole path.
@@ -3289,8 +3294,10 @@ def cmd_next(root: Path, args) -> int:
         step, who, session, why = next_step(root, board, name)
         print(f"{name}: {step} — {who}, {session}" + (f" ({why})" if why else ""))
         branch = board.jobs[name].get("branch", name) if isinstance(board.jobs.get(name), dict) else name
-        files = (changed_paths(board.trunk, staged=False, removed=True) if branch == here else
-                 git("diff", "--name-only", "--no-renames", f"{board.trunk}...{branch}").splitlines())
+        # What the branch committed, and in its own checkout what isn't committed yet.
+        files = git("diff", "--name-only", "--no-renames", f"{board.trunk}...{branch}").splitlines()
+        if branch == here:
+            files += changed_paths(board.trunk, staged=False, removed=True)
         for line in test_lines(board.data, files):
             print(f"  {line}")
     return 0
@@ -3299,9 +3306,9 @@ def cmd_next(root: Path, args) -> int:
 def test_lines(data: dict, files: list[str]) -> list[str]:
     """The tests a change to FILES runs while it is built: its systems' tests, then those of the
     systems that depend on them. The complete suite stays the gate's."""
-    changed: list[str] = []
-    for f in files:
-        changed += [n for n in systems_of(data, f) if n not in changed]
+    hit = {n for f in files for n in systems_of(data, f)}
+    # In the map's order, so the same change names its systems the same way whatever its files.
+    changed = [n for n in system_index(data) if n in hit]
     if not changed:
         return []
     out = []
