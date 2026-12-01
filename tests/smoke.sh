@@ -13246,7 +13246,107 @@ $UP --apply >/dev/null 2>&1; c1=$(code git commit -qm 'jig update: the checker')
 expect_pass sh -c "test $c1 = 0 && test \"\$(ls -A .jig | tr '\n' ' ')\" = 'jig.py process product project ' && test ! -e .jig/roadmap.md && $RMAP md .jig/project/roadmap.json | grep -q '^- .s.: x' && git commit -qm 'jig update: the folders' && test \"\$($UP 2>&1 | head -1)\" = 'up to date'"
 }
 
-UNITS="rules merge_derived update board_split docmap worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders"
+# ---------------------------------------------------------------- UTF-8 whatever the locale
+sec_utf8() {
+UT="$T/utf8"; pcnew "$UT" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+# A locale with no UTF-8, forced on every jig command: ASCII on macOS and Linux, the code page on
+# Windows. Python's own fixes for a C locale (coercion, UTF-8 mode) are turned off, as a Windows
+# console has neither.
+UJ="env -u PYTHONIOENCODING LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 python3 .jig/jig.py"
+D=$(printf '\342\200\223'); Q=$(printf '\342\200\231')      # an en dash and a curly quote, as UTF-8
+printf '{"products": [], "phases": [{"name": "a", "scopes": [{"id": "s", "text": "x %s y"}]}], "no_phase": []}\n' "$D" > .jig/project/roadmap.json
+mkdir -p .jig/project/specs
+printf '# u %s the dash\n\nSource: smoke %s Dave%ss note\n\n## Intent\nKeep %s and %s.\n\n## Done when\n- [ ] the dash %s stays\n\n## Touches\n- `u.py`\n' \
+  "$D" "$D" "$Q" "$D" "$Q" "$D" > .jig/project/specs/u.md
+git add -A && git commit -qm "spec u"
+msg="utf8: a spec edit by jig (the hold's Scope: line) leaves the file byte-identical outside the edited line"
+cp .jig/project/specs/u.md "$T/u.before"
+$UJ roadmap hold a/s spec:u >/dev/null 2>&1
+expect_pass python3 -c "
+import sys
+a, b = (open(p, 'rb').read().split(b'\n') for p in sys.argv[1:])
+assert [l for l in b if l not in a] == [b'Scope: a/s'], b
+assert [l for l in b if l != b'Scope: a/s'] == a
+" "$T/u.before" .jig/project/specs/u.md
+git add -A && git commit -qm "hold u"
+$UJ open U --spec ".jig/project/specs/u.md" --owns u.py >/dev/null 2>&1 && $UJ open V --spec "fix the dash $D in Dave${Q}s board" >/dev/null 2>&1
+git add -A && git commit -qm "open U V"
+W="$UT/.git/jig/worktrees/U"
+( cd "$W" && printf 'x=1\n' > u.py && git add -A && git commit -qm u && $UJ reviewed >/dev/null 2>&1 \
+  && $UJ handoff --spec .jig/project/specs/u.md >/dev/null 2>&1 )
+note=$(ls "$W"/.jig/process/handoffs/U-*.md 2>/dev/null | head -1)
+msg="utf8: jig handoff writes a note that decodes as UTF-8, the spec's dash as e2 80 93, its lines ended by \\n"
+expect_pass python3 -c "
+import sys
+b = open(sys.argv[1], 'rb').read()
+b.decode('utf-8')
+assert b'\xe2\x80\x93' in b and b'\r' not in b
+" "$note"
+( cd "$W" && foldin && git add -A && git commit -qm "note U" )
+msg="utf8: jig gate reads the note, the spec and the board without an error"
+out=$($UJ gate U 2>&1); rc=$?; git worktree remove --force .git/jig/worktrees/gate-U 2>/dev/null
+expect_pass test "$rc" = 0; [ "$rc" = 0 ] || echo "$out" | tail -5
+msg="utf8: jig next prints its dash, not mojibake, and the board, config and roadmap jig wrote end their lines with \\n"
+out=$($UJ next 2>&1); rc=$?
+expect_pass python3 -c "
+import sys
+rc, out, *files = sys.argv[1:]
+assert rc == '0' and '—' in out and 'â' not in out, out
+for f in files:
+    assert b'\r' not in open(f, 'rb').read(), f
+" "$rc" "$out" .jig/project/jobs.json .jig/project/roadmap.json .jig/process/config.json
+msg="utf8: jig merge reads the note, the spec and the board without an error"
+gated U; expect_pass $UJ merge U
+msg="utf8: the board's dash and quote are UTF-8 on trunk after the merge"
+expect_pass python3 -c "import json; j = json.load(open('.jig/project/jobs.json', encoding='utf-8')); assert j['V']['spec'] == 'fix the dash – in Dave’s board' and 'U' not in j"
+msg="utf8: jig flows prints its arrows to a cp1252 stdout without crashing"
+expect_pass sh -c "PYTHONIOENCODING=cp1252 $J flows | grep -q '^Job: spec (drafter) ⇢ work'"
+}
+
+# ---------------------------------------------------------------- finding a Python
+sec_python() {
+PYT="$T/py"; pcnew "$PYT" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+REAL=$(python3 -c 'import sys; print(sys.executable)')
+RJ="$REAL .jig/jig.py"
+# Stubs first on PATH: python3 and python as Windows' Store stub (prints, exits 49), py running
+# the real interpreter without its -3. Shell scripts for the hooks' sh, and .bat files beside
+# them for what jig starts itself on Windows, which runs no shell script.
+S="$T/stubs"; mkdir -p "$S"
+for n in python3 python; do
+  printf '#!/bin/sh\necho "Python was not found" >&2; exit 49\n' > "$S/$n"
+  printf '@echo Python was not found 1>&2\r\n@exit /b 49\r\n' > "$S/$n.bat"
+done
+printf '#!/bin/sh\n[ "$1" = -3 ] && shift\nexec "%s" "$@"\n' "$REAL" > "$S/py"
+printf '@echo off\r\nif "%%1"=="-3" shift\r\n"%s" %%1 %%2 %%3 %%4 %%5 %%6 %%7 %%8 %%9\r\n' "$REAL" > "$S/py.bat"
+chmod +x "$S"/python3 "$S"/python "$S"/py
+SP="$S:$PATH"
+msg="python: the hooks try python3 first, then python, then py -3"
+expect_pass grep -qF 'for c in python3 python "py -3"; do' .git/hooks/pre-commit
+msg="python: with python3 and python stubs, a commit breaking a rule is refused with jig's own message (through py -3)"
+git switch -q -c rb && printf '{"X": {"spec": "x", "state": "claimed"}}\n' > .jig/project/jobs.json && git add -A
+out=$(PATH="$SP" git commit -qm "board on a branch" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R5' && ! echo \"\$0\" | grep -q 'Python was not found'" "$out"
+git reset -q --hard && git switch -q main && git branch -q -D rb
+msg="python: with the same stubs a clean commit goes through"
+printf 'x\n' > a.txt && git add a.txt
+expect_pass env PATH="$SP" git commit -qm clean
+msg="python: a command jig prints (the kickoff's rules line) names py -3, the first that runs here"
+out=$(PATH="$SP" $RJ open PX 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qF '\`py -3 .jig/jig.py rules\`'" "$out"
+git add -A && git commit -qm "open PX" >/dev/null 2>&1
+msg="python: with python3 working, the commands jig prints name python3"
+out=$($J open PY 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qF '\`python3 .jig/jig.py rules\`'" "$out"
+git add -A && git commit -qm "open PY" >/dev/null 2>&1
+msg="python: with no Python found the commit is refused, naming python3, python and py -3"
+printf '#!/bin/sh\nexit 49\n' > "$S/py" && printf '@exit /b 49\r\n' > "$S/py.bat"
+printf 'y\n' > b.txt && git add b.txt
+out=$(PATH="$S:$PATH" git commit -qm nopy 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'tried python3, python and py -3'" "$out"
+git reset -q
+}
+
+UNITS="rules merge_derived update board_split docmap worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
@@ -13271,8 +13371,21 @@ done
 for f in $(declare -F | awk '$3 ~ /^sec_/ {print substr($3, 5)}'); do   # a section UNITS forgot never runs
   case " $(echo $UNITS | tr , ' ') " in *" $f "*) ;; *) bad "section $f is not in UNITS" ;; esac
 done
-real_before=$(cfg_state "$REAL_CFG")
 RUN=$(mktemp -d "${TMPDIR:-/tmp}/jig-smoke.XXXXXX")
+# Smoke says `python3` throughout, as macOS and Linux do. Where that is no Python 3.10+ (Windows,
+# where it may be the Store's stub), a venv of the first of python and py -3 that is one goes
+# first on PATH, its python.exe copied as python3.exe: an .exe, because Windows' CreateProcess
+# (a Python snippet's subprocess) finds nothing else by a bare name. The `python` section tests
+# jig's own lookup.
+if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
+  for c in python "py -3"; do
+    $c -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1 && $c -m venv --without-pip "$RUN/py" && break
+  done
+  [ -x "$RUN/py/Scripts/python.exe" ] || { echo "smoke: no Python 3.10+ runs here (tried python3, python and py -3)" >&2; exit 2; }
+  cp "$RUN/py/Scripts/python.exe" "$RUN/py/Scripts/python3.exe"
+  export PATH="$RUN/py/Scripts:$PATH"
+fi
+real_before=$(cfg_state "$REAL_CFG")
 echo "smoke: sections run in $RUN"
 # Smoke's own git and Python, not the machine's: a clone copies no local identity, so without
 # this its commits take ~/.gitconfig's, or fail on a runner that has none; and bytecode written
