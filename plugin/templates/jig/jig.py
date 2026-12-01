@@ -6184,6 +6184,31 @@ def is_code(f: str) -> bool:
             and not re.search(r"\.(test|spec)\.", f))
 
 
+def maps_disagree(root: Path) -> list[str]:
+    """Each page whose globs the docmap and the systems map give differently, in a repo holding
+    both: one whose systems.json came before the update that converts its docmap."""
+    if not (jp(root, DOCMAP).is_file() and jp(root, SYSTEMS).is_file()):
+        return []
+    try:
+        dm = json.loads(read_docmap_text(root) or "{}").get("docmap") or {}
+    except (ValueError, AttributeError):
+        return []
+    sm = systems_board(read_systems_text(root)).get("docmap") or {}
+    out = []
+    for page in sorted(set(dm) | set(sm)):
+        a, b = sorted(dm.get(page) or []), sorted(sm.get(page) or [])
+        if page not in sm:
+            out.append(f"{page}: in the docmap, no system's page")
+        elif page not in dm:
+            out.append(f"{page}: a system's page, not in the docmap")
+        elif a != b:
+            only_dm, only_sm = [g for g in a if g not in b], [g for g in b if g not in a]
+            out.append(f"{page}: " + "; ".join(x for x in (
+                f"only the docmap gives {', '.join(only_dm)}" if only_dm else "",
+                f"only its system's code has {', '.join(only_sm)}" if only_sm else "") if x))
+    return out
+
+
 def systems_findings(board: dict, files: list[str], src: list[str]) -> dict:
     """What the systems map leaves out (rules-systems.md): a code file in no system, a system
     with no tests, a page covering no code. A repo with no systems yet has none of these: its
@@ -6260,6 +6285,7 @@ def cmd_survey(root: Path, args) -> int:
     report["boards_missing"] = [f for f in boards if page_in(f, set(files)) not in files]
     report["boards_unpaged"] = [{"path": f, "page": p} for f, p in unpaged_build(board, files)]
     report.update(systems_findings(board, files, src))
+    report["maps_disagree"] = maps_disagree(root)
     have = set(files)
 
     def read(f: str) -> str:
@@ -6466,6 +6492,11 @@ def cmd_survey(root: Path, args) -> int:
     if src and not report["docmap_present"]:
         print("\nNo systems: handoff cannot tell which page a change touches, nor next which tests it runs."
               f"\nName each system's page, code and tests in {SYSTEMS} (see {RULES_DIR}/rules-systems.md).")
+    if report["maps_disagree"]:
+        print(f"\n{DOCMAP} and {SYSTEMS} both here, and they disagree: the installed jig reads the "
+              f"docmap until `jig update --apply` converts it, so the two must agree until then:")
+        for line in report["maps_disagree"]:
+            print(f"  {line}")
     if report["code_unclaimed"]:
         print(f"\nCode files in no system ({RULES_DIR}/rules-systems.md): add each to a system's code in {SYSTEMS}:")
         for f in report["code_unclaimed"]:
