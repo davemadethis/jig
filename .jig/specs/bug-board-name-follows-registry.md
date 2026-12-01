@@ -1,6 +1,8 @@
 # bug-board-name-follows-registry: a repo's board name doesn't follow the name it is registered under
 
 Source: zencad hubnode session / 2026-11-24 / Dave (owner) (staged as feedback-zencad-2026-11-24-board-name-follows-registry.md): The board kept `"name": "zenshape"` in the repo's `.jig/config.json` until it was edited by hand. Also noticed: `jig repos` has `add` and `rename` but no way to remove an entry, so removing one meant editing repos.json by hand.
+Source: maige-ecosystem hubnode session / 2026-12-01 / Dave (owner) (staged as feedback-maige-ecosystem-2026-12-01-repo-names-and-aliases.md)
+Interpreted: the report's registry `version` key, and the refusal by a copy older than the file, are skipped: after the rollout every repo runs this jig, and the owner wants no text kept only to bridge versions (hubnode, 2026-12-01).
 
 ## 1. Why
 - Q: Why did the board keep the old name? A: `cmd_repos` (`add`, `rename`) writes only repos.json. Nothing in it touches the checkout's `.jig/config.json`.
@@ -79,9 +81,12 @@ Kept separate from layout-and-formats: a small bug fix that ships without waitin
 ## Intent
 The board's `name` follows the name a repo is registered under. When `jig repos add` (either
 form) or `jig repos rename` leaves an entry with a listed name different from its checkout's board
-`name`, jig writes the new name into that checkout's `.jig/config.json` and stages it, provided the
-checkout is on its trunk. The old board name joins the entry's aliases. Aliases and removal never
-touch the board. `jig repos remove <name>` deletes an entry by its listed name or an alias.
+`name`, jig writes the new name into that checkout's `.jig/config.json`, and in a metarepo its
+`meta.json`, and stages them, provided the checkout is on its trunk. The old name joins the
+entry's aliases unless it differs only in case. In a metarepo, each reachable pararepo whose
+`para.json` cites the old spelling is listed, never edited. Aliases and removal never touch the
+board. `jig repos remove <name>` deletes an entry by its listed name or an alias. The registry
+keeps every key an entry holds, so no write drops what another command added.
 
 ## Change
 1. **Board catch-up** (one helper, called after `save_repos` in `add` and `rename`). The checkout
@@ -92,16 +97,23 @@ touch the board. `jig repos remove <name>` deletes an entry by its listed name o
    commit it on <trunk>.` A checkout that isn't on its trunk is still registered. jig writes
    nothing there and prints one line saying the board still says `<old>`, and that re-running the
    same `jig repos add`/`rename` on `<trunk>` brings it in line (re-adding is idempotent). A
-   checkout with no board, or that isn't a git repo, gets no write and no line.
+   checkout with no board, or that isn't a git repo, gets no write and no line. In a metarepo
+   the helper does the same for `meta.json`'s `name`, staged with the board. It then prints each
+   pararepo in `meta.json`'s `pararepos` that `jig repos` reaches and whose `para.json` `meta`
+   cites the old name in another spelling than the new one; it never edits them, since each
+   pararepo's files are its own and it updates at its own pace.
 2. **The old name stays findable.** When the board's name changes, the entry gains the old name as
-   an alias. An alias equal to the entry's own listed name is dropped, so renaming back and forth
+   an alias, unless it differs from the new one only in case: every lookup ignores case. An alias
+   equal to the entry's own listed name, case ignored, is dropped, so renaming back and forth
    doesn't list a name twice.
 3. **`jig repos remove <name>`** takes a listed name or alias (case ignored, the same lookup as
    `repos_alias`) and deletes that entry. It prints `removed <name> (<path>)` and nothing in the
    checkout changes. An unknown name is refused with `unknown_repo`'s text.
 4. **Refusals name the command.** `refuse_own_names` (8318) and `unknown_repo`'s "remove one entry
    from {repos_file()}" (8160) name `jig repos remove <entry>` in place of a hand edit.
-5. **Text.** RULES.md's typed-name paragraph (1615-1622) states the four promises above (General?).
+5. **The registry keeps what it doesn't know.** `load_repos` keeps every key of each entry and
+   `save_repos` writes them back, so no `jig repos` write drops data such as aliases.
+6. **Text.** RULES.md's typed-name paragraph (1615-1622) states the four promises above (General?).
    The command list line (1987) gains `remove <name>`. `plugin/skills/repos/SKILL.md` replaces
    "A rename is an alias in this list only…" with the board rule, and adds `remove`. The
    `jig repos` help text (18809-18812) gains `remove`.
@@ -125,15 +137,24 @@ touch the board. `jig repos remove <name>` deletes an entry by its listed name o
   name and `main`.
 - [ ] `jig repos remove nosuch` exits 2 with `unknown_repo`'s text. `remove` by an alias deletes
   the entry the alias names.
+- [ ] In a metarepo `m` on `main` whose pararepo `p` cites `m`: `jig repos rename M-New` sets
+  `name` to `M-New` in `.jig/process/config.json` and `.jig/process/meta.json`, both staged, and
+  prints `p` citing `m`. `p`'s `para.json` is unchanged; `jig repos which m` and `which M-New`
+  print the checkout.
+- [ ] A rename that differs only in case (`M-New` to `m-new`) adds no alias, and the name in any
+  case still finds the checkout.
+- [ ] The pararepo is listed only: its `para.json` is byte for byte as it was (the metarepo case
+  above checks it).
+- [ ] A key `jig repos` doesn't know, on an entry, survives a `rename` and an `add` of another
+  checkout, as do the aliases.
 - [ ] The existing `sec_repos` observables pass, including "repos rename: the repo's own name
   still finds it".
 - [ ] `python3 .jig/jig.py queue -- bash tests/smoke.sh repos` and
   `python3 .jig/jig.py queue -- .jig/scripts/check.sh` pass. The complete smoke is the gate's.
 
 ## Out of scope
-- Family names in committed files stay as they are. In a metarepo, meta.json's `name` is the
-  family's name, which every pararepo's `para.json` `meta` cites exactly (10746). Only
-  config.json's `name` follows the registry. A renamed pararepo's old name stays in its
+- Pararepos' files stay as they are. A renamed metarepo lists the pararepos whose `para.json`
+  cites its old name; each changes it itself. A renamed pararepo's old name stays in its
   metarepo's `pararepos` until the metarepo's hubnode changes it. The staging forward's existing
   refusal ("doesn't list <name> as a pararepo: add it there first", 10741) already names the
   fix, and the alias from Change 2 keeps the old name resolving meanwhile. Rewriting another
@@ -148,7 +169,7 @@ touch the board. `jig repos remove <name>` deletes an entry by its listed name o
 ## Touches
 - `plugin/templates/jig/jig.py` (`cmd_repos`, a board catch-up helper, `repos remove`,
   `refuse_own_names`, `unknown_repo`, the `repos` parser)
-- `plugin/templates/jig/RULES.md` (the typed-name paragraph in Staging/Inbox; the command list)
+- `plugin/templates/jig/process/rules/rules-inbox.md` (the typed-name paragraph)
 - `plugin/skills/repos/SKILL.md`
 - `tests/smoke.sh` (`sec_repos`)
 - `.jig/decisions.md` (Unreleased: a `### Fixed` line for the board name, an `### Added` line for
@@ -166,9 +187,13 @@ touch the board. `jig repos remove <name>` deletes an entry by its listed name o
 - Change the board's name without keeping the old one as an alias. Rejected because committed
   text in other repos and staged files cites a repo by its old name, and the rename promise (smoke
   2076) is that the old name keeps finding it. This reason is [seen].
-- Also rewrite meta.json's `name` in a metarepo. Rejected because every pararepo's `para.json`
-  cites it exactly (10746), so one repo's rename would break its whole family. This reason is
-  [seen].
+- Leave meta.json's `name` alone in a metarepo. Rejected by the owner (2026-12-01, the
+  maige-ecosystem report): a metarepo's own name lives in two files, and a missed `meta.json`
+  leaves the checkout answering to two names.
+- Rewrite the pararepos' `para.json` too. Rejected because each pararepo's files are its own,
+  and jig changes another repo's files only through staging (the report).
+- A registry `version` key, with a copy older than the file refusing to write it. Skipped: after
+  the rollout every repo runs this jig, and the owner wants no text kept only to bridge versions.
 - Write the board in any checkout, on any branch. Rejected because R5 edits the board on trunk
   only, and hooks read trunk's copy, so a write on a job branch would be refused or lost. This
   reason is [seen] (RULES.md:94, `Board.load` 248).

@@ -25,10 +25,13 @@ python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" repos <args>
 - **`rename <name>`**: give this folder's entry a new name to call it by. **`rename <old>
   <new>`** renames any entry.
 - **The board follows the list.** When `add` or `rename` leaves an entry's name different from
-  its checkout's board `name`, jig writes the new name into `.jig/process/config.json` there
-  and stages it, if that checkout is on its trunk: tell the owner to commit it on trunk. The
-  board's old name becomes an alias, so text that cites it keeps finding the repo. Off trunk,
-  jig writes nothing and says to run the same command again on trunk.
+  its checkout's board `name`, jig writes the new name into `.jig/process/config.json` there,
+  and in a metarepo `.jig/process/meta.json`, and stages them, if that checkout is on its
+  trunk: tell the owner to commit them on trunk. The old name becomes an alias, unless it
+  differs only in case, so text that cites it keeps finding the repo. In a metarepo, jig lists
+  each pararepo whose `para.json` cites the old name: show the list, since each pararepo
+  changes its own file. Off trunk, jig writes nothing and says to run the same command again
+  on trunk.
 - **`remove <name>`**: delete an entry, by its name or an alias. Nothing in the checkout
   changes. Use it for a stale entry, such as a moved folder's, that blocks a re-add.
 
