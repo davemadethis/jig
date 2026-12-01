@@ -18,19 +18,26 @@ for d, _, fs in sorted(os.walk(sys.argv[1])):
 PY
 }
 REAL_CFG="$HOME/.config/jig"
-P="$(cd "$(dirname "$0")/.." && pwd)/plugin/templates"
+# The checkout, in the form both bash and the Python snippets open: on Windows C:/..., as
+# Python reads no /c/ prefix. It may hold a space, so every use quotes it.
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+command -v cygpath >/dev/null 2>&1 && ROOT=$(cygpath -m "$ROOT")
+export SMOKE_ROOT="$ROOT"
+P="$ROOT/plugin/templates"
 # The pararepo's buffer ledger as jig's template holds it (jig.py builds it: no file in the plugin).
 buft() { python3 -c "import sys; sys.path.insert(0, '$P/jig'); import jig; sys.stdout.write(jig.BUFFER_TEMPLATE)"; }
 J="python3 .jig/jig.py"
 # The roadmap is JSON; fixtures say it in the form jig's checks read (tests/roadmap.py): rj after
 # writing .jig/roadmap.md, rmd before editing it in place, `$RMAP md <file>` to read it back.
-RMAP="python3 $(cd "$(dirname "$0")" && pwd)/roadmap.py"
+# RMAP, UP, IJ and PJ run as words, here and inside sh -c strings, so each is a command on PATH
+# (the runner writes them) that quotes the checkout's path itself.
+RMAP="smoke-rmap"
 rj() { $RMAP json; }
 rmd() { $RMAP open; }
 # Old layouts are rebuilt from this repo's own history, so the smoke test needs a full clone.
-R="$(cd "$(dirname "$P")/.." && pwd)"
+R="$ROOT"
 JR="$R"                                # $R is reused as a repo by the R6 sections
-UP="python3 $P/jig/jig.py update"     # the plugin's copy, as the update skill runs it
+UP="smoke-jig update"     # the plugin's copy, as the update skill runs it
 FX="$R/tests/fixtures"
 fail=0
 ok()   { echo "PASS  $1"; }
@@ -1419,10 +1426,10 @@ msg="staging: and a job's commit of it passes M3 and R3, the entry being its lin
 cd "$M"
 
 msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner or report on jig are user-only; read-only ones stay listed"
-expect_pass test "$(grep -l '^disable-model-invocation: true' $P/../skills/*/SKILL.md | xargs -n1 dirname | xargs -n1 basename | sort | tr '\n' ' ')" = "adopt designer feedback init redocument relay release repos send update "
+expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt designer feedback init redocument relay release repos send update "
 
 msg="plugin: no skill description holds angle brackets (the desktop app reads them as XML tags)"
-expect_refuse grep -lE '^description:.*[<>]' $P/../skills/*/SKILL.md $P/skills/*/SKILL.md
+expect_refuse grep -lE '^description:.*[<>]' "$P"/../skills/*/SKILL.md "$P"/skills/*/SKILL.md
 }
 
 # ---------------------------------------------------------------- pararepo
@@ -1963,14 +1970,16 @@ board "b['release']['artifacts'].append('dist/app-*')"; git add -A && git commit
 out=$($J release 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && test \"\$(cat '$T/rl-pub-args')\" = '2.0.4 dist/app-2.0.4.zip' && test \"\$(echo \"\$0\" | grep -c 'dist/app-2.0.4.zip')\" = 1" "$out"
 board "b['release']['artifacts'] = ['dist/app-*.zip']"; git add -A && git commit -qm "release: zip only"
+# On Windows jig starts every script through Git's bash, printed by its path (quoted when it has a space).
+WB=; command -v cygpath >/dev/null 2>&1 && WB="'\\?[^']*/bash\\(\\.exe\\)\\?'\\? "
 msg="release: a publish.sh that exits 3 leaves the tag, prints a rerun command that works from anywhere, and exits 1; jig's lines come first"
 printf 'exit 3\n' >> .jig/process/scripts/publish.sh; git add -A && git commit -qm "publish: broken"
 out=$($J release 2>&1); rc=$?
-expect_pass sh -c "test $rc = 1 && git tag | grep -qx v2.0.5 && echo \"\$0\" | head -1 | grep -q '^jig release: rl' && echo \"\$0\" | grep -q 'released v2.0.5 at [0-9a-f]*, but .jig/process/scripts/publish.sh exited 3' && echo \"\$0\" | grep -qx '  cd [^ ]*/rl && .jig/process/scripts/publish.sh 2.0.5 dist/app-2.0.5.zip'" "$out"
+expect_pass sh -c "test $rc = 1 && git tag | grep -qx v2.0.5 && echo \"\$0\" | head -1 | grep -q '^jig release: rl' && echo \"\$0\" | grep -q 'released v2.0.5 at [0-9a-f]*, but .jig/process/scripts/publish.sh exited 3' && echo \"\$0\" | grep -qx \"\$1\"" "$out" "  cd '\\?[^']*/rl'\\? && $WB\\.jig/process/scripts/publish.sh 2.0.5 dist/app-2.0.5.zip"
 msg="release: with publish.sh not executable, the rerun command runs it with bash"
 chmod -x .jig/process/scripts/publish.sh; git add -A && git commit -qm "publish: not executable"
 out=$(cd sub && python3 ../.jig/jig.py release 2>&1); rc=$?
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q ' && bash .jig/process/scripts/publish.sh 2.0.6 dist/app-2.0.6.zip\$' && (cd / && sh -c \"\$(echo \"\$0\" | tail -1)\"; test \$? = 3)" "$out"
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q \"\$1\" && (cd / && sh -c \"\$(echo \"\$0\" | tail -1)\"; test \$? = 3)" "$out" " && ${WB:-bash }\\.jig/process/scripts/publish.sh 2.0.6 dist/app-2.0.6.zip\$"
 msg="release: off trunk it refuses"
 git switch -q -c side && expect_refuse $J release; git switch -q main
 }
@@ -2227,7 +2236,8 @@ msg="repos alias: add <name> <path> re-pointing a name takes none of the old che
 $J repos alias third th >/dev/null && $J repos add third "$T/al-fourth" >/dev/null
 expect_pass python3 -c "import json; e = json.load(open('$JIG_CONFIG'))['third']; assert e['path'].endswith('al-fourth') and 'aliases' not in e, e"
 msg="repos which: an alias in upper case prints the repo's path"
-expect_pass sh -c "test \"\$($J repos which AP)\" = '$T/al-app' || test \"\$($J repos which AP)\" = \"\$(cd $T/al-app && pwd -P)\""
+# samefile: on Windows the path jig prints, resolved, spells the folder in long form, $T in short.
+expect_pass python3 -c "import os, sys; assert os.path.samefile(sys.argv[1], sys.argv[2]), sys.argv[1:]" "$($J repos which AP)" "$T/al-app"
 msg="repos which: a near name is refused, naming the alias"
 out=$($J repos which a_p); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'did you mean ap'" "$out"
@@ -2610,7 +2620,7 @@ sec_init_old_board() {
 MR="$T/mr"; mkdir -p "$MR" && cd "$MR" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
 $J init --meta --name docs >/dev/null && git add -A && git commit -qm meta-init && $J release >/dev/null && $J repos add meta >/dev/null
-IJ="python3 $P/jig/jig.py"            # the plugin's copy: an old repo has no .jig/jig.py
+IJ="smoke-jig"            # the plugin's copy: an old repo has no .jig/jig.py
 for gen in ai-dev jig-0.2; do
   d="$T/ib-$gen"; mkdir -p "$d" && cp -R "$FX/$gen/repo/." "$d/" && cd "$d"
   git init -q -b main && git config user.email t@t && git config user.name t
@@ -3439,17 +3449,19 @@ msg="gate: an executable check.sh is printed as ./.jig/process/scripts/check.sh,
 out=$($J gate L 2>&1); git worktree remove --force .git/jig/worktrees/gate-L 2>/dev/null
 expect_pass sh -c "echo \"\$0\" | grep -qF 'queue --full -- ./.jig/process/scripts/check.sh --full' && echo \"\$0\" | grep -q 'jig mark L gated, which removes .git/jig/worktrees/gate-L' && ! echo \"\$0\" | grep -q 'git worktree remove'" "$out"
 chmod -x .jig/process/scripts/check.sh && git add .jig/process/scripts/check.sh && git commit -qm "check.sh not executable"
+# Windows has no exec bit: chmod -x changes nothing, and jig prints ./check.sh, which jig queue starts through bash.
+NX='bash '; command -v cygpath >/dev/null 2>&1 && NX=
 msg="gate: a check.sh that isn't executable is printed as bash ./.jig/process/scripts/check.sh"
 out=$($J gate L 2>&1); git worktree remove --force .git/jig/worktrees/gate-L 2>/dev/null
-expect_pass sh -c "echo \"\$0\" | grep -qF 'queue --full -- bash ./.jig/process/scripts/check.sh --full'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qF 'queue --full -- ${NX}./.jig/process/scripts/check.sh --full'" "$out"
 gated K; $J merge K >/dev/null 2>&1
 msg="gate: M conflicts with trunk in common.txt: the gate stops, naming it, and removes its own checkout"
 out=$($J gate M 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'needs a hand in common.txt' && echo \"\$0\" | grep -q 'The checkout is removed' && test ! -e .git/jig/worktrees/gate-M && ! git worktree list | grep -q gate-M" "$out"
-SHIM="$T/fu-shim"; mkdir -p "$SHIM" && realgit=$(command -v git)
+SHIM="$TU/fu-shim"; mkdir -p "$SHIM" && realgit=$(command -v git)
 printf '#!/bin/sh\n[ "$1" = version ] && { echo "git version 2.30.0"; exit 0; }\nfor a in "$@"; do [ "$a" = --write-tree ] && exit 129; done\nexec %s "$@"\n' "$realgit" > "$SHIM/git" && chmod +x "$SHIM/git"
 msg="merge: with a git older than 2.38, L, unsynced, conflicting only in CHANGELOG.md, is refused, naming jig sync, with trunk left clean"
-gated L; out=$(PATH="$SHIM:$PATH" $J merge L 2>&1); rc=$?
+gated L; out=$(SMOKE_SH_STUBS="$T/fu-shim" PATH="$SHIM:$PATH" $J merge L 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'jig sync. the job, then merge' && ! git rev-parse -q --verify MERGE_HEAD && test -z \"\$(git status --porcelain --untracked-files=no)\" && grep -q '\"L\"' .jig/project/jobs.json" "$out"
 ltip=$(git rev-parse L)
 msg="merge: L, unsynced, conflicts only in CHANGELOG.md: merged with no sync, K's line then L's, L's branch merged as it was"
@@ -3469,7 +3481,7 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '^  common.txt' && ! 
 (cd "$FS/.git/jig/worktrees/M" && git merge --abort)
 (cd "$FS/.git/jig/worktrees/N" && $J sync >/dev/null 2>&1)
 msg="merge: with a git older than 2.38, a synced job is refused, saying 2.38 is needed"
-gated N; out=$(PATH="$SHIM:$PATH" $J merge N 2>&1); rc=$?
+gated N; out=$(SMOKE_SH_STUBS="$T/fu-shim" PATH="$SHIM:$PATH" $J merge N 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'needs git 2.38'" "$out"
 msg="merge: once synced, N merges with no new handoff"
 gated N; expect_pass sh -c "$J merge N && ! grep -q '\"N\"' .jig/project/jobs.json && grep -q '^- K' CHANGELOG.md && grep -q '^- N' CHANGELOG.md"
@@ -3509,7 +3521,7 @@ done
 msg="merge: A's deferred.md row merges"
 gated A; expect_pass $J merge A
 msg="merge: with a git older than 2.38, B, whose row meets A's, is refused, naming jig sync, trunk clean"
-gated B; out=$(PATH="$SHIM:$PATH" $J merge B 2>&1); rc=$?
+gated B; out=$(SMOKE_SH_STUBS="$T/fu-shim" PATH="$SHIM:$PATH" $J merge B 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'jig sync. the job, then merge' && ! git rev-parse -q --verify MERGE_HEAD && test -z \"\$(git status --porcelain --untracked-files=no)\"" "$out"
 btip=$(git rev-parse B)
 msg="merge: then B merges with no sync and no new note: the base row, A's, then B's, B's branch merged as it was"
@@ -5556,7 +5568,7 @@ br=$(git -C "$EM" for-each-ref --format='%(refname:short)' 'refs/heads/propose/p
 msg="roadmap edit: --edit in pa writes propose/pa-roadmap-<date> in meta, z3 on it, only pa's sections differing from meta's trunk"
 expect_pass sh -c "test $rc = 0 && test -n '$br' && git -C '$EM' show '$br:.jig/project/roadmap.json' | $RMAP md | grep -qx -- '- \`z3\`: the z3 work (labels teleport)' && test \"\$(git -C '$EM' diff main '$br' --name-only)\" = .jig/project/roadmap.json" "$out"
 msg="roadmap edit: outside pa's sections, the branch's roadmap is trunk's byte for byte"
-expect_pass python3 - "$EM" "$br" $RMAP md <<'PY'
+expect_pass python3 - "$EM" "$br" python3 "$ROOT/tests/roadmap.py" md <<'PY'
 import subprocess, sys, re
 show = lambda rev: subprocess.run(sys.argv[3:], input=subprocess.run(["git", "-C", sys.argv[1], "show", f"{rev}:.jig/project/roadmap.json"], capture_output=True, text=True).stdout, capture_output=True, text=True).stdout
 rest = lambda t: [c for c in re.split(r"(?m)^(?=## )", t) if not c.startswith("## Tamble ")]
@@ -6927,7 +6939,7 @@ git reset -q --hard HEAD~1
 OM="$T/old-meta"; mkdir -p "$OM/.t" && git -C "$JR" archive v0.9.0 plugin/templates | tar -x -C "$OM/.t"
 cd "$OM" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r .t/plugin/templates/jig .jig && cp .t/plugin/templates/AGENTS.md .t/plugin/templates/CLAUDE.md . && rm -rf .t
-git add -A && git commit -qm init && $J init --meta --name om >/dev/null && git add -A && git commit -qm meta-init && $J release >/dev/null
+git add -A && git commit -qm init && $J init --meta --name om >/dev/null && git add -A && git commit -qm meta-init && SMOKE_OLD_JIG=1 $J release >/dev/null
 cp "$P/jig/jig.py" .jig/jig.py && git add -A && git commit -qm "TOOL: this jig"
 $UP --apply >/dev/null 2>&1; git add -A && git commit -qm "TOOL: update" >/dev/null 2>&1
 $J open o1 --shares DECISIONS.md >/dev/null && git add -A && git commit -qm "TOOL: open o1"
@@ -6957,7 +6969,7 @@ git worktree remove --force .git/jig/worktrees/o1 2>/dev/null   # jig merge remo
 # A pararepo pinned before the migration, to read the bump across it.
 PA="$T/old-para"; pcnew "$PA" && mkdir -p api && printf 'x=1\n' > api/a.py && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para om --location "$OM" --contract 'api/**' >/dev/null 2>&1 && git add -A && git commit -qm "init --para"; cd "$OM"
-UP="python3 $P/jig/jig.py update"
+UP="smoke-jig update"
 oldfiles() { git status --porcelain; shasum CHANGELOG.md DECISIONS.md .jig/process/meta.json .jig/process/config.json 2>/dev/null; ls .jig; }
 before=$(oldfiles); out=$($UP 2>&1); after=$(oldfiles)
 msg="migration: update's dry run lists CHANGELOG.md and DECISIONS.md under Repo files to review, naming --merge-log, and changes nothing"
@@ -8269,7 +8281,7 @@ expect_pass sh -c "sed -n '/^## Staging/,\$p' '$P/jig/process/rules/rules-stagin
 # ---------------------------------------------------------------- update's project sweep
 sec_sweep() {
 SW="$T/sweep"; pcnew "$SW" && mkdir -p docs && printf "# Q\n\nQ is.\n" > docs/q.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-UP="python3 $P/jig/jig.py update"
+UP="smoke-jig update"
 printf '# P\n\nP keeps the list.\n\nBuilt as .jig/project/specs/x.md says, in phase 3.\n\n## Status\n\nhalf done\n\n## Undefined\n\n- Sync over BLE — stops at the GATT table; parked 2026-11-01.\n- Dark theme — stops at the palette;\n  parked 2026-11-02.\n' > docs/p.md
 printf -- '- [ ] ship it\n' > TODO.md && printf '| Feature | Why |\n| x | y |\n' > FEATURES.md
 printf '# HAL\n\nThe HAL is the board API.\n\n## Status\n\n`hal_status` returns `EVT_*` bits.\n' > docs/hal.md
@@ -9709,43 +9721,50 @@ cd "$CL"
 mkdir -p "$T/ghbin" "$T/nogh"
 printf '#!/bin/sh\nprintf "%%s" "$GH_RUN"\nexit ${GH_RC:-0}\n' > "$T/ghbin/gh" && chmod +x "$T/ghbin/gh"
 ln -s "$(command -v git)" "$T/nogh/git"; ln -s "$(command -v python3)" "$T/nogh/python3"
+nogh="$TU/nogh"
+if command -v cygpath >/dev/null 2>&1; then
+  # Windows starts no sh script by name: the stub is reached through a .bat. ln -s copies there, and
+  # a copied git.exe or venv python finds no DLLs or venv, so nogh is git's and python's own folders.
+  printf '@bash "%%~dp0gh" %%*\r\n@exit /b %%errorlevel%%\r\n' > "$T/ghbin/gh.bat"
+  nogh="$(dirname "$(command -v git)"):$(dirname "$(command -v python3)")"
+fi
 h=$(git rev-parse HEAD); u="https://github.com/o/r/actions/runs/42"
 ghrun() { printf '{"headSha": "%s", "status": "%s", "conclusion": "%s", "url": "%s", "workflowName": "%s", "headBranch": "%s"}' "$1" "$2" "$3" "$u" "${4:-jig check}" "${5:-jig-check/${1:0:12}}"; }
 cilines() { wc -l < .git/jig/checked.log | tr -d ' '; }
 n0=$(cilines)
 msg="checked --ci: a repo with no GitHub origin is refused"
-out=$(GH_RUN=$(ghrun $h completed success) PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
+out=$(GH_RUN=$(ghrun $h completed success) PATH="$TU/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no GitHub origin' && test $(cilines) = $n0" "$out"
 git remote add origin https://github.com/o/r.git
 msg="checked --ci: a run whose headSha isn't HEAD is refused, naming both, and nothing is recorded"
-out=$(GH_RUN=$(ghrun 0123456789abcdef0123456789abcdef01234567 completed success) PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
+out=$(GH_RUN=$(ghrun 0123456789abcdef0123456789abcdef01234567 completed success) PATH="$TU/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'ran 0123456789ab, not HEAD ${h:0:12}' && test $(cilines) = $n0" "$out"
 msg="checked --ci: a run of another repo than origin is refused, naming both"
-out=$(GH_RUN=$(ghrun $h completed success) PATH="$T/ghbin:$PATH" $J checked --ci https://github.com/x/y/actions/runs/42 --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
+out=$(GH_RUN=$(ghrun $h completed success) PATH="$TU/ghbin:$PATH" $J checked --ci https://github.com/x/y/actions/runs/42 --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"run 42 is x/y's, not this repo's origin, o/r\" && test $(cilines) = $n0" "$out"
 msg="checked --ci: a green run of another workflow on another branch is refused, naming the jig check workflow"
-out=$(GH_RUN=$(ghrun $h completed success lint main) PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
+out=$(GH_RUN=$(ghrun $h completed success lint main) PATH="$TU/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"is 'lint' on 'main': the complete check is the 'jig check' workflow\" && test $(cilines) = $n0" "$out"
 msg="checked --ci: a green run of another workflow on jig-check/<HEAD's sha> is refused"
-out=$(GH_RUN=$(ghrun $h completed success lint) PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
+out=$(GH_RUN=$(ghrun $h completed success lint) PATH="$TU/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"is 'lint' on 'jig-check/${h:0:12}'\" && test $(cilines) = $n0" "$out"
 msg="checked --ci: a green jig check run on another branch is refused, naming jig-check/<HEAD's sha>"
-out=$(GH_RUN=$(ghrun $h completed success "jig check" jig-check/0123456789ab) PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
+out=$(GH_RUN=$(ghrun $h completed success "jig check" jig-check/0123456789ab) PATH="$TU/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"the complete check is the 'jig check' workflow on jig-check/${h:0:12}\" && test $(cilines) = $n0" "$out"
 msg="checked --ci: a run still in progress is refused"
-out=$(GH_RUN=$(ghrun $h in_progress "") PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
+out=$(GH_RUN=$(ghrun $h in_progress "") PATH="$TU/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'is in_progress, not completed' && test $(cilines) = $n0" "$out"
 msg="checked --ci: a failed run is refused"
-out=$(GH_RUN=$(ghrun $h completed failure) PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
+out=$(GH_RUN=$(ghrun $h completed failure) PATH="$TU/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'concluded failure, not success' && test $(cilines) = $n0" "$out"
 msg="checked --ci: a run gh can't read is refused, with gh's own words"
-out=$(GH_RUN="no such run" GH_RC=1 PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
+out=$(GH_RUN="no such run" GH_RC=1 PATH="$TU/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'gh could not read run 42: no such run' && test $(cilines) = $n0" "$out"
 msg="checked --ci: with no gh on PATH it is refused, naming gh"
-out=$(PATH="$T/nogh" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
+out=$(PATH="$nogh" $J checked --ci $u --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'gh is not installed' && test $(cilines) = $n0" "$out"
 msg="checked --ci: a passing run on HEAD is recorded with its URL as a sixth field"
-GH_RUN=$(ghrun $h completed success) PATH="$T/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 >/dev/null 2>&1
+GH_RUN=$(ghrun $h completed success) PATH="$TU/ghbin:$PATH" $J checked --ci $u --tier 3 --effort 4 --seconds 9 >/dev/null 2>&1
 expect_pass grep -qx "$h	3	4	9	$(date +%Y-%m-%d)	$u" .git/jig/checked.log
 msg="checked --ci: jig status shows the CI record"
 expect_pass sh -c "$J status 2>&1 | grep -qF \"last complete check: 9s on $(date +%Y-%m-%d) (${h:0:12}) on CI: $u\""
@@ -9852,7 +9871,7 @@ PY
 msg="help: /jig:help names every skill a person types, and none that doesn't exist"
 expect_pass helpcheck "$SK"
 msg="help: the person-only list is the ten skills the spec names"
-expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | xargs -n1 dirname | xargs -n1 basename | sort | tr '\n' ' ')\" = 'adopt designer feedback init redocument relay release repos send update '"
+expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt designer feedback init redocument relay release repos send update '"
 msg="help: an agent may start it (no disable-model-invocation), and it names the commands it reads with"
 expect_pass sh -c "! grep -q '^disable-model-invocation' '$SK/help/SKILL.md' && grep -q 'jig.py status' '$SK/help/SKILL.md' && grep -q 'templates/jig/jig.py\" update' '$SK/help/SKILL.md' && grep -q 'jig.py staging' '$SK/help/SKILL.md'"
 HS="$T/help-skills"; mkdir -p "$HS" && cp -r "$SK"/. "$HS"/
@@ -11629,7 +11648,7 @@ expect_pass sh -c "$J staging resolve ap.md >/dev/null && test -e .jig/project/s
 CK="$T/inbox-out"; mkdir -p "$CK"
 msg="inbox check: a good message passes, from outside any repo"
 imsg "$CK/good.md" app "2026-11-17 10:00" x
-expect_pass sh -c "cd $CK && python3 $P/jig/jig.py inbox check good.md"
+expect_pass sh -c "cd \"$CK\" && python3 \"$P/jig/jig.py\" inbox check good.md"
 msg="inbox check: a missing sent fails"
 printf -- '---\ninbox: true\nto: app\nfrom: s\n---\nx\n' > "$CK/nosent.md"
 out=$(python3 "$P/jig/jig.py" inbox check "$CK/nosent.md"); rc=$?
@@ -11651,7 +11670,7 @@ expect_pass test -f .jig/project/inbox/.gitignore
 # ---------------------------------------------------------------- designer
 sec_designer() {
 export JIG_CONFIG="$T/designer-repos.json"
-PJ="python3 $P/jig/jig.py"           # the plugin's copy, outside any repo, as the skill runs it
+PJ="smoke-jig"           # the plugin's copy, outside any repo, as the skill runs it
 mkdir -p "$T/rg" && cd "$T/rg"
 for r in app other x; do mkdir -p "$T/rg-$r/.jig/project/staging" "$T/rg-$r/.jig/project/inbox"; done
 mkdir -p "$T/rg-m/.jig/process" "$T/rg-p1/.jig/project/staging" "$T/rg-p1/.jig/process" "$T/rg-p2/.jig/process"
@@ -13177,6 +13196,8 @@ fentry() { printf '### D-%03d %s\nAccepted (owner, 2026-11-01).%s\nTouches: none
 fadd() { python3 -c "import sys; p=sys.argv[1]; s=open(p).read(); open(p,'w').write(s.replace('## Unreleased\n', '## Unreleased\n\n' + sys.stdin.read(), 1))" "$1"; }
 fdrop() { python3 -c "import re,sys; p=sys.argv[1]; s=open(p).read(); open(p,'w').write(re.sub(r'### '+sys.argv[2]+r' .*?\n\n.*?\n\n(?=###|## |\Z)', '', s, flags=re.S))" "$@"; }
 fmerge() { git switch -q -c "$1" && nh "$2" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit "$1"; }   # a metarepo's trunk takes a reviewed merge
+# 0.17.1 builds this family, its release running check.sh: on Windows only through bash (sitecustomize).
+export SMOKE_OLD_JIG=1
 v17 "$FR/N" && $J init --meta --name N >/dev/null 2>&1 && git add -A && git commit -qm "TOOL: meta-init"
 { fentry 1 one; fentry 2 two; } | fadd .jig/decisions.md
 mkdir -p docs && printf '# N\n\nQ keeps it: Q/.jig/decisions.md § D-004 four, and Q/.jig/decisions.md § D-005 five.\n' > docs/m.md
@@ -13187,6 +13208,7 @@ v17 "$FR/Q" && $J init >/dev/null 2>&1 && nh board
 { fentry 4 four; fentry 5 five; } | fadd .jig/decisions.md && nh "D-004, D-005"
 fdrop .jig/decisions.md D-005 && nh "D-005 dropped" && r5=$(git rev-parse --short HEAD)
 $J init --para N --location "$FR/N" >/dev/null 2>&1 && nh para-init && $J repos add para "$FR/Q" --name Q >/dev/null 2>&1
+unset SMOKE_OLD_JIG   # from here, today's jig
 $UP --apply >/dev/null 2>&1; git commit -qm 'jig update: the checker' >/dev/null 2>&1
 fptr() { echo "$1" | grep 'decisions.md § D-005 five, which' | grep "removed in $r5" | grep -q 'offer a row for .jig/process/ledgers/buffer.md' \
   && ! echo "$1" | grep -q 'D-004' && ! echo "$1" | grep -q 'never had'; }
@@ -13252,7 +13274,7 @@ UT="$T/utf8"; pcnew "$UT" && git add -A && git commit -qm init && $J init >/dev/
 # A locale with no UTF-8, forced on every jig command: ASCII on macOS and Linux, the code page on
 # Windows. Python's own fixes for a C locale (coercion, UTF-8 mode) are turned off, as a Windows
 # console has neither.
-UJ="env -u PYTHONIOENCODING LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 python3 .jig/jig.py"
+UJ="env -u PYTHONIOENCODING -u PYTHONPATH LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 python3 .jig/jig.py"
 D=$(printf '\342\200\223'); Q=$(printf '\342\200\231')      # an en dash and a curly quote, as UTF-8
 printf '{"products": [], "phases": [{"name": "a", "scopes": [{"id": "s", "text": "x %s y"}]}], "no_phase": []}\n' "$D" > .jig/project/roadmap.json
 mkdir -p .jig/project/specs
@@ -13317,7 +13339,7 @@ RJ="$REAL .jig/jig.py"
 # Stubs first on PATH: python3 and python as Windows' Store stub (prints, exits 49), py running
 # the real interpreter without its -3. Shell scripts for the hooks' sh, and .bat files beside
 # them for what jig starts itself on Windows, which runs no shell script.
-S="$T/stubs"; mkdir -p "$S"
+S="$TU/stubs"; mkdir -p "$S"   # TU: it goes on PATH, where C:/ splits at its colon
 for n in python3 python; do
   printf '#!/bin/sh\necho "Python was not found" >&2; exit 49\n' > "$S/$n"
   printf '@echo Python was not found 1>&2\r\n@exit /b 49\r\n' > "$S/$n.bat"
@@ -13363,11 +13385,82 @@ out=$(printf '{"source": "startup"}' | CLAUDE_PROJECT_DIR="$PYT" PATH="$S:$PATH"
 expect_pass sh -c "echo \"\$0\" | grep -q '^jig: no Python 3.10+ runs here (tried python3, python and py -3)' && echo \"\$0\" | tail -1 | grep -qx 'rc=0'" "$out"
 }
 
-UNITS="rules merge_derived update board_split docmap worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python"
+# ---------------------------------------------------------------- a checkout whose path has a space
+# Checkouts sit under folders like "GitHub Projects" or a home folder named "First Last", on any OS. A
+# copy of this checkout under such a folder runs the path-heavy sections: the roadmap's conversion,
+# a merge, the plugin's update. An unquoted path in smoke or in jig splits there and fails them.
+sec_spaces() {
+SP="$T/a folder with spaces/jig"; mkdir -p "$(dirname "$SP")"
+git clone -q "$ROOT" "$SP" 2>/dev/null
+# The working tree as it is, uncommitted changes too: what this run is testing.
+( cd "$ROOT" && git ls-files -z -co --exclude-standard | tar --null -T - -cf - 2>/dev/null ) | ( cd "$SP" && tar -xf - )
+msg="spaces: the copy of the checkout sits under a folder whose name has a space"
+expect_pass test -f "$SP/tests/smoke.sh"
+out=$(bash "$SP/tests/smoke.sh" roadmap close update_per_file 2>&1); rc=$?
+msg="spaces: roadmap, close and update_per_file pass from that copy"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^PASS  roadmap' && ! echo \"\$0\" | grep -q '^FAIL'" "$out"
+echo "$out" | grep '^FAIL' | sed 's/^/  (from the copy) /'
+}
+
+# ---------------------------------------------------------------- CRLF files, as a Windows checkout leaves them
+# git for Windows sets core.autocrlf=true: a repo adopting jig there checks its jig files out CRLF,
+# and a plugin installed from such a clone has CRLF templates. jig reads them as the same text and
+# writes LF. Runs on every OS: the repo is made CRLF by git's own setting, not by the machine's.
+sec_crlf() {
+# Git for Windows' grep reads \r\n as a line end and never sees the \r: tr and cmp do.
+has_cr() { ! tr -d '\r' < "$1" | cmp -s - "$1"; }
+CR="$T/crlf"; pcnew "$CR" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+printf '# Roadmap\n\n## a\nScopes:\n- `x`: the x\n- `y`: the y\n' > .jig/roadmap.md && rj
+mkdir -p .jig/project/specs && printf '# cx\n\nSource: chat cx\nScope: a/x\n\n## Intent\nx\n' > .jig/project/specs/cx.md && sphold cx
+git add -A && git commit -qm "roadmap and spec"
+before=$($J roadmap 2>&1)
+# Every tracked file checked out again under autocrlf, as a fresh Windows clone has it.
+git config core.autocrlf true && git ls-files -z | xargs -0 rm -f && git checkout -q -- .
+msg="crlf: the repo's jig.py, rules, board and roadmap end their lines with CRLF, as a Windows checkout leaves them"
+all_cr() { for f in .jig/jig.py .jig/process/rules/rules-jobs.md .jig/project/jobs.json .jig/project/roadmap.json AGENTS.md; do has_cr "$f" || return 1; done; }
+expect_pass all_cr
+msg="crlf: jig rules passes on the CRLF checkout"
+expect_pass $J rules
+msg="crlf: jig roadmap prints what it printed before the files were CRLF"
+expect_pass test "$($J roadmap 2>&1)" = "$before"
+msg="crlf: a commit on the CRLF checkout passes the hooks"
+mkdir -p src && printf 'x = 1\n' > src/a.py && git add -A && expect_pass git commit -qm src
+# The plugin as a Windows clone of it has it: every template CRLF.
+CP="$T/crlf-plugin"; mkdir -p "$CP" && cp -r "$P"/. "$CP"/
+python3 - "$CP" <<'PY'
+import os, sys
+for d, _, fs in os.walk(sys.argv[1]):
+    for f in fs:
+        p = os.path.join(d, f); b = open(p, 'rb').read()
+        if b"\0" not in b:
+            open(p, 'wb').write(b.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+PY
+msg="crlf: the CRLF plugin's update finds the CRLF repo up to date"
+out=$(python3 "$CP/jig/jig.py" update 2>&1)
+expect_pass test "$(echo "$out" | head -1)" = "up to date"
+echo "$out" | head -1 | grep -vx 'up to date' | sed 's/^/  /'
+msg="crlf: jig open rewrites the board with LF line ends"
+$J open CX --spec .jig/project/specs/cx.md --owns 'src/**' >/dev/null 2>&1
+expect_refuse has_cr .jig/project/jobs.json
+msg="crlf: in the job's worktree, also CRLF, jig handoff writes its note with LF line ends"
+( cd .git/jig/worktrees/CX && printf 'x = 2\n' > src/a.py && git commit -qam change && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 )
+note=$(ls .git/jig/worktrees/CX/.jig/process/handoffs/CX-*.md 2>/dev/null | head -1)
+expect_pass sh -c "test -n \"\$0\" && tr -d '\r' < \"\$0\" | cmp -s - \"\$0\"" "$note"
+}
+
+UNITS="rules merge_derived update board_split docmap worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python spaces crlf"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
   T="$2/${3%%,*}"; mkdir -p "$T"
+  # Python snippets open $T by name, so on Windows it is C:/...; TU keeps the /tmp/... form a
+  # PATH entry needs, whose colons would split C:/.
+  TU=$T; command -v cygpath >/dev/null 2>&1 && T=$(cygpath -m "$T")
+  # Git for Windows' bash rewrites an argument shaped like a path list into Windows paths before
+  # git sees it: a rev:path on a proposal branch (`propose/pa-x:.jig/project/roadmap.json`) among
+  # them, and job a/b's (`a/b:.jig/process/handoffs/...`). Only those are spared: a /tmp path from
+  # mktemp still needs the rewrite to reach Python.
+  command -v cygpath >/dev/null 2>&1 && export MSYS2_ARG_CONV_EXCL='propose/;a/b:'
   # Before any jig command, so every case and any fragment copied out of this file writes
   # user-level state into the section's own folder. Sections still set their own lists.
   export JIG_CONFIG="$T/repos.json" XDG_CONFIG_HOME="$T/config"
@@ -13406,9 +13499,53 @@ real_before=$(cfg_state "$REAL_CFG")
 echo "smoke: sections run in $RUN"
 # Smoke's own git and Python, not the machine's: a clone copies no local identity, so without
 # this its commits take ~/.gitconfig's, or fail on a runner that has none; and bytecode written
-# beside plugin/templates/jig/ is copied into every .jig/ a section makes.
+# beside plugin/templates/jig/ is copied into every .jig/ a section makes. The sections' own
+# Python snippets read and write UTF-8 files with a bare open(), which on Windows decodes by the
+# locale's code page and writes \r\n: PYTHONUTF8 makes the text UTF-8, and a sitecustomize makes a
+# text write end its lines with \n, as on every other OS. The utf8 section unsets both to test jig
+# without them.
 printf '[user]\n\tname = t\n\temail = t@t\n' > "$RUN/gitconfig"
-export GIT_CONFIG_GLOBAL="$RUN/gitconfig" GIT_CONFIG_NOSYSTEM=1 PYTHONDONTWRITEBYTECODE=1
+mkdir -p "$RUN/bin"
+printf '#!/bin/sh\nexec python3 "$SMOKE_ROOT/tests/roadmap.py" "$@"\n' > "$RUN/bin/smoke-rmap"
+printf '#!/bin/sh\nexec python3 "$SMOKE_ROOT/plugin/templates/jig/jig.py" "$@"\n' > "$RUN/bin/smoke-jig"
+chmod +x "$RUN/bin/smoke-rmap" "$RUN/bin/smoke-jig"
+export PATH="$RUN/bin:$PATH"
+mkdir -p "$RUN/site" && cat > "$RUN/site/sitecustomize.py" <<'PY'
+import builtins, io, os
+if os.linesep != "\n":
+    _open = builtins.open
+    def _lf_open(file, mode="r", buffering=-1, encoding=None, errors=None, newline=None, *a, **k):
+        if newline is None and "b" not in mode and any(c in mode for c in "wax+"):
+            newline = "\n"
+        return _open(file, mode, buffering, encoding, errors, newline, *a, **k)
+    builtins.open = io.open = _lf_open
+# An old jig a fixture runs to build the state it left (0.17.1's release, say) starts a repo's .sh
+# directly, which Windows can't (WinError 193). Only while a section sets SMOKE_OLD_JIG, a .sh is
+# started through bash, as a Mac starts it, so the fixture ends as a Mac-made one cloned to a PC.
+# Today's jig is never run under it: it starts scripts through bash itself.
+if os.name == "nt" and os.environ.get("SMOKE_OLD_JIG"):
+    import subprocess
+    _popen = subprocess.Popen.__init__
+    def _sh_popen(self, args, *a, **k):
+        if isinstance(args, (list, tuple)) and args and str(args[0]).endswith(".sh"):
+            args = ["bash", *map(str, args)]
+        return _popen(self, args, *a, **k)
+    subprocess.Popen.__init__ = _sh_popen
+# A section's sh stub for a command jig starts by a bare name (an old git) is found by a Mac's PATH
+# lookup; Windows' CreateProcess finds only an .exe. Only while SMOKE_SH_STUBS names the stubs'
+# folder, a bare name with a stub there is started through bash.
+if os.name == "nt" and os.environ.get("SMOKE_SH_STUBS"):
+    import subprocess
+    _stubs = os.environ["SMOKE_SH_STUBS"]
+    _popen_s = subprocess.Popen.__init__
+    def _stub_popen(self, args, *a, **k):
+        if isinstance(args, (list, tuple)) and args and os.path.isfile(os.path.join(_stubs, str(args[0]))):
+            args = ["bash", os.path.join(_stubs, str(args[0])), *map(str, args[1:])]
+        return _popen_s(self, args, *a, **k)
+    subprocess.Popen.__init__ = _stub_popen
+PY
+export GIT_CONFIG_GLOBAL="$RUN/gitconfig" GIT_CONFIG_NOSYSTEM=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 \
+  PYTHONPATH="$RUN/site${PYTHONPATH:+:$PYTHONPATH}"
 jobs=${JIG_SMOKE_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 order=$(for u in $SLOW $pick; do echo $u; done | awk -v p=" $pick " 'index(p, " " $0 " ") && !seen[$0]++')
 # Its own process group, so a stopped run takes its units with it and no caller's processes.
