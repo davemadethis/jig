@@ -1,5 +1,52 @@
 {
   "products": [],
-  "phases": [],
+  "phases": [
+    {
+      "name": "1.0.0",
+      "note": "One version for every repo, and none of the code that carried older ones. The owner, 2026-12-01: \"convert every repo, and stop supporting jig older than that version, and trim out aaaaalll the excess code. That'll be version 1.0.0. Within the next month, we should get there.\" The architecture specs (worker-chain, jig-modules, tests-by-module, skills-point-only and the rest) build after it, on the trimmed code.",
+      "exit": [
+        {
+          "text": "Every registered repo runs the release before 1.0.0, applied by its own jig update",
+          "done": false
+        },
+        {
+          "text": "jig.py and the smoke hold no migration path for a layout older than that release",
+          "done": false
+        },
+        {
+          "text": "v1.0.0 is tagged and published",
+          "done": false
+        }
+      ],
+      "scopes": [
+        {
+          "id": "release",
+          "text": "Release records-and-ledgers, systems-map, queue-machine-wide and windows-native together, after one complete check on trunk"
+        },
+        {
+          "id": "prefix",
+          "text": "Standard D-#### decision ids, custom prefixes removed (staged: standard-decision-prefix)",
+          "after": [
+            "1.0.0/release"
+          ]
+        },
+        {
+          "id": "rollout",
+          "text": "Update every registered repo to that release, each on its owner's word",
+          "after": [
+            "1.0.0/release"
+          ]
+        },
+        {
+          "id": "trim",
+          "text": "Remove every pre-1.0 migration path from jig.py and its smoke cases: update's old-layout steps, retired-key handling, old-id readers",
+          "after": [
+            "1.0.0/rollout",
+            "1.0.0/prefix"
+          ]
+        }
+      ]
+    }
+  ],
   "no_phase": []
 }
