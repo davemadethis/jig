@@ -2,17 +2,18 @@
 
 ## Documentation
 
-One page per system, `docs/<system>.md`. A subsystem's page sits in its system's folder,
+How the repo divides into systems, and what each owns, is `rules-systems.md`. This ruleset is
+how their pages are written and filed. One page per system, `docs/<system>.md`. A subsystem's page sits in its system's folder,
 `docs/<system>/<subsystem>.md`. A page is a single file, flat in its parent's folder, until it
 holds more than itself — subsystem pages, files it links, a `datasheets/` folder; then it moves
 into a folder named for it, `docs/<system>/<system>.md`, with that company beside it, in the
 change that adds the first of them. Both forms are one page, and that is about naming only: a
-`docmap` key or `boards` entry written in either names it in either, so a branch grows the
+system's `page` or `boards` entry written in either names it in either, so a branch grows the
 folder with a `git mv` alone, and the key on trunk may be rewritten later or never. A key that
 names a page in the wrong form doesn't make that form right: the page still moves. The tree names the product's systems, not its files, so a rule that touches several
 files lives once.
 
-In a folder that has a page, another `.md` is a flat page when `docmap` or `boards` names it, or it
+In a folder that has a page, another `.md` is a flat page when a system or `boards` names it, or it
 has an Invariants section (or a retired `## Undefined`); anything else there is one of the folder page's files.
 
 A **subsystem** is a system inside a system: it works independently of the rest of it. It has files
@@ -23,22 +24,22 @@ a section, however long it gets.
 
 The tree is two levels deep: systems and their subsystems. A subsystem inside a subsystem needs
 the owner's word. It is proposed with a rationale: what it is independent of, and the files it
-has of its own. On a yes, it is recorded on trunk in `docmap.json`'s `deep_subsystems`, a map
+has of its own. On a yes, it is recorded on trunk in `systems.json`'s `deep_subsystems`, a map
 from its folder to that rationale: `{"docs/power/battery/cells": "own firmware module and test
 rig; independent of pack thermal"}`. An entry with an empty rationale doesn't count, and each
 deeper level needs an entry of its own. `jig survey` lists any other deeper page to fold into
 its subsystem's page or to propose.
 
 `jig survey` works out each page's level from evidence, never its path: the files it owns
-(its docmap globs' files that no page but those above it covers), the repo's structure maps
-and manifests, and with `--levels` its imports. A page below a system whose docmap globs cover no file
+(its system's code that no page but those above it covers), the repo's structure maps
+and manifests, and with `--levels` its imports. A page below a system whose system's code covers no file
 is a section of the page above it; one whose every file another page covers is that page's
 subsystem, or a seam; each folds on the owner's yes. A fold joins sections of one name into one
 — the folded page's Invariants entries under the receiving page's Invariants, its Talks to
 under its Talks to — since a page holds each heading once. It also lists the repo's own files that
 still hold the old page shape — a check of the Now / Rules / Checks headings, a counter over
 numbered page headings, an always-loaded line that makes page rules bind or cites a page by
-number — and the files that declare the docs structure beside the docmap. Those convert with
+number — and the files that declare the docs structure beside `systems.json`. Those convert with
 the pages; jig never edits them, except a counter that matches no line with no
 `/jig:redocument` run under way: it numbers nothing, and `jig update --apply` removes it from
 the board, which is jig's.
@@ -137,11 +138,11 @@ heading quoted in fenced code is an example, not an address, and isn't counted. 
 already holds a duplicate isn't refused for it, wherever the change moved it from. A
 `CHANGELOG.md` or `DECISIONS.md` there, a datasheet and a file `not_docs` matches are exempt.
 
-In `docmap`, a subsystem's page names its own files and its system's page names the rest:
-fold-in asks every page that covers a changed file, so a system page whose globs reach into
-its subsystems is asked about every change made in them.
+In `systems.json`, a subsystem names its own code and its system names the rest: fold-in asks
+every page that covers a changed file, so a system whose globs reach into its subsystems has
+its page asked about every change made in them.
 
-A **seam** page covers what crosses between two systems: in `docmap`, a page whose globs name
+A **seam** page covers what crosses between two systems: a system whose code globs name
 files from both sides. It lives, as a datasheet two pages share does, in the nearest folder both
 systems sit under: `docs/<seam>.md` for two systems, flat, with no page above it. `jig reading-list <files>` prints which pages to read before touching
 those files, and after each the pages above it in the docs tree, marked as its parent, since a
@@ -164,15 +165,15 @@ any other: `docs/<board>.md`, or `docs/<system>/<board>.md` where the board is p
 system, in a folder of its own once it holds files (a spec sheet makes a `datasheets/`), beside the code's pages, never under a genre folder. Every board has a
 page the repo builds, made from jig's board template (`/jig:hardware`) out of a hardware
 definition and checked against the code; a dev board gets one too, written from its vendor's
-spec sheet. It is a board page because `docmap.json`'s `boards` lists it, never because of where
-it sits. A `docmap` entry ties each page to the code that targets its board, so every handoff
+spec sheet. It is a board page because `systems.json`'s `boards` lists it, never because of where
+it sits. The board's system ties its page to the code that targets the board, so every handoff
 that changes that code asks whether the page still matches. `jig gate` refuses:
 
 - a branch that adds or changes a board-build file (`sdkconfig*`, `platformio.ini`,
   `idf_component.yml`, `west.yml`, `*.ino`, `*.overlay`) that no registered board page's
-  `docmap` globs cover: write the board's page, list it in `boards`, map the file to it;
+  system covers: write the board's page, list it in `boards`, add the file to its system's code;
 - a branch that deletes or moves a page `boards` lists;
-- "no page needed" in the fold-in for a file a registered board page's `docmap` globs cover.
+- "no page needed" in the fold-in for a file a registered board page's system covers.
 
 A repo with no board-build files has none of these. `jig survey` lists each board-build file
 no registered board page covers, and a `boards` entry naming no page: the page may still be on
@@ -229,8 +230,8 @@ is a copy, which freezes while this file moves on; a page, flat or in its folder
 subsystem, with no `deep_subsystems` entry, is deep: fold it into its subsystem's page, joining
 sections of one name, or
 propose its folder to the owner with its rationale; a page outside the tree — one with an
-Invariants section or a retired Undefined one, the old Now, Rules and Checks headings, or any file `docmap`
-names, whatever its format — goes flat beside
+Invariants section or a retired Undefined one, the old Now, Rules and Checks headings, or any file a system names
+as its page, whatever its format — goes flat beside
 the nearest page that has a folder, as a subsystem at most (into that page, where it would be
 deeper), or to `docs/<name>.md`, even when it quotes this file;
 anything else is a stray. A package's own rules file stays only on the owner's word. A
@@ -253,7 +254,7 @@ the file is for:
 - `.jig/project/` is what gets built and when, and the talk that decides it: the roadmap, the
   jobs, the specs, staging, the inbox, and a redocument run's remap while it lasts.
 - `.jig/process/` is how the work is carried out and the records the workflow writes: the
-  config, the docmap, the rulesets, the templates, the scripts, the handoff notes, the ledgers,
+  config, the systems map, the rulesets, the templates, the scripts, the handoff notes, the ledgers,
   `process.md`, and a family's `meta.json`, `para.json` and `meta-cache/`.
 
 `.jig/process/process.md` holds how the repository is worked wherever no other home takes it, one `##`
@@ -322,8 +323,8 @@ as `Repo: <repo>` and `Kind: software`; where two products name one repo, it wri
 both, `Kind:` on neither, and says the owner marks one `software` and the other `hardware`. In a
 metarepo both changes are a job's (M4): update on trunk lists them, and `jig update --apply` in
 the job's worktree makes them and nothing else. It reports a glossary out of the form, and
-re-forms nothing: its rebuild is the owner's. The glossary is no system's page: it is not in
-`docmap`, covers no files, and the page contract doesn't apply to it. No other glossary is a home:
+re-forms nothing: its rebuild is the owner's. The glossary is no system's page: no system names
+it, it covers no files, and the page contract doesn't apply to it. No other glossary is a home:
 survey and update list a `## Glossary` section of the root `README.md`, or a root `GLOSSARY.md`,
 with `docs/glossary.md` as where it goes, and survey names each term in the glossary written as a
 bold word opening a paragraph (`**term** — …`) rather than a heading.
@@ -406,7 +407,7 @@ is on trunk.
 
 `jig update --apply` carries out each approved move, whether or not the layout is current: a
 `shape` finding, or a `page` outside the tree that isn't a fold. It makes the `git mv`, renames
-the `docmap` key and `boards` entry naming the old path, drops the entry, and moves the page's
+the system's `page` and the `boards` entry naming the old path, drops the entry, and moves the page's
 other entries (an exception on its `contract` finding) to its new path. It drops an approval or
 a deferral whose finding no longer fires: that question is settled. What it can't do — a reference in another file, a
 `contract_paths` glob, a buffer claim per cached pointer, an edit — it prints for the
