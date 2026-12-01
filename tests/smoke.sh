@@ -13258,6 +13258,9 @@ printf '{"products": [], "phases": [{"name": "a", "scopes": [{"id": "s", "text":
 mkdir -p .jig/project/specs
 printf '# u %s the dash\n\nSource: smoke %s Dave%ss note\n\n## Intent\nKeep %s and %s.\n\n## Done when\n- [ ] the dash %s stays\n\n## Touches\n- `u.py`\n' \
   "$D" "$D" "$Q" "$D" "$Q" "$D" > .jig/project/specs/u.md
+# A page whose name holds the dash covers u.py, so the note's fold-in line names it.
+mkdir -p docs && printf '# U\n' > "docs/u${D}page.md"
+python3 -c "import json, sys; f = '.jig/process/docmap.json'; d = json.load(open(f, encoding='utf-8')); d['docmap'] = {sys.argv[1]: ['u.py']}; open(f, 'w', encoding='utf-8').write(json.dumps(d, indent=2, ensure_ascii=False) + '\n')" "docs/u${D}page.md"
 git add -A && git commit -qm "spec u"
 msg="utf8: a spec edit by jig (the hold's Scope: line) leaves the file byte-identical outside the edited line"
 cp .jig/project/specs/u.md "$T/u.before"
@@ -13275,7 +13278,7 @@ W="$UT/.git/jig/worktrees/U"
 ( cd "$W" && printf 'x=1\n' > u.py && git add -A && git commit -qm u && $UJ reviewed >/dev/null 2>&1 \
   && $UJ handoff --spec .jig/project/specs/u.md >/dev/null 2>&1 )
 note=$(ls "$W"/.jig/process/handoffs/U-*.md 2>/dev/null | head -1)
-msg="utf8: jig handoff writes a note that decodes as UTF-8, the spec's dash as e2 80 93, its lines ended by \\n"
+msg="utf8: jig handoff writes a note that decodes as UTF-8, the fold-in's dash as e2 80 93, its lines ended by \\n"
 expect_pass python3 -c "
 import sys
 b = open(sys.argv[1], 'rb').read()
@@ -13301,6 +13304,9 @@ msg="utf8: the board's dash and quote are UTF-8 on trunk after the merge"
 expect_pass python3 -c "import json; j = json.load(open('.jig/project/jobs.json', encoding='utf-8')); assert j['V']['spec'] == 'fix the dash – in Dave’s board' and 'U' not in j"
 msg="utf8: jig flows prints its arrows to a cp1252 stdout without crashing"
 expect_pass sh -c "PYTHONIOENCODING=cp1252 $J flows | grep -q '^Job: spec (drafter) ⇢ work'"
+msg="utf8: survey --levels prints no SyntaxWarning for a repo file's invalid escape, the repo's own check's to report"
+printf 'X = "\\["\n' > esc.py && git add esc.py && git commit -qm esc
+expect_pass sh -c "! $J survey --levels 2>&1 >/dev/null | grep -q SyntaxWarning"
 }
 
 # ---------------------------------------------------------------- finding a Python
@@ -13334,6 +13340,14 @@ msg="python: a command jig prints (the kickoff's rules line) names py -3, the fi
 out=$(PATH="$SP" $RJ open PX 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qF '\`py -3 .jig/jig.py rules\`'" "$out"
 git add -A && git commit -qm "open PX" >/dev/null 2>&1
+msg="python: the plugin's session-start hook, in a job's worktree, names py -3 as jig"
+out=$(printf '{"source": "startup"}' | CLAUDE_PROJECT_DIR="$PYT/.git/jig/worktrees/PX" PATH="$SP" bash "$P/../scripts/session-start.sh")
+expect_pass sh -c "echo \"\$0\" | grep -qF 'subnode for job PX. Run /jig:subnode before anything else, then the role your brief names. Here jig is \`py -3 .jig/jig.py\`.'" "$out"
+msg="python: the plugin's inbox hook names py -3 in the command that reads the message"
+mkdir -p .jig/project/inbox && printf -- '---\ninbox: true\nto: py\nfrom: s\nsent: 2026-11-17 10:00\n---\nhi\n' > .jig/project/inbox/2026-11-17-a.md
+out=$(printf '{"prompt": "x"}' | CLAUDE_PROJECT_DIR="$PYT" PATH="$SP" bash "$P/../scripts/inbox.sh")
+expect_pass sh -c "echo \"\$0\" | grep -qF '\`py -3 .jig/jig.py inbox\`'" "$out"
+rm .jig/project/inbox/2026-11-17-a.md
 msg="python: with python3 working, the commands jig prints name python3"
 out=$($J open PY 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qF '\`python3 .jig/jig.py rules\`'" "$out"
@@ -13344,6 +13358,9 @@ printf 'y\n' > b.txt && git add b.txt
 out=$(PATH="$S:$PATH" git commit -qm nopy 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'tried python3, python and py -3'" "$out"
 git reset -q
+msg="python: with no Python found the session-start hook says so and exits 0"
+out=$(printf '{"source": "startup"}' | CLAUDE_PROJECT_DIR="$PYT" PATH="$S:$PATH" bash "$P/../scripts/session-start.sh"; echo "rc=$?")
+expect_pass sh -c "echo \"\$0\" | grep -q '^jig: no Python 3.10+ runs here (tried python3, python and py -3)' && echo \"\$0\" | tail -1 | grep -qx 'rc=0'" "$out"
 }
 
 UNITS="rules merge_derived update board_split docmap worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python"
@@ -13379,7 +13396,7 @@ RUN=$(mktemp -d "${TMPDIR:-/tmp}/jig-smoke.XXXXXX")
 # jig's own lookup.
 if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
   for c in python "py -3"; do
-    $c -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1 && $c -m venv --without-pip "$RUN/py" && break
+    $c -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1 && $c -m venv --without-pip "$RUN/py" >/dev/null 2>&1 && break
   done
   [ -x "$RUN/py/Scripts/python.exe" ] || { echo "smoke: no Python 3.10+ runs here (tried python3, python and py -3)" >&2; exit 2; }
   cp "$RUN/py/Scripts/python.exe" "$RUN/py/Scripts/python3.exe"
