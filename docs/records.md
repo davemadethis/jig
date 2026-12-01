@@ -92,6 +92,10 @@ settles each one with you and deletes the file. `jig release` waits for that ret
 `python3 .jig/jig.py update` converts the single log of an older jig into records, and can fold an
 old changelog, a decisions file or a folder of ADRs into them, when you say yes. Commit any change
 to an entry's title before you run it: an old id is read through the title git last committed.
+Every repo's decision ids are `D-####`, four digits. A metarepo that once chose another prefix
+(`E-003`) has them rewritten to `D-0003` in its `.jig/` files by that conversion, which lists each
+under Removed. Its pages outside `.jig/` take the rewrite in a job (M4): the update names them
+once, so copy the list into the job's spec.
 
 ## Roadmap
 
