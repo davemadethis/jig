@@ -811,7 +811,7 @@ for line in subprocess.check_output(['git', 'diff', '--cached', '-M', '--name-st
       expect_pass sh -c "python3 -c \"import json; b = json.load(open('.jig/process/config.json')); assert b['trunk'] == 'main' and 'lanes' not in b and 'seen' not in b and 'main' not in b and 'next' not in b['reserve']['section'], b\" && test ! -e .claude/claude-lane && git diff --cached -M --name-status | grep -q '^R100.*old-2026-01-01.md'";;
     dot-jig-v7)
       msg="update $gen: the one-file board splits: config.json without jobs or log, an empty jobs.json, no lanes.json"
-      expect_pass sh -c "python3 -c \"import json; c = json.load(open('.jig/process/config.json')); assert c['version'] == 17 and not {'lanes', 'log'} & set(c) and json.load(open('.jig/project/jobs.json')) == {}, c\" && test ! -e .jig/lanes.json && echo \"\$0\" | grep -q 'board: lanes.old (merged)' && echo \"\$0\" | grep -q 'board: log'" "$out";;
+      expect_pass sh -c "python3 -c \"import json, sys; sys.path.insert(0, '.jig'); import jig; c = json.load(open('.jig/process/config.json')); assert c['version'] == jig.STAMP and not {'lanes', 'log'} & set(c) and json.load(open('.jig/project/jobs.json')) == {}, c\" && test ! -e .jig/lanes.json && echo \"\$0\" | grep -q 'board: lanes.old (merged)' && echo \"\$0\" | grep -q 'board: log'" "$out";;
   esac
 
   msg="update $gen: a second dry run names at most the ledgers waiting for the checker"
@@ -863,9 +863,9 @@ git add -A && git commit -qm init && $J init >/dev/null
 
 msg="init: config.json holds the settings, no jobs and no log; jobs.json is empty"
 expect_pass python3 -c "
-import json; c = json.load(open('.jig/process/config.json')); j = json.load(open('.jig/project/jobs.json'))
+import json, sys; sys.path.insert(0, '.jig'); import jig; c = json.load(open('.jig/process/config.json')); j = json.load(open('.jig/project/jobs.json'))
 assert sorted(c) == sorted(['version', 'name', 'trunk', 'common', 'append_files', 'reserve', 'release', 'reference_files']), c
-assert c['version'] == 16 and j == {}, (c, j)"
+assert c['version'] == jig.STAMP and j == {}, (c, j)"
 python3 - <<'EOF'
 import json; c = json.load(open('.jig/process/config.json'))
 c['reserve'] = {'section': {'pattern': r'^## (\d+) ', 'files': ['docs/**']}, 'loose': {}}
@@ -6492,7 +6492,7 @@ expect_pass sh -c "$J roadmap | grep -qE '^  a/s +open' && test -z \"\$($J roadm
 git -C "$R" show 485c13e:plugin/templates/jig/jig.py > "$T/jig-485c13e.py"
 msg="migration: an older plugin's update refuses the folded repo, finding no board where it looks, so it can't reinstall the old checker"
 out=$(python3 "$T/jig-485c13e.py" update --apply 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no board at any path jig has used' && grep -q '^STAMP = 16' .jig/jig.py && git diff --quiet" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no board at any path jig has used' && grep -qx \"\$(grep '^STAMP = ' '$P/jig/jig.py')\" .jig/jig.py && git diff --quiet" "$out"
 
 msg="no phase: the review, spec and roadmap rules texts send work with no phase, parked or not, to ## No phase"
 expect_pass sh -c "for f in '$P/../skills/reviewer/SKILL.md' '$P/../skills/drafter/SKILL.md' '$P/jig/process/rules/rules-roadmap.md'; do grep -q 'No phase' \"\$f\" || exit 1; done"
@@ -7672,7 +7672,7 @@ git add -A && git commit -qm "D-?id-lock: ignore gestures" && $J reviewed >/dev/
 cp .jig/process/meta-cache/PIN "$T/pin" && printf 'v0.0.9\n' > .jig/process/meta-cache/PIN && $J handoff >/dev/null 2>&1
 msg="touches fold-in: a cache at another pin is a line to answer, naming both pins, and gives no pair"
 expect_pass sh -c "grep -qF -- '- [ ] not read for peers: hub'\''s log: .jig/process/meta-cache/ is at v0.0.9, the pin is v0.1.0' .jig/process/handoffs/*.md && ! grep -q '§ D-0033' .jig/process/handoffs/*.md"
-rm -f .jig/process/handoffs/*.md && cp "$T/pin" .jig/process/meta-cache/PIN && $J handoff >/dev/null 2>&1
+rm -f .jig/process/handoffs/*.md .jig/process/deferred/lock.md && cp "$T/pin" .jig/process/meta-cache/PIN && $J handoff >/dev/null 2>&1
 note=$(ls .jig/process/handoffs/*.md)
 msg="touches fold-in: a pararepo entry touching the metarepo's page gets a pair line with the metarepo's entry"
 expect_pass grep -qxF -- '- [ ] D-?id-lock vs hub/.jig/product/decisions § D-0033 (hub/docs/features/gestures.md): ___' "$note"
