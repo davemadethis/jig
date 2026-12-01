@@ -1,7 +1,7 @@
 {
   "standard-decision-prefix": {
     "spec": ".jig/specs/standard-decision-prefix.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -13,7 +13,8 @@
       "docs/**",
       "marketing/FEATURES.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "bug-board-name-follows-registry": {
     "spec": ".jig/specs/bug-board-name-follows-registry.md",
