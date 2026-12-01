@@ -3963,6 +3963,15 @@ ulog '- GLOSSARY: Pointers' && git add -A && git commit -qm "GLOSSARY: Pointers"
 docs() { mkdir -p api docs && printf 'x=1\n' > api/a.py && printf '# X\n\n## 2. Motes\n\n### 2.1 Identity\n\n## 10. Open questions\n' > docs/x.md \
   && printf '# R\n\n## Rules\n\n### 1.1 One\n' > docs/r.md && printf '# G\n\n## Other\n' > docs/g.md && printf '# W\n\n## 4. Keys\n\n## 40 Other\n' > docs/w.md; }
 PP="$T/pp"; pcnew "$PP" && docs && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+# pp's single log in its history, as a converted repo has: an old pointer's id is the log's.
+mkdir -p .jig/product && printf '# Decisions
+
+### D-001 one
+Accepted (owner, 2026-11-01).
+
+One.
+' > .jig/product/decisions.md \
+  && git add -A && git -c core.hooksPath=/dev/null commit -qm "the old log" && git rm -q .jig/product/decisions.md && git -c core.hooksPath=/dev/null commit -qm "converted"
 $J init --para pm --location "$PM" --contract 'api/**' >/dev/null && git add -A && git commit -qm "init --para"
 G=".jig/process/meta-cache/docs/glossary.md points to"
 ulog '### D-001 one
@@ -7242,7 +7251,7 @@ expect_pass sh -c "! $UP 2>&1 | grep -q 'the single log'"
 # An idea's old id (r3): one sequence with the log's, so no record takes its number, and every
 # old pointer to it, through either file, names the idea.
 IB="$T/ib"; pcnew "$IB" && mkdir -p docs && printf '# B\n\nAsk D-002, per D-001.\n\nRecord D-0002 is the new form.\n' > docs/b.md && git add -A && git commit -qm init && $J init >/dev/null && oldlog && oldideas \
-  && sed -i.bak 's/^Cited\.$/Cited. Unlike D-009, which we dropped./' .jig/product/decisions.md && rm .jig/product/decisions.md.bak \
+  && sed -i.bak 's/^Cited\.$/Cited. Unlike D-009, which we dropped, as `.jig\/product\/decisions.md § D-009` says./' .jig/product/decisions.md && rm .jig/product/decisions.md.bak \
   && git add -A && git -c core.hooksPath=/dev/null commit -qm "an old log and ideas file"
 $UP --apply >/dev/null 2>&1; git -c core.hooksPath=/dev/null commit -qm "jig update: records" >/dev/null 2>&1
 I2=.jig/product/ideas/02-an-open-question.md
@@ -7256,7 +7265,7 @@ printf '# Late\n\nPer `.jig/product/ideas.md § D-002` and `.jig/product/decisio
 msg="log cites, ideas: both old pointers to D-002 resolve to the idea, and update lists both as the idea, neither as process"
 out=$($UP 2>&1); th=$(pyj "print(jig.thing_of('.jig/product/ideas.md § D-002')[0], jig.thing_of('.jig/product/decisions.md § D-002')[0])")
 expect_pass sh -c "test \"\$1\" = '$I2 $I2' && test \"\$(echo \"\$0\" | grep -c 'docs/late.md:3: cites .* rewrite it as .$I2.')\" = 2 && ! echo \"\$0\" | grep -q 'names how the repository is worked'" "$out" "$th"; [ "$fail" = 0 ] || { echo "$out"; echo "$th"; }
-msg="log cites, ideas: update lists no bare id inside a converted record, which is never edited, nor a record's D-0002"
+msg="log cites, ideas: update lists no bare id or § citation of a dropped id inside a converted record, which is never edited, nor a record's D-0002"
 expect_pass sh -c "! echo \"\$0\" | grep -q 'decisions/0001-cited.md:' && ! echo \"\$0\" | grep -q 'docs/b.md'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="log cites, ideas: the old log's view holds the idea under D-0002, and no record added since"
 view=$(pyj "print(jig.old_log_view(jig.records_at('HEAD')))")

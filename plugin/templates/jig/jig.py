@@ -7058,15 +7058,12 @@ def old_records(files: dict[str, str], rev: "str | None" = "HEAD", cwd: "str | P
     across the log and the ideas file, so a number names one file. A repo whose folder of records
     held that number already gave the log's entries the next ones: the old log's title, from git,
     names which. A record added after the conversion holds no old id. With no old log in history
-    (or REV None: none to read), a number names the record that has it, or else the idea."""
+    (or REV None: none to read), there are no old ids."""
     nums: dict[int, list[str]] = {}
     for p in files:
         if (is_record(p) or is_idea(p)) and number_of(p) < 10 ** 9:
             nums.setdefault(number_of(p), []).append(p)
     titles = old_titles(rev, cwd) if rev is not None else {}
-    if not titles:
-        # The log held decisions before ideas moved out of it: a record before an idea.
-        return {n: sorted(ps, key=is_idea)[0] for n, ps in nums.items()}
     slug = lambda p: p.rpartition("/")[2].split("-", 1)[1][:-3]
     out = {}
     for n, title in titles.items():
@@ -17546,8 +17543,9 @@ def old_log_citations(root: Path) -> list[tuple[str, str]]:
         if not f.endswith(".md") or f == CHANGELOG or f.startswith((
                 f"{DIR}/process/handoffs/", f"{CACHE}/", f"{RULES_DIR}/", f"{TEMPLATES}/")) or not (root / f).is_file():
             continue
-        # A record or idea is never edited (M2): the conversion rewrote its bare ids when it wrote it.
-        frozen = is_record(f) or is_idea(f)
+        # A record or idea is never edited (M2): the conversion rewrote its citations when it wrote it.
+        if is_record(f) or is_idea(f):
+            continue
         lines = (root / f).read_text(errors="replace").splitlines()
         for n, (line, prose) in enumerate(zip(lines, unfenced(lines)), 1):
             for m in cite.finditer(line):
@@ -17557,7 +17555,7 @@ def old_log_citations(root: Path) -> list[tuple[str, str]]:
                 out.append((f"{f}:{n}", f"cites `{m.group(0)}`, the single log, which the records replaced: "
                             + (f"rewrite it as `{now}`" if now else "no record took its number: cite the record that holds it")
                             + job))
-            if not prose or frozen or not bare:
+            if not prose or not bare:
                 continue
             for m in bare.finditer(line):
                 held = old.get(int(m.group(2)))
