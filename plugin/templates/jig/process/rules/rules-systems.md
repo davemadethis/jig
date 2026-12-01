@@ -67,8 +67,11 @@ The hook refuses a key jig doesn't know, a value of another shape, a system with
   repository's own tooling, its build, CI, release and dev scripts, lives in `scripts/`,
   `tools/` or `ci/`, where it is no product code and needs no system; so do tests, vendored and
   built files. Fold-in's "no page needed" is for those;
-- a system with no tests;
-- a system's page covering no code: its `code` globs match no file.
+- a system with no tests.
+
+`jig survey` also lists a system's page covering no code: its `code` globs match no file. The
+hook doesn't refuse it, so a new system is named on trunk before its code exists: the hubnode
+adds it to `systems.json`, survey lists it, and the job that writes its code commits.
 
 A repo converting its old docmap (`jig update --apply`) gets each system's tests as an empty
 list for the owner to fill: survey lists them until they are, and the hook refuses only a

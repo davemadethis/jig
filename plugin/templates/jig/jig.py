@@ -593,8 +593,10 @@ def system_files(systems) -> list[str]:
 
 def coverage_rules(trunk: str, staged: bool, paths: list[str]) -> list[str]:
     """What a change adds that the systems map doesn't hold: a code file in no system, and,
-    where it adds a system, one with no tests or whose code globs match no file. Only what it
-    adds: a repo converting its docmap fills its tests in its own time, and survey lists them."""
+    where it adds a system, one with no tests. Only what it adds: a repo converting its docmap
+    fills its tests in its own time, and survey lists them. A new system whose code globs match
+    no file yet is survey's alone (the owner, 2026-12-01): trunk names it before a job writes
+    its code, which no other order allows, since only trunk edits the map (R5)."""
     raw = in_index(SYSTEMS, staged) if SYSTEMS in paths else at_rev(trunk, SYSTEMS)
     try:
         sm = json.loads(raw) if raw.strip() else {}
@@ -624,17 +626,12 @@ def coverage_rules(trunk: str, staged: bool, paths: list[str]) -> list[str]:
             old_pages |= set(dm.get("docmap") or {}) if isinstance(dm, dict) else set()
         except ValueError:
             pass
-        files = git("ls-files", *([] if staged else ["--cached", "--others", "--exclude-standard"])).splitlines()
         for full, e in walk_systems(systems):
             if e.get("page") in old_pages or full in old_names:
                 continue
             if isinstance(e.get("tests"), list) and not e["tests"]:
                 out.append(f"{SYSTEMS}: new system `{full}` has no tests: list its test files or "
                            "smoke sections under `tests`")
-            code = e.get("code") if isinstance(e.get("code"), list) else []
-            if not any(matches(f, code) for f in files):
-                out.append(f"{SYSTEMS}: new system `{full}`'s page {e.get('page')} covers no code: "
-                           "its `code` globs match no file")
     return out
 
 

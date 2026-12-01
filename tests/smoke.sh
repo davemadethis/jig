@@ -941,7 +941,6 @@ sbad "boards as a string, not a list of pages, is refused" "d['boards'] = 'docs/
 sbad "not_docs as a string is refused" "d['not_docs'] = 'vendor/**'" "\`not_docs\` must be a list of globs"
 sbad "deep_subsystems as a list is refused" "d['deep_subsystems'] = ['docs/net/x/y']" "\`deep_subsystems\` must be an object mapping each folder to its rationale"
 sbad "a new system with no tests is refused" "d['systems'] = {'net': {'page': 'docs/net/net.md', 'code': ['src/net/**'], 'tests': []}}" "new system \`net\` has no tests"
-sbad "a new system whose page covers no code is refused" "d['systems'] = {'net': {'page': 'docs/net/net.md', 'code': ['lib/**'], 'tests': ['t']}}" "new system \`net\`'s page docs/net/net.md covers no code"
 msg="systems: a config.json commit adding a map key is refused, saying where it lives now"
 python3 -c "import json; c = json.load(open('.jig/process/config.json')); c['not_docs'] = []; json.dump(c, open('.jig/process/config.json', 'w'), indent=2)"
 git add -A; out=$(git commit -qm bad 2>&1); rc=$?; undo
@@ -1003,6 +1002,17 @@ mkdir -p gen && printf 'z=1\n' > gen/c.py && git add -A && git -c core.hooksPath
 out=$($J survey 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -A1 '^Code files in no system' | grep -qx '  gen/c.py' && echo \"\$0\" | grep -A1 '^Systems with no tests' | grep -qx '  lib' && echo \"\$0\" | grep -A1 '^System pages covering no code' | grep -qx '  lib: docs/lib.md'" "$out"
 git reset -q --hard HEAD~1
+
+msg="systems: trunk names a new system before its code exists: the hook takes it (the owner, 2026-12-01)"
+sj "d['systems']['pay'] = {'page': 'docs/pay.md', 'code': ['src/pay/**'], 'tests': ['pay']}" && printf '# Pay\n\nPay is.\n' > docs/pay.md
+git add -A; expect_pass git commit -qm "system pay, no code yet"
+msg="systems: survey lists the new system's page as covering no code"
+expect_pass sh -c "$J survey 2>&1 | grep -A1 '^System pages covering no code' | grep -qx '  pay: docs/pay.md'"
+msg="systems: the job that writes the system's code commits it"
+$J open p --owns 'src/pay/**' >/dev/null && git add -A && git commit -qm "open p"
+expect_pass sh -c "cd .git/jig/worktrees/p && mkdir -p src/pay && printf 'p=1\n' > src/pay/b.py && git add -A && git commit -qm pay"
+msg="systems: once it has, survey no longer lists the system"
+(cd .git/jig/worktrees/p && expect_pass sh -c "! $J survey 2>&1 | grep -q '^System pages covering no code'")
 
 msg="systems: next names a job's tests: its changed systems' first, then those of the systems that depend on them"
 $J open n --owns 'src/net/**' >/dev/null && git add -A && git commit -qm "open n"
