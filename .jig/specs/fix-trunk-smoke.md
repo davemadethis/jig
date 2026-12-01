@@ -2,6 +2,7 @@
 
 Source: the systems-map worker, 2026-12-01, comparing its sync with a detached checkout of main at 1631a68: "Six smoke failures are inherited from main; they fail identically there … init's \"c['version'] == 16\" (STAMP is 17 on main), touches fold-in/gate ×3, and release ×2 … release passes when run alone on either side and fails only in the big parallel set."
 Source: the owner's standing rule until the next release (2026-12-01): jobs merge on their touched sections, and the complete check runs on trunk before the release. These failures surfaced under that rule; this job clears them before that check.
+Kept separate from .jig/specs/windows-native.md: windows-native is building on the owner's PC as its own job (owner, 2026-12-01: "It's already started windows-native"); this is a small fix to trunk that must land before the pre-release complete check.
 
 ## Intent
 Trunk's smoke suite passes again: each of the six failing cases is traced to the merge that broke it and fixed at its cause.
