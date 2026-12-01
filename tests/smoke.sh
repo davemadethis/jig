@@ -6827,7 +6827,7 @@ msg="process: the fold-in's UNOWNED line names the repository's own tooling as n
 mkdir -p .jig/project/specs && printf '# p\n\nSource: smoke\n\n## Intent\nx\n' > .jig/project/specs/p.md && git add -A && git commit -qm spec
 $J open PR --spec .jig/project/specs/p.md --owns 'scripts/**' >/dev/null && git add -A && git commit -qm "open PR"
 ( cd .git/jig/worktrees/PR && mkdir -p scripts && printf 'print(1)\n' > scripts/release.py && git add -A && git commit -qm rel && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 )
-expect_pass grep -q "UNOWNED scripts/release.py — .*no page needed because ___ (the repository's own tooling, its build, CI, release and dev scripts, needs none)" .git/jig/worktrees/PR/.jig/process/handoffs/PR-*.md
+expect_pass grep -q "UNOWNED scripts/release.py — .*no page needed because ___ (the repository's own tooling, its build, CI, release and dev scripts, needs none: it lives in scripts/, tools/ or ci/, where no system claims it)" .git/jig/worktrees/PR/.jig/process/handoffs/PR-*.md
 
 # A line only moved within a file isn't added: accepting entries moves them, and old text moves with them.
 BV="$T/boundary-move"; pcnew "$BV" && mkdir -p docs && printf '# Shared\n\nThe shared page.\n\nSee `exits/capital-event` for the plan.\n\nAnother paragraph.\n' > docs/shared.md
