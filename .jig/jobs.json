@@ -1,7 +1,7 @@
 {
   "systems-map": {
     "spec": ".jig/specs/systems-map.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -16,7 +16,8 @@
       ".jig/docmap.json",
       ".jig/systems.json"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "fix-trunk-smoke": {
     "spec": ".jig/specs/fix-trunk-smoke.md",
