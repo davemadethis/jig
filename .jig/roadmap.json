@@ -36,26 +36,20 @@
      "text": "spec: .jig/specs/bug-board-name-follows-registry.md"
     },
     {
-     "id": "release",
-     "text": "Release queue-machine-wide, records-and-ledgers, systems-map and the scopes above together, after one complete check on trunk",
+     "id": "release-rollout",
+     "text": "staged: release-and-rollout.md",
      "after": [
       "1.0.0/fix-trunk-smoke",
       "1.0.0/windows",
-      "1.0.0/prefix"
-     ]
-    },
-    {
-     "id": "rollout",
-     "text": "Update every registered repo to that release, each on its owner's word",
-     "after": [
-      "1.0.0/release"
+      "1.0.0/prefix",
+      "1.0.0/board-name"
      ]
     },
     {
      "id": "trim",
      "text": "staged: trim.md",
      "after": [
-      "1.0.0/rollout"
+      "1.0.0/release-rollout"
      ]
     },
     {
