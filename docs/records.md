@@ -84,7 +84,8 @@ in `.jig/process/deferred/<job>.md`, until the release's retro, `.jig/process/re
 settles each one with you and deletes the file. `jig release` waits for that retro.
 
 `python3 .jig/jig.py update` converts the single log of an older jig into records, and can fold an
-old changelog, a decisions file or a folder of ADRs into them, when you say yes.
+old changelog, a decisions file or a folder of ADRs into them, when you say yes. Commit any change
+to an entry's title before you run it: an old id is read through the title git last committed.
 
 ## Roadmap
 
