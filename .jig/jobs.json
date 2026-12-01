@@ -24,27 +24,6 @@
     ],
     "reserved": {}
   },
-  "queue-machine-wide": {
-    "spec": ".jig/specs/queue-machine-wide.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "plugin/templates/jig/process/rules/**",
-      "plugin/templates/jig/process/scripts/check.sh",
-      "plugin/templates/github/jig-check.yml",
-      ".github/workflows/jig-check.yml",
-      "plugin/skills/**",
-      "tests/**",
-      "docs/commands.md",
-      "AGENTS.md",
-      ".jig/config.json",
-      "marketing/FEATURES.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "systems-map": {
     "spec": ".jig/specs/systems-map.md",
     "state": "claimed",
