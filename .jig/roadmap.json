@@ -1,128 +1,123 @@
 {
- "products": [],
- "phases": [
-  {
-   "name": "1.0.0",
-   "note": "One version for every repo, the architecture rebuilt on it, and none of the code that carried older versions. The owner, 2026-12-01: \"convert every repo, and stop supporting jig older than that version, and trim out aaaaalll the excess code. That'll be version 1.0.0.\" Then: \"let's include 'After 1.0.0' and 'Independent of order' before cutting 1.0.0\", and the prefix before the release.",
-   "exit": [
+  "products": [],
+  "phases": [
     {
-     "text": "Every registered repo runs the release before 1.0.0, applied by its own jig update",
-     "done": false
-    },
-    {
-     "text": "jig.py and the smoke hold no migration path for a layout older than that release",
-     "done": false
-    },
-    {
-     "text": "v1.0.0 is tagged and published",
-     "done": false
+      "name": "1.0.0",
+      "note": "One version for every repo, the architecture rebuilt on it, and none of the code that carried older versions. The owner, 2026-12-01: \"convert every repo, and stop supporting jig older than that version, and trim out aaaaalll the excess code. That'll be version 1.0.0.\" Then: \"let's include 'After 1.0.0' and 'Independent of order' before cutting 1.0.0\", and the prefix before the release.",
+      "exit": [
+        {
+          "text": "Every registered repo runs the release before 1.0.0, applied by its own jig update",
+          "done": false
+        },
+        {
+          "text": "jig.py and the smoke hold no migration path for a layout older than that release",
+          "done": false
+        },
+        {
+          "text": "v1.0.0 is tagged and published",
+          "done": false
+        }
+      ],
+      "scopes": [
+        {
+          "id": "windows",
+          "text": "spec: .jig/specs/windows-native.md"
+        },
+        {
+          "id": "prefix",
+          "text": "spec: .jig/specs/standard-decision-prefix.md"
+        },
+        {
+          "id": "board-name",
+          "text": "spec: .jig/specs/bug-board-name-follows-registry.md"
+        },
+        {
+          "id": "release-rollout",
+          "text": "staged: release-and-rollout.md",
+          "after": [
+            "1.0.0/windows",
+            "1.0.0/prefix",
+            "1.0.0/board-name"
+          ]
+        },
+        {
+          "id": "trim",
+          "text": "staged: trim.md",
+          "after": [
+            "1.0.0/release-rollout"
+          ]
+        },
+        {
+          "id": "update",
+          "text": "staged: update-1-0.md",
+          "after": [
+            "1.0.0/trim"
+          ]
+        },
+        {
+          "id": "worker-chain",
+          "text": "staged: worker-chain.md",
+          "after": [
+            "1.0.0/update"
+          ]
+        },
+        {
+          "id": "jig-modules",
+          "text": "staged: jig-modules.md",
+          "after": [
+            "1.0.0/worker-chain"
+          ]
+        },
+        {
+          "id": "tests-by-module",
+          "text": "staged: tests-by-module.md",
+          "after": [
+            "1.0.0/jig-modules"
+          ]
+        },
+        {
+          "id": "check-records",
+          "text": "staged: check-records.md",
+          "after": [
+            "1.0.0/tests-by-module"
+          ]
+        },
+        {
+          "id": "guides",
+          "text": "staged: cross-system-guides.md",
+          "after": [
+            "1.0.0/tests-by-module"
+          ]
+        },
+        {
+          "id": "handoff-review-flow",
+          "text": "staged: handoff-review-flow.md",
+          "after": [
+            "1.0.0/check-records"
+          ]
+        },
+        {
+          "id": "hubnode-guardrails",
+          "text": "spec: .jig/specs/hubnode-guardrails.md",
+          "after": [
+            "1.0.0/handoff-review-flow"
+          ]
+        },
+        {
+          "id": "rules-code-and-tests",
+          "text": "staged: rules-code-and-tests.md (a feature request)"
+        },
+        {
+          "id": "skills-point-only",
+          "text": "staged: skills-point-only.md",
+          "after": [
+            "1.0.0/hubnode-guardrails",
+            "1.0.0/rules-code-and-tests",
+            "1.0.0/guides"
+          ]
+        }
+      ]
     }
-   ],
-   "scopes": [
-    {
-     "id": "fix-trunk-smoke",
-     "text": "spec: fix-trunk-smoke (merged 371cae2)"
-    },
-    {
-     "id": "windows",
-     "text": "spec: .jig/specs/windows-native.md"
-    },
-    {
-     "id": "prefix",
-     "text": "spec: .jig/specs/standard-decision-prefix.md"
-    },
-    {
-     "id": "board-name",
-     "text": "spec: .jig/specs/bug-board-name-follows-registry.md"
-    },
-    {
-     "id": "release-rollout",
-     "text": "staged: release-and-rollout.md",
-     "after": [
-      "1.0.0/fix-trunk-smoke",
-      "1.0.0/windows",
-      "1.0.0/prefix",
-      "1.0.0/board-name"
-     ]
-    },
-    {
-     "id": "trim",
-     "text": "staged: trim.md",
-     "after": [
-      "1.0.0/release-rollout"
-     ]
-    },
-    {
-     "id": "update",
-     "text": "staged: update-1-0.md",
-     "after": [
-      "1.0.0/trim"
-     ]
-    },
-    {
-     "id": "worker-chain",
-     "text": "staged: worker-chain.md",
-     "after": [
-      "1.0.0/update"
-     ]
-    },
-    {
-     "id": "jig-modules",
-     "text": "staged: jig-modules.md",
-     "after": [
-      "1.0.0/worker-chain"
-     ]
-    },
-    {
-     "id": "tests-by-module",
-     "text": "staged: tests-by-module.md",
-     "after": [
-      "1.0.0/jig-modules"
-     ]
-    },
-    {
-     "id": "check-records",
-     "text": "staged: check-records.md",
-     "after": [
-      "1.0.0/tests-by-module"
-     ]
-    },
-    {
-     "id": "guides",
-     "text": "staged: cross-system-guides.md",
-     "after": [
-      "1.0.0/tests-by-module"
-     ]
-    },
-    {
-     "id": "handoff-review-flow",
-     "text": "staged: handoff-review-flow.md",
-     "after": [
-      "1.0.0/check-records"
-     ]
-    },
-    {
-     "id": "hubnode-guardrails",
-     "text": "spec: .jig/specs/hubnode-guardrails.md",
-     "after": [
-      "1.0.0/handoff-review-flow"
-     ]
-    },
-    {
-     "id": "rules-code-and-tests",
-     "text": "staged: rules-code-and-tests.md (a feature request)"
-    },
-    {
-     "id": "skills-point-only",
-     "text": "staged: skills-point-only.md",
-     "after": [
-      "1.0.0/hubnode-guardrails",
-      "1.0.0/rules-code-and-tests",
-      "1.0.0/guides"
-     ]
-    }
-   ]
-  }
- ],
- "no_phase": []
+  ],
+  "no_phase": []
 }
