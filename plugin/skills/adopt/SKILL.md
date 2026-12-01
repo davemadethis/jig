@@ -41,7 +41,7 @@ Each one gets exactly one job and one home:
 | `.jig/project/specs/` | a task in flight |
 | `.jig/process/workarounds/` | patches that are in the code, a record each |
 | `.jig/process/deferred/` | review findings that are not, a file per job until the release's retro |
-| `docs/<board>.md` | one per board, a system or a subsystem like any other, in its folder once it holds files (`docs/<board>/<board>.md` beside its `datasheets/`), listed in `boards` in `.jig/process/docmap.json`: components, wiring, toolchain, flash |
+| `docs/<board>.md` | one per board, a system or a subsystem like any other, in its folder once it holds files (`docs/<board>/<board>.md` beside its `datasheets/`), listed in `boards` in `.jig/process/systems.json`: components, wiring, toolchain, flash |
 | `docs/…/datasheets/` | the vendor documents a page leans on, in that page's folder; one two pages use, in the nearest folder both share |
 | `docs/datasheets/` | a vendor document two systems use: reference files only, never a page |
 | `.claude/skills/` | reusable know-how, loaded on demand |
@@ -116,7 +116,7 @@ must say two more things, or the repo ends up stating one rule and living anothe
 - **AGENTS.md before/after** — the proposed 40-line version in full, and a list of what left
   and where it went.
 - **Gaps** — which jig pieces are missing and what `init` would add.
-- **Docmap** — which pages cover which files; propose the map, not new pages.
+- **Systems** — the repo's systems (`.jig/process/rules/rules-systems.md`): each one's page, code and tests, from the pages it has; propose the map, not new pages.
 - **Stages** — ordered, each independently mergeable. Deletions last, after the content that
   replaced them has landed.
 - **Risks** — anything a reader might disagree with, named rather than buried.
@@ -183,7 +183,7 @@ Then:
 python3 .jig/jig.py init --no-hooks
 ```
 
-That writes an empty board (`.jig/process/config.json`, `.jig/project/jobs.json`) and docs map (`.jig/process/docmap.json`), and leaves the
+That writes an empty board (`.jig/process/config.json`, `.jig/project/jobs.json`) and systems map (`.jig/process/systems.json`), and leaves the
 predecessor's hooks running. Now fill `config.json` by hand, from the predecessor's board:
 
 | `config.json` | from the predecessor |
@@ -193,8 +193,10 @@ predecessor's hooks running. Now fill `config.json` by hand, from the predecesso
 | `append_files` | files whose conflicts resolve by appending |
 | `reserve.<counter>` | each scarce number it allocates, as a `pattern` + `files` that find every number ever taken: jig hands out the next above those, and refuses a counter without them |
 
-And in `.jig/process/docmap.json`, `docmap`: its file → documentation map, if it has one, less the
-repo's own tooling (build, CI, release, dev scripts), which maps to no page.
+And in `.jig/process/systems.json`, its systems (`.jig/process/rules/rules-systems.md`), proposed to the
+owner and written on their word: each with its page, its code (from the predecessor's file →
+documentation map, if it has one, less the repo's own tooling: build, CI, release and dev
+scripts map to no page) and its tests, the test files or suite sections that guard it.
 
 A counter's `files` must name every file its numbers live in — if the rules moved from
 `AGENTS.md` to `docs/**`, the pattern must cover both, or R6 enforces nothing.
