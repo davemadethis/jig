@@ -45,23 +45,6 @@ If it passes, record it in that checkout:
 `jig checked --tier <N> --effort <N> --seconds <s>`, the checker's numbers. Report the
 exit code, the seconds and the output's tail.
 
-### Overflow to CI
-
-Exit 3 from `jig queue --full` means the machine is full and the repo set `queue.overflow`,
-the owner's standing yes for `jig-check/*` pushes (`.jig/process/rules/rules-workflow.md`, The queue). It printed
-the route; take it, in the same checkout:
-
-1. `git push <remote> HEAD:refs/heads/jig-check/<sha>`, as printed.
-2. Find the run as printed (`gh run list --branch jig-check/<sha> --workflow jig-check.yml`)
-   and watch it to its end (`gh run watch <id> --exit-status`).
-3. If it passed: `jig checked --ci <run url> --tier <N> --effort <N> --seconds <the run's own
-   duration>`. jig reads the run through `gh` and refuses unless it is origin's `jig check`
-   run on HEAD and succeeded.
-4. `git push <remote> --delete jig-check/<sha>`, passed or not.
-
-Report the run's URL, its result and the record. A failed run is reported like a failed local
-one, with the URL in place of `<out>`.
-
 ## Trace
 
 A batch's check on trunk failed. `jig checked --trace "<failing command>"`, in the same detached
@@ -85,5 +68,4 @@ owner's word (`/jig:release`).
 ## Never
 
 Edit a file, fix a failure, or rerun a passing check to grep it. Run a complete suite outside
-`jig queue --full`. Push any branch but the `jig-check/<sha>` the overflow printed, or push
-that one without `queue.overflow` set.
+`jig queue --full`. Push any branch.
