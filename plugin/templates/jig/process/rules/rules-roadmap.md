@@ -218,13 +218,13 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   band of its own, its first column at the left. No dates: order is the waits'. The AGENTS.md
   template's Commands carry `roadmap:`, the line any agent asked to show the roadmap runs.
 - **R5** covers the roadmap: it changes on trunk only. Phases and scopes are the owner's plan,
-  not work, so they change on trunk only. A roadmap change asks for no decision entry and no
+  not work, so they change on trunk only. A roadmap change asks for no decision record and no
   change line: git keeps its history. One other branch may carry `.jig/project/roadmap.json`: a metarepo's
   `propose/` branch, a pararepo's buffered edit (Edits, below), whose merge is a trunk commit
   on the metarepo owner's yes, where the hook checks it as any trunk change.
 - **Edits.** No hubnode edits another repo's content. A pararepo's changes to its products'
   sections are buffered and reach the metarepo by the regular sync process, when the owner
-  decides: a `buffer.md` row and `jig propose`, the change written on its
+  decides: a buffer claim and `jig propose`, the change written on its
   `propose/<repo>-<slug>` branch in the metarepo, never on its trunk, and merged there at the
   next sync the owner calls. A pararepo's merge writes nothing to the metarepo's roadmap.
   Labels, names and new products (the glossary product and its `Repo:` and `Kind:` lines) are the metarepo's
@@ -246,13 +246,13 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   docs/glossary.md`), naming the scopes it labels and the repo; in the metarepo or a
   stand-alone repo it is refused, the term going in first. In the metarepo or a stand-alone
   repo the edit writes `.jig/project/roadmap.json` in the trunk checkout (refused elsewhere, R5, and while
-  that file differs from trunk's), to commit on the owner's yes. In a pararepo it adds an Open
-  `buffer.md` row (`<meta>/.jig/project/roadmap.json § <phase>, …`; the scopes and entries added, changed
+  that file differs from trunk's), to commit on the owner's yes. In a pararepo it adds an open
+  buffer claim (`<meta>/.jig/project/roadmap.json § <phase>, …`; the scopes and entries added, changed
   or removed; `hubnode, <date>`) and commits the change on this repo's open roadmap proposal,
   an unmerged `propose/<repo>-roadmap-<date>` branch its spec `roadmap-<date>.md` cites, or a
   new one: by plumbing in the metarepo's checkout, so no checkout moves, replacing only this
-  repo's sections, whole. The spec lists roadmap rows only, so `jig propose --buffer` and
-  `jig release` never sweep them; commit it and `buffer.md` here. Either way the draft is
+  repo's sections, whole. The spec lists roadmap claims only, so `jig propose --buffer` and
+  `jig release` never sweep them; commit it and the claim here. Either way the draft is
   deleted. On a metarepo's `propose/<repo>-…` branch the hook refuses, as `--edit` does, a
   change to a section another repo owns, the proposing repo found by its `jig repos` name or
   its folder's, and a roadmap change on a branch naming no pararepo; a section that is
@@ -271,8 +271,8 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
      the metarepo's trunk, the same proposal carries it: `# <Product>` in its sorted place, with
      `Repo: <repo>`, `Kind: software` and the sentence `--definition` gives, and its line under `## Unreleased`
      `### Added`, so one yes decides the product and its phases. A term another repo owns, a
-     mapped phase the metarepo's roadmap already has is refused before anything is written. `--apply` adds one `buffer.md` row, opens `propose/<repo>-move-in`
-     carrying that row alone, listed in `.jig/project/specs/move-in.md` (the next free name, `move-in-2`
+     mapped phase the metarepo's roadmap already has is refused before anything is written. `--apply` adds one buffer claim, opens `propose/<repo>-move-in`
+     carrying that claim alone, listed in `.jig/project/specs/move-in.md` (the next free name, `move-in-2`
      and its branch, once a withdrawn proposal holds it), and commits the sections there in a
      temporary worktree of the metarepo, whose hook judges the commit. That spec is step 1's
      record, found by scanning specs as `jig sync` finds a proposal. A rerun of step 1, under

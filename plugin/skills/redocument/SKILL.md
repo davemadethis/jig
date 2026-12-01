@@ -18,7 +18,7 @@ flagged pages, not to diffs.
 
 **A resume?** If `.jig/project/redocument.md` is on trunk, a run is under way. Skip the refusals
 and the remap: read the file and carry on at the first step not done — a surviving row with
-no job opened or merged (step 4), a merged page whose docmap entries aren't written yet
+no job opened or merged (step 4), a merged page whose system isn't written yet
 (step 5), or, with every job merged, the cleanup (step 6). In a pararepo, a remap with no
 `.jig/project/specs/redocument-pointers.md`, or one with no `meta:` line, resumes at step 3's pararepo
 half: open the pointers branch before any job. The run's own open jobs are not "other jobs".
@@ -105,9 +105,9 @@ Otherwise:
    | `docs/old/old.md` | — | drop | | describes code that is gone | |
 
    Cited is only for a pararepo, Cited-by only for a metarepo. Level comes from
-   `jig survey --levels`: a page below a system is a `subsystem`, a `section` (its docmap
-   globs cover no file), `shared` (another page covers every file it does) or `unmapped` (no
-   docmap key, so its files are unknown: name them, or fold it). A row whose level differs from
+   `jig survey --levels`: a page below a system is a `subsystem`, a `section` (its system's
+   code covers no file), `shared` (another page covers every file it does) or `unmapped` (no
+   system names it, so its files are unknown: name them, or fold it). A row whose level differs from
    survey's shows survey's evidence beside it, for the owner.
 
    Verbs are `rewrite`, `merge`, `split`, `move`, `new`, `drop`, and `convert` for a holder. A new path is
@@ -115,7 +115,7 @@ Otherwise:
    other files; one that does (subsystem pages, files it links, `datasheets/`) is
    `docs/<system>/<system>.md` or `docs/<system>/<subsystem>/<subsystem>.md`. A
    subsystem inside a subsystem is asked of the owner with its rationale, as `.jig/process/rules/rules-docs.md`
-   (Documentation) says, and lands as a `deep_subsystems` entry in `.jig/process/docmap.json` on trunk
+   (Documentation) says, and lands as a `deep_subsystems` entry in `.jig/process/systems.json` on trunk
    on a yes. Name the cleanup route in
    the pointers branch (step 6).
 
@@ -137,7 +137,7 @@ Otherwise:
    ```markdown
    ## Sources
    The named sources valid for this redocument only, beyond the standard ones (code on
-   trunk, git log, .jig/process/handoffs/, .jig/project/specs/, .jig/process/ledgers/). One line each: its name,
+   trunk, git log, .jig/process/handoffs/, .jig/project/specs/, .jig/process/workarounds/, .jig/process/deferred/). One line each: its name,
    where it lives, how a citation recovers it.
    - <name> — <where>; cite as <the query that recovers it>
    ```
@@ -180,8 +180,9 @@ Otherwise:
    `<this skill's absolute path>`", the expansion of
    `${CLAUDE_PLUGIN_ROOT}/skills/redocument/SKILL.md` in the hubnode's session. The
    worker cannot load this skill itself.
-5. **As each job merges,** write that page's `docmap` entries on trunk from the Docmap list in
-   its handoff note's conversion report (R5: subnodes propose them, never write them). In a
+5. **As each job merges,** write that page's system on trunk in `.jig/process/systems.json`
+   (`.jig/process/rules/rules-systems.md`) from the System list in its handoff note's conversion
+   report (R5: subnodes propose it, never write it). In a
    pararepo, also fill that page's lines in `.jig/project/specs/redocument-pointers.md` from the
    report's Cited list, and write the same rewrite on the pointers branch in the metarepo
    checkout (`jig propose` printed where).
@@ -196,14 +197,14 @@ Otherwise:
      per-job `.jig/project/specs/redocument-<page>.md` specs, and `.jig/project/specs/redocument-pointers.md`
      in a pararepo; git history keeps them, and the pointers branch is the live record until
      the pin holds it;
-   - removes every old path's `docmap` key from `.jig/process/docmap.json`, `drop` rows included, and
+   - removes every system whose page is an old path from `.jig/process/systems.json`, `drop` rows included, and
      every `findings` entry naming a path the remap moved or removed, its exceptions recorded
      again at the new page in step 2 (on trunk, by the hubnode, either route);
    - in a metarepo, rewrites `meta.json`'s `entry_files` to the new paths (`docs/<genre>/**/*.md`
      for a genre whose pages pararepos cite), in the same final job, so what pararepos cite
      moves with the pages;
    - removes the old shape's acceptance from each holder's check, the counter over numbered
-     headings from `reserve` (on trunk, as the docmap keys), and the always-loaded lines that held the old contract;
+     headings from `reserve` (on trunk, as the systems), and the always-loaded lines that held the old contract;
    - repoints every tracked reference to an old path — README, `AGENTS.md`, other pages,
      comments — at its new path, or removes it for a `drop`. Find them with
      `git grep -n -F <old path>`, one old path at a time.
@@ -211,7 +212,7 @@ Otherwise:
    Then check the end state. `jig survey` names no page off the contract and no page outside
    the docs tree, no finding not answered or deferred to redocument, and no exception that
    answers no finding (run `jig update --apply` on trunk first, and commit it: it drops each
-   approval and deferral whose finding the run answered); no `docmap` key names a file that doesn't exist; `git grep -n -F <old path>`
+   approval and deferral whose finding the run answered); no system's page is a file that doesn't exist; `git grep -n -F <old path>`
    finds nothing for any old path. Anything left is fixed before the run is called done.
 
 ## Worker: three phases per page
@@ -220,10 +221,10 @@ Your spec carries the job's remap rows and the Sources. You write only your page
 
 1. **Trace.** Read the old docs your rows name, then ground every claim in a source: the
    code on trunk first (the page describes trunk), then `git log` of the affected files,
-   `.jig/process/handoffs/`, `.jig/project/specs/`, the ledgers (DEFERRED, WORKAROUNDS, BUFFER), and any
+   `.jig/process/handoffs/`, `.jig/project/specs/`, the ledgers (`.jig/process/deferred/`, `.jig/process/workarounds/`, `.jig/project/buffer/`), and any
    source the `## Sources` names. **Tracing migrates and verifies; it never invents.** A
    claim with no source is flagged in the report, not written on the page.
-   In a metarepo there is no code, so a claim traces to its decision row or to the pararepo
+   In a metarepo there is no code, so a claim traces to its decision record or to the pararepo
    file a pointer names. A claim whose only record is the old page is kept as worded and
    flagged, never left off.
 2. **Write** the page from `.jig/process/templates/page.md`, to the contract: a lead paragraph, sections
@@ -239,7 +240,7 @@ Your spec carries the job's remap rows and the Sources. You write only your page
      section, "phase 3", a priority order) → a No phase candidate in the report, naming
      this page, added to `.jig/project/roadmap.json` on trunk only once the owner confirms it; never on
      the page, which says what the product does today;
-   - **an open product question** → an idea candidate for `.jig/product/ideas.md`;
+   - **an open product question** → an idea candidate for `.jig/product/ideas/`;
    - **how the repository is worked** (a reading order, commands, code style, review and
      handoff, jig and its `.jig/` files, build, CI and release steps), not what the product
      does → off the page, to its home by the test in `.jig/process/rules/rules-docs.md` (Homes): a rule every task
@@ -251,7 +252,7 @@ Your spec carries the job's remap rows and the Sources. You write only your page
    **A cited heading** (a pararepo's spec names it) adds one thing: say where its claim landed.
    A cited claim is never deleted as stale. If tracing finds the code diverges from it, that is
    a divergence that was already there, now found, not a format change: flag it, and on the
-   owner's word it is a row in `.jig/process/ledgers/buffer.md` in your change. Pointer moves go in the
+   owner's word it is a claim in `.jig/project/buffer/` in your change. Pointer moves go in the
    pointers branch; claim changes go in the buffer.
 
    Provenance lives in the report, not the page: the page is clean prose, with no rule
@@ -265,9 +266,9 @@ Your spec carries the job's remap rows and the Sources. You write only your page
    - <old path § old heading or rule> → <section>; source: <code path / commit / query>
    ### Deleted
    - <old rule> — <why: stale, contradicted by <code>, or unverifiable>
-   ### Docmap
-   - "<new path>": ["<glob>", …] (the product's code only: the repo's own tooling, its build,
-     CI, release and dev scripts, maps to no page)
+   ### System
+   - <name>: page <new path>; code ["<glob>", …] (the product's code only: the repo's own tooling,
+     its build, CI, release and dev scripts, maps to no page); tests [<test files or suite sections>]
    ### Cited (a pararepo only)
    - <old path> § <heading> → <new path> § <heading>
    ### Flagged (the owner's call)

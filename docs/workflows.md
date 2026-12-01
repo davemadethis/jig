@@ -68,8 +68,9 @@ word. Every review runs in a fresh session. A release always gets a complete che
 ## Next step
 
 `python3 .jig/jig.py next` names each job's next step and who takes it. It also says whether
-that step continues a session or starts a new one. The hubnode reads it before assigning
-anything.
+that step continues a session or starts a new one, and for a job with changes, the tests they
+run: the changed [systems](glossary.md#system)' tests, then those of the systems that depend on
+them. The hubnode reads it before assigning anything.
 
 ## The rig
 

@@ -27,21 +27,22 @@ Risk: R0 — personal prototype, single user, nothing shipped. Optimize for spee
 - A mergeable chunk is a handoff: checks pass → adversarial review (/jig:reviewer) → `jig reviewed` → `jig handoff --spec .jig/project/specs/<task>.md`. Review happens once per handoff, not per commit. A chunk that doesn't finish its spec hands off with `--partial`.
 - Same fix twice → write a skill (see /jig:retro).
 - How this repo is worked beyond these lines is in `.jig/process/process.md`, one section per topic: before a release, read § Release; before changing code style, § Code style.
-- A choice that outlives its spec, or a change a release's reader can act on, gets an entry or a line under `## Unreleased` in `.jig/product/decisions.md`, as `.jig/process/rules/rules-decisions.md` (Decision log) says.
+- A choice that outlives its spec gets a record in `.jig/product/decisions/`, and a change a release's reader can act on a line under `## Unreleased` in `CHANGELOG.md`, as `.jig/process/rules/rules-decisions.md` says.
 - Rulebook `.jig/process/rules/`, enforced by `python3 .jig/jig.py`. Nodes: /jig:hubnode, /jig:subnode. Roles: /jig:drafter, /jig:investigator, /jig:worker, /jig:reviewer, /jig:checker, each at its `jig roles` settings; `jig next` names the next step.
 
 ## Code
 - Comments explain *why*. A comment restating the code is a naming failure — rename instead — and it rots the moment the code moves on.
   Exception, where a name genuinely can't carry it: register writes, bit manipulation, protocol framing, non-obvious algorithms. State plainly what those do.
 - A bug the owner reports → /jig:investigator before editing (with a hubnode, it starts the investigator). Never start one on your own reading that something is broken: say what you saw and ask. Prefer the fix that makes the odd path look like the healthy ones over one that patches the symptom.
-- A workaround is allowed when it's the right fix. It gets a `WORKAROUND:` comment and a row in `.jig/process/ledgers/workarounds.md`. Never silently.
-- A review finding you defer or reject gets a row in `.jig/process/ledgers/deferred.md` at handoff.
+- A workaround is allowed when it's the right fix. It gets a `WORKAROUND:` comment and a record in `.jig/process/workarounds/`. Never silently.
+- A review finding you defer or reject gets a row in the job's `.jig/process/deferred/<job>.md` at handoff; the release's retro settles it.
 - No new dependencies without saying so in the spec.
+- The repo is a tree of systems, each owning its code, its tests and its page, as `.jig/process/rules/rules-systems.md` says; `jig reading-list <files>` names a change's systems and the tests it runs.
 - Documentation is shaped and housed as `.jig/process/rules/rules-docs.md` (Documentation) says; a change isn't done until its page is current. A page describes the code; where they disagree, the code on trunk is reality.
 - A new `.md` outside the homes `.jig/process/rules/rules-docs.md` (Documentation) lists means its home wasn't found. `jig survey` lists the strays.
 
 ## Firmware (delete if not applicable)
-- Each board this repo builds for gets its page, `docs/<board>.md` (a subsystem's page in a larger system; in a folder of its own, `docs/<board>/<board>.md`, once it holds files), listed in `boards` in `.jig/process/docmap.json`, before code for it passes the gate (/jig:hardware). Where one exists, read it before touching a pin, bus, or peripheral, and load the skills it lists.
+- Each board this repo builds for gets its page, `docs/<board>.md` (a subsystem's page in a larger system; in a folder of its own, `docs/<board>/<board>.md`, once it holds files), listed in `boards` in `.jig/process/systems.json`, before code for it passes the gate (/jig:hardware). Where one exists, read it before touching a pin, bus, or peripheral, and load the skills it lists.
 - Logic gets unit tests. Driver code gets run on hardware. Don't mock a bus to make a driver "testable."
 - Graphics: emulate first. Everything else: flash as soon as confident it won't brick.
 

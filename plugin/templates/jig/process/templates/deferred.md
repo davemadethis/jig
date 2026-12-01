@@ -1,6 +1,7 @@
-# DEFERRED
+# Deferred: <job>
 
-Every should-fix or optional review finding not taken at handoff has a row here. Retro reads this.
+Every finding the job's review rounds didn't take, written by `jig handoff`. The release's retro
+settles each with the owner and deletes this file.
 
-| Date | Job / handoff | Finding | Reviewer's rank | Disposition | Reason [seen/assumed] |
-|---|---|---|---|---|---|
+| Round | Rank | Finding | Where | Reason [seen/assumed] |
+|---|---|---|---|---|

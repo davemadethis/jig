@@ -71,6 +71,7 @@ Two helpers, `read_text(p)` and `write_text(p, s)`, that name UTF-8 and `\n`. Ev
 - The owner, 2026-11-30: this job is no longer after `jig-modules`. It builds now, on the PC, and opens on the Mac's trunk once records-and-ledgers has merged, so it starts from that main. `jig-modules` then splits code that already uses the helpers.
 - The PC's own `windows-support` job is stopped and its branch kept as a reference; the PC's three local main commits live on that branch.
 - Builds in the PC's WSL clone, whose Linux runs `jig queue` and the hooks today. Native Windows is where the smoke box is proven, from a Windows clone with the job's branch checked out.
+- The owner, 2026-12-01, on the Python lookup's floor, since the Mac's own `python3` is 3.9.6 and jig runs on it: "Floor at 3.9". The hooks, `check.sh`, `python()` and the README say Python 3.9 or newer.
 
 ## Roles
 spec: tier 2, effort 2

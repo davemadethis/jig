@@ -16,7 +16,7 @@ main=$(dirname "$common")
 branch=$(git branch --show-current 2>/dev/null)
 . "$(dirname "$0")/python.sh"
 if [ -z "$py" ]; then
-  echo "jig: no Python 3.10+ runs here (tried python3, python and py -3), and jig needs one. Install Python, then start a new session."
+  echo "jig: no Python 3.9+ runs here (tried python3, python and py -3), and jig needs one. Install Python, then start a new session."
   exit 0
 fi
 $py - "$top" "$main" "$branch" "$py" <<'PY' 2>/dev/null

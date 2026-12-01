@@ -23,8 +23,9 @@ A fix or a sync on the same job continues this session with a message, never a n
 
 ## Work
 
-While working, run `.jig/process/scripts/check.sh` and the parts of the suite your change touched,
-never `check.sh --full`: the complete check is the checker's, once per gate or batch. Run
+While working, run `.jig/process/scripts/check.sh` and the tests `jig next` names for your change
+(its systems' tests, then those of the systems that depend on them: a change across every system
+runs every system's tests), never `check.sh --full`: the complete check is the checker's, once per gate or batch. Run
 each through the queue, `jig queue -- <command>`: it waits for one of the machine's slots, so
 parallel jobs don't fight for its cores.
 
@@ -36,10 +37,12 @@ parallel jobs don't fight for its cores.
   Out of scope never defers: never write work you skipped there, or
   anywhere in the spec or the note, as "later". Work worth building later goes onto the roadmap
   as a scope or a held staged doc on the owner's word.
-- A choice that outlives your spec, or a change a release's reader can act on, goes in
-  `.jig/product/decisions.md` (`.jig/process/rules/rules-decisions.md`, Decision log), which any job may add to. Write a new
-  decision as `### D-?<slug> <title>`; `jig merge` numbers it. To change an accepted entry
-  trunk has, supersede it with a new accepted entry and remove the old one in the same commit.
+- A choice that outlives your spec is a decision record, `.jig/product/decisions/?-<slug>.md` from
+  `.jig/process/templates/decision.md` (`.jig/process/rules/rules-decisions.md`, Decision records), which
+  any job may add; `jig merge` numbers it. A change a release's reader can act on is a line under
+  `## Unreleased` in `CHANGELOG.md`. A record is never edited: to change one trunk has, write a new
+  record whose `## Replaces` names it, and set the old one's status to `superseded by <new>` in the
+  same commit. An open question is an idea in `.jig/product/ideas/`.
 - Keep merges mechanical: append rather than edit shared prose; new routes in your own
   handler registered by one line; new tests in your own file; a new fixture as a new file.
 - Commit often. The hook runs the rules; when it refuses, fix the cause. Never `--no-verify`.
@@ -52,7 +55,7 @@ Pick the cheapest check that is actually evidence:
 |---|---|
 | Pure logic (parsing, hashing, state machines) | Unit test. Write it first if the behavior is non-obvious. |
 | Display / UI rendering | Emulator screenshot, then hardware when it looks right. |
-| Driver, bus, peripheral, timing | Hardware. Serial log the agent can read. Emulation only if the board's page (the one `boards` in `.jig/process/docmap.json` lists for it) says that peripheral is modeled. |
+| Driver, bus, peripheral, timing | Hardware. Serial log the agent can read. Emulation only if the board's page (the one `boards` in `.jig/process/systems.json` lists for it) says that peripheral is modeled. |
 | Build config, linker, partitions | Build + flash + boot log. |
 
 - Compiled is not verified. A green build earns the right to flash, nothing more.
@@ -76,8 +79,9 @@ newest review recorded some.
    with `--partial`, so the roadmap doesn't count the spec complete. The review is already
    recorded, once, by whoever dispatched it (the hubnode, or you working alone). Never record
    it again: a second record of the same commit replaces the first, its blocking findings too.
-2. Fill every heading in the note. Commit it with the work, and with the deferred.md rows
-   for the review's untaken findings: rows added there after the review don't count as a change.
+2. Fill every heading in the note. `jig handoff` also writes `.jig/process/deferred/<job>.md`: a row
+   for each finding the review rounds didn't take, with its round, rank, where and reason. Commit
+   both with the work: the note and that file after the review don't count as a change.
 3. Message the hubnode: the job, the commit, the note's path. Then keep building, or wait.
 
 ## Fix
@@ -85,9 +89,8 @@ newest review recorded some.
 The review's blocking findings come back to this session as a fix. Fix them, run the checks
 the fix touched, commit, and report: a review-change runs next, in a fresh session, on what
 changed since the last recorded review. Every should-fix or optional finding you don't take
-gets a row in `.jig/process/ledgers/deferred.md` with its rank and one reason, tagged `[seen]` or
-`[assumed]`; the first row creates the file from
-`.jig/process/templates/deferred.md`. A review with no blocking findings ends
+gets a row in the job's deferred file, `.jig/process/deferred/<job>.md`, with its round, rank and
+one reason, tagged `[seen]` or `[assumed]`; the release's retro settles it with the owner. A review with no blocking findings ends
 the fixing (`.jig/process/rules/rules-workflow.md`, Workflow). A job's third blocking review, counting its first
 review-work, starts Bug: jig refuses the next review until the investigator's spec for the job is
 committed.

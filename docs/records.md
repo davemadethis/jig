@@ -3,14 +3,14 @@
 jig keeps a handful of records in a repo, each with one home. Everything it makes lives in a
 hidden `.jig/` folder, so nobody mistakes it for your project. A session reads them to learn
 what's true, what was decided, and what comes next. They are the pages, the
-[decision log](glossary.md#decision-log), the [roadmap](glossary.md#roadmap), [staging](glossary.md#staging), and
+[decision records](glossary.md#record), the [roadmap](glossary.md#roadmap), [staging](glossary.md#staging), and
 releases.
 
 Inside `.jig/`, the checker `jig.py` sits at the root and everything else is sorted three ways.
-`product/` holds what the product is and why: the decision log and the ideas. `project/` holds
+`product/` holds what the product is and why: the decision records and the ideas. `project/` holds
 what gets built and when, plus the talk that decides it: the roadmap, the jobs, the specs,
 staging and the inbox. `process/` holds how the work gets done and the records it leaves: the
-config, the rulebook, the templates, the scripts, the handoff notes and the ledgers.
+config, the rulebook, the templates, the scripts, the handoff notes, the retros, the workarounds and the deferred findings.
 
 ## The always-loaded file
 
@@ -44,28 +44,54 @@ out. A page also never names a plan, a [phase](glossary.md#phase) or a [handoff]
 
 ## Docs move with code
 
-`.jig/process/docmap.json`'s `docmap` maps each page to the source files it covers. A handoff has to answer for
-every page its change touched: still true, or updated. `python3 .jig/jig.py reading-list <files>`
-prints which pages to read before touching those files, including the system page above each.
+A repo is a tree of [systems](glossary.md#system) and subsystems. `.jig/process/systems.json` gives each
+one its page, its code and its tests, and what it depends on. A handoff has to answer for every
+page whose system's code its change touched: still true, or updated.
+`python3 .jig/jig.py reading-list <files>` prints the systems those files belong to, with their
+pages and tests, then which pages to read before touching them, including the system page above
+each. `python3 .jig/jig.py next` names the tests a job's change runs: its systems' tests, then
+those of the systems that depend on them. `jig survey` lists a code file in no system, a system
+with no tests and a page covering no code. The hook refuses a commit that adds either of the
+first two; a new system's page covers no code until its job writes it, so survey alone lists that.
 
-## Decision log
+## Records and ledgers
 
-Every repo keeps one decision log, `.jig/product/decisions.md`. It holds
-decision entries, each saying who decided, when, and what it replaced. It also holds plain change
-lines in Keep a Changelog's groups, under one heading per release.
+A repo keeps two kinds of file. A [record](glossary.md#record) is written once and never deleted.
+It changes only on its status line: a decision record, a [handoff](glossary.md#handoff) note, a retro.
+A [ledger](glossary.md#ledger) item lives only while it's open: an idea, a workaround, a buffer
+claim, a job's deferred findings. Once it's settled, its file is deleted and git keeps it.
 
-You change your mind by writing a new entry that supersedes the old one. The old one comes out
-in the same commit. So the log shows what holds now, and git keeps the rest. Each entry names
-the pages it touches. When two entries touch one page, the handoff has to say whether they agree.
+## Decisions
 
-`python3 .jig/jig.py update` can fold an old changelog and decisions file into the log, when
-you say yes.
+Each decision is a file of its own, `.jig/product/decisions/0012-store-read-only.md`: a title that
+states it, its date, its status (`in force`, or `superseded by` a later one), the pages it touches,
+and four short sections: Context, Decision, Consequences, and what it Replaces. A job writes a new
+one as `?-store-read-only.md`, and the merge gives it the next number, rewriting every citation.
+A number is never used twice.
 
-What you still need to research before you can decide it lives beside the log, in the
-[ideas log](glossary.md#ideas-log), `.jig/product/ideas.md`. An idea keeps its decision id, so deciding
-it moves it into the log under that id. Ideas carry labels the way scopes do, and
-`python3 .jig/jig.py ideas` lists them. A log from an older jig kept its open questions in a
-section of its own, and `python3 .jig/jig.py update` moves them over, word for word.
+You change your mind by writing a new record whose Replaces names the old one, and the old one's
+status says `superseded by` it. Nothing is deleted, so the folder is the whole history, and
+`.jig/product/decisions/README.md`, which the merge writes, lists every record with its status.
+Each record names the pages it touches. When two touch one page, the handoff has to say whether
+they agree. `python3 .jig/jig.py decision 12` prints a record and what replaced it.
+
+What you still need to research before you can decide it is an [idea](glossary.md#idea), a ledger
+item in `.jig/product/ideas/`: the question, what leans on it, and what would settle it. An idea
+leaves when it's settled: decided, in the commit adding the record that replaces it, or dropped,
+with the reason in the commit message. Ideas carry labels the way scopes do, and
+`python3 .jig/jig.py ideas` lists them.
+
+What a release changed is the changelog at the repo's root, in Keep a Changelog's shape: a line per
+change under `## Unreleased`, which the release turns into the version's heading.
+
+A workaround in the code gets a record in `.jig/process/workarounds/` beside its `WORKAROUND:`
+comment, and both go in one commit when the fix lands. Review findings a job didn't take wait
+in `.jig/process/deferred/<job>.md`, until the release's retro, `.jig/process/retros/vX.Y.Z.md`,
+settles each one with you and deletes the file. `jig release` waits for that retro.
+
+`python3 .jig/jig.py update` converts the single log of an older jig into records, and can fold an
+old changelog, a decisions file or a folder of ADRs into them, when you say yes. Commit any change
+to an entry's title before you run it: an old id is read through the title git last committed.
 
 ## Roadmap
 

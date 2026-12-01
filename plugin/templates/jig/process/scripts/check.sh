@@ -11,15 +11,18 @@ set -u
 
 fail() { echo "check: $1" >&2; exit 2; }
 full=0; [ "${1:-}" = "--full" ] && full=1
+# Under `jig queue`, the cores this run holds of the machine's; pass it to the tests' own
+# parallelism, or they use every core whatever the queue says. Outside it, every core.
+jobs=${JIG_QUEUE_WIDTH:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 
 # --- quick ---------------------------------------------------------------
 echo "check: quick"
 # TODO: uncomment one build and the fast tests.
 # idf.py build          >/dev/null 2>&1 || fail "build failed (idf.py build)"
 # npm run build         >/dev/null 2>&1 || fail "build failed"
-# cargo build           >/dev/null 2>&1 || fail "build failed"
+# cargo build -j "$jobs" >/dev/null 2>&1 || fail "build failed"
 # Logic tests only; hardware checks live in skill: verify.
-# npm test              >/dev/null 2>&1 || fail "tests failed"
+# npm test -- --maxWorkers="$jobs" >/dev/null 2>&1 || fail "tests failed"
 # pytest -q -m "not slow" >/dev/null 2>&1 || fail "tests failed"
 # cargo test --lib      >/dev/null 2>&1 || fail "tests failed"
 
@@ -28,8 +31,8 @@ if [ "$full" = 1 ]; then
   echo "check: full"
   # TODO: the complete suite.
   # npm run test:e2e    >/dev/null 2>&1 || fail "end-to-end tests failed"
-  # pytest -q           >/dev/null 2>&1 || fail "tests failed"
-  # cargo test          >/dev/null 2>&1 || fail "tests failed"
+  # pytest -q -n "$jobs" >/dev/null 2>&1 || fail "tests failed"   # pytest-xdist
+  # cargo test -j "$jobs" >/dev/null 2>&1 || fail "tests failed"
   :
 fi
 

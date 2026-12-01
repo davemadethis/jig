@@ -16,16 +16,17 @@ Run the repo's copy, from trunk with a clean tree:
 python3 .jig/jig.py release            # --feature, --milestone, or --version X.Y.Z for the first
 ```
 
-The release renames `## Unreleased` in `.jig/product/decisions.md` to `## vX.Y.Z - <date>` and adds an
-empty one above it. Before it runs, read Unreleased with the owner. Propose the level as
+The release waits on its retro: `/jig:retro` settles the deferred findings with the owner and writes
+`.jig/process/retros/vX.Y.Z.md` first (`.jig/process/rules/rules-release.md`, Retro). It renames `## Unreleased`
+in `CHANGELOG.md` to `## vX.Y.Z - <date>` and adds an empty one above it. Before it runs, read Unreleased with the owner. Propose the level as
 `.jig/process/rules/rules-release.md` § Versioning says: the highest level of any change in Unreleased, with a
 one-line reason. A `**Breaking:**` line tells readers what to do and doesn't raise the level.
 The owner's yes releases it. In a
 metarepo, report the line the release prints for each pararepo: a pin-bump request staged
-there, or why not. A repo with no log yet, still
-on a root `CHANGELOG.md`, releases into that file as before; offer the merge first
-(`/jig:update`, `--merge-log`). In a metarepo that merge is a job of its own, opened, merged
-and followed by the board's rewrite on trunk before the release.
+there, or why not. A repo still on the single log,
+`.jig/product/decisions.md`, converts first (`/jig:update`); one whose `CHANGELOG.md` or decision
+register jig didn't write is offered the merge (`--merge-log`). In a metarepo that merge is a job
+of its own, opened, merged and followed by the board's rewrite on trunk before the release.
 
 ## Before it runs
 
@@ -50,7 +51,7 @@ is "nothing", delete the line and leave no steps. Commit it before the release.
     produces, one per kind of file: `["dist/*.dmg", "dist/*.exe"]`.
   - Run `release.sh` once by hand with a throwaway version if the owner agrees, then put the
     tracked files back with `git checkout -- .`.
-  - In a metarepo, the release needs no steps. jig validates history, writes the log's
+  - In a metarepo, the release needs no steps. jig validates history, writes the changelog's
     heading and tags.
 - **files staged**: list them. Resolving them (`/jig:stage`) is the usual answer. `--force`
   releases anyway and names them in the release commit; use it only when the owner says so.
@@ -71,14 +72,14 @@ Steps and artifacts are optional: with `release.sh` untouched and none named, ji
 are the release. It refuses when the metarepo can't be reached (`jig repos add meta` in its
 checkout), when the pin in `.jig/process/para.json` isn't one of its releases (set a released tag, then
 `jig init --para`), on a stale or hand-edited `AGENTS.md` header (P1: `jig init --para`, then
-commit), a tracked `.jig/process/meta-cache/` (P3), or a malformed `buffer.md` row (P2). A newer
+commit), a tracked `.jig/process/meta-cache/` (P3), or a malformed buffer claim (P2). A newer
 metarepo release is reported, not refused.
 
-Before the build, the release puts every `Open` row of `.jig/process/ledgers/buffer.md`, but a move-in
-row (`jig move-in`'s), into one metarepo proposal: a `propose/<repo>-buffer-vX.Y.Z` branch there, and a spec here listing the
-rows, committed with the release. With no open row it just releases. After the release,
-the change is written on that branch by the metarepo's own process; `jig sync` on trunk closes the
-rows once the metarepo releases it.
+Before the build, the release puts every open claim in `.jig/project/buffer/`, but a move-in
+claim (`jig move-in`'s), into one metarepo proposal: a `propose/<repo>-buffer-vX.Y.Z` branch there, and a spec here listing the
+claims, each claim's status naming the branch, committed with the release. With no open claim it just releases. After the release,
+the change is written on that branch by the metarepo's own process; `jig sync` on trunk deletes the
+claims once the metarepo releases it.
 
 ## After
 
