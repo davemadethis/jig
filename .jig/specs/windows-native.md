@@ -45,8 +45,8 @@ Two helpers, `read_text(p)` and `write_text(p, s)`, that name UTF-8 and `\n`. Ev
 - [ ] A job whose spec, board entries and fold-in hold an en dash and a curly quote: `jig handoff` writes a note whose bytes decode as UTF-8, the dash as `e2 80 93` (smoke).
 - [ ] `jig gate`, `jig merge` and `jig next` read that note, the spec and the board without an error, and print the dash, not mojibake (smoke).
 - [ ] A spec edit by jig leaves the file byte-identical outside the edited line (smoke).
-- [ ] Written files end their lines with `\n` (smoke).
-- [ ] A check in `check.sh` fails on any `open(`, `read_text(`, `write_text(` or `subprocess.run(..., text=True)` in `jig.py` without UTF-8 named, outside the two helpers. Jobs open when it merges are told at their next sync that the check names their lines.
+- [ ] New files end their lines with `\n`; an edit keeps a file's own endings (smoke).
+- [ ] A check in `check.sh` fails on any `open(`, `read_text(`, `write_text(` or `subprocess.run(..., text=True)` in `jig.py` without UTF-8 named, outside the two helpers. Jobs open when it merges meet it at the first check.sh after their next sync (the Stop hook runs it on every stop), which names their lines.
 - [ ] `CHANGELOG.md` has a Fixed line (records-and-ledgers moved the changelog there).
 
 **Line endings in adopting repos (owner, 2026-11-30):**
