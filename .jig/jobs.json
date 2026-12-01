@@ -30,5 +30,25 @@
       ".jig/decisions.md"
     ],
     "reserved": {}
+  },
+  "one-config": {
+    "spec": ".jig/specs/one-config.md",
+    "state": "claimed",
+    "after": [
+      "standard-decision-prefix",
+      "bug-board-name-follows-registry"
+    ],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/process/rules/*.md",
+      "plugin/skills",
+      "docs",
+      "tests/smoke.sh",
+      "tests/redocument-fixture.sh",
+      "plugin/skills/**",
+      "docs/**"
+    ],
+    "reserved": {}
   }
 }
