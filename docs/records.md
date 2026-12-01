@@ -67,7 +67,7 @@ Each decision is a file of its own, `.jig/product/decisions/0012-store-read-only
 states it, its date, its status (`in force`, or `superseded by` a later one), the pages it touches,
 and four short sections: Context, Decision, Consequences, and what it Replaces. A job writes a new
 one as `?-store-read-only.md`, and the merge gives it the next number, rewriting every citation.
-A number is never used twice.
+A number is never used twice. A record's id is its number, `D-0012`, in every repo.
 
 You change your mind by writing a new record whose Replaces names the old one, and the old one's
 status says `superseded by` it. Nothing is deleted, so the folder is the whole history, and
@@ -88,11 +88,6 @@ A workaround in the code gets a record in `.jig/process/workarounds/` beside its
 comment, and both go in one commit when the fix lands. Review findings a job didn't take wait
 in `.jig/process/deferred/<job>.md`, until the release's retro, `.jig/process/retros/vX.Y.Z.md`,
 settles each one with you and deletes the file. `jig release` waits for that retro.
-
-`python3 .jig/jig.py update` converts the single log of an older jig into records, and can fold an
-old changelog, a decisions file or a folder of ADRs into them, when you say yes. Commit any change
-to an entry's title before you run it: an old id is read through the title git last committed.
-Every repo's decision ids are `D-####`, four digits.
 
 ## Roadmap
 
