@@ -64,7 +64,9 @@
       ".jig/scripts/check.sh",
       "tests/**",
       "docs/**",
-      "README.md"
+      "README.md",
+      "plugin/scripts/*.sh",
+      "scripts/roles_svg.py"
     ],
     "reserved": {}
   }
