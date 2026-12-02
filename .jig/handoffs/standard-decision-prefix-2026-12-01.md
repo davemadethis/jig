@@ -3,7 +3,7 @@
 Commit: 27202fea9584e57150405bf7fbd495a521288ee1
 Date: 2026-12-01
 Spec: .jig/specs/standard-decision-prefix.md
-Scope: 1.0.0/release-0-18
+Scope: 1.0.0/release-0-19
 Source: jig hubnode session / 2026-11-30 / Dave (owner) (staged as standard-decision-prefix.md)
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at high
