@@ -9,7 +9,7 @@
   },
   "portable-record-names": {
     "spec": ".jig/specs/portable-record-names.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
