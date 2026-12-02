@@ -12909,7 +12909,7 @@ def resolve_register(root: Path, path: Path, dest: str, change: str, body: str, 
         text = read_text(reg) if reg.exists() else ""
         missing = [r for r in rows if r not in text]
         if missing or mark not in text:
-            die(f"edit {reg.relative_to(root.resolve())} so it shows these rows and carries "
+            die(f"edit {reg.relative_to(root.resolve()).as_posix()} so it shows these rows and carries "
                 f"`{mark}`, then resolve again", 1)
         return done(f"rows confirmed in {reg.relative_to(root).as_posix()}")
     rest = [l for l in body.splitlines() if l.strip() and l.rstrip() not in rows
@@ -22957,7 +22957,7 @@ def cmd_move(root: Path, args) -> int:
     entry = next((e for e in log_entries(in_index(LOG, True)) + idea_entries(in_index(IDEAS, True))
                   if move_key(e["id"]) == move_key(section or "")), None) if path == LOG else None
     as_ = (args.as_ or path) if path != LOG else LOG
-    rel = spec.relative_to(root)
+    rel = spec.relative_to(root).as_posix()
     direction = "down" if meta is not None else "up" if up else "sideways"
     print(f"jig move: {what} from {me} to {to} ({direction})")
     if state == "done":
