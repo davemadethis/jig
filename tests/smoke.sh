@@ -2780,6 +2780,7 @@ expect_pass sh -c "test $rc = 0 && grep -q '\"kind\": \"para\"' .jig/process/con
 # ---------------------------------------------------------------- a repo's kind and family keys live in its config
 sec_kinds() {
 export JIG_CONFIG="$T/kinds-repos.json"
+nh() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }   # what the repo's history holds
 oldcfg() { python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); [d.pop(k, None) for k in ('kind', 'paras', 'meta', 'pin', 'contract_paths')]; json.dump(d, open(f,'w'), indent=2)"; }
 family() { python3 -c "import json; c = json.load(open('.jig/process/config.json')); print(json.dumps([c.get(k, 'absent') for k in ('kind', 'name', 'paras', 'meta', 'pin', 'contract_paths')]))"; }
 KO="$T/kinds-ortho"; pcnew "$KO" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -5159,7 +5160,7 @@ git switch -q main
 
 # A metarepo on the old home, a pararepo citing it, and the release that moves it.
 GO="$T/gl-old"; pcnew "$GO" && git add -A && git commit -qm init && $J init --meta --name go >/dev/null 2>&1
-rm -r docs
+rm -r docs && mkdir -p docs/products && printf "# Go\n\nGo is.\n" > docs/products/go.md
 printf '# go\n\n## Glossary\n\n### mote\nA speck.\n\n### seam\nA join.\n\n**grain** — wood\n' > README.md && git add -A && nohook "meta-init" && $JREL >/dev/null
 GP="$T/gl-para"; pcnew "$GP" && mkdir -p api && printf 'x=1\n' > api/a.py && printf 'Each mote: `go/README.md § mote`.\n' > api/notes.md \
   && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -5632,7 +5633,7 @@ cd "$FM" && printf '# O\n\nO is.\n' > docs/overview.md && plant "meta overview"
 rmd && python3 -c "p='.jig/roadmap.md'; s=open(p).read(); s=s.replace('- \`d\`: a demo', '- \`d\`: a demo\n- \`ov\`: overview (touches docs/overview.md)', 1).replace('- \`pairing\`', '- \`ov\`: its overview (touches docs/overview.md)\n- \`pairing\`', 1); open(p,'w').write(s)" && rj
 git add -A && git commit -qm "GLOSSARY: ov"
 $J open R --owns 'docs/**' >/dev/null && git add -A && git commit -qm "GLOSSARY: open R"
-( cd .git/jig/worktrees/R && git mv docs/overview.md docs/intro.md && git commit -qm "GLOSSARY: overview is intro" \
+( cd .git/jig/worktrees/R && git mv docs/overview.md docs/intro.md && ulog '- overview is intro' && git add -A && git commit -qm "GLOSSARY: overview is intro" \
   && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "GLOSSARY: note R" ) >/dev/null 2>&1
 gated R; out=$($J merge R 2>&1); rc=$?
 msg="family D: meta's merge renaming its own page re-points its Demos scope, and leaves the Tamble scope's touch, pa's page"
@@ -6977,7 +6978,7 @@ msg="boundary: in a metarepo, the hook refuses docs/products/roadmap.md, a page 
 mkdir -p docs/products && printf '# Plan\n' > docs/products/roadmap.md && git add -A && refused "GLOSSARY: plan"
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'docs/products/roadmap.md is a roadmap.*.jig/project/roadmap.json only'" "$out"
 msg="boundary: in a metarepo, a page under docs/ naming a spec is refused"
-printf '# X\n\nSee .jig/project/specs/x.md.\n' > docs/products/x.md && git add -A && refused "GLOSSARY: x"
+mkdir -p docs/products && printf '# X\n\nSee .jig/project/specs/x.md.\n' > docs/products/x.md && git add -A && refused "GLOSSARY: x"
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'docs/products/x.md line 3 names .jig/project/specs/'" "$out"
 msg="boundary: in a metarepo, changing .jig/project/roadmap.json on trunk asks for no log line (M3)"
 mkdir -p docs/g && printf "# A\\n\\nA is.\\n" > docs/g/a.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "GLOSSARY: a"
@@ -7498,7 +7499,7 @@ emerge() { b=$1 s=$2; shift 2; git switch -q -c "$b" && git add -A -- "$@" && gi
 M="$IMT/M"; mkdir -p "$M" && cd "$M" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/products && printf '# X\n\nThe x product.\n' > docs/products/x.md
 git add -A && git commit -qm init && $J init --meta --name M >/dev/null && git add -A && git commit -qm "TOOL: meta-init"
-python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras']=['L']; json.dump(d, open(f,'w'), indent=2)"
+cfgset paras '["L"]' && git add -A && git commit -qm "TOOL: pararepos"
 ulog '### D-001 does x wake?
 Open (2026-11-01).
 Touches: docs/products/x.md' && ulog '### D-002 x runs
