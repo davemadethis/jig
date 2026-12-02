@@ -11157,7 +11157,10 @@ def merged_registers(loc: Path, old: str, new: str) -> list[str]:
                     or record_paths_at(rev, loc))
     if decided(old) or not decided(new):
         return []
-    return [f for f in entry_paths(old, str(loc)) if f != OLD_LOG and f.endswith(".md")
+    # A register outside docs/ is no entry file, but a file named DECISIONS.md held rows all the same.
+    named = [f for f in git("ls-tree", "-r", "--name-only", old, cwd=str(loc)).splitlines()
+             if Path(f).name.lower() == "decisions.md" and not f.startswith(f"{DIR}/")]
+    return [f for f in dict.fromkeys([*entry_paths(old, str(loc)), *named]) if f != OLD_LOG and f.endswith(".md")
             and rows_in(show_at(old, f, loc), None)]
 
 
