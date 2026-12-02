@@ -32,7 +32,14 @@
         },
         {
           "id": "build-any-order",
-          "text": "1.0 work that takes any time after the release. Holds: staged: cross-system-guides.md; staged: rules-code-and-tests.md (a feature request).",
+          "text": "1.0 work that takes any time after the release. Holds: staged: cross-system-guides.md; staged: rules-code-and-tests.md (a feature request). And staged: stubnode.md (after push-privacy.md, in 1.0.0/privacy).",
+          "after": [
+            "1.0.0/release-0-19"
+          ]
+        },
+        {
+          "id": "privacy",
+          "text": "What the owner's public repos hold and push. Holds, in order: staged: push-privacy.md; then staged: scrub-public-history.md.",
           "after": [
             "1.0.0/release-0-19"
           ]
@@ -42,7 +49,8 @@
           "text": "Release 1.0.0. Holds: staged: update-1-0.md.",
           "after": [
             "1.0.0/build",
-            "1.0.0/build-any-order"
+            "1.0.0/build-any-order",
+            "1.0.0/privacy"
           ]
         }
       ]
