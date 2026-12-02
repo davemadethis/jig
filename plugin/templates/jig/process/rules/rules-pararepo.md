@@ -47,7 +47,7 @@ is a record (`D-0012`, its number or its path), an idea (`idea-03`), a page, or 
 default). Step 1 writes `.jig/project/specs/move-<slug>.md` here, the job that removes the claim, its
 Touches the moved thing alone (the move line is a changelog append any job may make), and
 sends the text with its `moved-from:` pointer by the route for its direction: a file staged with
-`target: <repo>` and forwarded down or sideways (a record or idea as `?-<slug>.md`, as it lands);
+`target: <repo>` and forwarded down or sideways (a record or idea as `new-<slug>.md`, as it lands);
 up, a `propose/<repo>-move-<slug>` branch in
 the metarepo whose one commit, the record, idea or page with its moved-from line, the metarepo's hook
 judges, recorded as `meta: <meta> proposal <branch>` with the metarepo's own citations of it
