@@ -1,6 +1,6 @@
 ---
 name: repos
-description: List, register, rename or alias the repos jig knows by name (~/.config/jig/repos.json), so staged files, inbox messages and pararepos can find them. Use on "/jig:repos", "add this repo", "add meta", "add para", "rename repo" or "alias repo".
+description: List, register, rename, alias or remove the repos jig knows by name (~/.config/jig/repos.json), so staged files, inbox messages and pararepos can find them. Use on "/jig:repos", "add this repo", "add meta", "add para", "rename repo", "alias repo" or "remove repo".
 disable-model-invocation: true
 ---
 
@@ -23,8 +23,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" repos <args>
   - `add para` with no `.jig/process/para.json`: list the meta entries, ask which metarepo it cites,
     and offer `jig init --para <name> --contract <globs>`.
 - **`rename <name>`**: give this folder's entry a new name to call it by. **`rename <old>
-  <new>`** renames any entry. A rename is an alias in this list only. The repo's own name
-  still finds it, so a pararepo citing a metarepo you renamed keeps working.
+  <new>`** renames any entry.
+- **The board follows the list.** When `add` or `rename` leaves an entry's name different from
+  its checkout's board `name`, jig writes the new name into `.jig/process/config.json` there,
+  and in a metarepo `.jig/process/meta.json`, and stages them, if that checkout is on its
+  trunk: tell the owner to commit them on trunk. The old name becomes an alias, unless it
+  differs only in case, so text that cites it, a pararepo's `para.json` included, keeps finding
+  the repo. Off trunk, jig writes nothing and says to run the same command again
+  on trunk.
+- **`remove <name>`**: delete an entry, by its name or an alias. Nothing in the checkout
+  changes. Use it for a stale entry, such as a moved folder's, that blocks a re-add.
 
 - **`alias <repo> <alias>`**: a shorthand for an entry, kept beside its name (a rename
   replaces the name). `--remove` drops one. An alias equal to any other entry's name or alias is
