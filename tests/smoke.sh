@@ -3505,11 +3505,11 @@ EM="$T/em"; pcnew "$EM" && mkdir -p products/x && printf '# a\n' > products/a.md
 $J init --meta --name em >/dev/null && setentry DECISIONS.md 'products/**/*.md' && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 printf 'more\n' >> products/a.md && ulog '- a'
 msg="entry globs: a change to products/a.md (directly under the glob's folder) releases the next minor"
-emerge ea "PRODUCTS: a" products/a.md .jig/product/decisions.md; out=$($JREL --minor 2>&1)
+emerge ea "PRODUCTS: a" products/a.md CHANGELOG.md; out=$($JREL --minor 2>&1)
 expect_pass sh -c "git rev-parse -q --verify refs/tags/v0.2.0 >/dev/null" "$out"
 printf 'more\n' >> products/x/b.md && ulog '- b'
 msg="entry globs: a change to products/x/b.md releases the next minor"
-emerge eb "PRODUCTS: b" products/x/b.md .jig/product/decisions.md; $JREL --minor >/dev/null 2>&1
+emerge eb "PRODUCTS: b" products/x/b.md CHANGELOG.md; $JREL --minor >/dev/null 2>&1
 expect_pass git rev-parse -q --verify refs/tags/v0.3.0
 git switch -q -c em3
 msg="entry globs: M3 refuses a change to products/a.md with no log line"
@@ -3519,7 +3519,7 @@ printf 'x\n' >> notes.md; git add -A; expect_pass git commit -qm "NOTES: n"
 # M3 judges the branch since it left trunk: a line one commit added covers the next ones.
 # This branch's line goes under the heading, trunk's at the end, so the sync merges cleanly:
 # two lines already on trunk keep them apart.
-git switch -q main && ulog '- spacer two' && ulog '- spacer one' && emerge em3s "LOG: spacers" .jig/product/decisions.md
+git switch -q main && ulog '- spacer two' && ulog '- spacer one' && emerge em3s "LOG: spacers" CHANGELOG.md
 git switch -q main && git switch -q -c em4
 printf 'y\n' >> products/a.md && underhead '- y' && git add -A && git commit -qm "PRODUCTS: y"
 msg="entry globs: M3 takes a page-only commit on a branch whose earlier commit added the line"
@@ -3528,19 +3528,19 @@ msg="entry globs: M3 takes a DECISIONS.md-only commit on that branch"
 printf '\nmore\n' >> DECISIONS.md; git add -A; expect_pass git commit -qm "DECISIONS: more"
 # Trunk's line goes at the end of ## Unreleased, away from the branch's at its top, so the merge below is clean.
 git switch -q main && printf 'w\n' >> products/x/b.md && python3 -c "
-import re; f='.jig/product/decisions.md'; s=open(f).read(); i=s.index('## Unreleased\n'); m=re.search(r'^## ', s[i+3:], re.M)
+import re; f='CHANGELOG.md'; s=open(f).read(); i=s.index('## Unreleased\n'); m=re.search(r'^## ', s[i+3:], re.M)
 at = i+3+m.start() if m else len(s); open(f,'w').write(s[:at].rstrip('\n')+'\n\n- w\n\n'+s[at:])"
-emerge em5 "PRODUCTS: w" products/x/b.md .jig/product/decisions.md; git switch -q em4 && git merge -q --no-edit main
+emerge em5 "PRODUCTS: w" products/x/b.md CHANGELOG.md; git switch -q em4 && git merge -q --no-edit main
 msg="entry globs: after the branch merges a moved trunk, a page-only commit still passes"
 printf 'v\n' >> products/a.md; git add -A; expect_pass git commit -qm "PRODUCTS: v"
 msg="entry globs: M3 refuses a commit that drops the branch's only line, its page changes kept"
-python3 -c "f='.jig/product/decisions.md'; s=open(f).read(); open(f,'w').write(s.replace('\n- y\n', '', 1))"
+python3 -c "f='CHANGELOG.md'; s=open(f).read(); open(f,'w').write(s.replace('\n- y\n', '', 1))"
 git add -A; expect_refuse git commit -qm "LOG: drop y"; undo
 msg="entry globs: M3 refuses a commit that deletes the log after the branch added its line"
-git rm -q .jig/product/decisions.md; expect_refuse git commit -qm "LOG: gone"; undo
+git rm -q CHANGELOG.md; expect_refuse git commit -qm "LOG: gone"; undo
 git switch -q main && git switch -q -c em6
 msg="entry globs: M3 refuses the log deleted alongside a page change"
-printf 'u\n' >> products/a.md && git rm -q .jig/product/decisions.md && git add -A; expect_refuse git commit -qm "PRODUCTS: u"; undo
+printf 'u\n' >> products/a.md && git rm -q CHANGELOG.md && git add -A; expect_refuse git commit -qm "PRODUCTS: u"; undo
 msg="entry globs: M3 refuses a non-ASCII page name under the glob with no line"
 printf '# d\n' > "products/déjà.md"; git add -A; expect_refuse git commit -qm "PRODUCTS: déjà"; undo
 # A pull of trunk's upstream into the branch moves the base, though local main stays behind.
@@ -3552,7 +3552,7 @@ printf 's\n' >> products/a.md; git add -A; expect_refuse git commit -qm "PRODUCT
 git switch -q main && git branch -q --unset-upstream main
 printf '# b top\n' > products/b.md && ulog '- new page b'
 msg="entry globs: a new products/b.md needs no meta.json edit; the next release counts it"
-emerge ec "PRODUCTS: new b" products/b.md .jig/product/decisions.md; $JREL $(mf) >/dev/null 2>&1
+emerge ec "PRODUCTS: new b" products/b.md CHANGELOG.md; $JREL $(mf) >/dev/null 2>&1
 expect_pass sh -c "git rev-parse -q --verify refs/tags/v0.4.0 >/dev/null && git diff --quiet v0.1.0 HEAD -- .jig/process/meta.json"
 
 msg="entry globs: a metarepo whose entry_files are all globs makes its first release from them"
@@ -3564,7 +3564,7 @@ EP="$T/ep"; pcnew "$EP" && mkdir -p api && printf 'x=1\n' > api/a.py
 git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para em --location "$EM" --contract 'api/**' >/dev/null && git add -A && git commit -qm "init --para"
 msg="entry globs: init --para caches products/a.md and products/b.md as files, and no file named for a folder"
-expect_pass sh -c "test \"\$(cd .jig/process/meta-cache && find . -type f | sort | tr '\n' ' ')\" = './.jig/product/decisions.md ./.jig/product/ideas.md ./PIN ./products/a.md ./products/b.md ./products/x/b.md '"
+expect_pass sh -c "test \"\$(cd .jig/process/meta-cache && find . -type f | LC_ALL=C sort | tr '\n' ' ')\" = './CHANGELOG.md ./PIN ./products/a.md ./products/b.md ./products/x/b.md '"
 
 # A proposal landed by `jig merge --subject`, its branch then deleted: the gate still finds it.
 mkdir -p .jig/project/specs && printf '# t\n\n## Decisions\n' > .jig/project/specs/t.md && $J propose .jig/project/specs/t.md t >/dev/null
@@ -3588,7 +3588,7 @@ emergejob S2 "D-001"; expect_pass sh -c "git -C '$EM' log -1 --merges --format=%
 
 msg="entry globs: a non-ASCII page name under the glob is counted by the release"
 cd "$EG" && printf '# c\n' > "products/café.md" && ulog '- café'
-emerge en "PRODUCTS: café" "products/café.md" .jig/product/decisions.md; $JREL $(mf) >/dev/null 2>&1
+emerge en "PRODUCTS: café" "products/café.md" CHANGELOG.md; $JREL $(mf) >/dev/null 2>&1
 expect_pass git rev-parse -q --verify refs/tags/v0.2.0
 
 msg="entry globs: a cited file moved out of the exact entry_files still counts for the release"
@@ -3604,10 +3604,16 @@ msg="entry globs: with '**/*.md', a .jig/ file committed on trunk needs no chang
 mkdir -p .jig/project/specs && printf '# s\n' > .jig/project/specs/s.md && git add -A; expect_pass git commit -qm "TOOL: spec s"
 msg="entry globs: with '**/*.md', a .jig/ change alone is nothing to release"
 out=$($JREL $(mf) 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'nothing to release'" "$out"
+# The decision log is the metarepo's records and ideas: one of each, released, for the cache to hold.
+ulog '### D-001 one
+Accepted (owner, 2026-11-01).
+Touches: none — smoke' && ulog '### D-002 two
+Open (2026-11-01).
+Touches: none — smoke' && ulog '- one' && emerge ejd "D-001: one" .jig/product/decisions .jig/product/ideas CHANGELOG.md && $JREL $(mf) >/dev/null
 msg="entry globs: with '**/*.md', a pararepo's cache holds no .jig/ file but the decision log and the ideas file"
 EK="$T/ek"; pcnew "$EK" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para ej --location "$EJ" >/dev/null 2>&1
-expect_pass sh -c "test -f .jig/process/meta-cache/p.md && test \"\$(find .jig/process/meta-cache -type f -path '*/.jig/*' | sort | tr '\n' ' ')\" = '.jig/process/meta-cache/.jig/product/decisions.md .jig/process/meta-cache/.jig/product/ideas.md '"
+expect_pass sh -c "test -f .jig/process/meta-cache/p.md && test -f .jig/process/meta-cache/CHANGELOG.md && test \"\$(find .jig/process/meta-cache -type f -path '*/.jig/*' | LC_ALL=C sort | tr '\n' ' ')\" = '.jig/process/meta-cache/.jig/product/decisions/0001-one.md .jig/process/meta-cache/.jig/product/ideas/02-two.md '"
 }
 
 # ---------------------------------------------------------------- report-fixes follow-up
