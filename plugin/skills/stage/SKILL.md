@@ -137,7 +137,7 @@ For each file, with the owner:
 - **decisions**: `destination: .jig/product/decisions/`; any other is refused. The body is records,
   each `# ?. <title>` first with the template's fields and sections (`.jig/process/templates/decision.md`,
   an idea's `.jig/process/templates/idea.md`; `.jig/process/rules/rules-decisions.md`). `resolve` writes each as
-  `?-<slug>.md`, an open or proposed one in `.jig/product/ideas/`. Lines before the first record (doc
+  `new-<slug>.md`, an open or proposed one in `.jig/product/ideas/`. Lines before the first record (doc
   edits listed with them) are refused: apply those with the owner, delete them from the staged file,
   resolve again. An `update` is new records, each one replacing what it changes (its `## Replaces`
   names it, the old one's status `superseded by` it), never an edit; write them, then `resolve`

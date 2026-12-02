@@ -37,7 +37,7 @@ parallel jobs don't fight for its cores.
   Out of scope never defers: never write work you skipped there, or
   anywhere in the spec or the note, as "later". Work worth building later goes onto the roadmap
   as a scope or a held staged doc on the owner's word.
-- A choice that outlives your spec is a decision record, `.jig/product/decisions/?-<slug>.md` from
+- A choice that outlives your spec is a decision record, `.jig/product/decisions/new-<slug>.md` from
   `.jig/process/templates/decision.md` (`.jig/process/rules/rules-decisions.md`, Decision records), which
   any job may add; `jig merge` numbers it. A change a release's reader can act on is a line under
   `## Unreleased` in `CHANGELOG.md`. A record is never edited: to change one trunk has, write a new

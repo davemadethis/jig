@@ -19,5 +19,5 @@ What would answer it: a test, a reading, the owner's word.
 <!-- An idea is a ledger item: it changes in place while it is open (Status `open` or
 `proposed`), and leaves by deletion, decided (in the commit adding the record whose Replaces
 names `idea NN (<its last commit>)`) or dropped (the reason in that commit's message, as
-`Dropped idea NN: <reason>`). A job writes it as ?-<slug>.md and `jig merge` numbers it. An
+`Dropped idea NN: <reason>`). A job writes it as new-<slug>.md and `jig merge` numbers it. An
 optional `- **Labels:**` field names glossary terms. -->
