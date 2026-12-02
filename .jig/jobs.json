@@ -1,7 +1,7 @@
 {
   "bug-board-name-follows-registry": {
     "spec": ".jig/specs/bug-board-name-follows-registry.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -13,7 +13,8 @@
       "docs/**",
       ".jig/decisions.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "one-config": {
     "spec": ".jig/specs/one-config.md",
