@@ -103,8 +103,7 @@ In a metarepo the release needs no `release.sh` steps; its level is chosen as Ve
 its config's `paras` lists, found through `jig repos`, whose trunk config names it as `meta`, when
 the release broke something that pararepo cites: a citation that resolved at the previous tag and
 dangles at the new one, or a decision id the release removed or superseded, cited as
-`<metarepo>/<path> § <id>`, or as a bare whole word where the pararepo's own decisions use another
-prefix (with the same prefix, only the qualified citation counts: a bare id is the pararepo's own).
+`<metarepo>/<path> § <id>`. Every repo's decision ids are `D-####`, so a bare id is the pararepo's own.
 A rewording, an idea accepted or a glossary term reworded doesn't select it: its own `jig sync`
 reports those. The request is `.jig/project/staging/pin-bump-<metarepo>.md`, `kind: pin-bump`, `destination:
 .jig/process/config.json`, with `from`, `pin` and `release` in its header and, from the pin to the new tag,
