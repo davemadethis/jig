@@ -10,6 +10,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Fixed
 - A repo's board `name` follows the name it is registered under: `jig repos add` and `rename` write it into the checkout's board on trunk, and a metarepo's `meta.json`, staged for the owner to commit, and keep the old name as an alias, unless it differs only in case, so text citing it still finds the repo.
+- jig works on native Windows. Every text file it reads or writes, and every git output it reads, is UTF-8 with `\n` line ends, whatever the locale: a handoff note no longer holds a code-page dash. Its output reaches a cp1252 console or pipe without crashing. The hooks run the Python that installed them (`python3` where that path no longer runs), what jig starts gets it as `JIG_PYTHON`, and on Windows the commands jig prints name `py -3`, never the Store's `python3` stub. jig starts the repo's `.sh` scripts through bash, Git for Windows' own on Windows. `jig queue` locks with `msvcrt` where there's no `fcntl`, and `jig survey` prints no SyntaxWarning about a repo's own Python. `jig update --apply` rewrites the hooks to run its Python. A checkout whose files end their lines in CRLF (Git for Windows' `core.autocrlf`) reads as the same text. A new file jig writes is LF, and an edit keeps a file's own line endings.
 
 ## v0.18.0 - 2026-11-29
 
