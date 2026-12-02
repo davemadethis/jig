@@ -37,5 +37,15 @@
       "scripts/roles_svg.py"
     ],
     "reserved": {}
+  },
+  "fix-stale-smoke": {
+    "spec": ".jig/specs/fix-stale-smoke.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh"
+    ],
+    "reserved": {}
   }
 }
