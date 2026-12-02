@@ -4,9 +4,8 @@
 # does). Run from anywhere in the repo, as jig is. The retro gate's own cases call `jig release`
 # themselves.
 top=$(git rev-parse --show-toplevel)
-# A function, not a string: the checkout's path may hold a space.
-J() { python3 "$top/.jig/jig.py" "$@"; }
-out=$(J release "$@" 2>&1); rc=$?
+J="python3 $top/.jig/jig.py"
+out=$($J release "$@" 2>&1); rc=$?
 v=$(printf '%s\n' "$out" | sed -n 's/.*no retro for \(v[0-9.]*\): .*/\1/p' | head -1)
 if [ -n "$v" ]; then
   waiting=$(cd "$top" && ls .jig/process/deferred/*.md 2>/dev/null)
@@ -15,7 +14,7 @@ if [ -n "$v" ]; then
   printf '# Retro %s\n\n- **Date:** 2026-11-30\n\n## Deferred files read\n\n%s\n\n## Workarounds\n\nnone\n' "$v" "${read:-none}" > "$top/.jig/process/retros/$v.md"
   [ -z "$waiting" ] || git -C "$top" rm -q $waiting
   git -C "$top" add .jig/process/retros && git -C "$top" -c core.hooksPath=/dev/null commit -qm "TOOL: retro $v" >/dev/null 2>&1
-  J release "$@"; exit $?
+  exec $J release "$@"
 fi
 printf '%s\n' "$out"
 exit $rc

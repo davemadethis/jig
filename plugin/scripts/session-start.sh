@@ -22,6 +22,8 @@ fi
 $py - "$top" "$main" "$branch" "$py" <<'PY' 2>/dev/null
 import json, os, subprocess, sys
 top, main, branch, py = sys.argv[1:]
+# Named only where it isn't the `python3` every command line says (Windows' `py -3`, say).
+here = "" if py == "python3" else f" Here jig is `{py} .jig/jig.py`."
 
 def show(path):
     p = subprocess.run(["git", "-C", main, "show", f"{trunk}:{path}"], capture_output=True, text=True, encoding="utf-8")
@@ -42,8 +44,7 @@ except ValueError:
 if os.path.realpath(top) != os.path.realpath(main):
     # Every subnode runs outside the trunk checkout: a job's worktree, a gate's checkout, or a
     # detached checkout of trunk for a check, a spec from files or a feedback group's bug.
-    then = (" Run /jig:subnode before anything else, then the role your brief names."
-            f" Here jig is `{py} .jig/jig.py`.")
+    then = " Run /jig:subnode before anything else, then the role your brief names." + here
     for name, job in jobs.items():
         if (job or {}).get("branch", name) == branch:
             print(f"jig: this session is the subnode for job {name}.{then}")
@@ -62,7 +63,6 @@ if jobs or staged or unread:
         filter(None, [f"{len(jobs)} open job{'s' if len(jobs) != 1 else ''}" if jobs else "",
                       f"{len(staged)} staged file{'s' if len(staged) != 1 else ''}" if staged else "",
                       f"{len(unread)} unread message{'s' if len(unread) != 1 else ''}" if unread else ""]))
-          + ": this session is the hubnode. Run /jig:hubnode before anything else."
-          + f" Here jig is `{py} .jig/jig.py`.")
+          + ": this session is the hubnode. Run /jig:hubnode before anything else." + here)
 PY
 exit 0

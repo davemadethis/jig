@@ -9,12 +9,17 @@ fail() { echo "check: $1" >&2; exit 2; }
 # No bytecode beside the source: roles_svg.py imports jig.py, and smoke copies whatever lands in
 # plugin/templates/jig/ into every .jig/ it makes.
 export PYTHONDONTWRITEBYTECODE=1
-# The first of python3, python and py -3 that runs Python 3.9+, as jig's hooks find it: on
-# Windows the first two may be the Store's stub, which only prints "Python was not found".
-py=
-for c in python3 python "py -3"; do
-  $c -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1 && { py=$c; break; }
-done
+# jig's Python, as its hooks find it: python3, except on Windows, where it is the first of python3,
+# python and py -3 that runs Python 3.9+: the first two may be the Store's stub, which only prints
+# "Python was not found".
+case $(uname -s) in
+  MINGW*|MSYS*|CYGWIN*)
+    py=
+    for c in python3 python "py -3"; do
+      $c -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1 && { py=$c; break; }
+    done;;
+  *) py=python3;;
+esac
 [ -n "$py" ] || fail "no Python 3.9+ runs here (tried python3, python and py -3)"
 
 # --- quick -----------------------------------------------------------------

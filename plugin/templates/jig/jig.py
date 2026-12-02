@@ -300,7 +300,7 @@ def cwd_env(cwd) -> dict | None:
 def revs_only(args: tuple | list) -> list:
     """ARGS, a `git show` among them ending its revisions with --. On Windows `C:path`, a one-letter
     job's REV:PATH, is also a path on drive C, and git refuses the pair as ambiguous."""
-    return [*args, "--"] if "show" in args and "--" not in args else list(args)
+    return [*args, "--"] if os.name == "nt" and "show" in args and "--" not in args else list(args)
 
 
 def git(*args: str, check: bool = False, cwd: str | None = None) -> str:
@@ -1602,12 +1602,17 @@ feed() {{ if [ {name} = pre-push ]; then printf '%s\n' "$refs" | "$@"; else "$@"
 [ -x "$0.local" ] && {{ feed "$0.local" "$@" || exit $?; }}
 copy=$(mktemp "${{TMPDIR:-/tmp}}/jig.XXXXXX") || exit 0
 git show {trunk}:{dir}/jig.py > "$copy" 2>/dev/null || {{ rm -f "$copy"; exit 0; }}
-# jig's Python: the first of python3, python and py -3 that runs Python 3.9+. On Windows the
-# first two may be the Store's stub, which only prints "Python was not found".
-py=
-for c in python3 python "py -3"; do
-  $c -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1 && {{ py=$c; break; }}
-done
+# jig's Python: python3, except on Windows, where it is the first of python3, python and py -3
+# that runs Python 3.9+: the first two may be the Store's stub, which only prints "Python was not
+# found".
+case $(uname -s) in
+  MINGW*|MSYS*|CYGWIN*)
+    py=
+    for c in python3 python "py -3"; do
+      $c -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1 && {{ py=$c; break; }}
+    done;;
+  *) py=python3;;
+esac
 if [ -z "$py" ]; then
   rm -f "$copy"
   echo "jig: no Python 3.9+ runs here (tried python3, python and py -3), so jig can't check this. Install Python, then try again." >&2
@@ -1740,10 +1745,12 @@ _python = None
 
 
 def python() -> str:
-    """The command that starts a working Python 3.9+ here: the first of PYTHONS that runs one.
-    On Windows `python3` and `python` may be the Store's stub, which only prints "Python was not
-    found" and exits non-zero."""
+    """The command that starts a working Python 3.9+ here: python3, except on Windows, where it is
+    the first of PYTHONS that runs one: `python3` and `python` may be the Store's stub, which only
+    prints "Python was not found" and exits non-zero."""
     global _python
+    if os.name != "nt":
+        return PYTHONS[0]
     if _python is None:
         _python = PYTHONS[0]
         for c in PYTHONS:
@@ -2737,9 +2744,10 @@ def run_command(cmd: list[str], env: dict | None = None) -> int:
     """Run CMD and return its exit code, the shell's way for a signal. The command never
     inherits a lock: a process it leaves behind would hold a slot or token long after the run.
     The trade is that a jig killed outright frees them early."""
-    # On Windows a bare `bash` would be found in System32 first, WSL's: bash() is Git's.
-    run = (script_cmd(cmd[0]) + cmd[1:] if cmd[0].endswith(".sh")
-           else [bash(), *cmd[1:]] if cmd[0] == "bash" else cmd)
+    # Windows starts no .sh itself, and a bare `bash` there is found in System32 first, WSL's:
+    # bash() is Git's.
+    run = cmd if os.name != "nt" else (script_cmd(cmd[0]) + cmd[1:] if cmd[0].endswith(".sh")
+                                       else [bash(), *cmd[1:]] if cmd[0] == "bash" else cmd)
     try:
         proc = subprocess.Popen(run, env=env)
     except OSError as e:
