@@ -1602,27 +1602,29 @@ feed() {{ if [ {name} = pre-push ]; then printf '%s\n' "$refs" | "$@"; else "$@"
 [ -x "$0.local" ] && {{ feed "$0.local" "$@" || exit $?; }}
 copy=$(mktemp "${{TMPDIR:-/tmp}}/jig.XXXXXX") || exit 0
 git show {trunk}:{dir}/jig.py > "$copy" 2>/dev/null || {{ rm -f "$copy"; exit 0; }}
-# jig's Python: python3, except on Windows, where it is the first of python3, python and py -3
-# that runs Python 3.9+: the first two may be the Store's stub, which only prints "Python was not
-# found".
-case $(uname -s) in
-  MINGW*|MSYS*|CYGWIN*)
-    py=
-    for c in python3 python "py -3"; do
-      $c -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1 && {{ py=$c; break; }}
-    done;;
-  *) py=python3;;
-esac
-if [ -z "$py" ]; then
-  rm -f "$copy"
-  echo "jig: no Python 3.9+ runs here (tried python3, python and py -3), so jig can't check this. Install Python, then try again." >&2
-  exit 1
-fi
-feed $py "$copy" hook {name} "$@"
+# The Python that wrote this hook, or python3 where that path no longer runs: a Python moved
+# since, or a .git that a second system shares (WSL and Git for Windows' bash).
+py={py}
+[ -x "$py" ] || py=python3
+feed "$py" "$copy" hook {name} "$@"
 status=$?
 rm -f "$copy"
 exit $status
 """
+
+
+def hook_text(trunk: str, name: str, py: str | None = None) -> str:
+    """Hook NAME's text, running PY: by default the Python running jig now, which needs no lookup
+    on any OS (on Windows a bare python3 may be the Store's stub)."""
+    return HOOK.format(dir=DIR, trunk=trunk, name=name,
+                       py=shlex.quote(py if py is not None else Path(sys.executable).as_posix()))
+
+
+def hook_python(text: str) -> str | None:
+    """The Python an installed hook of jig's runs, so a hook that differs from today's only in that
+    isn't stale."""
+    m = re.search(r"(?m)^py=(.*)$", text)
+    return shlex.split(m.group(1))[0] if m and shlex.split(m.group(1)) else None
 
 
 HOOKS = ("pre-commit", "pre-merge-commit", "pre-push", "post-checkout", "post-merge",
@@ -1669,7 +1671,7 @@ def cmd_install_hooks(root: Path, args) -> int:
         if getattr(args, "replace", False) and (hooks / f"{name}.local").exists():
             (hooks / f"{name}.local").unlink()
             print(f"removed {name}.local")
-        write_text(t, HOOK.format(dir=DIR, trunk=trunk, name=name))
+        write_text(t, hook_text(trunk, name))
         t.chmod(0o755)
     # Opt-in marker for the Claude Code plugin's own hooks. It lives in .git/, which is
     # never cloned or committed, so a repo you fetched cannot enable them for itself.
@@ -1739,36 +1741,11 @@ def script_cmd(script: Path | str) -> list[str]:
     return [str(script)] if runs_itself(script) else [bash(), str(script)]
 
 
-# The lookup the hooks make, for the command lines jig prints: python3, then python, then py -3.
-PYTHONS = ("python3", "python", "py -3")
-_python = None
-
-
 def python() -> str:
-    """The command that starts a working Python 3.9+ here: python3, except on Windows, where it is
-    the first of PYTHONS that runs one: `python3` and `python` may be the Store's stub, which only
-    prints "Python was not found" and exits non-zero."""
-    global _python
-    if os.name != "nt":
-        return PYTHONS[0]
-    if _python is None:
-        _python = PYTHONS[0]
-        for c in PYTHONS:
-            # The path a shell would run: Windows' CreateProcess looks in jig's own Python's
-            # folder before PATH, so a bare name would always find a Python that works.
-            exe = shutil.which(c.split()[0])
-            if exe is None:
-                continue
-            try:
-                ok = subprocess.run([exe, *c.split()[1:], "-c", "import sys; sys.exit(sys.version_info < (3, 9))"],
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                    timeout=30).returncode == 0
-            except (OSError, subprocess.SubprocessError):
-                ok = False
-            if ok:
-                _python = c
-                break
-    return _python
+    """The command a person types to start jig's Python, for the command lines jig prints:
+    python3, but `py -3` on Windows, where python3 may be the Store's stub and the py launcher
+    comes with every python.org install."""
+    return "py -3" if os.name == "nt" else "python3"
 
 
 DERIVE = f"{DIR}/process/scripts/derive.sh"
@@ -19613,7 +19590,7 @@ def cmd_update(root: Path, args) -> int:
     hooks_dir = git_common() / "hooks"
     trunk = new_board.get("trunk", "main")
     stale_hooks = [n for n in HOOKS if not (hooks_dir / n).exists()
-                   or read_text(hooks_dir / n, errors="replace") != HOOK.format(dir=DIR, trunk=trunk, name=n)]
+                   or (h := read_text(hooks_dir / n, errors="replace")) != hook_text(trunk, n, hook_python(h))]
     if not (git_common() / "jig" / "enabled").exists():
         stale_hooks = stale_hooks or list(HOOKS)
     warnings += [f"hook {h} isn't jig's: install-hooks keeps it, running first, as {h}.local"
@@ -23287,6 +23264,9 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace",
                                **({} if stream is sys.stdin else {"newline": "\n"}))
+    # What jig starts (a queued command, the repo's scripts) runs the Python running jig, with no
+    # lookup: on Windows a bare python3 may be the Store's stub.
+    os.environ["JIG_PYTHON"] = Path(sys.executable).as_posix()
     ap = argparse.ArgumentParser(prog="jig", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
 

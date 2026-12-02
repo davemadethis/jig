@@ -31,7 +31,7 @@ Two helpers, `read_text(p)` and `write_text(p, s)`, that name UTF-8 and `\n`. Ev
 **Builds from the `windows-support` branch.** That branch is a reference, not a base: the job starts from current main and takes what it can from the branch's code and its spec, `.jig/specs/windows-support.md` there. Every box of that spec is a box here, or is named in the handoff note with why it isn't.
 
 **Python and scripts on Windows (problem 2):**
-- [ ] The hooks `install-hooks` writes, and every command jig prints for a person to run, find a working Python: `python3`, then `python`, then `py -3`. A `python3` that is the Microsoft Store stub (it exits non-zero on `-c pass`, or lives under `WindowsApps`) is skipped. Smoke shows the order with stub commands on `PATH`.
+- [ ] On Windows, no Store stub runs jig: the hooks `install-hooks` writes run the Python that installed them (`python3` where that path no longer runs), what jig starts gets it as `JIG_PYTHON`, and every command jig prints for a person to run names `py -3`. The plugin's hooks, which run before jig does, find the first of `python3`, `python` and `py -3` that runs. Smoke shows each with stub commands on `PATH`.
 - [ ] jig starts a repo's `.sh` scripts (`check.sh`, `setup.sh`, `derive.sh`, `release.sh`, `publish.sh`) through bash, finding Git for Windows' bash where `bash` isn't on `PATH`.
 
 **The queue on Windows (problem 1):**
@@ -72,6 +72,8 @@ Two helpers, `read_text(p)` and `write_text(p, s)`, that name UTF-8 and `\n`. Ev
 - The PC's own `windows-support` job is stopped and its branch kept as a reference; the PC's three local main commits live on that branch.
 - Builds in the PC's WSL clone, whose Linux runs `jig queue` and the hooks today. Native Windows is where the smoke box is proven, from a Windows clone with the job's branch checked out.
 - The owner, 2026-12-01, on the Python lookup's floor, since the Mac's own `python3` is 3.9.6 and jig runs on it: "Floor at 3.9". The hooks, `check.sh`, `python()` and the README say Python 3.9 or newer.
+- The owner, 2026-12-01, on how jig adapts to Windows: "What I ideally want is an OS-independent tool … I develop primarily on Mac, so it's the priority. However I want to use my PC and Linux more, so it needs to be compatible. I just thought it's adaptation was not the right way, it was complicating and would be hard to maintain." So one portable path where it works everywhere, and an OS branch only where a platform truly differs, kept in one place.
+- The owner, 2026-12-01, on the Python lookup: "Redirect it now". No lookup where jig already knows its interpreter: the hooks it writes run `sys.executable`, falling back to `python3`; what it starts gets `JIG_PYTHON`; `python()` is `python3`, or `py -3` on Windows. Only the plugin's `python.sh`, which runs before jig does, looks Python up, and only on Windows.
 
 ## Roles
 spec: tier 2, effort 2
