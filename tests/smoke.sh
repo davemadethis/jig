@@ -2960,6 +2960,14 @@ expect_pass git commit -qm "meta: kmeta v0.1.0 → v0.2.0"
 msg="kinds R5: a pararepo's branch changing another config key is refused, naming the pin as the one it may change"
 cfgset contract_paths '["api/**", "lib/**"]' && git add -A; out=$(git commit -qm "contract" 2>&1); rc=$?; undo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R5 the board is the hubnode.s: .jig/process/config.json is edited on main only; a pararepo.s branch may change .pin. alone'" "$out"
+# The exception is judged against the commit's own base: a key trunk changed after the fork is trunk's.
+git switch -q main && git branch -q pinc && cfgset reference_files '["ref.md"]' && git add -A && git commit -qm "TOOL: reference files"
+git switch -q pinc
+msg="kinds R5: after trunk changes another config key, a branch forked before it still moves its pin"
+setjson .jig/process/config.json pin v0.3.0 && $J init --para >/dev/null 2>&1 && git add -A
+expect_pass git commit -qm "meta: kmeta v0.1.0 → v0.3.0"
+msg="kinds R5: and the branch's merge of that trunk, its pin kept, passes"
+expect_pass git merge -q --no-edit main
 git switch -q main
 }
 
