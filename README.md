@@ -14,7 +14,7 @@ Claude Code.
 
 ## 📦 Install
 
-You need git, Python 3.10 or newer, and Claude Code. The repo half needs only git and Python.
+You need git, Python 3.9 or newer, and Claude Code. The repo half needs only git and Python.
 
 ```sh
 claude plugin marketplace add davemadethis/jig

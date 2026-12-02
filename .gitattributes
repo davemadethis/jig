@@ -1,0 +1,12 @@
+# Text files are LF in every checkout, Windows too. jig itself reads a CRLF checkout as the same
+# text (smoke's crlf section): this is for smoke, which compares the copies jig writes, always LF,
+# with this checkout's plugin files byte for byte (cmp -s).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.plugin binary

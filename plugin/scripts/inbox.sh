@@ -19,5 +19,6 @@ inbox="$top/.jig/project/inbox"; [ -d "$inbox" ] || inbox="$top/.jig/inbox"
 n=$(find "$inbox" -maxdepth 1 -type f -name '*.md' 2>/dev/null | wc -l | tr -d ' ')
 [ "${n:-0}" -gt 0 ] || exit 0
 s=""; [ "$n" = 1 ] || s="s"
-echo "jig: $n unread message$s in ${inbox#"$top"/}/ for this repo's hubnode: \`python3 .jig/jig.py inbox\` shows and marks them read."
+. "$(dirname "$0")/python.sh"
+echo "jig: $n unread message$s in ${inbox#"$top"/}/ for this repo's hubnode: \`${py:-python3} .jig/jig.py inbox\` shows and marks them read."
 exit 0
