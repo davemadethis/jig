@@ -11099,27 +11099,30 @@ RB="$T/rb"; pcnew "$RB" && mkdir -p docs/features && printf '# X\n' > docs/featu
 git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 rj() { $J rig --json | python3 -c "import json,sys; d=json.load(sys.stdin); i={x['path']: x for x in d['items']}; $1"; }
 ready() { for f in "$@"; do printf '{"call": "ready"}' | $J rig --store-put ".jig/project/staging/$f" >/dev/null; done; }
-sdec() {  # sdec <file> <touches>: a staged decisions file with one entry touching that line
-  stage "$1" this decisions new .jig/product/decisions.md "# $1\n\n### D-?${1%.md} An entry\nAccepted (owner, 2026-11-18).\nTouches: $2\n\nwhy\n"; }
+sdec() {  # sdec <file> <touches>: a staged decisions file holding one record, touching that line
+  stage "$1" this decisions new .jig/product/decisions/ "$(srec "an entry ${1%.md}" 'in force' "$2")"; }
 bspec() {  # bspec <name> <touches> [extra line]: a waiting spec
   mkdir -p .jig/project/specs && printf '# %s\n\nSource: chat %s\n%s\n\n## Touches\n- `%s`\n' "$1" "$1" "${3:-}" "$2" > ".jig/project/specs/$1.md"; }
 
 sdec da.md docs/features/x.md && sdec db.md docs/features/x.md && ready da.md db.md
 msg="rig batch: a staged decisions file's touches are its entries' Touches and the log, and two meeting on a page are one group"
 expect_pass rj "a, b = i['.jig/project/staging/da.md'], i['.jig/project/staging/db.md']
-assert a['touches'] == ['docs/features/x.md', '.jig/product/decisions.md'] == b['touches'], a
+assert a['touches'] == ['docs/features/x.md', '.jig/product/decisions/'] == b['touches'], a
 assert a['group'] == b['group'] and d['groups'][a['group'] - 1]['overlaps'] == [['.jig/project/staging/da.md', '.jig/project/staging/db.md']], d['groups']"
+msg="rig batch: two record-shape staged decisions files touching one page meet on that page, not only in the records folder"
+expect_pass rj "g = d['groups'][i['.jig/project/staging/da.md']['group'] - 1]; m = {x['path']: x for x in g['members']}
+assert m['.jig/project/staging/da.md']['shares'] == ['.jig/product/decisions/', 'docs/features/x.md'] == m['.jig/project/staging/db.md']['shares'] and not m['.jig/project/staging/da.md']['append_only'], m"
 sdec dn.md 'none — a rule with no page' && sdec dp.md 'other:docs/x.md, docs/features/y.md'
 stage sq.md this feature-request new .jig/project/specs/sq.md '# Q\n\nplease\n'
 stage ss.md this spec new .jig/project/specs/ss.md '# S\n\n## Touches\n- `docs/other.md`\n'
 msg="rig batch: Touches none adds only the log, another repo's pointer is left out, a request has none, a staged spec keeps its own"
-expect_pass rj "assert i['.jig/project/staging/dn.md']['touches'] == ['.jig/product/decisions.md'] and i['.jig/project/staging/dp.md']['touches'] == ['docs/features/y.md', '.jig/product/decisions.md'] \
+expect_pass rj "assert i['.jig/project/staging/dn.md']['touches'] == ['.jig/product/decisions/'] and i['.jig/project/staging/dp.md']['touches'] == ['docs/features/y.md', '.jig/product/decisions/'] \
 and i['.jig/project/staging/sq.md']['touches'] == [] and i['.jig/project/staging/ss.md']['touches'] == ['docs/other.md'], i"
 rm .jig/project/staging/dn.md .jig/project/staging/dp.md .jig/project/staging/sq.md .jig/project/staging/ss.md
 sdec dc.md docs/other.md && ready dc.md
 msg="rig batch: a member that meets its group only in the log is flagged, and one sharing a page is not"
 expect_pass rj "g = d['groups'][i['.jig/project/staging/dc.md']['group'] - 1]; m = {x['path']: x for x in g['members']}
-assert m['.jig/project/staging/dc.md']['append_only'] and m['.jig/project/staging/dc.md']['shares'] == ['.jig/product/decisions.md'] and not m['.jig/project/staging/da.md']['append_only'], m"
+assert m['.jig/project/staging/dc.md']['append_only'] and m['.jig/project/staging/dc.md']['shares'] == ['.jig/product/decisions/'] and not m['.jig/project/staging/da.md']['append_only'], m"
 
 bspec ea '.jig/project/staging/da.md' 'Source: chat da.md (staged as da.md)' && bspec eb '.jig/project/staging/db.md' 'Source: chat db.md (staged as db.md)'
 msg="rig batch: a staged file a waiting spec carries is taken, waits on that spec, and is in no group"

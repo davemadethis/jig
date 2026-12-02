@@ -10088,7 +10088,7 @@ def board_follows(repos: dict, name: str) -> None:
         print(f"  {said}: run this again with that checkout on {trunk} to bring it in line")
         return
     # Staging the whole file would carry the owner's unstaged edits into the name's commit.
-    edited = git("diff", "--name-only", "--", *stale, cwd=str(path)).split()
+    edited = git("diff", "--name-only", "--", *stale, cwd=str(path)).split()  # jig-path: the working tree against the index, at the paths read from that tree above: no revision
     if edited:
         print(f"  refused: {', '.join(edited)} in {path} has unstaged changes; {said}: commit or "
               f"discard them, then run this again")
@@ -21547,13 +21547,15 @@ def placements(board: "Board", listed: dict[str, dict], fixing: set[str] = froze
 
 
 def decisions_touches(body: str) -> list[str]:
-    """A staged decisions file's Touches: its entries' `Touches:` pointers, and the log they land
+    """A staged decisions file's Touches: its records' `Touches` pointers, and the folder they land
     in, so it meets the spec written from it and its batch by the same rule. A pointer into
-    another repo is no job's here, and `Touches: none` names nothing."""
+    another repo is no job's here, and `Touches: none` names nothing. Each record is read as the
+    log reads it, rendered as an entry; an entry already in the log's shape is read as it is."""
+    blocks = [render_entry(f"{DECISIONS}/?-staged.md", r, [], "D-?staged") for _, r in staged_records(body)]
     out: list[str] = []
-    for e in log_entries(body):
-        out += [t for t in entry_touches(e["block"]) or [] if ":" not in t.partition(" § ")[0]]
-    return list(dict.fromkeys(out + [LOG]))
+    for block in blocks + [e["block"] for e in log_entries(body)]:
+        out += [t for t in entry_touches(block) or [] if ":" not in t.partition(" § ")[0]]
+    return list(dict.fromkeys(out + [f"{DECISIONS}/"]))
 
 
 def rig_next_step(board: "Board", taken: list[str]) -> list[dict]:
@@ -21808,9 +21810,10 @@ def rig_state(root: Path, board: "Board") -> dict:
             shared = sorted({t for t in i["touches"] for o in others
                              for u in by_path[o]["touches"] if touches_meet(t, u)})
             # A member meeting the rest only in an append file (the log, say) is the one most
-            # likely kept apart: both can add to it without touching each other's lines.
+            # likely kept apart: both can add to it without touching each other's lines. The
+            # records folder is one: each adds a record file of its own.
             members.append({"path": i["path"], "shares": shared,
-                            "append_only": bool(shared) and all(matches(t, appends) for t in shared)})
+                            "append_only": bool(shared) and all(t == f"{DECISIONS}/" or matches(t, appends) for t in shared)})
         out_groups.append({"paths": [i["path"] for i in g], "overlaps": [list(p) for p in gp], "members": members})
     asked = [g for g in out_groups if g["overlaps"]]
     return {"items": sorted(items, key=sort_key), "overlaps": [list(p) for p in pairs],
