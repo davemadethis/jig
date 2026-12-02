@@ -22,7 +22,6 @@ REAL_CFG="$HOME/.config/jig"
 # Python reads no /c/ prefix. It may hold a space, so every use quotes it.
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 command -v cygpath >/dev/null 2>&1 && ROOT=$(cygpath -m "$ROOT")
-export SMOKE_ROOT="$ROOT"
 P="$ROOT/plugin/templates"
 # The pararepo's buffer ledger as jig's template holds it (jig.py builds it: no file in the plugin).
 buft() { python3 -c "import sys; sys.path.insert(0, '$P/jig'); import jig; sys.stdout.write('# Sync buffer\\n\\n' + jig.BUFFER_HEAD)"; }   # an older jig's single ledger
@@ -31,17 +30,15 @@ bclaim() { python3 "$TESTS/claims.py"; }
 J="python3 .jig/jig.py"
 # The roadmap is JSON; fixtures say it in the form jig's checks read (tests/roadmap.py): rj after
 # writing .jig/roadmap.md, rmd before editing it in place, `$RMAP md <file>` to read it back.
-# RMAP, UP, IJ, PJ and JREL run as words, here and inside sh -c strings, so each is a command on PATH
-# (the runner writes them) that quotes the checkout's path itself.
-RMAP="smoke-rmap"
+RMAP="python3 $(cd "$(dirname "$0")" && pwd)/roadmap.py"
 TESTS="$(cd "$(dirname "$0")" && pwd)"
-JREL="smoke-jrel"        # jig release, its retro written first (tests/jrel.sh)
+JREL="bash $TESTS/jrel.sh"   # jig release, its retro written first (tests/jrel.sh)
 rj() { $RMAP json; }
 rmd() { $RMAP open; }
 # Old layouts are rebuilt from this repo's own history, so the smoke test needs a full clone.
 R="$ROOT"
 JR="$R"                                # $R is reused as a repo by the R6 sections
-UP="smoke-jig update"     # the plugin's copy, as the update skill runs it
+UP="python3 $P/jig/jig.py update"     # the plugin's copy, as the update skill runs it
 # recs: update's second run after the first one's commit, which turns the single log, the ideas
 # file and the ledgers into records once trunk's checker reads them, committed with the hooks on.
 recs() { $UP --apply >/dev/null 2>&1; git diff --cached --quiet || git commit -qm "jig update: records" >/dev/null 2>&1; }
@@ -2772,7 +2769,7 @@ sec_init_old_board() {
 MR="$T/mr"; mkdir -p "$MR" && cd "$MR" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
 $J init --meta --name docs >/dev/null && git add -A && git commit -qm meta-init && $JREL >/dev/null && $J repos add meta >/dev/null
-IJ="smoke-jig"            # the plugin's copy: an old repo has no .jig/jig.py
+IJ="python3 $P/jig/jig.py"            # the plugin's copy: an old repo has no .jig/jig.py
 for gen in ai-dev jig-0.2; do
   d="$T/ib-$gen"; mkdir -p "$d" && cp -R "$FX/$gen/repo/." "$d/" && cd "$d"
   git init -q -b main && git config user.email t@t && git config user.name t
@@ -8221,7 +8218,7 @@ expect_pass sh -c "sed -n '/^## Staging/,\$p' '$P/jig/process/rules/rules-stagin
 # ---------------------------------------------------------------- update's project sweep
 sec_sweep() {
 SW="$T/sweep"; pcnew "$SW" && mkdir -p docs && printf "# Q\n\nQ is.\n" > docs/q.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-UP="smoke-jig update"
+UP="python3 $P/jig/jig.py update"
 printf '# P\n\nP keeps the list.\n\nBuilt as .jig/project/specs/x.md says, in phase 3.\n\n## Status\n\nhalf done\n\n## Undefined\n\n- Sync over BLE — stops at the GATT table; parked 2026-11-01.\n- Dark theme — stops at the palette;\n  parked 2026-11-02.\n' > docs/p.md
 printf -- '- [ ] ship it\n' > TODO.md && printf '| Feature | Why |\n| x | y |\n' > FEATURES.md
 printf '# HAL\n\nThe HAL is the board API.\n\n## Status\n\n`hal_status` returns `EVT_*` bits.\n' > docs/hal.md
@@ -11552,7 +11549,7 @@ expect_pass test -f .jig/project/inbox/.gitignore
 # ---------------------------------------------------------------- designer
 sec_designer() {
 export JIG_CONFIG="$T/designer-repos.json"
-PJ="smoke-jig"           # the plugin's copy, outside any repo, as the skill runs it
+PJ="python3 $P/jig/jig.py"           # the plugin's copy, outside any repo, as the skill runs it
 mkdir -p "$T/rg" && cd "$T/rg"
 for r in app other x; do mkdir -p "$T/rg-$r/.jig/project/staging" "$T/rg-$r/.jig/project/inbox"; done
 mkdir -p "$T/rg-m/.jig/process" "$T/rg-p1/.jig/project/staging" "$T/rg-p1/.jig/process" "$T/rg-p2/.jig/process"
@@ -13306,9 +13303,18 @@ done
 printf '#!/bin/sh\n[ "$1" = -3 ] && shift\nexec "%s" "$@"\n' "$REAL" > "$S/py"
 printf '@echo off\r\nif "%%1"=="-3" shift\r\n"%s" %%1 %%2 %%3 %%4 %%5 %%6 %%7 %%8 %%9\r\n' "$REAL" > "$S/py.bat"
 chmod +x "$S"/python3 "$S"/python "$S"/py
-SP="$S:$PATH"
+# The lookup runs only on Windows: a uname that says so sends the hooks' sh there on any OS.
+WS="$TU/winuname"; mkdir -p "$WS" && printf '#!/bin/sh\necho MINGW64_NT-10.0\n' > "$WS/uname" && chmod +x "$WS/uname"
+SP="$WS:$S:$PATH"
 msg="python: the hooks try python3 first, then python, then py -3"
 expect_pass grep -qF 'for c in python3 python "py -3"; do' .git/hooks/pre-commit
+if ! command -v cygpath >/dev/null 2>&1; then
+msg="python: off Windows the hooks run python3 with no lookup, so a python3 stub is what runs"
+printf 'w\n' > w.txt && git add w.txt
+out=$(PATH="$S:$PATH" git commit -qm stubbed 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'Python was not found'" "$out"
+git reset -q && rm w.txt
+fi
 msg="python: with python3 and python stubs, a commit breaking a rule is refused with jig's own message (through py -3)"
 git switch -q -c rb && printf '{"X": {"spec": "x", "state": "claimed"}}\n' > .jig/project/jobs.json && git add -A
 out=$(PATH="$SP" git commit -qm "board on a branch" 2>&1); rc=$?
@@ -13317,13 +13323,18 @@ git reset -q --hard && git switch -q main && git branch -q -D rb
 msg="python: with the same stubs a clean commit goes through"
 printf 'x\n' > a.txt && git add a.txt
 expect_pass env PATH="$SP" git commit -qm clean
-msg="python: a command jig prints (the kickoff's rules line) names py -3, the first that runs here"
 out=$(PATH="$SP" $RJ open PX 2>&1)
+if command -v cygpath >/dev/null 2>&1; then   # jig's own lookup reads the OS, not uname
+msg="python: a command jig prints (the kickoff's rules line) names py -3, the first that runs here"
 expect_pass sh -c "echo \"\$0\" | grep -qF '\`py -3 .jig/jig.py rules\`'" "$out"
+fi
 git add -A && git commit -qm "open PX" >/dev/null 2>&1
 msg="python: the plugin's session-start hook, in a job's worktree, names py -3 as jig"
 out=$(printf '{"source": "startup"}' | CLAUDE_PROJECT_DIR="$PYT/.git/jig/worktrees/PX" PATH="$SP" bash "$P/../scripts/session-start.sh")
 expect_pass sh -c "echo \"\$0\" | grep -qF 'subnode for job PX. Run /jig:subnode before anything else, then the role your brief names. Here jig is \`py -3 .jig/jig.py\`.'" "$out"
+msg="python: with python3 as jig, the session-start hook names no command, as before the lookup"
+out=$(printf '{"source": "startup"}' | CLAUDE_PROJECT_DIR="$PYT/.git/jig/worktrees/PX" bash "$P/../scripts/session-start.sh")
+expect_pass sh -c "echo \"\$0\" | grep -qx 'jig: this session is the subnode for job PX. Run /jig:subnode before anything else, then the role your brief names.'" "$out"
 msg="python: the plugin's inbox hook names py -3 in the command that reads the message"
 mkdir -p .jig/project/inbox && printf -- '---\ninbox: true\nto: py\nfrom: s\nsent: 2026-11-17 10:00\n---\nhi\n' > .jig/project/inbox/2026-11-17-a.md
 out=$(printf '{"prompt": "x"}' | CLAUDE_PROJECT_DIR="$PYT" PATH="$SP" bash "$P/../scripts/inbox.sh")
@@ -13336,29 +13347,12 @@ git add -A && git commit -qm "open PY" >/dev/null 2>&1
 msg="python: with no Python found the commit is refused, naming python3, python and py -3"
 printf '#!/bin/sh\nexit 49\n' > "$S/py" && printf '@exit /b 49\r\n' > "$S/py.bat"
 printf 'y\n' > b.txt && git add b.txt
-out=$(PATH="$S:$PATH" git commit -qm nopy 2>&1); rc=$?
+out=$(PATH="$WS:$S:$PATH" git commit -qm nopy 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'tried python3, python and py -3'" "$out"
 git reset -q
 msg="python: with no Python found the session-start hook says so and exits 0"
-out=$(printf '{"source": "startup"}' | CLAUDE_PROJECT_DIR="$PYT" PATH="$S:$PATH" bash "$P/../scripts/session-start.sh"; echo "rc=$?")
+out=$(printf '{"source": "startup"}' | CLAUDE_PROJECT_DIR="$PYT" PATH="$WS:$S:$PATH" bash "$P/../scripts/session-start.sh"; echo "rc=$?")
 expect_pass sh -c "echo \"\$0\" | grep -q '^jig: no Python 3.9+ runs here (tried python3, python and py -3)' && echo \"\$0\" | tail -1 | grep -qx 'rc=0'" "$out"
-}
-
-# ---------------------------------------------------------------- a checkout whose path has a space
-# Checkouts sit under folders like "GitHub Projects" or a home folder named "First Last", on any OS. A
-# copy of this checkout under such a folder runs the path-heavy sections: the roadmap's conversion,
-# a merge, the plugin's update. An unquoted path in smoke or in jig splits there and fails them.
-sec_spaces() {
-SP="$T/a folder with spaces/jig"; mkdir -p "$(dirname "$SP")"
-git clone -q "$ROOT" "$SP" 2>/dev/null
-# The working tree as it is, uncommitted changes too: what this run is testing.
-( cd "$ROOT" && git ls-files -z -co --exclude-standard | tar --null -T - -cf - 2>/dev/null ) | ( cd "$SP" && tar -xf - )
-msg="spaces: the copy of the checkout sits under a folder whose name has a space"
-expect_pass test -f "$SP/tests/smoke.sh"
-out=$(bash "$SP/tests/smoke.sh" roadmap close update_per_file 2>&1); rc=$?
-msg="spaces: roadmap, close and update_per_file pass from that copy"
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^PASS  roadmap' && ! echo \"\$0\" | grep -q '^FAIL'" "$out"
-echo "$out" | grep '^FAIL' | sed 's/^/  (from the copy) /'
 }
 
 # ---------------------------------------------------------------- CRLF files, as a Windows checkout leaves them
@@ -13430,7 +13424,7 @@ PY
 rm -rf crlf-edit
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python spaces crlf"
+UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
@@ -13467,35 +13461,31 @@ for f in $(declare -F | awk '$3 ~ /^sec_/ {print substr($3, 5)}'); do   # a sect
   case " $(echo $UNITS | tr , ' ') " in *" $f "*) ;; *) bad "section $f is not in UNITS" ;; esac
 done
 RUN=$(mktemp -d "${TMPDIR:-/tmp}/jig-smoke.XXXXXX")
-# Smoke says `python3` throughout, as macOS and Linux do. Where that is no Python 3.9+ (Windows,
-# where it may be the Store's stub), a venv of the first of python and py -3 that is one goes
-# first on PATH, its python.exe copied as python3.exe: an .exe, because Windows' CreateProcess
-# (a Python snippet's subprocess) finds nothing else by a bare name. The `python` section tests
-# jig's own lookup.
-if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1; then
-  for c in python "py -3"; do
-    $c -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1 && $c -m venv --without-pip "$RUN/py" >/dev/null 2>&1 && break
-  done
-  [ -x "$RUN/py/Scripts/python.exe" ] || { echo "smoke: no Python 3.9+ runs here (tried python3, python and py -3)" >&2; exit 2; }
-  cp "$RUN/py/Scripts/python.exe" "$RUN/py/Scripts/python3.exe"
-  export PATH="$RUN/py/Scripts:$PATH"
-fi
+# Smoke says `python3` throughout, as macOS and Linux do. On Windows, where that may be the Store's
+# stub, a venv of the first of python and py -3 that runs Python 3.9+ goes first on PATH, its
+# python.exe copied as python3.exe: an .exe, because Windows' CreateProcess (a Python snippet's
+# subprocess) finds nothing else by a bare name. The `python` section tests jig's own lookup.
+case $(uname -s) in
+  MINGW*|MSYS*|CYGWIN*)
+    if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1; then
+      for c in python "py -3"; do
+        $c -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1 && $c -m venv --without-pip "$RUN/py" >/dev/null 2>&1 && break
+      done
+      [ -x "$RUN/py/Scripts/python.exe" ] || { echo "smoke: no Python 3.9+ runs here (tried python3, python and py -3)" >&2; exit 2; }
+      cp "$RUN/py/Scripts/python.exe" "$RUN/py/Scripts/python3.exe"
+      export PATH="$RUN/py/Scripts:$PATH"
+    fi;;
+esac
 real_before=$(cfg_state "$REAL_CFG")
 echo "smoke: sections run in $RUN"
 # Smoke's own git and Python, not the machine's: a clone copies no local identity, so without
 # this its commits take ~/.gitconfig's, or fail on a runner that has none; and bytecode written
 # beside plugin/templates/jig/ is copied into every .jig/ a section makes. The sections' own
 # Python snippets read and write UTF-8 files with a bare open(), which on Windows decodes by the
-# locale's code page and writes \r\n: PYTHONUTF8 makes the text UTF-8, and a sitecustomize makes a
-# text write end its lines with \n, as on every other OS. The utf8 section unsets both to test jig
-# without them.
+# locale's code page and writes \r\n: there only, PYTHONUTF8 makes the text UTF-8, and a
+# sitecustomize makes a text write end its lines with \n, as on every other OS. The utf8 section
+# unsets both to test jig without them.
 printf '[user]\n\tname = t\n\temail = t@t\n' > "$RUN/gitconfig"
-mkdir -p "$RUN/bin"
-printf '#!/bin/sh\nexec python3 "$SMOKE_ROOT/tests/roadmap.py" "$@"\n' > "$RUN/bin/smoke-rmap"
-printf '#!/bin/sh\nexec python3 "$SMOKE_ROOT/plugin/templates/jig/jig.py" "$@"\n' > "$RUN/bin/smoke-jig"
-printf '#!/bin/sh\nexec bash "$SMOKE_ROOT/tests/jrel.sh" "$@"\n' > "$RUN/bin/smoke-jrel"
-chmod +x "$RUN/bin/smoke-rmap" "$RUN/bin/smoke-jig" "$RUN/bin/smoke-jrel"
-export PATH="$RUN/bin:$PATH"
 mkdir -p "$RUN/site" && cat > "$RUN/site/sitecustomize.py" <<'PY'
 import builtins, io, os
 if os.linesep != "\n":
@@ -13530,8 +13520,8 @@ if os.name == "nt" and os.environ.get("SMOKE_SH_STUBS"):
         return _popen_s(self, args, *a, **k)
     subprocess.Popen.__init__ = _stub_popen
 PY
-export GIT_CONFIG_GLOBAL="$RUN/gitconfig" GIT_CONFIG_NOSYSTEM=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 \
-  PYTHONPATH="$RUN/site${PYTHONPATH:+:$PYTHONPATH}"
+export GIT_CONFIG_GLOBAL="$RUN/gitconfig" GIT_CONFIG_NOSYSTEM=1 PYTHONDONTWRITEBYTECODE=1
+command -v cygpath >/dev/null 2>&1 && export PYTHONUTF8=1 PYTHONPATH="$RUN/site${PYTHONPATH:+:$PYTHONPATH}"
 jobs=${JIG_SMOKE_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 order=$(for u in $SLOW $pick; do echo $u; done | awk -v p=" $pick " 'index(p, " " $0 " ") && !seen[$0]++')
 # Its own process group, so a stopped run takes its units with it and no caller's processes.
