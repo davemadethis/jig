@@ -20,21 +20,28 @@
       ],
       "scopes": [
         {
-          "id": "release-0-18",
+          "id": "release-0-19",
           "text": "The last pre-1.0 release: the jobs in motion, then the release and every repo's update onto it. Holds, in order: spec: .jig/specs/windows-native.md; spec: .jig/specs/standard-decision-prefix.md; spec: .jig/specs/bug-board-name-follows-registry.md; spec: .jig/specs/one-config.md; then staged: release-and-rollout.md."
         },
         {
           "id": "build",
           "text": "The 1.0 work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: staged: trim.md; staged: worker-chain.md; staged: jig-modules.md; staged: tests-by-module.md; staged: check-records.md; staged: handoff-review-flow.md; spec: .jig/specs/hubnode-guardrails.md; staged: skills-point-only.md (after build-any-order).",
           "after": [
-            "1.0.0/release-0-18"
+            "1.0.0/release-0-19"
           ]
         },
         {
           "id": "build-any-order",
-          "text": "1.0 work that takes any time after the release. Holds: staged: cross-system-guides.md; staged: rules-code-and-tests.md (a feature request).",
+          "text": "1.0 work that takes any time after the release. Holds: staged: cross-system-guides.md; staged: rules-code-and-tests.md (a feature request). And staged: stubnode.md (after push-privacy.md, in 1.0.0/privacy).",
           "after": [
-            "1.0.0/release-0-18"
+            "1.0.0/release-0-19"
+          ]
+        },
+        {
+          "id": "privacy",
+          "text": "What the owner's public repos hold and push. Holds, in order: staged: push-privacy.md; then staged: scrub-public-history.md.",
+          "after": [
+            "1.0.0/release-0-19"
           ]
         },
         {
@@ -42,7 +49,8 @@
           "text": "Release 1.0.0. Holds: staged: update-1-0.md.",
           "after": [
             "1.0.0/build",
-            "1.0.0/build-any-order"
+            "1.0.0/build-any-order",
+            "1.0.0/privacy"
           ]
         }
       ]

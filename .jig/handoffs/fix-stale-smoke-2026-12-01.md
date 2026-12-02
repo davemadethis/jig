@@ -3,7 +3,7 @@
 Commit: 0531d34c4c351f35c2ec72ce978f699705e5fd66
 Date: 2026-12-01
 Spec: .jig/specs/fix-stale-smoke.md
-Scope: 1.0.0/release-0-18
+Scope: 1.0.0/release-0-19
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at high
 Review-change: tier 2, effort 2
