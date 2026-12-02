@@ -20,100 +20,29 @@
       ],
       "scopes": [
         {
-          "id": "windows",
-          "text": "spec: .jig/specs/windows-native.md"
+          "id": "release-0-18",
+          "text": "The last pre-1.0 release: the jobs in motion, then the release and every repo's update onto it. Holds, in order: spec: .jig/specs/windows-native.md; spec: .jig/specs/standard-decision-prefix.md; spec: .jig/specs/bug-board-name-follows-registry.md; spec: .jig/specs/one-config.md; then staged: release-and-rollout.md."
         },
         {
-          "id": "prefix",
-          "text": "spec: .jig/specs/standard-decision-prefix.md"
-        },
-        {
-          "id": "board-name",
-          "text": "spec: .jig/specs/bug-board-name-follows-registry.md"
-        },
-        {
-          "id": "release-rollout",
-          "text": "staged: release-and-rollout.md",
+          "id": "build",
+          "text": "The 1.0 work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: staged: trim.md; staged: worker-chain.md; staged: jig-modules.md; staged: tests-by-module.md; staged: check-records.md; staged: handoff-review-flow.md; spec: .jig/specs/hubnode-guardrails.md; staged: skills-point-only.md (after build-any-order).",
           "after": [
-            "1.0.0/windows",
-            "1.0.0/prefix",
-            "1.0.0/board-name"
+            "1.0.0/release-0-18"
           ]
         },
         {
-          "id": "trim",
-          "text": "staged: trim.md",
+          "id": "build-any-order",
+          "text": "1.0 work that takes any time after the release. Holds: staged: cross-system-guides.md; staged: rules-code-and-tests.md (a feature request).",
           "after": [
-            "1.0.0/release-rollout"
+            "1.0.0/release-0-18"
           ]
         },
         {
-          "id": "update",
-          "text": "staged: update-1-0.md",
+          "id": "release-1-0",
+          "text": "Release 1.0.0. Holds: staged: update-1-0.md.",
           "after": [
-            "1.0.0/trim"
-          ]
-        },
-        {
-          "id": "worker-chain",
-          "text": "staged: worker-chain.md",
-          "after": [
-            "1.0.0/update"
-          ]
-        },
-        {
-          "id": "jig-modules",
-          "text": "staged: jig-modules.md",
-          "after": [
-            "1.0.0/worker-chain"
-          ]
-        },
-        {
-          "id": "tests-by-module",
-          "text": "staged: tests-by-module.md",
-          "after": [
-            "1.0.0/jig-modules"
-          ]
-        },
-        {
-          "id": "check-records",
-          "text": "staged: check-records.md",
-          "after": [
-            "1.0.0/tests-by-module"
-          ]
-        },
-        {
-          "id": "guides",
-          "text": "staged: cross-system-guides.md",
-          "after": [
-            "1.0.0/tests-by-module"
-          ]
-        },
-        {
-          "id": "handoff-review-flow",
-          "text": "staged: handoff-review-flow.md",
-          "after": [
-            "1.0.0/check-records"
-          ]
-        },
-        {
-          "id": "hubnode-guardrails",
-          "text": "spec: .jig/specs/hubnode-guardrails.md",
-          "after": [
-            "1.0.0/handoff-review-flow"
-          ]
-        },
-        {
-          "id": "rules-code-and-tests",
-          "text": "staged: rules-code-and-tests.md (a feature request)"
-        },
-        {
-          "id": "skills-point-only",
-          "text": "staged: skills-point-only.md",
-          "after": [
-            "1.0.0/hubnode-guardrails",
-            "1.0.0/rules-code-and-tests",
-            "1.0.0/guides"
+            "1.0.0/build",
+            "1.0.0/build-any-order"
           ]
         }
       ]
