@@ -9596,9 +9596,7 @@ $J init --para pm --location "$PM" --contract 'api/**' >/dev/null && git add -A 
 mkdir -p .jig/project/specs && for s in one two; do printf '# %s\n\n## Decisions\n' $s > .jig/project/specs/$s.md && $J propose .jig/project/specs/$s.md $s >/dev/null; done
 git add -A && git commit -qm "specs: one two"
 cd "$PM"
-# Each proposal's page is an entry file, so each adds its change line (M3). Both lines go at the
-# top of ## Unreleased, so the job's merges of the two keep both, as a person resolving them would.
-printf 'CHANGELOG.md merge=union\n' >> .git/info/attributes
+# Each proposal's page is an entry file, so each adds its change line (M3).
 for s in one two; do
   git switch -q propose/pa-$s && mkdir -p docs/products && printf '# %s\n' $s > docs/products/$s.md && ulog "- $s" \
     && git add -A && git commit -qm "PRODUCTS: $s" && $J reviewed >/dev/null && git switch -q main
@@ -9609,8 +9607,16 @@ msg="metarepo: open on a spec listing proposals (nested under ## Spec): the kick
 out=$($J open M --spec .jig/project/specs/m.md --owns 'docs/products/**' 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Run .jig sync., then merge each proposal into M in this order: propose/pa-two, propose/pa-one'" "$out"
 git add -A && git commit -qm "TOOL: open M"
-(cd .git/jig/worktrees/M && $J sync && git merge -q --no-ff --no-edit propose/pa-two && git merge -q --no-ff --no-edit propose/pa-one \
-  && $J reviewed >/dev/null) >/dev/null 2>&1
+# Both lines went at the top of ## Unreleased, so the second merge stops on CHANGELOG.md: the
+# worker keeps both lines, as for any two jobs' lines there.
+(cd .git/jig/worktrees/M && $J sync && git merge -q --no-ff --no-edit propose/pa-two) >/dev/null 2>&1
+cd .git/jig/worktrees/M; git merge -q --no-ff --no-edit propose/pa-one >/dev/null 2>&1
+msg="metarepo: the job's second proposal merge conflicts in CHANGELOG.md alone, each proposal's line at the top of ## Unreleased"
+expect_pass test "$(git diff --name-only --diff-filter=U)" = CHANGELOG.md
+python3 -c "import re; f='CHANGELOG.md'; s=open(f).read(); open(f,'w').write(re.sub(r'^(<<<<<<<|=======|>>>>>>>).*\n', '', s, flags=re.M))"
+msg="metarepo: with both lines kept, the merge commits"
+expect_pass sh -c "grep -qx -- '- one' CHANGELOG.md && grep -qx -- '- two' CHANGELOG.md && git add CHANGELOG.md && git commit -q --no-edit"
+$J reviewed >/dev/null; cd "$PM"
 git merge -q --no-ff --no-edit M >/dev/null 2>&1 && $JREL --feature >/dev/null 2>&1
 git branch -q -D propose/pa-one propose/pa-two
 cd "$PA"
