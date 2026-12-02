@@ -13224,7 +13224,7 @@ printf '# u %s the dash\n\nSource: smoke %s Dave%ss note\n\n## Intent\nKeep %s a
   "$D" "$D" "$Q" "$D" "$Q" "$D" > .jig/project/specs/u.md
 # A page whose name holds the dash covers u.py, so the note's fold-in line names it.
 mkdir -p docs && printf '# U\n' > "docs/u${D}page.md"
-python3 -c "import json, sys; f = '.jig/process/docmap.json'; d = json.load(open(f, encoding='utf-8')); d['docmap'] = {sys.argv[1]: ['u.py']}; open(f, 'w', encoding='utf-8').write(json.dumps(d, indent=2, ensure_ascii=False) + '\n')" "docs/u${D}page.md"
+python3 -c "import json, sys; f = '.jig/process/systems.json'; d = json.load(open(f, encoding='utf-8')); d['systems'] = {'u': {'page': sys.argv[1], 'code': ['u.py']}}; open(f, 'w', encoding='utf-8').write(json.dumps(d, indent=2, ensure_ascii=False) + '\n')" "docs/u${D}page.md"
 git add -A && git commit -qm "spec u"
 msg="utf8: a spec edit by jig (the hold's Scope: line) leaves the file byte-identical outside the edited line"
 cp .jig/project/specs/u.md "$T/u.before"
