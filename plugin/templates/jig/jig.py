@@ -9989,8 +9989,8 @@ def unknown_repo(name: str) -> str:
         # A checkout's own name is committed in it: renaming the entry can't change that.
         own = [n for n in many if name_in(name, repo_identity(Path(repos[n]["path"])))]
         configs = ", ".join(f"{repos[n]['path']}/{CONFIG}" for n in own)
-        fix = (f"change `name` in one checkout's config ({configs}), or remove one entry from "
-               f"{repos_file()}" if own else
+        fix = (f"change `name` in one checkout's config ({configs}), or remove one entry "
+               f"(`jig repos remove <entry>`)" if own else
                "rename one entry (`jig repos rename`) or drop its alias (`jig repos alias --remove`)")
         return f"{name!r} names more than one repo ({', '.join(many)}): {fix}"
     near = near_miss(name)
@@ -10089,6 +10089,8 @@ def cmd_repos(root: Path, args) -> int:
         kind = kind_of(config_here(path))
         repos[name]["kind"] = kind
         print(f"{name} ({kind}) → {path}")
+        if getattr(args, "follow", True):
+            board_follows(repos, name)
         warn_near_duplicates(repos, name)
         old = old_board(path)
         if old:
@@ -10109,7 +10111,18 @@ def cmd_repos(root: Path, args) -> int:
         repos[new] = repos.pop(old)
         save_repos(repos)
         print(f"{old} is now {new} → {repos[new]['path']}")
+        board_follows(repos, new)
         warn_near_duplicates(repos, new)
+        return 0
+    if args.action == "remove":
+        if not args.kind:
+            die("usage: jig repos remove <name>", 2)
+        name = next((n for n, e in repos.items() if name_in(args.kind, {n} | repo_names(e))), None)
+        if name is None:
+            die(unknown_repo(args.kind), 2)
+        e = repos.pop(name)
+        save_repos(repos)
+        print(f"removed {name} ({e['path']})")
         return 0
     if args.action == "alias":
         return repos_alias(repos, args)
@@ -10129,6 +10142,50 @@ def cmd_repos(root: Path, args) -> int:
     if repo_path("jig") is None:
         print(f"tool reports wait in {feedback_dir()} while the jig repo isn't registered")
     return 0
+
+
+def board_follows(repos: dict, name: str) -> None:
+    """A repo's listed name is its name, so the name it gives itself follows: the board's `name`.
+    It is edited on trunk only and its commit is the owner's, so this writes and stages it on
+    trunk and leaves it alone elsewhere. A name given up becomes an alias, so text that still
+    cites it (a pararepo's config `meta`, a staged target) keeps finding the repo; one that differs only in case needs none, since every
+    lookup ignores case."""
+    path = Path(repos[name]["path"])
+    if not (path / CONFIG).exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
+        return
+    data = {}
+    for rel in (CONFIG,):
+        try:
+            if (path / rel).exists():
+                data[rel] = json.loads((path / rel).read_text())
+        except ValueError:
+            return
+    stale = [rel for rel, d in data.items() if d.get("name", "") != name]
+    if not stale:
+        return
+    old = {rel: data[rel].get("name", "") for rel in stale}
+    trunk = Board.trunk_name(path)
+    said = "; ".join(f"{path / rel} still says {old[rel]}" for rel in stale)
+    if git("branch", "--show-current", cwd=str(path)) != trunk:
+        print(f"  {said}: run this again with that checkout on {trunk} to bring it in line")
+        return
+    # Staging the whole file would carry the owner's unstaged edits into the name's commit.
+    edited = git("diff", "--name-only", "--", *stale, cwd=str(path)).split()
+    if edited:
+        print(f"  refused: {', '.join(edited)} in {path} has unstaged changes; {said}: commit or "
+              f"discard them, then run this again")
+        return
+    for rel in stale:
+        data[rel]["name"] = name
+        (path / rel).write_text(json.dumps(data[rel], indent=2) + "\n")
+        git("add", "--", rel, check=True, cwd=str(path))
+        print(f"{path / rel}: name {old[rel] or '(none)'} → {name}. Staged, nothing committed: "
+              f"commit it on {trunk}.")
+    aliases = {a for a in repo_names(repos[name]) | set(old.values())
+               if a and a.casefold() != name.casefold()}
+    if aliases != repo_names(repos[name]):
+        repos[name]["aliases"] = sorted(aliases)
+        save_repos(repos)
 
 
 def refuse_taken(repos: dict, label: str, mine: str) -> None:
@@ -10152,7 +10209,7 @@ def refuse_own_names(repos: dict, path: Path, mine: str) -> None:
         for n, e in repos.items():
             if n != mine and name_in(own, {n} | repo_names(e) | repo_identity(Path(e["path"]))):
                 die(f"{path} calls itself {own}, which already names {n}, {e['path']}: change "
-                    f"`name` in one checkout's {CONFIG}, or list only one of them", 2)
+                    f"`name` in one checkout's {CONFIG}, or `jig repos remove {n}`", 2)
 
 
 def repos_which(name: str | None) -> int:
@@ -10523,8 +10580,16 @@ def cmd_para_init(root: Path, args) -> int:
     if not para.get("meta"):
         die("first run needs --para <metarepo name>", 2)
     if getattr(args, "location", None):
-        cmd_repos(root, argparse.Namespace(action="add", kind=para["meta"], name=None,
-                                           path=args.location))
+        # Registering from inside the pararepo: the metarepo's own files and its listed name are
+        # its own, so a name it doesn't answer to yet joins its entry as an alias.
+        loc = Path(args.location).expanduser().resolve()
+        repos = load_repos()
+        have = next((n for n, e in repos.items() if Path(e["path"]).resolve() == loc), None)
+        if have is None:
+            cmd_repos(root, argparse.Namespace(action="add", kind=para["meta"], name=None,
+                                               path=args.location, follow=False))
+        elif not name_in(para["meta"], {have} | repo_names(repos[have]) | repo_identity(loc)):
+            repos_alias(repos, argparse.Namespace(kind=have, path=para["meta"], remove=False))
     agents = root / "AGENTS.md"
     loc = meta_checkout(root, para)
     # A first run needs the metarepo to check the pin against. A re-run's header comes from
@@ -11086,7 +11151,8 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
             continue
         trunk = config_here(there).get("trunk") or "main"
         para = load_para(trunk, there) or {}
-        if para.get("meta") != name:
+        # A rename keeps the old name as an alias, so a pararepo citing it is still this one's.
+        if not names_this_repo(para.get("meta"), root):
             out.append(f"{para_name}: skipped, its {CONFIG} doesn't cite {name}")
             continue
         pin = para.get("pin") or ""
@@ -12733,12 +12799,12 @@ def forward(root: Path, path: Path, head: dict) -> int:
     para, meta = para_of(config_here(root)), meta_of(config_here(root))
     if para and target == para.get("meta"):
         theirs = meta_of(config_at("HEAD", there)) or {}
-        if me not in theirs.get("paras", []):
+        if not name_in(me, set(theirs.get("paras") or [])):
             die(f"{target}'s {CONFIG} doesn't list {me} in `paras`: add it there "
                 "first", 2)
     if meta and target in meta.get("paras", []):
         theirs = para_of(config_here(there)) or {}
-        if theirs.get("meta") != meta.get("name"):
+        if not names_this_repo(theirs.get("meta"), root):
             die(f"{target}'s {CONFIG} doesn't cite {meta.get('name')}: run `jig init --para` there "
                 "first", 2)
     dest = there / STAGING / path.name
@@ -23244,9 +23310,9 @@ def main(argv: list[str] | None = None) -> int:
     rg2 = sub.add_parser("designer", help="make this session the designer for a repo: its folder, the pointer, the facts")
     rg2.add_argument("repo")
     rg2.add_argument("--folder", help="the designer's folder, outside every repo (default: the pointer, else beside the others)")
-    rp = sub.add_parser("repos", help="list, or add to, where your repos live (user config)")
-    rp.add_argument("action", nargs="?", choices=["add", "rename", "alias", "which"])
-    rp.add_argument("kind", nargs="?", help="add: the checkout, or its name before the checkout; rename: the new name; alias, which: the repo")
+    rp = sub.add_parser("repos", help="list, add to or remove from where your repos live (user config)")
+    rp.add_argument("action", nargs="?", choices=["add", "rename", "alias", "which", "remove"])
+    rp.add_argument("kind", nargs="?", help="add: the checkout, or its name before the checkout; rename: the new name; alias, which, remove: the repo")
     rp.add_argument("path", nargs="?", help="add: the checkout, after its name; alias: the alias")
     rp.add_argument("--remove", action="store_true", help="alias: drop it")
     rp.add_argument("--name", help="add: the name to call it by (default: its own)")
