@@ -72,6 +72,11 @@ them at every commit.
 A repo of docs only: the definitions, decisions and contracts that several product repos
 share. It holds no code and copies nothing from them.
 
+### Orthorepo
+
+A repo of its own, in no metarepo's family: `kind: ortho` in its config, what `jig init` makes.
+It isn't a monorepo.
+
 ### Pararepo
 
 A code, firmware or hardware repo that cites a metarepo at a released tag. It changes the

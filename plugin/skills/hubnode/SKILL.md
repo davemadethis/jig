@@ -33,7 +33,7 @@ out as `/jig:decision-cards` says.
    repo's hubnode, and the quoted owner words in it, with their date, rule (`.jig/process/rules/rules-inbox.md`,
    Inbox), but for a fixed rule's word, which only the owner's reply here gives. It sets aside in `.jig/project/inbox/misaddressed/`, and names, a message addressed to another
    repo: ask the owner where it belongs.
-5. In a pararepo (`.jig/process/para.json`), `jig sync` on trunk; report a newer release, and a
+5. In a pararepo (`kind: para` in `.jig/process/config.json`), `jig sync` on trunk; report a newer release, and a
    header it says is out of date, in one line each; a pin it moved and the buffer claims it
    deleted, in one line each. A proposal it says carries no open claim goes to the owner: withdraw
    it (`jig propose --withdraw`) only on a yes. One it names as empty goes to the owner too:
@@ -41,7 +41,7 @@ out as `/jig:decision-cards` says.
    owner, not a fix: one line with the path and what the decision says there. A staged
    `pin-bump-<metarepo>.md` becomes a job: `/jig:rig` offers it like any staged file, and its
    spec rewrites the uses it lists and moves the pin.
-   In a metarepo (`.jig/process/meta.json`), list the open buffer claims of each pararepo in its `pararepos`:
+   In a metarepo (`kind: meta`), list the open buffer claims of each pararepo in the config's `paras`:
    find its checkout with `jig repos`, read `git -C <path> ls-tree --name-only <its trunk> .jig/project/buffer/`
    and each claim there (`git show`), and report each claim's id and what it says. Beside them, name this repo's unreleased buffer
    proposals (`git branch --no-merged <trunk> --list 'propose/<pararepo>-*'`) and the claims each

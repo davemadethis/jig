@@ -158,9 +158,8 @@ For each file, with the owner:
 - A story's, request's or report's `resolve` refuses while its spec overlaps another waiting
   spec unanswered: run `jig consolidate`, then the drafter's consolidate (`/jig:drafter`) or a `Kept separate` line.
 - **pin-bump**: written by a metarepo's release, never by a chat. `destination:
-  .jig/process/para.json`, `change: update`. It lands as a job: run `/jig:drafter` from it, carrying its
-  mark, for the rewrites it lists and the pin commit, whose body is the request. `resolve`
-  refuses until trunk's `para.json` pins its release or a later one; once the job has merged and
+  .jig/process/config.json`, `change: update`. It lands as a job: run `/jig:drafter` from it, carrying its
+  mark, for the rewrites it lists and the pin commit, whose body is the request. `resolve` refuses until trunk's config pins its release or a later one; once the job has merged and
   the pin holds it, `jig rig --close` resolves it. A later release of the metarepo rewrites it in place, covering the gap from the pin, when something in that gap breaks what this repo cites; when nothing does, it leaves the file as it is.
 - **feedback**: work through it with `/jig:fix` in the jig repo. Elsewhere, `resolve` forwards it
   there.

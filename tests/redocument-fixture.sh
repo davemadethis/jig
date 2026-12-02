@@ -85,8 +85,9 @@ import json, pathlib, re, sys
 r = json.loads(sys.argv[1])
 # In a pararepo, the grep the skill names: every cached pointer into this repo's docs.
 cited = {}
-if pathlib.Path(".jig/process/para.json").exists():
-    name = json.load(open(".jig/process/config.json"))["name"]
+config = json.load(open(".jig/process/config.json"))
+if config.get("kind") == "para":
+    name = config["name"]
     ptr = re.compile(rf"(?i:(?<![\w-]){re.escape(name)})[/:](docs/[^\s`|§]+\.md)(?:\s*§\s*([^`|]+))?")
     for f in sorted(pathlib.Path(".jig/process/meta-cache").rglob("*.md")):
         for m in ptr.finditer(f.read_text()):
