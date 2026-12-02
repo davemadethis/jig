@@ -9,7 +9,7 @@ jig 0.19.0 is tested on a real Windows PC, with each result pushed, so the owner
 - The Mac's hubnode owns main, the board, reviews, the merge and the release.
 - The PC runs the steps on branch `windows-test`, and pushes after every step. It never pushes main, a tag or any other branch, and never force-pushes.
 - A step's result is one row in Results below, in a commit named `windows-test step <n>: pass` (or `fail`, `blocked`), pushed at once.
-- When the Mac has something to say, it pushes a commit to `windows-test` that changes only Notes from the Mac below. The PC pulls before each step and reads it.
+- When the Mac has something to say, it pushes it to main, in Notes from the Mac below. Before each step, the PC runs `git fetch origin` and reads `git show origin/main:.jig/specs/windows-test.md`. The PC never edits that section.
 - This repo is public. Write counts and failing lines only. Leave out user names, folders above the repo, emails, session ids, and the names of other projects.
 - Run in Git for Windows' bash, not WSL. Commands name the plugin's copy of jig: this repo's own `.jig/jig.py` is an older release, and its queue doesn't run on Windows.
 - Nothing is fixed during the steps. A failure is written down and the next step runs, unless it can't. Code changes start only on the owner's word. Any fix keeps one path that works on every system, and changes nothing on a Mac that Windows doesn't need.
@@ -17,13 +17,13 @@ jig 0.19.0 is tested on a real Windows PC, with each result pushed, so the owner
 ## Steps
 Run them in order.
 
-1. **Set up.** `git fetch origin`, then `git worktree add ../jig-windows-test windows-test` (git makes the branch from `origin/windows-test`). If this clone's main has commits GitHub doesn't, leave them alone and say so. Record: Windows version, Git version, `py -3 --version`, what `python3 --version` does (a Python, the Store stub, or missing), and the commit tested.
+1. **Set up.** `git fetch origin`, then bring this clone's main up to `origin/main` with `git merge --ff-only origin/main`: the hooks read the board from it. If that is refused, change nothing, tell the owner what main holds, and stop. Then `git worktree add .git/jig/worktrees/windows-test windows-test` (git makes the branch from `origin/windows-test`), and work there. Record: Windows version, Git version, `py -3 --version`, what `python3 --version` does (a Python, the Store stub, or missing), and the commit tested.
 2. **The quick check.** `py -3 plugin/templates/jig/jig.py queue -- bash .jig/scripts/check.sh`
 3. **The sections Windows changes most.** `py -3 plugin/templates/jig/jig.py queue -- bash tests/smoke.sh utf8 python crlf queue release check_levels worktree_setup update update_per_file folders inbox`
 4. **The whole suite, once.** `py -3 plugin/templates/jig/jig.py queue -- bash tests/smoke.sh`. The Mac's count on this code is 2610 passed, 0 failed. Write down any section that didn't run. If a section fails, rerun only that section once and say whether it fails again.
 5. **The queue, by hand.** Start a command that waits 60 seconds through `jig queue`, then a second one in another window. The second waits, then runs. Kill the first one outright and check the second still gets its turn, and no waiting file is left.
-6. **A real repo.** In a throwaway repo outside this one, with `JIG_CONFIG` and `XDG_CONFIG_HOME` pointing at a throwaway folder on every command: `jig init`, commit, open a job, make an allowed commit, and see a commit outside the job's files refused. Then review record, handoff, gate, checked, mark and merge. Text with accents and a dash must come through unchanged.
-7. **The update.** In a second throwaway repo made by `git show v0.17.1:plugin/templates/jig/jig.py`'s `init`, run 0.19.0's update both times, as the release notes say, committing after each. The second run ends up to date.
+6. **A real repo.** In a throwaway repo outside this one, with `JIG_CONFIG` and `XDG_CONFIG_HOME` set to a throwaway folder on every command, and running the plugin's copy of jig: `jig init`, commit, open a job, make an allowed commit, and see a commit outside the job's files refused. Then review record, handoff, gate, checked, mark and merge. Text with accents and a dash must come through unchanged.
+7. **The update.** In a second throwaway repo made by `git show v0.17.1:plugin/templates/jig/jig.py`'s `init`, run 0.19.0's update both times, as the release notes say, committing after each. The second run ends up to date. If 0.17.1 can't run on Windows, the result is `blocked`, with why.
 8. **The installed plugin.** The owner installs v0.19.0 on the PC. A new Claude Code session in step 6's job worktree prints jig's start line, and the command it names runs.
 
 ## Done when
