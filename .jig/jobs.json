@@ -22,13 +22,14 @@
   },
   "fix-stale-smoke": {
     "spec": ".jig/specs/fix-stale-smoke.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
       "tests/smoke.sh",
       "plugin/templates/jig/jig.py"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
