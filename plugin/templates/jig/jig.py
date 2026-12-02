@@ -4062,26 +4062,23 @@ def claims_of_id(root: Path, want: str) -> tuple[list[str], list[tuple]]:
     files = {e["id"]: e["file"] for e in entries}
 
     def id_re(i: str) -> str:
-        # D-142 and D-0142 are one record, by number; whole ids only, D-7 is not D-70. A record's
-        # file name names it too, as a path or a link.
+        # D-142 and D-0142 are one record, by number; whole ids only, D-7 is not D-70.
         num = re.fullmatch(rf"({re.escape(REC)}|{re.escape(IDEA)})0*(\d+)", i)
         body = rf"{re.escape(num.group(1))}0*{num.group(2)}" if num else re.escape(i)
-        out = rf"(?<![\w-]){body}(?![\w?-])"
-        if i in files and "/" in files[i]:
-            out += "|" + re.escape(files[i].rpartition("/")[2])
-        return out
-    pat = re.compile("|".join(id_re(i) for i in ids))
+        return rf"(?<![\w-]){body}(?![\w?-])"
     home = entry["file"] if entry else None
     hits = [(home, 1, "home", read_text(root / home, errors="replace").split("\n", 1)[0], "")] \
         if home and (root / home).is_file() else []
     for f, lines in claim_texts(root):
         if f == home:
             continue
+        named = [file_cite(files[i], f) for i in ids if i in files and "/" in files[i]]
+        pat = re.compile("|".join([*(id_re(i) for i in ids), *named]))
         for n, line in enumerate(lines, 1):
             if not pat.search(line):
                 continue
             # A record's path sends its reader home: naming it is a pointer, as a link is.
-            mark = "pointer" if any(i in files and files[i].rpartition("/")[2] in line for i in ids) \
+            mark = "pointer" if any(re.search(c, line) for c in named) \
                 else claim_mark(line, pat, home or DECISIONS)
             why = "cites it as its source" if re.search(r"(?i)\bsources?\b", line) else ""
             hits.append((f, n, mark, line, why))
@@ -7651,6 +7648,18 @@ def ref_id(ref: str) -> str:
     return f"{REC}?{ref[2:]}" if ref.startswith("?-") else f"{REC}{int(ref):04d}"
 
 
+def file_cite(path: str, citing: str) -> str:
+    """The pattern for a citation, in the file CITING, of the record or idea at PATH. A number
+    makes its bare name its own. A `new-<slug>.md` can be any page's name, or the tail of one, so
+    it is cited by its folder too, a relative link's `../product/decisions/` included, or by its
+    bare name beside it."""
+    folder, _, name = path.rpartition("/")
+    if not name.startswith("new-"):
+        return re.escape(name)
+    inside = rf"(?<![\w-]){re.escape(path.removeprefix(f'{DIR}/'))}"
+    return rf"{inside}|(?<![\w./-]){re.escape(name)}" if citing.rpartition("/")[0] == folder else inside
+
+
 def norm_id(want: str) -> str:
     """What a person types for a record (142, 0142, D-142, D-0142, a path) as jig's id; an idea
     (idea-3, idea 3) alike. Anything else as given."""
@@ -8014,13 +8023,12 @@ def record_shape(path: str, text: str, branch_side: bool) -> list[str]:
     rec = read_record(path, text)
     name = path.rpartition("/")[2]
     num = name[2:].split("-", 1)[0] if kind == "buffer" else name.split("-", 1)[0]
-    num = "?" if num == "new" else num
     fields, sections, status_re, statuses = KIND_SHAPES[kind]
     tpl = f"{TEMPLATES}/{kind}.md"
     out = []
     if rec["num"] is None:
-        out.append(f"M2 {path}: its first line is `# {num}. <title>` ({tpl})")
-    elif rec["num"].lstrip("0") != num.lstrip("0"):
+        out.append(f"M2 {path}: its first line is `# {'?' if num == 'new' else num}. <title>` ({tpl})")
+    elif rec["num"].lstrip("0") != ("?" if num == "new" else num).lstrip("0"):
         out.append(f"M2 {path}: its heading is numbered {rec['num']}, its file {num}: one number")
     elif HEADING_STATUS.search(rec["title"]):
         out.append(f"M2 {path}: the heading is the number and title only; the status is its own field")
@@ -10824,7 +10832,7 @@ def decision_citers(root: Path, trunk: str, rng: str) -> dict[str, list[str]]:
             continue
         text = git("show", f"HEAD:{page}", cwd=str(root))  # jig-path: a page: the folders move none of them
         # A page cites a record by its file; whole ids too, by number: D-7 is not D-70, nor XD-7.
-        hit = [d for d in sorted(changed) if (d in files and files[d].rpartition("/")[2] in text)
+        hit = [d for d in sorted(changed) if (d in files and re.search(file_cite(files[d], page), text))
                or ((n := id_number(d)) is not None and re.search(rf"(?<![\w-]){re.escape(REC)}0*{n}(?![\w?-])", text))]
         if hit:
             out[page] = hit

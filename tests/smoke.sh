@@ -30,8 +30,8 @@ buft() { python3 -c "import sys; sys.path.insert(0, '$P/jig'); import jig; sys.s
 # bclaim: each buffer row on stdin (`| B1 | claim | now | decided | Open |`) written as a claim file (tests/claims.py)
 bclaim() { python3 "$TESTS/claims.py"; }
 J="python3 .jig/jig.py"
-# jig as the commands it prints name it.
-JPRINT=$J; [ -z "$win" ] || JPRINT="py -3 .jig/jig.py"
+# jig as the commands it prints name it, as jig says it.
+jprint() { echo "$(python3 -c "import sys; sys.path.insert(0, '$P/jig'); import jig; print(jig.python())") .jig/jig.py"; }
 # The roadmap is JSON; fixtures say it in the form jig's checks read (tests/roadmap.py): rj after
 # writing .jig/roadmap.md, rmd before editing it in place, `$RMAP md <file>` to read it back.
 TESTS="$(cd "$(dirname "$0")" && pwd)"
@@ -2258,7 +2258,7 @@ done
 printf -- '- trunk\n' >> CHANGELOG.md && git commit -qam "trunk appends"
 msg="gate: with an append conflict between trunk and the note commit, the scratch checkout has trunk merged and no conflict, and the check is printed"
 out=$($J gate K 2>&1); s=.git/jig/worktrees/gate-K
-expect_pass sh -c "echo \"\$0\" | grep -qF 'cd $s && $JPRINT queue --full -- ./.jig/process/scripts/check.sh --full' && test \"\$(git -C $s rev-list --parents -n1 HEAD | wc -w | tr -d ' ')\" = 3 && test -z \"\$(git -C $s status --porcelain)\" && ! grep -q '^<<<<<<<' $s/CHANGELOG.md && grep -q '^- K' $s/CHANGELOG.md && grep -q '^- trunk' $s/CHANGELOG.md" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qF 'cd $s && $(jprint) queue --full -- ./.jig/process/scripts/check.sh --full' && test \"\$(git -C $s rev-list --parents -n1 HEAD | wc -w | tr -d ' ')\" = 3 && test -z \"\$(git -C $s status --porcelain)\" && ! grep -q '^<<<<<<<' $s/CHANGELOG.md && grep -q '^- K' $s/CHANGELOG.md && grep -q '^- trunk' $s/CHANGELOG.md" "$out"
 msg="gate: a second gate of K, with no mark between, replaces the leftover checkout"
 expect_pass sh -c "$J gate K >/dev/null 2>&1 && test -d $s"
 msg="mark: with a tracked edit in the gate checkout, jig mark K gated refuses, naming it"
@@ -7287,6 +7287,12 @@ Touches: docs/shared.md' && mkdir -p src .jig/process/workarounds && printf '# %
   && printf 'One .jig/product/decisions/new-new-cache.md, D-?new-cache; two .jig/product/ideas/new-cache.md, idea-?cache; three .jig/process/workarounds/new-a-patch.md, workaround-?a-patch.\n' > src/cites.txt \
   && git add -A && git commit -qm "D-?new-cache: x" 2>&1 && git -c core.quotePath=false ls-files); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx '$RD/new-new-cache.md' && echo \"\$0\" | grep -qx '.jig/product/ideas/new-cache.md' && echo \"\$0\" | grep -qx '.jig/process/workarounds/new-a-patch.md' && ! echo \"\$0\" | grep -q '[<>:\"|?*\\\\]'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="names: reading-list --claims of an unnumbered record counts its path, not a page or another record whose name ends the same"
+out=$(cd .git/jig/worktrees/nn && ulog '### D-?cache a cache
+Accepted (owner, 2026-11-07).
+Touches: docs/shared.md' && printf 'See [it](new-cache.md), renew-cache.md and .jig/product/decisions/new-new-cache.md.\n' > src/not.txt \
+  && printf 'See ../product/decisions/new-cache.md.\n' > src/does.txt && git add -A && $J reading-list --claims 'D-?cache' 2>&1; git reset -q --hard)
+expect_pass sh -c "echo \"\$0\" | grep -q 'pointer *src/does.txt:1' && ! echo \"\$0\" | grep -q 'src/not.txt'" "$out"; [ "$fail" = 0 ] || echo "$out"
 (cd .git/jig/worktrees/nn && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note nn")
 msg="names: jig merge numbers all three, and rewrites each citation of a path and of an id"
 gated nn; out=$($J merge nn 2>&1)
@@ -9703,7 +9709,7 @@ out=$($J mark K gated 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no gate checkout for K: .jig gate K.*jig checked' && grep -q '\"state\": \"claimed\"' .jig/project/jobs.json" "$out"
 msg="gate: prints check.sh --full through jig queue --full in the scratch checkout, the check step's tier and effort, jig checked and jig mark gated"
 out=$($J gate K 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qF '(cd $s && $JPRINT queue --full -- ./.jig/process/scripts/check.sh --full)' && echo \"\$0\" | grep -q 'check step runs it: tier 3, effort 4' && echo \"\$0\" | grep -qF 'checked --tier 3 --effort 4 --seconds <s>' && echo \"\$0\" | grep -q 'jig mark K gated'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qF '(cd $s && $(jprint) queue --full -- ./.jig/process/scripts/check.sh --full)' && echo \"\$0\" | grep -q 'check step runs it: tier 3, effort 4' && echo \"\$0\" | grep -qF 'checked --tier 3 --effort 4 --seconds <s>' && echo \"\$0\" | grep -q 'jig mark K gated'" "$out"
 msg="gate: a repo override of the checker shows its numbers"
 setroles '{"checker": {"tier": 2, "effort": 3, "reason": "r"}}'
 out=$($J gate K 2>&1); git checkout -q -- .jig/process/config.json
