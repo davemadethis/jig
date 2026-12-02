@@ -67,4 +67,4 @@ the owner's yes adds one), or not fixed at all, as an `Out of scope` line with i
 
 If the fix is a workaround:
 - one-line code comment, ≤120 chars, starting `WORKAROUND:` — what it patches and why a patch was right
-- a workaround record, `.jig/process/workarounds/?-<slug>.md` from `.jig/process/templates/workaround.md`, its Where naming the file (the commit hook checks for it); it is deleted in the commit removing the comment
+- a workaround record, `.jig/process/workarounds/new-<slug>.md` from `.jig/process/templates/workaround.md`, its Where naming the file (the commit hook checks for it); it is deleted in the commit removing the comment
