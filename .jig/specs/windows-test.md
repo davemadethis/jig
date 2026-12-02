@@ -23,7 +23,7 @@ Run them in order.
 4. **The whole suite, once.** `py -3 plugin/templates/jig/jig.py queue -- bash tests/smoke.sh`. The Mac's count on this code is 2610 passed, 0 failed. Write down any section that didn't run. If a section fails, rerun only that section once and say whether it fails again.
 5. **The queue, by hand.** Start a command that waits 60 seconds through `jig queue`, then a second one in another window. The second waits, then runs. Kill the first one outright and check the second still gets its turn, and no waiting file is left.
 6. **A real repo.** In a throwaway repo outside this one, with `JIG_CONFIG` and `XDG_CONFIG_HOME` set to a throwaway folder on every command, and running the plugin's copy of jig: `jig init`, commit, open a job, make an allowed commit, and see a commit outside the job's files refused. Then review record, handoff, gate, checked, mark and merge. Text with accents and a dash must come through unchanged.
-7. **The update.** In a second throwaway repo made by `git show v0.17.1:plugin/templates/jig/jig.py`'s `init`, run 0.19.0's update both times, as the release notes say, committing after each. The second run ends up to date. If 0.17.1 can't run on Windows, the result is `blocked`, with why.
+7. **The update.** Skipped, on the owner's word, 2026-12-02: "skip step 7". Its first try was `blocked`: 0.17.1 can't commit on this PC, and updating an older repo natively on Windows stays untested.
 8. **The installed plugin.** The owner installs v0.19.0 on the PC. A new Claude Code session in step 6's job worktree prints jig's start line, and the command it names runs.
 
 ## Done when
@@ -54,7 +54,7 @@ Run them in order.
 | 8 | 90fefe5 | pass | - | - | - | Installed plugin.json says 0.19.0. A new Claude Code session in step 6's J2 worktree printed: ``jig: this session is the subnode for job J2. Run /jig:subnode before anything else, then the role your brief names. Here jig is `python .jig/jig.py`.`` Run there in Git Bash, the prefix alone starts jig and exits 2 (`the following arguments are required: cmd`), as it has no subcommand. From the test's own session, in the same worktree with step 6's throwaway folders set, `python .jig/jig.py status` and `python .jig/jig.py next` both gave rc 0. `python` here is Python 3.13.17; the Store stub wasn't used. `/jig:subnode` wasn't run. |
 
 ## Notes from the Mac
-None yet.
+- 2026-12-02: skip step 7. Steps 3 and 4 failed on a space in the folder path, which is a fault in the test script. Its fix is on main now (2613 passed, 0 failed, from a folder with a space on the Mac). Bring main up to origin/main with `git merge --ff-only origin/main`, then run `py -3 plugin/templates/jig/jig.py sync` in this job's worktree. If sync doesn't run there, say so and use `git merge main`. Push windows-test, then run steps 3 and 4 again as new rows, and step 2 once `claude` is installed. If step 3 fails, still run step 4 once.
 
 ## Roles
 spec: tier 2, effort 2
