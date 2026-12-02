@@ -44,6 +44,7 @@ Run them in order.
 ## Results
 | Step | Commit tested | Result | Passed | Failed | Seconds | What failed, or what was seen |
 |---|---|---|---|---|---|---|
+| 1 | 47fd274 | pass | - | - | - | Windows 11 Home 10.0.26200.9974; git 2.56.1.windows.1; `py -3 --version` Python 3.14.10; `python3 --version` is the Microsoft Store stub ("Python was not found", exit 49). Main came up to origin/main on the owner's word: `--ff-only` was refused because this clone's main held 3 old local spec commits, kept on origin/windows-support. |
 
 ## Notes from the Mac
 None yet.
