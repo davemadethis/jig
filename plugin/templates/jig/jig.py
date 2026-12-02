@@ -10170,7 +10170,7 @@ def board_follows(repos: dict, name: str) -> None:
         print(f"  {said}: run this again with that checkout on {trunk} to bring it in line")
         return
     # Staging the whole file would carry the owner's unstaged edits into the name's commit.
-    edited = git("diff", "--name-only", "--", *stale, cwd=str(path)).split()
+    edited = git("diff", "--name-only", "--", *stale, cwd=str(path)).split()  # jig-path: the board in that checkout, on the folders
     if edited:
         print(f"  refused: {', '.join(edited)} in {path} has unstaged changes; {said}: commit or "
               f"discard them, then run this again")
