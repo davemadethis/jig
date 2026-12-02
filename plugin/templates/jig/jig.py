@@ -1611,7 +1611,7 @@ def cmd_init(root: Path, args) -> int:
     elif getattr(args, "para", None) is not None:
         args.meta = args.para
         rc = cmd_para_init(root, args)
-    # After those, so a pararepo's para.json is there to say it plans from its metarepo's.
+    # After those, so a pararepo's config already names the metarepo whose roadmap it plans from.
     ensure_roadmap(root, init=True)
     write_templates(root)
     write_rules(root)
@@ -7170,10 +7170,12 @@ def save_kind(root: Path, conf: dict, kind: str, **family) -> dict:
 
 
 def pin_only(trunk: str, staged: bool) -> bool:
-    """Whether this change to a pararepo's config, against TRUNK's, changes `pin` and no other key."""
+    """Whether this change to a pararepo's config changes `pin` and no other key. It is judged
+    against the commit's own base, not trunk's tip: a key trunk changed after the branch left it
+    is trunk's change, not this one's."""
     if load_para(trunk) is None:
         return False
-    was, now = config_at(trunk), config_of(in_index(CONFIG, staged))
+    was, now = config_at(base(trunk)), config_of(in_index(CONFIG, staged))
     return bool(now) and {k for k in {*was, *now} if was.get(k) != now.get(k)} <= {"pin"}
 
 
@@ -11645,7 +11647,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
 def uncovered_paths(root: Path, loc: Path, para: dict) -> None:
     """Report this repo's files that a metarepo decision at the pin cites but contract_paths
     doesn't cover: the decision then describes behavior that can change with no P2 asking.
-    A root file in ROOT_DOCS counts only after this repo's name. Only reported: the rule reads trunk's para.json, and adding a path is the owner's choice."""
+    A root file in ROOT_DOCS counts only after this repo's name. Only reported: the rule reads trunk's `contract_paths`, and adding a path is the owner's choice."""
     ids = DECISION_IDS
     row = re.compile(rf"^\s*\|\s*({ids})\s*\|.*$", re.M)
     cited = [(m.group(1), m.group(0)) for f in sorted(jp(root, CACHE).rglob("*.md"))
@@ -16530,7 +16532,7 @@ def proposal_section_refusals(branch: str, fork: str, text: str, fam: "Family", 
         return {r} | ({loc.name} if loc is not None else set())
     names = [(n, r) for r in meta.get("paras") or [] for n in called(r) if branch.startswith(f"propose/{n}-")]
     if not names:
-        return [f"{branch} names no pararepo of this metarepo (its `pararepos`, by name or folder): "
+        return [f"{branch} names no pararepo of this metarepo (its config's `paras`, by name or folder): "
                 "a roadmap change reaches it by `jig roadmap --edit` in the pararepo that owns the sections"]
     repo = max(names, key=lambda x: len(x[0]))[1]
     old_s = {h for h, _, _ in roadmap_sections(fork)}
@@ -18985,7 +18987,7 @@ def retired_blocks(lines: list[str]) -> list[tuple[int, int]]:
 
 def outside_header(lines: list[str]) -> list[int]:
     """The indexes of LINES outside a pararepo's or a metarepo's generated block: that block is
-    jig's, rewritten from para.json or meta.json, so its words are no repo's procedure."""
+    jig's, rewritten from the config, so its words are no repo's procedure."""
     out, inside = [], False
     for i, line in enumerate(lines):
         if line.startswith("<!-- jig:meta — "):
@@ -22187,7 +22189,7 @@ MOVE_IN = "move-in"
 MOVE_IN_NOW = "its phases and list, moving in"
 BUFFER_SEED = ("# Buffer\n\n| Id | Metarepo claim (`<meta>/<path> § section`, at the pin) | This repo now "
                "(source, commit) | Decided (who, date) | State |\n|---|---|---|---|---|\n")
-# The pararepo's buffer ledger as its template: written only where `para.json` is.
+# The pararepo's buffer ledger as its template: written only in a pararepo.
 BUFFER_TEMPLATE = (
     "# B-NN. The claim this repo moved away from, in a line\n\n"
     "- **Date:** YYYY-MM-DD\n- **Status:** open\n\n"
@@ -22290,7 +22292,7 @@ def drop_proposal(loc: Path, branch: str) -> None:
 
 
 def name_in_family(loc: Path) -> str:
-    """This repo's name as the metarepo at LOC lists it in `pararepos`, which its glossary's
+    """This repo's name as the metarepo at LOC lists it in its config's `paras`, which its glossary's
     `Repo:` lines name; the checkout's folder name when it lists none that resolves here."""
     here = main_root().resolve()
     try:
@@ -23314,7 +23316,7 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--genres", help="with --meta: the folders under docs/ its pages sit in, a,b,c, "
                    f"or a template: {', '.join(GENRE_TEMPLATES)}")
     i.add_argument("--para", metavar="METAREPO", nargs="?", const="",
-                   help="cite this metarepo at a released tag; alone, regenerate from para.json")
+                   help="cite this metarepo at a released tag; alone, regenerate the header from the config")
     i.add_argument("--location", help="with --para: the metarepo's checkout, recorded in repos.json")
     i.add_argument("--pin", help="with --para: the release to cite (default: the latest)")
     i.add_argument("--contract", nargs="*", help="with --para: globs whose changes need a metarepo proposal")
