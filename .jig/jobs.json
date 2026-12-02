@@ -1,1 +1,10 @@
-{}
+{
+  "windows-test": {
+    "spec": ".jig/specs/windows-test.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [],
+    "reserved": {}
+  }
+}
