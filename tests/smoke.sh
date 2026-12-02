@@ -877,7 +877,7 @@ git add -A && git commit -qm init && $J init >/dev/null
 msg="init: config.json holds the settings, no jobs and no log; jobs.json is empty"
 expect_pass python3 -c "
 import json, sys; sys.path.insert(0, '.jig'); import jig; c = json.load(open('.jig/process/config.json')); j = json.load(open('.jig/project/jobs.json'))
-assert sorted(c) == sorted(['version', 'name', 'trunk', 'common', 'append_files', 'reserve', 'release', 'reference_files']), c
+assert sorted(c) == sorted(['version', 'name', 'kind', 'paras', 'meta', 'pin', 'contract_paths', 'trunk', 'common', 'append_files', 'reserve', 'release', 'reference_files']), c
 assert c['version'] == jig.STAMP and j == {}, (c, j)"
 python3 - <<'EOF'
 import json; c = json.load(open('.jig/process/config.json'))
@@ -2169,17 +2169,17 @@ cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git c
 $J init --meta --name docs >/dev/null && git add -A && git commit -qm "meta-init"
 python3 - <<'EOF'
 import json; c = json.load(open('.jig/process/config.json'))
-c['reserve'] = {'decision': {'pattern': r'^### D-(\d+)', 'files': ['.jig/product/decisions.md']}}
+c['reserve'] = {'decision': {'pattern': r'^# (\d+)\. ', 'files': ['.jig/product/decisions/*.md']}}
 json.dump(c, open('.jig/process/config.json', 'w'), indent=2)
 EOF
 git add -A && git commit -qm "TOOL: decision counter"
 $J open D --reserve decision=2 >/dev/null && git add -A && git commit -qm "TOOL: open D"
 cd "$MJ/.git/jig/worktrees/D"
-msg="R6 ints: a job holding decision 2 adds ### D-002, and check prints ok"
+msg="R6 ints: a job holding decision 2 adds record 0002, and check prints ok"
 dec 002; expect_pass sh -c "$J rules --staged | grep -qx ok"; undo
-msg="R6 ints: ### D-003 instead is refused, naming 003 and the held 2"
+msg="R6 ints: record 0003 instead is refused, naming 0003 and the held 2"
 dec 003; out=$($J rules --staged 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'R6 this change takes decision 003, but job D holds decision 2'" "$out"; undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'R6 this change takes decision 0003, but job D holds decision 2'" "$out"; undo
 dec 002 && git commit -qm "D-002: x"
 ( cd "$MJ" && mkdir -p .jig/project/specs && printf '# s\n' > .jig/project/specs/s.md && git add -A && git commit -qm "TOOL: spec" )
 msg="M5: after a .jig/-only commit on trunk, jig sync in a job commits its merge"
@@ -2200,7 +2200,7 @@ expect_pass sh -c "$JREL >/dev/null 2>&1 && git tag | grep -qx v0.1.0 && git pus
 $J open E --reserve decision=3 >/dev/null && git add -A && git commit -qm "TOOL: open E"
 cd "$MJ/.git/jig/worktrees/E"
 dec 003 && git commit -qm "D-003: x" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1
-ulog '- D-003 more' && git commit -qm "D-003: more" .jig/product/decisions.md; foldin
+ulog '- D-003 more' && git commit -qm "D-003: more" CHANGELOG.md; foldin
 git add -A && git commit -qm "HANDOFF: E"
 cd "$MJ"
 msg="M5: content committed after the review, then a note: jig merge refuses"
@@ -4453,7 +4453,9 @@ out=$($UP 2>&1); before=$(cat .jig/project/buffer/B-02-*.md | shasum); $UP --app
 removals=$(echo "$out" | sed -n '/^Contract removals/,/^$/p')
 expect_pass sh -c "echo \"\$0\" | grep -q \"$mv_hash\" && ! echo \"\$0\" | grep -q 'api/b.py' && test \"\$(cat .jig/project/buffer/B-02-*.md | shasum)\" = '$before'" "$removals"
 msg="removals: once the update is committed, update is up to date and still lists the unanswered move and the pointer"
-git add -A && git -c core.hooksPath=/dev/null commit -qm update; recs; out=$($UP 2>&1)
+git add -A && git -c core.hooksPath=/dev/null commit -qm update; recs
+# The conversion leaves the header to the next commit, so update names it until it is regenerated.
+$J init --para >/dev/null 2>&1; git add AGENTS.md && git commit -qm "header" >/dev/null 2>&1; out=$($UP 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'up to date' && echo \"\$0\" | sed -n '/^Contract removals/,/^\$/p' | grep -q \"$mv_hash\" && echo \"\$0\" | sed -n '/^Metarepo pointers/,/^\$/p' | grep -q 'api/e.py'" "$out"
 
 msg="removals M1: a metarepo branch removing a code file committed with --no-verify commits"
@@ -4745,7 +4747,7 @@ $J init --para hm --location "$HM" --contract 'docs/systems/a.md' >/dev/null && 
 behind
 msg="homes: in a pararepo, a page's proposal names the cached pointer, the buffer claim and the contract path"
 out=$($UP 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '^      .jig/process/meta-cache/.jig/product/decisions/0001-[a-z0-9-]*.md points at docs/systems/a.md § Rules' && echo \"\$0\" | grep -q '^      the move.s commit carries a claim in .jig/project/buffer/' && echo \"\$0\" | grep -q '^      .jig/process/para.json contract_paths: docs/systems/a.md'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '^      .jig/process/meta-cache/.jig/product/decisions/0001-[a-z0-9-]*.md points at docs/systems/a.md § Rules' && echo \"\$0\" | grep -q '^      the move.s commit carries a claim in .jig/project/buffer/' && echo \"\$0\" | grep -q '^      .jig/process/config.json contract_paths: docs/systems/a.md'" "$out"
 # A glossary is docs/glossary.md, a ## heading or a table row per term, in any repo.
 HG="$T/homes-glossary"; pcnew "$HG" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 mkdir -p docs && printf '# Glossary\n\n# Basic terms\n\n**mote** — x\n\n**seam** (join): y\n\n**not** a term here\n\n### grain\n\n**grain** — under its own heading\n' > docs/glossary.md
@@ -5327,7 +5329,7 @@ printf 'x=2\n' > src/a.py && git commit -qam work
 $J reviewed --tier 2 --effort 2 >/dev/null
 out=$($J handoff --spec .jig/project/specs/x.md 2>&1); rc=$?
 msg="slash: solo on a/b-c, handoff writes the flat .jig/process/handoffs/a-b-c-<date>.md and no subfolder"
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx 'wrote .jig/process/handoffs/a-b-c-$D.md' && test ! -e .jig/process/handoffs/a" "$out"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx 'wrote .jig/process/handoffs/a-b-c-$D.md and .jig/process/deferred/a-b-c.md' && test ! -e .jig/process/handoffs/a" "$out"
 foldin && git add -A && git commit -qm note
 head=$(git rev-parse HEAD~1)
 out=$($J gate 2>&1); rc=$?
@@ -9594,21 +9596,27 @@ $J init --para pm --location "$PM" --contract 'api/**' >/dev/null && git add -A 
 mkdir -p .jig/project/specs && for s in one two; do printf '# %s\n\n## Decisions\n' $s > .jig/project/specs/$s.md && $J propose .jig/project/specs/$s.md $s >/dev/null; done
 git add -A && git commit -qm "specs: one two"
 cd "$PM"
+# Each proposal's page is an entry file, so each adds its change line (M3).
 for s in one two; do
-  git switch -q propose/pa-$s && mkdir -p docs/products && printf '# %s\n' $s > docs/products/$s.md \
+  git switch -q propose/pa-$s && mkdir -p docs/products && printf '# %s\n' $s > docs/products/$s.md && ulog "- $s" \
     && git add -A && git commit -qm "PRODUCTS: $s" && $J reviewed >/dev/null && git switch -q main
 done
-# A release needs an entry file changed: proposal one also adds a glossary term and its line.
-git switch -q propose/pa-one && printf '\n### one\n' >> README.md && ulog '- one' \
-  && git add -A && git commit -qm "GLOSSARY: one" && $J reviewed >/dev/null && git switch -q main
 mkdir -p .jig/project/specs && printf '# m\n\nSource: pa one\nSource: pa two\n\n## Spec\n\n### Touches\n- `docs/products/**`\n\n### Proposals\n- `propose/pa-two`\n- `propose/pa-one`\n' > .jig/project/specs/m.md
 git add -A && git commit -qm "TOOL: spec m"
 msg="metarepo: open on a spec listing proposals (nested under ## Spec): the kickoff says to merge each into the job's branch, in the spec's order"
 out=$($J open M --spec .jig/project/specs/m.md --owns 'docs/products/**' 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Run .jig sync., then merge each proposal into M in this order: propose/pa-two, propose/pa-one'" "$out"
 git add -A && git commit -qm "TOOL: open M"
-(cd .git/jig/worktrees/M && $J sync && git merge -q --no-ff --no-edit propose/pa-two && git merge -q --no-ff --no-edit propose/pa-one \
-  && $J reviewed >/dev/null) >/dev/null 2>&1
+# Both lines went at the top of ## Unreleased, so the second merge stops on CHANGELOG.md: the
+# worker keeps both lines, as for any two jobs' lines there.
+(cd .git/jig/worktrees/M && $J sync && git merge -q --no-ff --no-edit propose/pa-two) >/dev/null 2>&1
+cd .git/jig/worktrees/M; git merge -q --no-ff --no-edit propose/pa-one >/dev/null 2>&1
+msg="metarepo: the job's second proposal merge conflicts in CHANGELOG.md alone, each proposal's line at the top of ## Unreleased"
+expect_pass test "$(git diff --name-only --diff-filter=U)" = CHANGELOG.md
+python3 -c "import re; f='CHANGELOG.md'; s=open(f).read(); open(f,'w').write(re.sub(r'^(<<<<<<<|=======|>>>>>>>).*\n', '', s, flags=re.M))"
+msg="metarepo: with both lines kept, the merge commits"
+expect_pass sh -c "grep -qx -- '- one' CHANGELOG.md && grep -qx -- '- two' CHANGELOG.md && git add CHANGELOG.md && git commit -q --no-edit"
+$J reviewed >/dev/null; cd "$PM"
 git merge -q --no-ff --no-edit M >/dev/null 2>&1 && $JREL --feature >/dev/null 2>&1
 git branch -q -D propose/pa-one propose/pa-two
 cd "$PA"
@@ -11585,7 +11593,8 @@ expect_pass sh -c "$J reading-list docs/store/store.md | grep -q '^Read first:' 
 sec_inbox() {
 export JIG_CONFIG="$T/inbox-repos.json"
 IN="$T/in"; pcnew "$IN" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J repos add --name app >/dev/null && $J repos alias app ap >/dev/null
+# add writes the listed name into the board and stages it: committed here, so the status below is the inbox's alone.
+$J repos add --name app >/dev/null && git commit -qm "TOOL: name app" && $J repos alias app ap >/dev/null
 msg="inbox: init makes .jig/project/inbox/.gitignore"
 expect_pass test -f .jig/project/inbox/.gitignore
 msg="inbox: a message written there leaves git status empty"
@@ -12836,7 +12845,7 @@ cd "$GF"
 msg="glossary form: jig decision --page prints each entry whose Touches: names the page or a term on it"
 ulog "$(printf '### D-?pg Pages\nAccepted (owner, 2026-11-25).\nTouches: docs/glossary.md § mote\n\nMotes are small.')" && ulog "$(printf '### D-?other Other\nAccepted (owner, 2026-11-25).\nTouches: none — smoke\n\nNot here.')" && git add -A && git commit -qm "log: two entries" >/dev/null 2>&1
 out=$($J decision --page docs/glossary.md 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'Pages' && ! echo \"\$0\" | grep -q 'Other' && $J decision --page docs/none.md | grep -q 'no decision entry'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'Pages' && ! echo \"\$0\" | grep -q 'Other' && $J decision --page docs/none.md | grep -q 'no decision record'" "$out"
 }
 
 # ---------------------------------------------------------------- the folders
