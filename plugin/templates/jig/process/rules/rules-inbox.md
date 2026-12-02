@@ -27,7 +27,13 @@ dropped (`a_p` for `ap`) is refused, naming the near one: two near-identical nam
 work to the wrong repo. `jig repos alias <repo> <alias>` adds an alias, and refuses one any
 other entry already answers to, its checkout's own name included, as `add` and `rename` refuse
 such a name, and `add` refuses a checkout whose own name another entry answers to; `jig repos which
-<name>` prints the repo a typed name finds, or the refusal. `jig inbox check <file>…` checks a
+<name>` prints the repo a typed name finds, or the refusal. A listed name is the repo's name:
+`add` and `rename` write it into the checkout's board `name`, and a metarepo's `meta.json`, when
+that checkout is on its trunk, staged for the owner to commit, and keep the old name as an alias
+unless it differs only in case, so text citing it still finds the repo; off trunk they write
+nothing and say so. An alias never touches the board, and
+`jig repos remove <name>` deletes an entry, by its name or an alias, changing nothing in the
+checkout. `jig inbox check <file>…` checks a
 message's header from outside any repo, as `staging check` does: a missing key, a `to` no entry
 answers to, or, for a file already in a listed repo's inbox, a `to` naming another repo.
 

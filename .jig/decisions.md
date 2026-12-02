@@ -5,6 +5,12 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Added
+- `jig repos remove <name>` deletes an entry, by its name or an alias, changing nothing in the checkout.
+
+### Fixed
+- A repo's board `name` follows the name it is registered under: `jig repos add` and `rename` write it into the checkout's board on trunk, and a metarepo's `meta.json`, staged for the owner to commit, and keep the old name as an alias, unless it differs only in case, so text citing it still finds the repo.
+
 ## v0.18.0 - 2026-11-29
 
 ### Added
