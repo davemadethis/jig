@@ -2832,6 +2832,15 @@ expect_pass sh -c "test \"\$(family)\" = '[\"para\", \"kinds-para\", null, \"kme
 msg="kinds update: then init --para writes the header from config.json, and that commit passes P1"
 $J init --para >/dev/null 2>&1
 expect_pass sh -c "grep -q 'generated from .jig/process/config.json' AGENTS.md && grep -q 'metarepo .kmeta. at .v0.1.0.' AGENTS.md && git add -A && git commit -qm 'header'"
+# R5's one exception (the owner, 2026-12-01): a pararepo's branch may move its pin, and no other key.
+git switch -q -c pinb
+msg="kinds R5: a pararepo's branch changing pin, with the header it generates, is accepted"
+setjson .jig/process/config.json pin v0.2.0 && $J init --para >/dev/null 2>&1 && git add -A
+expect_pass git commit -qm "meta: kmeta v0.1.0 → v0.2.0"
+msg="kinds R5: a pararepo's branch changing another config key is refused, naming the pin as the one it may change"
+cfgset contract_paths '["api/**", "lib/**"]' && git add -A; out=$(git commit -qm "contract" 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R5 the board is the hubnode.s: .jig/process/config.json is edited on main only; a pararepo.s branch may change .pin. alone'" "$out"
+git switch -q main
 }
 
 # ---------------------------------------------------------------- ledger rows of the wrong shape
@@ -10547,19 +10556,18 @@ msg="pin bump: jig sync on A prints the Breaking lines under the release that is
 out=$($J sync 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'M v0.1.2 is out; this repo pins v0.1.0.' && echo \"\$0\" | grep -q '  v0.1.1: \*\*Breaking:\*\* docs/products/x.md moved' && ! echo \"\$0\" | grep -q 'a major release'" "$out"
 
-# The job: its spec carries the request's mark, and it rewrites the use; the pin moves on trunk when it merges.
+# The job: its spec carries the request's mark, and it moves the pin and rewrites the use.
 mark=$(python3 -c "
 import sys; sys.path.insert(0, '.jig'); import jig; from pathlib import Path
 p = Path('.jig/project/staging/pin-bump-M.md'); print(jig.provenance(jig.read_staged(p)[0], p))")
 printf '# pin\n\n%s\n\n## Touches\n- `docs/a.md`\n' "$mark" > .jig/project/specs/pin.md && git add -A && git commit -qm "spec: pin"
-$J open pin --spec .jig/project/specs/pin.md --owns docs/a.md >/dev/null && git add -A && git commit -qm "open pin"
-out=$(cd .git/jig/worktrees/pin && sed -i.bak 's|M/docs/products/x.md|M/docs/products/z.md|' docs/a.md && rm docs/a.md.bak \
-  && git add -A && git commit -qm "docs: a cites z" 2>&1 && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 \
+$J open pin --spec .jig/project/specs/pin.md --owns docs/a.md --shares .jig/process/config.json AGENTS.md >/dev/null && git add -A && git commit -qm "open pin"
+out=$(cd .git/jig/worktrees/pin && sed -i.bak 's|M/docs/products/x.md|M/docs/products/z.md|' docs/a.md && rm docs/a.md.bak && setjson .jig/process/config.json pin v0.1.2 \
+  && $J init --para >/dev/null 2>&1 && git add -A && git commit -qm "meta: M v0.1.0 → v0.1.2" 2>&1 && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 \
   && sed -i.bak -e 's/^- \[ \]/- [x]/' -e '/ vs .* § /s/___/agrees/' -e 's/___/smoke/g' .jig/process/handoffs/*.md && rm .jig/process/handoffs/*.bak && git add -A && git commit -qm "note pin" 2>&1); rc=$?
 [ "$rc" = 0 ] || echo "$out"
-msg="pin bump: merging the job that carries the request says nothing of staging; with the pin moved on trunk, the request is built"
+msg="pin bump: merging the job that carries the request and moves the pin says nothing of staging; the request is built"
 gated pin; out=$($J merge pin 2>&1); rc=$?
-setjson .jig/process/config.json pin v0.1.2 && $J init --para >/dev/null 2>&1 && git add -A && git commit -qm "meta: M v0.1.0 → v0.1.2" >/dev/null
 expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -qi 'drop' && test -f .jig/project/staging/pin-bump-M.md && grep -q '\"pin\": \"v0.1.2\"' .jig/process/config.json \
   && $J rig --json | python3 -c \"import json,sys; i={x['path']: x for x in json.load(sys.stdin)['items']}; x=i['.jig/project/staging/pin-bump-M.md']; assert x['state'] == 'built' and x['built'].startswith('.jig/process/handoffs/pin-'), x\"" "$out"
 [ "$rc" = 0 ] || echo "$out"

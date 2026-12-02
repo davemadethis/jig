@@ -120,8 +120,8 @@ something. A file of that name that isn't this metarepo's request is left alone 
 The release prints a line per pararepo: staged, with counts, or skipped and why (not in `jig repos`,
 on an older jig layout, not citing it, already pinning the release, or citing nothing it broke).
 A request that can't be written doesn't undo the tag. jig commits nothing in a pararepo: the pin is
-its buffer. A job there rewrites the uses the request lists; the pin, in the config, moves on the
-pararepo's trunk when that job merges (R5), in a commit carrying the request as its body.
+its buffer: a job there rewrites the uses the request lists and moves the pin, the one config key
+a pararepo's branch may change (R5).
 
 **The family report.** `jig family`, in a metarepo or any of its pararepos, prints the same
 report from either, read through the metarepo's checkout and each pararepo `jig repos`

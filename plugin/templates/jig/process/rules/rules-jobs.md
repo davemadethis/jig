@@ -97,7 +97,8 @@ a rename changes both of its paths: R3–R5, P1, P2 and P4 count each.
   says; in `CHANGELOG.md` it changes in place only a line it added itself. A workaround record
   comes and goes with its comment (R7), and a buffer claim as `rules-pararepo.md` says.
 - **R4** Another open job's `owns` is refused even if this job also lists it.
-- **R5** The board is the hubnode's: `config.json`, `systems.json` and `jobs.json` are edited on trunk only.
+- **R5** The board is the hubnode's: `config.json`, `systems.json` and `jobs.json` are edited on trunk only,
+  but for a pararepo's `pin`, which a branch may change (`rules-pararepo.md`, Gates).
   So is the roadmap, the owner's: `.jig/project/roadmap.json` (`rules-roadmap.md`, Roadmap).
 - **R6** A scarce number belongs to the one job that reserved it. A change that makes a
   number matching a counter's `pattern` exist where trunk had none, and the branch doesn't

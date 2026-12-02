@@ -1090,10 +1090,13 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
             f"Work in a worktree: {worktrees_dir()}/{branch}"
         )
 
-    # R5 the board is the hubnode's
+    # R5 the board is the hubnode's. One exception, the owner's (2026-12-01, "Branch may change
+    # pin"): a pararepo's job that takes a metarepo release moves its own pin, so its checks read
+    # the release its rewrites cite; every other key stays trunk's.
     for f in (CONFIG, DOCMAP, SYSTEMS, JOBS):
-        if f in guarded and branch != trunk:
-            out.append(f"R5 the board is the hubnode's: {f} is edited on {trunk} only")
+        if f in guarded and branch != trunk and not (f == CONFIG and pin_only(trunk, staged)):
+            out.append(f"R5 the board is the hubnode's: {f} is edited on {trunk} only"
+                       + (f"; a pararepo's branch may change `pin` alone" if f == CONFIG and para else ""))
     # A phase or a scope is the owner's decision: the roadmap changes on trunk alone.
     for f in (ROADMAP, OLD_ROADMAP):
         # A pararepo's change to its products' sections reaches a metarepo only by its
@@ -7020,6 +7023,14 @@ def save_kind(root: Path, conf: dict, kind: str, **family) -> dict:
     return out
 
 
+def pin_only(trunk: str, staged: bool) -> bool:
+    """Whether this change to a pararepo's config, against TRUNK's, changes `pin` and no other key."""
+    if load_para(trunk) is None:
+        return False
+    was, now = config_at(trunk), config_of(in_index(CONFIG, staged))
+    return bool(now) and {k for k in {*was, *now} if was.get(k) != now.get(k)} <= {"pin"}
+
+
 def kind_problems(conf: dict) -> list[str]:
     """Why a config can't be committed for its kind: no kind, one jig doesn't know, or a family
     key set in a kind that takes it null."""
@@ -11052,7 +11063,7 @@ def newer_release(root: Path, loc: Path, name: str, pin: str, latest: str) -> li
     return [f"{name} {latest} is out; this repo pins {pin}.",
             *(["Breaking, to act on:", *breaking] if breaking else []), "",
             *changes_report(root, loc, pin, latest),
-            f"\nTo take it: on trunk, set \"pin\" to \"{latest}\" in {CONFIG}, run `jig init --para {name}`, "
+            f"\nTo take it: set \"pin\" to \"{latest}\" in {CONFIG}, run `jig init --para {name}`, "
             f"and commit those alone as `meta: {name} {pin} → {latest}` with this report as the body."]
 
 
@@ -11180,9 +11191,9 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
                        + (f"; {STAGING}/{dest.name} left as it is" if dest.exists() else ""))
             continue
         body = [f"# {name}: move the pin from {pin} to {tag}", "",
-                f"{name} {tag} broke what this repo cites. Take it in a job that rewrites the uses below; "
-                f"when it merges, set \"pin\" to \"{tag}\" in {CONFIG} on trunk, run `jig init --para {name}`, "
-                f"and commit the pin as `meta: {name} {pin} → {tag}` with this request as the body.", ""]
+                f"{name} {tag} broke what this repo cites. Take it in a job: rewrite the uses below, "
+                f"set \"pin\" to \"{tag}\" in {CONFIG}, run `jig init --para {name}`, and commit the pin "
+                f"as `meta: {name} {pin} → {tag}` with this request as the body.", ""]
         if breaking:
             body += ["## Breaking", "", *[f"-{l[1:]}" for l in breaking], ""]
         if rewrites:
@@ -12406,15 +12417,14 @@ def cmd_staging(root: Path, args) -> int:
         return text is not None and (carries(text, mark) if carrier else mark in text)
 
     if kind == "pin-bump":
-        # The pin is this repo's buffer: it moves on trunk once a reviewed job has rewritten the
-        # uses the request lists, never by resolving the request.
+        # The pin is this repo's buffer: it moves in a reviewed job that rewrites the uses the
+        # request lists, never by resolving the request.
         trunk = Board.load(root, working_tree=True).trunk
         pin = (load_para(trunk) or {}).get("pin") or ""
         if not pin or version_key(pin) < version_key(head["release"]):
             die(f"{path.name} waits for {trunk}'s {CONFIG} to pin {head['release']} (it pins "
-                f"{pin or 'nothing'}): land it as a job (`/jig:drafter` from it) that rewrites the uses it "
-                f"lists, then at its merge set the pin on {trunk} in a commit carrying the request as its "
-                "body; then resolve again", 1)
+                f"{pin or 'nothing'}): land it as a job (`/jig:drafter` from it), whose pin commit carries "
+                "the request as its body, with the uses it lists rewritten; then resolve again", 1)
         return done(f"{trunk} pins {pin}")
     if kind == "roadmap":
         # The roadmap carries no provenance lines, so the owner reads it as the plan; the

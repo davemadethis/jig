@@ -101,10 +101,11 @@ v0.4.0`, with the report `jig sync` prints on its trunk as the body: each decisi
 term that changed, and each entry file the new release moved (`<old> (now <new>)`) or removed
 (`<old> (removed)`), with every file here that uses it, specs and ledgers included. A two-part pin
 (`v0.3`), from before releases had three parts, keeps working: it sorts below `v0.3.0`. The pin
-is the config's, so it moves on trunk (R5).
+is the one config key a pararepo's branch may change, with the header `jig init --para` generates
+from it (R5): a job that takes a release checks its rewrites against that release.
 
-A metarepo release that breaks what this repo cites stages a pin-bump request here (the metarepo's `rules-metarepo.md`, A pin-bump request). Its job rewrites the uses it lists; the hubnode moves the pin on trunk when that job merges. A noted
-request (its job merged, the pin not moved yet) is never dropped: the hubnode moves the pin.
+A metarepo release that breaks what this repo cites stages a pin-bump request here (the metarepo's `rules-metarepo.md`, A pin-bump request). A noted request (its job merged without moving the pin) is never dropped: the hubnode specs a job
+that moves the pin.
 
 `jig gate` refuses a job whose spec cites a proposal that isn't in the pinned release, and one whose
 `pointers` branch isn't on the metarepo it names (one merged into its trunk counts, released or
