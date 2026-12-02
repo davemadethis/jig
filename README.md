@@ -15,6 +15,8 @@ Claude Code.
 ## 📦 Install
 
 You need git, Python 3.9 or newer, and Claude Code. The repo half needs only git and Python.
+It runs the same on a Mac, Linux and Windows. On Windows, use Git for Windows' bash; you don't
+need WSL.
 
 ```sh
 claude plugin marketplace add davemadethis/jig
@@ -24,9 +26,10 @@ claude plugin install jig@davemadethis
 To try it for one session without installing, clone this repo and run
 `claude --plugin-dir ./jig/plugin`.
 
-Already on jig? Run `/jig:update` in each repo. Coming from 0.17 or older, run it twice: the
-first run installs the new checker, and the second moves `.jig/` into its folders. Update a
-metarepo and its pararepos in one sitting, the metarepo first.
+Already on jig? Run `/jig:update` in each repo. Coming from 0.18 or older, run it twice: the
+first run installs the new checker, and the second converts your files to 0.19's. Update a
+metarepo and its pararepos in one sitting, the metarepo first. Get every repo onto 0.19: it's
+the last release that converts older layouts, and 1.0.0 will update only from it.
 
 ## 🧭 A first job
 
