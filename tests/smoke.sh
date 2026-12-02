@@ -11228,7 +11228,7 @@ expect_pass sh -c "! printf '{\"call\": \"ready\"}' | $J rig --store-put .jig/pr
 msg="close: jig rig --close resolves the request, leaves the decisions file staged, and the log holds the entry once"
 out=$($J rig --close 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'resolved rq.md: carried by $note' && ! echo \"\$0\" | grep -q d1.md \
-  && test \$(grep -c 'Use d1' .jig/product/decisions.md) = 1 && test -f .jig/project/staging/d1.md && test ! -e .jig/project/staging/rq.md && test -z \"\$(git status --porcelain)\"" "$out"
+  && test \$(cat .jig/product/decisions/[0-9]*.md | grep -c 'Use d1') = 1 && test -f .jig/project/staging/d1.md && test ! -e .jig/project/staging/rq.md && test -z \"\$(git status --porcelain)\"" "$out"
 # The hubnode's step for it: the job logged its entry, so it is dropped by hand.
 $J staging drop d1.md >/dev/null
 msg="close: the scope stays done, read from the note that completed it"
@@ -11354,15 +11354,15 @@ Accepted (Dave, 2026-10-01).
 Touches: none — storage choice
 
 Old reasoning: the prototype is single-user.' && git add -A && git commit -qm "an old entry" >/dev/null
-stage dc.md this decisions new .jig/product/decisions.md '### D-?sqlite Use SQLite\nProposed (2026-11-18).\nTouches: none — storage choice\n\nRevisit: the multi-user build needs a different answer.\n'
+stage dc.md this decisions new .jig/product/decisions/ "$(srec 'Use SQLite' proposed 'none — storage choice')"
 msg="close: a released spec's request is ordinary, a waiting spec's story taken, a title-only match ordinary; none is built"
 expect_pass cfin "s = {n: i['.jig/project/staging/' + n]['state'] for n in ('rq9.md', 'us.md', 'dc.md')}; assert s == {'rq9.md': 'unjudged', 'us.md': 'taken', 'dc.md': 'unjudged'} and not any(i['.jig/project/staging/' + n].get('built') for n in s), s"
 msg="close: jig rig --close resolves none of them"
 out=$($J rig --close 2>&1)
 expect_pass sh -c "! echo \"\$0\" | grep -q '^resolved' && test -f .jig/project/staging/rq9.md && test -f .jig/project/staging/us.md && test -f .jig/project/staging/dc.md" "$out"
 msg="close: by hand, the title-only match isn't taken for the log's entry: resolve adds the new one, a proposal, as an idea"
-expect_pass sh -c "$J staging resolve dc.md | grep -q '1 idea added to .jig/product/ideas.md' && test \$(cat .jig/product/decisions.md .jig/product/ideas.md | grep -c 'Use SQLite') = 2"
-git checkout -q -- .jig/product/decisions.md .jig/product/ideas.md; rm -f .jig/project/staging/rq9.md .jig/project/staging/us.md .jig/project/staging/dc.md
+expect_pass sh -c "$J staging resolve dc.md | grep -q '.jig/product/ideas/?-use-sqlite.md written' && test \$(cat .jig/product/decisions/[0-9]*.md .jig/product/ideas/*.md | grep -c 'Use SQLite') = 2"
+rm -f '.jig/product/ideas/?-use-sqlite.md' .jig/project/staging/rq9.md .jig/project/staging/us.md .jig/project/staging/dc.md
 
 cspec ra '' "$(printf 'Source: chat ra1.md (staged as ra1.md)\nSource: chat ra2.md (staged as ra2.md)')" && git add -A && git commit -qm "spec ra" >/dev/null
 stage ra1.md this feature-request new .jig/project/specs/ra.md && sed -i.bak 's/^status: staged$/after: ra2.md\nstatus: staged/' .jig/project/staging/ra1.md && rm .jig/project/staging/ra1.md.bak
