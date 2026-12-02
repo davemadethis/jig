@@ -6,5 +6,16 @@
     "owns": [],
     "shares": [],
     "reserved": {}
+  },
+  "smoke-any-folder": {
+    "spec": ".jig/specs/smoke-any-folder.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/**",
+      ".jig/scripts/check.sh"
+    ],
+    "reserved": {}
   }
 }
