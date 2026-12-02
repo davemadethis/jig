@@ -6,5 +6,30 @@
     "owns": [],
     "shares": [],
     "reserved": {}
+  },
+  "portable-record-names": {
+    "spec": ".jig/specs/portable-record-names.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/process/rules/rules-decisions.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/templates/jig/process/rules/rules-pararepo.md",
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "plugin/templates/jig/process/templates/decision.md",
+      "plugin/templates/jig/process/templates/idea.md",
+      "plugin/templates/jig/process/templates/workaround.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "plugin/skills/investigator/SKILL.md",
+      "plugin/skills/stage/SKILL.md",
+      "plugin/skills/worker/SKILL.md",
+      "docs/records.md",
+      "tests/smoke.sh",
+      "tests/records.py"
+    ],
+    "reserved": {}
   }
 }

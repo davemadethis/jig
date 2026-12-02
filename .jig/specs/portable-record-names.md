@@ -49,6 +49,10 @@ Givens:
   two cases expect jig's own command. No case or code path changes on a Mac or Linux beyond that.
 - [ ] The symptom: on Windows, the 22 failing sections rerun with no `OSError: [Errno 22]` naming a
   record (windows-test, a new row, pushed by the PC before the gate).
+- [ ] From the PC's rerun of `4bfaefa` (131 of 134 pass; the owner, 2026-12-02: "Sure"): `jig move`
+  prints its spec's path, and a staged update's refusal its register's, with forward slashes (by
+  reading; the `move` section still passes), and the `repos` case for a board's old name compares
+  the folders, as the alias case after it does (`repos` passes).
 
 ## Out of scope
 - Reading the old `?-` name: no repo holds one, and 1.0.0 reads only its own layout.
@@ -61,7 +65,7 @@ Givens:
 - plugin/templates/jig/process/templates/decision.md, idea.md, workaround.md
 - plugin/skills/hubnode/SKILL.md, investigator/SKILL.md, stage/SKILL.md, worker/SKILL.md
 - docs/records.md
-- tests/smoke.sh
+- tests/smoke.sh, tests/records.py (the helper that writes and looks up records)
 
 ## Alternatives considered
 - `new-` in the text too (`superseded by new-<slug>`): rejected because Replaces is prose, where an
