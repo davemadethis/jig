@@ -27,9 +27,9 @@ Run them in order.
 8. **The installed plugin.** The owner installs v0.19.0 on the PC. A new Claude Code session in step 6's job worktree prints jig's start line, and the command it names runs.
 
 ## Done when
-- [ ] Every step has a pushed result row.
-- [ ] Each failure has its failing lines, whether it happens again, and a best guess at the cause, marked as a guess.
-- [ ] The README, the release notes and the changelog say what the results show: the owner decides the wording.
+- [x] Every step has a pushed result row.
+- [x] Each failure has its failing lines, whether it happens again, and a best guess at the cause, marked as a guess.
+- [x] The README, the release notes and the changelog say what the results show: the owner decides the wording.
 
 ## Out of scope
 - Fixing what fails. Each fix is proposed to the owner first.
