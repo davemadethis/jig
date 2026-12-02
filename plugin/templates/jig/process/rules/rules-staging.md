@@ -71,11 +71,10 @@ never offered again. In the jig repo, a feedback report is `/jig:fix`'s, which r
 A pin-bump request (`kind: pin-bump`) is the one kind jig itself stages: a metarepo's release
 writes it in a pararepo (`rules-metarepo.md`, A pin-bump request). Its destination is `.jig/process/config.json` and its
 change `update`, and `check` accepts no other. `resolve` refuses it until trunk's config
-pins its release or a later one, naming how it lands: a job (`/jig:drafter` from it) that rewrites
-the uses it lists, then the pin moved on trunk at its merge, in a commit carrying the request as
-its body. Once that job has
+pins its release or a later one, naming how it lands: a job (`/jig:drafter` from it) whose pin
+commit carries the request as its body, with the uses it lists rewritten. Once that job has
 merged and trunk pins the release, the request is built, and `jig rig --close` resolves it; a
-job merged before the pin moves leaves it noted, the hubnode's step. `drop` works as for
+job that merged without moving the pin leaves it noted, the hubnode's step. `drop` works as for
 any staged file. It doesn't hold the
 pararepo's own release, which names it.
 

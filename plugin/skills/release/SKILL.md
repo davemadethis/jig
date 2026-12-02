@@ -70,8 +70,8 @@ is "nothing", delete the line and leave no steps. Commit it before the release.
 
 Steps and artifacts are optional: with `release.sh` untouched and none named, jig's own checks
 are the release. It refuses when the metarepo can't be reached (`jig repos add` in its
-checkout), when the pin in `.jig/process/config.json` isn't one of its releases (set a released tag on
-trunk, then `jig init --para`), on a stale or hand-edited `AGENTS.md` header (P1: `jig init --para`, then
+checkout), when the pin in `.jig/process/config.json` isn't one of its releases (set a released tag, then
+`jig init --para`), on a stale or hand-edited `AGENTS.md` header (P1: `jig init --para`, then
 commit), a tracked `.jig/process/meta-cache/` (P3), or a malformed buffer claim (P2). A newer
 metarepo release is reported, not refused.
 

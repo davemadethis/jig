@@ -40,8 +40,7 @@ out as `/jig:decision-cards` says.
    write it (a job in the metarepo, or by hand there), or withdraw it on a yes. Each file it names as not a contract path is a question for the
    owner, not a fix: one line with the path and what the decision says there. A staged
    `pin-bump-<metarepo>.md` becomes a job: `/jig:rig` offers it like any staged file, and its
-   spec rewrites the uses it lists; when it merges, you move the pin in the config on trunk
-   (`jig init --para` after), in a commit whose body is the request.
+   spec rewrites the uses it lists and moves the pin.
    In a metarepo (`kind: meta`), list the open buffer claims of each pararepo in the config's `paras`:
    find its checkout with `jig repos`, read `git -C <path> ls-tree --name-only <its trunk> .jig/project/buffer/`
    and each claim there (`git show`), and report each claim's id and what it says. Beside them, name this repo's unreleased buffer

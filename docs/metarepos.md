@@ -44,8 +44,8 @@ release. It names a page the metarepo moved, a heading it renamed, or a decision
 change to a decision asks every page that cites it whether it still holds.
 
 When the metarepo releases, it stages a pin-bump request in each pararepo whose citations the
-release broke, with the list of rewrites. A job rewrites them; the pin, in the config, moves on
-the pararepo's trunk when that job merges.
+release broke, with the list of rewrites. A job rewrites them and moves the pin: the one config
+key a pararepo's branch may change.
 
 ## Proposals
 
