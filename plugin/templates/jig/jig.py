@@ -10501,9 +10501,16 @@ def cmd_para_init(root: Path, args) -> int:
     if not para.get("meta"):
         die("first run needs --para <metarepo name>", 2)
     if getattr(args, "location", None):
-        # Registering from inside the pararepo: the metarepo's own files are its own.
-        cmd_repos(root, argparse.Namespace(action="add", kind="meta", name=para["meta"],
-                                           path=args.location, follow=False))
+        # Registering from inside the pararepo: the metarepo's own files and its listed name are
+        # its own, so a name it doesn't answer to yet joins its entry as an alias.
+        loc = Path(args.location).expanduser().resolve()
+        repos = load_repos()
+        have = next((n for n, e in repos.items() if Path(e["path"]).resolve() == loc), None)
+        if have is None:
+            cmd_repos(root, argparse.Namespace(action="add", kind="meta", name=para["meta"],
+                                               path=args.location, follow=False))
+        elif not name_in(para["meta"], {have} | repo_names(repos[have]) | repo_identity(loc)):
+            repos_alias(repos, argparse.Namespace(kind=have, path=para["meta"], remove=False))
     agents = root / "AGENTS.md"
     loc = meta_checkout(root, para)
     # A first run needs the metarepo to check the pin against. A re-run's header comes from
@@ -12728,7 +12735,7 @@ def forward(root: Path, path: Path, head: dict) -> int:
     meta = json.loads(jp(root, META).read_text()) if jp(root, META).exists() else None
     if para and target == para.get("meta"):
         theirs = json.loads(show_at("HEAD", META, str(there)) or "{}")
-        if me not in theirs.get("pararepos", []):
+        if not name_in(me, set(theirs.get("pararepos") or [])):
             die(f"{target}'s {META} doesn't list {me} as a pararepo: add it there "
                 "first", 2)
     if meta and target in meta.get("pararepos", []):

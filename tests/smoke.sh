@@ -2422,11 +2422,11 @@ msg="repos: keys an entry holds that jig doesn't know survive add and rename"
 python3 -c "import json; f='$JIG_CONFIG'; r=json.load(open(f)); r['p']['extra'] = 1; json.dump(r, open(f,'w'))"
 $J repos rename m-new2 >/dev/null && git -c core.hooksPath=/dev/null commit -qm n2 && mkdir -p "$T/mr/q" && $J repos add q "$T/mr/q" >/dev/null
 expect_pass python3 -c "import json; r = json.load(open('$JIG_CONFIG')); assert r['p']['extra'] == 1 and r['m-new2']['aliases'] == ['m', 'm-new'], r"
-msg="init --para --location: registering the metarepo under another name writes nothing in it"
+msg="init --para --location: a name the metarepo doesn't answer to becomes an alias of its entry, and nothing is written in it"
 QP="$T/mr/qp"; mkdir -p "$QP" && cd "$QP" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para M-NEW2 --location "$MR" --pin v0.1.0 >/dev/null 2>&1
-expect_pass sh -c "test $(mname meta.json) = m-new2 && test $(mname config.json) = m-new2 && test -z \"\$(git -C '$MR' status --porcelain)\""
+$J init --para FOO --location "$MR" --pin v0.1.0 >/dev/null 2>&1; rc=$?
+expect_pass sh -c "test $rc = 0 && test $(mname meta.json) = m-new2 && test $(mname config.json) = m-new2 && test -z \"\$(git -C '$MR' status --porcelain)\" && test \"\$($J repos which FOO)\" = \"\$($J repos which m-new2)\" && python3 -c \"import json; r = json.load(open('$JIG_CONFIG')); assert 'm-new2' in r and 'FOO' in r['m-new2']['aliases'] and 'FOO' not in r, r\""
 cd "$MR"
 
 # Aliases, and the one name rule every typed repo name goes through.
