@@ -9,29 +9,19 @@ fail() { echo "check: $1" >&2; exit 2; }
 # No bytecode beside the source: roles_svg.py imports jig.py, and smoke copies whatever lands in
 # plugin/templates/jig/ into every .jig/ it makes.
 export PYTHONDONTWRITEBYTECODE=1
-# jig's Python, as its hooks find it: python3, except on Windows, where it is the first of python3,
-# python and py -3 that runs Python 3.9+: the first two may be the Store's stub, which only prints
-# "Python was not found".
-case $(uname -s) in
-  MINGW*|MSYS*|CYGWIN*)
-    py=
-    for c in python3 python "py -3"; do
-      $c -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1 && { py=$c; break; }
-    done;;
-  *) py=python3;;
-esac
-[ -n "$py" ] || fail "no Python 3.9+ runs here (tried python3, python and py -3)"
+# The Python running jig when jig started this (jig queue sets JIG_PYTHON), else python3.
+py="${JIG_PYTHON:-python3}"
 
 # --- quick -----------------------------------------------------------------
 claude plugin validate ./plugin >/dev/null 2>&1 || fail "plugin invalid (claude plugin validate ./plugin)"
 # compile() rather than py_compile, which writes __pycache__ beside the source whatever
 # PYTHONDONTWRITEBYTECODE says, and smoke copies that folder into every .jig/ it makes.
-$py -W error -c 'import pathlib, sys
+"$py" -W error -c 'import pathlib, sys
 for f in sys.argv[1:]: compile(pathlib.Path(f).read_text(encoding="utf-8"), f, "exec")' plugin/templates/jig/jig.py scripts/roles_svg.py || fail "jig.py does not compile"
 # Every text read and write in jig.py names UTF-8: with none named Python follows the locale, a
 # code page on Windows. Its helpers read_text(p) and write_text(p, s) name it; this names each
 # line that reads or writes text another way without it.
-$py - plugin/templates/jig/jig.py <<'PY' || fail "jig.py reads or writes text without naming UTF-8 (use read_text(p) / write_text(p, s), or encoding=\"utf-8\")"
+"$py" - plugin/templates/jig/jig.py <<'PY' || fail "jig.py reads or writes text without naming UTF-8 (use read_text(p) / write_text(p, s), or encoding=\"utf-8\")"
 import ast, sys
 path = sys.argv[1]
 with open(path, encoding="utf-8") as f:
@@ -60,7 +50,7 @@ sys.exit(1 if bad else 0)
 PY
 # docs/workflows.md's pictures are drawn from jig.py's ROLES and FLOWS; a change to either
 # without a redraw would leave that page stating old tables.
-$py scripts/roles_svg.py --check || fail "docs/workflows.md's drawing is stale: python3 scripts/roles_svg.py, then commit assets/"
+"$py" scripts/roles_svg.py --check || fail "docs/workflows.md's drawing is stale: python3 scripts/roles_svg.py, then commit assets/"
 
 # --- complete --------------------------------------------------------------
 if [ "${1:-}" = "--full" ]; then

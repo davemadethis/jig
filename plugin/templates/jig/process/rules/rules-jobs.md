@@ -119,10 +119,9 @@ cannot weaken the rules it is judged by, and a stale checkout is still judged by
 While a merge of trunk is being finished, a change is judged against trunk, so what trunk
 brought in is not the job's.
 
-**`jig` is `python3 .jig/jig.py`** where `python3` runs Python 3.9+. Elsewhere it is the first
-of `python` and `py -3` that does, the hooks' own lookup: on Windows `python3` may be the Store's
-stub. The commands jig prints name the one that runs here. jig starts the repo's `.sh` scripts
-through bash, on Windows Git for Windows' own.
+**`jig` is `python3 .jig/jig.py`**, and on Windows, where `python3` may be the Store's stub,
+`py -3 .jig/jig.py`: the commands jig prints name that one. The hooks run the Python that
+installed them. On Windows jig starts the repo's `.sh` scripts through Git for Windows' own bash.
 
 **A bug in `.jig/jig.py`, a ruleset in `.jig/process/rules/` or a skill is the tool's, not this repo's.** Say what
 in jig broke and tell the owner, then stop; the owner decides whether to run `/jig:feedback`.
