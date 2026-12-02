@@ -3,7 +3,7 @@
 Commit: 5499923f462adadc93b1520fdcb267c8d90fd25a
 Date: 2026-12-01
 Spec: .jig/specs/fix-close-smoke.md
-Scope: 1.0.0/release-0-18
+Scope: 1.0.0/release-0-19
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at high
 
