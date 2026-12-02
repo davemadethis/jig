@@ -27,7 +27,8 @@
       "plugin/skills/stage/SKILL.md",
       "plugin/skills/worker/SKILL.md",
       "docs/records.md",
-      "tests/smoke.sh"
+      "tests/smoke.sh",
+      "tests/records.py"
     ],
     "reserved": {}
   }

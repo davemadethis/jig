@@ -61,7 +61,7 @@ Givens:
 - plugin/templates/jig/process/templates/decision.md, idea.md, workaround.md
 - plugin/skills/hubnode/SKILL.md, investigator/SKILL.md, stage/SKILL.md, worker/SKILL.md
 - docs/records.md
-- tests/smoke.sh
+- tests/smoke.sh, tests/records.py (the helper that writes and looks up records)
 
 ## Alternatives considered
 - `new-` in the text too (`superseded by new-<slug>`): rejected because Replaces is prose, where an
