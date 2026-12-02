@@ -45,7 +45,8 @@ LEGACY_BOARD = f"{DIR}/lanes.json"   # the one-file board, before version 8
 # (an idea, a workaround, a buffer claim, a job's deferred findings): settled, the file is
 # deleted and git keeps it.
 DECISIONS = f"{DIR}/product/decisions"
-# A job names a new record `?-<slug>.md`, numbered at its merge.
+# A job names a new record `new-<slug>.md`, numbered at its merge. In text the missing number is
+# `?` (`D-?<slug>`), which Windows allows in no file name.
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 DECISIONS_INDEX = f"{DECISIONS}/README.md"
 IDEAS = f"{DIR}/product/ideas"
@@ -1366,7 +1367,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
 
 
 WORKAROUND_MARK = re.compile(r"(?:.*(?:#|//|/\*)|\s*\*)\s*WORKAROUND:")
-WORKAROUND_FILE = re.compile(rf"(\d{{2,}}|\?)-({SLUG})\.md")
+WORKAROUND_FILE = re.compile(rf"(\d{{2,}}|new)-({SLUG})\.md")
 
 
 def is_workaround(path: str) -> bool:
@@ -1434,7 +1435,7 @@ def workaround_rules(trunk: str, staged: bool, guarded: list[str]) -> list[str]:
             continue
         if delta > named[f] and delta > 0:
             out.append(f"R7 {f}: this change adds a WORKAROUND: comment with no record: add "
-                       f"{WORKAROUNDS}/?-<slug>.md from {TEMPLATES}/workaround.md, its `- **Where:**` naming {f}")
+                       f"{WORKAROUNDS}/new-<slug>.md from {TEMPLATES}/workaround.md, its `- **Where:**` naming {f}")
         elif delta > named[f]:
             out.append(f"R7 {f}: a workaround record naming it is deleted, but its WORKAROUND: "
                        f"comment stays: a record leaves only with the comment it records")
@@ -7604,8 +7605,8 @@ RELEASE_HEADING = re.compile(r"^## (v\d+\.\d+(?:\.\d+)?) - (\d{4}-\d{2}-\d{2})( 
 HEADING_STATUS = re.compile(rf"(?i)(?:^(?:{'|'.join(DECISION_STATUSES)})\s*[:—–-]|[(\[]\s*(?:"
                             rf"{'|'.join(DECISION_STATUSES)})\b|(?:\s[—–-]|:)\s*(?:{'|'.join(DECISION_STATUSES)})"
                             rf"\s*$)")
-RECORD_FILE = re.compile(rf"(\d{{4}}|\?)-({SLUG})\.md")
-IDEA_FILE = re.compile(rf"(\d{{2,}}|\?)-({SLUG})\.md")
+RECORD_FILE = re.compile(rf"(\d{{4}}|new)-({SLUG})\.md")
+IDEA_FILE = re.compile(rf"(\d{{2,}}|new)-({SLUG})\.md")
 RECORD_HEAD = re.compile(r"# (?:B-)?(\d+|\?)\. (.*\S)\s*$")
 RECORD_FIELD = re.compile(r"- \*\*([A-Za-z' ]+):\*\*[ \t]*(.*?)[ \t]*$")
 RECORD_SECTIONS = ("Context", "Decision", "Consequences", "Replaces")
@@ -7625,7 +7626,7 @@ RECORDS_JOIN = "## jig:records"
 
 
 def is_record(path: str) -> bool:
-    """A decision record's path: the decisions folder's NNNN-<slug>.md or ?-<slug>.md."""
+    """A decision record's path: the decisions folder's NNNN-<slug>.md or new-<slug>.md."""
     d, _, name = path.rpartition("/")
     return d == DECISIONS and bool(RECORD_FILE.fullmatch(name))
 
@@ -7640,9 +7641,9 @@ def record_id(path: str) -> str:
     name = path.rpartition("/")[2]
     if is_idea(path):
         num, slug = IDEA_FILE.fullmatch(name).groups()
-        return f"{IDEA}?{slug}" if num == "?" else f"{IDEA}{num}"
+        return f"{IDEA}?{slug}" if num == "new" else f"{IDEA}{num}"
     num, slug = RECORD_FILE.fullmatch(name).groups()
-    return f"{REC}?{slug}" if num == "?" else f"{REC}{num}"
+    return f"{REC}?{slug}" if num == "new" else f"{REC}{num}"
 
 
 def ref_id(ref: str) -> str:
@@ -8013,6 +8014,7 @@ def record_shape(path: str, text: str, branch_side: bool) -> list[str]:
     rec = read_record(path, text)
     name = path.rpartition("/")[2]
     num = name[2:].split("-", 1)[0] if kind == "buffer" else name.split("-", 1)[0]
+    num = "?" if num == "new" else num
     fields, sections, status_re, statuses = KIND_SHAPES[kind]
     tpl = f"{TEMPLATES}/{kind}.md"
     out = []
@@ -8296,9 +8298,9 @@ def move_key(what: str) -> str:
         return f"{path.strip()} § {plain(section)}"
     p = path.strip()
     name = p.rpartition("/")[2]
-    if is_record(p) and (m := RECORD_FILE.fullmatch(name)) and m.group(1) != "?":
+    if is_record(p) and (m := RECORD_FILE.fullmatch(name)) and m.group(1) != "new":
         return f"{REC}{int(m.group(1))}"
-    if is_idea(p) and (m := IDEA_FILE.fullmatch(name)) and m.group(1) != "?":
+    if is_idea(p) and (m := IDEA_FILE.fullmatch(name)) and m.group(1) != "new":
         return f"{IDEA}{int(m.group(1))}"
     m = re.fullmatch(r"([A-Za-z][\w]*-)0*(\d+)", p)
     return f"{m.group(1)}{int(m.group(2))}" if m else p
@@ -8736,7 +8738,7 @@ def only_grows(old: str, new: str) -> bool:
 
 def log_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str]:
     """M2 and the changelog's released sections, in every repo, whenever a change touches the
-    changelog, a record or an idea. On trunk a record is numbered: a ?-<slug> that got there
+    changelog, a record or an idea. On trunk a record is numbered: a new-<slug>.md that got there
     would be released as one."""
     since = since_trunk(trunk)
     new, old = in_index(CHANGELOG, staged), at_rev(since, CHANGELOG)
@@ -8762,7 +8764,7 @@ def on_trunk(trunk: str, branch: str) -> bool:
         ["git", "merge-base", "--is-ancestor", "HEAD", trunk], capture_output=True).returncode == 0)
 
 
-# The folders whose files a job names `?-<slug>.md`, each numbered by `jig merge`: the folder,
+# The folders whose files a job names `new-<slug>.md`, each numbered by `jig merge`: the folder,
 # the width of its numbers, and the id prefix that names one.
 NUMBERED = ((DECISIONS, 4, REC), (IDEAS, 2, IDEA), (WORKAROUNDS, 2, "workaround-"))
 
@@ -8784,7 +8786,7 @@ def highest_in_history(folder: str, revs: list[str]) -> int:
 
 
 def number_placeholders(root: Path, trunk: str) -> list[str]:
-    """`jig merge`: number each `?-<slug>.md` record, idea and workaround the merge brings in,
+    """`jig merge`: number each `new-<slug>.md` record, idea and workaround the merge brings in,
     past the highest number its folder's history ever held, and rewrite every citation of it
     (its path, a record's `superseded by ?-<slug>` and Replaces, the id `D-?<slug>`) in every
     file the merge changes, then write the decisions' README. Called with the merge staged,
@@ -8797,9 +8799,9 @@ def number_placeholders(root: Path, trunk: str) -> list[str]:
         top = highest_in_history(folder, revs)
         for f in sorted(files):
             d, _, name = f.rpartition("/")
-            if d == folder and name.startswith("?-") and name.endswith(".md"):
+            if d == folder and name.startswith("new-") and name.endswith(".md"):
                 top += 1
-                slug = name[2:-3]
+                slug = name[4:-3]
                 given.append((folder, slug, f"{top:0{width}d}", prefix, f))
     if not given:
         write_decisions_index(root)
@@ -8813,10 +8815,10 @@ def number_placeholders(root: Path, trunk: str) -> list[str]:
     for f, text in texts.items():
         new = text
         for folder, slug, num, prefix, _ in given:
-            new = new.replace(f"{folder}/?-{slug}.md", f"{folder}/{num}-{slug}.md")
+            new = new.replace(f"{folder}/new-{slug}.md", f"{folder}/{num}-{slug}.md")
             new = re.sub(rf"(?<![\w-]){re.escape(prefix)}\?{re.escape(slug)}(?![\w-])", f"{prefix}{num}", new)
             if f.rpartition("/")[0] == folder:
-                new = new.replace(f"(?-{slug}.md)", f"({num}-{slug}.md)")
+                new = new.replace(f"(new-{slug}.md)", f"({num}-{slug}.md)")
         if f.rpartition("/")[0] in (DECISIONS, IDEAS, WORKAROUNDS):
             # A record's own heading, and in a record the links of its status and Replaces.
             mine = next((n for (d, sl), n in bare.items() if f == f"{d}/{n}-{sl}.md"), None)
@@ -12665,7 +12667,7 @@ def cmd_staging(root: Path, args) -> int:
         for text, r in recs:
             idea = IDEA_STATUS.fullmatch(status_of(r).strip()) is not None
             slug = re.sub(r"[^a-z0-9]+", "-", r["title"].lower()).strip("-")[:48].strip("-") or "record"
-            rel = f"{IDEAS if idea else DECISIONS}/?-{slug}.md"
+            rel = f"{IDEAS if idea else DECISIONS}/new-{slug}.md"
             problems += [p for p in record_shape(rel, text, True) if "superseded" not in p]
             if inside(rel).exists() or rel in written:
                 problems.append(f"{rel} exists: give the record another title")
@@ -21732,7 +21734,7 @@ def decisions_touches(body: str) -> list[str]:
     in, so it meets the spec written from it and its batch by the same rule. A pointer into
     another repo is no job's here, and `Touches: none` names nothing. Each record is read as the
     log reads it, rendered as an entry; an entry already in the log's shape is read as it is."""
-    blocks = [render_entry(f"{DECISIONS}/?-staged.md", r, [], "D-?staged") for _, r in staged_records(body)]
+    blocks = [render_entry(f"{DECISIONS}/new-staged.md", r, [], "D-?staged") for _, r in staged_records(body)]
     out: list[str] = []
     for block in blocks + [e["block"] for e in log_entries(body)]:
         out += [t for t in entry_touches(block) or [] if ":" not in t.partition(" § ")[0]]
@@ -22908,7 +22910,7 @@ def move_state(root: Path, what: str, to: str) -> dict:
     # A re-proposal after a withdrawal takes the next free name; the withdrawn spec stays.
     spec = rec["spec"] if rec else free_name(root / SPECS, Path(f"move-{move_slug(what)}.md"))
     step2 = "done" if gone else "waiting" if state != "done" else \
-        "receiver" if not landed_as or "?" in landed_as else "next"
+        "receiver" if not landed_as or "?" in norm_id(landed_as) else "next"
     return {"trunk": trunk, "meta": meta, "para": para, "loc": loc, "meta_loc": meta_loc, "up": up,
             "me": me, "path": path, "section": section, "rec": rec, "state": state, "spec": spec,
             "mine_ptr": mine_ptr, "landed_as": landed_as, "step2": step2, "meta_name": meta_name}
@@ -23128,7 +23130,7 @@ def moving_record(path: str, me: str) -> tuple[str, str]:
     lines = [f"- **Touches:** none — moved from {me}" if l.startswith("- **Touches:**") else l for l in lines]
     out = "\n".join(lines) + "\n"
     out = re.sub(r"(?ms)^## Replaces\n.*?(?=^## |\Z)", "## Replaces\n\nnothing\n", out)
-    return out.rstrip("\n") + "\n", f"{folder}/?-{slug}.md"
+    return out.rstrip("\n") + "\n", f"{folder}/new-{slug}.md"
 
 
 def move_step2(root, me, to, loc, meta, para, meta_loc, up, what, path, section, as_,

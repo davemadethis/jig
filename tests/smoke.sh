@@ -30,6 +30,8 @@ buft() { python3 -c "import sys; sys.path.insert(0, '$P/jig'); import jig; sys.s
 # bclaim: each buffer row on stdin (`| B1 | claim | now | decided | Open |`) written as a claim file (tests/claims.py)
 bclaim() { python3 "$TESTS/claims.py"; }
 J="python3 .jig/jig.py"
+# jig as the commands it prints name it.
+JPRINT=$J; [ -z "$win" ] || JPRINT="py -3 .jig/jig.py"
 # The roadmap is JSON; fixtures say it in the form jig's checks read (tests/roadmap.py): rj after
 # writing .jig/roadmap.md, rmd before editing it in place, `$RMAP md <file>` to read it back.
 TESTS="$(cd "$(dirname "$0")" && pwd)"
@@ -298,7 +300,7 @@ msg="R7: WORKAROUND: in code without a workaround record is refused"
 printf '# %s x\n' "$W" >> src/a.py; git add -A; expect_refuse git commit -qm py
 msg="R7: the refusal says where the record goes, from which template"
 out=$(git commit -qm py 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'R7 src/a.py: this change adds a WORKAROUND: comment with no record: add .jig/process/workarounds/?-<slug>.md from .jig/process/templates/workaround.md'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'R7 src/a.py: this change adds a WORKAROUND: comment with no record: add .jig/process/workarounds/new-<slug>.md from .jig/process/templates/workaround.md'" "$out"
 wrec() {  # wrec <name> <where>: a workaround record from the template's shape
   mkdir -p .jig/process/workarounds && printf '# %s. x\n\n- **Date:** 2026-10-29\n- **Status:** in force\n- **Where:** %s\n\n## Context\n\nx\n\n## Patch\n\nx\n\n## Consequences\n\nx\n\n## Alternative rejected\n\nx [seen]\n' \
     "$(echo "$1" | cut -d- -f1)" "$2" > ".jig/process/workarounds/$1.md"; }
@@ -1260,7 +1262,7 @@ Touches: docs/shared.md' && git add -A
 expect_pass git commit -qm "D-?wire-json: config is JSON"
 msg="meta M2: a plain git merge bringing an unnumbered id onto main is refused"
 git switch -q main && out=$(git merge -q --no-ff --no-edit b1p 2>&1); git merge --abort 2>/dev/null
-expect_pass sh -c "echo \"\$0\" | grep -q \"?-wire-json.md isn't numbered\"" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q \"new-wire-json.md isn't numbered\"" "$out"
 git switch -q main
 git switch -q -c b4
 msg="meta M3: a README.md change needs no log line: the README is no entry file"
@@ -1523,7 +1525,7 @@ stage r.md this decisions new .jig/product/decisions/ "and edit the glossary
 $(srec one)"
 expect_refuse $J staging resolve r.md
 stage r.md this decisions new .jig/product/decisions/ "$(srec one)"
-expect_pass sh -c "$J staging resolve r.md && grep -qx '# ?. one' '.jig/product/decisions/?-one.md'"
+expect_pass sh -c "$J staging resolve r.md && grep -qx '# ?. one' '.jig/product/decisions/new-one.md'"
 msg="staging: a record whose file exists already is refused as new"
 stage r.md this decisions new .jig/product/decisions/ "$(srec one)"
 expect_refuse $J staging resolve r.md
@@ -1533,7 +1535,7 @@ out=$($J staging resolve r.md 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '
 msg="staging: a record with no Status field is refused"
 stage r.md this decisions new .jig/product/decisions/ "$(srec three | grep -v Status)"
 expect_refuse $J staging resolve r.md; rm .jig/project/staging/r.md
-rm -f '.jig/product/decisions/?-one.md'
+rm -f '.jig/product/decisions/new-one.md'
 
 msg="staging: drop deletes the file and records nothing"
 stage q.md this doc new docs/q.md
@@ -1567,7 +1569,7 @@ rm .jig/project/staging/m.md
 msg="staging: an open decision resolved into a metarepo lands in the ideas folder, an idea"
 stage dm.md this decisions new .jig/product/decisions/ "$(srec 'which wire format?' open)"
 out=$($J staging resolve dm.md 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '.jig/product/ideas/?-which-wire-format.md written' && grep -qx '# ?. which wire format?' '.jig/product/ideas/?-which-wire-format.md' && test ! -e .jig/product/decisions" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '.jig/product/ideas/new-which-wire-format.md written' && grep -qx '# ?. which wire format?' '.jig/product/ideas/new-which-wire-format.md' && test ! -e .jig/product/decisions" "$out"
 # Resolved in the trunk checkout, the idea is committed by a job, as M4 asks.
 mv .jig/product/ideas "$T/dm-ideas"
 cd .git/jig/worktrees/b-gl && mkdir -p .jig/product && cp -R "$T/dm-ideas" .jig/product/ideas && git add -A
@@ -2223,10 +2225,10 @@ cd "$R" && mkdir -p .jig/project/staging
 msg="staging: a decisions destination with prose after the path refuses, naming the header field"
 stage dd.md this decisions new '.jig/product/decisions/, on branch x' "$(srec nine)"
 out=$($J staging resolve dd.md 2>&1)
-expect_pass sh -c "! $J staging resolve dd.md >/dev/null 2>&1 && echo \"\$0\" | grep -q 'destination' && test ! -e '.jig/product/decisions/?-nine.md'" "$out"
+expect_pass sh -c "! $J staging resolve dd.md >/dev/null 2>&1 && echo \"\$0\" | grep -q 'destination' && test ! -e '.jig/product/decisions/new-nine.md'" "$out"
 msg="staging: destination .jig/product/decisions/ resolves there"
 stage dd.md this decisions new .jig/product/decisions/ "$(srec nine)"
-expect_pass sh -c "$J staging resolve dd.md && grep -qx '# ?. nine' '.jig/product/decisions/?-nine.md'"
+expect_pass sh -c "$J staging resolve dd.md && grep -qx '# ?. nine' '.jig/product/decisions/new-nine.md'"
 msg="staging: an empty decisions destination is still refused by the header check"
 stage de.md this decisions new '' "$(srec ten)"
 expect_refuse $J staging resolve de.md
@@ -2256,7 +2258,7 @@ done
 printf -- '- trunk\n' >> CHANGELOG.md && git commit -qam "trunk appends"
 msg="gate: with an append conflict between trunk and the note commit, the scratch checkout has trunk merged and no conflict, and the check is printed"
 out=$($J gate K 2>&1); s=.git/jig/worktrees/gate-K
-expect_pass sh -c "echo \"\$0\" | grep -qF 'cd $s && python3 .jig/jig.py queue --full -- ./.jig/process/scripts/check.sh --full' && test \"\$(git -C $s rev-list --parents -n1 HEAD | wc -w | tr -d ' ')\" = 3 && test -z \"\$(git -C $s status --porcelain)\" && ! grep -q '^<<<<<<<' $s/CHANGELOG.md && grep -q '^- K' $s/CHANGELOG.md && grep -q '^- trunk' $s/CHANGELOG.md" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qF 'cd $s && $JPRINT queue --full -- ./.jig/process/scripts/check.sh --full' && test \"\$(git -C $s rev-list --parents -n1 HEAD | wc -w | tr -d ' ')\" = 3 && test -z \"\$(git -C $s status --porcelain)\" && ! grep -q '^<<<<<<<' $s/CHANGELOG.md && grep -q '^- K' $s/CHANGELOG.md && grep -q '^- trunk' $s/CHANGELOG.md" "$out"
 msg="gate: a second gate of K, with no mark between, replaces the leftover checkout"
 expect_pass sh -c "$J gate K >/dev/null 2>&1 && test -d $s"
 msg="mark: with a tracked edit in the gate checkout, jig mark K gated refuses, naming it"
@@ -3919,7 +3921,7 @@ out=$($J staging resolve p3.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/product/decisions/' && test ! -e DECISION.md" "$out"
 msg="staging: in a metarepo, destination .jig/product/decisions/ resolves"
 stage p3.md this decisions new .jig/product/decisions/ "$(srec x)"
-expect_pass sh -c "$J staging resolve p3.md && grep -qx '# ?. x' '.jig/product/decisions/?-x.md'"
+expect_pass sh -c "$J staging resolve p3.md && grep -qx '# ?. x' '.jig/product/decisions/new-x.md'"
 
 # Advice in an old-layout repo names jig update first.
 R="$JR" old "$T/fu-old" 75d6b99 jig2
@@ -7216,12 +7218,12 @@ $J open st >/dev/null && git add -A && git commit -qm "open st"
 cd .git/jig/worktrees/st
 ulog '### D-?store-ro the store opens read-only
 Accepted (owner, 2026-11-04).
-Touches: docs/shared.md' && printf '\nIt opens read-only (.jig/product/decisions/?-store-ro.md).\n' >> docs/store/store.md \
+Touches: docs/shared.md' && printf '\nIt opens read-only (.jig/product/decisions/new-store-ro.md).\n' >> docs/store/store.md \
   && printf 'A placeholder shape, D-?not-a-record, with no record.\n' > docs/store/notes.md && git add -A
-msg="decisions: a job opened with no --shares commits a record ?-store-ro.md and a page citing it"
+msg="decisions: a job opened with no --shares commits a record new-store-ro.md and a page citing it"
 expect_pass git commit -qm "D-?store-ro: read-only"
 msg="decisions: a job's record over one page is refused"
-python3 -c "f='$RD/?-store-ro.md'; s=open(f).read(); open(f,'w').write(s.replace('## Consequences', 'line\n' * 60 + '\n## Consequences'))" && git add -A
+python3 -c "f='$RD/new-store-ro.md'; s=open(f).read(); open(f,'w').write(s.replace('## Consequences', 'line\n' * 60 + '\n## Consequences'))" && git add -A
 expect_refuse git commit -qm long; undo
 msg="decisions: a job adding a CHANGELOG.md line passes; rewriting a released line is refused"
 ulog '- The store opens read-only.' && git add -A && git commit -qm "line" >/dev/null 2>&1
@@ -7230,7 +7232,7 @@ out=$(git commit -qm edit 2>&1); undo; expect_pass sh -c "git log -1 --format=%s
 $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note st" && cd "$DL"
 msg="decisions: jig merge numbers it 0003, renaming the file and rewriting the page's citation, in the merge commit"
 gated st; out=$($J merge st 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'numbered D-?store-ro → D-0003' && git show HEAD:$RD/0003-store-ro.md | grep -qx '# 0003. the store opens read-only' && git show HEAD:docs/store/store.md | grep -q '(.jig/product/decisions/0003-store-ro.md)' && test ! -e '$RD/?-store-ro.md' && test \"\$(git log -1 --format=%P | wc -w | tr -d ' ')\" = 2 && test -z \"\$(git status --porcelain)\"" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'numbered D-?store-ro → D-0003' && git show HEAD:$RD/0003-store-ro.md | grep -qx '# 0003. the store opens read-only' && git show HEAD:docs/store/store.md | grep -q '(.jig/product/decisions/0003-store-ro.md)' && test ! -e '$RD/new-store-ro.md' && test \"\$(git log -1 --format=%P | wc -w | tr -d ' ')\" = 2 && test -z \"\$(git status --porcelain)\"" "$out"
 msg="decisions: the merge commit's message lists each number it gave"
 expect_pass sh -c "git log -1 --format=%B | grep -q 'Numbered: D-?store-ro → D-0003'"
 msg="decisions: the merge writes the README, a row per record with its status"
@@ -7242,7 +7244,7 @@ printf '| x |\n' >> $RD/README.md && git add -A; out=$(git commit -qm readme 2>&
 expect_pass sh -c "echo \"\$0\" | grep -q 'is written by .jig merge. from the records'" "$out"
 msg="decisions: a record that names another under Replaces without superseding it reads as amending it in the README"
 $J open am >/dev/null && git add -A && git commit -qm "open am"
-(cd .git/jig/worktrees/am && mkdir -p "$RD" && printf '# ?. ids carry a check digit\n\n- **Date:** 2026-11-05\n- **Status:** in force\n- **Touches:** docs/shared.md\n\n## Context\n\nx\n\n## Decision\n\ny\n\n## Consequences\n\nz\n\n## Replaces\n\nNarrows 0002, which stays in force.\n' > "$RD/?-check-digit.md" \
+(cd .git/jig/worktrees/am && mkdir -p "$RD" && printf '# ?. ids carry a check digit\n\n- **Date:** 2026-11-05\n- **Status:** in force\n- **Touches:** docs/shared.md\n\n## Context\n\nx\n\n## Decision\n\ny\n\n## Consequences\n\nz\n\n## Replaces\n\nNarrows 0002, which stays in force.\n' > "$RD/new-check-digit.md" \
   && git add -A && git commit -qm "D-?check-digit: x" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note am")
 gated am; $J merge am >/dev/null 2>&1
 expect_pass sh -c "grep -q '^| \[0002\](0002-ids-are-strings.md) | ids are strings | 2026-11-03 | in force, amended by 0004 |\$' $RD/README.md"
@@ -7251,15 +7253,15 @@ expect_pass sh -c "grep -q '^| \[0002\](0002-ids-are-strings.md) | ids are strin
 $J open cf >/dev/null && git add -A && git commit -qm "open cf"
 (cd .git/jig/worktrees/cf && ulog '### D-?cache-off the cache is off
 Accepted (owner, 2026-11-05).
-Touches: docs/shared.md' && printf '# Store\n\nThe store, uncached (.jig/product/decisions/?-cache-off.md).\n' > docs/store/store.md && git add -A \
+Touches: docs/shared.md' && printf '# Store\n\nThe store, uncached (.jig/product/decisions/new-cache-off.md).\n' > docs/store/store.md && git add -A \
   && git commit -qm "D-?cache-off: off" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note cf")
 printf '# Store\n\nThe store, on trunk.\n' > docs/store/store.md && git add -A && git commit -qm "docs: trunk edit"
 gated cf; out=$($J merge cf 2>&1)
 msg="decisions: a conflicted merge's hint names jig merge --number before the commit"
 expect_pass sh -c "echo \"\$0\" | grep -q 'jig merge --number'" "$out"
-printf '# Store\n\nThe store, on trunk, uncached (.jig/product/decisions/?-cache-off.md).\n' > docs/store/store.md && git add -A
+printf '# Store\n\nThe store, on trunk, uncached (.jig/product/decisions/new-cache-off.md).\n' > docs/store/store.md && git add -A
 msg="decisions: committing that merge with the record unnumbered is refused on trunk, naming jig merge --number"
-out=$(git commit -q --no-edit 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q \"?-cache-off.md isn't numbered\"" "$out"
+out=$(git commit -q --no-edit 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q \"new-cache-off.md isn't numbered\"" "$out"
 msg="decisions: jig merge --number numbers it, file and citation, and the commit passes"
 out=$($J merge --number 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'D-?cache-off → D-0005' && test -f $RD/0005-cache-off.md && grep -q '(.jig/product/decisions/0005-cache-off.md)' docs/store/store.md && git commit -q --no-edit && git log -1 --format=%B | grep -q 'Numbered: D-?cache-off → D-0005'" "$out"
@@ -7272,6 +7274,25 @@ git reset -q --hard "$h0"
 msg="decisions: reading-list --claims lists a record's file as its home and a page citing its path as a pointer"
 out=$($J reading-list --claims D-0005 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '$RD/0005-cache-off.md:1' && echo \"\$0\" | grep -q 'pointer *docs/store/store.md:'" "$out"; [ "$fail" = 0 ] || echo "$out"
+
+# One of each kind from a job, the record's own slug starting with new-.
+$J open nn --owns 'src/**' >/dev/null && git add -A && git commit -qm "open nn"
+msg="names: a job commits new-new-cache.md, an idea and a workaround, and no tracked name holds a character Windows forbids"
+out=$(cd .git/jig/worktrees/nn && ulog '### D-?new-cache the cache is new
+Accepted (owner, 2026-11-07).
+Touches: docs/shared.md' && ulog '### D-?cache which cache?
+Open (2026-11-07).
+Touches: docs/shared.md' && mkdir -p src .jig/process/workarounds && printf '# %s x\n' "WORK""AROUND:" > src/a.py \
+  && printf '# ?. x\n\n- **Date:** 2026-11-07\n- **Status:** in force\n- **Where:** src/a.py\n\n## Context\n\nx\n\n## Patch\n\nx\n\n## Consequences\n\nx\n\n## Alternative rejected\n\nx [seen]\n' > .jig/process/workarounds/new-a-patch.md \
+  && printf 'One .jig/product/decisions/new-new-cache.md, D-?new-cache; two .jig/product/ideas/new-cache.md, idea-?cache; three .jig/process/workarounds/new-a-patch.md, workaround-?a-patch.\n' > src/cites.txt \
+  && git add -A && git commit -qm "D-?new-cache: x" 2>&1 && git -c core.quotePath=false ls-files); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx '$RD/new-new-cache.md' && echo \"\$0\" | grep -qx '.jig/product/ideas/new-cache.md' && echo \"\$0\" | grep -qx '.jig/process/workarounds/new-a-patch.md' && ! echo \"\$0\" | grep -q '[<>:\"|?*\\\\]'" "$out"; [ "$fail" = 0 ] || echo "$out"
+(cd .git/jig/worktrees/nn && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note nn")
+msg="names: jig merge numbers all three, and rewrites each citation of a path and of an id"
+gated nn; out=$($J merge nn 2>&1)
+expect_pass sh -c "test -f $RD/0006-new-cache.md && test -f .jig/product/ideas/01-cache.md && test -f .jig/process/workarounds/01-a-patch.md && grep -qx 'One .jig/product/decisions/0006-new-cache.md, D-0006; two .jig/product/ideas/01-cache.md, idea-01; three .jig/process/workarounds/01-a-patch.md, workaround-01.' src/cites.txt" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="names: 0006-new-cache.md is read as numbered: in the README, by its number, and by a release"
+expect_pass sh -c "grep -q '^| .0006.(0006-new-cache.md) | the cache is new |' $RD/README.md && $J decision 6 | grep -qx '# 0006. the cache is new' && ! $JREL --minor 2>&1 | grep -q \"isn't numbered\""
 }
 
 # ---------------------------------------------------------------- a superseded entry is removed
@@ -7313,7 +7334,7 @@ msg="ideas: an unnumbered idea committed on trunk is refused"
 uidea '### D-?x on trunk?
 Open (2026-11-23).
 Touches: docs/x.md' && git add -A; out=$(git commit -qm trunk 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"?-x.md isn.t numbered\"" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"new-x.md isn.t numbered\"" "$out"
 msg="ideas: an idea whose status is neither open nor proposed is refused"
 uidea '### D-002 decided here
 Open (2026-11-23).
@@ -7671,7 +7692,7 @@ Touches: none — a question for L.
 Per `M/.jig/product/decisions/0002-x-runs.md`.' && git add -A && git -c core.hooksPath=/dev/null commit -qm "L: an idea" >/dev/null
 python3 - <<'PY'
 import os
-d = '.jig/product/ideas'; f = next(x for x in os.listdir(d) if x.startswith('?-'))
+d = '.jig/product/ideas'; f = next(x for x in os.listdir(d) if x.startswith('new-'))
 os.rename(f'{d}/{f}', f'{d}/01-follow.md'); p = f'{d}/01-follow.md'; t = open(p).read(); open(p, 'w').write(t.replace('# ?.', '# 01.', 1))
 PY
 git add -A && git -c core.hooksPath=/dev/null commit -qm "L: idea 01" >/dev/null
@@ -7705,7 +7726,7 @@ msg="supersede: jig decision of a number no record has fails"
 expect_refuse $J decision 77
 $J open sj >/dev/null && git add -A && git commit -qm "open sj"
 cd .git/jig/worktrees/sj
-msg="supersede: a job adding ?-ids-uuid that replaces 0002, and setting 0002's status line to it, passes"
+msg="supersede: a job adding new-ids-uuid.md that replaces 0002, and setting 0002's status line to it, passes"
 ulog '### D-?ids-uuid ids are uuids
 Accepted (owner, 2026-11-04). Supersedes D-002.
 Touches: docs/shared.md' && git add -A
@@ -9482,7 +9503,7 @@ printf '# Handoff: solo\n\n## Fold-in\n- [ ] D-009 vs .jig/product/decisions § 
 expect_pass sh -c "cd .git/jig/worktrees/q && $J sync"
 msg="cheaper rounds: the gate warns of a Proposed idea the job adds, naming its file in .jig/product/ideas/, and passes"
 out=$($J gate q 2>&1); rc=$?; git worktree remove --force .git/jig/worktrees/gate-q 2>/dev/null
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'warning: .jig/product/ideas/?-q.md § idea-?q which b? is Proposed'" "$out"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'warning: .jig/product/ideas/new-q.md § idea-?q which b? is Proposed'" "$out"
 # Working alone, a review-change leans only on a full review of this task, made since the last note.
 SO="$T/solo"; pcnew "$SO" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 printf 'a\n' > a.txt && git add -A && git commit -qm A && $J reviewed --tier 2 --effort 1 >/dev/null
@@ -9682,7 +9703,7 @@ out=$($J mark K gated 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no gate checkout for K: .jig gate K.*jig checked' && grep -q '\"state\": \"claimed\"' .jig/project/jobs.json" "$out"
 msg="gate: prints check.sh --full through jig queue --full in the scratch checkout, the check step's tier and effort, jig checked and jig mark gated"
 out=$($J gate K 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qF '(cd $s && python3 .jig/jig.py queue --full -- ./.jig/process/scripts/check.sh --full)' && echo \"\$0\" | grep -q 'check step runs it: tier 3, effort 4' && echo \"\$0\" | grep -qF 'checked --tier 3 --effort 4 --seconds <s>' && echo \"\$0\" | grep -q 'jig mark K gated'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qF '(cd $s && $JPRINT queue --full -- ./.jig/process/scripts/check.sh --full)' && echo \"\$0\" | grep -q 'check step runs it: tier 3, effort 4' && echo \"\$0\" | grep -qF 'checked --tier 3 --effort 4 --seconds <s>' && echo \"\$0\" | grep -q 'jig mark K gated'" "$out"
 msg="gate: a repo override of the checker shows its numbers"
 setroles '{"checker": {"tier": 2, "effort": 3, "reason": "r"}}'
 out=$($J gate K 2>&1); git checkout -q -- .jig/process/config.json
@@ -11423,8 +11444,8 @@ msg="close: jig rig --close resolves none of them"
 out=$($J rig --close 2>&1)
 expect_pass sh -c "! echo \"\$0\" | grep -q '^resolved' && test -f .jig/project/staging/rq9.md && test -f .jig/project/staging/us.md && test -f .jig/project/staging/dc.md" "$out"
 msg="close: by hand, the title-only match isn't taken for the log's entry: resolve adds the new one, a proposal, as an idea"
-expect_pass sh -c "$J staging resolve dc.md | grep -q '.jig/product/ideas/?-use-sqlite.md written' && test \$(cat .jig/product/decisions/[0-9]*.md .jig/product/ideas/*.md | grep -c 'Use SQLite') = 2"
-rm -f '.jig/product/ideas/?-use-sqlite.md' .jig/project/staging/rq9.md .jig/project/staging/us.md .jig/project/staging/dc.md
+expect_pass sh -c "$J staging resolve dc.md | grep -q '.jig/product/ideas/new-use-sqlite.md written' && test \$(cat .jig/product/decisions/[0-9]*.md .jig/product/ideas/*.md | grep -c 'Use SQLite') = 2"
+rm -f '.jig/product/ideas/new-use-sqlite.md' .jig/project/staging/rq9.md .jig/project/staging/us.md .jig/project/staging/dc.md
 
 cspec ra '' "$(printf 'Source: chat ra1.md (staged as ra1.md)\nSource: chat ra2.md (staged as ra2.md)')" && git add -A && git commit -qm "spec ra" >/dev/null
 stage ra1.md this feature-request new .jig/project/specs/ra.md && sed -i.bak 's/^status: staged$/after: ra2.md\nstatus: staged/' .jig/project/staging/ra1.md && rm .jig/project/staging/ra1.md.bak
@@ -12226,10 +12247,10 @@ Accepted (owner, 2026-11-03).
 Touches: none — up
 
 Up.' && gplant "l page and D-0002"
-msg="move (up): in L, jig move D-0002 --to M makes propose/L-move-d-0002 in M, the record as ?-two-up with its moved-from line, passed by M's hook"
+msg="move (up): in L, jig move D-0002 --to M makes propose/L-move-d-0002 in M, the record as new-two-up.md with its moved-from line, passed by M's hook"
 out=$($J move D-0002 --to M --apply 2>&1); rc=$?
-mb=$(git -C "$GM" show "propose/L-move-d-0002:$D/?-two-up.md" 2>/dev/null); ml=$(git -C "$GM" show propose/L-move-d-0002:CHANGELOG.md 2>/dev/null)
-expect_pass sh -c "test $rc = 0 && echo \"\$1\" | grep -qx '# ?. two-up' && echo \"\$2\" | grep -qx -- '- $D/?-two-up.md: moved from L/$D/0002-two-up.md.' \
+mb=$(git -C "$GM" show "propose/L-move-d-0002:$D/new-two-up.md" 2>/dev/null); ml=$(git -C "$GM" show propose/L-move-d-0002:CHANGELOG.md 2>/dev/null)
+expect_pass sh -c "test $rc = 0 && echo \"\$1\" | grep -qx '# ?. two-up' && echo \"\$2\" | grep -qx -- '- $D/new-two-up.md: moved from L/$D/0002-two-up.md.' \
   && test \"\$(git -C '$GM' log --format=%s main..propose/L-move-d-0002 | wc -l | tr -d ' ')\" = 2 && grep -qx -- '- meta: M proposal propose/L-move-d-0002' .jig/project/specs/move-d-0002.md" "$out" "$mb" "$ml"; [ "$fail" = 0 ] || echo "$out // $mb // $ml"
 git commit -qm "specs: move D-0002" >/dev/null 2>&1
 ( cd "$GM" && git switch -q propose/L-move-d-0002 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit propose/L-move-d-0002 && $J merge --number >/dev/null 2>&1; git commit -qm "merge L's D-0002" >/dev/null 2>&1 )
@@ -12262,8 +12283,8 @@ Touches: none — up
 Four?' && gplant "idea 01"
 ( cd "$GM" && printf '\nIdea: `L/%s/01-four-up.md`.\n' $I >> docs/products/tamble/tamble.md && gplant "M cites L's idea" )
 out=$($J move idea-01 --to M --apply 2>&1); rc=$?
-mi=$(git -C "$GM" show "propose/L-move-idea-01:$I/?-four-up.md" 2>/dev/null); ml=$(git -C "$GM" show propose/L-move-idea-01:CHANGELOG.md 2>/dev/null)
-expect_pass sh -c "test $rc = 0 && echo \"\$1\" | grep -qx '# ?. four-up' && echo \"\$2\" | grep -qx -- '- $I/?-four-up.md: moved from L/$I/01-four-up.md.' \
+mi=$(git -C "$GM" show "propose/L-move-idea-01:$I/new-four-up.md" 2>/dev/null); ml=$(git -C "$GM" show propose/L-move-idea-01:CHANGELOG.md 2>/dev/null)
+expect_pass sh -c "test $rc = 0 && echo \"\$1\" | grep -qx '# ?. four-up' && echo \"\$2\" | grep -qx -- '- $I/new-four-up.md: moved from L/$I/01-four-up.md.' \
   && sed -n \"/^## M's citations/,\\\$p\" .jig/project/specs/move-idea-01.md | grep -q 'tamble.md:.*L/$I/01-four-up.md'" "$out" "$mi" "$ml"; [ "$fail" = 0 ] || { echo "$out // $mi // $ml"; cat .jig/project/specs/move-idea-01.md; }
 git commit -qm "specs: move idea-01" >/dev/null 2>&1
 ( cd "$GM" && git switch -q propose/L-move-idea-01 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit propose/L-move-idea-01 && $J merge --number >/dev/null 2>&1; git commit -qm "merge L's idea-01" >/dev/null 2>&1 )
@@ -13579,8 +13600,9 @@ if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
   T="$2/${3%%,*}"; mkdir -p "$T"
   # Python snippets open $T by name, so on Windows it is C:/...; TU keeps the /tmp/... form a
-  # PATH entry needs, whose colons would split C:/.
-  TU=$T; [ -z "$win" ] || T=$(cygpath -m "$T")
+  # PATH entry needs, whose colons would split C:/. $T may come in either: the queue's Python
+  # starts a section with C:/..., as Git for Windows rewrote the run folder for it.
+  TU=$T; [ -z "$win" ] || { TU=$(cygpath -u "$T"); T=$(cygpath -m "$T"); }
   # Git for Windows' bash rewrites an argument shaped like a path list into Windows paths before
   # git sees it: a rev:path on a proposal branch (`propose/pa-x:.jig/project/roadmap.json`) among
   # them, and job a/b's (`a/b:.jig/process/handoffs/...`). Only those are spared: a /tmp path from

@@ -66,7 +66,7 @@ claim, a job's deferred findings. Once it's settled, its file is deleted and git
 Each decision is a file of its own, `.jig/product/decisions/0012-store-read-only.md`: a title that
 states it, its date, its status (`in force`, or `superseded by` a later one), the pages it touches,
 and four short sections: Context, Decision, Consequences, and what it Replaces. A job writes a new
-one as `?-store-read-only.md`, and the merge gives it the next number, rewriting every citation.
+one as `new-store-read-only.md`, and the merge gives it the next number, rewriting every citation.
 A number is never used twice. A record's id is its number, `D-0012`, in every repo.
 
 You change your mind by writing a new record whose Replaces names the old one, and the old one's
