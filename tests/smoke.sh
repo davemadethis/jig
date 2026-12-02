@@ -13555,9 +13555,10 @@ sec_spaces() {
 case "$ROOT|$T" in
 *" "*"|"*" "*) ;;
 *)
-  mkdir -p "$T/a folder" "$T/a temp" && cp -R "$TESTS" "$T/a folder/tests" && mkdir "$T/a folder/plugin" && cp -R "$P" "$T/a folder/plugin/templates"
+  mkdir "$T/a temp" && pcnew "$T/a folder" && git add -A && git commit -qm init && $J init >/dev/null
+  cp -R "$TESTS" tests && mkdir plugin && cp -R "$P" plugin/templates
   msg="spaces: from a folder with spaces in its name, through jig queue, the script starts a section and passes"
-  out=$(cd "$T/a folder" && git init -q && TMPDIR="$T/a temp" python3 plugin/templates/jig/jig.py queue -- bash tests/smoke.sh spaces 2>&1); rc=$?
+  out=$(TMPDIR="$T/a temp" $J queue -- bash tests/smoke.sh spaces 2>&1); rc=$?
   expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^PASS  spaces: a command held'" "$out"; [ "$fail" = 0 ] || echo "$out"
   return ;;
 esac
