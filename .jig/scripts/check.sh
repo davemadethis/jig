@@ -9,16 +9,48 @@ fail() { echo "check: $1" >&2; exit 2; }
 # No bytecode beside the source: roles_svg.py imports jig.py, and smoke copies whatever lands in
 # plugin/templates/jig/ into every .jig/ it makes.
 export PYTHONDONTWRITEBYTECODE=1
+# The Python running jig when jig started this (jig queue sets JIG_PYTHON), else python3.
+py="${JIG_PYTHON:-python3}"
 
 # --- quick -----------------------------------------------------------------
 claude plugin validate ./plugin >/dev/null 2>&1 || fail "plugin invalid (claude plugin validate ./plugin)"
 # compile() rather than py_compile, which writes __pycache__ beside the source whatever
 # PYTHONDONTWRITEBYTECODE says, and smoke copies that folder into every .jig/ it makes.
-python3 -W error -c 'import pathlib, sys
+"$py" -W error -c 'import pathlib, sys
 for f in sys.argv[1:]: compile(pathlib.Path(f).read_text(encoding="utf-8"), f, "exec")' plugin/templates/jig/jig.py scripts/roles_svg.py || fail "jig.py does not compile"
+# Every text read and write in jig.py names UTF-8: with none named Python follows the locale, a
+# code page on Windows. Its helpers read_text(p) and write_text(p, s) name it; this names each
+# line that reads or writes text another way without it.
+"$py" - plugin/templates/jig/jig.py <<'PY' || fail "jig.py reads or writes text without naming UTF-8 (use read_text(p) / write_text(p, s), or encoding=\"utf-8\")"
+import ast, sys
+path = sys.argv[1]
+with open(path, encoding="utf-8") as f:
+    tree = ast.parse(f.read())
+def named(call):
+    return any(k.arg == "encoding" and isinstance(k.value, ast.Constant)
+               and str(k.value.value).lower().replace("-", "") == "utf8" for k in call.keywords)
+def binary(call):
+    mode = call.args[1] if len(call.args) > 1 else next((k.value for k in call.keywords if k.arg == "mode"), None)
+    return isinstance(mode, ast.Constant) and "b" in str(mode.value)
+bad = []
+for n in ast.walk(tree):
+    if not isinstance(n, ast.Call):
+        continue
+    f = n.func
+    text = any(k.arg in ("text", "universal_newlines") and isinstance(k.value, ast.Constant) and k.value.value
+               for k in n.keywords)
+    opens = (isinstance(f, ast.Name) and f.id == "open") or (
+        isinstance(f, ast.Attribute) and f.attr == "open" and not (isinstance(f.value, ast.Name) and f.value.id == "os"))
+    method = isinstance(f, ast.Attribute) and f.attr in ("read_text", "write_text")
+    if (text or method or (opens and not binary(n))) and not named(n):
+        bad.append(n.lineno)
+for line in bad:
+    print(f"{path}:{line}: text read or written without UTF-8 named", file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
 # docs/workflows.md's pictures are drawn from jig.py's ROLES and FLOWS; a change to either
 # without a redraw would leave that page stating old tables.
-python3 scripts/roles_svg.py --check || fail "docs/workflows.md's drawing is stale: python3 scripts/roles_svg.py, then commit assets/"
+"$py" scripts/roles_svg.py --check || fail "docs/workflows.md's drawing is stale: python3 scripts/roles_svg.py, then commit assets/"
 
 # --- complete --------------------------------------------------------------
 if [ "${1:-}" = "--full" ]; then
