@@ -13557,9 +13557,9 @@ case "$ROOT|$T" in
   mkdir "$T/a temp" && pcnew "$T/a folder" && git add -A && git commit -qm init && $J init >/dev/null
   cp -R "$TESTS" tests && mkdir plugin && cp -R "$P" plugin/templates
   msg="spaces: from a folder with spaces in its name, through jig queue, the script starts a section and passes"
-  # Without this run's bin on PATH, wherever it stands there: the one started must find its own.
-  own=":${TU%/*}/bin:" bare=":$PATH:"; bare=${bare/"$own"/:}; bare=${bare#:}; bare=${bare%:}
-  out=$(PATH="$bare" TMPDIR="$T/a temp" $J queue -- bash tests/smoke.sh spaces 2>&1); rc=$?
+  # This run's helper is hidden behind a broken one: the run started must find its own.
+  mkdir "$T/no" && echo 'exit 1' > "$T/no/smoke_run.sh"
+  out=$(PATH="$TU/no:$PATH" SMOKE_ROOT= TMPDIR="$T/a temp" $J queue -- bash tests/smoke.sh spaces 2>&1); rc=$?
   expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^PASS  spaces: a command held'" "$out"; [ "$fail" = 0 ] || echo "$out"
   return ;;
 esac
