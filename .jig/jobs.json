@@ -37,5 +37,15 @@
       "scripts/roles_svg.py"
     ],
     "reserved": {}
+  },
+  "fix-close-smoke": {
+    "spec": ".jig/specs/fix-close-smoke.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh"
+    ],
+    "reserved": {}
   }
 }
