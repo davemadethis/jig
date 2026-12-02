@@ -1,7 +1,7 @@
 {
   "bug-board-name-follows-registry": {
     "spec": ".jig/specs/bug-board-name-follows-registry.md",
-    "state": "gated",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
