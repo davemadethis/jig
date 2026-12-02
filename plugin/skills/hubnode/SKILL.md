@@ -221,7 +221,7 @@ gated. It merges the job and deletes its entry in the same commit; the message r
 it touched in shared files. In a repo whose subjects lead with ids, add `--subject "<ids>"`,
 e.g. `--subject "D-0001, D-0002"`: the subject becomes `<ids>: merge <name>`. `: merge <name>`
 is added unless the text already ends with it, so pass the ids and don't write the merge
-yourself. The merge numbers each `?-<slug>.md` record and idea the job wrote, and every citation
+yourself. The merge numbers each `new-<slug>.md` record and idea the job wrote, and every citation
 of it, and prints them: use those numbers in `--subject`, and report them to the
 owner. It also names each open job holding a later number of a counter the merged job used:
 tell that job to sync before its next handoff. A merge that stops on conflicts: resolve and

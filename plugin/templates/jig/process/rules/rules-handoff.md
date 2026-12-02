@@ -104,7 +104,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    merge commits.
 3. **The hubnode merges** with `jig merge <job>`, on the owner's word. It refuses a job not
    marked gated. It deletes the job's entry and numbers its
-   `?-<slug>.md` records and ideas (`rules-decisions.md`, Decision records) in the merge commit itself, then syncs the clean jobs. A job synced since its note still merges: only
+   `new-<slug>.md` records and ideas (`rules-decisions.md`, Decision records) in the merge commit itself, then syncs the clean jobs. A job synced since its note still merges: only
    the job's own commits count as changes since the check, and what a sync's resolution
    carries beyond what `jig sync` would make of it (this replay needs git 2.38 or later).
    Either refuses until it is handed off again. A job that wasn't synced and conflicts with
