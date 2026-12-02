@@ -22,7 +22,7 @@
   },
   "windows-native": {
     "spec": ".jig/specs/windows-native.md",
-    "state": "building",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -36,7 +36,8 @@
       "plugin/scripts/*.sh",
       "scripts/roles_svg.py"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "fix-stale-smoke": {
     "spec": ".jig/specs/fix-stale-smoke.md",
