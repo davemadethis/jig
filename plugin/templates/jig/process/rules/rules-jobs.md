@@ -109,7 +109,7 @@ a rename changes both of its paths: R3–R5, P1, P2 and P4 count each.
   refuses a change that adds a second match of one number. Two branches that each take
   migration step 17 corrupt the first database that runs both.
 - **R7** Workaround comments and records move together, per file: a change adding a
-  `WORKAROUND:` comment to code adds its record, `.jig/process/workarounds/?-<slug>.md` from
+  `WORKAROUND:` comment to code adds its record, `.jig/process/workarounds/new-<slug>.md` from
   `.jig/process/templates/workaround.md`, whose Where names the file; a record is deleted only in
   the commit removing its comment. jig's own `jig.py` quotes the marker and is not checked. Prose
   may quote the marker.

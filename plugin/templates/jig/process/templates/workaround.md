@@ -21,4 +21,4 @@ What it costs, and the proof it fires (a log line, a test).
 The fix not taken, and why. [seen] or [assumed]
 
 <!-- A ledger item: it lives while its WORKAROUND: comment does, and is deleted in the commit
-that removes the comment (R7). A job writes it as ?-<slug>.md and `jig merge` numbers it. -->
+that removes the comment (R7). A job writes it as new-<slug>.md and `jig merge` numbers it. -->

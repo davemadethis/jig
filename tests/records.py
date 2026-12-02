@@ -19,7 +19,7 @@ def slug(title: str) -> str:
 def record_file(folder: str, ident: str, title: str, width: int) -> str:
     num = ident.split("-", 1)[1]
     if num.startswith("?"):
-        return f"{folder}/?-{num[1:]}.md"
+        return f"{folder}/new-{num[1:]}.md"
     return f"{folder}/{int(num):0{width}d}-{slug(title)}.md"
 
 
@@ -29,7 +29,7 @@ def find(folder: str, ident: str) -> str | None:
         return None
     for f in sorted(os.listdir(folder)):
         head = f.split("-", 1)[0]
-        if num.startswith("?") and f == f"?-{num[1:]}.md":
+        if num.startswith("?") and f == f"new-{num[1:]}.md":
             return f"{folder}/{f}"
         if not num.startswith("?") and head.isdigit() and int(head) == int(num):
             return f"{folder}/{f}"
@@ -64,7 +64,9 @@ for a, b in zip(starts, starts[1:] + [len(lines)]):
     idea = word in ("Open", "Proposed")
     folder = IDEAS if idea else DEC
     path = record_file(folder, ident, title, 2 if idea else 4)
-    num = path.rsplit("/", 1)[1].split("-", 1)[0]
+    num = mine = path.rsplit("/", 1)[1].split("-", 1)[0]
+    if num == "new":   # in text, `?` stands for the missing number
+        num, mine = "?", f"?-{ident.split('-?', 1)[1]}"
     os.makedirs(folder, exist_ok=True)
     fields = [f"- **Date:** {date}", f"- **Status:** {'proposed' if word == 'Proposed' else 'open' if idea else 'in force'}"]
     if touches is not None:
@@ -76,9 +78,8 @@ for a, b in zip(starts, starts[1:] + [len(lines)]):
         f = find(DEC, old)
         if f:
             onum = f.rsplit("/", 1)[1].split("-", 1)[0]
-            replaced.append(onum if onum != "?" else f.rsplit("/", 1)[1][:-3])
+            replaced.append(f"?-{old.split('-', 1)[1][1:]}" if "?" in old else onum)
             t = open(f).read()
-            mine = num if num != "?" else path.rsplit("/", 1)[1][:-3]
             open(f, "w").write(re.sub(r"(?m)^- \*\*Status:\*\* .*$", f"- **Status:** superseded by {mine}", t, count=1))
         else:
             replaced.append(old.split("-", 1)[1].zfill(4) if old.split("-", 1)[1].isdigit() else old)
