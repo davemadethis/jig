@@ -46,7 +46,7 @@ Run them in order.
 |---|---|---|---|---|---|---|
 
 ## Notes from the Mac
-- 2026-12-02: skip step 7. Steps 3 and 4 failed on a space in the folder path, which is a fault in the test script. Its fix is being tested here and comes on main: after that, bring main and this branch up to date and run 2, 3 and 4 again, as new rows.
+- 2026-12-02: skip step 7. Steps 3 and 4 failed on a space in the folder path, which is a fault in the test script. Its fix is on main now (2613 passed, 0 failed, from a folder with a space on the Mac). Bring main up to origin/main with `git merge --ff-only origin/main`, then run `py -3 plugin/templates/jig/jig.py sync` in this job's worktree. If sync doesn't run there, say so and use `git merge main`. Push windows-test, then run steps 3 and 4 again as new rows, and step 2 once `claude` is installed. If step 3 fails, still run step 4 once.
 
 ## Roles
 spec: tier 2, effort 2
