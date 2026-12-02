@@ -9,7 +9,7 @@
   },
   "smoke-any-folder": {
     "spec": ".jig/specs/smoke-any-folder.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
