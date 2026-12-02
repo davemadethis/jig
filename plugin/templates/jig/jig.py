@@ -7287,7 +7287,8 @@ def meta_problems(root: Path, meta: dict, trunk: str, rev: str = "") -> list[str
                            or f in (CHANGELOG, DECISIONS_INDEX, OLD_LOG, OLD_IDEAS, *flat_paths(OLD_LOG, OLD_IDEAS)))
         if all((f.startswith(f"{DIR}/") and not reviewed_log(f)) or f in keeps for f in files):
             continue
-        if kind_of(config_at(parents[0])) != "meta":
+        # A commit from before the config held the kind marks a metarepo by its meta.json.
+        if kind_of(config_at(parents[0])) != "meta" and not show_at(parents[0], OLD_META):
             continue                      # init --meta's own commit: nothing was gated yet
         out.append(f"{commit[:12]} is on {trunk} without a reviewed merge "
                    f"({git('log', '-1', '--format=%s', commit)}): a fast-forward, or a commit "
