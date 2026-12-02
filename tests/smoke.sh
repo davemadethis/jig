@@ -33,16 +33,16 @@ J="python3 .jig/jig.py"
 # The roadmap is JSON; fixtures say it in the form jig's checks read (tests/roadmap.py): rj after
 # writing .jig/roadmap.md, rmd before editing it in place, `$RMAP md <file>` to read it back.
 TESTS="$(cd "$(dirname "$0")" && pwd)"
-# A command held in a variable names no path, as a folder's name may have spaces: smoke_run and
-# smoke_jrel.sh are found by name in $RUN/site, which holds nothing else a repo could pick up.
-RMAP="python3 -m smoke_run tests/roadmap.py"
-JREL="bash smoke_jrel.sh"   # jig release, its retro written first (tests/jrel.sh)
+# A command held in a variable names no path, as a folder's name may have spaces: smoke_run.sh, found
+# on PATH, starts its first word on a file of this checkout.
+RMAP="bash smoke_run.sh python3 tests/roadmap.py"
+JREL="bash smoke_run.sh bash tests/jrel.sh"   # jig release, its retro written first (tests/jrel.sh)
 rj() { $RMAP json; }
 rmd() { $RMAP open; }
 # Old layouts are rebuilt from this repo's own history, so the smoke test needs a full clone.
 R="$ROOT"
 JR="$R"                                # $R is reused as a repo by the R6 sections
-IJ="python3 -m smoke_run plugin/templates/jig/jig.py"            # the plugin's copy: an old repo has no .jig/jig.py
+IJ="bash smoke_run.sh python3 plugin/templates/jig/jig.py"            # the plugin's copy: an old repo has no .jig/jig.py
 PJ=$IJ                                # the same, outside any repo, as the skills run it
 UP="$IJ update"                       # as the update skill runs it
 # recs: update's second run after the first one's commit, which turns the single log, the ideas
@@ -11749,8 +11749,9 @@ QU="$T/qu"; pcnew "$QU" && git add -A && git commit -qm init && $J init >/dev/nu
 # runner), its settings in XDG_CONFIG_HOME's jig/queue.json. Jq is jig on a 5-core machine, so
 # the budget and the minimum are the same wherever smoke runs.
 QD="$T/state/jig/queue"; QS="$T/config/jig/queue.json"; mkdir -p "$T/config/jig"
-printf 'import os, runpy, sys\nsys.path.pop(0)\nos.cpu_count = lambda: 5\nsys.argv = ["jig.py"] + sys.argv[1:]\nrunpy.run_path("%s/.jig/jig.py", run_name="__main__")\n' "$QU" > "$T/../site/smoke_jq.py"
-Jq="python3 -m smoke_jq"
+printf 'import os, runpy, sys\nos.cpu_count = lambda: 5\nsys.argv = ["jig.py"] + sys.argv[1:]\nrunpy.run_path("%s/.jig/jig.py", run_name="__main__")\n' "$QU" > "$T/jq.py"
+printf 'exec python3 "%s/jq.py" "$@"\n' "$T" > "${TU%/*}/bin/smoke_jq.sh"
+Jq="bash smoke_jq.sh"
 setqs() { printf '%s\n' "$1" > "$QS"; }
 # upto <cmd>: wait up to 10s for CMD to pass.
 upto() { for i in $(seq 50); do sh -c "$1" >/dev/null 2>&1 && return 0; sleep 0.2; done; return 1; }
@@ -13556,7 +13557,8 @@ case "$ROOT|$T" in
   mkdir "$T/a temp" && pcnew "$T/a folder" && git add -A && git commit -qm init && $J init >/dev/null
   cp -R "$TESTS" tests && mkdir plugin && cp -R "$P" plugin/templates
   msg="spaces: from a folder with spaces in its name, through jig queue, the script starts a section and passes"
-  out=$(TMPDIR="$T/a temp" $J queue -- bash tests/smoke.sh spaces 2>&1); rc=$?
+  # Without this run's bin on PATH: the one started must find its own.
+  out=$(PATH="${PATH#"${TU%/*}/bin:"}" TMPDIR="$T/a temp" $J queue -- bash tests/smoke.sh spaces 2>&1); rc=$?
   expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^PASS  spaces: a command held'" "$out"; [ "$fail" = 0 ] || echo "$out"
   return ;;
 esac
@@ -13627,21 +13629,8 @@ echo "smoke: sections run in $RUN"
 # sitecustomize makes a text write end its lines with \n, as on every other OS. The utf8 section
 # unsets both to test jig without them.
 printf '[user]\n\tname = t\n\temail = t@t\n' > "$RUN/gitconfig"
-mkdir "$RUN/site" && cp "$TESTS/jrel.sh" "$RUN/site/smoke_jrel.sh"
-# smoke_run <file> <args>: a file of this checkout, run as `python3 <file>` runs it; -m puts the
-# current folder first on sys.path, where python3 <file> puts the file's.
-cat > "$RUN/site/smoke_run.py" <<'PY'
-import os, sys
-sys.argv[:] = [os.path.join(os.environ["SMOKE_ROOT"], sys.argv[1])] + sys.argv[2:]
-here = os.path.join(sys.path[0], "")
-taken = [m.__name__ for m in list(sys.modules.values()) if (getattr(m, "__file__", None) or "").startswith(here)]
-if taken:
-    sys.exit(f"smoke_run: {here} holds a file Python takes for its own: {taken}")
-sys.path[0] = os.path.dirname(sys.argv[0])
-import runpy
-runpy.run_path(sys.argv[0], run_name="__main__")
-PY
-[ -z "$win" ] || cat > "$RUN/site/sitecustomize.py" <<'PY'
+mkdir "$RUN/bin" && printf 'exec "$1" "$SMOKE_ROOT/$2" "${@:3}"\n' > "$RUN/bin/smoke_run.sh"
+[ -z "$win" ] || { mkdir -p "$RUN/site" && cat > "$RUN/site/sitecustomize.py"; } <<'PY'
 import builtins, io, os
 if os.linesep != "\n":
     _open = builtins.open
@@ -13676,8 +13665,8 @@ if os.name == "nt" and os.environ.get("SMOKE_SH_STUBS"):
     subprocess.Popen.__init__ = _stub_popen
 PY
 export GIT_CONFIG_GLOBAL="$RUN/gitconfig" GIT_CONFIG_NOSYSTEM=1 PYTHONDONTWRITEBYTECODE=1
-export SMOKE_ROOT="$ROOT" PATH="$PATH:$RUN/site" PYTHONPATH="$RUN/site${PYTHONPATH:+:$PYTHONPATH}"
-[ -z "$win" ] || export PYTHONUTF8=1
+export SMOKE_ROOT="$ROOT" PATH="$RUN/bin:$PATH"
+[ -z "$win" ] || export PYTHONUTF8=1 PYTHONPATH="$RUN/site${PYTHONPATH:+:$PYTHONPATH}"
 jobs=${JIG_SMOKE_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 order=$(for u in $SLOW $pick; do echo $u; done | awk -v p=" $pick " 'index(p, " " $0 " ") && !seen[$0]++')
 # Its own process group, so a stopped run takes its units with it and no caller's processes.
