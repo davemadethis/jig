@@ -47,6 +47,7 @@ Run them in order.
 
 ## Notes from the Mac
 - 2026-12-02: skip step 7. Steps 3 and 4 failed on a space in the folder path, which is a fault in the test script. Its fix is on main now (2613 passed, 0 failed, from a folder with a space on the Mac). Bring main up to origin/main with `git merge --ff-only origin/main`, then run `py -3 plugin/templates/jig/jig.py sync` in this job's worktree. If sync doesn't run there, say so and use `git merge main`. Push windows-test, then run steps 3 and 4 again as new rows, and step 2 once `claude` is installed. If step 3 fails, still run step 4 once.
+- 2026-12-02: the file name bug has a fix to test, on branch `portable-record-names` at `3973ecc`: a job's new record is `new-<slug>.md`, and the test script's own Windows mistakes are fixed. It isn't merged. Run `git fetch origin`, then `git worktree add --detach .git/jig/worktrees/fix-test 3973ecc`, and from that folder rerun the 22 sections that failed in step 4: `py -3 plugin/templates/jig/jig.py queue -- bash tests/smoke.sh move touches moves ideas decisions metarepo cheaper_rounds python supersede touches_terms staging ideas_meta close r6_ints merge_after_sync repos report_fixes homes family_report glossary_form check_levels folders`. Write one new row on windows-test, `step 4 (fix 3973ecc)`, and push it. Give each failing case's name, and the first error line of each. Change nothing in fix-test.
 
 ## Roles
 spec: tier 2, effort 2
