@@ -3788,7 +3788,7 @@ msg="gate: M conflicts with trunk in common.txt: the gate stops, naming it, and 
 out=$($J gate M 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'needs a hand in common.txt' && echo \"\$0\" | grep -q 'The checkout is removed' && test ! -e .git/jig/worktrees/gate-M && ! git worktree list | grep -q gate-M" "$out"
 SHIM="$TU/fu-shim"; mkdir -p "$SHIM" && realgit=$(command -v git)
-printf '#!/bin/sh\n[ "$1" = version ] && { echo "git version 2.30.0"; exit 0; }\nfor a in "$@"; do [ "$a" = --write-tree ] && exit 129; done\nexec %s "$@"\n' "$realgit" > "$SHIM/git" && chmod +x "$SHIM/git"
+printf '#!/bin/sh\n[ "$1" = version ] && { echo "git version 2.30.0"; exit 0; }\nfor a in "$@"; do [ "$a" = --write-tree ] && exit 129; done\nexec "%s" "$@"\n' "$realgit" > "$SHIM/git" && chmod +x "$SHIM/git"
 msg="merge: with a git older than 2.38, L, unsynced, conflicting only in NOTES.md, is refused, naming jig sync, with trunk left clean"
 gated L; out=$(SMOKE_SH_STUBS="$T/fu-shim" PATH="$SHIM:$PATH" $J merge L 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'jig sync. the job, then merge' && ! git rev-parse -q --verify MERGE_HEAD && test -z \"\$(git status --porcelain --untracked-files=no)\" && grep -q '\"L\"' .jig/project/jobs.json" "$out"
@@ -11759,7 +11759,7 @@ upto() { for i in $(seq 50); do sh -c "$1" >/dev/null 2>&1 && return 0; sleep 0.
 listing() { run "$Jq" queue 2>&1; }
 # A section that runs upto told to end: sec.sh <run> <i> marks <run>.<i>.on while it runs.
 export SD="$T/secs"; mkdir -p "$SD"   # exported: the checks below run in sh -c
-printf 'touch %s/$1.$2.on\nwhile [ ! -e %s/end.$1.$2 ]; do sleep 0.05; done\nrm -f %s/$1.$2.on\n' "$SD" "$SD" "$SD" > "$T/sec.sh"
+printf 'touch "%s/$1.$2.on"\nwhile [ ! -e "%s/end.$1.$2" ]; do sleep 0.05; done\nrm -f "%s/$1.$2.on"\n' "$SD" "$SD" "$SD" > "$T/sec.sh"
 on() { ls "$SD" | grep -c "^$1\..*\.on\$"; }
 # endone <run>: end one of the run's running sections.
 endone() { f=$(ls "$SD" | grep "^$1\..*\.on\$" | head -1); touch "$SD/end.${f%.on}"; }
@@ -11790,12 +11790,12 @@ QB="$T/qb"; pcnew "$QB" && git add -A && git commit -qm init && $J init >/dev/nu
 cd "$QU"
 run "$Jq" queue -- sh -c "$(waitfor endA)" & pa=$!
 upto "$Jq queue | grep -qx 'running: 1'"
-(cd "$QB" && run "$Jq" queue -- touch "$T/fromB" > "$T/qb.out" 2>&1) & pb=$!
+(cd "$QB" && run "$Jq" queue -- touch ../fromB > "$T/qb.out" 2>&1) & pb=$!
 msg="queue: with repo A's run holding the one slot, a run in repo B waits, saying so"
 expect_pass upto "grep -q 'waiting for a slot: 1 running, 1 waiting' '$T/qb.out' && test ! -e '$T/fromB'"
 msg="queue: the listing, from either repo, names every run's repo and tokens, holding or waiting"
 out=$(cd "$QB" && listing); qa=$(git rev-parse --show-toplevel); qb=$(git -C "$QB" rev-parse --show-toplevel)
-expect_pass sh -c "echo \"\$0\" | grep -A1 '^running: 1' | grep -qF 'in $qa  tokens 5  for' && echo \"\$0\" | grep -A1 '^waiting: 1' | grep -qF 'touch $T/fromB  in $qb  for'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -A1 '^running: 1' | grep -qF 'in $qa  tokens 5  for' && echo \"\$0\" | grep -A1 '^waiting: 1' | grep -qF 'touch ../fromB  in $qb  for'" "$out"
 touch "$T/endA"; wait $pa
 msg="queue: once A's run ends, B's runs"
 expect_pass upto "test -e '$T/fromB'"
@@ -11822,7 +11822,7 @@ expect_pass sh -c "$Jq queue -- sh -c 'kill -TERM \$\$'; test \$? = 143"
 msg="queue: a process the command leaves behind holds no slot and no token once the command returns"
 expect_pass sh -c "$Jq queue -- sh -c 'sleep 6 >/dev/null 2>&1 & echo bg' | grep -qx bg && $Jq queue | grep -qx 'running: 0'"
 msg="queue: jig killed outright (SIGKILL) frees its slot, the trade for never handing the lock to the command"
-run "$Jq" queue -- sh -c 'echo $$ > child.pid; exec sleep 30' & p1=$!
+python3 "$T/jq.py" queue -- sh -c 'echo $$ > child.pid; exec sleep 30' & p1=$!
 upto "test -s child.pid"
 kill -9 $p1; wait $p1 2>/dev/null
 expect_pass sh -c "$Jq queue | grep -qx 'running: 0'"
@@ -13410,7 +13410,7 @@ expect_pass sh -c "! $J survey --levels 2>&1 >/dev/null | grep -q SyntaxWarning"
 sec_python() {
 PYT="$T/py"; pcnew "$PYT" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 REAL=$(python3 -c 'import pathlib, sys; print(pathlib.Path(sys.executable).as_posix())')
-RJ="$REAL .jig/jig.py"
+RJ="'$REAL' .jig/jig.py"
 # The Python a hook runs, read back as sh reads it: hook_text quotes a path that holds a space.
 HOOKPY="$TU/hookpy"; mkdir -p "$HOOKPY"
 printf '#!/bin/sh\nexec python3 -c "import shlex, sys; l = [x for x in open(sys.argv[1]) if x.startswith(\x27py=\x27)][0]; print(shlex.split(l[3:])[0])" "$1"\n' > "$HOOKPY/hookpy" && chmod +x "$HOOKPY/hookpy"
@@ -13447,13 +13447,13 @@ out=$(run "$UP" 2>&1); run "$UP" --apply >/dev/null 2>&1
 expect_pass sh -c "test \"\$(echo \"\$0\" | head -1)\" != 'up to date' && test \"\$(hookpy .git/hooks/pre-commit)\" = '$REAL' && test \"\$(hookpy .git/hooks/commit-msg)\" = '$REAL'" "$out"
 msg="python: jig update finds hooks that differ only in a Python that still runs up to date"
 for h in .git/hooks/pre-commit .git/hooks/commit-msg; do
-  sed -i.bak "s|^py=.*|py=$S/py|" "$h" && rm "$h.bak"
+  sed -i.bak "s|^py=.*|py=$(python3 -c 'import shlex, sys; print(shlex.quote(sys.argv[1]))' "$S/py")|" "$h" && rm "$h.bak"
 done
 expect_pass sh -c "test \"\$($UP 2>&1 | head -1)\" = 'up to date'"
 $J install-hooks >/dev/null
 msg="python: what jig starts gets the Python running jig as JIG_PYTHON, check.sh included"
 printf '#!/bin/sh\necho "JIG_PYTHON=$JIG_PYTHON"\n' > .jig/process/scripts/check.sh
-out=$(XDG_STATE_HOME="$T/state" $RJ queue -- bash .jig/process/scripts/check.sh 2>&1)
+out=$(XDG_STATE_HOME="$T/state" run "$RJ" queue -- bash .jig/process/scripts/check.sh 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx \"JIG_PYTHON=$REAL\"" "$out"
 git checkout -q -- .jig/process/scripts/check.sh
 msg="python: the commands jig prints name python3 off Windows, py -3 on it"
