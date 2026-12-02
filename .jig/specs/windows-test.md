@@ -45,6 +45,7 @@ Run them in order.
 | Step | Commit tested | Result | Passed | Failed | Seconds | What failed, or what was seen |
 |---|---|---|---|---|---|---|
 | 1 | b054a65 | pass | - | - | - | Windows 11 Home 10.0.26200.9974; git 2.56.1.windows.1; `py -3 --version` Python 3.14.10; `python3 --version` is the Microsoft Store stub ("Python was not found", exit 49). Main came up to origin/main on the owner's word: `--ff-only` was refused because this clone's main held 3 old local spec commits, kept on origin/windows-support. |
+| 2 | 4c5e30c | fail | - | 1 | 2 | rc=2: `check: plugin invalid (claude plugin validate ./plugin)`. check.sh stops at its first failure, so the compile and UTF-8 checks after it didn't run. Guess: no `claude` CLI on this PC's PATH (`command -v claude` finds none), so validate can't run; not a fault in the plugin. Also printed: two notes that `.jig/process/config.json`'s `queue.width` and `queue.overflow` are no longer read and `jig update --apply` removes them. |
 
 ## Notes from the Mac
 None yet.
