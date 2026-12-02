@@ -3610,7 +3610,7 @@ Accepted (owner, 2026-11-01).
 Touches: none — smoke' && ulog '### D-002 two
 Open (2026-11-01).
 Touches: none — smoke' && ulog '- one' && emerge ejd "D-001: one" .jig/product/decisions .jig/product/ideas CHANGELOG.md && $JREL $(mf) >/dev/null
-msg="entry globs: with '**/*.md', a pararepo's cache holds no .jig/ file but the decision log and the ideas file"
+msg="entry globs: with '**/*.md', a pararepo's cache holds no .jig/ file but the decision records and ideas"
 EK="$T/ek"; pcnew "$EK" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para ej --location "$EJ" >/dev/null 2>&1
 expect_pass sh -c "test -f .jig/process/meta-cache/p.md && test -f .jig/process/meta-cache/CHANGELOG.md && test \"\$(find .jig/process/meta-cache -type f -path '*/.jig/*' | LC_ALL=C sort | tr '\n' ' ')\" = '.jig/process/meta-cache/.jig/product/decisions/0001-one.md .jig/process/meta-cache/.jig/product/ideas/02-two.md '"
@@ -11105,7 +11105,7 @@ bspec() {  # bspec <name> <touches> [extra line]: a waiting spec
   mkdir -p .jig/project/specs && printf '# %s\n\nSource: chat %s\n%s\n\n## Touches\n- `%s`\n' "$1" "$1" "${3:-}" "$2" > ".jig/project/specs/$1.md"; }
 
 sdec da.md docs/features/x.md && sdec db.md docs/features/x.md && ready da.md db.md
-msg="rig batch: a staged decisions file's touches are its entries' Touches and the log, and two meeting on a page are one group"
+msg="rig batch: a staged decisions file's touches are its records' Touches and the records folder, and two meeting on a page are one group"
 expect_pass rj "a, b = i['.jig/project/staging/da.md'], i['.jig/project/staging/db.md']
 assert a['touches'] == ['docs/features/x.md', '.jig/product/decisions/'] == b['touches'], a
 assert a['group'] == b['group'] and d['groups'][a['group'] - 1]['overlaps'] == [['.jig/project/staging/da.md', '.jig/project/staging/db.md']], d['groups']"
@@ -11115,12 +11115,12 @@ assert m['.jig/project/staging/da.md']['shares'] == ['.jig/product/decisions/', 
 sdec dn.md 'none — a rule with no page' && sdec dp.md 'other:docs/x.md, docs/features/y.md'
 stage sq.md this feature-request new .jig/project/specs/sq.md '# Q\n\nplease\n'
 stage ss.md this spec new .jig/project/specs/ss.md '# S\n\n## Touches\n- `docs/other.md`\n'
-msg="rig batch: Touches none adds only the log, another repo's pointer is left out, a request has none, a staged spec keeps its own"
+msg="rig batch: Touches none adds only the records folder, another repo's pointer is left out, a request has none, a staged spec keeps its own"
 expect_pass rj "assert i['.jig/project/staging/dn.md']['touches'] == ['.jig/product/decisions/'] and i['.jig/project/staging/dp.md']['touches'] == ['docs/features/y.md', '.jig/product/decisions/'] \
 and i['.jig/project/staging/sq.md']['touches'] == [] and i['.jig/project/staging/ss.md']['touches'] == ['docs/other.md'], i"
 rm .jig/project/staging/dn.md .jig/project/staging/dp.md .jig/project/staging/sq.md .jig/project/staging/ss.md
 sdec dc.md docs/other.md && ready dc.md
-msg="rig batch: a member that meets its group only in the log is flagged, and one sharing a page is not"
+msg="rig batch: a member that meets its group only in the records folder is flagged, and one sharing a page is not"
 expect_pass rj "g = d['groups'][i['.jig/project/staging/dc.md']['group'] - 1]; m = {x['path']: x for x in g['members']}
 assert m['.jig/project/staging/dc.md']['append_only'] and m['.jig/project/staging/dc.md']['shares'] == ['.jig/product/decisions/'] and not m['.jig/project/staging/da.md']['append_only'], m"
 
