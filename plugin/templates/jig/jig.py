@@ -10616,7 +10616,7 @@ def terms_changed(loc: Path, old: str, new: str) -> list[str]:
     """Decision ids and glossary headings that changed between two releases."""
     # Only what a pararepo can read: the entry set release counts and the cache copies, as
     # literal paths, since git's `**` misses a file directly under the folder.
-    paths = sorted((set(entry_paths(old, str(loc))) | set(entry_paths(new, str(loc)))) - {CHANGELOG})
+    paths = sorted((set(cited_paths(old, loc)) | set(cited_paths(new, loc))) - {CHANGELOG})
     # The glossary is read term by term, in either home, by glossary_changes; the README's
     # other headings (Install, Usage) are prose, not terms.
     gloss = "README.md" in paths or GLOSSARY in paths
@@ -11157,18 +11157,23 @@ def merged_registers(loc: Path, old: str, new: str) -> list[str]:
                     or record_paths_at(rev, loc))
     if decided(old) or not decided(new):
         return []
-    # A register outside docs/ is no entry file, but a file named DECISIONS.md held rows all the same.
-    named = [f for f in git("ls-tree", "-r", "--name-only", old, cwd=str(loc)).splitlines()
-             if Path(f).name.lower() == "decisions.md" and not f.startswith(f"{DIR}/")]
-    return [f for f in dict.fromkeys([*entry_paths(old, str(loc)), *named]) if f != OLD_LOG and f.endswith(".md")
+    return [f for f in cited_paths(old, loc) if f != OLD_LOG and f.endswith(".md")
             and rows_in(show_at(old, f, loc), None)]
+
+
+def cited_paths(rev: str, loc: Path) -> list[str]:
+    """The entry files at REV, and a decision register outside docs/ (a file named DECISIONS.md,
+    from before records), which a release from then still carried decisions in."""
+    named = [f for f in git("ls-tree", "-r", "--name-only", rev, cwd=str(loc)).splitlines()
+             if Path(f).name.lower() == "decisions.md" and not f.startswith(f"{DIR}/")]
+    return list(dict.fromkeys([*entry_paths(rev, str(loc)), *named]))
 
 
 def entries_moved(loc: Path, old: str, new: str) -> list[tuple[str, str | None]]:
     """Each entry file at OLD that NEW lacks, with where it went (None: removed). git's rename
     detection names the new path, so no changelog line has to be read for it. A register the
     merge into the log took went there."""
-    paths = sorted((set(entry_paths(old, str(loc))) | set(entry_paths(new, str(loc)))) - {CHANGELOG})
+    paths = sorted((set(cited_paths(old, loc)) | set(cited_paths(new, loc))) - {CHANGELOG})
     if not paths:
         return []
     regs = merged_registers(loc, old, new)

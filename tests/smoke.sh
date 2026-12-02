@@ -2821,17 +2821,17 @@ msg="kinds update: a metarepo's dry run lists under Removed each dropped key wit
 expect_pass sh -c "echo \"\$0\" | sed -n '/^Removed/,/^\$/p' | grep -q '.jig/process/meta.json: entry_files \[\"docs/glossary.md\"\] (the files a pararepo cites' && echo \"\$0\" | grep -q '.jig/process/meta.json: tag_pattern \"' && echo \"\$0\" | grep -q '.jig/process/meta.json: decision_prefix \"D-\"' && echo \"\$0\" | grep -q '^  .jig/process/meta.json (what jig reads of it moves to .jig/process/config.json and .jig/process/systems.json)'" "$out"
 msg="kinds update: and says the AGENTS.md block is a job's (M4)"
 expect_pass sh -c "echo \"\$0\" | grep -q '^  AGENTS.md: has no metarepo block, or one older.*(M4)'" "$out"
-$UP --apply >/dev/null 2>&1
+$UP --apply >/dev/null 2>&1; fam=$(family)
 msg="kinds update: a metarepo's name and pararepos move into config.json, its genres into systems.json, meta.json goes, and the commit passes"
-expect_pass sh -c "test \"\$(family)\" = '[\"meta\", \"kmeta\", [\"kp\"], null, null, null]' && python3 -c \"import json; assert json.load(open('.jig/process/systems.json'))['genres'] == ['a', 'b']\" && test ! -e .jig/process/meta.json && test -f .jig/process/rules/rules-metarepo.md && git commit -qm 'TOOL: jig update'"
+expect_pass sh -c "test \"\$0\" = '[\"meta\", \"kmeta\", [\"kp\"], null, null, null]' && python3 -c \"import json; assert json.load(open('.jig/process/systems.json'))['genres'] == ['a', 'b']\" && test ! -e .jig/process/meta.json && test -f .jig/process/rules/rules-metarepo.md && git commit -qm 'TOOL: jig update'" "$fam"
 KP="$T/kinds-para"; pcnew "$KP" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 oldcfg && printf '{"meta": "kmeta", "pin": "v0.1.0", "contract_paths": ["api/**"], "defer_until": "2999-01-01"}\n' > .jig/process/para.json && nh "an older pararepo"
 out=$($UP 2>&1)
 msg="kinds update: a pararepo's dry run lists defer_until with its date under Removed, warns to stage it, and names the header's wait"
 expect_pass sh -c "echo \"\$0\" | grep -q '.jig/process/para.json: defer_until \"2999-01-01\"' && echo \"\$0\" | grep -q 'deferred the metarepo.s news until 2999-01-01: if that still holds, stage it as a roadmap item' && echo \"\$0\" | grep -q 'header waits: once this update is committed, run .jig init --para.'" "$out"
-$UP --apply >/dev/null 2>&1
+$UP --apply >/dev/null 2>&1; fam=$(family)
 msg="kinds update: a pararepo's metarepo, pin and contract paths move into config.json, para.json goes, and the commit passes"
-expect_pass sh -c "test \"\$(family)\" = '[\"para\", \"kinds-para\", null, \"kmeta\", \"v0.1.0\", [\"api/**\"]]' && test ! -e .jig/process/para.json && test -f .jig/process/rules/rules-pararepo.md && git commit -qm 'jig update'"
+expect_pass sh -c "test \"\$0\" = '[\"para\", \"kinds-para\", null, \"kmeta\", \"v0.1.0\", [\"api/**\"]]' && test ! -e .jig/process/para.json && test -f .jig/process/rules/rules-pararepo.md && git commit -qm 'jig update'" "$fam"
 msg="kinds update: then init --para writes the header from config.json, and that commit passes P1"
 $J init --para >/dev/null 2>&1
 expect_pass sh -c "grep -q 'generated from .jig/process/config.json' AGENTS.md && grep -q 'metarepo .kmeta. at .v0.1.0.' AGENTS.md && git add -A && git commit -qm 'header'"
@@ -5632,7 +5632,7 @@ cd "$FA" && printf '# O\n\nO is.\n' > docs/overview.md && git add -A && git comm
 cd "$FM" && printf '# O\n\nO is.\n' > docs/overview.md && plant "meta overview"
 rmd && python3 -c "p='.jig/roadmap.md'; s=open(p).read(); s=s.replace('- \`d\`: a demo', '- \`d\`: a demo\n- \`ov\`: overview (touches docs/overview.md)', 1).replace('- \`pairing\`', '- \`ov\`: its overview (touches docs/overview.md)\n- \`pairing\`', 1); open(p,'w').write(s)" && rj
 git add -A && git commit -qm "GLOSSARY: ov"
-$J open R --owns 'docs/**' >/dev/null && git add -A && git commit -qm "GLOSSARY: open R"
+$J open R --owns 'docs/**' --shares CHANGELOG.md >/dev/null && git add -A && git commit -qm "GLOSSARY: open R"
 ( cd .git/jig/worktrees/R && git mv docs/overview.md docs/intro.md && ulog '- overview is intro' && git add -A && git commit -qm "GLOSSARY: overview is intro" \
   && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "GLOSSARY: note R" ) >/dev/null 2>&1
 gated R; out=$($J merge R 2>&1); rc=$?
@@ -12242,8 +12242,8 @@ GARGS="docs/products/walyt/o9.md --to L --as docs/o9.md"; gjob o9j .jig/project/
 expect_pass sh -c "test $grc = 0 && test $mrc = 0 && test \"\$1\" = \"[['docs/o9.md']]\"" "$gout $mout" "$(wscope main o9)"; [ $mrc = 0 ] || echo "$gout $mout"
 # M renames a page another repo's section touches as M's pointer: jig merge re-points it.
 printf '# O10\n\nO10 is.\n' > docs/products/walyt/o10.md && python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); [p['scopes'].append({'id': 'o10', 'text': 'o ten', 'touches': ['M/docs/products/walyt/o10.md']}) for p in d['phases'] if p.get('product') == 'Walyt' and p['name'] == 'alpha']; json.dump(d, open(f,'w'), indent=2)" && gplant "o10 page"
-$J open rn --owns 'docs/products/walyt/**' >/dev/null 2>&1 && git add -A && git commit -qm "TOOL: open rn" >/dev/null 2>&1
-( cd .git/jig/worktrees/rn && git mv docs/products/walyt/o10.md docs/products/walyt/o10b.md && git commit -qm "DOCS: o10 is o10b" \
+$J open rn --owns 'docs/products/walyt/**' --shares CHANGELOG.md >/dev/null 2>&1 && git add -A && git commit -qm "TOOL: open rn" >/dev/null 2>&1
+( cd .git/jig/worktrees/rn && git mv docs/products/walyt/o10.md docs/products/walyt/o10b.md && ulog '- o10 is o10b' && git add -A && git commit -qm "DOCS: o10 is o10b" \
   && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "TOOL: note rn" ) >/dev/null 2>&1
 gated rn; mout=$($J merge rn 2>&1); mrc=$?
 msg="move (a pointer touch, renamed): M renames o10, which Walyt alpha/o10 touches as M's pointer; jig merge re-points it to M/docs/products/walyt/o10b.md, and the merge commit passes"
@@ -12986,6 +12986,7 @@ assert jig.flat_layout(Path('.')) == '.jig/config.json'
 assert jig.flat_of('.jig/specs/s.md', back=True) == '.jig/project/specs/s.md' and jig.note_spec('./.jig/specs/s.md') == '.jig/project/specs/s.md'"
 # A metarepo still on 0.17's layout: its releases, yank and history read where it keeps them.
 FMx="$T/fo-meta"; flat "$FMx" v0.17.1
+printf '{"name": "m"}\n' > .jig/meta.json
 python3 -c "
 p = '.jig/decisions.md'; s = open(p).read()
 open(p, 'w').write(s.replace('## Unreleased\n', '## Unreleased\n\n## v2.0.0 - 2026-11-02\n\n## v1.0.0 - 2026-11-01 [YANKED]\n\nPin v2.0.0.\n', 1))"
