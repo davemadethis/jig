@@ -15,8 +15,8 @@ Claude Code.
 ## 📦 Install
 
 You need git, Python 3.9 or newer, and Claude Code. The repo half needs only git and Python.
-It runs on a Mac and Linux. Native Windows support is new in 0.19 and this release hasn't been
-tested there yet. On Windows, use Git for Windows' bash; you don't need WSL.
+It runs on a Mac, Linux and Windows. It was tested on Windows 11, but updating an older repo
+there is untested. On Windows, use Git for Windows' bash; you don't need WSL.
 
 ```sh
 claude plugin marketplace add davemadethis/jig
