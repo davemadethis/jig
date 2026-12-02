@@ -1,10 +1,11 @@
 {
   "windows-test": {
     "spec": ".jig/specs/windows-test.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
