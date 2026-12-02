@@ -7291,8 +7291,9 @@ msg="names: reading-list --claims of an unnumbered record counts its path, not a
 out=$(cd .git/jig/worktrees/nn && ulog '### D-?cache a cache
 Accepted (owner, 2026-11-07).
 Touches: docs/shared.md' && printf 'See [it](new-cache.md), renew-cache.md and .jig/product/decisions/new-new-cache.md.\n' > src/not.txt \
-  && printf 'See ../product/decisions/new-cache.md.\n' > src/does.txt && git add -A && $J reading-list --claims 'D-?cache' 2>&1; git reset -q --hard)
-expect_pass sh -c "echo \"\$0\" | grep -q 'pointer *src/does.txt:1' && ! echo \"\$0\" | grep -q 'src/not.txt'" "$out"; [ "$fail" = 0 ] || echo "$out"
+  && printf 'See ../product/decisions/new-cache.md.\n' > src/does.txt \
+  && printf 'See [it](../decisions/new-cache.md).\n' >> .jig/product/ideas/new-cache.md && git add -A && $J reading-list --claims 'D-?cache' 2>&1; git reset -q --hard)
+expect_pass sh -c "echo \"\$0\" | grep -q 'pointer *src/does.txt:1' && echo \"\$0\" | grep -q 'pointer *.jig/product/ideas/new-cache.md:' && ! echo \"\$0\" | grep -q 'src/not.txt'" "$out"; [ "$fail" = 0 ] || echo "$out"
 (cd .git/jig/worktrees/nn && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note nn")
 msg="names: jig merge numbers all three, and rewrites each citation of a path and of an id"
 gated nn; out=$($J merge nn 2>&1)
