@@ -98,7 +98,11 @@ keeps every key an entry holds, so no write drops what another command added.
    nothing there and prints one line saying the board still says `<old>`, and that re-running the
    same `jig repos add`/`rename` on `<trunk>` brings it in line (re-adding is idempotent). A
    checkout with no board, or that isn't a git repo, gets no write and no line. In a metarepo
-   the helper does the same for `meta.json`'s `name`, staged with the board.
+   the helper does the same for `meta.json`'s `name`, staged with the board. A file with unstaged
+   changes is not written: jig prints a refusal naming it, since staging the whole file would
+   carry those edits into the name's commit. The off-trunk line names each file that still holds
+   the old name. `jig init --para --location` registers its metarepo with no board update: the
+   registry edits only what a command targets.
 2. **The old name stays findable.** When the board's name changes, the entry gains the old name as
    an alias, unless it differs from the new one only in case: every lookup ignores case. An alias
    equal to the entry's own listed name, case ignored, is dropped, so renaming back and forth
@@ -108,9 +112,14 @@ keeps every key an entry holds, so no write drops what another command added.
    checkout changes. An unknown name is refused with `unknown_repo`'s text.
 4. **Refusals name the command.** `refuse_own_names` (8318) and `unknown_repo`'s "remove one entry
    from {repos_file()}" (8160) name `jig repos remove <entry>` in place of a hand edit.
-5. **The registry keeps what it doesn't know.** `load_repos` keeps every key of each entry and
+5. **A pararepo citing an old name is still the metarepo's.** The two places that compare a
+   pararepo's `para.json` `meta` with the metarepo's name, `stage_pin_bumps` (a release's pin
+   bumps) and `forward`'s metarepo-to-pararepo check, match it as every name lookup does
+   (`names_this_repo`): the board's name, `meta.json`'s, the registry's name and aliases, case
+   ignored. A rename keeps the old name as an alias, so pararepos keep working.
+6. **The registry keeps what it doesn't know.** `load_repos` keeps every key of each entry and
    `save_repos` writes them back, so no `jig repos` write drops data such as aliases.
-6. **Text.** RULES.md's typed-name paragraph (1615-1622) states the four promises above (General?).
+7. **Text.** RULES.md's typed-name paragraph (1615-1622) states the four promises above (General?).
    The command list line (1987) gains `remove <name>`. `plugin/skills/repos/SKILL.md` replaces
    "A rename is an alias in this list only…" with the board rule, and adds `remove`. The
    `jig repos` help text (18809-18812) gains `remove`.
@@ -139,6 +148,14 @@ keeps every key an entry holds, so no write drops what another command added.
   `which M-New` print the checkout.
 - [ ] A rename that differs only in case (`M-New` to `m-new`) adds no alias, and the name in any
   case still finds the checkout.
+- [ ] After that rename, and again after a case-only rename (`M-New` to `m-new`) with `p` citing
+  `M-New`: `stage_pin_bumps` counts `p` as citing the metarepo (its line is `p: skipped, it
+  already pins v9.9.9`, not `doesn't cite`), and `jig staging resolve` forwards a file targeting
+  `p` into `p`'s staging.
+- [ ] With an unstaged edit in `.jig/process/config.json`, `jig repos rename m-x` prints the
+  refusal naming the file, writes nothing and stages nothing.
+- [ ] `jig init --para M-NEW2 --location <metarepo>` from a pararepo leaves the metarepo's board,
+  `meta.json` and status as they were.
 - [ ] A key `jig repos` doesn't know, on an entry, survives a `rename` and an `add` of another
   checkout, as do the aliases.
 - [ ] The existing `sec_repos` observables pass, including "repos rename: the repo's own name

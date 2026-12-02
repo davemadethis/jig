@@ -2377,26 +2377,55 @@ msg="repos add after remove: the board's name is the new one, staged"
 $J repos add repo --name new >/dev/null
 expect_pass sh -c "grep -q '\"name\": \"new\"' .jig/process/config.json && git diff --cached --name-only | grep -qx .jig/process/config.json"
 
-# A metarepo's own name is in its board and its meta.json.
+# A metarepo's own name is in its board and its meta.json; a pararepo citing an old spelling
+# is still its own, for a release's pin bumps and for a forward into it.
 export JIG_CONFIG="$T/repos-meta.json"
-MR="$T/mr/m"; mkdir -p "$MR"
+MR="$T/mr/m"; PRP="$T/mr/p"; mkdir -p "$MR" "$PRP"
+cd "$PRP" && git init -q -b main && git config user.email t@t && git config user.name t
+cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init >/dev/null
+echo '{"meta": "m", "pin": "v9.9.9"}' > .jig/process/para.json && git add -A && git -c core.hooksPath=/dev/null commit -qm para
 cd "$MR" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init >/dev/null
-echo '{"name": "m", "pararepos": []}' > .jig/process/meta.json && git add -A && git -c core.hooksPath=/dev/null commit -qm meta
-$J repos add meta >/dev/null && mkdir -p "$T/mr/p" && $J repos add p "$T/mr/p" >/dev/null
+echo '{"name": "m", "pararepos": ["p"]}' > .jig/process/meta.json && git add -A && git -c core.hooksPath=/dev/null commit -qm meta
+git tag v0.1.0 && git -c core.hooksPath=/dev/null commit -q --allow-empty -m next && git tag v0.1.1
+$J repos add meta >/dev/null && $J repos add p "$PRP" >/dev/null
 mname() { python3 -c "import json; print(json.load(open('$MR/.jig/process/$1'))['name'])"; }
+# pins: what a release from v0.1.0 to v0.1.1 says of p (it pins v9.9.9, so cited means skipped as pinned)
+pins() { python3 -c "
+import importlib.util, json; from pathlib import Path; s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+print('\n'.join(j.stage_pin_bumps(Path('.').resolve(), json.load(open('.jig/process/meta.json')), 'v0.1.0', 'v0.1.1')))"; }
+fwd() { stage "$1" p doc new docs/f.md && $J staging resolve "$1" >/dev/null 2>&1 && test -f "$PRP/.jig/project/staging/$1"; }
 msg="repos rename in a metarepo: board and meta.json take the name, both staged"
 $J repos rename M-New >/dev/null
 expect_pass sh -c "test $(mname config.json) = M-New && test $(mname meta.json) = M-New && test \"\$(git diff --cached --name-only | sort | tr '\n' ' ')\" = '.jig/process/config.json .jig/process/meta.json '"
+git -c core.hooksPath=/dev/null commit -qm rename
 msg="repos rename in a metarepo: the old name, as an alias, and the new one find the checkout"
 expect_pass sh -c "$J repos which m >/dev/null && test \"\$($J repos which m)\" = \"\$($J repos which M-New)\""
+msg="repos rename in a metarepo: a release still counts a pararepo citing the old name as its own"
+expect_pass sh -c "echo \"\$0\" | grep -qx 'p: skipped, it already pins v9.9.9'" "$(pins)"
+msg="repos rename in a metarepo: a forward into a pararepo citing the old name is accepted"
+expect_pass fwd f1.md
+(cd "$PRP" && echo '{"meta": "M-New", "pin": "v9.9.9"}' > .jig/process/para.json && git -c core.hooksPath=/dev/null commit -qam cite)
 msg="repos rename by case only: no alias added, and the name in any case still finds it"
-$J repos rename m-new >/dev/null
+$J repos rename m-new >/dev/null && git -c core.hooksPath=/dev/null commit -qm case
 expect_pass sh -c "test $(mname meta.json) = m-new && python3 -c \"import json; assert json.load(open('$JIG_CONFIG'))['m-new']['aliases'] == ['m']\" && $J repos which M-NEW >/dev/null"
+msg="repos rename by case only: a release and a forward still count a pararepo citing the old case as its own"
+expect_pass sh -c "echo \"\$0\" | grep -qx 'p: skipped, it already pins v9.9.9'" "$(pins)"
+expect_pass fwd f2.md
+msg="repos rename: unstaged edits in the board refuse the write, naming the file; nothing is staged"
+echo ' ' >> .jig/process/config.json; out=$($J repos rename m-x)
+expect_pass sh -c "echo \"\$0\" | grep -q 'refused: .jig/process/config.json in .* has unstaged changes' && test $(mname config.json) = m-new && test -z \"\$(git diff --cached --name-only)\"" "$out"
+git checkout -q -- .jig/process/config.json && $J repos rename m-new >/dev/null
 msg="repos: keys an entry holds that jig doesn't know survive add and rename"
 python3 -c "import json; f='$JIG_CONFIG'; r=json.load(open(f)); r['p']['extra'] = 1; json.dump(r, open(f,'w'))"
-$J repos rename m-new2 >/dev/null && mkdir -p "$T/mr/q" && $J repos add q "$T/mr/q" >/dev/null
+$J repos rename m-new2 >/dev/null && git -c core.hooksPath=/dev/null commit -qm n2 && mkdir -p "$T/mr/q" && $J repos add q "$T/mr/q" >/dev/null
 expect_pass python3 -c "import json; r = json.load(open('$JIG_CONFIG')); assert r['p']['extra'] == 1 and r['m-new2']['aliases'] == ['m', 'm-new'], r"
+msg="init --para --location: registering the metarepo under another name writes nothing in it"
+QP="$T/mr/qp"; mkdir -p "$QP" && cd "$QP" && git init -q -b main && git config user.email t@t && git config user.name t
+cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+$J init --para M-NEW2 --location "$MR" --pin v0.1.0 >/dev/null 2>&1
+expect_pass sh -c "test $(mname meta.json) = m-new2 && test $(mname config.json) = m-new2 && test -z \"\$(git -C '$MR' status --porcelain)\""
+cd "$MR"
 
 # Aliases, and the one name rule every typed repo name goes through.
 export JIG_CONFIG="$T/repos-alias.json"

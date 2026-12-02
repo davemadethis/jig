@@ -10033,7 +10033,8 @@ def cmd_repos(root: Path, args) -> int:
         repos[name] = {**kept, **(own or {}), "path": str(path), "kind": kind}
         save_repos(repos)
         print(f"{name} ({kind}) → {path}")
-        board_follows(repos, name)
+        if getattr(args, "follow", True):
+            board_follows(repos, name)
         warn_near_duplicates(repos, name)
         old = old_board(path) if kind in ("meta", "para") else None
         if old:
@@ -10097,8 +10098,8 @@ def board_follows(repos: dict, name: str) -> None:
     and in a metarepo meta.json's too. Both are edited on trunk only and their commit is the
     owner's, so this writes and stages them on trunk and leaves them alone elsewhere. A name
     given up becomes an alias, so text that still cites it (a pararepo's para.json, a staged
-    target) keeps finding the repo; one that
-    differs only in case needs none, since every lookup ignores case."""
+    target) keeps finding the repo; one that differs only in case needs none, since every
+    lookup ignores case."""
     path = Path(repos[name]["path"])
     if not (path / CONFIG).exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
         return
@@ -10114,9 +10115,15 @@ def board_follows(repos: dict, name: str) -> None:
         return
     old = {rel: data[rel].get("name", "") for rel in stale}
     trunk = Board.trunk_name(path)
+    said = "; ".join(f"{path / rel} still says {old[rel]}" for rel in stale)
     if git("branch", "--show-current", cwd=str(path)) != trunk:
-        print(f"  the board in {path} still says {old[stale[0]]}: run this again with that "
-              f"checkout on {trunk} to bring it in line")
+        print(f"  {said}: run this again with that checkout on {trunk} to bring it in line")
+        return
+    # Staging the whole file would carry the owner's unstaged edits into the name's commit.
+    edited = git("diff", "--name-only", "--", *stale, cwd=str(path)).split()
+    if edited:
+        print(f"  refused: {', '.join(edited)} in {path} has unstaged changes; {said}: commit or "
+              f"discard them, then run this again")
         return
     for rel in stale:
         data[rel]["name"] = name
@@ -10526,8 +10533,9 @@ def cmd_para_init(root: Path, args) -> int:
     if not para.get("meta"):
         die("first run needs --para <metarepo name>", 2)
     if getattr(args, "location", None):
+        # Registering from inside the pararepo: the metarepo's own files are its own.
         cmd_repos(root, argparse.Namespace(action="add", kind="meta", name=para["meta"],
-                                           path=args.location))
+                                           path=args.location, follow=False))
     agents = root / "AGENTS.md"
     loc = meta_checkout(root, para)
     # A first run needs the metarepo to check the pin against. A re-run's header comes from
@@ -11140,7 +11148,8 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
             para = json.loads(show_at(trunk, PARA, str(there)) or "{}")
         except (OSError, ValueError):
             para = {}
-        if para.get("meta") != name:
+        # A rename keeps the old name as an alias, so a pararepo citing it is still this one's.
+        if not names_this_repo(para.get("meta"), root):
             out.append(f"{para_name}: skipped, its {PARA} doesn't cite {name}")
             continue
         until = para.get("defer_until")
@@ -12818,7 +12827,7 @@ def forward(root: Path, path: Path, head: dict) -> int:
                 "first", 2)
     if meta and target in meta.get("pararepos", []):
         theirs = json.loads((there / PARA).read_text()) if (there / PARA).exists() else {}
-        if theirs.get("meta") != meta.get("name"):
+        if not names_this_repo(theirs.get("meta"), root):
             die(f"{target}'s {PARA} doesn't cite {meta.get('name')}: run `jig init --para` there "
                 "first", 2)
     dest = there / STAGING / path.name
