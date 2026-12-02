@@ -2364,7 +2364,7 @@ msg="repos add --name: the board takes the listed name, staged, nothing committe
 out=$($J repos add --name tools)
 expect_pass sh -c "test $(bname) = tools && git diff --cached --name-only | grep -qx .jig/process/config.json && test \"\$(git rev-parse HEAD)\" = $head && echo \"\$0\" | grep -q 'Staged, nothing committed'" "$out"
 msg="repos add --name: the board's old name is an alias, and finds the checkout"
-expect_pass sh -c "test \"$(aliases tools)\" = rp && test \"\$($J repos which rp)\" = \"\$(pwd -P)\" -o \"\$($J repos which rp)\" = '$BN'"
+expect_pass python3 -c "import os, sys; assert sys.argv[1] == 'rp' and os.path.samefile(sys.argv[2], sys.argv[3]), sys.argv[1:]" "$(aliases tools)" "$($J repos which rp)" "$BN"
 msg="repos rename: the board follows, and the old names are aliases"
 $J repos rename tools2 >/dev/null
 expect_pass sh -c "test $(bname) = tools2 && test \"$(aliases tools2)\" = 'rp tools'"
