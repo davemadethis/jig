@@ -42,7 +42,7 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 ## Across chats
 
 - `/jig:stage` sends a file from this chat to a repo's [staging](glossary.md#staging), or resolves what's staged there.
-- `/jig:repos` lists, adds, renames or aliases the repos jig knows by name. **Owner-only.**
+- `/jig:repos` lists, adds, renames, aliases or removes the repos jig knows by name. A listed name is the repo's own: on trunk, adding or renaming writes it into the repo's board, staged for the owner to commit. **Owner-only.**
 - `/jig:relay <repo> <text>` marks pasted text as that repo's hubnode talking, in another chat, and a reply is owed. **Owner-only.**
 - `/jig:send` shows the reply for you to edit and send, then drops it in the repo's [inbox](glossary.md#inbox). **Owner-only.**
 - `/jig:designer <repo>` makes this chat the repo's [designer](glossary.md#designer). **Owner-only.**
