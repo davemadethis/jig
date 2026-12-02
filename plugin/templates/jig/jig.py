@@ -7651,13 +7651,13 @@ def ref_id(ref: str) -> str:
 def file_cite(path: str, citing: str) -> str:
     """The pattern for a citation, in the file CITING, of the record or idea at PATH. A number
     makes its bare name its own. A `new-<slug>.md` can be any page's name, or the tail of one, so
-    it is cited by its folder too, a relative link's `../product/decisions/` included, or by its
-    bare name beside it."""
-    folder, _, name = path.rpartition("/")
+    it is cited by its folder too, or by the relative link from CITING."""
+    name = path.rpartition("/")[2]
     if not name.startswith("new-"):
         return re.escape(name)
     inside = rf"(?<![\w-]){re.escape(path.removeprefix(f'{DIR}/'))}"
-    return rf"{inside}|(?<![\w./-]){re.escape(name)}" if citing.rpartition("/")[0] == folder else inside
+    link = posixpath.relpath(path, citing.rpartition("/")[0] or ".")
+    return rf"{inside}|(?<![\w./-])(?:\./)?{re.escape(link)}"
 
 
 def norm_id(want: str) -> str:
