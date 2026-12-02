@@ -9596,13 +9596,13 @@ $J init --para pm --location "$PM" --contract 'api/**' >/dev/null && git add -A 
 mkdir -p .jig/project/specs && for s in one two; do printf '# %s\n\n## Decisions\n' $s > .jig/project/specs/$s.md && $J propose .jig/project/specs/$s.md $s >/dev/null; done
 git add -A && git commit -qm "specs: one two"
 cd "$PM"
+# Each proposal's page is an entry file, so each adds its change line (M3). Both lines go at the
+# top of ## Unreleased, so the job's merges of the two keep both, as a person resolving them would.
+printf 'CHANGELOG.md merge=union\n' >> .git/info/attributes
 for s in one two; do
-  git switch -q propose/pa-$s && mkdir -p docs/products && printf '# %s\n' $s > docs/products/$s.md \
+  git switch -q propose/pa-$s && mkdir -p docs/products && printf '# %s\n' $s > docs/products/$s.md && ulog "- $s" \
     && git add -A && git commit -qm "PRODUCTS: $s" && $J reviewed >/dev/null && git switch -q main
 done
-# A release needs an entry file changed: proposal one also adds a glossary term and its line.
-git switch -q propose/pa-one && printf '\n### one\n' >> README.md && ulog '- one' \
-  && git add -A && git commit -qm "GLOSSARY: one" && $J reviewed >/dev/null && git switch -q main
 mkdir -p .jig/project/specs && printf '# m\n\nSource: pa one\nSource: pa two\n\n## Spec\n\n### Touches\n- `docs/products/**`\n\n### Proposals\n- `propose/pa-two`\n- `propose/pa-one`\n' > .jig/project/specs/m.md
 git add -A && git commit -qm "TOOL: spec m"
 msg="metarepo: open on a spec listing proposals (nested under ## Spec): the kickoff says to merge each into the job's branch, in the spec's order"
