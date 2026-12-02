@@ -64,8 +64,7 @@ bare scope id ("the v1/api endpoint"), a phase name, prose like "phase 3" or "sp
 `## Status` heading. Nothing searches for those, at commit or after: words like these are often
 the product's own (a status call, a three-phase motor, a launch configuration), so whoever
 writes the line judges it, and the spec, fold-in and review ask. The hook also refuses a
-`roadmap.md` or `roadmap.json` under `docs/` or matching a metarepo's `entry_files`: the roadmap
-is `.jig/project/roadmap.json`.
+`roadmap.md` or `roadmap.json` under `docs/`: the roadmap is `.jig/project/roadmap.json`.
 
 **Product and process.** A page describes the product, never how the repository is worked: the
 order a builder reads in, the commands that build, test and check it, its code style, its review
@@ -255,7 +254,7 @@ the file is for:
   jobs, the specs, staging, the inbox, and a redocument run's remap while it lasts.
 - `.jig/process/` is how the work is carried out and the records the workflow writes: the
   config, the systems map, the rulesets, the templates, the scripts, the handoff notes, the ledgers,
-  `process.md`, and a family's `meta.json`, `para.json` and `meta-cache/`.
+  `process.md`, and a pararepo's `meta-cache/`.
 
 `.jig/process/process.md` holds how the repository is worked wherever no other home takes it, one `##`
 section per topic, a new topic its own section. It is read on demand, never always-loaded, with

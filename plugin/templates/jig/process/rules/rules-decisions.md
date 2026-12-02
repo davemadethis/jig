@@ -189,8 +189,8 @@ so readers see it moved, not removed.
 The hook checks a move line the commit adds: it is under `## Unreleased` `### Removed` (a move
 line anywhere else is refused, and nothing reads one there); it is the only move line for its
 record, idea, page or section, in the changelog or the commit (a line not yet released may be
-corrected in place); the repo is of this one's family (a metarepo's `pararepos`; for a
-pararepo, its metarepo and the `pararepos` its metarepo's trunk lists), and a repo with no
+corrected in place); the repo is of this one's family (a metarepo's `paras`; for a
+pararepo, its metarepo and the `paras` its metarepo's trunk lists), and a repo with no
 family is refused, saying so; the commit removes what moves, and a record that another in force
 supersedes doesn't move (its successor is what moves); and the target is on that repo's trunk,
 read through `jig repos`, whose changelog there has the **moved-from line** naming this repo's
@@ -257,8 +257,8 @@ them and removes the old files, in one write:
   own; a relation naming a record by number names its new one, and the run lists what it can't
   map; in the same change every tracked Markdown file's citation of a record (a path or link to
   its file, `record N`, `ADR N`) becomes the new record's path, the rest listed to change by hand;
-- in a metarepo, `entry_files` names the records in place of what was merged; in the board,
-  `append_files` and a `reserve` counter over the old files count the records instead.
+- in the board, `append_files` and a `reserve` counter over the old files count the records
+  instead.
 
 Nothing the owner wrote is dropped. What has no place in a record (a preamble, a note naming
 several ids, a section of its own) stays in its old file, which keeps only that, and the run

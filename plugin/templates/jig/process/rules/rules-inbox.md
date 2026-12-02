@@ -28,7 +28,7 @@ work to the wrong repo. `jig repos alias <repo> <alias>` adds an alias, and refu
 other entry already answers to, its checkout's own name included, as `add` and `rename` refuse
 such a name, and `add` refuses a checkout whose own name another entry answers to; `jig repos which
 <name>` prints the repo a typed name finds, or the refusal. A listed name is the repo's name:
-`add` and `rename` write it into the checkout's board `name`, and a metarepo's `meta.json`, when
+`add` and `rename` write it into the checkout's board `name`, when
 that checkout is on its trunk, staged for the owner to commit, and keep the old name as an alias
 unless it differs only in case, so text citing it still finds the repo; off trunk they write
 nothing and say so. An alias never touches the board, and

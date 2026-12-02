@@ -41,6 +41,8 @@ The tree is two levels deep unless the owner approves a deeper one in `deep_subs
 - `subsystems`: the same shape, one level down.
 
 `boards`, `deep_subsystems` and `not_docs` keep their meaning (`rules-docs.md`, Documentation).
+In a metarepo, the optional `genres` lists its genre folders under `docs/` (`rules-metarepo.md`, A
+metarepo's docs tree); the hook refuses it in another kind's map.
 The hook refuses a key jig doesn't know, a value of another shape, a system without `page`,
 `code` and `tests`, and a page two systems claim.
 

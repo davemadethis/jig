@@ -84,7 +84,7 @@ INSERTS = ["prose {t}", "  indented {t}", "- {t}", "  - {t}", "```\n(after {t})\
 
 def owners() -> dict:
     """Family's owners: the glossary's in a metarepo, none elsewhere."""
-    return jig.term_owners(GLOSSARY.read_text()) if Path(jig.META).is_file() and GLOSSARY.is_file() else {}
+    return jig.term_owners(GLOSSARY.read_text()) if jig.is_meta(Path(".")) and GLOSSARY.is_file() else {}
 
 
 def held(data: dict, old: dict) -> None:
