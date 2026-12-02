@@ -32,15 +32,19 @@ bclaim() { python3 "$TESTS/claims.py"; }
 J="python3 .jig/jig.py"
 # The roadmap is JSON; fixtures say it in the form jig's checks read (tests/roadmap.py): rj after
 # writing .jig/roadmap.md, rmd before editing it in place, `$RMAP md <file>` to read it back.
-RMAP="python3 $(cd "$(dirname "$0")" && pwd)/roadmap.py"
 TESTS="$(cd "$(dirname "$0")" && pwd)"
-JREL="bash $TESTS/jrel.sh"   # jig release, its retro written first (tests/jrel.sh)
+# A command held in a variable names no path, as a folder's name may have spaces: smoke_run.sh, found
+# on PATH, starts its first word on a file of this checkout.
+RMAP="bash smoke_run.sh python3 tests/roadmap.py"
+JREL="bash smoke_run.sh bash tests/jrel.sh"   # jig release, its retro written first (tests/jrel.sh)
 rj() { $RMAP json; }
 rmd() { $RMAP open; }
 # Old layouts are rebuilt from this repo's own history, so the smoke test needs a full clone.
 R="$ROOT"
 JR="$R"                                # $R is reused as a repo by the R6 sections
-UP="python3 $P/jig/jig.py update"     # the plugin's copy, as the update skill runs it
+IJ="bash smoke_run.sh python3 plugin/templates/jig/jig.py"            # the plugin's copy: an old repo has no .jig/jig.py
+PJ=$IJ                                # the same, outside any repo, as the skills run it
+UP="$IJ update"                       # as the update skill runs it
 # recs: update's second run after the first one's commit, which turns the single log, the ideas
 # file and the ledgers into records once trunk's checker reads them, committed with the hooks on.
 recs() { $UP --apply >/dev/null 2>&1; git diff --cached --quiet || git commit -qm "jig update: records" >/dev/null 2>&1; }
@@ -2864,7 +2868,6 @@ sec_init_old_board() {
 MR="$T/mr"; mkdir -p "$MR" && cd "$MR" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
 $J init --meta --name docs >/dev/null && git add -A && git commit -qm meta-init && $JREL >/dev/null && $J repos add >/dev/null
-IJ="python3 $P/jig/jig.py"            # the plugin's copy: an old repo has no .jig/jig.py
 for gen in ai-dev jig-0.2; do
   d="$T/ib-$gen"; mkdir -p "$d" && cp -R "$FX/$gen/repo/." "$d/" && cd "$d"
   git init -q -b main && git config user.email t@t && git config user.name t
@@ -3785,7 +3788,7 @@ msg="gate: M conflicts with trunk in common.txt: the gate stops, naming it, and 
 out=$($J gate M 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'needs a hand in common.txt' && echo \"\$0\" | grep -q 'The checkout is removed' && test ! -e .git/jig/worktrees/gate-M && ! git worktree list | grep -q gate-M" "$out"
 SHIM="$TU/fu-shim"; mkdir -p "$SHIM" && realgit=$(command -v git)
-printf '#!/bin/sh\n[ "$1" = version ] && { echo "git version 2.30.0"; exit 0; }\nfor a in "$@"; do [ "$a" = --write-tree ] && exit 129; done\nexec %s "$@"\n' "$realgit" > "$SHIM/git" && chmod +x "$SHIM/git"
+printf '#!/bin/sh\n[ "$1" = version ] && { echo "git version 2.30.0"; exit 0; }\nfor a in "$@"; do [ "$a" = --write-tree ] && exit 129; done\nexec "%s" "$@"\n' "$realgit" > "$SHIM/git" && chmod +x "$SHIM/git"
 msg="merge: with a git older than 2.38, L, unsynced, conflicting only in NOTES.md, is refused, naming jig sync, with trunk left clean"
 gated L; out=$(SMOKE_SH_STUBS="$T/fu-shim" PATH="$SHIM:$PATH" $J merge L 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'jig sync. the job, then merge' && ! git rev-parse -q --verify MERGE_HEAD && test -z \"\$(git status --porcelain --untracked-files=no)\" && grep -q '\"L\"' .jig/project/jobs.json" "$out"
@@ -8385,7 +8388,6 @@ expect_pass sh -c "sed -n '/^## Staging/,\$p' '$P/jig/process/rules/rules-stagin
 # ---------------------------------------------------------------- update's project sweep
 sec_sweep() {
 SW="$T/sweep"; pcnew "$SW" && mkdir -p docs && printf "# Q\n\nQ is.\n" > docs/q.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-UP="python3 $P/jig/jig.py update"
 printf '# P\n\nP keeps the list.\n\nBuilt as .jig/project/specs/x.md says, in phase 3.\n\n## Status\n\nhalf done\n\n## Undefined\n\n- Sync over BLE — stops at the GATT table; parked 2026-11-01.\n- Dark theme — stops at the palette;\n  parked 2026-11-02.\n' > docs/p.md
 printf -- '- [ ] ship it\n' > TODO.md && printf '| Feature | Why |\n| x | y |\n' > FEATURES.md
 printf '# HAL\n\nThe HAL is the board API.\n\n## Status\n\n`hal_status` returns `EVT_*` bits.\n' > docs/hal.md
@@ -8444,7 +8446,7 @@ expect_pass sh -c "! echo \"\$0\" | grep -q 'project scope'" "$out"
 msg="sweep: a row whose Status says struck is left out of the log --merge-log writes, its number named"
 sed -i.bak 's/| accepted | 2026-11-02 |/| struck | 2026-11-02 |/' DECISIONS.md && rm DECISIONS.md.bak && git add -A && git commit -qm "D-002: struck"
 out=$($UP --apply --merge-log 2>&1); mlog
-expect_pass sh -c "grep -qx '### D-001 ids are numbers' $T/ml.view && ! grep -q '^### D-002' $T/ml.view && grep -q 'Struck as project scope before this log, and left out of it: D-002' CHANGELOG.md && echo \"\$0\" | grep -q 'D-002: struck as project scope, left out'" "$out"
+expect_pass sh -c "grep -qx '### D-001 ids are numbers' '$T/ml.view' && ! grep -q '^### D-002' '$T/ml.view' && grep -q 'Struck as project scope before this log, and left out of it: D-002' CHANGELOG.md && echo \"\$0\" | grep -q 'D-002: struck as project scope, left out'" "$out"
 
 # In a metarepo the roadmap is trunk's (R5) and the pages a job's (M4): two runs.
 SM2="$T/sweep-meta"; mkdir -p "$SM2" && cd "$SM2" && git init -q -b main && git config user.email t@t && git config user.name t
@@ -8495,7 +8497,7 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D-001 is superseded 
 msg="sweep: D-001 struck too, the job's --apply --merge-log leaves both out of the log and keeps D-003"
 sed -i.bak 's/| superseded by D-002 |/| struck |/' DECISIONS.md && rm DECISIONS.md.bak && printf -- '- D-001: struck, project scope\n' >> CHANGELOG.md && git add -A && git commit -qm "D-001: struck" >/dev/null 2>&1
 out=$($UP --apply --merge-log 2>&1); mlog
-expect_pass sh -c "grep -qx '### D-003 ids are numbers' $T/ml.view && ! grep -q '^### D-00[12]' $T/ml.view && grep -q 'left out of it: D-001, D-002' CHANGELOG.md && git commit -qm 'TOOL: merge the log'" "$out"
+expect_pass sh -c "grep -qx '### D-003 ids are numbers' '$T/ml.view' && ! grep -q '^### D-00[12]' '$T/ml.view' && grep -q 'left out of it: D-001, D-002' CHANGELOG.md && git commit -qm 'TOOL: merge the log'" "$out"
 }
 
 # ---------------------------------------------------------------- derive.sh at jig merge
@@ -8955,13 +8957,13 @@ expect_pass sh -c "test \"\$(git show HEAD:DECISIONS.md | grep -v '^\$' | grep -
 msg="merge-log: CHANGELOG.md is jig's now, the old preamble's two paragraphs under its header, the old seed line dropped"
 expect_pass sh -c "head -1 CHANGELOG.md | grep -qx '# Changelog' && grep -qx 'First paragraph.' CHANGELOG.md && grep -qx 'Second paragraph.' CHANGELOG.md && ! grep -q 'Every change to an entry file' CHANGELOG.md && test \$(grep -n 'First paragraph' CHANGELOG.md | cut -d: -f1) -lt \$(grep -n '^## Unreleased' CHANGELOG.md | cut -d: -f1)"
 msg="merge-log: a superseded row takes its who and date from the register's history"
-expect_pass sh -c "grep -qx 'Accepted (Bo, 2026-01-01).' $T/ml.view && ! grep -q 'not recorded' $T/ml.view && ! echo \"\$0\" | grep -q 'D-002: superseded'" "$out"
+expect_pass sh -c "grep -qx 'Accepted (Bo, 2026-01-01).' '$T/ml.view' && ! grep -q 'not recorded' '$T/ml.view' && ! echo \"\$0\" | grep -q 'D-002: superseded'" "$out"
 msg="merge-log: no entry's block holds a change line"
 expect_pass nocl
 msg="merge-log: bare change lines get ### Changed above them, in Unreleased and in a release"
-expect_pass sh -c "sed -n '/^## Unreleased/,/^## v1/p' $T/ml.view | grep -A2 -x '### Changed' | grep -qx -- '- D-003 later' && sed -n '/^## v1.0.0/,\$p' $T/ml.view | grep -A2 -x '### Changed' | grep -qx -- '- D-001, D-002 the first rules'"
+expect_pass sh -c "sed -n '/^## Unreleased/,/^## v1/p' '$T/ml.view' | grep -A2 -x '### Changed' | grep -qx -- '- D-003 later' && sed -n '/^## v1.0.0/,\$p' '$T/ml.view' | grep -A2 -x '### Changed' | grep -qx -- '- D-001, D-002 the first rules'"
 msg="merge-log: each release keeps its own change lines"
-expect_pass sh -c "sed -n '/^## v1.0.0/,/^## v0.9.0/p' $T/ml.view | grep -qx -- '- D-001, D-002 the first rules' && ! sed -n '/^## v1.0.0/,/^## v0.9.0/p' $T/ml.view | grep -q 'older line' && sed -n '/^## v0.9.0/,\$p' $T/ml.view | grep -qx -- '- an older line'"
+expect_pass sh -c "sed -n '/^## v1.0.0/,/^## v0.9.0/p' '$T/ml.view' | grep -qx -- '- D-001, D-002 the first rules' && ! sed -n '/^## v1.0.0/,/^## v0.9.0/p' '$T/ml.view' | grep -q 'older line' && sed -n '/^## v0.9.0/,\$p' '$T/ml.view' | grep -qx -- '- an older line'"
 msg="merge-log: the run's output commits unedited"
 expect_pass git commit -qm "TOOL: merge the log"
 $J open rm >/dev/null 2>&1 && git add -A && git commit -qm "open rm" && cd .git/jig/worktrees/rm
@@ -8977,15 +8979,15 @@ cd "$ML"
 msg="merge-log: a row superseded in its only commit converts as not recorded, and the run names it"
 ML1="$T/ml-one"; pcnew "$ML1" && mlchangelog && mlreg 'superseded by D-003' 2026-02-01 && git add -A && git commit -qm init && $J init >/dev/null 2>&1 && git add -A && git commit -qm board
 out=$($UP --apply --merge-log 2>&1); mlog
-expect_pass sh -c "grep -qx 'Accepted (not recorded, 2026-02-01).' $T/ml.view && echo \"\$0\" | grep -q '^  D-002: superseded, .* who accepted it or when: check'" "$out"
+expect_pass sh -c "grep -qx 'Accepted (not recorded, 2026-02-01).' '$T/ml.view' && echo \"\$0\" | grep -q '^  D-002: superseded, .* who accepted it or when: check'" "$out"
 msg="merge-log: no converted entry reads not recorded without the run naming it"
-expect_pass sh -c "for i in \$(grep -B1 'not recorded' $T/ml.view | sed -n 's/^### \(D-[0-9]*\) .*/\1/p'); do echo \"\$0\" | grep -q \"^  \$i: superseded\" || exit 1; done" "$out"
+expect_pass sh -c "for i in \$(grep -B1 'not recorded' '$T/ml.view' | sed -n 's/^### \(D-[0-9]*\) .*/\1/p'); do echo \"\$0\" | grep -q \"^  \$i: superseded\" || exit 1; done" "$out"
 
 msg="merge-log: a row proposed, then superseded, is never dated as accepted from its proposal: the run names it"
 ML2="$T/ml-prop"; pcnew "$ML2" && mlchangelog && mlreg 'proposed (Bo)' 2026-01-02 && git add -A && git commit -qm init
 mlreg 'superseded by D-003' 2026-02-01 && git add -A && git commit -qm sup && $J init >/dev/null 2>&1 && git add -A && git commit -qm board
 out=$($UP --apply --merge-log 2>&1); mlog
-expect_pass sh -c "grep -qx 'Accepted (not recorded, 2026-02-01).' $T/ml.view && ! grep -q 'Bo' $T/ml.view && echo \"\$0\" | grep -q '^  D-002: superseded, .* or when: check'" "$out"
+expect_pass sh -c "grep -qx 'Accepted (not recorded, 2026-02-01).' '$T/ml.view' && ! grep -q 'Bo' '$T/ml.view' && echo \"\$0\" | grep -q '^  D-002: superseded, .* or when: check'" "$out"
 
 msg="merge-log: a second decision table with its own header, and one headed No., leave no header or separator behind"
 ML3="$T/ml-tables"; pcnew "$ML3" && mlchangelog
@@ -8996,11 +8998,11 @@ git add -A && git commit -qm init && $J init >/dev/null 2>&1 && git add -A && gi
 $UP --apply --merge-log >/dev/null 2>&1; mlog
 expect_pass sh -c "grep -qx 'Kept.' DECISIONS.md && grep -qx '## Retired' DECISIONS.md && grep -qx 'Kept too.' sub/DECISIONS.md && ! grep -q '^|' sub/DECISIONS.md && ! grep -qE '^\| (D-0|Id \| Decision)|^\|---\|---\|---\|---\|---\|' DECISIONS.md && test \$(grep -cxF '|---|---|---|---|' DECISIONS.md) = 1"
 msg="merge-log: each row is read against its own table's header: columns in another order, and an extra column's name"
-expect_pass sh -c "grep -qx '### D-004 b wins' $T/ml.view && grep -qx 'Accepted (Bo, 2026-02-01).' $T/ml.view && grep -qx 'Why: speed' $T/ml.view && grep -qx 'Why: cheap' $T/ml.view && ! grep -q '^Note: ' $T/ml.view"
+expect_pass sh -c "grep -qx '### D-004 b wins' '$T/ml.view' && grep -qx 'Accepted (Bo, 2026-02-01).' '$T/ml.view' && grep -qx 'Why: speed' '$T/ml.view' && grep -qx 'Why: cheap' '$T/ml.view' && ! grep -q '^Note: ' '$T/ml.view'"
 msg="merge-log: a table whose first row is no decision reads its rows by its own header, and keeps that row with its header"
-expect_pass sh -c "grep -qx '### D-006 f wins' $T/ml.view && grep -qx 'Accepted (Fy, 2026-03-01).' $T/ml.view && grep -qxF '| TBD | placeholder | | |' DECISIONS.md && grep -qxF '| Id | Status | Date | Decision |' DECISIONS.md"
+expect_pass sh -c "grep -qx '### D-006 f wins' '$T/ml.view' && grep -qx 'Accepted (Fy, 2026-03-01).' '$T/ml.view' && grep -qxF '| TBD | placeholder | | |' DECISIONS.md && grep -qxF '| Id | Status | Date | Decision |' DECISIONS.md"
 msg="merge-log: a register with no header row keeps every row, the first included, and leaves no separator"
-expect_pass sh -c "grep -qx '### D-007 g' $T/ml.view && grep -qx '### D-008 h' $T/ml.view && grep -qx 'Kept as well.' bare/DECISIONS.md && ! grep -q '^|' bare/DECISIONS.md"
+expect_pass sh -c "grep -qx '### D-007 g' '$T/ml.view' && grep -qx '### D-008 h' '$T/ml.view' && grep -qx 'Kept as well.' bare/DECISIONS.md && ! grep -q '^|' bare/DECISIONS.md"
 msg="merge-log: a row that comes out as no entry, whatever the cause, refuses the run, naming it, and writes nothing"
 git reset -q --hard && git clean -fdq && out=$(python3 -c "
 import sys, pathlib, importlib.util as u
@@ -9064,7 +9066,7 @@ expect_pass srv "assert 'docs/DECISIONS.md' not in h, h"
 git reset -q --hard
 out=$($UP --apply --merge-log 2>&1); mlog
 msg="merge-log records: D-001 to D-003 in number order, titles without numbers, D-003 superseding D-002"
-expect_pass sh -c "test \"\$(grep '^### ' $T/ml.view)\" = \"\$(printf '### D-001 Use A\n### D-002 Use B\n### D-003 Use C')\" && grep -A1 -x '### D-001 Use A' $T/ml.view | grep -qx 'Accepted (not recorded, 2026-01-01).' && grep -A1 -x '### D-003 Use C' $T/ml.view | grep -qx 'Accepted (not recorded, 2026-01-03). Supersedes D-002.'"
+expect_pass sh -c "test \"\$(grep '^### ' '$T/ml.view')\" = \"\$(printf '### D-001 Use A\n### D-002 Use B\n### D-003 Use C')\" && grep -A1 -x '### D-001 Use A' '$T/ml.view' | grep -qx 'Accepted (not recorded, 2026-01-01).' && grep -A1 -x '### D-003 Use C' '$T/ml.view' | grep -qx 'Accepted (not recorded, 2026-01-03). Supersedes D-002.'"
 msg="merge-log records: a spec's citation of a record is rewritten to its id, as in a page"
 expect_pass grep -qx 'Asked before the log: as D-001 says.' .jig/project/specs/s.md
 msg="merge-log records: the log reads three entries, each with its Context paragraph, the link rebased, the record named last"
@@ -9095,20 +9097,20 @@ out=$($UP 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^  doc/adr/: a folder of decision records, 3 records' && echo \"\$0\" | grep -q '^  docs/decisions/: a folder of decision records, 2 records' && ! echo \"\$0\" | grep -q 'docs/guide/: a folder'" "$out"
 $UP --apply --merge-log >/dev/null 2>&1; mlog
 msg="merge-log records: both convert: Superceded read from adr-tools' link, MADR's who from decision-makers, its proposed one an idea"
-expect_pass sh -c "grep -A1 -x '### D-003 Use python' $T/ml.view | grep -qx 'Accepted (not recorded, 2026-01-03). Supersedes D-002.' && grep -A1 -x '### D-004 Use Markdown records' $T/ml.view | grep -qx 'Accepted (Ann, Bo, 2026-02-01).' && grep -qx -- '- \*\*Status:\*\* proposed' .jig/product/ideas/05-use-a-log.md && test ! -e .jig/product/decisions/0005-use-a-log.md && test -f docs/decisions/adr-template.md && test ! -e doc/adr/0002-use-shell.md"
+expect_pass sh -c "grep -A1 -x '### D-003 Use python' '$T/ml.view' | grep -qx 'Accepted (not recorded, 2026-01-03). Supersedes D-002.' && grep -A1 -x '### D-004 Use Markdown records' '$T/ml.view' | grep -qx 'Accepted (Ann, Bo, 2026-02-01).' && grep -qx -- '- \*\*Status:\*\* proposed' .jig/product/ideas/05-use-a-log.md && test ! -e .jig/product/decisions/0005-use-a-log.md && test -f docs/decisions/adr-template.md && test ! -e doc/adr/0002-use-shell.md"
 msg="merge-log records: their output commits unedited"
 expect_pass git commit -qm "TOOL: merge the decision records"
 
 msg="merge-log records, a log in use: the dry run lists the folder and says it appends D-003 to D-005"
 MU="$T/ml-in-use"; pcnew "$MU" && git add -A && git commit -qm init && $J init >/dev/null 2>&1 && git add -A && git commit -qm board
 dec 001 && git commit -qm "D-001: x" && dec 002 && git commit -qm "D-002: x"
-before=$(sed -n '/^## Unreleased/,$p' $T/ml.view)
+before=$(sed -n '/^## Unreleased/,$p' "$T/ml.view")
 mlrecs && git add -A && git -c core.hooksPath=/dev/null commit -qm records
 out=$($UP --merge-log 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/decisions/ (a folder of decision records, 3 records)' && echo \"\$0\" | grep -q '^  appends D-003 to D-005\$' && echo \"\$0\" | grep -q 'docs/decisions takes the next numbers' && ! echo \"\$0\" | grep -q 'nothing to merge'" "$out"
 $UP --apply --merge-log >/dev/null 2>&1; mlog
 msg="merge-log records, records in use: the folder, whose 0001 and 0002 the records hold, takes 0003 to 0005, whole; 0001 and 0002 stay byte for byte"
-expect_pass sh -c "test \"\$(grep '^### ' $T/ml.view | tr '\n' ' ')\" = '### D-001 x ### D-002 x ### D-003 Use A ### D-004 Use B ### D-005 Use C ' && git diff --cached --quiet -- .jig/product/decisions/0001-x.md .jig/product/decisions/0002-x.md"
+expect_pass sh -c "test \"\$(grep '^### ' '$T/ml.view' | tr '\n' ' ')\" = '### D-001 x ### D-002 x ### D-003 Use A ### D-004 Use B ### D-005 Use C ' && git diff --cached --quiet -- .jig/product/decisions/0001-x.md .jig/product/decisions/0002-x.md"
 msg="merge-log records, a log in use: the output commits unedited, and a second run has nothing to merge"
 git commit -qm "TOOL: merge the decision records" >/dev/null 2>&1; rc=$?
 expect_pass sh -c "test $rc = 0 && $UP --merge-log 2>&1 | grep -q 'nothing to merge'"
@@ -9183,7 +9185,7 @@ printf '# 0002. Tune A\n\n- **Date:** 2026-01-02\n- **Status:** accepted\n\nAmen
 printf 'print("wrote record 2")  # record 0001\n' > src/t.py
 git add -A && git commit -qm init && $J init >/dev/null 2>&1 && git add -A && git commit -qm board
 out=$($UP --apply --merge-log 2>&1); mlog
-expect_pass sh -c "grep -qx 'Status: in force, amended by D-002' $T/ml.view && grep -qx 'Amends D-001 and 0009.' $T/ml.view && echo \"\$0\" | grep -q '\`0009\` in a relation: no record has that number' && echo \"\$0\" | grep -q '^  src/t.py:1: not a document, change by hand' && grep -qxF 'print(\"wrote record 2\")  # record 0001' src/t.py" "$out"
+expect_pass sh -c "grep -qx 'Status: in force, amended by D-002' '$T/ml.view' && grep -qx 'Amends D-001 and 0009.' '$T/ml.view' && echo \"\$0\" | grep -q '\`0009\` in a relation: no record has that number' && echo \"\$0\" | grep -q '^  src/t.py:1: not a document, change by hand' && grep -qxF 'print(\"wrote record 2\")  # record 0001' src/t.py" "$out"
 msg="merge-log records: that output commits unedited"
 expect_pass git commit -qm "TOOL: merge the decision records"
 cd "$MR"
@@ -9211,11 +9213,11 @@ dry = open(sys.argv[1]).read().split('--- the merged log, which --apply writes',
 heads = lambda t: sorted(re.findall(r'(?m)^### D-\d+ .*$', t))
 assert heads(dry) == heads(open('$T/ml.view').read()), (heads(dry), heads(open('$T/ml.view').read()))" "$T/ml-once.dry"
 msg="merge-log one write: the proposed record lands as idea D-002, and the idea's citation of record 0001 reads D-001; it commits"
-expect_pass sh -c "grep -qx '### D-002 Use a log' $T/ml.view && grep -qx 'Proposed (2026-01-02).' $T/ml.view && grep -qx 'Record 0002 before this log.' $T/ml.view && grep -qx 'as D-001 says.' .jig/project/specs/c.md && git commit -qm 'TOOL: merge the records'"
+expect_pass sh -c "grep -qx '### D-002 Use a log' '$T/ml.view' && grep -qx 'Proposed (2026-01-02).' '$T/ml.view' && grep -qx 'Record 0002 before this log.' '$T/ml.view' && grep -qx 'as D-001 says.' .jig/project/specs/c.md && git commit -qm 'TOOL: merge the records'"
 mlone "$T/ml-kept" prose
 msg="merge-log one write: a kept register and changelog keep only what had no home, their citations rewritten"
 $UP --apply --merge-log >/dev/null 2>&1; mlog
-expect_pass sh -c "! grep -q '^|' DECISIONS.md && grep -qx 'What binds every product, as D-002 says.' DECISIONS.md && head -1 CHANGELOG.md | grep -qx '# Changelog' && grep -qx 'Per D-002.' CHANGELOG.md && grep -qx '### D-003 Use a log' $T/ml.view"
+expect_pass sh -c "! grep -q '^|' DECISIONS.md && grep -qx 'What binds every product, as D-002 says.' DECISIONS.md && head -1 CHANGELOG.md | grep -qx '# Changelog' && grep -qx 'Per D-002.' CHANGELOG.md && grep -qx '### D-003 Use a log' '$T/ml.view'"
 mlone "$T/ml-gone" row
 msg="merge-log one write: a register whose only citation is in a row is removed, and stays removed"
 $UP --apply --merge-log >/dev/null 2>&1; mlog
@@ -9252,7 +9254,7 @@ printf '| Id | Decision | Status | Date |\n|---|---|---|---|\n| D-001 | a | acce
 git add -A && git commit -qm init && $J init >/dev/null 2>&1; git add -A && git commit -qm board
 msg="merge-log one write: records are numbered above a register's idea the same run plans, and the merge isn't refused"
 out=$($UP --apply --merge-log 2>&1); rc=$?; mlog
-expect_pass sh -c "test $rc = 0 && grep -qx '### D-002 b, per D-003' $T/ml.view && grep -qx '### D-003 Use markdown' $T/ml.view && grep -qx '### D-004 Use a log' $T/ml.view && ls .jig/product/ideas/02-*.md >/dev/null && ! ls .jig/product/decisions/0002-*.md >/dev/null 2>&1 && git commit -qm 'TOOL: merge'" "$out"; [ $rc = 0 ] || echo "$out"
+expect_pass sh -c "test $rc = 0 && grep -qx '### D-002 b, per D-003' '$T/ml.view' && grep -qx '### D-003 Use markdown' '$T/ml.view' && grep -qx '### D-004 Use a log' '$T/ml.view' && ls .jig/product/ideas/02-*.md >/dev/null && ! ls .jig/product/decisions/0002-*.md >/dev/null 2>&1 && git commit -qm 'TOOL: merge'" "$out"; [ $rc = 0 ] || echo "$out"
 msg="merge-log one write: a register idea's citation of a record is rewritten, and listed"
 expect_pass sh -c "echo \"\$0\" | grep -q ':[0-9]*: .*record 0001.*→.*D-003'" "$out"
 # A register that is also a record folder's README: removed by the merge, it stays removed.
@@ -9264,7 +9266,7 @@ git add -A && git commit -qm init && $J init >/dev/null 2>&1; git add -A && git 
 cfgset kind '"meta"' && cfgset paras '[]' && git add -A && git -c core.hooksPath=/dev/null commit -qm meta
 git switch -q -c ml && $UP --apply --merge-log >/dev/null 2>&1; mlog
 msg="merge-log one write: a register that is a record folder's README is removed and stays removed, D-001 in the log once"
-expect_pass sh -c "test ! -e docs/decisions/README.md && git status --short | grep -qx 'D  docs/decisions/README.md' && test \$(grep -c '^### D-001 ' $T/ml.view) = 1"
+expect_pass sh -c "test ! -e docs/decisions/README.md && git status --short | grep -qx 'D  docs/decisions/README.md' && test \$(grep -c '^### D-001 ' '$T/ml.view') = 1"
 # A README register that keeps prose at first: once its record links go, only headings are left.
 for kind in bullets title; do
   pcnew "$T/ml-readme-$kind" && mkdir -p docs/decisions
@@ -9279,7 +9281,7 @@ for kind in bullets title; do
   cfgset kind '"meta"' && cfgset paras '[]' && git add -A && git -c core.hooksPath=/dev/null commit -qm meta && git switch -q -c ml
   dry=$($UP --merge-log 2>&1); $UP --apply --merge-log >/dev/null 2>&1; mlog
   msg="merge-log one write: a README register with $kind, headings left only, is shown removed and removed"
-  expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/decisions/README.md (a decision register, 1 row), removed after' && ! echo \"\$0\" | grep -q 'no home, move by hand: docs/decisions/README.md' && test ! -e docs/decisions/README.md && git status --short | grep -qx 'D  docs/decisions/README.md' && test \$(grep -c '^### D-001 ' $T/ml.view) = 1" "$dry"
+  expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/decisions/README.md (a decision register, 1 row), removed after' && ! echo \"\$0\" | grep -q 'no home, move by hand: docs/decisions/README.md' && test ! -e docs/decisions/README.md && git status --short | grep -qx 'D  docs/decisions/README.md' && test \$(grep -c '^### D-001 ' '$T/ml.view') = 1" "$dry"
 done
 msg="merge-log one write: a plan holding a text and a removal for one path is refused, and nothing is written"
 mlone "$T/ml-clash" none
@@ -10909,7 +10911,7 @@ git add -A && git commit -qm "two, four: land from M" >/dev/null 2>&1 && $J revi
 msg="moves: L numbers the landed record and idea, the record keeping 0002's date, its Replaces its own"
 expect_pass sh -c "grep -qx '# 0001. two' $D/0001-two.md && grep -qx '# 01. four' $I/01-four.md && grep -qx -- '- \*\*Date:\*\* 2026-11-02' $D/0001-two.md && grep -qx -- '- \*\*Touches:\*\* none — moved from M' $D/0001-two.md && test -f docs/battery.md && grep -qx '## Mods' docs/walyt.md" "$out"; [ "$fail" = 0 ] || { echo "$out"; ls $D $I; }
 msg="moves: L's changelog has a moved-from line for each, under ## Unreleased ### Added, the paths numbered with their records"
-expect_pass sh -c "sed -n '/^## Unreleased/,/^## v/p' CHANGELOG.md | sed -n '/^### Added/,/^### [A-Z]/p' > $T/mf; grep -qx -- '- $D/0001-two.md: moved from M/$D/0002-two.md.' $T/mf && grep -qx -- '- $I/01-four.md: moved from M/$I/04-four.md.' $T/mf && grep -qx -- '- docs/battery.md: moved from M/docs/products/walyt/battery.md.' $T/mf && grep -qx -- '- docs/walyt.md § Mods: moved from M/docs/products/walyt/walyt.md § Mods.' $T/mf; r=\$?; rm -f $T/mf; exit \$r"; [ "$fail" = 0 ] || cat CHANGELOG.md
+expect_pass sh -c "sed -n '/^## Unreleased/,/^## v/p' CHANGELOG.md | sed -n '/^### Added/,/^### [A-Z]/p' > '$T/mf'; grep -qx -- '- $D/0001-two.md: moved from M/$D/0002-two.md.' '$T/mf' && grep -qx -- '- $I/01-four.md: moved from M/$I/04-four.md.' '$T/mf' && grep -qx -- '- docs/battery.md: moved from M/docs/products/walyt/battery.md.' '$T/mf' && grep -qx -- '- docs/walyt.md § Mods: moved from M/docs/products/walyt/walyt.md § Mods.' '$T/mf'; r=\$?; rm -f '$T/mf'; exit \$r"; [ "$fail" = 0 ] || cat CHANGELOG.md
 msg="moves: jig decision D-0001 in L prints where it moved from, and reading-list --claims D-1 names it"
 expect_pass sh -c "$J decision D-0001 | grep -q 'moved from M/$D/0002-two.md' && $J reading-list --claims D-1 | grep -q 'moved from M/$D/0002-two.md'"
 
@@ -11623,7 +11625,7 @@ msg="inbox: a message to another repo is named and moved to misaddressed/, unsho
 out=$($J inbox)
 expect_pass sh -c "echo \"\$0\" | grep -q 'misaddressed: 2026-11-17-c.md is to beta' && ! echo \"\$0\" | grep -q 'for beta' && echo \"\$0\" | grep -q 'for this repo by alias' && test -e .jig/project/inbox/misaddressed/2026-11-17-c.md && test -e .jig/project/inbox/read/2026-11-17-d.md && test -z \"\$(ls .jig/project/inbox/*.md 2>/dev/null)\"" "$out"
 msg="inbox: the misaddressed one is no longer counted by the prompt hook, and git status stays empty"
-expect_pass sh -c "test -z \"\$(printf '{}' | CLAUDE_PROJECT_DIR=$IN bash $P/../scripts/inbox.sh)\" && test -z \"\$(git status --porcelain)\""
+expect_pass sh -c "test -z \"\$(printf '{}' | CLAUDE_PROJECT_DIR='$IN' bash '$P/../scripts/inbox.sh')\" && test -z \"\$(git status --porcelain)\""
 # A checkout answers to its own board name: a label equal to one would route two ways.
 mkdir -p "$T/in-web/.jig/process" && echo '{"name": "frontend"}' > "$T/in-web/.jig/process/config.json" && $J repos add web "$T/in-web" >/dev/null
 msg="inbox: an alias equal to another checkout's board name is refused"
@@ -11638,7 +11640,7 @@ msg="inbox: and by inbox check, and jig inbox sets such a message aside"
 imsg "$T/fe.md" frontend "2026-11-17 14:00" x
 cp "$T/fe.md" .jig/project/inbox/2026-11-17-f.md
 python3 -c "import json; f='$JIG_CONFIG'; r=json.load(open(f)); r['app']['aliases']=['ap', 'frontend']; json.dump(r, open(f,'w'))"
-expect_pass sh -c "! python3 $P/jig/jig.py inbox check $T/fe.md >/dev/null && $J inbox | grep -q 'misaddressed: 2026-11-17-f.md' && test -e .jig/project/inbox/misaddressed/2026-11-17-f.md"
+expect_pass sh -c "! python3 '$P/jig/jig.py' inbox check '$T/fe.md' >/dev/null && $J inbox | grep -q 'misaddressed: 2026-11-17-f.md' && test -e .jig/project/inbox/misaddressed/2026-11-17-f.md"
 # Case is ignored throughout: a board name and a listed alias that differ only in case are one name.
 python3 -c "import json; f='$JIG_CONFIG'; r=json.load(open(f)); r['app']['aliases']=['ap']; json.dump(r, open(f,'w'))"
 echo '{"name": "Frontend"}' > "$T/in-web/.jig/process/config.json"
@@ -11657,7 +11659,7 @@ $J repos add c1 "$T/clone1" >/dev/null
 expect_refuse $J repos add c2 "$T/clone2"
 msg="staging resolve: target Frontend, which two entries answer to, is refused and stays staged; staging check fails it too"
 stage fe.md Frontend spec new .jig/project/specs/fe.md
-expect_pass sh -c "! $J staging resolve fe.md >/dev/null 2>&1 && test -e .jig/project/staging/fe.md && test ! -e .jig/project/specs/fe.md && ! python3 $P/jig/jig.py staging check .jig/project/staging/fe.md >/dev/null"
+expect_pass sh -c "! $J staging resolve fe.md >/dev/null 2>&1 && test -e .jig/project/staging/fe.md && test ! -e .jig/project/specs/fe.md && ! python3 '$P/jig/jig.py' staging check .jig/project/staging/fe.md >/dev/null"
 rm .jig/project/staging/fe.md
 msg="staging resolve: target app, this repo's listed name, lands here"
 stage ap.md app spec new .jig/project/specs/ap.md
@@ -11687,7 +11689,6 @@ expect_pass test -f .jig/project/inbox/.gitignore
 # ---------------------------------------------------------------- designer
 sec_designer() {
 export JIG_CONFIG="$T/designer-repos.json"
-PJ="python3 $P/jig/jig.py"           # the plugin's copy, outside any repo, as the skill runs it
 mkdir -p "$T/rg" && cd "$T/rg"
 for r in app other x; do mkdir -p "$T/rg-$r/.jig/project/staging" "$T/rg-$r/.jig/project/inbox"; done
 mkdir -p "$T/rg-m/.jig/process" "$T/rg-p1/.jig/project/staging" "$T/rg-p1/.jig/process" "$T/rg-p2/.jig/process"
@@ -11703,11 +11704,11 @@ out=$($PJ designer app 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q -- '--folder'" "$out"
 msg="designer: --folder creates record/, drafts/, staged/ and handoff.md, and writes the designer key, the alias kept"
 $PJ designer app --folder "$T/_designers/app" >/dev/null
-expect_pass sh -c "test -d $T/_designers/app/record && test -d $T/_designers/app/drafts && test -d $T/_designers/app/staged && test -f $T/_designers/app/handoff.md && python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['app']; assert e['designer'] == '$T/_designers/app' or e['designer'].endswith('/_designers/app'), e; assert e['aliases'] == ['ap'], e\""
+expect_pass sh -c "test -d '$T/_designers/app/record' && test -d '$T/_designers/app/drafts' && test -d '$T/_designers/app/staged' && test -f '$T/_designers/app/handoff.md' && python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['app']; assert e['designer'] == '$T/_designers/app' or e['designer'].endswith('/_designers/app'), e; assert e['aliases'] == ['ap'], e\""
 msg="designer: a second run with no --folder reuses the pointer and keeps what handoff.md holds"
 echo "open thread: x" >> "$T/_designers/app/handoff.md"
 out=$($PJ designer app)
-expect_pass sh -c "echo \"\$0\" | grep -q '_designers/app' && grep -q 'open thread: x' $T/_designers/app/handoff.md && echo \"\$0\" | grep -q 'created: nothing'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '_designers/app' && grep -q 'open thread: x' '$T/_designers/app/handoff.md' && echo \"\$0\" | grep -q 'created: nothing'" "$out"
 msg="designer: APP takes app's entry"
 expect_pass sh -c "$PJ designer APP | grep -q '^designer for app:'"
 msg="designer: a_pp is refused, naming app"
@@ -11722,7 +11723,7 @@ msg="designer: app's alias works"
 expect_pass sh -c "$PJ designer ap | grep -q '^designer for app:'"
 msg="designer: other with no --folder makes its folder beside app's"
 $PJ designer other >/dev/null
-expect_pass sh -c "test -d $T/_designers/other/record && python3 -c \"import json; assert json.load(open('$JIG_CONFIG'))['other']['designer'].endswith('/_designers/other')\""
+expect_pass sh -c "test -d '$T/_designers/other/record' && python3 -c \"import json; assert json.load(open('$JIG_CONFIG'))['other']['designer'].endswith('/_designers/other')\""
 out=$($PJ designer p1)
 msg="designer: for pararepo p1, it marks p1 yours, m its metarepo, p2 a pararepo of m, and x on request"
 expect_pass sh -c "echo \"\$0\" | grep -qE '^  p1 +yours\$' && echo \"\$0\" | grep -qE '^  m +reads: its metarepo\$' && echo \"\$0\" | grep -qE '^  p2 +reads: a pararepo of m\$' && echo \"\$0\" | grep -qE '^  x +on request\$'" "$out"
@@ -11735,11 +11736,11 @@ expect_pass sh -c "$PJ repos | grep -q 'designer: .*_designers/p1'"
 msg="designer: a folder inside the repo's checkout is refused"
 expect_refuse $PJ designer x --folder "$T/rg-x/notes"
 msg="designer: a folder inside another listed repo's checkout is refused, and no pointer is written"
-expect_pass sh -c "! $PJ designer x --folder $T/rg-app/notes >/dev/null 2>&1 && test ! -e $T/rg-app/notes && python3 -c \"import json; assert 'designer' not in json.load(open('$JIG_CONFIG'))['x']\""
+expect_pass sh -c "! $PJ designer x --folder '$T/rg-app/notes' >/dev/null 2>&1 && test ! -e '$T/rg-app/notes' && python3 -c \"import json; assert 'designer' not in json.load(open('$JIG_CONFIG'))['x']\""
 msg="designer: a folder set under the old rigger key is read as the designer's, and the next save writes it as designer"
 mkdir -p "$T/_old/x" && python3 -c "import json,sys; f=sys.argv[1]; d=json.load(open(f)); d['x']['rigger']=sys.argv[2]; json.dump(d, open(f,'w'), indent=2)" "$JIG_CONFIG" "$T/_old/x"
 out=$($PJ designer x 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '_old/x' && test -d $T/_old/x/record && python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['x']; assert e['designer'].endswith('/_old/x') and 'rigger' not in e, e\"" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '_old/x' && test -d '$T/_old/x/record' && python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['x']; assert e['designer'].endswith('/_old/x') and 'rigger' not in e, e\"" "$out"
 }
 
 sec_queue() {
@@ -11749,22 +11750,23 @@ QU="$T/qu"; pcnew "$QU" && git add -A && git commit -qm init && $J init >/dev/nu
 # the budget and the minimum are the same wherever smoke runs.
 QD="$T/state/jig/queue"; QS="$T/config/jig/queue.json"; mkdir -p "$T/config/jig"
 printf 'import os, runpy, sys\nos.cpu_count = lambda: 5\nsys.argv = ["jig.py"] + sys.argv[1:]\nrunpy.run_path("%s/.jig/jig.py", run_name="__main__")\n' "$QU" > "$T/jq.py"
-Jq="python3 $T/jq.py"
+printf 'exec python3 "%s/jq.py" "$@"\n' "$T" > "${TU%/*}/bin/smoke_jq.sh"
+Jq="bash smoke_jq.sh"
 setqs() { printf '%s\n' "$1" > "$QS"; }
 # upto <cmd>: wait up to 10s for CMD to pass.
 upto() { for i in $(seq 50); do sh -c "$1" >/dev/null 2>&1 && return 0; sleep 0.2; done; return 1; }
 listing() { $Jq queue 2>&1; }
 # A section that runs upto told to end: sec.sh <run> <i> marks <run>.<i>.on while it runs.
 export SD="$T/secs"; mkdir -p "$SD"   # exported: the checks below run in sh -c
-printf 'touch %s/$1.$2.on\nwhile [ ! -e %s/end.$1.$2 ]; do sleep 0.05; done\nrm -f %s/$1.$2.on\n' "$SD" "$SD" "$SD" > "$T/sec.sh"
+printf 'touch "%s/$1.$2.on"\nwhile [ ! -e "%s/end.$1.$2" ]; do sleep 0.05; done\nrm -f "%s/$1.$2.on"\n' "$SD" "$SD" "$SD" > "$T/sec.sh"
 on() { ls "$SD" | grep -c "^$1\..*\.on\$"; }
 # endone <run>: end one of the run's running sections.
 endone() { f=$(ls "$SD" | grep "^$1\..*\.on\$" | head -1); touch "$SD/end.${f%.on}"; }
 endall() { for i in 1 2 3 4 5 6 7 8; do touch "$SD/end.$1.$i"; done; }
 # A run of eight sections, each through a token: smoke's runner in small.
-eight() { echo "for i in 1 2 3 4 5 6 7 8; do $Jq queue --token -- sh $T/sec.sh $1 \$i & done; wait"; }
+eight() { echo "for i in 1 2 3 4 5 6 7 8; do $Jq queue --token -- sh '$T/sec.sh' $1 \$i & done; wait"; }
 # waitfor <file>: a run's command that holds its slot upto the file appears.
-waitfor() { echo "while [ ! -e $T/$1 ]; do sleep 0.05; done"; }
+waitfor() { echo "while [ ! -e '$T/$1' ]; do sleep 0.05; done"; }
 
 msg="queue: with no command it prints the budget, the width and the minimum: 5 cores, defaults reserve 0 and width 3"
 out=$(listing)
@@ -11787,12 +11789,12 @@ QB="$T/qb"; pcnew "$QB" && git add -A && git commit -qm init && $J init >/dev/nu
 cd "$QU"
 $Jq queue -- sh -c "$(waitfor endA)" & pa=$!
 upto "$Jq queue | grep -qx 'running: 1'"
-(cd "$QB" && $Jq queue -- touch "$T/fromB" > "$T/qb.out" 2>&1) & pb=$!
+(cd "$QB" && $Jq queue -- touch ../fromB > "$T/qb.out" 2>&1) & pb=$!
 msg="queue: with repo A's run holding the one slot, a run in repo B waits, saying so"
 expect_pass upto "grep -q 'waiting for a slot: 1 running, 1 waiting' '$T/qb.out' && test ! -e '$T/fromB'"
 msg="queue: the listing, from either repo, names every run's repo and tokens, holding or waiting"
 out=$(cd "$QB" && listing); qa=$(git rev-parse --show-toplevel); qb=$(git -C "$QB" rev-parse --show-toplevel)
-expect_pass sh -c "echo \"\$0\" | grep -A1 '^running: 1' | grep -qF 'in $qa  tokens 5  for' && echo \"\$0\" | grep -A1 '^waiting: 1' | grep -qF 'touch $T/fromB  in $qb  for'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -A1 '^running: 1' | grep -qF 'in $qa  tokens 5  for' && echo \"\$0\" | grep -A1 '^waiting: 1' | grep -qF 'touch ../fromB  in $qb  for'" "$out"
 touch "$T/endA"; wait $pa
 msg="queue: once A's run ends, B's runs"
 expect_pass upto "test -e '$T/fromB'"
@@ -11801,7 +11803,7 @@ wait $pb
 # The line: strictly in arrival order.
 $Jq queue -- sh -c "$(waitfor endL1)" & p1=$!
 upto "$Jq queue | grep -qx 'running: 1'"
-$Jq queue -- sh -c "touch $T/L2; $(waitfor endL2)" & p2=$!
+$Jq queue -- sh -c "touch '$T/L2'; $(waitfor endL2)" & p2=$!
 upto "$Jq queue | grep -qx 'waiting: 1'"
 $Jq queue -- touch "$T/L3" & p3=$!
 upto "$Jq queue | grep -qx 'waiting: 2'"
@@ -11874,10 +11876,10 @@ r1=$(python3 -c "import glob, json; print([json.load(open(f))['run'] for f in gl
 echo 0 > "$QD/block-$r1"
 msg="tokens: a run's block file holding 0 counts as no tokens"
 expect_pass sh -c "$Jq queue | grep -q 'endT1.*tokens 0  for'"
-$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > $T/w2; $(waitfor endT2)" & p2=$!
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/w2'; $(waitfor endT2)" & p2=$!
 msg="tokens: a command that takes none, with no run waiting behind it, holds every free token"
 expect_pass sh -c "for i in \$(seq 50); do test -s '$T/w2' && $Jq queue | grep -q 'tokens 5' && break; sleep 0.2; done; test \$(cat '$T/w2') = 5 && $Jq queue | grep -q 'tokens 5'"
-$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > $T/w3" & p3=$!
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/w3'" & p3=$!
 upto "$Jq queue | grep -qx 'waiting: 1'"
 $Jq queue -- true & p4=$!
 upto "$Jq queue | grep -qx 'waiting: 2'"
@@ -11889,7 +11891,7 @@ touch "$T/endT1"; wait $p1 $p3 $p4
 # every token finds them all free once that run ends.
 $Jq queue -- sh -c "$(waitfor endW1)" & p1=$!
 upto "$Jq queue | grep -q 'tokens 5'"
-$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > $T/w5" & p2=$!
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/w5'" & p2=$!
 upto "$Jq queue | grep -qx 'running: 2'"
 touch "$T/endW1"; wait $p1 $p2
 msg="tokens: a command that waited for its first token, with no run behind it once that came, holds every free token"
@@ -13407,7 +13409,7 @@ expect_pass sh -c "! $J survey --levels 2>&1 >/dev/null | grep -q SyntaxWarning"
 sec_python() {
 PYT="$T/py"; pcnew "$PYT" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 REAL=$(python3 -c 'import pathlib, sys; print(pathlib.Path(sys.executable).as_posix())')
-RJ="$REAL .jig/jig.py"
+RJ="real .jig/jig.py"; real() { "$REAL" "$@"; }
 # The Python a hook runs, read back as sh reads it: hook_text quotes a path that holds a space.
 HOOKPY="$TU/hookpy"; mkdir -p "$HOOKPY"
 printf '#!/bin/sh\nexec python3 -c "import shlex, sys; l = [x for x in open(sys.argv[1]) if x.startswith(\x27py=\x27)][0]; print(shlex.split(l[3:])[0])" "$1"\n' > "$HOOKPY/hookpy" && chmod +x "$HOOKPY/hookpy"
@@ -13444,7 +13446,7 @@ out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
 expect_pass sh -c "test \"\$(echo \"\$0\" | head -1)\" != 'up to date' && test \"\$(hookpy .git/hooks/pre-commit)\" = '$REAL' && test \"\$(hookpy .git/hooks/commit-msg)\" = '$REAL'" "$out"
 msg="python: jig update finds hooks that differ only in a Python that still runs up to date"
 for h in .git/hooks/pre-commit .git/hooks/commit-msg; do
-  sed -i.bak "s|^py=.*|py=$S/py|" "$h" && rm "$h.bak"
+  sed -i.bak "s|^py=.*|py=$(python3 -c 'import shlex, sys; print(shlex.quote(sys.argv[1]))' "$S/py")|" "$h" && rm "$h.bak"
 done
 expect_pass sh -c "test \"\$($UP 2>&1 | head -1)\" = 'up to date'"
 $J install-hooks >/dev/null
@@ -13545,7 +13547,33 @@ PY
 rm -rf crlf-edit
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf"
+# ---------------------------------------------------------------- a folder whose name has spaces
+# Started from a plain path, the section runs itself from a copy of the script in a folder, and
+# with a temp folder, whose names have spaces; started from there, it runs each kind of command.
+sec_spaces() {
+case "$ROOT|$T" in
+*" "*"|"*" "*) ;;
+*)
+  mkdir "$T/a temp" && pcnew "$T/a folder" && git add -A && git commit -qm init && $J init >/dev/null
+  cp -R "$TESTS" tests && mkdir plugin && cp -R "$P" plugin/templates
+  msg="spaces: from a folder with spaces in its name, through jig queue, the script starts a section and passes"
+  # This run's helper is hidden behind a broken one: the run started must find its own.
+  mkdir "$T/no" && echo 'exit 1' > "$T/no/smoke_run.sh"
+  out=$(PATH="$TU/no:$PATH" SMOKE_ROOT= TMPDIR="$T/a temp" $J queue -- bash tests/smoke.sh spaces 2>&1); rc=$?
+  expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^PASS  spaces: a command held'" "$out"; [ "$fail" = 0 ] || echo "$out"
+  return ;;
+esac
+pcnew "$T/repo" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+msg="spaces: a command held in a variable runs"
+expect_pass test "$($UP 2>&1 | head -1)" = "up to date"
+msg="spaces: the same inside an sh -c"
+expect_pass sh -c "$UP | grep -qx 'up to date' && cat .jig/project/roadmap.json | $RMAP md | grep -q '^## No phase' && $IJ repos && $PJ repos"
+msg="spaces: the release helper finds jig, and passes on what it was given"
+out=$($JREL --no-such 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'no-such' && ! echo \"\$0\" | grep -q \"can't open file\"" "$out"
+}
+
+UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
@@ -13602,6 +13630,7 @@ echo "smoke: sections run in $RUN"
 # sitecustomize makes a text write end its lines with \n, as on every other OS. The utf8 section
 # unsets both to test jig without them.
 printf '[user]\n\tname = t\n\temail = t@t\n' > "$RUN/gitconfig"
+mkdir "$RUN/bin" && printf 'exec "$1" "$SMOKE_ROOT/$2" "${@:3}"\n' > "$RUN/bin/smoke_run.sh"
 [ -z "$win" ] || { mkdir -p "$RUN/site" && cat > "$RUN/site/sitecustomize.py"; } <<'PY'
 import builtins, io, os
 if os.linesep != "\n":
@@ -13637,6 +13666,7 @@ if os.name == "nt" and os.environ.get("SMOKE_SH_STUBS"):
     subprocess.Popen.__init__ = _stub_popen
 PY
 export GIT_CONFIG_GLOBAL="$RUN/gitconfig" GIT_CONFIG_NOSYSTEM=1 PYTHONDONTWRITEBYTECODE=1
+export SMOKE_ROOT="$ROOT" PATH="$RUN/bin:$PATH"
 [ -z "$win" ] || export PYTHONUTF8=1 PYTHONPATH="$RUN/site${PYTHONPATH:+:$PYTHONPATH}"
 jobs=${JIG_SMOKE_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 order=$(for u in $SLOW $pick; do echo $u; done | awk -v p=" $pick " 'index(p, " " $0 " ") && !seen[$0]++')
@@ -13644,8 +13674,7 @@ order=$(for u in $SLOW $pick; do echo $u; done | awk -v p=" $pick " 'index(p, " 
 set -m
 # Inside `jig queue`, each unit holds one of the machine's tokens while it runs, so a run alone
 # uses the whole budget and shrinks as other runs arrive; outside it, JIG_SMOKE_JOBS wide.
-tok=""; [ -n "${JIG_QUEUE_RUN:-}" ] && tok="python3 $P/jig/jig.py queue --token --"
-echo "$order" | xargs -P "$jobs" -I{} $tok bash "$0" --unit "$RUN" {} &
+echo "$order" | xargs -P "$jobs" -I{} ${JIG_QUEUE_RUN:+python3 "$P/jig/jig.py" queue --token --} bash "$0" --unit "$RUN" {} &
 units=$!
 set +m
 trap 'kill -TERM -- -$units 2>/dev/null; wait $units; rm -rf "$RUN"; exit 130' INT TERM
