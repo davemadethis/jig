@@ -5,6 +5,8 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+## v0.19.0 - 2026-12-02
+
 ### Added
 - `jig repos remove <name>` deletes an entry, by its name or an alias, changing nothing in the checkout.
 
