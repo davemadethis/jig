@@ -1621,10 +1621,18 @@ def hook_text(trunk: str, name: str, py: str | None = None) -> str:
 
 
 def hook_python(text: str) -> str | None:
-    """The Python an installed hook of jig's runs, so a hook that differs from today's only in that
-    isn't stale."""
+    """The Python an installed hook of jig's names, so a hook that differs from today's only in a
+    Python that still runs isn't stale."""
     m = re.search(r"(?m)^py=(.*)$", text)
     return shlex.split(m.group(1))[0] if m and shlex.split(m.group(1)) else None
+
+
+def live_python(text: str) -> str | None:
+    """The Python an installed hook runs, while that path still runs: a hook whose Python is gone
+    (removed by an upgrade) falls back to python3, which on Windows may be the Store's stub, so
+    it is stale and update rewrites it."""
+    p = hook_python(text)
+    return p if p and os.access(p, os.X_OK) else None
 
 
 HOOKS = ("pre-commit", "pre-merge-commit", "pre-push", "post-checkout", "post-merge",
@@ -19590,7 +19598,7 @@ def cmd_update(root: Path, args) -> int:
     hooks_dir = git_common() / "hooks"
     trunk = new_board.get("trunk", "main")
     stale_hooks = [n for n in HOOKS if not (hooks_dir / n).exists()
-                   or (h := read_text(hooks_dir / n, errors="replace")) != hook_text(trunk, n, hook_python(h))]
+                   or (h := read_text(hooks_dir / n, errors="replace")) != hook_text(trunk, n, live_python(h))]
     if not (git_common() / "jig" / "enabled").exists():
         stale_hooks = stale_hooks or list(HOOKS)
     warnings += [f"hook {h} isn't jig's: install-hooks keeps it, running first, as {h}.local"

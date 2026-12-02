@@ -13391,6 +13391,10 @@ sec_python() {
 PYT="$T/py"; pcnew "$PYT" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 REAL=$(python3 -c 'import pathlib, sys; print(pathlib.Path(sys.executable).as_posix())')
 RJ="$REAL .jig/jig.py"
+# The Python a hook runs, read back as sh reads it: hook_text quotes a path that holds a space.
+HOOKPY="$TU/hookpy"; mkdir -p "$HOOKPY"
+printf '#!/bin/sh\nexec python3 -c "import shlex, sys; l = [x for x in open(sys.argv[1]) if x.startswith(\x27py=\x27)][0]; print(shlex.split(l[3:])[0])" "$1"\n' > "$HOOKPY/hookpy" && chmod +x "$HOOKPY/hookpy"
+PATH="$HOOKPY:$PATH"
 # Stubs first on PATH: python3 and python as Windows' Store stub (prints, exits 49), py running
 # the real interpreter without its -3. Shell scripts for the hooks' sh, and .bat files beside
 # them for what jig starts itself on Windows, which runs no shell script.
@@ -13405,7 +13409,7 @@ chmod +x "$S"/python3 "$S"/python "$S"/py
 # The plugin's hooks look Python up only on Windows: a uname that says so sends them there on any OS.
 WS="$TU/winuname"; mkdir -p "$WS" && printf '#!/bin/sh\necho MINGW64_NT-10.0\n' > "$WS/uname" && chmod +x "$WS/uname"
 msg="python: the hooks run the Python that installed them, by its path, with no lookup"
-expect_pass sh -c "grep -qx \"py=$REAL\" .git/hooks/pre-commit && ! grep -q 'uname\|for c in' .git/hooks/pre-commit"
+expect_pass sh -c "test \"\$(hookpy .git/hooks/pre-commit)\" = '$REAL' && ! grep -q 'uname\|for c in' .git/hooks/pre-commit"
 msg="python: with python3 and python stubs on PATH, a commit breaking a rule is refused by jig through that Python"
 git switch -q -c rb && printf '{"X": {"spec": "x", "state": "claimed"}}\n' > .jig/project/jobs.json && git add -A
 out=$(PATH="$S:$PATH" git commit -qm "board on a branch" 2>&1); rc=$?
@@ -13418,7 +13422,13 @@ done
 printf 'w\n' > w.txt && git add w.txt
 out=$(PATH="$S:$PATH" git commit -qm stubbed 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'Python was not found' && git commit -qm 'python3 itself'" "$out"
-msg="python: jig update finds hooks that differ only in their Python up to date"
+msg="python: jig update finds a hook whose Python is gone stale, so --apply rewrites it to its own"
+out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
+expect_pass sh -c "test \"\$(echo \"\$0\" | head -1)\" != 'up to date' && test \"\$(hookpy .git/hooks/pre-commit)\" = '$REAL' && test \"\$(hookpy .git/hooks/commit-msg)\" = '$REAL'" "$out"
+msg="python: jig update finds hooks that differ only in a Python that still runs up to date"
+for h in .git/hooks/pre-commit .git/hooks/commit-msg; do
+  sed -i.bak "s|^py=.*|py=$S/py|" "$h" && rm "$h.bak"
+done
 expect_pass sh -c "test \"\$($UP 2>&1 | head -1)\" = 'up to date'"
 $J install-hooks >/dev/null
 msg="python: what jig starts gets the Python running jig as JIG_PYTHON, check.sh included"
