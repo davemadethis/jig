@@ -195,6 +195,7 @@
         "queue",
         "rig",
         "rig_batch",
+        "rig_speed",
         "close",
         "svg",
         "update_roles",
