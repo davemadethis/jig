@@ -20,7 +20,10 @@
       "plugin/templates/jig/process/templates/spec.md",
       "plugin/skills/release/SKILL.md",
       "docs/commands.md",
-      "CHANGELOG.md"
+      "CHANGELOG.md",
+      "LICENSE",
+      "plugin/.claude-plugin/plugin.json",
+      ".claude-plugin/marketplace.json"
     ],
     "reserved": {}
   }
