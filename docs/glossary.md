@@ -116,7 +116,8 @@ label isn't a dependency and orders nothing.
 
 A stage of a roadmap, in order, with an exit checklist. A phase has no dates. It isn't a
 sprint. Its type comes from its name: Prototype (`alpha`, `beta`, …), Pilot (`Pilot A`, …) or
-Production (any other name), in that order within a product. `jig roadmap --product <product>
+Production (any other name), read after any product's name, in that order within a product. A
+stand-alone repo's phases are one order. `jig roadmap --product <product>
 --phase <phase>` shows one phase of one product.
 
 ### Scope
