@@ -1,7 +1,7 @@
 {
   "bug-standalone-phase-type": {
     "spec": ".jig/project/specs/bug-standalone-phase-type.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -12,7 +12,8 @@
       "tests/smoke.sh",
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "rig-fixes": {
     "spec": ".jig/project/specs/rig-fixes.md",
