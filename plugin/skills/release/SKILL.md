@@ -54,7 +54,10 @@ is "nothing", delete the line and leave no steps. Commit it before the release.
   - In a metarepo, the release needs no steps. jig validates history, writes the changelog's
     heading and tags.
 - **files staged**: list them. Resolving them (`/jig:stage`) is the usual answer. `--force`
-  releases anyway and names them in the release commit; use it only when the owner says so.
+  releases anyway, and the release commit says how many; use it only when the owner says so.
+- **it holds what isn't for this remote**: run `jig privacy`, show the owner each change, and on
+  their yes run the `--apply` it names. The notes file is searched too: `release.notes` in
+  `.jig/process/config.json` says where it is when it isn't `dist/notes-{version}.md`.
 - **no v\* tag yet**: ask for the first version and pass `--version X.Y.Z` (or `--feature`
   for 0.1.0).
 - **merges owe the batch's check** (`Check: batch`): jobs merged on one complete check of the

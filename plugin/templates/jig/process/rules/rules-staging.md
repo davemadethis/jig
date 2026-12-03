@@ -104,6 +104,7 @@ resolves or drops files from it. A report resolves like a story: into a spec car
 
 While anything is staged, a report for this repo in that `feedback/` folder included,
 `jig release` refuses; `--force` releases anyway and names the staged files in the release
-commit. Commits, pushes and gates don't look at staging. A chat needs access to `~/.config/jig/` (where
+commit. Commits, pushes and gates don't look at staging. A file's `source:` and its file name reach a commit, so
+neither names a person, a session or an unrelated repo (`rules-workflow.md`, What a push may hold). A chat needs access to `~/.config/jig/` (where
 `jig repos` keeps paths) and then to one repo's `.jig/project/staging/`; a sweep that skips what the target
 already has also reads its `.jig/project/specs/`, `.jig/project/roadmap.json` and `.jig/product/decisions/`.

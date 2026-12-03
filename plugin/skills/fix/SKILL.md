@@ -35,7 +35,8 @@ investigation. Elsewhere, stop and say where to run it. If `jig staging` refuses
     suggestion.
   - **a correction**: the investigator's own spec is the group's spec (there is no second one),
     carrying the line `Source: <source> (staged as <file name>): <symptom>` for every report
-    in the group, the symptom copied from the report in its words. Once every group's spec is
+    in the group, the symptom copied from the report in its words, with
+    "a repo on jig" for the reporting repo's name. Once every group's spec is
     written, the closing consolidate (the drafter's): `jig consolidate`, each group it
     lists merged or kept apart with a `Kept separate from <spec>: <reason>` line per pair,
     then `jig staging resolve <file>` for each: `resolve` refuses while a report's spec is in
