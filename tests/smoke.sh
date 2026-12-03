@@ -9955,6 +9955,10 @@ fails "printf 'a \"q\" b\\\\c\\td\\n\\033[1mline 2\\n' >&2; echo '{\"x\": 1}'"; 
 expect_pass python3 -c "import json, sys
 d = json.load(open(sys.argv[1], encoding='utf-8')); m = d['systemMessage']
 assert list(d) == ['systemMessage'] and all(x in m for x in ['a \"q\" b\\\\c\td\n', 'line 2\n', '{\"x\": 1}']), m" "$T/h.out"
+msg="stop hook: letting go shows the cause on one stream, whatever the other prints after it"
+got=""
+for c in 'echo "E: cause" >&2; seq 1 60' 'echo "E: cause"; seq 1 60 >&2'; do fails "$c"; echo "$HKIN" | hook; echo "$HKIN" | hook; got="$got$?$(grep -c 'E: cause' "$T/h.out")"; done
+expect_pass test "$got" = 0101
 msg="stop hook: nothing jig ships sets the host's block limit"
 expect_refuse grep -rq CLAUDE_CODE_STOP_HOOK_BLOCK_CAP "$P/.."
 git checkout -q -- .jig/process/scripts/check.sh s.txt; printf xxxxx > "$T/cl-runs"
@@ -13753,8 +13757,8 @@ $1"); }
 # printed <text> <start>: the command in backticks, or to the line's end or a bracket, that begins so.
 printed() { TEXT="$1" START="$2" python3 -c "import os, re
 t = os.environ['TEXT']; i = t.index(os.environ['START'])
-end = r'\`' if t[:i].endswith('\`') else r'[;)\n]|$'
-print(re.split(end, t[i:])[0])"; }
+rest = r'[^\`]' if t[:i].endswith('\`') else r'[^;)\n]'
+print(re.match(r\"(?:'[^']*'|%s)*\" % rest, t[i:]).group())"; }
 PR="$T/repo"
 msg="printed commands: a worktree outside the repo: the refusal's remove works as pasted"
 wt "$T/out side" -b w1
@@ -13776,17 +13780,20 @@ wt --detach "$T/gate x" && printf 'x\n' >> "$T/gate x/AGENTS.md"
 out=$(jigpy "print(jig.gate_scratch_problem(Path('$T/gate x'), '$T/gate x'))")
 sh -c "$(printed "$out" 'git worktree remove')" >/dev/null 2>&1
 expect_pass sh -c "test ! -e \"\$1\" && test -n \"\$0\"" "$out" "$T/gate x"
-msg="printed commands: a proposal's worktree add, and its withdrawn branch's delete, work as pasted"
+msg="printed commands: from a pararepo in a folder named 'R&D; pa', the worktree add jig propose and jig sync print, and the withdrawn branch's delete, work as pasted"
 pcnew "$T/a meta" && git add -A && git commit -qm init && $J init --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL --feature >/dev/null 2>&1
-pcnew "$T/pa" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+pcnew "$T/R&D; pa" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para meta --location "$T/a meta" >/dev/null 2>&1; mkdir -p .jig/project/specs; printf '# s\n' > .jig/project/specs/s.md && git add -A && git commit -qm para-init >/dev/null 2>&1
 out=$($J propose .jig/project/specs/s.md s 2>&1)
 b=$(git -C "$T/a meta" for-each-ref --format='%(refname:short)' 'refs/heads/propose/*')
 c=$(printed "$out" 'git -C'); eval "${c/<dir>/\"\$T/add ed\"}" >/dev/null 2>&1
 test -e "$T/add ed/.git" && added=1 || added=
 git -C "$T/a meta" worktree remove "$T/add ed"
+out3=$($J sync 2>&1); c=$(printed "$out3" 'git -C'); eval "${c/<dir>/\"\$T/add ed\"}" >/dev/null 2>&1
+test -e "$T/add ed/.git" && added="$added"2; git -C "$T/a meta" worktree remove "$T/add ed"
+expect_wd=$(printed "$out3" 'jig propose --withdraw')
 out2=$($J propose --withdraw "$b" --reason none 2>&1); sh -c "$(printed "$out2" 'git -C')" >/dev/null 2>&1
-expect_pass sh -c "test -n '$added' && test -n '$b' && ! git -C \"\$0\" rev-parse -q --verify '$b'" "$T/a meta"
+expect_pass sh -c "test '$added' = 12 && test \"\$1\" = \"jig propose --withdraw '$b' --reason <text>\" && test -n '$b' && ! git -C \"\$0\" rev-parse -q --verify '$b'" "$T/a meta" "$expect_wd"
 [ "$fail" = 0 ] || echo "$out $out2"
 msg="printed commands: a path with a space, a single quote or a backslash is one shell word; a plain one is as it was"
 expect_pass sh -c "$(jigpy "print(jig.shell_word('a/b.md') == 'a/b.md' and jig.shell_word(Path('C:/Users/x')) == 'C:/Users/x' and 'true' or 'false')") && test \"\$0\" = 1-1-1" \

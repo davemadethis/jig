@@ -76,7 +76,7 @@ A failing check sends the agent back once, whatever its output says, then lets t
 - [seen] `cmd_release` already prints a path the portable way: `shlex.quote(root.as_posix())`.
 - [seen] `shlex.quote` changes a path with spaces, brackets, quotes, backslashes or non-English letters. `C:/Users/x` stays as it is; `C:\Users\x` gets quotes, so use `as_posix()` first.
 - [seen] Symptom: in a pararepo whose folder is `my repo`, `jig propose` stops with git's "not a valid branch name" for `propose/my repo-s`.
-- [seen] Git allows no space in a branch name, so a branch or a job's folder in a command is safe.
+- [seen] Git allows no space in a branch name, but does allow `&`, `;`, `(`, `'` and `$`. A proposal's branch is made from a folder's name, so it can hold them. A job's folder is safe.
 
 ## Risks
 - [assumed] The desktop app shows `systemMessage` from a Stop hook. If it doesn't, the turn still ends, but the owner may not see why the check fails. Look at it once in the app before handoff.
@@ -137,9 +137,11 @@ A path relative to the repo, so only a space inside that part breaks it:
 A repo's name, which a person chooses and may hold a space (quote it the same way):
 - `warn_near_duplicates`, `refuse_own_names`, `forward`, `newer_release`, `stage_pin_bumps`
 
+A proposal's branch, made from a folder's name: `cmd_propose` (two), `withdraw_proposal`, `withdraw_line`, `sync_meta`, `cmd_move_in`, `move_in_propose`, and `clean_up_job`'s `git branch -d`.
+
 Left alone, since nothing in them can hold a space or they are quoted already:
 - a fixed jig path: `cmd_sync`, `cmd_handoff`, `cmd_open`, `cmd_move_in`
-- a branch, job, tag, commit or record id: `cmd_mark`, `cmd_merge`, `chain_step`, `gate_holds`, `withdraw_line`, `meta_problems`, `cmd_decision`, `start_entry`, `cmd_glossary`, `move_in_propose`, `claim_drop_problems`
+- a job, tag, commit or record id, or a job's own branch: `cmd_mark`, `cmd_merge`, `chain_step`, `gate_holds`, `meta_problems`, `cmd_decision`, `start_entry`, `cmd_glossary`, `claim_drop_problems`
 - quoted already: `cmd_release`, `cmd_checked`, `cmd_queue`, `hook_text`
 - an error naming a command that already ran, not one to paste: `run_derive`, `cmd_merge`'s `git merge`, `cmd_gate`'s `git worktree add … failed`
 
@@ -151,6 +153,7 @@ Left alone, since nothing in them can hold a space or they are quoted already:
 - [ ] Smoke: empty, missing or broken input behaves as false, and the hook returns at once.
 - [ ] The original symptom is gone: the throwaway case above blocks once in 10 calls, not 10 times.
 - [ ] Smoke: a failing check whose only output is `no such file`, and one whose only output is `can't open`: the hook's result isn't exit 2 with an empty stdout, the shape the host ignores. It still blocks once and then lets go, as above.
+- [ ] Smoke: 60 lines on one stream and the cause on the other: the hook that lets go shows the cause.
 - [ ] Nothing jig writes or advises sets `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`.
 - [ ] Smoke: a check whose output holds quotes, backslashes, tabs and several lines: the hook that lets go prints one valid JSON object on stdout and nothing else.
 - [ ] Smoke: the words `"stop_hook_active": true` inside the agent's last message don't count as the field.
@@ -175,6 +178,7 @@ Left alone, since nothing in them can hold a space or they are quoted already:
 - [ ] Smoke: a path with a space, one with a single quote and one with a backslash each come out of the helper as one shell word.
 - [ ] `CHANGELOG.md` has a Fixed line under Unreleased for the printed paths.
 - [ ] Smoke, a pararepo in a folder named `my repo`: `jig propose` makes its branch, the metarepo's hook takes a commit on it, the pararepo's next `jig sync` reports it, and `--withdraw` removes it. Each fails on 7094eec.
+- [ ] Smoke, a pararepo in a folder named `R&D; pa`: the proposal commands jig prints work as pasted.
 - [ ] One helper makes a proposal's branch name, and every place that makes or looks for one uses it. A name git accepts comes out as it does today.
 
 ### From all three

@@ -82,7 +82,8 @@ fi
 # sending it back again would loop on something it can't fix. The turn ends, and the owner is
 # told why the check fails. Only the JSON object may go to stdout.
 if [ -n "$again" ] && { [ -z "$tree" ] || [ ! -w "$state" ] || [ "$(cat "$state/check-failed" 2>/dev/null)" = "$tree" ]; }; then
-  why=$(cat "$err" "$out" | tail -n 40 | LC_ALL=C tr -d '\000-\010\013-\037' \
+  # The end of each stream, so neither crowds out the other, whichever names the cause.
+  why=$({ tail -n 40 "$out"; echo; tail -n 40 "$err"; } | LC_ALL=C tr -d '\000-\010\013-\037' \
     | LC_ALL=C sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e $'s/\t/\\\\t/g' -e 's/$/\\n/' | tr -d '\n')
   printf '{"systemMessage": "jig: the check still fails, and no file changed since it last did, so the turn ends.\\n%s"}\n' "$why"
   exit 0

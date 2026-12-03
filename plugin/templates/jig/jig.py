@@ -3106,7 +3106,7 @@ def clean_up_job(name: str, branch: str) -> None:
         if left:
             print(f"left {where} and its branch {branch}: it holds {len(left.splitlines())} "
                   f"uncommitted or untracked file(s). Save what matters, then `git worktree "
-                  f"remove {shell_word(where)}` and `git branch -d {branch}`")
+                  f"remove {shell_word(where)}` and `git branch -d {shell_word(branch)}`")
             return
         # git status leaves ignored files out, and the removal deletes them: name what goes.
         ignored = git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory",
@@ -12020,7 +12020,7 @@ def sync_meta(root: Path) -> int:
                              else git("log", "-M", "--diff-filter=A", "-1", "--format=%cs", "--",
                                       *flat_paths(spec.relative_to(root).as_posix())) or "uncommitted")
                     state = (f"empty: nothing written on it in {name} since {since}; write the change "
-                             f"there (git -C {shell_word(loc)} worktree add <dir> {b}), or {withdraw_line(b)}"
+                             f"there (git -C {shell_word(loc)} worktree add <dir> {shell_word(b)}), or {withdraw_line(b)}"
                              + ("; it carries no open claim" if idle else ""))
                     idle = False
                 else:
@@ -12088,7 +12088,7 @@ def sync_meta(root: Path) -> int:
 
 
 def withdraw_line(branch: str) -> str:
-    return f"`jig propose --withdraw {branch} --reason <text>`"
+    return f"`jig propose --withdraw {shell_word(branch)} --reason <text>`"
 
 
 def sync_answered(root: Path, ids: str, release: str | None, reason: str | None) -> int:
@@ -13008,7 +13008,7 @@ def cmd_propose(root: Path, args) -> int:
         print(f"made {branch} in {para['meta']} for every open claim in {BUFFER_DIR}/ but a move-in one, listed in "
               f"{spec.relative_to(root).as_posix()}. Commit that spec with the claims' status lines."
               + (f" {moving[0].upper()}{moving[1:]}." if moving else ""))
-        print(f"Write the change there on that branch (git -C {shell_word(loc)} worktree add <dir> {branch}); "
+        print(f"Write the change there on that branch (git -C {shell_word(loc)} worktree add <dir> {shell_word(branch)}); "
               f"`jig sync` deletes the claims when it takes the release that holds it.")
         return 0
     if not (args.spec and args.slug):
@@ -13026,7 +13026,7 @@ def cmd_propose(root: Path, args) -> int:
     write_text(spec, text)
     print(f"made {branch} in {para['meta']} and recorded it in {args.spec}.")
     print(f"Write the change there on that branch (git -C {shell_word(loc)} worktree add "
-          f"<dir> {branch}); it lands by the metarepo's own review and release.")
+          f"<dir> {shell_word(branch)}); it lands by the metarepo's own review and release.")
     return 0
 
 
@@ -13065,7 +13065,7 @@ def withdraw_proposal(root: Path, para: dict, loc: Path, branch: str, reason: st
         print(f"withdrew {branch} in {spec.relative_to(root).as_posix()}. Commit that spec."
               + (f" Its open claims ({', '.join(rest)}) go again in the next proposal." if rest else "")
               + (f" Its move-in claim ({', '.join(moving)}) goes again by `jig move-in`." if moving else ""))
-    print(f"The branch stays in {name}; its owner deletes it there: git -C {shell_word(loc)} branch -D {branch}")
+    print(f"The branch stays in {name}; its owner deletes it there: git -C {shell_word(loc)} branch -D {shell_word(branch)}")
     return 0
 
 
@@ -23537,7 +23537,7 @@ def cmd_move_in(root: Path, args) -> int:
         print("2. roadmap leaves: waiting on step 1")
     elif state == "waiting":
         print(f"2. roadmap leaves: waiting on {meta_name}'s owner: its hubnode merges {branch} in a job "
-              f"opened on it (`jig open <job> --branch {branch}`), or on {meta_trunk}")
+              f"opened on it (`jig open <job> --branch {shell_word(branch)}`), or on {meta_trunk}")
     else:
         print("2. roadmap leaves: next")
         for s in missing:
@@ -23665,7 +23665,7 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
           + (f", and the term {product}" if carries else "") + f", one commit its hook passed.")
     print(f"staged here: {rid} in {BUFFER_DIR}/, and {spec.relative_to(root).as_posix()} listing it. The hubnode commits them "
           f"on the owner's yes; {para['meta']}'s hubnode merges {branch} in a job opened on it "
-          f"(`jig open <job> --branch {branch}`), or on its trunk, deciding the name, the definition and the phases there.")
+          f"(`jig open <job> --branch {shell_word(branch)}`), or on its trunk, deciding the name, the definition and the phases there.")
     return 0
 
 
