@@ -14,6 +14,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - A release made with `--force` counts the staged files in its commit instead of naming them.
 - The license and the plugin's manifests give the GitHub name, and no email.
 
+### Fixed
+- A failing check sends the agent back once, not over and over: when the agent was already sent back and no file has changed since, the Stop hook ends the turn and shows why the check fails. A failure whose output says "no such file" or "can't open" sends it back too.
+- The commands jig prints quote a path or a repo name that holds a space or another special character, so they work as pasted.
+
 ## v0.19.0 - 2026-12-02
 
 ### Added

@@ -40,7 +40,9 @@ minute. It has four hooks:
 
 - **After an edit**, it runs the repo's own `.jig/process/scripts/format.sh`.
 - **When the agent stops**, it runs the repo's own `.jig/process/scripts/check.sh`, the quick level.
-  A failure there keeps the agent from finishing.
+  A failure there (exit 2) sends the agent back. If the agent was already sent back and no file
+  has changed since the check failed, the turn ends, with a message saying why the check
+  fails. Changed files that still fail send it back again, and so does the next turn.
 - **With each prompt**, in the trunk checkout, it prints a count of unread messages in the
   repo's [inbox](glossary.md#inbox). It reads nothing else and moves nothing.
 - **At session start**, it prints one line naming the session's [node](glossary.md#node):
