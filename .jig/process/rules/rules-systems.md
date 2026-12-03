@@ -1,0 +1,80 @@
+# Systems rules
+
+## Systems
+
+A repo is a tree of **systems** and their **subsystems**, what others call *components*,
+*modules* or *packages*. Each system owns three things: its code, its tests and its page. A
+change is described, tested and documented by the systems it touches, and by nothing else.
+
+A subsystem is a system inside a system (`rules-docs.md`, Documentation, says when a part is one).
+The tree is two levels deep unless the owner approves a deeper one in `deep_subsystems`.
+
+## The map
+
+`.jig/process/systems.json` maps the tree. It is the board's, written on trunk only (R5):
+
+```json
+{
+  "systems": {
+    "storage": {
+      "page": "docs/storage/storage.md",
+      "code": ["server/storage.py", "server/migrations/**"],
+      "tests": ["tests/test_storage.py", "tests/test_schema.py"],
+      "subsystems": {
+        "migrations": {"page": "docs/storage/migrations.md", "code": ["server/migrations/**"], "tests": ["migrations"]}
+      }
+    },
+    "api": {"page": "docs/api.md", "code": ["server/api/**"], "tests": ["tests/api/**"], "depends": ["storage"]}
+  },
+  "boards": [],
+  "deep_subsystems": {},
+  "not_docs": []
+}
+```
+
+- `page`: the system's page, in either form (`rules-docs.md`, Documentation). A page is one system's.
+- `code`: globs of the files it owns. Any file may be code here, config such as `sdkconfig` included.
+- `tests`: the tests that guard it, as test files or globs, or the names of a suite's sections
+  until the repo splits them into files. A test asserting a whole system's facts (a schema, a
+  table's columns, a route table) is listed here, so a change to the system runs it.
+- `depends`: the systems whose change can break this one, by name.
+- `subsystems`: the same shape, one level down.
+
+`boards`, `deep_subsystems` and `not_docs` keep their meaning (`rules-docs.md`, Documentation).
+In a metarepo, the optional `genres` lists its genre folders under `docs/` (`rules-metarepo.md`, A
+metarepo's docs tree); the hook refuses it in another kind's map.
+The hook refuses a key jig doesn't know, a value of another shape, a system without `page`,
+`code` and `tests`, and a page two systems claim.
+
+## What follows from it
+
+- `jig systems <system, page or path>` prints a system's page, code, tests, subsystems, what
+  it depends on and what depends on it, or the systems claiming a path. `jig docmap` is its
+  older name.
+- `jig reading-list <files>` prints the systems those files belong to, with their pages and
+  tests, then the pages to read first.
+- `jig next` names the tests a job's change runs while it is built: the changed systems'
+  tests first, then those of the systems that depend on them. A change to a subsystem changes
+  its system too: the system's tests run, and so do those of the systems depending on it. A change that touches every
+  system, a move or a rename across the tree, runs every system's tests. The complete suite
+  stays the gate's (`rules-workflow.md`, Two levels of check).
+- The handoff's fold-in asks each page whose system's code the change touched
+  (`rules-handoff.md`).
+
+## What the map leaves out
+
+`jig survey` lists, and the hook refuses where a commit adds one:
+
+- a code file in no system: a product source file no system's `code` or `tests` claims. The
+  repository's own tooling, its build, CI, release and dev scripts, lives in `scripts/`,
+  `tools/` or `ci/` at the repo's root, where it is no product code and needs no system; so do
+  tests, vendored and built files, at any depth. Fold-in asks about none of them;
+- a system with no tests.
+
+`jig survey` also lists a system's page covering no code: its `code` globs match no file. The
+hook doesn't refuse it, so a new system is named on trunk before its code exists: the hubnode
+adds it to `systems.json`, survey lists it, and the job that writes its code commits.
+
+A repo converting its old docmap (`jig update --apply`) gets each system's tests as an empty
+list for the owner to fill: survey lists them until they are, and the hook refuses only a
+system the commit adds.
