@@ -94,7 +94,14 @@ for d in staging inbox; do [ -d .jig/$d ] && cp -Rp .jig/$d .git/jig/update-0.19
 - Delete `.git/jig/staging-hold-0.19.0/` only on the owner's word, once each file is in staging, resolved or dropped.
 
 ## Process check
-<step 3 fills this in>
+- Step 1: agree. Nothing was open, and the plan refused nothing.
+- Step 2: agree but for the empty `plugin/` diff against the tag: the Windows fix was already on main and pushed, so that check was dropped, as the owner was told.
+- Steps 3 to 5: both runs were first made in a throwaway copy, commits included. The installed plugin's `jig.py` is the tag's, byte for byte.
+- The owner, 2026-12-02, on the update: "push the rollback point and apply both runs".
+- The owner, on the roadmap: "roadmap A now, then B after the privacy scrub". A is jig's own files, one for each open scope. B is the staged files each scope lists.
+- The owner, on AGENTS.md: "fix the paths and keep the wording". Lines 14, 20 and 25 had their paths fixed. The update fixed 15, 16 and 26.
+- Run 1: ef448e5. Run 2: a866d10. Run 2 was committed with no `--no-verify`.
+- No finding has an id, so `findings` holds none.
 
 ## Done when
 - [ ] The `Rollback:` line was committed and pushed before run 1.
