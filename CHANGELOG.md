@@ -5,6 +5,15 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Added
+- A push is searched before anything is sent. To a public remote it is refused when a new commit, message, tag, file name or branch name holds an unrelated repo's name, the owner's name, email or home folder, or a session id. `jig privacy` shows a rewrite and makes it on the owner's yes, or lets that one push through. `jig release` searches its notes too (`release.notes`).
+- `jig privacy identity` gives every commit on this computer the owner's GitHub name and no-reply address; a commit made under any other of their names is refused, to private remotes too.
+- `jig repos word <name>` marks a repo name that is also an ordinary word.
+
+### Changed
+- A release made with `--force` counts the staged files in its commit instead of naming them.
+- The license and the plugin's manifests give the GitHub name, and no email.
+
 ## v0.19.0 - 2026-12-02
 
 ### Added

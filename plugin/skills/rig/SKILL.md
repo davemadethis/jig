@@ -151,7 +151,8 @@ Nothing is ever dropped for it.
   before `resolve`, as `/jig:stage` says.
 - **Write a spec:** resolve the staged file as `/jig:stage` says (a request or story is
   interpreted into a spec, with the drafter where the hubnode's rules say), carrying
-  `Source: <source> (staged as <file>)` for each staged file, a decisions file included. Its
+  `Source: <source> (staged as <file>)` for each staged file, a decisions file included. The
+  owner's quoted words are dated and named "the owner". Its
   `after:` header becomes a `` Build after `<spec>` `` line in that spec, naming the spec each
   file it waited for became, so the order survives the staging file.
 - **One job for a group:** the drafter's consolidate, with the group's staged files and
