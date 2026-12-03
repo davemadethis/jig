@@ -23,7 +23,8 @@
       "CHANGELOG.md",
       "LICENSE",
       "plugin/.claude-plugin/plugin.json",
-      ".claude-plugin/marketplace.json"
+      ".claude-plugin/marketplace.json",
+      "plugin/skills/feedback/SKILL.md"
     ],
     "reserved": {}
   }
