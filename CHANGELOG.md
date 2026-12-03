@@ -11,8 +11,12 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - `jig repos word <name>` marks a repo name that is also an ordinary word.
 
 ### Changed
+- `jig rig` and `jig consolidate` list every spec nobody has built, one a release already holds too: that one is labelled `in <release>, and no handoff note names it: if it was built, delete it`. The first `jig rig` after the update may list old specs; deleting one that was built ends its question. A spec a note names by its file name alone is no longer listed as ready.
 - A release made with `--force` counts the staged files in its commit instead of naming them.
 - The license and the plugin's manifests give the GitHub name, and no email.
+
+### Fixed
+- `jig rig`, `jig roadmap` and `jig merge` read every handoff note and spec in a fixed number of git calls, so they no longer slow down as a repo grows.
 
 ## v0.19.0 - 2026-12-02
 

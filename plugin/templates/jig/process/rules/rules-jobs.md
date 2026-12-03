@@ -66,17 +66,18 @@ neither `owns`, `shares` nor `common`; `jig share <job> <path>…` adds paths to
 shares, refusing one another open job owns.
 
 **Overlapping specs are answered before they open.** A spec is *waiting* when no open job names
-it, no handoff note's `Spec:` line names it, and the newest release tag doesn't hold it (any spec,
-with no tag yet), unless it carries `Bug-for: <job>` on a line of its own, outside fenced code: a bug spec
+it and no handoff note's `Spec:` line names it, by its path or its file name alone, until it is
+deleted, unless it carries `Bug-for: <job>` on a line of its own, outside fenced code: a bug spec
 is built in the job it names and reaches trunk only when that job merges, so it never waits. Nor
 does a spec listing buffer claims (`jig propose --buffer`, `jig move-in`), or a move's spec whose
 proposal was withdrawn (a `- move:` line and a `meta: … withdrawn` line): each is a proposal's
 record, and no job takes it. Two waiting specs overlap when their Touches sections meet, at any heading level: one path, a glob
 covering the other's path, or the same `<page> § <term>` (a whole page meets any term on it).
 `jig consolidate` lists each group of overlapping waiting specs with the paths they share, as
-one proposed job. A group is answered one of two ways: one spec carries every input's `Source:`
-lines and the inputs are deleted (the drafter's consolidate writes it), or either spec of a pair says
-`Kept separate from <spec>: <reason>`, one line per pair. Until then `jig open` refuses a spec
+one proposed job. A group is answered one of three ways: one spec carries every input's `Source:`
+lines and the inputs are deleted (the drafter's consolidate writes it), either spec of a pair says
+`Kept separate from <spec>: <reason>`, one line per pair, or a spec that was already built is
+deleted. Until then `jig open` refuses a spec
 in the group, and so does `jig staging resolve` for a file whose mark a spec in it carries.
 A consolidated spec that takes in metarepo proposals lists their branches under `## Proposals`,
 one backticked `propose/<repo>-<slug>` per bullet, in merge order; `jig open`'s kickoff then says

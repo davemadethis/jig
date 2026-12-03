@@ -2172,9 +2172,8 @@ def bug_for(text: str) -> str:
 
 
 def waiting_specs(root: Path, board: "Board") -> dict[str, str]:
-    """Specs no job has taken yet, path → text: no open job names it, no handoff note's
-    `Spec:` line names it, and the newest release doesn't hold it. The tag bounds it, so a
-    spec whose solo work merged long ago, with no note, isn't waiting."""
+    """Specs no job has taken yet, path → text: no open job names it, and no handoff note's
+    `Spec:` line names it, by its path or its file name alone. A spec leaves when it is deleted."""
     named = {spec_key(root, j["spec"]) for j in board.jobs.values() if j.get("spec")}
     notes = root / HANDOFFS
     for n in notes.glob("*.md") if notes.is_dir() else []:
@@ -2183,10 +2182,9 @@ def waiting_specs(root: Path, board: "Board") -> dict[str, str]:
                   re.findall(r"^Spec:[ \t]*(\S+)", read_text(n, errors="replace"), re.M)}
     files = {rel: f for f in sorted((root / SPECS).glob("*.md"))
              if is_spec(rel := f.relative_to(root).as_posix())}
-    released = held_at(release_tag(board.trunk), list(files))
     out = {}
     for rel, f in files.items():
-        if rel in named or rel in released:
+        if rel in named or f.name in named:
             continue
         text = read_text(f, errors="replace")
         # A bug spec is built in the job it names and reaches trunk only with that job's merge.
@@ -2247,8 +2245,9 @@ def group_of(root: Path, board: "Board", spec: str) -> tuple[list[str], dict] | 
 def group_refusal(group: tuple[list[str], dict], what: str) -> str:
     specs, edges = group
     return (f"{what} is in a group of waiting specs whose Touches overlap: {', '.join(specs)}. "
-            "Answer it first: merge them into one spec (the drafter's consolidate, /jig:drafter), or add "
-            "`Kept separate from <spec>: <reason>` to one spec of each pair. `jig consolidate` lists it.")
+            "Answer it first: merge them into one spec (the drafter's consolidate, /jig:drafter), add "
+            "`Kept separate from <spec>: <reason>` to one spec of each pair, or delete a spec that was already built. "
+            "`jig consolidate` lists it.")
 
 
 def cmd_consolidate(root: Path, args) -> int:
@@ -2264,7 +2263,7 @@ def cmd_consolidate(root: Path, args) -> int:
         for (a, b), shared in edges.items():
             print(f"    {spec_name(a)} and {spec_name(b)} share: {', '.join(shared)}")
     print("\nAnswer each group before opening any of it: the drafter's consolidate (/jig:drafter) merges a group into one "
-          "spec, or one spec of a pair says `Kept separate from <spec>: <reason>`.")
+          "spec, one spec of a pair says `Kept separate from <spec>: <reason>`, or a spec already built is deleted.")
     return 0
 
 
@@ -22631,8 +22630,10 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
     items = []
     at, listed = rig_order(board)
     specs = waiting_specs(root, board)
+    tag = release_tag(board.trunk)
+    released = held_at(tag, list(specs))
     for path, text in specs.items():
-        items.append({"kind": "spec", "id": spec_name(path), "path": path, "content": text,
+        items.append({"kind": "spec", "released": tag if path in released else "", "id": spec_name(path), "path": path, "content": text,
                       "touches": touches_spans(text), "after": built_after(text),
                       "kept": sorted(kept_separate(text)), "scopes": spec_scopes(text)})
         if spec_entry(path) in listed:
@@ -22703,7 +22704,12 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
                       (1 if i["kind"] == "spec" else 2, at[e]) if e in at else
                       (1 if i["kind"] == "spec" else 3, len(at)))
     fixing = {i["placement"] for i in items if i.get("placement") and i["kind"] == "feedback"}
-    return items + [dict(x, order=(5, n)) for n, x in enumerate(placements(board, listed, fixing))]
+    items += [dict(x, order=(5, n)) for n, x in enumerate(placements(board, listed, fixing))]
+    for i in items:
+        # The step or placement that offers a spec, as the spec's own item says it.
+        if i["kind"] == "next-step" and i.get("entry"):
+            i["released"] = tag if entry_path(i["entry"]) in released else ""
+    return items
 
 
 def rig_order(board: "Board") -> tuple[dict[str, int], dict[str, dict]]:
@@ -23036,6 +23042,12 @@ def unconfirmed_waits(root: Path, board: "Board") -> list[list[str]]:
     return [[w, r] for w, r in unconfirmed(fam.text, fam.owners)] if fam.kind == "meta" else []
 
 
+def released_label(i: dict) -> str:
+    """What a listed spec the newest release holds says, so an old built one isn't built again."""
+    return (f"  in {i['released']}, and no handoff note names it: if it was built, delete it"
+            if i.get("released") else "")
+
+
 def rig_text(state: dict) -> str:
     items = state["items"]
     n, m = state["waiting_on_you"], state["can_start"]
@@ -23050,7 +23062,8 @@ def rig_text(state: dict) -> str:
         for p in paths:
             i = next(x for x in items if x["path"] == p)
             after = [d for d in i["deps"] if d in paths]
-            out.append(f"    {i['kind']:<7} {p}" + (f"  (after {', '.join(after)})" if after else ""))
+            out.append(f"    {i['kind']:<7} {p}" + (f"  (after {', '.join(after)})" if after else "")
+                       + released_label(i))
         for a, b in group["overlaps"]:
             out.append(f"    {a} and {b} overlap: one job, or kept apart")
     if not state["groups"]:
@@ -23058,7 +23071,7 @@ def rig_text(state: dict) -> str:
     out.append("\nWaiting on:")
     waits = [i for i in items if i["waits_on"]]
     out += [(f"  next    {i['id']}" if i["kind"] == "next-step" else f"  {i['kind']:<7} {i['path']}")
-            + f"  waits on {', '.join(i['waits_on'])}" for i in waits] or ["  nothing"]
+            + f"  waits on {', '.join(i['waits_on'])}" + released_label(i) for i in waits] or ["  nothing"]
     out.append("\nWaiting on you:")
     asks = [i for i in items if i["state"] in ("open", "unjudged", "concluded", "noted")]
     for i in asks:
@@ -23067,7 +23080,7 @@ def rig_text(state: dict) -> str:
         elif i["state"] == "concluded":
             out.append(f"  feedback {i['path']}  /jig:fix concluded: {(i['judged'] or {}).get('about', '')}")
         elif i["kind"] == "next-step":
-            out.append(f"  next    {i['id']} ({i['from']}): {i['what']}")
+            out.append(f"  next    {i['id']} ({i['from']}): {i['what']}" + released_label(i))
         elif i.get("placement"):
             out.append(f"  {i['kind']} {i['path']}  {NO_PHASE}: fix it now (`/jig:fix`); or place it on the roadmap "
                        f"to start later: `jig roadmap hold <phase>/<scope> {i['placement']}`, the scope it plainly fits")
