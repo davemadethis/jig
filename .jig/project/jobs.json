@@ -16,7 +16,11 @@
       "plugin/skills/reviewer/SKILL.md",
       "plugin/skills/stage/SKILL.md",
       "docs/hooks.md",
-      "tests/smoke.sh"
+      "tests/smoke.sh",
+      "plugin/templates/jig/process/templates/spec.md",
+      "plugin/skills/release/SKILL.md",
+      "docs/commands.md",
+      "CHANGELOG.md"
     ],
     "reserved": {}
   }
