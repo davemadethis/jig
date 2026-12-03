@@ -6,7 +6,7 @@ Source: the owner, 2026-12-02: "update the staged update specs with all the othe
 Source: the owner, 2026-11-26: "Each hubnode should also commit and push before running the spec, and remember that point so that it can rollback if needed, and that rollback point will be recorded into its spec before the job opens and must be recorded in the handoff when it finishes."
 Source: the owner, 2026-12-02: "decide jig's roadmap change when jig upgrades".
 
-Rollback: <step 2 fills this in>
+Rollback: main at eb12c0294eecbf0d33487f73c33e84f673900015, pushed to origin on 2026-12-02
 
 ## Intent
 The jig repo is a stand-alone repo (`ortho`) that runs jig on itself. When this is done its own `.jig/` runs the
