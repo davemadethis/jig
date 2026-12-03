@@ -1,0 +1,26 @@
+{
+  "version": 18,
+  "name": "jig",
+  "trunk": "main",
+  "common": [
+    "AGENTS.md",
+    "docs/**",
+    ".jig/**"
+  ],
+  "append_files": [
+    "AGENTS.md",
+    "CHANGELOG.md"
+  ],
+  "reserve": {},
+  "release": {
+    "artifacts": [
+      "dist/jig-*.plugin"
+    ]
+  },
+  "reference_files": "",
+  "kind": "ortho",
+  "paras": null,
+  "meta": null,
+  "pin": null,
+  "contract_paths": null
+}
