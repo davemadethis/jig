@@ -26,7 +26,8 @@
       "plugin/templates/jig/jig.py",
       "docs/hooks.md",
       "tests/smoke.sh",
-      "CHANGELOG.md"
+      "CHANGELOG.md",
+      "plugin/skills/hubnode/SKILL.md"
     ],
     "reserved": {}
   }
