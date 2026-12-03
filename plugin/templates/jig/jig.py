@@ -9913,8 +9913,8 @@ NOREPLY = "users.noreply.github.com"
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 # A bare UUID passes: firmware names its Bluetooth services by one. On a line that speaks of a
 # session, whatever stands between, it is that session's id.
-SESSION_ID = re.compile(rf"\b[a-z]+_{UUID}\b|\bsession[_ :/-]{{1,3}}(?=[0-9a-z]*\d)[0-9a-z]{{16,}}\b"
-                        r"|(?<=session)[^\w\n]{1,4}(?:id[^\w\n]{1,4})?[a-z]+_(?=[0-9a-f]*\d)[0-9a-f]{6,}\b", re.I)
+SESSION_ID = re.compile(rf"\b[a-z]+_{UUID}\b|\bsession[_ :/-]{{1,3}}(?=[0-9a-z]*\d)[0-9a-z]{{16,}}\b", re.I)
+SHORT_SESSION = re.compile(r"session[^\w\n]{1,4}(?:id[^\w\n]{1,4})?(?P<id>[a-z]+_(?=[0-9a-f]*\d)[0-9a-f]{6,})\b", re.I)
 SESSION_WORD = re.compile(r"session|\bresum(?:e|ed|ing)\b|\bchat", re.I)
 ANY_UUID = re.compile(rf"(?<![0-9a-f]){UUID}(?![0-9a-f])", re.I)
 AUTHOR_KEYS = tuple(f"{who}.{k}" for who in ("user", "author", "committer") for k in ("name", "email"))
@@ -10012,7 +10012,7 @@ def privacy_terms(root: Path, url: str = "") -> dict:
         firsts = [n.split()[0] for n in ident["names"] if len(n.split()) > 1]
         out += [("email", ident["email"], re.compile(rf"(?<![\w.+-]){re.escape(x)}(?![\w-])", re.I)) for x in ident["emails"]]
         lasts = [n.split()[-1] for n in ident["names"] if len(n.split()) > 1]
-        out += [("name", "the owner", re.compile(rf"(?<!\w){re.escape(x)}(?!\w)")) for x in (*ident["names"], *firsts, *lasts)]
+        out += [("name", "the owner", re.compile(rf"(?<![^\W_]){re.escape(x)}(?![^\W_])")) for x in (*ident["names"], *firsts, *lasts)]
         out += [("name", "the owner", re.compile(r"(?<!\w)" + r"\s+".join(map(re.escape, x.split())) + r"(?!\w)", re.I))
                 for x in ident["names"] if len(x.split()) > 1]
         allowed |= {ident["name"], ident["email"]}
@@ -10022,6 +10022,9 @@ def privacy_terms(root: Path, url: str = "") -> dict:
     if len(home.parts) > 2:
         out += [("path", "~", re.compile(re.escape(h) + r"(?![\w-])", re.I if os.name == "nt" else 0))
                 for h in {home.as_posix(), str(home)}]
+    # The accounts the owner's own repos are under: the last folder but one of each one's address.
+    accounts = {m.group(1) for a in (here, *(remote_address(Path(e["path"])) for e in repos.values()))
+                if (m := re.match(r"https?://.+/([^/]+)/[^/]+$", a))} | ({ident["name"]} if ident else set())
     rest = r"[^\s()<>`\"']*"
     for n, e, is_tool in unrelated:
         labels_ = entry_labels(n, e)
@@ -10030,7 +10033,7 @@ def privacy_terms(root: Path, url: str = "") -> dict:
             # Through any folder or web address; a worktree's own `.git/jig/` folder is no pointer.
             if not any(name_in(lb, mine) for lb in {n} | repo_names(e)):
                 out += [("jig", "jig's own records", re.compile(
-                    rf"(?<![\w-])(?:{rest}[/\\])?(?<![\w-])(?<!\.git/){spelled(lb)}[/\\](?:[\w.@-]+[/\\]){{0,6}}\.jig[/\\](?:project|process)\b{rest}",
+                    rf"(?<![\w-])(?<!\.git/){spelled(lb)}[/\\](?:[\w.@-]+[/\\]){{0,6}}\.jig[/\\](?:project|process)\b{rest}",
                     re.I)) for lb in labels_]
             continue
         words = {w.casefold() for w in e.get("words", []) if isinstance(w, str)}
@@ -10038,9 +10041,11 @@ def privacy_terms(root: Path, url: str = "") -> dict:
             if name_in(lb, allowed) or not re.search(r"\w", lb):
                 continue
             if lb.casefold() in words:
-                w = spelled(lb)
+                w = spelled(lb) + r"(?![\w-]|\.\w)"
+                held = "|".join(map(re.escape, sorted(accounts)))
                 out.append(("repo", "another repo", re.compile(
-                    rf"{rest}[/\\]{w}(?![\w-]){rest}|(?<![\w-]){w}[/\\](?=[\w.]){rest}|(?<!\w){w}\.git\b|`{w}`", re.I)))
+                    (rf"(?<![\w-])(?:{held})/{w}|" if held else "")
+                    + rf"(?<![\w-]){spelled(lb)}\.git\b|(?:\.\.|~(?:[/\\][\w.@-]+){{0,8}})[/\\]{w}", re.I)))
             else:
                 out.append(("repo", "another repo", re.compile(whole(lb), re.I)))
     ok = sorted((a for a in allowed if re.search(r"\w", a)), key=len, reverse=True)
@@ -10051,13 +10056,15 @@ def privacy_spans(text: str, terms: dict, replace: dict | None = None) -> list[t
     """(start, end, kind, replacement) for each find in TEXT, none overlapping."""
     hits = [(m.start(), m.end(), kind, new) for kind, new, pat in terms["find"] for m in pat.finditer(text)]
     if SESSION_WORD.search(text):
-        hits += [(m.start(), m.end(), "session", "a session") for m in ANY_UUID.finditer(text)]
+        hits += [(m.start(), m.end(), "session", "[id]") for m in ANY_UUID.finditer(text)]
+        hits += [(*m.span("id"), "session", "[id]") for m in SHORT_SESSION.finditer(text)]
     if not hits:
         return []
     fine = [m.span() for m in terms["allow"].finditer(text)]
-    out, at = [], 0
+    out, at, starts = [], 0, [a for a, _ in fine]
     for s, e, kind, new in sorted(hits, key=lambda h: (h[0], -h[1])):
-        if s < at or any(a <= s and e <= b for a, b in fine):
+        i = bisect.bisect_right(starts, s) - 1
+        if s < at or (i >= 0 and e <= fine[i][1]):
             continue
         out.append((s, e, kind, (replace or {}).get(text[s:e].casefold(), new)))
         at = e
@@ -10065,9 +10072,11 @@ def privacy_spans(text: str, terms: dict, replace: dict | None = None) -> list[t
 
 
 def scrubbed(text: str, spans: list) -> str:
-    for s, e, _, new in reversed(spans):
-        text = text[:s] + new + text[e:]
-    return text
+    out, at = [], 0
+    for s, e, _, new in spans:
+        out += [text[at:s], new]
+        at = e
+    return "".join([*out, text[at:]])
 
 
 def own_author(name: str, email: str, ident: dict) -> bool:
@@ -10168,9 +10177,10 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
 
     def look(where: str, slot: tuple, s: str, fix: str = "") -> None:
         spans = privacy_spans(s, terms, replace) if text else []
+        after = s if fix else scrubbed(s, spans)
         for a, b, kind, _ in spans:
             finds.append({"where": where, "what": s[a:b], "kind": kind, "slot": slot, "before": s,
-                          "after": s if fix else scrubbed(s, spans), "fix": fix})
+                          "after": after, "fix": fix})
 
     def person(where: str, slot: tuple, raw: str) -> None:
         for role, name, email in commit_people(raw) if ident else []:
@@ -10185,7 +10195,15 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
         for s in raw.partition("\n\n")[2].split("\n"):
             look(f"commit {c[:12]}, its message", ("message", c), s)
     if text:
+        binary: dict[tuple[str, str], bool] = {}
         for c, path, n, s in sent_lines(commits):
+            if not privacy_spans(s, terms):
+                continue
+            # Binary or text is the whole file's to say, not that one line's.
+            if (c, path) not in binary:
+                binary[c, path] = blob_text(show_blob(c, path))[1] is None
+            if binary[c, path]:
+                continue
             look(f"commit {c[:12]}, {path}:{n}", ("file", path), s)
         names = as_text(git_bytes("-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false",
                                   "log", "--no-walk=unsorted", "--stdin", "--format=%x01%H", "--name-only", "-c",
@@ -10287,26 +10305,28 @@ def permit_rows() -> list[list[str]]:
     return [l.split("\t") for l in read_text(f).splitlines()] if f.exists() else []
 
 
-def permit_left(code: str) -> bool:
-    kinds = [r[0] for r in permit_rows() if len(r) > 1 and r[1] == code]
-    return kinds.count("allow") > kinds.count("used")
+def permit_left(code: str, arrived: int | None) -> bool:
+    """Whether the owner's word for CODE still stands. A release's is spent when it is used; a push's
+    when git's record shows these commits reached the remote since (ARRIVED, against the count
+    then), as git tells a hook a dry run and a push alike."""
+    rows = [r for r in permit_rows() if len(r) > 4 and r[1] == code]
+    if arrived is None:
+        return [r[0] for r in rows].count("allow") > [r[0] for r in rows].count("used")
+    return any(r[0] == "allow" for r in rows) and arrived <= max(int(r[4]) for r in rows if r[0] == "allow")
 
 
-def permit_write(kind: str, code: str, why: str = "") -> None:
+def permit_write(kind: str, code: str, why: str = "", arrived: int = 0) -> None:
     f = privacy_permits()
     f.parent.mkdir(parents=True, exist_ok=True)
     with f.open("a", encoding="utf-8", newline="\n") as h:
-        h.write("\t".join((kind, code, date.today().isoformat(), " ".join(why.split()))) + "\n")
+        h.write("\t".join((kind, code, date.today().isoformat(), " ".join(why.split()), str(arrived))) + "\n")
 
 
-def push_arrived(refs: list, remote: str) -> bool:
-    """Whether these commits already reached the remote's branches: the reflog of its tracking
-    refs, which git writes after a push that went through."""
-    heads = [(sha, f"refs/remotes/{remote}/{there.removeprefix('refs/heads/')}") for _, sha, there, _ in refs
-             if there.startswith("refs/heads/") and set(sha) != {"0"}]
-    return bool(heads) and all(sha in git("log", "-g", "--format=%H", ref, "--").split() for sha, ref in heads
-                               if git("rev-parse", "-q", "--verify", ref)) \
-        and any(git("rev-parse", "-q", "--verify", ref) for _, ref in heads)
+def push_arrived(refs: list, remote: str) -> int:
+    """How often git's record of the remote's branches (the reflog of its tracking refs) shows these
+    commits reaching them."""
+    return sum(git("log", "-g", "--format=%H", f"refs/remotes/{remote}/{there.removeprefix('refs/heads/')}", "--").split().count(sha)
+               for _, sha, there, _ in refs if there.startswith("refs/heads/") and set(sha) != {"0"})
 
 
 def refuse_push(what: str, refs: list, remote: str, url: str, finds: list[dict], files=()) -> bool:
@@ -10314,14 +10334,9 @@ def refuse_push(what: str, refs: list, remote: str, url: str, finds: list[dict],
     if not finds:
         return False
     code = push_code(refs, url, finds)
-    if permit_left(code):
-        # git doesn't tell a hook a dry run from a push, so a push's permit is spent by the push
-        # having arrived (push_arrived), and a release's here.
-        if what.endswith("push"):
-            if push_arrived(refs, remote):
-                permit_write("used", code)
-                return refuse_push(what, refs, remote, url, finds, files)
-        else:
+    release = what.endswith("release")
+    if permit_left(code, None if release else push_arrived(refs, remote)):
+        if release:
             permit_write("used", code)
         print(f"jig: {what} goes through once, on the owner's word ({len(finds)} found)", file=sys.stderr)
         return False
@@ -10406,7 +10421,7 @@ def cmd_privacy(root: Path, args) -> int:
             die(f"{args.allow} isn't the code of the last push jig refused ({st.get('code') or 'none'})", 2)
         if not (args.why or "").strip():
             die("--why takes the owner's words", 2)
-        permit_write("allow", args.allow, args.why)
+        permit_write("allow", args.allow, args.why, push_arrived(st["refs"], st["remote"]))
         print("The same push goes through once: push again.")
         return 0
     replace = {}
@@ -10616,7 +10631,10 @@ def rewrite_unpushed(root: Path, refs: list, remote: str, url: str, changes: lis
             for f in left:
                 print(f"  {f['where']}: {f['what']}", file=sys.stderr)
             die("the rewrite still holds these, so nothing is changed", 2)
-        bad = check_rewrite(tmp, refs, to, new)
+        # Every commit the rewrite makes that a ref, moved or pushed by its id, stands at.
+        tips = {(git("rev-parse", f"{o}^{{commit}}"), git("rev-parse", f"{n}^{{commit}}")): r for r, (o, n) in sorted(to.items(), reverse=True)}
+        tips = {**{(sha, new[sha]): board.trunk for _, sha, *_ in refs if sha in new}, **tips}
+        bad, checked = check_rewrite(tmp, tips, board.trunk, to, new)
         if bad:
             die(f"jig's own check of the rewrite failed, so nothing is changed:\n{bad}", 2)
     if to:
@@ -10631,13 +10649,14 @@ def rewrite_unpushed(root: Path, refs: list, remote: str, url: str, changes: lis
         if log.exists() and new:
             write_text(log, renamed(read_text(log)))
     privacy_state().unlink(missing_ok=True)
-    print(f"Rewrote {len(new)} commit{'' if len(new) == 1 else 's'}; moved {', '.join(to) or 'no ref'}. The search and "
-          "jig's check of them passed. Push again.")
+    print(f"Rewrote {len(new)} commit{'' if len(new) == 1 else 's'}; moved {', '.join(to) or 'no ref'}. The search passed"
+          + (f", and jig's check of {', '.join(checked)}." if checked else "; no file changed, so jig's check had nothing to read.")
+          + " Push again.")
     return 0
 
 
-def check_rewrite(tmp: str, refs: list, to: dict, new: dict) -> str:
-    """What jig's rules newly refuse in the files the rewrite changed, empty when nothing: in a
+def check_rewrite(tmp: str, tips: dict, trunk: str, to: dict, new: dict) -> tuple[str, list[str]]:
+    """What jig's rules newly refuse in the files the rewrite changed, and the files read: in a
     throwaway clone, each is staged whole on a commit without it, once as it was and once as
     rewritten, and only a refusal the first didn't have counts. So a branch equal to trunk, or one
     already failing a rule, is judged by what the rewrite did."""
@@ -10675,18 +10694,23 @@ def check_rewrite(tmp: str, refs: list, to: dict, new: dict) -> str:
         said = (p.stdout + p.stderr).decode(errors="replace").strip()
         return (said.splitlines() if p.returncode else []), said
 
-    for branch in sorted({l for l, *_ in refs if l in to and l.startswith("refs/heads/")}):
-        was, now = to[branch]
+    checked: set[str] = set()
+    for (was, now), ref in tips.items():
+        # A tip no branch stands at (a tag's, a push by commit id) is judged as trunk's.
+        branch = ref if ref.startswith("refs/heads/") else f"refs/heads/{trunk}"
         for r in git("for-each-ref", "--format=%(refname)", "refs/heads", "refs/tags").splitlines():
             git_bytes("update-ref", r, to[r][1] if r in to else git("rev-parse", r), cwd=clone)
         names = [n for n in as_text(git_bytes("diff", "--name-only", "--no-renames", "-z", was, now)).split("\0") if n]
-        if not names or not show_blob(now, f"{DIR}/jig.py"):
+        if not names:
             continue
+        if not all(show_blob(now, f) for f in (f"{DIR}/jig.py", CONFIG)):
+            return f"{now[:12]} holds no jig to check {', '.join(names)} with", []
+        checked |= set(names)
         base_of = {n: f"{was}:{n}" for n in names}  # jig-path: a changed file by its own name, at the commit it was read from
         before, _ = refusals(branch, was, names)
         after, said = refusals(branch, now, names)
         if set(after) - set(before):
-            return said
+            return said, []
         # A rule reads JSON only where it has a reason to: a file that was JSON still is.
         for n in (x for x in names if x.endswith(".json")):
             try:
@@ -10696,8 +10720,8 @@ def check_rewrite(tmp: str, refs: list, to: dict, new: dict) -> str:
             try:
                 json.loads(as_text(show_blob(now, n)))
             except ValueError as e:
-                return f"{n} is no longer JSON: {e}"
-    return ""
+                return f"{n} is no longer JSON: {e}", []
+    return "", sorted(checked)
 
 
 def cmd_identity(args) -> int:
