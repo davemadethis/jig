@@ -13779,6 +13779,18 @@ for how in "a commit id" "a tag alone"; do
   out=$($J privacy --replace 'quartz-lamp=a "b"' 2>&1); out=$($J privacy --replace 'quartz-lamp=a "b"' --apply "$(apply_of "$out")" 2>&1); rc=$?
   expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'check of the rewrite failed'" "$out"; git tag -d v3 >/dev/null 2>&1; back
 done
+msg="privacy: a tag from before jig is rewritten with main, and the output says it had no jig to check it"
+mkdir "$PV/old" && cd "$PV/old" && git init -q -b main && git config user.name "$PGH" && git config user.email "$PNR"
+printf 'quartz-lamp\n' > a.md && git add -A && git commit -qm first && git tag v0.1 && cp -R "$PV/store/.jig" . && git add -A && git commit -qm jig && $J install-hooks >/dev/null
+git init -q --bare "$PV/old.git" && git remote add up "$PV/old.git"
+oldpush() { printf '%s\n' "refs/heads/$1 $(git rev-parse "$1") refs/heads/$1 $Z" | sh .git/hooks/pre-push up "$PUB" >/dev/null 2>&1; out=$($J privacy 2>&1); out=$($J privacy --apply "$(apply_of "$out")" 2>&1); rc=$?; }
+oldpush main
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'No jig to check a.md at v0.1' && echo \"\$0\" | grep -q \"jig's check of a.md\" && test \"\$(git show v0.1:a.md)\" = 'another repo' && test \"\$(git show main:a.md)\" = 'another repo'" "$out"
+msg="privacy: a branch with no jig folder is rewritten, and the output says so"
+git checkout -q --orphan gh-pages && git rm -rfq . && printf 'see quartz-lamp\n' > index.html && git add -A && git -c core.hooksPath=/dev/null commit -qm pages && git checkout -q main
+oldpush gh-pages
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'No jig to check index.html at gh-pages' && test \"\$(git show gh-pages:index.html)\" = 'see another repo'" "$out"
+cd "$PV/store"
 msg="privacy: a rewrite on main that writes what jig's rules refuse changes nothing, and one that doesn't passes"
 mkdir -p .jig/project/specs; printf '# x\n\nSource: the owner\n\nquartz-lamp\n' > .jig/project/specs/x.md; git add -A; git -c core.hooksPath=/dev/null commit -qm sp; hook_ok
 out=$($J privacy --replace 'quartz-lamp=Later: x' 2>&1); $J privacy --replace 'quartz-lamp=Later: x' --apply "$(apply_of "$out")" >/dev/null 2>&1; a=$?

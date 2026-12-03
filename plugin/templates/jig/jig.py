@@ -10016,7 +10016,7 @@ def privacy_terms(root: Path, url: str = "") -> dict:
         out += [("name", "the owner", re.compile(r"(?<!\w)" + r"\s+".join(map(re.escape, x.split())) + r"(?!\w)", re.I))
                 for x in ident["names"] if len(x.split()) > 1]
         allowed |= {ident["name"], ident["email"]}
-    out.append(("session", "a session", SESSION_ID))
+    out.append(("session", "[id]", SESSION_ID))
     home = Path.home()
     # A home of one folder (/root) is everyone's, and names nobody.
     if len(home.parts) > 2:
@@ -10634,7 +10634,7 @@ def rewrite_unpushed(root: Path, refs: list, remote: str, url: str, changes: lis
         # Every commit the rewrite makes that a ref, moved or pushed by its id, stands at.
         tips = {(git("rev-parse", f"{o}^{{commit}}"), git("rev-parse", f"{n}^{{commit}}")): r for r, (o, n) in sorted(to.items(), reverse=True)}
         tips = {**{(sha, new[sha]): board.trunk for _, sha, *_ in refs if sha in new}, **tips}
-        bad, checked = check_rewrite(tmp, tips, board.trunk, to, new)
+        bad, checked, skipped = check_rewrite(tmp, tips, board.trunk, to, new)
         if bad:
             die(f"jig's own check of the rewrite failed, so nothing is changed:\n{bad}", 2)
     if to:
@@ -10650,13 +10650,15 @@ def rewrite_unpushed(root: Path, refs: list, remote: str, url: str, changes: lis
             write_text(log, renamed(read_text(log)))
     privacy_state().unlink(missing_ok=True)
     print(f"Rewrote {len(new)} commit{'' if len(new) == 1 else 's'}; moved {', '.join(to) or 'no ref'}. The search passed"
-          + (f", and jig's check of {', '.join(checked)}." if checked else "; no file changed, so jig's check had nothing to read.")
+          + (f", and jig's check of {', '.join(checked)}." if checked else "; jig's check read no file." if skipped else "; no file changed, so jig's check had nothing to read.")
+          + "".join(f" No jig to check {s}." for s in skipped)
           + " Push again.")
     return 0
 
 
-def check_rewrite(tmp: str, tips: dict, trunk: str, to: dict, new: dict) -> tuple[str, list[str]]:
-    """What jig's rules newly refuse in the files the rewrite changed, and the files read: in a
+def check_rewrite(tmp: str, tips: dict, trunk: str, to: dict, new: dict) -> tuple[str, list[str], list[str]]:
+    """What jig's rules newly refuse in the files the rewrite changed, the files read, and those at a
+    tip with no jig to read them (from before the repo took it up, a gh-pages branch): in a
     throwaway clone, each is staged whole on a commit without it, once as it was and once as
     rewritten, and only a refusal the first didn't have counts. So a branch equal to trunk, or one
     already failing a rule, is judged by what the rewrite did."""
@@ -10694,7 +10696,7 @@ def check_rewrite(tmp: str, tips: dict, trunk: str, to: dict, new: dict) -> tupl
         said = (p.stdout + p.stderr).decode(errors="replace").strip()
         return (said.splitlines() if p.returncode else []), said
 
-    checked: set[str] = set()
+    checked, skipped = set(), []
     for (was, now), ref in tips.items():
         # A tip no branch stands at (a tag's, a push by commit id) is judged as trunk's.
         branch = ref if ref.startswith("refs/heads/") else f"refs/heads/{trunk}"
@@ -10704,13 +10706,14 @@ def check_rewrite(tmp: str, tips: dict, trunk: str, to: dict, new: dict) -> tupl
         if not names:
             continue
         if not all(show_blob(now, f) for f in (f"{DIR}/jig.py", CONFIG)):
-            return f"{now[:12]} holds no jig to check {', '.join(names)} with", []
+            skipped.append(f"{', '.join(names)} at {ref.split('/', 2)[-1]}")
+            continue
         checked |= set(names)
         base_of = {n: f"{was}:{n}" for n in names}  # jig-path: a changed file by its own name, at the commit it was read from
         before, _ = refusals(branch, was, names)
         after, said = refusals(branch, now, names)
         if set(after) - set(before):
-            return said, []
+            return said, [], []
         # A rule reads JSON only where it has a reason to: a file that was JSON still is.
         for n in (x for x in names if x.endswith(".json")):
             try:
@@ -10720,8 +10723,8 @@ def check_rewrite(tmp: str, tips: dict, trunk: str, to: dict, new: dict) -> tupl
             try:
                 json.loads(as_text(show_blob(now, n)))
             except ValueError as e:
-                return f"{n} is no longer JSON: {e}", []
-    return "", sorted(checked)
+                return f"{n} is no longer JSON: {e}", [], []
+    return "", sorted(checked), skipped
 
 
 def cmd_identity(args) -> int:
