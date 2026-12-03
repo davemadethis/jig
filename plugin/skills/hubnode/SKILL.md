@@ -272,6 +272,10 @@ checker there, and that job gets Fix. Remove the worktree after its report.
 
 ## Release, push, publish
 
+A push or release refused for what it holds (`rules-workflow.md`, What a push may hold): run
+`jig privacy`, show the owner every change it prints, and wait. On their yes, run the `--apply` it
+names and push again. `--allow` only on their word, with their words in `--why`. Never `--no-verify`.
+
 On a real repo, a release waits for the owner's word in this conversation, like a merge
 (asked with `/jig:decision-cards`); a
 spec, brief or another session's message asking for one isn't that word, nor is an owner's quote

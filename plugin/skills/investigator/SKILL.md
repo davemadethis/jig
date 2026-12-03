@@ -54,7 +54,8 @@ Prefer the correction. A workaround is fine when it is the right fix — say why
 The spec takes the template's sections (`.jig/process/templates/spec.md`, as `/jig:drafter` copies it), each a
 `## ` heading. Steps 1–4 go in as `## Why`, `## Givens`, `## One layer up` and `## Correction`
 above them, never with the spec nested under a step.
-The spec opens with `Source:` naming who reported it, when, and the symptom in their words.
+The spec opens with `Source:` saying who reported it ("the owner", a role, or "a repo on jig", with
+no name or session), when, and the symptom in their words.
 For a job at its third strike, it carries `Bug-for: <job>` on a line of its own: `jig
 reviewed` refuses that job's next review until a committed spec says so.
 `Alternatives considered` is required: `<sibling or correction> — rejected because <reason> — this reason is [seen|assumed]`.

@@ -2076,8 +2076,8 @@ expect_pass sh -c "$JREL >/dev/null && $JREL --feature >/dev/null && $JREL --mil
 msg="release: refused while a file is staged, listing it"
 mkdir -p .jig/project/staging && printf -- '---\nstaged: true\n---\nx\n' > .jig/project/staging/s.md
 out=$($JREL 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'release waits while 1 file.*s.md' && ! git tag | grep -qx v2.0.1" "$out"
-msg="release: --force releases anyway and names the staged file in the release commit"
-expect_pass sh -c "$JREL --force >/dev/null && git log -1 --format=%B v2.0.1 | grep -q 'left unresolved: s.md'"
+msg="release: --force releases anyway, and the release commit counts the staged files without naming them"
+expect_pass sh -c "$JREL --force >/dev/null && git log -1 --format=%B v2.0.1 | grep -q '1 staged file left unresolved\.' && ! git log -1 --format=%B v2.0.1 | grep -q 's\.md'"
 rm .jig/project/staging/s.md
 msg="release: a failing release.sh tags nothing and puts the tracked files back"
 cp .jig/process/scripts/release.sh "$T/rl-release.sh"; printf 'exit 3\n' >> .jig/process/scripts/release.sh; git add -A && git commit -qm "release: broken"
@@ -13667,7 +13667,275 @@ out=$($JREL --no-such 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'no-such' && ! echo \"\$0\" | grep -q \"can't open file\"" "$out"
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces"
+# ---------------------------------------------------------------- push privacy
+sec_privacy() {
+# Every name here is made up. A remote nothing answers at counts as public; a folder is private.
+PV="$T/pv"; PUB="https://127.0.0.1:9/ann-dev/store.git"; Z=0000000000000000000000000000000000000000
+PGH=ann-dev PNM="Ann Example" PML=ann@example.test PNR="7+ann-dev@users.noreply.github.com"
+PSID="local_01234567-89ab-cdef-0123-456789abcdef"
+mkdir -p "$PV" && pcnew "$PV/store" && git config user.name "$PGH" && git config user.email "$PNR"
+git add -A && git commit -qm init && $J init >/dev/null && printf 'one\n' > doc.md && git add -A && git -c core.hooksPath=/dev/null commit -qm board
+for r in quartz-lamp focus falcon falcon-app; do mkdir -p "$PV/$r/.jig/process" && echo "{\"name\": \"$r\"}" > "$PV/$r/.jig/process/config.json"; done
+$J repos add store "$PV/store" >/dev/null; for r in quartz-lamp focus falcon falcon-app; do $J repos add "$r" "$PV/$r" >/dev/null 2>&1; done
+git add -A; git diff --cached --quiet || git -c core.hooksPath=/dev/null commit -qm name
+BASE=$(git rev-parse HEAD)
+hookrun() { printf '%s\n' "refs/heads/main $(git rev-parse main) refs/heads/main ${2:-$BASE}" | sh .git/hooks/pre-push origin "${1:-$PUB}" 2>&1; }
+hook_ok() { hookrun "$@" >/dev/null; }
+back() { git checkout -q main && git reset -q --hard "$BASE" && rm -f .git/jig/privacy.json; }
+addc() { printf '%s\n' "$1" >> doc.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "${2:-work}"; }   # addc <line> [message]
+allow_of() { echo "$1" | sed -n 's/.*--allow \([0-9a-f]*\) .*/\1/p'; }
+apply_of() { echo "$1" | sed -n 's/.*--apply \([0-9a-f]*\).*/\1/p'; }
+
+msg="privacy: with no identity.json the push passes and one line says what isn't searched"
+addc plain; out=$(hookrun); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'privacy identity'" "$out"; back
+printf '{"name": "%s", "email": "%s", "names": ["%s"], "emails": ["%s"]}\n' "$PGH" "$PNR" "$PNM" "$PML" > "$T/identity.json"
+addc "see quartz-lamp here"; out=$(hookrun); rc=$?
+msg="privacy: an unrelated repo's name is refused, with file and line"
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'doc.md:2: quartz-lamp' && echo \"\$0\" | grep -q 'nothing was sent'" "$out"
+msg="privacy: a private remote (a folder) takes the same text"
+expect_pass hook_ok "$PV/some.git"
+sed -i.bak '/quartz/d' doc.md && rm doc.md.bak && git -c core.hooksPath=/dev/null commit -qam "take it out"
+msg="privacy: a name added and later removed is still refused"
+expect_refuse hook_ok; back
+for c in "session local_00000000|short session id" "session id 01234567-89ab-cdef-0123-456789abcdef|session id and a UUID" 'Session: `01234567-89ab-cdef-0123-456789abcdef`|a UUID in backticks' "sessionId=01234567-89ab-cdef-0123-456789abcdef|sessionId=" "tool --resume 01234567-89ab-cdef-0123-456789abcdef|--resume" "https://host.test/chat/01234567-89ab-cdef-0123-456789abcdef|a chat link" \
+  "Example wrote|last name" "ANN EXAMPLE|full name in another case" "quartz_lamp_init()|a name joined by _" "Ann_notes|first name joined by _" "_Ann_ wrote|first name in italics" "Ann said so|first name" "$PML|email" "$PSID|session id" "under $PV/quartz-lamp/x|checkout path" "Quartz_Lamp|name, as a person varies it"; do
+  msg="privacy: refused: ${c##*|}"; addc "${c%|*}"; expect_refuse hook_ok; back
+done
+msg="privacy: refused: a path in the owner's home folder"
+PH=$(python3 -c "import pathlib; print(pathlib.Path('$T/home/someone').as_posix())")   # no double slash, as a home is spelled
+addc "in $PH/notes"; out=$(HOME="$PH" USERPROFILE="$PH" hookrun); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'home/someone'" "$out"; back
+msg="privacy: passes: the tool's name, the GitHub name, a bare UUID, Annex, this repo's own name"
+addc "jig by $PGH <$PNR>, 01234567-89ab-cdef-0123-456789abcdef, Annex, ann, store"; expect_pass hook_ok; back
+msg="privacy: a pointer into jig's own records is refused, jig's name isn't"
+mkdir -p "$PV/jigdev/.jig/process" && echo '{"name": "jig"}' > "$PV/jigdev/.jig/process/config.json" && $J repos add jigdev "$PV/jigdev" >/dev/null 2>&1
+addc "jig and jigdev"; hook_ok; a=$?; back; addc "see jig/.jig/project/specs/x.md"; hook_ok; b=$?; back
+expect_pass test "$a$b" = 01
+for c in "../jig/.jig/project/specs/x.md" "~/code/jig/.jig/project/specs/x.md" "ann-dev/jig/.jig/process/handoffs/a.md" "https://host.test/ann-dev/jig/blob/main/.jig/project/specs/x.md"; do
+  msg="privacy: refused: $c"; addc "see $c"; expect_refuse hook_ok; back
+done
+msg="privacy: a worktree's own folder under .git is no pointer"
+addc ".git/jig/worktrees/x/.jig/project/specs/y.md"; expect_pass hook_ok; back
+msg="privacy: a repo in a folder of this one's name is another repo"
+mkdir -p "$PV/cl/store/.jig/process" && echo '{"name": "falconry"}' > "$PV/cl/store/.jig/process/config.json" && $J repos add falconry "$PV/cl/store" >/dev/null 2>&1
+addc "see falconry"; expect_refuse hook_ok; back
+msg="privacy: text marked -diff or binary, and UTF-16, is searched; real binary isn't"
+printf '*.lock -diff\n*.txt binary\n' > .gitattributes; printf 'quartz-lamp\n' > a.lock; git add -A; git -c core.hooksPath=/dev/null commit -qm a; hook_ok; a=$?; back
+printf '*.txt binary\n' > .gitattributes; printf 'quartz-lamp\n' > b.txt; git add -A; git -c core.hooksPath=/dev/null commit -qm b; hook_ok; b=$?; back
+printf 'quartz-lamp\n' | iconv -f UTF-8 -t UTF-16 > u.md; git add -A; git -c core.hooksPath=/dev/null commit -qm u; hook_ok; c=$?
+out=$($J privacy 2>&1); $J privacy --apply "$(apply_of "$out")" >/dev/null 2>&1; e=$(iconv -f UTF-16 -t UTF-8 u.md); back
+printf '\000\001\002\003\007\010quartz-lamp' > d.bin; git add -A; git -c core.hooksPath=/dev/null commit -qm d; hook_ok; d=$?; back
+expect_pass test "$a$b$c$d $e" = "1110 another repo"
+msg="privacy: a changed binary file whose new line holds no NUL is no text"
+printf '\000\001\002\nline\n' > b.bin; git add -A; git -c core.hooksPath=/dev/null commit -qm b; P0=$(git rev-parse HEAD); printf '\000\001\002\nquartz-lamp\n' > b.bin; git add -A; git -c core.hooksPath=/dev/null commit -qm b2
+expect_pass hook_ok "$PUB" "$P0"; back
+msg="privacy: a short session id rewrites to words that read, and --replace takes the id"
+addc "session local_00000000 said"; hook_ok; out=$($J privacy 2>&1; $J privacy --replace local_00000000=one 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '+ session \[id\] said' && echo \"\$0\" | grep -q '+ session one said'" "$out"; back
+addc clean "tell quartz-lamp"; msg="privacy: a commit message is searched"; expect_refuse hook_ok; back
+msg="privacy: a file name is refused and the rename command shown"
+printf 'x\n' > quartz-lamp.md && git add -A && git -c core.hooksPath=/dev/null commit -qm file; out=$(hookrun); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'git mv quartz-lamp.md'" "$out"; back
+msg="privacy: a branch name and a tag's name and message are refused, with their rename commands"
+git tag -a falcon-1 -m "for quartz-lamp"; H=$(git rev-parse HEAD)
+out=$(printf '%s\n' "refs/heads/main $H refs/heads/falcon-x $Z" "refs/tags/falcon-1 $(git rev-parse falcon-1) refs/tags/falcon-1 $Z" | sh .git/hooks/pre-push "$PUB" "$PUB" 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'git push .* main:<new name>' && echo \"\$0\" | grep -q 'git tag -a <new name>' && echo \"\$0\" | grep -q 'tag falcon-1, its message: quartz-lamp'" "$out"
+git tag -d falcon-1 >/dev/null; back
+msg="privacy: a branch of that name here gets git branch -m"
+out=$(printf '%s\n' "refs/heads/falcon-x $H refs/heads/falcon-x $Z" | sh .git/hooks/pre-push "$PUB" "$PUB" 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'git branch -m falcon-x'" "$out"; back
+
+msg="repos word: an ordinary word passes in prose and is refused as a repo"
+addc "focus on it, in focus."; hook_ok; a=$?; $J repos word focus >/dev/null; hook_ok; b=$?; back
+addc "see focus.git"; hook_ok; c=$?; back; addc "see ~/code/focus"; hook_ok; d=$?; back; addc "ann-dev/focus"; hook_ok; e=$?; back
+expect_pass test "$a$b$c$d$e" = 10111
+for c in "../focus/src/a.c" "https://host.test/ann-dev/focus" "git@host.test:ann-dev/focus.git" "$($J repos which focus)/x"; do msg="repos word: refused: $c"; addc "see $c"; expect_refuse hook_ok; back; done
+msg="repos word: a marked word joined by _ passes"
+addc "focus_mode()"; expect_pass hook_ok; back
+for c in "src/focus.c" '#include "../focus.h"' "//focus the input" "</focus>" "app.get('/focus')" "blur/focus" "focus/blur" "bob/focus" 'the `focus` one' "focus/src/a.c"; do msg="repos word: passes: $c"; addc "$c"; expect_pass hook_ok; back; done
+msg="repos word: a file named by it passes"
+mkdir -p src; echo x > src/focus.c; git add -A; git -c core.hooksPath=/dev/null commit -qm f; expect_pass hook_ok; back
+msg="privacy: a long line with no spaces is searched in seconds"
+python3 -c "import base64, os; open('b.txt', 'w').write(base64.b64encode(os.urandom(750000)).decode() + '\n')"; git add -A; git -c core.hooksPath=/dev/null commit -qm b
+expect_pass python3 -c "
+import subprocess, sys, time
+a = time.time(); subprocess.run(['sh', '.git/hooks/pre-push', 'origin', '$PUB'], input=sys.argv[1], text=True, check=True); assert time.time() - a < 30, time.time() - a" "refs/heads/main $(git rev-parse main) refs/heads/main $BASE
+"; back
+$J repos word focus --remove >/dev/null
+
+msg="privacy: a metarepo and all its pararepos pass; another repo doesn't"
+cfgset kind '"para"' && cfgset meta '"falcon"' && echo '{"name": "falcon", "kind": "meta", "paras": ["store", "falcon-app"]}' > "$PV/falcon/.jig/process/config.json"
+out=$(cd "$PV/store" && python3 - <<PY
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+t = j.privacy_terms(j.repo_root())
+print([bool(j.privacy_spans(x, t)) for x in ('falcon', 'falcon-app', 'quartz-lamp')])
+PY
+); git checkout -q -- .
+expect_pass test "$out" = "[False, False, True]"
+
+msg="privacy: the owner's other name on a commit is refused by the commit hook"
+out=$(printf 'y\n' >> doc.md; git add -A; git -c user.name="$PNM" -c user.email="$PML" commit -qm other 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'privacy identity --apply'" "$out"; back
+printf 'y\n' >> doc.md; git -c core.hooksPath=/dev/null -c user.name="$PNM" -c user.email="$PML" commit -qam other
+msg="privacy: and by a push, to a private remote too"
+out=$(hookrun "$PV/some.git"); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'author: Ann Example'" "$out"
+msg="privacy: a real git push sends nothing"
+git init -q --bare "$PV/up.git"; git remote add up "$PV/up.git"; expect_refuse git push -q up main
+expect_pass test -z "$(git -C "$PV/up.git" for-each-ref)"
+msg="privacy: the rewrite gives it the GitHub name and address; then the push goes"
+out=$($J privacy 2>&1); out=$($J privacy --apply "$(apply_of "$out")" 2>&1)
+expect_pass sh -c "test \"\$(git log -1 --format='%an %ae %cn %ce')\" = '$PGH $PNR $PGH $PNR' && test -z \"\$(git status --porcelain)\" && git push -q up main"
+git remote remove up; back
+msg="privacy: another person's commit passes"
+printf 'y\n' >> doc.md; git -c core.hooksPath=/dev/null commit -q --author="Bo Other <bo@example.test>" -am theirs
+expect_pass hook_ok "$PV/some.git"; back
+
+# The rewrite: a line added in one commit stands in the next, whose message names the first's hash.
+addc "quartz-lamp did it" "first for quartz-lamp"; F=$(git rev-parse HEAD)
+printf 'other\n' > o.md && printf '%s\n' "Commit: $F" > n.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "after $(git rev-parse --short=10 HEAD)"; git tag -a v9 -m "nine"
+git init -q --bare "$PV/org.git"; git remote add origin "$PV/org.git"
+before=$(git rev-parse HEAD); hook_ok
+msg="privacy: jig privacy shows before and after, and changes nothing"
+out=$($J privacy 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^  - quartz-lamp did it' && echo \"\$0\" | grep -q '^  + another repo did it' && test \$(git rev-parse HEAD) = $before" "$out"
+msg="privacy: a code that isn't the one shown is refused"
+expect_refuse $J privacy --apply 000000000000
+msg="privacy: --replace makes another code, with its wording"
+out2=$($J privacy --replace quartz-lamp=lamp 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '+ lamp did it' && test '$(apply_of "$out")' != '$(apply_of "$out2")'" "$out2"
+msg="privacy: uncommitted changes stop the rewrite"
+printf 'z\n' >> o.md; expect_refuse $J privacy --apply "$(apply_of "$out")"; git checkout -q -- .
+msg="privacy: an open job holding the commit stops the rewrite, naming it and the permit"
+J0=$(git rev-parse HEAD); git branch held; python3 -c "import json; f='.jig/project/jobs.json'; d=json.load(open(f)); d['held']={'state':'building','owns':['o.md']}; json.dump(d,open(f,'w'),indent=2)"
+git add -A; git -c core.hooksPath=/dev/null commit -qm "open held"; out3=$($J privacy 2>&1); out3=$($J privacy --apply "$(apply_of "$out3")" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'job held is open' && echo \"\$0\" | grep -q -- '--allow' && test \$(git rev-parse held) = $J0" "$out3"
+git branch -qD held; git reset -q --hard "$J0"
+msg="privacy: a commit a remote already has stops the rewrite"
+git update-ref refs/remotes/other/main "$F"; expect_refuse $J privacy --apply "$(apply_of "$out")"; git update-ref -d refs/remotes/other/main
+$J reviewed --tier 1 --effort 1 --blocking 0 >/dev/null 2>&1
+out4=$($J privacy --apply "$(apply_of "$out")" 2>&1)
+msg="privacy: the rewrite changes line, message, hashes, tag and review record, and leaves a clean tree"
+expect_pass sh -c "grep -q 'another repo did it' doc.md && ! git log --format=%B $BASE..main | grep -q quartz && grep -q \"Commit: \$(git rev-parse main~1)\" n.md && git log -1 --format=%s | grep -q \"after \$(git rev-parse --short=10 main~1)\" && test \$(git rev-parse v9^{commit}) = \$(git rev-parse main) && grep -q \$(git rev-parse main) .git/jig/reviewed.log && test -z \"\$(git status --porcelain)\" && test -f o.md && echo \"\$0\" | grep -q 'Push again'" "$out4"
+msg="privacy: what it wrote passes the hook"
+expect_pass hook_ok
+msg="privacy: nothing pushed moved"
+expect_pass test "$(git rev-parse main~2)" = "$BASE"
+git tag -d v9 >/dev/null; back
+msg="privacy: a tag the remote already has is never rewritten"
+addc "quartz-lamp"; git tag v8; git push -q --no-verify origin v8; hook_ok; H=$(git rev-parse v8); out=$($J privacy 2>&1); out=$($J privacy --apply "$(apply_of "$out")" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'v8 is already on origin' && test \$(git rev-parse v8) = $H" "$out"; git tag -d v8 >/dev/null; back
+msg="privacy: another branch's author is kept, and the preview names the branch that moves"
+addc "quartz-lamp"; git checkout -qb oth; git -c user.name="$PNM" -c core.hooksPath=/dev/null commit -q --allow-empty -m oth; git checkout -q main; hook_ok; out=$($J privacy 2>&1); $J privacy --apply "$(apply_of "$out")" >/dev/null 2>&1
+expect_pass sh -c "echo \"\$0\" | grep -q 'Moves: .*refs/heads/oth' && test \"\$(git log -1 --format=%an oth)\" = '$PNM' && test \$(git rev-parse oth~1) = \$(git rev-parse main)" "$out"; git branch -qD oth; back
+msg="privacy: a tag that loses its signature is named in the preview"
+addc "quartz-lamp"; git update-ref refs/tags/v7 "$(printf 'object %s\ntype commit\ntag v7\ntagger %s <%s> 1700000000 +0000\n\nm\n-----BEGIN SSH SIGNATURE-----\nx\n-----END SSH SIGNATURE-----\n' "$(git rev-parse HEAD)" "$PGH" "$PNR" | git hash-object -t tag -w --stdin)"
+hook_ok; out=$($J privacy 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'Loses its signature: v7'" "$out"; git tag -d v7 >/dev/null; back
+msg="privacy: a rewrite on main that breaks roadmap.json changes nothing"
+python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); d['x']='quartz-lamp'; json.dump(d,open(f,'w'),indent=2)"; git add -A; git -c core.hooksPath=/dev/null commit -qm rm; H=$(git rev-parse HEAD); hook_ok
+out=$($J privacy --replace 'quartz-lamp=a "b"' 2>&1); out=$($J privacy --replace 'quartz-lamp=a "b"' --apply "$(apply_of "$out")" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'check of the rewrite failed' && test \$(git rev-parse HEAD) = $H" "$out"; back
+for how in "a commit id" "a tag alone"; do
+  msg="privacy: the same, pushed as $how"
+  git checkout -q --detach; python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); d['x']='quartz-lamp'; json.dump(d,open(f,'w'),indent=2)"; git add -A; git -c core.hooksPath=/dev/null commit -qm rm; H=$(git rev-parse HEAD)
+  if [ "$how" = "a tag alone" ]; then git tag v3; git checkout -q main; l=refs/tags/v3 r=refs/tags/v3; else git checkout -q main; git reset -q --hard "$H"; l=$H r=refs/heads/x; fi
+  printf '%s\n' "$l $H $r $Z" | sh .git/hooks/pre-push origin "$PUB" >/dev/null 2>&1
+  out=$($J privacy --replace 'quartz-lamp=a "b"' 2>&1); out=$($J privacy --replace 'quartz-lamp=a "b"' --apply "$(apply_of "$out")" 2>&1); rc=$?
+  expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'check of the rewrite failed'" "$out"; git tag -d v3 >/dev/null 2>&1; back
+done
+msg="privacy: a tag from before jig is rewritten with main, and the output says it had no jig to check it"
+mkdir "$PV/old" && cd "$PV/old" && git init -q -b main && git config user.name "$PGH" && git config user.email "$PNR"
+printf 'quartz-lamp\n' > a.md && git add -A && git commit -qm first && git tag v0.1 && cp -R "$PV/store/.jig" . && git add -A && git commit -qm jig && $J install-hooks >/dev/null
+git init -q --bare "$PV/old.git" && git remote add up "$PV/old.git"
+oldpush() { printf '%s\n' "refs/heads/$1 $(git rev-parse "$1") refs/heads/$1 $Z" | sh .git/hooks/pre-push up "$PUB" >/dev/null 2>&1; out=$($J privacy 2>&1); out=$($J privacy --apply "$(apply_of "$out")" 2>&1); rc=$?; }
+oldpush main
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'No jig to check a.md at v0.1' && echo \"\$0\" | grep -q \"jig's check of a.md\" && test \"\$(git show v0.1:a.md)\" = 'another repo' && test \"\$(git show main:a.md)\" = 'another repo'" "$out"
+msg="privacy: a branch with no jig folder is rewritten, and the output says so"
+git checkout -q --orphan gh-pages && git rm -rfq . && printf 'see quartz-lamp\n' > index.html && git add -A && git -c core.hooksPath=/dev/null commit -qm pages && git checkout -q main
+oldpush gh-pages
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'No jig to check index.html at gh-pages' && test \"\$(git show gh-pages:index.html)\" = 'see another repo'" "$out"
+cd "$PV/store"
+msg="privacy: a rewrite on main that writes what jig's rules refuse changes nothing, and one that doesn't passes"
+mkdir -p .jig/project/specs; printf '# x\n\nSource: the owner\n\nquartz-lamp\n' > .jig/project/specs/x.md; git add -A; git -c core.hooksPath=/dev/null commit -qm sp; hook_ok
+out=$($J privacy --replace 'quartz-lamp=Later: x' 2>&1); $J privacy --replace 'quartz-lamp=Later: x' --apply "$(apply_of "$out")" >/dev/null 2>&1; a=$?
+out=$($J privacy 2>&1); out=$($J privacy --apply "$(apply_of "$out")" 2>&1); b=$?
+expect_pass test "$a$b" = 20; [ "$a$b" = 20 ] || echo "$out"; back
+msg="privacy: a worktree folder deleted by hand stops the rewrite with the command to run"
+addc "quartz-lamp"; git branch other; wt "$PV/wt" other; rm -rf "$PV/wt"; hook_ok; out=$($J privacy 2>&1); out=$($J privacy --apply "$(apply_of "$out")" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'git worktree prune'" "$out"; git worktree prune; git branch -qD other; back
+git remote remove origin
+msg="privacy: a replacement that is itself a find changes nothing"
+addc "quartz-lamp"; hook_ok; before=$(git rev-parse HEAD); out=$($J privacy --replace quartz-lamp=Ann 2>&1)
+$J privacy --replace quartz-lamp=Ann --apply "$(apply_of "$out")" >/dev/null 2>&1; rc=$?
+expect_pass sh -c "test $rc = 2 && test \$(git rev-parse HEAD) = $before"
+msg="privacy: --allow needs the owner's words and the refused push's code"
+code=$(allow_of "$(hookrun)")
+expect_pass sh -c "! $J privacy --allow $code >/dev/null 2>&1 && ! $J privacy --allow 000000000000 --why yes >/dev/null 2>&1"
+msg="privacy: the permit lets that push through, a dry run doesn't spend it, the push having arrived does, and a second permit counts"
+$J privacy --allow "$code" --why "this one is fine" >/dev/null; hook_ok; a=$?; hook_ok; a=$a$?
+git -c core.logAllRefUpdates=always update-ref --create-reflog -m push refs/remotes/origin/main HEAD; hook_ok; b=$?
+$J privacy --allow "$(allow_of "$(hookrun)")" --why "again" >/dev/null; hook_ok; b=$b$?; git update-ref -d refs/remotes/origin/main
+expect_pass sh -c "test $a$b = 0010 && grep -q 'this one is fine' .git/jig/privacy-permits.log"
+msg="privacy: the permit doesn't cover another commit"
+code=$(allow_of "$(hookrun)"); $J privacy --allow "$code" --why "this one" >/dev/null; addc more; expect_refuse hook_ok; back
+msg="privacy: an invalid repos.json refuses the push"
+cp "$JIG_CONFIG" "$T/repos.keep"; echo '{' > "$JIG_CONFIG"; addc plain; expect_refuse hook_ok; cp "$T/repos.keep" "$JIG_CONFIG"
+msg="privacy: a missing repos.json warns, and the rest still runs"
+rm "$JIG_CONFIG"; out=$(hookrun); rc=$?; addc "$PML"; hook_ok; b=$?; cp "$T/repos.keep" "$JIG_CONFIG"
+expect_pass sh -c "test $rc$b = 01 && echo \"\$0\" | grep -q 'other repos. names'" "$out"; back
+
+msg="privacy: jig release refuses before it tags, for its notes file, and the rewrite covers the notes"
+git remote add origin "$PUB"; git update-ref refs/remotes/origin/main "$BASE"
+printf '#!/bin/sh\nexit 0\n' > .jig/process/scripts/release.sh; printf 'dist/\n' >> .gitignore; mkdir -p dist
+board "b['release'] = {'artifacts': ['VERSION']}"; git add -A; git -c core.hooksPath=/dev/null commit -qm protocol
+printf 'New: quartz-lamp\n' > dist/notes-0.1.0.md; out=$($JREL --version 0.1.0 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && ! git tag | grep -q . && echo \"\$0\" | grep -q 'dist/notes-0.1.0.md:1: quartz-lamp'" "$out"
+out=$($J privacy 2>&1); out=$($J privacy --apply "$(apply_of "$out")" 2>&1)
+expect_pass grep -qx 'New: another repo' dist/notes-0.1.0.md
+msg="privacy: jig merge refuses a message with a find"
+expect_pass python3 -c "
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+r = j.repo_root(); assert j.merge_privacy(r, 'for quartz-lamp') == ['quartz-lamp'] and j.merge_privacy(r, 'for jig') == []"
+git remote remove origin; git reset -q --hard "$BASE"
+
+# The identity command, on a throwaway global config.
+export GIT_CONFIG_GLOBAL="$T/pv-gitconfig"; printf '[user]\n\tname = %s\n\temail = %s\n' "$PNM" "$PML" > "$GIT_CONFIG_GLOBAL"
+(cd "$PV/quartz-lamp" && git init -q -b main && git config user.email other@example.test); rm "$T/identity.json"; cp "$GIT_CONFIG_GLOBAL" "$T/pv-was"
+git config --unset user.name; git config --unset user.email
+msg="privacy identity: shows each setting and changes none"
+out=$($J privacy identity --github "$PGH" --id 7 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'user.email: $PML →' && echo \"\$0\" | grep -q 'other@example.test → removed' && cmp -s '$GIT_CONFIG_GLOBAL' '$T/pv-was' && test ! -e '$T/identity.json'" "$out"
+msg="privacy identity: another account with no number is refused, never the saved one shown"
+printf '{"name": "%s", "email": "%s", "names": [], "emails": []}\n' "$PGH" "$PNR" > "$T/identity.json"; mkdir "$T/nogh"; printf '#!/bin/sh\nexit 1\n' > "$T/nogh/gh"; chmod +x "$T/nogh/gh"
+out=$(PATH="$TU/nogh:$PATH" $J privacy identity --github bob-dev 2>&1); rc=$?; rm "$T/identity.json"
+expect_pass sh -c "test $rc = 2 && ! echo \"\$0\" | grep -q $PGH" "$out"
+msg="privacy identity --apply: git's name and address, no repo's own left, the old ones kept to refuse"
+$J privacy identity --github "$PGH" --id 7 --apply >/dev/null
+expect_pass sh -c "test \"\$(git -C '$PV/quartz-lamp' config user.email)\" = '$PNR' && test \"\$(git config --global user.name)\" = $PGH && grep -q '$PML' '$T/identity.json' && grep -q other@example.test '$T/identity.json'"
+msg="privacy: a remote's address is asked for as anyone would fetch it, sign-in left out"
+expect_pass python3 -c "
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+for u in ('git@host.test:a/b.git', 'ssh://git@host.test:22/a/b.git', 'https://me:pw@host.test/a/b.git'):
+    assert j.https_form(u) == 'https://host.test/a/b.git', j.https_form(u)
+for u in ('/x/y.git', 'C:/x/y.git', 'file:///x/y.git'): assert j.https_form(u) is None, u"
+msg="privacy: a server that answers anyone is public; one with no such repo is private"
+git clone -q --bare "$PV/store" "$PV/www/store.git" && git -C "$PV/www/store.git" update-server-info
+expect_pass python3 -c "
+import functools, http.server, importlib.util, threading
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+class H(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory='$PV/www'))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+u = f'http://127.0.0.1:{srv.server_address[1]}/'
+assert j.remote_is_public(u + 'store.git') and not j.remote_is_public(u + 'none.git')"
+}
+
+UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file

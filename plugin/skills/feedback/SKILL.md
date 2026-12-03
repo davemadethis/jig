@@ -17,8 +17,8 @@ staged report below.
 
 Then:
 
-1. Write the report as a staged file, `feedback-<repo>-<date>-<slug>.md`, the slug a few words
-   naming the issue. Never overwrite a staged file: if the name is taken, pick another slug.
+1. Write the report as a staged file, `feedback-<date>-<slug>.md`, the slug a few words
+   naming the issue, with no repo, person or session in it: a spec's `Source:` line quotes the file name. Never overwrite a staged file: if the name is taken, pick another slug.
    One section per issue, each with the five steps and a "done when" the plugin owner can
    test. Its header:
 
@@ -29,7 +29,7 @@ Then:
    kind: feedback
    change: new
    destination: a fix in jig
-   source: <session / date / author>
+   source: <date> / a repo on jig
    from: <this repo's name>
    jig_version: <first 12 hex digits of `git hash-object .jig/jig.py`>
    status: staged

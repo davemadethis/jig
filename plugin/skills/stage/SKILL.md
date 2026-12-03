@@ -16,7 +16,7 @@ target: <repo name from `jig repos`, or "this">
 kind: spec | doc | decisions | user-story | feature-request | feedback | roadmap | pin-bump
 change: new | update
 destination: <inside the target: a path if known, else a filename, else a description>
-source: <session / date / author>
+source: <the owner, or the role / date: no person's name, session id or unrelated repo's name>
 after: <optional: staged file names this one waits for, comma-separated>
 status: staged
 ---

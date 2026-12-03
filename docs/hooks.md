@@ -9,16 +9,29 @@ sets of hooks: git hooks the checker installs in your repo, and plugin hooks Cla
 `python3 .jig/jig.py install-hooks` writes six git hooks. Each one runs [trunk](glossary.md#trunk)'s copy of `jig.py`,
 so a branch can't weaken the rules it's judged by.
 
-- **pre-commit** and **pre-merge-commit** run the rules on what's staged. A commit outside the
+- **pre-commit** and **pre-merge-commit** check that git's name and address are your GitHub ones
+  (once `jig privacy identity` has saved them), then run the rules on what's staged. A commit outside the
   [job](glossary.md#job)'s files, a scarce number the branch doesn't hold, a [workaround](glossary.md#workaround) with
   no workaround record, or a code file no [system](glossary.md#system) claims is refused, with the reason.
 - **commit-msg** checks a [metarepo](glossary.md#metarepo)'s commit subjects.
-- **pre-push** checks what a metarepo pushes to trunk.
+- **pre-push** searches what the remote doesn't have yet, before anything is sent. For a remote
+  anyone can read, it refuses a commit, message, tag, file name or branch name that holds
+  another of your repos' names, your name or email, a path in your home folder, or a session id.
+  Your own repo's family on jig passes. For every remote, it refuses your own commits made under any
+  name but your GitHub one. It also checks what a metarepo pushes to trunk.
 - **post-checkout** runs `.jig/process/scripts/setup.sh` in a new worktree. It warns when the trunk
   checkout has moved off trunk.
 - **post-merge** runs the setup script again after a merge.
 
 A repo that already had hooks keeps them: jig chains each one as a `.local` hook beside its own.
+
+A refused push names `jig privacy`. It shows how each find would read, and changes nothing until
+you say yes to the code it prints. It can also let that one push through.
+
+Hooks can't stop everything. `git push --no-verify`, another `core.hooksPath`, a clone where
+`install-hooks` never ran, and a file uploaded by hand (a release made with `gh`, a web page) all
+skip the search. It reads text only, not binary files or built artifacts. If it can't tell whether a
+remote is public, it treats it as public.
 
 ## Plugin hooks
 

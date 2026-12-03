@@ -5,6 +5,15 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Added
+- A push is searched before anything is sent. To a public remote it is refused when a new commit, message, tag, file name or branch name holds an unrelated repo's name, the owner's name, email or home folder, or a session id. `jig privacy` shows a rewrite and makes it on the owner's yes, or lets that one push through. `jig release` searches its notes too (`release.notes`).
+- `jig privacy identity` gives every commit on this computer the owner's GitHub name and no-reply address; a commit made under any other of their names is refused, to private remotes too.
+- `jig repos word <name>` marks a repo name that is also an ordinary word.
+
+### Changed
+- A release made with `--force` counts the staged files in its commit instead of naming them.
+- The license and the plugin's manifests give the GitHub name, and no email.
+
 ### Fixed
 - A phase named for its product, such as `Widget Alpha`, reads by the words after the product's name in a stand-alone repo too, and in a pararepo that keeps its own roadmap, so it is Prototype, not Production.
 - **Breaking:** a repo of either kind with a product-named phase of a later type above one of an earlier type, such as `Widget Launch` above `Widget Alpha`, is refused its next roadmap change on trunk until the earlier type's phase moves above it: move it in that change. `jig update`'s dry run names each one.

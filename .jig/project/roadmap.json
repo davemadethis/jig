@@ -76,12 +76,8 @@
           "id": "jig-fixes-from-pc",
           "text": "Bugs found in jig while running it on the Windows PC, each a staged spec.",
           "holds": [
-            "staged:bug-rig-slow.md",
-            "staged:bug-rig-hides-unbuilt-spec.md",
-            "staged:bug-update-refuses-worktrees.md",
-            "staged:bug-stop-check-loop.md",
-            "staged:bug-check-missing-tool.md",
-            "staged:bug-unquoted-paths.md"
+            "spec:rig-fixes",
+            "spec:small-fixes"
           ]
         }
       ]

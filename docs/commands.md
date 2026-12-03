@@ -109,7 +109,8 @@ Records:
 
 Across repos:
 
-- `python3 .jig/jig.py repos` lists, or adds to, where your repos live, with the kind each one's config says.
+- `python3 .jig/jig.py repos` lists, or adds to, where your repos live, with the kind each one's config says. `repos word <name>` marks a name that is also an ordinary word, so a push is refused for it only where it plainly names the repo.
+- `python3 .jig/jig.py privacy` shows what a refused push holds and how each find would read. `--apply <code>` makes those changes, on the owner's yes, in commits nobody has yet. `--replace OLD=NEW` picks other wording. `--allow <code> --why "…"` lets that one push through. `privacy identity` shows the GitHub name and no-reply address every commit would carry on this computer; its `--apply` sets them.
 - `python3 .jig/jig.py designer <repo>` sets up a designer's folder for a repo.
 - `python3 .jig/jig.py propose <spec> <slug>` opens a proposal branch on the [metarepo](glossary.md#metarepo).
 - `python3 .jig/jig.py move-in --product <Name>` moves a pararepo's [roadmap](glossary.md#roadmap) into its metarepo's. It shows each step and its state. `--apply` does the next one.

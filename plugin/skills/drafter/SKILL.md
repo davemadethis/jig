@@ -29,7 +29,8 @@ Before anything is built:
 
 1. Restate the intent in one sentence. If you can't, ask — one question, the hard one, not the obvious one — but only one the owner's own words leave open, checked as `/jig:decision-cards` (Is it open?) says.
 2. Copy the spec template to `.jig/project/specs/<kebab-task-name>.md` (create `.jig/project/specs/` if it isn't there yet) and fill it: copy `.jig/process/templates/spec.md`, the repo's copy of jig's template (`jig update` reports a `.jig/project/specs/_template.md` of the repo's own that differs). "Done when" must be checkable by running something.
-3. Replace the template's comments under `Source:` with a
+3. In `Source:` write "the owner" or the role, and the date: no person's name, session or
+   unrelated repo. Replace the template's comments under it with a
    `Scope:` line naming the scope that holds this task, as `<phase>/<scope>` from it
    (`Scope: alpha/screen`), or `No phase` for No phase's list. Hold it there before committing it
    (`jig roadmap hold <phase>/<scope> spec:<name>`, on the owner's yes): the hook refuses a spec
