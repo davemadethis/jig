@@ -1995,7 +1995,7 @@ def cmd_open(root: Path, args) -> int:
     spec_text = read_text(spec_file, errors="replace") if spec_file and spec_file.is_file() else ""
     # Overlapping specs get one answer before any becomes a job: one job, or kept apart on purpose.
     if spec_text and (group := group_of(root, board, args.spec)):
-        die(group_refusal(group, args.spec))
+        die(group_refusal(board, group, args.spec))
     # R4 pre-check: a file another open job already changed is shared, never owned
     conflicts = []
     for p in owns:
@@ -2242,9 +2242,22 @@ def group_of(root: Path, board: "Board", spec: str) -> tuple[list[str], dict] | 
     return next((g for g in overlap_groups(root, board) if want in g[0]), None)
 
 
-def group_refusal(group: tuple[list[str], dict], what: str) -> str:
+def released_label(tag: str | None) -> str:
+    """What a listed spec the newest release, TAG, holds says, so an old built one isn't built again."""
+    return f"in {tag}, and no handoff note names it: if it was built, delete it" if tag else ""
+
+
+def labelled(board: "Board", specs: list[str]) -> dict[str, str]:
+    """Each of SPECS to its released_label, "" for one the newest release doesn't hold."""
+    tag = release_tag(board.trunk)
+    released = held_at(tag, specs)
+    return {s: released_label(tag if s in released else "") for s in specs}
+
+
+def group_refusal(board: "Board", group: tuple[list[str], dict], what: str) -> str:
     specs, edges = group
-    return (f"{what} is in a group of waiting specs whose Touches overlap: {', '.join(specs)}. "
+    named = [f"{s} ({label})" if label else s for s, label in labelled(board, specs).items()]
+    return (f"{what} is in a group of waiting specs whose Touches overlap: {', '.join(named)}. "
             "Answer it first: merge them into one spec (the drafter's consolidate, /jig:drafter), add "
             "`Kept separate from <spec>: <reason>` to one spec of each pair, or delete a spec that was already built. "
             "`jig consolidate` lists it.")
@@ -2256,10 +2269,11 @@ def cmd_consolidate(root: Path, args) -> int:
     if not groups:
         print("no waiting specs overlap: each can open as its own job")
         return 0
+    labels = labelled(board, [s for specs, _ in groups for s in specs])
     for n, (specs, edges) in enumerate(groups, 1):
         print(f"group {n}: {len(specs)} specs, proposed as one job")
         for s in specs:
-            print(f"  {s}")
+            print(f"  {s}" + (f"  {labels[s]}" if labels[s] else ""))
         for (a, b), shared in edges.items():
             print(f"    {spec_name(a)} and {spec_name(b)} share: {', '.join(shared)}")
     print("\nAnswer each group before opening any of it: the drafter's consolidate (/jig:drafter) merges a group into one "
@@ -11574,7 +11588,7 @@ def job_of_change(board: "Board", branch: str) -> dict | None:
 
 def is_ancestor(a: str, b: str, cwd: Path | None = None) -> bool:
     return subprocess.run(["git", "merge-base", "--is-ancestor", a, b],
-                          capture_output=True, cwd=str(cwd) if cwd else None).returncode == 0
+                          capture_output=True, cwd=str(cwd) if cwd else None, env=cwd_env(cwd)).returncode == 0
 
 
 def para_rules(root: Path, board: "Board", para: dict, staged: bool) -> list[str]:
@@ -13526,8 +13540,9 @@ def cmd_staging(root: Path, args) -> int:
     def unanswered(spec: str) -> None:
         """A report resolves once its spec has its overlap answered: resolving is where the
         hubnode moves on, so an overlap left here would reach `jig open` unread."""
-        if group := group_of(root, Board.load(root, working_tree=True), spec):
-            die(group_refusal(group, f"{spec}, which carries `{mark}`,"), 1)
+        board = Board.load(root, working_tree=True)
+        if group := group_of(root, board, spec):
+            die(group_refusal(board, group, f"{spec}, which carries `{mark}`,"), 1)
 
     def landed(rel: str, carrier: bool = False) -> bool:
         """The mark is in REL. A spec carrying a request holds it as a whole `Source:` line, as rig
@@ -13999,7 +14014,8 @@ class Snapshot:
         r = subprocess.run(["git", "rev-list", "--stdin"], input=asked.encode(), capture_output=True,
                            cwd=str(self.cwd) if self.cwd else None, env=cwd_env(self.cwd))
         if r.returncode:
-            return set()
+            # One commit whose history is damaged fails the whole question: asked one by one, only it does.
+            return {c for c, i in ids.items() if any(is_ancestor(i, t, self.cwd) for t in tips)}
         ahead = set(r.stdout.decode().split())
         return {c for c, i in ids.items() if i not in ahead}
 
@@ -23057,13 +23073,8 @@ def unconfirmed_waits(root: Path, board: "Board") -> list[list[str]]:
     return [[w, r] for w, r in unconfirmed(fam.text, fam.owners)] if fam.kind == "meta" else []
 
 
-def released_label(i: dict) -> str:
-    """What a listed spec the newest release holds says, so an old built one isn't built again."""
-    return (f"  in {i['released']}, and no handoff note names it: if it was built, delete it"
-            if i.get("released") else "")
-
-
 def rig_text(state: dict) -> str:
+    label = lambda i: f"  {released_label(i['released'])}" if i.get("released") else ""
     items = state["items"]
     n, m = state["waiting_on_you"], state["can_start"]
     out = [f"{n} thing{'s' if n != 1 else ''} waiting on your answers; {m} can start now."]
@@ -23078,7 +23089,7 @@ def rig_text(state: dict) -> str:
             i = next(x for x in items if x["path"] == p)
             after = [d for d in i["deps"] if d in paths]
             out.append(f"    {i['kind']:<7} {p}" + (f"  (after {', '.join(after)})" if after else "")
-                       + released_label(i))
+                       + label(i))
         for a, b in group["overlaps"]:
             out.append(f"    {a} and {b} overlap: one job, or kept apart")
     if not state["groups"]:
@@ -23086,7 +23097,7 @@ def rig_text(state: dict) -> str:
     out.append("\nWaiting on:")
     waits = [i for i in items if i["waits_on"]]
     out += [(f"  next    {i['id']}" if i["kind"] == "next-step" else f"  {i['kind']:<7} {i['path']}")
-            + f"  waits on {', '.join(i['waits_on'])}" + released_label(i) for i in waits] or ["  nothing"]
+            + f"  waits on {', '.join(i['waits_on'])}" + label(i) for i in waits] or ["  nothing"]
     out.append("\nWaiting on you:")
     asks = [i for i in items if i["state"] in ("open", "unjudged", "concluded", "noted")]
     for i in asks:
@@ -23095,7 +23106,7 @@ def rig_text(state: dict) -> str:
         elif i["state"] == "concluded":
             out.append(f"  feedback {i['path']}  /jig:fix concluded: {(i['judged'] or {}).get('about', '')}")
         elif i["kind"] == "next-step":
-            out.append(f"  next    {i['id']} ({i['from']}): {i['what']}" + released_label(i))
+            out.append(f"  next    {i['id']} ({i['from']}): {i['what']}" + label(i))
         elif i.get("placement"):
             out.append(f"  {i['kind']} {i['path']}  {NO_PHASE}: fix it now (`/jig:fix`); or place it on the roadmap "
                        f"to start later: `jig roadmap hold <phase>/<scope> {i['placement']}`, the scope it plainly fits")

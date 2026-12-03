@@ -18,8 +18,6 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Fixed
 - A phase named for its product, such as `Widget Alpha`, reads by the words after the product's name in a stand-alone repo too, and in a pararepo that keeps its own roadmap, so it is Prototype, not Production.
 - **Breaking:** a repo of either kind with a product-named phase of a later type above one of an earlier type, such as `Widget Launch` above `Widget Alpha`, is refused its next roadmap change on trunk until the earlier type's phase moves above it: move it in that change. `jig update`'s dry run names each one.
-
-### Fixed
 - `jig rig`, `jig roadmap` and `jig merge` read every handoff note and spec in a fixed number of git calls, so they no longer slow down as a repo grows.
 
 ## v0.19.0 - 2026-12-02

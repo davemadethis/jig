@@ -9657,9 +9657,11 @@ msg="rig: after a release, the spec it holds is under Can start now and an item,
 c2() { waits "assert set(r) == {'ab','c','d','e','rel','new'} and f == {'path','bare','f'} and r['rel']['released'] == 'v0.1.0' and r['new']['released'] == '', r" \
   && $J rig | sed -n '/^Can start now:/,/^$/p' | grep -q "specs/rel.md  $old_label\$" && $J rig | grep -qx '    spec    .jig/project/specs/new.md'; }
 expect_pass c2
-msg="open: a new spec overlapping one the release holds is refused, the refusal naming the third answer, deleting a spec already built"
+msg="consolidate: the spec the release holds carries the label in its group, the newer one none"
+expect_pass sh -c "echo \"\$0\" | grep -qx '  .jig/project/specs/ab.md  $old_label' && echo \"\$0\" | grep -qx '  .jig/project/specs/e.md'" "$out"
+msg="open: a new spec overlapping one the release holds is refused, the refusal labelling it and naming the third answer, deleting a spec already built"
 out=$($J open E --spec .jig/project/specs/e.md --shares 'docs/**' 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'ab.md' && echo \"\$0\" | grep -q 'delete a spec that was already built' && $J consolidate | grep -q 'already built is deleted'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'ab.md ($old_label), ' && echo \"\$0\" | grep -q 'delete a spec that was already built' && $J consolidate | grep -q 'already built is deleted'" "$out"
 git rm -q .jig/project/specs/ab.md .jig/project/specs/d.md && git commit -qm "ab and d were built"
 msg="open: with the built specs' deletion committed, the new one opens"
 expect_pass $J open E --spec .jig/project/specs/e.md --shares 'docs/**'
@@ -11372,7 +11374,17 @@ git("update-ref", "refs/heads/flat", git("commit-tree", "-p", at, "-m", "flat", 
 got = j.notes_in(j.Snapshot("flat"))
 assert [n.path for n in got] == [H + "empty.md", H + "flat.md"] and j.completing_notes(j.Snapshot("flat")) == {S + "flat.md": H + "flat.md"}, got
 assert j.specs_in(j.Snapshot("flat")) == {S + "w.md": "# w"} and j.held_at("flat", [S + "w.md", S + "no.md"]) == {S + "w.md"}; print("PASS flat")
+# A commit whose parent is missing, as a damaged repo leaves one: rev-list fails on the lot.
+raw = f"tree {git('rev-parse', 'main^{tree}')}\nparent {'1' * 40}\nauthor t <t@t> 1 +0000\ncommitter t <t@t> 1 +0000\n\nx\n"
+hurt = git("hash-object", "-t", "commit", "-w", "--literally", "--stdin", input=raw)
+git("switch", "-q", "main"); before = set(j.completing_notes(j.Snapshot("main"))); note("hurt", hurt); commit("damaged")
+assert subprocess.run(["git", "rev-list", hurt, "^main"], capture_output=True).returncode
+for snap in (j.Snapshot("main"), j.Snapshot(where="index")):
+    assert set(j.completing_notes(snap)) == before, set(j.completing_notes(snap)) ^ before
+print("PASS damaged")
 PY
+msg="rig speed: a note whose commit's history is damaged reads as not landed, and hides no other note"
+expect_pass grep -q 'PASS damaged' "$T/kinds"
 msg="rig speed: every kind of note, spec and commit name reads as it did one git call each, from a commit, the index and the files"
 expect_pass grep -q 'PASS kinds' "$T/kinds"; grep -q 'PASS kinds' "$T/kinds" || cat "$T/kinds"
 msg="rig speed: a note committed partway through a process is in its next answer"
