@@ -78,7 +78,6 @@
           "holds": [
             "staged:bug-rig-slow.md",
             "staged:bug-rig-hides-unbuilt-spec.md",
-            "staged:bug-update-refuses-worktrees.md",
             "staged:bug-stop-check-loop.md",
             "staged:bug-check-missing-tool.md",
             "staged:bug-unquoted-paths.md"
