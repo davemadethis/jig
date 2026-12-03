@@ -81,15 +81,17 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   carrying it, across every product, headed by the repo controlling the term (its product's `Repo:`): what touches a feature,
   and which other repo's work leans on one this repo owns. A new term is the
   metarepo hubnode's; a repo labels its own scopes freely.
-- **Types**: each phase is a *Prototype*, a *Pilot* or a *Production* phase, read from its name
-  after any product term, case folded: a Greek letter (`alpha`, `beta`, `gamma`, …) is
-  Prototype, `Pilot <letter>` is Pilot, and any other name (`Launch`) is Production. There is
-  no marker and no config. Within one product, and among the repo's own phases, types run
-  Prototype, then Pilot, then Production, in file order: on trunk, when the roadmap changes,
-  the hook refuses a phase whose type comes before the type of a phase above it in the same
-  product, and `jig roadmap` reports it; `jig update`'s dry run lists each one, to fix in the
-  same update. `jig roadmap` prints each phase's type beside its state, and `show` in each
-  phase's box (`alpha (Prototype, current)`).
+- **Types**: each phase is a *Prototype*, a *Pilot* or a *Production* phase, read from its
+  name after any product term, case folded: a Greek letter (`alpha`, `beta`, `gamma`, …) is
+  Prototype, `Pilot <letter>` is Pilot, and any other name (`Launch`) is Production. A
+  stand-alone repo's product terms, and those of a pararepo keeping its own roadmap, come from
+  its own glossary: `Widget Alpha` is Prototype. Its phases are still one list in one order,
+  whatever product they name. There is no marker and no config. Within one product, and among
+  the repo's own phases, types run Prototype, then Pilot, then Production, in file order: on
+  trunk, when the roadmap changes, the hook refuses a phase whose type comes before the type
+  of a phase above it in the same product, and `jig roadmap` reports it; `jig update`'s dry
+  run lists each one, to fix in the same update. `jig roadmap` prints each phase's type beside
+  its state, and `show` in each phase's box (`alpha (Prototype, current)`).
 - **Filters**: `jig roadmap` takes `--product`, `--phase`, `--type`, `--state`, `--owner` and `--label`,
   each repeatable and case folded; values of one flag are or'd, different flags and'ed.
   Product, phase, type and owner choose phases: `--phase alpha` is every product's alpha,

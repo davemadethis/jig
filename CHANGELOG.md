@@ -14,6 +14,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - A release made with `--force` counts the staged files in its commit instead of naming them.
 - The license and the plugin's manifests give the GitHub name, and no email.
 
+### Fixed
+- A phase named for its product, such as `Widget Alpha`, reads by the words after the product's name in a stand-alone repo too, and in a pararepo that keeps its own roadmap, so it is Prototype, not Production.
+- **Breaking:** a repo of either kind with a product-named phase of a later type above one of an earlier type, such as `Widget Launch` above `Widget Alpha`, is refused its next roadmap change on trunk until the earlier type's phase moves above it: move it in that change. `jig update`'s dry run names each one.
+
 ## v0.19.0 - 2026-12-02
 
 ### Added
