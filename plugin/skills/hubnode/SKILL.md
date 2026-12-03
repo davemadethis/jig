@@ -44,7 +44,7 @@ out as `/jig:decision-cards` says.
    In a metarepo (`kind: meta`), list the open buffer claims of each pararepo in the config's `paras`:
    find its checkout with `jig repos`, read `git -C <path> ls-tree --name-only <its trunk> .jig/project/buffer/`
    and each claim there (`git show`), and report each claim's id and what it says. Beside them, name this repo's unreleased buffer
-   proposals (`git branch --no-merged <trunk> --list 'propose/<pararepo>-*'`) and the claims each
+   proposals (`git branch --no-merged <trunk> --list 'propose/<pararepo>-*'`, where `<pararepo>` is its folder's name with each character git refuses in a branch name, such as a space, as `-`) and the claims each
    carries (the `## Buffer rows` list of the pararepo's spec that names the branch). An open claim whose
    pararepo spec cites a branch that listing doesn't show is named with that branch: "nothing
    unmerged here: empty, or merged and awaiting a release". One that spec

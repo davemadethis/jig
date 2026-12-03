@@ -75,6 +75,7 @@ A failing check sends the agent back once, whatever its output says, then lets t
 - [seen] Run in a repo at `my repo`: `clean_up_job` and `worktree_refusals` print their paths unquoted. The printed command, pasted, only prints git's usage text and leaves the worktree. Quoted with `shlex.quote` it works.
 - [seen] `cmd_release` already prints a path the portable way: `shlex.quote(root.as_posix())`.
 - [seen] `shlex.quote` changes a path with spaces, brackets, quotes, backslashes or non-English letters. `C:/Users/x` stays as it is; `C:\Users\x` gets quotes, so use `as_posix()` first.
+- [seen] Symptom: in a pararepo whose folder is `my repo`, `jig propose` stops with git's "not a valid branch name" for `propose/my repo-s`.
 - [seen] Git allows no space in a branch name, so a branch or a job's folder in a command is safe.
 
 ## Risks
@@ -107,6 +108,8 @@ This is the jig repo's own script, not part of the plugin. It ships to nobody.
 
 ### From bug-unquoted-paths
 A correction: one helper quotes a path for a printed command, and every printed command uses it.
+
+A second helper turns what git refuses in a branch name into `-`, for a proposal's branch: made from a folder's name, it can hold a space.
 
 ## The messages to fix
 Each prints a path in a command, without quotes. Found by a script that lists every text in `jig.py` holding a command and a value, then read one by one. A second script looked for texts joined, formatted or printed in parts.
@@ -171,6 +174,8 @@ Left alone, since nothing in them can hold a space or they are quoted already:
 - [ ] Every message listed above goes through the one helper.
 - [ ] Smoke: a path with a space, one with a single quote and one with a backslash each come out of the helper as one shell word.
 - [ ] `CHANGELOG.md` has a Fixed line under Unreleased for the printed paths.
+- [ ] Smoke, a pararepo in a folder named `my repo`: `jig propose` makes its branch, the metarepo's hook takes a commit on it, the pararepo's next `jig sync` reports it, and `--withdraw` removes it. Each fails on 7094eec.
+- [ ] One helper makes a proposal's branch name, and every place that makes or looks for one uses it. A name git accepts comes out as it does today.
 
 ### From all three
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched smoke sections pass.
@@ -192,6 +197,7 @@ Systems: hooks (the Stop hook and its page), jobs, metarepos, records, workflows
 - `.jig/process/scripts/check.sh`: the jig repo's own script
 - `plugin/templates/jig/jig.py`: the helper and the messages above
 - `docs/hooks.md`
+- `plugin/skills/hubnode/SKILL.md`: the list of a pararepo's proposals
 - `tests/smoke.sh`
 - `CHANGELOG.md`
 
@@ -218,6 +224,8 @@ Systems: hooks (the Stop hook and its page), jobs, metarepos, records, workflows
 - None yet.
 
 ### From bug-unquoted-paths
+- The owner, 2026-12-03, asked whether to fix the `jig propose` bug in this job too: "yes to all 4".
+- Interpreted: a branch name that two pararepos could both have made is refused in the metarepo, not judged for one of them.
 - Interpreted: "every printed command" includes `jig …` commands and `git mv` lines, not only `git worktree`.
 
 ## Roles

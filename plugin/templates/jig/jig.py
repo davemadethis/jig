@@ -13069,8 +13069,18 @@ def withdraw_proposal(root: Path, para: dict, loc: Path, branch: str, reason: st
     return 0
 
 
+# What git refuses in a branch name (`git check-ref-format`), as a repo's name may hold it.
+REFUSED_IN_BRANCH = re.compile(r"^[.]|[.]{2,}|@[{]|[\x00-\x20\x7f~^:?*\[\\]")
+
+
+def proposal_branch(repo: str, slug: str) -> str:
+    """The name of REPO's proposal SLUG, as it is made and as it is looked for: a folder may be
+    called anything, so what git refuses becomes `-`."""
+    return f"propose/{REFUSED_IN_BRANCH.sub('-', repo)}-{slug}"
+
+
 def open_proposal(para: dict, loc: Path, slug: str) -> str:
-    branch = f"propose/{main_root().name}-{slug}"   # the repo's name, not a job's folder
+    branch = proposal_branch(main_root().name, slug)   # the repo's name, not a job's folder
     if git("rev-parse", "-q", "--verify", f"refs/heads/{branch}", cwd=str(loc)):
         die(f"{branch} already exists in {para['meta']}", 2)
     # A branch from the metarepo's trunk, made without checking anything out: main is untouched.
@@ -16502,7 +16512,7 @@ def open_roadmap_proposal(root: Path, meta: str, loc: Path) -> tuple[Path | None
     for f in sorted((root / SPECS).glob("roadmap-*.md")) if jp(root, SPECS).is_dir() else []:
         for m in PROPOSAL.finditer(read_text(f)):
             b = m.group("branch") or ""
-            if m.group("meta") == meta and b.startswith(f"propose/{root.name}-roadmap-") and \
+            if m.group("meta") == meta and b.startswith(proposal_branch(root.name, "roadmap-")) and \
                     git("rev-list", "-1", f"{trunk}..{b}", cwd=str(loc)):
                 spec, branch = f, b
     return spec, branch
@@ -16524,7 +16534,7 @@ def roadmap_spec_path(root: Path, loc: Path) -> Path:
     and as a branch in the metarepo at LOC."""
     slug, n = f"roadmap-{time.strftime('%Y-%m-%d')}", 1
     while (root / SPECS / f"{slug}.md").exists() or \
-            git("rev-parse", "-q", "--verify", f"refs/heads/propose/{root.name}-{slug}", cwd=str(loc)):
+            git("rev-parse", "-q", "--verify", f"refs/heads/{proposal_branch(root.name, slug)}", cwd=str(loc)):
         n += 1
         slug = f"roadmap-{time.strftime('%Y-%m-%d')}-{n}"
     return root / SPECS / f"{slug}.md"
@@ -17486,11 +17496,15 @@ def proposal_section_refusals(branch: str, fork: str, text: str, fam: "Family", 
     def called(r: str) -> set[str]:
         loc = repo_path(r)
         return {r} | ({loc.name} if loc is not None else set())
-    names = [(n, r) for r in meta.get("paras") or [] for n in called(r) if branch.startswith(f"propose/{n}-")]
+    names = [(n, r) for r in meta.get("paras") or [] for n in called(r) if branch.startswith(proposal_branch(n, ""))]
     if not names:
         return [f"{branch} names no pararepo of this metarepo (its config's `paras`, by name or folder): "
                 "a roadmap change reaches it by `jig roadmap --edit` in the pararepo that owns the sections"]
     repo = max(names, key=lambda x: len(x[0]))[1]
+    # `my repo` and `my-repo` make one name: which repo proposes isn't known, so none is judged for it.
+    tied = sorted({r for n, r in names if len(n) == max(len(n) for n, _ in names)})
+    if len(tied) > 1:
+        return [f"{branch} could be {' or '.join(tied)}'s: rename one's folder, then propose again"]
     old_s = {h for h, _, _ in roadmap_sections(fork)}
 
     def whose(h: str) -> str:
@@ -23442,7 +23456,7 @@ def cmd_move_in(root: Path, args) -> int:
     # A re-proposal after a withdrawal takes the next free name, the withdrawn spec left as it is;
     # a run stopped before its commit proposes again under its own record's name.
     spec = rec["spec"] if rec else free_name(root / SPECS, Path(f"{MOVE_IN}.md"))
-    branch = rec["branch"] if rec else f"propose/{me_root.name}-{spec.stem}"
+    branch = rec["branch"] if rec else proposal_branch(me_root.name, spec.stem)
     glossary = (git("show", f"{branch}:{GLOSSARY}", cwd=str(loc)) if state == "waiting"  # jig-path: another family repo, read only once its trunk is on the folders (family_loc)
                 else trunk_show(loc, GLOSSARY)) or ""
     owners = term_owners(glossary, meta_names(loc, meta_name))
@@ -23608,7 +23622,7 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
         write_claim(root, claim, MOVE_IN_NOW, f"owner, {date.today().isoformat()}", again[0] if again else "")
     made_claim = None if again is not None and again[1] == claim else claim_files(root)[rid]
     slug = spec.stem
-    branch = f"propose/{main_root().name}-{slug}"
+    branch = proposal_branch(main_root().name, slug)
     # Only a live record's spec is ever here: one whose run stopped before its commit.
     was = read_text(spec) if spec.exists() else None
 
@@ -23925,7 +23939,7 @@ def cmd_move(root: Path, args) -> int:
             print(f"   {rec['branch']}, which {rel} records, is gone from {meta_name} unmerged: "
                   "step 1 proposes it again")
         print(f"   would write: {rel} here, and "
-              + (f"propose/{main_root().name}-{spec.stem} in {to}" if up else f"a staged file for {to}, forwarded")
+              + (f"{proposal_branch(main_root().name, spec.stem)} in {to}" if up else f"a staged file for {to}, forwarded")
               + f", with `moved-from: {mine_ptr}`")
     lists = f"--shares {LOG}" + ("" if path == LOG else f" {shell_word(path)}" if section else f" --owns {shell_word(path)}")
     job = f"`jig open move-{move_slug(what)} --spec {shell_word(rel)} {lists}`"

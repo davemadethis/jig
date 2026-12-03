@@ -21,6 +21,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Fixed
 - A failing check sends the agent back once, not over and over: when the agent was already sent back and no file has changed since, the Stop hook ends the turn and shows why the check fails. A failure whose output says "no such file" or "can't open" sends it back too.
 - The commands jig prints quote a path or a repo name that holds a space or another special character, so they work as pasted.
+- `jig propose` works in a pararepo whose folder's name holds a space or another character git refuses in a branch name: the branch has `-` there.
 
 ## v0.19.0 - 2026-12-02
 

@@ -6088,6 +6088,41 @@ expect_pass python3 -c "
 import json; d = json.load(open('.jig/project/roadmap.json')); b = d['phases'][1]
 assert d['phases'][0]['scopes'][0]['text'] == 'a, again', d
 assert b['note'] == 'Steps:\n- one\n- two\nAfter.' and b['scopes'] == [{'id': 't', 'text': 't (after alpha/a) at first'}, {'id': 'u', 'text': 'one\u2028two\x85three'}, {'id': 'z'}], b"
+# A pararepo's folder may hold what git refuses in a branch name.
+cd "$T" && enew "my repo" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+$J init --para meta --location "$EM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/my repo" --name spaced >/dev/null
+(cd "$EM" && printf '\n# Spork\n\nRepo: spaced\nKind: software\n\nThe spork.\n' >> docs/glossary.md \
+  && python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras']=d['paras']+['spaced']; json.dump(d, open(f,'w'), indent=2)" \
+  && git add -A && git -c core.hooksPath=/dev/null commit -qm spork)
+mkdir -p .jig/project/specs && printf '# s\n\nSource: smoke\n\n## Intent\nx\n' > .jig/project/specs/s.md
+msg="propose: a pararepo in a folder named 'my repo' makes its branch"
+out=$($J propose .jig/project/specs/s.md s 2>&1); rc=$?; git add -A && git commit -qm s >/dev/null 2>&1
+expect_pass sh -c "test $rc = 0 && git -C '$EM' rev-parse -q --verify refs/heads/propose/my-repo-s"
+msg="propose: the pararepo's jig sync reports that branch, by its name"
+out=$($J sync 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'propose/my-repo-s .*empty: nothing written'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="propose: the metarepo's hook takes a commit on it changing that repo's own sections, and refuses another repo's"
+(cd "$EM" && wt "$T/prop" propose/my-repo-s)
+out=$(cd "$T/prop" && rmd && printf '\n## Spork alpha\nScopes:\n- `s`: s\n' >> .jig/roadmap.md && rj && git add -A && git commit -qm "GLOSSARY: spork alpha" 2>&1); rc=$?
+out2=$(cd "$T/prop" && rmd && printf '\n## Gizmo beta\nScopes:\n- `s`: s\n' >> .jig/roadmap.md && rj && git add -A && git commit -qm "GLOSSARY: gizmo beta" 2>&1); rc2=$?
+git -C "$EM" worktree remove --force "$T/prop"
+expect_pass sh -c "test $rc = 0 && test $rc2 != 0 && echo \"\$0\" | grep -q 'names no product spaced owns'" "$out2"; [ "$fail" = 0 ] || echo "$out $out2"
+msg="propose: --withdraw takes it back, and the delete it prints removes the branch"
+out=$($J propose --withdraw propose/my-repo-s --reason none 2>&1); rc=$?; sh -c "git -C ${out##*git -C }" >/dev/null 2>&1
+expect_pass sh -c "test $rc = 0 && ! git -C '$EM' rev-parse -q --verify refs/heads/propose/my-repo-s"
+msg="propose: a branch name is one git takes whatever the repo is called, and a name git takes is as it was"
+expect_pass sh -c "cd '$EM' && PYTHONDONTWRITEBYTECODE=1 python3 -c \"import sys, subprocess; sys.path.insert(0, '.jig'); import jig
+for n in ['my repo', '.dot', 'a..b', 'a@{b', 'a~^:?*[b', 'a' + chr(92) + 'b', 'a' + chr(9) + 'b', chr(127)]:
+    subprocess.run(['git', 'check-ref-format', '--branch', jig.proposal_branch(n, 's')], check=True)
+for n in ['app', 'My_App.2', 'a.lock', 'a@b', 'a+b', 'caf' + chr(233), 'x]{}']:
+    assert jig.proposal_branch(n, 's') == 'propose/' + n + '-s'
+\""
+msg="propose: a branch two pararepos' names both make is refused, not judged for one"
+(cd "$T" && enew my-repo && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board && python3 .jig/jig.py repos add "$T/my-repo" --name dashed) >/dev/null 2>&1
+out=$(cd "$EM" && python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras']=d['paras']+['dashed']; json.dump(d, open(f,'w'), indent=2)" && git add -A && git -c core.hooksPath=/dev/null commit -qm dashed \
+  && wt "$T/prop" -b propose/my-repo-t "$(git commit-tree 'main^{tree}' -p main -m 'propose: my repo: nothing written yet')" \
+  && cd "$T/prop" && rmd && printf '\n## Spork alpha\nScopes:\n- `s`: s\n' >> .jig/roadmap.md && rj && git add -A && git commit -qm "GLOSSARY: spork" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"propose/my-repo-t could be dashed or spaced's\"" "$out"; [ "$fail" = 0 ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- labels
