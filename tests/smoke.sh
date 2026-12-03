@@ -6968,6 +6968,72 @@ msg="filters: in a stand-alone repo, --type prototype prints alpha only"
 cd "$PT" && printf '# Roadmap\n\n## alpha\nScopes:\n- `a`: x\n\n## Pilot A\nScopes:\n- `p`: x\n\n## Launch\nScopes:\n- `l`: x\n' > .jig/roadmap.md && rj && plant "three phases"
 out=$($J roadmap --type prototype 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'alpha  Prototype, current' && ! echo \"\$0\" | grep -q 'Pilot A' && ! echo \"\$0\" | grep -q 'Launch'" "$out"
+
+# A phase named for its product, in a repo that plans from its own roadmap: the type is read after
+# the name its own glossary gives, and the phases stay one list with no product level.
+wphases() { printf '# Roadmap\n' > .jig/roadmap.md; n=0; for p in "$@"; do n=$((n+1)); printf '\n## %s\nScopes:\n- `s%s`: x\n' "$p" $n >> .jig/roadmap.md; done; rj; }
+wgloss() {  # wgloss <product> <repo> <kind>…: the glossary, with those products
+  printf '# Glossary\n\n# Basic terms\n' > docs/glossary.md
+  while [ $# -gt 0 ]; do printf '\n# %s\n\nRepo: %s\nKind: %s\n\nA product.\n' "$1" "$2" "$3" >> docs/glossary.md; shift 3; done; }
+wrefused() { git add -A; out=$(git commit -qm wrefused 2>&1); rc=$?; git reset -q --hard; }
+pcnew "$T/Widget" && git add -A && git commit -qm init && $J init >/dev/null && mkdir -p docs && git add -A && git commit -qm board
+rm -f docs/glossary.md && wphases 'Widget Alpha' && plant "no glossary"
+msg="product phases: with no glossary, Widget Alpha reads Production"
+out=$($J roadmap 2>&1)
+expect_pass sh -c "test ! -e docs/glossary.md && echo \"\$0\" | grep -qx 'Widget Alpha  Production, current'" "$out"
+wphases Launch && plant "before the glossary"
+msg="product phases: a commit adding # Widget and the phases Widget Alpha, Pilot A passes, read by its own glossary"
+wgloss Widget Widget software; wphases 'Widget Alpha' 'Pilot A'; git add -A
+expect_pass git commit -qm "glossary and phases"
+msg="product phases: the hook reads the commit's glossary: one dropping # Widget puts Widget Alpha before Pilot A, refused"
+printf '# Glossary\n\n# Basic terms\n' > docs/glossary.md; wphases 'Widget Alpha' 'Pilot A' 'Pilot B'; wrefused
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'phase Pilot A (Pilot) comes after Widget Alpha (Production)'" "$out"
+msg="product phases: Widget Alpha reads Prototype, in jig roadmap, --type, show and --json"
+out=$($J roadmap 2>&1); o2=$($J roadmap --type prototype 2>&1); o3=$($J roadmap show 2>/dev/null); o4=$($J roadmap --json 2>/dev/null)
+expect_pass sh -c "echo \"\$0\" | grep -qx 'Widget Alpha  Prototype, current' && echo \"\$1\" | grep -qx 'Widget Alpha  Prototype, current' && ! echo \"\$1\" | grep -q 'Pilot A' && echo \"\$2\" | grep -q -- '- Widget Alpha (Prototype, current) ' && echo \"\$3\" | python3 -c \"import json,sys; p=json.load(sys.stdin)['phases'][0]; assert (p['key'],p['type'])==('Widget Alpha','Prototype')\"" "$out" "$o2" "$o3" "$o4"
+msg="product phases: widget BETA is Prototype, Widget Pilot A Pilot, Widget Launch, 1.0.0, Other Alpha and Widgets Alpha Production"
+wphases 'Widget Alpha' 'widget BETA' 'Widget Pilot A' 'Widget Launch' '1.0.0' 'Other Alpha' 'Widgets Alpha'; git add -A; git commit -qm every >/dev/null 2>&1; rc=$?
+out=$($J roadmap 2>&1)
+expect_pass sh -c "test $rc = 0 && for l in 'widget BETA  Prototype, next' 'Widget Pilot A  Pilot, next' 'Widget Launch  Production, next' '1.0.0  Production, next' 'Other Alpha  Production, next' 'Widgets Alpha  Production, next'; do echo \"\$0\" | grep -qx \"\$l\" || exit 1; done" "$out"
+msg="product phases: one list, so only the first phase is current"
+expect_pass sh -c "test \$(echo \"\$0\" | grep -cE '(Prototype|Pilot|Production), current') = 1 && echo \"\$0\" | grep -qx 'Widget Alpha  Prototype, current'" "$out"
+msg="product phases: Widget Launch above Widget Alpha is refused, naming it"
+wphases 'Widget Launch' 'Widget Alpha'; wrefused
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'phase Widget Alpha (Prototype) comes after Widget Launch (Production)'" "$out"
+msg="product phases: one order: Widget Launch above plain alpha is refused"
+wphases 'Widget Launch' 'Alpha'; wrefused
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'phase Alpha (Prototype) comes after Widget Launch (Production)'" "$out"
+msg="product phases: products in a stand-alone roadmap are still refused, and --product still says it has none"
+python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); d['products']=['Widget']; json.dump(d, open(f,'w'), indent=2)"; wrefused
+o2=$($J roadmap --product Widget 2>&1); rc2=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'product Widget' && test $rc2 != 0 && echo \"\$1\" | grep -qi 'no products'" "$out" "$o2"
+wphases 'Widget Launch' 'Widget Alpha' && plant "out of order"
+msg="product phases: one already there is reported by jig roadmap, exit 1, and listed by update's dry run"
+out=$($J roadmap 2>&1); rc=$?
+cp .jig/jig.py "$T/wjig.py" && printf '# an older release\n' >> .jig/jig.py && plant "older jig"
+o2=$($UP 2>&1); rc2=$?; cp "$T/wjig.py" .jig/jig.py && plant "this jig"
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'phase Widget Alpha (Prototype) comes after' && test $rc2 = 1 && echo \"\$1\" | grep 'phase Widget Alpha (Prototype) comes after Widget Launch (Production)' | grep -q 'fix it in this update'" "$out" "$o2"
+msg="product phases: a hardware product's Widget Board Alpha reads Prototype, and is refused below Widget Launch"
+wgloss Widget Widget software 'Widget Board' Widget hardware; wphases 'Widget Board Alpha' 'Widget Launch' && plant "a board"
+o2=$($J roadmap 2>&1)
+wphases 'Widget Launch' 'Widget Board Alpha'; wrefused
+expect_pass sh -c "echo \"\$1\" | grep -qx 'Widget Board Alpha  Prototype, current' && test $rc != 0 && echo \"\$0\" | grep -q 'phase Widget Board Alpha (Prototype) comes after'" "$out" "$o2"
+msg="product phases: with products named Beta and Pilot, Beta still reads Prototype and Pilot A Pilot"
+wgloss Beta Widget software Pilot Widget software; wphases Beta 'Pilot A' && plant "products named for types"
+out=$($J roadmap 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qx 'Beta  Prototype, current' && echo \"\$0\" | grep -qx 'Pilot A  Pilot, next'" "$out"
+msg="product phases: a product whose Repo: is Elsewhere leaves scopes open, with no unknown owner"
+wgloss Widget Elsewhere software; wphases 'Widget Alpha' && plant "elsewhere"
+out=$($J roadmap 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qE '^  Widget Alpha/s1 +open' && ! echo \"\$0\" | grep -qi 'unknown\|Elsewhere'" "$out"
+msg="product phases: a pararepo keeping its own roadmap reads Widget Alpha as Prototype, and its hook checks the order"
+wgloss Widget Widget software; $J init --para meta --location "$PM" >/dev/null 2>&1; plant "a pararepo"
+o2=$($J roadmap 2>&1)
+wphases 'Widget Launch' 'Widget Alpha'; wrefused
+expect_pass sh -c "grep -q '\"meta\"' .jig/process/config.json && echo \"\$1\" | grep -qx 'Widget Alpha  Prototype, current' && test $rc != 0 && echo \"\$0\" | grep -q 'phase Widget Alpha (Prototype) comes after'" "$out" "$o2"
+msg="product phases: a metarepo and a pararepo planning from it read a product's own name as before: Tamble alpha Prototype, Tamble Launch Production, in both"
+o1=$(cd "$PM" && $J roadmap 2>&1); o2=$(cd "$FA_PT" && $J roadmap 2>&1)
+expect_pass sh -c "for o in \"\$0\" \"\$1\"; do echo \"\$o\" | grep -qx 'Tamble alpha  Prototype, current' && echo \"\$o\" | grep -qx 'Tamble Launch  Production, next' && echo \"\$o\" | grep -qx 'Familiar App Pilot A  Pilot, next' || exit 1; done" "$o1" "$o2"
 }
 
 sec_boundary() {
