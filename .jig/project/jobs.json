@@ -1,7 +1,7 @@
 {
   "push-privacy": {
     "spec": ".jig/project/specs/push-privacy.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -26,7 +26,8 @@
       ".claude-plugin/marketplace.json",
       "plugin/skills/feedback/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "bug-standalone-phase-type": {
     "spec": ".jig/project/specs/bug-standalone-phase-type.md",
