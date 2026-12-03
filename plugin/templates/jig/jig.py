@@ -14609,7 +14609,7 @@ def meta_names(loc: Path | None, name: str = "") -> set[str]:
     return {name, own} - {""}
 
 
-def product_of(heading: str, owners: dict[str, str]) -> str:
+def product_of(heading: str, owners: dict) -> str:
     """The product a roadmap heading belongs to: the longest term of OWNERS its leading words
     are, case folded; "" for one of the repo's own phases or its own list."""
     h = heading.casefold()
@@ -14626,23 +14626,27 @@ GREEK = {"alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "
          "chi", "psi", "omega"}
 
 
-def phase_type(heading: str, product: str = "") -> str:
-    """The type of phase HEADING, read from its name after PRODUCT's term, case folded."""
-    name = heading[len(product):].strip() if product else heading.strip()
-    if name.casefold() in GREEK:
-        return "Prototype"
-    if re.fullmatch(r"(?i)pilot\s+[a-z]", name):
-        return "Pilot"
+def phase_type(heading: str, product: str, terms: dict) -> str:
+    """The type of phase HEADING, read from its name after PRODUCT's term, case folded. The term
+    of TERMS it starts with (Family.phase_terms) is taken off only when the name reads Production
+    with it on, so a product named `Beta` or `Pilot` never changes a phase named `Beta` or `Pilot A`."""
+    for term in (product, product_of(heading, terms)):
+        name = heading[len(term):].strip()
+        if name.casefold() in GREEK:
+            return "Prototype"
+        if re.fullmatch(r"(?i)pilot\s+[a-z]", name):
+            return "Pilot"
     return "Production"
 
 
-def type_problems(phases: list[dict], owners: dict[str, str]) -> list[str]:
+def type_problems(phases: list[dict], owners: dict[str, str], terms: dict) -> list[str]:
     """Each phase, by line, whose type comes before the type of a phase above it in its
-    product (the repo's own phases are one product): a pilot after launch reads as going back."""
+    product (the repo's own phases are one product): a pilot after launch reads as going back.
+    OWNERS says whose phase it is, TERMS which product names its type is read after."""
     out, top = [], {}
     for p in phases:
         product = product_of(p["name"], owners)
-        kind = phase_type(p["name"], product)
+        kind = phase_type(p["name"], product, terms)
         rank = PHASE_TYPES.index(kind)
         if product in top and rank < top[product][0]:
             out.append(f"line {p['line']}: phase {p['name']} ({kind}) comes after {top[product][1]} "
@@ -14708,6 +14712,14 @@ class Family:
             if roadmap_home(lambda p: trunk_show(loc, p)) != "meta":
                 continue
             self.others.append((name, Snapshot(Board.trunk_name(loc), cwd=loc)))
+
+    def phase_terms(self, glossary: str | None = None) -> dict:
+        """The product names a phase's name may start with, for its type only: in a repo planning
+        from its own roadmap, its own glossary's products (GLOSSARY's text where given, as a commit
+        has it), whose `owners` is empty as it has no product level; elsewhere, `owners`."""
+        if self.kind != "own":
+            return self.owners
+        return glossary_products((self.glossary or "") if glossary is None else glossary)
 
     @property
     def glossary_name(self) -> str:
@@ -14873,6 +14885,7 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     if not text:
         return None
     owners = fam.owners if fam is not None else {}
+    terms = fam.phase_terms() if fam is not None else {}
     phases = roadmap_phases(text)
     items = roadmap_list_items(text)
     lp = list_phase(items)
@@ -14885,7 +14898,7 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
         closed.update(c)
     for p in phases:
         p["product"] = product_of(p["name"], owners)
-        p["type"] = phase_type(p["name"], p["product"])
+        p["type"] = phase_type(p["name"], p["product"], terms)
     state_of = entry_states(snap)
     for p in phases + [lp]:
         p["scopes"] = [{"id": sid, "what": what, "bare": p.get("plain_of", {}).get(sid, what),
@@ -15314,7 +15327,7 @@ def roadmap_problems(text: str, fam: "Family", have: set[str], trunk: str) -> li
     problems: list[str] = []
     parsed = roadmap_phases(text, problems)
     problems += ref_problems(parsed, roadmap_list_items(text, problems))
-    problems += type_problems(parsed, fam.owners)
+    problems += type_problems(parsed, fam.owners, fam.phase_terms())
     problems += roadmap_label_problems(text, fam.glossary, fam.glossary_name)
     problems += [f"{iid} touches {page}, which {fam.page_home(iid, trunk)} has no page for: re-point it"
                  for iid, page in sorted(dead_touches(text, have, fam))]
@@ -16620,7 +16633,7 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
                                              term_owners(at_rev(fork, GLOSSARY) or "") if fork else None)
         parsed = roadmap_phases(text, problems)
         problems += ref_problems(parsed, roadmap_list_items(text, problems))
-        problems += type_problems(parsed, fam.owners)
+        problems += type_problems(parsed, fam.owners, fam.phase_terms())
         problems += roadmap_label_problems(text, in_index(GLOSSARY, staged) or None)
         return [f"{ROADMAP} {unline(x)}" for x in problems]
     if fam.reads_meta and not old and not adds:
@@ -16656,7 +16669,7 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
         problems: list[str] = []
         parsed = roadmap_phases(text, problems)
         problems += ref_problems(parsed, roadmap_list_items(text, problems))
-        problems += type_problems(parsed, fam.owners)
+        problems += type_problems(parsed, fam.owners, fam.phase_terms(in_index(GLOSSARY, staged)))
         out += [f"{ROADMAP} {unline(x)}" for x in problems]
     if on_trunk and (ROADMAP in paths or GLOSSARY in guarded):
         # Checked on either file's change: a glossary commit dropping or renaming a term a
@@ -19579,10 +19592,12 @@ def cmd_update(root: Path, args) -> int:
     old_text, roadmap_text = read_after(OLD_ROADMAP), read_after(ROADMAP)
     if old_text or roadmap_text:
         owners = term_owners(read_after(GLOSSARY)) if meta_repo(root) else {}
+        # As Family.phase_terms, of the files the update leaves.
+        terms = owners if meta_repo(root) else glossary_products(read_after(GLOSSARY))
         # An old roadmap.md is read as the conversion would write it, the one place its parser runs.
         phases = roadmap_phases(roadmap_dumps(roadmap_data(old_text, owners)) if old_text else roadmap_text)
         warnings += [f"{ROADMAP} {unline(x)}: fix it in this update, or the hook refuses every change to "
-                     f"{ROADMAP} on trunk" for x in type_problems(phases, owners)]
+                     f"{ROADMAP} on trunk" for x in type_problems(phases, owners, terms)]
     # plan_moves sees tracked files only; `git mv` onto an untracked one dies mid-apply, with
     # the renames before it staged.
     # On a filesystem that folds case, a rename to the lowercase name finds the file itself

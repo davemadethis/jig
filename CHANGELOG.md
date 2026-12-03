@@ -5,6 +5,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Fixed
+- A phase named for its product, such as `Widget Alpha`, reads by the words after the product's name in a stand-alone repo too, and in a pararepo that keeps its own roadmap, so it is Prototype, not Production. The hook now refuses such a phase below a later type, and `jig update`'s dry run lists each one to fix.
+
 ## v0.19.0 - 2026-12-02
 
 ### Added

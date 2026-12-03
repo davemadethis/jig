@@ -110,9 +110,11 @@ entry turns into the spec in the same commit, and a held doc you drop (`jig stag
 it, and the hook keeps the line and the holds saying the same thing.
 
 Each phase has a type, read from its name: a Greek letter (`alpha`, `beta`) is Prototype,
-`Pilot A` is Pilot, and any other name, such as `Launch`, is Production. Within a product the
-types run Prototype, then Pilot, then Production, and the hook refuses a roadmap on trunk that
-puts them out of order.
+`Pilot A` is Pilot, and any other name, such as `Launch`, is Production. A product's name
+from the glossary in front doesn't change that: `Widget Alpha` is Prototype. A stand-alone
+repo's phases are one order, whatever product they name. Within a product the types run
+Prototype, then Pilot, then Production, and the hook refuses a roadmap on trunk that puts
+them out of order.
 
 The roadmap is a JSON file in jig's folder, records nobody reads by hand: `jig roadmap --draft` writes
 it as a draft to edit, and `--edit` checks it and writes it. `python3 .jig/jig.py roadmap show`
