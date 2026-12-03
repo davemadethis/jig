@@ -13,3 +13,6 @@ settles each with the owner and deletes this file.
 | 3 | optional | `--apply` takes 72 s with 20 unpushed tags on the rewritten commits | `check_rewrite` in `plugin/templates/jig/jig.py` | It finishes and is right; many unpushed tags at once are rare [assumed] |
 | 3 | optional | A marked word whose web address has no account passes | `privacy_terms` in `plugin/templates/jig/jig.py` | The spec's rule asks for an account [seen] |
 | 3 | optional | A web pointer into jig's records is replaced from "jig" on, and reads badly | `privacy_terms` in `plugin/templates/jig/jig.py` | The private part is gone, and `--replace` takes other wording [seen] |
+| 4 | optional | A JSON file on a commit with no jig is not tested as JSON, so a `--replace` can break it | `check_rewrite` in `plugin/templates/jig/jig.py` | The owner sees the change first, the file is named as unchecked, and the usual wording can't break JSON [seen] |
+| 4 | optional | A push by commit id names the wrong branch for an unchecked file | `check_rewrite` in `plugin/templates/jig/jig.py` | Only the label is wrong; the rewrite is right [seen] |
+| 4 | optional | A short session id loses the word "session" beside it: "in [id] we" | `privacy_terms` in `plugin/templates/jig/jig.py` | The private part is gone [seen] |

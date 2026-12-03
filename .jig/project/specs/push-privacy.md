@@ -53,6 +53,7 @@ No push to a public repo, from a repo on jig, holds jig's private details, the o
 - Interpreted: hooks can't stop `--no-verify`, `core.hooksPath`, a clone with no hooks installed, or an upload made by hand; `docs/hooks.md` says so.
 - Interpreted: the release notes file is `release.notes` in the config, `dist/notes-{version}.md` by default, since jig has no other way to find it.
 - Interpreted: paths on the owner's computer hold their name, so they count too.
+- Interpreted: a commit that holds no jig is checked by the privacy search alone, rewritten, and its files named as unchecked.
 
 ## Touches
 - `plugin/templates/jig/jig.py` (a pre-push check, handoff, merge and release text)
