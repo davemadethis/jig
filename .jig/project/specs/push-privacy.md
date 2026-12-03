@@ -43,10 +43,11 @@ No push to a public repo, from a repo on jig, holds jig's private details, the o
 - The owner, 2026-12-03: "open jobs: wait until they close, or I let that push through".
 - The owner, 2026-12-03: "file, branch and tag names: stop the push and show the rename command".
 - Interpreted: the family is the metarepo and all its pararepos, so sibling pararepos are related.
-- Interpreted: every listed name refuses by default. One marked with `jig repos word <name>` refuses only in a repo-like place: `name/path`, `account/name`, `name.git`, or in backticks.
+- Interpreted: every listed name refuses by default. One marked with `jig repos word <name>` refuses only in a repo-like place: `name/path`, `../name/`, `account/name`, a URL, `name.git`, or in backticks.
 - Interpreted: jig's private details, seen from another repo, are pointers into jig's own `.jig/project` and `.jig/process`, its checkout path, and session ids. Its spec names are ordinary phrases and don't count.
 - Interpreted: a rewrite keeps another person's authorship, and drops the signature of a commit it rewrites, saying so first.
-- Interpreted: after a rewrite jig runs `jig check`, never the repo's `check.sh`.
+- Interpreted: a UUID is a session id when its line speaks of a session, a resume or a chat, whatever the punctuation or link round it; a bare one passes, since firmware uses them.
+- Interpreted: after a rewrite jig runs `jig check` on what the rewrite changed, never the repo's `check.sh`.
 - Interpreted: no `repos.json` is a warning and the other searches run; an invalid one refuses the push.
 - Interpreted: only text is searched, not binary files or built artifacts.
 - Interpreted: hooks can't stop `--no-verify`, `core.hooksPath`, a clone with no hooks installed, or an upload made by hand; `docs/hooks.md` says so.
