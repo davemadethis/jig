@@ -17,11 +17,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Fixed
 - A phase named for its product, such as `Widget Alpha`, reads by the words after the product's name in a stand-alone repo too, and in a pararepo that keeps its own roadmap, so it is Prototype, not Production.
 - **Breaking:** a repo of either kind with a product-named phase of a later type above one of an earlier type, such as `Widget Launch` above `Widget Alpha`, is refused its next roadmap change on trunk until the earlier type's phase moves above it: move it in that change. `jig update`'s dry run names each one.
-
-### Fixed
 - A failing check sends the agent back once, not over and over: when the agent was already sent back and no file has changed since, the Stop hook ends the turn and shows why the check fails. A failure whose output says "no such file" or "can't open" sends it back too.
 - The commands jig prints quote a path or a repo name that holds a space or another special character, so they work as pasted.
 - `jig propose` works in a pararepo whose folder's name holds a space or another character git refuses in a branch name: the branch has `-` there.
+- **Breaking:** a metarepo refuses a roadmap change on a `propose/` branch whose name two pararepos' folders both make, such as two folders named `firmware`, or `my repo` and `my-repo`: rename one's folder, then propose again.
 
 ## v0.19.0 - 2026-12-02
 

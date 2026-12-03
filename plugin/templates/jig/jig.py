@@ -17487,24 +17487,31 @@ def proposal_section_refusals(branch: str, fork: str, text: str, fam: "Family", 
     """section_refusals for a metarepo's `propose/<repo>-<slug>` branch changing the roadmap
     from FORK (trunk's, where the branch left it) to TEXT: the proposing repo changes only the
     products it owns. `jig propose` names the branch for the pararepo's folder, so the repo is
-    found by its `jig repos` name or its folder's, the longest that the branch starts with; a
-    branch naming no pararepo is refused, never passed unjudged. FORK is the commit being made's
+    found by its folder's name, else its `jig repos` name, the longest that the branch starts
+    with; a branch naming no pararepo, or one two could have made, is refused, never passed
+    unjudged. FORK is the commit being made's
     merge base with trunk, so trunk's own changes merged in are in it, never the branch's. A
     section FORK has is whose FORK_OWNERS (its glossary) says, so a product renamed in the same
     commit loses its old headings as its own and a term taken over doesn't bring its sections;
     a new section is whose the commit's own glossary (FAM's owners) says."""
-    def called(r: str) -> set[str]:
+    # Compared as the branch names the folders make: `a..b` and `a-b` make one.
+    folders, listed = [], []
+    for r in meta.get("paras") or []:
         loc = repo_path(r)
-        return {r} | ({loc.name} if loc is not None else set())
-    names = [(n, r) for r in meta.get("paras") or [] for n in called(r) if branch.startswith(proposal_branch(n, ""))]
+        # A repo not on this computer is taken to be in a folder of its listed name.
+        for n, into in ((r if loc is None else loc.name, folders), (r, listed)):
+            if branch.startswith(made := proposal_branch(n, "")):
+                into.append((made, r))
+    # Only a folder's name makes a branch, so a listed name counts when no folder's does.
+    names = folders or listed
     if not names:
         return [f"{branch} names no pararepo of this metarepo (its config's `paras`, by name or folder): "
                 "a roadmap change reaches it by `jig roadmap --edit` in the pararepo that owns the sections"]
-    repo = max(names, key=lambda x: len(x[0]))[1]
-    # `my repo` and `my-repo` make one name: which repo proposes isn't known, so none is judged for it.
-    tied = sorted({r for n, r in names if len(n) == max(len(n) for n, _ in names)})
-    if len(tied) > 1:
-        return [f"{branch} could be {' or '.join(tied)}'s: rename one's folder, then propose again"]
+    longest = max(len(made) for made, _ in names)
+    could = sorted({r for made, r in names if len(made) == longest})
+    if len(could) > 1:
+        return [f"{branch} could be {' or '.join(could)}'s: rename one's folder, then propose again"]
+    repo = could[0]
     old_s = {h for h, _, _ in roadmap_sections(fork)}
 
     def whose(h: str) -> str:

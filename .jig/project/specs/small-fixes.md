@@ -179,6 +179,7 @@ Left alone, since nothing in them can hold a space or they are quoted already:
 - [ ] `CHANGELOG.md` has a Fixed line under Unreleased for the printed paths.
 - [ ] Smoke, a pararepo in a folder named `my repo`: `jig propose` makes its branch, the metarepo's hook takes a commit on it, the pararepo's next `jig sync` reports it, and `--withdraw` removes it. Each fails on 7094eec.
 - [ ] Smoke, a pararepo in a folder named `R&D; pa`: the proposal commands jig prints work as pasted.
+- [ ] Smoke: a branch two pararepos' folders both make is refused, when the folders are `a..b` and `a-b` and when both are `firmware`. A repo listed as `app` in a folder of another name doesn't stop the repo in folder `app`.
 - [ ] One helper makes a proposal's branch name, and every place that makes or looks for one uses it. A name git accepts comes out as it does today.
 
 ### From all three
@@ -201,6 +202,7 @@ Systems: hooks (the Stop hook and its page), jobs, metarepos, records, workflows
 - `.jig/process/scripts/check.sh`: the jig repo's own script
 - `plugin/templates/jig/jig.py`: the helper and the messages above
 - `docs/hooks.md`
+- `plugin/templates/jig/process/rules/rules-roadmap.md`: the hook's refusals on a `propose/` branch
 - `plugin/skills/hubnode/SKILL.md`: the list of a pararepo's proposals
 - `tests/smoke.sh`
 - `CHANGELOG.md`
@@ -229,7 +231,7 @@ Systems: hooks (the Stop hook and its page), jobs, metarepos, records, workflows
 
 ### From bug-unquoted-paths
 - The owner, 2026-12-03, asked whether to fix the `jig propose` bug in this job too: "yes to all 4".
-- Interpreted: a branch name that two pararepos could both have made is refused in the metarepo, not judged for one of them.
+- The owner, 2026-12-03, asked "OK to refuse a proposal when two repos could own its branch?": "Yes, refuse it".
 - Interpreted: "every printed command" includes `jig …` commands and `git mv` lines, not only `git worktree`.
 
 ## Roles
