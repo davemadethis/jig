@@ -1,7 +1,7 @@
 {
   "rig-fixes": {
     "spec": ".jig/project/specs/rig-fixes.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -12,7 +12,8 @@
       "tests/smoke.sh",
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "small-fixes": {
     "spec": ".jig/project/specs/small-fixes.md",
