@@ -20,7 +20,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - A failing check sends the agent back once, not over and over: when the agent was already sent back and no file has changed since, the Stop hook ends the turn and shows why the check fails. A failure whose output says "no such file" or "can't open" sends it back too.
 - The commands jig prints quote a path or a repo name that holds a space or another special character, so they work as pasted.
 - `jig propose` works in a pararepo whose folder's name holds a space or another character git refuses in a branch name: the branch has `-` there.
-- **Breaking:** a metarepo refuses a roadmap change on a `propose/` branch whose name two pararepos' folders both make, such as two folders named `firmware`, or `my repo` and `my-repo`: rename one's folder, then propose again.
+- **Breaking:** a metarepo refuses a roadmap change on a `propose/` branch when two pararepos' folders make the same name there, such as two folders named `firmware`, or `my repo` and `my-repo`: rename one's folder, run `jig repos add <name> <its new path>`, then propose again. When one folder's name starts with the other's, such as `app` and `app-two`, the longest that fits the branch is the one judged, as before.
 
 ## v0.19.0 - 2026-12-02
 

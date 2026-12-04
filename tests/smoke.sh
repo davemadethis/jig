@@ -6130,11 +6130,12 @@ at = dict(a.split('=') for a in sys.argv[2:])
 jig.repo_path = lambda r: Path('/x') / at[r] if at[r] else None
 jig.section_refusals = lambda fork, text, owns, owner, repo, *a: ['judged for ' + repo]
 print(*jig.proposal_section_refusals(sys.argv[1], '', '', None, {'paras': list(at)}))" "$@" 2>&1); }
+FIXIT="rename one's folder, run \`jig repos add <name> <its new path>\`, then propose again; if one isn't in \`jig repos\` here, \`jig repos add <name> <its path>\` may be enough"
 msg="propose: folders a..b and a-b make one branch name, so it is refused, in either order"
 expect_pass test "$(judged propose/a-b-s one=a..b two=a-b; judged propose/a-b-s two=a-b one=a..b)" = \
-  "$(for i in 1 2; do echo "propose/a-b-s could be one or two's: rename one's folder, then propose again"; done)"
+  "$(for i in 1 2; do echo "propose/a-b-s could be one or two's: $FIXIT"; done)"
 msg="propose: two repos in folders of one name are refused"
-expect_pass test "$(judged propose/firmware-s one=firmware two=firmware)" = "propose/firmware-s could be one or two's: rename one's folder, then propose again"
+expect_pass test "$(judged propose/firmware-s one=firmware two=firmware)" = "propose/firmware-s could be one or two's: $FIXIT"
 msg="propose: a repo listed as app in another folder couldn't have made propose/app-…: the repo in folder app is judged"
 expect_pass test "$(judged propose/app-s app=zed one=app; judged propose/app-two-s app-two=zed one=app; judged propose/app-s app=)" = "$(printf 'judged for one\njudged for one\njudged for app')"
 }

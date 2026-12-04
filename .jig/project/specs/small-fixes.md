@@ -179,7 +179,7 @@ Left alone, since nothing in them can hold a space or they are quoted already:
 - [ ] `CHANGELOG.md` has a Fixed line under Unreleased for the printed paths.
 - [ ] Smoke, a pararepo in a folder named `my repo`: `jig propose` makes its branch, the metarepo's hook takes a commit on it, the pararepo's next `jig sync` reports it, and `--withdraw` removes it. Each fails on 7094eec.
 - [ ] Smoke, a pararepo in a folder named `R&D; pa`: the proposal commands jig prints work as pasted.
-- [ ] Smoke: a branch two pararepos' folders both make is refused, when the folders are `a..b` and `a-b` and when both are `firmware`. A repo listed as `app` in a folder of another name doesn't stop the repo in folder `app`.
+- [ ] Smoke: a branch is refused when two pararepos' folders make an equally long name there: when the folders are `a..b` and `a-b` and when both are `firmware`. A repo listed as `app` in a folder of another name doesn't stop the repo in folder `app`.
 - [ ] One helper makes a proposal's branch name, and every place that makes or looks for one uses it. A name git accepts comes out as it does today.
 
 ### From all three
@@ -232,6 +232,7 @@ Systems: hooks (the Stop hook and its page), jobs, metarepos, records, workflows
 ### From bug-unquoted-paths
 - The owner, 2026-12-03, asked whether to fix the `jig propose` bug in this job too: "yes to all 4".
 - The owner, 2026-12-03, asked "OK to refuse a proposal when two repos could own its branch?": "Yes, refuse it".
+- The owner, 2026-12-03, was told that folders `app` and `app-two` can still make one branch, judged for `app-two` as on main, and chose "Yes, fix wording" over a full fix. So the longest folder name wins, and only two repos whose folders make an equally long name are refused.
 - Interpreted: "every printed command" includes `jig …` commands and `git mv` lines, not only `git worktree`.
 
 ## Roles

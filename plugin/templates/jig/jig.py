@@ -17488,8 +17488,8 @@ def proposal_section_refusals(branch: str, fork: str, text: str, fam: "Family", 
     from FORK (trunk's, where the branch left it) to TEXT: the proposing repo changes only the
     products it owns. `jig propose` names the branch for the pararepo's folder, so the repo is
     found by its folder's name, else its `jig repos` name, the longest that the branch starts
-    with; a branch naming no pararepo, or one two could have made, is refused, never passed
-    unjudged. FORK is the commit being made's
+    with; a branch naming no pararepo, or one for which two repos' folders make an equally long
+    name, is refused, never passed unjudged. FORK is the commit being made's
     merge base with trunk, so trunk's own changes merged in are in it, never the branch's. A
     section FORK has is whose FORK_OWNERS (its glossary) says, so a product renamed in the same
     commit loses its old headings as its own and a term taken over doesn't bring its sections;
@@ -17510,7 +17510,8 @@ def proposal_section_refusals(branch: str, fork: str, text: str, fam: "Family", 
     longest = max(len(made) for made, _ in names)
     could = sorted({r for made, r in names if len(made) == longest})
     if len(could) > 1:
-        return [f"{branch} could be {' or '.join(could)}'s: rename one's folder, then propose again"]
+        return [f"{branch} could be {' or '.join(could)}'s: rename one's folder, run `jig repos add <name> <its new path>`, "
+                "then propose again; if one isn't in `jig repos` here, `jig repos add <name> <its path>` may be enough"]
     repo = could[0]
     old_s = {h for h, _, _ in roadmap_sections(fork)}
 
