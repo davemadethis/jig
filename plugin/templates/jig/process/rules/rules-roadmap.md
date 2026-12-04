@@ -254,7 +254,7 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   an unmerged `propose/<repo>-roadmap-<date>` branch its spec `roadmap-<date>.md` cites, or a
   new one: by plumbing in the metarepo's checkout, so no checkout moves, replacing only this
   repo's sections, whole. The spec lists roadmap claims only, so `jig propose --buffer` and
-  `jig release` never sweep them; commit it and the claim here. Either way the draft is
+  `jig release` never sweep them; commit it and the claim here. A pararepo's edit, too, runs only in its trunk checkout on trunk, refused elsewhere (R5). Either way the draft is
   deleted. On a metarepo's `propose/<repo>-…` branch the hook refuses, as `--edit` does, a
   change to a section another repo owns, the proposing repo found by its folder's name,
   else its `jig repos` name, the longest the branch starts with, and a roadmap change on a branch

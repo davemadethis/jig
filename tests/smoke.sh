@@ -5912,6 +5912,8 @@ out=$($J roadmap --edit 2>&1); rc=$?
 br=$(git -C "$EM" for-each-ref --format='%(refname:short)' 'refs/heads/propose/pa-roadmap-*')
 msg="roadmap edit: --edit in pa writes propose/pa-roadmap-<date> in meta, z3 on it, only pa's sections differing from meta's trunk"
 expect_pass sh -c "test $rc = 0 && test -n '$br' && git -C '$EM' show '$br:.jig/project/roadmap.json' | $RMAP md | grep -qx -- '- \`z3\`: the z3 work (labels teleport)' && test \"\$(git -C '$EM' diff main '$br' --name-only)\" = .jig/project/roadmap.json" "$out"
+msg="roadmap edit: --edit in pa prints the claim's id, B1, the one the buffer holds"
+expect_pass sh -c "echo \"\$0\" | grep -q '^added the claim B1 in ' && ! echo \"\$0\" | grep -q None" "$out"
 msg="roadmap edit: outside pa's sections, the branch's roadmap is trunk's byte for byte"
 expect_pass python3 - "$EM" "$br" python3 "$ROOT/tests/roadmap.py" md <<'PY'
 import subprocess, sys, re
@@ -6059,6 +6061,14 @@ msg="roadmap edit: --edit in a job worktree is refused (R5)"
 $J open E --owns 'lib/**' >/dev/null && git add -A && git commit -qm "GLOSSARY: open E" >/dev/null 2>&1
 out=$(cd .git/jig/worktrees/E && $J roadmap --edit "$mdraft" 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R5'" "$out"
+msg="roadmap edit: in pa, --edit in a job worktree or in the trunk checkout on another branch is refused (R5), writing nothing"
+(cd "$EA" && $J open F --owns 'lib/**' >/dev/null && git add -A && git commit -qm "open F" >/dev/null 2>&1 && $J roadmap --draft >/dev/null 2>&1 \
+  && $RMAP edit "$draft" "s = s.replace('- \`z4\`: the z4 work', '- \`z4\`: the z4 work\n- \`z6\`: the z6 work')")
+before=$(cd "$EA" && state)
+out=$(cd "$EA/.git/jig/worktrees/F" && $J roadmap --edit 2>&1); rc=$?
+out2=$(cd "$EA" && git switch -q -c other && $J roadmap --edit 2>&1); rc2=$?
+(cd "$EA" && git switch -q main && git branch -q -D other)
+expect_pass sh -c "test $rc != 0 && test $rc2 != 0 && echo \"\$0\" | grep -q 'edit the roadmap in the main checkout: R5' && echo \"\$2\" | grep -q 'edit the roadmap in the main checkout: R5' && test -f '$draft' && test \"\$(cd '$EA' && for r in '$EM' '$EA' '$T/pb'; do git -C \"\$r\" for-each-ref --format='%(refname) %(objectname)'; git -C \"\$r\" status --porcelain; done)\" = \"\$1\"" "$out" "$before" "$out2"
 msg="roadmap edit: in a stand-alone repo, --draft then --edit writes trunk's checkout after the same checks"
 cd "$T" && pcnew "$T/solo" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 printf '# Roadmap\n\n## alpha\nScopes:\n- `a`: a\n' > .jig/roadmap.md && rj && git add -A && git commit -qm roadmap
