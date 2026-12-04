@@ -9690,12 +9690,46 @@ printf -- '- Kept separate from .jig/project/specs/ab.md: d only renames the ter
 expect_pass sh -c "$J staging resolve r.md && test ! -f .jig/project/staging/r.md"
 git add -A && git commit -qm "spec d"
 
-msg="consolidate: a spec the newest release holds, or a job or note names, isn't waiting"
-git tag v0.1.0 && cspec e 'docs/shared.md' && mkdir -p .jig/process/handoffs && printf '# Handoff: f\n\nSpec: .jig/project/specs/f.md\n' > .jig/process/handoffs/f-2026-01-01.md
-cspec f 'docs/shared.md'
+# A release shows nothing about whether a spec was built: one nobody took waits after it too.
+old_label='in v0.1.0, and no handoff note names it: if it was built, delete it'
+cnote() { mkdir -p .jig/process/handoffs && printf '# Handoff: %s\n\nCommit: %s\nDate: 2026-01-01\nSpec: %s\n' "$1" "$(git rev-parse HEAD)" "$2" > ".jig/process/handoffs/$1-2026-01-01.md"; }
+cspec path 'p/x.txt' && cspec bare 'p/y.txt' && cspec rel 'r/x.txt' && cnote path .jig/project/specs/path.md && cnote bare bare.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "specs and notes"
+waits() { $J rig --json | python3 -c "import json,sys; d=json.load(sys.stdin); r={i['id']: i for i in d['items'] if i['kind']=='spec'}; f={x['spec'].rsplit('/',1)[1][:-3] for x in d['finished']}; assert not set(r) & f, (set(r), f); $1"; }
+msg="rig: before a release, a spec with no note is listed with no label, and one a landed note names by its path or its file name is finished, not ready"
+c1() { waits "assert set(r) == {'ab','c','d','rel'} and f == {'path','bare'} and not any(i['released'] for i in r.values()), (set(r), f)" && $J rig | grep -qx '    spec    .jig/project/specs/rel.md'; }
+expect_pass c1
+git tag v0.1.0 && cspec e 'docs/shared.md' && cspec f 'docs/shared.md' && cnote f .jig/project/specs/f.md && cspec new 'n/x.txt'
+git add -A && git -c core.hooksPath=/dev/null commit -qm "after the release"
+msg="consolidate: a spec the newest release holds still waits, and overlaps a new one; one a note names doesn't"
 out=$($J consolidate 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'no waiting specs overlap'" "$out"
-rm .jig/project/specs/e.md .jig/project/specs/f.md .jig/process/handoffs/f-2026-01-01.md
+expect_pass sh -c "echo \"\$0\" | grep -q 'ab and e share: docs/shared.md' && ! echo \"\$0\" | grep -qE '(f|path|bare)\.md'" "$out"
+msg="rig: after a release, the spec it holds is under Can start now and an item, its line ending with the label; a newer spec has none; noted specs are finished only"
+c2() { waits "assert set(r) == {'ab','c','d','e','rel','new'} and f == {'path','bare','f'} and r['rel']['released'] == 'v0.1.0' and r['new']['released'] == '', r" \
+  && $J rig | sed -n '/^Can start now:/,/^$/p' | grep -q "specs/rel.md  $old_label\$" && $J rig | grep -qx '    spec    .jig/project/specs/new.md'; }
+expect_pass c2
+msg="consolidate: the spec the release holds carries the label in its group, the newer one none"
+expect_pass sh -c "echo \"\$0\" | grep -qx '  .jig/project/specs/ab.md  $old_label' && echo \"\$0\" | grep -qx '  .jig/project/specs/e.md'" "$out"
+msg="open: a new spec overlapping one the release holds is refused, the refusal labelling it and naming the third answer, deleting a spec already built"
+out=$($J open E --spec .jig/project/specs/e.md --shares 'docs/**' 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'ab.md ($old_label), ' && echo \"\$0\" | grep -q 'delete a spec that was already built' && $J consolidate | grep -q 'already built is deleted'" "$out"
+git rm -q .jig/project/specs/ab.md .jig/project/specs/d.md && git commit -qm "ab and d were built"
+msg="open: with the built specs' deletion committed, the new one opens"
+expect_pass $J open E --spec .jig/project/specs/e.md --shares 'docs/**'
+printf '# bug\n\nBug-for: E\n\n## Touches\n- `n/x.txt`\n' > .jig/project/specs/bug.md
+printf '# cl\n\n## Buffer rows\n- B1\n\n## Touches\n- `n/x.txt`\n' > .jig/project/specs/cl.md
+printf '# wd\n\n- move: D-1 → other/docs/a.md\n- meta: m withdrawn propose/x — no\n\n## Touches\n- `n/x.txt`\n' > .jig/project/specs/wd.md
+git add -A && git -c core.hooksPath=/dev/null commit -qm "open E; a bug spec, a claim's and a withdrawn move's" && git tag v0.2.0
+msg="rig: after a release, an open job's spec, a Bug-for: spec, a claim's and a withdrawn move's still aren't listed"
+c3() { waits "assert set(r) == {'c','rel','new'}, set(r)" && $J consolidate | grep -q 'no waiting specs overlap'; }
+expect_pass c3
+msg="rig: a spec that waits on another, and one a roadmap step offers, carry the label where they are listed"
+python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); d['no_phase']=[{'entry': 'spec:rel'}]; json.dump(d, open(f,'w'), indent=2)"
+printf 'Build after `E` merges.\n' >> .jig/project/specs/new.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "held"
+c4() { $J rig | grep -q 'specs/new.md  waits on job E  in v0.2.0, and no handoff note names it' && $J rig | grep 'next    No phase/' | grep -q 'if it was built, delete it$'; }
+expect_pass c4
+git worktree remove --force .git/jig/worktrees/E && git branch -q -D E
+python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); d['no_phase']=[]; json.dump(d, open(f,'w'), indent=2); f='.jig/project/jobs.json'; d=json.load(open(f)); del d['E']; json.dump(d, open(f,'w'), indent=2)"
+git rm -q -r .jig/project/specs .jig/process/handoffs && mkdir -p .jig/project/specs .jig/process/handoffs && git add -A && git -c core.hooksPath=/dev/null commit -qm "only what the next cases add waits"
 
 msg="consolidate: a job opened as ./.jig/project/specs/x.md names that spec; a folder ending in / covers what is under it; an indented Kept separate line answers"
 cspec x 'app/' && $J open X --spec ./.jig/project/specs/x.md --owns 'app/**' >/dev/null 2>&1
@@ -11338,6 +11372,127 @@ msg="moves: one live read of another repo's trunk: trunk_show, defined once, cal
 expect_pass sh -c "! grep -q 'def live\\b' '$P/jig/jig.py' && test \$(grep -c '^def trunk_show(' '$P/jig/jig.py') = 1 \
   && awk '/^def meta_citations/,/^def uncovered_paths/' '$P/jig/jig.py' | grep -q 'trunk_show(' && awk '/^def move_rules/,/^    return out/' '$P/jig/jig.py' | grep -q 'trunk_show('"
 }
+# ---------------------------------------------------------------- rig's git starts don't grow
+sec_rig_speed() {
+SP="$T/sp"; pcnew "$SP" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+mkdir -p .jig/project/specs .jig/process/handoffs .jig/project/staging
+nospec() { git -c core.hooksPath=/dev/null commit -qm "$1"; }   # notes and specs written as a merged job left them
+spnotes() { python3 - "$1" "$2" "$(git rev-parse HEAD)" <<'PY'
+import sys
+for n in range(int(sys.argv[1]), int(sys.argv[2]) + 1):
+    open(f".jig/process/handoffs/n{n}-2026-01-01.md", "w").write(
+        f"# Handoff: n{n}\n\nCommit: {sys.argv[3]}\nDate: 2026-01-01\nSpec: .jig/project/specs/n{n}.md\n")
+PY
+git add -A && nospec "notes to $2"; }
+spspecs() { for n in $(seq "$1" "$2"); do printf '# w%s\n\nSource: chat w\n\n## Touches\n- `w/%s.txt`\n' "$n" "$n" > ".jig/project/specs/w$n.md"; done; git add -A && nospec "specs to $2"; }
+# spstarts <jig arguments>: how many times git starts, jig's own calls and the hooks' included; a
+# command that fails counts as no answer.
+spstarts() { rm -f "$T/trace"; printf '{"call": "ready"}' | GIT_TRACE2_EVENT="$T/trace" $J "$@" >/dev/null 2>&1 || { echo failed; return; }
+  grep -c '"event":"start"' "$T/trace"; }
+spall() { echo "$(spstarts rig) $(spstarts rig --json) $(spstarts rig --store-put .jig/project/staging/s1.md) $(spstarts roadmap)"; }
+spjob() { $J open "$1" --owns "$1/**" >/dev/null && git add -A && git commit -qm "open $1" \
+  && ( cd ".git/jig/worktrees/$1" && mkdir -p "$1" && printf 'x\n' > "$1/x.txt" && git add -A && git commit -qm "$1: x" \
+       && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note $1" ) && gated "$1"; }
+# atmost <more> <fewer>: each count of the first is a number, at most the second's.
+atmost() { python3 -c "import sys; a, b = ([int(x) for x in s.split()] for s in sys.argv[1:]); assert len(a) == len(b) and all(x <= y for x, y in zip(a, b)), (a, b)" "$1" "$2"; }
+stage s1.md this feature-request new .jig/project/specs/s1.md
+spnotes 1 20 && spspecs 1 3
+few=$(spall)
+# The first merge leaves a deferred file, which each later one reads: not a note's doing, so it isn't counted.
+spjob MW >/dev/null 2>&1; spstarts merge MW >/dev/null
+spjob MA >/dev/null 2>&1; mfew=$(spstarts merge MA)
+spnotes 21 200
+many=$(spall)
+msg="rig speed: rig, rig --json, rig --store-put and roadmap start git no more times with 200 notes than with 20 ($few, then $many)"
+expect_pass atmost "$many" "$few"
+spjob MB >/dev/null 2>&1; mmany=$(spstarts merge MB)
+msg="rig speed: a merge starts git no more times with 200 notes than with 20 ($mfew, then $mmany)"
+expect_pass atmost "$mmany" "$mfew"
+git tag v0.1.0; few=$(spstarts rig); spspecs 4 30; git tag v0.1.1; many=$(spstarts rig)
+msg="rig speed: rig starts git no more times with 30 waiting specs than with 3 ($few, then $many)"
+expect_pass atmost "$many" "$few"
+
+# Every kind of note, each read as reading it alone reads it.
+SK="$T/sk"; pcnew "$SK" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+mkdir -p .jig/project/specs .jig/process/handoffs
+python3 - > "$T/kinds" 2>&1 <<'PY'
+import importlib.util, os, subprocess
+s = importlib.util.spec_from_file_location("j", ".jig/jig.py"); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+def git(*a, **k): return subprocess.run(["git", "-c", "core.hooksPath=/dev/null", *a], check=True, capture_output=True, text=True, **k).stdout.strip()
+def commit(m): git("add", "-A"); git("commit", "-q", "--allow-empty", "-m", m); return git("rev-parse", "HEAD")
+def put(f, b): os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "wb").write(b if isinstance(b, bytes) else b.encode())
+H, S = ".jig/process/handoffs/", ".jig/project/specs/"
+def note(name, at, spec=None, extra="", folder=H, date="2026-01-01"):
+    put(f"{folder}{name}.md", f"# Handoff: {name}\n\nCommit: {at}\nDate: {date}\nSpec: {spec or S + name + '.md'}\n{extra}")
+put(S + "bare.md", "# bare\n\nScope: a/x\n"); put(S + "open.md", "# open\n\nScope: a/x\n")
+at = commit("work")
+git("branch", "landed_branch"); git("tag", "plain_tag"); git("tag", "-a", "noted_tag", "-m", "t")
+git("switch", "-q", "-c", "away"); off = commit("not landed"); git("switch", "-q", "main")
+note("full", at); note("partial", at, extra="Partial: yes\n"); note("off", off); note("short", at[:9]); note("caps", at[:9].upper())
+note("branch", "landed_branch"); note("plain", "plain_tag"); note("annotated", "noted_tag"); note("none", "0" * 39 + "1"); note("unknown", "nosuchname")
+note("bad byte", at, S + "badbyte.md"); body = open(H + "bad byte.md", "rb").read(); put(H + "bad byte.md", body + b"\xff caf\xe9\n")
+note("crlf", at); put(H + "crlf.md", open(H + "crlf.md", "rb").read().replace(b"\n", b"\r\n"))
+note("with space blob 12", at, S + "spaced.md"); put(H + "empty.md", b""); note("barenote", at, "bare.md"); note("gone", at, extra="Scope: a/x\n")
+note("newer", at, S + "full.md", date="2026-02-01"); note("oldspec", at, ".jig/specs/oldspec.md")
+# A blob's id: git finds it, and it is no commit.
+note("blob", git("hash-object", "-w", H + "full.md"))
+commit("notes")
+git("config", "core.autocrlf", "false")
+# The readers as they were: one git call a note.
+def slow(snap):
+    done, part = {}, set()
+    for n in snap.ls(j.HANDOFFS):
+        b = snap.show(n); f = lambda p: (m.group(1) if (m := j.re.search(p, b, j.re.M)) else "")
+        spec, c = f(r"^Spec: (\S+)"), f(r"^Commit: (\w+)")
+        ok = spec and c and any(j.is_ancestor(c, t) for t in ([snap.rev] if snap.where == "rev" else ["HEAD"]))
+        if ok and j.re.search(r"^Partial: yes", b, j.re.M): part.add(j.note_spec(spec))
+        elif ok: done[j.note_spec(spec)] = max(done.get(j.note_spec(spec), ("", "")), (f(r"^Date: (\S+)"), n))
+    return {k: v[1] for k, v in done.items()}, part
+for snap in (j.Snapshot("main"), j.Snapshot(where="index"), j.Snapshot(where="files")):
+    got = j.completing_notes(snap)
+    want = {S + x + ".md" for x in "full short caps branch plain annotated badbyte crlf spaced gone oldspec".split()} | {"bare.md"}
+    assert set(got) == want, (snap.where, set(got) ^ want)
+    assert got[S + "full.md"] == H + "newer.md" and j.partial_specs(snap) == {S + "partial.md"}, got
+    assert (got, j.partial_specs(snap)) == slow(snap), snap.where
+    for n in j.notes_in(snap): assert n.body == snap.show(n.path), n
+    assert j.specs_in(snap) == {f: snap.show(f) for f in snap.ls(S) if j.is_spec(f)}
+    assert j.job_note(snap, "crlf") == H + "crlf.md" and j.job_note(snap, "partial") == j.job_note(snap, "off") == ""
+    takes, closed = j.scope_takers(snap)
+    assert sorted(takes["a/x"]) == sorted([(S + "bare.md", True), (S + "open.md", False), (S + "gone.md", True)]), takes
+    assert closed == {S + "gone.md": H + "gone.md"}, closed
+print("PASS kinds")
+# A note committed partway through is in the next answer.
+note("late", at); commit("late")
+assert S + "late.md" in j.completing_notes(j.Snapshot("main")); print("PASS late")
+assert [x["spec"] for x in j.finished_specs(j.Snapshot("main"), j.Board.load(j.main_root()))] == [S + "bare.md"]; print("PASS finished")
+# Notes where 0.17 kept them, the empty one included, read by commit.
+git("switch", "-q", "--orphan", "flat")
+note("flat", at, ".jig/specs/flat.md", folder=".jig/handoffs/"); put(".jig/handoffs/empty.md", b""); put(".jig/specs/w.md", "# w\n")
+flat = commit("flat")
+git("update-ref", "refs/heads/flat", git("commit-tree", "-p", at, "-m", "flat", f"{flat}^{{tree}}"))
+got = j.notes_in(j.Snapshot("flat"))
+assert [n.path for n in got] == [H + "empty.md", H + "flat.md"] and j.completing_notes(j.Snapshot("flat")) == {S + "flat.md": H + "flat.md"}, got
+assert j.specs_in(j.Snapshot("flat")) == {S + "w.md": "# w"} and j.held_at("flat", [S + "w.md", S + "no.md"]) == {S + "w.md"}; print("PASS flat")
+# A commit whose parent is missing, as a damaged repo leaves one: rev-list fails on the lot.
+raw = f"tree {git('rev-parse', 'main^{tree}')}\nparent {'1' * 40}\nauthor t <t@t> 1 +0000\ncommitter t <t@t> 1 +0000\n\nx\n"
+hurt = git("hash-object", "-t", "commit", "-w", "--literally", "--stdin", input=raw)
+git("switch", "-q", "main"); before = set(j.completing_notes(j.Snapshot("main"))); note("hurt", hurt); commit("damaged")
+assert subprocess.run(["git", "rev-list", hurt, "^main"], capture_output=True).returncode
+for snap in (j.Snapshot("main"), j.Snapshot(where="index")):
+    assert set(j.completing_notes(snap)) == before, set(j.completing_notes(snap)) ^ before
+print("PASS damaged")
+PY
+msg="rig speed: a note whose commit's history is damaged reads as not landed, and hides no other note"
+expect_pass grep -q 'PASS damaged' "$T/kinds"
+msg="rig speed: every kind of note, spec and commit name reads as it did one git call each, from a commit, the index and the files"
+expect_pass grep -q 'PASS kinds' "$T/kinds"; grep -q 'PASS kinds' "$T/kinds" || cat "$T/kinds"
+msg="rig speed: a note committed partway through a process is in its next answer"
+expect_pass grep -q 'PASS late' "$T/kinds"
+msg="rig speed: a spec named by its file name alone is finished"
+expect_pass grep -q 'PASS finished' "$T/kinds"
+msg="rig speed: notes and specs at their 0.17 paths are read"
+expect_pass grep -q 'PASS flat' "$T/kinds"; grep -q 'PASS flat' "$T/kinds" || cat "$T/kinds"
+}
 
 # ---------------------------------------------------------------- rig: one question per batch, taken and feedback items
 sec_rig_batch() {
@@ -11597,8 +11752,8 @@ expect_pass sh -c "! echo \"\$0\" | grep -q dropped && test -f .jig/project/stag
 rm .jig/project/staging/da.md .jig/project/staging/dr.md .jig/project/staging/notes.md
 cspec rel '' 'Source: chat dx.md (staged as dx.md)' && git add -A && git commit -qm "spec rel" >/dev/null && git tag v9.0.0
 stage dx.md this decisions new .jig/product/decisions.md
-msg="close: a released spec with no note carries nothing: its file is ordinary, counted until judged"
-expect_pass cfin "x = i['.jig/project/staging/dx.md']; assert x['state'] == 'unjudged' and 'covered' not in x and d['waiting_on_you'] >= 1, x"
+msg="close: a released spec with no note still waits: its staged file is taken by it"
+expect_pass cfin "x = i['.jig/project/staging/dx.md']; assert x['state'] == 'taken' and x['waits_on'] == ['spec .jig/project/specs/rel.md'], x"
 # Built is only what a finished spec or a closed spec's note carries (the review of 4ce7cf2).
 cspec rel2 '' 'Source: chat rq9.md (staged as rq9.md)' && git add -A && git commit -qm "spec rel2" >/dev/null && git tag v9.1.0
 stage rq9.md this feature-request new .jig/project/specs/rel2.md
@@ -11610,8 +11765,8 @@ Touches: none — storage choice
 
 Old reasoning: the prototype is single-user.' && git add -A && git commit -qm "an old entry" >/dev/null
 stage dc.md this decisions new .jig/product/decisions/ "$(srec 'Use SQLite' proposed 'none — storage choice')"
-msg="close: a released spec's request is ordinary, a waiting spec's story taken, a title-only match ordinary; none is built"
-expect_pass cfin "s = {n: i['.jig/project/staging/' + n]['state'] for n in ('rq9.md', 'us.md', 'dc.md')}; assert s == {'rq9.md': 'unjudged', 'us.md': 'taken', 'dc.md': 'unjudged'} and not any(i['.jig/project/staging/' + n].get('built') for n in s), s"
+msg="close: a released spec's request and a newer spec's story are taken, a title-only match ordinary; none is built"
+expect_pass cfin "s = {n: i['.jig/project/staging/' + n]['state'] for n in ('rq9.md', 'us.md', 'dc.md')}; assert s == {'rq9.md': 'taken', 'us.md': 'taken', 'dc.md': 'unjudged'} and not any(i['.jig/project/staging/' + n].get('built') for n in s), s"
 msg="close: jig rig --close resolves none of them"
 out=$($J rig --close 2>&1)
 expect_pass sh -c "! echo \"\$0\" | grep -q '^resolved' && test -f .jig/project/staging/rq9.md && test -f .jig/project/staging/us.md && test -f .jig/project/staging/dc.md" "$out"
@@ -13388,11 +13543,11 @@ msg="folders history: a roadmap change staged before the move resolves on the tr
 stage q.md this roadmap update .jig/project/roadmap.json 'add q\n'
 out=$($J staging resolve q.md 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && test ! -e .jig/project/staging/q.md" "$out"
-msg="folders history: a spec its landed note names at .jig/specs/, and one the 0.17 tag holds, aren't waiting, and rig offers neither"
+msg="folders history: a spec its landed note names at .jig/specs/ isn't waiting; one the 0.17 tag holds is, and rig labels it"
 expect_pass sh -c "python3 -c \"
 import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path
 w = jig.waiting_specs(Path('.'), jig.Board.load(Path('.')))
-assert not [f for f in w if f.endswith(('/a.md', '/b.md'))], w\" && ! $J rig 2>&1 | sed -n '/^Can start now:/,/^\$/p' | grep -qE '(^| )(a|b)(\.md)?( |\$)'"
+assert [f for f in w if f.endswith(('/a.md', '/b.md'))] == ['.jig/project/specs/b.md'], w\" && $J rig 2>&1 | grep -q 'specs/b.md  .*in v0.1.0, and no handoff note names it: if it was built, delete it' && ! $J rig | grep -q 'spec  *.jig/project/specs/a.md'"
 msg="folders history: body_at and exists_at read the log at a commit from before the folders, and at the 0.17 tag"
 expect_pass python3 -c "
 import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path
@@ -14083,7 +14238,7 @@ u = f'http://127.0.0.1:{srv.server_address[1]}/'
 assert j.remote_is_public(u + 'store.git') and not j.remote_is_public(u + 'none.git')"
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy"
+UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file

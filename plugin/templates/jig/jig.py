@@ -28,6 +28,7 @@ import urllib.parse
 import warnings
 from datetime import date
 from pathlib import Path
+from typing import NamedTuple
 
 DIR = ".jig"
 # jig.py alone sits at DIR's root; every other file is in one of three folders, by what it is
@@ -1076,6 +1077,15 @@ def exists_at(rev: str, path: str, cwd: "str | Path | None" = None) -> str:
             or (git("cat-file", "-t", f"{rev}:{old}", **kw) if (old := flat_of(path)) else ""))  # jig-path: the reader itself: the new path, then 0.17's
 
 
+def held_at(rev: str, paths: list[str]) -> set[str]:
+    """Those of PATHS exists_at finds at REV, in one git call; none when there is no REV."""
+    if not rev:
+        return set()
+    at = {p: [f"{rev}:{x}" for x in (p, flat_of(p)) if x] for p in paths}
+    found = objects_at([n for names in at.values() for n in names])
+    return {p for p, names in at.items() if any(n in found for n in names)}
+
+
 def flat_layout(loc: Path) -> str:
     """The board path of the trunk at LOC when that trunk still keeps 0.17's layout (or an older
     one), '' when it is on the folders: decided by trunk, which the hooks and every reader use,
@@ -1991,7 +2001,7 @@ def cmd_open(root: Path, args) -> int:
     spec_text = read_text(spec_file, errors="replace") if spec_file and spec_file.is_file() else ""
     # Overlapping specs get one answer before any becomes a job: one job, or kept apart on purpose.
     if spec_text and (group := group_of(root, board, args.spec)):
-        die(group_refusal(group, args.spec))
+        die(group_refusal(board, group, args.spec))
     # R4 pre-check: a file another open job already changed is shared, never owned
     conflicts = []
     for p in owns:
@@ -2168,22 +2178,19 @@ def bug_for(text: str) -> str:
 
 
 def waiting_specs(root: Path, board: "Board") -> dict[str, str]:
-    """Specs no job has taken yet, path → text: no open job names it, no handoff note's
-    `Spec:` line names it, and the newest release doesn't hold it. The tag bounds it, so a
-    spec whose solo work merged long ago, with no note, isn't waiting."""
+    """Specs no job has taken yet, path → text: no open job names it, and no handoff note's
+    `Spec:` line names it, by its path or its file name alone. A spec leaves when it is deleted."""
     named = {spec_key(root, j["spec"]) for j in board.jobs.values() if j.get("spec")}
     notes = root / HANDOFFS
     for n in notes.glob("*.md") if notes.is_dir() else []:
         # A note landed before the folders names its spec at .jig/specs/: read where it is now.
         named |= {spec_key(root, note_spec(s)) for s in
                   re.findall(r"^Spec:[ \t]*(\S+)", read_text(n, errors="replace"), re.M)}
-    tag = release_tag(board.trunk)
+    files = {rel: f for f in sorted((root / SPECS).glob("*.md"))
+             if is_spec(rel := f.relative_to(root).as_posix())}
     out = {}
-    for f in sorted((root / SPECS).glob("*.md")):
-        rel = f.relative_to(root).as_posix()
-        if not is_spec(rel) or rel in named:
-            continue
-        if tag and exists_at(tag, rel):
+    for rel, f in files.items():
+        if rel in named or f.name in named:
             continue
         text = read_text(f, errors="replace")
         # A bug spec is built in the job it names and reaches trunk only with that job's merge.
@@ -2241,11 +2248,25 @@ def group_of(root: Path, board: "Board", spec: str) -> tuple[list[str], dict] | 
     return next((g for g in overlap_groups(root, board) if want in g[0]), None)
 
 
-def group_refusal(group: tuple[list[str], dict], what: str) -> str:
+def released_label(tag: str | None) -> str:
+    """What a listed spec the newest release, TAG, holds says, so an old built one isn't built again."""
+    return f"in {tag}, and no handoff note names it: if it was built, delete it" if tag else ""
+
+
+def labelled(board: "Board", specs: list[str]) -> dict[str, str]:
+    """Each of SPECS to its released_label, "" for one the newest release doesn't hold."""
+    tag = release_tag(board.trunk)
+    released = held_at(tag, specs)
+    return {s: released_label(tag if s in released else "") for s in specs}
+
+
+def group_refusal(board: "Board", group: tuple[list[str], dict], what: str) -> str:
     specs, edges = group
-    return (f"{what} is in a group of waiting specs whose Touches overlap: {', '.join(specs)}. "
-            "Answer it first: merge them into one spec (the drafter's consolidate, /jig:drafter), or add "
-            "`Kept separate from <spec>: <reason>` to one spec of each pair. `jig consolidate` lists it.")
+    named = [f"{s} ({label})" if label else s for s, label in labelled(board, specs).items()]
+    return (f"{what} is in a group of waiting specs whose Touches overlap: {', '.join(named)}. "
+            "Answer it first: merge them into one spec (the drafter's consolidate, /jig:drafter), add "
+            "`Kept separate from <spec>: <reason>` to one spec of each pair, or delete a spec that was already built. "
+            "`jig consolidate` lists it.")
 
 
 def cmd_consolidate(root: Path, args) -> int:
@@ -2254,14 +2275,15 @@ def cmd_consolidate(root: Path, args) -> int:
     if not groups:
         print("no waiting specs overlap: each can open as its own job")
         return 0
+    labels = labelled(board, [s for specs, _ in groups for s in specs])
     for n, (specs, edges) in enumerate(groups, 1):
         print(f"group {n}: {len(specs)} specs, proposed as one job")
         for s in specs:
-            print(f"  {s}")
+            print(f"  {s}" + (f"  {labels[s]}" if labels[s] else ""))
         for (a, b), shared in edges.items():
             print(f"    {spec_name(a)} and {spec_name(b)} share: {', '.join(shared)}")
     print("\nAnswer each group before opening any of it: the drafter's consolidate (/jig:drafter) merges a group into one "
-          "spec, or one spec of a pair says `Kept separate from <spec>: <reason>`.")
+          "spec, one spec of a pair says `Kept separate from <spec>: <reason>`, or a spec already built is deleted.")
     return 0
 
 
@@ -7846,26 +7868,52 @@ def record_paths_at(rev: str, cwd: "str | Path | None" = None) -> list[str]:
                            f"{DECISIONS}/", f"{IDEAS}/", **kw).splitlines() if is_record(f) or is_idea(f)]
 
 
+# The line `git cat-file --batch` and `--batch-check` print for an object they found.
+OBJECT_LINE = re.compile(rb"([0-9a-f]{40,}) (\w+) (\d+)")
+
+
 def blobs_at(rev: str, paths: list[str], cwd: "str | Path | None" = None) -> dict[str, str]:
     """PATHS' text at REV (':' the index) in one git call: a log of records reads hundreds."""
     if not paths:
         return {}
     spec = "\n".join(f":{p}" if rev == ":" else f"{rev}:{p}" for p in paths) + "\n"
     r = subprocess.run(["git", "cat-file", "--batch"], input=spec.encode(), capture_output=True,
-                       cwd=str(cwd) if cwd else None)
+                       cwd=str(cwd) if cwd else None, env=cwd_env(cwd))
     out, data, i = {}, r.stdout, 0
     for p in paths:
         nl = data.find(b"\n", i)
         if nl < 0:
             break
-        head = data[i:nl].split()
+        # Matched whole: a path with spaces makes a "missing" line as many words as a header.
+        head = OBJECT_LINE.fullmatch(data[i:nl])
         i = nl + 1
-        if len(head) < 3 or head[1] != b"blob":
+        if not head:
             continue
-        size = int(head[2])
-        out[p] = data[i:i + size].decode(errors="replace")
+        size = int(head.group(3))
+        if head.group(2) == b"blob":
+            out[p] = data[i:i + size].decode(errors="replace")
         i += size + 1
     return out
+
+
+def texts_at(rev: str, paths: list[str], cwd: "str | Path | None" = None) -> dict[str, str]:
+    """PATHS' text at REV (':' the index), each as show_at (the index: `git show`) gives it, in one
+    git call, and a second for the paths a tree from before the folders keeps where 0.17 did."""
+    as_shown = lambda t: t.replace("\r\n", "\n").replace("\r", "\n").strip()
+    out = {p: as_shown(t) for p, t in blobs_at(rev, paths, cwd).items()}
+    old = {p: o for p in paths if rev != ":" and not out.get(p) and (o := flat_of(p))}
+    was = blobs_at(rev, list(old.values()), cwd)
+    return {p: out.get(p) or as_shown(was.get(old.get(p, ""), "")) for p in paths}
+
+
+def objects_at(names: list[str], cwd: "str | Path | None" = None) -> dict[str, tuple[str, str]]:
+    """Each of NAMES git knows an object by, as (id, type), in one git call."""
+    if not names:
+        return {}
+    r = subprocess.run(["git", "cat-file", "--batch-check"], input=("\n".join(names) + "\n").encode(),
+                       capture_output=True, cwd=str(cwd) if cwd else None, env=cwd_env(cwd))
+    found = zip(names, map(OBJECT_LINE.fullmatch, r.stdout.split(b"\n")))
+    return {n: (m.group(1).decode(), m.group(2).decode()) for n, m in found if m}
 
 
 def records_at(rev: str, cwd: "str | Path | None" = None) -> dict[str, str]:
@@ -11546,7 +11594,7 @@ def job_of_change(board: "Board", branch: str) -> dict | None:
 
 def is_ancestor(a: str, b: str, cwd: Path | None = None) -> bool:
     return subprocess.run(["git", "merge-base", "--is-ancestor", a, b],
-                          capture_output=True, cwd=str(cwd) if cwd else None).returncode == 0
+                          capture_output=True, cwd=str(cwd) if cwd else None, env=cwd_env(cwd)).returncode == 0
 
 
 def para_rules(root: Path, board: "Board", para: dict, staged: bool) -> list[str]:
@@ -13508,8 +13556,9 @@ def cmd_staging(root: Path, args) -> int:
     def unanswered(spec: str) -> None:
         """A report resolves once its spec has its overlap answered: resolving is where the
         hubnode moves on, so an overlap left here would reach `jig open` unread."""
-        if group := group_of(root, Board.load(root, working_tree=True), spec):
-            die(group_refusal(group, f"{spec}, which carries `{mark}`,"), 1)
+        board = Board.load(root, working_tree=True)
+        if group := group_of(root, board, spec):
+            die(group_refusal(board, group, f"{spec}, which carries `{mark}`,"), 1)
 
     def landed(rel: str, carrier: bool = False) -> bool:
         """The mark is in REL. A spec carrying a request holds it as a whole `Source:` line, as rig
@@ -13959,12 +14008,32 @@ class Snapshot:
             return show_at(self.rev, path, self.cwd)
         return git("show", f":{path}", **({"cwd": str(self.cwd)} if self.cwd else {}))
 
-    def landed(self, commit: str) -> bool:
-        """The note's commit is in this tree's history. Mid-merge that history is both parents."""
+    def texts(self, paths: list[str]) -> dict[str, str]:
+        """Each of PATHS' text as show gives it, in one git call however many there are."""
+        if self.where == "files":
+            return {p: self.show(p) for p in paths}
+        return texts_at(self.rev if self.where == "rev" else ":", paths, self.cwd)
+
+    def landed(self, commits: set[str]) -> set[str]:
+        """Those of COMMITS, as notes name them, in this tree's history. Mid-merge that history is
+        both parents. `^{commit}` has git resolve a short id, a branch or an annotated tag."""
+        found = objects_at([f"{c}^{{commit}}" for c in sorted(commits)], self.cwd)
+        ids = {c: found[f"{c}^{{commit}}"][0] for c in commits if f"{c}^{{commit}}" in found}
+        if not ids:
+            return set()
         if self.where == "rev":
-            return is_ancestor(commit, self.rev, self.cwd)
-        merge = git("rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=str(main_root()))
-        return any(is_ancestor(commit, t) for t in ["HEAD"] + ([merge] if merge else []))
+            tips = [self.rev]
+        else:
+            merge = git("rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=str(main_root()))
+            tips = ["HEAD"] + ([merge] if merge else [])
+        asked = "".join(f"{i}\n" for i in sorted(set(ids.values()))) + "".join(f"^{t}\n" for t in tips)
+        r = subprocess.run(["git", "rev-list", "--stdin"], input=asked.encode(), capture_output=True,
+                           cwd=str(self.cwd) if self.cwd else None, env=cwd_env(self.cwd))
+        if r.returncode:
+            # One commit whose history is damaged fails the whole question: asked one by one, only it does.
+            return {c for c, i in ids.items() if any(is_ancestor(i, t, self.cwd) for t in tips)}
+        ahead = set(r.stdout.decode().split())
+        return {c for c, i in ids.items() if i not in ahead}
 
 
 # Unindented, so a nested note under a scope is never a scope; no space or `/` in the name,
@@ -15345,34 +15414,67 @@ def note_spec(path: str) -> str:
     return flat_of(path, back=True) or path
 
 
+class Note(NamedTuple):
+    """A handoff note as the roadmap and rig read it; SPEC is where the spec is now, "" for none."""
+    path: str
+    body: str
+    spec: str
+    date: str
+    partial: bool
+    landed: bool
+
+
+_READ: dict[tuple, object] = {}
+
+
+def read_once(read, snap: Snapshot):
+    """READ(SNAP), once per commit and checkout for the command. Kept under the commit's id, never
+    the branch's name, which a commit in the same command moves. The index and the files change
+    within a command, so their answer is never kept."""
+    commit = (git("rev-parse", "-q", "--verify", f"{snap.rev}^{{commit}}", cwd=str(snap.cwd) if snap.cwd else None)
+              if snap.where == "rev" else "")
+    if not commit:
+        return read(snap)
+    key = (read.__name__, commit, str(snap.cwd or Path.cwd()))
+    if key not in _READ:
+        _READ[key] = read(Snapshot(commit, cwd=snap.cwd))
+    return _READ[key]
+
+
+def notes_in(snap: Snapshot) -> list[Note]:
+    """Every handoff note in SNAP, read in a fixed number of git calls."""
+    return read_once(_notes_in, snap)
+
+
+def _notes_in(snap: Snapshot) -> list[Note]:
+    bodies = snap.texts(snap.ls(HANDOFFS))
+    found = lambda pattern, body: m.group(1) if (m := re.search(pattern, body, re.M)) else ""
+    commits = {n: found(r"^Commit: (\w+)", body) for n, body in bodies.items()}
+    landed = snap.landed(set(commits.values()) - {""})
+    return [Note(n, body, note_spec(s) if (s := found(r"^Spec: (\S+)", body)) else "",
+                 found(r"^Date: (\S+)", body), bool(re.search(r"^Partial: yes", body, re.M)), commits[n] in landed)
+            for n, body in bodies.items()]
+
+
+def specs_in(snap: Snapshot) -> dict[str, str]:
+    """Every spec in SNAP, path to text, read in a fixed number of git calls."""
+    return read_once(_specs_in, snap)
+
+
+def _specs_in(snap: Snapshot) -> dict[str, str]:
+    return snap.texts([f for f in snap.ls(SPECS) if is_spec(f)])
+
+
 def partial_specs(snap: Snapshot) -> set[str]:
     """Specs a landed `Partial: yes` note names: work under way, whatever else names them."""
-    out = set()
-    for n in snap.ls(HANDOFFS):
-        body = snap.show(n)
-        spec = re.search(r"^Spec: (\S+)", body, re.M)
-        commit = re.search(r"^Commit: (\w+)", body, re.M)
-        if spec and commit and re.search(r"^Partial: yes", body, re.M) and snap.landed(commit.group(1)):
-            out.add(note_spec(spec.group(1)))
-    return out
+    return {n.spec for n in notes_in(snap) if n.spec and n.partial and n.landed}
 
 
 def completing_notes(snap: Snapshot) -> dict[str, str]:
     """Each spec with a landed handoff that isn't partial, to the newest such note: its work is
     in this tree's history. A note may name its spec by file name alone."""
-    done: dict[str, tuple[str, str]] = {}
-    for n in snap.ls(HANDOFFS):
-        body = snap.show(n)
-        spec = re.search(r"^Spec: (\S+)", body, re.M)
-        commit = re.search(r"^Commit: (\w+)", body, re.M)
-        if not spec or not commit or re.search(r"^Partial: yes", body, re.M):
-            continue
-        s = note_spec(spec.group(1))
-        date = re.search(r"^Date: (\S+)", body, re.M)
-        key = (date.group(1) if date else "", n)
-        if (s not in done or key > done[s]) and snap.landed(commit.group(1)):
-            done[s] = key
-    return {s: k[1] for s, k in done.items()}
+    done = sorted((n.date, n.path, n.spec) for n in notes_in(snap) if n.spec and n.landed and not n.partial)
+    return {spec: path for _, path, spec in done}
 
 
 def complete_specs(snap: Snapshot) -> set[str]:
@@ -15396,10 +15498,8 @@ def finished_specs(snap: Snapshot, board: "Board", job: str = "", named: set[str
     pointed = {p for _, p, _, _ in pointers(root)} if jp(root, CACHE).is_dir() else set()
     para = kind_of(config_of(snap.show(CONFIG))) == "para"
     out = []
-    for f in snap.ls(SPECS):
-        if not is_spec(f):
-            continue
-        bug = bug_for(snap.show(f))
+    for f, text in specs_in(snap).items():
+        bug = bug_for(text)
         carry = ""
         if bug:
             if bug in board.jobs or job and bug != job:
@@ -15415,7 +15515,6 @@ def finished_specs(snap: Snapshot, board: "Board", job: str = "", named: set[str
                 continue
         # In a pararepo `jig sync` follows a proposal through the spec naming it, and closes the
         # buffer rows it carried from there: that spec stays while the link is in it.
-        text = snap.show(f)
         follows = para and (any(m.group("branch") or m.group("pbranch") for m in PROPOSAL.finditer(text))
                             or bool(WITHDRAWN.search(text)))
         out.append({"spec": f, "note": note, "carry": carry or note,
@@ -15426,16 +15525,9 @@ def finished_specs(snap: Snapshot, board: "Board", job: str = "", named: set[str
 
 def job_note(snap: Snapshot, job: str) -> str:
     """JOB's newest landed handoff note that isn't partial, by its `# Handoff:` title, or ""."""
-    best = ("", "")
-    for n in snap.ls(HANDOFFS):
-        body = snap.show(n)
-        commit = re.search(r"^Commit: (\w+)", body, re.M)
-        # The title on the first line, as handoff_notes reads it: a quoted one in the prose isn't.
-        if (body.split("\n", 1)[0] == f"# Handoff: {job}" and commit
-                and not re.search(r"^Partial: yes", body, re.M) and snap.landed(commit.group(1))):
-            date = re.search(r"^Date: (\S+)", body, re.M)
-            best = max(best, ((date.group(1) if date else ""), n))
-    return best[1]
+    # The title on the first line, as handoff_notes reads it: a quoted one in the prose isn't.
+    return max(((n.date, n.path) for n in notes_in(snap) if n.landed and not n.partial
+                and n.body.split("\n", 1)[0] == f"# Handoff: {job}"), default=("", ""))[1]
 
 
 def note_head(text: str) -> str:
@@ -15784,11 +15876,11 @@ def scope_takers(snap: Snapshot, label: str = "") -> tuple[dict[str, list[tuple[
 
 def _scope_takers(snap: Snapshot, label: str) -> tuple[dict[str, list[tuple[str, bool]]], dict[str, str]]:
     takes: dict[str, list[tuple[str, bool]]] = {}
-    tree = [f for f in snap.ls(SPECS) if is_spec(f)]
-    notes = completing_notes(snap)
+    tree = specs_in(snap)
+    notes, bodies = completing_notes(snap), {n.path: n.body for n in notes_in(snap)}
     name = lambda f: f"{label}:{f}" if label else f
-    for f in tree:
-        for sc in spec_scopes(snap.show(f)):
+    for f, text in tree.items():
+        for sc in spec_scopes(text):
             # A note may name its spec by file name alone; the spec's path or its name both count.
             takes.setdefault(sc, []).append((name(f), bool(note_for(f, notes))))
     # A closed spec's scopes live on its note's `Scope:` line; a spec still in the tree wins.
@@ -15796,7 +15888,7 @@ def _scope_takers(snap: Snapshot, label: str) -> tuple[dict[str, list[tuple[str,
     closed: dict[str, str] = {}
     for spec, note in sorted(notes.items()):
         if spec not in tree and Path(spec).name not in names:
-            for sc in spec_scopes(note_head(snap.show(note))):
+            for sc in spec_scopes(note_head(bodies[note])):
                 takes.setdefault(sc, []).append((name(spec), True))
                 closed[name(spec)] = name(note)
     return takes, closed
@@ -22597,8 +22689,10 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
     items = []
     at, listed = rig_order(board)
     specs = waiting_specs(root, board)
+    tag = release_tag(board.trunk)
+    released = held_at(tag, list(specs))
     for path, text in specs.items():
-        items.append({"kind": "spec", "id": spec_name(path), "path": path, "content": text,
+        items.append({"kind": "spec", "released": tag if path in released else "", "id": spec_name(path), "path": path, "content": text,
                       "touches": touches_spans(text), "after": built_after(text),
                       "kept": sorted(kept_separate(text)), "scopes": spec_scopes(text)})
         if spec_entry(path) in listed:
@@ -22669,7 +22763,12 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
                       (1 if i["kind"] == "spec" else 2, at[e]) if e in at else
                       (1 if i["kind"] == "spec" else 3, len(at)))
     fixing = {i["placement"] for i in items if i.get("placement") and i["kind"] == "feedback"}
-    return items + [dict(x, order=(5, n)) for n, x in enumerate(placements(board, listed, fixing))]
+    items += [dict(x, order=(5, n)) for n, x in enumerate(placements(board, listed, fixing))]
+    for i in items:
+        # The step or placement that offers a spec, as the spec's own item says it.
+        if i["kind"] == "next-step" and i.get("entry"):
+            i["released"] = tag if entry_path(i["entry"]) in released else ""
+    return items
 
 
 def rig_order(board: "Board") -> tuple[dict[str, int], dict[str, dict]]:
@@ -23003,6 +23102,7 @@ def unconfirmed_waits(root: Path, board: "Board") -> list[list[str]]:
 
 
 def rig_text(state: dict) -> str:
+    label = lambda i: f"  {released_label(i['released'])}" if i.get("released") else ""
     items = state["items"]
     n, m = state["waiting_on_you"], state["can_start"]
     out = [f"{n} thing{'s' if n != 1 else ''} waiting on your answers; {m} can start now."]
@@ -23016,7 +23116,8 @@ def rig_text(state: dict) -> str:
         for p in paths:
             i = next(x for x in items if x["path"] == p)
             after = [d for d in i["deps"] if d in paths]
-            out.append(f"    {i['kind']:<7} {p}" + (f"  (after {', '.join(after)})" if after else ""))
+            out.append(f"    {i['kind']:<7} {p}" + (f"  (after {', '.join(after)})" if after else "")
+                       + label(i))
         for a, b in group["overlaps"]:
             out.append(f"    {a} and {b} overlap: one job, or kept apart")
     if not state["groups"]:
@@ -23024,7 +23125,7 @@ def rig_text(state: dict) -> str:
     out.append("\nWaiting on:")
     waits = [i for i in items if i["waits_on"]]
     out += [(f"  next    {i['id']}" if i["kind"] == "next-step" else f"  {i['kind']:<7} {i['path']}")
-            + f"  waits on {', '.join(i['waits_on'])}" for i in waits] or ["  nothing"]
+            + f"  waits on {', '.join(i['waits_on'])}" + label(i) for i in waits] or ["  nothing"]
     out.append("\nWaiting on you:")
     asks = [i for i in items if i["state"] in ("open", "unjudged", "concluded", "noted")]
     for i in asks:
@@ -23033,7 +23134,7 @@ def rig_text(state: dict) -> str:
         elif i["state"] == "concluded":
             out.append(f"  feedback {i['path']}  /jig:fix concluded: {(i['judged'] or {}).get('about', '')}")
         elif i["kind"] == "next-step":
-            out.append(f"  next    {i['id']} ({i['from']}): {i['what']}")
+            out.append(f"  next    {i['id']} ({i['from']}): {i['what']}" + label(i))
         elif i.get("placement"):
             out.append(f"  {i['kind']} {i['path']}  {NO_PHASE}: fix it now (`/jig:fix`); or place it on the roadmap "
                        f"to start later: `jig roadmap hold <phase>/<scope> {shell_word(i['placement'])}`, the scope it plainly fits")
