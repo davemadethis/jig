@@ -256,8 +256,10 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   repo's sections, whole. The spec lists roadmap claims only, so `jig propose --buffer` and
   `jig release` never sweep them; commit it and the claim here. Either way the draft is
   deleted. On a metarepo's `propose/<repo>-…` branch the hook refuses, as `--edit` does, a
-  change to a section another repo owns, the proposing repo found by its `jig repos` name or
-  its folder's, and a roadmap change on a branch naming no pararepo; a section that is
+  change to a section another repo owns, the proposing repo found by its folder's name,
+  else its `jig repos` name, the longest the branch starts with, and a roadmap change on a branch
+  naming no pararepo, or one that two pararepos' folders fit equally long, both making the same
+  name there (rename one's folder, run `jig repos add <name> <its new path>`, then propose again); a section that is
   trunk's as it stands, merged in, is trunk's change, never the branch's. A section the fork has is
   whose the fork's glossary says; a new one is whose the commit's own glossary says, so a product
   it proposes is its own, and a rename moves a product's headings in the commit that renames

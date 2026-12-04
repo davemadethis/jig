@@ -6088,6 +6088,56 @@ expect_pass python3 -c "
 import json; d = json.load(open('.jig/project/roadmap.json')); b = d['phases'][1]
 assert d['phases'][0]['scopes'][0]['text'] == 'a, again', d
 assert b['note'] == 'Steps:\n- one\n- two\nAfter.' and b['scopes'] == [{'id': 't', 'text': 't (after alpha/a) at first'}, {'id': 'u', 'text': 'one\u2028two\x85three'}, {'id': 'z'}], b"
+# A pararepo's folder may hold what git refuses in a branch name.
+cd "$T" && enew "my repo" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+$J init --para meta --location "$EM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/my repo" --name spaced >/dev/null
+(cd "$EM" && printf '\n# Spork\n\nRepo: spaced\nKind: software\n\nThe spork.\n' >> docs/glossary.md \
+  && python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras']=d['paras']+['spaced']; json.dump(d, open(f,'w'), indent=2)" \
+  && git add -A && git -c core.hooksPath=/dev/null commit -qm spork)
+mkdir -p .jig/project/specs && printf '# s\n\nSource: smoke\n\n## Intent\nx\n' > .jig/project/specs/s.md
+msg="propose: a pararepo in a folder named 'my repo' makes its branch"
+out=$($J propose .jig/project/specs/s.md s 2>&1); rc=$?; git add -A && git commit -qm s >/dev/null 2>&1
+expect_pass sh -c "test $rc = 0 && git -C '$EM' rev-parse -q --verify refs/heads/propose/my-repo-s"
+msg="propose: the pararepo's jig sync reports that branch, by its name"
+out=$($J sync 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'propose/my-repo-s .*empty: nothing written'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="propose: the metarepo's hook takes a commit on it changing that repo's own sections, and refuses another repo's"
+(cd "$EM" && wt "$T/prop" propose/my-repo-s)
+out=$(cd "$T/prop" && rmd && printf '\n## Spork alpha\nScopes:\n- `s`: s\n' >> .jig/roadmap.md && rj && git add -A && git commit -qm "GLOSSARY: spork alpha" 2>&1); rc=$?
+out2=$(cd "$T/prop" && rmd && printf '\n## Gizmo beta\nScopes:\n- `s`: s\n' >> .jig/roadmap.md && rj && git add -A && git commit -qm "GLOSSARY: gizmo beta" 2>&1); rc2=$?
+git -C "$EM" worktree remove --force "$T/prop"
+expect_pass sh -c "test $rc = 0 && test $rc2 != 0 && echo \"\$0\" | grep -q 'names no product spaced owns'" "$out2"; [ "$fail" = 0 ] || echo "$out $out2"
+msg="propose: --withdraw takes it back, and the delete it prints removes the branch"
+out=$($J propose --withdraw propose/my-repo-s --reason none 2>&1); rc=$?; sh -c "git -C ${out##*git -C }" >/dev/null 2>&1
+expect_pass sh -c "test $rc = 0 && ! git -C '$EM' rev-parse -q --verify refs/heads/propose/my-repo-s"
+msg="propose: a branch name is one git takes whatever the repo is called, and a name git takes is as it was"
+expect_pass sh -c "cd '$EM' && PYTHONDONTWRITEBYTECODE=1 python3 -c \"import sys, subprocess; sys.path.insert(0, '.jig'); import jig
+for n in ['my repo', '.dot', 'a..b', 'a@{b', 'a~^:?*[b', 'a' + chr(92) + 'b', 'a' + chr(9) + 'b', chr(127)]:
+    subprocess.run(['git', 'check-ref-format', '--branch', jig.proposal_branch(n, 's')], check=True)
+for n in ['app', 'My_App.2', 'a.lock', 'a@b', 'a+b', 'caf' + chr(233), 'x]{}']:
+    assert jig.proposal_branch(n, 's') == 'propose/' + n + '-s'
+\""
+msg="propose: a branch two pararepos' names both make is refused, not judged for one"
+(cd "$T" && enew my-repo && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board && python3 .jig/jig.py repos add "$T/my-repo" --name dashed) >/dev/null 2>&1
+out=$(cd "$EM" && python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras']=d['paras']+['dashed']; json.dump(d, open(f,'w'), indent=2)" && git add -A && git -c core.hooksPath=/dev/null commit -qm dashed \
+  && wt "$T/prop" -b propose/my-repo-t "$(git commit-tree 'main^{tree}' -p main -m 'propose: my repo: nothing written yet')" \
+  && cd "$T/prop" && rmd && printf '\n## Spork alpha\nScopes:\n- `s`: s\n' >> .jig/roadmap.md && rj && git add -A && git commit -qm "GLOSSARY: spork" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"propose/my-repo-t could be dashed or spaced's\"" "$out"; [ "$fail" = 0 ] || echo "$out"
+# judged <branch> <name=folder>…: the repo the hook judges the branch for, or its refusal.
+judged() { (cd "$EM" && PYTHONDONTWRITEBYTECODE=1 python3 -c "import sys; sys.path.insert(0, '.jig'); import jig
+from pathlib import Path
+at = dict(a.split('=') for a in sys.argv[2:])
+jig.repo_path = lambda r: Path('/x') / at[r] if at[r] else None
+jig.section_refusals = lambda fork, text, owns, owner, repo, *a: ['judged for ' + repo]
+print(*jig.proposal_section_refusals(sys.argv[1], '', '', None, {'paras': list(at)}))" "$@" 2>&1); }
+FIXIT="rename one's folder, run \`jig repos add <name> <its new path>\`, then propose again; if one isn't in \`jig repos\` here, \`jig repos add <name> <its path>\` may be enough"
+msg="propose: folders a..b and a-b make one branch name, so it is refused, in either order"
+expect_pass test "$(judged propose/a-b-s one=a..b two=a-b; judged propose/a-b-s two=a-b one=a..b)" = \
+  "$(for i in 1 2; do echo "propose/a-b-s could be one or two's: $FIXIT"; done)"
+msg="propose: two repos in folders of one name are refused"
+expect_pass test "$(judged propose/firmware-s one=firmware two=firmware)" = "propose/firmware-s could be one or two's: $FIXIT"
+msg="propose: a repo listed as app in another folder couldn't have made propose/app-…: the repo in folder app is judged"
+expect_pass test "$(judged propose/app-s app=zed one=app; judged propose/app-two-s app-two=zed one=app; judged propose/app-s app=)" = "$(printf 'judged for one\njudged for one\njudged for app')"
 }
 
 # ---------------------------------------------------------------- labels
@@ -9911,7 +9961,56 @@ msg="stop hook: a failing check blocks the stop and records no pass, so the next
 printf '#!/bin/sh\nprintf x >> "%s"\nexit 2\n' "$T/cl-runs" > .jig/process/scripts/check.sh
 CLAUDE_PROJECT_DIR="$HK" bash "$P/../scripts/check.sh" </dev/null >/dev/null 2>&1; rc=$?; stop
 expect_pass sh -c "test $rc = 2 && test \"\$(wc -c < '$T/cl-runs' | tr -d ' ')\" = 5 && tail -1 .git/jig/check.log | grep -qE '	2\$'"
-git checkout -q -- .jig/process/scripts/check.sh
+
+# When a failing check lets the turn end: the host says it sent the agent back, and no file changed.
+HKIN='{"session_id":"x","stop_hook_active":true,"last_assistant_message":"done"}'
+hook() { CLAUDE_PROJECT_DIR="$HK" bash "$P/../scripts/check.sh" >"$T/h.out" 2>"$T/h.err"; }
+fails() { printf '#!/bin/sh\n%s\nexit 2\n' "$1" > .jig/process/scripts/check.sh; rm -f .git/jig/check-failed; }
+msg="stop hook: a failing check sends the agent back once, then lets go, naming the failure"
+fails 'echo "E: broken" >&2'; echo "${HKIN/true/false}" | hook; rc=$?; grep -q 'E: broken' "$T/h.err"; e=$?; echo "$HKIN" | hook; rc2=$?
+expect_pass sh -c "test $rc = 2 && test $e = 0 && test $rc2 = 0 && grep -q 'E: broken' '$T/h.out' && test ! -s '$T/h.err'"
+msg="stop hook: ten stops on unchanged files, each after a block, block once"
+fails 'echo x >&2'; n=0; for i in 1 2 3 4 5 6 7 8 9 10; do echo "$HKIN" | hook || n=$((n+1)); done
+expect_pass test "$n" = 1
+msg="stop hook: files changed and still failing send the agent back"
+printf 'again\n' >> s.txt; echo "$HKIN" | hook; rc=$?; echo "$HKIN" | hook; rc2=$?
+expect_pass test "$rc$rc2" = 20
+msg="stop hook: a later turn on the same failed files is sent back once"
+echo "${HKIN/true/false}" | hook; rc=$?; echo "$HKIN" | hook; rc2=$?
+expect_pass test "$rc$rc2" = 20
+msg="stop hook: a check that writes a file each time it fails still blocks once"
+fails 'date +%s%N >> wrote.txt; echo x >&2'; n=0; for i in 1 2; do echo "$HKIN" | hook || n=$((n+1)); done; rm -f wrote.txt
+expect_pass test "$n" = 1
+msg="stop hook: empty, closed and broken input count as false, and don't wait"
+fails 'echo x >&2'; echo "$HKIN" | hook; s0=$(date +%s); got=""
+hook </dev/null; got="$got$?"; hook <&-; got="$got$?"; echo '{"stop_hook_active": true' | hook; got="$got$?"; echo 'stop_hook_active true' | hook; got="$got$?"
+expect_pass sh -c "test $got = 2222 && test $(( $(date +%s) - s0 )) -lt 20"
+msg="stop hook: the field's words inside the agent's last message don't count"
+echo '{"stop_hook_active":false,"last_assistant_message":"say \"stop_hook_active\": true, \"stop_hook_active\":true"}' | hook; rc=$?
+expect_pass test "$rc" = 2
+if command -v mkfifo >/dev/null 2>&1; then
+  msg="stop hook: input that is never closed doesn't hold the hook"
+  mkfifo "$T/h.fifo"; sleep 60 > "$T/h.fifo" & hp=$!; disown $hp
+  s0=$(date +%s); hook < "$T/h.fifo"; rc=$?; s1=$(date +%s); kill "$hp" 2>/dev/null
+  expect_pass sh -c "test $rc = 2 && test $((s1 - s0)) -lt 15"
+fi
+for w in 'no such file' "can't open"; do
+  msg="stop hook: a failing check whose only output is \"$w\" blocks with text on stdout, then lets go"
+  fails "echo \"$w\" >&2"; echo "${HKIN/true/false}" | hook; rc=$?; test -s "$T/h.out"; o=$?; echo "$HKIN" | hook; rc2=$?
+  expect_pass test "$rc$o$rc2" = 200
+done
+msg="stop hook: letting go prints one JSON object, whatever the check's output holds"
+fails "printf 'a \"q\" b\\\\c\\td\\n\\033[1mline 2\\n' >&2; echo '{\"x\": 1}'"; echo "$HKIN" | hook; echo "$HKIN" | hook; rc=$?
+expect_pass python3 -c "import json, sys
+d = json.load(open(sys.argv[1], encoding='utf-8')); m = d['systemMessage']
+assert list(d) == ['systemMessage'] and all(x in m for x in ['a \"q\" b\\\\c\td\n', 'line 2\n', '{\"x\": 1}']), m" "$T/h.out"
+msg="stop hook: letting go shows the cause on one stream, whatever the other prints after it"
+got=""
+for c in 'echo "E: cause" >&2; seq 1 60' 'echo "E: cause"; seq 1 60 >&2'; do fails "$c"; echo "$HKIN" | hook; echo "$HKIN" | hook; got="$got$?$(grep -c 'E: cause' "$T/h.out")"; done
+expect_pass test "$got" = 0101
+msg="stop hook: nothing jig ships sets the host's block limit"
+expect_refuse grep -rq CLAUDE_CODE_STOP_HOOK_BLOCK_CAP "$P/.."
+git checkout -q -- .jig/process/scripts/check.sh s.txt; printf xxxxx > "$T/cl-runs"
 msg="stop hook: in a linked worktree, the pass is keyed under that worktree's own git dir"
 wt "$T/cl-hook-wt" -b side && stop_wt() { CLAUDE_PROJECT_DIR="$T/cl-hook-wt" bash "$P/../scripts/check.sh" </dev/null >/dev/null 2>&1; }
 stop_wt; stop_wt
@@ -13820,6 +13919,55 @@ expect_pass sh -c "$UP | grep -qx 'up to date' && cat .jig/project/roadmap.json 
 msg="spaces: the release helper finds jig, and passes on what it was given"
 out=$($JREL --no-such 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'no-such' && ! echo \"\$0\" | grep -q \"can't open file\"" "$out"
+
+# The commands jig prints: each is run as printed, in a POSIX shell, from a repo under a spaced path.
+jigpy() { (cd "$PR" && PYTHONDONTWRITEBYTECODE=1 python3 -c "import sys; sys.path.insert(0, '.jig'); import jig
+from pathlib import Path
+$1"); }
+# printed <text> <start>: the command in backticks, or to the line's end or a bracket, that begins so.
+printed() { TEXT="$1" START="$2" python3 -c "import os, re
+t = os.environ['TEXT']; i = t.index(os.environ['START'])
+rest = r'[^\`]' if t[:i].endswith('\`') else r'[^;)\n]'
+print(re.match(r\"(?:'[^']*'|%s)*\" % rest, t[i:]).group())"; }
+PR="$T/repo"
+msg="printed commands: a worktree outside the repo: the refusal's remove works as pasted"
+wt "$T/out side" -b w1
+out=$(jigpy "print(*jig.worktree_refusals(Path.cwd().resolve(), ())[0], sep='\n')")
+sh -c "$(printed "$out" 'git worktree remove')" >/dev/null 2>&1
+expect_pass sh -c "test ! -e \"\$1\" && echo \"\$0\" | grep -qF \"git worktree remove '\"" "$out" "$T/out side"
+msg="printed commands: worktrees moved with the repo: the refusal's repair, then its remove, work as pasted"
+mkdir "$PR/old w" && wt "$PR/old w/w2" -b w2 && mv "$PR" "$T/repo 2" && PR="$T/repo 2" && cd "$PR"
+out=$(jigpy "print(*jig.worktree_refusals(Path.cwd().resolve(), ('old w/',))[0], sep='\n')")
+sh -c "$(printed "$out" 'git worktree repair')" >/dev/null 2>&1; sh -c "$(printed "$out" 'git worktree remove')" >/dev/null 2>&1
+expect_pass sh -c "test ! -e 'old w/w2' && echo \"\$0\" | grep -qF \"git worktree repair 'old w/w2'\"" "$out"
+msg="printed commands: a merge's left worktree: the remove works as pasted, once what it held is saved"
+wt "$T/left over" -b w3 && printf 'x\n' > "$T/left over/draft"
+out=$(jigpy "jig.clean_up_job('w3', 'w3')"); rm "$T/left over/draft"
+sh -c "$(printed "$out" 'git worktree remove')" >/dev/null 2>&1
+expect_pass sh -c "test ! -e \"\$1\" && echo \"\$0\" | grep -qF \"git worktree remove '\"" "$out" "$T/left over"
+msg="printed commands: a gate's scratch: the remove works as pasted"
+wt --detach "$T/gate x" && printf 'x\n' >> "$T/gate x/AGENTS.md"
+out=$(jigpy "print(jig.gate_scratch_problem(Path('$T/gate x'), '$T/gate x'))")
+sh -c "$(printed "$out" 'git worktree remove')" >/dev/null 2>&1
+expect_pass sh -c "test ! -e \"\$1\" && test -n \"\$0\"" "$out" "$T/gate x"
+msg="printed commands: from a pararepo in a folder named 'R&D; pa', the worktree add jig propose and jig sync print, and the withdrawn branch's delete, work as pasted"
+pcnew "$T/a meta" && git add -A && git commit -qm init && $J init --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL --feature >/dev/null 2>&1
+pcnew "$T/R&D; pa" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+$J init --para meta --location "$T/a meta" >/dev/null 2>&1; mkdir -p .jig/project/specs; printf '# s\n' > .jig/project/specs/s.md && git add -A && git commit -qm para-init >/dev/null 2>&1
+out=$($J propose .jig/project/specs/s.md s 2>&1)
+b=$(git -C "$T/a meta" for-each-ref --format='%(refname:short)' 'refs/heads/propose/*')
+c=$(printed "$out" 'git -C'); eval "${c/<dir>/\"\$T/add ed\"}" >/dev/null 2>&1
+test -e "$T/add ed/.git" && added=1 || added=
+git -C "$T/a meta" worktree remove "$T/add ed"
+out3=$($J sync 2>&1); c=$(printed "$out3" 'git -C'); eval "${c/<dir>/\"\$T/add ed\"}" >/dev/null 2>&1
+test -e "$T/add ed/.git" && added="$added"2; git -C "$T/a meta" worktree remove "$T/add ed"
+expect_wd=$(printed "$out3" 'jig propose --withdraw')
+out2=$($J propose --withdraw "$b" --reason none 2>&1); sh -c "$(printed "$out2" 'git -C')" >/dev/null 2>&1
+expect_pass sh -c "test '$added' = 12 && test \"\$1\" = \"jig propose --withdraw '$b' --reason <text>\" && test -n '$b' && ! git -C \"\$0\" rev-parse -q --verify '$b'" "$T/a meta" "$expect_wd"
+[ "$fail" = 0 ] || echo "$out $out2"
+msg="printed commands: a path with a space, a single quote or a backslash is one shell word; a plain one is as it was"
+expect_pass sh -c "$(jigpy "print(jig.shell_word('a/b.md') == 'a/b.md' and jig.shell_word(Path('C:/Users/x')) == 'C:/Users/x' and 'true' or 'false')") && test \"\$0\" = 1-1-1" \
+  "$(for n in 'a b' "it's" 'a\b'; do N="$n" jigpy "import os; print('set -- ' + jig.shell_word(os.environ['N']) + '; test \"\$1\" = \"\$N\" && printf %s \$#')" > "$T/w.sh"; N="$n" sh "$T/w.sh"; printf -; done | sed 's/-$//')"
 }
 
 # ---------------------------------------------------------------- push privacy

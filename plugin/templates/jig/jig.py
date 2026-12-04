@@ -1106,6 +1106,12 @@ def family_loc(name: str) -> Path | None:
     return loc
 
 
+def shell_word(x: Path | str) -> str:
+    """X as one word of a command jig prints, so the command works as pasted whatever the folder,
+    file or repo is called. Quoted for a POSIX shell, and only when X needs it."""
+    return shlex.quote(x.as_posix() if isinstance(x, Path) else x)
+
+
 def reach_fix(name: str, fix: str) -> str:
     """What to do when NAME can't be reached: its update when it is listed and still on an older
     layout (re-adding a listed repo would go in a circle), else FIX."""
@@ -2356,7 +2362,7 @@ def gate_scratch_problem(where: Path, shown: str) -> str | None:
     if branch:
         return (f"{shown} has branch {branch} checked out, so it isn't a gate's scratch: "
                 "jig leaves it alone")
-    remove = f"`git worktree remove --force {shown}`"
+    remove = f"`git worktree remove --force {shell_word(shown)}`"
     if git("rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=str(where)):
         return f"{shown} has a merge in progress: look at it, then {remove}"
     edited = git("diff", "--name-only", "HEAD", cwd=str(where)).splitlines()
@@ -2387,7 +2393,7 @@ def remove_gate_scratch(name: str, why: str) -> None:
     if problem:
         die(f"{problem}, and {why} again")
     if not remove_checkout(where):
-        die(f"git couldn't remove {scratch}: `git worktree remove --force {scratch}`, and {why} again")
+        die(f"git couldn't remove {scratch}: `git worktree remove --force {shell_word(scratch)}`, and {why} again")
     print(f"removed the gate's scratch checkout {scratch}")
 
 
@@ -3122,7 +3128,7 @@ def clean_up_job(name: str, branch: str) -> None:
         if left:
             print(f"left {where} and its branch {branch}: it holds {len(left.splitlines())} "
                   f"uncommitted or untracked file(s). Save what matters, then `git worktree "
-                  f"remove {where}` and `git branch -d {branch}`")
+                  f"remove {shell_word(where)}` and `git branch -d {shell_word(branch)}`")
             return
         # git status leaves ignored files out, and the removal deletes them: name what goes.
         ignored = git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory",
@@ -4504,7 +4510,7 @@ def cmd_gate(root: Path, args) -> int:
     except SystemExit:
         # The merge failed without conflicts; the checkout holds nothing of anyone's.
         if not remove_checkout(where):
-            print(f"jig: remove the checkout: git worktree remove --force {scratch}", file=sys.stderr)
+            print(f"jig: remove the checkout: git worktree remove --force {shell_word(scratch)}", file=sys.stderr)
         raise
     if stuck:
         # Nothing in it is anyone's: the half-done merge is jig's own.
@@ -4512,7 +4518,7 @@ def cmd_gate(root: Path, args) -> int:
         print(f"merging {trunk} into {scratch} needs a hand in {', '.join(stuck)}: the job resolves "
               f"that by `jig sync` and hands off again. "
               + ("The checkout is removed." if gone else
-                 f"Remove the checkout: git worktree remove --force {scratch}"), file=sys.stderr)
+                 f"Remove the checkout: git worktree remove --force {shell_word(scratch)}"), file=sys.stderr)
         return 1
     # Pairs are found at handoff against the trunk of then; a job merged since may rule on the
     # same page, and the merge here is where the two first meet.
@@ -4526,7 +4532,7 @@ def cmd_gate(root: Path, args) -> int:
               f"ticked and answered agrees, narrows: <how> or conflicts: <resolution> (on a line of "
               f"several ids, naming one), commit the note alone, and gate again. `jig sync` only when "
               f"the merge itself needs a hand" + ("." if gone else
-              f". Remove the checkout: git worktree remove --force {scratch}"), file=sys.stderr)
+              f". Remove the checkout: git worktree remove --force {shell_word(scratch)}"), file=sys.stderr)
         # Each list names the cause jig found: a pair it listed at the handoff asks about an
         # entry the job already read; one new on trunk asks about one it has never seen.
         for head, lines in (("left out of the note, though jig listed them at the handoff:", left),
@@ -4544,12 +4550,12 @@ def cmd_gate(root: Path, args) -> int:
     # A subshell: a shell left inside the checkout would sit in a deleted folder once it's removed.
     # The complete level: the gate is the check step's, the one place it runs per job.
     # Through the queue: two complete checks at once each run slower than both in turn.
-    print(f"  (cd {scratch} && {python()} {DIR}/jig.py queue --full -- "
+    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py queue --full -- "
           f"{'' if runs_itself(where / check) or os.name == 'nt' else 'bash '}{check} --full)")
     step = role_settings(board.data)[0]["checker"]
     print(f"\nThe check step runs it: tier {step['tier']}, effort {step['effort']}. When it passes, "
           f"record it there, with the seconds it took:")
-    print(f"  (cd {scratch} && {python()} {DIR}/jig.py checked --tier {step['tier']} "
+    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py checked --tier {step['tier']} "
           f"--effort {step['effort']} --seconds <s>)")
     print()
     # The merge closes the job's spec and its `Bug-for:` specs alike (close_specs).
@@ -4573,7 +4579,7 @@ def cmd_gate(root: Path, args) -> int:
     else:
         # No job, no state change to hang the removal on.
         print("Then merge it, and remove the checkout (no job: solo work, so there is no board "
-              f"state to mark):\n  git worktree remove --force {scratch}")
+              f"state to mark):\n  git worktree remove --force {shell_word(scratch)}")
     return 0
 
 
@@ -11165,7 +11171,7 @@ def warn_near_duplicates(repos: dict, only: str | None = None) -> None:
             continue
         print(f"warning: {a} and {b} differ only in case or punctuation, and are two repos:\n"
               f"  {a:<24} {repos[owner[a]]['path']}\n  {b:<24} {repos[owner[b]]['path']}\n"
-              f"  rename one (`jig repos rename {owner[b]} <new>`) if both are meant")
+              f"  rename one (`jig repos rename {shell_word(owner[b])} <new>`) if both are meant")
 
 
 def cmd_repos(root: Path, args) -> int:
@@ -11326,7 +11332,7 @@ def refuse_own_names(repos: dict, path: Path, mine: str) -> None:
         for n, e in repos.items():
             if n != mine and name_in(own, {n} | repo_names(e) | repo_identity(Path(e["path"]))):
                 die(f"{path} calls itself {own}, which already names {n}, {e['path']}: change "
-                    f"`name` in one checkout's {CONFIG}, or `jig repos remove {n}`", 2)
+                    f"`name` in one checkout's {CONFIG}, or `jig repos remove {shell_word(n)}`", 2)
 
 
 def repos_which(name: str | None) -> int:
@@ -11751,7 +11757,7 @@ def cmd_para_init(root: Path, args) -> int:
     if loc is None:
         why = f"can't reach {para['meta']} ({reach_fix(para['meta'], '`jig repos add` in its checkout')})"
     elif not git("rev-parse", "-q", "--verify", f"{pin}^{{commit}}", cwd=str(loc)):
-        why = f"{para['meta']} has no tag {pin} here (`git -C {loc} fetch --tags`, or check \"pin\")"
+        why = f"{para['meta']} has no tag {pin} here (`git -C {shell_word(loc)} fetch --tags`, or check \"pin\")"
     else:
         why = ""
         fill_cache(root, loc, pin)
@@ -12062,7 +12068,7 @@ def sync_meta(root: Path) -> int:
                              else git("log", "-M", "--diff-filter=A", "-1", "--format=%cs", "--",
                                       *flat_paths(spec.relative_to(root).as_posix())) or "uncommitted")
                     state = (f"empty: nothing written on it in {name} since {since}; write the change "
-                             f"there (git -C {loc} worktree add <dir> {b}), or {withdraw_line(b)}"
+                             f"there (git -C {shell_word(loc)} worktree add <dir> {shell_word(b)}), or {withdraw_line(b)}"
                              + ("; it carries no open claim" if idle else ""))
                     idle = False
                 else:
@@ -12130,7 +12136,7 @@ def sync_meta(root: Path) -> int:
 
 
 def withdraw_line(branch: str) -> str:
-    return f"`jig propose --withdraw {branch} --reason <text>`"
+    return f"`jig propose --withdraw {shell_word(branch)} --reason <text>`"
 
 
 def sync_answered(root: Path, ids: str, release: str | None, reason: str | None) -> int:
@@ -12203,7 +12209,7 @@ def newer_release(root: Path, loc: Path, name: str, pin: str, latest: str) -> li
     return [f"{name} {latest} is out; this repo pins {pin}.",
             *(["Breaking, to act on:", *breaking] if breaking else []), "",
             *changes_report(root, loc, pin, latest),
-            f"\nTo take it: set \"pin\" to \"{latest}\" in {CONFIG}, run `jig init --para {name}`, "
+            f"\nTo take it: set \"pin\" to \"{latest}\" in {CONFIG}, run `jig init --para {shell_word(name)}`, "
             f"and commit those alone as `meta: {name} {pin} → {latest}` with this report as the body."]
 
 
@@ -12322,7 +12328,7 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
             continue
         body = [f"# {name}: move the pin from {pin} to {tag}", "",
                 f"{name} {tag} broke what this repo cites. Take it in a job: rewrite the uses below, "
-                f"set \"pin\" to \"{tag}\" in {CONFIG}, run `jig init --para {name}`, and commit the pin "
+                f"set \"pin\" to \"{tag}\" in {CONFIG}, run `jig init --para {shell_word(name)}`, and commit the pin "
                 f"as `meta: {name} {pin} → {tag}` with this request as the body.", ""]
         if breaking:
             body += ["## Breaking", "", *[f"-{l[1:]}" for l in breaking], ""]
@@ -13050,7 +13056,7 @@ def cmd_propose(root: Path, args) -> int:
         print(f"made {branch} in {para['meta']} for every open claim in {BUFFER_DIR}/ but a move-in one, listed in "
               f"{spec.relative_to(root).as_posix()}. Commit that spec with the claims' status lines."
               + (f" {moving[0].upper()}{moving[1:]}." if moving else ""))
-        print(f"Write the change there on that branch (git -C {loc} worktree add <dir> {branch}); "
+        print(f"Write the change there on that branch (git -C {shell_word(loc)} worktree add <dir> {shell_word(branch)}); "
               f"`jig sync` deletes the claims when it takes the release that holds it.")
         return 0
     if not (args.spec and args.slug):
@@ -13067,8 +13073,8 @@ def cmd_propose(root: Path, args) -> int:
         text = text.rstrip("\n") + f"\n\n## Decisions\n{line}\n"
     write_text(spec, text)
     print(f"made {branch} in {para['meta']} and recorded it in {args.spec}.")
-    print(f"Write the change there on that branch (git -C {loc} worktree add "
-          f"<dir> {branch}); it lands by the metarepo's own review and release.")
+    print(f"Write the change there on that branch (git -C {shell_word(loc)} worktree add "
+          f"<dir> {shell_word(branch)}); it lands by the metarepo's own review and release.")
     return 0
 
 
@@ -13107,12 +13113,22 @@ def withdraw_proposal(root: Path, para: dict, loc: Path, branch: str, reason: st
         print(f"withdrew {branch} in {spec.relative_to(root).as_posix()}. Commit that spec."
               + (f" Its open claims ({', '.join(rest)}) go again in the next proposal." if rest else "")
               + (f" Its move-in claim ({', '.join(moving)}) goes again by `jig move-in`." if moving else ""))
-    print(f"The branch stays in {name}; its owner deletes it there: git -C {loc} branch -D {branch}")
+    print(f"The branch stays in {name}; its owner deletes it there: git -C {shell_word(loc)} branch -D {shell_word(branch)}")
     return 0
 
 
+# What git refuses in a branch name (`git check-ref-format`), as a repo's name may hold it.
+REFUSED_IN_BRANCH = re.compile(r"^[.]|[.]{2,}|@[{]|[\x00-\x20\x7f~^:?*\[\\]")
+
+
+def proposal_branch(repo: str, slug: str) -> str:
+    """The name of REPO's proposal SLUG, as it is made and as it is looked for: a folder may be
+    called anything, so what git refuses becomes `-`."""
+    return f"propose/{REFUSED_IN_BRANCH.sub('-', repo)}-{slug}"
+
+
 def open_proposal(para: dict, loc: Path, slug: str) -> str:
-    branch = f"propose/{main_root().name}-{slug}"   # the repo's name, not a job's folder
+    branch = proposal_branch(main_root().name, slug)   # the repo's name, not a job's folder
     if git("rev-parse", "-q", "--verify", f"refs/heads/{branch}", cwd=str(loc)):
         die(f"{branch} already exists in {para['meta']}", 2)
     # A branch from the metarepo's trunk, made without checking anything out: main is untouched.
@@ -13752,7 +13768,7 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
         f = entry_path(e)
         if e.startswith("staged:") and Path(f).name not in tracked:
             out.append(f"{ROADMAP}: {', '.join(hs)} holds {e}, which isn't tracked: "
-                       f"`jig roadmap hold` adds it (`git add -f {f}`)")
+                       f"`jig roadmap hold` adds it (`git add -f {shell_word(f)}`)")
         if e.startswith("spec:") and f not in specs and not note_for(f, notes) \
                 and spec_name(f) not in open_specs:
             out.append(f"{ROADMAP}: {', '.join(hs)} holds {e}, which is not on {board.trunk}, merged or "
@@ -13773,8 +13789,8 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
                 fix = ("convert the roadmap first (`jig update --apply`), which holds each taking spec"
                        if old_shape else
                        f"convert the roadmap first (`jig update --apply`), which holds each taking spec; "
-                       f"once it holds, `jig roadmap hold {sc} {e}`" if unheld else
-                       f"hold it (`jig roadmap hold {sc} {e}`)")
+                       f"once it holds, `jig roadmap hold {shell_word(sc)} {shell_word(e)}`" if unheld else
+                       f"hold it (`jig roadmap hold {shell_word(sc)} {shell_word(e)}`)")
                 out.append(f"{f} says `Scope: {sc}`, and {sc}'s holds don't list {e}: {fix}, "
                            f"or take {sc} off its line")
         for h in held:
@@ -13919,10 +13935,10 @@ def forward(root: Path, path: Path, head: dict) -> int:
         die(f"refused: {unknown_repo(target)}", 2)
     if not there:
         die(f"{target} isn't this repo and isn't in {repos_file().as_posix()}: "
-            f"jig repos add {target} <path>", 2)
+            f"jig repos add {shell_word(target)} <path>", 2)
     there = Path(there)
     gone = (f"{target} is listed at {there}, but that isn't a jig repo (no {DIR}/): fix it "
-            f"with `jig repos add {target} <path>`")
+            f"with `jig repos add {shell_word(target)} <path>`")
     # The layout test runs git in the checkout, so it must be there first; an older layout keeps
     # no .jig/ (jig/, .aidev/), so that test comes before the .jig/ one.
     if not there.is_dir():
@@ -16588,7 +16604,7 @@ def open_roadmap_proposal(root: Path, meta: str, loc: Path) -> tuple[Path | None
     for f in sorted((root / SPECS).glob("roadmap-*.md")) if jp(root, SPECS).is_dir() else []:
         for m in PROPOSAL.finditer(read_text(f)):
             b = m.group("branch") or ""
-            if m.group("meta") == meta and b.startswith(f"propose/{root.name}-roadmap-") and \
+            if m.group("meta") == meta and b.startswith(proposal_branch(root.name, "roadmap-")) and \
                     git("rev-list", "-1", f"{trunk}..{b}", cwd=str(loc)):
                 spec, branch = f, b
     return spec, branch
@@ -16610,7 +16626,7 @@ def roadmap_spec_path(root: Path, loc: Path) -> Path:
     and as a branch in the metarepo at LOC."""
     slug, n = f"roadmap-{time.strftime('%Y-%m-%d')}", 1
     while (root / SPECS / f"{slug}.md").exists() or \
-            git("rev-parse", "-q", "--verify", f"refs/heads/propose/{root.name}-{slug}", cwd=str(loc)):
+            git("rev-parse", "-q", "--verify", f"refs/heads/{proposal_branch(root.name, slug)}", cwd=str(loc)):
         n += 1
         slug = f"roadmap-{time.strftime('%Y-%m-%d')}-{n}"
     return root / SPECS / f"{slug}.md"
@@ -17563,20 +17579,32 @@ def proposal_section_refusals(branch: str, fork: str, text: str, fam: "Family", 
     """section_refusals for a metarepo's `propose/<repo>-<slug>` branch changing the roadmap
     from FORK (trunk's, where the branch left it) to TEXT: the proposing repo changes only the
     products it owns. `jig propose` names the branch for the pararepo's folder, so the repo is
-    found by its `jig repos` name or its folder's, the longest that the branch starts with; a
-    branch naming no pararepo is refused, never passed unjudged. FORK is the commit being made's
+    found by its folder's name, else its `jig repos` name, the longest that the branch starts
+    with; a branch naming no pararepo, or one for which two repos' folders make an equally long
+    name, is refused, never passed unjudged. FORK is the commit being made's
     merge base with trunk, so trunk's own changes merged in are in it, never the branch's. A
     section FORK has is whose FORK_OWNERS (its glossary) says, so a product renamed in the same
     commit loses its old headings as its own and a term taken over doesn't bring its sections;
     a new section is whose the commit's own glossary (FAM's owners) says."""
-    def called(r: str) -> set[str]:
+    # Compared as the branch names the folders make: `a..b` and `a-b` make one.
+    folders, listed = [], []
+    for r in meta.get("paras") or []:
         loc = repo_path(r)
-        return {r} | ({loc.name} if loc is not None else set())
-    names = [(n, r) for r in meta.get("paras") or [] for n in called(r) if branch.startswith(f"propose/{n}-")]
+        # A repo not on this computer is taken to be in a folder of its listed name.
+        for n, into in ((r if loc is None else loc.name, folders), (r, listed)):
+            if branch.startswith(made := proposal_branch(n, "")):
+                into.append((made, r))
+    # Only a folder's name makes a branch, so a listed name counts when no folder's does.
+    names = folders or listed
     if not names:
         return [f"{branch} names no pararepo of this metarepo (its config's `paras`, by name or folder): "
                 "a roadmap change reaches it by `jig roadmap --edit` in the pararepo that owns the sections"]
-    repo = max(names, key=lambda x: len(x[0]))[1]
+    longest = max(len(made) for made, _ in names)
+    could = sorted({r for made, r in names if len(made) == longest})
+    if len(could) > 1:
+        return [f"{branch} could be {' or '.join(could)}'s: rename one's folder, run `jig repos add <name> <its new path>`, "
+                "then propose again; if one isn't in `jig repos` here, `jig repos add <name> <its path>` may be enough"]
+    repo = could[0]
     old_s = {h for h, _, _ in roadmap_sections(fork)}
 
     def whose(h: str) -> str:
@@ -20307,9 +20335,9 @@ def move_lines(root: Path, board: dict, board_at: str, after: list[str], para: d
     folded = {h["path"] for h in group if h["fold"]}
     left = [moves.get(f, f) for f in after if f not in folded]
     emptied = [] if any(f.startswith(folder) for f in left) else [folder]
-    lines = [f"{'fold' if h['fold'] else 'git mv'} {h['path']} {'into ' if h['fold'] else ''}{h['to']}"
+    lines = [(f"fold {h['path']} into {h['to']}" if h["fold"] else f"git mv {shell_word(h['path'])} {shell_word(h['to'])}")
              + state_tag(h, rec) for h in group]
-    lines += [f"git mv {p} {to}" for p, to in reforms(after, left, [x for h in group for x in (h["path"], h["to"])])]
+    lines += [f"git mv {shell_word(p)} {shell_word(to)}" for p, to in reforms(after, left, [x for h in group for x in (h["path"], h["to"])])]
     lines += [f"{SYSTEMS} page: {o}" for o in moves if o in (board.get("docmap") or {})]
     lines += [f"{CONFIG} contract_paths: {g}" for g in para.get("contract_paths", [])
               if any(matches(o, [g]) and not matches(n, [g]) for o, n in moves.items())]
@@ -20446,7 +20474,7 @@ def worktree_refusals(root: Path, old_folders: tuple) -> tuple[list[str], list[P
         try:
             return p.relative_to(root).as_posix()
         except ValueError:
-            return str(p)
+            return p.as_posix()
 
     records: dict[str, Path] = {}
     store = git_common() / "worktrees"
@@ -20502,13 +20530,13 @@ def worktree_refusals(root: Path, old_folders: tuple) -> tuple[list[str], list[P
                 else:
                     scratch.append(path)
                 continue
-            out.append(f"worktree {shown(path)}: `git worktree remove {shown(path)}`")
+            out.append(f"worktree {shown(path)}: `git worktree remove {shell_word(shown(path))}`")
             continue
         moved = [d for d, i in folders.items() if i == rid]
         if moved:
             claimed.add(moved[0].resolve())
             out.append(f"worktree {shown(moved[0])} moved with the repo (git's record has {path}): "
-                       f"`git worktree repair {shown(moved[0])}`, then `git worktree remove {shown(moved[0])}`")
+                       f"`git worktree repair {shell_word(shown(moved[0]))}`, then `git worktree remove {shell_word(shown(moved[0]))}`")
         else:
             out.append(f"worktree {path} is gone, but git still records it: `git worktree prune`")
     for d, rid in folders.items():
@@ -20798,7 +20826,7 @@ def cmd_update(root: Path, args) -> int:
         if carried or gone_ids:
             print(f"\nIn {CONFIG} findings, {'done' if done else 'done by --apply'}:")
             for e in carried:
-                print(f"  git mv {e['path']} {e['to']}  [{finding_id(e)}: approved]")
+                print(f"  git mv {shell_word(e['path'])} {shell_word(e['to'])}  [{finding_id(e)}: approved]")
             for i in gone_ids:
                 print(f"  {i}: the finding no longer fires; its entry is dropped")
             for line in kept_ids:
@@ -20809,7 +20837,7 @@ def cmd_update(root: Path, args) -> int:
                   f"move is on {trunk}; record each moved page's exception again at its new path "
                   "then, since jig moves an answer only with its own move:")
             for e in jobs_moves:
-                print(f"  git mv {e['path']} {e['to']}  [{finding_id(e)}]")
+                print(f"  git mv {shell_word(e['path'])} {shell_word(e['to'])}  [{finding_id(e)}]")
         if left and done:
             print("\nLeft for the session, in the same commit:")
             for line in left:
@@ -20997,7 +21025,7 @@ def cmd_update(root: Path, args) -> int:
     for w in gate_left:
         if not remove_checkout(w):
             warnings.append(f"git couldn't remove {Path(os.path.relpath(w, root)).as_posix()}: "
-                            f"`git worktree remove --force {Path(os.path.relpath(w, root)).as_posix()}`")
+                            f"`git worktree remove --force {shell_word(Path(os.path.relpath(w, root)))}`")
     cmd_install_hooks(root, argparse.Namespace(replace=False))
     report()
     carried_report(True)
@@ -21935,7 +21963,7 @@ def cmd_merge_log(root: Path, apply: bool) -> int:
     # In a metarepo the merge changes its own files, which trunk takes only as a reviewed merge.
     branch_needed = meta_repo(root) and on_trunk_now
     job = (f"open a job for it on {trunk} (`jig open merge-log --shares "
-           f"{' '.join(f + '**' if f.endswith('/') else f for f, _ in sources)}`), run this in its worktree, "
+           f"{' '.join(shell_word(f + '**' if f.endswith('/') else f) for f, _ in sources)}`), run this in its worktree, "
            f"and merge it; then run `jig update --apply --merge-log` on {trunk} again, for the board")
     if apply and branch_needed:
         die(f"in a metarepo the merge is a change to its files (M4): {job}", 2)
@@ -22275,7 +22303,7 @@ def cmd_sweep(root: Path, apply: bool) -> int:
             print(f"  → {where}: {i['line']}" + ("  (already there)" if i["there"] else
                                                  f"  (to propose: a claim in {BUFFER_DIR}/, `jig propose`)" if moved else ""))
     job = (f"open a job for the pages on {trunk} (`jig open project-sweep --shares "
-           f"{' '.join(dict.fromkeys(s['page'] for s in movable))}`), and run `jig update --apply --sweep` in its "
+           f"{' '.join(dict.fromkeys(shell_word(s['page']) for s in movable))}`), and run `jig update --apply --sweep` in its "
            "worktree: it removes the sections whose entries the roadmap holds")
     fam = family(root, trunk)
     # A pararepo plans from its metarepo's roadmap, so jig writes none here: its products are
@@ -22767,12 +22795,12 @@ def placements(board: "Board", listed: dict[str, dict], fixing: set[str] = froze
     for e, i in listed.items():
         if i["state"] != "waiting" or e in fixing or not fam.ours(i.get("product", "")):
             continue
-        start = (f"open it as a job (`jig open <job> --spec {entry_path(e)}`)" if e.startswith("spec:")
-                 else f"write its spec (`jig staging resolve {e.split(':', 1)[1]}` once it's written)")
+        start = (f"open it as a job (`jig open <job> --spec {shell_word(entry_path(e))}`)" if e.startswith("spec:")
+                 else f"write its spec (`jig staging resolve {shell_word(e.split(':', 1)[1])}` once it's written)")
         out.append({"kind": "next-step", "id": i["id"], "path": f"{ROADMAP}#{i['id']}",
                     "content": f"{NO_PHASE}\0{i['id']}\0place\0{e}", "from": NO_PHASE,
                     "what": f"start it now: {start}; or place it on the roadmap to start later: "
-                            f"`jig roadmap hold <phase>/<scope> {e}`, the scope it plainly fits",
+                            f"`jig roadmap hold <phase>/<scope> {shell_word(e)}`, the scope it plainly fits",
                     "start": start, "touches": [], "after": [], "kept": [], "scopes": [], "entry": e,
                     "placement": True})
     return out
@@ -22810,12 +22838,12 @@ def entry_need(entry: str) -> str:
     report in the jig repo fixed first), a spec opened as a job."""
     kind, name = ENTRY.fullmatch(entry).groups()
     if kind == "spec":
-        return f"open {entry} as a job (`jig open <job> --spec {entry_path(entry)}`)"
+        return f"open {entry} as a job (`jig open <job> --spec {shell_word(entry_path(entry))}`)"
     staged = main_root() / STAGING / name
     head = read_staged(staged)[0] if staged.is_file() else {}
     if head.get("kind") == "feedback" and addressed_here("jig", main_root()):
         return f"fix {entry} (`/jig:fix`), then resolve it"
-    return f"resolve {entry} into its spec (`jig staging resolve {name}`)"
+    return f"resolve {entry} into its spec (`jig staging resolve {shell_word(name)}`)"
 
 
 def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
@@ -23109,7 +23137,7 @@ def rig_text(state: dict) -> str:
             out.append(f"  next    {i['id']} ({i['from']}): {i['what']}" + label(i))
         elif i.get("placement"):
             out.append(f"  {i['kind']} {i['path']}  {NO_PHASE}: fix it now (`/jig:fix`); or place it on the roadmap "
-                       f"to start later: `jig roadmap hold <phase>/<scope> {i['placement']}`, the scope it plainly fits")
+                       f"to start later: `jig roadmap hold <phase>/<scope> {shell_word(i['placement'])}`, the scope it plainly fits")
         else:
             out.append(f"  {i['kind']:<7} {i['path']}  {'not judged yet' if i['state'] == 'unjudged' else 'open'}")
     # A waiting spec outside the group that one of its items overlaps is one of the items asked about.
@@ -23537,7 +23565,7 @@ def cmd_move_in(root: Path, args) -> int:
     # A re-proposal after a withdrawal takes the next free name, the withdrawn spec left as it is;
     # a run stopped before its commit proposes again under its own record's name.
     spec = rec["spec"] if rec else free_name(root / SPECS, Path(f"{MOVE_IN}.md"))
-    branch = rec["branch"] if rec else f"propose/{me_root.name}-{spec.stem}"
+    branch = rec["branch"] if rec else proposal_branch(me_root.name, spec.stem)
     glossary = (git("show", f"{branch}:{GLOSSARY}", cwd=str(loc)) if state == "waiting"  # jig-path: another family repo, read only once its trunk is on the folders (family_loc)
                 else trunk_show(loc, GLOSSARY)) or ""
     owners = term_owners(glossary, meta_names(loc, meta_name))
@@ -23618,7 +23646,7 @@ def cmd_move_in(root: Path, args) -> int:
         print("2. roadmap leaves: waiting on step 1")
     elif state == "waiting":
         print(f"2. roadmap leaves: waiting on {meta_name}'s owner: its hubnode merges {branch} in a job "
-              f"opened on it (`jig open <job> --branch {branch}`), or on {meta_trunk}")
+              f"opened on it (`jig open <job> --branch {shell_word(branch)}`), or on {meta_trunk}")
     else:
         print("2. roadmap leaves: next")
         for s in missing:
@@ -23703,7 +23731,7 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
         write_claim(root, claim, MOVE_IN_NOW, f"owner, {date.today().isoformat()}", again[0] if again else "")
     made_claim = None if again is not None and again[1] == claim else claim_files(root)[rid]
     slug = spec.stem
-    branch = f"propose/{main_root().name}-{slug}"
+    branch = proposal_branch(main_root().name, slug)
     # Only a live record's spec is ever here: one whose run stopped before its commit.
     was = read_text(spec) if spec.exists() else None
 
@@ -23746,7 +23774,7 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
           + (f", and the term {product}" if carries else "") + f", one commit its hook passed.")
     print(f"staged here: {rid} in {BUFFER_DIR}/, and {spec.relative_to(root).as_posix()} listing it. The hubnode commits them "
           f"on the owner's yes; {para['meta']}'s hubnode merges {branch} in a job opened on it "
-          f"(`jig open <job> --branch {branch}`), or on its trunk, deciding the name, the definition and the phases there.")
+          f"(`jig open <job> --branch {shell_word(branch)}`), or on its trunk, deciding the name, the definition and the phases there.")
     return 0
 
 
@@ -24020,10 +24048,10 @@ def cmd_move(root: Path, args) -> int:
             print(f"   {rec['branch']}, which {rel} records, is gone from {meta_name} unmerged: "
                   "step 1 proposes it again")
         print(f"   would write: {rel} here, and "
-              + (f"propose/{main_root().name}-{spec.stem} in {to}" if up else f"a staged file for {to}, forwarded")
+              + (f"{proposal_branch(main_root().name, spec.stem)} in {to}" if up else f"a staged file for {to}, forwarded")
               + f", with `moved-from: {mine_ptr}`")
-    lists = f"--shares {LOG}" + ("" if path == LOG else f" {path}" if section else f" --owns {path}")
-    job = f"`jig open move-{move_slug(what)} --spec {rel} {lists}`"
+    lists = f"--shares {LOG}" + ("" if path == LOG else f" {shell_word(path)}" if section else f" --owns {shell_word(path)}")
+    job = f"`jig open move-{move_slug(what)} --spec {shell_word(rel)} {lists}`"
     if step2 == "done":
         print("2. remove it here: done (its move line is in the log)")
     elif step2 == "waiting":
@@ -24092,7 +24120,7 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
         kind, dest = "doc", as_
         change = "update" if section and trunk_show(loc, as_) else "new"
         there = f"{as_} § {section}" if section else as_
-    note = (f"# Move {what} to {to}\n\nSource: `jig move {what} --to {to}`\n\n## Intent\n"
+    note = (f"# Move {what} to {to}\n\nSource: `jig move {shell_word(what)} --to {shell_word(to)}`\n\n## Intent\n"
             f"{what} moves from {me} to {to}, as {there} there. Step 1 lands it there with its "
             f"moved-from line; step 2, once {to}'s trunk holds it, removes it here with its move line.\n\n"
             # The thing itself: its move line is an append to the log any job may make, so two
