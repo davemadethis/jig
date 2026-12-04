@@ -68,7 +68,9 @@ inline visual, it may; the sections and their contents stay these.
    group with an overlap, each dependency cycle, a ring once, and each unconfirmed
    cross-product wait), and how many can start now.
 2. **Can start now:** each `group`, its items in the order given, each with what it comes
-   after, and each overlapping pair the group's `overlaps` names.
+   after, and each overlapping pair the group's `overlaps` names. A spec whose `released`
+   names a release is shown, here and wherever it is listed, with the label `jig rig` printed:
+   `in <release>, and no handoff note names it: if it was built, delete it`.
 3. **Waiting on:** each item and what it waits for: a job, a spec or a staged file. A taken
    staged file waits on the spec or job that carries it. A blocked scope waits on the scopes
    or phases its `after` names: work, not an answer. In a pararepo the roadmap is the
@@ -108,7 +110,9 @@ in this order:
 3. Each group with no overlap that holds ready staged files: write their specs, in `after`
    order? A lone ready staged file in no such group: write its spec? The stored
    recommendation is the recommended option.
-4. Each spec whose `opens` is `now`: start it as a job? A staged file is never opened as a
+4. Each spec whose `opens` is `now`: start it as a job? One with the `released` label is asked
+   first whether it was already built, the label shown, in whichever block offers it (the next
+   step, an overlap or a placement too): built, it is deleted (§ 4). A staged file is never opened as a
    job: block 3 writes its spec, and the next run offers that spec.
 5. Each group with an overlap, one block whatever its members' `opens`, its pairs perhaps
    reaching a waiting spec outside the group: "one job for <its items>" (recommended), a
@@ -172,6 +176,8 @@ Nothing is ever dropped for it.
   makes, merged in the metarepo at the next sync the owner calls. For the metarepo's own
   sections, or a product it owns as `this repo`, the hubnode makes it as its skill's "A roadmap
   change" says: the diff shown, applied on the owner's yes.
+- **A released spec that was built:** `git rm` it and commit on trunk (one a scope holds leaves it
+  first: `jig roadmap unhold`). Nothing else is written: git keeps its text.
 - **Start a job:** open it and start its subnode as `/jig:hubnode` says (Assigning a step).
 - **A No phase entry started now:** a spec opens as a job, as Start a job; a doc's spec is
   written, as Write a spec; a report starts `/jig:fix`, as for a new feedback item.
@@ -191,7 +197,8 @@ show the new picture, so the owner sees items move from open to ready to running
 The same run, its feedback step and Finished included, without asking for what needs no
 answer. It takes no `noted` file's step: whether a job logged only some entries is the owner's
 to hear, so those stay listed for an interactive run. Then: write a spec from every ready staged file in no group with an overlap, then run `jig rig --json` again (judging what comes back null, as in step 1) and open and
-start every spec whose `opens` is `now` in that output. A group with an overlap needs the
+start every spec whose `opens` is `now` in that output, except one with the `released` label: whether
+it was built is the owner's answer. A group with an overlap needs the
 owner's answer, and an item that comes `after` another waits for that job, so neither starts. Answer
 no open question, break no cycle and take no roadmap step: those are proposed, as blocks, for
 the owner. End with the picture and a short list of what you did.
