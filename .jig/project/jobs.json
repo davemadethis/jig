@@ -1,7 +1,7 @@
 {
   "bug-para-roadmap-edit": {
     "spec": ".jig/project/specs/bug-para-roadmap-edit.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -10,6 +10,7 @@
       "CHANGELOG.md",
       "plugin/templates/jig/process/rules/rules-roadmap.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
