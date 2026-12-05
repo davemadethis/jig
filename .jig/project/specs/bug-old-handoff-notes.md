@@ -1,6 +1,8 @@
 # A metarepo's push refuses reviewed merges from before the folders
 
-Source: the owner, from another repo's hubnode session, 2026-12-04, by /jig:feedback (staged as `feedback-another repo-2026-12-04-old-handoff-notes-block-push.md`): "the push check refuses reviewed merges because it ignores notes in the old .jig/handoffs folder". After its 0.19.0 update, the metarepo's pre-push hook refused four reviewed merges as "has no review on record".
+Source: another repo hubnode session / 2026-12-04 / the owner (owner), running /jig:feedback: "the push check refuses reviewed merges because it ignores notes in the old .jig/handoffs folder" (staged as feedback-another repo-2026-12-04-old-handoff-notes-block-push.md)
+
+After its 0.19.0 update, the metarepo's pre-push hook refused four reviewed merges as "has no review on record".
 
 ## Why
 1. Q: Why are reviewed merges refused at push? A: `counts_reviewed` finds each one's review, but `changed_since` lists a file the job committed after it: its handoff note.
