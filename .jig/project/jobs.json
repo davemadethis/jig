@@ -1,7 +1,7 @@
 {
   "stubnode": {
     "spec": ".jig/project/specs/stubnode.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/skills/subnode/SKILL.md",
@@ -27,6 +27,7 @@
       "plugin/skills/stubnode/SKILL.md",
       "plugin/skills/hubnode/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
