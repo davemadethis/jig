@@ -47,7 +47,8 @@
           ],
           "holds": [
             "staged:roadmap-1-0-0-build-any-order.md",
-            "spec:stubnode"
+            "spec:stubnode",
+            "staged:bug-staging-update-target.md"
           ]
         },
         {
