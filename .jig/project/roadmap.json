@@ -50,6 +50,26 @@
           ]
         },
         {
+          "id": "families",
+          "text": "What a metarepo holds and what a pararepo holds, and how a family's repos work together. Holds, in order: staged: meta-para-shape.md first; then staged: coordinator-subnode.md, staged: lighter-pinning.md and staged: move-in-fixes.md.",
+          "after": [
+            "1.0.0/release-0-19"
+          ],
+          "holds": [
+            "staged:roadmap-1-0-0-families.md"
+          ]
+        },
+        {
+          "id": "reported-fixes",
+          "text": "Bugs other repos reported in jig that outlive 1.0, any order after the release. Holds: staged: feedback-2026-12-04-roadmap-edit-phase-rename.md; staged: feedback-2026-12-04-staged-index-false-m2.md; staged: feedback-2026-12-04-holder-names-check-path.md; staged: feedback-2026-12-03-leftover-not.md.",
+          "after": [
+            "1.0.0/release-0-19"
+          ],
+          "holds": [
+            "staged:roadmap-1-0-0-reported-fixes.md"
+          ]
+        },
+        {
           "id": "privacy",
           "text": "What the owner's public repos hold and push. Holds, in order: staged: push-privacy.md; then staged: scrub-public-history.md.",
           "after": [
