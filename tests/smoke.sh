@@ -14198,7 +14198,9 @@ $J pause far-s staged:two.md --off >/dev/null && git commit -qam "resume alpha/s
 msg="stubnode: the gate fetches the scope's branch and refuses an entry with no handoff note, naming it"
 out=$($J gate far-s 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'staged:two.md in alpha/s has no handoff note on far-s'" "$out"
-$J done-elsewhere far-s staged:two.md --at HEAD >/dev/null && git commit -qam "two done elsewhere" >/dev/null
+printf '# four\n\nSource: x\nScope: alpha/s\n\n## Intent\nx\n\n## Touches\n- `src/a.py`\n' > .jig/project/specs/four.md
+git add -A && $J roadmap hold alpha/s spec:four >/dev/null 2>&1
+$J done-elsewhere far-s staged:two.md --at HEAD >/dev/null && $J done-elsewhere far-s spec:four --at HEAD >/dev/null && git add -A && git commit -qm "two and four done elsewhere" >/dev/null
 msg="stubnode: node covers passes a pause, its lifting and a done-elsewhere"
 expect_pass $J node covers
 git push -q origin main 2>/dev/null
@@ -14279,7 +14281,9 @@ out=$($J merge far-s 2>&1)
 msg="stubnode: merge rewrites the held staged entry to the spec the branch added and removes the staged doc in the merge commit"
 expect_pass sh -c "echo \"\$0\" | grep -q 'staged:rework.md is spec:rework now' && git show --stat HEAD | grep -q 'staging/rework.md' && grep -q 'spec:rework' .jig/project/roadmap.json && test ! -e .jig/project/staging/rework.md" "$out"
 msg="stubnode: the merge lets go of the entry done elsewhere in the merge commit, whose message names where it was done"
-expect_pass sh -c "! grep -q 'staged:two.md' .jig/project/roadmap.json && git log -1 --format=%B | grep -qE '^staged:two.md: done elsewhere, at [0-9a-f]{40}\$'"
+expect_pass sh -c "! grep -q 'staged:two.md' .jig/project/roadmap.json && ! grep -q 'spec:four' .jig/project/roadmap.json && git log -1 --format=%B | grep -qE '^staged:two.md: done elsewhere, at [0-9a-f]{40}\$' && git log -1 --format=%B | grep -qE '^spec:four: done elsewhere, at [0-9a-f]{40}\$'"
+msg="stubnode: the merge removes the done-elsewhere entries' files, the staged doc and the spec, in the merge commit"
+expect_pass sh -c "test ! -e .jig/project/staging/two.md && test ! -e .jig/project/specs/four.md && git show --stat HEAD | grep -q 'specs/four.md' && test -z \"\$(git status --porcelain)\""
 
 # The watcher's limits.
 cd "$STB"

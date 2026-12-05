@@ -3083,6 +3083,13 @@ def cmd_merge(root: Path, args) -> int:
             # Its closing line asks for a commit on the owner's yes; this merge commit is that.
             with contextlib.redirect_stdout(io.StringIO()):
                 roadmap_hold(root, family(), trunk, [merged_entry["scope"], *gone], False)
+            # Finished, as a built spec and a rework's staged doc are: its file leaves too, or
+            # it reads as work still waiting (an unheld staged doc holds up the release).
+            for e in gone:
+                f = entry_path(e)
+                if git("ls-files", "--", f):
+                    git("rm", "-q", "-f", "--", f, check=True)
+                remove_file(root / f)
             said = "\n".join(f"{e}: done elsewhere, at {c}" for e, c in gone.items())
             print(f"{merged_entry['scope']}: let go, in the merge commit, of\n{said}")
             if merging:
