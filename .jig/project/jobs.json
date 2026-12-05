@@ -4,7 +4,6 @@
     "state": "claimed",
     "after": [],
     "owns": [
-      "plugin/skills/hubnode/SKILL.md",
       "plugin/skills/subnode/SKILL.md",
       "plugin/scripts/session-start.sh",
       "plugin/scripts/inbox.sh",
