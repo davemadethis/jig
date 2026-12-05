@@ -45,7 +45,8 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 - `/jig:repos` lists, adds, renames, aliases or removes the repos jig knows by name. A listed name is the repo's own: on trunk, adding or renaming writes it into the repo's board, staged for the owner to commit. **Owner-only.**
 - `/jig:relay <repo> <text>` marks pasted text as that repo's hubnode talking, in another chat, and a reply is owed. **Owner-only.**
 - `/jig:send` shows the reply for you to edit and send, then drops it in the repo's [inbox](glossary.md#inbox). **Owner-only.**
-- `/jig:designer <repo>` makes this chat the repo's [designer](glossary.md#designer). **Owner-only.**
+- `/jig:designer <repo>` makes this chat the repo's [designer](glossary.md#designer), in a repo of any kind; `--product <name>` makes it the designer of one thing designed in the repo. **Owner-only.**
+- `/jig:sketcher` makes this chat a [sketcher](glossary.md#sketcher) for a designer. You needn't type it: say "you're the sketcher for the widget in fw".
 
 ## Release and feedback
 
@@ -111,7 +112,8 @@ Across repos:
 
 - `python3 .jig/jig.py repos` lists, or adds to, where your repos live, with the kind each one's config says. `repos word <name>` marks a name that is also an ordinary word, so a push is refused for it only where it plainly names the repo.
 - `python3 .jig/jig.py privacy` shows what a refused push holds and how each find would read. `--apply <code>` makes those changes, on the owner's yes, in commits nobody has yet. `--replace OLD=NEW` picks other wording. `--allow <code> --why "…"` lets that one push through. `privacy identity` shows the GitHub name and no-reply address every commit would carry on this computer; its `--apply` sets them.
-- `python3 .jig/jig.py designer <repo>` sets up a designer's folder for a repo.
+- `python3 .jig/jig.py designer <repo>` sets up a designer's folder for a repo, and `--product <name>` one for a thing designed in it. Each has its own folder and pointer; it lists the repo's other designers and the sketch folders holding an unmarked sketch.
+- `python3 .jig/jig.py sketcher <repo> [--product <name>] --name <slug>` makes a sketcher's folder, `sketches/<slug>/`, in that designer's folder. It writes nothing to the repos list.
 - `python3 .jig/jig.py propose <spec> <slug>` opens a proposal branch on the [metarepo](glossary.md#metarepo).
 - `python3 .jig/jig.py move-in --product <Name>` moves a pararepo's [roadmap](glossary.md#roadmap) into its metarepo's. It shows each step and its state. `--apply` does the next one.
 - `python3 .jig/jig.py move <what> --to <repo>` moves a decision record, an idea, a page or a section to another repo of its family, both ends. It shows each step and its state. `--apply` does the next one.

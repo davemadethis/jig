@@ -9,6 +9,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - A push is searched before anything is sent. To a public remote it is refused when a new commit, message, tag, file name or branch name holds an unrelated repo's name, the owner's name, email or home folder, or a session id. `jig privacy` shows a rewrite and makes it on the owner's yes, or lets that one push through. `jig release` searches its notes too (`release.notes`).
 - `jig privacy identity` gives every commit on this computer the owner's GitHub name and no-reply address; a commit made under any other of their names is refused, to private remotes too.
 - `jig repos word <name>` marks a repo name that is also an ordinary word.
+- A designer per product: `jig designer <repo> --product <name>` registers the designer of one thing designed in a repo, beside the repo's own, each with its own folder (`product_designers` on the repo's entry). No two designers share a folder. `jig repos` lists each.
+- A metarepo's designers: `jig designer <meta>`, with or without `--product`. On a product or repo ruling a pararepo designer's word stands over a metarepo designer's, and a designer names itself in `source:` and `from:`.
+- The sketcher: a session that sketches for one designer in `sketches/<slug>/` of its folder, started from a sentence ("you're the sketcher for the widget in fw") with `jig sketcher`. It never stages or sends; the designer marks each sketch in `record/sketches.md`, and `jig designer` lists only sketch folders holding an unmarked sketch.
 
 ### Changed
 - `jig reading-list` lists, under each page, the decision records in force that touch it, after its scopes and ideas.

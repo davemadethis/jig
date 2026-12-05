@@ -32,7 +32,8 @@ repo needs now, first match wins:
 Outside a jig repo: **`/jig:init`** to set jig up here, or **`/jig:adopt`** when the repo has a
 shape of its own, as `/jig:init` decides it (real content in `AGENTS.md` or `CLAUDE.md`, its
 own hooks or coordination, many markdown files). With no repo at all, to design a product from
-a chat: **`/jig:designer <repo>`**.
+a chat: **`/jig:designer <repo>`**, or **`/jig:designer <repo> --product <name>`** for one thing
+designed in it.
 
 ## 2. The commands you type, by when
 
@@ -45,7 +46,9 @@ a chat: **`/jig:designer <repo>`**.
   copy.
 - **Across repos:** `/jig:relay <repo> <text>` marks pasted text as that repo's hubnode
   talking; `/jig:send` sends your reply into its inbox.
-- **Designing outside a repo:** `/jig:designer <repo>`: makes a chat the repo's designer.
+- **Designing outside a repo:** `/jig:designer <repo> [--product <name>]`: makes a chat the
+  designer for a repo of any kind, or for one product in it. To have a chat sketch for a
+  designer, type no command: say "you're the sketcher for the widget in fw".
 - **Releasing:** `/jig:release`: builds and tags a version, the way this repo ships.
 - **Once per repo:** `/jig:init` or `/jig:adopt` sets jig up; `/jig:repos` registers the repo
   by name, so other chats can find it.
