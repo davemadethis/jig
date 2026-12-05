@@ -25,7 +25,32 @@
       "tests/smoke.sh",
       "marketing/FEATURES.md",
       "CHANGELOG.md",
-      "plugin/skills/stubnode/SKILL.md"
+      "plugin/skills/stubnode/SKILL.md",
+      "plugin/skills/hubnode/SKILL.md"
+    ],
+    "reserved": {}
+  },
+  "designers-and-sketchers": {
+    "spec": ".jig/project/specs/designers-and-sketchers.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      "plugin/skills/designer/SKILL.md",
+      "plugin/skills/stage/SKILL.md",
+      "plugin/skills/help/SKILL.md",
+      "plugin/skills/repos/SKILL.md"
+    ],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/skills/hubnode/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-inbox.md",
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "docs/commands.md",
+      "docs/glossary.md",
+      "docs/metarepos.md",
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "plugin/skills/sketcher/SKILL.md"
     ],
     "reserved": {}
   }
