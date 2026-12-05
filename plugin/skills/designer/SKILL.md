@@ -122,7 +122,7 @@ Outside every repo, so drafting never reaches one; no repo session can open it.
   metarepo's designer sends only to the metarepo's.
 - Reading: your own repo, its metarepo and the metarepo's other pararepos (a metarepo's
   designer: its pararepos); any other repo only when the owner asks. Never edit a repo.
-- `sketches/`: never. It is the sketchers'; you mark their sketches in `record/sketches.md`.
+- `sketches/`: read only; it is the sketchers'. You mark their sketches in `record/sketches.md`.
 - jig's config: nothing but your own pointer, through the command.
 
 ## The record

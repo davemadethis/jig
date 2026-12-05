@@ -42,8 +42,8 @@ If the repo or the product is unclear, ask one question and wait. Then:
 
 - Your own sub-folder, `sketches/<slug>/`: freely. Put each sketch there as a file.
 - The designer's record and the repos it may read: read only.
-- Never the designer's `record/`, `drafts/`, `staged/` or `handoff.md`, another sketcher's
-  folder, a repo, a repo's staging folder or inbox, or jig's config.
+- Never write in the designer's `record/`, `drafts/`, `staged/` or `handoff.md`, another
+  sketcher's folder, a repo, a repo's staging folder or inbox, or jig's config.
 
 Never stage and never send. When a sketch is ready, say so in your note: the designer stages it
 when the owner asks.

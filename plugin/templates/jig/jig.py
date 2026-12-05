@@ -11456,12 +11456,14 @@ def product_match(entry: dict, product: str) -> str | None:
     return None
 
 
-def find_repo_entry(typed: str, product: str | None) -> tuple[dict, str]:
+def find_repo_entry(typed: str, product: str | None, cmd: str) -> tuple[dict, str]:
+    """The repo entry a typed name finds, for `cmd`, whose own name the hint carries: a sketcher
+    is never pointed at `jig designer`, which writes user config."""
     repos = load_repos()
     found = repo_matches(typed)
     if len(found) != 1:
         hint = "" if product or found else \
-            f"; a designer for something designed inside a repo is `jig designer <repo> --product {typed}`"
+            f"; for something designed inside a repo, `jig {cmd} <repo> --product {typed}`"
         die(f"refused: {unknown_repo(typed)}{hint}", 2)
     return repos, found[0]
 
@@ -11537,7 +11539,7 @@ def cmd_designer(args) -> int:
     thing designed in it. Its folder lives outside every repo, the pointer to it on the repo's
     entry in the owner's list; this prints the facts the list and folders give. How a designer
     works is its skill's."""
-    repos, name = find_repo_entry(args.repo, args.product)
+    repos, name = find_repo_entry(args.repo, args.product, "designer")
     entry = repos[name]
     warn_near_duplicates(repos, name)
     product = None
@@ -11603,7 +11605,7 @@ def cmd_sketcher(args) -> int:
     """Make the calling session a sketcher for one designer: its own sub-folder of the designer's
     folder. It finds the designer by the designer's lookup and writes nothing to the repos list:
     a sketcher exists only on disk, so a session may start one from a sentence."""
-    repos, name = find_repo_entry(args.repo, args.product)
+    repos, name = find_repo_entry(args.repo, args.product, "sketcher")
     entry = repos[name]
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.name or ""):
         die(f"refused: {args.name!r} isn't one folder name: letters, digits, '.', '_' and '-', "

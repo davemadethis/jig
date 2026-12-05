@@ -12153,6 +12153,9 @@ expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'start the designer fi
 msg="sketcher: with no designer for the product it is refused, rc 2, naming the command"
 out=$($PJ sketcher fw --product nope --name s 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q '/jig:designer fw --product nope' && test ! -e '$WF/sketches/s'" "$out"
+msg="sketcher: fw-widget is refused, rc 2, naming jig sketcher --product and never jig designer"
+out=$($PJ sketcher fw-widget --name s 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'jig sketcher <repo> --product fw-widget' && ! echo \"\$0\" | grep -q 'jig designer'" "$out"
 msg="sketcher: a name that isn't one folder name is refused"
 expect_pass sh -c "! $PJ sketcher fw --product widget --name ../x >/dev/null 2>&1 && ! $PJ sketcher fw --product widget --name a/b >/dev/null 2>&1 && test ! -e '$WF/sketches'"
 msg="sketcher: --name ideas makes sketches/ideas/note.md in widget's folder, prints it, widget's folder and the read marks, and leaves the repos list as it was"
