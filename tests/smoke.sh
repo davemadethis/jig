@@ -12082,9 +12082,6 @@ out=$($PJ designer a_pp 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'did you mean app'" "$out"
 msg="designer: an unknown repo is refused"
 expect_refuse $PJ designer nope
-msg="designer: a metarepo is refused"
-out=$($PJ designer m 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'metarepo'" "$out"
 msg="designer: app's alias works"
 expect_pass sh -c "$PJ designer ap | grep -q '^designer for app:'"
 msg="designer: other with no --folder makes its folder beside app's"
@@ -12107,6 +12104,90 @@ msg="designer: a folder set under the old rigger key is read as the designer's, 
 mkdir -p "$T/_old/x" && python3 -c "import json,sys; f=sys.argv[1]; d=json.load(open(f)); d['x']['rigger']=sys.argv[2]; json.dump(d, open(f,'w'), indent=2)" "$JIG_CONFIG" "$T/_old/x"
 out=$($PJ designer x 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '_old/x' && test -d '$T/_old/x/record' && python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['x']; assert e['designer'].endswith('/_old/x') and 'rigger' not in e, e\"" "$out"
+# A designer per product, a metarepo's designers, and sketchers. fw is a stand-alone repo with a
+# board designed in it (widget); its folders sit beside app's.
+pdes() { python3 -c "import json,sys; e = json.load(open(sys.argv[1]))[sys.argv[2]]; print(e.get('product_designers', {}).get(sys.argv[3], '') if len(sys.argv) > 3 else e.get('designer', ''))" "$JIG_CONFIG" "$@"; }
+mkdir -p "$T/rg-fw/.jig/project/staging" && $PJ repos add fw "$T/rg-fw" >/dev/null
+$PJ designer fw >/dev/null
+FW=$(pdes fw)
+msg="designer: --product with no --folder makes <parent>/fw-widget/ with its parts, writes product_designers.widget, and leaves fw's designer as it was"
+$PJ designer fw --product widget >/dev/null
+expect_pass sh -c "for p in record drafts staged; do test -d '$T/_designers/fw-widget/'\$p || exit 1; done; test -f '$T/_designers/fw-widget/handoff.md' && python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['fw']; assert e['product_designers']['widget'].endswith('/_designers/fw-widget'), e; assert e['designer'] == '$FW', e\""
+msg="designer: fw again prints fw's own folder, not widget's"
+expect_pass sh -c "$PJ designer fw | grep -qx 'designer for fw: $FW'"
+msg="designer: --product WIDGET finds widget's folder"
+expect_pass sh -c "$PJ designer fw --product WIDGET | grep -q '^designer for fw, product widget: .*/_designers/fw-widget\$'"
+msg="designer: --product wid_get is refused, naming widget"
+out=$($PJ designer fw --product wid_get 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'did you mean widget'" "$out"
+$PJ designer fw --product gizmo >/dev/null
+GZ=$(pdes fw gizmo)
+msg="designer: --product widget --folder re-points widget only"
+$PJ designer fw --product widget --folder "$T/_designers/widget2" >/dev/null
+WF=$(pdes fw widget)
+expect_pass sh -c "test \"\$(python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['fw']; print(e['designer'], e['product_designers']['gizmo'])\")\" = '$FW $GZ' && case '$WF' in */_designers/widget2) true;; *) false;; esac && test -d '$T/_designers/fw-widget'"
+msg="designer: a --folder another repo's pointer names is refused, and no pointer is written"
+cp "$JIG_CONFIG" "$T/rg-before.json"
+out=$($PJ designer fw --product widget --folder "$T/_designers/app" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"app's designer\" && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
+msg="designer: a --folder another product's pointer names is refused, and no pointer is written"
+out=$($PJ designer fw --product new --folder "$GZ" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'designer for gizmo' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
+msg="designer: widget's printout names fw's designer and its folder; fw's names widget's"
+expect_pass sh -c "$PJ designer fw --product widget | grep -qE \"^  fw's designer +$FW\\\$\" && $PJ designer fw | grep -qE \"^  fw's designer for widget +$WF\\\$\""
+msg="designer: jig repos prints designer: and designer for widget: under fw"
+expect_pass sh -c "$PJ repos | sed -n '/^  fw /,/^  [a-z]/p' > '$T/rg-list' && grep -q 'designer: $FW\$' '$T/rg-list' && grep -q 'designer for widget: $WF\$' '$T/rg-list'"
+msg="designer: fw-widget is refused, rc 2, naming --product"
+out=$($PJ designer fw-widget 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q -- '--product fw-widget'" "$out"
+msg="designer: with none set anywhere, --product with no --folder is refused asking for --folder"
+out=$(JIG_CONFIG="$T/rg-two.json" sh -c "$PJ repos add fw '$T/rg-fw' >/dev/null && $PJ repos add other '$T/rg-other' >/dev/null && $PJ designer fw --product widget" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q -- '--folder'" "$out"
+msg="designer: with only a product designer set, other with no --folder makes its folder beside it"
+JIG_CONFIG="$T/rg-two.json" $PJ designer fw --product widget --folder "$T/_two/fw-widget" >/dev/null
+JIG_CONFIG="$T/rg-two.json" $PJ designer other >/dev/null
+expect_pass sh -c "test -d '$T/_two/other/record' && python3 -c \"import json; assert json.load(open('$T/rg-two.json'))['other']['designer'].endswith('/_two/other')\""
+msg="sketcher: fw where fw has only product designers is refused, rc 2, saying to start the designer first and naming widget"
+out=$(JIG_CONFIG="$T/rg-two.json" $PJ sketcher fw --name s 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'start the designer first: \`/jig:designer fw\`' && echo \"\$0\" | grep -q 'widget'" "$out"
+msg="sketcher: with no designer for the product it is refused, rc 2, naming the command"
+out=$($PJ sketcher fw --product nope --name s 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q '/jig:designer fw --product nope' && test ! -e '$WF/sketches/s'" "$out"
+msg="sketcher: a name that isn't one folder name is refused"
+expect_pass sh -c "! $PJ sketcher fw --product widget --name ../x >/dev/null 2>&1 && ! $PJ sketcher fw --product widget --name a/b >/dev/null 2>&1 && test ! -e '$WF/sketches'"
+msg="sketcher: --name ideas makes sketches/ideas/note.md in widget's folder, prints it, widget's folder and the read marks, and leaves the repos list as it was"
+cp "$JIG_CONFIG" "$T/rg-before.json"
+out=$($PJ sketcher fw --product widget --name ideas 2>&1)
+expect_pass sh -c "test -f '$WF/sketches/ideas/note.md' && echo \"\$0\" | grep -q '$WF/sketches/ideas\$' && echo \"\$0\" | grep -q \"designer's folder: $WF \" && echo \"\$0\" | grep -qE '^  fw +yours\$' && echo \"\$0\" | grep -qE '^  app +on request\$' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
+msg="sketcher: --name more makes a second folder and leaves ideas/note.md as it was; --name ideas again creates nothing"
+echo "made: a.md" >> "$WF/sketches/ideas/note.md"; cp "$WF/sketches/ideas/note.md" "$T/rg-note"
+$PJ sketcher fw --product widget --name more >/dev/null
+out=$($PJ sketcher fw --product widget --name ideas)
+expect_pass sh -c "test -f '$WF/sketches/more/note.md' && cmp -s '$WF/sketches/ideas/note.md' '$T/rg-note' && echo \"\$0\" | grep -q 'created: nothing' && echo \"\$0\" | grep -q '$WF/sketches/ideas\$'" "$out"
+msg="sketcher: the folder rule: ideas (2) and more (1) listed; note.md and hidden files are no sketch"
+printf 'x\n' > "$WF/sketches/ideas/a.md"; printf 'x\n' > "$WF/sketches/ideas/b.md"; mkdir -p "$WF/sketches/more/sub"
+printf 'x\n' > "$WF/sketches/more/sub/c.md"; printf 'x\n' > "$WF/sketches/more/.DS_Store"
+out=$($PJ designer fw --product widget)
+expect_pass sh -c "echo \"\$0\" | grep -qx '  sketches/ideas/ (2 unmarked)' && echo \"\$0\" | grep -qx '  sketches/more/ (1 unmarked)'" "$out"
+msg="sketcher: a mark line with no mark word, or another word, marks nothing"
+printf -- '- sketches/ideas/a.md\n- sketches/ideas/a.md: reviewed 2026-12-05\n- sketches/ideas/a.md taken\n' > "$WF/record/sketches.md"
+expect_pass sh -c "$PJ designer fw --product widget | grep -qx '  sketches/ideas/ (2 unmarked)'"
+msg="sketcher: taken and parked marks (backticks allowed) leave ideas (1) and drop more"
+printf -- '- sketches/ideas/a.md: taken 2026-12-05\n- `sketches/more/sub/c.md`: parked 2026-12-05, waits on the board\n' >> "$WF/record/sketches.md"
+out=$($PJ designer fw --product widget)
+expect_pass sh -c "echo \"\$0\" | grep -qx '  sketches/ideas/ (1 unmarked)' && ! echo \"\$0\" | grep -q 'sketches/more/'" "$out"
+msg="sketcher: a new sketcher lists the other folders by the same rule"
+out=$($PJ sketcher fw --product widget --name new)
+expect_pass sh -c "echo \"\$0\" | grep -qx '  sketches/ideas/ (1 unmarked)' && ! echo \"\$0\" | grep -q 'sketches/more/' && ! echo \"\$0\" | grep -q 'sketches/new/ ('" "$out"
+msg="sketcher: with every sketch marked no sketch folder is listed, and the folders stay on disk"
+printf -- '- sketches/ideas/b.md: declined 2026-12-05\n- sketches/ideas/a.md: parked 2026-12-06, a later line adds to the record\n' >> "$WF/record/sketches.md"
+expect_pass sh -c "$PJ designer fw --product widget | grep -qx 'sketch folders with an unmarked sketch: none' && test -d '$WF/sketches/ideas' && test -d '$WF/sketches/more'"
+msg="designer: a metarepo's own designer and its product designer, each with its own folder and pointer; m yours, p1 and p2 pararepos of m, x on request"
+o1=$($PJ designer m 2>&1); r1=$?; o2=$($PJ designer m --product gadget 2>&1); r2=$?
+expect_pass sh -c "test $r1$r2 = 00 && for o in \"\$0\" \"\$1\"; do echo \"\$o\" | grep -qE '^  m +yours\$' && echo \"\$o\" | grep -qE '^  p1 +reads: a pararepo of m\$' && echo \"\$o\" | grep -qE '^  p2 +reads: a pararepo of m\$' && echo \"\$o\" | grep -qE '^  x +on request\$' || exit 1; done; python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['m']; assert e['designer'].endswith('/_designers/m') and e['product_designers']['gadget'].endswith('/_designers/m-gadget'), e\"" "$o1" "$o2"
+msg="sketcher: m --product gadget --name ideas makes sketches/ideas/note.md in gadget's folder"
+$PJ sketcher m --product gadget --name ideas >/dev/null
+expect_pass test -f "$T/_designers/m-gadget/sketches/ideas/note.md"
 }
 
 sec_queue() {
