@@ -7339,6 +7339,14 @@ msg="decisions: jig decision 1 prints the record and names the one that supersed
 out=$($J decision 1 2>&1); expect_pass sh -c "echo \"\$0\" | grep -qx '# 0001. ids are numbers' && echo \"\$0\" | grep -q 'D-0001 is superseded by D-0002'" "$out"
 msg="decisions: jig decision --page lists only the records in force touching the page"
 out=$($J decision --page docs/shared.md 2>&1); expect_pass sh -c "echo \"\$0\" | grep -qx '# 0002. ids are strings' && ! echo \"\$0\" | grep -q '# 0001\.'" "$out"
+h0=$(git rev-parse HEAD)
+mkdir -p src/shared && printf 'x=1\n' > src/shared/db.py && board "b['docmap'] = {'docs/shared.md': ['src/shared/**']}" && ulog '### D-003 the other page rules
+Accepted (owner, 2026-11-03).
+Touches: docs/other.md' && git add -A && git -c core.hooksPath=/dev/null commit -qm "a page covering src/shared, a record on another page"
+msg="decisions: reading-list of a file the page covers lists the page's record in force under it, not the superseded one or another page's"
+out=$($J reading-list src/shared/db.py 2>&1)
+expect_pass sh -c "echo \"\$0\" | sed -n '/^  docs\/shared.md\$/,/^  [^ ]/p' | grep -qx '      record D-0002: ids are strings   ($RD/0002-ids-are-strings.md)' && ! echo \"\$0\" | grep -q 'D-0001' && ! echo \"\$0\" | grep -q 'D-0003'" "$out"; [ "$fail" = 0 ] || echo "$out"
+git reset -q --hard "$h0"
 mkdir -p docs/store && printf '# Store\n\nThe store.\n' > docs/store/store.md && git add -A && git commit -qm "docs: store"
 $J open st >/dev/null && git add -A && git commit -qm "open st"
 cd .git/jig/worktrees/st

@@ -15,6 +15,11 @@ quoted words (`The owner, <date>: "…"`) and `## Owner's answers` of a staged f
 owner decided in `.jig/product/decisions/`, and the owner's rulings in this conversation. An `Open`
 or `Proposed` entry is a ruling the owner still owes, so it answers nothing.
 
+A question the repo answers as a fact gets no block either. The repo is the code on trunk, a
+page, a decision record in force, the glossary, the roadmap, and the file that raised the
+question. Read the answer and act on it, saying where you read it. A question whose answer
+changes nothing built or checked is dropped, not asked.
+
 A question they answer gets no block: act on it, and record it with the owner's words, quoted
 and dated, where the answer lands: the spec's Decisions, the decision record, or the reply to
 the subnode. A finding they decide is a fix, not a question: it misses the spec

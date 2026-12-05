@@ -129,7 +129,7 @@ metarepo out of reach they pass with a warning, as a roadmap's `Scope:` lines do
 `jig ideas [--label <term>]` is the research list: each idea with its status, labels and
 touched pages, in a metarepo each registered pararepo's too, read on its trunk and named by repo.
 `jig decision idea-NN` prints an idea, and one the folder no longer has from git, with the record
-that decided it. `jig reading-list <paths>` shows each page's ideas, and peers read them.
+that decided it. `jig reading-list <paths>` shows each page's ideas, then its records in force, and peers read them.
 
 ## The changelog
 
