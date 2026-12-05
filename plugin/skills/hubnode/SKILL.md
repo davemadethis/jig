@@ -157,6 +157,9 @@ starts the hubnode's clone with `jig node hubnode --why "<their words>"`.
   other machine for one of AGENTS.md's Commands; its answer is the result.
 - **A check asked of you.** A `--needs check` message: start the checker (`/jig:checker`) in a
   detached worktree at its `--at`, to run its `--run` and nothing else, its output to a file.
+  You make that worktree, as for a batch check. A commit on a scope's branch is on the remote
+  only: `git fetch <remote> <branch>` first, then `git worktree add --detach
+  .git/jig/worktrees/check-<job> <commit>`, and remove it after the checker's report.
   Then `jig send <from> --job <job> --needs nothing --answers <id> --exit <code> --output
   <file>`: jig adds the command, the commit, the OS and the output's last lines.
 - **Answers are written once.** An owner's answer given here lands where a ruling lands (a

@@ -40,7 +40,7 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 - `/jig:decision-cards` puts pending decisions to you, each with a recommended option.
 - `/jig:stubnode` starts a session on a second machine as a [stubnode](glossary.md#stubnode): it works the scopes the hubnode hands it.
 - `jig node hubnode --why "<your words>"` and `jig node stubnode <name> --why "<your words>"` say which node a clone is, and install the hooks if the clone has none. Your words are the start that lets the nodes message each other without asking you. `jig node covers` says whether trunk's unpushed commits only hand scopes over, pause them or add rework, which that start covers.
-- `jig open <job> --scope <phase>/<scope> --node <name>` hands a scope to a stubnode. `jig pause` and `jig done-elsewhere` tell it what to skip. `jig take <job>`, on the stubnode, prints what to build next.
+- `jig open <job> --scope <phase>/<scope> --node <name>` hands a scope to a stubnode. `jig pause` and `jig done-elsewhere` tell it what to skip. `jig take <job>`, on the stubnode, prints what to build next, and first removes the clean worktree and branch of any scope the hubnode merged. `jig merge` deletes a merged job's branch on trunk's remote too.
 - `jig send <node> --job <job> --needs <need> <text>` messages another node through the repo; `jig watch` waits for a message that needs something, using no model. `jig watch off` and `on` turn waking off and on in a clone.
 
 ## Across chats
@@ -49,7 +49,7 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 - `/jig:repos` lists, adds, renames, aliases or removes the repos jig knows by name. A listed name is the repo's own: on trunk, adding or renaming writes it into the repo's board, staged for the owner to commit. **Owner-only.**
 - `/jig:relay <repo> <text>` marks pasted text as that repo's hubnode talking, in another chat, and a reply is owed. **Owner-only.**
 - `/jig:send` shows the reply for you to edit and send, then drops it in the repo's [inbox](glossary.md#inbox). **Owner-only.**
-- `/jig:designer <repo>` makes this chat the repo's [designer](glossary.md#designer), in a repo of any kind; `--product <name>` makes it the designer of one thing designed in the repo. **Owner-only.**
+- `/jig:designer <repo>` makes this chat the repo's [designer](glossary.md#designer), in a repo of any kind; `--product <name>` makes it the designer of one thing designed in the repo. Two designers pointing at one folder are refused, naming both, with the way out: one becomes the other's sketcher, or takes a folder of its own (`--folder`); `jig repos` flags such a pair. **Owner-only.**
 - `/jig:sketcher` makes this chat a [sketcher](glossary.md#sketcher) for a designer. You needn't type it: say "you're the sketcher for the widget in fw".
 
 ## Release and feedback

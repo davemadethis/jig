@@ -54,7 +54,10 @@ A subnode takes one of five roles. Each runs at its own tier and effort. The wor
 
 The hubnode's own steps belong to no role: assign, gate, merge, release, push and publish. jig
 itself, with no model, refuses a step out of order. It also removes a merged job's clean
-worktree and branch.
+worktree and branch, and deletes the branch on trunk's remote when the merge holds its tip. On a
+stubnode, the next `jig take`, `jig watch --once` or session start removes a merged scope's clean
+worktree and branch the same way. A scope's part that is only a sync resolved by hand is work: it
+gets a review-change, as a plain job's does.
 
 ## Tiers and efforts
 
