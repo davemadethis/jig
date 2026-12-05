@@ -16653,6 +16653,7 @@ def record_roadmap_row(root: Path, meta: str, spec: Path, branch: str, row: list
         f"sections there are replaced whole, and no other section changes.\n\n"
         f"## Buffer rows\n" + "".join(f"- {i}\n" for i in ids) + f"\n{table}\n\n"
         f"## Decisions\n- meta: {meta} proposal {branch}\n")
+    return rid
 
 
 def stage_label(fam: "Family", label: str, sids: list[str], repo: str) -> Path:
@@ -16867,7 +16868,9 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
         die(f"nothing written: {fam.meta_name}'s {ROADMAP} isn't on its trunk yet" if fam.kind == "para"
             else f"nothing written: {ROADMAP} isn't on {trunk} yet (above)")
     here = Path(git("rev-parse", "--show-toplevel") or ".")
-    if fam.kind != "para" and (git("branch", "--show-current") != trunk or not is_main_worktree(here)):
+    # A pararepo's claim and spec are trunk's too: written anywhere else they land in a checkout
+    # the session isn't working in.
+    if git("branch", "--show-current") != trunk or not is_main_worktree(here):
         die(f"edit the roadmap in the {trunk} checkout: R5 keeps {ROADMAP} on {trunk}")
     if fam.kind != "para" and jp(root, ROADMAP).exists() and not same_roadmap(read_text(jp(root, ROADMAP)), base):
         die(f"{ROADMAP} in the {trunk} checkout differs from {trunk}'s: commit or discard it first, "
