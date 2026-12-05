@@ -31,7 +31,7 @@
   },
   "designers-and-sketchers": {
     "spec": ".jig/project/specs/designers-and-sketchers.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/skills/designer/SKILL.md",
@@ -51,6 +51,7 @@
       "CHANGELOG.md",
       "plugin/skills/sketcher/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
