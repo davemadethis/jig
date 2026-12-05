@@ -161,8 +161,8 @@ It builds no feature itself. It isn't a daemon or a server: it's a chat you're h
 
 ### Node
 
-A session in a jig repo, of one of two kinds: the hubnode or a subnode. A node is a chat with
-an agent. It isn't a machine or a process.
+A session in a jig repo: the hubnode, a stubnode or a subnode. A node is a chat with an agent.
+It isn't a machine or a process.
 
 ### Role
 
@@ -170,6 +170,13 @@ Who a subnode is for its steps: the drafter (spec), investigator (bug), worker (
 (review-work, review-change) or checker (check). A role is named for who takes it, a step for
 what is done. Each role runs at its own tier and effort. A role isn't a person or a permission,
 and the hubnode's own steps (gate, merge, release) belong to no role.
+
+### Stubnode
+
+A hubnode on a second machine, for the roadmap scopes the hubnode hands it. It works each scope
+as the hubnode works a repo, with its own subnodes, and talks to the hubnode by messages through
+the repo. It never touches trunk, the board, the roadmap or reserved numbers, and never merges
+or releases. It isn't a second hubnode: the hubnode gates and merges what it builds.
 
 ### Subnode
 

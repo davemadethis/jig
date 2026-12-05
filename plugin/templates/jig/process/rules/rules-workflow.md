@@ -19,6 +19,7 @@ order.
 | Node | Settings | What it does | Roles it may load |
 |---|---|---|---|
 | hubnode | the owner's session; tier 2, effort 1 or better, ranked as below | talks, decides, assigns, gates, merges, releases, pushes, publishes | drafter (only for specs drafted from the conversation) |
+| stubnode | the hubnode's | a hubnode on another machine for the scopes handed to it: assigns, reports, asks the owner; never trunk, the board, the roadmap, numbers, a merge or a release | as the hubnode |
 | subnode | the role's | takes one role on one job, works only in its worktree, reports back, never touches trunk | any of the five |
 
 **Roles.**

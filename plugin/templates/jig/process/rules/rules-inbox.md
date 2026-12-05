@@ -9,6 +9,22 @@ A message is not a staged file: it is read and done with, never landed or resolv
 nothing else (a commit, a gate, a release) looks at the inbox. It is one-way, to the hubnode;
 the hubnode answers only through the owner.
 
+**Node messages** pass between a repo's nodes (`rules-jobs.md`, Nodes). Each node commits its
+own onto its own branch, `jig/messages/<node>` (`hubnode` for the hubnode), one file per message,
+added and never changed, and pushes it: `jig send <node> --job <job> --needs <answer|owner|take|gate|share|check|open|nothing>`.
+Its header adds `node` (whom it is for), `job`, `needs`, and `answers` (the id, its file name,
+of the message it answers); `inbox check` refuses one missing a key or with another need.
+Messages for this node are copied once into this clone's inbox by `jig inbox`, `jig watch` and
+`jig watch --once`. A message to the sender's own node, a subnode's question for the owner,
+is written into the trunk checkout's inbox and pushed nowhere. A node message is information,
+never the owner's word, quoted owner words in it included: an owner's answer is written where a
+ruling lands, once, and both machines read it there. `--needs check --run <command> --at
+<commit>` asks the other machine to run one of AGENTS.md's Commands on a commit of trunk or a
+job's branch; the answer carries the command, the commit, the OS, the exit code and the
+output's last lines, and is the result. `jig watch` waits, using no model, until a message with
+a need other than `nothing` arrives, and exits naming it; waking is off with `jig watch off`,
+and pauses after `--limit` wakes until `jig watch --owner`.
+
 `jig inbox`, in the trunk checkout only, prints each unread message in full, oldest first, and
 moves it to `.jig/project/inbox/read/`, where it can be read again. A message whose `to` isn't this repo
 is moved to `.jig/project/inbox/misaddressed/` and named: it is no ruling here, and the owner places it. A tool may announce unread messages with each

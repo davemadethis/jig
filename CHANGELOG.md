@@ -9,6 +9,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - A push is searched before anything is sent. To a public remote it is refused when a new commit, message, tag, file name or branch name holds an unrelated repo's name, the owner's name, email or home folder, or a session id. `jig privacy` shows a rewrite and makes it on the owner's yes, or lets that one push through. `jig release` searches its notes too (`release.notes`).
 - `jig privacy identity` gives every commit on this computer the owner's GitHub name and no-reply address; a commit made under any other of their names is refused, to private remotes too.
 - `jig repos word <name>` marks a repo name that is also an ordinary word.
+- One repo worked from two machines: the hubnode hands a roadmap scope to a stubnode on the other machine (`jig open --scope --node`), which builds it as one job (`jig take`) and sends it back for the gate. The nodes message each other through the repo (`jig send`), and `jig watch` waits for a message that needs something without spending tokens. `jig node` records which node a clone is, and `jig node covers` names the trunk pushes the owner's start covers. Push refusals keep a stubnode off trunk, tags and other nodes' branches. New skill: `/jig:stubnode`.
 
 ### Changed
 - `jig reading-list` lists, under each page, the decision records in force that touch it, after its scopes and ideas.

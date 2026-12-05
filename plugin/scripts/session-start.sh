@@ -4,7 +4,8 @@
 # to compaction is told again: a node read once at the start is gone by the time the session
 # drifts. Prints nothing where there is no hubnode or subnode work: no .jig/, or, in the trunk
 # checkout, no open job, nothing staged and no unread message. Any other worktree holds a
-# subnode. Reads only; always exits 0, so it can never stop a session from starting.
+# subnode. In a repo with stubnodes, the trunk checkout's session also gets what `jig watch --once`
+# fetched and whether a watcher runs. Always exits 0, so it can never stop a session from starting.
 set -u
 cat >/dev/null 2>&1   # the event's JSON: the role is the same for every source
 repo="${CLAUDE_PROJECT_DIR:-$PWD}"
@@ -57,12 +58,30 @@ staging = staging if os.path.isdir(staging) else os.path.join(main, ".jig", "sta
 staged = [f for f in (os.listdir(staging) if os.path.isdir(staging) else []) if not f.startswith(".")]
 inbox = os.path.join(main, ".jig", "project", "inbox")
 inbox = inbox if os.path.isdir(inbox) else os.path.join(main, ".jig", "inbox")
+# A repo worked from two machines: what other nodes sent while no session ran, and whether a
+# watcher will wake this one (rules-inbox.md, Inbox).
+nodes = []
+try:
+    if json.loads(show(".jig/process/config.json") or "{}").get("stubnodes"):
+        p = subprocess.run([*py.split(), ".jig/jig.py", "watch", "--once"], cwd=main, capture_output=True,
+                           text=True, encoding="utf-8", timeout=8)
+        nodes = [l for l in p.stdout.splitlines() if l.strip()]
+except Exception:
+    nodes = []
 unread = [f for f in (os.listdir(inbox) if os.path.isdir(inbox) else []) if f.endswith(".md")]
+for line in nodes:
+    print(f"jig: {line}")
+# A clone the owner made a stubnode (`jig node stubnode`) works its handed-over scopes as a hubnode.
+try:
+    node = json.load(open(os.path.join(main, ".git", "jig", "node.json"), encoding="utf-8")).get("node") or "hubnode"
+except Exception:
+    node = "hubnode"
+who, skill = ("the hubnode", "hubnode") if node == "hubnode" else (f"stubnode {node}", "stubnode")
 if jobs or staged or unread:
     print("jig: this is the trunk checkout, with " + " and ".join(
         filter(None, [f"{len(jobs)} open job{'s' if len(jobs) != 1 else ''}" if jobs else "",
                       f"{len(staged)} staged file{'s' if len(staged) != 1 else ''}" if staged else "",
                       f"{len(unread)} unread message{'s' if len(unread) != 1 else ''}" if unread else ""]))
-          + ": this session is the hubnode. Run /jig:hubnode before anything else." + here)
+          + f": this session is {who}. Run /jig:{skill} before anything else." + here)
 PY
 exit 0
