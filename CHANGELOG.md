@@ -25,6 +25,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - **Breaking:** a metarepo refuses a roadmap change on a `propose/` branch when two pararepos' folders make the same name there, such as two folders named `firmware`, or `my repo` and `my-repo`: rename one's folder, run `jig repos add <name> <its new path>`, then propose again. When one folder's name starts with the other's, such as `app` and `app-two`, the longest that fits the branch is the one judged, as before.
 - A pararepo's `jig roadmap --edit` names the buffer claim it added, `added the claim B<n>`, where it printed `None`.
 - **Breaking:** a pararepo's `jig roadmap --edit` runs only in its trunk checkout on trunk, as the metarepo's and a stand-alone repo's do: in a job's worktree, or on another branch, it is refused and writes nothing, where it wrote the claim and spec into the trunk checkout. Run it there.
+- A metarepo updated from 0.18 or earlier pushes and releases its reviewed merges again. A handoff note, a deferred row or a `jig sync` made after the review under an older jig's paths no longer reads as unreviewed work.
 
 ## v0.19.0 - 2026-12-02
 

@@ -13698,6 +13698,69 @@ printf '# Roadmap\n\n## a\nScopes:\n- `s`: x\n' > .jig/roadmap.md && git add -A 
 msg="folders: a 0.16.0 repo reaches the layout through the same two runs, its roadmap.md converted on the second"
 $UP --apply >/dev/null 2>&1; c1=$(code git commit -qm 'jig update: the checker'); $UP --apply >/dev/null 2>&1
 expect_pass sh -c "test $c1 = 0 && test -d .jig/process -a -d .jig/project -a ! -e .jig/decisions.md && test ! -e .jig/roadmap.md && $RMAP md .jig/project/roadmap.json | grep -q '^- .s.: x' && git commit -qm 'jig update: the folders' && test \"\$($UP 2>&1 | head -1)\" = 'up to date'"
+# A 0.17.1 metarepo's reviewed jobs, each with work after its review that is bookkeeping at
+# 0.17's paths: a note in .jig/handoffs/, a row in .jig/ledgers/deferred.md, a sync jig made.
+# 0.17.1 merges them; after the update the push still finds each one reviewed. With BAD, a job
+# edits the log after its review and another hides a hand edit in its sync: both stay refused.
+ohd() { python3 - "$1" <<'PY'
+import sys
+f = '.jig/decisions.md'; s = open(f).read(); h = '## Unreleased\n'
+open(f, 'w').write(s.replace(h, h + f"\n### D-{sys.argv[1]} x{sys.argv[1]}\nAccepted (owner, 2026-11-01).\nTouches: none — smoke\n\nX.\n", 1))
+PY
+}
+ohfold() { sed -i.bak -e 's/^- \[ \]/- [x]/' -e '/ vs .* § /s/___/agrees/' -e 's/___/smoke/g' .jig/handoffs/*.md && rm .jig/handoffs/*.bak; }
+ohgated() { python3 -c "import json,sys; f='.jig/jobs.json'; d=json.load(open(f)); d[sys.argv[1]]['state']='gated'; open(f,'w').write(json.dumps(d, indent=2)+'\n')" "$1" && git commit -qm "TOOL: board: $1 gated" -- .jig/jobs.json; }
+ohclose() { python3 -c "import json,sys; f='.jig/jobs.json'; d=json.load(open(f)); d.pop(sys.argv[1]); open(f,'w').write(json.dumps(d, indent=2)+'\n')" "$1" && git -c core.hooksPath=/dev/null commit -qm "TOOL: close $1" -- .jig/jobs.json \
+  && git worktree remove --force ".git/jig/worktrees/$1" && git branch -qD "$1"; }
+ohjob() {  # ohjob <repo> <job> <decision>: opened, its decision committed and reviewed, its note written
+  cd "$1" && $J open "$2" --spec ".jig/specs/$2.md" >/dev/null && git add -A && git commit -qm "TOOL: open $2"
+  cd "$1/.git/jig/worktrees/$2" && ohd "$3" && git add -A && git commit -qm "D-$3: x" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1; ohfold; }
+oldmeta() {  # oldmeta <dir> [bad]
+  mkdir -p "$1/.t" && git -C "$JR" archive v0.17.1 plugin/templates | tar -x -C "$1/.t"
+  cd "$1" && git init -q -b main && cp -r .t/plugin/templates/jig .jig && cp .t/plugin/templates/AGENTS.md .t/plugin/templates/CLAUDE.md . && rm -rf .t
+  git add -A && git commit -qm init && $J init --meta --name eco >/dev/null && git add -A && git commit -qm meta-init
+  mkdir -p .jig/specs .jig/ledgers && for j in A B J K L H; do printf '# %s\n\nSource: smoke\n\n## Intent\nx\n' $j > .jig/specs/$j.md; done
+  cp .jig/templates/deferred.md .jig/ledgers/deferred.md && printf '| 2026-11-01 | Z / z-handoff | an old finding | should-fix | deferred | waits [seen] |\n' >> .jig/ledgers/deferred.md
+  git add -A && git commit -qm "TOOL: specs, and the deferred ledger with one row"
+  ohjob "$1" J 001; git add -A && git commit -qm "HANDOFF: J"; cd "$1" && ohgated J && $J merge J >/dev/null
+  ohjob "$1" K 002; printf '| 2026-11-02 | K / K-handoff | a finding not taken | optional | deferred | later [seen] |\n' >> .jig/ledgers/deferred.md
+  git add -A && git commit -qm "HANDOFF: K"; cd "$1" && ohgated K && $J merge K >/dev/null
+  cd "$1" && $J open A --spec .jig/specs/A.md >/dev/null && git add -A && git commit -qm "TOOL: open A"
+  ohjob "$1" B 004; git add -A && git commit -qm "HANDOFF: B"
+  cd "$1/.git/jig/worktrees/A" && ohd 003 && git add -A && git commit -qm "D-003: x" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1; ohfold; git add -A && git commit -qm "HANDOFF: A"
+  cd "$1" && ohgated A && $J merge A >/dev/null
+  cd "$1/.git/jig/worktrees/B" && $J sync >/dev/null 2>&1; cd "$1" && ohgated B && $J merge B >/dev/null
+  if [ -n "${2:-}" ]; then
+    ohjob "$1" H 007; git add -A && git commit -qm "HANDOFF: H"
+    ohjob "$1" L 005; ohd 006 && git add .jig/decisions.md && git commit -qm "D-006: after the review" && git add -A && git commit -qm "HANDOFF: L"
+    cd "$1" && git -c core.hooksPath=/dev/null merge -q --no-ff --no-edit L && OH_L=$(git rev-parse HEAD) && ohclose L
+    cd "$1/.git/jig/worktrees/H" && $J sync >/dev/null 2>&1; printf '\nA hand edit in the resolution.\n' >> .jig/decisions.md && git -c core.hooksPath=/dev/null commit -q --amend --no-edit -a
+    cd "$1" && git -c core.hooksPath=/dev/null merge -q --no-ff --no-edit H && OH_H=$(git rev-parse HEAD) && ohclose H
+  else
+    # P, left unmerged: its note commit deletes trunk's old ledger row, after the review.
+    git checkout -q -b P && printf 'p\n' > p.txt && git add -A && git -c core.hooksPath=/dev/null commit -qm "P: work" && OH_P=$(git rev-parse HEAD)
+    grep -v 'Z / z-handoff' .jig/ledgers/deferred.md > d.tmp && mv d.tmp .jig/ledgers/deferred.md && printf '# Handoff: P\n' > .jig/handoffs/P-2026-11-03.md
+    git add -A && git -c core.hooksPath=/dev/null commit -qm "HANDOFF: P" && git checkout -q main
+  fi
+  for i in 1 2 3 4; do $UP --apply >/dev/null 2>&1; git add -A; git diff --cached --quiet && break; git commit -qm "TOOL: jig update, run $i"; done
+  git init -q --bare "$1.git" && git remote add origin "$1.git"; }
+OHG="$T/fo-oldmeta"; oldmeta "$OHG"
+out=$(git push origin main 2>&1); rc=$?
+msg="folders old notes: a 0.17.1 metarepo's merges whose note, deferred row or sync came after the review push once updated"
+expect_pass sh -c "test $rc = 0 && test \"\$($UP 2>&1 | head -1)\" = 'up to date' && ! echo \"\$0\" | grep -q 'has no review on record'" "$out"
+msg="folders old notes: an unmerged job whose note commit deletes the old ledger's row still changed something since its review"
+expect_pass python3 -c "
+import sys; sys.path.insert(0, '$P/jig'); import jig; from pathlib import Path
+assert jig.changed_since('$OH_P', 'P', jig.Board.load(Path('.'))), 'nothing'"
+msg="folders old notes: the deferred ledger counts as bookkeeping at every path it had, and no other ledger does"
+expect_pass python3 -c "
+import sys; sys.path.insert(0, '$P/jig'); import jig
+assert all(jig.is_deferred(p) for p in ('.jig/ledgers/DEFERRED.md', '.jig/ledgers/deferred.md', '.jig/process/ledgers/deferred.md', '.jig/process/deferred/j.md'))
+assert not jig.is_deferred('.jig/process/ledgers/workarounds.md') and not jig.is_deferred('.jig/ledgers/workarounds.md')"
+OHB="$T/fo-oldmeta-bad"; oldmeta "$OHB" bad
+out=$(git push origin main 2>&1); rc=$?
+msg="folders old notes: the push is still refused for a log edit after the review and a hand edit in a sync, naming those merges alone"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '${OH_L:0:7}' && echo \"\$0\" | grep -q '${OH_H:0:7}' && test \$(echo \"\$0\" | grep -c 'has no review on record') = 2" "$out"
 }
 
 # ---------------------------------------------------------------- UTF-8 whatever the locale
