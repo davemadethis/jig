@@ -3071,37 +3071,14 @@ def cmd_merge(root: Path, args) -> int:
             git("add", "--", ROADMAP, check=True)
     if not p.returncode:
         sort_glossary(root)
-    # A handed-over scope's staged entries become the specs its branch wrote for them.
+    # A handed-over scope closes as its entries do; a conflicted merge closes it at --number.
     if merged_entry.get("scope") and not p.returncode:
-        for line in scope_merge_holds(merged_entry):
-            print(line)
-        # Done elsewhere is the board entry's, which the merge deletes: the hold goes with it, and
-        # the merge message keeps where it was done.
-        held = roadmap_holders(read_raw(main_root() / ROADMAP)).get(merged_entry["scope"], [])
-        gone = {e: c for e, c in (merged_entry.get("done_elsewhere") or {}).items() if e in held}
-        if gone:
-            # Its closing line asks for a commit on the owner's yes; this merge commit is that.
-            with contextlib.redirect_stdout(io.StringIO()):
-                roadmap_hold(root, family(), trunk, [merged_entry["scope"], *gone], False)
-            # Finished, as a built spec and a rework's staged doc are: its file leaves too, or
-            # it reads as work still waiting (an unheld staged doc holds up the release). A spec
-            # another scope still holds, or an open job builds, is in flight: only its hold goes.
-            open_specs = {Path(j["spec"]).name for j in board.jobs.values() if is_spec(j.get("spec", ""))}
-            for e in gone:
-                f = entry_path(e)
-                if e.startswith("spec:") and (Path(f).name in open_specs or (
-                        (root / f).is_file() and spec_scopes(read_text(root / f, errors="replace")))):
-                    continue
-                if git("ls-files", "--", f):
-                    git("rm", "-q", "-f", "--", f, check=True)
-                remove_file(root / f)
-            said = "\n".join(f"{e}: done elsewhere, at {c}" for e, c in gone.items())
-            print(f"{merged_entry['scope']}: let go, in the merge commit, of\n{said}")
-            if merging:
-                merge_msg = Path(git("rev-parse", "--path-format=absolute", "--git-path", "MERGE_MSG"))
-                write_text(merge_msg, read_text(merge_msg).rstrip("\n") + f"\n\n{said}\n")
-            else:
-                msg += f"\n\n{said}"
+        said = close_scope(root, board, trunk, merged_entry)
+        if said and merging:
+            merge_msg = Path(git("rev-parse", "--path-format=absolute", "--git-path", "MERGE_MSG"))
+            write_text(merge_msg, read_text(merge_msg).rstrip("\n") + f"\n\n{said}\n")
+        elif said:
+            msg += f"\n\n{said}"
     snap = Snapshot(where="index")
     # A merged job leaves nothing in flight: its spec and bug specs leave in the merge commit,
     # their scopes kept on the note. A conflicted merge closes at `jig merge --number` instead.
@@ -3158,6 +3135,38 @@ def job_specs(rev: str, name: str, trunk: str) -> set[str]:
             if (m := re.search(r"^Spec: (\S+)", git("show", f"{rev}:{n}"), re.M))}  # jig-path: a job's branch or its merge: update refuses open jobs, so a job's history is on the folders
 
 
+def close_scope(root: Path, board: "Board", trunk: str, job: dict) -> str:
+    """In a scope's merge, clean or finished at --number: its staged entries become the specs
+    its branch wrote, and its done-elsewhere entries are let go of. Returns the merge message's
+    lines naming where each was done ("" for none)."""
+    for line in scope_merge_holds(job):
+        print(line)
+    # Done elsewhere is the board entry's, which the merge deletes: the hold goes with it, and
+    # the merge message keeps where it was done.
+    held = roadmap_holders(read_raw(main_root() / ROADMAP)).get(job["scope"], [])
+    gone = {e: c for e, c in (job.get("done_elsewhere") or {}).items() if e in held}
+    if not gone:
+        return ""
+    # Its closing line asks for a commit on the owner's yes; this merge commit is that.
+    with contextlib.redirect_stdout(io.StringIO()):
+        roadmap_hold(root, family(), trunk, [job["scope"], *gone], False)
+    # Finished, as a built spec and a rework's staged doc are: its file leaves too, or it reads
+    # as work still waiting (an unheld staged doc holds up the release). A spec another scope
+    # still holds, or an open job builds, is in flight: only its hold goes.
+    open_specs = {Path(j["spec"]).name for j in board.jobs.values() if is_spec(j.get("spec", ""))}
+    for e in gone:
+        f = entry_path(e)
+        if e.startswith("spec:") and (Path(f).name in open_specs or (
+                (root / f).is_file() and spec_scopes(read_text(root / f, errors="replace")))):
+            continue
+        if git("ls-files", "--", f):
+            git("rm", "-q", "-f", "--", f, check=True)
+        remove_file(root / f)
+    said = "\n".join(f"{e}: done elsewhere, at {c}" for e, c in gone.items())
+    print(f"{job['scope']}: let go, in the merge commit, of\n{said}")
+    return said
+
+
 def close_merged(root: Path, board: "Board", trunk: str) -> None:
     """In a merge being finished by hand, close what its job leaves, as a clean merge does:
     the job is named by the merge's subject, and its notes are on MERGE_HEAD."""
@@ -3165,6 +3174,16 @@ def close_merged(root: Path, board: "Board", trunk: str) -> None:
     m = re.search(r"(?:^|: )merge (\S+)$", first)
     if not m:
         return
+    # The merged job's entry is gone from the index, but HEAD, trunk before the merge, has it.
+    try:
+        job = json.loads(show_at("HEAD", JOBS) or "{}").get(m.group(1)) or {}
+    except ValueError:
+        job = {}
+    if job.get("scope"):
+        said = close_scope(root, board, trunk, job)
+        if said:
+            merge_msg = Path(git("rev-parse", "--path-format=absolute", "--git-path", "MERGE_MSG"))
+            write_text(merge_msg, read_text(merge_msg).rstrip("\n") + f"\n\n{said}\n")
     snap = Snapshot(where="index")
     lines = close_specs(finished_specs(snap, board, m.group(1), job_specs("MERGE_HEAD", m.group(1), trunk)), snap)
     for line in lines:

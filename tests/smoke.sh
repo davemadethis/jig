@@ -14378,6 +14378,26 @@ expect_pass sh -c "test -e .jig/project/specs/five.md && test -e .jig/project/sp
 msg="stubnode: the merge removes the done-elsewhere entries' files, the staged doc and the spec, in the merge commit"
 expect_pass sh -c "test ! -e .jig/project/staging/two.md && test ! -e .jig/project/specs/four.md && git show --stat HEAD | grep -q 'specs/four.md' && test -z \"\$(git status --porcelain)\""
 
+# A scope's merge that conflicts closes the scope at `jig merge --number`, as a clean one does.
+D="$SN/dbg-u.out"
+{ git push -q origin main
+stage rew2.md this feature-request new .jig/project/specs/rew2.md 'rework two\n'
+$J roadmap hold alpha/u staged:rew2.md && git commit -qm "hold rew2 in alpha/u"
+$J open far-u --scope alpha/u --node far && git add -A && git commit -qm "hand alpha/u to far"
+$J done-elsewhere far-u spec:five --at HEAD && git commit -qam "five done elsewhere" && git push -q origin main
+cd "$STB" && $J take far-u && cd .git/jig/worktrees/far-u
+printf '# rew2\n\nSource: chat x (staged as rew2.md)\nScope: alpha/u\n\n## Intent\nx\n\n## Touches\n- `src/five.py`\n' > .jig/project/specs/rew2.md
+echo branch > src/five.py && git add -A && git commit -qm "rew2"
+$J reviewed && $J handoff --spec .jig/project/specs/rew2.md && fold && git add -A && git commit -qm "hand off rew2"
+cd "$STB" && git push -q origin far-u && $J send hubnode --job far-u --needs gate "rew2 done"
+cd "$HUB" && $J inbox >/dev/null && $J gate far-u && (cd .git/jig/worktrees/gate-far-u && $J checked --tier 3 --effort 4 --seconds 1)
+$J mark far-u gated && git commit -qam "gated far-u"
+echo trunk > src/five.py && git add -A && git commit -qm "trunk's five"
+$J merge far-u; echo "merge rc $?"
+echo resolved > src/five.py && git add src/five.py && $J merge --number && git commit -q --no-edit; } > "$D" 2>&1
+msg="stubnode: a scope merge that conflicts, resolved and finished with merge --number, rewrites the staged entry and lets go of the done-elsewhere spec, as a clean one does"
+expect_pass sh -c "grep -q 'merge rc 1' '$D' && test -z \"\$(git status --porcelain)\" && python3 -c \"import json; h=[s for p in json.load(open('.jig/project/roadmap.json'))['phases'] for s in p['scopes'] if s['id']=='u'][0].get('holds',[]); assert h == ['spec:rew2'], h\" && test ! -e .jig/project/staging/rew2.md && test ! -e .jig/project/specs/five.md && git log -1 --format=%B | grep -qE '^spec:five: done elsewhere, at [0-9a-f]{40}\$'" || cat "$D"
+
 # The watcher's limits.
 cd "$STB"
 msg="stubnode: watch --once in a clone that wasn't watching copies each message once"
