@@ -1,7 +1,7 @@
 {
   "bug-drafter-questions": {
     "spec": ".jig/project/specs/bug-drafter-questions.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/skills/drafter/SKILL.md"
@@ -15,6 +15,7 @@
       "docs/records.md",
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
