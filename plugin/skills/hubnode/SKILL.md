@@ -23,7 +23,9 @@ out as `/jig:decision-cards` says.
 1. Confirm the trunk checkout is on trunk: `git status -sb`. If another session left a
    branch here, say which and stop — do not move their work.
 2. `jig status`, then `jig next`. Report as a numbered list: each job, its state, distance
-   from trunk, whether its worktree is dirty, and the next step `jig next` names.
+   from trunk, whether its worktree is dirty, and the next step `jig next` names and who
+   takes it. Report the same list again after each step: one you took, or one a subnode
+   finished or stopped on.
 3. `python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" update`, the dry run. Up to date:
    say nothing. A plan: one line, "the repo is behind the plugin's layout: run /jig:update".
    Refused or blocked: one line with its first reason.
@@ -72,7 +74,9 @@ next step.
 ## Assigning a step
 
 `jig next <job>` names the step, the role that does it, and whether it continues a session
-or starts a new one. A new session starts only where the role needs a fresh context
+or starts a new one. When a subnode finishes or stops, run `jig next` and start the role it
+names, at that role's settings, without being told: draft, build, review, fix, hand off, the
+next entry of a scope. A new session starts only where the role needs a fresh context
 (the reviewer), different settings, or nothing but files (the checker); one session per role per job,
 and the worker's session keeps the build through every fix and sync. A session never changes
 model or effort once it holds context: the change discards its cache.
@@ -125,6 +129,41 @@ given the inputs `/jig:reviewer` names and nothing of this conversation. Where t
 a raised session with no history. **check**, like every role's test and check runs, goes
 through `jig queue`: the machine's queue, shared by every repo on it, runs a few at once and
 hands the cores to the earliest (`.jig/process/rules/rules-workflow.md`, The queue).
+
+## Two machines
+
+A repo whose `config.json` lists `stubnodes` is worked from more than one machine
+(`.jig/process/rules/rules-jobs.md`, Nodes). `jig node` says which node this clone is; the owner
+starts the hubnode's clone with `jig node hubnode --why "<their words>"`.
+
+- **Handing a scope over.** On the owner's word, `jig open <job> --scope <phase>/<scope> --node
+  <name>`, commit the board, then `jig node covers`: push trunk without asking only after it
+  exits 0, and every other trunk push only on the owner's word. Then `jig send <name> --job
+  <job> --needs take <text>`.
+- **The watcher.** Keep one `jig watch` running as a background command, and act on its exit
+  notice as on any finished run, with no poll: `jig inbox`, the next step it asks for, then
+  start the watcher again. Not after an exit saying waking is off, paused until the owner
+  speaks, or that a watcher already runs: say that line to the owner, and wait.
+- **What you follow.** A stubnode's messages, and nothing else of its scope, until it sends
+  `gate`. Then `jig gate <job>` fetches its branch. A clash at open, a failed gate, a rule
+  broken: tell the owner what is wrong and offer to resolve it in a subnode, started on their yes.
+- **Rework and holds.** A failed gate, a blocking finding at the gate or the owner's change is
+  an entry held in the same scope (`jig roadmap hold`), the job marked `building`, then
+  `--needs take`. `jig pause <job> [<entry>] --why` and `jig done-elsewhere <job> <entry> --at
+  <commit>` write the board where `jig take` looks; commit, `jig node covers`, push, send.
+- **Its requests.** `--needs open --file <spec>`: hold the spec in its scope on the owner's
+  word, or place one outside its scopes as they say. `--needs share`: `jig share`. A number:
+  `jig reserve`, and answer with it. `--needs check --run "<command>" --at <commit>` asks the
+  other machine for one of AGENTS.md's Commands; its answer is the result.
+- **A check asked of you.** A `--needs check` message: start the checker (`/jig:checker`) in a
+  detached worktree at its `--at`, to run its `--run` and nothing else, its output to a file.
+  Then `jig send <from> --job <job> --needs nothing --answers <id> --exit <code> --output
+  <file>`: jig adds the command, the commit, the OS and the output's last lines.
+- **Answers are written once.** An owner's answer given here lands where a ruling lands (a
+  decision record, the spec's Decisions, the board, the roadmap) in the same step, and goes
+  out with the next push. Before asking the owner, read those places on trunk and on the
+  scope's branch (`/jig:decision-cards`, Is it open?). A fixed rule's word is never carried
+  between machines: it is given in the session that acts on it.
 
 ## Reconfiguring
 

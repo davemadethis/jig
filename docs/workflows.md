@@ -7,16 +7,36 @@ step taken out of order.
 
 ## Nodes
 
-There are two kinds of node. The [hubnode](glossary.md#hubnode) is yours. It owns
+There are three kinds of node. The [hubnode](glossary.md#hubnode) is yours. It owns
 [trunk](glossary.md#trunk), writes a [spec](glossary.md#spec) only when one comes straight
 from your conversation, and runs every [gate](glossary.md#gate) and merge. A
-[subnode](glossary.md#subnode) is every other session. Each node runs at a model
+[stubnode](glossary.md#stubnode) is a hubnode on another machine, for the
+[scopes](glossary.md#scope) the hubnode hands it. A [subnode](glossary.md#subnode) is every
+other session. Each node runs at a model
 [tier](glossary.md#tier) and an [effort](glossary.md#effort), two numbers explained below.
 
 | Node | Settings | What it does | Roles it may load |
 |---|---|---|---|
 | hubnode | the owner's session; tier 2, effort 1 or better | talks, decides, assigns, gates, merges, releases, pushes, publishes | drafter (only for specs drafted from the conversation) |
+| stubnode | the hubnode's | a hubnode on another machine for the scopes handed to it: assigns, reports, asks you; never trunk, the board, the roadmap, numbers, a merge or a release | as the hubnode |
 | subnode | the role's | takes one role on one job, works only in its worktree, reports back, never touches trunk | any of the five |
+
+## Two machines
+
+One repo can be worked from two machines. The hubnode hands a roadmap
+[scope](glossary.md#scope) to a stubnode on the other machine with `jig open <job> --scope
+<phase>/<scope> --node <name>`. The stubnode builds every entry the scope holds as one job:
+`jig take <job>` fetches trunk and prints the entry to build next, skipping any the hubnode
+paused or marked done elsewhere, and says to send the scope back once nothing is left. The
+hubnode gates and merges it once. Rework from the gate is held in the same scope.
+
+The nodes talk through the repo. `jig send` commits a message onto the sender's own branch,
+`jig/messages/<node>`, and pushes it. `jig watch`, kept running in the background by each
+side's skill, uses no model: it waits until a message that needs something arrives, then exits,
+and the session acts on it and starts the watcher again. After five wakes with no word from you
+it pauses until you speak. A subnode's question for you goes to its own node, which answers what
+the repo answers and asks you the rest. Your answers are written down once, in the repo, so the
+other machine never asks again.
 
 ## Roles
 

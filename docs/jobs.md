@@ -25,6 +25,13 @@ Each job on the board has:
 | `owns` | files only this job may change while it's open |
 | `shares` | files it may change alongside other jobs |
 | `reserved` | scarce numbers it holds, like migration steps |
+| `scope`, `node` | a handed-over [scope](glossary.md#scope)'s job: the scope, and the [stubnode](glossary.md#stubnode) that builds it |
+| `paused`, `done_elsewhere` | entries of that scope the stubnode skips: paused with the hubnode's words, or done by another commit |
+
+A scope's job has no worktree on the hubnode's machine. Its owns and shares come from the
+Touches of the specs the scope holds. Each entry it builds is one handoff of the job, and the
+gate fetches its branch and refuses while an entry has no handoff note. The merge turns each
+staged entry into the spec the branch wrote for it.
 
 Merging a job deletes its entry in the merge commit. So `git log .jig/project/jobs.json` is the board's
 whole history.

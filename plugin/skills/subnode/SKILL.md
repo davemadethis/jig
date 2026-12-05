@@ -39,6 +39,10 @@ When you write or change a `Proposed` entry, or meet a question only the owner c
 message the hubnode then, with your reading and the alternative you rejected, and keep going.
 A ruling that waits for the gate costs a round.
 
+When your node is a stubnode (`jig node`), a question only the owner can answer goes to it as
+a message from your worktree: `jig send <its name> --needs owner --job <job> <text>`. That
+writes it into the node's inbox, wakes its watcher and keeps it counted until answered.
+
 ## Never
 
 Work in the trunk checkout. Switch anyone's branch. Touch a file outside your lists. Push or

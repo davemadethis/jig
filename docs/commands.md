@@ -38,6 +38,10 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 - `/jig:hubnode` starts your session as the hubnode: it owns [trunk](glossary.md#trunk), the [board](glossary.md#board) and merges.
 - `/jig:rig` shows what can start, what waits on what, and what waits on you, then asks one batch of decisions. `/jig:rig auto` acts without asking where it can.
 - `/jig:decision-cards` puts pending decisions to you, each with a recommended option.
+- `/jig:stubnode` starts a session on a second machine as a [stubnode](glossary.md#stubnode): it works the scopes the hubnode hands it.
+- `jig node hubnode --why "<your words>"` and `jig node stubnode <name> --why "<your words>"` say which node a clone is, and install the hooks if the clone has none. Your words are the start that lets the nodes message each other without asking you. `jig node covers` says whether trunk's unpushed commits only hand scopes over, pause them or add rework, which that start covers.
+- `jig open <job> --scope <phase>/<scope> --node <name>` hands a scope to a stubnode. `jig pause` and `jig done-elsewhere` tell it what to skip. `jig take <job>`, on the stubnode, prints what to build next.
+- `jig send <node> --job <job> --needs <need> <text>` messages another node through the repo; `jig watch` waits for a message that needs something, using no model. `jig watch off` and `on` turn waking off and on in a clone.
 
 ## Across chats
 

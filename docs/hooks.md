@@ -18,7 +18,10 @@ so a branch can't weaken the rules it's judged by.
   anyone can read, it refuses a commit, message, tag, file name or branch name that holds
   another of your repos' names, your name or email, a path in your home folder, or a session id.
   Your own repo's family on jig passes. For every remote, it refuses your own commits made under any
-  name but your GitHub one. It also checks what a metarepo pushes to trunk.
+  name but your GitHub one. It also checks what a metarepo pushes to trunk. In a repo worked from
+  two machines, it refuses a push to another node's message branch or to a job the board gives
+  another node; in a [stubnode](glossary.md#stubnode)'s clone, anything but its own scopes'
+  branches and its message branch, and any tag, deletion or push that isn't a fast-forward.
 - **post-checkout** runs `.jig/process/scripts/setup.sh` in a new worktree. It warns when the trunk
   checkout has moved off trunk.
 - **post-merge** runs the setup script again after a merge.
@@ -44,11 +47,16 @@ minute. It has four hooks:
   has changed since the check failed, the turn ends, with a message saying why the check
   fails. Changed files that still fail send it back again, and so does the next turn.
 - **With each prompt**, in the trunk checkout, it prints a count of unread messages in the
-  repo's [inbox](glossary.md#inbox). It reads nothing else and moves nothing.
+  repo's [inbox](glossary.md#inbox). It moves nothing. In a repo with stubnodes it also runs
+  `jig watch --owner`: you spoke, so the watcher may wake the session again, and it names the
+  questions for you no message has answered yet. A prompt you didn't type (a background
+  command's exit notice, another session's message) fires this hook too, and doesn't run that.
 - **At session start**, it prints one line naming the session's [node](glossary.md#node):
   [hubnode](glossary.md#hubnode) or [subnode](glossary.md#subnode), and which job. A session
   that lost its instructions to compaction is told again. It runs in any repo with a `.jig/`
-  folder, and it only reads and prints.
+  folder, and it only reads and prints. In a repo with stubnodes, the trunk checkout's session
+  also gets what `jig watch --once` fetched from the other machine, and is told when no watcher
+  runs. A stubnode's clone is named as one, with `/jig:stubnode`.
 
 ## Opting in
 
