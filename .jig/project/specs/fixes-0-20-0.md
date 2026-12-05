@@ -27,9 +27,12 @@ Before 0.20.0 is cut, close the six findings: a merged job leaves no branch or w
 **A check on a scope's branch** (stubnode round 2, optional 1).
 - [ ] `/jig:hubnode` (Two machines) says that for a check asked of it on a scope's commit, the hubnode fetches the scope's branch and makes the detached worktree itself, as for a batch check, and `/jig:checker` names that checkout beside a gate's and a trunk worktree.
 
+**The folders guard** (the 0.20.0 batch check).
+- [ ] `cmd_send`'s git calls pass the folders guard (smoke `folders`).
+
 **Every part.**
 - [ ] `docs/commands.md`, `docs/hooks.md` and `docs/workflows.md` say what changed. `CHANGELOG.md` has a line under Unreleased for the branch cleanup and the designer flag.
-- [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the smoke sections `stubnode`, `designer`, `privacy` and any other touched section pass while building.
+- [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the smoke sections `stubnode`, `designer`, `privacy`, `folders` and any other touched section pass while building.
 
 ## Out of scope
 - Message branches (the nodes' inbox branches): they live as long as the nodes do.

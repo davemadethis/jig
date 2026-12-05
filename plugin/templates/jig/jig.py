@@ -25538,13 +25538,13 @@ def cmd_send(root: Path, args) -> int:
     parent = git("rev-parse", "-q", "--verify", ref) or \
         git("rev-parse", "-q", "--verify", f"refs/remotes/{remote}/{MESSAGES}{me}")
     stem, n = name.removesuffix(".md"), 1
-    while parent and subprocess.run(["git", "cat-file", "-e", f"{parent}:{name}"], capture_output=True).returncode == 0:
+    while parent and subprocess.run(["git", "cat-file", "-e", f"{parent}:{name}"], capture_output=True).returncode == 0:  # jig-path: a message branch's own file, at its root, which no layout moves
         n += 1
         name = f"{stem}-{n}.md"
     # A private index: the message is committed by plumbing, so no checkout's HEAD or index moves.
     with tempfile.TemporaryDirectory() as tmp:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
-        run = lambda *a, inp=None: subprocess.run(["git", *a], env=env, input=inp, capture_output=True,
+        run = lambda *a, inp=None: subprocess.run(["git", *a], env=env, input=inp, capture_output=True,  # jig-path: plumbing on a message branch's own tree, which no layout moves
                                                   text=True, encoding="utf-8", check=True).stdout.strip()
         if parent:
             run("read-tree", parent)
