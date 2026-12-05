@@ -18007,7 +18007,7 @@ def read_inbox(path: Path) -> tuple[dict, list[str]]:
     if head.get("inbox") and head["inbox"] != "true":
         bad.append("inbox is not true")
     # A node message (rules-inbox.md, Inbox) says which node it is for and what it needs.
-    if any(k in head for k in NODE_KEYS):
+    if any(k in head for k in ("node", "job", "needs", "answers")):
         bad += [f"no {k}" for k in NODE_KEYS if not head.get(k)]
         if head.get("needs") and head["needs"] not in NEEDS:
             bad.append(f"needs {head['needs']} is none of {', '.join(NEEDS)}")
