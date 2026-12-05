@@ -65,6 +65,9 @@ OLD_IDEAS_SEED = ("# Ideas\n\nQuestions and ideas to research before they can be
                   "and documented: one entry each, as the decision log's, `Open` or `Proposed`.\n")
 OLD_WORKAROUNDS = f"{DIR}/process/ledgers/workarounds.md"
 DEFERRED = f"{DIR}/process/ledgers/deferred.md"
+# The single deferred ledger at every path it had: 0.18's, 0.17's, and its capital name before.
+# A metarepo's history keeps them, and a review there excused a row added to them.
+OLD_DEFERRED_LEDGERS = (DEFERRED, f"{DIR}/ledgers/deferred.md", f"{DIR}/ledgers/DEFERRED.md")
 # How the repo is worked where no other home takes it (rules-docs.md, Homes): the repo's text, not jig's.
 PROCESS = f"{DIR}/process/process.md"
 # Every record's shape, a skeleton for prose and an example for JSON, written into the repo from
@@ -3302,8 +3305,9 @@ def changed_since(commit: str, branch: str, board: "Board") -> list[str]:
     and what a merge of trunk carries beyond what `jig sync` makes of that merge. Trunk's
     changes aren't the job's, a hand edit hidden in a resolution is. Handoff notes, and the
     deferred file the review's untaken findings get beside them, are bookkeeping made after
-    the check by design. A deferred file is judged by its net change over the whole range, not
-    commit by commit: a row edited and restored later deleted nothing. A line the job's net
+    the check by design, at every path jig has kept them: a metarepo's history holds the old
+    ones. A deferred file is judged by its net change over the whole range, not commit by
+    commit: a row edited and restored later deleted nothing. A line the job's net
     change deletes rewrites a disposition no one checked, so it counts; one trunk deleted,
     brought in by a sync, is trunk's."""
     trunk, appends = board.trunk, append_globs(board)
@@ -3330,24 +3334,26 @@ def changed_since(commit: str, branch: str, board: "Board") -> list[str]:
                 # No replay to compare with: everything the merge changed counts as the job's.
                 replay = (parents[0], [])
             tree, conflicted = replay
+            # The sync took its append rule from the trunk it merged, which may predate the folders.
+            then = [*appends, *(config_at(parents[1]).get("append_files") or []), *REVIEWED_LOGS]
             files = []
             for f in job_changes(tree, c):
-                if f in conflicted and matches(f, appends):
+                if f in conflicted and matches(f, then):
                     text, ok = resolved_appends(blob(tree, f))  # jig-path: a job's branch or its merge: update refuses open jobs, so a job's history is on the folders
                     if ok and text == blob(c, f):  # jig-path: a job's branch or its merge: update refuses open jobs, so a job's history is on the folders
                         continue
                 files.append(f)
         else:
             files = job_changes(parents[0], c)
-        out += [f for f in files if f and not f.startswith(f"{DIR}/process/handoffs/") and f not in out]
+        out += [f for f in files if f and not f.startswith(tuple(flat_paths(HANDOFFS))) and f not in out]
     if deferred and deferred_deleted(commit, branch, trunk):
         out.append(f"{DEFERRED_DIR}/")
     return out
 
 
 def is_deferred(path: str) -> bool:
-    """A job's deferred findings, `.jig/process/deferred/<job>.md`."""
-    return path.startswith(f"{DEFERRED_DIR}/") and path.endswith(".md")
+    """A job's deferred findings, `.jig/process/deferred/<job>.md`, or the single ledger they sat in before."""
+    return path.startswith(f"{DEFERRED_DIR}/") and path.endswith(".md") or path in OLD_DEFERRED_LEDGERS
 
 
 def deferred_deleted(commit: str, branch: str, trunk: str) -> bool:
@@ -3356,8 +3362,8 @@ def deferred_deleted(commit: str, branch: str, trunk: str) -> bool:
     def rows(rev: str) -> Counter:
         if not rev:
             return Counter()
-        names = [f for f in git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", rev, "--",  # jig-path: a records or ledger folder, which no layout before the folders held
-                                f"{DEFERRED_DIR}/").splitlines() if is_deferred(f)]
+        names = [f for f in git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", rev, "--",  # jig-path: the deferred folder and every path the single ledger had, named outright
+                                f"{DEFERRED_DIR}/", *OLD_DEFERRED_LEDGERS).splitlines() if is_deferred(f)]
         return Counter(l for t in blobs_at(rev, names).values() for l in t.splitlines() if l.strip())
     gone = rows(commit) - rows(branch)
     if gone:
