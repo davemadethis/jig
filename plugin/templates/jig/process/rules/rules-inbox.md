@@ -39,9 +39,30 @@ answers to, or, for a file already in a listed repo's inbox, a `to` naming anoth
 
 ## Designers
 
-A **designer** is a design session for one product repo, kept outside it: it holds the owner's
-running record of the product and drafts what the repo will get. Its folder lives outside every
-repo, so no repo session can open it, and the owner's repos list points to it from the repo's
-entry (`jig designer <repo>`, run by the designer when it starts). A designer reaches its repo only
-by staging and by the inbox; it never edits a repo. A metarepo has no designer: its pararepos'
-designers stage to it.
+A **designer** is a design session for a repo of any kind, metarepos included, or for one thing
+designed in it, kept outside it: it holds the owner's running record of what it designs and drafts
+what the repo will get. Its folder lives outside every repo, so no repo session can open it, and
+the owner's repos list points to it from the repo's entry: `designer` for the repo's own
+(`jig designer <repo>`), and one `product_designers` entry per product (`jig designer <repo>
+--product <name>`), each run by the designer when it starts. No two pointers name one folder. A
+product designer reads, stages, sends and touches what the repo's designer does. A designer reaches
+its repo only by staging and by the inbox; it never edits a repo. It names itself in each file's
+`source:` and each message's `from:`, as `<repo>'s designer` or `<repo>'s designer for <product>`.
+
+**Secondary.** On a product or repo ruling, a pararepo designer's word stands over a metarepo
+designer's. Between two pararepo designers, or two designers of one repo, no designer is senior.
+When a file a metarepo's designer staged and one a pararepo's designer staged clash in one repo on
+such a ruling, the hubnode names both files and the point when it asks the owner whether the file
+is as settled as it says, and lands the pararepo designer's side: the metarepo designer's clashing
+part is taken out before `resolve`, or the whole file dropped, its reason quoting this rule. Two
+designers' messages are handled the same way. Where each side quotes the owner and the quotes
+clash, the owner's words stay the owner's ruling wherever they're carried, so the hubnode asks the
+owner, naming both quotes: secondary ranks only the designers' own text. jig judges no clash
+itself: the hubnode and the owner read it from the files' `source:` lines and their text.
+
+A **sketcher** is a session that sketches for one designer, in its own sub-folder of the
+designer's folder (`jig sketcher <repo> [--product <name>] --name <slug>`, `sketches/<slug>/`).
+It writes only there, reads what its designer may read, and never stages or sends: the designer
+stages a ready sketch when the owner asks. The designer marks each sketch taken, declined or parked
+in its `record/sketches.md`, and `jig designer` lists only sketch folders holding an unmarked
+sketch.

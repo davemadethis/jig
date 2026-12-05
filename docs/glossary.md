@@ -135,8 +135,16 @@ yet.
 
 ### Designer
 
-A design session for one product repo, kept outside it. It holds the owner's running record
-of the product and reaches the repo only through staging and the inbox. It never edits the repo.
+A design session for a repo of any kind, or for one thing designed in it (`--product`), kept
+outside it. It holds the owner's running record of what it designs and reaches the repo only
+through staging and the inbox. It never edits the repo. A repo can have a designer per product.
+On a product or repo ruling, a pararepo designer's word stands over a metarepo designer's.
+
+### Sketcher
+
+A session that sketches for one designer, in its own sub-folder of the designer's folder. It
+keeps a note of its session, asks before quoting the owner, and never stages or sends. The
+designer marks each sketch taken, declined or parked, and stages a ready one.
 
 ### Inbox
 
