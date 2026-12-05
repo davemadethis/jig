@@ -25,4 +25,5 @@ when your scope needs the step done, or "skip it" when the step is the hubnode's
   rest to the owner, as `/jig:decision-cards` (Is it open?) says; send each answer back with
   `--answers <id>`.
 - What the scope needs from the other machine goes by `jig send hubnode --job <job> --needs
-  <answer|open|share|check|gate> <text>`, never by pasting.
+  <answer|open|share|check|gate> <text>`, never by pasting. A check the hubnode asks of this
+  machine is answered as `/jig:hubnode` (Two machines, A check asked of you) says.

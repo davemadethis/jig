@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import contextlib
 from collections import Counter
 import copy
 import difflib
 import fnmatch
 import hashlib
+import io
 import json
 import os
 import platform
@@ -20,7 +22,6 @@ import posixpath
 import re
 import shlex
 import shutil
-import signal
 import socket
 import subprocess
 import tempfile
@@ -3074,6 +3075,21 @@ def cmd_merge(root: Path, args) -> int:
     if merged_entry.get("scope") and not p.returncode:
         for line in scope_merge_holds(merged_entry):
             print(line)
+        # Done elsewhere is the board entry's, which the merge deletes: the hold goes with it, and
+        # the merge message keeps where it was done.
+        held = roadmap_holders(read_raw(main_root() / ROADMAP)).get(merged_entry["scope"], [])
+        gone = {e: c for e, c in (merged_entry.get("done_elsewhere") or {}).items() if e in held}
+        if gone:
+            # Its closing line asks for a commit on the owner's yes; this merge commit is that.
+            with contextlib.redirect_stdout(io.StringIO()):
+                roadmap_hold(root, family(), trunk, [merged_entry["scope"], *gone], False)
+            said = "\n".join(f"{e}: done elsewhere, at {c}" for e, c in gone.items())
+            print(f"{merged_entry['scope']}: let go, in the merge commit, of\n{said}")
+            if merging:
+                merge_msg = Path(git("rev-parse", "--path-format=absolute", "--git-path", "MERGE_MSG"))
+                write_text(merge_msg, read_text(merge_msg).rstrip("\n") + f"\n\n{said}\n")
+            else:
+                msg += f"\n\n{said}"
     snap = Snapshot(where="index")
     # A merged job leaves nothing in flight: its spec and bug specs leave in the merge commit,
     # their scopes kept on the note. A conflicted merge closes at `jig merge --number` instead.
@@ -3634,6 +3650,12 @@ def chain_step(board: "Board", name: str) -> tuple[str, str, str, str]:
         if not any(r["commit"] == head for r in checked_records()):
             return "check", "checker", "new session", f"Job; the complete check in {scratch}"
         return "gate", "hubnode", hub, f"Job; checked: `jig mark {name} gated`"
+    return review_step(board, name, branch, chain)
+
+
+def review_step(board: "Board", name: str, branch: str, chain: list[str]) -> tuple[str, str, str, str]:
+    """The review, fix or handoff step for CHAIN's commits: a scope's job passes only its current
+    entry's, so the last entry's review is never taken for this one's."""
     found = last_review(chain)
     if not found:
         return "review-work", "reviewer", "new session", "Job; once the work's checks pass"
@@ -24542,6 +24564,12 @@ def cmd_node(root: Path, args) -> int:
         die("jig node hubnode --why \"<the owner's words>\": the hubnode takes no name", 2)
     else:
         name = HUBNODE
+    # A node's limits are its hooks' (pre-push above all), and a fresh clone has none.
+    hooks = git_common() / "hooks"
+    if not (git_common() / "jig" / "enabled").exists() or not all(
+            (hooks / h).is_file() and any(m in read_text(hooks / h, errors="replace") for m in HOOK_MARKERS)
+            for h in HOOKS):
+        cmd_install_hooks(root, argparse.Namespace(replace=False))
     d = node_dir()
     d.mkdir(parents=True, exist_ok=True)
     write_text(d / NODE_FILE, json.dumps({"node": name}, indent=2) + "\n")
@@ -24625,6 +24653,8 @@ def take_lines(board: "Board", name: str) -> list[str]:
         out.append(f"next: {nxt['entry']} — {nxt['step']}, the {nxt['role']}"
                    + (f", spec {nxt['spec']}" if nxt["spec"] else
                       f": its spec carries `Scope: {scope}` and `Source: … (staged as {nxt['entry'].split(':', 1)[1]})`"))
+    elif waiting := paused_entries(board, name):
+        out.append(waiting)
     else:
         out.append(f"nothing left in {scope}: send it for the gate, "
                    f"{send_line(HUBNODE, name, 'gate')}")
@@ -24681,16 +24711,35 @@ def scope_step(board: "Board", name: str, step: tuple) -> tuple[str, str, str, s
             return step
         return ("build", f"stubnode {node}", "the stubnode's session",
                 f"Scope {scope}; `jig gate {name}` when it sends gate")
-    if step[0] not in ("gate", "check") and not (step[0] == "work" and step[3].startswith("Job") and "part" not in step[3]):
+    if step[0] in ("bug", "merge"):
         return step
     if WHOLE in (job.get("paused") or {}):
         return ("paused", "hubnode", "wait for its message", f"Scope {scope}; {job['paused'][WHOLE]}")
+    # The current entry's commits only: those since the last handoff note. A part that adds only
+    # specs is the drafter's, so the entry's build hasn't started and `take` names its step.
+    ref = job_ref(board, name)
+    part = this_part(git("rev-list", "--first-parent", ref, f"^{board.trunk}", "--").splitlines()) if ref else []
+    if any(f for c in part for f in git("diff-tree", "--no-commit-id", "--name-only", "-r", c).splitlines()
+           if not any(f.startswith(d) for d in flat_paths(SPECS))):
+        return review_step(board, name, ref, part)
     nxt = take_next(board, name)
     if nxt:
         return (nxt["step"], nxt["role"], "new session",
                 f"Scope {scope}; {nxt['entry']}: `jig take {name}`, then start the {nxt['role']} at "
                 f"its settings (`jig roles`)")
+    if waiting := paused_entries(board, name):
+        return ("paused", "hubnode", "wait for its message", f"Scope {scope}; {waiting}")
     return ("gate", "hubnode", "send it", f"Scope {scope}; nothing left: {send_line(HUBNODE, name, 'gate')}")
+
+
+def paused_entries(board: "Board", name: str) -> str:
+    """With nothing left to build, the entries the hubnode paused, which the gate would refuse
+    for having no note: "" when none is."""
+    held = [e for e in scope_entries(board, name) if e["paused"] and not (e["done"] or e["elsewhere"])]
+    if not held:
+        return ""
+    return (f"nothing to build now: {len(held)} paused ("
+            + "; ".join(f"{e['entry']}: {e['paused']}" for e in held) + "); wait for the hubnode")
 
 
 def hub_board_edit(root: Path, cmd: str, name: str) -> tuple["Board", dict]:
@@ -25023,7 +25072,7 @@ NODE_KEYS = ("node", "from", "sent", "job", "needs")
 COPIED = "messages-copied"      # in .git/jig/: the ids already copied into this clone's inbox
 WAKES = "watch-wakes"           # in .git/jig/: wakes since the owner last spoke
 WATCH_OFF = "watch-off"         # in .git/jig/: waking is off in this clone
-BEAT = "watch-beat"             # in .git/jig/: a running watcher's heartbeat
+BEAT = "watch.lock"             # in .git/jig/: held by the running watcher
 TAIL = 20                       # lines of a check's output its answer carries
 
 
@@ -25220,13 +25269,11 @@ def cmd_send(root: Path, args) -> int:
     return 0
 
 
-def beat_fresh() -> bool:
+def watcher_runs() -> bool:
+    """A lock, not a heartbeat: the system frees it when the watcher ends, killed outright
+    too, so a dead watcher never reads as running."""
     p = node_dir() / BEAT
-    try:
-        every = float(json.loads(read_text(p)).get("every") or 30)
-        return time.time() - p.stat().st_mtime < 3 * every
-    except (OSError, ValueError):
-        return False
+    return p.exists() and held(p) is not None
 
 
 def wakes() -> int:
@@ -25274,7 +25321,7 @@ def cmd_watch(root: Path, args) -> int:
               + (f": {wake_line(new).split(': ', 1)[1]}" if new else ""))
         if line := owner_line(board):
             print(line)
-        if (board.data.get("stubnodes") or []) and not beat_fresh():
+        if (board.data.get("stubnodes") or []) and not watcher_runs():
             print(f"no watcher runs in this clone: keep `{python()} {DIR}/jig.py watch` running in the background")
         return 0
     if (d / WATCH_OFF).exists():
@@ -25284,19 +25331,18 @@ def cmd_watch(root: Path, args) -> int:
         print(f"jig watch: waking is paused until the owner speaks: {wakes()} wakes since "
               "(`jig watch --owner` resumes it)")
         return 0
-    if beat_fresh():
+    lock = try_lock(d / BEAT)
+    if lock is None:
         print("jig watch: a watcher already runs in this clone")
         return 0
+    stamp(lock, {"pid": os.getpid()})
     remote = node_remote(board.trunk)
     me = this_node()
     others = [message_branch(n) for n in node_names(board.trunk) if n != me]
     seen_inbox = {f.name for f in inbox_messages(root)}
     last = None
-    # Stopped from outside, it still takes its heartbeat with it, so the next watcher can start.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         while True:
-            write_text(d / BEAT, json.dumps({"pid": os.getpid(), "every": args.every}) + "\n")
             if (d / WATCH_OFF).exists():
                 print("jig watch: waking is off in this clone (`jig watch on` turns it on)")
                 return 0
@@ -25316,7 +25362,8 @@ def cmd_watch(root: Path, args) -> int:
                 return 0
             time.sleep(args.every)
     finally:
-        (d / BEAT).unlink(missing_ok=True)
+        # The file stays: removing it could pull it from under the next watcher's lock.
+        lock.close()
 
 
 def main(argv: list[str] | None = None) -> int:

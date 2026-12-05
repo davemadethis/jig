@@ -142,8 +142,8 @@ starts the hubnode's clone with `jig node hubnode --why "<their words>"`.
   <job> --needs take <text>`.
 - **The watcher.** Keep one `jig watch` running as a background command, and act on its exit
   notice as on any finished run, with no poll: `jig inbox`, the next step it asks for, then
-  start the watcher again. Not after an exit saying waking is off or paused until the owner
-  speaks: say that line to the owner, and wait.
+  start the watcher again. Not after an exit saying waking is off, paused until the owner
+  speaks, or that a watcher already runs: say that line to the owner, and wait.
 - **What you follow.** A stubnode's messages, and nothing else of its scope, until it sends
   `gate`. Then `jig gate <job>` fetches its branch. A clash at open, a failed gate, a rule
   broken: tell the owner what is wrong and offer to resolve it in a subnode, started on their yes.
@@ -155,6 +155,10 @@ starts the hubnode's clone with `jig node hubnode --why "<their words>"`.
   word, or place one outside its scopes as they say. `--needs share`: `jig share`. A number:
   `jig reserve`, and answer with it. `--needs check --run "<command>" --at <commit>` asks the
   other machine for one of AGENTS.md's Commands; its answer is the result.
+- **A check asked of you.** A `--needs check` message: start the checker (`/jig:checker`) in a
+  detached worktree at its `--at`, to run its `--run` and nothing else, its output to a file.
+  Then `jig send <from> --job <job> --needs nothing --answers <id> --exit <code> --output
+  <file>`: jig adds the command, the commit, the OS and the output's last lines.
 - **Answers are written once.** An owner's answer given here lands where a ruling lands (a
   decision record, the spec's Decisions, the board, the roadmap) in the same step, and goes
   out with the next push. Before asking the owner, read those places on trunk and on the

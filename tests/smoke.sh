@@ -14095,13 +14095,30 @@ msg="stubnode: node covers exits 1 naming a file outside the shape"
 out=$($J node covers); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'src/c.py'" "$out"
 git reset -q --hard origin/main
+stage other.md this feature-request new .jig/project/specs/other.md 'other\n'
+$J roadmap hold alpha/t staged:other.md >/dev/null 2>&1 && git commit -qm "hold other in alpha/t" >/dev/null 2>&1
+msg="stubnode: node covers exits 1 for a hold in a scope no stubnode builds"
+out=$($J node covers); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'a change beyond the holds of alpha/s'" "$out"
+git reset -q --hard origin/main
+printf '# why\n\nSource: x\nScope: alpha/u\n\n## Intent\nx\n\n## Touches\n- `src/c.py`\n' > .jig/project/specs/why.md
+git add -A && $J roadmap hold alpha/u spec:why >/dev/null 2>&1 && git commit -qm "plan why" >/dev/null 2>&1
+$J open why --spec .jig/project/specs/why.md >/dev/null 2>&1 && git add -A && git commit -qm "open why" >/dev/null 2>&1
+msg="stubnode: node covers exits 1 naming another job's board entry"
+out=$($J node covers); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q \"job why's entry, which no stubnode builds\"" "$out"
+git reset -q --hard origin/main; git worktree remove --force .git/jig/worktrees/why 2>/dev/null; git branch -q -D why 2>/dev/null
 
 # The stubnode's clone, made a stubnode by the owner's start.
-STB="$SN/far"; git clone -q -b main "$SN/remote.git" "$STB" && cd "$STB" && $J install-hooks >/dev/null
+STB="$SN/far"; git clone -q -b main "$SN/remote.git" "$STB" && cd "$STB"
 msg="stubnode: node stubnode refuses the computer's own name and a name stubnodes doesn't list"
 host=$(python3 -c "import socket; print(socket.gethostname().split('.')[0].lower())")
 expect_pass sh -c "! $J node stubnode '$host' --why x >/dev/null 2>&1 && ! $J node stubnode away --why x >/dev/null 2>&1"
+msg="stubnode: a fresh clone has no hooks until node stubnode installs them"
+expect_pass test ! -e .git/hooks/pre-push
 $J node stubnode far --why "the owner, 2026-12-05: you are far" >/dev/null
+msg="stubnode: node stubnode installs the hooks its push limits live in"
+expect_pass sh -c "grep -q jig .git/hooks/pre-push && test -f .git/jig/enabled"
 msg="stubnode: node stubnode writes only .git/jig/node.json and node.log, with the owner's words"
 expect_pass sh -c "test -z \"\$(git status --porcelain)\" && grep -q '\"far\"' .git/jig/node.json && grep -q 'you are far' .git/jig/node.log && $J node | grep -q 'node: far'"
 msg="stubnode: open, share, reserve, pause, done-elsewhere, gate, merge, release and roadmap hold refuse on a stubnode, naming the send or the hubnode's own"
@@ -14173,7 +14190,11 @@ git worktree remove --force "$SN/det"
 $J pause far-s --why "hold on, the owner is deciding" >/dev/null && git commit -qam "pause alpha/s" && git push -q origin main 2>/dev/null
 msg="stubnode: a paused scope's take prints the pause and its words"
 expect_pass sh -c "cd '$STB' && $J take far-s | grep -q 'paused by the hubnode: hold on, the owner is deciding'"
-$J pause far-s --off >/dev/null && git commit -qam "resume alpha/s" >/dev/null
+$J pause far-s --off >/dev/null && $J pause far-s staged:two.md --why "the owner is choosing a name" >/dev/null && git commit -qam "pause two" >/dev/null && git push -q origin main 2>/dev/null
+msg="stubnode: with only a paused entry left, take and next say to wait, naming it, and never the gate"
+out=$(cd "$STB" && $J take far-s)
+expect_pass sh -c "echo \"\$0\" | grep -q 'nothing to build now: 1 paused (staged:two.md: the owner is choosing a name); wait for the hubnode' && ! echo \"\$0\" | grep -q 'send it for the gate' && (cd '$STB' && $J next far-s | grep -q 'far-s: paused — hubnode') && ! (cd '$STB' && $J next far-s | grep -q 'gate')" "$out"
+$J pause far-s staged:two.md --off >/dev/null && git commit -qam "resume alpha/s" >/dev/null
 msg="stubnode: the gate fetches the scope's branch and refuses an entry with no handoff note, naming it"
 out=$($J gate far-s 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'staged:two.md in alpha/s has no handoff note on far-s'" "$out"
@@ -14205,7 +14226,29 @@ echo a3 > src/a.py
 msg="stubnode: a spec the stubnode adds on the scope's branch with the scope's Scope: line passes the commit hook"
 expect_pass sh -c "git add -A && git commit -qm 'rework'"
 $J reviewed >/dev/null && $J handoff --spec .jig/project/specs/rework.md >/dev/null 2>&1 && fold && git add -A && git commit -qm "hand off rework" >/dev/null
-cd "$STB" && git push -q origin far-s 2>/dev/null && $J send hubnode --job far-s --needs gate "rework done" >/dev/null
+printf '# three\n\nSource: x\nScope: alpha/s\n\n## Intent\nx\n\n## Touches\n- `src/a.py`\n' > .jig/project/specs/three.md
+msg="stubnode: a spec the stubnode drafts for its scope commits on the scope's branch before any hold"
+expect_pass sh -c "git add -A && git commit -qm 'spec three'"
+$J send hubnode --job far-s --needs open --file .jig/project/specs/three.md "three, for alpha/s" >/dev/null
+cd "$STB" && git push -q origin far-s 2>/dev/null
+cd "$HUB"
+msg="stubnode: --needs open --file carries the spec to the hubnode's inbox"
+expect_pass sh -c "$J inbox | grep -q '^# three'"
+git fetch -q origin far-s 2>/dev/null
+msg="stubnode: the hubnode holds a spec that is only on the scope's branch, and node covers passes the hold"
+expect_pass sh -c "$J roadmap hold alpha/s spec:three >/dev/null && git commit -qam 'hold three in alpha/s' >/dev/null && $J node covers >/dev/null"
+git push -q origin main 2>/dev/null && $J send far --job far-s --needs take "three is held" >/dev/null
+cd "$STB"
+msg="stubnode: take then prints the held spec next, for the worker"
+expect_pass sh -c "$J take far-s | grep -q 'next: spec:three — work, the worker'"
+cd "$STB/.git/jig/worktrees/far-s"
+msg="stubnode: with only the drafter's spec committed since the last handoff, next names work, not a review of the last entry"
+expect_pass sh -c "$J next far-s | grep -q '^far-s: work — worker'"
+echo a4 > src/a.py && git commit -qam "build three"
+msg="stubnode: after the entry's first build commit, next names review-work"
+expect_pass sh -c "$J next far-s | grep -q '^far-s: review-work — reviewer'"
+$J reviewed >/dev/null && $J handoff --spec .jig/project/specs/three.md >/dev/null 2>&1 && fold && git add -A && git commit -qm "hand off three" >/dev/null
+cd "$STB" && git push -q origin far-s 2>/dev/null && $J send hubnode --job far-s --needs gate "rework and three done" >/dev/null
 # Pushes: a stubnode's own scope branch and message branch only.
 msg="stubnode: the pre-push hook refuses a stubnode's push to trunk, a tag, another node's job and message branches, a deletion and a non-fast-forward"
 git commit -q --allow-empty -m local >/dev/null 2>&1
@@ -14235,6 +14278,8 @@ $J mark far-s gated >/dev/null && git commit -qam "gated far-s" >/dev/null 2>&1
 out=$($J merge far-s 2>&1)
 msg="stubnode: merge rewrites the held staged entry to the spec the branch added and removes the staged doc in the merge commit"
 expect_pass sh -c "echo \"\$0\" | grep -q 'staged:rework.md is spec:rework now' && git show --stat HEAD | grep -q 'staging/rework.md' && grep -q 'spec:rework' .jig/project/roadmap.json && test ! -e .jig/project/staging/rework.md" "$out"
+msg="stubnode: the merge lets go of the entry done elsewhere in the merge commit, whose message names where it was done"
+expect_pass sh -c "! grep -q 'staged:two.md' .jig/project/roadmap.json && git log -1 --format=%B | grep -qE '^staged:two.md: done elsewhere, at [0-9a-f]{40}\$'"
 
 # The watcher's limits.
 cd "$STB"
@@ -14242,6 +14287,10 @@ msg="stubnode: watch --once in a clone that wasn't watching copies each message 
 $J watch --once >/dev/null; expect_pass sh -c "$J watch --once | grep -q '^0 new node messages'"
 $J watch --owner; $J watch --every 1 >/dev/null 2>&1 & w5=$!
 sleep 1; (cd "$HUB" && $J send far --job far-s --needs answer "one more" >/dev/null 2>&1); waitx $w5
+for tag in task-notification cross-session-message side-sessions-event; do
+  msg="stubnode: inbox.sh on a prompt wrapped in <$tag> leaves the wake count: it isn't the owner speaking"
+  expect_pass sh -c "printf '%s' '{\"prompt\": \"<$tag>done</$tag>\"}' | CLAUDE_PROJECT_DIR='$STB' bash '$P/../scripts/inbox.sh' >/dev/null; test \"\$(cat .git/jig/watch-wakes)\" = 1"
+done
 msg="stubnode: after --limit wakes, watch exits at once until the owner speaks; --owner resumes it"
 expect_pass sh -c "$J watch --limit 1 | grep -q 'paused until the owner speaks' && $J watch --owner && ( $J watch --limit 1 --every 1 >/dev/null & p=\$!; sleep 2; kill -0 \$p && kill \$p )"
 msg="stubnode: watch off makes it exit at once saying waking is off; on undoes it"
@@ -14250,6 +14299,9 @@ msg="stubnode: a second watcher in one clone exits at once saying one already ru
 $J watch --every 1 >/dev/null 2>&1 & w4=$!; sleep 2
 expect_pass sh -c "$J watch --every 1 | grep -q 'already runs'"
 kill $w4 2>/dev/null; wait $w4 2>/dev/null
+$J watch --every 1 >/dev/null 2>&1 & w6=$!; sleep 2; kill -9 $w6 2>/dev/null; wait $w6 2>/dev/null
+msg="stubnode: a watcher killed outright leaves nothing that blocks the next one"
+expect_pass sh -c "$J watch --once | grep -q 'no watcher runs' && ( $J watch --every 1 >/dev/null & p=\$!; sleep 2; kill -0 \$p && kill \$p )"
 msg="stubnode: inbox check refuses a node message missing a key or with an unknown need"
 printf -- '---\ninbox: true\nto: hub\nnode: far\nfrom: hubnode\nsent: 2026-12-05\nneeds: take\n---\nx\n' > "$SN/m1.md"
 printf -- '---\ninbox: true\nto: hub\nnode: far\nfrom: hubnode\nsent: 2026-12-05\njob: far-s\nneeds: lunch\n---\nx\n' > "$SN/m2.md"

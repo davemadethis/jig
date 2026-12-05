@@ -49,7 +49,8 @@ minute. It has four hooks:
 - **With each prompt**, in the trunk checkout, it prints a count of unread messages in the
   repo's [inbox](glossary.md#inbox). It moves nothing. In a repo with stubnodes it also runs
   `jig watch --owner`: you spoke, so the watcher may wake the session again, and it names the
-  questions for you no message has answered yet.
+  questions for you no message has answered yet. A prompt you didn't type (a background
+  command's exit notice, another session's message) fires this hook too, and doesn't run that.
 - **At session start**, it prints one line naming the session's [node](glossary.md#node):
   [hubnode](glossary.md#hubnode) or [subnode](glossary.md#subnode), and which job. A session
   that lost its instructions to compaction is told again. It runs in any repo with a `.jig/`
