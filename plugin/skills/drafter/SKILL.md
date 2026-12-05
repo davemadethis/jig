@@ -80,10 +80,13 @@ Before anything is built:
    task. A task that needs others is the owner's change to `.jig/process/config.json`.
 7. **Answer your own questions.** Each question the draft raised ends as one of these, checked
    as `/jig:decision-cards` (Is it open?) says:
-   - a fact in the spec, naming where it was read: the owner's words, the code on trunk, a
-     page, a record, the glossary, the roadmap, or the file the task came from;
+   - a fact, written where the spec uses it (a `[seen]` given, or the line of the section it
+     answers: Done when, Out of scope, Decisions), naming where it was read: the owner's words,
+     the code on trunk, a page, a record, the glossary, the roadmap, or the file the task came
+     from. A fact is never marked `Interpreted:`: that marks a reading for the owner to check;
    - dropped, when its answer changes nothing the spec builds or checks;
-   - an `Interpreted:` line under Decisions: the reading you took, and its reason.
+   - an `Interpreted:` line under Decisions, for a gap nothing read answers: the reading you
+     took, and its reason.
 
    A choice the owner's words and the repo leave open, whose options build different things,
    is also named unanswered on its `Interpreted:` line, with two to four options, one

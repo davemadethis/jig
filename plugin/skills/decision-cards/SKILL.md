@@ -20,7 +20,7 @@ page, a decision record in force, the glossary, the roadmap, and the file that r
 question. Read the answer and act on it, saying where you read it. A question whose answer
 changes nothing built or checked is dropped, not asked.
 
-A question they answer gets no block: act on it, and record it with the owner's words, quoted
+A question the owner's words answer gets no block: act on it, and record it with the owner's words, quoted
 and dated, where the answer lands: the spec's Decisions, the decision record, or the reply to
 the subnode. A finding they decide is a fix, not a question: it misses the spec
 (`/jig:reviewer`). If the recommended option restates the owner's words, the question is
