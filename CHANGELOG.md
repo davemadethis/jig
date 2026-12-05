@@ -21,7 +21,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - A release made with `--force` counts the staged files in its commit instead of naming them.
 - The license and the plugin's manifests give the GitHub name, and no email.
 - `jig merge` deletes the merged job's branch on trunk's remote too, when the merge holds its tip; a deletion that fails is named with its command, and the merge stands. On a stubnode, `jig take`, `jig watch --once` and session start remove a merged scope's clean worktree and branch.
-- Two designers pointing at one folder, as an older jig could write, are refused naming both and the way out: one becomes the other's sketcher, or takes a folder of its own (`--folder`). `jig repos` flags each such pair.
+- Two designers pointing at one folder, as an older jig could write, are refused naming both and the way out: one drops its pointer (`jig designer --drop`, which leaves its folder) and becomes the other's sketcher, or takes a folder of its own (`--folder`). `jig repos` flags each such pair.
 
 ### Fixed
 - A phase named for its product, such as `Widget Alpha`, reads by the words after the product's name in a stand-alone repo too, and in a pararepo that keeps its own roadmap, so it is Prototype, not Production.

@@ -12146,11 +12146,18 @@ AF=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['app']['des
 for who in "fw --product gizmo" "app"; do
   msg="designer: $who on a folder another designer's pointer names too is refused, naming both, the folder, the sketcher and --folder"
   JIG_CONFIG="$T/rg-pair.json" $PJ designer $who > "$T/rg-pair.out" 2>&1; rc=$?
-  expect_pass sh -c "test $rc = 2 && grep -q \"app's designer\" '$T/rg-pair.out' && grep -q \"fw's designer for gizmo\" '$T/rg-pair.out' && grep -qF '$AF' '$T/rg-pair.out' && grep -q 'jig sketcher ' '$T/rg-pair.out' && grep -q -- '--name <slug>' '$T/rg-pair.out' && grep -q -- '--folder <path>' '$T/rg-pair.out'"
+  expect_pass sh -c "test $rc = 2 && grep -q \"app's designer\" '$T/rg-pair.out' && grep -q \"fw's designer for gizmo\" '$T/rg-pair.out' && grep -qF '$AF' '$T/rg-pair.out' && grep -q 'jig sketcher ' '$T/rg-pair.out' && grep -q -- '--name <slug>' '$T/rg-pair.out' && grep -q -- '--drop' '$T/rg-pair.out' && grep -q -- '--folder <path>' '$T/rg-pair.out'"
 done
 msg="designer: jig repos flags both designers of the shared folder, each naming the other"
 JIG_CONFIG="$T/rg-pair.json" $PJ repos > "$T/rg-pair.out" 2>&1
 expect_pass sh -c "grep -q \"designer: .*shares its folder with fw's designer for gizmo\" '$T/rg-pair.out' && grep -q \"designer for gizmo: .*shares its folder with app's designer\" '$T/rg-pair.out' && test \"\$(grep -c 'shares its folder' '$T/rg-pair.out')\" = 2"
+msg="designer: --drop removes gizmo's pointer of the pair and leaves the shared folder and its files; app then starts"
+ls -A "$AF" > "$T/rg-pair.before"
+JIG_CONFIG="$T/rg-pair.json" $PJ designer fw --product gizmo --drop > "$T/rg-pair.out" 2>&1; rc=$?
+JIG_CONFIG="$T/rg-pair.json" $PJ designer app > "$T/rg-pair.app" 2>&1; rc2=$?
+expect_pass sh -c "test $rc = 0 && grep -q \"dropped fw's designer for gizmo\" '$T/rg-pair.out' && python3 -c \"import json,sys; e = json.load(open(sys.argv[1]))['fw']; assert 'gizmo' not in e.get('product_designers', {}), e\" '$T/rg-pair.json' && ls -A '$AF' | cmp -s - '$T/rg-pair.before' && test $rc2 = 0 && grep -q '^designer for app: ' '$T/rg-pair.app'"
+msg="designer: --drop of a designer with no pointer, or with --folder, is refused"
+expect_pass sh -c "! JIG_CONFIG='$T/rg-pair.json' $PJ designer fw --product gizmo --drop >/dev/null 2>&1 && ! JIG_CONFIG='$T/rg-pair.json' $PJ designer app --drop --folder '$T/_x' >/dev/null 2>&1 && test -n \"\$(python3 -c \"import json; print(json.load(open('$T/rg-pair.json'))['app'].get('designer', ''))\")\""
 msg="designer: with none set anywhere, --product with no --folder is refused asking for --folder"
 out=$(JIG_CONFIG="$T/rg-two.json" sh -c "$PJ repos add fw '$T/rg-fw' >/dev/null && $PJ repos add other '$T/rg-other' >/dev/null && $PJ designer fw --product widget" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q -- '--folder'" "$out"
@@ -14483,15 +14490,14 @@ printf -- '---\ninbox: true\nto: hub\nnode: far\nfrom: hubnode\nsent: 2026-12-05
 expect_pass sh -c "! python3 '$P/jig/jig.py' inbox check '$SN/m1.md' >/dev/null && ! python3 '$P/jig/jig.py' inbox check '$SN/m2.md' >/dev/null"
 
 # Push privacy holds a message like any commit: one the remote mustn't get is withdrawn.
-msg="stubnode: a message push-privacy refuses is refused at send's push, and nothing is sent"
-printf '{"name": "ann-dev", "email": "7+ann-dev@users.noreply.github.com", "emails": ["ann@example.test"]}\n' > "$T/identity.json"
+msg="stubnode: a message committed under the owner's other email is refused for it at send's push, and nothing is sent"
+printf '{"name": "ann-dev", "email": "7+ann-dev@users.noreply.github.com", "names": [], "emails": ["ann@example.test"]}\n' > "$T/identity.json"
 before=$(git ls-remote "$SN/remote.git" refs/heads/jig/messages/far)
 out=$(GIT_AUTHOR_EMAIL=ann@example.test GIT_COMMITTER_EMAIL=ann@example.test $J send hubnode --job far-s --needs nothing "hello" 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'nothing is sent' && test \"\$(git ls-remote '$SN/remote.git' refs/heads/jig/messages/far)\" = '$before' && test \"\$(git rev-parse jig/messages/far)\" = \"\$(echo '$before' | cut -f1)\"" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'nothing is sent' && echo \"\$0\" | grep -q 'ann@example.test' && ! echo \"\$0\" | grep -q \"isn't what\" && test \"\$(git ls-remote '$SN/remote.git' refs/heads/jig/messages/far)\" = '$before' && test \"\$(git rev-parse jig/messages/far)\" = \"\$(echo '$before' | cut -f1)\"" "$out"
 # The owner's email in a message's own text, to a remote anyone may read: an address nothing
 # answers at counts as public, and ext:: carries the push to the folder all the same.
 msg="stubnode: a node message whose text holds the owner's email, to a public remote, is refused at send's push, and nothing is sent"
-printf '{"name": "ann-dev", "email": "7+ann-dev@users.noreply.github.com", "names": [], "emails": ["ann@example.test"]}\n' > "$T/identity.json"
 git config remote.origin.pushurl "ext::git receive-pack $SN/remote.git" && git config protocol.ext.allow always
 before=$(git ls-remote "$SN/remote.git" refs/heads/jig/messages/far)
 out=$($J send hubnode --job far-s --needs nothing "write to ann@example.test" 2>&1); rc=$?

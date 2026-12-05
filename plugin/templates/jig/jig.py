@@ -11621,8 +11621,8 @@ def designer_args(repo: str, product: str | None) -> str:
 
 def shared_folder_way_out(name: str, product: str | None, other: tuple[str, str | None]) -> str:
     """One folder, one designer: the two ways out the owner picks between, each as its command."""
-    return (f"one should become the other's sketcher (`jig sketcher {designer_args(*other)} --name <slug>`), "
-            f"or take a folder of its own (`jig designer {designer_args(name, product)} --folder <path>`, "
+    return (f"one should become the other's sketcher (`jig designer {designer_args(name, product)} --drop`, "
+            f"then `jig sketcher {designer_args(*other)} --name <slug>`), or take a folder of its own (`jig designer {designer_args(name, product)} --folder <path>`, "
             f"outside every repo)")
 
 
@@ -11737,6 +11737,8 @@ def cmd_designer(args) -> int:
             die("refused: --product needs a name", 2)
         product = product_match(entry, args.product) or args.product.strip()
     current = entry.get("designer") if product is None else (entry.get("product_designers") or {}).get(product)
+    if args.drop:
+        return drop_designer(repos, name, product, current, bool(args.folder))
     if args.folder:
         folder = Path(args.folder).expanduser().resolve()
     elif isinstance(current, str) and current:
@@ -11790,6 +11792,29 @@ def cmd_designer(args) -> int:
         print(f"  {f.name:<32} source: {read_staged(f)[0].get('source') or '(none)'}")
     print(f"{name} has {STAGING}/: {'yes' if (here / STAGING).is_dir() else 'no (`jig update` there adds it)'}; "
           f"{INBOX}/: {'yes' if (here / INBOX).is_dir() else 'no (`jig update` there adds it)'}")
+    return 0
+
+
+def drop_designer(repos: dict, name: str, product: str | None, current, folder_too: bool) -> int:
+    """Remove one designer's pointer, leaving its folder and files where they are: a designer that
+    becomes another's sketcher frees the folder they shared for the one that stays."""
+    if folder_too:
+        die("refused: --drop removes the pointer, and --folder sets one: pass one of them", 2)
+    label = designer_label(name, product)
+    if not (isinstance(current, str) and current):
+        die(f"refused: {label} has no folder to drop", 2)
+    entry = repos[name]
+    if product is None:
+        del entry["designer"]
+    else:
+        pd = dict(entry.get("product_designers") or {})
+        pd.pop(product, None)
+        if pd:
+            entry["product_designers"] = pd
+        else:
+            entry.pop("product_designers", None)
+    save_repos(repos)
+    print(f"dropped {label}: its pointer is gone, and {current} is left as it was")
     return 0
 
 
@@ -25888,6 +25913,7 @@ def main(argv: list[str] | None = None) -> int:
     rg2.add_argument("repo")
     rg2.add_argument("--folder", help="the designer's folder, outside every repo (default: the pointer, else beside the others)")
     rg2.add_argument("--product", help="the designer of this one thing designed in the repo, beside the repo's own designer")
+    rg2.add_argument("--drop", action="store_true", help="remove this designer's pointer; its folder and files stay")
     sk = sub.add_parser("sketcher", help="make this session a sketcher for a designer: its own sub-folder of the designer's folder")
     sk.add_argument("repo")
     sk.add_argument("--product", help="the product designer it sketches for (default: the repo's own designer)")

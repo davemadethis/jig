@@ -20,6 +20,7 @@ Before 0.20.0 is cut, close the six findings: a merged job leaves no branch or w
 **Two designers on one folder** (designers-and-sketchers round 1, optional 3).
 - [ ] Starting either designer whose pointer shares its folder with another names both designers and the folder. It says one should become the other's sketcher (`jig sketcher <repo> [--product <p>] --name <slug>`), or take a folder of its own (`--folder`) (smoke).
 - [ ] `jig repos` flags each such pair on the designer lines it prints (smoke).
+- [ ] `jig designer <repo> [--product <p>] --drop` removes that designer's pointer and leaves its folder and files as they were; with one of a pair dropped, the other starts (smoke).
 
 **The stubnode's privacy case** (stubnode round 1, optional 1).
 - [ ] A node message whose text holds the owner's email, sent to a public remote, is refused at `jig send`'s push, and nothing is sent. This is the case `sec_stubnode` lacks today (smoke).
@@ -52,6 +53,7 @@ Before 0.20.0 is cut, close the six findings: a merged job leaves no branch or w
 
 ## Decisions
 - The remote deletion is part of the merge, which already has the owner's word; it pushes no commit.
+- Interpreted: the sketcher way out needs a pointer removed, so `jig designer --drop` removes one; the folder stays.
 
 ## Roles
 drafter: tier 2, effort 2
