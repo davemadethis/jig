@@ -11137,8 +11137,8 @@ def repos_file() -> Path:
 def load_repos() -> dict:
     """{name: {"path": ..., "kind": ortho|meta|para, ...}}. The kind is read from the checkout's
     own config, never stored: the repo says what it is. An entry that is a bare path is the
-    first format. Every other key an entry holds (its `aliases`, its `designer` folder) is kept,
-    so a save never drops what another command wrote."""
+    first format. Every other key an entry holds (its `aliases`, its `designer` and
+    `product_designers` folders) is kept, so a save never drops what another command wrote."""
     f = repos_file()
     try:
         raw = json.loads(read_text(f)) if f.exists() else {}
@@ -11339,8 +11339,8 @@ def cmd_repos(root: Path, args) -> int:
             print(f"  {'':<24} aliases: {', '.join(sorted(repo_names(e)))}")
         if e.get("words"):
             print(f"  {'':<24} ordinary words: {', '.join(e['words'])}")
-        if e.get("designer"):
-            print(f"  {'':<24} designer: {e['designer']}")
+        for _, p, f in designer_pointers({name: e}):
+            print(f"  {'':<24} designer{f' for {p}' if p else ''}: {f}")
     if not repos:
         print(f"no repos in {repos_file().as_posix()}: jig repos add")
     warn_near_duplicates(repos)
@@ -11481,6 +11481,7 @@ def repos_word(repos: dict, args) -> int:
 
 
 DESIGNER_PARTS = ("record", "drafts", "staged")
+SKETCH_MARKS = ("taken", "declined", "parked")
 
 
 def read_json(f: Path) -> dict:
@@ -11491,73 +11492,217 @@ def read_json(f: Path) -> dict:
     return d if isinstance(d, dict) else {}
 
 
-def cmd_designer(args) -> int:
-    """Make the calling session the designer for one repo: its folder outside every repo, the
-    pointer to it on the repo's entry in the owner's list, and the facts the list and folders
-    give. How a designer works is its skill's; this prints only what config and files say."""
-    repos = load_repos()
-    found = repo_matches(args.repo)
-    if len(found) != 1:
-        die(f"refused: {unknown_repo(args.repo)}", 2)
-    name = found[0]
-    entry = repos[name]
-    warn_near_duplicates(repos, name)
-    if entry.get("kind") == "meta":
-        die(f"refused: {name} is a metarepo, which has no designer: its pararepos' designers stage to it", 2)
-    if args.folder:
-        folder = Path(args.folder).expanduser().resolve()
-    elif entry.get("designer"):
-        folder = Path(entry["designer"])
-    else:
-        # Beside the others, so the designers' parent folder is named once, by the first --folder.
-        others = sorted(Path(e["designer"]).parent for n, e in repos.items()
-                        if n != name and isinstance(e.get("designer"), str) and e["designer"])
-        if not others:
-            die(f"refused: no designer folder is set for any repo yet: pass --folder <path>, outside "
-                "every repo", 2)
-        folder = others[0] / name
-    here = Path(entry["path"]).resolve()
+def designer_pointers(repos: dict) -> list[tuple[str, str | None, str]]:
+    """Every designer pointer in the list: (repo, product or None for the repo's own, folder).
+    `designer` stays as it always was and `product_designers` sits beside it, so an entry an
+    older jig wrote needs no conversion."""
+    out = []
     for n, e in sorted(repos.items()):
-        repo = Path(e["path"]).resolve()
-        if folder == repo or repo in folder.parents:
-            die(f"refused: {folder} is inside {n}'s checkout; a designer's folder lives outside every repo", 2)
-    made = []
-    for part in DESIGNER_PARTS:
-        if not (folder / part).is_dir():
-            (folder / part).mkdir(parents=True, exist_ok=True)
-            made.append(f"{part}/")
-    if not (folder / "handoff.md").exists():
-        write_text(folder / "handoff.md", f"# Handoff: {name}'s designer\n")
-        made.append("handoff.md")
-    entry["designer"] = Path(folder).as_posix()
-    save_repos(repos)
-    print(f"designer for {name}: {folder.as_posix()}")
-    print(f"  holds: {', '.join(sorted(p.name + ('/' if p.is_dir() else '') for p in folder.iterdir()))}")
-    print(f"  created: {', '.join(made) if made else 'nothing (all there already)'}")
-    # Which repos it may read: its own; with a metarepo, that metarepo and its other pararepos.
-    meta_name = (para_of(config_here(here)) or {}).get("meta") or None
-    meta = repo_matches(meta_name) if meta_name else []
-    meta = meta[0] if len(meta) == 1 else None
+        if isinstance(e.get("designer"), str) and e["designer"]:
+            out.append((n, None, e["designer"]))
+        pd = e.get("product_designers")
+        for p, f in sorted((pd if isinstance(pd, dict) else {}).items()):
+            if isinstance(f, str) and f:
+                out.append((n, p, f))
+    return out
+
+
+def designer_label(repo: str, product: str | None) -> str:
+    return f"{repo}'s designer" + (f" for {product}" if product else "")
+
+
+def product_match(entry: dict, product: str) -> str | None:
+    """The product designer a typed name finds on an entry, by the repo name rule: case ignored,
+    and a name that matches only without its punctuation refused, naming the near one."""
+    pd = entry.get("product_designers")
+    names = sorted(pd) if isinstance(pd, dict) else []
+    for p in names:
+        if p.casefold() == product.casefold():
+            return p
+    for p in names:
+        if name_key(p) == name_key(product):
+            die(f"refused: {product!r} isn't a product designer of this repo: did you mean {p}? A name "
+                "that matches only without its punctuation is refused", 2)
+    return None
+
+
+def find_repo_entry(typed: str, product: str | None, cmd: str) -> tuple[dict, str]:
+    """The repo entry a typed name finds, for `cmd`, whose own name the hint carries: a sketcher
+    is never pointed at `jig designer`, which writes user config."""
+    repos = load_repos()
+    found = repo_matches(typed)
+    if len(found) != 1:
+        hint = "" if product or found else \
+            f"; for something designed inside a repo, `jig {cmd} <repo> --product {typed}`"
+        die(f"refused: {unknown_repo(typed)}{hint}", 2)
+    return repos, found[0]
+
+
+def sketches(folder: Path) -> dict[str, list[str]]:
+    """Each sketch folder's unmarked sketches, as paths relative to the designer's folder. A
+    sketch is any file under `sketches/<slug>/` but the sketcher's own `note.md` and hidden
+    names; it is marked by a line of `record/sketches.md`, which only the designer writes, so a
+    live sketcher never races the designer for one file."""
+    marked = set()
+    marks = folder / "record" / "sketches.md"
+    if marks.is_file():
+        line = re.compile(r"^\s*[-*]\s+`?(sketches/[^`:]+?)`?\s*:\s*(" + "|".join(SKETCH_MARKS) + r")\b")
+        for ln in read_text(marks).splitlines():
+            m = line.match(ln)
+            if m:
+                marked.add(m.group(1).strip())
+    out: dict[str, list[str]] = {}
+    base = folder / "sketches"
+    for d in sorted(base.iterdir()) if base.is_dir() else []:
+        if not d.is_dir() or d.name.startswith("."):
+            continue
+        out[d.name] = []
+        for f in sorted(d.rglob("*")):
+            rel = f.relative_to(d)
+            if not f.is_file() or rel.as_posix() == "note.md" or any(p.startswith(".") for p in rel.parts):
+                continue
+            path = f.relative_to(folder).as_posix()
+            if path not in marked:
+                out[d.name].append(path)
+    return out
+
+
+def print_sketch_folders(folder: Path, skip: str | None = None) -> None:
+    open_ = [(s, len(fs)) for s, fs in sketches(folder).items() if fs and s != skip]
+    print("sketch folders with an unmarked sketch: " + ("none" if not open_ else ""))
+    for s, n in open_:
+        print(f"  sketches/{s}/ ({n} unmarked)")
+
+
+def print_read_marks(repos: dict, name: str) -> None:
+    """Which repos a designer, and its sketchers, may read: its own; with a metarepo, that
+    metarepo and its other pararepos; for a metarepo, its pararepos, from its `paras` and each
+    pararepo's `meta`."""
+    entry = repos[name]
+    here = Path(entry["path"])
+    if entry.get("kind") == "meta":
+        meta, meta_name = name, name
+    else:
+        meta_name = (para_of(config_here(here)) or {}).get("meta") or None
+        meta = repo_matches(meta_name) if meta_name else []
+        meta = meta[0] if len(meta) == 1 else None
     paras = set((meta_of(config_here(Path(repos[meta]["path"]))) or {}).get("paras") or []) if meta else set()
+    meta_names = {meta, meta_name} | (repo_names(repos[meta]) if meta else set())
     print("repos:")
     for n, e in sorted(repos.items()):
         if n == name:
             mark = "yours"
         elif n == meta:
             mark = "reads: its metarepo"
-        elif meta and (n in paras or name_in(meta_name, {(para_of(config_here(Path(e["path"]))) or {}).get("meta", "")})):
+        elif meta and (n in paras or any(name_in(m, {(para_of(config_here(Path(e["path"]))) or {}).get("meta", "")})
+                                         for m in meta_names if m)):
             mark = f"reads: a pararepo of {meta}"
         else:
             mark = "on request"
         print(f"  {n:<24} {mark}")
     if meta_name and not meta:
         print(f"  ({name}'s metarepo, {meta_name}, isn't a single entry in the list: {unknown_repo(meta_name)})")
+
+
+def cmd_designer(args) -> int:
+    """Make the calling session a designer: the repo's own, or with --product the designer of one
+    thing designed in it. Its folder lives outside every repo, the pointer to it on the repo's
+    entry in the owner's list; this prints the facts the list and folders give. How a designer
+    works is its skill's."""
+    repos, name = find_repo_entry(args.repo, args.product, "designer")
+    entry = repos[name]
+    warn_near_duplicates(repos, name)
+    product = None
+    if args.product is not None:
+        if not args.product.strip():
+            die("refused: --product needs a name", 2)
+        product = product_match(entry, args.product) or args.product.strip()
+    current = entry.get("designer") if product is None else (entry.get("product_designers") or {}).get(product)
+    if args.folder:
+        folder = Path(args.folder).expanduser().resolve()
+    elif isinstance(current, str) and current:
+        folder = Path(current)
+    else:
+        # Beside the others, so the designers' parent folder is named once, by the first --folder.
+        others = sorted({Path(f).parent for _, _, f in designer_pointers(repos)})
+        if not others:
+            die(f"refused: no designer folder is set for any repo yet: pass --folder <path>, outside "
+                "every repo", 2)
+        folder = others[0] / (f"{name}-{product}" if product else name)
+    for n, e in sorted(repos.items()):
+        repo = Path(e["path"]).resolve()
+        if folder == repo or repo in folder.parents:
+            die(f"refused: {folder} is inside {n}'s checkout; a designer's folder lives outside every repo", 2)
+    # One folder, one designer: a second pointer to it would hand one record to two sessions.
+    for n, p, f in designer_pointers(repos):
+        if (n, p) != (name, product) and Path(f).expanduser().resolve() == folder.resolve():
+            die(f"refused: {folder.as_posix()} is {designer_label(n, p)}'s folder; each designer has its own", 2)
+    made = []
+    for part in DESIGNER_PARTS:
+        if not (folder / part).is_dir():
+            (folder / part).mkdir(parents=True, exist_ok=True)
+            made.append(f"{part}/")
+    if not (folder / "handoff.md").exists():
+        write_text(folder / "handoff.md", f"# Handoff: {designer_label(name, product)}\n")
+        made.append("handoff.md")
+    if product is None:
+        entry["designer"] = Path(folder).as_posix()
+    else:
+        pd = entry.get("product_designers")
+        entry["product_designers"] = {**(pd if isinstance(pd, dict) else {}), product: Path(folder).as_posix()}
+    save_repos(repos)
+    print(f"designer for {name}" + (f", product {product}" if product else "") + f": {folder.as_posix()}")
+    print(f"  holds: {', '.join(sorted(p.name + ('/' if p.is_dir() else '') for p in folder.iterdir()))}")
+    print(f"  created: {', '.join(made) if made else 'nothing (all there already)'}")
+    print(f"  names itself in source: and from: as {designer_label(name, product)}")
+    others = [(p, f) for n, p, f in designer_pointers(repos) if n == name and p != product]
+    print(f"{name}'s other designers: " + ("none" if not others else ""))
+    for p, f in others:
+        print(f"  {designer_label(name, p):<32} {f}")
+    print_sketch_folders(folder)
+    print_read_marks(repos, name)
+    here = Path(entry["path"]).resolve()
     staged = staged_files(here)
     print(f"staged in {name}: " + ("nothing" if not staged else ""))
     for f in staged:
         print(f"  {f.name:<32} source: {read_staged(f)[0].get('source') or '(none)'}")
     print(f"{name} has {STAGING}/: {'yes' if (here / STAGING).is_dir() else 'no (`jig update` there adds it)'}; "
           f"{INBOX}/: {'yes' if (here / INBOX).is_dir() else 'no (`jig update` there adds it)'}")
+    return 0
+
+
+def cmd_sketcher(args) -> int:
+    """Make the calling session a sketcher for one designer: its own sub-folder of the designer's
+    folder. It finds the designer by the designer's lookup and writes nothing to the repos list:
+    a sketcher exists only on disk, so a session may start one from a sentence."""
+    repos, name = find_repo_entry(args.repo, args.product, "sketcher")
+    entry = repos[name]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.name or ""):
+        die(f"refused: {args.name!r} isn't one folder name: letters, digits, '.', '_' and '-', "
+            "starting with a letter or digit", 2)
+    product = product_match(entry, args.product) if args.product else None
+    folder = entry.get("designer") if not args.product else \
+        (entry.get("product_designers") or {}).get(product) if product else None
+    if not (isinstance(folder, str) and folder):
+        cmd = f"/jig:designer {name}" + (f" --product {args.product}" if args.product else "")
+        named = [p for n, p, _ in designer_pointers(repos) if n == name and p]
+        also = f"; {name}'s product designers: {', '.join(named)} (`--product <name>`)" if named else ""
+        die(f"refused: {designer_label(name, args.product)} isn't set up: start the designer first: `{cmd}`{also}", 2)
+    folder = Path(folder)
+    sketch = folder / "sketches" / args.name
+    made = []
+    if not sketch.is_dir():
+        sketch.mkdir(parents=True)
+        made.append(f"sketches/{args.name}/")
+    if not (sketch / "note.md").exists():
+        write_text(sketch / "note.md", f"# Sketcher {args.name}, for {designer_label(name, product)}\n\n"
+                                       "## Made\n\n## The owner's words, confirmed\n\n## Open\n")
+        made.append(f"sketches/{args.name}/note.md")
+    print(f"sketcher {args.name} for {designer_label(name, product)}: {sketch.as_posix()}")
+    print(f"  created: {', '.join(made) if made else 'nothing (all there already)'}")
+    print(f"designer's folder: {folder.as_posix()} (read its record/; write only in your own folder)")
+    print_sketch_folders(folder, skip=args.name)
+    print_read_marks(repos, name)
     return 0
 
 
@@ -25597,6 +25742,11 @@ def main(argv: list[str] | None = None) -> int:
     rg2 = sub.add_parser("designer", help="make this session the designer for a repo: its folder, the pointer, the facts")
     rg2.add_argument("repo")
     rg2.add_argument("--folder", help="the designer's folder, outside every repo (default: the pointer, else beside the others)")
+    rg2.add_argument("--product", help="the designer of this one thing designed in the repo, beside the repo's own designer")
+    sk = sub.add_parser("sketcher", help="make this session a sketcher for a designer: its own sub-folder of the designer's folder")
+    sk.add_argument("repo")
+    sk.add_argument("--product", help="the product designer it sketches for (default: the repo's own designer)")
+    sk.add_argument("--name", required=True, help="the sketcher's folder name under the designer's sketches/")
     rp = sub.add_parser("repos", help="list, add to or remove from where your repos live (user config)")
     rp.add_argument("action", nargs="?", choices=["add", "rename", "alias", "word", "which", "remove"])
     rp.add_argument("kind", nargs="?", help="add: the checkout, or its name before the checkout; rename: the new name; alias, which, remove: the repo; word: a name that is also an ordinary word")
@@ -25635,6 +25785,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_identity(args)            # user config and git's settings: works outside any repo
     if args.cmd == "designer":
         return cmd_designer(args)              # user config and folders: runs outside any repo
+    if args.cmd == "sketcher":
+        return cmd_sketcher(args)              # folders only: runs outside any repo
     if args.cmd == "staging" and args.action == "check":
         return cmd_staging_check(args)       # headers only: runs outside any repo
     if args.cmd == "inbox" and args.action == "check":

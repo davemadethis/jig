@@ -10,8 +10,9 @@ Run the plugin's copy, from the folder the session is connected to:
 python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" repos <args>
 ```
 
-- **No arguments**: list every entry with its kind, path and aliases. It flags missing paths
-  and marks this folder's entry `← here`.
+- **No arguments**: list every entry with its kind, path and aliases, and a line per designer:
+  `designer: <folder>` for the repo's own, `designer for <product>: <folder>` for each product
+  designer. It flags missing paths and marks this folder's entry `← here`.
 - **`add [<path>]`**: register this folder's repo, or the checkout at `<path>`, under its own
   name and path. Its own name is the board's `name`, else the folder's. Pass `--name <name>` to
   choose another; `add <name> <path>` names a checkout outright. The kind is never given: the

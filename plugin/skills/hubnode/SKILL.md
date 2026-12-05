@@ -200,7 +200,10 @@ repo's designer (`jig inbox`). The quoted owner words, with their date, are the 
 if given here, but for a fixed rule's word (merge, push, publish, release, a `roles` or config
 yes), which only the owner's reply here gives; the rest is the designer's context. Check the state it answers before acting, as
 for a card's reply, and record it where a ruling lands (a decision record, a spec, the board).
-Your answer goes back only through the owner.
+Your answer goes back only through the owner. A message's `from:` names its designer; when a
+metarepo designer's message and a pararepo designer's clash on a product or repo ruling, the
+pararepo designer's word stands, and where both quote the owner and the quotes clash, ask the
+owner, naming both (`rules-inbox.md`, Designers).
 
 New process (a rule, a procedure, a convention), from the owner or a subnode, is placed by the
 test in `.jig/process/rules/rules-docs.md` (Homes) before it is written, and a spec for process work names its home.

@@ -125,6 +125,12 @@ the owner, and `resolve` forwards it. Not settled: back to `Proposed` or `Open`,
 before `resolve`. The owner says; don't judge alone. A note in the file that asks what the
 owner's quoted words state is answered by them, and one that asks a fact about the repo is
 settled by reading the repo: neither goes to the owner (`/jig:decision-cards`, Is it open?).
+A designer names itself in `source:` (`<repo>'s designer`, `<repo>'s designer for <product>`).
+When a file a metarepo's designer staged and one a pararepo's designer staged clash on a product
+or repo ruling, name both files and the point when you ask the second question: the pararepo
+designer's side lands, and the metarepo designer's clashing part comes out before `resolve`, or
+the whole file is dropped, its reason quoting the rule (`rules-inbox.md`, Designers). Where each
+side quotes the owner and the quotes clash, ask the owner, naming both quotes.
 For each file, with the owner:
 
 - **spec / doc, new**: `jig staging resolve <file>` writes it, with its source.

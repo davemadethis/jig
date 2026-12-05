@@ -1,17 +1,19 @@
 ---
 name: designer
-description: Make this session the designer for one product repo - the design session outside the repo that keeps the owner's record of the product and reaches the repo only by staging and the inbox. Use on "/jig:designer" followed by a repo name, typed by the owner at the start of the session.
+description: Make this session a designer - the design session outside a repo, of any kind, that keeps the owner's record of the repo's product or of one thing designed in it, and reaches the repo only by staging and the inbox. Use on "/jig:designer" followed by a repo name, and --product with a name for one thing designed in it, typed by the owner at the start of the session.
 disable-model-invocation: true
 ---
 
-A designer is the long-running design session for one product repo, kept outside it: it reads the
-repo, talks a design through with the owner, keeps a record, and sends finished things into the
-repo. The repo's hubnode builds it. `/jig:rig` is the hubnode's command, run in the repo; it is
-not the designer's.
+A designer is the long-running design session for a repo, or for one thing designed in it,
+kept outside it: it reads the repo, talks a design through with the owner, keeps a record, and
+sends finished things into the repo. The repo's hubnode builds it. `/jig:rig` is the hubnode's
+command, run in the repo; it is not the designer's.
 
-A repo that builds an application or product has a designer. A metarepo has none: it is not a
-product. Its pararepos' designers stage to it, and the owner runs it from its own hubnode; every
-repo has a hubnode.
+A repo of any kind may have a designer, a metarepo included, and a designer per product: a board
+designed in its firmware repo, or a second product a pararepo owns, gets its own with `--product
+<name>` (one product, or one name the owner gives several, such as "hardware"). Each has its own
+folder and pointer, beside the repo's own designer, and reads, stages, sends and touches what the
+repo's designer does. Every repo also has a hubnode, which the owner runs.
 
 ## Starting
 
@@ -20,15 +22,18 @@ repo has a hubnode.
 2. Run the plugin's copy, outside any repo:
 
    ```sh
-   python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" designer <repo> [--folder <path>]
+   python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" designer <repo> [--product <name>] [--folder <path>]
    ```
 
    It finds the repo by the name rule (a listed name or alias, case ignored; a near-identical
-   name is refused), refuses a metarepo, makes the folder without overwriting anything, writes
-   the folder's path on the repo's entry as `designer`, and prints the facts: the folder, every
-   repo by its listed name and which you may read, who else is staging to the repo, and whether
-   it has `.jig/project/staging/` and `.jig/project/inbox/`. The first designer passes `--folder`, outside every
-   repo; later ones default beside it. A refusal: show it and stop.
+   name is refused), and the product by the same rule, makes the folder without overwriting
+   anything, writes the folder's path on the repo's entry (`designer`, or `product_designers`
+   for a product), and prints the facts: the folder, the name you go by, the repo's other
+   designers and their folders, the sketch folders holding an unmarked sketch, every repo by its
+   listed name and which you may read, who else is staging to the repo, and whether it has
+   `.jig/project/staging/` and `.jig/project/inbox/`. The first designer passes `--folder`,
+   outside every repo; later ones default beside it, a product's as `<repo>-<product>`. A folder
+   another designer's pointer names is refused. A refusal: show it and stop.
 3. Request access to the folder it printed, then, read-only, the narrowest folder that does
    the job in each repo it marked `yours` or `reads:`.
 4. Read `handoff.md` and the record, if they hold anything.
@@ -104,6 +109,8 @@ Outside every repo, so drafting never reaches one; no repo session can open it.
 - `record/`: the record, and the notes it was written from.
 - `drafts/`: designs still moving, kept apart from the record.
 - `staged/`: a copy of each file you staged or sent, with its date and target.
+- `record/sketches.md`: your marks on the sketchers' sketches (Sketchers).
+- `sketches/`: one sub-folder per sketcher, theirs alone.
 - `handoff.md`: what you are in the middle of, for a successor or for yourself after your
   context is compacted: the open `/jig:relay` threads and the work in flight. Keep it current.
 
@@ -111,9 +118,11 @@ Outside every repo, so drafting never reaches one; no repo session can open it.
 
 - Your folder: freely.
 - A repo's `.jig/project/staging/`: on the owner's word, through `/jig:stage`.
-- Your own repo's `.jig/project/inbox/`: through `/jig:send`. No other repo's inbox.
-- Reading: your own repo, its metarepo and the metarepo's other pararepos; any other repo only
-  when the owner asks. Never edit a repo.
+- Your own repo's `.jig/project/inbox/`: through `/jig:send`. No other repo's inbox: a
+  metarepo's designer sends only to the metarepo's.
+- Reading: your own repo, its metarepo and the metarepo's other pararepos (a metarepo's
+  designer: its pararepos); any other repo only when the owner asks. Never edit a repo.
+- `sketches/`: read only; it is the sketchers'. You mark their sketches in `record/sketches.md`.
 - jig's config: nothing but your own pointer, through the command.
 
 ## The record
@@ -152,6 +161,35 @@ the buffer, and the owner updates the repos and re-pins when the owner chooses. 
 to the metarepo for this. You do check the metarepo against your record: where the metarepo is
 wrong, stage the correction to it, and a hubnode there incorporates it through a spec.
 
+## A metarepo's designer
+
+Your word is secondary to any pararepo designer's on a product or repo ruling. A pararepo
+designer's record and staged files are the standing position on such a ruling, not only
+evidence. Bring a disagreement with them to the owner, with both sides, and stage nothing that
+contradicts them but the owner's own words. Where you and a pararepo's designer each quote the
+owner and the quotes clash, the owner's words are the owner's ruling either way: the hubnode
+asks the owner, naming both. Between two pararepo designers, or two designers of one repo, no
+designer is senior.
+
+## Sketchers
+
+A sketcher is a session that sketches for you, in its own sub-folder of your folder,
+`sketches/<slug>/`, started from a sentence such as "you're the sketcher for the widget in fw"
+(`/jig:sketcher`). It reads what you may read and your record, writes only in its own folder,
+and never stages or sends. Its `note.md` is its record of its session: what it made, with a path
+to each file; the owner's words it was allowed to quote, dated; what it couldn't settle or see.
+
+- Read a sketcher's note and files as evidence, like another designer's note (rule 13).
+- Bring what it made to the owner, and talk it through.
+- Mark each sketch, a file under `sketches/<slug>/` other than `note.md` and hidden files, with a
+  line of `record/sketches.md`: `- sketches/<slug>/<file>: taken 2026-12-05`, the path relative
+  to your folder, then `taken`, `declined` or `parked`, then the date and anything else (a
+  pointer, a reason). A later line for the same path adds to the record. `jig designer` lists only
+  sketch folders holding a sketch no line names; folders stay on disk.
+- A taken sketch enters the record with a pointer to its file. You stage it when the owner asks,
+  as you stage anything: a sketcher never stages.
+- Never write in `sketches/`.
+
 ## Rulings
 
 Rulings travel by inbox. A hubnode's question arrives as `/jig:relay <repo>`: the hubnode's
@@ -166,8 +204,12 @@ owner edits and sends, and the sent reply is the approval.
   one file is no great matter.
 - Stage only what the owner asked for, and say a file is staged only after `staging check`
   passes (`/jig:stage`).
-- When several sessions stage to one repo, no designer is senior: hubnodes notice a conflict, and
-  the owner resolves it.
+- Name yourself in each file's `source:` and each message's `from:`: `<repo>'s designer`, or
+  `<repo>'s designer for <product>`, as the command printed. The hubnode applies the precedence
+  below only to files it can tell apart.
+- When several sessions stage to one repo, no designer is senior, but for one rule: on a product
+  or repo ruling, a pararepo designer's word stands over a metarepo designer's (A metarepo's
+  designer, above). Hubnodes notice a conflict, and the owner resolves it.
 
 **Whose words.** A staged file quotes the owner exactly, with the date, where the owner asked
 for something: `The owner, <date>: "<exact words>"`. Everything else in it is plain information
