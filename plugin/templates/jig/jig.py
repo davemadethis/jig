@@ -4299,7 +4299,7 @@ def cmd_systems(root: Path, args) -> int:
 
 def cmd_reading_list(root: Path, args) -> int:
     """Given the files a task will touch, print the systems they belong to, with their pages and
-    tests, then the pages to read first."""
+    tests, then the pages to read first, each with its scopes, ideas and records in force."""
     if args.claims:
         return print_claims(root, args.paths)
     board = Board.load(root)
@@ -4346,8 +4346,12 @@ def cmd_reading_list(root: Path, args) -> int:
     if gone := unreachable_line():
         print(f"  ({gone})")
     # And the research still open on it: a spec taking a page sees what is undecided there.
+    log = read_entries_text(root)
     ideas = [(e, [pointer_term(t)[0] for t in entry_touches(e["block"]) or []])
-             for e in idea_entries(read_entries_text(root))]
+             for e in idea_entries(log)]
+    # And what is already decided on it, so a spec reads the rulings before asking the owner.
+    records = [(e, [pointer_term(t)[0] for t in entry_touches(e["block"]) or []])
+               for e in live_entries(log) if e["section"] != IDEAS]
 
     def show(page: str, line: str) -> None:
         """Print PAGE once, wherever it first appears, with the items that name it."""
@@ -4361,6 +4365,9 @@ def cmd_reading_list(root: Path, args) -> int:
         for e, touches in ideas:
             if any(same_page(t, page) for t in touches):
                 print(f"      idea {e['id']}: {e['title']}   ({e['file']})")
+        for e, touches in records:
+            if any(same_page(t, page) for t in touches):
+                print(f"      record {e['id']}: {e['title']}   ({e['file']})")
     for page in want:
         show(page, f"  {page}")
         for up, below in pages_above(page, have, deep, flat):

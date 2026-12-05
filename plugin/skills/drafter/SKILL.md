@@ -67,8 +67,9 @@ Before anything is built:
    holds the spec), **depart** (the task goes another way, and why), or **leave** (out of
    scope). Work with no phase yet, parked mid-build or not started, is a staged doc No phase
    holds, held on the owner's word as a roadmap change (`jig roadmap hold`), never written on a
-   page. A scope's `labels` are the features it touches, each a
-   glossary term. The spec is where project
+   page. Read each record in force it lists under a page: what it rules is settled, and the
+   spec builds within it or names the record its new one replaces. A scope's `labels` are the
+   features it touches, each a glossary term. The spec is where project
    meets product: of each decision record and page change it plans, ask is this about the product, about when and in what order we build it, or about how the
    repository is worked? What is the project stays in the spec or the roadmap, and how the repo is
    worked goes to its home by the test in `.jig/process/rules/rules-docs.md` (Homes), never a page; the pages and entries it writes describe the
@@ -77,7 +78,25 @@ Before anything is built:
    none). If it exits non-zero, the config breaks a rule: stop and give the owner its refusal;
    write no Roles lines. It's the repo's settings at writing time: never change a role for one
    task. A task that needs others is the owner's change to `.jig/process/config.json`.
-7. Show the spec. Proceed unless told otherwise.
+7. **Answer your own questions.** Each question the draft raised ends as one of these, checked
+   as `/jig:decision-cards` (Is it open?) says:
+   - a fact, written where the spec uses it (a `[seen]` given, or the line of the section it
+     answers: Done when, Out of scope, Decisions), naming where it was read: the owner's words,
+     the code on trunk, a page, a record, the glossary, the roadmap, or the file the task came
+     from. A fact is never marked `Interpreted:`: that marks a reading for the owner to check;
+   - dropped, when its answer changes nothing the spec builds or checks;
+   - an `Interpreted:` line under Decisions, for a gap nothing read answers: the reading you
+     took, and its reason.
+
+   A choice the owner's words and the repo leave open, whose options build different things,
+   is also named unanswered on its `Interpreted:` line, with two to four options, one
+   recommended, and a because. The spec is built as its recommended option until the owner
+   answers. The spec holds no list of questions.
+8. Show the spec, with its unanswered choices. A drafter in a subnode sends them to the
+   hubnode with the spec, and the hubnode puts them to the owner as decision cards
+   (`/jig:hubnode`, Rulings). A hubnode drafting from its own conversation draws the cards
+   itself (`/jig:decision-cards`). The owner's answer replaces its `Interpreted:` line with the
+   owner's words, quoted and dated. Proceed unless told otherwise.
 
 A file in `.jig/project/staging/` is context, not a decision: never cite it as decided. The owner's
 quoted words in it (`The owner, <date>: "…"`) are the exception: they are the owner's ruling,

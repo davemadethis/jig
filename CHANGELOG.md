@@ -11,6 +11,8 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - `jig repos word <name>` marks a repo name that is also an ordinary word.
 
 ### Changed
+- `jig reading-list` lists, under each page, the decision records in force that touch it, after its scopes and ideas.
+- The drafter answers from the repo what the repo answers, writes each gap it fills as an `Interpreted:` line under Decisions, and sends the owner, as decision cards, only the choices still open. `/jig:decision-cards` (Is it open?) now drops a question the code, a page, a record, the glossary or the roadmap answers.
 - `jig rig` and `jig consolidate` list every spec nobody has built, one a release already holds too: that one is labelled `in <release>, and no handoff note names it: if it was built, delete it`. The first `jig rig` after the update may list old specs; deleting one that was built ends its question. A spec a note names by its file name alone is no longer listed as ready.
 - A release made with `--force` counts the staged files in its commit instead of naming them.
 - The license and the plugin's manifests give the GitHub name, and no email.

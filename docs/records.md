@@ -49,7 +49,7 @@ one its page, its code and its tests, and what it depends on. A handoff has to a
 page whose system's code its change touched: still true, or updated.
 `python3 .jig/jig.py reading-list <files>` prints the systems those files belong to, with their
 pages and tests, then which pages to read before touching them, including the system page above
-each. `python3 .jig/jig.py next` names the tests a job's change runs: its systems' tests, then
+each, and under each page its open scopes, its ideas and its decision records in force. `python3 .jig/jig.py next` names the tests a job's change runs: its systems' tests, then
 those of the systems that depend on them. `jig survey` lists a code file in no system, a system
 with no tests and a page covering no code. The hook refuses a commit that adds either of the
 first two; a new system's page covers no code until its job writes it, so survey alone lists that.
