@@ -216,7 +216,7 @@ designer is registered per thing designed, not per repo, in any kind of repo.
   - In the inbox (the hubnode skill): the same for two designers' messages.
   - Where each side quotes the owner and the quotes clash, the owner's words stay the owner's
     ruling wherever they're carried (`rules-staging.md`), so the question is open and the hubnode
-    asks the owner, naming both. This one is open for the owner (Decisions).
+    asks the owner, naming both (Decisions).
 
 **Sketchers.**
 - `jig sketcher <repo> [--product <name>] --name <slug>` finds the designer by the same lookup,
@@ -424,10 +424,9 @@ Skills, rules and docs:
   designer, as the owner's "allow designers for metas" reads, and `--product` there is one of
   its products. Secondary is the precedence above, applied by the hubnode with the owner at
   resolve and by the metarepo designer in its own session.
-- Open for the owner: where a metarepo designer's file and a pararepo designer's file each quote
-  the owner and the quotes clash, does the pararepo designer's side stand? As written, no: the
-  owner's words are the owner's ruling wherever carried, so the hubnode asks the owner, naming
-  both. The answer replaces this line.
+- The owner, 2026-12-05, through the hubnode, on clashing quotes (a metarepo designer's file and
+  a pararepo designer's file each quote the owner, and the quotes clash): "Ask me (a)". The
+  hubnode asks the owner, naming both quotes; "secondary" ranks only the designers' own text.
 - `--product` names what a designer designs, one product or one name for several; jig doesn't
   check it against anything. The flag, `product_designers`, `sketches/`, `note.md`,
   `record/sketches.md` and `jig sketcher` are this spec's; the owner's are the need, the name
