@@ -3084,9 +3084,14 @@ def cmd_merge(root: Path, args) -> int:
             with contextlib.redirect_stdout(io.StringIO()):
                 roadmap_hold(root, family(), trunk, [merged_entry["scope"], *gone], False)
             # Finished, as a built spec and a rework's staged doc are: its file leaves too, or
-            # it reads as work still waiting (an unheld staged doc holds up the release).
+            # it reads as work still waiting (an unheld staged doc holds up the release). A spec
+            # another scope still holds, or an open job builds, is in flight: only its hold goes.
+            open_specs = {Path(j["spec"]).name for j in board.jobs.values() if is_spec(j.get("spec", ""))}
             for e in gone:
                 f = entry_path(e)
+                if e.startswith("spec:") and (Path(f).name in open_specs or (
+                        (root / f).is_file() and spec_scopes(read_text(root / f, errors="replace")))):
+                    continue
                 if git("ls-files", "--", f):
                     git("rm", "-q", "-f", "--", f, check=True)
                 remove_file(root / f)

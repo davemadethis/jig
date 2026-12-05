@@ -14277,11 +14277,20 @@ expect_pass sh -c "cd '$HUB' && $J inbox | grep -q 'Command: .jig/process/script
 cd "$HUB"
 $J gate far-s >/dev/null 2>&1 && (cd .git/jig/worktrees/gate-far-s && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null)
 $J mark far-s gated >/dev/null && git commit -qam "gated far-s" >/dev/null 2>&1
+# Done elsewhere in alpha/s, still in flight elsewhere: five held in alpha/u too, six an open job's spec.
+for n in five six; do printf '# %s\n\nSource: x\nScope: alpha/s\n\n## Intent\nx\n\n## Touches\n- `src/%s.py`\n' $n $n > .jig/project/specs/$n.md; done
+git add -A && $J roadmap hold alpha/s spec:five spec:six >/dev/null 2>&1 && $J roadmap hold alpha/u spec:five >/dev/null 2>&1
+$J done-elsewhere far-s spec:five --at HEAD >/dev/null && $J done-elsewhere far-s spec:six --at HEAD >/dev/null && git add -A && git commit -qm "five and six done elsewhere" >/dev/null
+$J open six --spec .jig/project/specs/six.md >/dev/null 2>&1 && git add -A && git commit -qm "open six" >/dev/null 2>&1
+msg="stubnode: setup: six is an open job's spec, five is held in alpha/u too"
+expect_pass sh -c "grep -q '\"six\"' .jig/project/jobs.json && grep -q 'alpha/u' .jig/project/specs/five.md"
 out=$($J merge far-s 2>&1)
 msg="stubnode: merge rewrites the held staged entry to the spec the branch added and removes the staged doc in the merge commit"
 expect_pass sh -c "echo \"\$0\" | grep -q 'staged:rework.md is spec:rework now' && git show --stat HEAD | grep -q 'staging/rework.md' && grep -q 'spec:rework' .jig/project/roadmap.json && test ! -e .jig/project/staging/rework.md" "$out"
 msg="stubnode: the merge lets go of the entry done elsewhere in the merge commit, whose message names where it was done"
 expect_pass sh -c "! grep -q 'staged:two.md' .jig/project/roadmap.json && ! grep -q 'spec:four' .jig/project/roadmap.json && git log -1 --format=%B | grep -qE '^staged:two.md: done elsewhere, at [0-9a-f]{40}\$' && git log -1 --format=%B | grep -qE '^spec:four: done elsewhere, at [0-9a-f]{40}\$'"
+msg="stubnode: the merge keeps a done-elsewhere spec another scope holds or an open job builds, letting go of its hold in this scope only"
+expect_pass sh -c "test -e .jig/project/specs/five.md && test -e .jig/project/specs/six.md && grep -q 'alpha/u' .jig/project/specs/five.md && git log -1 --format=%B | grep -q '^spec:five: done elsewhere' && python3 -c \"import json; h=[s for p in json.load(open('.jig/project/roadmap.json'))['phases'] for s in p['scopes'] if s['id']=='s'][0].get('holds',[]); assert 'spec:five' not in h and 'spec:six' not in h, h\""
 msg="stubnode: the merge removes the done-elsewhere entries' files, the staged doc and the spec, in the merge commit"
 expect_pass sh -c "test ! -e .jig/project/staging/two.md && test ! -e .jig/project/specs/four.md && git show --stat HEAD | grep -q 'specs/four.md' && test -z \"\$(git status --porcelain)\""
 
