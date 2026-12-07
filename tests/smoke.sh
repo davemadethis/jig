@@ -14434,6 +14434,10 @@ cd "$HUB" && echo trunk-c > src/c.py && git commit -qam "trunk's c" && git push 
 cd "$STB" && $J take far-v && cd .git/jig/worktrees/far-v && $J sync; echo "clean sync rc $?"; } > "$D" 2>&1
 msg="stubnode: a merge finished by hand says the push deletes its branch, and the hubnode's push of main deletes far-u on origin"
 expect_pass sh -c "grep -q 'the push of main deletes far-u on' '$SN/dbg-u.out' && grep -q 'removed the branch far-u on origin' '$D' && test -z \"\$(git -C '$HUB' ls-remote origin refs/heads/far-u)\""
+msg="stubnode: the remote deletion is leased to the tip it tested: a branch moved since stays on the remote, named"
+(cd "$HUB" && git push -q origin HEAD~1:refs/heads/lease-x 2>/dev/null && old=$(git rev-parse HEAD~1) && git push -q origin HEAD:refs/heads/lease-x 2>/dev/null \
+  && python3 -c "import importlib.util,sys; s = importlib.util.spec_from_file_location('j', '$P/jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j); j.delete_remote_branch('main', 'lease-x', remote='origin', tip=sys.argv[1])" "$old") > "$SN/lease.out" 2>&1
+expect_pass sh -c "grep -q 'left lease-x on origin: git push --delete' '$SN/lease.out' && test -n \"\$(git -C '$HUB' ls-remote origin refs/heads/lease-x)\""
 msg="stubnode: take removes the worktree and branch of far-u, whose conflicted merge the hubnode finished by hand"
 expect_pass sh -c "grep -q \"removed far-u's worktree and branch far-u\" '$D' && test ! -e '$STB/.git/jig/worktrees/far-u'"
 msg="stubnode: next on a scope part that is only a sync git resolved by itself names take's step, not a review"

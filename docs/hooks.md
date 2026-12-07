@@ -23,6 +23,8 @@ so a branch can't weaken the rules it's judged by.
   another node; in a [stubnode](glossary.md#stubnode)'s clone, anything but its own scopes'
   branches and its message branch, and any tag, deletion or push that isn't a fast-forward. Once
   a job has merged it is on no board, so the hubnode's `jig merge` may delete its branch there.
+  The hubnode's push of trunk also deletes the remote branch of each merge it carries that was
+  finished by hand, when the merge holds the branch's tip, and only that tip.
 - **post-checkout** runs `.jig/process/scripts/setup.sh` in a new worktree. It warns when the trunk
   checkout has moved off trunk.
 - **post-merge** runs the setup script again after a merge.

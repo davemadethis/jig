@@ -3340,7 +3340,8 @@ def delete_remote_branch(trunk: str, branch: str, remote: str = "", holder: str 
         say(f"left {branch} on {remote}: its tip {tip[:12]} isn't in {trunk}'s merge. Fetch it and "
             f"see what it holds, then {retry}")
         return
-    p = subprocess.run(["git", "push", "-q", remote, "--delete", branch],
+    # Leased to the tip just tested: a stubnode's push since then is left on the remote.
+    p = subprocess.run(["git", "push", "-q", f"--force-with-lease=refs/heads/{branch}:{tip}", remote, "--delete", branch],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if p.returncode:
         say(f"left {branch} on {remote}: git push --delete: {(p.stderr or p.stdout).strip()}. "
