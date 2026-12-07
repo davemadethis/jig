@@ -13,7 +13,8 @@
       "docs/commands.md",
       "docs/hooks.md",
       "docs/workflows.md",
-      "CHANGELOG.md"
+      "CHANGELOG.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md"
     ],
     "reserved": {}
   }
