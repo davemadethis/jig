@@ -3343,6 +3343,11 @@ def delete_remote_branch(trunk: str, branch: str, remote: str = "", holder: str 
     # Leased to the tip just tested: a stubnode's push since then is left on the remote.
     p = subprocess.run(["git", "push", "-q", f"--force-with-lease=refs/heads/{branch}:{tip}", remote, "--delete", branch],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if p.returncode and "stale info" in p.stderr + p.stdout:
+        # The plain retry has no lease: run blind, it would delete the commit the lease kept.
+        say(f"left {branch} on {remote}: it moved past {tip[:12]} after it was read, and the merge may not "
+            f"hold its tip. Fetch it and see what it holds")
+        return
     if p.returncode:
         say(f"left {branch} on {remote}: git push --delete: {(p.stderr or p.stdout).strip()}. "
             f"The merge stands; {retry}")
