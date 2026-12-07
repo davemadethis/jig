@@ -53,6 +53,7 @@ Before 0.20.0 is cut, close the six findings: a merged job leaves no branch or w
 
 ## Decisions
 - The remote deletion is part of the merge, which already has the owner's word; it pushes no commit.
+- S1: a hand-finished merge's remote branch is deleted by the hubnode's next push of trunk, through the same deletion step.
 - Interpreted: the sketcher way out needs a pointer removed, so `jig designer --drop` removes one; the folder stays.
 
 ## Roles

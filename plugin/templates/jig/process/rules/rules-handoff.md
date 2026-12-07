@@ -126,7 +126,12 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    `git commit`.
    After its commit, the merge removes the job's worktree when `git status` there is clean, then
    its branch (`git branch -d`); a worktree holding an uncommitted or untracked file is named,
-   and nothing is removed. A merge finished by hand after conflicts removes nothing.
+   and nothing is removed. It also deletes the job's branch on trunk's remote when the merge
+   holds its tip there; one it doesn't hold, or a deletion that fails, is named with the command,
+   and the merge stands. A merge finished by hand after conflicts removes nothing locally; the
+   hubnode's next push of trunk deletes its remote branch the same way. On a stubnode, the next
+   `jig take`, `jig watch --once` or session start removes a merged scope's clean worktree and
+   branch, and names one holding a file or a commit the merge lacks.
    A merge also leaves nothing of the job in flight: in the merge commit it removes the job's
    spec, once the notes this job filed complete it and no other open job names it, and each
    `Bug-for: <job>` spec, and writes each removed spec's `Scope:` line on its

@@ -297,8 +297,9 @@ sync themselves. A synced job needs no new handoff: `jig merge` doesn't count wh
 brought. A job that needs another number gets it from `jig reserve <job> <counter>`, never a
 hand edit of `jobs.json`. The merge removed the job's worktree and branch when the worktree was
 clean; when it says it left them, it names what is in it: tell the owner, and remove both by
-hand once that is saved. A merge you finished by hand after conflicts removes nothing: do the
-same yourself.
+hand once that is saved. A merge you finished by hand after conflicts removes nothing locally: do the
+same yourself. Its branch on trunk's remote goes with your next push of trunk, as the clean
+merge's does, when the merge holds its tip; a branch it leaves there is named with the command.
 
 `jig merge` already wrote the files the repo builds from several sources that separate jobs
 change (`.jig/process/rules/rules-jobs.md`, Keeping merges mechanical), with `.jig/process/scripts/derive.sh`, in the
