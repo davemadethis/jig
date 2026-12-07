@@ -1,7 +1,7 @@
 {
   "fixes-0-20-0": {
     "spec": ".jig/project/specs/fixes-0-20-0.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -16,6 +16,7 @@
       "CHANGELOG.md",
       "plugin/templates/jig/process/rules/rules-handoff.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
