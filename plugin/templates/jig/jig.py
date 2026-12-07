@@ -13,6 +13,7 @@ from collections import Counter
 import copy
 import difflib
 import fnmatch
+import functools
 import hashlib
 import io
 import json
@@ -1924,6 +1925,8 @@ def cmd_hook(root: Path, args) -> int:
             problems += [p for p in meta_problems(root, meta, board.trunk, rev) if p not in problems]
         for p in problems:
             print(f"jig: refused: {p}", file=sys.stderr)
+        if not problems and not on_stubnode() and args.rest:
+            delete_merged_branches(args.rest[0], board.trunk, refs)
         return 1 if problems else 0
     if name == "pre-merge-commit":
         global AUTO_MERGE
@@ -3181,6 +3184,9 @@ def close_merged(root: Path, board: "Board", trunk: str) -> None:
         job = json.loads(show_at("HEAD", JOBS) or "{}").get(m.group(1)) or {}
     except ValueError:
         job = {}
+    if job and git("config", f"branch.{trunk}.remote"):
+        print(f"after `git commit`, the push of {trunk} deletes {job.get('branch') or m.group(1)} on "
+              f"{trunk}'s remote, if the merge holds its tip there")
     if job.get("scope"):
         said = close_scope(root, board, trunk, job)
         if said:
@@ -3261,9 +3267,17 @@ def clean_up_merged_scopes(board_ref: str) -> None:
             continue
         where = Path(lines[0].removeprefix("worktree ")).resolve()
         b = next((l.removeprefix("branch refs/heads/") for l in lines if l.startswith("branch refs/heads/")), "")
-        if b and where.parent == base and b not in live and not (here == where or where in here.parents) \
-                and is_ancestor(b, board_ref, mr):
+        if not b or where.parent != base or b in live or here == where or where in here.parents:
+            continue
+        # refs/heads/: a tag of the branch's name is never what is tested.
+        if is_ancestor(f"refs/heads/{b}", board_ref, mr):
             found.append(b)
+            continue
+        # Off the board, its remote branch gone with the merge, it can be pushed nowhere: say so.
+        extra = git("rev-list", "--count", f"refs/heads/{b}", f"^{board_ref}", cwd=str(mr))
+        print(f"left {where.as_posix()} and its branch {b}: its job is merged, and {extra} commit(s) on it "
+              f"aren't in {board_ref.removeprefix('refs/remotes/')}. See them with "
+              f"`git log {shell_word(board_ref.removeprefix('refs/remotes/'))}..{shell_word(b)}`")
     back = os.getcwd()
     try:
         os.chdir(mr)
@@ -3273,35 +3287,66 @@ def clean_up_merged_scopes(board_ref: str) -> None:
         os.chdir(back)
 
 
-def delete_remote_branch(trunk: str, branch: str) -> None:
-    """After a job's merge commit: delete its branch on trunk's remote, where a stubnode pushed it
-    or the owner did. The merge commit holds every commit of it, and nothing reads a merged
-    job's branch again. A tip the merge doesn't hold (pushed after the gate) is left, named: it
-    may be work no commit on trunk carries. A failure leaves the merge as it is."""
-    remote = git("config", f"branch.{trunk}.remote")
+def delete_merged_branches(remote: str, trunk: str, refs: list) -> None:
+    """In the hubnode's push of trunk: the remote branch of each job merged in the commits it
+    carries goes as `jig merge` deletes it. A merge finished by hand (`jig merge --number`, then
+    `git commit`) ran no jig after its commit, and until that commit trunk's board held the job,
+    so its branch was still a stubnode's to push. A clean merge already deleted its own."""
+    merged = {}
+    for _, sha, there, _ in refs:
+        if there != f"refs/heads/{trunk}" or set(sha) == {"0"}:
+            continue
+        for m in git("rev-list", "--merges", "--first-parent", sha, "--not", f"--remotes={remote}").splitlines():
+            job = re.search(r"(?:^|: )merge (\S+)$", git("log", "-1", "--format=%s", m))
+            try:
+                entry = json.loads(show_at(f"{m}^1", JOBS) or "{}").get(job.group(1)) if job else None
+            except ValueError:
+                entry = None
+            if isinstance(entry, dict):
+                merged[entry.get("branch") or job.group(1)] = m
+    if not merged:
+        return
+    # One read of the remote for every branch, not one per merge.
+    p = subprocess.run(["git", "ls-remote", "--heads", remote], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    heads = {r.removeprefix("refs/heads/"): s for s, r in (l.split("\t", 1) for l in p.stdout.splitlines() if "\t" in l)}
+    for branch, m in merged.items():
+        if branch in heads:
+            delete_remote_branch(trunk, branch, remote=remote, holder=m, tip=heads[branch], out=sys.stderr)
+
+
+def delete_remote_branch(trunk: str, branch: str, remote: str = "", holder: str = "HEAD",
+                         tip: str | None = None, out=None) -> None:
+    """After a job's merge commit HOLDER: delete its branch on trunk's remote, where a stubnode
+    pushed it or the owner did. The merge commit holds every commit of it, and nothing reads a
+    merged job's branch again. A tip the merge doesn't hold (pushed after the gate) is left,
+    named: it may be work no commit on trunk carries. A failure leaves the merge as it is."""
+    say = functools.partial(print, file=out or sys.stdout)
+    remote = remote or git("config", f"branch.{trunk}.remote")
     if not remote:
         return
     retry = f"`git push {shell_word(remote)} --delete {shell_word(branch)}`"
-    p = subprocess.run(["git", "ls-remote", "--heads", remote, f"refs/heads/{branch}"],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if p.returncode:
-        print(f"couldn't read {remote} for the branch {branch}: {(p.stderr or p.stdout).strip()}. "
-              f"If it is there, {retry}")
-        return
-    tip = p.stdout.split()[0] if p.stdout.split() else ""
+    if tip is None:
+        p = subprocess.run(["git", "ls-remote", "--heads", remote, f"refs/heads/{branch}"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if p.returncode:
+            say(f"couldn't read {remote} for the branch {branch}: {(p.stderr or p.stdout).strip()}. "
+                f"If it is there, {retry}")
+            return
+        tip = p.stdout.split()[0] if p.stdout.split() else ""
     if not tip:
         return
-    if subprocess.run(["git", "merge-base", "--is-ancestor", tip, "HEAD"], capture_output=True).returncode:
-        print(f"left {branch} on {remote}: its tip {tip[:12]} isn't in {trunk}'s merge. Fetch it and "
-              f"see what it holds, then {retry}")
+    if subprocess.run(["git", "merge-base", "--is-ancestor", tip, holder], capture_output=True).returncode:
+        say(f"left {branch} on {remote}: its tip {tip[:12]} isn't in {trunk}'s merge. Fetch it and "
+            f"see what it holds, then {retry}")
         return
     p = subprocess.run(["git", "push", "-q", remote, "--delete", branch],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if p.returncode:
-        print(f"left {branch} on {remote}: git push --delete: {(p.stderr or p.stdout).strip()}. "
-              f"The merge stands; {retry}")
+        say(f"left {branch} on {remote}: git push --delete: {(p.stderr or p.stdout).strip()}. "
+            f"The merge stands; {retry}")
         return
-    print(f"removed the branch {branch} on {remote}")
+    say(f"removed the branch {branch} on {remote}")
 
 
 def append_globs(board: "Board") -> list[str]:
@@ -11756,11 +11801,12 @@ def cmd_designer(args) -> int:
             die(f"refused: {folder} is inside {n}'s checkout; a designer's folder lives outside every repo", 2)
     # One folder, one designer: a second pointer to it would hand one record to two sessions.
     # A pair an older jig wrote is refused from either side, naming both and the way out.
+    shared = isinstance(current, str) and current and Path(current).expanduser().resolve() == folder.resolve()
     for n, p in designer_sharers(repos, name, product, folder):
+        # Only a pointer already on the shared folder is one to drop: another --folder is no clash.
         die(f"refused: {folder.as_posix()} is {designer_label(n, p)}'s folder"
-            + (f" and {designer_label(name, product)}'s too" if isinstance(current, str) and current
-               and Path(current).expanduser().resolve() == folder.resolve() else "")
-            + f"; each designer has its own: {shared_folder_way_out(name, product, (n, p))}", 2)
+            + (f" and {designer_label(name, product)}'s too; each designer has its own: "
+               f"{shared_folder_way_out(name, product, (n, p))}" if shared else "; each designer has its own"), 2)
     made = []
     for part in DESIGNER_PARTS:
         if not (folder / part).is_dir():

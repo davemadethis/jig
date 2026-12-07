@@ -12126,10 +12126,10 @@ msg="designer: --product widget --folder re-points widget only"
 $PJ designer fw --product widget --folder "$T/_designers/widget2" >/dev/null
 WF=$(pdes fw widget)
 expect_pass sh -c "test \"\$(python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['fw']; print(e['designer'], e['product_designers']['gizmo'])\")\" = '$FW $GZ' && case '$WF' in */_designers/widget2) true;; *) false;; esac && test -d '$T/_designers/fw-widget'"
-msg="designer: a --folder another repo's pointer names is refused, and no pointer is written"
+msg="designer: a --folder another repo's pointer names is refused, offering no --drop, and no pointer is written"
 cp "$JIG_CONFIG" "$T/rg-before.json"
 out=$($PJ designer fw --product widget --folder "$T/_designers/app" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"app's designer\" && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"app's designer\" && ! echo \"\$0\" | grep -q -- '--drop' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
 msg="designer: a --folder another product's pointer names is refused, and no pointer is written"
 out=$($PJ designer fw --product new --folder "$GZ" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'designer for gizmo' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
@@ -14432,6 +14432,8 @@ echo seven > src/seven.py && git add -A && git commit -qm "seven"
 $J reviewed && $J handoff --spec .jig/project/specs/seven.md && fold && git add -A && git commit -qm "hand off seven"
 cd "$HUB" && echo trunk-c > src/c.py && git commit -qam "trunk's c" && git push -q origin main
 cd "$STB" && $J take far-v && cd .git/jig/worktrees/far-v && $J sync; echo "clean sync rc $?"; } > "$D" 2>&1
+msg="stubnode: a merge finished by hand says the push deletes its branch, and the hubnode's push of main deletes far-u on origin"
+expect_pass sh -c "grep -q 'the push of main deletes far-u on' '$SN/dbg-u.out' && grep -q 'removed the branch far-u on origin' '$D' && test -z \"\$(git -C '$HUB' ls-remote origin refs/heads/far-u)\""
 msg="stubnode: take removes the worktree and branch of far-u, whose conflicted merge the hubnode finished by hand"
 expect_pass sh -c "grep -q \"removed far-u's worktree and branch far-u\" '$D' && test ! -e '$STB/.git/jig/worktrees/far-u'"
 msg="stubnode: next on a scope part that is only a sync git resolved by itself names take's step, not a review"
@@ -14453,6 +14455,11 @@ expect_pass sh -c "test \"\$(git log -1 --format=%s)\" = 'merge far-v: already i
 msg="stubnode: the merge of a scope already in trunk deletes its branch on the remote too"
 expect_pass sh -c "echo \"\$0\" | grep -q 'removed the branch far-v on origin' && test -z \"\$(git ls-remote origin refs/heads/far-v)\"" "$out"
 git push -q origin main
+msg="stubnode: watch --once names a merged scope's branch holding a commit the merge lacks, and removes nothing"
+(cd "$STB/.git/jig/worktrees/far-v" && echo late > src/late.py && git add -A && git -c core.hooksPath=/dev/null commit -qm "late, after the gate" >/dev/null 2>&1)
+out=$(cd "$STB" && $J watch --once 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'and its branch far-v: its job is merged, and 1 commit(s) on it aren.t in origin/main' && echo \"\$0\" | grep -q 'git log origin/main..far-v' && test -e '$STB/.git/jig/worktrees/far-v/src/late.py'" "$out"
+(cd "$STB/.git/jig/worktrees/far-v" && git reset -q --hard HEAD~1)
 msg="stubnode: watch --once leaves a merged scope's worktree holding an untracked file, naming it and its branch"
 echo stray > "$STB/.git/jig/worktrees/far-v/stray.txt"
 out=$(cd "$STB" && $J watch --once 2>&1)
