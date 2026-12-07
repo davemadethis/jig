@@ -12126,10 +12126,10 @@ msg="designer: --product widget --folder re-points widget only"
 $PJ designer fw --product widget --folder "$T/_designers/widget2" >/dev/null
 WF=$(pdes fw widget)
 expect_pass sh -c "test \"\$(python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['fw']; print(e['designer'], e['product_designers']['gizmo'])\")\" = '$FW $GZ' && case '$WF' in */_designers/widget2) true;; *) false;; esac && test -d '$T/_designers/fw-widget'"
-msg="designer: a --folder another repo's pointer names is refused, and no pointer is written"
+msg="designer: a --folder another repo's pointer names is refused, offering no --drop, and no pointer is written"
 cp "$JIG_CONFIG" "$T/rg-before.json"
 out=$($PJ designer fw --product widget --folder "$T/_designers/app" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"app's designer\" && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"app's designer\" && ! echo \"\$0\" | grep -q -- '--drop' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
 msg="designer: a --folder another product's pointer names is refused, and no pointer is written"
 out=$($PJ designer fw --product new --folder "$GZ" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'designer for gizmo' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
@@ -12140,6 +12140,24 @@ expect_pass sh -c "$PJ repos | sed -n '/^  fw /,/^  [a-z]/p' > '$T/rg-list' && g
 msg="designer: fw-widget is refused, rc 2, naming --product"
 out=$($PJ designer fw-widget 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q -- '--product fw-widget'" "$out"
+# Two pointers on one folder, as a list an older jig wrote may hold: gizmo's is set to app's.
+python3 -c "import json,sys; d = json.load(open(sys.argv[1])); d['fw']['product_designers']['gizmo'] = d['app']['designer']; json.dump(d, open(sys.argv[2], 'w'))" "$JIG_CONFIG" "$T/rg-pair.json"
+AF=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['app']['designer'])" "$T/rg-pair.json")
+for who in "fw --product gizmo" "app"; do
+  msg="designer: $who on a folder another designer's pointer names too is refused, naming both, the folder, the sketcher and --folder"
+  JIG_CONFIG="$T/rg-pair.json" $PJ designer $who > "$T/rg-pair.out" 2>&1; rc=$?
+  expect_pass sh -c "test $rc = 2 && grep -q \"app's designer\" '$T/rg-pair.out' && grep -q \"fw's designer for gizmo\" '$T/rg-pair.out' && grep -qF '$AF' '$T/rg-pair.out' && grep -q 'jig sketcher ' '$T/rg-pair.out' && grep -q -- '--name <slug>' '$T/rg-pair.out' && grep -q -- '--drop' '$T/rg-pair.out' && grep -q -- '--folder <path>' '$T/rg-pair.out'"
+done
+msg="designer: jig repos flags both designers of the shared folder, each naming the other"
+JIG_CONFIG="$T/rg-pair.json" $PJ repos > "$T/rg-pair.out" 2>&1
+expect_pass sh -c "grep -q \"designer: .*shares its folder with fw's designer for gizmo\" '$T/rg-pair.out' && grep -q \"designer for gizmo: .*shares its folder with app's designer\" '$T/rg-pair.out' && test \"\$(grep -c 'shares its folder' '$T/rg-pair.out')\" = 2"
+msg="designer: --drop removes gizmo's pointer of the pair and leaves the shared folder and its files; app then starts"
+ls -A "$AF" > "$T/rg-pair.before"
+JIG_CONFIG="$T/rg-pair.json" $PJ designer fw --product gizmo --drop > "$T/rg-pair.out" 2>&1; rc=$?
+JIG_CONFIG="$T/rg-pair.json" $PJ designer app > "$T/rg-pair.app" 2>&1; rc2=$?
+expect_pass sh -c "test $rc = 0 && grep -q \"dropped fw's designer for gizmo\" '$T/rg-pair.out' && python3 -c \"import json,sys; e = json.load(open(sys.argv[1]))['fw']; assert 'gizmo' not in e.get('product_designers', {}), e\" '$T/rg-pair.json' && ls -A '$AF' | cmp -s - '$T/rg-pair.before' && test $rc2 = 0 && grep -q '^designer for app: ' '$T/rg-pair.app'"
+msg="designer: --drop of a designer with no pointer, or with --folder, is refused"
+expect_pass sh -c "! JIG_CONFIG='$T/rg-pair.json' $PJ designer fw --product gizmo --drop >/dev/null 2>&1 && ! JIG_CONFIG='$T/rg-pair.json' $PJ designer app --drop --folder '$T/_x' >/dev/null 2>&1 && test -n \"\$(python3 -c \"import json; print(json.load(open('$T/rg-pair.json'))['app'].get('designer', ''))\")\""
 msg="designer: with none set anywhere, --product with no --folder is refused asking for --folder"
 out=$(JIG_CONFIG="$T/rg-two.json" sh -c "$PJ repos add fw '$T/rg-fw' >/dev/null && $PJ repos add other '$T/rg-other' >/dev/null && $PJ designer fw --product widget" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q -- '--folder'" "$out"
@@ -14144,7 +14162,7 @@ waitx() { for i in $(seq 1 40); do kill -0 "$1" 2>/dev/null || return 0; sleep 0
 fold() { sed -i.bak -e 's/^- \[ \]/- [x]/' -e 's/___/smoke/g' .jig/process/handoffs/*.md && rm -f .jig/process/handoffs/*.bak; }
 HUB="$SN/hub"; pcnew "$HUB" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 cfgset stubnodes '["far", "near"]'
-printf '%s\n' '{"products": [], "phases": [{"name": "alpha", "scopes": [{"id": "s", "text": "S"}, {"id": "t", "text": "T"}, {"id": "u", "text": "U"}]}], "no_phase": []}' > .jig/project/roadmap.json
+printf '%s\n' '{"products": [], "phases": [{"name": "alpha", "scopes": [{"id": "s", "text": "S"}, {"id": "t", "text": "T"}, {"id": "u", "text": "U"}, {"id": "v", "text": "V"}]}], "no_phase": []}' > .jig/project/roadmap.json
 mkdir -p src .jig/project/specs && echo a > src/a.py && echo c > src/c.py
 printf '# one\n\nSource: x\nScope: alpha/s\n\n## Intent\nx\n\n## Touches\n- `src/a.py`\n' > .jig/project/specs/one.md
 git add -A && $J roadmap hold alpha/s spec:one >/dev/null 2>&1 && git commit -qm plan
@@ -14342,8 +14360,8 @@ r=""; for spec in "main" "HEAD:refs/tags/v9" "far-s:near-t" "far-s:jig/messages/
 git push -q --force origin far-s~1:far-s >/dev/null 2>&1 && r="$r non-ff"
 git reset -q --hard origin/main
 expect_pass test -z "$r"
-msg="stubnode: in the hubnode's clone the hook refuses a push to a stubnode's job branch or message branch"
-cd "$HUB"; r=""; for spec in "main:far-s" "main:jig/messages/far"; do git push -q origin "$spec" >/dev/null 2>&1 && r="$r $spec"; done
+msg="stubnode: in the hubnode's clone the hook refuses a push to a stubnode's job branch or message branch, a deletion of either too"
+cd "$HUB"; r=""; for spec in "main:far-s" "main:jig/messages/far" ":far-s" ":jig/messages/far"; do git push -q origin "$spec" >/dev/null 2>&1 && r="$r $spec"; done
 expect_pass test -z "$r"
 
 # A check that needs the other machine: one of AGENTS.md's Commands, on a commit trunk or a job has.
@@ -14375,6 +14393,8 @@ msg="stubnode: the merge lets go of the entry done elsewhere in the merge commit
 expect_pass sh -c "! grep -q 'staged:two.md' .jig/project/roadmap.json && ! grep -q 'spec:four' .jig/project/roadmap.json && git log -1 --format=%B | grep -qE '^staged:two.md: done elsewhere, at [0-9a-f]{40}\$' && git log -1 --format=%B | grep -qE '^spec:four: done elsewhere, at [0-9a-f]{40}\$'"
 msg="stubnode: the merge keeps a done-elsewhere spec another scope holds or an open job builds, letting go of its hold in this scope only"
 expect_pass sh -c "test -e .jig/project/specs/five.md && test -e .jig/project/specs/six.md && grep -q 'alpha/u' .jig/project/specs/five.md && git log -1 --format=%B | grep -q '^spec:five: done elsewhere' && python3 -c \"import json; h=[s for p in json.load(open('.jig/project/roadmap.json'))['phases'] for s in p['scopes'] if s['id']=='s'][0].get('holds',[]); assert 'spec:five' not in h and 'spec:six' not in h, h\""
+msg="stubnode: the merge deletes the scope's branch on the remote, the hubnode's pre-push letting it, and says so"
+expect_pass sh -c "echo \"\$0\" | grep -q 'removed the branch far-s on origin' && test -z \"\$(git ls-remote origin refs/heads/far-s)\"" "$out"
 msg="stubnode: the merge removes the done-elsewhere entries' files, the staged doc and the spec, in the merge commit"
 expect_pass sh -c "test ! -e .jig/project/staging/two.md && test ! -e .jig/project/specs/four.md && git show --stat HEAD | grep -q 'specs/four.md' && test -z \"\$(git status --porcelain)\""
 
@@ -14397,6 +14417,62 @@ $J merge far-u; echo "merge rc $?"
 echo resolved > src/five.py && git add src/five.py && $J merge --number && git commit -q --no-edit; } > "$D" 2>&1
 msg="stubnode: a scope merge that conflicts, resolved and finished with merge --number, rewrites the staged entry and lets go of the done-elsewhere spec, as a clean one does"
 expect_pass sh -c "grep -q 'merge rc 1' '$D' && test -z \"\$(git status --porcelain)\" && python3 -c \"import json; h=[s for p in json.load(open('.jig/project/roadmap.json'))['phases'] for s in p['scopes'] if s['id']=='u'][0].get('holds',[]); assert h == ['spec:rew2'], h\" && test ! -e .jig/project/staging/rew2.md && test ! -e .jig/project/specs/five.md && git log -1 --format=%B | grep -qE '^spec:five: done elsewhere, at [0-9a-f]{40}\$'" || cat "$D"
+msg="stubnode: take, after the hubnode's merge of far-s reached the remote, removes far-s's clean worktree and branch on the stubnode"
+expect_pass sh -c "grep -q \"removed far-s's worktree and branch far-s\" '$D' && test ! -e '$STB/.git/jig/worktrees/far-s' && ! git -C '$STB' rev-parse -q --verify refs/heads/far-s >/dev/null"
+
+# A scope already in trunk when merged, and a scope part that is only a sync.
+D="$SN/dbg-t.out"
+{ cd "$HUB" && git push -q origin main
+for n in seven eight; do printf '# %s\n\nSource: x\nScope: alpha/v\n\n## Intent\nx\n\n## Touches\n- `src/%s.py`\n' $n $n > .jig/project/specs/$n.md; done
+git add -A && $J roadmap hold alpha/v spec:seven spec:eight && git commit -qm "hold seven and eight"
+$J open far-v --scope alpha/v --node far && git add -A && git commit -qm "hand alpha/v to far"
+$J done-elsewhere far-v spec:eight --at HEAD && git commit -qam "eight done elsewhere" && git push -q origin main
+cd "$STB" && $J take far-v && cd .git/jig/worktrees/far-v
+echo seven > src/seven.py && git add -A && git commit -qm "seven"
+$J reviewed && $J handoff --spec .jig/project/specs/seven.md && fold && git add -A && git commit -qm "hand off seven"
+cd "$HUB" && echo trunk-c > src/c.py && git commit -qam "trunk's c" && git push -q origin main
+cd "$STB" && $J take far-v && cd .git/jig/worktrees/far-v && $J sync; echo "clean sync rc $?"; } > "$D" 2>&1
+msg="stubnode: a merge finished by hand says the push deletes its branch, and the hubnode's push of main deletes far-u on origin"
+expect_pass sh -c "grep -q 'the push of main deletes far-u on' '$SN/dbg-u.out' && grep -q 'removed the branch far-u on origin' '$D' && test -z \"\$(git -C '$HUB' ls-remote origin refs/heads/far-u)\""
+msg="stubnode: the remote deletion is leased to the tip it tested: a branch moved since stays on the remote, named"
+(cd "$HUB" && git push -q origin HEAD~1:refs/heads/lease-x 2>/dev/null && old=$(git rev-parse HEAD~1) && git push -q origin HEAD:refs/heads/lease-x 2>/dev/null \
+  && python3 -c "import importlib.util,sys; s = importlib.util.spec_from_file_location('j', '$P/jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j); j.delete_remote_branch('main', 'lease-x', remote='origin', tip=sys.argv[1])" "$old") > "$SN/lease.out" 2>&1
+expect_pass sh -c "grep -q 'left lease-x on origin: it moved past .* Fetch it and see what it holds' '$SN/lease.out' && ! grep -q 'git push origin --delete' '$SN/lease.out' && test -n \"\$(git -C '$HUB' ls-remote origin refs/heads/lease-x)\""
+msg="stubnode: take removes the worktree and branch of far-u, whose conflicted merge the hubnode finished by hand"
+expect_pass sh -c "grep -q \"removed far-u's worktree and branch far-u\" '$D' && test ! -e '$STB/.git/jig/worktrees/far-u'"
+msg="stubnode: next on a scope part that is only a sync git resolved by itself names take's step, not a review"
+out=$(cd "$STB/.git/jig/worktrees/far-v" && $J next far-v 2>&1)
+expect_pass sh -c "grep -q 'clean sync rc 0' '$D' && echo \"\$0\" | grep -q '^far-v: gate' && ! echo \"\$0\" | grep -q 'review'" "$out" || cat "$D"
+{ cd "$HUB" && echo trunk-seven > src/seven.py && git add -A && git commit -qm "trunk's seven" && git push -q origin main
+cd "$STB" && $J take far-v && cd .git/jig/worktrees/far-v && $J sync; echo "hand sync rc $?"
+echo both > src/seven.py && git add src/seven.py && git commit -q --no-edit; } >> "$D" 2>&1
+msg="stubnode: next on a scope part that is only a sync resolved by hand names review-change"
+out=$(cd "$STB/.git/jig/worktrees/far-v" && $J next far-v 2>&1)
+expect_pass sh -c "grep -q 'hand sync rc 1' '$D' && echo \"\$0\" | grep -q '^far-v: review-change'" "$out" || cat "$D"
+{ cd "$STB/.git/jig/worktrees/far-v" && $J reviewed --change && $J handoff --spec .jig/project/specs/seven.md && fold && git add -A && git commit -qm "hand off seven again"
+cd "$STB" && git push -q origin far-v && $J send hubnode --job far-v --needs gate "seven done"
+cd "$HUB" && $J inbox >/dev/null && $J gate far-v && (cd .git/jig/worktrees/gate-far-v && $J checked --tier 3 --effort 4 --seconds 1)
+$J mark far-v gated && git commit -qam "gated far-v" && git merge -q --no-ff --no-edit far-v; } >> "$D" 2>&1
+out=$($J merge far-v 2>&1)
+msg="stubnode: a scope already in trunk merges with ': already in main, entry deleted' ending the subject, its done-elsewhere line as it was"
+expect_pass sh -c "test \"\$(git log -1 --format=%s)\" = 'merge far-v: already in main, entry deleted' && git log -1 --format=%B | grep -qE '^spec:eight: done elsewhere, at [0-9a-f]{40}\$'" || { cat "$D"; echo "$out"; }
+msg="stubnode: the merge of a scope already in trunk deletes its branch on the remote too"
+expect_pass sh -c "echo \"\$0\" | grep -q 'removed the branch far-v on origin' && test -z \"\$(git ls-remote origin refs/heads/far-v)\"" "$out"
+git push -q origin main
+msg="stubnode: watch --once names a merged scope's branch holding a commit the merge lacks, and removes nothing"
+(cd "$STB/.git/jig/worktrees/far-v" && echo late > src/late.py && git add -A && git -c core.hooksPath=/dev/null commit -qm "late, after the gate" >/dev/null 2>&1)
+out=$(cd "$STB" && $J watch --once 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'and its branch far-v: its job is merged, and 1 commit(s) on it aren.t in origin/main' && echo \"\$0\" | grep -q 'git log origin/main..far-v' && test -e '$STB/.git/jig/worktrees/far-v/src/late.py'" "$out"
+(cd "$STB/.git/jig/worktrees/far-v" && git reset -q --hard HEAD~1)
+msg="stubnode: watch --once leaves a merged scope's worktree holding an untracked file, naming it and its branch"
+echo stray > "$STB/.git/jig/worktrees/far-v/stray.txt"
+out=$(cd "$STB" && $J watch --once 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'far-v and its branch far-v: it holds 1 uncommitted or untracked file' && test -e '$STB/.git/jig/worktrees/far-v'" "$out"
+msg="stubnode: once it is clean, session-start.sh removes it, naming it"
+rm "$STB/.git/jig/worktrees/far-v/stray.txt"
+out=$(cd "$STB" && printf '{}' | CLAUDE_PROJECT_DIR="$STB" bash "$P/../scripts/session-start.sh" 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q \"^jig: removed far-v's worktree and branch far-v\" && test ! -e '$STB/.git/jig/worktrees/far-v' && ! git -C '$STB' rev-parse -q --verify refs/heads/far-v >/dev/null" "$out"
+cd "$HUB"
 
 # The watcher's limits.
 cd "$STB"
@@ -14425,11 +14501,22 @@ printf -- '---\ninbox: true\nto: hub\nnode: far\nfrom: hubnode\nsent: 2026-12-05
 expect_pass sh -c "! python3 '$P/jig/jig.py' inbox check '$SN/m1.md' >/dev/null && ! python3 '$P/jig/jig.py' inbox check '$SN/m2.md' >/dev/null"
 
 # Push privacy holds a message like any commit: one the remote mustn't get is withdrawn.
-msg="stubnode: a message push-privacy refuses is refused at send's push, and nothing is sent"
-printf '{"name": "ann-dev", "email": "7+ann-dev@users.noreply.github.com", "emails": ["ann@example.test"]}\n' > "$T/identity.json"
+msg="stubnode: a message committed under the owner's other email is refused for it at send's push, and nothing is sent"
+printf '{"name": "ann-dev", "email": "7+ann-dev@users.noreply.github.com", "names": [], "emails": ["ann@example.test"]}\n' > "$T/identity.json"
 before=$(git ls-remote "$SN/remote.git" refs/heads/jig/messages/far)
 out=$(GIT_AUTHOR_EMAIL=ann@example.test GIT_COMMITTER_EMAIL=ann@example.test $J send hubnode --job far-s --needs nothing "hello" 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'nothing is sent' && test \"\$(git ls-remote '$SN/remote.git' refs/heads/jig/messages/far)\" = '$before' && test \"\$(git rev-parse jig/messages/far)\" = \"\$(echo '$before' | cut -f1)\"" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'nothing is sent' && echo \"\$0\" | grep -q 'ann@example.test' && ! echo \"\$0\" | grep -q \"isn't what\" && test \"\$(git ls-remote '$SN/remote.git' refs/heads/jig/messages/far)\" = '$before' && test \"\$(git rev-parse jig/messages/far)\" = \"\$(echo '$before' | cut -f1)\"" "$out"
+# The owner's email in a message's own text, to a remote anyone may read: an address nothing
+# answers at counts as public, and ext:: carries the push to the folder all the same.
+msg="stubnode: a node message whose text holds the owner's email, to a public remote, is refused at send's push, and nothing is sent"
+git config remote.origin.pushurl "ext::git receive-pack $SN/remote.git" && git config protocol.ext.allow always
+before=$(git ls-remote "$SN/remote.git" refs/heads/jig/messages/far)
+out=$($J send hubnode --job far-s --needs nothing "write to ann@example.test" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'nothing is sent' && echo \"\$0\" | grep -q 'ann@example.test' && test \"\$(git ls-remote '$SN/remote.git' refs/heads/jig/messages/far)\" = '$before' && test \"\$(git rev-parse jig/messages/far)\" = \"\$(echo '$before' | cut -f1)\"" "$out"
+msg="stubnode: the same push without the email reaches the remote, so the refusal was the text's"
+out=$($J send hubnode --job far-s --needs nothing "write to the owner" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && test \"\$(git ls-remote '$SN/remote.git' refs/heads/jig/messages/far)\" != '$before'" "$out"
+git config --unset remote.origin.pushurl; git config --unset protocol.ext.allow
 rm -f "$T/identity.json"
 
 msg="stubnode: the glossary, the rules, /jig:hubnode and /jig:stubnode say what each node may do"

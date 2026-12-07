@@ -23,7 +23,9 @@ You are the checker: run /jig:checker. <the step>: in <checkout>, output to <out
 For a job's gate, `<checkout>` is the scratch checkout `jig gate` printed. For a batch or a
 release, it is a detached worktree of trunk's tip the hubnode made for you
 (`git worktree add --detach .git/jig/worktrees/check-<trunk> <trunk>`): `jig checked` there
-records trunk's commit, and the hubnode removes it after your report. `<out>` is `$(git rev-parse --git-common-dir)/jig/gate-<name>.out`, named
+records trunk's commit, and the hubnode removes it after your report. For a check the other
+machine asked for (`--needs check`), it is a detached worktree at the message's `--at`, which the
+hubnode made the same way, fetching the scope's branch first when the commit is on one. `<out>` is `$(git rev-parse --git-common-dir)/jig/gate-<name>.out`, named
 after the scratch checkout (`/` in the name as `-`), outside `worktrees/`, so it outlives the
 checkout; a failure nobody can reproduce is reported with that path, so it can be read.
 

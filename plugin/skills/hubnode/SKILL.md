@@ -157,6 +157,9 @@ starts the hubnode's clone with `jig node hubnode --why "<their words>"`.
   other machine for one of AGENTS.md's Commands; its answer is the result.
 - **A check asked of you.** A `--needs check` message: start the checker (`/jig:checker`) in a
   detached worktree at its `--at`, to run its `--run` and nothing else, its output to a file.
+  You make that worktree, as for a batch check. A commit on a scope's branch is on the remote
+  only: `git fetch <remote> <branch>` first, then `git worktree add --detach
+  .git/jig/worktrees/check-<job> <commit>`, and remove it after the checker's report.
   Then `jig send <from> --job <job> --needs nothing --answers <id> --exit <code> --output
   <file>`: jig adds the command, the commit, the OS and the output's last lines.
 - **Answers are written once.** An owner's answer given here lands where a ruling lands (a
@@ -294,8 +297,9 @@ sync themselves. A synced job needs no new handoff: `jig merge` doesn't count wh
 brought. A job that needs another number gets it from `jig reserve <job> <counter>`, never a
 hand edit of `jobs.json`. The merge removed the job's worktree and branch when the worktree was
 clean; when it says it left them, it names what is in it: tell the owner, and remove both by
-hand once that is saved. A merge you finished by hand after conflicts removes nothing: do the
-same yourself.
+hand once that is saved. A merge you finished by hand after conflicts removes nothing locally: do the
+same yourself. Its branch on trunk's remote goes with your next push of trunk, as the clean
+merge's does, when the merge holds its tip; a branch it leaves there is named with the command.
 
 `jig merge` already wrote the files the repo builds from several sources that separate jobs
 change (`.jig/process/rules/rules-jobs.md`, Keeping merges mechanical), with `.jig/process/scripts/derive.sh`, in the

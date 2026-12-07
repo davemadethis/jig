@@ -13,6 +13,7 @@ from collections import Counter
 import copy
 import difflib
 import fnmatch
+import functools
 import hashlib
 import io
 import json
@@ -1924,6 +1925,8 @@ def cmd_hook(root: Path, args) -> int:
             problems += [p for p in meta_problems(root, meta, board.trunk, rev) if p not in problems]
         for p in problems:
             print(f"jig: refused: {p}", file=sys.stderr)
+        if not problems and not on_stubnode() and args.rest:
+            delete_merged_branches(args.rest[0], board.trunk, refs)
         return 1 if problems else 0
     if name == "pre-merge-commit":
         global AUTO_MERGE
@@ -3109,8 +3112,9 @@ def cmd_merge(root: Path, args) -> int:
                   f"next `jig merge`{now}", file=sys.stderr)
     elif not setup_and_derive(root, board, name):
         return 1
+    # msg opens with its subject; the suffix ends that line, not the body's last one.
     commit = ["git", "commit", "-q", "--no-edit"] if merging else \
-        ["git", "commit", "-q", "-m", f"{msg}: already in {trunk}, entry deleted"]
+        ["git", "commit", "-q", "-m", f"{subject}: already in {trunk}, entry deleted{msg[len(subject):]}"]
     if subprocess.run(commit).returncode:
         # A refusal of the job's own change (a page's form, say) is the job's to fix: amended
         # on trunk, the fix would never be gated.
@@ -3121,6 +3125,7 @@ def cmd_merge(root: Path, args) -> int:
         return 1
     print(f"merged {name}; its entry is gone from {JOBS} in the same commit. Sync the clean jobs.")
     clean_up_job(name, branch)
+    delete_remote_branch(trunk, branch)
     # Sessions are the host's, so jig only says it: the hubnode closes them with its tool.
     print(f"close the sessions that worked on {name}")
     for l in later:
@@ -3179,6 +3184,9 @@ def close_merged(root: Path, board: "Board", trunk: str) -> None:
         job = json.loads(show_at("HEAD", JOBS) or "{}").get(m.group(1)) or {}
     except ValueError:
         job = {}
+    if job and git("config", f"branch.{trunk}.remote"):
+        print(f"after `git commit`, the push of {trunk} deletes {job.get('branch') or m.group(1)} on "
+              f"{trunk}'s remote, if the merge holds its tip there")
     if job.get("scope"):
         said = close_scope(root, board, trunk, job)
         if said:
@@ -3190,10 +3198,11 @@ def close_merged(root: Path, board: "Board", trunk: str) -> None:
         print(line)
 
 
-def clean_up_job(name: str, branch: str) -> None:
+def clean_up_job(name: str, branch: str, merged: bool = False) -> None:
     """After a job's merge commit: remove its worktree when nothing is left in it, then its
     branch, which the merge holds. Anything left (an uncommitted edit, an untracked file) is
-    named and nothing is removed: it may be work no commit carries."""
+    named and nothing is removed: it may be work no commit carries. MERGED says the caller saw
+    the branch's tip in trunk as the remote has it, which a stubnode's own trunk may trail."""
     where = None
     for block in git("worktree", "list", "--porcelain").split("\n\n"):
         lines = block.splitlines()
@@ -3214,14 +3223,136 @@ def clean_up_job(name: str, branch: str) -> None:
             print(f"left {where} and its branch {branch}: git worktree remove: "
                   f"{(p.stderr or p.stdout).strip()}")
             return
-    p = subprocess.run(["git", "branch", "-d", branch], capture_output=True, text=True, encoding="utf-8")
+    flag = "-D" if merged else "-d"
+    p = subprocess.run(["git", "branch", flag, branch], capture_output=True, text=True, encoding="utf-8")
     if p.returncode:
-        print(f"left the branch {branch}: git branch -d: {(p.stderr or p.stdout).strip()}")
+        print(f"left the branch {branch}: git branch {flag}: {(p.stderr or p.stdout).strip()}")
         return
     print(f"removed {name}'s " + ("worktree and " if where else "") + f"branch {branch}")
     if where and ignored:
         print(f"  with the worktree went {len(ignored)} ignored file(s) or folder(s): "
               + ", ".join(ignored[:5]) + (", …" if len(ignored) > 5 else ""))
+
+
+def remote_trunk(remote: str, trunk: str, cwd: Path) -> str:
+    """Trunk as the remote has it when this clone fetched it, else the local one."""
+    ref = f"refs/remotes/{remote}/{trunk}"
+    return ref if git("rev-parse", "-q", "--verify", ref, cwd=str(cwd)) else trunk
+
+
+def clean_up_merged_scopes(board_ref: str) -> None:
+    """On a stubnode: the hubnode's merge removed a scope's job from the board and its branch
+    from the remote, and only this clone holds its worktree. Each job worktree whose branch is on
+    no open job of BOARD_REF's board and whose tip that trunk holds goes as `jig merge` cleans up
+    after itself. Not the worktree this command runs in: removing it would pull the folder from
+    under the session."""
+    if not on_stubnode():
+        return
+    # No board read is no board: an empty one would make every job worktree look merged.
+    raw = show_at(board_ref, JOBS, main_root())
+    try:
+        jobs = json.loads(raw) if raw else None
+    except ValueError:
+        return
+    if not isinstance(jobs, dict):
+        return
+    live = {(j or {}).get("branch") or n for n, j in jobs.items()}
+    mr = main_root()
+    here = Path.cwd().resolve()
+    base = (mr / worktrees_dir()).resolve()
+    found = []
+    for block in git("worktree", "list", "--porcelain", cwd=str(mr)).split("\n\n"):
+        lines = block.splitlines()
+        if not lines:
+            continue
+        where = Path(lines[0].removeprefix("worktree ")).resolve()
+        b = next((l.removeprefix("branch refs/heads/") for l in lines if l.startswith("branch refs/heads/")), "")
+        if not b or where.parent != base or b in live or here == where or where in here.parents:
+            continue
+        # refs/heads/: a tag of the branch's name is never what is tested.
+        if is_ancestor(f"refs/heads/{b}", board_ref, mr):
+            found.append(b)
+            continue
+        # Off the board, its remote branch gone with the merge, it can be pushed nowhere: say so.
+        extra = git("rev-list", "--count", f"refs/heads/{b}", f"^{board_ref}", cwd=str(mr))
+        print(f"left {where.as_posix()} and its branch {b}: its job is merged, and {extra} commit(s) on it "
+              f"aren't in {board_ref.removeprefix('refs/remotes/')}. See them with "
+              f"`git log {shell_word(board_ref.removeprefix('refs/remotes/'))}..{shell_word(b)}`")
+    back = os.getcwd()
+    try:
+        os.chdir(mr)
+        for b in found:
+            clean_up_job(b, b, merged=True)
+    finally:
+        os.chdir(back)
+
+
+def delete_merged_branches(remote: str, trunk: str, refs: list) -> None:
+    """In the hubnode's push of trunk: the remote branch of each job merged in the commits it
+    carries goes as `jig merge` deletes it. A merge finished by hand (`jig merge --number`, then
+    `git commit`) ran no jig after its commit, and until that commit trunk's board held the job,
+    so its branch was still a stubnode's to push. A clean merge already deleted its own."""
+    merged = {}
+    for _, sha, there, _ in refs:
+        if there != f"refs/heads/{trunk}" or set(sha) == {"0"}:
+            continue
+        for m in git("rev-list", "--merges", "--first-parent", sha, "--not", f"--remotes={remote}").splitlines():
+            job = re.search(r"(?:^|: )merge (\S+)$", git("log", "-1", "--format=%s", m))
+            try:
+                entry = json.loads(show_at(f"{m}^1", JOBS) or "{}").get(job.group(1)) if job else None
+            except ValueError:
+                entry = None
+            if isinstance(entry, dict):
+                merged[entry.get("branch") or job.group(1)] = m
+    if not merged:
+        return
+    # One read of the remote for every branch, not one per merge.
+    p = subprocess.run(["git", "ls-remote", "--heads", remote], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    heads = {r.removeprefix("refs/heads/"): s for s, r in (l.split("\t", 1) for l in p.stdout.splitlines() if "\t" in l)}
+    for branch, m in merged.items():
+        if branch in heads:
+            delete_remote_branch(trunk, branch, remote=remote, holder=m, tip=heads[branch], out=sys.stderr)
+
+
+def delete_remote_branch(trunk: str, branch: str, remote: str = "", holder: str = "HEAD",
+                         tip: str | None = None, out=None) -> None:
+    """After a job's merge commit HOLDER: delete its branch on trunk's remote, where a stubnode
+    pushed it or the owner did. The merge commit holds every commit of it, and nothing reads a
+    merged job's branch again. A tip the merge doesn't hold (pushed after the gate) is left,
+    named: it may be work no commit on trunk carries. A failure leaves the merge as it is."""
+    say = functools.partial(print, file=out or sys.stdout)
+    remote = remote or git("config", f"branch.{trunk}.remote")
+    if not remote:
+        return
+    retry = f"`git push {shell_word(remote)} --delete {shell_word(branch)}`"
+    if tip is None:
+        p = subprocess.run(["git", "ls-remote", "--heads", remote, f"refs/heads/{branch}"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if p.returncode:
+            say(f"couldn't read {remote} for the branch {branch}: {(p.stderr or p.stdout).strip()}. "
+                f"If it is there, {retry}")
+            return
+        tip = p.stdout.split()[0] if p.stdout.split() else ""
+    if not tip:
+        return
+    if subprocess.run(["git", "merge-base", "--is-ancestor", tip, holder], capture_output=True).returncode:
+        say(f"left {branch} on {remote}: its tip {tip[:12]} isn't in {trunk}'s merge. Fetch it and "
+            f"see what it holds, then {retry}")
+        return
+    # Leased to the tip just tested: a stubnode's push since then is left on the remote.
+    p = subprocess.run(["git", "push", "-q", f"--force-with-lease=refs/heads/{branch}:{tip}", remote, "--delete", branch],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if p.returncode and "stale info" in p.stderr + p.stdout:
+        # The plain retry has no lease: run blind, it would delete the commit the lease kept.
+        say(f"left {branch} on {remote}: it moved past {tip[:12]} after it was read, and the merge may not "
+            f"hold its tip. Fetch it and see what it holds")
+        return
+    if p.returncode:
+        say(f"left {branch} on {remote}: git push --delete: {(p.stderr or p.stdout).strip()}. "
+            f"The merge stands; {retry}")
+        return
+    say(f"removed the branch {branch} on {remote}")
 
 
 def append_globs(board: "Board") -> list[str]:
@@ -11359,7 +11490,10 @@ def cmd_repos(root: Path, args) -> int:
         if e.get("words"):
             print(f"  {'':<24} ordinary words: {', '.join(e['words'])}")
         for _, p, f in designer_pointers({name: e}):
-            print(f"  {'':<24} designer{f' for {p}' if p else ''}: {f}")
+            shared = designer_sharers(repos, name, p, Path(f).expanduser())
+            print(f"  {'':<24} designer{f' for {p}' if p else ''}: {f}"
+                  + (f"   ← shares its folder with {', '.join(designer_label(*o) for o in shared)}: "
+                     + shared_folder_way_out(name, p, shared[0]) if shared else ""))
     if not repos:
         print(f"no repos in {repos_file().as_posix()}: jig repos add")
     warn_near_duplicates(repos)
@@ -11526,6 +11660,23 @@ def designer_pointers(repos: dict) -> list[tuple[str, str | None, str]]:
     return out
 
 
+def designer_sharers(repos: dict, name: str, product: str | None, folder: Path) -> list[tuple[str, str | None]]:
+    """The other designers whose pointer is FOLDER: a list an older jig wrote may hold two."""
+    return [(n, p) for n, p, f in designer_pointers(repos)
+            if (n, p) != (name, product) and Path(f).expanduser().resolve() == folder.resolve()]
+
+
+def designer_args(repo: str, product: str | None) -> str:
+    return shell_word(repo) + (f" --product {shell_word(product)}" if product else "")
+
+
+def shared_folder_way_out(name: str, product: str | None, other: tuple[str, str | None]) -> str:
+    """One folder, one designer: the two ways out the owner picks between, each as its command."""
+    return (f"one should become the other's sketcher (`jig designer {designer_args(name, product)} --drop`, "
+            f"then `jig sketcher {designer_args(*other)} --name <slug>`), or take a folder of its own (`jig designer {designer_args(name, product)} --folder <path>`, "
+            f"outside every repo)")
+
+
 def designer_label(repo: str, product: str | None) -> str:
     return f"{repo}'s designer" + (f" for {product}" if product else "")
 
@@ -11637,6 +11788,8 @@ def cmd_designer(args) -> int:
             die("refused: --product needs a name", 2)
         product = product_match(entry, args.product) or args.product.strip()
     current = entry.get("designer") if product is None else (entry.get("product_designers") or {}).get(product)
+    if args.drop:
+        return drop_designer(repos, name, product, current, bool(args.folder))
     if args.folder:
         folder = Path(args.folder).expanduser().resolve()
     elif isinstance(current, str) and current:
@@ -11653,9 +11806,13 @@ def cmd_designer(args) -> int:
         if folder == repo or repo in folder.parents:
             die(f"refused: {folder} is inside {n}'s checkout; a designer's folder lives outside every repo", 2)
     # One folder, one designer: a second pointer to it would hand one record to two sessions.
-    for n, p, f in designer_pointers(repos):
-        if (n, p) != (name, product) and Path(f).expanduser().resolve() == folder.resolve():
-            die(f"refused: {folder.as_posix()} is {designer_label(n, p)}'s folder; each designer has its own", 2)
+    # A pair an older jig wrote is refused from either side, naming both and the way out.
+    shared = isinstance(current, str) and current and Path(current).expanduser().resolve() == folder.resolve()
+    for n, p in designer_sharers(repos, name, product, folder):
+        # Only a pointer already on the shared folder is one to drop: another --folder is no clash.
+        die(f"refused: {folder.as_posix()} is {designer_label(n, p)}'s folder"
+            + (f" and {designer_label(name, product)}'s too; each designer has its own: "
+               f"{shared_folder_way_out(name, product, (n, p))}" if shared else "; each designer has its own"), 2)
     made = []
     for part in DESIGNER_PARTS:
         if not (folder / part).is_dir():
@@ -11687,6 +11844,29 @@ def cmd_designer(args) -> int:
         print(f"  {f.name:<32} source: {read_staged(f)[0].get('source') or '(none)'}")
     print(f"{name} has {STAGING}/: {'yes' if (here / STAGING).is_dir() else 'no (`jig update` there adds it)'}; "
           f"{INBOX}/: {'yes' if (here / INBOX).is_dir() else 'no (`jig update` there adds it)'}")
+    return 0
+
+
+def drop_designer(repos: dict, name: str, product: str | None, current, folder_too: bool) -> int:
+    """Remove one designer's pointer, leaving its folder and files where they are: a designer that
+    becomes another's sketcher frees the folder they shared for the one that stays."""
+    if folder_too:
+        die("refused: --drop removes the pointer, and --folder sets one: pass one of them", 2)
+    label = designer_label(name, product)
+    if not (isinstance(current, str) and current):
+        die(f"refused: {label} has no folder to drop", 2)
+    entry = repos[name]
+    if product is None:
+        del entry["designer"]
+    else:
+        pd = dict(entry.get("product_designers") or {})
+        pd.pop(product, None)
+        if pd:
+            entry["product_designers"] = pd
+        else:
+            entry.pop("product_designers", None)
+    save_repos(repos)
+    print(f"dropped {label}: its pointer is gone, and {current} is left as it was")
     return 0
 
 
@@ -24851,6 +25031,7 @@ def cmd_take(root: Path, args) -> int:
         if r.returncode:
             die(f"{trunk} here can't fast-forward to {remote}/{trunk} ({(r.stderr or r.stdout).strip()}): "
                 f"a stubnode commits nothing on {trunk}")
+    clean_up_merged_scopes(remote_trunk(remote, trunk, mr))
     board = Board.load(root)
     job = board.jobs.get(args.name)
     if job is None:
@@ -24895,9 +25076,19 @@ def scope_step(board: "Board", name: str, step: tuple) -> tuple[str, str, str, s
     # specs is the drafter's, so the entry's build hasn't started and `take` names its step.
     ref = job_ref(board, name)
     part = this_part(git("rev-list", "--first-parent", ref, f"^{board.trunk}", "--").splitlines()) if ref else []
-    if any(f for c in part for f in git("diff-tree", "--no-commit-id", "--name-only", "-r", c).splitlines()
-           if not any(f.startswith(d) for d in flat_paths(SPECS))):
+    # Each commit read as `jig merge` reads it: a sync only for what its resolution carries
+    # beyond what `jig sync` makes of it, so one git resolved alone is no work and one
+    # resolved by hand is.
+    built = {c for c in part if any(f for f in changed_since(f"{c}^1", c, board)
+                                    if not any(f.startswith(d) for d in flat_paths(SPECS)))}
+    if built - set(merges(part)) or (built and last_review(part)):
         return review_step(board, name, ref, part)
+    if built:
+        # Only a hand-resolved sync since the last handoff: its review is a review-change from
+        # where that part ended, the commit before this one's first.
+        base = git("rev-parse", f"{part[-1]}^1")
+        return ("review-change", "reviewer", "new session",
+                f"Sync; once the checks pass, of what changed since {base[:12]}")
     nxt = take_next(board, name)
     if nxt:
         return (nxt["step"], nxt["role"], "new session",
@@ -24906,6 +25097,13 @@ def scope_step(board: "Board", name: str, step: tuple) -> tuple[str, str, str, s
     if waiting := paused_entries(board, name):
         return ("paused", "hubnode", "wait for its message", f"Scope {scope}; {waiting}")
     return ("gate", "hubnode", "send it", f"Scope {scope}; nothing left: {send_line(HUBNODE, name, 'gate')}")
+
+
+def merges(commits: list[str]) -> list[str]:
+    """Those of COMMITS with more than one parent."""
+    if not commits:
+        return []
+    return git("rev-list", "--no-walk", "--merges", *commits).splitlines()
 
 
 def paused_entries(board: "Board", name: str) -> str:
@@ -25417,13 +25615,13 @@ def cmd_send(root: Path, args) -> int:
     parent = git("rev-parse", "-q", "--verify", ref) or \
         git("rev-parse", "-q", "--verify", f"refs/remotes/{remote}/{MESSAGES}{me}")
     stem, n = name.removesuffix(".md"), 1
-    while parent and subprocess.run(["git", "cat-file", "-e", f"{parent}:{name}"], capture_output=True).returncode == 0:
+    while parent and subprocess.run(["git", "cat-file", "-e", f"{parent}:{name}"], capture_output=True).returncode == 0:  # jig-path: a message branch's own file, at its root, which no layout moves
         n += 1
         name = f"{stem}-{n}.md"
     # A private index: the message is committed by plumbing, so no checkout's HEAD or index moves.
     with tempfile.TemporaryDirectory() as tmp:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
-        run = lambda *a, inp=None: subprocess.run(["git", *a], env=env, input=inp, capture_output=True,
+        run = lambda *a, inp=None: subprocess.run(["git", *a], env=env, input=inp, capture_output=True,  # jig-path: plumbing on a message branch's own tree, which no layout moves
                                                   text=True, encoding="utf-8", check=True).stdout.strip()
         if parent:
             run("read-tree", parent)
@@ -25492,6 +25690,11 @@ def cmd_watch(root: Path, args) -> int:
             print(f"jig: {line}")
         return 0
     if args.once:
+        if on_stubnode():
+            # The hubnode's merges reach this clone only by its trunk on the remote.
+            remote = node_remote(board.trunk)
+            subprocess.run(["git", "fetch", "-q", remote, board.trunk], cwd=main_root(), capture_output=True)
+            clean_up_merged_scopes(remote_trunk(remote, board.trunk, main_root()))
         new = fetch_messages(board)
         print(f"{len(new)} new node message{'s' if len(new) != 1 else ''} in {INBOX}/"
               + (f": {wake_line(new).split(': ', 1)[1]}" if new else ""))
@@ -25762,6 +25965,7 @@ def main(argv: list[str] | None = None) -> int:
     rg2.add_argument("repo")
     rg2.add_argument("--folder", help="the designer's folder, outside every repo (default: the pointer, else beside the others)")
     rg2.add_argument("--product", help="the designer of this one thing designed in the repo, beside the repo's own designer")
+    rg2.add_argument("--drop", action="store_true", help="remove this designer's pointer; its folder and files stay")
     sk = sub.add_parser("sketcher", help="make this session a sketcher for a designer: its own sub-folder of the designer's folder")
     sk.add_argument("repo")
     sk.add_argument("--product", help="the product designer it sketches for (default: the repo's own designer)")

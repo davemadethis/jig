@@ -21,7 +21,10 @@ so a branch can't weaken the rules it's judged by.
   name but your GitHub one. It also checks what a metarepo pushes to trunk. In a repo worked from
   two machines, it refuses a push to another node's message branch or to a job the board gives
   another node; in a [stubnode](glossary.md#stubnode)'s clone, anything but its own scopes'
-  branches and its message branch, and any tag, deletion or push that isn't a fast-forward.
+  branches and its message branch, and any tag, deletion or push that isn't a fast-forward. Once
+  a job has merged it is on no board, so the hubnode's `jig merge` may delete its branch there.
+  The hubnode's push of trunk also deletes the remote branch of each merge it carries that was
+  finished by hand, when the merge holds the branch's tip, and only that tip.
 - **post-checkout** runs `.jig/process/scripts/setup.sh` in a new worktree. It warns when the trunk
   checkout has moved off trunk.
 - **post-merge** runs the setup script again after a merge.
@@ -56,7 +59,8 @@ minute. It has four hooks:
   that lost its instructions to compaction is told again. It runs in any repo with a `.jig/`
   folder, and it only reads and prints. In a repo with stubnodes, the trunk checkout's session
   also gets what `jig watch --once` fetched from the other machine, and is told when no watcher
-  runs. A stubnode's clone is named as one, with `/jig:stubnode`.
+  runs. On a stubnode that run also removes the clean worktree and branch of a scope the
+  hubnode merged, and names one that still holds a file. A stubnode's clone is named as one, with `/jig:stubnode`.
 
 ## Opting in
 
