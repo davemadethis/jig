@@ -19,6 +19,17 @@ The rulebook is the files in `.jig/process/rules/`, one ruleset each; this is `r
   pushes trunk, never merges. A role with no job of its own (a check for a batch or a
   release, a spec from files, a consolidate, a bug for a feedback group) works in a detached
   worktree of trunk's tip and commits nothing: the hubnode commits what it wrote.
+- **A stubnode** is a hubnode on another machine, in that machine's clone, for the roadmap
+  scopes the hubnode hands it: the scope is the unit handed over, one job each (`jig open <job>
+  --scope <phase>/<scope> --node <name>`), never a single spec and never No phase. It runs each
+  entry's steps with its own subnodes and pushes only its scopes' branches and its message
+  branch, `jig/messages/<name>`. It never commits or pushes trunk, edits the board or the
+  roadmap, reserves a number, tags, merges, releases or force-pushes; the pre-push hook refuses
+  those pushes, and each command for those steps refuses, naming the `jig send` that asks the
+  hubnode for it or saying the step is the hubnode's own. The hubnode follows only its
+  messages until it sends `gate`, then gates and merges the scope's job once. Which node a
+  clone is lives in `.git/jig/node.json`, written by `jig node` with the owner's words; a clone
+  with none is the hubnode. The nodes talk by messages (`rules-inbox.md`, Inbox).
 
 **Working alone?** Open no jobs and you are the hubnode of a one-job repo. R1–R5 and R8 go
 quiet — a feature branch in your one checkout is nobody else's problem — while R7, the review
@@ -32,7 +43,8 @@ Two files on trunk, written only by the hubnode. `.jig/process/config.json` hold
 changes: `name`, `kind` and the family keys (`rules-metarepo.md`, Metarepo), `trunk`, `common`, `append_files`, `reserve`, `release`,
 `reference_files`, `roles` (optional; see Workflow), `findings` (optional; see
 Documentation), `derived_files` (optional; globs naming every file `.jig/process/scripts/derive.sh`
-writes, which `jig merge` commits) and the layout's `version`.
+writes, which `jig merge` commits), `stubnodes` (optional; the names of the repo's stubnodes,
+the owner's picks, never a computer's own name) and the layout's `version`.
 `.jig/project/jobs.json` holds the open jobs, nothing else. Per job:
 
 | Key | Meaning |
@@ -43,6 +55,14 @@ writes, which `jig merge` commits) and the layout's `version`.
 | `owns` | existing files only this job may change while it is open |
 | `shares` | existing files it may change alongside others |
 | `reserved` | scarce numbers handed out centrally (migration steps, schema versions) |
+| `scope`, `node` | a handed-over scope's job, in place of `spec`: the scope it builds and the stubnode building it; no worktree on the hubnode's machine |
+| `paused` | a scope's job: `{"*" or <entry>: <words>}`, where `jig take` looks before every entry |
+| `done_elsewhere` | a scope's job: `{<entry>: <commit>}`, entries `jig take` skips |
+
+A scope's job builds every entry its scope holds, in order, each a handoff of the job; `owns`
+and `shares` come from the held specs' Touches and the scope's `touches`. Rework, a pause and a
+done-elsewhere are the hubnode's trunk commits; `jig node covers` passes a trunk push holding
+only those and hand-overs, which the owner's start (`jig node hubnode --why`) covers.
 
 A job's branch is its name, and its worktree is `.git/jig/worktrees/<branch>`. A job
 adopted on another branch, or checked out somewhere else, stores `branch` or `worktree` —
@@ -66,17 +86,18 @@ neither `owns`, `shares` nor `common`; `jig share <job> <path>…` adds paths to
 shares, refusing one another open job owns.
 
 **Overlapping specs are answered before they open.** A spec is *waiting* when no open job names
-it, no handoff note's `Spec:` line names it, and the newest release tag doesn't hold it (any spec,
-with no tag yet), unless it carries `Bug-for: <job>` on a line of its own, outside fenced code: a bug spec
+it and no handoff note's `Spec:` line names it, by its path or its file name alone, until it is
+deleted, unless it carries `Bug-for: <job>` on a line of its own, outside fenced code: a bug spec
 is built in the job it names and reaches trunk only when that job merges, so it never waits. Nor
 does a spec listing buffer claims (`jig propose --buffer`, `jig move-in`), or a move's spec whose
 proposal was withdrawn (a `- move:` line and a `meta: … withdrawn` line): each is a proposal's
 record, and no job takes it. Two waiting specs overlap when their Touches sections meet, at any heading level: one path, a glob
 covering the other's path, or the same `<page> § <term>` (a whole page meets any term on it).
 `jig consolidate` lists each group of overlapping waiting specs with the paths they share, as
-one proposed job. A group is answered one of two ways: one spec carries every input's `Source:`
-lines and the inputs are deleted (the drafter's consolidate writes it), or either spec of a pair says
-`Kept separate from <spec>: <reason>`, one line per pair. Until then `jig open` refuses a spec
+one proposed job. A group is answered one of three ways: one spec carries every input's `Source:`
+lines and the inputs are deleted (the drafter's consolidate writes it), either spec of a pair says
+`Kept separate from <spec>: <reason>`, one line per pair, or a spec that was already built is
+deleted. Until then `jig open` refuses a spec
 in the group, and so does `jig staging resolve` for a file whose mark a spec in it carries.
 A consolidated spec that takes in metarepo proposals lists their branches under `## Proposals`,
 one backticked `propose/<repo>-<slug>` per bullet, in merge order; `jig open`'s kickoff then says
@@ -109,7 +130,7 @@ a rename changes both of its paths: R3–R5, P1, P2 and P4 count each.
   refuses a change that adds a second match of one number. Two branches that each take
   migration step 17 corrupt the first database that runs both.
 - **R7** Workaround comments and records move together, per file: a change adding a
-  `WORKAROUND:` comment to code adds its record, `.jig/process/workarounds/?-<slug>.md` from
+  `WORKAROUND:` comment to code adds its record, `.jig/process/workarounds/new-<slug>.md` from
   `.jig/process/templates/workaround.md`, whose Where names the file; a record is deleted only in
   the commit removing its comment. jig's own `jig.py` quotes the marker and is not checked. Prose
   may quote the marker.
@@ -169,6 +190,9 @@ already exists". It is off unless set, because some numbers rightly appear more 
 applies working alone too, with no job open: there is nobody to take a number from, but a
 second 17 still breaks. A pattern that captures only the whole part of a dotted number counts
 `17.2` as 17, so a dotted number under a whole number trunk already has takes nothing.
+
+Numbers are handed out only by the hubnode, on its own clone: a stubnode never reserves one,
+and asks the hubnode with `jig send hubnode --needs answer`.
 
 `--reserve <counter>` hands the job max(the highest on trunk, the highest an open job
 holds) + 1, so two jobs open at once never get the same number. `jig reserve <job> <counter>`

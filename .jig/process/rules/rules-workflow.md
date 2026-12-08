@@ -19,6 +19,7 @@ order.
 | Node | Settings | What it does | Roles it may load |
 |---|---|---|---|
 | hubnode | the owner's session; tier 2, effort 1 or better, ranked as below | talks, decides, assigns, gates, merges, releases, pushes, publishes | drafter (only for specs drafted from the conversation) |
+| stubnode | the hubnode's | a hubnode on another machine for the scopes handed to it: assigns, reports, asks the owner; never trunk, the board, the roadmap, numbers, a merge or a release | as the hubnode |
 | subnode | the role's | takes one role on one job, works only in its worktree, reports back, never touches trunk | any of the five |
 
 **Roles.**
@@ -53,6 +54,14 @@ job's worker); `⇢` starts a new one.
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:redocument` | the spec is the remap; the last job is the cleanup |
+
+**What a push may hold.** The pre-push hook searches every commit and tag the remote doesn't have
+yet. It refuses a push to a public remote that names a repo this one isn't related to through jig,
+or holds the owner's name, email, home folder or session ids. A commit the owner made under any
+name but their GitHub one is refused to every remote. So in anything committed, write "the owner"
+and a date, "a session" and "another repo", never the name or id. A refused push is the owner's to
+answer: show them what `jig privacy` prints, and only on their yes run the `--apply` it names, or
+`--allow` with their words to let that one push through.
 
 **Fixed, whatever the config says:** the owner's word before merge, push and publish; a fresh
 session for every review; a complete check before a release. The commit hook refuses any
@@ -136,7 +145,8 @@ naming each, but never refuses: the owner may say to gate a job as proposed.
 
 `jig rig` is the repo's picture, the hubnode's entry point: what can start now, what waits on
 what, what waits on the owner, and the open jobs with `jig next`'s step for each. It lists four
-kinds of item: a **ready spec** (a waiting spec, as The board defines it), a **staged file**,
+kinds of item: a **ready spec** (a waiting spec, as The board defines it; one the newest release also holds says so where it is
+listed, since an old one may be built already: if it was, it is deleted), a **staged file**,
 which a model reading it calls **ready** (it can become a spec as it is) or **open** (it needs
 the owner's answers first), and the roadmap's **next step** (`rules-roadmap.md`, Roadmap). Ready items whose Touches
 overlap, with no `Kept separate` line, are one job to answer (merged, or kept apart); an item

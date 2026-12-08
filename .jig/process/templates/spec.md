@@ -1,6 +1,6 @@
 # <task name>
 
-Source: <who asked or reported, when; for a bug, the symptom in their words>
+Source: <"the owner", or the role that reported it, and the date, never a person's name or a session; for a bug, the symptom in their words>
 <!-- A line of its own here, `Scope: <phase>/<scope>`, naming the scope that holds this spec
      (`No phase` for No phase's list). No holder: no line. The line and the scope's `holds`
      say one thing: `jig roadmap hold` holds it, and the hook refuses one its scope doesn't hold. A spec builds

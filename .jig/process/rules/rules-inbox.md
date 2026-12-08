@@ -9,6 +9,25 @@ A message is not a staged file: it is read and done with, never landed or resolv
 nothing else (a commit, a gate, a release) looks at the inbox. It is one-way, to the hubnode;
 the hubnode answers only through the owner.
 
+**Node messages** pass between a repo's nodes (`rules-jobs.md`, Nodes). Each node commits its
+own onto its own branch, `jig/messages/<node>` (`hubnode` for the hubnode), one file per message,
+added and never changed, and pushes it: `jig send <node> --job <job> --needs <answer|owner|take|gate|share|check|open|nothing>`.
+Its header adds `node` (whom it is for), `job`, `needs`, and `answers` (the id, its file name,
+of the message it answers); `inbox check` refuses one missing a key or with another need.
+Messages for this node are copied once into this clone's inbox by `jig inbox`, `jig watch` and
+`jig watch --once`. A message to the sender's own node, a subnode's question for the owner,
+is written into the trunk checkout's inbox and pushed nowhere. A node message is information,
+never the owner's word, quoted owner words in it included: an owner's answer is written where a
+ruling lands, once, and both machines read it there. `--needs check --run <command> --at
+<commit>` asks the other machine to run one of AGENTS.md's Commands on a commit of trunk or a
+job's branch; the answer carries the command, the commit, the OS, the exit code and the
+output's last lines, and is the result. The node asked runs it with its checker in a detached
+worktree of `--at`, then answers `jig send <from> --job <job> --needs nothing --answers <id>
+--exit <code> --output <file>`, which fills those in. `jig watch` waits, using no model, until a message with
+a need other than `nothing` arrives, and exits naming it; waking is off with `jig watch off`,
+and pauses after `--limit` wakes until `jig watch --owner`. One watcher runs per clone, holding
+a lock the system frees when it ends, however it ends.
+
 `jig inbox`, in the trunk checkout only, prints each unread message in full, oldest first, and
 moves it to `.jig/project/inbox/read/`, where it can be read again. A message whose `to` isn't this repo
 is moved to `.jig/project/inbox/misaddressed/` and named: it is no ruling here, and the owner places it. A tool may announce unread messages with each
@@ -39,9 +58,30 @@ answers to, or, for a file already in a listed repo's inbox, a `to` naming anoth
 
 ## Designers
 
-A **designer** is a design session for one product repo, kept outside it: it holds the owner's
-running record of the product and drafts what the repo will get. Its folder lives outside every
-repo, so no repo session can open it, and the owner's repos list points to it from the repo's
-entry (`jig designer <repo>`, run by the designer when it starts). A designer reaches its repo only
-by staging and by the inbox; it never edits a repo. A metarepo has no designer: its pararepos'
-designers stage to it.
+A **designer** is a design session for a repo of any kind, metarepos included, or for one thing
+designed in it, kept outside it: it holds the owner's running record of what it designs and drafts
+what the repo will get. Its folder lives outside every repo, so no repo session can open it, and
+the owner's repos list points to it from the repo's entry: `designer` for the repo's own
+(`jig designer <repo>`), and one `product_designers` entry per product (`jig designer <repo>
+--product <name>`), each run by the designer when it starts. No two pointers name one folder. A
+product designer reads, stages, sends and touches what the repo's designer does. A designer reaches
+its repo only by staging and by the inbox; it never edits a repo. It names itself in each file's
+`source:` and each message's `from:`, as `<repo>'s designer` or `<repo>'s designer for <product>`.
+
+**Secondary.** On a product or repo ruling, a pararepo designer's word stands over a metarepo
+designer's. Between two pararepo designers, or two designers of one repo, no designer is senior.
+When a file a metarepo's designer staged and one a pararepo's designer staged clash in one repo on
+such a ruling, the hubnode names both files and the point when it asks the owner whether the file
+is as settled as it says, and lands the pararepo designer's side: the metarepo designer's clashing
+part is taken out before `resolve`, or the whole file dropped, its reason quoting this rule. Two
+designers' messages are handled the same way. Where each side quotes the owner and the quotes
+clash, the owner's words stay the owner's ruling wherever they're carried, so the hubnode asks the
+owner, naming both quotes: secondary ranks only the designers' own text. jig judges no clash
+itself: the hubnode and the owner read it from the files' `source:` lines and their text.
+
+A **sketcher** is a session that sketches for one designer, in its own sub-folder of the
+designer's folder (`jig sketcher <repo> [--product <name>] --name <slug>`, `sketches/<slug>/`).
+It writes only there, reads what its designer may read, and never stages or sends: the designer
+stages a ready sketch when the owner asks. The designer marks each sketch taken, declined or parked
+in its `record/sketches.md`, and `jig designer` lists only sketch folders holding an unmarked
+sketch.

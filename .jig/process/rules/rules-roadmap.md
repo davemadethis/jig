@@ -81,15 +81,17 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   carrying it, across every product, headed by the repo controlling the term (its product's `Repo:`): what touches a feature,
   and which other repo's work leans on one this repo owns. A new term is the
   metarepo hubnode's; a repo labels its own scopes freely.
-- **Types**: each phase is a *Prototype*, a *Pilot* or a *Production* phase, read from its name
-  after any product term, case folded: a Greek letter (`alpha`, `beta`, `gamma`, …) is
-  Prototype, `Pilot <letter>` is Pilot, and any other name (`Launch`) is Production. There is
-  no marker and no config. Within one product, and among the repo's own phases, types run
-  Prototype, then Pilot, then Production, in file order: on trunk, when the roadmap changes,
-  the hook refuses a phase whose type comes before the type of a phase above it in the same
-  product, and `jig roadmap` reports it; `jig update`'s dry run lists each one, to fix in the
-  same update. `jig roadmap` prints each phase's type beside its state, and `show` in each
-  phase's box (`alpha (Prototype, current)`).
+- **Types**: each phase is a *Prototype*, a *Pilot* or a *Production* phase, read from its
+  name after any product term, case folded: a Greek letter (`alpha`, `beta`, `gamma`, …) is
+  Prototype, `Pilot <letter>` is Pilot, and any other name (`Launch`) is Production. A
+  stand-alone repo's product terms, and those of a pararepo keeping its own roadmap, come from
+  its own glossary: `Widget Alpha` is Prototype. Its phases are still one list in one order,
+  whatever product they name. There is no marker and no config. Within one product, and among
+  the repo's own phases, types run Prototype, then Pilot, then Production, in file order: on
+  trunk, when the roadmap changes, the hook refuses a phase whose type comes before the type
+  of a phase above it in the same product, and `jig roadmap` reports it; `jig update`'s dry
+  run lists each one, to fix in the same update. `jig roadmap` prints each phase's type beside
+  its state, and `show` in each phase's box (`alpha (Prototype, current)`).
 - **Filters**: `jig roadmap` takes `--product`, `--phase`, `--type`, `--state`, `--owner` and `--label`,
   each repeatable and case folded; values of one flag are or'd, different flags and'ed.
   Product, phase, type and owner choose phases: `--phase alpha` is every product's alpha,
@@ -252,10 +254,12 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   an unmerged `propose/<repo>-roadmap-<date>` branch its spec `roadmap-<date>.md` cites, or a
   new one: by plumbing in the metarepo's checkout, so no checkout moves, replacing only this
   repo's sections, whole. The spec lists roadmap claims only, so `jig propose --buffer` and
-  `jig release` never sweep them; commit it and the claim here. Either way the draft is
+  `jig release` never sweep them; commit it and the claim here. A pararepo's edit, too, runs only in its trunk checkout on trunk, refused elsewhere (R5). Either way the draft is
   deleted. On a metarepo's `propose/<repo>-…` branch the hook refuses, as `--edit` does, a
-  change to a section another repo owns, the proposing repo found by its `jig repos` name or
-  its folder's, and a roadmap change on a branch naming no pararepo; a section that is
+  change to a section another repo owns, the proposing repo found by its folder's name,
+  else its `jig repos` name, the longest the branch starts with, and a roadmap change on a branch
+  naming no pararepo, or one that two pararepos' folders fit equally long, both making the same
+  name there (rename one's folder, run `jig repos add <name> <its new path>`, then propose again); a section that is
   trunk's as it stands, merged in, is trunk's change, never the branch's. A section the fork has is
   whose the fork's glossary says; a new one is whose the commit's own glossary says, so a product
   it proposes is its own, and a rename moves a product's headings in the commit that renames

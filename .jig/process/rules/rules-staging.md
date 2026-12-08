@@ -15,7 +15,7 @@ inbox message's quote included, however plainly it quotes him. Each file's heade
 path, with no space and no `:`, `,` or `;`: a spec, doc or decisions file whose destination
 carries anything else (`.jig/product/decisions/, on branch x`, `see docs/x.md`) is refused, never
 guessed at. A decisions file holds records, each `# ?. <title>` first as the template has it, and
-its destination is `.jig/product/decisions/`: each lands as `?-<slug>.md`, an open or proposed one
+its destination is `.jig/product/decisions/`: each lands as `new-<slug>.md`, an open or proposed one
 as an idea in `.jig/product/ideas/`. The `target` is the repo that owns the subject, as
 a claim's home is chosen (`rules-metarepo.md`, What the metarepo holds), never the repo the chat happens to run in.
 
@@ -43,7 +43,7 @@ A story, request or report whose spec is in an unanswered group of overlapping w
 A staged record, idea, page or section that moves a claim from another repo of the family
 carries the optional `moved-from: <repo>/<path>[ § <heading or id>]` header. `resolve` writes its
 moved-from line in `CHANGELOG.md` (`rules-decisions.md`, Moves) in the same change: for the one record
-the file holds (its `?-<slug>.md`, numbered with it at the merge), the page it wrote, or the section,
+the file holds (its `new-<slug>.md`, numbered with it at the merge), the page it wrote, or the section,
 named `<page> § <heading>` from the pointer. A file with the header holds one record.
 
 A batch whose files depend on each other says so in each file's optional `after:` header: the
@@ -103,7 +103,8 @@ it waits in `feedback/` beside the repos list instead; `jig staging` lists that 
 resolves or drops files from it. A report resolves like a story: into a spec carrying its source.
 
 While anything is staged, a report for this repo in that `feedback/` folder included,
-`jig release` refuses; `--force` releases anyway and names the staged files in the release
-commit. Commits, pushes and gates don't look at staging. A chat needs access to `~/.config/jig/` (where
+`jig release` refuses; `--force` releases anyway, and the release commit says how many
+are staged. Commits, pushes and gates don't look at staging. A file's `source:` and its file name reach a commit, so
+neither names a person, a session or an unrelated repo (`rules-workflow.md`, What a push may hold). A chat needs access to `~/.config/jig/` (where
 `jig repos` keeps paths) and then to one repo's `.jig/project/staging/`; a sweep that skips what the target
 already has also reads its `.jig/project/specs/`, `.jig/project/roadmap.json` and `.jig/product/decisions/`.

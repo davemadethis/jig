@@ -42,6 +42,11 @@ generated one (P1), when `.jig/process/meta-cache/` is tracked (P3), or when a b
 the release names it, and isn't held by it. Then the release
 settles the sync buffer (`rules-pararepo.md`, The sync buffer).
 
+Before the build, the release searches what its push would send (`rules-workflow.md`, What a push
+may hold), and its notes file: `release.notes` in `.jig/process/config.json`, a path with
+`{version}` in it, `dist/notes-{version}.md` where none is set. A find refuses the release, and
+nothing is tagged. Letting a release through doesn't cover the push that follows it.
+
 After the tag, the release runs `.jig/process/scripts/publish.sh <version> <artifact>…`: what the repo
 sends out (a push, a hosted release, a store upload), with the files this run built as paths
 from the repo root. While the script still holds its `# TODO: publish steps.` line, the

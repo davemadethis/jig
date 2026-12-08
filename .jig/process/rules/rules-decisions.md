@@ -35,12 +35,12 @@ queue or a phase is the roadmap's, never a record, and a record names no spec, h
 **What belongs**: a choice that outlives its spec. A spec's own Decisions stay with the task,
 and history stays in git.
 
-**Numbers.** A job writes a new record as `?-<slug>.md`, so no job waits for a number and
+**Numbers.** A job writes a new record as `new-<slug>.md`, so no job waits for a number and
 pages can cite it before the merge. `jig merge` gives it the next number, past the highest the
 folder has ever held in git's history, so a number is never reused, and rewrites every citation
 of it in the merge commit (its path, and `D-?<slug>`). A merge that stops on conflicts numbers
 them with `jig merge --number`, once they are resolved and added, before its commit. On trunk
-every record is numbered: M2 refuses a `?-` record there, and `jig release` refuses to release
+every record is numbered: M2 refuses a `new-` record there, and `jig release` refuses to release
 one. A record's id is `D-` and its number (`D-0012`); `jig decision 12`, `D-12`, `0012` and its
 path name the same record.
 
@@ -106,7 +106,7 @@ What is still to be researched before it can be decided, scoped, built and docum
 idea: a ledger item, `.jig/product/ideas/NN-<slug>.md`, written from
 `.jig/process/templates/idea.md`. Its fields are Date, Status (`open`, or `proposed` when an
 answer is put forward) and Touches, then `## Question`, `## What leans on it` and `## How it's
-settled`. A job writes it as `?-<slug>.md`, and `jig merge` numbers it as it numbers a record,
+settled`. A job writes it as `new-<slug>.md`, and `jig merge` numbers it as it numbers a record,
 from the ideas' own numbers, never reused. Its id is `idea-` and its number (`idea-03`). A
 question that binds others is written as an idea when it is asked, so it can be cited before
 it is answered. An idea changes in place while it is open.
@@ -129,7 +129,7 @@ metarepo out of reach they pass with a warning, as a roadmap's `Scope:` lines do
 `jig ideas [--label <term>]` is the research list: each idea with its status, labels and
 touched pages, in a metarepo each registered pararepo's too, read on its trunk and named by repo.
 `jig decision idea-NN` prints an idea, and one the folder no longer has from git, with the record
-that decided it. `jig reading-list <paths>` shows each page's ideas, and peers read them.
+that decided it. `jig reading-list <paths>` shows each page's ideas, then its records in force, and peers read them.
 
 ## The changelog
 
@@ -204,7 +204,7 @@ The moved-from line is the move's record at the receiving end, under `## Unrelea
 - docs/ui.md § Build: moved from meta/docs/ui.md § Build.
 ```
 
-A `?-<slug>.md` written there is numbered with its record at the merge, the line with it. The
+A `new-<slug>.md` written there is numbered with its record at the merge, the line with it. The
 hook checks a moved-from line the commit adds: it is under `## Unreleased` `### Added`
 (anywhere else it is refused, as a misplaced move line is); its repo is of the family; and on
 that repo's trunk the thing is still there (the move pending), or that repo's move line for it
