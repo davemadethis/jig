@@ -1,1 +1,13 @@
-{}
+{
+  "scrub-public-history": {
+    "spec": ".jig/project/specs/scrub-public-history.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "CHANGELOG.md",
+      "README.md"
+    ],
+    "reserved": {}
+  }
+}
