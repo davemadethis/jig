@@ -1,14 +1,6 @@
----
-staged: true
-target: this
-kind: spec
-change: new
-destination: .jig/project/specs/scrub-public-history.md
-source: jig hubnode session / 2026-12-02 / the owner
-status: staged
----
-
 # scrub-public-history: the owner's public repos hold no private details, before 1.0.0
+
+Source: jig hubnode session / 2026-12-02 / the owner (staged as scrub-public-history.md)
 
 Source: the owner, 2026-12-02, in jig's hubnode session: "stage a spec to scrub the repo before 1.0.0." On this spec's questions: "scrub my email, name and session IDs too", and "scrub all my public repos". Asked whether commits show the GitHub user name and GitHub's no-reply address in place of the real name and email: "yes, exclusively, anywhere".
 Scope: 1.0.0/privacy

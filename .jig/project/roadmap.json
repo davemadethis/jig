@@ -80,7 +80,7 @@
           "holds": [
             "staged:roadmap-1-0-0-privacy.md",
             "spec:push-privacy",
-            "staged:scrub-public-history.md"
+            "spec:scrub-public-history"
           ]
         },
         {
