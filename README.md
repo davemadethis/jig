@@ -27,9 +27,9 @@ To try it for one session without installing, clone this repo and run
 `claude --plugin-dir ./jig/plugin`.
 
 Already on jig? Run `/jig:update` in each repo. Coming from 0.18 or older, run it twice: the
-first run installs the new checker, and the second converts your files to 0.19's. Update a
-metarepo and its pararepos in one sitting, the metarepo first. Get every repo onto 0.19: it's
-the last release that converts older layouts, and 1.0.0 will update only from it.
+first run installs the new checker, and the second converts your files to the current layout.
+Update a metarepo and its pararepos in one sitting, the metarepo first. Get every repo onto
+0.19 or later: 1.0.0 will update only from there.
 
 ## 🧭 A first job
 
@@ -92,11 +92,28 @@ effort:
 `python3 .jig/jig.py mark greeting gated` and commits `.jig/project/jobs.json` on trunk.
 
 **9. Merge.** On your word, the hubnode runs `python3 .jig/jig.py merge greeting`. The job's
-entry leaves the board in the merge commit, and its worktree and branch go away.
+entry leaves the board in the merge commit. Its worktree and branch go away, and so does
+its branch on your remote.
 
 Every step above belongs to a [workflow](docs/glossary.md#workflow), and each subnode takes one
 role in it. At any point, `python3 .jig/jig.py next` says what each job needs next and who
 takes it.
+
+## 🛠️ Beyond one session
+
+- **Two machines.** Your hubnode can hand a roadmap scope to a
+  [stubnode](docs/glossary.md#stubnode) on your other computer. The stubnode builds the scope
+  and sends it back for the gate. The two talk through the repo, and `jig watch` wakes a
+  session when a message needs it. [More](docs/workflows.md#two-machines).
+- **Designers and sketchers.** A [designer](docs/glossary.md#designer) is a design session for a
+  repo, or for one product in it, kept outside the repo. It keeps your running record of what
+  it designs and never edits the repo. A [sketcher](docs/glossary.md#sketcher) sketches for one
+  designer, and the designer stages a ready sketch. Start one by saying "you're the sketcher
+  for the widget in fw".
+- **Private pushes.** Before a push to a public remote, jig searches what you're sending for
+  your name, email, home folder, session ids and your other repos' names. It refuses the push
+  until you rewrite them with `jig privacy` or let that push through.
+  [More](docs/hooks.md#git-hooks).
 
 ## 📚 Read more
 
