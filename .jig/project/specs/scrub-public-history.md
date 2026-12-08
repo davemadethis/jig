@@ -34,6 +34,9 @@ The owner, 2026-12-07, after pushing 0.20.0 under the real email: "its okay if w
 - The GitHub releases and their attached files
 - No file on main changes except where the approved list says
 
+Kept separate from cards-every-turn.md: the scrub rewrites history and builds no feature; the overlap is only its Touches naming all of `.jig/project/**`.
+Kept separate from hubnode-guardrails.md: the same reason.
+
 ## Alternatives considered
 - Delete the public repos and push fresh ones with one squashed commit — rejected because the owner chose to keep the releases and the old handoff notes in history (answers 1 and 2) — reason is [seen]
 - Rewrite only the newest commits — rejected because the owner asked for "that commit and release and all priors" — reason is [seen]
