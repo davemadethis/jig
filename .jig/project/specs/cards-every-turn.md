@@ -2,8 +2,10 @@
 
 Source: the owner, 2026-12-07, in jig's hubnode session: "When the model finishes a turn and proposes paths forward or asks questions, I want that to happen through a visual button-based UI via jig when jig is installed. It should show all options in one panel, and each item should have an "elaborate", "hold", and "other" option such that the next turn shows each "elaborate" item with more context and background and shows a list of "held" items. The "other" option should allow the user to input a response into their own text box for that item. Each turn should show all three options even on previously elaborated or held items. An item that selects an answer or "other" is answered and can be left out of the next turn and instead can be acted on right away."
 
+Source: the owner, 2026-12-09, in jig's hubnode session: "group decision cards when possible by scope, feature, etc as you see fit; order decision cards by what you think could start first to last; update the command from `/decision-cards` to `/decide`"
+
 ## Intent
-In a repo on jig, every turn that ends by proposing paths forward or asking the owner anything ends with one decision card. Each item on it carries Elaborate, Hold and Other. Items answered are acted on at once, and items elaborated or held come back on the next card until the owner answers them.
+In a repo on jig, every turn that ends by proposing paths forward or asking the owner anything ends with one decision card. Each item on it carries Elaborate, Hold and Other. Items answered are acted on at once, and items elaborated or held come back on the next card until the owner answers them. Items are grouped by what they belong to and ordered by what could start first, and the skill is `/jig:decide`.
 
 ## Done when
 **When a card is drawn.**
@@ -20,6 +22,16 @@ In a repo on jig, every turn that ends by proposing paths forward or asking the 
 - [ ] Where the host draws no card, the text form gives each item the same three standing answers, Other as `<n>: <your words>`, and the same Held list (smoke: the skill's text example shows them).
 - [ ] The card's script parses: `node --check` on the script in the skill passes where node is installed, and the case says it skipped where node isn't (smoke).
 
+**Grouped and ordered.**
+- [ ] When a card holds items from more than one roadmap scope, feature, job or repo, it groups them under a heading per group, and the skill names what it groups by: the roadmap scope first, then the glossary feature, then the job, then the repo. An item that belongs to none goes in a last `Other` group. A card whose items all share one group, or that holds a single item, draws no headings (smoke: the skill says so, and the card's script draws a heading per group).
+- [ ] Groups, and the items inside each group, are ordered by what could start first: an item that nothing waits on, or that unblocks others, comes before one that waits on another item, a job's `after`, or a roadmap `after`. Ties keep the order the session listed them in. The skill says how to read that order (`jig next`, `jig status`, the roadmap) and the card's script keeps the order it is given (smoke: the skill says so).
+- [ ] Elaborated items still lead their own group, and the Held heading still closes the card, its items grouped and ordered the same way (smoke: the skill says so).
+- [ ] The text form numbers items across the whole card, in the same groups and order (smoke: the skill's text example shows two groups).
+
+**The command.**
+- [ ] The skill is `/jig:decide`: `plugin/skills/decision-cards/` moves to `plugin/skills/decide/`, its `name:` is `decide`, and every `/jig:decision-cards` in `plugin/`, `docs/`, `tests/smoke.sh`, `CHANGELOG.md`, `marketing/FEATURES.md` and `.jig/process/systems.json` reads `/jig:decide`. Old handoffs and retros keep their words (smoke: `grep -r 'decision-cards' plugin docs` finds nothing, and `claude plugin validate ./plugin` passes).
+- [ ] The cards themselves are still called decision cards in prose; only the command changes.
+
 **Every part.**
 - [ ] `docs/commands.md`'s decision-cards line, `CHANGELOG.md` under Unreleased, and a `marketing/FEATURES.md` row (in the trunk checkout) say what changed.
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched smoke sections pass while building.
@@ -31,7 +43,9 @@ In a repo on jig, every turn that ends by proposing paths forward or asking the 
 - Sending the reply for the owner: the card fills the reply box, and the owner sends it.
 
 ## Touches
-- `plugin/skills/decision-cards/SKILL.md`
+- `plugin/skills/decision-cards/SKILL.md`, moved to `plugin/skills/decide/SKILL.md`
+- every skill that names `/jig:decision-cards`: `plugin/skills/drafter/SKILL.md`, `hubnode`, `release`, `retro`, `rig`, `send`, `stage`, `stubnode`
+- `.jig/process/systems.json` (the skill's path)
 - `plugin/templates/AGENTS.md`
 - `plugin/templates/jig/jig.py` (only if `update`'s AGENTS.md line offer needs the new line named)
 - `tests/smoke.sh`
@@ -45,6 +59,10 @@ In a repo on jig, every turn that ends by proposing paths forward or asking the 
 - Interpreted: "when jig is installed" means a repo set up with jig: its AGENTS.md carries the line, so a session there follows the skill.
 - Interpreted: Other's answer reads `on <item>: <text>`, like Elaborate's and Hold's, so the combined reply stays one line per item.
 - Interpreted: an elaborated item leads the next card and held items close it, so the new context is read first.
+- Interpreted: "/decide" is `/jig:decide`, since every jig skill is called with the plugin's prefix.
+- Interpreted: grouping goes scope, then feature, then job, then repo, the first that splits the card's items, so a card isn't nested more than one level deep.
+- Interpreted: "could start first" means nothing it depends on is still open: the session reads that from `jig next`, `jig status` and the roadmap's `after`, and puts a ruling that unblocks other work before the work it unblocks.
+- Interpreted: the old name gets no alias. Docs describe the current version only, and the release notes say the command was renamed.
 
 ## Roles
 drafter: tier 2, effort 2
