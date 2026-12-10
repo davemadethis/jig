@@ -11,6 +11,8 @@ Source: the owner, 2026-12-09, in jig's hubnode session, on where a family's sta
 - "I suggest a split creates all new docs with new ids, maybe they can include a line about being split from the original id so that original id still is findable. a merge does the same, a new id for the merge that references the old ids as merged in."
 - "meta just defines the order to help sort cross-repo dependencies. paras just need to know what's ready, that's the meta's job after move-in."
 - On the hubnode's answers: "the decision's solution applies nicely to id's", "keep the prefix of where they were born if they move. to be clear everything that just moved from a para into a meta can get a para prefix", "agreed status comes from path with no status in the doc needed", "agreed on the hubnodes messaging and recording", "agreed on splits and merges", "agreed spec id's never travel beyond specs".
+Source: a repo on jig, 2026-12-08 (staged as feedback-2026-12-08-move-in-drops-no-phase-and-holds.md), faults 1 and 3: "It appends none of the pararepo's No phase entries, and no scope has `holds`." and "resolving a held doc in the metarepo whose `target` is the pararepo refuses"
+Scope: 1.0.0/release-0-20-1
 
 ## Intent
 Every staged file and spec is one item with one id from the moment it lands on trunk to its end, and its folder is its state. The roadmap holds ids, never file names, so no entry is rewritten as work moves. In a family each item lives in the repo that builds it; the metarepo's roadmap orders the ids and is told only when an item ends.
@@ -52,7 +54,7 @@ Every staged file and spec is one item with one id from the moment it lands on t
 - [ ] By hand, the owner's: after the release, update a family's pararepos and then its metarepo; `jig roadmap` in the metarepo prints the same order as before, with every pararepo item's id, and the metarepo's staging holds no pararepo work.
 
 ## Out of scope
-- The move-in report's second fault, `jig gate` on a job opened on a move-in branch: it stays staged in `feedback-2026-12-08-move-in-drops-no-phase-and-holds.md` for `/jig:fix`. Its first and third faults are this design's (Decisions).
+- The move-in report's second fault, `jig gate` on a job opened on a move-in branch: its own spec, `bug-gate-propose-branch`, in the same scope. Its first and third faults are this design's (Decisions).
 - The staged `move-in-fixes.md` and `meta-para-shape.md`, held in 1.0.0/families: their work is theirs. `move-in-fixes.md`'s check that no other pararepo's spec uses a removed scope has nothing left to read once `Scope:` lines go; its resolving session sees that.
 - Ids for product files (pages, records, ideas, workarounds): they keep their own numbers, and an item's id ends where one is written.
 
