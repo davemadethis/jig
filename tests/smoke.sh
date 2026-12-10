@@ -14923,6 +14923,15 @@ JN=$(idof .jig/project/staging/jn.md)
 msg="items: jig item join of an unheld id and a held one holds the new item where the held one was, once, and the wait on it follows"
 expect_pass sh -c "test $rc = 0 && grep -qx 'joined-from: $J1, $H2' .jig/project/staging/jn.md && test ! -e .jig/project/staging/j1.md \
   && python3 -c \"import json; d=json.load(open('.jig/project/roadmap.json')); s={x['id']: x for x in d['phases'][0]['scopes']}; assert s['s']['holds'] == ['$H1', '$JN'] and s['v']['after'] == ['alpha/s/$JN'], s\"" "$out"; [ "$fail" = 0 ] || echo "$out"
+stage k1.md this feature-request new .jig/project/specs/k1.md 'k one\n'; stage k2.md this feature-request new .jig/project/specs/k2.md 'k two\n'
+$J roadmap hold alpha/w .jig/project/staging/k1.md >/dev/null 2>&1; $J roadmap hold alpha/v .jig/project/staging/k2.md >/dev/null 2>&1
+git add -A && git commit -qm "hold k1, k2" >/dev/null 2>&1; K1=$(idof .jig/project/staging/k1.md); K2=$(idof .jig/project/staging/k2.md)
+stage kn.md this feature-request new .jig/project/specs/kn.md 'k joined\n'; head0=$(git rev-parse HEAD)
+out=$($J item join $K1 $K2 --into .jig/project/staging/kn.md 2>&1); rc=$?
+msg="items: a join of staged items held in two scopes into a staged file is refused up front, naming both, with nothing written"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'alpha/v and alpha/w' && test -e .jig/project/staging/k1.md && test -e .jig/project/staging/k2.md \
+  && ! grep -q joined-from .jig/project/staging/kn.md && test \"\$(git rev-parse HEAD)\" = $head0 && test -z \"\$(git status --porcelain -- .jig/project/roadmap.json)\"" "$out"; [ "$fail" = 0 ] || echo "$out"
+rm -f .jig/project/staging/kn.md
 
 # A repo planned before ids, on this checker: the update converts none of it, and its dry run
 # lists each hand step until none is left.
@@ -14985,11 +14994,13 @@ git -C "$FM" -c core.hooksPath=/dev/null merge -q --no-ff "$br" -m "roadmap: pa'
 (cd "$FM" && python3 -c "import json,sys; f='.jig/project/roadmap.json'; d=json.load(open(f)); d['phases'][1]['scopes'][0]['after']=['Tamble alpha/pairing/$X']; d['phases'][0]['scopes'][0]['needed_by']=['Demos/d']; json.dump(d, open(f,'w'), indent=2)" \
   && git add -A && git -c core.hooksPath=/dev/null commit -qm "roadmap: d waits on x")
 
+git rm -q .jig/project/staging/x.md; out=$(git commit -qm "drop x" 2>&1); rc=$?; git reset -q --hard
+msg="family items: in a pararepo, a hand commit deleting an item the metarepo holds, its message naming no end, is refused"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'which the roadmap holds as $X'" "$out"
 msg="family items: the pararepo's trunk commit that drops the held item puts an end message for the metarepo's hubnode on jig/messages/pa there"
-$J staging drop x.md --reason "not needed" >/dev/null 2>&1; git add -A
-out=$(git commit -qm "drop x.md: not needed ($X)" 2>&1)
+out=$($J staging drop x.md --reason "not needed" 2>&1)
 msgs=$(git -C "$FM" ls-tree --name-only jig/messages/pa 2>/dev/null)
-expect_pass sh -c "test -n '$msgs' && git -C '$FM' show 'jig/messages/pa:$msgs' | grep -qx 'item: $X' && git -C '$FM' show 'jig/messages/pa:$msgs' | grep -qx 'end: cancelled'" "$out"; [ "$fail" = 0 ] || echo "$out"
+expect_pass sh -c "git log -1 --format=%s | grep -qxF 'drop x.md: not needed ($X)' && test -z \"\$(git status --porcelain)\" && test -n '$msgs' && git -C '$FM' show 'jig/messages/pa:$msgs' | grep -qx 'item: $X' && git -C '$FM' show 'jig/messages/pa:$msgs' | grep -qx 'end: cancelled'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="family items: a second trunk commit sends no second message for it"
 git commit -q --allow-empty -m "nothing" >/dev/null 2>&1
 expect_pass test "$(git -C "$FM" ls-tree --name-only jig/messages/pa | wc -l | tr -d ' ')" = 1
@@ -15051,6 +15062,26 @@ msg="family items: with the pararepo out of reach, the forwarded item reads unkn
 mv "$FA" "$T/pa-away"
 expect_pass sh -c "$J roadmap --json | python3 -c \"import json,sys; d=json.load(sys.stdin); s=d['phases'][1]['scopes'][0]; assert [(h['entry'], h['state']) for h in s['holds']] == [('$IDEA', 'unknown')] and s['state'] != 'done', s\""
 mv "$T/pa-away" "$FA"
+# A pararepo request the metarepo holds, carried into a pararepo spec: read through its carrier.
+cd "$FA"
+printf '# cs\n\nSource: smoke\n\n## Intent\nx\n' > .jig/project/specs/cs.md && inum .jig/project/specs/cs.md && git add -A && git commit -qm "cs" >/dev/null 2>&1
+CS=$(idof .jig/project/specs/cs.md)
+stage rq.md this feature-request update .jig/project/specs/cs.md 'more of cs\n'
+$J roadmap hold 'Tamble alpha/pairing' .jig/project/staging/rq.md >/dev/null 2>&1; git add -A && git commit -qm "hold rq" >/dev/null 2>&1; RQ=$(idof .jig/project/staging/rq.md); fmerge
+printf 'Source: chat (%s)\n' "$RQ" >> .jig/project/specs/cs.md && git commit -qam "cs takes rq in" >/dev/null 2>&1
+out=$($J staging resolve rq.md 2>&1); rc=$?
+mst() { (cd "$FM" && $J roadmap --json 2>/dev/null | python3 -c "import json,sys; d=json.load(sys.stdin); print([h['state'] for p in d['phases'] for s in p['scopes'] for h in s['holds'] if h['entry'] == '$1'])"); }
+msg="family items: a pararepo request the metarepo holds resolves carried in one commit, and the metarepo reads it as its carrier, specced, not cancelled"
+expect_pass sh -c "test $rc = 0 && git log -1 --format=%s | grep -qxF 'resolve rq.md: carried by .jig/project/specs/cs.md ($RQ)' && test -z \"\$(git status --porcelain)\" && test \"\$0\" = \"['specced']\"" "$(mst $RQ)"; [ "$fail" = 0 ] || { echo "$out"; mst $RQ; }
+mkdir -p .jig/process/handoffs
+printf '# Handoff: c\n\nCommit: %s\nDate: 2026-11-02\nSpec: .jig/project/specs/cs.md\nId: %s\n\n## Built\nx\n' "$(git rev-parse HEAD)" "$CS" > .jig/process/handoffs/c-2026-11-02.md
+git add -A && git -c core.hooksPath=/dev/null commit -qm "note cs" >/dev/null; git commit -q --allow-empty -m "after the note" >/dev/null 2>&1
+sent=$(for m in $(git -C "$FM" ls-tree --name-only jig/messages/pa); do git -C "$FM" show "jig/messages/pa:$m"; done)
+msg="family items: once the carrier's note lands, the pararepo sends the carried request's end, done, and the metarepo reads it under way until it records it"
+expect_pass sh -c "echo \"\$0\" | grep -qx 'item: $RQ' && test \"\$(echo \"\$0\" | grep -A3 -x 'item: $RQ' | grep -c 'end: done')\" = 1 && test \"$(mst $RQ)\" = \"['under way']\"" "$sent"; [ "$fail" = 0 ] || { echo "$sent"; mst $RQ; }
+cd "$FM"; rec=$($J roadmap record 2>&1); git commit -qm "ROADMAP: record ends" >/dev/null 2>&1
+msg="family items: recorded, the carried request reads done in the metarepo"
+expect_pass sh -c "test \"\$0\" = \"['done']\"" "$(mst $RQ)"; [ "$fail" = 0 ] || echo "$rec"
 }
 
 UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items"

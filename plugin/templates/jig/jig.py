@@ -14048,6 +14048,16 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
         if rel in {f for _, f in olds}:
             die(f"{w} is an old item: the new ones are new files", 2)
         news.append(rel)
+    # Held where this repo plans: its own roadmap, or a pararepo's metarepo's.
+    hs = plan_holders(root, trunk)
+    if hs is None:
+        hs = {h: [w for w, f in olds if git("ls-files", "--", f) and f.startswith(STAGING + "/")]
+              for h in unreached_holders(trunk, root)}
+    where = sorted({h for w, _ in olds for h, es in hs.items() if w in es})
+    if len(where) > 1 and any(not is_spec(f) for f in news):
+        # A staged doc has one place in the plan: the new one can't take each old one's place.
+        die(f"{', '.join(i for i, _ in olds)} are held by {' and '.join(where)}, and a staged doc has one "
+            f"place in the plan: unhold all but one first (`jig roadmap unhold`), or {verb} into a spec", 2)
     key = "split-from" if verb == "split" else "joined-from"
     came = ", ".join(i for i, _ in olds)
     for f in news:
@@ -14066,10 +14076,9 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
     new_ids = [given[f] for f in news]
     raw = read_raw(root / ROADMAP) if (root / ROADMAP).is_file() else ""
     data = roadmap_load(raw) if roadmap_records(raw) else None
-    held = False
     said = []
+    held = bool(where)
     if data is not None:
-        held = any(old in es for old, _ in olds for es in roadmap_holders(raw).values())
         # Each list that held any old id holds the new ones, once, in the first old one's place,
         # and every wait on an old id waits on each new one: the work is theirs now. The same
         # following a recorded end in a metarepo does.
@@ -14087,7 +14096,7 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
         if is_spec(f) or held:
             git("add", "-f", "--", f, check=True)
             paths.append(f)
-    if held:
+    if held and data is not None:
         write_text(root / ROADMAP, roadmap_dumps(data))
         git("add", "--", ROADMAP, check=True)
         paths.append(ROADMAP)
@@ -14730,14 +14739,47 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
     return out
 
 
+def plan_holders(root: Path, trunk: str) -> dict[str, list[str]] | None:
+    """Each holder in the roadmap this repo plans from, to the entries it holds: the trunk
+    checkout's own, or in a pararepo, which keeps none, the metarepo's trunk and this repo's open
+    roadmap proposal there (what `send_ends` reads). None where that metarepo can't be reached."""
+    para = load_para(trunk, root)
+    if para is None:
+        raw = read_raw(main_root() / ROADMAP) if (main_root() / ROADMAP).is_file() else ""
+        return roadmap_holders(raw) if roadmap_records(raw) else {}
+    loc = meta_checkout(root, para)
+    if loc is None:
+        return None
+    raws = [trunk_show(loc, ROADMAP) or ""]
+    _, prop = open_roadmap_proposal(root, para["meta"], loc)
+    if prop:
+        raws.append(roadmap_raw(f"refs/heads/{prop}", cwd=loc))
+    out: dict[str, list[str]] = {}
+    for raw in raws:
+        for h, es in roadmap_holders(raw).items():
+            out.setdefault(h, []).extend(e for e in es if e not in out[h])
+    return out
+
+
+def unreached_holders(trunk: str, root: Path) -> list[str]:
+    """What holds a tracked staged file in a pararepo whose metarepo can't be reached: it tracks
+    one only while that roadmap holds it, so tracked is held."""
+    return [f"{(load_para(trunk, root) or {}).get('meta', 'the metarepo')}'s roadmap"]
+
+
 def held_in_roadmap(root: Path, path: Path) -> list[str]:
-    """The holders of the staged file at PATH in the trunk checkout's roadmap; none for a file
-    outside the staging folder (a report waiting beside the repos list is never held)."""
+    """The holders of the staged file at PATH in the roadmap this repo plans from; none for a
+    file outside the staging folder (a report waiting beside the repos list is never held)."""
     if path.parent.resolve() != (main_root() / STAGING).resolve():
         return []
-    raw = read_raw(main_root() / ROADMAP) if (main_root() / ROADMAP).is_file() else ""
     i = item_id_of(read_text(path, errors="replace"), f"{STAGING}/{path.name}")
-    return held_where(raw, i) if roadmap_records(raw) and is_numbered(i) else []
+    if not is_numbered(i):
+        return []
+    trunk = Board.trunk_name(main_root())
+    hs = plan_holders(main_root(), trunk)
+    if hs is None:
+        return unreached_holders(trunk, main_root()) if git("ls-files", "--", f"{STAGING}/{path.name}") else []
+    return [h for h, es in hs.items() if i in es]
 
 
 def holds_ready(root: Path) -> None:
@@ -14766,7 +14808,9 @@ def finish_held(root: Path, path: Path, holders: list[str], message: str, *, to:
     mr = main_root()
     i = item_id_of(read_text(path, errors="replace"), f"{STAGING}/{path.name}")
     paths = [f"{STAGING}/{path.name}"]
-    if drop:
+    # A pararepo keeps no roadmap: its metarepo takes the entry out once it records the end.
+    own = (mr / ROADMAP).is_file() and roadmap_records(read_raw(mr / ROADMAP))
+    if drop and own:
         data = roadmap_load(read_raw(mr / ROADMAP))
         drop_entry(data, i)
         write_text(mr / ROADMAP, roadmap_dumps(data))
@@ -14783,7 +14827,8 @@ def finish_held(root: Path, path: Path, holders: list[str], message: str, *, to:
         die(f"the commit was refused, and is left staged for you to fix:\n{p.stderr.strip() or p.stdout.strip()}", 1)
     verb = "dropped" if drop else "resolved"
     print(f"{verb} {path.name} ({i}): {message.split(': ', 1)[1]}; "
-          + (f"{', '.join(holders)} no longer hold{'s' if len(holders) == 1 else ''} it" if drop else
+          + (f"{', '.join(holders)} no longer hold{'s' if len(holders) == 1 else ''} it" if drop and own else
+             f"{', '.join(holders)} hold{'s' if len(holders) == 1 else ''} it until its end is recorded there" if drop else
              f"{', '.join(holders)} hold{'s' if len(holders) == 1 else ''} it still")
           + f", committed as {git('rev-parse', '--short', 'HEAD')}")
     return 0
@@ -14881,11 +14926,20 @@ def forwarded_items(snap: "Snapshot") -> dict[str, str]:
 def leaving_held(board: "Board") -> dict[str, str]:
     """Each held item this commit deletes from trunk that nothing has ended yet, its id to its
     file: its end is the commit's message, read by the commit-msg hook."""
-    raw = holds_roadmap()
-    if not raw or not git("rev-parse", "-q", "--verify", "HEAD"):
+    if not git("rev-parse", "-q", "--verify", "HEAD"):
         return {}
-    held = {e for es in roadmap_holders(raw).values() for e in es}
     before, now = item_index(Snapshot("HEAD")), item_index(Snapshot(where="index"))
+    if load_para(board.trunk) is None:
+        raw = holds_roadmap()
+        held = {e for es in roadmap_holders(raw).values() for e in es} if raw else set()
+    else:
+        # A pararepo's items are held in its metarepo's roadmap; out of reach, a tracked staged
+        # file is held, as only a held one is tracked there.
+        hs = plan_holders(main_root(), board.trunk)
+        held = {i for i, f in before.items() if f.startswith(STAGING + "/")} if hs is None \
+            else {e for es in hs.values() for e in es}
+    if not held:
+        return {}
     ended = ended_items(Snapshot(where="index"), board)
     return {i: f for i, f in before.items() if i in held and i not in now and i not in ended}
 
@@ -14997,14 +15051,16 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
     if held:
         # A held item leaves this trunk in one commit whose message is no end: it lives on in
         # TARGET, under its own id, and the roadmap here keeps holding it, read there.
-        text = read_text(path)
+        # Written there first, so the text is always in one repo or the other.
+        write_text(dest, read_text(path))
         f = f"{STAGING}/{path.name}"
         git("rm", "-q", "-f", "--", f, check=True)
         p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, f"forward {path.name} to {target} ({iid})"), "--", f],
                            capture_output=True, text=True, encoding="utf-8")
         if p.returncode:
-            die(f"the commit was refused, and is left staged for you to fix:\n{p.stderr.strip() or p.stdout.strip()}", 1)
-        write_text(dest, text)
+            dest.unlink()
+            die(f"the commit was refused, and is left staged for you to fix; {target}'s copy is taken back:\n"
+                f"{p.stderr.strip() or p.stdout.strip()}", 1)
         print(f"forwarded {path.name} ({iid}) to {target}'s {STAGING}/, committed as "
               f"{git('rev-parse', '--short', 'HEAD')}; {', '.join(held)} hold{'s' if len(held) == 1 else ''} it "
               f"still, read in {target}. Resolve it in a session there.")
@@ -16948,7 +17004,7 @@ def family_states(snap: Snapshot, fam: "Family | None") -> "Callable[[str], str]
     here = set(item_index(snap)) | set(ended_items(snap)) | set(carried_items(snap))
     others = []
     for label, sn in (fam.others if fam is not None else []):
-        others.append((entry_states(sn), set(item_index(sn)), set(ended_items(sn))))
+        others.append((entry_states(sn), set(item_index(sn)), set(ended_items(sn)), set(carried_items(sn))))
     recorded = recorded_ends(fam.text if fam is not None and fam.reads_meta else snap.show(ROADMAP))
 
     def state(entry: str) -> str:
@@ -16956,17 +17012,21 @@ def family_states(snap: Snapshot, fam: "Family | None") -> "Callable[[str], str]
             return own(entry)
         if entry in recorded:
             return "done" if recorded[entry].get("end") == "done" else "cancelled"
-        for reader, items, ended in others:
+        for reader, items, ended, carried in others:
             # Another repo's end counts in the plan once the metarepo records it: till then
             # its work reads under way, and nothing waiting on it is freed.
             if entry in ended:
                 return "under way"
             if entry in items:
                 return reader(entry)
+            # Carried into a spec there, it reads as that spec does, its done an end like any.
+            if entry in carried:
+                return "under way" if reader(entry) == "done" else reader(entry)
         m = ENTRY.fullmatch(entry)
         if not m or m.group(1) == name:
             return own(entry)
-        return "unknown" if fam.reads_meta or not others or fam.unreachable else "cancelled"
+        # Found nowhere, with no end recorded: what became of it isn't known here.
+        return "unknown"
     return state
 
 
@@ -26371,13 +26431,15 @@ def send_ends(root: Path, trunk: str) -> list[str]:
     if loc is None:
         return []
     snap = Snapshot("HEAD")
-    ended = ended_items(snap)
+    ended = dict(ended_items(snap))
+    # A carried item ends when its carrier does: done, once the note closing that spec lands.
+    carried = carried_items(snap)
+    if carried:
+        state = entry_states(snap)
+        ended.update({i: "done" for i in carried if i not in ended and state(i) == "done"})
     if not ended:
         return []
-    held = {e for es in roadmap_holders(trunk_show(loc, ROADMAP) or "").values() for e in es}
-    _, prop = open_roadmap_proposal(root, para["meta"], loc)
-    if prop:
-        held |= {e for es in roadmap_holders(roadmap_raw(f"refs/heads/{prop}", cwd=loc)).values() for e in es}
+    held = {e for es in (plan_holders(root, trunk) or {}).values() for e in es}
     repo, meta = item_prefix(), para["meta"]
     branch = end_branch(repo)
     todo = [i for i in ended if i in held and i not in sent_ends(loc, branch)
@@ -26386,7 +26448,8 @@ def send_ends(root: Path, trunk: str) -> list[str]:
     notes = notes_in(snap)
     for i in todo:
         end, into = ("done", []) if ended[i] == "done" else successors(snap, i)
-        note = next((n.path for n in notes if i in n.items and n.landed and not n.partial), "")
+        note = next((n.path for n in notes if n.landed and not n.partial and (i in n.items or i in carried
+                     and posixpath.normpath(n.spec or "") == posixpath.normpath(carried[i]))), "")
         why = (f"its note {note}" if note else "its resolving commit") if end == "done" else \
             f"the commit that ended it: {git('log', '-1', '--format=%s', '--grep', re.escape(f'({i})'), 'HEAD') or git('log', '-1', '--format=%s')}"
         stamp = time.strftime("%Y-%m-%d-%H%M%S")

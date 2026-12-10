@@ -50,7 +50,8 @@ nothing: it was never committed. A held file leaves by one trunk commit and its 
 rewritten: `resolve` moves it into the specs folder with `git mv`, the same item, or removes it with
 `git rm` where it ends, the commit's message naming `(<id>)`; `drop <file> --reason "<the owner's
 words>"` removes the file, its entry and each wait on it, the reason and the id in the commit's
-message. Holding a staged doc is a roadmap change: on the owner's yes, in the trunk checkout. Those
+message. In a pararepo, held means held in its metarepo's roadmap, and a drop's entry leaves there
+once the end is recorded. Holding a staged doc is a roadmap change: on the owner's yes, in the trunk checkout. Those
 are a staged file's only exits: a merge or a close deletes nothing in staging. A decisions file is
 never resolved by matching its records against the folder: one a merged job's spec named stays,
 `noted` with that spec, and the hubnode reads that job and the records, then drops it when the job

@@ -58,13 +58,15 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   partial names its id (`Id:` in its header, which `jig handoff` writes from the spec and the merge
   keeps when the spec closes) or a trunk commit resolved it into a page, records or the roadmap
   (`resolve … (<id>)`), and *cancelled* once dropped, split or joined, or gone with no record of its
-  end. A request carried into a spec reads as that spec does, done once its note lands; one forwarded
+  end. A request carried into a spec reads as that spec does, done once its note lands, an end its
+  repo sends the metarepo like any other; one forwarded
   to another repo is read there, *unknown* from here when that repo can't be. Only the subjects jig
   writes end an item. `jig item show <id>…` prints an item's repo, file, state and every scope or No phase list that
   holds it; `jig status` names each open job's scope, by its spec's id. `jig item split <id> --into
   <file>…` and `jig item join <id>… --into <file>` write the new items, numbered, with `split-from:
   <id>` or `joined-from: <id>, <id>`, remove the old ones and, where the roadmap holds them, put the
-  new ids in each list that held any old one, once, and turn each wait on an old id into a wait on each new one: one trunk
+  new ids in each list that held any old one, once (a staged one held in two places is refused: it has
+  one), and turn each wait on an old id into a wait on each new one: one trunk
   commit, on the owner's yes.
 - **Dependencies**: a scope's `after` names what it waits on; a phase's `after` applies to each
   of its scopes. A ref is `<phase>/<scope>`, `<phase>`, a No phase entry, `<list>/<id>`
