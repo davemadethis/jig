@@ -225,8 +225,8 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   `propose/` branch `jig propose` opened, a pararepo's buffered edit (Edits, below), whose merge
   is a trunk commit on the metarepo owner's yes, where the hook checks it as any trunk change.
   A job opened on that branch is gated in a detached scratch checkout of its note's commit with
-  trunk merged in; that merge is judged as the job's branch, as R6 reads the scratch (the job
-  whose branch holds it), so it passes where `jig sync` of the same merge passes. Any other
+  trunk merged in; that merge is judged as the job's branch, the job P2 reads the scratch as (the
+  one whose branch tip it is, else the one whose branch line holds it), so it passes where `jig sync` of the same merge passes. Any other
   branch's roadmap change, a hand-made `propose/` branch's included, is refused there too.
 - **Edits.** No hubnode edits another repo's content. A pararepo's changes to its products'
   sections are buffered and reach the metarepo by the regular sync process, when the owner
