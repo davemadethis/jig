@@ -13924,6 +13924,10 @@ def item_rules(trunk: str, branch: str, staged: bool, guarded: list[str]) -> lis
         head, _, had = item_header(text)
         before = at_rev("HEAD", renames.get(p, p)) if has_head else ""
         old_id = item_header(before)[0].get("id") if before else None
+        came = re.split(r",\s*", f"{head.get('split-from') or ''},{head.get('joined-from') or ''}")
+        if p in renames and old_id in came:
+            # Git reads a new item much like the one it was split or joined from as a rename of it.
+            before = old_id = None
         new_id = head.get("id")
         if not before or not old_id:
             if not is_numbered(new_id):
@@ -14065,42 +14069,12 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
     held = False
     said = []
     if data is not None:
+        held = any(old in es for old, _ in olds for es in roadmap_holders(raw).values())
+        # Each list that held any old id holds the new ones, once, in the first old one's place,
+        # and every wait on an old id waits on each new one: the work is theirs now. The same
+        # following a recorded end in a metarepo does.
         for old, _ in olds:
-            # The first old id takes the new ones' place in each list; the others just leave.
-            first = old == olds[0][0]
-            put = new_ids if first else []
-            for p in data.get("phases") or []:
-                for sc in p.get("scopes") or []:
-                    if isinstance(sc, dict) and old in (sc.get("holds") or []):
-                        held = True
-                        hs = []
-                        for x in sc["holds"]:
-                            hs += [y for y in put if y not in hs and y not in sc["holds"]] if x == old else [x]
-                        sc["holds"] = hs
-                        said.append(f"{phase_key(p)}/{sc.get('id')} holds {', '.join(put) or 'none of it'} for {old}")
-            rows = []
-            for r in data.get("no_phase") or []:
-                if isinstance(r, dict) and r.get("entry") == old:
-                    held = True
-                    rows += [dict(r, entry=y) for y in put if not any(isinstance(z, dict) and z.get("entry") == y for z in rows)]
-                    said.append(f"{list_key(str(r.get('product') or ''))} holds {', '.join(put) or 'none of it'} for {old}")
-                else:
-                    rows.append(r)
-            if "no_phase" in data:
-                data["no_phase"] = rows
-            # A wait on the old entry waits on each new one: the work it waited for is theirs now.
-            for rec in [p for p in data.get("phases") or [] if isinstance(p, dict)] + \
-                    [sc for p in data.get("phases") or [] if isinstance(p, dict) for sc in p.get("scopes") or [] if isinstance(sc, dict)]:
-                for k in ("after", "needed_by"):
-                    if isinstance(rec.get(k), list) and any(r.split("/")[-1] == old for r in rec[k]):
-                        out = []
-                        for r in rec[k]:
-                            if r.split("/")[-1] == old:
-                                base = r.rsplit("/", 1)[0]
-                                out += [f"{base}/{y}" for y in new_ids if f"{base}/{y}" not in out]
-                            elif r not in out:
-                                out.append(r)
-                        rec[k] = out
+            said += follow_ends(data, old, new_ids)
     paths = []
     for _, f in olds:
         if git("ls-files", "--", f):
@@ -14123,7 +14097,7 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
         print(f"{verb}: {came} → {', '.join(new_ids)}; nothing of it was tracked, so nothing is committed")
         return 0
     body = "\n".join(f"{verb} into {', '.join(new_ids)} ({old})" for old, _ in olds)
-    msg = f"{verb} {came}: into {', '.join(new_ids)}\n\n{body}"
+    msg = item_subject(root, f"{verb} {came}: into {', '.join(new_ids)}") + f"\n\n{body}"
     p = subprocess.run(["git", "commit", "-q", "-m", msg, "--", *paths], capture_output=True, text=True, encoding="utf-8")
     if p.returncode:
         die(f"the commit was refused, and is left staged for you to fix:\n{p.stderr.strip() or p.stdout.strip()}", 1)
@@ -14482,7 +14456,7 @@ def cmd_staging(root: Path, args) -> int:
     # The one lookup `staging check` and `jig inbox` use, so resolve never lands a file the
     # check read as another repo's.
     if not addressed_here(target, root):
-        return forward(root, path, head)
+        return forward(root, path, head, held, iid)
 
     def done(msg: str, to: str = "") -> int:
         """Resolved: moved TO the specs folder, the same item, or ended here, the commit naming its
@@ -14714,6 +14688,9 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
         out.append(f"{index[i]} is tracked, and no roadmap entry holds it: a staged doc is "
                    f"untracked until the roadmap holds it (`jig roadmap hold`), or `git rm --cached` it")
     ended = ended_items(snap, board)
+    # A carried item reads as its carrier does; a forwarded one lives in another repo now, its
+    # prefix still this one's: neither is a file here.
+    carried, forwarded = carried_items(snap), forwarded_items(snap)
     # An item this commit deletes ends by its message, which the commit-msg hook reads.
     leaving = leaving_held(board)
     name = item_prefix()
@@ -14726,7 +14703,7 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
         elif e in staged_ids and len(hs) > 1:
             out.append(f"{ROADMAP}: {e} is held by {', '.join(hs)}: a staged doc has one place in the plan")
         # Another repo's item is read on its own trunk: its file is never here.
-        if ENTRY.fullmatch(e) and ENTRY.fullmatch(e).group(1) != name:
+        if ENTRY.fullmatch(e) and ENTRY.fullmatch(e).group(1) != name or e in forwarded:
             continue
         if HELD_PLACEHOLDER.fullmatch(e):
             if set(hs) - handed_scopes(board.jobs):
@@ -14734,7 +14711,8 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
                            "placeholder: only a scope a stubnode builds holds one, the spec on its branch, until "
                            "the scope's merge numbers it; number the item (`jig item id`) and hold its id")
             continue
-        if e not in index and e not in ended and e not in leaving and not set(hs) & handed_scopes(board.jobs):
+        if e not in index and e not in ended and e not in carried and e not in leaving \
+                and not set(hs) & handed_scopes(board.jobs):
             out.append(f"{ROADMAP}: {', '.join(hs)} holds {e}, which no item on {board.trunk} carries, "
                        "and no note or commit ended: commit it, or let it go (`jig roadmap unhold`)")
     if load_meta(board.trunk) is not None and git("rev-parse", "-q", "--verify", "HEAD"):
@@ -14744,8 +14722,8 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
         before = {e for es in roadmap_holders(roadmap_raw("HEAD")).values() for e in es}
         for e in sorted(before - set(owner)):
             # This repo's own item may be let go (`jig roadmap unhold`), as anywhere.
-            if not ENTRY.fullmatch(e) or ENTRY.fullmatch(e).group(1) == name or e in index \
-                    or e in ended or e in leaving or e in recorded:
+            if not ENTRY.fullmatch(e) or ENTRY.fullmatch(e).group(1) == name and e not in forwarded \
+                    or e in index or e in ended or e in carried or e in leaving or e in recorded:
                 continue
             out.append(f"{ROADMAP}: this commit takes {e} out of the plan, and its end isn't recorded: "
                        f"another repo's item leaves once `jig roadmap record` writes its end; until then it stays held")
@@ -14800,7 +14778,7 @@ def finish_held(root: Path, path: Path, holders: list[str], message: str, *, to:
     else:
         git("rm", "-q", "-f", "--", f"{STAGING}/{path.name}", check=True)
     git("add", "--", *[x for x in paths if (mr / x).exists()], check=True)
-    p = subprocess.run(["git", "commit", "-q", "-m", message, "--", *paths], capture_output=True, text=True, encoding="utf-8")
+    p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, message), "--", *paths], capture_output=True, text=True, encoding="utf-8")
     if p.returncode:
         die(f"the commit was refused, and is left staged for you to fix:\n{p.stderr.strip() or p.stdout.strip()}", 1)
     verb = "dropped" if drop else "resolved"
@@ -14834,15 +14812,70 @@ def drop_entry(data: dict, entry: str) -> list[str]:
     return said
 
 
+# The subjects jig writes for an item's end or its leaving, matched whole so a hand-written subject
+# that happens to start the same never ends anything: `resolve <file>: <how> (<id>)`, `drop <file>:
+# <the owner's words> (<id>)` (the last parenthesis is the id, whatever the words hold), a split's
+# or join's `split|join into <ids> (<id>)` body lines, a merge's `<id>: done elsewhere`; a carried
+# resolve, `resolve <file>: carried by <spec> (<id>)`; a forward, `forward <file> to <repo> (<id>)`.
+ITEM_ID = r"[^()\s]+-\d{5,}"
+# In a metarepo each leads with `ROADMAP: `, as M6 asks a subject there to lead with what it touches.
+END_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?(?:(resolve|drop) [^\s:]+: .*|(split|join) into [^()\n]+) \(({ITEM_ID})\)$")
+CARRIED_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?resolve [^\s:]+: carried by (\S+) \(({ITEM_ID})\)$")
+FORWARD_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?forward [^\s:]+ to (\S+) \(({ITEM_ID})\)$")
+
+
+def item_subject(root: Path, subject: str) -> str:
+    """SUBJECT as jig writes an item's end or leaving on trunk: led by `ROADMAP: ` in a metarepo (M6)."""
+    return f"ROADMAP: {subject}" if is_meta(root) else subject
+
+
 def message_ends(text: str) -> dict[str, str]:
-    """Each id commit messages TEXT end, to how: `resolve … (<id>)` done, `drop|split|join …
-    (<id>)` cancelled, `<id>: done elsewhere` done. The first to name an id says."""
+    """Each id commit messages TEXT end, to how: resolve done, drop, split or join cancelled, done
+    elsewhere done. A carried resolve is no end (its carrier's work is), nor is a forward (the
+    item lives on in another repo). The first to name an id says."""
     out: dict[str, str] = {}
-    for m in re.finditer(r"(?m)^(resolve|drop|split|join) .*?\(([^()\s]+-\d{5,})\)", text):
-        out.setdefault(m.group(2), "done" if m.group(1) == "resolve" else "cancelled")
-    for m in re.finditer(r"(?m)^([^()\s:]+-\d{5,}): done elsewhere", text):
+    for m in END_SUBJECT.finditer(text):
+        if m.group(1) == "resolve" and CARRIED_SUBJECT.match(m.group(0)):
+            continue
+        out.setdefault(m.group(3), "done" if m.group(1) == "resolve" else "cancelled")
+    for m in re.finditer(rf"(?m)^({ITEM_ID}): done elsewhere", text):
         out.setdefault(m.group(1), "done")
     return out
+
+
+def message_carried(text: str) -> dict[str, str]:
+    """Each id commit messages TEXT resolved as carried, to the spec or note that carries it."""
+    out: dict[str, str] = {}
+    for m in CARRIED_SUBJECT.finditer(text):
+        out.setdefault(m.group(2), m.group(1))
+    return out
+
+
+def message_forwards(text: str) -> dict[str, str]:
+    """Each id commit messages TEXT forwarded, to the repo it went to."""
+    out: dict[str, str] = {}
+    for m in FORWARD_SUBJECT.finditer(text):
+        out.setdefault(m.group(2), m.group(1))
+    return out
+
+
+def trunk_messages(snap: "Snapshot") -> str:
+    """Every message on the first-parent line of SNAP's commit (HEAD for the index or files)."""
+    rev = snap.rev if snap.where == "rev" else "HEAD"
+    cwd = str(snap.cwd) if snap.cwd else None
+    return git("log", "--first-parent", "--format=%B%x00", rev, cwd=cwd) \
+        if git("rev-parse", "-q", "--verify", rev, cwd=cwd) else ""
+
+
+def carried_items(snap: "Snapshot") -> dict[str, str]:
+    """Each item SNAP's trunk resolved as carried, to its carrier: read as the carrier is."""
+    return message_carried(trunk_messages(snap))
+
+
+def forwarded_items(snap: "Snapshot") -> dict[str, str]:
+    """Each item SNAP's trunk forwarded to another repo, to that repo: its id keeps this repo's
+    prefix, and its state is read there."""
+    return message_forwards(trunk_messages(snap))
 
 
 def leaving_held(board: "Board") -> dict[str, str]:
@@ -14862,7 +14895,8 @@ def held_end_problems(board: "Board", message: str) -> list[str]:
     split or join, `(<id>)`. `jig staging resolve|drop` and `jig item split|join` write it."""
     if git("branch", "--show-current") != board.trunk:
         return []
-    named = message_ends("\n".join(l for l in message.splitlines() if not l.startswith("#")))
+    text = "\n".join(l for l in message.splitlines() if not l.startswith("#"))
+    named = set(message_ends(text)) | set(message_carried(text)) | set(message_forwards(text))
     return [f"this commit deletes {f}, which the roadmap holds as {i}, and its message doesn't say how "
             f"it ended: `jig staging resolve` or `drop` it, or let it go first (`jig roadmap unhold`)"
             for i, f in sorted(leaving_held(board).items()) if i not in named]
@@ -14873,11 +14907,8 @@ def ended_items(snap: "Snapshot", board: "Board | None" = None) -> dict[str, str
     its id (`Id:`), or a trunk commit resolved it into a page, a record or the roadmap;
     `cancelled` once one dropped it, or split or joined it into new items."""
     out: dict[str, str] = {}
-    rev = snap.rev if snap.where == "rev" else "HEAD"
     # Trunk's own line: each end is a commit there, or a merge's message (done elsewhere).
-    log = git("log", "--first-parent", "--format=%B%x00", rev, cwd=str(snap.cwd) if snap.cwd else None) \
-        if git("rev-parse", "-q", "--verify", rev, cwd=str(snap.cwd) if snap.cwd else None) else ""
-    out.update({i: how for i, how in message_ends(log).items() if i not in out})
+    out.update(message_ends(trunk_messages(snap)))
     for n in notes_in(snap):
         if n.landed and not n.partial:
             out.update(dict.fromkeys(n.items, "done"))
@@ -14926,7 +14957,7 @@ def resolve_register(root: Path, path: Path, dest: str, change: str, body: str, 
     return done(f"{len(rows)} row{'s' if len(rows) > 1 else ''} appended to {reg.name}{also}")
 
 
-def forward(root: Path, path: Path, head: dict) -> int:
+def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, iid: str = "") -> int:
     """A staged file is resolved in its target. From here it moves into the target's own
     staging, the one place jig writes in another repo, after checking both sides agree."""
     target = head["target"]
@@ -14963,8 +14994,23 @@ def forward(root: Path, path: Path, head: dict) -> int:
     if dest.exists():
         die(f"{target} already has {STAGING}/{path.name}", 2)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(path), dest)
-    print(f"forwarded {path.name} to {target}'s {STAGING}/; resolve it in a session there.")
+    if held:
+        # A held item leaves this trunk in one commit whose message is no end: it lives on in
+        # TARGET, under its own id, and the roadmap here keeps holding it, read there.
+        text = read_text(path)
+        f = f"{STAGING}/{path.name}"
+        git("rm", "-q", "-f", "--", f, check=True)
+        p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, f"forward {path.name} to {target} ({iid})"), "--", f],
+                           capture_output=True, text=True, encoding="utf-8")
+        if p.returncode:
+            die(f"the commit was refused, and is left staged for you to fix:\n{p.stderr.strip() or p.stdout.strip()}", 1)
+        write_text(dest, text)
+        print(f"forwarded {path.name} ({iid}) to {target}'s {STAGING}/, committed as "
+              f"{git('rev-parse', '--short', 'HEAD')}; {', '.join(held)} hold{'s' if len(held) == 1 else ''} it "
+              f"still, read in {target}. Resolve it in a session there.")
+    else:
+        shutil.move(str(path), dest)
+        print(f"forwarded {path.name} to {target}'s {STAGING}/; resolve it in a session there.")
     if para and target == para.get("meta"):
         print(f"If a spec here depends on it: jig propose <spec> <slug>.")
     return 0
@@ -16899,7 +16945,7 @@ def family_states(snap: Snapshot, fam: "Family | None") -> "Callable[[str], str]
     name = item_prefix()
     # An id's prefix is where its item was born, not where it lives: an idea forwarded keeps
     # its own, so each repo is asked whether it has the item.
-    here = set(item_index(snap)) | set(ended_items(snap))
+    here = set(item_index(snap)) | set(ended_items(snap)) | set(carried_items(snap))
     others = []
     for label, sn in (fam.others if fam is not None else []):
         others.append((entry_states(sn), set(item_index(sn)), set(ended_items(sn))))
@@ -17025,12 +17071,25 @@ def entry_states(snap: Snapshot):
     handed = {e for sc in {j.get("scope") for j in jobs.values() if isinstance(j, dict) and j.get("scope")}
               for e in roadmap_holders(snap.show(ROADMAP)).get(sc, [])}
 
-    def state(entry: str) -> str:
+    carried, forwarded = carried_items(snap), forwarded_items(snap)
+    by_path = {f: i for i, f in index.items()}
+    closed = {posixpath.normpath(n.spec) for n in notes_in(snap) if n.landed and not n.partial and n.spec}
+
+    def state(entry: str, seen: frozenset = frozenset()) -> str:
         if ended.get(entry) == "done":
             return "done"
         if entry in handed:
             return "under way"
         f = index.get(entry)
+        if f is None and entry in carried and entry not in seen:
+            # Carried into a spec: its work is the carrier's, done only once that spec's note lands.
+            c = posixpath.normpath(carried[entry])
+            if c.startswith(HANDOFFS) or c in closed:
+                return "done"
+            return state(by_path[c], seen | {entry}) if c in by_path else "cancelled"
+        if f is None and entry in forwarded:
+            # Its work went to another repo, read there; from here alone it is unknown.
+            return "unknown"
         if f is None:
             return ended.get(entry, "cancelled")
         if not is_spec(f):
