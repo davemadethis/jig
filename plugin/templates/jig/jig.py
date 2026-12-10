@@ -1228,6 +1228,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     if GLOSSARY in paths or meta is not None and ROADMAP in paths:
         out += glossary_rules(meta is not None, staged)
     out += roadmap_rules(board, branch, staged, paths, guarded, as_branch)
+    out += item_rules(trunk, branch, staged, guarded)
     if branch == trunk and staged:
         out += holds_rules(board, paths, guarded)
     if JOBS in paths or CONFIG in paths:
@@ -9108,9 +9109,11 @@ def number_placeholders(root: Path, trunk: str) -> list[str]:
                 top += 1
                 slug = name[4:-3]
                 given.append((folder, slug, f"{top:0{width}d}", prefix, f))
+    items = number_items_in_merge(root)
     if not given:
         write_decisions_index(root)
-        return []
+        note_numbered(items)
+        return items
     texts = dict(head_texts_at(":", files))
     for folder, slug, num, prefix, path in given:
         new_path = f"{folder}/{num}-{slug}.md"
@@ -9137,11 +9140,16 @@ def number_placeholders(root: Path, trunk: str) -> list[str]:
             write_text(root / f, new)
             git("add", "--", f, check=True)
     write_decisions_index(root)
-    lines = [f"{prefix}?{slug} → {prefix}{num}" for _, slug, num, prefix, _ in given]
-    msg = Path(git("rev-parse", "--path-format=absolute", "--git-path", "MERGE_MSG"))
-    if msg.is_file():
-        write_text(msg, read_text(msg).rstrip("\n") + "\n\nNumbered: " + ", ".join(lines) + "\n")
+    lines = [f"{prefix}?{slug} → {prefix}{num}" for _, slug, num, prefix, _ in given] + items
+    note_numbered(lines)
     return lines
+
+
+def note_numbered(lines: list[str]) -> None:
+    """The merge message lists each number given, so git log keeps the map."""
+    msg = Path(git("rev-parse", "--path-format=absolute", "--git-path", "MERGE_MSG"))
+    if lines and msg.is_file():
+        write_text(msg, read_text(msg).rstrip("\n") + "\n\nNumbered: " + ", ".join(lines) + "\n")
 
 
 def write_decisions_index(root: Path) -> bool:
@@ -12782,9 +12790,10 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
             body += ["## Rewrites", "", *[f"- {l}" for l in rewrites], ""]
         if ids:
             body += ["## Removed or superseded", "", *[f"- {l}" for l in ids], ""]
-        head = {"staged": "true", "target": para_name, "kind": PIN_BUMP_KIND, "change": "update",
-                "destination": CONFIG, "source": f"{name} release {tag} / {date.today().isoformat()}",
-                "from": name, "pin": pin, "release": tag, "status": "staged"}
+        head = {"id": placeholder_id(dest.name, para_name), "target": para_name, "kind": PIN_BUMP_KIND,
+                "change": "update", "destination": CONFIG,
+                "source": f"{name} release {tag} / {date.today().isoformat()}",
+                "from": name, "pin": pin, "release": tag}
         try:
             dest.parent.mkdir(parents=True, exist_ok=True)
             write_text(dest, "---\n" + "".join(f"{k}: {v}\n" for k, v in head.items()) + "---\n" + "\n".join(body))
@@ -13638,7 +13647,260 @@ def buffer_proposal(root: Path, para: dict, loc: Path, slug: str,
 # authoritative, and it can reach a contract only through `jig staging resolve`.
 STAGING = f"{DIR}/project/staging"
 KINDS = ("spec", "doc", "decisions", "user-story", "feature-request", "feedback", "roadmap", "pin-bump")
-HEADER_KEYS = ("staged", "target", "kind", "change", "destination", "source", "status")
+HEADER_KEYS = ("target", "kind", "change", "destination", "source")
+
+
+# -------------------------------------------------------------------- items
+
+# Every staged file and spec is an item: one id from the moment it lands on trunk to its end, its
+# folder its state (staged in the staging folder, specced in the specs folder). The id is
+# `<name>-<number>`, the repo's `name` and a number zero-padded to five digits, never cut; off
+# trunk an item carries the placeholder `<name>-?<slug>`, its file name's stem, as a record carries
+# `D-?<slug>`, numbered on trunk alone: by `jig merge`, `jig roadmap hold` or `jig item id`.
+ITEM_KEYS = ("kind", "target", "change", "destination", "source")
+# Retired keys: the folder says whether an item is staged, so neither is written or read.
+RETIRED_ITEM_KEYS = ("staged", "status")
+ITEM_WIDTH = 5
+HEADER_BLOCK = re.compile(r"---\n(.*?)\n---\n?", re.S)
+
+
+def is_item(path: str) -> bool:
+    """A staged file or a spec, by its path from the root."""
+    d, _, name = path.rpartition("/")
+    return (d == STAGING and name.endswith(".md")) or is_spec(path)
+
+
+def item_header(text: str) -> tuple[dict, str, bool]:
+    """TEXT's header as a dict, the text after it, and whether it has one."""
+    text = text.replace("\r\n", "\n")
+    m = HEADER_BLOCK.match(text)
+    if not m:
+        return {}, text, False
+    head = {}
+    for line in m.group(1).splitlines():
+        k, sep, v = line.partition(":")
+        if sep:
+            head[k.strip()] = v.strip()
+    return head, text[m.end():], True
+
+
+def item_prefix(root: Path | None = None) -> str:
+    """The repo's name, the prefix of every id born here: the trunk checkout's config, so a
+    worktree's and the trunk's agree."""
+    try:
+        name = json.loads(read_text(main_root() / CONFIG)).get("name")
+    except (OSError, ValueError, AttributeError):
+        name = None
+    return name or main_root().name
+
+
+def item_number_re(name: str) -> re.Pattern[str]:
+    return re.compile(rf"{re.escape(name)}-(\d{{{ITEM_WIDTH},}})")
+
+
+def is_numbered(item: str | None) -> bool:
+    """An id with a number, any repo's: `<name>-<five or more digits>`. A placeholder has `?`."""
+    return bool(item) and "?" not in item and bool(re.fullmatch(rf".+-\d{{{ITEM_WIDTH},}}", item))
+
+
+def placeholder_id(path: str, name: str | None = None) -> str:
+    return f"{name or item_prefix()}-?{Path(path).stem}"
+
+
+def item_id_of(text: str, path: str = "") -> str:
+    """The item's id: its header's, else its placeholder (a file staged before ids, or written
+    with none, is numbered as one carrying the placeholder)."""
+    head = item_header(text)[0]
+    return head.get("id") or (placeholder_id(path) if path else "")
+
+
+def with_item_header(text: str, updates: dict) -> str:
+    """TEXT with UPDATES set in its header, `id` first, other keys in place; a text with no header
+    gets one. A key set to None is removed."""
+    head, body, had = item_header(text)
+    keys = list(head)
+    for k, v in updates.items():
+        if v is None:
+            head.pop(k, None)
+        else:
+            head[k] = v
+            if k not in keys:
+                keys.append(k)
+    order = (["id"] if "id" in head else []) + [k for k in keys if k != "id" and k in head]
+    return "---\n" + "".join(f"{k}: {head[k]}\n" for k in order) + "---\n" + (body if had else text)
+
+
+def spec_item_defaults(path: str, text: str) -> dict:
+    """The header a spec written with none gets: a spec for this repo, landed where it is, its
+    source its first `Source:` line's words."""
+    m = re.search(r"(?m)^Source:[ \t]*(.*)$", text)
+    return {"kind": "spec", "target": "this", "change": "new", "destination": path,
+            "source": (m.group(1).strip() if m else "") or "this repo"}
+
+
+def highest_item_number(name: str, revs: list[str], root: Path | None = None) -> int:
+    """The highest number NAME's ids ever had: in REVS' history of the staging, specs and notes
+    folders (a header's `id:`, a note's `Id:`, a `split-from:` or `joined-from:`), and in the item
+    files on disk now. A number is never given twice, a deleted item's included."""
+    pat = item_number_re(name)
+    nums = []
+    log = git("log", "-p", "--format=", *revs, "--", STAGING, SPECS, HANDOFFS) if revs else ""
+    nums += [int(m.group(1)) for line in log.splitlines() if line.startswith(("+", "-"))
+             for m in pat.finditer(line)]
+    base = root or main_root()
+    for d in (STAGING, SPECS.rstrip("/")):
+        if (base / d).is_dir():
+            for f in (base / d).glob("*.md"):
+                nums += [int(m.group(1)) for m in pat.finditer(item_header(read_text(f, errors="replace"))[0].get("id", ""))]
+    return max(nums, default=0)
+
+
+def give_item_ids(root: Path, paths: list[str], revs: list[str], stage: bool) -> list[tuple[str, str, str]]:
+    """Number each item at PATHS (from ROOT) that carries a placeholder or no id, one past the
+    highest its repo's ids ever had, in path order; a spec with no header gets the spec's. STAGE:
+    `git add` each. Returns (path, old id, new id) for each numbered."""
+    name = item_prefix(root)
+    top = highest_item_number(name, revs, root)
+    out = []
+    for p in sorted(paths):
+        f = root / p
+        if not f.is_file():
+            continue
+        text = read_text(f)
+        head, _, had = item_header(text)
+        old = head.get("id") or placeholder_id(p, name)
+        if is_numbered(old):
+            continue
+        top += 1
+        new = f"{name}-{top:0{ITEM_WIDTH}d}"
+        updates = {"id": new}
+        if not had and is_spec(p):
+            updates.update(spec_item_defaults(p, text))
+        write_text(f, with_item_header(text, updates))
+        if stage:
+            git("add", "-f", "--", p, check=True)
+        out.append((p, old, new))
+    return out
+
+
+def rewrite_item_citations(root: Path, files: list[str], given: list[tuple[str, str, str]], stage: bool) -> None:
+    """Every citation of a placeholder just numbered (an `after:`, a `split-from:`, a
+    `joined-from:`, a wait) in FILES, rewritten to its id."""
+    for f in files:
+        path = root / f
+        if not path.is_file():
+            continue
+        text = read_text(path, errors="replace")
+        new = text
+        for _, old, num in given:
+            new = re.sub(rf"(?<![\w.-]){re.escape(old)}(?![\w.-])", num, new)
+        if new != text:
+            write_text(path, new)
+            if stage:
+                git("add", "-f", "--", f, check=True)
+
+
+def number_items_in_merge(root: Path) -> list[str]:
+    """`jig merge`: each item the merge brings with a placeholder gets its number, and every
+    citation of the placeholder in a file the merge changes follows it."""
+    files = [f for f in git("-c", "core.quotePath=false", "diff", "--cached", "--name-only",
+                            "--diff-filter=AMR", "HEAD").splitlines() if f]
+    given = give_item_ids(root, [f for f in files if is_item(f)], ["HEAD", *merging_commits()], True)
+    if given:
+        rewrite_item_citations(root, files, given, True)
+    return [f"{old} → {new}" for _, old, new in given]
+
+
+def item_renames(staged: bool) -> dict[str, str]:
+    """Each item the change moves, new path to old: git's rename detection, so a staged file
+    moved into the specs folder and filled in is still one item."""
+    args = ["--cached"] if staged else []
+    out = {}
+    for line in git("-c", "core.quotePath=false", "diff", "-M", "--name-status", *args, "HEAD").splitlines():
+        st, *ps = line.split("\t")
+        if st.startswith("R") and len(ps) == 2:
+            out[ps[1]] = ps[0]
+    return out
+
+
+def item_rules(trunk: str, branch: str, staged: bool, guarded: list[str]) -> list[str]:
+    """What an item may be: never a `staged:` or `status:` header (its folder says); on trunk,
+    numbered, its header whole, its id unchanged and no other item's."""
+    out: list[str] = []
+    items = [p for p in guarded if is_item(p)]
+    if not items:
+        return out
+    now = {p: in_index(p, staged) for p in items}
+    for p, text in now.items():
+        if not text:
+            continue
+        head, _, had = item_header(text)
+        retired = [k for k in RETIRED_ITEM_KEYS if k in head]
+        if retired:
+            out.append(f"{p}: its header says {', '.join(f'`{k}:`' for k in retired)}: an item's folder "
+                       "is its state, so neither is written; delete the line")
+    if not on_trunk(trunk, branch):
+        return out
+    renames = item_renames(staged)
+    has_head = bool(git("rev-parse", "-q", "--verify", "HEAD"))
+    for p, text in now.items():
+        if not text:
+            continue
+        head, _, had = item_header(text)
+        before = at_rev("HEAD", renames.get(p, p)) if has_head else ""
+        old_id = item_header(before)[0].get("id") if before else None
+        new_id = head.get("id")
+        if not before or not old_id:
+            if not is_numbered(new_id):
+                out.append(f"{p} is an item with {'the placeholder ' + new_id if new_id else 'no id'}: "
+                           f"on {trunk} every item is numbered: `jig item id {shell_word(p)}`, then commit")
+            missing = [k for k in ITEM_KEYS if not head.get(k)]
+            if had and missing:
+                out.append(f"{p}: its header has no {', '.join(missing)}: every item's header names "
+                           f"{', '.join(ITEM_KEYS)}")
+        elif new_id != old_id:
+            out.append(f"{p} changes its id from {old_id} to {new_id or 'none'}: an item keeps its id "
+                       "from trunk to its end; a split or a join writes new items (`jig item split`, `jig item join`)")
+    ids: dict[str, list[str]] = {}
+    for p in git("-c", "core.quotePath=false", "ls-files", "--", STAGING, SPECS).splitlines():
+        if is_item(p):
+            i = item_header(in_index(p, staged) or "")[0].get("id")
+            if is_numbered(i):
+                ids.setdefault(i, []).append(p)
+    for i, ps in sorted(ids.items()):
+        if len(ps) > 1 and set(ps) & set(items):
+            out.append(f"{', '.join(ps)} carry one id, {i}: an id names one item")
+    return out
+
+
+def cmd_item(root: Path, args) -> int:
+    """`jig item id <file>…`: number items committed by hand, in the trunk checkout on trunk,
+    where every number is given."""
+    trunk = Board.trunk_name(main_root())
+    if git("branch", "--show-current") != trunk or not is_main_worktree(root):
+        die(f"an item is numbered on {trunk} alone: run this in the {trunk} checkout; a job's items "
+            "are numbered by `jig merge`", 1)
+    paths = []
+    for w in args.what:
+        f = Path(w)
+        f = (Path.cwd() / f) if not f.is_absolute() else f
+        try:
+            rel = f.resolve().relative_to(root.resolve()).as_posix()
+        except ValueError:
+            die(f"{w} is not in this repo", 2)
+        if not is_item(rel) or not f.is_file():
+            die(f"{w} is no item: an item is a file in {STAGING}/ or {SPECS}", 2)
+        paths.append(rel)
+    given = give_item_ids(root, paths, [trunk], False)
+    if given:
+        rewrite_item_citations(root, [p for d in (STAGING, SPECS.rstrip("/")) if (root / d).is_dir()
+                                      for p in (f"{d}/{f.name}" for f in sorted((root / d).glob("*.md")))],
+                               given, False)
+    for p, old, new in given:
+        print(f"{p}: {old} → {new}")
+    for p in sorted(set(paths) - {g[0] for g in given}):
+        print(f"{p}: {item_id_of(read_text(root / p), p)}, numbered already")
+    return 0
 
 
 def feedback_dir() -> Path:
@@ -13671,8 +13933,10 @@ def read_staged(path: Path) -> tuple[dict, str, list[str]]:
         bad.append("no from: a report names the repo it came from")
     if head.get("change") and head["change"] not in ("new", "update"):
         bad.append(f"change {head['change']!r} is not new or update")
-    if head.get("staged") and head["staged"] != "true":
-        bad.append("staged is not true")
+    bad += [f"{k}: an item's folder is its state, so its header never says {k}; delete the line"
+            for k in RETIRED_ITEM_KEYS if k in head]
+    if head.get("id") and not (is_numbered(head["id"]) or re.fullmatch(r".+-\?[\w.-]+", head["id"])):
+        bad.append(f"id {head['id']!r} is not <name>-<number> or the placeholder <name>-?<slug>")
     # A file staged before the roadmap was JSON names its old path: the same roadmap.
     if head.get("kind") == "roadmap" and head.get("destination") and head["destination"] not in (ROADMAP, OLD_ROADMAP):
         bad.append(f"destination {head['destination']!r}: a roadmap change lands in {ROADMAP} only")
@@ -17110,8 +17374,8 @@ def stage_label(fam: "Family", label: str, sids: list[str], repo: str) -> Path:
     have = read_text(path).split("\n## Labels\n", 1)[1].split() if path.exists() and "\n## Labels\n" in read_text(path) else []
     named = sorted(set(have) | {f"`{s}`" for s in sids}) if have else [f"`{s}`" for s in sids]
     path.parent.mkdir(parents=True, exist_ok=True)
-    write_text(path, f"---\nstaged: true\ntarget: {fam.meta_name}\nkind: doc\nchange: update\ndestination: {GLOSSARY}\n"
-        f"source: {repo}'s hubnode, {time.strftime('%Y-%m-%d')}\nstatus: staged\n---\n"
+    write_text(path, f"---\nid: {placeholder_id(path.name, fam.meta_name)}\ntarget: {fam.meta_name}\nkind: doc\nchange: update\ndestination: {GLOSSARY}\n"
+        f"source: {repo}'s hubnode, {time.strftime('%Y-%m-%d')}\n---\n"
         f"# Label: {label}\n\n{repo} labels its roadmap work `{label}`, a term {GLOSSARY} doesn't have. "
         f"Add it as a term, an `### ` heading under its product or feature, or under `# {BASIC_TERMS}`; {repo}'s next "
         f"`jig roadmap --edit` then puts the label on these.\n\n## Labels\n" + "\n".join(sorted(set(named))) + "\n")
@@ -17273,6 +17537,9 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
                 data["no_phase"].append({"entry": e, **({"product": product} if product else {})})
         if e.startswith("staged:"):
             if take:
+                # Committed on trunk with its hold, so numbered here: trunk holds no placeholder.
+                for _, old, new in give_item_ids(root, [f], [trunk], False):
+                    said.append(f"numbered {Path(f).name}: {old} → {new}")
                 git("add", "-f", "--", f, check=True)
             elif git("ls-files", "--", f):
                 git("rm", "-q", "--cached", "--", f, check=True)
@@ -22718,9 +22985,9 @@ def undefined_sweep(root: Path, files: list[str], roadmap: str) -> list[dict]:
                     rec.update(text=m.group(1), stopped_at=m.group(2), **({"parked": m.group(3)} if m.group(3) else {}))
                 else:
                     rec["text"] = what
-                doc = (f"---\nstaged: true\ntarget: this\nkind: feature-request\nchange: new\n"
+                doc = (f"---\nid: {placeholder_id(iid)}\ntarget: this\nkind: feature-request\nchange: new\n"
                        f"destination: {SPECS}{iid}.md\nsource: jig update --sweep, from {page} ## Undefined\n"
-                       f"status: staged\n---\n{work_said(rec)}")
+                       f"---\n{work_said(rec)}")
                 items.append({"id": iid, "there": same, "record": {"entry": f"staged:{iid}.md"}, "doc": doc,
                               "line": f"- staged:{iid}.md: {what} (touches {page})"})
             out.append({"page": page, "items": items, "prose": prose, "span": (a, b)})
@@ -24292,8 +24559,8 @@ def free_md(base: str, used: set[str]) -> str:
 
 def held_doc(rec: dict, source: str, dest: str) -> str:
     """A held `feature-request` staged doc of a scope's or item's record, landing at DEST."""
-    return (f"---\nstaged: true\ntarget: this\nkind: feature-request\nchange: new\n"
-            f"destination: {dest}\nsource: {source}\nstatus: staged\n---\n{work_said(rec)}")
+    return (f"---\nid: {placeholder_id(dest)}\ntarget: this\nkind: feature-request\nchange: new\n"
+            f"destination: {dest}\nsource: {source}\n---\n{work_said(rec)}")
 
 
 def write_held(root: Path, docs: dict[str, str]) -> None:
@@ -24653,9 +24920,8 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
         return 0
     staged = root / STAGING / f"{spec.stem}.md"
     staged.parent.mkdir(parents=True, exist_ok=True)
-    head = {"staged": "true", "target": to, "kind": kind, "change": change, "destination": dest,
-            "source": f"jig move from {me} / {date.today().isoformat()}", "status": "staged",
-            "moved-from": mine_ptr}
+    head = {"id": placeholder_id(staged.name), "target": to, "kind": kind, "change": change, "destination": dest,
+            "source": f"jig move from {me} / {date.today().isoformat()}", "moved-from": mine_ptr}
     write_text(staged, "---\n" + "".join(f"{k}: {v}\n" for k, v in head.items()) + "---\n" + text)
     spec.parent.mkdir(parents=True, exist_ok=True)
     write_text(spec, note)
@@ -25978,6 +26244,9 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("action", nargs="?", choices=["resolve", "drop", "check"])
     st.add_argument("file", nargs="*")
     st.add_argument("--reason", default="", help="drop: the owner's words, which the commit removing a held file carries")
+    it = sub.add_parser("item", help="items (staged files and specs): number one committed by hand")
+    it.add_argument("action", choices=["id"])
+    it.add_argument("what", nargs="+", help="id: the item files to number")
     ib = sub.add_parser("inbox", help="hubnode: print unread messages and mark them read, or check headers")
     ib.add_argument("action", nargs="?", choices=["check"])
     ib.add_argument("file", nargs="*")
@@ -26048,7 +26317,7 @@ def main(argv: list[str] | None = None) -> int:
         "handoff": cmd_handoff, "gate": cmd_gate, "hook": cmd_hook,
         "workflow": cmd_workflow, "roles": cmd_roles, "flows": cmd_flows, "next": cmd_next,
         "survey": cmd_survey, "reading-list": cmd_reading_list, "systems": cmd_systems, "docmap": cmd_systems, "update": cmd_update, "repos": cmd_repos, "staging": cmd_staging,
-        "release": cmd_release, "propose": cmd_propose, "roadmap": cmd_roadmap, "family": cmd_family,
+        "item": cmd_item, "release": cmd_release, "propose": cmd_propose, "roadmap": cmd_roadmap, "family": cmd_family,
         "rig": cmd_rig, "inbox": cmd_inbox, "node": cmd_node, "take": cmd_take, "send": cmd_send, "watch": cmd_watch, "pause": cmd_pause,
         "done-elsewhere": cmd_done_elsewhere, "move-in": cmd_move_in, "move": cmd_move, "privacy": cmd_privacy,
     }[args.cmd]

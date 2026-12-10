@@ -123,7 +123,7 @@ branch_commit() {  # branch_commit <branch> <subject>: commit what's staged on a
 m2() { ulog "$1" && git add -A
   $J rules --staged; local rc=$?; git reset -q; git checkout -q -- .; git clean -fdq .jig/product CHANGELOG.md; return $rc; }
 stage() {  # stage <file> <target> <kind> <change> <destination> [body]
-  printf -- '---\nstaged: true\ntarget: %s\nkind: %s\nchange: %s\ndestination: %s\nsource: chat %s\nstatus: staged\n---\n%b' \
+  printf -- '---\ntarget: %s\nkind: %s\nchange: %s\ndestination: %s\nsource: chat %s\n---\n%b' \
     "$2" "$3" "$4" "$5" "$1" "${6:-# Title\n\nbody\n}" > ".jig/project/staging/$1"
   case "${6:-}" in *"Touches: docs/shared.md"*) [ -f docs/shared.md ] || { mkdir -p docs && printf '# Shared\n' > docs/shared.md; } ;; esac; }
 # srec <title> [status] [touches]: a record (or an idea, with status open) as a staged decisions file
@@ -14838,7 +14838,70 @@ u = f'http://127.0.0.1:{srv.server_address[1]}/'
 assert j.remote_is_public(u + 'store.git') and not j.remote_is_public(u + 'none.git')"
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode"
+sec_items() {
+IT="$T/it"; mkdir -p "$IT" && cd "$IT" && git init -q -b main && git config user.email t@t && git config user.name t
+cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+setjson .jig/process/config.json name app && git add -A && git commit -qm "TOOL: name app"
+# ispec <name>: a spec with no header, as a person writes one by hand.
+ispec() { mkdir -p .jig/project/specs && printf '# %s\n\nSource: smoke\n\n## Intent\nx\n' "$1" > ".jig/project/specs/$1.md"; }
+idof() { sed -n 's/^id: //p' "$1" | head -1; }
+
+msg="items: jig staging check names a staged: and a status: header, and passes the shared header"
+mkdir -p "$T/batch" && printf -- '---\nstaged: true\ntarget: this\nkind: spec\nchange: new\ndestination: .jig/project/specs/o.md\nsource: chat\nstatus: staged\n---\nx\n' > "$T/batch/old.md"
+printf -- '---\nid: app-?new\ntarget: this\nkind: spec\nchange: new\ndestination: .jig/project/specs/n.md\nsource: chat\n---\nx\n' > "$T/batch/new.md"
+out=$($J staging check "$T/batch/old.md" "$T/batch/new.md" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'staged: an item' && echo \"\$0\" | grep -q 'status: an item' && echo \"\$0\" | grep -qx 'new.md: ok'" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
+
+msg="items: on trunk a spec with no id is refused, naming jig item id"
+ispec a && git add -A; out=$(git commit -qm "spec a" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'jig item id .jig/project/specs/a.md'" "$out"
+msg="items: a placeholder id is refused on trunk too"
+printf -- '---\nid: app-?a\nkind: spec\ntarget: this\nchange: new\ndestination: .jig/project/specs/a.md\nsource: smoke\n---\n# a\n' > .jig/project/specs/a.md && git add -A
+out=$(git commit -qm "spec a" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'the placeholder app-?a'" "$out"
+ispec a; ispec b
+msg="items: jig item id numbers each from 0, five digits, in path order, writing the spec's header"
+out=$($J item id .jig/project/specs/a.md .jig/project/specs/b.md 2>&1)
+expect_pass sh -c "test '$(idof .jig/project/specs/a.md)' = app-00001 && test '$(idof .jig/project/specs/b.md)' = app-00002 && grep -qx 'kind: spec' .jig/project/specs/a.md && grep -qx 'destination: .jig/project/specs/a.md' .jig/project/specs/a.md && grep -qx 'source: smoke' .jig/project/specs/a.md && grep -q '^# a' .jig/project/specs/a.md" "$out"; [ "$fail" = 0 ] || cat .jig/project/specs/a.md
+msg="items: numbered, they commit on trunk"
+git add -A && expect_pass git commit -qm "specs a, b"
+msg="items: jig item id off trunk is refused: numbers are given on trunk alone"
+git switch -q -c side; ispec c; expect_refuse $J item id .jig/project/specs/c.md; rm .jig/project/specs/c.md; git switch -q main
+msg="items: a commit changing an item's id is refused, naming split and join"
+sed -i.bak 's/^id: app-00002/id: app-00009/' .jig/project/specs/b.md && rm .jig/project/specs/b.md.bak && git add -A
+out=$(git commit -qm "renumber" 2>&1); rc=$?; git reset -q; git checkout -q -- .jig/project/specs/b.md
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'changes its id from app-00002 to app-00009' && echo \"\$0\" | grep -q 'jig item split'" "$out"
+msg="items: two items carrying one id are refused"
+cp .jig/project/specs/a.md .jig/project/specs/a2.md && git add -A
+out=$(git commit -qm "copy" 2>&1); rc=$?; rm .jig/project/specs/a2.md; git reset -q
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'carry one id, app-00001'" "$out"
+msg="items: a rename keeps the id and passes"
+git mv .jig/project/specs/b.md .jig/project/specs/b-renamed.md && expect_pass git commit -qm "rename b"
+
+msg="items: two jobs each adding a spec, merged one after the other, get consecutive numbers"
+for j in ja jb; do $J open $j >/dev/null 2>&1 && git add -A && git commit -qm "open $j" >/dev/null; done
+for j in ja jb; do (cd .git/jig/worktrees/$j && ispec "s-$j" && git add -A && git commit -qm "spec $j" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note $j") >/dev/null 2>&1; done
+mo=$( (gated ja && $J merge ja && gated jb && $J merge jb) 2>&1)
+expect_pass sh -c "test '$(idof .jig/project/specs/s-ja.md)' = app-00003 && test '$(idof .jig/project/specs/s-jb.md)' = app-00004 && git log -2 --format=%B | grep -q 'Numbered: app-?s-jb → app-00004'"; [ "$fail" = 0 ] || echo "$mo"
+msg="items: a number freed by a delete isn't given again"
+git rm -q .jig/project/specs/s-jb.md && git commit -qm "drop s-jb" && ispec d && $J item id .jig/project/specs/d.md >/dev/null
+expect_pass test "$(idof .jig/project/specs/d.md)" = app-00005
+git add -A && git commit -qm "spec d"
+msg="items: the 100,000th id is six digits, never cut"
+ispec big && printf -- '---\nid: app-99999\nkind: spec\ntarget: this\nchange: new\ndestination: .jig/project/specs/n.md\nsource: smoke\n---\n# n\n' > .jig/project/specs/n.md
+$J item id .jig/project/specs/big.md >/dev/null
+expect_pass test "$(idof .jig/project/specs/big.md)" = app-100000
+rm .jig/project/specs/big.md .jig/project/specs/n.md
+
+msg="items: jig roadmap hold numbers the staged file it tracks"
+stage h.md this feature-request new .jig/project/specs/h.md
+python3 -c "import json; p='.jig/project/roadmap.json'; d=json.load(open(p)); d['phases']=[{'name':'alpha','scopes':[{'id':'s'}]}]; open(p,'w').write(json.dumps(d, indent=2)+'\n')"
+git add -A && git commit -qm "roadmap" >/dev/null
+out=$($J roadmap hold alpha/s .jig/project/staging/h.md 2>&1)
+expect_pass sh -c "test '$(idof .jig/project/staging/h.md)' = app-00006 && echo \"\$0\" | grep -q 'numbered h.md: app-?h → app-00006' && git commit -qm 'hold h'" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
+}
+
+UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
