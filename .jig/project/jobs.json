@@ -42,7 +42,9 @@
       "plugin/skills/stage/SKILL.md",
       "plugin/skills/drafter/SKILL.md",
       "plugin/skills/hubnode/SKILL.md",
-      "plugin/skills/rig/SKILL.md"
+      "plugin/skills/rig/SKILL.md",
+      "tests/roadmap.py",
+      "tests/fixtures/roadmap-show/**"
     ],
     "reserved": {}
   }
