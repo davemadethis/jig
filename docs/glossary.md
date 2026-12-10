@@ -111,7 +111,9 @@ from merged work, and it isn't a task tracker anyone ticks.
 A staged file or a spec, with one id from the moment it lands on trunk to its end: `<repo>-<number>`,
 the number given on trunk and never twice. Its folder is its state: staged in `.jig/project/staging/`,
 specced in the specs folder. The roadmap holds its id, so its file can be renamed or moved and the
-plan doesn't change. An item isn't a ticket, and its id isn't an address.
+plan doesn't change. Off trunk it carries a placeholder, `<repo>-?<file stem>`, until trunk numbers
+it; only a scope a stubnode builds holds one, until the scope's merge. An item isn't a ticket, and
+its id isn't an address.
 
 ### Label
 
