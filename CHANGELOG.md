@@ -5,6 +5,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Fixed
+- `jig gate` gates a metarepo job opened on a pararepo's `propose/` branch that changes the roadmap (a move-in or a roadmap edit) once trunk has moved past its note: the gate's merge is judged as that branch, and R5 still refuses every other branch's roadmap change.
+
 ## v0.20.0 - 2026-12-07
 
 ### Added

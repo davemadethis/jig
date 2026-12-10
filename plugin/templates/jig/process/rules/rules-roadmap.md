@@ -222,8 +222,12 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
 - **R5** covers the roadmap: it changes on trunk only. Phases and scopes are the owner's plan,
   not work, so they change on trunk only. A roadmap change asks for no decision record and no
   change line: git keeps its history. One other branch may carry `.jig/project/roadmap.json`: a metarepo's
-  `propose/` branch, a pararepo's buffered edit (Edits, below), whose merge is a trunk commit
-  on the metarepo owner's yes, where the hook checks it as any trunk change.
+  `propose/` branch `jig propose` opened, a pararepo's buffered edit (Edits, below), whose merge
+  is a trunk commit on the metarepo owner's yes, where the hook checks it as any trunk change.
+  A job opened on that branch is gated in a detached scratch checkout of its note's commit with
+  trunk merged in; that merge is judged as the job's branch, as R6 reads the scratch (the job
+  whose branch holds it), so it passes where `jig sync` of the same merge passes. Any other
+  branch's roadmap change, a hand-made `propose/` branch's included, is refused there too.
 - **Edits.** No hubnode edits another repo's content. A pararepo's changes to its products'
   sections are buffered and reach the metarepo by the regular sync process, when the owner
   decides: a buffer claim and `jig propose`, the change written on its

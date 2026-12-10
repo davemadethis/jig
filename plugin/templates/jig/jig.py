@@ -1202,12 +1202,14 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
         if f in guarded and branch != trunk and not (f == CONFIG and pin_only(trunk, staged)):
             out.append(f"R5 the board is the hubnode's: {f} is edited on {trunk} only"
                        + (f"; a pararepo's branch may change `pin` alone" if f == CONFIG and para else ""))
-    # A phase or a scope is the owner's decision: the roadmap changes on trunk alone.
+    # A phase or a scope is the owner's decision: the roadmap changes on trunk alone. The gate's
+    # scratch merge of a job opened on a `propose/` branch is judged as that branch, as R6 reads it.
+    as_branch = judged_branch(board, branch) if meta is not None and branch != trunk else branch
     for f in (ROADMAP, OLD_ROADMAP):
         # A pararepo's change to its products' sections reaches a metarepo only by its
         # `propose/` branch, merged on trunk on the owner's yes: the one other place it may be.
         if f in guarded and branch != trunk and not (f == ROADMAP and meta is not None
-                                                     and proposed_branch(branch, trunk)):
+                                                     and proposed_branch(as_branch, trunk)):
             out.append(f"R5 the roadmap is the owner's: {f} is edited on {trunk} only"
                        + (", or on a propose/ branch `jig propose` opened that isn't merged yet"
                           if meta is not None and f == ROADMAP else ""))
@@ -1219,13 +1221,13 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
                        "in its scope's other entries and its text. Delete the line")
     if meta is not None and (GLOSSARY in paths or ROADMAP in paths):
         now = term_owners(in_index(GLOSSARY, staged))
-        if GLOSSARY in paths and (branch == trunk or proposed_branch(branch, trunk)):
+        if GLOSSARY in paths and (branch == trunk or proposed_branch(as_branch, trunk)):
             # A product's term and the phases it owns land in one merge (`jig move-in`): its
             # headings are read by the commit's own glossary, as by the commit's own roadmap.
             family(main_root(), trunk).owners = now
     if GLOSSARY in paths or meta is not None and ROADMAP in paths:
         out += glossary_rules(meta is not None, staged)
-    out += roadmap_rules(board, branch, staged, paths, guarded)
+    out += roadmap_rules(board, branch, staged, paths, guarded, as_branch)
     if branch == trunk and staged:
         out += holds_rules(board, paths, guarded)
     if JOBS in paths or CONFIG in paths:
@@ -11994,6 +11996,23 @@ def ignore_line(root: Path, line: str) -> None:
 
 
 def job_of_change(board: "Board", branch: str) -> dict | None:
+    name = job_name_of_change(board, branch)
+    return board.jobs[name] if name else None
+
+
+def judged_branch(board: "Board", branch: str) -> str:
+    """The branch a change is judged as where a rule asks whether it is on a `propose/` branch:
+    the current one, or for the gate's scratch checkout (a detached HEAD off trunk) the branch
+    of the one job `job_name_of_change` finds, so the gate's merge of trunk is judged as `jig
+    sync` judges the same merge into that branch. Every other rule keeps the empty name: R2
+    would refuse the scratch as outside the job's worktree."""
+    if branch:
+        return branch
+    name = job_name_of_change(board, branch)
+    return board.branch(name) if name else ""
+
+
+def job_name_of_change(board: "Board", branch: str) -> str | None:
     """The open job a change belongs to. On its branch, that job. A merge that commits on trunk
     (`jig merge`) brings the job in as MERGE_HEAD; the gate's scratch checkout is the job's
     commit, detached, with trunk merged into it. Either way the job is the one whose branch
@@ -12002,7 +12021,7 @@ def job_of_change(board: "Board", branch: str) -> dict | None:
     holds it. A job stacked on another holds its commits too, but off its own line; anything
     still ambiguous, or an octopus merge, belongs to no job, so no spec but the change's answers."""
     if branch and branch != board.trunk:
-        return board.job_for_branch(branch)[1]
+        return board.job_for_branch(branch)[0]
     merging = merging_commits()
     if len(merging) > 1:
         return None
@@ -12015,7 +12034,7 @@ def job_of_change(board: "Board", branch: str) -> dict | None:
         exact = [n for n, t in tips.items() if t == c]
         own = exact or [n for n, t in tips.items() if t and c in
                         git("rev-list", "--first-parent", t, f"^{board.trunk}", "--").split()]
-        return board.jobs[own[0]] if len(own) == 1 else None
+        return own[0] if len(own) == 1 else None
     return None
 
 
@@ -18063,7 +18082,7 @@ def proposal_section_refusals(branch: str, fork: str, text: str, fam: "Family", 
 
 
 def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
-                  guarded: list[str]) -> list[str]:
+                  guarded: list[str], proposal: str = "") -> list[str]:
     """Scopes a spec cites must be the roadmap's. On trunk the commit's own roadmap counts, so
     one commit can add a scope and the spec taking it, or drop one and re-point its specs."""
     trunk = board.trunk
@@ -18100,7 +18119,8 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
         if empty_roadmap(converted) and not uncarried(old_md, {}):
             return []
         return moving_in(para, staged, converted, old_form=True)
-    if load_meta(trunk) is not None and proposed_branch(branch, trunk) and ROADMAP in paths:
+    proposal = proposal or branch
+    if load_meta(trunk) is not None and proposed_branch(proposal, trunk) and ROADMAP in paths:
         # A pararepo's proposal: its merge is judged on trunk; what it says is checked here too,
         # as `jig roadmap --edit` checks it: only the proposing repo's sections change.
         if shape := roadmap_file_problems(roadmap_raw(staged=True) if staged else roadmap_raw(cwd=Path(".")),
@@ -18114,7 +18134,7 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
         # The branch's own glossary says whose a heading is: a product it proposes is its own.
         if own := in_index(GLOSSARY, staged):
             fam.owners = term_owners(own)
-        problems = proposal_section_refusals(branch, at_rev(fork, ROADMAP) if fork else old, text, fam,
+        problems = proposal_section_refusals(proposal, at_rev(fork, ROADMAP) if fork else old, text, fam,
                                              load_meta(trunk),
                                              term_owners(at_rev(fork, GLOSSARY) or "") if fork else None)
         parsed = roadmap_phases(text, problems)

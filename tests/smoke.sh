@@ -6148,6 +6148,34 @@ msg="propose: two repos in folders of one name are refused"
 expect_pass test "$(judged propose/firmware-s one=firmware two=firmware)" = "propose/firmware-s could be one or two's: $FIXIT"
 msg="propose: a repo listed as app in another folder couldn't have made propose/app-…: the repo in folder app is judged"
 expect_pass test "$(judged propose/app-s app=zed one=app; judged propose/app-two-s app-two=zed one=app; judged propose/app-s app=)" = "$(printf 'judged for one\njudged for one\njudged for app')"
+# The gate merges trunk into a detached scratch of the noted commit; a job opened on a pararepo's
+# roadmap proposal is judged there as its propose/ branch, and every other branch's roadmap change
+# is still R5's. gnote <job> <worktree>: reviewed and handed off, the note committed with the hooks
+# off (a branch R5 refuses can't commit it otherwise).
+# The board commits stand in for the hubnode's; trunk here holds an earlier case's tracked staged file.
+nohook() { git -c core.hooksPath=/dev/null commit -qm "$1"; }
+gnote() { (cd "$EM/.git/jig/worktrees/$2" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A \
+  && git -c core.hooksPath=/dev/null commit -qm "TOOL: note $1") >/dev/null 2>&1; }
+# gscope <id>: a scope added to the roadmap's first phase.
+gscope() { python3 -c "import json, sys; p = '.jig/project/roadmap.json'; d = json.load(open(p)); d['phases'][0]['scopes'].append({'id': sys.argv[1], 'text': sys.argv[1]}); open(p, 'w').write(json.dumps(d, indent=2) + '\\n')" "$1"; }
+cd "$EA" && rm -f "$draft" && $J roadmap --draft >/dev/null 2>&1
+edraft "s = s.replace('- \`pairing\`', '- \`zg\`: the gated work\n- \`pairing\`', 1)"
+$J roadmap --edit >/dev/null 2>&1; git add -A && git commit -qm "specs: zg" >/dev/null 2>&1
+gbr=$(git -C "$EM" branch --format='%(refname:short)' --no-merged main --list 'propose/pa-roadmap-*' | head -1)
+cd "$EM"
+($J open rg --branch "$gbr" && git add -A && nohook "TOOL: open rg") >/dev/null 2>&1; gnote rg "$gbr"
+msg="roadmap edit: jig gate on a job opened on pa's $gbr, trunk past its note, exits 0 and names no R5"
+out=$($J gate rg 2>&1); rc=$?
+expect_pass sh -c "test -n '$gbr' && test $rc = 0 && ! echo \"\$0\" | grep -q R5" "$out"; [ $rc = 0 ] || echo "      got: $out"
+git worktree remove --force .git/jig/worktrees/gate-rg >/dev/null 2>&1
+($J open rn && git add -A && nohook "TOOL: open rn") >/dev/null 2>&1
+(cd .git/jig/worktrees/rn && gscope rn && git add -A && git -c core.hooksPath=/dev/null commit -qm "roadmap on rn") >/dev/null 2>&1; gnote rn rn
+git branch propose/pa-hand main >/dev/null 2>&1
+($J open rh --branch propose/pa-hand && git add -A && nohook "TOOL: open rh") >/dev/null 2>&1
+(cd .git/jig/worktrees/propose/pa-hand && gscope rh && git add -A && git -c core.hooksPath=/dev/null commit -qm "roadmap on rh") >/dev/null 2>&1; gnote rh propose/pa-hand
+msg="roadmap edit: R5 still refuses at jig gate a roadmap change on an ordinary job's branch, and on a hand-made propose/ branch"
+out=$($J gate rn 2>&1); rc=$?; out2=$($J gate rh 2>&1); rc2=$?
+expect_pass sh -c "test $rc != 0 && test $rc2 != 0 && echo \"\$0\" | grep -q 'R5 the roadmap' && echo \"\$1\" | grep -q 'R5 the roadmap'" "$out" "$out2"; [ "$fail" = 0 ] || echo "      got: $out // $out2"
 }
 
 # ---------------------------------------------------------------- labels
@@ -12442,7 +12470,16 @@ expect_pass sh -c "$J move-in --product Delta | grep -q '^2. roadmap leaves: wai
 ( cd "$MM" && $J open mj --branch propose/pd-move-in --owns docs/glossary.md >/dev/null && git add -A && git commit -qm "TOOL: open mj" \
   && cd .git/jig/worktrees/propose/pd-move-in && rmd && sed -i.bak 's/^- `y`: the y/- `y2`: the y/' .jig/roadmap.md && rm .jig/roadmap.md.bak && rj \
   && git add -A && git commit -qm "ROADMAP: y is y2" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold \
-  && git add -A && git commit -qm "TOOL: note mj" && cd "$MM" && gated mj && $J merge mj >/dev/null ) >/dev/null 2>&1
+  && git add -A && git commit -qm "TOOL: note mj" ) >/dev/null 2>&1
+# The gate's scratch merge of trunk (one commit past the note: the job's open) is judged as the
+# job's propose/ branch, as `jig sync` judges the same merge, so R5 lets its roadmap change pass.
+out=$(cd "$MM" && $J gate mj 2>&1); rc=$?
+msg="movein: jig gate mj, trunk past the noted commit, merges trunk into its scratch: HEAD's second parent is main's tip"
+expect_pass sh -c "cd '$MM/.git/jig/worktrees/gate-mj' && test \"\$(git rev-parse HEAD^2)\" = \"\$(git -C '$MM' rev-parse main)\""
+msg="movein: jig gate mj exits 0, prints the complete check, and names no R5"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'check.sh --full' && ! echo \"\$0\" | grep -q R5" "$out"
+[ $rc = 0 ] || echo "      got: $out"
+( cd "$MM" && git worktree remove --force .git/jig/worktrees/gate-mj && gated mj && $J merge mj >/dev/null ) >/dev/null 2>&1
 msg="movein: M's job merges the proposal in one merge, its branch deleted, Delta alpha/x's docs/p.md read as pd's page by the merge's own glossary"
 expect_pass sh -c "cd '$MM' && git log -1 --format=%P | grep -q ' ' && ! git rev-parse -q --verify refs/heads/propose/pd-move-in && test ! -e docs/p.md \
   && grep -qx 'Repo: pd' docs/glossary.md && $J roadmap | grep -q '^Delta alpha '"
