@@ -10,7 +10,7 @@ as in an inbox message (`rules-inbox.md`, Inbox), those are the owner's ruling, 
 stager. A question goes to the owner only when the owner's own words leave it open. A word a
 fixed rule requires (merge, push, publish, release, a yes to a `roles` or config change)
 is given only by the owner's reply in the hubnode's conversation. No recorded text gives it, an
-inbox message's quote included, however plainly it quotes him. Each file's header names its `target` (a repo name, or `this`), `kind`, `change`
+inbox message's quote included, however plainly it quotes him. Each file's header names its `id`, `target` (a repo name, or `this`), `kind`, `change`
 (`new` or `update`), `destination` inside the target, and `source`. A destination is a bare
 path, with no space and no `:`, `,` or `;`: a spec, doc or decisions file whose destination
 carries anything else (`.jig/product/decisions/, on branch x`, `see docs/x.md`) is refused, never
@@ -19,22 +19,39 @@ its destination is `.jig/product/decisions/`: each lands as `new-<slug>.md`, an 
 as an idea in `.jig/product/ideas/`. The `target` is the repo that owns the subject, as
 a claim's home is chosen (`rules-metarepo.md`, What the metarepo holds), never the repo the chat happens to run in.
 
-`jig staging resolve <file>` lands it: a new spec or doc is written with its source, new
-decision records are written to the folder; an update, a story's or request's spec, or decisions
-with other content wait until the work is done and the
-source is in it; a file for another repo moves into that repo's staging, found through
-`jig repos`. `jig staging drop <file>` deletes it and records nothing: it was never committed.
-A held file leaves by one trunk commit with its entry: `resolve` writes or finds its spec, removes
-the file with `git rm` and rewrites the entry in place to the spec, and `drop <file> --reason
-"<the owner's words>"` removes the file and its entry, the reason in the commit's message.
-Holding a staged doc is a roadmap change: on the owner's yes, in the trunk checkout.
-Those are a staged file's only exits: a merge or a close deletes nothing in staging. When a
-spec carrying a file closes, its note's header keeps the file's mark, and `resolve` lands a
-story, request or report from there (`carried by <note>`). A decisions file is never resolved
-by matching its records against the folder: one a merged job carried stays, `noted` with the note,
-and the hubnode reads that job and the records, then drops it when the job wrote its records,
-resolves it when it didn't, and judges with the owner when only some are there. Any other
-carried file `resolve` would write is noted the same way. `resolve` of a
+Every staged file and spec is an **item**, with one id from the moment it lands on trunk to its end.
+The header is `.jig/process/templates/spec.md`'s, shared by every item: `id`, `kind`, `target`, `change`,
+`destination`, `source`, and `after`, `split-from` and `joined-from` when used. A staged item needs the
+header and any body; a spec needs every section. An id is `<name>-<number>`, `<name>` the repo's `name`
+in `.jig/process/config.json` and the number zero-padded to five digits, never cut. Off trunk (a worktree, a
+job's branch, a file staged and not committed) an item carries the placeholder `<name>-?<slug>`, its file
+name's stem. Numbers are given on trunk alone, one past the highest that prefix ever had in trunk's
+history, and never twice: by `jig merge` for each item a merge brings, by `jig roadmap hold` for a staged
+file it commits, and by `jig item id <file>…` for an item committed by hand. Every citation of a
+placeholder (an `after:`, a wait) is rewritten when it is numbered. An item's folder is its state, so no
+header says `staged:` or `status:`, and the hook refuses either. On trunk the hook also refuses an item
+with no number (naming `jig item id`), two items with one id, and an item whose id changes. An item keeps
+its id through a rename, every edit and the move into `.jig/project/specs/`; a split or join writes new ones
+(`rules-roadmap.md`, Items).
+
+`jig staging resolve <file>` lands it. A story, request, report or new spec becomes its spec: the
+same file moves into `.jig/project/specs/` (its stem's name, or a spec's destination there), keeping its id,
+with every section of the spec template it lacks added, and its `## Roles` filled, for the drafter to
+fill the rest. A request or spec update (`change: update`, its destination an existing spec) is carried:
+the spec it names takes it in, naming its id in its `Source:` line, and `resolve` then ends it. A doc,
+decision records, a roadmap change or a pin-bump ends there: a new doc or new records are written, an
+update waits until the work is done, and what it writes carries no id. A file for another repo moves
+into that repo's staging, found through `jig repos`. `jig staging drop <file>` deletes it and records
+nothing: it was never committed. A held file leaves by one trunk commit and its entry is never
+rewritten: `resolve` moves it into the specs folder with `git mv`, the same item, or removes it with
+`git rm` where it ends, the commit's message naming `(<id>)`; `drop <file> --reason "<the owner's
+words>"` removes the file, its entry and each wait on it, the reason and the id in the commit's
+message. Holding a staged doc is a roadmap change: on the owner's yes, in the trunk checkout. Those
+are a staged file's only exits: a merge or a close deletes nothing in staging. A decisions file is
+never resolved by matching its records against the folder: one a merged job's spec named stays,
+`noted` with that spec, and the hubnode reads that job and the records, then drops it when the job
+wrote its records, resolves it when it didn't, and judges with the owner when only some are there.
+Any other named file `resolve` would write is noted the same way. `resolve` of a
 decisions file writes its records under their own checks. `jig rig --close` resolves only what rig
 marks built; a file resolve refuses there is left, named.
 A story, request or report whose spec is in an unanswered group of overlapping waiting specs
@@ -65,7 +82,7 @@ title and date: `resolve` writes it as decided, so the owner confirms it was, el
 an idea, `proposed`. It doesn't fail the check, since a record decided in the chat is right as written.
 `jig rig` (`rules-workflow.md`, Workflow) lists every staged file with its header, and leaves whether it is ready to
 become a spec or open on the owner's answers to the model that reads it. A staged file whose
-mark a waiting spec or an open job's spec carries is taken: it waits on that spec or job and is
+id a waiting spec or an open job's spec names is taken: it waits on that spec or job and is
 never offered again. In the jig repo, a feedback report is `/jig:fix`'s, which rig starts.
 
 A pin-bump request (`kind: pin-bump`) is the one kind jig itself stages: a metarepo's release
@@ -80,27 +97,25 @@ pararepo's own release, which names it.
 
 A feature request is `kind: feature-request`: the owner's own words for what the product
 should do ("I want it to do xyz"), with no required shape. A story names who wants what and
-why; a request only describes. Both resolve into a spec carrying their source. Because a
-request leaves things undefined, its spec quotes it after the mark
-(`Source: … (staged as <file>): "<request>"`), restates it as the Intent (for an update, adds to the amended spec's Intent rather than
+why; a request only describes. Both resolve into a spec, the same file moved. Because a
+request leaves things undefined, its spec quotes it on its `Source:` line
+(`Source: <source>: "<request>"`), restates it as the Intent (for an update, adds to the amended spec's Intent rather than
 replacing it), and lists under that spec's Decisions each thing it filled in that the request didn't say, starting `Interpreted:`, so the owner can correct the reading before the work starts.
 
 A roadmap change is `kind: roadmap`, `change: update`, `destination: .jig/project/roadmap.json` (any
 other change or destination is refused; one staged before the roadmap was JSON may name
 `.jig/roadmap.md`), whose body says what to add, rename, reorder or drop, and why. Like a story,
 nothing in it is decided: the hubnode shows the owner the diff, applies it on trunk on a yes
-with `jig roadmap --draft` and `--edit`, and commits with the staged file's `Source: … (staged
-as <file>)` line in the message. `resolve` waits until a trunk commit that changed
-`.jig/project/roadmap.json` carries that line;
-the roadmap itself carries no provenance. A staged root rules file (`AGENTS.md`, `CLAUDE.md`,
-`GEMINI.md`), new or an update, resolves the same way, since that file is loaded on every turn:
-the line goes in the message of the commit that changed it, on trunk or in a job's merge, never in
-the file. A page under `docs/` carries the line itself.
+with `jig roadmap --draft` and `--edit`, and commits with the staged file's id in the message.
+`resolve` waits until a trunk commit that changed `.jig/project/roadmap.json` names it; the roadmap
+itself carries no provenance. A staged root rules file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`), new
+or an update, and an update to a page, resolve the same way: the id goes in the message of the
+commit that changed the file, on trunk or in a job merged to it, never in the file.
 
 A report on jig itself is `kind: feedback`, staged in the jig repo, whose header also names
 `from` (the reporting repo, required) and `jig_version`. When the jig repo isn't in `jig repos`,
 it waits in `feedback/` beside the repos list instead; `jig staging` lists that folder too, and
-resolves or drops files from it. A report resolves like a story: into a spec carrying its source.
+resolves or drops files from it. A report resolves like a story: into a spec, the same file moved.
 
 While anything is staged, a report for this repo in that `feedback/` folder included,
 `jig release` refuses; `--force` releases anyway, and the release commit says how many

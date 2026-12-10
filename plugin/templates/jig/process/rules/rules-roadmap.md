@@ -9,8 +9,7 @@ reading-list, survey, staging, the gate and the merge write it when trunk has no
 trunk checkout on trunk with nothing staged they commit it alone, `roadmap: the empty structure
 jig init writes` (`ROADMAP:` leading in a metarepo, M6); anywhere else they write nothing and say where it is written. A root
 `ROADMAP.md` that is the repo's own holds it back until its content is moved into
-`.jig/project/roadmap.json` (`jig update` lists it). On trunk the hook refuses a commit removing it, and
-with none on trunk it refuses a spec's `Scope:` line, naming `jig roadmap`. jig
+`.jig/project/roadmap.json` (`jig update` lists it). On trunk the hook refuses a commit removing it. jig
 writes none in a pararepo, which plans from its metarepo's (Products, below): `jig init --para`
 removes the empty structure a plain init wrote, and the sweep there writes none.
 A repo is for one software product, and the hardware that runs it may be defined there, its
@@ -33,35 +32,43 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   update` writes those as the repo's templates. The hook refuses a field or a type they don't
   have (each exit check's too), a key written twice in one object, a phase with neither `exit`
   nor `scopes`, a product `products` doesn't include or the glossary doesn't hold, a duplicate
-  phase or scope id, an entry of neither kind, and every problem below, and `jig roadmap`
+  phase or scope id, an entry that isn't an id, and every problem below, and `jig roadmap`
   reports them. jig reads and
   writes the records themselves: a text or a note is prose wherever it ends, kept as written,
   lists and line breaks included (`build it (after lunch)` is a text, not a wait). "Every scope
   is done" is implied, never written as a box. A scope's `touches` are the pages it will change.
-- **Holds.** A scope, and each No phase list, holds an ordered list of entries: `staged:<file>`,
-  a staged doc in `.jig/project/staging/` (nascent work, mostly undefined still), and `spec:<name>`, a
-  spec by its name (its file in `.jig/project/specs/`, less `.md`). The list's order is the order the
-  work starts in. A scope may hold none, and then reads as a scope with no entries does
-  (States, below). Holding a staged doc tracks it: `jig roadmap hold <phase>/<scope> <entry>…`
-  (or `No phase`, `<Product> No phase`) adds entries in place and stages a staged doc with
-  `git add -f` at its own path, so the entry never moves; a report waiting in the `feedback/`
-  folder beside the repos list is copied into `.jig/project/staging/` first. A held spec carries its
-  holder on its `Scope:` line, which `hold` adds. `jig roadmap unhold` takes an entry off,
-  untracks a staged doc (`git rm --cached`) and leaves the file in place. Holding in a scope an
-  entry No phase holds moves it (placing it, rig's question): its No phase record goes, a held
-  spec's `Scope:` line names the scope instead, and each wait on the entry follows it as
-  `<phase>/<scope>/<entry>`. Either is a roadmap
-  change: in the trunk checkout, committed on trunk on the owner's yes. A staged doc has one
-  place in the plan; a spec taking several scopes is held by each, once in each list. An entry follows its work: `jig staging resolve <held file>` writes or finds the spec
-  (a report's bug spec by its `Source: … (staged as <file>)` line, as `/jig:fix` writes it),
-  adds its holder's `Scope:` line, removes the staged doc with `git rm`, and rewrites the entry
-  in place to `spec:<name>`, all in one commit; `jig staging drop <held file> --reason "<the
-  owner's words>"` removes it and its entry in one commit carrying the reason.
+- **Holds.** A scope, and each No phase list, holds an ordered list of entries, each an item's id
+  (`rules-staging.md`, Staging): a staged doc in `.jig/project/staging/` (nascent work, mostly undefined
+  still) or a spec in `.jig/project/specs/`. The roadmap never names a file, so no entry is rewritten as
+  work moves: resolve, rename and forward leave it as it is. An entry's ref is
+  `<phase>/<scope>/<id>`, or `No phase/<id>` (`<Product> No phase/<id>`). The list's order is the order
+  the work starts in. A scope may hold none, and then reads as open (States, below). `jig roadmap
+  hold <phase>/<scope> <entry>…` (or `No phase`, `<Product> No phase`) takes ids or files: holding a
+  staged doc numbers it and tracks it with `git add -f` at its own path; a report waiting in the
+  `feedback/` folder beside the repos list is copied into `.jig/project/staging/` first. `jig roadmap
+  unhold` takes an entry off, untracks a staged doc (`git rm --cached`) and leaves the file in
+  place. Holding in a scope an entry No phase holds moves it (placing it, rig's question): its No
+  phase record goes, and each wait on the entry follows it as `<phase>/<scope>/<id>`. Either is a
+  roadmap change: in the trunk checkout, committed on trunk on the owner's yes. A staged doc has one
+  place in the plan; a spec may be held by several scopes, once in each list. `jig staging drop <held
+  file> --reason "<the owner's words>"` removes the file, its entry and each wait on it in one commit
+  carrying the reason.
+- **Items.** An item is *staged* in `.jig/project/staging/`, *specced* in `.jig/project/specs/` with no
+  open job, *under way* while an open job's spec is it, *done* once a landed handoff note that isn't
+  partial names its id (`Id:` in its header, which `jig handoff` writes from the spec and the merge
+  keeps when the spec closes) or a trunk commit resolved it into a page, records or the roadmap
+  (`resolve … (<id>)`), and *cancelled* once dropped, split or joined, or gone with no record of its
+  end. `jig item show <id>…` prints an item's repo, file, state and every scope or No phase list that
+  holds it; `jig status` names each open job's scope, by its spec's id. `jig item split <id> --into
+  <file>…` and `jig item join <id>… --into <file>` write the new items, numbered, with `split-from:
+  <id>` or `joined-from: <id>, <id>`, remove the old ones and, where the roadmap holds them, put the
+  new ids in the old one's place and turn each wait on an old id into a wait on each new one: one trunk
+  commit, on the owner's yes.
 - **Dependencies**: a scope's `after` names what it waits on; a phase's `after` applies to each
-  of its scopes. A ref is `<phase>/<scope>`, `<phase>`, a No phase entry, `<list>/<entry>`
-  (`No phase/staged:<file>`), or an entry a scope holds, `<phase>/<scope>/<entry>`, in the same
-  roadmap; an entry waits on nothing itself. A wait on an entry is done when the entry is, follows it to the first spec it resolves
-  into, and goes when it drops.
+  of its scopes. A ref is `<phase>/<scope>`, `<phase>`, a No phase entry, `<list>/<id>`
+  (`No phase/<id>`), or an entry a scope holds, `<phase>/<scope>/<id>`, in the same
+  roadmap; an entry waits on nothing itself. A wait on an entry is done when the entry is, and
+  goes when it is dropped.
   A wait written as prose is no wait: jig reads only `after`. On trunk, when the roadmap
   changes, the hook refuses a ref naming nothing the roadmap has, a ref to itself (a scope
   naming its own phase too), and a ring, named once with all its members; `jig roadmap` reports
@@ -101,8 +108,8 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   `jig repos`) means this repo, so in a pararepo it is the products whose `Repo:` names it.
   `--state` (`open`, `taken`, `done`, `blocked`, `unknown`) and `--label` (a glossary term, as
   labels match) choose scopes within them, and a phase left with no scope isn't printed. A No phase entry
-  matches product and owner, and `--state` by its own state read as a scope's (waiting as
-  open, under way as taken, done as done); `--phase "No phase"` chooses the lists, and `--type`
+  matches product and owner, and `--state` by its own state read as a scope's (staged and
+  specced as open, under way as taken, done as done); `--phase "No phase"` chooses the lists, and `--type`
   leaves them out. A filter hides rows, never a problem: the problems print in full and the
   exit code is unchanged. A product, phase, owner or type naming nothing jig knows is refused,
   naming the known values, and filters that match nothing say so. `jig roadmap show [filters]`
@@ -111,8 +118,7 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   phase lists named: an agent asks jig for the records it needs rather than reading the file.
 - **No phase**, `no_phase`, the one list for work with no phase, on the owner's word: work
   parked mid-build and work not started, one place for both, each product's its own list
-  (`<Product> No phase`). It holds entries as a scope does, and a spec it holds says `Scope: No
-  phase` (`Scope: <Product> No phase`). An entry's state is its own (States, below). The list is
+  (`<Product> No phase`). It holds entries as a scope does. An entry's state is its own (Items, above). The list is
   never current, so work with no stage never reads as a stage. A done entry stays, shown done,
   until the owner's roadmap change removes it.
 - **The old form.** `jig update --apply` converts a `.jig/roadmap.md` to `roadmap.json` on trunk
@@ -147,14 +153,10 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
 - **One reader.** A pararepo with no roadmap of its own reads the metarepo's live, from its
   checkout's trunk, never at the pin: a roadmap change is never released (`rules-pararepo.md`,
   Pararepo). Every reader goes through it: `jig roadmap`, rig, reading-list, fold-in and the
-  hooks. A scope's states are pulled from the specs and notes on the metarepo's trunk and on
-  each pararepo's that `jig repos` reaches; one it can't reach is named, and its products'
-  scopes read *unknown*. The hook checks a pararepo's `Scope:` lines against the metarepo's
-  trunk, and passes them with a warning naming it when it can't be reached; on the metarepo's
-  trunk it refuses dropping a scope a reachable pararepo's spec or note takes, naming the file;
-  one dropped while that pararepo can't be reached passes with a warning, and that pararepo's
-  next commit to the spec taking it is refused. A pararepo that keeps a roadmap of its own is
-  its own family of one: its specs take its own scopes, never the metarepo's. A pararepo whose
+  hooks. An entry's state is read from the repo whose item it is: this repo's from its own trunk,
+  another's from that repo's trunk where `jig repos` reaches it; one it can't reach is named, and
+  its products' scopes read *unknown*. A pararepo that keeps a roadmap of its own is its own family
+  of one: its own roadmap holds its items. A pararepo whose
   trunk removes a page its product section touches commits, warning that the metarepo's scope
   needs re-pointing.
   A pararepo's merge writes nothing to the metarepo. In a pararepo the next step comes from the current phases and lists of the
@@ -167,21 +169,11 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   scope keeps its phase and its product. Its `touches` is re-pointed, bare where the scope's
   pages are the receiver's, else as the move's pointer `<repo>/<path>`, looked up on that repo's
   trunk; the refusal names the pointer. A section moved leaves its page, so it changes no touch.
-- **Specs take scopes** with a `Scope:` line under `Source:`, e.g. `Scope: alpha/screen,
-  alpha/battery`: the holders that hold the spec. Many-to-many: a spec may take several scopes,
-  each holding it, and a scope may hold several specs. The line and the holds agree: a spec
-  whose header says `Scope: <phase>/<scope>` is held by that scope, and a held spec carries that
-  line; on trunk the hook
-  refuses a commit leaving them apart, naming both. A spec committed on trunk with a `Scope:`
-  line its holder doesn't hold is refused, naming `jig roadmap hold <phase>/<scope>
-  spec:<name>`; the hook writes nothing. A spec with no `Scope:` line is
-  held by nothing. A spec removed once its job merged keeps its scopes on its completing note's
-  `Scope:` line, which counts as the spec's: the hook refuses a trunk commit dropping a scope a
-  note still takes, naming the note, until its line is re-pointed in that commit.
+- **No `Scope:` line.** The scope's `holds` is the one link from the roadmap to its work, so a spec
+  carries no `Scope:` line: the hook refuses one, naming `jig roadmap hold`.
 - **Held files on trunk.** The hook refuses, on trunk: a tracked file under `.jig/project/staging/` no
-  entry holds; an entry holding a staged doc that isn't tracked, or a spec that isn't on trunk,
-  merged (a landed note names it) or open (an open job's spec); an entry twice in one list, or a
-  staged doc held twice; and a
+  entry holds; an entry of this repo naming an id no item on trunk carries and nothing ended; an
+  entry twice in one list, or a staged doc held twice; and a
   committed doc citing a `.jig/project/staging/` path, since a staged doc leaves when its entry follows
   its work (`rules-staging.md`, Staging).
 - **A spec takes only what it builds.** A spec builds what it builds; its scope's other entries,
@@ -197,13 +189,10 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
 - **A spec is complete** when a handoff note naming it (`Spec:`) is on trunk and the commit it
   names is in trunk's history, merged or handed off solo on trunk. `jig handoff --partial` is a
   chunk that doesn't finish its spec: its note records `Partial: yes` and completes nothing.
-- **States are derived**, never edited. An entry is *waiting* (a staged doc, or a spec no job
-  has opened), *under way* (a spec an open job builds) or *done* (a spec complete on trunk, A
-  spec is complete, below). A scope with entries is *done* when all of them are done, *open*
-  while it holds only staged docs, and *taken* otherwise: a scope is a container, and a spec it
-  holds is its work taken, as a spec taking it was. A scope with none is *open* (no spec
-  takes it), *taken* (a spec that takes it isn't complete) or *done* (taken, and every spec
-  that takes it is complete). A
+- **States are derived**, never edited. An entry's state is its item's (Items, above). A scope
+  with entries is *done* when every one of them is done or cancelled, *open* while it holds only
+  staged docs, and *taken* otherwise: a scope is a container, and a spec it holds is its work
+  taken. A scope with none is *open*. A
   phase is *done* when every scope in it is done and every `exit` check is done; one with
   no scopes and no checks is *empty*, and never done. The first phase not done whose own
   `after` refs are all done is *current*, the rest *next*. A scope is **blocked** while any
@@ -315,16 +304,12 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   what it waits on. A cross-product `after` the waited-on scope or phase doesn't
   confirm so is listed by `jig roadmap` in the metarepo and under rig's Waiting on you, for the
   owner to rule on. It blocks no commit and no step: the wait itself still blocks as any does.
-- **The hook refuses** a spec whose `Scope:` names a scope or a No phase list trunk's roadmap
-  doesn't have (on trunk, the commit's own roadmap), and on trunk a roadmap change that drops or
-  renames a scope a spec still takes, naming the spec: re-point it in the same commit.
 - **The next step** is one step ahead, as if staging and the waiting specs were cleared: a scope
   from one walk out from the **front**, each phase not done up to and including the current
   one, nearest first and in file order within a round. A phase reaches its waits, then its
-  scopes not done. A scope holding entries that isn't blocked offers its first waiting spec,
+  scopes not done. A scope holding entries that isn't blocked offers its first specced entry,
   to open as a job: what's ready gets going. Its staged docs are rig's staged files, lined up
-  after. A scope with no entries is the step when it is open, unblocked and taken by no waiting
-  spec or staged file's `Scope:` line. A blocked or taken scope reaches what it waits on, so the
+  after. A scope with no entries is the step when it is open and unblocked. A blocked or taken scope reaches what it waits on, so the
   work that unblocks it is offered as soon as it isn't blocked. So the current phase's own first
   free scope comes first, and one reached past the front's own scopes says who waits on it. A
   walk that ends at work done or under way offers no step. No phase's entries are no step of
@@ -333,6 +318,6 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   the step, the specs held in scopes in walk order, the staged docs held in scopes in their
   order, the loose staged docs, then No phase. Under rig's Waiting on (work,
   not an answer) is each open blocked scope of a front phase that nothing takes, waiting on its
-  refs. A waiting spec or staged file whose `Scope:` names a blocked scope waits on that
-  scope's refs, as a `Build after` waits, and never starts. `jig rig` (`rules-workflow.md`,
+  refs. A waiting spec or staged file a blocked scope holds waits on that scope's refs, as a
+  `Build after` waits, and never starts. `jig rig` (`rules-workflow.md`,
   Workflow) proposes the step to the owner and never writes the roadmap.

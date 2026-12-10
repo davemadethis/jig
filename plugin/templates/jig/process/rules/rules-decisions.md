@@ -124,7 +124,7 @@ name here, checked by the same rule and refused by field. Against the repo's own
 idea's labels are judged, so a glossary change that drops a term an idea names is refused.
 Against the metarepo's (a family planning from its roadmap), only the labels a commit adds or
 changes are judged, since the metarepo changes its glossary in commits of its own; with the
-metarepo out of reach they pass with a warning, as a roadmap's `Scope:` lines do.
+metarepo out of reach they pass with a warning.
 
 `jig ideas [--label <term>]` is the research list: each idea with its status, labels and
 touched pages, in a metarepo each registered pararepo's too, read on its trunk and named by repo.

@@ -59,7 +59,8 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    session that dispatched the review records it once, `jig reviewed` with `--blocking`), then `jig handoff` writes a note naming that exact commit, in
    `.jig/process/handoffs/<name>-<date>.md` with a `/` in the job's or branch's name as `-`. Its
    `Spec:` is `--spec`, as a path from the repo root, else the job's spec on the board:
-   working alone, pass `--spec`. A chunk that doesn't finish its spec hands off with
+   working alone, pass `--spec`. Its `Id:` is the spec's id (`rules-staging.md`, Staging): a note
+   on trunk that isn't partial names the item done. A chunk that doesn't finish its spec hands off with
    `--partial`. Fill every heading, commit the note with the work, tell the hubnode the job
    and the commit. The note also writes `.jig/process/deferred/<job>.md` from the template, which
    lists every finding the review rounds didn't take (round, rank, finding, where, reason
@@ -134,11 +135,9 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    branch, and names one holding a file or a commit the merge lacks.
    A merge also leaves nothing of the job in flight: in the merge commit it removes the job's
    spec, once the notes this job filed complete it and no other open job names it, and each
-   `Bug-for: <job>` spec, and writes each removed spec's `Scope:` line on its
-   completing note (a `Bug-for:` spec's on its job's newest note, merged into any line already
-   there), in the note's header after its `Spec:` line, which the roadmap then
-   reads, and beside it each
-   `Source: … (staged as …)` line the spec carried, which `resolve` then reads (`rules-staging.md`, Staging). In a
+   `Bug-for: <job>` spec, and names each removed spec's id on its completing note (a `Bug-for:`
+   spec's on its job's newest note), an `Id:` line in the note's header after its `Spec:` line,
+   which the roadmap then reads. In a
    pararepo a spec naming a metarepo proposal or pointers branch stays: `jig sync` follows the
    branch through it. A conflicted merge closes at `jig merge --number`, its last step before
    the commit. A merge writes nothing in `.jig/project/staging/`. `jig rig --close` closes the rest
