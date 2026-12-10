@@ -30,6 +30,7 @@ Every staged file and spec is one item with one id from the moment it lands on t
 **The roadmap holds ids.**
 - [ ] A scope's `holds` and No phase's entries are ids; `staged:<file>` and `spec:<name>` entries are gone, and an entry's ref is `<phase>/<scope>/<id>` or `No phase/<id>`. `jig roadmap hold` takes files or ids; resolve, rename and forward never rewrite an entry (smoke: resolving a held request leaves `.jig/project/roadmap.json` unchanged).
 - [ ] A spec carries no `Scope:` line: the scope's `holds` is the one link. The hook's checks that a line and a hold agree, and the metarepo's reads of pararepo `Scope:` lines, are gone. A scope is taken only by what it holds (smoke: a spec with a `Scope:` line is refused, naming `jig roadmap hold`).
+- [ ] With no `Scope:` line, jig answers what holds an item: `jig status` names each open job's scope, found by its spec's id in the roadmap the repo plans from (in a pararepo, the metarepo's trunk in its local checkout, so it answers offline), and `jig item show <id>` prints an item's repo, state and every scope or No phase list that holds it (smoke: in a pararepo, both name the metarepo scope holding a job's spec).
 
 **In a family, work lives where it's built.**
 - [ ] An item lives in the repo that builds it: the pararepo its holding product's `Repo:` names, else the metarepo. A pararepo's staged files, specs and notes stay in the pararepo; the metarepo's roadmap holds their ids. An idea the metarepo forwards to a pararepo keeps its `<meta>-` id: the prefix is where an item was born, and nothing reads it as an address (smoke).
@@ -59,7 +60,7 @@ Every staged file and spec is one item with one id from the moment it lands on t
 - Ids for product files (pages, records, ideas, workarounds): they keep their own numbers, and an item's id ends where one is written.
 
 ## Touches
-- `plugin/templates/jig/jig.py`: items and ids (header, placeholder, numbering, `jig item id|split|join`), `staging check|resolve|drop`, `roadmap hold|unhold|record` and the roadmap's entries, refs and states, `handoff` (`Id:`), `merge` (numbering, the end message), `inbox`, `next` and rig, `move-in`, the hook, and the update's STAMP 19
+- `plugin/templates/jig/jig.py`: items and ids (header, placeholder, numbering, `jig item id|show|split|join`), `status` (each job's scope), `staging check|resolve|drop`, `roadmap hold|unhold|record` and the roadmap's entries, refs and states, `handoff` (`Id:`), `merge` (numbering, the end message), `inbox`, `next` and rig, `move-in`, the hook, and the update's STAMP 19
 - `plugin/templates/jig/process/rules/rules-staging.md`, `rules-roadmap.md`, `rules-handoff.md`, `rules-pararepo.md`, `rules-metarepo.md`, `rules-inbox.md`, `rules-decisions.md`, `rules-release.md`, `rules-workflow.md`
 - `plugin/templates/jig/process/templates/spec.md`, `plugin/templates/jig/process/templates/retro.md`
 - `plugin/skills/stage/SKILL.md`, `drafter`, `hubnode`, `rig`, `fix`, `feedback`
