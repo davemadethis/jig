@@ -155,7 +155,9 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   Pararepo). Every reader goes through it: `jig roadmap`, rig, reading-list, fold-in and the
   hooks. An entry's state is read from the repo whose item it is: this repo's from its own trunk,
   another's from that repo's trunk where `jig repos` reaches it; one it can't reach is named, and
-  its products' scopes read *unknown*. A pararepo that keeps a roadmap of its own is its own family
+  its products' scopes read *unknown*. Another repo's item ends in the plan only once the
+  metarepo records its end (Ends, below): till then it reads *under way*, and nothing waiting on
+  it is freed. A pararepo that keeps a roadmap of its own is its own family
   of one: its own roadmap holds its items. A pararepo whose
   trunk removes a page its product section touches commits, warning that the metarepo's scope
   needs re-pointing.
@@ -176,10 +178,27 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   entry twice in one list, or a staged doc held twice; and a
   committed doc citing a `.jig/project/staging/` path, since a staged doc leaves when its entry follows
   its work (`rules-staging.md`, Staging).
+- **Ends.** An item lives in the repo that builds it: the pararepo its product's `Repo:` names,
+  else the metarepo. A pararepo holds its own item with `jig roadmap hold` in its trunk checkout:
+  the item is numbered and staged on its trunk, and the hold goes onto its open roadmap proposal
+  in the metarepo, as an edit does (Edits, below). When a pararepo's trunk commit ends an item the
+  metarepo's roadmap holds (done, cancelled, split or joined), its hook commits a message for the
+  metarepo's hubnode on `jig/messages/<repo>` in the metarepo's checkout, naming the id, its end
+  and the new ids, and pushes it where it has a remote; an end the metarepo can't be told of then
+  goes with the next trunk commit. `jig inbox` in the metarepo lists it, and `jig roadmap record`
+  in its trunk checkout writes each unrecorded end into the roadmap's `ended` records
+  (`{"item", "end", "into"}`), staged for the hubnode to commit on trunk: no owner question, since
+  the end was the owner's word in that repo. A split or join puts the new ids in the old one's
+  place and its waits follow them; a cancel takes the waits on it away. The metarepo's own items,
+  and every item of a stand-alone repo, take their end from their own trunk: nothing is recorded
+  for them. On the metarepo's trunk the hook refuses a change that takes another repo's held id
+  out of the plan before its end is recorded, judged on the roadmap file alone.
 - **A stubnode's spec is held by its placeholder.** A spec a stubnode drafts rides its scope's
   branch with its placeholder, so the hubnode holds it as `<name>-?<stem>` in that scope; the
   scope's `jig merge` numbers it and rewrites the hold to its id. Only a scope a stubnode builds
-  holds a placeholder: anywhere else the hook refuses it, naming `jig item id`. A staged doc held
+  holds a placeholder, and only in the repo's own roadmap: anywhere else the hook refuses it,
+  naming `jig item id`, and in a pararepo, whose hold travels on a proposal, a stubnode's spec is
+  held by its id once its scope's merge numbers it there. A staged doc held
   in the scope after its branch was cut reaches the branch by `jig sync`, and `git mv` into the
   specs folder keeps its id, so its entry stands.
 - **A spec takes only what it builds.** A spec builds what it builds; its scope's other entries,
@@ -292,15 +311,14 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
      empty `propose/` branch or its row, and a rerun recovers from either and starts the step
      again. A withdrawn proposal's spec stays as it is.
   2. *Its roadmap leaves*, once the metarepo's trunk has the proposal. `--apply` stages
-     `git rm` of `.jig/project/roadmap.json` and each `Scope:` line in tracked
-     specs and handoff notes re-pointed by the map, under the product its row names, or the name
+     `git rm` of `.jig/project/roadmap.json`, under the product its row names, or the name
      `--product` gives when the metarepo's hubnode renamed it at the merge (the owner's word:
-     nothing is guessed from the metarepo). It is refused, naming what it read, while the
-     metarepo's glossary doesn't give the product to this repo, or its roadmap holds none of the
-     mapped phases. An id the metarepo's trunk lacks (its owner changed it before merging) is
-     named with what takes it, and left for the hubnode to re-point by hand.
-     The hubnode commits it on trunk on the owner's yes, and the hook checks every `Scope:`
-     line it keeps against the metarepo's trunk.
+     nothing is guessed from the metarepo). Its staged files and specs stay where they are: the
+     proposal carried its scopes' holds and its No phase entries, so the metarepo's roadmap holds
+     their ids. It is refused, naming what it read, while the metarepo's glossary doesn't give
+     the product to this repo, or its roadmap holds none of the mapped phases. A scope the
+     metarepo's trunk lacks (its owner changed it before merging) is named.
+     The hubnode commits it on trunk on the owner's yes.
 
   After it, the pararepo's hook refuses a `.jig/project/roadmap.json` while the metarepo's roadmap holds
   a product it owns, and `jig update --sweep` writes none there: it refuses, naming the

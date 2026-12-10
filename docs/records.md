@@ -110,6 +110,11 @@ change, on your yes. Staged docs nobody holds stay untracked. When a held doc be
 roadmap doesn't change; a held doc you drop (`jig staging drop <file> --reason "…"`) takes its
 entry with it. No spec names its scope: `jig item show <id>` and `jig status` say what holds it.
 
+A metarepo's roadmap also holds its pararepos' items, by their ids, while the files stay in the
+pararepo that builds them. The metarepo learns that one ended from a message the pararepo's hook
+sends, and `roadmap record` writes it into the roadmap's `ended` list (`{"item", "end", "into"}`).
+Until then the item reads under way there.
+
 Each phase has a type, read from its name: a Greek letter (`alpha`, `beta`) is Prototype,
 `Pilot A` is Pilot, and any other name, such as `Launch`, is Production. A product's name
 from the glossary in front doesn't change that: `Widget Alpha` is Prototype. A stand-alone

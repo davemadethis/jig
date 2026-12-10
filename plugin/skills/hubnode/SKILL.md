@@ -34,7 +34,9 @@ out as `/jig:decision-cards` says.
    whenever a prompt arrives announcing unread messages: each message is a reply to this
    repo's hubnode, and the quoted owner words in it, with their date, rule (`.jig/process/rules/rules-inbox.md`,
    Inbox), but for a fixed rule's word, which only the owner's reply here gives. It sets aside in `.jig/project/inbox/misaddressed/`, and names, a message addressed to another
-   repo: ask the owner where it belongs.
+   repo: ask the owner where it belongs. In a metarepo, after `jig inbox` run `jig roadmap record`:
+   it writes each end a pararepo's message brought into the roadmap, staged; commit it on trunk,
+   naming each end. It asks the owner nothing: the end was the owner's word in that repo.
 5. In a pararepo (`kind: para` in `.jig/process/config.json`), `jig sync` on trunk; report a newer release, and a
    header it says is out of date, in one line each; a pin it moved and the buffer claims it
    deleted, in one line each. A proposal it says carries no open claim goes to the owner: withdraw
@@ -367,9 +369,9 @@ A pararepo with a roadmap of its own moves it in by `jig move-in --product <Name
 checkout, on the owner's yes, one step per `--apply`: its run with no flag says which step is
 next and whose yes it waits on. Step 1 stages a buffer claim and `.jig/project/specs/move-in.md`
 here (commit them) and makes the metarepo's `propose/<repo>-move-in`, with the product's
-glossary term when the metarepo has none. Step 2, once the metarepo merged it, stages the
-roadmap's removal and the re-pointed `Scope:` lines: re-point any id it names by hand, then
-commit; if the metarepo renamed the product at the merge, pass the new name, `--product <Name>`,
+glossary term when the metarepo has none; its scopes keep their holds and its No phase entries
+come with it, by id. Step 2, once the metarepo merged it, stages the roadmap's removal, the
+items staying here: commit it; if the metarepo renamed the product at the merge, pass the new name, `--product <Name>`,
 on the owner's word. In the metarepo, that branch is one roadmap change, the term with it: show
 the owner the name, the definition and the phases, change any on the branch on their word, and
 merge it in a job opened on it (`jig open <job> --branch propose/<repo>-move-in`), or on trunk.

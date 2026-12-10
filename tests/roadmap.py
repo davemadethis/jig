@@ -115,6 +115,9 @@ def held(data: dict, old: dict) -> None:
         if e not in rows:
             rows.append(e)
     data["no_phase"] = rows
+    # The recorded ends are no section the old form draws: they stay as they were.
+    if old.get("ended"):
+        data["ended"] = old["ended"]
 
 
 def convert(md: str, before: str = "") -> str:
