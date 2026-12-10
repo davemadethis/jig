@@ -176,6 +176,12 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   entry twice in one list, or a staged doc held twice; and a
   committed doc citing a `.jig/project/staging/` path, since a staged doc leaves when its entry follows
   its work (`rules-staging.md`, Staging).
+- **A stubnode's spec is held by its placeholder.** A spec a stubnode drafts rides its scope's
+  branch with its placeholder, so the hubnode holds it as `<name>-?<stem>` in that scope; the
+  scope's `jig merge` numbers it and rewrites the hold to its id. Only a scope a stubnode builds
+  holds a placeholder: anywhere else the hook refuses it, naming `jig item id`. A staged doc held
+  in the scope after its branch was cut reaches the branch by `jig sync`, and `git mv` into the
+  specs folder keeps its id, so its entry stands.
 - **A spec takes only what it builds.** A spec builds what it builds; its scope's other entries,
   and its text, stay where they are, so the work the spec leaves is still held, in order, and the
   scope is done only once every entry is. Nothing in a commit shows whether a job built all of
