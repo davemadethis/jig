@@ -9,5 +9,41 @@
       "README.md"
     ],
     "reserved": {}
+  },
+  "item-ids": {
+    "spec": ".jig/project/specs/item-ids.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "plugin/templates/jig/process/rules/rules-roadmap.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md",
+      "plugin/templates/jig/process/rules/rules-pararepo.md",
+      "plugin/templates/jig/process/rules/rules-metarepo.md",
+      "plugin/templates/jig/process/rules/rules-inbox.md",
+      "plugin/templates/jig/process/rules/rules-decisions.md",
+      "plugin/templates/jig/process/rules/rules-release.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "plugin/templates/jig/process/templates/spec.md",
+      "plugin/templates/jig/process/templates/retro.md",
+      "plugin/skills/fix/SKILL.md",
+      "plugin/skills/feedback/SKILL.md",
+      "docs/glossary.md",
+      "docs/records.md",
+      "docs/metarepos.md",
+      "docs/jobs.md"
+    ],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "marketing/FEATURES.md",
+      "docs/commands.md",
+      "plugin/skills/stage/SKILL.md",
+      "plugin/skills/drafter/SKILL.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "plugin/skills/rig/SKILL.md"
+    ],
+    "reserved": {}
   }
 }
