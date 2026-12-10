@@ -3165,6 +3165,8 @@ def close_scope(root: Path, board: "Board", trunk: str, job: dict) -> str:
     gone = {e: c for e, c in (job.get("done_elsewhere") or {}).items() if e in held}
     if not gone:
         return ""
+    # Found before the hold goes: letting go untracks a staged doc, and the index is how it's found.
+    paths = {e: entry_path(e) for e in gone}
     # Its closing line asks for a commit on the owner's yes; this merge commit is that.
     with contextlib.redirect_stdout(io.StringIO()):
         roadmap_hold(root, family(), trunk, [job["scope"], *gone], False)
@@ -3174,7 +3176,7 @@ def close_scope(root: Path, board: "Board", trunk: str, job: dict) -> str:
     open_specs = {Path(j["spec"]).name for j in board.jobs.values() if is_spec(j.get("spec", ""))}
     still = {e for es in roadmap_holders(read_raw(main_root() / ROADMAP)).values() for e in es}
     for e in gone:
-        f = entry_path(e)
+        f = paths[e]
         if not f or is_spec(f) and (Path(f).name in open_specs or e in still):
             continue
         if git("ls-files", "--", f):
@@ -13757,7 +13759,8 @@ def highest_item_number(name: str, revs: list[str], root: Path | None = None) ->
     files on disk now. A number is never given twice, a deleted item's included."""
     pat = item_number_re(name)
     nums = []
-    log = git("log", "-p", "--format=", *revs, "--", STAGING, SPECS, HANDOFFS) if revs else ""
+    # A merge numbers what its job brings, often closing it in the same commit: its diff counts too.
+    log = git("log", "-p", "--diff-merges=first-parent", "--format=", *revs, "--", STAGING, SPECS, HANDOFFS) if revs else ""
     nums += [int(m.group(1)) for line in log.splitlines() if line.startswith(("+", "-"))
              for m in pat.finditer(line)]
     base = root or main_root()
@@ -13821,6 +13824,11 @@ def number_items_in_merge(root: Path) -> list[str]:
     given = give_item_ids(root, [f for f in files if is_item(f)], ["HEAD", *merging_commits()], True)
     if given:
         rewrite_item_citations(root, files, given, True)
+        # A stubnode's spec is held by its placeholder until this merge numbers it.
+        raw = read_raw(root / ROADMAP) if (root / ROADMAP).is_file() else ""
+        held = {e for es in roadmap_holders(raw).values() for e in es} if raw else set()
+        if held & {old for _, old, _ in given}:
+            rewrite_item_citations(root, [ROADMAP], given, True)
     return [f"{old} → {new}" for _, old, new in given]
 
 
@@ -14672,6 +14680,12 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
         # Another repo's item is read on its own trunk: its file is never here.
         if ENTRY.fullmatch(e) and ENTRY.fullmatch(e).group(1) != name:
             continue
+        if HELD_PLACEHOLDER.fullmatch(e):
+            if set(hs) - handed_scopes(board.jobs):
+                out.append(f"{ROADMAP}: {', '.join(sorted(set(hs) - handed_scopes(board.jobs)))} holds {e}, a "
+                           "placeholder: only a scope a stubnode builds holds one, the spec on its branch, until "
+                           "the scope's merge numbers it; number the item (`jig item id`) and hold its id")
+            continue
         if e not in index and e not in ended and e not in leaving and not set(hs) & handed_scopes(board.jobs):
             out.append(f"{ROADMAP}: {', '.join(hs)} holds {e}, which no item on {board.trunk} carries, "
                        "and no note or commit ended: commit it, or let it go (`jig roadmap unhold`)")
@@ -15387,6 +15401,9 @@ ENTRY = re.compile(rf"([A-Za-z0-9][\w.-]*)-(\d{{{ITEM_WIDTH},}})")
 # The entries before ids, `staged:<file>` and `spec:<name>`: read only by the update that
 # converts them (STAMP 19).
 OLD_ENTRY = re.compile(r"(staged|spec):([A-Za-z0-9][\w.-]*)")
+# A spec a stubnode drafts rides its scope's branch with its placeholder: the roadmap holds it so
+# in that scope alone, and the scope's merge numbers it there.
+HELD_PLACEHOLDER = re.compile(r"([A-Za-z0-9][\w.-]*)-\?[\w.-]+")
 
 
 def item_index(snap: "Snapshot") -> dict[str, str]:
@@ -15525,7 +15542,7 @@ def roadmap_phases(raw: str, problems: list[str] | None = None) -> list[dict]:
             text, pages = str(s.get("text") or ""), strs(s.get("touches"))
             ph["scopes"].append((sid, (text + touches_said(pages)).strip()))
             ph["plain_of"][sid], ph["touches_of"][sid] = text, pages
-            ph["holds_of"][sid] = [e for e in strs(s.get("holds")) if ENTRY.fullmatch(e)]
+            ph["holds_of"][sid] = [e for e in strs(s.get("holds")) if ENTRY.fullmatch(e) or HELD_PLACEHOLDER.fullmatch(e)]
             if s.get("after"):
                 ph["after_of"][sid] = (strs(s["after"]), 1)
             if s.get("needed_by"):
@@ -15790,7 +15807,7 @@ def roadmap_shape(data, where: str = ROADMAP) -> list[str]:
             out.append(f"{where}: {at}'s `id` holds a space or a /: an id is one word")
         for e in ([r["entry"]] if kind == "no_phase" and isinstance(r.get("entry"), str) else
                   r["holds"] if kind == "scope" and isinstance(r.get("holds"), list) else []):
-            if isinstance(e, str) and not ENTRY.fullmatch(e):
+            if isinstance(e, str) and not ENTRY.fullmatch(e) and not (kind == "scope" and HELD_PLACEHOLDER.fullmatch(e)):
                 out.append(f"{where}: {at} holds {json.dumps(e, ensure_ascii=False)}: an entry is "
                            "an item's id, `<repo>-<number>`")
         prod = r.get("product")
@@ -17592,6 +17609,8 @@ def hold_word(root: Path, word: str, take: bool, trunk: str, said: list[str]) ->
     w = word.strip()
     if ENTRY.fullmatch(w):
         return w, entry_path(w)
+    if HELD_PLACEHOLDER.fullmatch(w):
+        return w, ""
     name = Path(w).name
     if not name.endswith(".md"):
         die(f"{word!r} is no entry: an entry is an item's id (`<repo>-<number>`) or its file, "
@@ -17663,8 +17682,11 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
                 die(f"{e} is held by {', '.join(where)} already: a staged doc has one place in the plan")
             # A stubnode's spec rides its scope's branch, and reaches trunk at that job's merge;
             # another repo's item is on its own trunk.
+            if HELD_PLACEHOLDER.fullmatch(e) and holder not in handed_scopes(board.jobs):
+                die(f"{e} is a placeholder: only a scope a stubnode builds holds one, a spec on its branch "
+                    "that the scope's merge numbers; number the item (`jig item id`) and hold its id")
             if not f and e not in ended and holder not in handed_scopes(board.jobs) \
-                    and ENTRY.fullmatch(e).group(1) == item_prefix():
+                    and ENTRY.fullmatch(e) and ENTRY.fullmatch(e).group(1) == item_prefix():
                 die(f"no item on {trunk} carries {e}, and nothing ended it: hold an item {trunk} has")
         elif holder not in where:
             die(f"{holder} doesn't hold {e}" + (f": {', '.join(where)} does" if where else ""))
@@ -25442,7 +25464,7 @@ def scope_entries(board: "Board", name: str) -> list[dict]:
     out = []
     for e in scope_holds(board.trunk, job.get("scope", "")) or []:
         # Its item on the branch, moved into the specs folder there once specced: its id.
-        spec = next((f for f, t in texts.items() if item_header(t)[0].get("id") == e), "") \
+        spec = next((f for f, t in texts.items() if item_id_of(t, f) == e), "") \
             or (f if is_spec(f := entry_path(e)) else "")
         out.append({"entry": e, "spec": spec, "done": bool(spec) and Path(spec).name in done,
                     "paused": paused.get(e, ""), "elsewhere": elsewhere.get(e, "")})
@@ -25474,9 +25496,13 @@ def take_lines(board: "Board", name: str) -> list[str]:
             out.append(f"skipped: {e['entry']} is done elsewhere, at {e['elsewhere'][:12]}")
     nxt = take_next(board, name)
     if nxt:
+        # A staged doc held after the branch was cut reaches it by a sync, as any trunk change does.
+        doc, ref = entry_path(nxt["entry"]), job_ref(board, name)
+        behind = bool(doc) and bool(ref) and not git("ls-tree", "--name-only", ref, "--", doc)  # jig-path: a scope's branch: update refuses open jobs
         out.append(f"next: {nxt['entry']} — {nxt['step']}, the {nxt['role']}"
                    + (f", spec {nxt['spec']}" if nxt["spec"] else
-                      f": `git mv` its staged doc into {SPECS} on this branch, its id kept, and fill its sections"))
+                      (": `jig sync` to bring its staged doc onto this branch, then" if behind else ":")
+                      + f" `git mv` its staged doc into {SPECS} on this branch, its id kept, and fill its sections"))
     elif waiting := paused_entries(board, name):
         out.append(waiting)
     else:

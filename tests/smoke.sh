@@ -6267,14 +6267,14 @@ rphase() { $J roadmap | grep -E "^$1 " | awk '{print $3}'; }
 RM="$T/rm"; pcnew "$RM" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 printf '# Roadmap\n\n## alpha\nExit when:\n- [ ] boots on the dev board\nScopes:\n- `screen`: the panel driver\n- `battery`: charge state\n- `sound`: a beep\n\n## beta\nExit when:\n- [ ] ships to a tester\nScopes:\n- `radio`: the link\n- `ota`: updates\n' > .jig/roadmap.md && rj
 rspec s1 'alpha/screen, alpha/battery' && rspec s2 alpha/battery && rspec s3 beta/radio && rspec s4 alpha/sound
-git add -A && git commit -qm roadmap
+git add -A && git commit -qm roadmap; S1=$(idof .jig/project/specs/s1.md); S3=$(idof .jig/project/specs/s3.md)
 
-msg="roadmap: a scope no spec takes is open; one holding a spec no job has opened is taken, the spec waiting"
+msg="roadmap: a scope holding nothing is open; one holding a spec no job has opened is taken, the spec specced"
 $J roadmap > /dev/null
-expect_pass sh -c "test '$(rstate beta/ota)|$(rstate alpha/screen)' = 'open|taken' && $J roadmap | grep -A1 -E '^  alpha/screen ' | grep -qE '1\. spec:s1 +waiting'"
+expect_pass sh -c "test '$(rstate beta/ota)|$(rstate alpha/screen)' = 'open|taken' && $J roadmap | grep -A1 -E '^  alpha/screen ' | grep -qE '1\. $S1 +specced +s1.md'"
 rsolo s1
 msg="roadmap: a scope whose specs all have landed handoffs is done; one spec taking two scopes counts for both"
-expect_pass sh -c "test '$(rstate alpha/screen)' = done && $J roadmap | grep -A2 -E '^  alpha/battery ' | grep -qE 'spec:s1 +done'"
+expect_pass sh -c "test '$(rstate alpha/screen)' = done && $J roadmap | grep -A2 -E '^  alpha/battery ' | grep -qE '$S1 +done'"
 msg="roadmap: a scope holding two specs is taken once one is done, until both are"
 expect_pass test "$(rstate alpha/battery)" = taken
 rsolo s2 --partial
@@ -6301,8 +6301,8 @@ expect_pass python3 -c "
 import sys; t = sys.argv[1]
 assert '- alpha (Prototype, done) ' in t and '- beta (Prototype, current) ' in t, t
 beta = t.split('- beta (')[1]
-assert '[ota' in beta and 'open]' in beta and '[radio' in beta and 's3' in beta and 'waiting' in beta, t
-assert '[battery' in t.split('- beta (')[0] and 'done]' in t.split('- beta (')[0], t" "$out"
+assert '[ota' in beta and 'open]' in beta and '[radio' in beta and sys.argv[2] in beta and 'specced' in beta, t
+assert '[battery' in t.split('- beta (')[0] and 'done]' in t.split('- beta (')[0], t" "$out" "$S3"
 msg="roadmap: show writes no file: there is no ROADMAP.md, and nothing to commit"
 expect_pass sh -c "test ! -e ROADMAP.md && test -z \"\$(git status --porcelain)\""
 # The chart's layout, against tests/fixtures/roadmap-show: a scope one column past what it waits
@@ -6312,19 +6312,20 @@ expect_pass sh -c "test ! -e ROADMAP.md && test -z \"\$(git status --porcelain)\
 here=$PWD; pcnew "$T/chart" && git add -A && git commit -qm init && $J init --meta --name chart >/dev/null && git add -A && git commit -qm board
 printf '\n# Widget\n\nRepo: none\nKind: software\n\nThe widget.\n\n# Gadget\n\nRepo: none\nKind: software\n\nThe gadget.\n\n### ui\n\nThe screens.\n\n### net\n\nThe radio.\n' >> docs/glossary.md
 git add -A && git -c core.hooksPath=/dev/null commit -qm glossary
-for f in pay case; do stage $f.md this feature-request new .jig/project/specs/$f.md "$f\n"; git add -f .jig/project/staging/$f.md; done
+for f in pay case; do stage $f.md this feature-request new .jig/project/specs/$f.md "$f\n"; inum .jig/project/staging/$f.md; git add -f .jig/project/staging/$f.md; done
 cp "$FX/roadmap-show/roadmap.json" .jig/project/roadmap.json && git add -A && git commit -qm "GLOSSARY: roadmap"
 msg="roadmap: jig roadmap show draws the fixture chart as expected, banded past 100 columns"
 expect_pass sh -c "$J roadmap show 2>&1 | diff '$FX/roadmap-show/show.txt' -"
 msg="roadmap: jig roadmap show --width 200 draws it as one chart, each phase at its columns"
 expect_pass sh -c "$J roadmap show --width 200 2>&1 | diff '$FX/roadmap-show/show-width-200.txt' -"
 msg="roadmap: No phase entries commit, the products' mixed with the repo's own, and --edit keeps each in its order"
-for f in case loose pay; do stage $f.md this feature-request new .jig/project/specs/$f.md "$f\n"; git add -f .jig/project/staging/$f.md; done
-python3 -c "import json; p='.jig/project/roadmap.json'; d=json.load(open(p)); d['no_phase']=[{'entry': 'staged:case.md', 'product': 'Gadget'}, {'entry': 'staged:loose.md'}, {'entry': 'staged:pay.md', 'product': 'Widget'}]; open(p,'w').write(json.dumps(d, indent=2) + '\n')"
+stage loose.md this feature-request new .jig/project/specs/loose.md "loose\n"; inum .jig/project/staging/loose.md; git add -f .jig/project/staging/loose.md
+CASE=$(idof .jig/project/staging/case.md); LOOSE=$(idof .jig/project/staging/loose.md); PAY=$(idof .jig/project/staging/pay.md)
+python3 -c "import json; p='.jig/project/roadmap.json'; d=json.load(open(p)); d['no_phase']=[{'entry': '$CASE', 'product': 'Gadget'}, {'entry': '$LOOSE'}, {'entry': '$PAY', 'product': 'Widget'}]; open(p,'w').write(json.dumps(d, indent=2) + '\n')"
 git add -A && expect_pass git commit -qm "GLOSSARY: unsorted"
 cdraft2="$(git rev-parse --path-format=absolute --git-common-dir)/jig/roadmap-draft.json"
 $J roadmap --draft >/dev/null && python3 -c "import json, sys; p = sys.argv[1]; d = json.load(open(p)); d['phases'][0]['note'] = 'edited'; open(p, 'w').write(json.dumps(d, indent=2) + '\n')" "$cdraft2" && out=$($J roadmap --edit 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && python3 -c \"import json; d=json.load(open('.jig/project/roadmap.json')); assert d['no_phase'] == [{'entry': 'staged:case.md', 'product': 'Gadget'}, {'entry': 'staged:loose.md'}, {'entry': 'staged:pay.md', 'product': 'Widget'}], d\"" "$out"
+expect_pass sh -c "test $rc = 0 && python3 -c \"import json; d=json.load(open('.jig/project/roadmap.json')); assert d['no_phase'] == [{'entry': '$CASE', 'product': 'Gadget'}, {'entry': '$LOOSE'}, {'entry': '$PAY', 'product': 'Widget'}], d\"" "$out"
 cd "$here"
 
 $J open J --spec .jig/project/specs/s3.md >/dev/null && git add -A && git commit -qm "open J"
@@ -6335,22 +6336,21 @@ expect_pass grep -qx 'Spec: .jig/project/specs/s3.md' .git/jig/worktrees/J/.jig/
 msg="roadmap: the hook refuses a .jig/project/roadmap.json edit on a branch (R5)"
 out=$(cd .git/jig/worktrees/J && rmd && printf '\n## gamma\nScopes:\n- `g`: x\n' >> .jig/roadmap.md && rj && git add -A && $J rules --staged; git reset -q --hard)
 expect_pass sh -c "echo \"\$0\" | grep -q 'R5 the roadmap is the owner.s: .jig/project/roadmap.json'" "$out"
-msg="roadmap: the hook refuses a spec on a branch citing a scope the roadmap doesn't have"
-out=$(cd .git/jig/worktrees/J && rspec bad alpha/nope && git add -A && git commit -qm bad 2>&1; git reset -q --hard; git clean -fdq)
-expect_pass sh -c "echo \"\$0\" | grep -q 'bad.md takes alpha/nope'" "$out"
+msg="roadmap: the hook refuses a spec on a branch carrying a Scope: line"
+out=$(cd .git/jig/worktrees/J && printf '# bad\n\nSource: smoke\nScope: alpha/screen\n\n## Intent\nx\n' > .jig/project/specs/bad.md && git add -A && git commit -qm bad 2>&1; git reset -q --hard; git clean -fdq)
+expect_pass sh -c "echo \"\$0\" | grep -q 'bad.md has a .Scope:. line'" "$out"
 gated J; $J merge J >/dev/null
 msg="roadmap: after jig merge the job's scope reads done, with no view written in the merge commit"
 expect_pass sh -c "test '$(rstate beta/radio)' = done && ! git show --name-only --format= HEAD | grep -q ROADMAP.md && test ! -e ROADMAP.md"
 rspec s5 beta/ota && git add -A && git commit -qm s5
 
-msg="roadmap: the hook refuses a spec on trunk citing an unknown scope"
-rspec bad beta/nope && git add -A; expect_refuse git commit -qm bad; undo
+msg="roadmap: holding a spec in a scope the roadmap doesn't have is refused"
+expect_refuse $J roadmap hold beta/nope .jig/project/specs/s5.md
 rmd && sed -i.bak '/`ota`/d' .jig/roadmap.md && rm .jig/roadmap.md.bak && rj && git add -A
-msg="roadmap: the hook refuses a trunk roadmap edit dropping a scope a spec takes, naming the spec"
-out=$(git commit -qm "drop ota" 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'drops beta/ota, which .jig/project/specs/s5.md still takes'" "$out"
-msg="roadmap: re-pointing the spec in that commit is accepted"
-rspec s5 beta/radio && git add -A; expect_pass git commit -qm "drop ota, s5 on radio"
+msg="roadmap: a trunk roadmap edit dropping a scope lets its entries go, as unhold does, and commits"
+expect_pass sh -c "git commit -qm 'drop ota' && ! $J item show $(idof .jig/project/specs/s5.md) | grep -q 'beta/ota'"
+msg="roadmap: the spec is held again elsewhere by jig roadmap hold"
+$J roadmap hold beta/radio .jig/project/specs/s5.md >/dev/null 2>&1; expect_pass git commit -qm "s5 on radio"
 
 msg="roadmap: a staged kind: roadmap file is listed"
 stage r.md this roadmap update .jig/project/roadmap.json 'add a phase v1 with scope `case`, because x\n'
@@ -6413,8 +6413,8 @@ msg="roadmap: jig roadmap reports the same problems and exits 1"
 printf '{"products": [], "phases": [{"name": "a", "scopes": [{"id": "two words"}]}], "no_phase": []}\n' > .jig/project/roadmap.json && git add -A && git -c core.hooksPath=/dev/null commit -qm planted
 out=$($J roadmap 2>&1); rc=$?; git reset -q --hard HEAD~1
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'scope two words.s .id. holds a space or a /'" "$out"
-msg="roadmap: jig roadmap reads tracked files only: an untracked spec draft takes nothing"
-rspec draft beta/radio && sed -i.bak 's|^Scope: .*|Scope: v1/case|' .jig/project/specs/draft.md && rm .jig/project/specs/draft.md.bak
+msg="roadmap: jig roadmap reads the roadmap's holds only: an untracked spec draft takes nothing"
+printf '# draft\n\nSource: smoke\n\n## Intent\nx\n' > .jig/project/specs/draft.md
 expect_pass test "$(rstate v1/case)" = open
 rm .jig/project/specs/draft.md
 msg="roadmap: the spec template carries no live Scope: line"
@@ -6466,9 +6466,9 @@ git rm -q .jig/project/roadmap.json && out=$(git commit -qm "no roadmap" 2>&1); 
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'removes it, but every stand-alone repo and metarepo keeps a roadmap'" "$out"
 # A trunk whose roadmap was removed by hand before this rule.
 git rm -q .jig/project/roadmap.json && git -c core.hooksPath=/dev/null commit -qm "roadmap removed by hand"
-msg="roadmap: with no roadmap on trunk, a spec's Scope: line is refused, naming jig roadmap"
-rspec s1 alpha/whatever && git add -A; out=$(git commit -qm s1 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 's1.md takes alpha/whatever, but main has no .jig/project/roadmap.json: .jig roadmap. in the main checkout'" "$out"
+msg="roadmap: with no roadmap on trunk, a spec's Scope: line is still refused, naming jig roadmap hold"
+mkdir -p .jig/project/specs && printf '# s1\n\nSource: smoke\nScope: alpha/whatever\n\n## Intent\nx\n' > .jig/project/specs/s1.md && inum .jig/project/specs/s1.md && git add -A; out=$(git commit -qm s1 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 's1.md has a .Scope:. line' && echo \"\$0\" | grep -q 'jig roadmap hold'" "$out"
 msg="roadmap: with no roadmap on trunk, a spec's Later: line is refused as retired"
 mkdir -p .jig/project/specs && printf '# s1\n\nSource: smoke\nLater: No phase/whatever\n' > .jig/project/specs/s1.md && inum .jig/project/specs/s1.md && git add -A; out=$(git commit -qm s1 2>&1); rc=$?; undo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 's1.md has a .Later:. line'" "$out"
@@ -6561,9 +6561,9 @@ expect_pass python3 -c "
 import sys; t = sys.argv[1]
 assert t.index('- alpha (Prototype, current) ') < t.index('- beta (Prototype, next) ') < t.index('- No phase '), t
 u = t.split('- No phase ')[1]
-assert '[staged:' in u and 'waiting' in u and 'No phase (' not in t, t" "$out"
+assert '[' + sys.argv[2] in u and 'staged' in u and 'No phase (' not in t, t" "$out" "$(idof .jig/project/staging/roadmap-no-phase-pay.md)"
 msg="no phase: jig roadmap prints the note under its phase and lists No phase apart from the phases, its entries in order"
-expect_pass sh -c "$J roadmap | grep -A1 '^alpha  Prototype, current' | grep -q '^  The first build' && $J roadmap | grep -qx 'No phase' && $J roadmap | grep -qE '^  1\. staged:roadmap-no-phase-pay.md +waiting$' && $J roadmap | grep -qE '^  2\. staged:roadmap-no-phase-pairing.md +waiting$' && ! $J roadmap | grep -q '^No phase  '"
+expect_pass sh -c "$J roadmap | grep -A1 '^alpha  Prototype, current' | grep -q '^  The first build' && $J roadmap | grep -qx 'No phase' && $J roadmap | grep -qE '^  1\. $(idof .jig/project/staging/roadmap-no-phase-pay.md) +staged' && $J roadmap | grep -qE '^  2\. $(idof .jig/project/staging/roadmap-no-phase-pairing.md) +staged' && ! $J roadmap | grep -q '^No phase  '"
 msg="no phase: an old item's doc is a feature request of its text, tracked"
 expect_pass sh -c "grep -qx 'kind: feature-request' .jig/project/staging/roadmap-no-phase-pay.md && grep -qx 'payments' .jig/project/staging/roadmap-no-phase-pay.md && git ls-files --error-unmatch .jig/project/staging/roadmap-no-phase-pay.md"
 msg="no phase: with every phase done, No phase never becomes current"
@@ -6577,17 +6577,16 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'No phase entry 1 has
 msg="no phase: an entry of neither kind is refused"
 rbadj '{"products": [], "phases": [{"name": "a", "scopes": [{"id": "x", "holds": ["todo:x"]}]}], "no_phase": [{"entry": "work"}]}'
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'holds \"work\": an entry is' && echo \"\$0\" | grep -q 'holds \"todo:x\": an entry is'" "$out"
-npstate() { $J roadmap | sed -n '/^No phase$/,$p' | grep -E "spec:$1 " | awk '{print $3, $4}' | sed 's/ $//'; }
-msg="no phase: a spec saying Scope: No phase commits, held by No phase in that commit, and waits"
-rspec s9 'No phase' && git add -A && expect_pass git commit -qm s9
-expect_pass sh -c "test '$(npstate s9)' = waiting && git show HEAD:.jig/project/roadmap.json | grep -q 'spec:s9'"
+npstate() { $J roadmap | sed -n '/^No phase$/,$p' | grep -E " $1 " | awk '{print $3}'; }
+msg="no phase: a spec No phase holds commits, held in that commit, and reads specced"
+rspec s9 'No phase' && git add -A && expect_pass git commit -qm s9; S9=$(idof .jig/project/specs/s9.md)
+expect_pass sh -c "test '$(npstate $S9)' = specced && git show HEAD:.jig/project/roadmap.json | grep -q '$S9'"
 rsolo s9
 msg="no phase: once the spec is complete, its entry reads done, and stays in the roadmap"
-expect_pass sh -c "test '$(npstate s9)' = done && grep -q 'spec:s9' .jig/project/roadmap.json"
-msg="no phase: a spec naming an item's old id is refused, naming the roadmap"
-rspec s10 'No phase/nope' && git add -A; out=$(git commit -qm s10 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"takes No phase/nope, which .jig/project/roadmap.json on main doesn't have\"" "$out"
-undo
+expect_pass sh -c "test '$(npstate $S9)' = done && grep -q '$S9' .jig/project/roadmap.json"
+msg="no phase: holding an id no item on trunk carries, nor anything ended, is refused"
+nope="${S9%-*}-00999"; out=$($J roadmap hold 'No phase' "$nope" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no item on main carries $nope'" "$out"
 msg="no phase: a phase named No phase is refused, saying the name is reserved"
 rbadj '{"products": [], "phases": [{"name": "a", "scopes": [{"id": "x"}]}, {"name": "No phase", "exit": [{"text": "z", "done": false}]}], "no_phase": []}'
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '## No phase is a reserved section, not a phase'" "$out"
@@ -14207,10 +14206,11 @@ HUB="$SN/hub"; pcnew "$HUB" && git add -A && git commit -qm init && $J init >/de
 cfgset stubnodes '["far", "near"]'
 printf '%s\n' '{"products": [], "phases": [{"name": "alpha", "scopes": [{"id": "s", "text": "S"}, {"id": "t", "text": "T"}, {"id": "u", "text": "U"}, {"id": "v", "text": "V"}]}], "no_phase": []}' > .jig/project/roadmap.json
 mkdir -p src .jig/project/specs && echo a > src/a.py && echo c > src/c.py
-printf '# one\n\nSource: x\nScope: alpha/s\n\n## Intent\nx\n\n## Touches\n- `src/a.py`\n' > .jig/project/specs/one.md && inum .jig/project/specs/one.md
-git add -A && $J roadmap hold alpha/s spec:one >/dev/null 2>&1 && git commit -qm plan
+printf '# one\n\nSource: x\n\n## Intent\nx\n\n## Touches\n- `src/a.py`\n' > .jig/project/specs/one.md && inum .jig/project/specs/one.md
+git add -A && $J roadmap hold alpha/s .jig/project/specs/one.md >/dev/null 2>&1 && git commit -qm plan
 stage two.md this feature-request new .jig/project/specs/two.md 'two\n'
-$J roadmap hold alpha/s staged:two.md >/dev/null 2>&1 && git commit -qm "hold two"
+$J roadmap hold alpha/s .jig/project/staging/two.md >/dev/null 2>&1 && git commit -qm "hold two"
+ONE=$(idof .jig/project/specs/one.md); TWO=$(idof .jig/project/staging/two.md)
 git remote add origin "$SN/remote.git" && git push -q -u origin main 2>/dev/null
 msg="stubnode: open --scope refuses a node stubnodes doesn't list, No phase, and a scope the roadmap doesn't have"
 expect_pass sh -c "! $J open x --scope alpha/s --node away >/dev/null 2>&1 && ! $J open x --scope 'No phase' --node far >/dev/null 2>&1 && ! $J open x --scope alpha/z --node far >/dev/null 2>&1"
@@ -14228,7 +14228,7 @@ r2=$(git add -A && git commit -qm bad >/dev/null 2>&1; echo $?)
 expect_pass test "$r1$r2" = 11
 cp "$SN/jobs.json" .jig/project/jobs.json && git add -A && git commit -qm "hand alpha/s to far"
 msg="stubnode: status prints on far, and roadmap reads the scope's entries under way, on far"
-expect_pass sh -c "$J status | grep -q 'far-s .*scope alpha/s on far' && $J roadmap | grep -qE '^  alpha/s +taken +on far' && $J roadmap | grep -qE '2\. staged:two.md +under way'"
+expect_pass sh -c "$J status | grep -q 'far-s .*scope alpha/s on far' && $J roadmap | grep -qE '^  alpha/s +taken +on far' && $J roadmap | grep -qE \"2\\. $TWO +under way\""
 msg="stubnode: node covers exits 1 when no start is recorded"
 expect_refuse $J node covers
 $J node hubnode --why "the owner, 2026-12-05: work it from both machines" >/dev/null
@@ -14241,13 +14241,13 @@ out=$($J node covers); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'src/c.py'" "$out"
 git reset -q --hard origin/main
 stage other.md this feature-request new .jig/project/specs/other.md 'other\n'
-$J roadmap hold alpha/t staged:other.md >/dev/null 2>&1 && git commit -qm "hold other in alpha/t" >/dev/null 2>&1
+$J roadmap hold alpha/t .jig/project/staging/other.md >/dev/null 2>&1 && git commit -qm "hold other in alpha/t" >/dev/null 2>&1
 msg="stubnode: node covers exits 1 for a hold in a scope no stubnode builds"
 out=$($J node covers); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'a change beyond the holds of alpha/s'" "$out"
 git reset -q --hard origin/main
-printf '# why\n\nSource: x\nScope: alpha/u\n\n## Intent\nx\n\n## Touches\n- `src/c.py`\n' > .jig/project/specs/why.md && inum .jig/project/specs/why.md
-git add -A && $J roadmap hold alpha/u spec:why >/dev/null 2>&1 && git commit -qm "plan why" >/dev/null 2>&1
+printf '# why\n\nSource: x\n\n## Intent\nx\n\n## Touches\n- `src/c.py`\n' > .jig/project/specs/why.md && inum .jig/project/specs/why.md
+git add -A && $J roadmap hold alpha/u .jig/project/specs/why.md >/dev/null 2>&1 && git commit -qm "plan why" >/dev/null 2>&1
 $J open why --spec .jig/project/specs/why.md >/dev/null 2>&1 && git add -A && git commit -qm "open why" >/dev/null 2>&1
 msg="stubnode: node covers exits 1 naming another job's board entry"
 out=$($J node covers); rc=$?
@@ -14267,7 +14267,7 @@ expect_pass sh -c "grep -q jig .git/hooks/pre-push && test -f .git/jig/enabled"
 msg="stubnode: node stubnode writes only .git/jig/node.json and node.log, with the owner's words"
 expect_pass sh -c "test -z \"\$(git status --porcelain)\" && grep -q '\"far\"' .git/jig/node.json && grep -q 'you are far' .git/jig/node.log && $J node | grep -q 'node: far'"
 msg="stubnode: open, share, reserve, pause, done-elsewhere, gate, merge, release and roadmap hold refuse on a stubnode, naming the send or the hubnode's own"
-r=0; for c in "open x --spec y" "share far-s a" "reserve far-s n" "pause far-s --why z" "done-elsewhere far-s spec:one --at HEAD" "gate far-s" "merge far-s" "release --patch" "roadmap hold alpha/t spec:one"; do
+r=0; for c in "open x --spec y" "share far-s a" "reserve far-s n" "pause far-s --why z" "done-elsewhere far-s $ONE --at HEAD" "gate far-s" "merge far-s" "release --patch" "roadmap hold alpha/t $ONE"; do
   o=$($J $c 2>&1) && r=1; echo "$o" | grep -qE "send hubnode --job|hubnode's own; skip it" || r=1; done
 expect_pass test $r = 0
 msg="stubnode: take refuses on the hubnode, whose clone the board doesn't give the job"
@@ -14286,7 +14286,7 @@ out=$($J inbox)
 expect_pass sh -c "echo \"\$0\" | grep -q 'alpha/s is yours' && echo \"\$0\" | grep -q 'never the owner.s word' && $J inbox | grep -q 'no unread messages'" "$out"
 out=$($J take far-s)
 msg="stubnode: take makes the worktree on the job's branch and prints the first held entry"
-expect_pass sh -c "test -d .git/jig/worktrees/far-s && echo \"\$0\" | grep -q 'next: spec:one — work, the worker'" "$out"
+expect_pass sh -c "test -d .git/jig/worktrees/far-s && echo \"\$0\" | grep -q 'next: $ONE — work, the worker'" "$out"
 msg="stubnode: status and next on a stubnode list only its own jobs"
 (cd "$HUB" && $J open near-t --scope alpha/t --node near >/dev/null 2>&1 && git add -A && git commit -qm "hand alpha/t to near" >/dev/null 2>&1 && git push -q origin main 2>/dev/null)
 $J take far-s >/dev/null
@@ -14295,7 +14295,7 @@ expect_pass sh -c "$J status | grep -q far-s && ! $J status | grep -q near-t && 
 # Entry 1 built and handed off on the stubnode; jig names entry 2's first step, never the gate.
 cd .git/jig/worktrees/far-s && echo a2 > src/a.py && git commit -qam "build one" && $J reviewed >/dev/null && $J handoff --spec .jig/project/specs/one.md >/dev/null 2>&1 && fold && git add -A && git commit -qm "hand off one" >/dev/null
 msg="stubnode: right after entry 1's handoff, next names entry 2's first step and role, and how to start it"
-expect_pass sh -c "$J next far-s | grep -q 'far-s: spec — drafter, new session (Scope alpha/s; staged:two.md: .jig take far-s., then start the drafter'"
+expect_pass sh -c "$J next far-s | grep -q 'far-s: spec — drafter, new session (Scope alpha/s; $TWO: .jig take far-s., then start the drafter'"
 # A subnode's question for the owner wakes its own node, with no push and nobody typing.
 cd "$STB"; $J watch --every 1 > "$SN/w2.out" 2>&1 & w2=$!
 sleep 1; (cd "$STB/.git/jig/worktrees/far-s" && $J send far --job far-s --needs owner "which name for two?" >/dev/null)
@@ -14330,28 +14330,28 @@ expect_pass sh -c "test \"\$(git rev-parse HEAD)\" = $h0 && test \"\$(git ls-fil
 
 # The hubnode marks entry 2 done elsewhere; the stubnode's take skips it and says to send gate.
 msg="stubnode: pause and done-elsewhere refuse outside the trunk checkout"
-git worktree add -q --detach "$SN/det" main && expect_pass sh -c "cd '$SN/det' && ! $J pause far-s --why x >/dev/null 2>&1 && ! $J done-elsewhere far-s staged:two.md --at HEAD >/dev/null 2>&1"
+git worktree add -q --detach "$SN/det" main && expect_pass sh -c "cd '$SN/det' && ! $J pause far-s --why x >/dev/null 2>&1 && ! $J done-elsewhere far-s $TWO --at HEAD >/dev/null 2>&1"
 git worktree remove --force "$SN/det"
 $J pause far-s --why "hold on, the owner is deciding" >/dev/null && git commit -qam "pause alpha/s" && git push -q origin main 2>/dev/null
 msg="stubnode: a paused scope's take prints the pause and its words"
 expect_pass sh -c "cd '$STB' && $J take far-s | grep -q 'paused by the hubnode: hold on, the owner is deciding'"
-$J pause far-s --off >/dev/null && $J pause far-s staged:two.md --why "the owner is choosing a name" >/dev/null && git commit -qam "pause two" >/dev/null && git push -q origin main 2>/dev/null
+$J pause far-s --off >/dev/null && $J pause far-s $TWO --why "the owner is choosing a name" >/dev/null && git commit -qam "pause two" >/dev/null && git push -q origin main 2>/dev/null
 msg="stubnode: with only a paused entry left, take and next say to wait, naming it, and never the gate"
 out=$(cd "$STB" && $J take far-s)
-expect_pass sh -c "echo \"\$0\" | grep -q 'nothing to build now: 1 paused (staged:two.md: the owner is choosing a name); wait for the hubnode' && ! echo \"\$0\" | grep -q 'send it for the gate' && (cd '$STB' && $J next far-s | grep -q 'far-s: paused — hubnode') && ! (cd '$STB' && $J next far-s | grep -q 'gate')" "$out"
-$J pause far-s staged:two.md --off >/dev/null && git commit -qam "resume alpha/s" >/dev/null
+expect_pass sh -c "echo \"\$0\" | grep -q 'nothing to build now: 1 paused ($TWO: the owner is choosing a name); wait for the hubnode' && ! echo \"\$0\" | grep -q 'send it for the gate' && (cd '$STB' && $J next far-s | grep -q 'far-s: paused — hubnode') && ! (cd '$STB' && $J next far-s | grep -q 'gate')" "$out"
+$J pause far-s $TWO --off >/dev/null && git commit -qam "resume alpha/s" >/dev/null
 msg="stubnode: the gate fetches the scope's branch and refuses an entry with no handoff note, naming it"
 out=$($J gate far-s 2>&1); rc=$?
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'staged:two.md in alpha/s has no handoff note on far-s'" "$out"
-printf '# four\n\nSource: x\nScope: alpha/s\n\n## Intent\nx\n\n## Touches\n- `src/a.py`\n' > .jig/project/specs/four.md && inum .jig/project/specs/four.md
-git add -A && $J roadmap hold alpha/s spec:four >/dev/null 2>&1
-$J done-elsewhere far-s staged:two.md --at HEAD >/dev/null && $J done-elsewhere far-s spec:four --at HEAD >/dev/null && git add -A && git commit -qm "two and four done elsewhere" >/dev/null
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '$TWO in alpha/s has no handoff note on far-s'" "$out"
+printf '# four\n\nSource: x\n\n## Intent\nx\n\n## Touches\n- `src/a.py`\n' > .jig/project/specs/four.md && inum .jig/project/specs/four.md
+git add -A && $J roadmap hold alpha/s .jig/project/specs/four.md >/dev/null 2>&1; FOUR=$(idof .jig/project/specs/four.md)
+$J done-elsewhere far-s $TWO --at HEAD >/dev/null && $J done-elsewhere far-s $FOUR --at HEAD >/dev/null && git add -A && git commit -qm "two and four done elsewhere" >/dev/null
 msg="stubnode: node covers passes a pause, its lifting and a done-elsewhere"
 expect_pass $J node covers
 git push -q origin main 2>/dev/null
 msg="stubnode: after the push, take never prints the entry done elsewhere, and with nothing left says to send gate"
 out=$(cd "$STB" && $J take far-s)
-expect_pass sh -c "! echo \"\$0\" | grep -q 'next: staged:two' && echo \"\$0\" | grep -q 'nothing left in alpha/s: send it for the gate' && (cd '$STB' && $J next far-s | grep -q 'far-s: gate')" "$out"
+expect_pass sh -c "! echo \"\$0\" | grep -q 'next: $TWO' && echo \"\$0\" | grep -q 'nothing left in alpha/s: send it for the gate' && (cd '$STB' && $J next far-s | grep -q 'far-s: gate')" "$out"
 (cd "$STB" && $J send hubnode --job far-s --needs gate "alpha/s is ready" >/dev/null)
 
 # The gate reads the branch the stubnode pushed. The complete check fails there: rework goes in the scope.
@@ -14361,19 +14361,19 @@ msg="stubnode: the gate fetches the scope's branch and sets up its check"
 expect_pass sh -c "test $rc = 0 && test -d .git/jig/worktrees/gate-far-s" "$out"
 git worktree remove --force .git/jig/worktrees/gate-far-s
 stage rework.md this feature-request new .jig/project/specs/rework.md 'fix the check\n'
-$J roadmap hold alpha/s staged:rework.md >/dev/null 2>&1 && $J mark far-s building >/dev/null && git add -A && git commit -qm "rework in alpha/s" >/dev/null 2>&1
+$J roadmap hold alpha/s .jig/project/staging/rework.md >/dev/null 2>&1 && REW=$(idof .jig/project/staging/rework.md) && $J mark far-s building >/dev/null && git add -A && git commit -qm "rework in alpha/s" >/dev/null 2>&1
 msg="stubnode: node covers passes rework held in the scope with its staged doc, the job marked building"
 expect_pass $J node covers
 git push -q origin main 2>/dev/null && $J send far --job far-s --needs take "the check failed: rework.md" >/dev/null
-msg="stubnode: the rework is what take prints next, on the same branch"
-expect_pass sh -c "cd '$STB' && $J take far-s | grep -q 'next: staged:rework.md — spec, the drafter'"
-cd "$STB/.git/jig/worktrees/far-s"
-printf '# rework\n\nSource: chat x ('"$(pid rework)"')\nScope: alpha/s\n\n## Intent\nx\n\n## Touches\n- `src/a.py`\n' > .jig/project/specs/rework.md && inum .jig/project/specs/rework.md
+msg="stubnode: the rework is what take prints next, on the same branch, saying to sync for its staged doc"
+expect_pass sh -c "cd '$STB' && $J take far-s | grep -q 'next: $REW — spec, the drafter: .jig sync. to bring its staged doc onto this branch'"
+cd "$STB/.git/jig/worktrees/far-s" && git merge -q --no-edit main >/dev/null 2>&1
+git mv .jig/project/staging/rework.md .jig/project/specs/rework.md && printf '\n## Intent\nx\n\n## Touches\n- `src/a.py`\n' >> .jig/project/specs/rework.md
 echo a3 > src/a.py
-msg="stubnode: a spec the stubnode adds on the scope's branch with the scope's Scope: line passes the commit hook"
+msg="stubnode: the staged doc the stubnode moves into the specs folder on the scope's branch, its id kept, passes the commit hook"
 expect_pass sh -c "git add -A && git commit -qm 'rework'"
 $J reviewed >/dev/null && $J handoff --spec .jig/project/specs/rework.md >/dev/null 2>&1 && fold && git add -A && git commit -qm "hand off rework" >/dev/null
-printf '# three\n\nSource: x\nScope: alpha/s\n\n## Intent\nx\n\n## Touches\n- `src/a.py`\n' > .jig/project/specs/three.md && inum .jig/project/specs/three.md
+printf '# three\n\nSource: x\n\n## Intent\nx\n\n## Touches\n- `src/a.py`\n' > .jig/project/specs/three.md
 msg="stubnode: a spec the stubnode drafts for its scope commits on the scope's branch before any hold"
 expect_pass sh -c "git add -A && git commit -qm 'spec three'"
 $J send hubnode --job far-s --needs open --file .jig/project/specs/three.md "three, for alpha/s" >/dev/null
@@ -14382,12 +14382,13 @@ cd "$HUB"
 msg="stubnode: --needs open --file carries the spec to the hubnode's inbox"
 expect_pass sh -c "$J inbox | grep -q '^# three'"
 git fetch -q origin far-s 2>/dev/null
-msg="stubnode: the hubnode holds a spec that is only on the scope's branch, and node covers passes the hold"
-expect_pass sh -c "$J roadmap hold alpha/s spec:three >/dev/null && git commit -qam 'hold three in alpha/s' >/dev/null && $J node covers >/dev/null"
+msg="stubnode: the hubnode holds a spec that is only on the scope's branch by its placeholder, and node covers passes the hold"
+THREE=$(pid three)
+expect_pass sh -c "$J roadmap hold alpha/s $THREE >/dev/null && git commit -qam 'hold three in alpha/s' >/dev/null && $J node covers >/dev/null"
 git push -q origin main 2>/dev/null && $J send far --job far-s --needs take "three is held" >/dev/null
 cd "$STB"
 msg="stubnode: take then prints the held spec next, for the worker"
-expect_pass sh -c "$J take far-s | grep -q 'next: spec:three — work, the worker'"
+expect_pass sh -c "$J take far-s | grep -q 'next: $THREE — work, the worker'"
 cd "$STB/.git/jig/worktrees/far-s"
 msg="stubnode: with only the drafter's spec committed since the last handoff, next names work, not a review of the last entry"
 expect_pass sh -c "$J next far-s | grep -q '^far-s: work — worker'"
@@ -14423,19 +14424,21 @@ cd "$HUB"
 $J gate far-s >/dev/null 2>&1 && (cd .git/jig/worktrees/gate-far-s && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null)
 $J mark far-s gated >/dev/null && git commit -qam "gated far-s" >/dev/null 2>&1
 # Done elsewhere in alpha/s, still in flight elsewhere: five held in alpha/u too, six an open job's spec.
-for n in five six; do printf '# %s\n\nSource: x\nScope: alpha/s\n\n## Intent\nx\n\n## Touches\n- `src/%s.py`\n' $n $n > .jig/project/specs/$n.md; done
-git add -A && $J roadmap hold alpha/s spec:five spec:six >/dev/null 2>&1 && $J roadmap hold alpha/u spec:five >/dev/null 2>&1
-$J done-elsewhere far-s spec:five --at HEAD >/dev/null && $J done-elsewhere far-s spec:six --at HEAD >/dev/null && git add -A && git commit -qm "five and six done elsewhere" >/dev/null
+for n in five six; do printf '# %s\n\nSource: x\n\n## Intent\nx\n\n## Touches\n- `src/%s.py`\n' $n $n > .jig/project/specs/$n.md; done
+git add -A && $J roadmap hold alpha/s .jig/project/specs/five.md .jig/project/specs/six.md >/dev/null 2>&1 && $J roadmap hold alpha/u .jig/project/specs/five.md >/dev/null 2>&1
+FIVE=$(idof .jig/project/specs/five.md); SIX=$(idof .jig/project/specs/six.md)
+$J done-elsewhere far-s $FIVE --at HEAD >/dev/null && $J done-elsewhere far-s $SIX --at HEAD >/dev/null && git add -A && git commit -qm "five and six done elsewhere" >/dev/null
 $J open six --spec .jig/project/specs/six.md >/dev/null 2>&1 && git add -A && git commit -qm "open six" >/dev/null 2>&1
 msg="stubnode: setup: six is an open job's spec, five is held in alpha/u too"
-expect_pass sh -c "grep -q '\"six\"' .jig/project/jobs.json && grep -q 'alpha/u' .jig/project/specs/five.md"
+expect_pass sh -c "grep -q '\"six\"' .jig/project/jobs.json && $J item show $FIVE | grep -q 'held by alpha/u'"
 out=$($J merge far-s 2>&1)
-msg="stubnode: merge rewrites the held staged entry to the spec the branch added and removes the staged doc in the merge commit"
-expect_pass sh -c "echo \"\$0\" | grep -q 'staged:rework.md is spec:rework now' && git show --stat HEAD | grep -q 'staging/rework.md' && grep -q 'spec:rework' .jig/project/roadmap.json && test ! -e .jig/project/staging/rework.md" "$out"
+msg="stubnode: merge keeps the rework's entry, its staged doc now the spec the branch moved it to, and numbers the placeholder held, rewriting the hold"
+N3=$(echo "$out" | sed -n 's/^numbered .*three → //p')
+expect_pass sh -c "grep -q '$REW' .jig/project/roadmap.json && test ! -e .jig/project/staging/rework.md && grep -qx 'Id: $REW' .jig/process/handoffs/*.md && test -n '$N3' && ! grep -q -- '$THREE' .jig/project/roadmap.json && grep -q '$N3' .jig/project/roadmap.json && test '$N3' != '$THREE' && test -z \"\$(git status --porcelain)\"" "$out"
 msg="stubnode: the merge lets go of the entry done elsewhere in the merge commit, whose message names where it was done"
-expect_pass sh -c "! grep -q 'staged:two.md' .jig/project/roadmap.json && ! grep -q 'spec:four' .jig/project/roadmap.json && git log -1 --format=%B | grep -qE '^staged:two.md: done elsewhere, at [0-9a-f]{40}\$' && git log -1 --format=%B | grep -qE '^spec:four: done elsewhere, at [0-9a-f]{40}\$'"
+expect_pass sh -c "! grep -q '$TWO' .jig/project/roadmap.json && ! grep -q '$FOUR' .jig/project/roadmap.json && git log -1 --format=%B | grep -qE '^$TWO: done elsewhere, at [0-9a-f]{40}\$' && git log -1 --format=%B | grep -qE '^$FOUR: done elsewhere, at [0-9a-f]{40}\$'"
 msg="stubnode: the merge keeps a done-elsewhere spec another scope holds or an open job builds, letting go of its hold in this scope only"
-expect_pass sh -c "test -e .jig/project/specs/five.md && test -e .jig/project/specs/six.md && grep -q 'alpha/u' .jig/project/specs/five.md && git log -1 --format=%B | grep -q '^spec:five: done elsewhere' && python3 -c \"import json; h=[s for p in json.load(open('.jig/project/roadmap.json'))['phases'] for s in p['scopes'] if s['id']=='s'][0].get('holds',[]); assert 'spec:five' not in h and 'spec:six' not in h, h\""
+expect_pass sh -c "test -e .jig/project/specs/five.md && test -e .jig/project/specs/six.md && $J item show $FIVE | grep -q 'held by alpha/u' && git log -1 --format=%B | grep -q '^$FIVE: done elsewhere' && python3 -c \"import json; h=[s for p in json.load(open('.jig/project/roadmap.json'))['phases'] for s in p['scopes'] if s['id']=='s'][0].get('holds',[]); assert '$FIVE' not in h and '$SIX' not in h, h\""
 msg="stubnode: the merge deletes the scope's branch on the remote, the hubnode's pre-push letting it, and says so"
 expect_pass sh -c "echo \"\$0\" | grep -q 'removed the branch far-s on origin' && test -z \"\$(git ls-remote origin refs/heads/far-s)\"" "$out"
 msg="stubnode: the merge removes the done-elsewhere entries' files, the staged doc and the spec, in the merge commit"
@@ -14445,11 +14448,11 @@ expect_pass sh -c "test ! -e .jig/project/staging/two.md && test ! -e .jig/proje
 D="$SN/dbg-u.out"
 { git push -q origin main
 stage rew2.md this feature-request new .jig/project/specs/rew2.md 'rework two\n'
-$J roadmap hold alpha/u staged:rew2.md && git commit -qm "hold rew2 in alpha/u"
+$J roadmap hold alpha/u .jig/project/staging/rew2.md && git commit -qm "hold rew2 in alpha/u"; REW2=$(idof .jig/project/staging/rew2.md)
 $J open far-u --scope alpha/u --node far && git add -A && git commit -qm "hand alpha/u to far"
-$J done-elsewhere far-u spec:five --at HEAD && git commit -qam "five done elsewhere" && git push -q origin main
+$J done-elsewhere far-u $FIVE --at HEAD && git commit -qam "five done elsewhere" && git push -q origin main
 cd "$STB" && $J take far-u && cd .git/jig/worktrees/far-u
-printf '# rew2\n\nSource: chat x ('"$(pid rew2)"')\nScope: alpha/u\n\n## Intent\nx\n\n## Touches\n- `src/five.py`\n' > .jig/project/specs/rew2.md && inum .jig/project/specs/rew2.md
+git mv .jig/project/staging/rew2.md .jig/project/specs/rew2.md && printf '\n## Intent\nx\n\n## Touches\n- `src/five.py`\n' >> .jig/project/specs/rew2.md
 echo branch > src/five.py && git add -A && git commit -qm "rew2"
 $J reviewed && $J handoff --spec .jig/project/specs/rew2.md && fold && git add -A && git commit -qm "hand off rew2"
 cd "$STB" && git push -q origin far-u && $J send hubnode --job far-u --needs gate "rew2 done"
@@ -14458,18 +14461,18 @@ $J mark far-u gated && git commit -qam "gated far-u"
 echo trunk > src/five.py && git add -A && git commit -qm "trunk's five"
 $J merge far-u; echo "merge rc $?"
 echo resolved > src/five.py && git add src/five.py && $J merge --number && git commit -q --no-edit; } > "$D" 2>&1
-msg="stubnode: a scope merge that conflicts, resolved and finished with merge --number, rewrites the staged entry and lets go of the done-elsewhere spec, as a clean one does"
-expect_pass sh -c "grep -q 'merge rc 1' '$D' && test -z \"\$(git status --porcelain)\" && python3 -c \"import json; h=[s for p in json.load(open('.jig/project/roadmap.json'))['phases'] for s in p['scopes'] if s['id']=='u'][0].get('holds',[]); assert h == ['spec:rew2'], h\" && test ! -e .jig/project/staging/rew2.md && test ! -e .jig/project/specs/five.md && git log -1 --format=%B | grep -qE '^spec:five: done elsewhere, at [0-9a-f]{40}\$'" || cat "$D"
+msg="stubnode: a scope merge that conflicts, resolved and finished with merge --number, keeps the rework's entry and lets go of the done-elsewhere spec, as a clean one does"
+expect_pass sh -c "grep -q 'merge rc 1' '$D' && test -z \"\$(git status --porcelain)\" && python3 -c \"import json; h=[s for p in json.load(open('.jig/project/roadmap.json'))['phases'] for s in p['scopes'] if s['id']=='u'][0].get('holds',[]); assert h == ['$REW2'], h\" && test ! -e .jig/project/staging/rew2.md && test ! -e .jig/project/specs/five.md && git log -1 --format=%B | grep -qE '^$FIVE: done elsewhere, at [0-9a-f]{40}\$'" || cat "$D"
 msg="stubnode: take, after the hubnode's merge of far-s reached the remote, removes far-s's clean worktree and branch on the stubnode"
 expect_pass sh -c "grep -q \"removed far-s's worktree and branch far-s\" '$D' && test ! -e '$STB/.git/jig/worktrees/far-s' && ! git -C '$STB' rev-parse -q --verify refs/heads/far-s >/dev/null"
 
 # A scope already in trunk when merged, and a scope part that is only a sync.
 D="$SN/dbg-t.out"
 { cd "$HUB" && git push -q origin main
-for n in seven eight; do printf '# %s\n\nSource: x\nScope: alpha/v\n\n## Intent\nx\n\n## Touches\n- `src/%s.py`\n' $n $n > .jig/project/specs/$n.md; done
-git add -A && $J roadmap hold alpha/v spec:seven spec:eight && git commit -qm "hold seven and eight"
+for n in seven eight; do printf '# %s\n\nSource: x\n\n## Intent\nx\n\n## Touches\n- `src/%s.py`\n' $n $n > .jig/project/specs/$n.md; done
+git add -A && $J roadmap hold alpha/v .jig/project/specs/seven.md .jig/project/specs/eight.md && git commit -qm "hold seven and eight"; EIGHT=$(idof .jig/project/specs/eight.md)
 $J open far-v --scope alpha/v --node far && git add -A && git commit -qm "hand alpha/v to far"
-$J done-elsewhere far-v spec:eight --at HEAD && git commit -qam "eight done elsewhere" && git push -q origin main
+$J done-elsewhere far-v $EIGHT --at HEAD && git commit -qam "eight done elsewhere" && git push -q origin main
 cd "$STB" && $J take far-v && cd .git/jig/worktrees/far-v
 echo seven > src/seven.py && git add -A && git commit -qm "seven"
 $J reviewed && $J handoff --spec .jig/project/specs/seven.md && fold && git add -A && git commit -qm "hand off seven"
@@ -14498,7 +14501,7 @@ cd "$HUB" && $J inbox >/dev/null && $J gate far-v && (cd .git/jig/worktrees/gate
 $J mark far-v gated && git commit -qam "gated far-v" && git merge -q --no-ff --no-edit far-v; } >> "$D" 2>&1
 out=$($J merge far-v 2>&1)
 msg="stubnode: a scope already in trunk merges with ': already in main, entry deleted' ending the subject, its done-elsewhere line as it was"
-expect_pass sh -c "test \"\$(git log -1 --format=%s)\" = 'merge far-v: already in main, entry deleted' && git log -1 --format=%B | grep -qE '^spec:eight: done elsewhere, at [0-9a-f]{40}\$'" || { cat "$D"; echo "$out"; }
+expect_pass sh -c "test \"\$(git log -1 --format=%s)\" = 'merge far-v: already in main, entry deleted' && git log -1 --format=%B | grep -qE '^$EIGHT: done elsewhere, at [0-9a-f]{40}\$'" || { cat "$D"; echo "$out"; }
 msg="stubnode: the merge of a scope already in trunk deletes its branch on the remote too"
 expect_pass sh -c "echo \"\$0\" | grep -q 'removed the branch far-v on origin' && test -z \"\$(git ls-remote origin refs/heads/far-v)\"" "$out"
 git push -q origin main

@@ -103,11 +103,15 @@ def held(data: dict, old: dict) -> None:
         name = f"roadmap-{jig.move_slug(at)}-{jig.move_slug(str(i['id']))}.md"
         doc = Path(jig.STAGING) / name
         doc.parent.mkdir(parents=True, exist_ok=True)
-        doc.write_text(f"---\nstaged: true\ntarget: this\nkind: feature-request\nchange: new\n"
-                       f"destination: {jig.SPECS}{i['id']}.md\nsource: smoke, {at}/{i['id']}\n"
-                       f"status: staged\n---\n{jig.work_said(i)}")
+        if not doc.is_file():
+            doc.write_text(f"---\ntarget: this\nkind: feature-request\nchange: new\n"
+                           f"destination: {jig.SPECS}{i['id']}.md\nsource: smoke, {at}/{i['id']}\n"
+                           f"---\n{jig.work_said(i)}")
+            # Numbered as trunk numbers a staged doc the roadmap holds.
+            jig.give_item_ids(Path("."), [doc.as_posix()], ["HEAD"], False)
         subprocess.run(["git", "add", "-f", "--", str(doc)], check=True)
-        e = {"entry": f"staged:{name}", **({"product": i["product"]} if i.get("product") else {})}
+        iid = jig.item_id_of(doc.read_text(), doc.as_posix())
+        e = {"entry": iid, **({"product": i["product"]} if i.get("product") else {})}
         if e not in rows:
             rows.append(e)
     data["no_phase"] = rows
