@@ -1911,6 +1911,7 @@ def cmd_hook(root: Path, args) -> int:
         refusals += idea_drop_problems(args.rest[0]) if args.rest else []
         para = load_para(board.trunk)
         refusals += claim_drop_problems(root, para, args.rest[0]) if para and args.rest else []
+        refusals += held_end_problems(board, read_text(Path(args.rest[0]), errors="replace")) if args.rest else []
         for r in refusals:
             print(f"jig: {r}", file=sys.stderr)
         return 1 if refusals else 0
@@ -14497,10 +14498,10 @@ def cmd_staging(root: Path, args) -> int:
                 f"the diff, `jig roadmap --edit` on a yes, and commit {ROADMAP} with {iid} in the "
                 "message, then resolve again", 1)
         return done(f"applied to {ROADMAP} on {trunk}")
-    if kind in ("feature-request", "spec") and change == "update" and bare_path(dest):
+    if kind in ("feature-request", "user-story", "spec") and change == "update" and bare_path(dest):
         # The header names the spec it changes: the spec takes it in, naming its id.
         if not names_it(dest):
-            die(f"{'a request' if kind == 'feature-request' else 'a spec update'} resolves into the spec it names: "
+            die(f"{'a spec update' if kind == 'spec' else 'a ' + kind.replace('feature-', '')} resolves into the spec it names: "
                 f"amend {dest} from it, naming {iid} in its `Source:` line, then resolve again", 1)
         unanswered(dest)
         return done(f"carried by {dest}")
@@ -14510,7 +14511,7 @@ def cmd_staging(root: Path, args) -> int:
         if inside(to).exists():
             die(f"{to} exists: name the staged file for its own spec, or stage it as `change: update` "
                 "to the spec it changes", 1)
-        text, filled = as_spec(root, with_item_header(read_text(path), {"destination": to}), path.stem)
+        text, filled = as_spec(root, with_item_header(read_text(path), {"id": iid, "destination": to}), path.stem)
         write_text(path, text)
         return done(f"moved to {to}, {iid} specced{filled}", to)
     if kind in ("spec", "doc") and not bare_path(dest) or kind == "decisions" and re.search(r"[\s:,;]|^$", dest):
@@ -14651,6 +14652,8 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
         out.append(f"{index[i]} is tracked, and no roadmap entry holds it: a staged doc is "
                    f"untracked until the roadmap holds it (`jig roadmap hold`), or `git rm --cached` it")
     ended = ended_items(snap, board)
+    # An item this commit deletes ends by its message, which the commit-msg hook reads.
+    leaving = leaving_held(board)
     name = item_prefix()
     for e, hs in sorted(owner.items()):
         # A spec may be held by several scopes, once in each; a staged doc, one nascent piece of
@@ -14663,7 +14666,7 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
         # Another repo's item is read on its own trunk: its file is never here.
         if ENTRY.fullmatch(e) and ENTRY.fullmatch(e).group(1) != name:
             continue
-        if e not in index and e not in ended and not set(hs) & handed_scopes(board.jobs):
+        if e not in index and e not in ended and e not in leaving and not set(hs) & handed_scopes(board.jobs):
             out.append(f"{ROADMAP}: {', '.join(hs)} holds {e}, which no item on {board.trunk} carries, "
                        "and no note or commit ended: commit it, or let it go (`jig roadmap unhold`)")
     return out
@@ -14750,6 +14753,40 @@ def drop_entry(data: dict, entry: str) -> list[str]:
     return said
 
 
+def message_ends(text: str) -> dict[str, str]:
+    """Each id commit messages TEXT end, to how: `resolve … (<id>)` done, `drop|split|join …
+    (<id>)` cancelled, `<id>: done elsewhere` done. The first to name an id says."""
+    out: dict[str, str] = {}
+    for m in re.finditer(r"(?m)^(resolve|drop|split|join) .*?\(([^()\s]+-\d{5,})\)", text):
+        out.setdefault(m.group(2), "done" if m.group(1) == "resolve" else "cancelled")
+    for m in re.finditer(r"(?m)^([^()\s:]+-\d{5,}): done elsewhere", text):
+        out.setdefault(m.group(1), "done")
+    return out
+
+
+def leaving_held(board: "Board") -> dict[str, str]:
+    """Each held item this commit deletes from trunk that nothing has ended yet, its id to its
+    file: its end is the commit's message, read by the commit-msg hook."""
+    raw = holds_roadmap()
+    if not raw or not git("rev-parse", "-q", "--verify", "HEAD"):
+        return {}
+    held = {e for es in roadmap_holders(raw).values() for e in es}
+    before, now = item_index(Snapshot("HEAD")), item_index(Snapshot(where="index"))
+    ended = ended_items(Snapshot(where="index"), board)
+    return {i: f for i, f in before.items() if i in held and i not in now and i not in ended}
+
+
+def held_end_problems(board: "Board", message: str) -> list[str]:
+    """A commit on trunk deleting a held item names how it ended in its message: resolve, drop,
+    split or join, `(<id>)`. `jig staging resolve|drop` and `jig item split|join` write it."""
+    if git("branch", "--show-current") != board.trunk:
+        return []
+    named = message_ends("\n".join(l for l in message.splitlines() if not l.startswith("#")))
+    return [f"this commit deletes {f}, which the roadmap holds as {i}, and its message doesn't say how "
+            f"it ended: `jig staging resolve` or `drop` it, or let it go first (`jig roadmap unhold`)"
+            for i, f in sorted(leaving_held(board).items()) if i not in named]
+
+
 def ended_items(snap: "Snapshot", board: "Board | None" = None) -> dict[str, str]:
     """Each item SNAP's history ended, to how: `done` once a landed note that isn't partial names
     its id (`Id:`), or a trunk commit resolved it into a page, a record or the roadmap;
@@ -14759,10 +14796,7 @@ def ended_items(snap: "Snapshot", board: "Board | None" = None) -> dict[str, str
     # Trunk's own line: each end is a commit there, or a merge's message (done elsewhere).
     log = git("log", "--first-parent", "--format=%B%x00", rev, cwd=str(snap.cwd) if snap.cwd else None) \
         if git("rev-parse", "-q", "--verify", rev, cwd=str(snap.cwd) if snap.cwd else None) else ""
-    for m in re.finditer(r"(?m)^(resolve|drop|split|join) .*?\(([^()\s]+-\d{5,})\)", log):
-        out.setdefault(m.group(2), "done" if m.group(1) == "resolve" else "cancelled")
-    for m in re.finditer(r"(?m)^([^()\s:]+-\d{5,}): done elsewhere", log):
-        out.setdefault(m.group(1), "done")
+    out.update({i: how for i, how in message_ends(log).items() if i not in out})
     for n in notes_in(snap):
         if n.landed and not n.partial:
             out.update(dict.fromkeys(n.items, "done"))
@@ -15860,9 +15894,9 @@ def show_cell(s: dict) -> str:
 
 
 def entry_cell(n: int, h: dict) -> str:
-    """An entry under its scope's cell: its place in the order, the file or spec it names, and
-    its state, one cell wide."""
-    name = h["entry"].split(":", 1)[1]
+    """An entry under its scope's cell: its place in the order, its item's id, and its state,
+    one cell wide."""
+    name = h["entry"]
     head = f" {n}. "
     room = SHOW_CELL - len(head) - 2 - len(h["state"])
     name = name if len(name) <= room else name[:room - 1] + "…"
