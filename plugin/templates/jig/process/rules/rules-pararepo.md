@@ -15,9 +15,10 @@ It is the plan, not a claim, so no release carries it, and a pararepo planning f
 the metarepo's trunk. The pararepo's own items stay here, held there by their ids: it holds one
 with `jig roadmap hold` in its trunk checkout, the hold going onto its open roadmap proposal, and
 its hook tells the metarepo's hubnode of each end (`rules-roadmap.md`, Ends). In a family planned
-before ids, each pararepo updates first: its update takes the staged files the metarepo holds
-under its products into its own staging, each header's `moved-from:` naming where it was, and
-numbers them with its own; the metarepo's update waits until every pararepo's has run.
+before ids, the migration is by hand, by the release notes' steps, each pararepo first: it takes
+the staged files the metarepo holds under its products into its own staging, each header's
+`moved-from:` naming where it was, and numbers them with its own; then the metarepo holds their
+ids. `jig update`'s dry run in each repo lists what is left.
 
 A pointer is checked from the pararepo's side, in what it caches: `jig sync` and its release report
 each one whose file or heading (`§`) the pararepo doesn't have, and P2 asks a commit that leaves one

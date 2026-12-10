@@ -46,16 +46,15 @@ From item-ids:
 - [ ] A pararepo's `jig next` and rig name its ready items from the metarepo's order and recorded ends.
 - [ ] `jig move-in` leaves the pararepo's staged files and specs where they are and proposes its phases and scopes holding their ids, No phase entries included (smoke: a pararepo with held staged docs and No phase entries moves in, and after the proposal's merge the metarepo's roadmap holds their ids and its staging holds none of them).
 
-**The update (STAMP 19).**
-- [ ] `jig update --apply` in a stand-alone repo gives every tracked staged file and every spec on trunk an id, numbered in the order each first appeared in trunk's history, rewrites its header to the shared one (dropping `staged:`, `status:` and `Scope:`), rewrites every roadmap entry and every `after` ref to an entry to its id, and adds `Id:` to each handoff note that completes a spec the roadmap holds. An untracked staged file gets the placeholder (smoke: an old-layout repo with held docs, specs and notes updates; `jig roadmap` prints the same states before and after).
-- [ ] In a family the pararepos update first. A pararepo's update takes each staged file the metarepo holds under the products it owns into its own staging, gives it and each of its own specs a `<para>-` id, and records in each header where it came from. The metarepo's update then reads each pararepo's trunk, rewrites each entry to its item's id, adds to each scope the ids of the pararepo specs whose `Scope:` line named it, and `git rm`s the files that moved. An entry it can't map (a pararepo not reachable or not yet updated) refuses the update, naming the pararepo to update first (smoke).
+**The migration, by hand.**
+- [ ] `jig update` installs this checker (STAMP 19) and converts no item, header, roadmap entry or note. Its dry run lists, under Repo files to review, each staged file and spec still in the old form (no number, a `staged:` or `status:` header, a spec's `Scope:` line), each roadmap entry or `after` ref that is a file name, and each held spec whose note has no `Id:`, each with its hand step, and says up to date only when none is left (smoke: an old-layout repo's dry run lists them; after the hand steps it lists none).
 
 **Every part.**
-- [ ] The rules in `plugin/templates/jig/process/rules/` (`rules-staging.md`, `rules-roadmap.md`, `rules-handoff.md`, `rules-pararepo.md`, `rules-metarepo.md`, `rules-inbox.md`, `rules-decisions.md`, `rules-release.md`, `rules-workflow.md`) state the above, and no rule, skill or doc describes `staged:` or `spec:` entries, `Scope:` lines, `status:` headers or `(staged as …)` marks as current (smoke: a grep of `plugin/` and `docs/` for each finds only the update's conversion code and its tests).
+- [ ] The rules in `plugin/templates/jig/process/rules/` (`rules-staging.md`, `rules-roadmap.md`, `rules-handoff.md`, `rules-pararepo.md`, `rules-metarepo.md`, `rules-inbox.md`, `rules-decisions.md`, `rules-release.md`, `rules-workflow.md`) state the above, and no rule, skill or doc describes `staged:` or `spec:` entries, `Scope:` lines, `status:` headers or `(staged as …)` marks as current (smoke: a grep of `plugin/` and `docs/` for each finds only the dry run's check and its tests).
 - [ ] `/jig:stage`, `/jig:drafter`, `/jig:hubnode`, `/jig:rig`, `/jig:fix` and `/jig:feedback` write and read items as above; the drafter numbers a hand-committed spec with `jig item id`, and the hubnode runs `jig roadmap record` after `jig inbox` in a metarepo.
 - [ ] `docs/glossary.md` has `### Item` under Roadmap (a staged file or spec, one id from trunk to its end, its folder its state), and its Spec, Scope and Staging entries agree. `docs/records.md` (Roadmap, Staging), `docs/metarepos.md` (Editing the roadmap), `docs/jobs.md` and `docs/commands.md` describe the current version. `CHANGELOG.md` has Unreleased lines for each part, and `marketing/FEATURES.md` a row, written before the feature.
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched smoke sections pass while building.
-- [ ] By hand, the owner's: after the release, update a family's pararepos and then its metarepo; `jig roadmap` in the metarepo prints the same order as before, with every pararepo item's id, and the metarepo's staging holds no pararepo work.
+- [ ] By hand, the owner's: after the release, migrate a family's pararepos and then its metarepo by the release notes' steps; `jig roadmap` in the metarepo prints the same order as before, with every pararepo item's id, and the metarepo's staging holds no pararepo work.
 
 From bug-gate-propose-branch:
 - [ ] (the fix fires) Smoke, in `movein`: before its `gated` stand-in, `jig gate mj` runs on M's job on `propose/pd-move-in`, with trunk one commit past the noted commit (the job's open). Afterwards `.git/jig/worktrees/gate-mj`'s HEAD is a merge whose second parent is main's tip: the hooks judged the scratch merge and passed it. The case fails with main's jig.py (8ec1baf): the gate exits non-zero and the checkout is gone.
@@ -70,6 +69,7 @@ The gate fix's case in `movein` (`jig gate mj` on `propose/pd-move-in`) sits in 
 
 ## Out of scope
 From item-ids:
+- Conversion code for items in `jig update`: the migration is by hand (the owner, 2026-12-10).
 - The staged `move-in-fixes.md` and `meta-para-shape.md`, held in 1.0.0/families: their work is theirs. `move-in-fixes.md`'s check that no other pararepo's spec uses a removed scope has nothing left to read once `Scope:` lines go; its resolving session sees that.
 - Ids for product files (pages, records, ideas, workarounds): they keep their own numbers, and an item's id ends where one is written.
 
@@ -80,7 +80,7 @@ From bug-gate-propose-branch:
 - `marketing/FEATURES.md`. A fix adds no feature row.
 
 ## Touches
-- `plugin/templates/jig/jig.py`: items and ids (header, placeholder, numbering, `jig item id|show|split|join`), `status` (each job's scope), `staging check|resolve|drop`, `roadmap hold|unhold|record` and the roadmap's entries, refs and states, `handoff` (`Id:`), `merge` (numbering, the end message), `inbox`, `next` and rig, `move-in`, the hook, and the update's STAMP 19; for the gate fix, `check_rules` (R5's roadmap exception, the glossary-owners line), `roadmap_rules` (its proposal checks), and the reading of a detached checkout's job shared with `job_of_change`
+- `plugin/templates/jig/jig.py`: items and ids (header, placeholder, numbering, `jig item id|show|split|join`), `status` (each job's scope), `staging check|resolve|drop`, `roadmap hold|unhold|record` and the roadmap's entries, refs and states, `handoff` (`Id:`), `merge` (numbering, the end message), `inbox`, `next` and rig, `move-in`, the hook, and the update's dry-run check (STAMP 19); for the gate fix, `check_rules` (R5's roadmap exception, the glossary-owners line), `roadmap_rules` (its proposal checks), and the reading of a detached checkout's job shared with `job_of_change`
 - `plugin/templates/jig/process/rules/rules-staging.md`, `rules-roadmap.md` (R5 included), `rules-handoff.md`, `rules-pararepo.md`, `rules-metarepo.md`, `rules-inbox.md`, `rules-decisions.md`, `rules-release.md`, `rules-workflow.md`
 - `plugin/templates/jig/process/templates/spec.md`, `plugin/templates/jig/process/templates/retro.md`
 - `plugin/skills/stage/SKILL.md`, `drafter`, `hubnode`, `rig`, `fix`, `feedback`
@@ -109,13 +109,14 @@ From bug-gate-propose-branch:
 
 ## Decisions
 From item-ids:
+- The migration is by hand, checked by `jig update`'s dry run. The owner, 2026-12-10: "do the migration by hand and only check after that the docs were in the right format rather than trying to write more migration code when half the goal of 1.0.0 is to lose the thousands of lines of old migration code that are costing us so many hours of rework"; and, on where the check lives: "strip the conversion; jig update's dry run lists what's left to convert by hand". The hand steps go in the 0.20.1 release notes, written at the release.
 - Interpreted: "we'll increase to six digits later" needs no later work: the number is padded to five digits and never cut, so the id pattern takes five or more.
 - Interpreted: the placeholder is `<name>-?<slug>`, as a record's is `?-<slug>`, so a citation of it (an `after:`, a `split-from:`) is rewritten when it is numbered.
 - Interpreted: the commands are `jig item id`, `jig item split` and `jig item join`; join, since `jig merge` is the job merge.
 - Interpreted: an item keeps the `kind` it was staged with once specced; its folder, not its kind, says it is a spec.
 - Interpreted: a pararepo item is done at its job's merge on the pararepo's trunk, not at the pararepo's release.
 - Interpreted: recording an end asks the owner nothing: the end was the owner's word in the pararepo (a merge, a drop, a split), and the record only carries it.
-- Interpreted: "everything that just moved from a para into a meta can get a para prefix" means the update moves each staged file the metarepo holds under a pararepo's product back into that pararepo, numbered there.
+- Interpreted: "everything that just moved from a para into a meta can get a para prefix" means the hand migration moves each staged file the metarepo holds under a pararepo's product back into that pararepo, numbered there.
 - Ends are recorded only for items in another repo; an item on the repo's own trunk takes its end from there, as today, since nothing about it can be unreachable.
 - Interpreted: a spec on trunk with no header is an item with no id, refused as a placeholder (naming `jig item id`). The owner, 2026-12-09: "an id at creation that meta tracked instead of the name".
 - Interpreted: a stubnode's branch spec is held by its placeholder in a scope the stubnode builds, and the scope's merge numbers it and rewrites the hold. The owner, 2026-12-09: "the decision's solution applies nicely to id's". The board's reserved numbers were rejected: a stubnode on another machine can't commit to trunk, so each spec it drafts would cost a node-message round trip to the hubnode for a reservation, where the merge numbers it for free. In a pararepo the placeholder hold stays out of the metarepo's roadmap (its holds travel on a roadmap proposal the merge can't rewrite): a stubnode-drafted spec there is held by its id once its scope's merge numbers it on the pararepo's trunk.

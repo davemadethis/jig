@@ -103,9 +103,9 @@ STATES = ["claimed", "building", "ready", "gated", "parked"]
 # refuses to take a newer repo back to an older jig, and it converts roadmap.md only once
 # trunk's committed checker is ROADMAP_JSON_STAMP or newer (knows_roadmap_json), as it adds the
 # glossary's title only from GLOSSARY_TITLE_STAMP (knows_glossary_title), gives the roadmap's
-# scopes and No phase entries to hold only from HOLDS_STAMP (knows_holds), moves 0.17's files
-# into the folders only from FOLDERS_STAMP (knows_folders), and gives items their ids only from
-# ITEMS_STAMP (knows_items).
+# scopes and No phase entries to hold only from HOLDS_STAMP (knows_holds), and moves 0.17's files
+# into the folders only from FOLDERS_STAMP (knows_folders). Items it converts not at all: from
+# STAMP 19 its dry run lists each still in the forms before ids, migrated by hand (items_by_hand).
 STAMP = 19
 BOARD_DEFAULTS = {
     "version": STAMP,
@@ -13892,13 +13892,15 @@ def item_rules(trunk: str, branch: str, staged: bool, guarded: list[str]) -> lis
     if not items:
         return out
     now = {p: in_index(p, staged) for p in items}
-    # A roadmap still in the forms before ids: the update converts every item at once.
+    # A roadmap still in the forms before ids: the items migrate by hand, in one commit with it.
     raw = in_index(ROADMAP, staged) or ""
     data = roadmap_load(raw) if raw else None
     # Only 0.17's No phase items say so: scopes holding nothing yet are a new roadmap's too.
     if OLD_ENTRY_IN_JSON.search(raw) or data and any(isinstance(i, dict) and "id" in i for i in data.get("no_phase") or []):
         return [f"{', '.join(p for p, t in now.items() if t)}: this repo's items have no ids yet, nor "
-                f"{ROADMAP} the holds that name them: `jig update --apply` converts them, then commit"] \
+                f"{ROADMAP} the holds that name them: migrate them by hand, by the release notes' steps, "
+                "in one commit with the roadmap; `jig update`'s dry run lists each left, under Repo files "
+                "to review"] \
             if any(now.values()) else []
     for p, text in now.items():
         if not text:
@@ -15462,8 +15464,8 @@ ROADMAP_REQUIRED = {"phase": ("name",), "scope": ("id",), "no_phase": ("entry",)
 # An entry a scope or No phase holds: work it plans, in the order it starts, named by its item's
 # id, never its file, so a rename, a resolve or a forward leaves the entry as it is.
 ENTRY = re.compile(rf"([A-Za-z0-9][\w.-]*)-(\d{{{ITEM_WIDTH},}})")
-# The entries before ids, `staged:<file>` and `spec:<name>`: read only by the update that
-# converts them (STAMP 19).
+# The entries before ids, `staged:<file>` and `spec:<name>`: read only by update's older steps
+# and its dry run's list of what is left to migrate by hand (items_by_hand).
 OLD_ENTRY = re.compile(r"(staged|spec):([A-Za-z0-9][\w.-]*)")
 # A spec a stubnode drafts rides its scope's branch with its placeholder: the roadmap holds it so
 # in that scope alone, and the scope's merge numbers it there.
@@ -19386,14 +19388,6 @@ def knows_holds(root: Path) -> bool:
     return (trunk_stamp(root) or 0) >= HOLDS_STAMP
 
 
-# The first STAMP whose checker reads items by id: an older one on trunk refuses id entries.
-ITEMS_STAMP = 19
-
-
-def knows_items(root: Path) -> bool:
-    return (trunk_stamp(root) or 0) >= ITEMS_STAMP
-
-
 OLD_ENTRY_IN_JSON = re.compile(r'(?<=["/])(staged|spec):([A-Za-z0-9][\w.-]*)(?=")')
 
 
@@ -19418,234 +19412,49 @@ def held_closed_specs(root: Path) -> list[str]:
     return sorted({n for k, n in OLD_ENTRY_IN_JSON.findall(raw) if k == "spec" and not (root / f"{SPECS}{n}.md").is_file()})
 
 
-def items_unconverted(root: Path) -> bool:
-    raw = read_raw(jp(root, ROADMAP)) if jp(root, ROADMAP).is_file() else ""
-    if OLD_ENTRY_IN_JSON.search(raw):
-        return True
-    tracked = set(tracked_items(root))
-    on_disk = [p.relative_to(root).as_posix() for d in (STAGING, SPECS.rstrip("/")) if (root / d).is_dir()
-               for p in sorted((root / d).glob("*.md"))]
-    return any(is_item(f) and unconverted_item(root, f, f in tracked) for f in on_disk)
-
-
-def items_to_convert(root: Path) -> bool:
-    """Whether the update gives items ids: they have none yet, or an earlier step of this run
-    writes entries in the forms before ids (a 0.17 roadmap's conversion, its holds)."""
-    return items_unconverted(root) or bool(holds_plan(root)) or bool(meta_held_mine(root)) \
-        or (root / OLD_ROADMAP).is_file() and knows_roadmap_json(root) and not conversion_waits(root)
-
-
-def items_moving_in(root: Path, after: set[str]) -> bool:
-    """Whether this run's moves bring items from an older layout into the item folders: none of
-    them has an id yet, and the moves come before the steps, so the same commit numbers them."""
-    return any(is_item(f) and not (root / f).exists() for f in after)
-
-
-def first_seen(root: Path, path: str) -> int:
-    """When PATH first appeared in trunk's history, following its renames; a file this update
-    writes, never committed, comes after them all."""
-    out = git("log", "--follow", "--diff-filter=A", "--format=%ct", "--", path, cwd=str(root)).split()  # jig-path: --follow reaches the file's history before a layout move
-    return int(out[-1]) if out else 1 << 62
-
-
-def items_step_label(root: Path) -> str:
-    return (f"give every item an id: each tracked staged file and spec, and each closed spec the roadmap "
-            f"holds, numbered `{item_prefix(root)}-NNNNN` in the order it first appeared on trunk; its header "
-            f"loses `staged:`, `status:` and a spec's `Scope:` line; every `staged:<file>` and `spec:<name>` "
-            f"entry and wait in {ROADMAP} becomes its id; a note completing a closed spec gains its `Id:`; an "
-            f"untracked staged file gets its placeholder")
-
-
-def held_entries_by_product(raw: str) -> list[tuple[str, str]]:
-    """(product, entry) for each entry the roadmap file RAW holds, in a scope or a No phase list."""
-    data = roadmap_load(raw) or {}
-    out = []
-    for p in data.get("phases") or []:
-        if isinstance(p, dict):
-            for sc in p.get("scopes") or []:
-                if isinstance(sc, dict):
-                    out += [(str(p.get("product") or ""), e) for e in strs(sc.get("holds"))]
-    out += [(str(r.get("product") or ""), r["entry"]) for r in data.get("no_phase") or []
-            if isinstance(r, dict) and isinstance(r.get("entry"), str)]
-    return out
-
-
-def meta_held_mine(root: Path) -> list[str]:
-    """In a pararepo: each staged file the metarepo's trunk holds as `staged:<file>` under a
-    product this repo builds, that no staged file here has taken yet (its `moved-from:`)."""
-    trunk = Board.trunk_name(root)
-    para = load_para(trunk, root)
-    loc = meta_checkout(root, para) if para else None
-    if loc is None:
-        return []
-    owners = term_owners(trunk_show(loc, GLOSSARY) or "", meta_names(loc, para["meta"]))
-    names = this_repo_names(root)
-    mine = {pr for pr, o in owners.items() if o and name_in(o, names)}
-    taken = {item_header(read_text(p, errors="replace"))[0].get("moved-from", "")
-             for p in (root / STAGING).glob("*.md")} if (root / STAGING).is_dir() else set()
-    out = []
-    for prod, e in held_entries_by_product(trunk_show(loc, ROADMAP) or ""):
-        m = OLD_ENTRY.fullmatch(e)
-        if prod in mine and m and m.group(1) == "staged" and f"{para['meta']}/{STAGING}/{m.group(2)}" not in taken:
-            out.append(f"{STAGING}/{m.group(2)}")
-    return list(dict.fromkeys(out))
-
-
-def take_meta_held(root: Path) -> list[str]:
-    """Each file meta_held_mine names, written into this repo's staging with `moved-from:` naming
-    where it was and tracked, the metarepo holding it; its id is given with the rest."""
-    trunk = Board.trunk_name(root)
-    para = load_para(trunk, root)
-    loc = meta_checkout(root, para) if para else None
-    out = []
-    used = {p.name for p in (root / STAGING).glob("*.md")} if (root / STAGING).is_dir() else set()
-    for f in meta_held_mine(root):
-        text = trunk_show(loc, f) or ""
-        name = free_md(Path(f).stem, used)
-        dest = f"{STAGING}/{name}"
-        (root / STAGING).mkdir(parents=True, exist_ok=True)
-        write_text(root / dest, with_item_header(text, {"moved-from": f"{para['meta']}/{f}", "id": None}
-                                                 if item_header(text)[0].get("id") else {"moved-from": f"{para['meta']}/{f}"}))
-        git("add", "-f", "--", dest, check=True, cwd=str(root))
-        out.append(dest)
-    return out
-
-
-def old_scope_line(loc: Path, trunk: str, path: str) -> list[str]:
-    """The scopes the spec at PATH on the trunk checked out at LOC took by its `Scope:` line,
-    read before the update that dropped it."""
-    text = trunk_show(loc, path) or ""
-    if (got := spec_scopes(body_top(item_header(text)[1]))):
-        return got
-    rev = git("log", "-1", "--format=%H", "-G", r"^Scope:", trunk, "--", path, cwd=str(loc))  # jig-path: a spec at today's path: `Scope:` went in this layout
-    return spec_scopes(item_header(show_at(f"{rev}^", path, loc))[1]) if rev else []
-
-
-def para_item_map(root: Path) -> tuple[dict[str, str], dict[str, list[str]], list[str]]:
-    """In a metarepo: ({`staged:<file>` entry: the pararepo id that took it}, {scope: pararepo
-    spec ids its old `Scope:` lines named}, the pararepos that couldn't be read or aren't
-    updated yet), each pararepo read on its trunk."""
-    meta = load_meta(Board.trunk_name(root), root) or {}
-    name = meta.get("name") or root.name
-    entries: dict[str, str] = {}
-    takes: dict[str, list[str]] = {}
-    waiting = []
-    for para in meta.get("paras") or []:
-        loc = family_loc(para)
-        if loc is None or (trunk_stamp(loc) or 0) < ITEMS_STAMP:
-            waiting.append(para)
-            continue
-        trunk = Board.trunk_name(loc)
-        snap = Snapshot(trunk, cwd=loc)
-        for i, f in item_index(snap).items():
-            text = snap.show(f)
-            src = item_header(text)[0].get("moved-from", "")
-            if src.startswith(f"{name}/{STAGING}/"):
-                entries[f"staged:{src.rsplit('/', 1)[1]}"] = i
-            if is_spec(f):
-                for sc in old_scope_line(loc, trunk, f):
-                    takes.setdefault(sc, []).append(i)
-    return entries, takes, waiting
-
-
-def family_unmapped(root: Path) -> list[str]:
-    """In a metarepo: the pararepos to update first, those owning a product whose `staged:` entry
-    no pararepo's trunk maps to an id."""
-    if load_meta(Board.trunk_name(root), root) is None:
-        return []
-    raw = read_raw(jp(root, ROADMAP)) if jp(root, ROADMAP).is_file() else ""
-    owners = term_owners(read_text(jp(root, GLOSSARY)) if jp(root, GLOSSARY).is_file() else "")
-    entries, _, waiting = para_item_map(root)
-    out = []
-    for prod, e in held_entries_by_product(raw):
-        owner = owners.get(prod, "")
-        if owner and OLD_ENTRY.fullmatch(e) and e.startswith("staged:") and e not in entries:
-            out.append(owner)
-    return sorted(set(out))
-
-
-def convert_items(root: Path, here: Path) -> None:
-    """`jig update --apply`: items_step_label's conversion, staged into the update's commit."""
+def items_by_hand(root: Path) -> list[tuple[str, str]]:
+    """`jig update`'s dry run, under Repo files to review: each item still in the forms before ids,
+    each roadmap entry or `after` naming a file, and each note completing a spec the roadmap holds
+    that carries no `Id:`, with its hand step. The update converts none of them: the migration is
+    by hand, by the release notes' steps, and this list is its check."""
+    out: list[tuple[str, str]] = []
     name = item_prefix(root)
-    if (first := family_unmapped(root)):
-        die(f"the update waits on {', '.join(first)}: update {'each' if len(first) > 1 else 'it'} first, so "
-            f"the staged files this roadmap holds under {'their' if len(first) > 1 else 'its'} products "
-            "move there and take their ids; then update here", 1)
-    # A pararepo first takes the staged files its metarepo holds under its products: work lives
-    # where it's built, and their ids are born here.
-    take_meta_held(root)
-    tracked = tracked_items(root)
-    closed = held_closed_specs(root)
-    top = highest_item_number(name, [Board.trunk_name(root)], root)
-    ids: dict[str, str] = {}
-    order = sorted([(first_seen(root, f), f) for f in tracked]
-                   + [(first_seen(root, f"{SPECS}{n}.md"), f"{SPECS}{n}.md") for n in closed])
-    for _, f in order:
-        text = read_text(root / f, errors="replace") if (root / f).is_file() else ""
-        had = item_header(text)[0].get("id") or ""
-        if is_numbered(had):
-            ids[f] = had
-            continue
-        top += 1
-        ids[f] = f"{name}-{top:0{ITEM_WIDTH}d}"
-    on_disk = [p.relative_to(root).as_posix() for d in (STAGING, SPECS.rstrip("/")) if (root / d).is_dir()
-               for p in sorted((root / d).glob("*.md"))]
-    for f in on_disk:
-        if not is_item(f):
-            continue
-        text = read_text(root / f, errors="replace")
-        head, body, had = item_header(text)
-        if is_spec(f):
-            top_part, sep, rest = body.partition("\n## ")
-            top_part = re.sub(r"^Scope:[ \t]*.*\n?", "", top_part, flags=re.M)
-            body = top_part + sep + rest
-            text = ("---\n" + "".join(f"{k}: {v}\n" for k, v in head.items()) + "---\n" + body) if had else body
-        updates: dict = {k: None for k in RETIRED_ITEM_KEYS}
-        updates["id"] = ids.get(f) or head.get("id") or placeholder_id(f, name)
-        if not had and is_spec(f):
-            updates.update(spec_item_defaults(f, text))
-        new = with_item_header(text, updates)
-        if new != read_text(root / f, errors="replace"):
-            write_text(root / f, new)
-            if f in tracked:
-                git("add", "--", f, check=True)
-    by_entry = {f"staged:{Path(f).name}" if not is_spec(f) else f"spec:{Path(f).name.removesuffix('.md')}": i
-                for f, i in ids.items()}
-    path = jp(root, ROADMAP)
-    takes: dict[str, list[str]] = {}
-    if load_meta(Board.trunk_name(root), root) is not None:
-        moved, takes, _ = para_item_map(root)
-        # A staged file a pararepo took is its item now: the entry is its id, and the file goes.
-        for e, i in moved.items():
-            by_entry[e] = i
-            f = f"{STAGING}/{e.split(':', 1)[1]}"
-            if git("ls-files", "--", f):
-                git("rm", "-q", "-f", "--", f, check=True)
-    if path.is_file():
-        raw = read_raw(path)
-        new = OLD_ENTRY_IN_JSON.sub(lambda m: by_entry.get(m.group(0), m.group(0)), raw)
-        if takes and (data := roadmap_load(new)) is not None:
-            # A pararepo spec's `Scope:` line was the link: the scope holds its id now.
-            for p in data.get("phases") or []:
-                for sc in p.get("scopes") or [] if isinstance(p, dict) else []:
-                    key = f"{phase_key(p)}/{sc.get('id')}"
-                    add = [i for i in takes.get(key, []) if i not in (sc.get("holds") or [])]
-                    if add:
-                        sc["holds"] = list(sc.get("holds") or []) + add
-            new = roadmap_dumps(data)
-        if new != raw:
-            write_text(path, new)
-            git("add", "--", ROADMAP, check=True)
-    # A closed spec ends by its landed note's `Id:`.
-    for n in closed:
-        iid = ids[f"{SPECS}{n}.md"]
-        for note in sorted((root / HANDOFFS).glob("*.md")) if (root / HANDOFFS).is_dir() else []:
-            text = read_text(note, errors="replace")
-            m = re.search(r"^Spec: (\S+)\n", text, re.M)
-            if not m or Path(note_spec(m.group(1))).name != f"{n}.md" or re.search(r"^Id: ", text, re.M):
+    tracked = set(tracked_items(root))
+    for d in (STAGING, SPECS.rstrip("/")):
+        for p in sorted((root / d).glob("*.md")) if (root / d).is_dir() else []:
+            f = p.relative_to(root).as_posix()
+            if not is_item(f) or not unconverted_item(root, f, f in tracked):
                 continue
-            write_text(note, text[:m.end()] + f"Id: {iid}\n" + text[m.end():])
-            git("add", "--", note.relative_to(root).as_posix(), check=True)
+            text = read_text(p, errors="replace")
+            head, body, _ = item_header(text)
+            i = head.get("id") or ""
+            if f in tracked and not is_numbered(i):
+                out.append((f, f"no number: `jig item id {f}` on trunk numbers it"))
+            elif f not in tracked and not i:
+                out.append((f, f"no id: write `id: {placeholder_id(f, name)}` in its header"))
+            for k in RETIRED_ITEM_KEYS:
+                if k in head:
+                    out.append((f, f"its header says `{k}:`: an item's folder is its state; delete the line"))
+            if is_spec(f) and (sc := spec_scopes(body_top(body))):
+                out.append((f, f"a `Scope:` line ({', '.join(sc)}): delete it; the scope holds the spec's "
+                               f"id (`jig roadmap hold <scope> {f}` once it has its number)"))
+    raw = read_raw(jp(root, ROADMAP)) if jp(root, ROADMAP).is_file() else ""
+    for k, n in dict.fromkeys(OLD_ENTRY_IN_JSON.findall(raw)):
+        f = f"{STAGING}/{n}" if k == "staged" else f"{SPECS}{n}.md"
+        out.append((ROADMAP, f"`{k}:{n}` names a file: write its item's id in its place, entry and "
+                             "`after` alike (`jig roadmap --draft`, then `--edit`)"
+                    + ("" if (root / f).is_file() else
+                       f"; {f} has closed, so its id is the one its note's `Id:` line carries")))
+    notes = [p for p in sorted((root / HANDOFFS).glob("*.md"))] if (root / HANDOFFS).is_dir() else []
+    for n in held_closed_specs(root):
+        for note in notes:
+            text = read_text(note, errors="replace")
+            m = re.search(r"^Spec: (\S+)", text, re.M)
+            if m and Path(note_spec(m.group(1))).name == f"{n}.md" and not re.search(r"^Id: ", text, re.M):
+                out.append((note.relative_to(root).as_posix(),
+                            f"completes spec `{n}`, which {ROADMAP} holds: add `Id: {name}-NNNNN` under "
+                            "its `Spec:` line, a number above every one given, and hold that id"))
+    return out
 
 
 def unheld_roadmap(root: Path) -> dict | None:
@@ -19685,7 +19494,7 @@ def work_said(r: dict) -> str:
     return "\n\n".join([out[0]] + [x for x in said if x]) + "\n"
 
 
-# The forms before items had ids, read only by the update's conversions: a spec's `Scope:` line
+# The forms before items had ids, read only by the update's steps and its hand list: a spec's `Scope:` line
 # (and a closed spec's, kept on its note), and the `staged:<file>` and `spec:<name>` entries.
 
 def spec_scopes(text: str) -> list[str]:
@@ -20689,15 +20498,6 @@ STEPS: list = [
      + ". Commit this update, which installs the checker that reads them, then run "
      "`jig update --apply` again to convert",
      lambda root, after: bool(holds_plan(root)) and not knows_holds(root), lambda root, here: None),
-    (items_step_label, lambda root, after: (items_to_convert(root) or items_moving_in(root, after)) and knows_items(root),
-     convert_items),
-    (lambda root: "items wait for their ids: "
-     + ("trunk has no committed checker yet" if trunk_stamp(root) is None else
-        "the checker on trunk is older and refuses id entries")
-     + ". Commit this update, which installs the checker that reads them, then run "
-     "`jig update --apply` again to convert",
-     lambda root, after: (items_to_convert(root) or items_moving_in(root, after)) and not knows_items(root),
-     lambda root, here: None),
     (lambda root: "delete the `Later:` line from " + ", ".join(
         f"{f} ({named})" for f, named in later_lines(root))
      + ": work a spec doesn't build stays on the roadmap, unspecced, and the hook refuses the line. "
@@ -22079,6 +21879,9 @@ def cmd_update(root: Path, args) -> int:
     review += superseded_kept(root)
     review += old_log_citations(root)
     review += check_levels_review(root)
+    # Items convert by hand: the dry run's list is the migration's check.
+    by_hand = items_by_hand(root)
+    review += by_hand
     # jig's retired AGENTS.md lines are jig's words, so update replaces them; a metarepo's
     # AGENTS.md changes only in a job (M4), so there they are listed as a job's.
     check_sh = f"{DIR}/process/scripts/check.sh"
@@ -22169,7 +21972,8 @@ def cmd_update(root: Path, args) -> int:
                    or stale_hooks or aidev_state or untracked or cache_line or ref_line or removed
                    or gate_left or retired)
     if not actions:
-        print("up to date")
+        print("up to date" if not by_hand else
+              f"the items' migration is by hand: {len(by_hand)} left, under Repo files to review, by the release notes' steps")
         for w in warnings:
             print(f"warning: {w}")
         # The repo's own files are no layout action, but they are still the plan survey sent here.
@@ -22182,7 +21986,7 @@ def cmd_update(root: Path, args) -> int:
             for line in removal_blocks(root, trunk, always=False):
                 print(line)
         if not (carried or gone_ids or jobs_moves or held):
-            return 0
+            return 1 if by_hand else 0
         # A recorded yes is carried out whether or not the layout is current.
         if args.apply and (refused or dirty):
             print("refused: " + ("; ".join(refused) or
@@ -22314,16 +22118,14 @@ def cmd_update(root: Path, args) -> int:
     for dest, blob in blobs.items():
         (root / dest).parent.mkdir(parents=True, exist_ok=True)
         (root / dest).write_bytes(blob)
-    # Untracked files move before the steps, so a step that writes a staged file's placeholder
-    # finds it where it now lives.
+    for s in steps:
+        s[2](root, here)
     for o, n in untracked:
         for f in sorted(p for p in (root / o).rglob("*") if p.is_file()):
             dest = root / n / f.relative_to(root / o)
             if not dest.exists():
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(f), dest)
-    for s in steps:
-        s[2](root, here)
     if ignore_lines or cache_line or ref_line:
         raw = read_raw(ignore)
         gone = "|".join(re.escape(l) for l in old_ignores)
