@@ -13965,8 +13965,8 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
         die(f"jig item {verb} needs --into <file>…: the new items, written first", 2)
     if verb == "split" and len(words) != 1:
         die("jig item split <id> --into <file>…: one id, split into several", 2)
-    if verb == "join" and (len(into) != 1 or len(words) < 2):
-        die("jig item join <id> <id>… --into <file>: several ids, joined into one", 2)
+    if verb == "join" and len(into) != 1:
+        die("jig item join <id>… --into <file>: the ids, joined into one", 2)
     trunk = Board.trunk_name(main_root())
     if git("branch", "--show-current") != trunk or not is_main_worktree(root):
         die(f"a {verb} is a commit on {trunk}: run this in the {trunk} checkout", 1)
@@ -13978,8 +13978,8 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
         f = index.get(w) or next((str(p.relative_to(root).as_posix()) for d in (STAGING, SPECS.rstrip("/"))
                                   if (root / d).is_dir() for p in sorted((root / d).glob("*.md"))
                                   if item_header(read_text(p, errors="replace"))[0].get("id") == w), "")
-        if not ENTRY.fullmatch(w) or not f:
-            die(f"no item {w} here: name a numbered item in {STAGING}/ or {SPECS}", 2)
+        if not f:
+            die(f"no item {w} here: name an item's id, from its header, in {STAGING}/ or {SPECS}", 2)
         olds.append((w, f))
     news = []
     for w in into:
