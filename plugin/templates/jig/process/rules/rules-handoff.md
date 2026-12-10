@@ -137,7 +137,8 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    spec, once the notes this job filed complete it and no other open job names it, and each
    `Bug-for: <job>` spec, and names each removed spec's id on its completing note (a `Bug-for:`
    spec's on its job's newest note), an `Id:` line in the note's header after its `Spec:` line,
-   which the roadmap then reads. In a
+   which the roadmap then reads, and beside it each `Source:` line the spec had naming a staged
+   file's id, which `resolve` then reads (`rules-staging.md`, Staging). In a
    pararepo a spec naming a metarepo proposal or pointers branch stays: `jig sync` follows the
    branch through it. A conflicted merge closes at `jig merge --number`, its last step before
    the commit. A merge writes nothing in `.jig/project/staging/`. `jig rig --close` closes the rest

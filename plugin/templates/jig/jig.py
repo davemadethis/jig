@@ -14505,6 +14505,12 @@ def cmd_staging(root: Path, args) -> int:
                 f"amend {dest} from it, naming {iid} in its `Source:` line, then resolve again", 1)
         unanswered(dest)
         return done(f"carried by {dest}")
+    if kind in ("user-story", "feature-request", "feedback") and (by := carrier_of(root, iid)):
+        # A spec took it in, naming its id on a `Source:` line (one spec for several inputs, the
+        # drafter's consolidate or `/jig:fix`'s group): it ends there, carried.
+        if by.startswith(SPECS):
+            unanswered(by)
+        return done(f"carried by {by}")
     if kind in ("user-story", "feature-request", "feedback", "spec"):
         # The same file becomes the spec: its id, and every wait on it, carry on.
         to = dest if kind == "spec" and bare_path(dest) and dest.startswith(SPECS) else f"{SPECS}{path.stem}.md"
@@ -15786,7 +15792,7 @@ def roadmap_shape(data, where: str = ROADMAP) -> list[str]:
                   r["holds"] if kind == "scope" and isinstance(r.get("holds"), list) else []):
             if isinstance(e, str) and not ENTRY.fullmatch(e):
                 out.append(f"{where}: {at} holds {json.dumps(e, ensure_ascii=False)}: an entry is "
-                           "`staged:<file>` (a file in the staging folder) or `spec:<name>`")
+                           "an item's id, `<repo>-<number>`")
         prod = r.get("product")
         if isinstance(prod, str) and prod and prod not in products:
             out.append(f"{where}: {at} names product {prod}, which `products` doesn't include")
@@ -16465,12 +16471,20 @@ def close_specs(finished: list[dict], snap: Snapshot) -> list[str]:
         if x["kept"]:
             out.append(f"kept {f}: {x['kept']}")
             continue
-        iid = item_id_of(snap.show(f), f)
+        text = snap.show(f)
+        iid = item_id_of(text, f)
         carry = x.get("carry", note)
-        if carry and is_numbered(iid):
+        if carry:
             body = read_raw(root / carry)
-            if iid not in re.findall(r"^Id: (\S+)", note_head(body), re.M):
-                body = re.sub(r"^(Spec: .*\n)", lambda m: m.group(1) + f"Id: {iid}\n", body, count=1, flags=re.M)
+            head = note_head(body)
+            add = [f"Id: {iid}"] if is_numbered(iid) and iid not in re.findall(r"^Id: (\S+)", head, re.M) else []
+            # Each staged file the spec carried, by its `Source:` line naming the file's id: the
+            # note keeps the line, where `resolve` then finds it.
+            add += [l for l in carried_lines(text, iid) if l not in head.splitlines()]
+            if add:
+                # After the Spec: line and any Id: lines already under it, a note's header order.
+                body = re.sub(r"^(Spec: .*\n(?:Id: .*\n)*)", lambda m: m.group(1) + "".join(f"{l}\n" for l in add),
+                              body, count=1, flags=re.M)
                 write_raw(root / carry, body)
                 git("add", "--", carry, check=True, cwd=str(root))
         # -f: mid-merge the spec is staged from the job, as a new file.
@@ -16484,13 +16498,47 @@ def names_item(text: str, iid: str) -> bool:
     return bool(iid) and re.search(rf"(?<![\w.?-]){re.escape(iid)}(?![\w.-])", text) is not None
 
 
+ANY_ITEM = re.compile(r"(?<![\w.?-])[^()\s`]+-(?:\d{5,}|\?[\w.-]+)(?![\w.-])")
+
+
+def carried_lines(text: str, own: str = "") -> list[str]:
+    """TEXT's `Source:` lines naming an item other than OWN: the staged files a spec carries."""
+    return [l.rstrip() for l in re.findall(r"^Source: .*$", text, re.M)
+            if any(m != own for m in ANY_ITEM.findall(l))]
+
+
+def carrier_of(root: Path, iid: str) -> str:
+    """The spec in the specs folder, else the landed note, whose `Source:` line names IID: what
+    carries a staged file, from the repo's ROOT. "" for none."""
+    for f in sorted((root / SPECS).glob("*.md")):
+        if any(names_item(l, iid) for l in carried_lines(read_text(f, errors="replace"))):
+            return f.relative_to(root).as_posix()
+    return note_carrying(root, iid)
+
+
+def note_carrying(root: Path, iid: str, trunk: str = "") -> str:
+    """The landed, non-partial handoff note whose header names IID on a `Source:` line: a closed
+    spec's record of what its job built. A partial note's spec is still in flight, so its header
+    counts for nothing."""
+    trunk = trunk or Board.trunk_name(root)
+    for n in sorted((root / HANDOFFS).glob("*.md")):
+        body = read_text(n, errors="replace")
+        commit = re.search(r"^Commit: (\w+)", body, re.M)
+        if (any(names_item(l, iid) for l in carried_lines(note_head(body))) and commit
+                and not re.search(r"^Partial: yes", body, re.M) and is_ancestor(commit.group(1), trunk)):
+            return n.relative_to(root).as_posix()
+    return ""
+
+
 def built_by(root: Path, board: "Board", iid: str, finished: list[dict] | None = None) -> str:
     """What built a staged file, by what the tree holds now: a finished spec still in it (its close
-    pending, or kept) naming its id IID. "" for anything else."""
+    pending, or kept) naming its id IID on a `Source:` line, or a closed spec's note. "" for
+    anything else."""
     for x in finished if finished is not None else finished_specs(Snapshot(board.trunk), board):
-        if names_item(read_text(root / x["spec"], errors="replace") if (root / x["spec"]).is_file() else "", iid):
+        text = read_text(root / x["spec"], errors="replace") if (root / x["spec"]).is_file() else ""
+        if any(names_item(l, iid) for l in carried_lines(text)):
             return x["spec"]
-    return ""
+    return note_carrying(root, iid, board.trunk)
 
 
 def quiet_resolve(root: Path, f: Path, carrier: str) -> bool:
@@ -23588,7 +23636,7 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
     for f in staged_files(main_root()):
         head, body, _ = read_staged(f)
         iid = item_id_of(read_text(f, errors="replace"), f"{STAGING}/{f.name}")
-        by = sorted(w for w, text in carriers if names_item(text, iid))
+        by = sorted(w for w, text in carriers if any(names_item(l, iid) for l in carried_lines(text)))
         # Built: a finished spec still in the tree names it, and `resolve` would land it writing
         # nothing. `jig rig --close` resolves it.
         carrier = "" if by else built_by(root, board, iid, finished)

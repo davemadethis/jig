@@ -38,7 +38,9 @@ its id through a rename, every edit and the move into `.jig/project/specs/`; a s
 same file moves into `.jig/project/specs/` (its stem's name, or a spec's destination there), keeping its id,
 with every section of the spec template it lacks added, and its `## Roles` filled, for the drafter to
 fill the rest. A request or spec update (`change: update`, its destination an existing spec) is carried:
-the spec it names takes it in, naming its id in its `Source:` line, and `resolve` then ends it. A doc,
+the spec it names takes it in, naming its id in its `Source:` line, and `resolve` then ends it. So is a
+story, request or report a spec already names that way (one spec for several inputs), and a merge
+keeps each such line on the note that completes the spec, where `resolve` finds it. A doc,
 decision records, a roadmap change or a pin-bump ends there: a new doc or new records are written, an
 update waits until the work is done, and what it writes carries no id. A file for another repo moves
 into that repo's staging, found through `jig repos`. `jig staging drop <file>` deletes it and records
