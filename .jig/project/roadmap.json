@@ -50,8 +50,7 @@
             "1.0.0/release-0-19"
           ],
           "holds": [
-            "spec:stubnode",
-            "staged:bug-staging-update-target.md"
+            "spec:stubnode"
           ]
         },
         {
