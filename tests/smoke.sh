@@ -14844,11 +14844,16 @@ out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'hold the data rules'" "$out"
 msg="schema check: the faults fixture fails, naming each rule it holds and its object"
 python3 -c "import json; f='.jig/process/systems.json'; d=json.load(open(f)); d['systems']['orders']['tables'] = json.load(open('$DF/faults-tables.json')); json.dump(d, open(f,'w'), indent=2)"
-mkdir -p src && printf 'label = row.char3\n' > src/app.py && printf 'HOST = "prod.db.example.test"\n' > src/settings.py && git add -A && git commit -qm faults >/dev/null 2>&1
+mkdir -p src && printf 'label = row.char3\n' > src/app.py && printf 'HOST = "prod.db.example.test"\n' > src/settings.py
+printf 'SLOTS = ("char1", "char2")  # jig D15: the admin page lists the slots by name\n' > src/admin.py
+python3 -c "import json; f='.jig/process/config.json'; c=json.load(open(f)); c['data']['library_tables'].append('public.sessions'); json.dump(c, open(f,'w'), indent=2)"
+git add -A && git commit -qm faults >/dev/null 2>&1
 out=$($J schema check --dump "$DF/faults.sql" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 1 && for l in 'D1 other.orders_misplaced:' 'D2 acme.billing_invoices:' 'D3 acme.orders_notes:' 'D4 acme.orders_carts.basket_id:' 'D5 acme.orders_books.large_book_id:' 'D6 acme.orders_shipments.parent_order_id:' 'D7 acme.orders_payments.order_id:' 'D10 acme.orders_unlisted:' 'D13 acme.orders_tags.dataset_row_id:' 'D14 acme.orders_dataset_rows:' 'D15 orders_colors:' 'D18 acme.orders_line_items:' 'D19 src/settings.py:'; do echo \"\$0\" | grep -qF \"\$l\" || { echo \"missing \$l\"; exit 1; }; done" "$out"
-msg="schema check: D15's search names a tracked file outside the migrations naming a dataset's slot"
-expect_pass sh -c "echo \"\$0\" | grep -q '^D15 src/app.py:1: names char3' && ! echo \"\$0\" | grep -q 'db/migrations'" "$out"
+expect_pass sh -c "test $rc = 1 && for l in 'D1 other.orders_misplaced:' 'D8 public.sessions:' 'D2 acme.billing_invoices:' 'D3 acme.orders_notes:' 'D4 acme.orders_carts.basket_id:' 'D5 acme.orders_books.large_book_id:' 'D6 acme.orders_shipments.parent_order_id:' 'D7 acme.orders_payments.order_id:' 'D10 acme.orders_unlisted:' 'D13 acme.orders_tags.dataset_row_id:' 'D14 acme.orders_dataset_rows:' 'D15 orders_colors:' 'D18 acme.orders_line_items:' 'D19 src/settings.py:'; do echo \"\$0\" | grep -qF \"\$l\" || { echo \"missing \$l\"; exit 1; }; done" "$out"
+msg="schema check: D15's search names a tracked file outside the migrations naming a dataset's slot, and passes a line marked jig D15"
+expect_pass sh -c "echo \"\$0\" | grep -q '^D15 src/app.py:1: names char3' && ! echo \"\$0\" | grep -q 'db/migrations' && ! echo \"\$0\" | grep -q 'src/admin.py'" "$out"
+msg="schema check: D8 names only the library entry the database lacks"
+expect_pass sh -c "! echo \"\$0\" | grep -q '^D8 public.users'" "$out"
 msg="schema check: a COMMENT ON reading jig D2 silences D2 on that object, and jig D14 never silences D14"
 expect_pass sh -c "! echo \"\$0\" | grep -q 'legacy_things' && echo \"\$0\" | grep -q '^D14 acme.orders_dataset_rows'" "$out"
 msg="schema check: with no pg_dump on PATH it fails and says so, never passing"
@@ -14871,6 +14876,17 @@ msg="D23: delete from, truncate and alter table drop are refused too"
 printf 'delete from acme.orders_x;\ntruncate acme.orders_y;\nalter table acme.orders_z drop column a;\n' > db/migrations/002-drop.sql && git add -A
 out=$(git commit -qm drop 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '002-drop.sql:1' && echo \"\$0\" | grep -q '002-drop.sql:2' && echo \"\$0\" | grep -q '002-drop.sql:3'" "$out"
+msg="D23: an ALTER TABLE whose DROP COLUMN is on the next line is refused, named by its first line"
+printf 'alter table acme.orders_z\n  drop column note;\n' > db/migrations/002-drop.sql && git add -A
+out=$(git commit -qm drop 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '002-drop.sql:1 drops'" "$out"
+msg="D23: a schema dropped with CASCADE is refused"
+printf 'drop schema acme cascade;\n' > db/migrations/002-drop.sql && git add -A
+out=$(git commit -qm drop 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '002-drop.sql:1 drops'" "$out"
+msg="D23: dropping NOT NULL, a default or a constraint removes no data, and commits"
+undo; printf 'alter table acme.orders_z alter column a drop not null;\nalter table acme.orders_z alter column a drop default;\nalter table acme.orders_z drop constraint orders_z_a_key;\n' > db/migrations/002-relax.sql && git add -A
+expect_pass git commit -qm relax
 msg="D23: with the owner's word and a restore point on the line before, it commits"
 printf -- '-- jig D23: "drop the old orders" (the owner, 2026-12-10); restore point pre-drop-old\ndrop table acme.orders_old;\n' > db/migrations/002-drop.sql && git add -A
 expect_pass git commit -qm drop

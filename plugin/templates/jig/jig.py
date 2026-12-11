@@ -25844,7 +25844,14 @@ APP_GRANTS = {"TABLE": {"SELECT", "INSERT", "UPDATE", "DELETE"}, "SEQUENCE": {"U
 # Tier 1 rules: no marker silences them.
 DATA_TIER1 = {14}
 D23_RE = re.compile(r"^\s*--\s*jig D23:\s*\S.*;\s*restore point\s+\S+", re.I)
-D23_DESTRUCTIVE = re.compile(r"\bdrop\s+table\b|\balter\s+table\b[^;]*\bdrop\b|\btruncate\b|\bdelete\s+from\b", re.I)
+# D23's statements: those that drop a table or a column, or delete rows. A schema dropped with
+# CASCADE takes its tables with it; a constraint, a default or NOT NULL dropped removes no data.
+D23_DESTRUCTIVE = re.compile(
+    r"\bdrop\s+table\b|\bdrop\s+schema\b.*\bcascade\b|\btruncate\b|\bdelete\s+from\b"
+    r"|\balter\s+table\b.*\bdrop\s+(?:column\b|(?!(?:not|default|constraint|identity|expression)\b)[\w\"]+)",
+    re.I | re.S)
+# D15's marker on a line of code, in a comment: `jig D15: <reason>`.
+D15_LINE_MARK = re.compile(r"\bjig D15:\s*\S")
 
 
 def data_config_problems(conf: dict, root: Path | None = None) -> list[str]:
@@ -25903,18 +25910,31 @@ def table_entry_problems(full: str, tables) -> list[str]:
 
 
 def d23_problems(path: str, text: str) -> list[str]:
-    """D23: each destructive statement in a migration needs the owner's word and a restore point on
-    a `-- jig D23:` line before it in the same file."""
-    out, marked = [], False
+    """D23: each statement in a migration that drops or deletes needs the owner's word and a restore
+    point on a `-- jig D23:` line before it in the same file. Read per statement, up to its `;`, so
+    an `ALTER TABLE` whose `DROP COLUMN` is on the next line counts; named by the line it starts on."""
+    out, marked, code, start = [], False, [], 0
     for i, line in enumerate(text.splitlines(), 1):
         if D23_RE.match(line):
             marked = True
             continue
-        code = line.split("--", 1)[0]
-        if D23_DESTRUCTIVE.search(code) and not marked:
-            out.append(f"D23 {path}:{i} drops or deletes ({code.strip()[:60]}) with no line "
+        part = line.split("--", 1)[0]
+        if part.strip() and not code:
+            start = i
+        code.append(part)
+        if ";" not in part:
+            continue
+        stmt = " ".join(" ".join(code).split())
+        code = []
+        if D23_DESTRUCTIVE.search(stmt) and not marked:
+            out.append(f"D23 {path}:{start} drops or deletes ({stmt[:60]}) with no line "
                        "`-- jig D23: <the owner's words, quoted and dated>; restore point <name>` before it: "
                        f"ask the owner, make the restore point, then write the line ({RULES_DIR}/{DATA_RULES})")
+    stmt = " ".join(" ".join(code).split())
+    if stmt and D23_DESTRUCTIVE.search(stmt) and not marked:
+        out.append(f"D23 {path}:{start} drops or deletes ({stmt[:60]}) with no line "
+                   "`-- jig D23: <the owner's words, quoted and dated>; restore point <name>` before it: "
+                   f"ask the owner, make the restore point, then write the line ({RULES_DIR}/{DATA_RULES})")
     return out
 
 
@@ -26035,6 +26055,11 @@ def schema_findings(db: dict, cfg: dict, systems: dict, files: dict[str, str] | 
     if not schema:
         out.append((1, CONFIG, "`data.schema` is not set: name the schema every table lives in"))
     lib = lambda t: f"{t[0]}.{t[1]}" in library or t[1] in library
+    # D8: an exemption naming no table the database holds is stale, and would pass a later table
+    # by that name unchecked.
+    held = {f"{s}.{n}" for s, n in (*db["tables"], *db["views"])} | {n for _, n in (*db["tables"], *db["views"])}
+    out += [(8, entry, "is listed in `data.library_tables` and the database holds no such table")
+            for entry in sorted(library) if entry not in held]
     pair = lambda t: re.fullmatch(r"\w+?_(dataset_headers|dataset_rows)", t[1])
     for (sch, name), cols in sorted(db["tables"].items()):
         obj = f"{sch}.{name}"
@@ -26106,7 +26131,7 @@ def schema_findings(db: dict, cfg: dict, systems: dict, files: dict[str, str] | 
                 out.append((15, t, f"is a dataset with no view `{view}`"))
     for path, text in (files or {}).items():
         for i, line in enumerate(text.splitlines(), 1):
-            if SLOT_RE.search(line) and "jig D15:" not in line:
+            if SLOT_RE.search(line) and not D15_LINE_MARK.search(line):
                 out.append((15, f"{path}:{i}", f"names {SLOT_RE.search(line).group()} outside a view"))
                 break
     if not app:

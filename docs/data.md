@@ -59,7 +59,9 @@ and, with the private-data hazard listed, for the production host (D19).
 
 A tier 2 rule on one object is silenced by a comment on it that names the rule and gives a reason:
 `COMMENT ON TABLE acme.orders_x IS 'jig D2: <reason>'`. D14, the dataset pair's columns, is tier 1
-and nothing silences it.
+and nothing silences it. A line of code that names a blank column on purpose is passed by a
+comment on that line reading `jig D15: <reason>`. A `library_tables` entry naming no table the
+database holds is reported under D8, as a stale exemption.
 
 With no `pg_dump`, no URL in the variable, or a database it can't reach, the check fails and says
 what it lacks. It never passes having read nothing. `.jig/process/scripts/check.sh` carries its
@@ -68,8 +70,9 @@ that sets `data` and doesn't run it.
 
 ## Destructive migrations
 
-A migration that drops a table, drops a column, truncates or deletes rows can't be undone by a
-second migration. The hook refuses a commit whose migration holds one with no line before it:
+A migration that drops a table or a column, drops a schema with `CASCADE`, truncates or deletes
+rows can't be undone by a second migration. Dropping a constraint, a default or `NOT NULL` removes
+no data and needs no line. The hook refuses a commit whose migration holds one with no line before it:
 
 ```sql
 -- jig D23: "drop the old audit table" (the owner, 2026-12-10); restore point pre-audit-drop
