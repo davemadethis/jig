@@ -14915,7 +14915,36 @@ print(j.export_finds(files, [], spec, t)[0], j.export_finds(files, [], {**spec, 
 PY
 ); git checkout -q -- .jig/process/config.json
 expect_pass test "$out" = "['README.md:1: ember-meta (repo)'] []"
-printf 'Mark a span with `<\041-- private -->`.\n\n```\n<\041-- /private -->\n```\n' >> README.md
+msg="pairs: a private phrase is found however it is spelled or split: run together, a domain, a comment's or quote's wrap, bold, a NUL in a .md"
+out=$(python3 - <<'PY2'
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+t = j.pair_terms(j.repo_root(), 'ember-site')
+spec = {'public': ['*'], 'private': [], 'allow': {}, 'check': 'true'}
+for text in ('a BlueHeron b', 'see blueheron.com', '# a blue\n# heron', '// a blue\n// heron', '> a blue\n> heron', 'a **blue** heron', 'a blue_heron()'):
+    print(len(j.export_finds({'a.py': ('100644', text.encode())}, [], spec, t)[0]), end=' ')
+print(j.export_finds({'d.md': ('100644', b'x\0y\nblue heron\n')}, [], spec, t)[0])
+PY2
+)
+expect_pass test "$out" = "1 1 1 1 1 1 1 ['d.md:2: blue heron (private)']"
+msg="pairs: code hides no mark: a span after an unclosed fence or a stray backtick is cut, and a mark in code with no partner is left, by its line"
+out=$(python3 - <<'PY2'
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+o, c = j.MARKS
+for t in (f"```sh\necho hi\n\nText.\n{o}\nsecret plans\n{c}\nEnd.\n", f"Use ` carefully. {o}secret plans{c} and `x`.\n",
+          f"A\n\n```\n{o}\n```\n"):
+    text, left = j.cut_private(t)
+    print('secret' in text, left, end=' ')
+PY2
+)
+expect_pass test "$out" = "False [] False [] False [4] "
+msg="pairs: the export refuses a mark it can't cut, in a code span too, naming its line, and writes nothing"
+printf 'Mark a span with `<\041-- private -->`.\n' >> README.md; ptag v0.0.9
+out=$($J pair export v0.0.9 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"README.md:8: a private mark the export can't cut\" && ! git -C '$PR/ember-site' rev-parse -q --verify HEAD" "$out"
+sed -i.bak '/Mark a span with/d' README.md && rm README.md.bak
+printf 'Show a mark as &lt;\041-- private --&gt;.\n' >> README.md
 git -C "$PR/ember-site" config commit.gpgSign true && git -C "$PR/ember-site" config tag.gpgSign true && git -C "$PR/ember-site" config gpg.program false
 printf '\000\001logo' > src/logo.bin; ptag v0.1.0
 out=$($J pair export v0.1.0 2>&1); rc=$?
@@ -14923,8 +14952,8 @@ msg="pairs: the export commits the public tree, tagged, under the no-reply ident
 expect_pass sh -c "test $rc = 0 && cd '$PR/ember-site' && test \"\$(git log -1 --format='%an <%ae> %cn <%ce>' v0.1.0)\" = '$PGH <$PNR> $PGH <$PNR>' && test \"\$(git rev-list --count HEAD)\" = 1 && test -z \"\$(git remote)\" && test \"\$(git ls-tree -r --name-only v0.1.0 | tr '\n' ' ')\" = '.jig/process/config.json AGENTS.md README.md VERSION src/app.sh src/key.pem src/logo.bin '" "$out"
 msg="pairs: private spans are cut, AGENTS.md is generated, the config is side public and nothing else, modes kept"
 expect_pass sh -c "cd '$PR/ember-site' && ! grep -q 'priv only' README.md && grep -q 'The end' README.md && grep -q 'published from a private source' AGENTS.md && grep -q 'read as input' AGENTS.md && python3 -c \"import json; assert json.load(open('.jig/process/config.json')) == {'side': 'public', 'pair': None}\" && test \"\$(git ls-tree v0.1.0 src/app.sh | cut -c1-6)\" = 100755"
-msg="pairs: marks inside code are text: kept, and nothing cut; the commit and tag are unsigned whatever git's config says"
-expect_pass sh -c "grep -q 'Mark a span with' '$PR/ember-site/README.md' && grep -qx -- '<.-- /private -->' '$PR/ember-site/README.md'"
+msg="pairs: a mark written as &lt; is no mark, and goes out as written; the commit and tag are unsigned whatever git's config says"
+expect_pass grep -q 'Show a mark as &lt;.-- private --&gt;' "$PR/ember-site/README.md"
 git -C "$PR/ember-site" config --unset commit.gpgSign && git -C "$PR/ember-site" config --unset tag.gpgSign
 msg="pairs: the export names the binary files it sent unscanned and the push command"
 expect_pass sh -c "echo \"\$0\" | grep -q 'unscanned, as binary: src/logo.bin' && echo \"\$0\" | grep -q 'push --follow-tags'" "$out"
@@ -14970,6 +14999,11 @@ pcnew "$PR/plain" && git config user.name "$PGH" && git config user.email "$PNR"
 git init -q --bare "$PR/open2.git"; git remote add open "$PR/open2.git"
 git config remote.open.pushurl "ext::git receive-pack $PR/open2.git" && git config protocol.ext.allow always
 expect_pass sh -c "git push -q open main && test -n \"\$(git -C '$PR/open2.git' for-each-ref)\""
+msg="pairs: push privacy finds a private phrase a commit's added lines wrap across a comment's prefix, named by its first line"
+printf 'blue heron\n' > .jig/process/private-words.txt
+printf '# seen near a blue\n# heron at dusk\n' > note.sh && git add note.sh && git commit -qm note
+out=$(git push -q open main 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'note.sh:1: blue # heron'" "$out"
 msg="pairs: init copies rules-pairs.md, and the skills and rules say what each part does"
 expect_pass sh -c "test -f .jig/process/rules/rules-pairs.md && cd '$R' && test -f plugin/skills/publisher/SKILL.md && test -f plugin/skills/scrubnode/SKILL.md && grep -q 'scrubnode' plugin/skills/hubnode/SKILL.md && grep -q 'pair export' plugin/skills/hubnode/SKILL.md && grep -q 'publisher' plugin/skills/subnode/SKILL.md && grep -q 'settings.local.json' plugin/skills/publisher/SKILL.md && grep -q 'settings.local.json' plugin/skills/scrubnode/SKILL.md"
 rm -f "$T/identity.json"

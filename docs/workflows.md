@@ -105,9 +105,9 @@ refuses a file in neither list or in both. `.jig/` is always private. Its pushes
 remotes nobody else can read.
 
 Each release, the publisher runs `python3 .jig/jig.py pair export <tag>`. The export takes the
-public files, cuts each `<!-- private -->` span from markdown, and writes the public half's own
+public files, cuts each span from &lt;!-- private --&gt; to its close from markdown, and writes the public half's own
 agent instructions. It scans the result for your names, home paths, session ids, other repos' names, this repo's own
-names, the words in `.jig/process/private-words.txt` and private keys, and refuses on any find.
+names, the words in `.jig/process/private-words.txt` and private keys, and refuses on any find, or on a private mark it can't cut.
 Then it builds and tests the result on its own, with the `check` command `export.json` names.
 Only then does it commit it to the public clone as one commit, tagged with the release. It never
 pushes: you read the diff the publisher reports, and the push waits for your word.
