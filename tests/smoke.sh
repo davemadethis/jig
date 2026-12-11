@@ -14872,6 +14872,10 @@ msg="D23: the hook refuses a migration that drops with no marker line, naming th
 printf 'create table acme.orders_y (y_id bigint);\ndrop table acme.orders_old;\n' > db/migrations/002-drop.sql && git add -A
 out=$(git commit -qm drop 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D23 db/migrations/002-drop.sql:2'" "$out"
+msg="D23: after a header comment and a blank line, the drop is named by its own line"
+printf -- '-- 003: drop the old table\n\ncreate table acme.orders_w (w_id bigint);\n\n-- the old one goes\ndrop table acme.orders_old;\n' > db/migrations/002-drop.sql && git add -A
+out=$(git commit -qm drop 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D23 db/migrations/002-drop.sql:6 drops' && ! echo \"\$0\" | grep -qE '002-drop.sql:[0-5] '" "$out"
 msg="D23: delete from, truncate and alter table drop are refused too"
 printf 'delete from acme.orders_x;\ntruncate acme.orders_y;\nalter table acme.orders_z drop column a;\n' > db/migrations/002-drop.sql && git add -A
 out=$(git commit -qm drop 2>&1); rc=$?

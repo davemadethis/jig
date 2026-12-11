@@ -25911,30 +25911,21 @@ def table_entry_problems(full: str, tables) -> list[str]:
 
 def d23_problems(path: str, text: str) -> list[str]:
     """D23: each statement in a migration that drops or deletes needs the owner's word and a restore
-    point on a `-- jig D23:` line before it in the same file. Read per statement, up to its `;`, so
-    an `ALTER TABLE` whose `DROP COLUMN` is on the next line counts; named by the line it starts on."""
-    out, marked, code, start = [], False, [], 0
-    for i, line in enumerate(text.splitlines(), 1):
-        if D23_RE.match(line):
-            marked = True
-            continue
-        part = line.split("--", 1)[0]
-        if part.strip() and not code:
-            start = i
-        code.append(part)
-        if ";" not in part:
-            continue
-        stmt = " ".join(" ".join(code).split())
-        code = []
-        if D23_DESTRUCTIVE.search(stmt) and not marked:
-            out.append(f"D23 {path}:{start} drops or deletes ({stmt[:60]}) with no line "
-                       "`-- jig D23: <the owner's words, quoted and dated>; restore point <name>` before it: "
+    point on a `-- jig D23:` line before it in the same file. Read per statement, split at each `;`
+    with comments blanked out in place, so an `ALTER TABLE` whose `DROP COLUMN` is on the next line
+    counts, and each is named by the line of its first character, whatever blank or comment lines
+    come before it."""
+    marks = [m.start() for m in re.finditer(r"(?m)^.*$", text) if D23_RE.match(m.group())]
+    code = re.sub(r"--[^\n]*", lambda m: " " * len(m.group()), text)
+    out, at = [], 0
+    for piece in code.split(";"):
+        first = len(piece) - len(piece.lstrip())
+        start, at = at + first, at + len(piece) + 1
+        stmt = " ".join(piece.split())
+        if stmt and D23_DESTRUCTIVE.search(stmt) and not any(m < start for m in marks):
+            out.append(f"D23 {path}:{text.count(chr(10), 0, start) + 1} drops or deletes ({stmt[:60]}) with no "
+                       "line `-- jig D23: <the owner's words, quoted and dated>; restore point <name>` before it: "
                        f"ask the owner, make the restore point, then write the line ({RULES_DIR}/{DATA_RULES})")
-    stmt = " ".join(" ".join(code).split())
-    if stmt and D23_DESTRUCTIVE.search(stmt) and not marked:
-        out.append(f"D23 {path}:{start} drops or deletes ({stmt[:60]}) with no line "
-                   "`-- jig D23: <the owner's words, quoted and dated>; restore point <name>` before it: "
-                   f"ask the owner, make the restore point, then write the line ({RULES_DIR}/{DATA_RULES})")
     return out
 
 
