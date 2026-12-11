@@ -10,41 +10,61 @@
     ],
     "reserved": {}
   },
-  "item-ids": {
-    "spec": ".jig/project/specs/item-ids.md",
+  "data-standard": {
+    "spec": ".jig/project/specs/data-standard.md",
     "state": "claimed",
     "after": [],
     "owns": [
-      "plugin/templates/jig/process/rules/rules-staging.md",
-      "plugin/templates/jig/process/rules/rules-roadmap.md",
-      "plugin/templates/jig/process/rules/rules-handoff.md",
-      "plugin/templates/jig/process/rules/rules-pararepo.md",
-      "plugin/templates/jig/process/rules/rules-metarepo.md",
-      "plugin/templates/jig/process/rules/rules-inbox.md",
-      "plugin/templates/jig/process/rules/rules-decisions.md",
-      "plugin/templates/jig/process/rules/rules-release.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
-      "plugin/templates/jig/process/templates/spec.md",
-      "plugin/templates/jig/process/templates/retro.md",
-      "plugin/skills/fix/SKILL.md",
-      "plugin/skills/feedback/SKILL.md",
-      "docs/glossary.md",
-      "docs/records.md",
-      "docs/metarepos.md",
-      "docs/jobs.md"
+      "plugin/templates/jig/process/rules/rules-data.md",
+      "plugin/templates/skills/database/**",
+      "tests/fixtures/data/**",
+      "docs/data.md",
+      "plugin/templates/jig/process/rules/rules-systems.md",
+      "plugin/templates/jig/process/scripts/check.sh",
+      "plugin/skills/update/SKILL.md",
+      "plugin/skills/init/SKILL.md",
+      ".jig/product/decisions/new-app-database-its-own.md",
+      ".jig/product/decisions/new-dataset-pair-from-sixth-table.md",
+      ".jig/product/decisions/new-owner-word-on-table-shape.md",
+      ".jig/product/decisions/new-postgresql-only.md",
+      ".jig/product/decisions/new-table-names-and-schema.md"
     ],
     "shares": [
       "plugin/templates/jig/jig.py",
       "tests/smoke.sh",
       "CHANGELOG.md",
-      "marketing/FEATURES.md",
       "docs/commands.md",
-      "plugin/skills/stage/SKILL.md",
+      "docs/hooks.md",
       "plugin/skills/drafter/SKILL.md",
+      "plugin/skills/hubnode/SKILL.md"
+    ],
+    "reserved": {}
+  },
+  "pairs": {
+    "spec": ".jig/project/specs/pairs.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      "plugin/templates/jig/process/rules/rules-pairs.md",
+      "plugin/skills/publisher/**",
+      "plugin/skills/scrubnode/**",
+      "plugin/skills/subnode/SKILL.md",
+      "plugin/scripts/session-start.sh",
+      "docs/workflows.md",
+      "scripts/roles_svg.py",
+      "assets/roles-and-flows-light.svg",
+      "assets/roles-and-flows-dark.svg"
+    ],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "tests/smoke.sh",
+      "docs/commands.md",
+      "docs/hooks.md",
+      "CHANGELOG.md",
       "plugin/skills/hubnode/SKILL.md",
-      "plugin/skills/rig/SKILL.md",
-      "tests/roadmap.py",
-      "tests/fixtures/roadmap-show/**"
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "plugin/templates/jig/process/rules/rules-release.md",
+      "docs/glossary.md"
     ],
     "reserved": {}
   }

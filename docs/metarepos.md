@@ -83,10 +83,10 @@ step 1 send it again.
 A pararepo with a [roadmap](glossary.md#roadmap) of its own can move it into the metarepo's, once, on the owner's yes.
 `python3 .jig/jig.py move-in --product <Name>` does it in two steps, one per `--apply`. First it proposes the
 pararepo's [phases](glossary.md#phase) under the product's name, with the product's glossary heading (`Repo:` and `Kind:`) when the
-metarepo has none yet, on one `propose/` branch. The metarepo's hubnode decides the name and the
-phases together when it merges that branch. Then the pararepo's roadmap leaves, with every `Scope:`
-line pointed at the metarepo's ids. After that, the metarepo holds the one roadmap for every
-product it lists.
+metarepo has none yet, on one `propose/` branch. Its scopes keep what they hold, and its No phase
+entries come too, all by id. The metarepo's hubnode decides the name and the phases together when
+it merges that branch. Then the pararepo's roadmap leaves, and its items stay where they are.
+After that, the metarepo holds the one roadmap for every product it lists.
 
 ## Editing the roadmap
 
@@ -95,6 +95,14 @@ tree, and `roadmap --edit` checks it and writes it. A pararepo may change only i
 sections. Its edit lands as a buffer claim and a commit on its open roadmap proposal in the
 metarepo, so nothing moves on the metarepo's trunk until its owner merges it at the next sync. A
 label the metarepo's glossary lacks is left off and staged there as a new term.
+
+Work lives in the repo that builds it. A pararepo's staged files and specs stay in the pararepo,
+and the metarepo's roadmap holds their ids. `roadmap hold` in a pararepo's trunk checkout numbers
+the item there and puts the hold on its open roadmap proposal. When a pararepo's trunk commit ends
+a held item, its hook sends the metarepo's hubnode a message on `jig/messages/<repo>`. `jig inbox`
+lists it there, and `roadmap record` writes the end into the roadmap's `ended` records for the
+hubnode to commit. Until then the item reads under way in the metarepo, and nothing waiting on it
+moves.
 
 ## The family report
 

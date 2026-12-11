@@ -6,7 +6,7 @@ sets of hooks: git hooks the checker installs in your repo, and plugin hooks Cla
 
 ## Git hooks
 
-`python3 .jig/jig.py install-hooks` writes six git hooks. Each one runs [trunk](glossary.md#trunk)'s copy of `jig.py`,
+`python3 .jig/jig.py install-hooks` writes seven git hooks. Each one runs [trunk](glossary.md#trunk)'s copy of `jig.py`,
 so a branch can't weaken the rules it's judged by.
 
 - **pre-commit** and **pre-merge-commit** check that git's name and address are your GitHub ones
@@ -17,7 +17,9 @@ so a branch can't weaken the rules it's judged by.
   neither or both of `.jig/process/export.json`'s `public` and `private` lists is refused, naming
   each file, and so is a `public` glob matching `.jig/`. A config naming a `pair` on any side but
   `private`, or `side: private` with no `pair`, is refused too.
-- **commit-msg** checks a [metarepo](glossary.md#metarepo)'s commit subjects.
+- **commit-msg** checks a [metarepo](glossary.md#metarepo)'s commit subjects. On trunk, a commit that
+  deletes an item the roadmap holds must say how it ended, in the subject `jig staging resolve|drop`
+  or `jig item split|join` writes.
 - **pre-push** searches what the remote doesn't have yet, before anything is sent. For a remote
   anyone can read, it refuses a commit, message, tag, file name or branch name that holds
   another of your repos' names, your name or email, a path in your home folder, or a session id.
@@ -34,6 +36,8 @@ so a branch can't weaken the rules it's judged by.
 - **post-checkout** runs `.jig/process/scripts/setup.sh` in a new worktree. It warns when the trunk
   checkout has moved off trunk.
 - **post-merge** runs the setup script again after a merge.
+- **post-commit** and **post-merge**, in a [pararepo](glossary.md#pararepo)'s trunk checkout, tell the
+  metarepo's hubnode of each end of an item its roadmap holds, by a message on `jig/messages/<repo>`.
 
 A repo that already had hooks keeps them: jig chains each one as a `.local` hook beside its own.
 

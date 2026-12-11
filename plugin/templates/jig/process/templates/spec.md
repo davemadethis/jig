@@ -1,10 +1,20 @@
+---
+id: <repo>-?<task>
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/<task>.md
+source: <where it came from, in a few words>
+---
+<!-- Every staged file and spec is an item, and this is every item's template. The header is
+     shared: `id` (the placeholder `<repo>-?<file stem>` until trunk numbers it, then kept to its
+     end), `kind`, `target`, `change`, `destination`, `source`, and `after`, `split-from`,
+     `joined-from` when used. Its folder is its state, so no line says staged or specced. A
+     staged item needs the header and any body; a spec, every section below. The roadmap holds
+     the id (`jig roadmap hold`): nothing here names a scope. -->
 # <task name>
 
 Source: <"the owner", or the role that reported it, and the date, never a person's name or a session; for a bug, the symptom in their words>
-<!-- A line of its own here, `Scope: <phase>/<scope>`, naming the scope that holds this spec
-     (`No phase` for No phase's list). No holder: no line. The line and the scope's `holds`
-     say one thing: `jig roadmap hold` holds it, and the hook refuses one its scope doesn't hold. A spec builds
-     what it builds: the scope's other entries, and its text, stay where they are. -->
 
 ## Intent
 One or two sentences. What should be true when this is done that isn't true now.

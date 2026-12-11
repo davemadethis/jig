@@ -20,6 +20,12 @@ home and is stated only there; everywhere else is a pointer. Inside the metarepo
 the pages that cite it as their source are one home.
 A pointer's form, and how a pararepo checks it, are in `rules-pararepo.md` (Citing the metarepo).
 
+**Its roadmap holds every repo's ids.** Work lives in the repo that builds it: a pararepo's staged
+files, specs and notes stay there, and the metarepo's roadmap holds their ids, the products' items
+born in the metarepo keeping their own (the prefix is where an item was born, never an address).
+Each pararepo item's end reaches the hubnode as a message, `jig inbox` lists it, and `jig roadmap
+record` writes it into the roadmap for the hubnode to commit (`rules-roadmap.md`, Ends).
+
 A claim found to have one owner moves to it, down to a pararepo as well as up or sideways: `jig move` does both ends, one step per `--apply`, as `rules-pararepo.md` (Moving a claim) says.
 
 The metarepo's decisions are its records in `.jig/product/decisions/` (`rules-decisions.md`,
