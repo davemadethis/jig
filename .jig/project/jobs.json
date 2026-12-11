@@ -37,5 +37,17 @@
       "docs/glossary.md"
     ],
     "reserved": {}
+  },
+  "item-ids-batch-fix": {
+    "spec": ".jig/project/specs/item-ids-batch-fix.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh",
+      "plugin/templates/jig/jig.py",
+      "CHANGELOG.md"
+    ],
+    "reserved": {}
   }
 }
