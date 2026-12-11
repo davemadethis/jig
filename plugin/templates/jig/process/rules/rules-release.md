@@ -60,7 +60,7 @@ Every release has a retro, `.jig/process/retros/vX.Y.Z.md`, written by `/jig:ret
 `.jig/process/templates/retro.md` before `jig release`: a record, never edited after. It names
 each deferred file it read in `.jig/process/deferred/` (one per job, written by `jig handoff`,
 `rules-handoff.md`), and each finding's outcome on the owner's word, let go with the owner's
-reason or staged as a file; in the same commit it deletes the deferred files it settled. The
+reason or staged, named by its item id; in the same commit it deletes the deferred files it settled. The
 retro asks the owner in batches, and before 1.0.0 it may group optionals by job.
 
 `jig release` refuses while no retro exists for the version, or while `.jig/process/deferred/`

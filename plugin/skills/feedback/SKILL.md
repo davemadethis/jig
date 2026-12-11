@@ -24,7 +24,7 @@ Then:
 
    ```yaml
    ---
-   staged: true
+   id: jig-?<this file's name, less .md>
    target: jig
    kind: feedback
    change: new
@@ -32,7 +32,6 @@ Then:
    source: <date> / a repo on jig
    from: <this repo's name>
    jig_version: <first 12 hex digits of `git hash-object .jig/jig.py`>
-   status: staged
    ---
    ```
 

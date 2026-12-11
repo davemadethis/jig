@@ -31,7 +31,7 @@ then optional Talks to and Invariants sections. It isn't a style guide for prose
 
 A short Markdown file, written before anything is built, saying what the task is and how
 you'll know it's done. It isn't a design document. It names the files it touches, its done
-checks, and the choices it made.
+checks, and the choices it made. A spec is an [item](#item).
 
 ## Job
 
@@ -106,6 +106,15 @@ yet placed. It is a JSON file in jig's folder, and `jig roadmap show` draws it. 
 and metarepo keeps one, and a pararepo plans from its metarepo's. Progress on it is worked out
 from merged work, and it isn't a task tracker anyone ticks.
 
+### Item
+
+A staged file or a spec, with one id from the moment it lands on trunk to its end: `<repo>-<number>`,
+the number given on trunk and never twice. Its folder is its state: staged in `.jig/project/staging/`,
+specced in the specs folder. The roadmap holds its id, so its file can be renamed or moved and the
+plan doesn't change. Off trunk it carries a placeholder, `<repo>-?<file stem>`, until trunk numbers
+it; only a scope a stubnode builds holds one, until the scope's merge. An item isn't a ticket, and
+its id isn't an address.
+
 ### Label
 
 A feature a scope or a `No phase` item touches, listed in its `labels`. Each
@@ -123,15 +132,15 @@ stand-alone repo's phases are one order. `jig roadmap --product <product>
 ### Scope
 
 A named piece of a phase, written `<phase>/<scope>`. Its text says what it is for, and it holds
-the work it plans, staged docs and specs, in the order that work starts. A scope holding work is
-done when every entry is; a spec takes one or more scopes, each holding it. A scope isn't a
+the work it plans, the ids of [items](#item), in the order that work starts. A scope holding work is
+done when every entry has ended; a spec may be held by several scopes. A scope isn't a
 ticket, and nobody marks it done.
 
 ## Staging
 
 A folder, `.jig/project/staging/`, where a file written in another chat waits for a session in the repo
-to land it or drop it. It's untracked until the roadmap holds it, and nothing in it is decided
-yet.
+to land it or drop it. Each file is an [item](#item). It's untracked until the roadmap holds it, and
+nothing in it is decided yet.
 
 ### Designer
 

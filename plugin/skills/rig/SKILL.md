@@ -41,10 +41,10 @@ listed under Waiting on, and gets no judgment and no question):
   file whose every question its owner's words answer is `ready`. A ready file gets its
   recommendation: the spec it becomes, in one line. A judgment handed to a subagent gets this
   paragraph and Is it open? in its brief.
-- **The next step** (the open one, not a placement): a scope's first waiting spec, or a
+- **The next step** (the open one, not a placement): a scope's first specced entry, or a
   roadmap scope that holds none. Its question: take the step it names now (open the spec as a
-  job, or, for a scope with no entries, a spec whose `Scope:` line takes it), or leave it where
-  it is, with one recommended and why.
+  job, or, for a scope with no entries, a spec it then holds), or leave it where it is, with one
+  recommended and why.
 - **A No phase entry** (a next-step item with `placement`, or a feedback report with one): one
   question, never two, and never only one of its two answers: start it now (`start`: open the
   spec as a job, write the doc's spec, `/jig:fix` a report) or place it on the roadmap to start
@@ -153,12 +153,11 @@ Nothing is ever dropped for it.
   words answer goes under the spec's Decisions, in those words, quoted and dated. Each one still open is built as its recommended option,
   with an `Interpreted:` line under the spec's Decisions naming it unanswered. Show the spec
   before `resolve`, as `/jig:stage` says.
-- **Write a spec:** resolve the staged file as `/jig:stage` says (a request or story is
-  interpreted into a spec, with the drafter where the hubnode's rules say), carrying
-  `Source: <source> (staged as <file>)` for each staged file, a decisions file included. The
-  owner's quoted words are dated and named "the owner". Its
-  `after:` header becomes a `` Build after `<spec>` `` line in that spec, naming the spec each
-  file it waited for became, so the order survives the staging file.
+- **Write a spec:** resolve the staged file as `/jig:stage` says: the same file moves into the
+  specs folder, keeping its id, and the drafter fills it (a request or story is interpreted into
+  it, where the hubnode's rules say). The owner's quoted words are dated and named "the owner".
+  Its `after:` header becomes a `` Build after `<spec>` `` line in that spec, naming the spec each
+  file it waited for became, so the order survives.
 - **One job for a group:** the drafter's consolidate, with the group's staged files and
   specs as its inputs, each staged file's mark a `Source:` line. The next run lists those
   files as taken by the merged spec.
@@ -182,8 +181,8 @@ Nothing is ever dropped for it.
 - **A No phase entry started now:** a spec opens as a job, as Start a job; a doc's spec is
   written, as Write a spec; a report starts `/jig:fix`, as for a new feedback item.
 - **A No phase entry placed:** rig changes no roadmap. The hubnode places it as its skill's "A
-  roadmap change" says: `jig roadmap hold <phase>/<scope> <entry>` moves it out of No phase into
-  the scope (a held spec's `Scope:` line and any wait on the entry follow it), the staged diff
+  roadmap change" says: `jig roadmap hold <phase>/<scope> <id>` moves it out of No phase into
+  the scope (any wait on the entry follows it), the staged diff
   shown, committed on trunk on the owner's yes.
 - **The next step taken:** a spec for it, with the drafter. The roadmap itself is the
   owner's to edit: never change it here.

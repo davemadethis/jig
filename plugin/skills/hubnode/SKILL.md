@@ -34,7 +34,9 @@ out as `/jig:decision-cards` says.
    whenever a prompt arrives announcing unread messages: each message is a reply to this
    repo's hubnode, and the quoted owner words in it, with their date, rule (`.jig/process/rules/rules-inbox.md`,
    Inbox), but for a fixed rule's word, which only the owner's reply here gives. It sets aside in `.jig/project/inbox/misaddressed/`, and names, a message addressed to another
-   repo: ask the owner where it belongs.
+   repo: ask the owner where it belongs. In a metarepo, after `jig inbox` run `jig roadmap record`:
+   it writes each end a pararepo's message brought into the roadmap, staged; commit it on trunk,
+   naming each end. It asks the owner nothing: the end was the owner's word in that repo.
 5. In a pararepo (`kind: para` in `.jig/process/config.json`), `jig sync` on trunk; report a newer release, and a
    header it says is out of date, in one line each; a pin it moved and the buffer claims it
    deleted, in one line each. A proposal it says carries no open claim goes to the owner: withdraw
@@ -280,10 +282,10 @@ tell that job to sync before its next handoff. A merge that stops on conflicts: 
 
 Before the merge question, the merge card carries the gate's `Closes with the spec at merge:`
 lines: each `## Out of scope` line, which the merge deletes.
-A clean merge also removes the job's spec and its `Bug-for:` specs in the merge commit, each
-spec's `Scope:` and staged marks kept on its note; it prints each. It deletes nothing in
+A clean merge also numbers the items the job brings and removes the job's spec and its
+`Bug-for:` specs in the merge commit, each spec's id kept on its note (`Id:`); it prints each. It deletes nothing in
 staging: `/jig:rig`'s `jig rig --close` resolves the requests, stories and reports the job
-built. A staged decisions file it carried (or any carried file resolve would write) stays,
+built. A staged decisions file its spec named (or any named file resolve would write) stays,
 `noted` with the job's note: read that job's
 diff and the records. If the job wrote its records, `jig staging drop <file>`, saying so; if it
 didn't, `jig staging resolve <file>`; if only some, judge with the owner. Any other noted file:
@@ -345,19 +347,19 @@ A staged `kind: roadmap` file proposes changes to `.jig/project/roadmap.json`: a
 exit box to add, rename, reorder or drop, and why. Nothing in it is decided. Show the owner
 the exact diff to `.jig/project/roadmap.json`; on a yes, apply it on trunk with `jig roadmap --draft`,
 the change made in the JSON draft it writes, then `jig roadmap --edit`, and commit it with the
-staged file's `Source: … (staged as <file>)` line in the message.
-A scope a spec still takes is re-pointed in that commit: the hook names the specs. Then
-`jig staging resolve <file>`, which looks for that line in a trunk commit to the roadmap.
+staged file's id in the message. Then `jig staging resolve <file>`, which looks for that id in a
+trunk commit to the roadmap.
 
 Planning when work starts is a roadmap change too: a scope, or No phase, holds the work it
-plans, staged docs and specs, in order. On the owner's yes, `jig roadmap hold <phase>/<scope>
-<entry>…` in the trunk checkout adds entries (`staged:<file>`, tracked where it stands;
-`spec:<name>`, its `Scope:` line written) and `jig roadmap unhold` takes them off; show the
-staged diff, then commit it on trunk. A staged doc nothing holds stays untracked. A held doc
-resolves or drops by one commit of its own (`jig staging resolve`, `drop --reason`). Placing a No
-phase entry, rig's question, is the same hold: `jig roadmap hold <phase>/<scope> <entry>` moves
-it out of No phase into the scope, a held spec's `Scope:` line and each wait on the entry
-(now `<phase>/<scope>/<entry>`) following it.
+plans, staged docs and specs, by id, in order. On the owner's yes, `jig roadmap hold
+<phase>/<scope> <entry>…` in the trunk checkout adds entries, given as ids or files (a staged doc
+numbered and tracked where it stands), and `jig roadmap unhold` takes them off; show the staged
+diff, then commit it on trunk. A staged doc nothing holds stays untracked. A held doc resolves or
+drops by one commit of its own (`jig staging resolve`, `drop --reason`), its entry unchanged.
+Placing a No phase entry, rig's question, is the same hold: `jig roadmap hold <phase>/<scope>
+<id>` moves it out of No phase into the scope, each wait on the entry (now
+`<phase>/<scope>/<id>`) following it. A split or join of held work is `jig item split` or
+`jig item join`, on the owner's yes.
 
 In a pararepo that plans from its metarepo's roadmap (no `.jig/project/roadmap.json` of its own), a change
 to its products' sections is never made here or on the metarepo's trunk: on the owner's yes,
@@ -372,9 +374,9 @@ A pararepo with a roadmap of its own moves it in by `jig move-in --product <Name
 checkout, on the owner's yes, one step per `--apply`: its run with no flag says which step is
 next and whose yes it waits on. Step 1 stages a buffer claim and `.jig/project/specs/move-in.md`
 here (commit them) and makes the metarepo's `propose/<repo>-move-in`, with the product's
-glossary term when the metarepo has none. Step 2, once the metarepo merged it, stages the
-roadmap's removal and the re-pointed `Scope:` lines: re-point any id it names by hand, then
-commit; if the metarepo renamed the product at the merge, pass the new name, `--product <Name>`,
+glossary term when the metarepo has none; its scopes keep their holds and its No phase entries
+come with it, by id. Step 2, once the metarepo merged it, stages the roadmap's removal, the
+items staying here: commit it; if the metarepo renamed the product at the merge, pass the new name, `--product <Name>`,
 on the owner's word. In the metarepo, that branch is one roadmap change, the term with it: show
 the owner the name, the definition and the phases, change any on the branch on their word, and
 merge it in a job opened on it (`jig open <job> --branch propose/<repo>-move-in`), or on trunk.

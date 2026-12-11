@@ -3,7 +3,8 @@ name: stage
 description: Stage a chat-born file (spec, doc, decisions, user story, feature request, roadmap change) for a jig repo, or resolve what sits in .jig/project/staging/ - land each in its target or drop it with a reason. Use when a chat produced something meant for a repo, at session start when files are staged, or on "resolve staging".
 ---
 
-A staged file is a Markdown file in `.jig/project/staging/` with this header. Nothing in it is
+A staged file is a Markdown file in `.jig/project/staging/` with this header, an item's
+(`.jig/process/rules/rules-staging.md`, Staging): the same file becomes its spec, keeping its id. Nothing in it is
 decided until it is resolved: read it for context, never cite it as decided. The owner's quoted
 words (Whose words) are the exception: they are the owner's ruling, as in an inbox message
 (`.jig/process/rules/rules-inbox.md`, Inbox), and settle what they say, within the limits `/jig:decision-cards`
@@ -11,16 +12,18 @@ words (Whose words) are the exception: they are the owner's ruling, as in an inb
 
 ```yaml
 ---
-staged: true
+id: <the target's name>-?<this file's name, less .md>
 target: <repo name from `jig repos`, or "this">
 kind: spec | doc | decisions | user-story | feature-request | feedback | roadmap | pin-bump
 change: new | update
 destination: <inside the target: a path if known, else a filename, else a description>
 source: <the owner, or the role / date: no person's name, session id or unrelated repo's name>
 after: <optional: staged file names this one waits for, comma-separated>
-status: staged
 ---
 ```
+
+Its folder says it is staged, so no line does. The `id` is a placeholder until the target's trunk
+numbers it (`jig roadmap hold`, `jig merge`, `jig item id`); keep it as written.
 
 A `feedback` file, written by `/jig:feedback`, also carries `from:` (the reporting repo) and
 `jig_version:`. When the jig repo isn't registered it waits in the `feedback/` folder beside your
@@ -55,8 +58,8 @@ never an absolute path.
 A user story names who wants what and why. A feature request just describes what the thing
 should do, in the owner's words ("I want it to do xyz"): free prose, no template, no Done-when.
 Pick whichever fits what was said. For a request, `change: update` means it changes a feature a
-spec already describes; name that spec in `destination` if known, and `resolve` waits until
-that spec carries the mark.
+spec already describes; name that spec in `destination`, and `resolve` waits until that spec
+names the request's id.
 
 ### A batch
 
@@ -133,13 +136,16 @@ the whole file is dropped, its reason quoting the rule (`rules-inbox.md`, Design
 side quotes the owner and the quotes clash, ask the owner, naming both quotes.
 For each file, with the owner:
 
-- **spec / doc, new**: `jig staging resolve <file>` writes it, with its source.
-- **spec / doc, update**: find the page — the path, else search for the filename, else ask
-  from the description. Merge the content in with the owner, add the line
-  `Source: <source> (staged as <file name>)` as provenance, then `resolve`. A root rules file
-  (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) is loaded on every turn, so the line never goes in
-  it: commit the edit with the line in the message (on trunk, or in a job merged to trunk),
-  then `resolve` finds that commit. A new one is written with no line; commit it the same way.
+- **spec, new**: `jig staging resolve <file>` moves it into the specs folder, keeping its id, and
+  adds the sections it lacks; fill them with `/jig:drafter`.
+- **doc, new**: `jig staging resolve <file>` writes it.
+- **spec, update**: amend the spec it names with the owner, naming the staged file's id on its
+  `Source:` line, then `resolve`.
+- **doc, update**: find the page — the path, else search for the filename, else ask from the
+  description. Merge the content in with the owner and commit the edit with the staged file's id
+  in the message (on trunk, or in a job merged to trunk), then `resolve` finds that commit. A
+  root rules file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`), new or an update, is committed the
+  same way: no id goes in any file.
 - **decisions**: `destination: .jig/product/decisions/`; any other is refused. The body is records,
   each `# ?. <title>` first with the template's fields and sections (`.jig/process/templates/decision.md`,
   an idea's `.jig/process/templates/idea.md`; `.jig/process/rules/rules-decisions.md`). `resolve` writes each as
@@ -150,22 +156,24 @@ For each file, with the owner:
   confirms them by title. A record is the change's own record, so M3 needs no line for it.
 - **roadmap**: `destination: .jig/project/roadmap.json`, `change: update`; the body says what to add,
   rename, reorder or drop (a phase, a scope, an exit box) and why. It is the owner's decision,
-  made on trunk: the hubnode applies it and commits with the file's `Source:` line in the
-  message (its skill, "A roadmap change"), then `resolve` finds that commit. Any other
+  made on trunk: the hubnode applies it and commits with the file's id in the message (its
+  skill, "A roadmap change"), then `resolve` finds that commit. Any other
   destination is refused.
-- **user-story**: run `/jig:drafter` with the story as input — a new spec, or an amendment to
-  the spec it extends — carrying `Source: <source> (staged as <file name>)`. Then `resolve`.
-- **feature-request**: run `/jig:drafter` with the request as input. The spec quotes the request
-  in the owner's words after its mark, `Source: <source> (staged as <file name>): "<request>"`
-  (as `/jig:fix` does a report's symptom); restates it as the Intent (if that won't fit in a
+- **user-story**: `resolve` moves it into the specs folder as its spec, keeping its id; run
+  `/jig:drafter` on that spec to fill its sections. A story that extends a spec is staged as
+  `change: update` naming it: amend that spec, naming the story's id on its `Source:` line, then
+  `resolve`.
+- **feature-request**: the same, `/jig:drafter` filling the moved spec. The spec quotes the
+  request in the owner's words on its `Source:` line, `Source: <source>: "<request>"` (as
+  `/jig:fix` does a report's symptom); restates it as the Intent (if that won't fit in a
   sentence, ask the owner one question first; for an update, add to the amended spec's Intent,
   don't replace it); and lists under that spec's Decisions each thing it filled in that the request didn't say, starting `Interpreted:`.
-  Show the spec; `resolve` once the owner accepts it. It refuses until a spec carries the mark.
+  Show the spec to the owner before it opens as a job.
 - A story's, request's or report's `resolve` refuses while its spec overlaps another waiting
   spec unanswered: run `jig consolidate`, then the drafter's consolidate (`/jig:drafter`) or a `Kept separate` line.
 - **pin-bump**: written by a metarepo's release, never by a chat. `destination:
-  .jig/process/config.json`, `change: update`. It lands as a job: run `/jig:drafter` from it, carrying its
-  mark, for the rewrites it lists and the pin commit, whose body is the request. `resolve` refuses until trunk's config pins its release or a later one; once the job has merged and
+  .jig/process/config.json`, `change: update`. It lands as a job: run `/jig:drafter` from it, naming its
+  id, for the rewrites it lists and the pin commit, whose body is the request. `resolve` refuses until trunk's config pins its release or a later one; once the job has merged and
   the pin holds it, `jig rig --close` resolves it. A later release of the metarepo rewrites it in place, covering the gap from the pin, when something in that gap breaks what this repo cites; when nothing does, it leaves the file as it is.
 - **feedback**: work through it with `/jig:fix` in the jig repo. Elsewhere, `resolve` forwards it
   there.
@@ -174,8 +182,8 @@ For each file, with the owner:
 - **not wanted**: show it, ask, then `jig staging drop <file>`. Nothing records it: it was
   never committed.
 - **held by the roadmap** (`jig roadmap` lists it under a scope or No phase): it is tracked, so it
-  leaves by one trunk commit, in the trunk checkout. `resolve` turns its entry into the spec it
-  became; `drop` takes `--reason "<the owner's words>"`, which the commit carries. Holding or
+  leaves by one trunk commit, in the trunk checkout, and its entry never changes: `resolve` moves
+  it into the specs folder or ends it there; `drop` takes `--reason "<the owner's words>"`, which the commit carries. Holding or
   letting go of a staged doc (`jig roadmap hold`, `unhold`) is a roadmap change: only on the
   owner's yes.
 

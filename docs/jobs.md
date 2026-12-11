@@ -63,7 +63,7 @@ The git hooks check eight rules before every commit:
 - **R2.** A job is built in its own worktree. While jobs are open, a branch that's on no job is refused.
 - **R3.** A job changes only its owns, its shares, the common paths, or new files.
 - **R4.** Another open job's owned file is refused, even if this job lists it too.
-- **R5.** The board and the [roadmap](glossary.md#roadmap) change on trunk only. One key is the exception: a [pararepo](glossary.md#pararepo)'s branch may move its `pin`.
+- **R5.** The board and the [roadmap](glossary.md#roadmap) change on trunk only. Two exceptions: a [pararepo](glossary.md#pararepo)'s branch may move its `pin`, and a [metarepo](glossary.md#metarepo)'s `propose/` branch that `jig propose` opened may change the roadmap, in a job opened on it and at that job's gate.
 - **R6.** A scarce number belongs to the one job that reserved it.
 - **R7.** A new [workaround](glossary.md#workaround)'s `WORKAROUND:` comment needs its workaround record in the same commit, and the record goes when the comment does.
 - **R8.** A job is gated only after the jobs in its `after` have merged.
@@ -108,7 +108,7 @@ checkout, and commits `.jig/project/jobs.json` on trunk. The mark refuses until 
 
 `python3 .jig/jig.py merge <job>` happens only on the owner's word, and only for a gated job.
 In one commit it merges the branch and deletes the job's entry. It also numbers any new
-decisions and removes the finished spec, keeping its `Scope:` line on the handoff note. It then prints "Sync the clean jobs", and the hubnode
+decisions and removes the finished spec, naming its id on the handoff note (`Id:`). It then prints "Sync the clean jobs", and the hubnode
 runs `python3 .jig/jig.py sync` in each clean job's worktree. After the commit it removes the job's worktree and branch, if the worktree is clean.
 
 Two or more gated jobs can merge as a [batch](glossary.md#batch), with one complete check on

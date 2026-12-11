@@ -30,19 +30,18 @@ Before anything is built:
 1. Restate the intent in one sentence. If you can't, ask — one question, the hard one, not the obvious one — but only one the owner's own words leave open, checked as `/jig:decision-cards` (Is it open?) says.
 2. Copy the spec template to `.jig/project/specs/<kebab-task-name>.md` (create `.jig/project/specs/` if it isn't there yet) and fill it: copy `.jig/process/templates/spec.md`, the repo's copy of jig's template (`jig update` reports a `.jig/project/specs/_template.md` of the repo's own that differs). "Done when" must be checkable by running something.
 3. In `Source:` write "the owner" or the role, and the date: no person's name, session or
-   unrelated repo. Replace the template's comments under it with a
-   `Scope:` line naming the scope that holds this task, as `<phase>/<scope>` from it
-   (`Scope: alpha/screen`), or `No phase` for No phase's list. Hold it there before committing it
-   (`jig roadmap hold <phase>/<scope> spec:<name>`, on the owner's yes): the hook refuses a spec
-   whose line its scope doesn't hold; one written from a held staged doc
-   takes the doc's place when it resolves. A pararepo with no `.jig/project/roadmap.json` of its own
-   plans from its metarepo's (`jig roadmap` prints it): its ids carry the product, `App
-   alpha/pairing` or `App No phase`, and the hook checks them against the metarepo's trunk. A task that
-   takes none (a bug fix, say) leaves the line out: delete the comment either way.
+   unrelated repo. Its header is an item's (`.jig/process/rules/rules-staging.md`, Staging): `id` is the
+   placeholder `<repo>-?<file name less .md>`, which trunk numbers. A spec committed by hand on
+   trunk is numbered first, `jig item id <spec>`, or the hook refuses it; a job's spec is
+   numbered at its merge. The spec names no scope: the scope that holds it says so. Hold it there
+   on the owner's yes (`jig roadmap hold <phase>/<scope> <spec>`, or `No phase`); a spec written
+   from a staged doc is that doc, moved by `jig staging resolve`, and keeps its place. A pararepo
+   with no `.jig/project/roadmap.json` of its own plans from its metarepo's (`jig roadmap` prints
+   it), whose holders carry the product, `App alpha/pairing` or `App No phase`. A task that
+   nothing holds (a bug fix, say) is held by nothing.
    A spec builds what it builds: the scope holds it among its entries, in the order the work
    starts, and the scope's other entries and its text stay where they are, so the scope is done
-   only when every entry is. A spec written from a held staged doc takes that doc's place
-   (`jig staging resolve`). Out of scope never defers: it keeps only work nothing will do, or work
+   only when every entry is. Out of scope never defers: it keeps only work nothing will do, or work
    another named spec, job or repo does, each with why, and it closes with the spec. Work
    worth building later goes onto the roadmap as a scope or a held staged doc on the owner's word,
    one line per item, and stays there, unspecced.
@@ -63,8 +62,7 @@ Before anything is built:
    changes, and a new system's page, code and tests. A page describes
    the code; where it disagrees, the code on trunk is reality and the page is stale. For each
    scope it lists under a page, say in the spec which it is: **adopt** (this task builds it;
-   its content goes into the page's body, and the spec's `Scope:` line names it, so the scope
-   holds the spec), **depart** (the task goes another way, and why), or **leave** (out of
+   its content goes into the page's body, and the scope holds the spec), **depart** (the task goes another way, and why), or **leave** (out of
    scope). Work with no phase yet, parked mid-build or not started, is a staged doc No phase
    holds, held on the owner's word as a roadmap change (`jig roadmap hold`), never written on a
    page. Read each record in force it lists under a page: what it rules is settled, and the
@@ -138,13 +136,13 @@ open"). Run in the detached worktree of trunk the hubnode names, and commit noth
    A group can split: merge some, keep others apart, one line per pair kept.
 3. **Write the merged spec** at `.jig/project/specs/<name>.md`, from the template's headings:
    - Title and `## Intent`: one intent covering every input. Show it to the owner.
-   - Every input's `Source:` lines, unchanged, at the top: they are how `jig staging resolve`
-     finds the spec carrying a report, and the record of who asked. An input may be a staged
-     file (`/jig:rig`'s "one job" for a group): its mark,
-     `Source: <source> (staged as <file>)`, is its `Source:` line, and its content is the input.
-     It is never deleted: `jig rig` lists it as taken by the merged spec, and once the job that
-     builds it merges, `jig rig --close` resolves a story, request or report; a decisions file
-     is left `noted`, for the hubnode's step (`/jig:hubnode`, Merging).
+   - Every input's `Source:` lines, unchanged, at the top: the record of who asked. An input
+     may be a staged file (`/jig:rig`'s "one job" for a group), its content the input. Write the
+     merged spec, then `jig item join <each input's id> --into <the merged spec>` in the trunk
+     checkout: the merged spec names each on its `joined-from:` line, the inputs end, and the
+     roadmap's holds and waits follow. A decisions file isn't joined: name its id in a
+     `Source:` line, and it is left `noted` once the job merges, for the hubnode's step
+     (`/jig:hubnode`, Merging).
    - `## Done when`: each input's items as a labelled group (`From <input>:`), wording kept.
      Drop an item only when another input's item states it; say which.
    - `## Out of scope`, `## Alternatives considered` and `## Decisions`: each input's entries,

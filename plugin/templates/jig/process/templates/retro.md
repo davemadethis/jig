@@ -9,7 +9,7 @@
 ## Findings
 
 - <job>, round N, <rank>: <finding> — let go: <the owner's reason>
-- <job>, round N, <rank>: <finding> — staged as <file>
+- <job>, round N, <rank>: <finding> — staged as <id>
 
 ## Workarounds
 
