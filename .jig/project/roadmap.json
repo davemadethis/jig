@@ -59,9 +59,6 @@
           "text": "What a metarepo holds and what a pararepo holds, and how a family's repos work together. Holds, in order: staged: meta-para-shape.md first; then staged: coordinator-subnode.md, staged: lighter-pinning.md and staged: move-in-fixes.md.",
           "after": [
             "1.0.0/release-0-19"
-          ],
-          "holds": [
-            "staged:roadmap-1-0-0-families.md"
           ]
         },
         {
