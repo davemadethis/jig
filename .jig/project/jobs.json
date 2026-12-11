@@ -12,7 +12,7 @@
   },
   "item-ids": {
     "spec": ".jig/project/specs/item-ids.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/templates/jig/process/rules/rules-staging.md",
@@ -47,7 +47,8 @@
       "tests/fixtures/roadmap-show/**",
       "docs/hooks.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "data-standard": {
     "spec": ".jig/project/specs/data-standard.md",
