@@ -22,13 +22,14 @@ THEMES = {
     "light": {"bg": "#ffffff", "text": "#1f2328", "muted": "#59636e", "line": "#d1d9e0",
               "new": "#cf222e",
               "hubnode": "#9a6700", "drafter": "#8250df", "investigator": "#cf222e", "worker": "#1a7f37",
-              "reviewer": "#bf3989", "checker": "#0969da"},
+              "reviewer": "#bf3989", "checker": "#0969da", "publisher": "#bc4c00", "intake": "#1b7c83"},
     "dark": {"bg": "#0d1117", "text": "#e6edf3", "muted": "#9198a1", "line": "#3d444d",
              "new": "#f85149",
              "hubnode": "#d29922", "drafter": "#ab7df8", "investigator": "#f85149", "worker": "#3fb950",
-             "reviewer": "#db61a2", "checker": "#4493f8"},
+             "reviewer": "#db61a2", "checker": "#4493f8", "publisher": "#db6d28", "intake": "#39c5cf"},
 }
-LETTER = {"hubnode": "H", "drafter": "D", "investigator": "I", "worker": "W", "reviewer": "R", "checker": "C"}
+LETTER = {"hubnode": "H", "drafter": "D", "investigator": "I", "worker": "W", "reviewer": "R", "checker": "C",
+          "publisher": "P", "intake": "N"}
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
 BIG, SMALL = 13, 11          # the two type sizes
 W = 880                      # the picture's width

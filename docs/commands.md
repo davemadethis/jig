@@ -111,6 +111,7 @@ Records:
 - `python3 .jig/jig.py staging` lists staged files. `resolve` lands one and `drop` deletes one. A file the roadmap holds leaves in one commit with its entry: `resolve` turns the entry into the spec, and `drop` needs `--reason "<your words>"`, which the commit carries.
 - `python3 .jig/jig.py inbox` prints the hubnode's unread messages and marks them read.
 - `python3 .jig/jig.py release` runs the repo's release and tags it, once the version's retro (`/jig:retro`) has settled the deferred findings.
+- `python3 .jig/jig.py pair` shows a [pair](workflows.md#pairs): the side, the public half's name and folder, whether each remote can be read by anyone and whether that fits its side, the newest export against the newest release, the open issues and pull requests on the public remote (through `gh`, else "unknown"), and the intake reports waiting. `pair export [<tag>]` writes the public half from a release tag (default the newest): the public files, private spans cut, scanned and built on their own, committed and tagged in the public clone under your GitHub name and no-reply address, never pushed. `pair check [<tag>]` exits 0 only when the public clone's tag is that export, file for file. In a private half, `release` stops after the tag and names the export.
 
 Across repos:
 

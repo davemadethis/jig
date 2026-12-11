@@ -385,7 +385,7 @@ msg="init: the glossary is seeded in the one form: # Glossary, then # Basic term
 expect_pass sh -c "test \"\$(ls docs)\" = glossary.md && head -1 docs/glossary.md | grep -qx '# Glossary' && grep '^# ' docs/glossary.md | sed -n 2p | grep -qx '# Basic terms' && grep -qx '# '\"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" docs/glossary.md && grep -qx 'Kind: software' docs/glossary.md && $J glossary \"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" | grep -qx 'Kind: software'"
 
 msg="init: .jig/ holds jig.py, the rulesets but the family two, config.json, systems.json, jobs.json, roadmap.json, the five scripts, staging/.gitignore, inbox/.gitignore and the templates, nothing else"
-expect_pass test "$(find .jig -type f | LC_ALL=C sort | tr '\n' ' ')" = ".jig/jig.py .jig/process/config.json .jig/process/rules/rules-decisions.md .jig/process/rules/rules-docs.md .jig/process/rules/rules-handoff.md .jig/process/rules/rules-inbox.md .jig/process/rules/rules-jobs.md .jig/process/rules/rules-release.md .jig/process/rules/rules-roadmap.md .jig/process/rules/rules-staging.md .jig/process/rules/rules-systems.md .jig/process/rules/rules-workflow.md .jig/process/scripts/check.sh .jig/process/scripts/derive.sh .jig/process/scripts/format.sh .jig/process/scripts/publish.sh .jig/process/scripts/release.sh .jig/process/scripts/setup.sh .jig/process/systems.json .jig/process/templates/decision.md .jig/process/templates/deferred.md .jig/process/templates/glossary-product.md .jig/process/templates/glossary-term.md .jig/process/templates/handoff.md .jig/process/templates/hardware.md .jig/process/templates/idea.md .jig/process/templates/no-phase-item.json .jig/process/templates/page.md .jig/process/templates/phase.json .jig/process/templates/process.md .jig/process/templates/retro.md .jig/process/templates/scope.json .jig/process/templates/skill.md .jig/process/templates/spec.md .jig/process/templates/workaround.md .jig/project/inbox/.gitignore .jig/project/jobs.json .jig/project/roadmap.json .jig/project/staging/.gitignore "
+expect_pass test "$(find .jig -type f | LC_ALL=C sort | tr '\n' ' ')" = ".jig/jig.py .jig/process/config.json .jig/process/rules/rules-decisions.md .jig/process/rules/rules-docs.md .jig/process/rules/rules-handoff.md .jig/process/rules/rules-inbox.md .jig/process/rules/rules-jobs.md .jig/process/rules/rules-pairs.md .jig/process/rules/rules-release.md .jig/process/rules/rules-roadmap.md .jig/process/rules/rules-staging.md .jig/process/rules/rules-systems.md .jig/process/rules/rules-workflow.md .jig/process/scripts/check.sh .jig/process/scripts/derive.sh .jig/process/scripts/format.sh .jig/process/scripts/publish.sh .jig/process/scripts/release.sh .jig/process/scripts/setup.sh .jig/process/systems.json .jig/process/templates/decision.md .jig/process/templates/deferred.md .jig/process/templates/glossary-product.md .jig/process/templates/glossary-term.md .jig/process/templates/handoff.md .jig/process/templates/hardware.md .jig/process/templates/idea.md .jig/process/templates/no-phase-item.json .jig/process/templates/page.md .jig/process/templates/phase.json .jig/process/templates/process.md .jig/process/templates/retro.md .jig/process/templates/scope.json .jig/process/templates/skill.md .jig/process/templates/spec.md .jig/process/templates/workaround.md .jig/project/inbox/.gitignore .jig/project/jobs.json .jig/project/roadmap.json .jig/project/staging/.gitignore "
 
 msg="init: specs/ and ledgers/ wait for first use; each record's template is in .jig/process/templates/, the JSON records' from jig.py's one example, and no pararepo buffer template"
 expect_pass sh -c "test ! -e .jig/project/specs -a ! -e .jig/process/ledgers -a ! -e .jig/process/templates/buffer.md && cmp -s .jig/process/templates/spec.md '$P/jig/process/templates/spec.md' && python3 -c \"import json, sys; sys.path.insert(0, '.jig'); import jig; assert json.load(open('.jig/process/templates/scope.json')) == jig.ROADMAP_RECORDS['scope']\""
@@ -2509,7 +2509,7 @@ sec_workflow() {
 WF="$T/wf"; mkdir -p "$WF" && cd "$WF" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && chmod +x .jig/process/scripts/*.sh && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 msg="roles: prints jig's defaults, one role per line, in order"
-expect_pass sh -c "$J roles | grep -qx 'worker: tier 2, effort 3' && $J roles | grep -qx 'reviewer: tier 2, effort 2' && test \"\$($J roles | cut -d: -f1 | tr '\n' ' ')\" = 'drafter investigator worker reviewer checker '"
+expect_pass sh -c "$J roles | grep -qx 'worker: tier 2, effort 3' && $J roles | grep -qx 'reviewer: tier 2, effort 2' && test \"\$($J roles | cut -d: -f1 | tr '\n' ' ')\" = 'drafter investigator worker reviewer checker publisher intake '"
 # fr <from> <role> <advice>: under the role's line, how a session at <from> starts it.
 fr() { $J roles --from "$1" | grep -A1 -x "$2: tier [0-9]*, effort [0-9]*" | sed -n 2p | grep -qx "  $3"; }
 msg="roles --from 1,4: a better tier at low starts tier-2 roles and raises effort; checker as is; no floor line"
@@ -2521,7 +2521,7 @@ expect_pass sh -c "$J roles --from 3,0 | grep -q 'below the hubnode floor' && ! 
 msg="roles --from 3,4 raises model and effort for the worker; 2,3 starts the worker as is and raises the reviewer's effort"
 expect_pass sh -c "$(declare -f fr); J='$J'; fr 3,4 worker 'start, then raise model and effort' && fr 2,3 worker 'start with its settings' && fr 2,3 reviewer 'start, then raise effort'"
 msg="roles --from x and 0,1 are refused with the usage line; plain roles prints only the role lines"
-expect_pass sh -c "! $J roles --from x >/dev/null 2>&1 && $J roles --from x 2>&1 | grep -q '^usage: jig roles' && ! $J roles --from 0,1 >/dev/null 2>&1 && $J roles --from 0,1 2>&1 | grep -q '^usage: jig roles' && test \"\$($J roles | wc -l | tr -d ' ')\" = 5"
+expect_pass sh -c "! $J roles --from x >/dev/null 2>&1 && $J roles --from x 2>&1 | grep -q '^usage: jig roles' && ! $J roles --from 0,1 >/dev/null 2>&1 && $J roles --from 0,1 2>&1 | grep -q '^usage: jig roles' && test \"\$($J roles | wc -l | tr -d ' ')\" = 7"
 msg="flows: each workflow's steps, each with the role named for who takes it, and its session links"
 expect_pass sh -c "$J flows | grep -qx 'Job: spec (drafter) ⇢ work (worker) ⇢ review-work (reviewer) → handoff (worker) → gate (hubnode) ⇢ check (checker) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (worker) ⇢ review-change (reviewer) → handoff (worker)' && $J flows | grep -qx 'Bug: bug (investigator) → spec (drafter) ⇢ Job'"
 msg="workflow: the old command prints the old step names (execute as work, recheck as review), then the flows"
@@ -9552,7 +9552,7 @@ When a is idle, it sleeps.' && mkdir -p .jig/project/specs && printf '# s\n\n## 
   && git add -A && git commit -qm "board, D-001, spec"
 
 msg="cheaper rounds: jig roles prints no review-change line: it runs at the reviewer's settings"
-expect_pass test "$($J roles | cut -d: -f1 | tr '\n' ' ')" = "drafter investigator worker reviewer checker "
+expect_pass test "$($J roles | cut -d: -f1 | tr '\n' ' ')" = "drafter investigator worker reviewer checker publisher intake "
 git checkout -q -- .jig/process/config.json
 
 $J open j1 --spec .jig/project/specs/s.md --shares shared.txt --reserve section >/dev/null && $J open j2 --reserve section >/dev/null \
@@ -10388,12 +10388,14 @@ UR="$T/ur"; pcnew "$UR" && chmod +x .jig/process/scripts/*.sh && git add -A && g
 base=$(git rev-parse HEAD)
 ur_reset() { git reset -q --hard "$base" && git clean -fdq; }
 ur_commit() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
-std="drafter 2,2 · investigator 2,1 · worker 2,3 · reviewer 2,2 · checker 3,4"
+std="drafter 2,2 · investigator 2,1 · worker 2,3 · reviewer 2,2 · checker 3,4 · publisher 2,2 · intake 2,2"
 roles_std="drafter: tier 2, effort 2
 investigator: tier 2, effort 1
 worker: tier 2, effort 3
 reviewer: tier 2, effort 2
-checker: tier 3, effort 4"
+checker: tier 3, effort 4
+publisher: tier 2, effort 2
+intake: tier 2, effort 2"
 
 # Fixture A: an override like the report's, every step at tier 1.
 setwf '{"spec": {"tier": 1, "effort": 2}, "bug": {"tier": 1, "effort": 1}, "execute": {"tier": 1, "effort": 3}, "review": {"tier": 1, "effort": 1}}' && ur_commit "override"
@@ -10427,7 +10429,7 @@ ur_reset; setwf '{"execute": {"tier": 1, "effort": 3}}'; setroles '{"reviewer": 
 before=$(python3 -c "import json; print(json.dumps(json.load(open('.jig/process/config.json'))['roles'], sort_keys=True))")
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
 msg="update roles D: workflow is removed and said, naming roles as what stays"
-expect_pass sh -c "echo \"\$0\" | grep -qF '  board: workflow (execute 1,3; \`roles\` stays: drafter 2,2 · investigator 2,1 · worker 2,3 · reviewer 1,0 · checker 3,4)'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qF '  board: workflow (execute 1,3; \`roles\` stays: drafter 2,2 · investigator 2,1 · worker 2,3 · reviewer 1,0 · checker 3,4 · publisher 2,2 · intake 2,2)'" "$out"
 msg="update roles D: roles is the same after --apply, parsed, and jig roles prints it"
 expect_pass sh -c "test \"\$(python3 -c \"import json; c = json.load(open('.jig/process/config.json')); assert 'workflow' not in c; print(json.dumps(c['roles'], sort_keys=True))\")\" = '$before' && $J roles | grep -qx 'reviewer: tier 1, effort 0'"
 

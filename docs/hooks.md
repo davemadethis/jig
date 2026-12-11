@@ -13,6 +13,10 @@ so a branch can't weaken the rules it's judged by.
   (once `jig privacy identity` has saved them), then run the rules on what's staged. A commit outside the
   [job](glossary.md#job)'s files, a scarce number the branch doesn't hold, a [workaround](glossary.md#workaround) with
   no workaround record, or a code file no [system](glossary.md#system) claims is refused, with the reason.
+  In the private half of a [pair](workflows.md#pairs), a commit that leaves a tracked file in
+  neither or both of `.jig/process/export.json`'s `public` and `private` lists is refused, naming
+  each file, and so is a `public` glob matching `.jig/`. A config naming a `pair` on any side but
+  `private`, or `side: private` with no `pair`, is refused too.
 - **commit-msg** checks a [metarepo](glossary.md#metarepo)'s commit subjects.
 - **pre-push** searches what the remote doesn't have yet, before anything is sent. For a remote
   anyone can read, it refuses a commit, message, tag, file name or branch name that holds
@@ -24,7 +28,9 @@ so a branch can't weaken the rules it's judged by.
   branches and its message branch, and any tag, deletion or push that isn't a fast-forward. Once
   a job has merged it is on no board, so the hubnode's `jig merge` may delete its branch there.
   The hubnode's push of trunk also deletes the remote branch of each merge it carries that was
-  finished by hand, when the merge holds the branch's tip, and only that tip.
+  finished by hand, when the merge holds the branch's tip, and only that tip. In a private half
+  it refuses any push to a remote anyone can read, whatever the push holds: the public half is
+  written by `jig pair export`, never pushed from the private half.
 - **post-checkout** runs `.jig/process/scripts/setup.sh` in a new worktree. It warns when the trunk
   checkout has moved off trunk.
 - **post-merge** runs the setup script again after a merge.
@@ -61,6 +67,8 @@ minute. It has four hooks:
   also gets what `jig watch --once` fetched from the other machine, and is told when no watcher
   runs. On a stubnode that run also removes the clean worktree and branch of a scope the
   hubnode merged, and names one that still holds a file. A stubnode's clone is named as one, with `/jig:stubnode`.
+  A public half's clone (`side: public`) is named as one, with `/jig:scrubnode`, and nothing
+  about jobs.
 
 ## Opting in
 
