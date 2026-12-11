@@ -66,9 +66,6 @@
           "text": "Bugs other repos reported in jig that outlive 1.0, any order after the release. Holds: staged: feedback-2026-12-04-roadmap-edit-phase-rename.md; staged: feedback-2026-12-04-staged-index-false-m2.md; staged: feedback-2026-12-04-holder-names-check-path.md; staged: feedback-2026-12-03-leftover-not.md.",
           "after": [
             "1.0.0/release-0-19"
-          ],
-          "holds": [
-            "staged:roadmap-1-0-0-reported-fixes.md"
           ]
         },
         {
