@@ -36,7 +36,8 @@
       ],
       "page": "docs/hooks.md",
       "tests": [
-        "worktree_setup"
+        "worktree_setup",
+        "pairs"
       ]
     },
     "jobs": {
@@ -200,6 +201,20 @@
         "svg",
         "update_roles",
         "help"
+      ]
+    },
+    "data": {
+      "code": [
+        "plugin/templates/jig/jig.py",
+        "plugin/templates/jig/process/rules/rules-data.md",
+        "plugin/templates/skills/database/**"
+      ],
+      "depends": [
+        "records"
+      ],
+      "page": "docs/data.md",
+      "tests": [
+        "data"
       ]
     }
   }
