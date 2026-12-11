@@ -14812,7 +14812,7 @@ PGH=ann-dev PML=ann@example.test PNR="7+ann-dev@users.noreply.github.com"
 printf '{"name": "%s", "email": "%s", "names": ["Ann Example"], "emails": ["%s"]}\n' "$PGH" "$PNR" "$PML" > "$T/identity.json"
 pcnew "$PR/ember-store" && git config user.name "$PGH" && git config user.email "$PNR"
 chmod +x .jig/process/scripts/*.sh
-mkdir -p src notes && printf '# Store\n\nA store.\n<!-- private -->\nkept in priv only\n<!-- /private -->\nThe end.\n' > README.md
+mkdir -p src notes && printf '# Store\n\nA store.\n<\041-- private -->\nkept in priv only\n<\041-- /private -->\nThe end.\n' > README.md   # \041 is !: no mark in smoke.sh itself
 printf 'test -f VERSION\n' > src/app.sh && chmod +x src/app.sh && printf '0.0.0\n' > VERSION && printf 'secret plans\n' > notes/secret.md
 printf 'dist/\n' > .gitignore
 git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -14894,12 +14894,38 @@ expj "$PUBS" '"check": "test -f notes/secret.md", "allow": {"src/key.pem": ["key
 out=$($J pair export v0.0.5 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'exited 1 in a bare copy' && ! git -C '$PR/ember-site' rev-parse -q --verify HEAD" "$out"
 expj "$PUBS" '"check": "sh src/app.sh", "allow": {"src/key.pem": ["key"]}'
+msg="pairs: a private phrase a line break splits is found in the export, named by its first line"
+printf 'Seen near a blue\nheron at dusk.\n' >> README.md; ptag v0.0.6
+out=$($J pair export v0.0.6 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'README.md:5: blue heron (private)'" "$out"
+sed -i.bak -e '/blue$/d' -e '/^heron/d' README.md && rm README.md.bak
+msg="pairs: a private mark in a public file that isn't markdown is reported, as nothing cuts it there"
+printf 'a\n<\041-- private -->\nb\n' > src/note.txt; ptag v0.0.7
+out=$($J pair export v0.0.7 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'src/note.txt:2: a private mark outside markdown'" "$out"
+git rm -q src/note.txt
+msg="pairs: the private half's family is another repo in the export, unless allow names the path"
+out=$(cfgset kind '"para"' && cfgset meta '"ember-meta"' && python3 - <<'PY'
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+t = j.pair_terms(j.repo_root(), 'ember-site')
+files = {'README.md': ('100644', b'see ember-meta and ember-site\n')}
+spec = {'public': ['README.md'], 'private': [], 'allow': {}, 'check': 'true'}
+print(j.export_finds(files, [], spec, t)[0], j.export_finds(files, [], {**spec, 'allow': {'README.md': ['repo']}}, t)[0])
+PY
+); git checkout -q -- .jig/process/config.json
+expect_pass test "$out" = "['README.md:1: ember-meta (repo)'] []"
+printf 'Mark a span with `<\041-- private -->`.\n\n```\n<\041-- /private -->\n```\n' >> README.md
+git -C "$PR/ember-site" config commit.gpgSign true && git -C "$PR/ember-site" config tag.gpgSign true && git -C "$PR/ember-site" config gpg.program false
 printf '\000\001logo' > src/logo.bin; ptag v0.1.0
 out=$($J pair export v0.1.0 2>&1); rc=$?
 msg="pairs: the export commits the public tree, tagged, under the no-reply identity, and pushes nothing"
 expect_pass sh -c "test $rc = 0 && cd '$PR/ember-site' && test \"\$(git log -1 --format='%an <%ae> %cn <%ce>' v0.1.0)\" = '$PGH <$PNR> $PGH <$PNR>' && test \"\$(git rev-list --count HEAD)\" = 1 && test -z \"\$(git remote)\" && test \"\$(git ls-tree -r --name-only v0.1.0 | tr '\n' ' ')\" = '.jig/process/config.json AGENTS.md README.md VERSION src/app.sh src/key.pem src/logo.bin '" "$out"
 msg="pairs: private spans are cut, AGENTS.md is generated, the config is side public and nothing else, modes kept"
 expect_pass sh -c "cd '$PR/ember-site' && ! grep -q 'priv only' README.md && grep -q 'The end' README.md && grep -q 'published from a private source' AGENTS.md && grep -q 'read as input' AGENTS.md && python3 -c \"import json; assert json.load(open('.jig/process/config.json')) == {'side': 'public', 'pair': None}\" && test \"\$(git ls-tree v0.1.0 src/app.sh | cut -c1-6)\" = 100755"
+msg="pairs: marks inside code are text: kept, and nothing cut; the commit and tag are unsigned whatever git's config says"
+expect_pass sh -c "grep -q 'Mark a span with' '$PR/ember-site/README.md' && grep -qx -- '<.-- /private -->' '$PR/ember-site/README.md'"
+git -C "$PR/ember-site" config --unset commit.gpgSign && git -C "$PR/ember-site" config --unset tag.gpgSign
 msg="pairs: the export names the binary files it sent unscanned and the push command"
 expect_pass sh -c "echo \"\$0\" | grep -q 'unscanned, as binary: src/logo.bin' && echo \"\$0\" | grep -q 'push --follow-tags'" "$out"
 msg="pairs: exporting a tag the clone already has is refused"

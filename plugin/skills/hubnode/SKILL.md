@@ -336,8 +336,8 @@ or why not.
 
 In a private half (`side: private`, `.jig/process/rules/rules-pairs.md`), `jig release` tags and
 stops before `publish.sh`. Start the publisher (`/jig:publisher`) in a detached worktree of the
-tag (`git worktree add --detach .git/jig/worktrees/publisher-<tag> <tag>`): it runs `jig pair
-export <tag>`, reads the public diff and reports. Show the owner its report; the public clone's
+tag (`git worktree add --detach .git/jig/worktrees/publisher-<tag> <tag>`): it runs
+`jig pair export <tag>`, reads the public diff and reports. Show the owner its report; the public clone's
 push, and then `publish.sh`, wait for the owner's word. A refused export is fixed in the private
 half and released again: never edit the public clone.
 

@@ -10333,6 +10333,12 @@ def whole(label: str) -> str:
     return r"(?<![^\W_])" + spelled(label) + r"(?![^\W_])"
 
 
+def phrase(words: str) -> str:
+    """A private word or phrase as a whole word, its words apart by any run of space, line break or
+    separator: reflowed text breaks a phrase across lines, and spacing varies."""
+    return r"(?<![^\W_])" + r"[\s_.-]+".join(map(re.escape, re.split(r"[\s_.-]+", words.strip()))) + r"(?![^\W_])"
+
+
 def privacy_terms(root: Path, url: str = "") -> dict:
     """What a push is searched for, built from this machine's own lists at the moment of the push."""
     me, ident = main_root(), load_identity()
@@ -10363,7 +10369,7 @@ def privacy_terms(root: Path, url: str = "") -> dict:
     # The owner's own list of what never leaves this repo (rules-pairs.md): one word or phrase a line.
     words = jp(me, PRIVATE_WORDS)
     if words.is_file():
-        out += [("private", "[private]", re.compile(whole(w), re.I))
+        out += [("private", "[private]", re.compile(phrase(w), re.I))
                 for w in sorted({l.strip() for l in read_text(words, errors="replace").splitlines()}, key=len, reverse=True)
                 if re.search(r"\w", w)]
     home = Path.home()
@@ -10398,7 +10404,8 @@ def privacy_terms(root: Path, url: str = "") -> dict:
             else:
                 out.append(("repo", "another repo", re.compile(whole(lb), re.I)))
     ok = sorted((a for a in allowed if re.search(r"\w", a)), key=len, reverse=True)
-    return {"find": out, "allow": re.compile("|".join(whole(a) for a in ok), re.I), "identity": ident, "allowed": ok}
+    return {"find": out, "allow": re.compile("|".join(whole(a) for a in ok), re.I), "identity": ident, "allowed": ok,
+            "mine": mine}
 
 
 def privacy_spans(text: str, terms: dict, replace: dict | None = None) -> list[tuple[int, int, str, str]]:
@@ -11151,6 +11158,8 @@ def cmd_identity(args) -> int:
 # tag, one squashed commit per release, read by the owner before anything is pushed.
 PRIVATE_SPAN = re.compile(r"<!--\s*private\s*-->.*?<!--\s*/private\s*-->\n?", re.S)
 PRIVATE_MARK = re.compile(r"<!--\s*/?private\s*-->")
+# Written in two pieces, so jig's own source holds no mark: a public jig.py would be refused.
+MARKS = ("<!-- " + "private -->", "<!-- " + "/private -->")
 # The design's own search for secrets: a private key's header line, nothing more.
 KEY_HEADER = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----")
 # The kinds of find `allow` may exempt a path from: push privacy's, and the export's own.
@@ -11267,8 +11276,9 @@ def pair_entry(pair: str) -> tuple[str, Path] | tuple[None, None]:
 
 
 def pair_terms(root: Path, pair: str) -> dict:
-    """What an export is searched for: what a push is, and the private half's own names, but a name
-    the public half shares; private words and private-key headers besides."""
+    """What an export is searched for: what a push is, the private half's own names and its family's
+    (a metarepo's, its pararepos': other repos, to the public half), but a name the public half
+    shares; private words and private-key headers besides."""
     terms = privacy_terms(root)
     repos, me = load_repos(), main_root()
     name, _ = pair_entry(pair)
@@ -11278,9 +11288,11 @@ def pair_terms(root: Path, pair: str) -> dict:
         if Path(e["path"]).resolve() == me.resolve():
             own |= entry_labels(n, e)
     own = {o for o in own if re.search(r"\w", o) and not name_in(o, public)}
-    find = [*terms["find"], *(("private", "[private]", re.compile(whole(o), re.I))
-                              for o in sorted(own, key=len, reverse=True)), ("key", "[key]", KEY_HEADER)]
-    ok = [a for a in terms["allowed"] if not name_in(a, own)]
+    kin = {m for m in terms["mine"] if re.search(r"\w", m) and not name_in(m, public) and not name_in(m, own)}
+    find = [*terms["find"], *(("private", "[private]", re.compile(whole(o), re.I)) for o in sorted(own, key=len, reverse=True)),
+            *(("repo", "another repo", re.compile(whole(o), re.I)) for o in sorted(kin, key=len, reverse=True)),
+            ("key", "[key]", KEY_HEADER)]
+    ok = [a for a in terms["allowed"] if not name_in(a, own | kin)]
     return {**terms, "find": find, "allow": re.compile("|".join(whole(a) for a in ok) or r"(?!)", re.I)}
 
 
@@ -11298,16 +11310,37 @@ def export_tree(tag: str, spec: dict) -> tuple[dict[str, tuple[str, bytes]], lis
             continue
         data = git_bytes("cat-file", "blob", sha)
         if path.lower().endswith((".md", ".markdown")) and b"\0" not in data:
-            text = PRIVATE_SPAN.sub("", as_text(data))
-            if m := PRIVATE_MARK.search(text):
-                problems.append(f"{path}:{text[:m.start()].count(chr(10)) + 1}: {m.group(0)} has no partner: "
-                                "a private span opens with <!-- private --> and closes with <!-- /private -->")
+            text, left = cut_private(as_text(data))
+            if left is not None:
+                problems.append(f"{path}:{left}: a private mark with no partner: a private span opens with "
+                                f"{MARKS[0]} and closes with {MARKS[1]}, each outside code")
             data = as_bytes(text)
+        elif b"\0" not in data[:8000] and (m := PRIVATE_MARK.search(text := as_text(data))):
+            problems.append(f"{path}:{text[:m.start()].count(chr(10)) + 1}: a private mark outside markdown, where "
+                            "nothing cuts it: list the file private, or take the mark out")
         files[path] = (mode, data)
     problems = classification(paths, spec) + problems
     files["AGENTS.md"] = ("100644", PUBLIC_AGENTS.encode())
     files[CONFIG] = ("100644", (json.dumps(PUBLIC_CONFIG, indent=2) + "\n").encode())
     return files, problems
+
+
+def cut_private(text: str) -> tuple[str, int | None]:
+    """TEXT, markdown, with each private span cut, and the line of a mark left with no partner (None
+    when there is none). A mark inside a code span or a fence is text about marks, not a mark."""
+    code = re.compile(r"(?ms)^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1[^\n]*$|\Z)|(`+)(?:[^`\n]|\n(?!\n))+?\2")
+    masked = code.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+    spans = [m.span() for m in PRIVATE_SPAN.finditer(masked)]
+    out, kept, at = [], [], 0
+    for a, b in spans:
+        out.append(text[at:a])
+        kept.append(masked[at:a])
+        at = b
+    out.append(text[at:])
+    kept.append(masked[at:])
+    rest = "".join(kept)
+    m = PRIVATE_MARK.search(rest)
+    return "".join(out), (rest[:m.start()].count("\n") + 1 if m else None)
 
 
 def export_finds(files: dict, notes: list[tuple[str, str]], spec: dict, terms: dict) -> tuple[list[str], list[str]]:
@@ -11319,17 +11352,23 @@ def export_finds(files: dict, notes: list[tuple[str, str]], spec: dict, terms: d
         for a, b, kind, _ in privacy_spans(text, terms):
             if not any(kind in ks and glob_re(g).match(path) for g, ks in spec["allow"].items()):
                 finds.append(f"{where}: {text[a:b]} ({kind})")
+    def whole_text(path: str, text: str) -> None:
+        for n, line in enumerate(text.split("\n"), 1):
+            look(f"{path}:{n}", path, line)
+        # A private phrase a line break splits: found in the whole text, named by its first line.
+        for kind, _, pat in terms["find"]:
+            if kind == "private" and not any(kind in ks and glob_re(g).match(path) for g, ks in spec["allow"].items()):
+                finds.extend(f"{path}:{text[:m.start()].count(chr(10)) + 1}: {' '.join(m.group(0).split())} ({kind})"
+                             for m in pat.finditer(text) if "\n" in m.group(0))
     for path, (_, data) in sorted(files.items()):
         look(f"the file name {path}", path, path)
         text = blob_text(data)[0]
         if text is None:
             binary.append(path)
             continue
-        for n, line in enumerate(text.split("\n"), 1):
-            look(f"{path}:{n}", path, line)
+        whole_text(path, text)
     for path, text in notes:
-        for n, line in enumerate(text.split("\n"), 1):
-            look(f"{path}:{n}", path, line)
+        whole_text(path, text)
     return finds, binary
 
 
@@ -11435,7 +11474,7 @@ def pair_export(root: Path, args) -> int:
         print(f"refused: the export of {tag} holds what isn't for the public half, and nothing is written:", file=sys.stderr)
         for f in finds:
             print(f"  {f}", file=sys.stderr)
-        print(f"Cut it from the private half (a <!-- private --> span, or the file listed private), or exempt "
+        print(f"Cut it from the private half (a private span, or the file listed private), or exempt "
               f"the path from that kind of find in {EXPORT}'s `allow`, then release again.", file=sys.stderr)
         return 2
     rc, said = export_build(files, spec["check"])
@@ -11450,8 +11489,10 @@ def pair_export(root: Path, args) -> int:
     who = {"GIT_AUTHOR_NAME": ident["name"], "GIT_AUTHOR_EMAIL": ident["email"],
            "GIT_COMMITTER_NAME": ident["name"], "GIT_COMMITTER_EMAIL": ident["email"]}
     env = plain_env(**who)
-    for cmd in (["git", "add", "-A"], ["git", "commit", "-q", "--allow-empty", "-m", f"release {tag}"],
-                ["git", "tag", "-a", tag, "-m", tag]):
+    # Unsigned: a signature made with the owner's own key can carry their real address.
+    unsigned = ["-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false"]
+    for cmd in (["git", "add", "-A"], ["git", *unsigned, "commit", "-q", "--allow-empty", "-m", f"release {tag}"],
+                ["git", *unsigned, "tag", "-a", tag, "-m", tag]):
         p = subprocess.run(cmd, cwd=loc, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if p.returncode:
             die(f"{' '.join(cmd[:2])} in {loc}: {p.stderr.strip()}", 2)
