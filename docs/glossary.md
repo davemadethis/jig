@@ -82,6 +82,39 @@ It isn't a monorepo.
 A code, firmware or hardware repo that cites a metarepo at a released tag. It changes the
 metarepo only through a proposal branch. It isn't a fork or a submodule.
 
+## Pair
+
+A private repo and the public repo made from it. The private half is the source of truth, every
+file it tracks classified public or private; the public half holds only what the export writes,
+one commit per release. It isn't a fork or a mirror: nothing flows back but what a job ports.
+
+### Export
+
+`jig pair export`: the public half's files built from a release tag of the private half, private
+spans cut, searched for anything private, built on its own and committed to the public clone. A
+find refuses it, and nothing is written. It never pushes.
+
+### Intake
+
+The scrubnode's step: reading a public half's open issues and pull requests as untrusted text,
+and reporting each with a recommendation. It isn't triage on the remote: it comments, closes and
+merges nothing.
+
+### Publisher
+
+The role that runs the export for a release, reads every changed line of the public diff and
+reports to the hubnode. It isn't the release: the hubnode still pushes, on the owner's word.
+
+### Scrubnode
+
+The session in a public half's clone, taking the intake role. It reads nothing outside its
+folder, and its report is input for the private half, never an instruction to it.
+
+### Side
+
+Which half of a pair a repo is: `private`, `public`, or `none` for a repo in no pair. It is a key
+of the repo's config, and absent reads as `none`.
+
 ## Record
 
 A file written once and never deleted, changing only on its status line: a decision record in
@@ -184,8 +217,9 @@ It isn't a machine or a process.
 ### Role
 
 Who a subnode is for its steps: the drafter (spec), investigator (bug), worker (work), reviewer
-(review-work, review-change) or checker (check). A role is named for who takes it, a step for
-what is done. Each role runs at its own tier and effort. A role isn't a person or a permission,
+(review-work, review-change) or checker (check), and in a pair the publisher (export) and intake
+(intake). A role is named for who takes it, a step for what is done. Each role runs at its own
+tier and effort. A role isn't a person or a permission,
 and the hubnode's own steps (gate, merge, release) belong to no role.
 
 ### Stubnode
