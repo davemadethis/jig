@@ -5,6 +5,22 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Added
+- Items: every staged file and spec has one id, `<repo>-<number>`, from the moment it lands on trunk to its end. Numbers are given on trunk alone and never twice: by `jig merge` for the items a merge brings, by `jig roadmap hold` for a staged file it commits, and by `jig item id <file>…` for one committed by hand. Off trunk an item carries the placeholder `<repo>-?<file stem>`. `jig item show <id>` prints an item's file, state and what holds it; `jig item split` and `jig item join` replace items with new ones that name where they came from, the roadmap's holds and waits following.
+
+- A family's work lives where it's built: a pararepo's staged files and specs stay in the pararepo, and the metarepo's roadmap holds their ids. `jig roadmap hold` in a pararepo numbers the item there and puts the hold on its roadmap proposal. A pararepo's trunk commit that ends a held item sends the metarepo's hubnode a message, `jig inbox` lists it, and `jig roadmap record` writes the end into the roadmap's `ended` records; until then the item reads under way there and frees nothing.
+- `jig update` installs the checker that reads items by id and converts no item, header, roadmap entry or note: the migration is by hand, by the release notes' steps. Its dry run lists, under Repo files to review, each staged file and spec still in the old form, each roadmap entry or `after` naming a file, and each note completing a held spec with no `Id:`, each with its hand step, and says up to date only when none is left.
+
+### Changed
+- `jig move-in` carries a pararepo's holds and No phase entries into the metarepo's roadmap by id; its items stay in the pararepo, and step 2 removes only the roadmap.
+- **Breaking:** the roadmap holds ids. A scope's `holds` and No phase's entries are item ids, never `staged:<file>` or `spec:<name>`, and a ref to an entry is `<phase>/<scope>/<id>`. An item's state comes from its folder: staged, specced, under way, done once a landed note's `Id:` line names it, cancelled once dropped, split or joined. `jig roadmap` prints each.
+- **Breaking:** an item's header is one template's (`id`, `kind`, `target`, `change`, `destination`, `source`): the hook refuses a `staged:` or `status:` line, and on trunk an item with no number, two items with one id, or a changed id.
+- **Breaking:** a spec carries no `Scope:` line: the hook refuses one, naming `jig roadmap hold`. `jig status` names each open job's scope from the roadmap.
+- `jig staging resolve` of a story, request, report or new spec moves the same file into the specs folder, keeping its id, and adds the template's sections it lacks; nothing writes a `(staged as <file>)` mark. A doc, decisions, roadmap change or pin-bump ends where it lands, its resolving commit naming the id. `jig handoff` writes the spec's `Id:` in the note.
+
+### Fixed
+- `jig gate` gates a metarepo job opened on a pararepo's `propose/` branch that changes the roadmap (a move-in or a roadmap edit) once trunk has moved past its note: the gate's merge is judged as that branch, and R5 still refuses every other branch's roadmap change.
+
 ## v0.20.0 - 2026-12-07
 
 ### Added

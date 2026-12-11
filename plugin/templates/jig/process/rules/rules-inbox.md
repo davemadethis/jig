@@ -28,6 +28,13 @@ a need other than `nothing` arrives, and exits naming it; waking is off with `ji
 and pauses after `--limit` wakes until `jig watch --owner`. One watcher runs per clone, holding
 a lock the system frees when it ends, however it ends.
 
+**End messages** pass from a pararepo to its metarepo's hubnode. When a pararepo's trunk commit
+ends an item the metarepo's roadmap holds, its hook commits one onto `jig/messages/<repo>` in the
+metarepo's checkout and pushes it where it has a remote (`rules-roadmap.md`, Ends). Its header
+adds `item` (the id), `end` (done, cancelled, split or joined) and, for a split or join, `into`
+(the new ids). `jig inbox` in the metarepo copies each once into its inbox and prints it, and
+`jig roadmap record` writes its end into the roadmap.
+
 `jig inbox`, in the trunk checkout only, prints each unread message in full, oldest first, and
 moves it to `.jig/project/inbox/read/`, where it can be read again. A message whose `to` isn't this repo
 is moved to `.jig/project/inbox/misaddressed/` and named: it is no ruling here, and the owner places it. A tool may announce unread messages with each

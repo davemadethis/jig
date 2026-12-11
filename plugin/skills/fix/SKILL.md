@@ -33,15 +33,16 @@ investigation. Elsewhere, stop and say where to run it. If `jig staging` refuses
 - **Deciding** by General?, then by `/jig:investigator`'s fourth step:
   - **too specific** (General?): `jig staging drop <file>`, saying General?'s reason and
     suggestion.
-  - **a correction**: the investigator's own spec is the group's spec (there is no second one),
-    carrying the line `Source: <source> (staged as <file name>): <symptom>` for every report
-    in the group, the symptom copied from the report in its words, with
+  - **a correction**: the investigator's own spec is the group's spec (there is no second one):
+    write it in the specs folder. It carries the line `Source: <source>: <symptom>`
+    for every report in the group, the symptom copied from the report in its words, with
     "a repo on jig" for the reporting repo's name and "a session" for a session's. The report's
     `from:` is for the answer to it and goes into no spec or commit. Once every group's spec is
     written, the closing consolidate (the drafter's): `jig consolidate`, each group it
     lists merged or kept apart with a `Kept separate from <spec>: <reason>` line per pair,
-    then `jig staging resolve <file>` for each: `resolve` refuses while a report's spec is in
-    an unanswered group.
+    then, for each group, `jig item join <each report's id> --into <its spec>` in the trunk
+    checkout, which names every report's id on the spec's `joined-from:` line and ends the
+    reports, the roadmap's holds and waits following.
   - **a workaround for one repo** (`/jig:investigator` step 4): `jig staging drop <file>`, saying why and what that repo
     should do instead.
   - **already fixed**: `jig staging drop <file>`, naming the commit that fixed it.

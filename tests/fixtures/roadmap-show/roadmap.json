@@ -77,11 +77,11 @@
   ],
   "no_phase": [
     {
-      "entry": "staged:pay.md",
+      "entry": "chart-00001",
       "product": "Widget"
     },
     {
-      "entry": "staged:case.md",
+      "entry": "chart-00002",
       "product": "Gadget"
     }
   ]
