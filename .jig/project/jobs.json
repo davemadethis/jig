@@ -44,7 +44,8 @@
       "plugin/skills/hubnode/SKILL.md",
       "plugin/skills/rig/SKILL.md",
       "tests/roadmap.py",
-      "tests/fixtures/roadmap-show/**"
+      "tests/fixtures/roadmap-show/**",
+      "docs/hooks.md"
     ],
     "reserved": {}
   },
