@@ -15082,6 +15082,32 @@ expect_pass sh -c "echo \"\$0\" | grep -qx 'item: $RQ' && test \"\$(echo \"\$0\"
 cd "$FM"; rec=$($J roadmap record 2>&1); git commit -qm "ROADMAP: record ends" >/dev/null 2>&1
 msg="family items: recorded, the carried request reads done in the metarepo"
 expect_pass sh -c "test \"\$0\" = \"['done']\"" "$(mst $RQ)"; [ "$fail" = 0 ] || echo "$rec"
+# The carrier is found by the request's id: renamed, then joined into a merged spec, it still carries it.
+cd "$FA"
+printf '# ds\n\nSource: smoke\n\n## Intent\nx\n' > .jig/project/specs/ds.md && printf '# es\n\nSource: smoke\n\n## Intent\nx\n' > .jig/project/specs/es.md
+inum .jig/project/specs/ds.md .jig/project/specs/es.md && git add -A && git commit -qm "ds, es" >/dev/null 2>&1; DS=$(idof .jig/project/specs/ds.md); ES=$(idof .jig/project/specs/es.md)
+stage r2.md this feature-request update .jig/project/specs/ds.md 'more of ds\n'
+$J roadmap hold 'Tamble alpha/pairing' .jig/project/staging/r2.md >/dev/null 2>&1; git add -A && git commit -qm "hold r2" >/dev/null 2>&1; R2=$(idof .jig/project/staging/r2.md); fmerge
+printf 'Source: chat (%s)\n' "$R2" >> .jig/project/specs/ds.md && git commit -qam "ds takes r2 in" >/dev/null 2>&1
+$J staging resolve r2.md >/dev/null 2>&1; git mv .jig/project/specs/ds.md .jig/project/specs/ds2.md && git commit -qm "rename ds" >/dev/null 2>&1
+msg="family items: a carried request whose carrier spec is renamed reads as the carrier, found by its id: specced, in both repos"
+expect_pass sh -c "test \"\$0\" = \"['specced']\" && $J item show $R2 | grep -q 'specced'" "$(mst $R2)"; [ "$fail" = 0 ] || { mst $R2; $J item show $R2; }
+printf '# mg\n\nSource: chat (%s)\nSource: smoke\n\n## Intent\nx\n' "$R2" > .jig/project/specs/mg.md
+out=$($J item join $DS $ES --into .jig/project/specs/mg.md 2>&1); rc=$?; MG=$(idof .jig/project/specs/mg.md)
+msg="family items: joined into a merged spec that keeps the request's Source: line, the request reads as the merged spec, specced"
+expect_pass sh -c "test $rc = 0 && test ! -e .jig/project/specs/ds2.md && test \"\$0\" = \"['specced']\"" "$(mst $R2)"; [ "$fail" = 0 ] || { echo "$out"; mst $R2; }
+printf '# Handoff: m\n\nCommit: %s\nDate: 2026-11-03\nSpec: .jig/project/specs/mg.md\nId: %s\n\n## Built\nx\n' "$(git rev-parse HEAD)" "$MG" > .jig/process/handoffs/m-2026-11-03.md
+git add -A && git -c core.hooksPath=/dev/null commit -qm "note mg" >/dev/null; git commit -q --allow-empty -m "after the note" >/dev/null 2>&1
+sent=$(for m in $(git -C "$FM" ls-tree --name-only jig/messages/pa); do git -C "$FM" show "jig/messages/pa:$m"; done)
+cd "$FM"; rec=$($J roadmap record 2>&1); git commit -qm "ROADMAP: record ends" >/dev/null 2>&1
+msg="family items: once the merged spec's note lands, the request's end is sent done, and recorded it reads done in the metarepo"
+expect_pass sh -c "echo \"\$0\" | grep -A3 -x 'item: $R2' | grep -qx 'end: done' && test \"$(mst $R2)\" = \"['done']\"" "$sent"; [ "$fail" = 0 ] || { echo "$sent"; echo "$rec"; mst $R2; }
+# In a pararepo, a staged doc tracked by hand with no hold in the metarepo's roadmap is refused.
+cd "$FA"
+stage loose.md this feature-request new .jig/project/specs/loose.md 'loose\n' && inum .jig/project/staging/loose.md
+git add -f .jig/project/staging/loose.md; out=$(git commit -qm "track loose" 2>&1); rc=$?; git reset -q; rm -f .jig/project/staging/loose.md
+msg="family items: in a pararepo, a staged doc tracked with no hold in the metarepo's roadmap is refused, naming it"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'staging/loose.md is tracked, and meta.s roadmap doesn.t hold it'" "$out"
 }
 
 UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items"

@@ -110,7 +110,7 @@ Records:
   [pararepo](glossary.md#pararepo), on its open roadmap proposal in the metarepo.
 - `python3 .jig/jig.py family` reports what a [metarepo](glossary.md#metarepo)'s family has let sit: staged files and
   proposals with their ages, entries touching labelled work, and two names for one thing.
-- `python3 .jig/jig.py staging` lists staged files. `resolve` lands one and `drop` deletes one. A file the roadmap holds, in a [pararepo](glossary.md#pararepo) its metarepo's, leaves in one trunk commit naming its id, and its entry stays: `resolve` moves it into the specs folder as the same item, or ends it where it lands, and `drop` needs `--reason "<your words>"`, which the commit carries, and takes the entry out. A file for another repo moves into that repo's staging, a held one by its own commit.
+- `python3 .jig/jig.py staging` lists staged files. `resolve` lands one and `drop` deletes one. A file the roadmap holds, in a [pararepo](glossary.md#pararepo) its metarepo's, leaves in one trunk commit naming its id, and its entry stays: `resolve` moves it into the specs folder as the same item, or ends it where it lands, and `drop` needs `--reason "<your words>"`, which the commit carries, and takes the entry out: in a pararepo, once the metarepo records the end. A file for another repo moves into that repo's staging, a held one by its own commit.
 - `python3 .jig/jig.py inbox` prints the hubnode's unread messages and marks them read.
 - `python3 .jig/jig.py release` runs the repo's release and tags it, once the version's retro (`/jig:retro`) has settled the deferred findings.
 

@@ -14684,6 +14684,16 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
             out.append(f"{f} line {n} cites {m.group(0)}: a staged doc moves to its spec or leaves, so "
                        "nothing committed points at it; name the work, or the spec it became")
     if not raw:
+        para = load_para(board.trunk)
+        staged = {i: f for i, f in item_index(Snapshot(where="index")).items() if not is_spec(f)} if para else {}
+        # A pararepo's staged docs are held in its metarepo's roadmap: judged there when it can be
+        # reached, and left alone when it can't, so a commit here never waits on another repo.
+        hs = plan_holders(main_root(), board.trunk) if staged else None
+        held = {e for es in (hs or {}).values() for e in es}
+        for i, f in sorted(staged.items()) if hs is not None else []:
+            if i not in held:
+                out.append(f"{f} is tracked, and {para['meta']}'s roadmap doesn't hold it: a staged doc is "
+                           f"untracked until the roadmap holds it (`jig roadmap hold`), or `git rm --cached` it")
         return out
     holders = roadmap_holders(raw)
     owner: dict[str, list[str]] = {}
@@ -14912,9 +14922,23 @@ def trunk_messages(snap: "Snapshot") -> str:
         if git("rev-parse", "-q", "--verify", rev, cwd=cwd) else ""
 
 
-def carried_items(snap: "Snapshot") -> dict[str, str]:
-    """Each item SNAP's trunk resolved as carried, to its carrier: read as the carrier is."""
-    return message_carried(trunk_messages(snap))
+def carried_items(snap: "Snapshot") -> set[str]:
+    """Each item SNAP's trunk resolved as carried: read as its carrier is, found by its id
+    (`carrier_at`), never by the path the subject named, which a rename or a join leaves behind."""
+    return set(message_carried(trunk_messages(snap)))
+
+
+def carrier_at(snap: "Snapshot", iid: str) -> tuple[str, str]:
+    """What carries IID at SNAP, by `carrier_of`'s rule: ("spec", its id) for the spec whose
+    `Source:` line names it, else ("note", its path) for the landed, non-partial note whose head
+    does; ("", "") for none."""
+    for i, f in sorted(item_index(snap).items(), key=lambda x: x[1]):
+        if is_spec(f) and any(names_item(l, iid) for l in carried_lines(snap.show(f) or "")):
+            return "spec", i
+    for n in notes_in(snap):
+        if n.landed and not n.partial and any(names_item(l, iid) for l in carried_lines(note_head(n.body))):
+            return "note", n.path
+    return "", ""
 
 
 def forwarded_items(snap: "Snapshot") -> dict[str, str]:
@@ -17021,7 +17045,8 @@ def family_states(snap: Snapshot, fam: "Family | None") -> "Callable[[str], str]
                 return reader(entry)
             # Carried into a spec there, it reads as that spec does, its done an end like any.
             if entry in carried:
-                return "under way" if reader(entry) == "done" else reader(entry)
+                r = reader(entry)
+                return "under way" if r == "done" else "unknown" if r == "cancelled" else r
         m = ENTRY.fullmatch(entry)
         if not m or m.group(1) == name:
             return own(entry)
@@ -17132,8 +17157,6 @@ def entry_states(snap: Snapshot):
               for e in roadmap_holders(snap.show(ROADMAP)).get(sc, [])}
 
     carried, forwarded = carried_items(snap), forwarded_items(snap)
-    by_path = {f: i for i, f in index.items()}
-    closed = {posixpath.normpath(n.spec) for n in notes_in(snap) if n.landed and not n.partial and n.spec}
 
     def state(entry: str, seen: frozenset = frozenset()) -> str:
         if ended.get(entry) == "done":
@@ -17142,11 +17165,10 @@ def entry_states(snap: Snapshot):
             return "under way"
         f = index.get(entry)
         if f is None and entry in carried and entry not in seen:
-            # Carried into a spec: its work is the carrier's, done only once that spec's note lands.
-            c = posixpath.normpath(carried[entry])
-            if c.startswith(HANDOFFS) or c in closed:
-                return "done"
-            return state(by_path[c], seen | {entry}) if c in by_path else "cancelled"
+            # Carried into a spec: its work is the carrier's, found by the id its `Source:` names,
+            # done once that spec's note lands. With no carrier found, what became of it is unknown.
+            kind, c = carrier_at(snap, entry)
+            return "done" if kind == "note" else state(c, seen | {entry}) if kind == "spec" else "unknown"
         if f is None and entry in forwarded:
             # Its work went to another repo, read there; from here alone it is unknown.
             return "unknown"
@@ -26448,8 +26470,11 @@ def send_ends(root: Path, trunk: str) -> list[str]:
     notes = notes_in(snap)
     for i in todo:
         end, into = ("done", []) if ended[i] == "done" else successors(snap, i)
-        note = next((n.path for n in notes if n.landed and not n.partial and (i in n.items or i in carried
-                     and posixpath.normpath(n.spec or "") == posixpath.normpath(carried[i]))), "")
+        note = next((n.path for n in notes if i in n.items and n.landed and not n.partial), "")
+        if not note and i in carried:
+            # Carried: its end is the carrier's, shown by the note that closed it.
+            kind, c = carrier_at(snap, i)
+            note = c if kind == "note" else next((n.path for n in notes if c in n.items and n.landed and not n.partial), "")
         why = (f"its note {note}" if note else "its resolving commit") if end == "done" else \
             f"the commit that ended it: {git('log', '-1', '--format=%s', '--grep', re.escape(f'({i})'), 'HEAD') or git('log', '-1', '--format=%s')}"
         stamp = time.strftime("%Y-%m-%d-%H%M%S")
