@@ -50,7 +50,6 @@
             "1.0.0/release-0-19"
           ],
           "holds": [
-            "staged:roadmap-1-0-0-build-any-order.md",
             "spec:stubnode",
             "staged:bug-staging-update-target.md"
           ]
