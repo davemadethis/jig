@@ -13,6 +13,9 @@ so a branch can't weaken the rules it's judged by.
   (once `jig privacy identity` has saved them), then run the rules on what's staged. A commit outside the
   [job](glossary.md#job)'s files, a scarce number the branch doesn't hold, a [workaround](glossary.md#workaround) with
   no workaround record, or a code file no [system](glossary.md#system) claims is refused, with the reason.
+  In a repo with a [database under the data rules](data.md), so is a migration that drops a table
+  or a column, truncates or deletes rows with no `-- jig D23:` line before it carrying the owner's
+  quoted words and a restore point, and a config `data` or a systems map `tables` of the wrong shape.
 - **commit-msg** checks a [metarepo](glossary.md#metarepo)'s commit subjects.
 - **pre-push** searches what the remote doesn't have yet, before anything is sent. For a remote
   anyone can read, it refuses a commit, message, tag, file name or branch name that holds

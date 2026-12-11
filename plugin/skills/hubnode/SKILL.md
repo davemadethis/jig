@@ -208,6 +208,11 @@ metarepo designer's message and a pararepo designer's clash on a product or repo
 pararepo designer's word stands, and where both quote the owner and the quotes clash, ask the
 owner, naming both (`rules-inbox.md`, Designers).
 
+A spec that adds a table (`.jig/process/rules/rules-data.md`, D10) puts every table's shape to the
+owner at once: send them as one decision card with the spec's other choices. On the owner's
+answer, write each table's `tables` line, as the spec lists it, into `.jig/process/systems.json` on
+trunk, as you write a system's line, before the job's migration is built.
+
 New process (a rule, a procedure, a convention), from the owner or a subnode, is placed by the
 test in `.jig/process/rules/rules-docs.md` (Homes) before it is written, and a spec for process work names its home.
 When `.jig/process/process.md` is absent, create it from `.jig/process/templates/process.md`,

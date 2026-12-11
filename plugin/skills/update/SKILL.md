@@ -274,6 +274,11 @@ with nothing answering them. Each offers one buffer claim: add it only on a yes,
    a file `check.sh` compares with its sources loses that comparison when it moves. Make it on
    a yes. If no file passes, say so in one line, leave the template, and ask nothing. A
    generator in `setup.sh` moves to `derive.sh`: `setup.sh` must leave tracked files alone.
+   If the config sets `data` (`.jig/process/rules/rules-data.md`, which update writes only then),
+   copy `${CLAUDE_PLUGIN_ROOT}/templates/skills/database/` to `.claude/skills/database/` when that
+   folder isn't there; never overwrite one that is. If `jig survey` says `check.sh` doesn't run
+   `jig schema check`, offer to uncomment its step, and to list each table the database already
+   holds under its system's `tables` with `"spec": "adopted"`, on the owner's word.
 3. Commit on trunk. The hooks read trunk's `.jig/jig.py`. Coming from `jig/`, `.aidev/` or
    claude-lane's `.claude/claude-lane/`, it exists only once this commit lands, so this one
    commit goes unchecked. Coming from the

@@ -25,6 +25,8 @@ echo "check: quick"
 # npm test -- --maxWorkers="$jobs" >/dev/null 2>&1 || fail "tests failed"
 # pytest -q -m "not slow" >/dev/null 2>&1 || fail "tests failed"
 # cargo test --lib      >/dev/null 2>&1 || fail "tests failed"
+# A database under jig's data rules (the config sets `data`): its schema, read at $DATABASE_URL.
+# python3 .jig/jig.py schema check >&2 || fail "the schema breaks the data rules (jig schema check)"
 
 # --- full ----------------------------------------------------------------
 if [ "$full" = 1 ]; then
