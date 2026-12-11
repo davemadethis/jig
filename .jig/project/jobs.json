@@ -12,7 +12,7 @@
   },
   "data-standard": {
     "spec": ".jig/project/specs/data-standard.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/templates/jig/process/rules/rules-data.md",
@@ -38,7 +38,8 @@
       "plugin/skills/drafter/SKILL.md",
       "plugin/skills/hubnode/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "pairs": {
     "spec": ".jig/project/specs/pairs.md",
