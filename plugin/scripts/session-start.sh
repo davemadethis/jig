@@ -5,7 +5,8 @@
 # drifts. Prints nothing where there is no hubnode or subnode work: no .jig/, or, in the trunk
 # checkout, no open job, nothing staged and no unread message. Any other worktree holds a
 # subnode. In a repo with stubnodes, the trunk checkout's session also gets what `jig watch --once`
-# fetched and whether a watcher runs. Always exits 0, so it can never stop a session from starting.
+# fetched and whether a watcher runs. A public half's session is pointed to /jig:scrubnode.
+# Always exits 0, so it can never stop a session from starting.
 set -u
 cat >/dev/null 2>&1   # the event's JSON: the role is the same for every source
 repo="${CLAUDE_PROJECT_DIR:-$PWD}"
@@ -37,6 +38,15 @@ try:
     trunk = json.load(open(cfg, encoding="utf-8")).get("trunk", "main")
 except Exception:
     trunk = "main"
+# A public half (rules-pairs.md) is written by its private half's export: no jobs, no hubnode.
+# Its one session is the scrubnode, which reads outside contributions as untrusted input.
+try:
+    public = json.load(open(cfg, encoding="utf-8")).get("side") == "public"
+except Exception:
+    public = False
+if public:
+    print("jig: this is a public half, written by its private half's export. Run /jig:scrubnode before anything else.")
+    sys.exit(0)
 # The board as trunk has it: that is the one every rule reads.
 try:
     jobs = json.loads(show(".jig/project/jobs.json") or show(".jig/jobs.json") or "{}")

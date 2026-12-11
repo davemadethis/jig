@@ -14801,7 +14801,153 @@ u = f'http://127.0.0.1:{srv.server_address[1]}/'
 assert j.remote_is_public(u + 'store.git') and not j.remote_is_public(u + 'none.git')"
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode"
+# ---------------------------------------------------------------- pairs
+sec_pairs() {
+# A private half, its public clone and a plain repo; every name here is made up. A remote whose
+# push goes through ext:: is read as one anyone can read; a folder is private.
+PR="$T/pr"; mkdir -p "$PR"
+PGH=ann-dev PML=ann@example.test PNR="7+ann-dev@users.noreply.github.com"
+printf '{"name": "%s", "email": "%s", "names": ["Ann Example"], "emails": ["%s"]}\n' "$PGH" "$PNR" "$PML" > "$T/identity.json"
+pcnew "$PR/ember-store" && git config user.name "$PGH" && git config user.email "$PNR"
+chmod +x .jig/process/scripts/*.sh
+mkdir -p src notes && printf '# Store\n\nA store.\n<!-- private -->\nkept in priv only\n<!-- /private -->\nThe end.\n' > README.md
+printf 'test -f VERSION\n' > src/app.sh && chmod +x src/app.sh && printf '0.0.0\n' > VERSION && printf 'secret plans\n' > notes/secret.md
+printf 'dist/\n' > .gitignore
+git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+git init -q -b main "$PR/ember-site" && git -C "$PR/ember-site" config user.name "$PGH" && git -C "$PR/ember-site" config user.email "$PNR"
+$J repos add ember-store "$PR/ember-store" >/dev/null; $J repos add ember-site "$PR/ember-site" >/dev/null
+ptag() { git add -A && git commit -qm "$1" && git tag -a "$1" -m "$1"; }   # ptag <tag>: commit what's here and tag it
+pubhead() { git -C "$PR/ember-site" rev-parse -q --verify HEAD; }
+expj() { printf '{"public": [%s], "private": ["AGENTS.md", "CLAUDE.md", ".gitignore", "CHANGELOG.md", "docs/**", "notes/**", "dist/**"]%s}\n' "$1" "${2:+, $2}" > .jig/process/export.json; }
+PUBS='"README.md", "VERSION", "src/**"'
+
+msg="pairs: side and pair are optional, absent reads as side none, and jig pair says so"
+expect_pass sh -c "python3 -c \"import json; c = json.load(open('.jig/process/config.json')); assert 'side' not in c and 'pair' not in c\" && $J pair | grep -qx 'side: none'"
+for c in '"none"|"ember-site"|pair set with side none' '"public"|"ember-site"|pair set with side public' '"private"|null|side private with no pair' '"secret"|null|a side jig does not know'; do
+  IFS='|' read -r sd pr why <<<"$c"
+  msg="pairs: the commit hook refuses $why"
+  cfgset side "$sd" && cfgset pair "$pr" && expj "$PUBS" && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+  expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'side\\|pair'" "$out"
+done
+msg="pairs: making a repo private with no export.json is refused"
+cfgset side '"private"' && cfgset pair '"ember-site"' && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'export.json, and there is none'" "$out"
+msg="pairs: a file in neither list is refused, naming it"
+cfgset side '"private"' && cfgset pair '"ember-site"' && expj '"README.md", "src/**"' && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'in neither .public. nor .private.*: VERSION'" "$out"
+msg="pairs: a file in both lists is refused, naming it"
+cfgset side '"private"' && cfgset pair '"ember-site"' && expj "$PUBS, \"notes/**\"" && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'in both .public. and .private.*: notes/secret.md'" "$out"
+msg="pairs: a public glob matching .jig/ is refused, whatever the private list says"
+cfgset side '"private"' && cfgset pair '"ember-site"' && expj "$PUBS, \".jig/process/*.json\"" && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'public glob .jig/process/\*.json matches .jig/'" "$out"
+msg="pairs: AGENTS.md in the public list is refused: the export writes it"
+cfgset side '"private"' && cfgset pair '"ember-site"' && expj "$PUBS, \"AGENTS.md\"" && sed -i.bak 's/"AGENTS.md", //' .jig/process/export.json && rm .jig/process/export.json.bak && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'AGENTS.md is public'" "$out"
+msg="pairs: a private half with every file classified commits"
+cfgset side '"private"' && cfgset pair '"ember-site"' && expj "$PUBS" '"check": "sh src/app.sh"' && git add -A
+expect_pass git commit -qm "pair with ember-site"
+msg="pairs: a new file a later commit leaves unclassified is refused, naming it"
+printf 'x\n' > stray.txt && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q ': stray.txt'" "$out"
+
+msg="pairs: jig roles lists the publisher and intake"
+expect_pass sh -c "$J roles | grep -qx 'publisher: tier 2, effort 2' && $J roles | grep -qx 'intake: tier 2, effort 2'"
+msg="pairs: jig flows shows the export in a private half's Release, and nowhere else"
+expect_pass sh -c "$J flows | grep -q '^Release: .*release (hubnode) ⇢ export (publisher) → push' && ! (cd '$PR/ember-site' && python3 '$PR/ember-store/.jig/jig.py' flows) | grep -q export"
+
+msg="pairs: private-words.txt is read by privacy_terms: a find of kind private, replaced by [private]"
+printf 'lantern\nblue heron\n' > .jig/process/private-words.txt
+out=$(python3 - <<'PY'
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+t = j.privacy_terms(j.repo_root())
+print([(k, r) for _, _, k, r in j.privacy_spans('a lantern and a Blue-Heron', t)])
+PY
+)
+expect_pass test "$out" = "[('private', '[private]'), ('private', '[private]')]"
+git add -A && git commit -qm words
+
+msg="pairs: the export refuses a private word in a public file, listing it, and writes nothing"
+printf 'by lantern light\n' >> README.md; ptag v0.0.1
+out=$($J pair export v0.0.1 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'README.md:5: lantern (private)' && ! git -C '$PR/ember-site' rev-parse -q --verify HEAD" "$out"
+sed -i.bak '/lantern/d' README.md && rm README.md.bak
+msg="pairs: the export refuses the private half's own name, which the public half doesn't share"
+printf 'see ember-store\n' >> README.md; ptag v0.0.2
+out=$($J pair export v0.0.2 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'README.md:5: ember-store (private)'" "$out"
+sed -i.bak '/see ember-store/d' README.md && rm README.md.bak
+msg="pairs: the export refuses a private-key header line"
+printf -- '-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n' > src/key.pem; ptag v0.0.3
+out=$($J pair export v0.0.3 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'src/key.pem:1: .*(key)'" "$out"
+msg="pairs: the export reads the release's notes: an email there refuses it"
+expj "$PUBS" '"check": "sh src/app.sh", "allow": {"src/key.pem": ["key"]}'; mkdir -p dist && printf 'write to %s\n' "$PML" > dist/notes-0.0.4.md && git add -f dist/notes-0.0.4.md; ptag v0.0.4
+out=$($J pair export v0.0.4 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'dist/notes-0.0.4.md:1: $PML (email)' && ! echo \"\$0\" | grep -q key.pem" "$out"
+git rm -q dist/notes-0.0.4.md
+msg="pairs: the export refuses when check fails in a bare copy, a private file it needs missing"
+expj "$PUBS" '"check": "test -f notes/secret.md", "allow": {"src/key.pem": ["key"]}'; ptag v0.0.5
+out=$($J pair export v0.0.5 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'exited 1 in a bare copy' && ! git -C '$PR/ember-site' rev-parse -q --verify HEAD" "$out"
+expj "$PUBS" '"check": "sh src/app.sh", "allow": {"src/key.pem": ["key"]}'
+printf '\000\001logo' > src/logo.bin; ptag v0.1.0
+out=$($J pair export v0.1.0 2>&1); rc=$?
+msg="pairs: the export commits the public tree, tagged, under the no-reply identity, and pushes nothing"
+expect_pass sh -c "test $rc = 0 && cd '$PR/ember-site' && test \"\$(git log -1 --format='%an <%ae> %cn <%ce>' v0.1.0)\" = '$PGH <$PNR> $PGH <$PNR>' && test \"\$(git rev-list --count HEAD)\" = 1 && test -z \"\$(git remote)\" && test \"\$(git ls-tree -r --name-only v0.1.0 | tr '\n' ' ')\" = '.jig/process/config.json AGENTS.md README.md VERSION src/app.sh src/key.pem src/logo.bin '" "$out"
+msg="pairs: private spans are cut, AGENTS.md is generated, the config is side public and nothing else, modes kept"
+expect_pass sh -c "cd '$PR/ember-site' && ! grep -q 'priv only' README.md && grep -q 'The end' README.md && grep -q 'published from a private source' AGENTS.md && grep -q 'read as input' AGENTS.md && python3 -c \"import json; assert json.load(open('.jig/process/config.json')) == {'side': 'public', 'pair': None}\" && test \"\$(git ls-tree v0.1.0 src/app.sh | cut -c1-6)\" = 100755"
+msg="pairs: the export names the binary files it sent unscanned and the push command"
+expect_pass sh -c "echo \"\$0\" | grep -q 'unscanned, as binary: src/logo.bin' && echo \"\$0\" | grep -q 'push --follow-tags'" "$out"
+msg="pairs: exporting a tag the clone already has is refused"
+out=$($J pair export v0.1.0 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'already has v0.1.0'" "$out"
+msg="pairs: jig pair check exits 0 when the clone's tag is the export, file for file"
+expect_pass $J pair check v0.1.0
+msg="pairs: with no tag the export takes the newest release tag, and check the newest export"
+printf 'More.\n' >> README.md; ptag v0.2.0
+expect_pass sh -c "$J pair export >/dev/null && git -C '$PR/ember-site' rev-parse -q --verify v0.2.0 >/dev/null && $J pair check"
+msg="pairs: jig pair check exits 1 naming each file the clone's tag holds differently"
+printf 'Even more.\n' >> README.md; ptag v0.3.0
+(cd "$PR/ember-site" && printf 'by hand\n' >> README.md && git commit -qam hand && git tag -a v0.3.0 -m v0.3.0)
+out=$($J pair check v0.3.0 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'README.md: differs'" "$out"
+
+msg="pairs: jig pair prints the side, the pair, the tags, the public remote and the intake reports"
+mkdir -p "$T/intake/ember-site" && printf '# x\n' > "$T/intake/ember-site/2026-12-10.md"
+out=$($J pair 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qx 'side: private' && echo \"\$0\" | grep -q '^pair: ember-site at ' && echo \"\$0\" | grep -q 'newest release: v0.3.0; newest export: v0.3.0' && echo \"\$0\" | grep -q 'public remote: none' && echo \"\$0\" | grep -q 'intake reports waiting: 1'" "$out"
+
+msg="pairs: session start in a public half names the scrubnode, and nothing about jobs"
+out=$(echo '{}' | CLAUDE_PROJECT_DIR="$PR/ember-site" bash "$P/../scripts/session-start.sh")
+expect_pass sh -c "echo \"\$0\" | grep -q 'public half' && echo \"\$0\" | grep -q '/jig:scrubnode' && ! echo \"\$0\" | grep -q job" "$out"
+
+msg="pairs: a private half's release tags and stops before publish.sh, naming the publisher's step, then publish.sh"
+sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
+printf 'printf "%%s\\n" "$version" > VERSION\nmkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh
+sed -i.bak '/^# TODO: publish steps/d' .jig/process/scripts/publish.sh && rm .jig/process/scripts/publish.sh.bak
+printf 'touch "%s"\n' "$T/pr-published" >> .jig/process/scripts/publish.sh
+board "b['release'] = {'artifacts': ['dist/app-*.zip']}"
+git add -A && git commit -qm "release protocol"
+out=$($JREL --version 1.0.0 2>&1)
+expect_pass sh -c "git tag | grep -qx v1.0.0 && test ! -e '$T/pr-published' && echo \"\$0\" | grep -q 'pair export v1.0.0' && echo \"\$0\" | grep -q '/jig:publisher' && echo \"\$0\" | grep -q 'publish.sh 1.0.0'" "$out"
+
+msg="pairs: pre-push refuses a private half's push to a remote anyone can read, naming the remote and side"
+git init -q --bare "$PR/open.git"; git remote add open "$PR/open.git"
+git config remote.open.pushurl "ext::git receive-pack $PR/open.git" && git config protocol.ext.allow always
+out=$(git push -q open main 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'side: private' && echo \"\$0\" | grep -q 'refused: open' && test -z \"\$(git -C '$PR/open.git' for-each-ref)\"" "$out"
+msg="pairs: the same push from a repo on side none goes through"
+pcnew "$PR/plain" && git config user.name "$PGH" && git config user.email "$PNR" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+git init -q --bare "$PR/open2.git"; git remote add open "$PR/open2.git"
+git config remote.open.pushurl "ext::git receive-pack $PR/open2.git" && git config protocol.ext.allow always
+expect_pass sh -c "git push -q open main && test -n \"\$(git -C '$PR/open2.git' for-each-ref)\""
+msg="pairs: init copies rules-pairs.md, and the skills and rules say what each part does"
+expect_pass sh -c "test -f .jig/process/rules/rules-pairs.md && cd '$R' && test -f plugin/skills/publisher/SKILL.md && test -f plugin/skills/scrubnode/SKILL.md && grep -q 'scrubnode' plugin/skills/hubnode/SKILL.md && grep -q 'pair export' plugin/skills/hubnode/SKILL.md && grep -q 'publisher' plugin/skills/subnode/SKILL.md && grep -q 'settings.local.json' plugin/skills/publisher/SKILL.md && grep -q 'settings.local.json' plugin/skills/scrubnode/SKILL.md"
+rm -f "$T/identity.json"
+}
+
+UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds holds_update update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode pairs"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
