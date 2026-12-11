@@ -98,10 +98,20 @@ Then:
    of its own, and `depends` where a change to one can break another. A repo with no code yet
    gets the systems the owner names, or none. Write it on the owner's word and commit it on
    trunk; survey lists what it leaves out.
-5. Write one sentence for the Project line in `AGENTS.md` from the README or the code. Mark it `(inferred)` so the owner corrects it.
-6. If the repo already has a `CLAUDE.md` with content, don't replace it; append `@AGENTS.md` and say so.
-7. Offer to register the repo with `/jig:repos add`, so a chat can find its `.jig/project/staging/`.
-8. Report: files created, TODOs remaining, the git hooks installed, and that jobs are available (`/jig:hubnode`, `/jig:subnode`) but need no setup until a second session starts.
+5. **A database?** If the repo has a relational database (migrations, a `DATABASE_URL`, an ORM's
+   schema) or the owner says it will, ask whether it takes jig's data rules
+   (`${CLAUDE_PLUGIN_ROOT}/templates/jig/process/rules/rules-data.md`, PostgreSQL only). On a yes,
+   set `data` in `.jig/process/config.json` with the owner (`schema`, `app_role`, `migrations`; the
+   rest as the `database` skill's Set up once lists them), then run
+   `python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" update --apply`, which writes
+   `.jig/process/rules/rules-data.md`; copy `${CLAUDE_PLUGIN_ROOT}/templates/skills/database/` to
+   `.claude/skills/database/`, never over one that is there; uncomment the `jig schema check` step
+   in `check.sh`; and list each table the database holds under its system's `tables` with
+   `"spec": "adopted"`. A repo with no database gets none of it.
+6. Write one sentence for the Project line in `AGENTS.md` from the README or the code. Mark it `(inferred)` so the owner corrects it.
+7. If the repo already has a `CLAUDE.md` with content, don't replace it; append `@AGENTS.md` and say so.
+8. Offer to register the repo with `/jig:repos add`, so a chat can find its `.jig/project/staging/`.
+9. Report: files created, TODOs remaining, the git hooks installed, and that jobs are available (`/jig:hubnode`, `/jig:subnode`) but need no setup until a second session starts.
 
 Keep `AGENTS.md` under 40 rule lines (blank lines, headings and table rows don't count), as
 `jig survey` counts them. If it's longer after filling, move lines out: a rule every task needs

@@ -1,0 +1,62 @@
+{
+ "orders_orders": {
+  "shape": "table",
+  "spec": "adopted"
+ },
+ "orders_line_items": {
+  "shape": "table",
+  "spec": "line-items"
+ },
+ "orders_dataset_headers": {
+  "shape": "table",
+  "spec": "custom-fields"
+ },
+ "orders_dataset_rows": {
+  "shape": "table",
+  "spec": "custom-fields"
+ },
+ "orders_custom_fields": {
+  "shape": "dataset",
+  "spec": "custom-fields"
+ },
+ "orders_misplaced": {
+  "shape": "table",
+  "spec": "faults"
+ },
+ "billing_invoices": {
+  "shape": "table",
+  "spec": "faults"
+ },
+ "legacy_things": {
+  "shape": "table",
+  "spec": "faults"
+ },
+ "orders_notes": {
+  "shape": "table",
+  "spec": "faults"
+ },
+ "orders_carts": {
+  "shape": "table",
+  "spec": "faults"
+ },
+ "orders_books": {
+  "shape": "table",
+  "spec": "faults"
+ },
+ "orders_shipments": {
+  "shape": "table",
+  "spec": "faults"
+ },
+ "orders_payments": {
+  "shape": "table",
+  "spec": "faults"
+ },
+ "orders_tags": {
+  "shape": "table",
+  "spec": "faults"
+ },
+ "orders_colors": {
+  "shape": "dataset",
+  "spec": "faults"
+ }
+}

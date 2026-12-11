@@ -1,0 +1,1 @@
+{"schema": "acme", "app_role": "app", "library_tables": ["public.users"], "migrations": ["db/migrations/*.sql"], "production_host": "prod.db.example.test"}
