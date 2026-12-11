@@ -75,7 +75,6 @@
             "1.0.0/release-0-19"
           ],
           "holds": [
-            "staged:roadmap-1-0-0-privacy.md",
             "spec:push-privacy",
             "spec:scrub-public-history"
           ]
