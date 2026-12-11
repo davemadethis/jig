@@ -14840,6 +14840,143 @@ u = f'http://127.0.0.1:{srv.server_address[1]}/'
 assert j.remote_is_public(u + 'store.git') and not j.remote_is_public(u + 'none.git')"
 }
 
+# ---------------------------------------------------------------- data
+sec_data() {
+export JIG_CONFIG="$T/repos.json"
+DF="$FX/data"
+# dset <python edit of c, the config>: written and committed; refused, it is left staged for undo.
+dset() { python3 -c "import json; f='.jig/process/config.json'; c=json.load(open(f)); $1; json.dump(c, open(f,'w'), indent=2)" && git add -A && git commit -qm "$2" >/dev/null 2>&1; }
+DA="$T/da"; pcnew "$DA" && printf 'x = 1\n' > app.py && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+msg="data: a repo whose config sets no data gets no rules-data.md, and update writes none"
+$UP --apply >/dev/null 2>&1; git commit -qm update >/dev/null 2>&1
+expect_pass sh -c "test ! -e .jig/process/rules/rules-data.md && test -f .jig/process/rules/rules-jobs.md"
+msg="data: once the config sets data, update --apply writes rules-data.md"
+dset "c['data'] = json.load(open('$DF/config.json'))" "data"
+$UP --apply >/dev/null 2>&1
+expect_pass sh -c "cmp -s .jig/process/rules/rules-data.md '$P/jig/process/rules/rules-data.md' && git commit -qm 'update: data rules'"
+msg="data: the hook refuses a key under data it doesn't know, naming it"
+dset "c['data']['engine'] = 'postgres'" "bad key"; out=$($J rules --staged 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'data.engine. is not a key it holds'" "$out"
+msg="data: the hook refuses a value of the wrong type"
+dset "c['data']['migrations'] = 'db/*.sql'" "bad type"; out=$($J rules --staged 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'data.migrations. must be a list of strings'" "$out"
+msg="data: the hook refuses a hazard off its list"
+dset "c['hazards'] = ['lasers']" "bad hazard"; out=$($J rules --staged 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'hazard \"lasers\" is not on the list'" "$out"
+msg="data: the hook refuses an exposure off its list"
+dset "c['exposure'] = 'everyone'" "bad exposure"; out=$($J rules --staged 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'exposure. must be one of'" "$out"
+msg="data: hazards and exposure from their lists commit"
+expect_pass dset "c['hazards'] = ['private data']; c['exposure'] = 'the owner'" "hazards"
+msg="data: the hook refuses a system's table of another shape"
+mkdir -p docs && printf '# Orders\n\nThe orders.\n' > docs/orders.md && git add -A && git commit -qm page >/dev/null 2>&1
+python3 -c "import json; f='.jig/process/systems.json'; d=json.load(open(f)); d['systems']['orders'] = {'page': 'docs/orders.md', 'code': ['app.py', 'db/**', 'src/**'], 'tests': ['t'], 'tables': {'orders_x': {'shape': 'view', 'spec': 's'}}}; json.dump(d, open(f,'w'), indent=2)"
+git add -A; out=$($J rules --staged 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q 'table .orders_x. must be'" "$out"
+msg="data: a system's tables in the clean fixture's shapes commit"
+python3 -c "import json; f='.jig/process/systems.json'; d=json.load(open(f)); d['systems']['orders'] = {'page': 'docs/orders.md', 'code': ['app.py', 'db/**', 'src/**'], 'tests': ['t'], 'tables': json.load(open('$DF/tables.json'))}; json.dump(d, open(f,'w'), indent=2)"
+expect_pass sh -c "git add -A && git commit -qm tables"
+
+msg="schema check: the clean fixture passes, a migration naming char1 included"
+mkdir -p db/migrations && printf 'create view acme.ordersv_custom_fields as select r.char1 as label from acme.orders_dataset_rows r;\n' > db/migrations/001-fields.sql && git add -A && git commit -qm m1 >/dev/null 2>&1
+out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'hold the data rules'" "$out"
+msg="schema check: the faults fixture fails, naming each rule it holds and its object"
+python3 -c "import json; f='.jig/process/systems.json'; d=json.load(open(f)); d['systems']['orders']['tables'] = json.load(open('$DF/faults-tables.json')); json.dump(d, open(f,'w'), indent=2)"
+mkdir -p src && printf 'label = row.char3\n' > src/app.py && printf 'HOST = "prod.db.example.test"\n' > src/settings.py
+printf 'SLOTS = ("char1", "char2")  # jig D15: the admin page lists the slots by name\n' > src/admin.py
+python3 -c "import json; f='.jig/process/config.json'; c=json.load(open(f)); c['data']['library_tables'].append('public.sessions'); json.dump(c, open(f,'w'), indent=2)"
+git add -A && git commit -qm faults >/dev/null 2>&1
+out=$($J schema check --dump "$DF/faults.sql" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && for l in 'D1 other.orders_misplaced:' 'D8 public.sessions:' 'D2 acme.billing_invoices:' 'D3 acme.orders_notes:' 'D4 acme.orders_carts.basket_id:' 'D5 acme.orders_books.large_book_id:' 'D6 acme.orders_shipments.parent_order_id:' 'D7 acme.orders_payments.order_id:' 'D10 acme.orders_unlisted:' 'D13 acme.orders_tags.dataset_row_id:' 'D14 acme.orders_dataset_rows:' 'D15 orders_colors:' 'D18 acme.orders_line_items:' 'D19 src/settings.py:'; do echo \"\$0\" | grep -qF \"\$l\" || { echo \"missing \$l\"; exit 1; }; done" "$out"
+msg="schema check: D15's search names a tracked file outside the migrations naming a dataset's slot, and passes a line marked jig D15"
+expect_pass sh -c "echo \"\$0\" | grep -q '^D15 src/app.py:1: names char3' && ! echo \"\$0\" | grep -q 'db/migrations' && ! echo \"\$0\" | grep -q 'src/admin.py'" "$out"
+msg="schema check: D8 names only the library entry the database lacks"
+expect_pass sh -c "! echo \"\$0\" | grep -q '^D8 public.users'" "$out"
+msg="schema check: a COMMENT ON reading jig D2 silences D2 on that object, and jig D14 never silences D14"
+expect_pass sh -c "! echo \"\$0\" | grep -q 'legacy_things' && echo \"\$0\" | grep -q '^D14 acme.orders_dataset_rows'" "$out"
+msg="schema check: with no pg_dump on PATH it fails and says so, never passing"
+mkdir -p "$T/nopg" && ln -s "$(command -v git)" "$T/nopg/git" && ln -s "$(command -v python3)" "$T/nopg/python3"
+out=$(PATH="$TU/nopg" python3 .jig/jig.py schema check 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'pg_dump. is not on PATH' && echo \"\$0\" | grep -q 'nothing passes'" "$out"
+msg="schema check: with the URL's variable unset it fails, naming the variable"
+mkdir -p "$T/pg" && printf '#!/bin/sh\necho "pg_dump: error: connection to server failed" >&2\nexit 1\n' > "$T/pg/pg_dump" && chmod +x "$T/pg/pg_dump"
+out=$(env -u DATABASE_URL PATH="$TU/pg:$PATH" $J schema check 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'DATABASE_URL. is not set'" "$out"
+msg="schema check: with the database unreachable it fails, giving pg_dump's reason"
+out=$(DATABASE_URL=postgres://dev.example.test/x PATH="$TU/pg:$PATH" $J schema check 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'connection to server failed' && echo \"\$0\" | grep -q 'nothing passes'" "$out"
+
+msg="D23: the hook refuses a migration that drops with no marker line, naming the file and line"
+printf 'create table acme.orders_y (y_id bigint);\ndrop table acme.orders_old;\n' > db/migrations/002-drop.sql && git add -A
+out=$(git commit -qm drop 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D23 db/migrations/002-drop.sql:2'" "$out"
+msg="D23: after a header comment and a blank line, the drop is named by its own line"
+printf -- '-- 003: drop the old table\n\ncreate table acme.orders_w (w_id bigint);\n\n-- the old one goes\ndrop table acme.orders_old;\n' > db/migrations/002-drop.sql && git add -A
+out=$(git commit -qm drop 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D23 db/migrations/002-drop.sql:6 drops' && ! echo \"\$0\" | grep -qE '002-drop.sql:[0-5] '" "$out"
+msg="D23: delete from, truncate and alter table drop are refused too"
+printf 'delete from acme.orders_x;\ntruncate acme.orders_y;\nalter table acme.orders_z drop column a;\n' > db/migrations/002-drop.sql && git add -A
+out=$(git commit -qm drop 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '002-drop.sql:1' && echo \"\$0\" | grep -q '002-drop.sql:2' && echo \"\$0\" | grep -q '002-drop.sql:3'" "$out"
+msg="D23: an ALTER TABLE whose DROP COLUMN is on the next line is refused, named by its first line"
+printf 'alter table acme.orders_z\n  drop column note;\n' > db/migrations/002-drop.sql && git add -A
+out=$(git commit -qm drop 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '002-drop.sql:1 drops'" "$out"
+msg="D23: a schema dropped with CASCADE is refused"
+printf 'drop schema acme cascade;\n' > db/migrations/002-drop.sql && git add -A
+out=$(git commit -qm drop 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '002-drop.sql:1 drops'" "$out"
+msg="D23: dropping NOT NULL, a default or a constraint removes no data, and commits"
+undo; printf 'alter table acme.orders_z alter column a drop not null;\nalter table acme.orders_z alter column a drop default;\nalter table acme.orders_z drop constraint orders_z_a_key;\n' > db/migrations/002-relax.sql && git add -A
+expect_pass git commit -qm relax
+msg="D23: with the owner's word and a restore point on the line before, it commits"
+printf -- '-- jig D23: "drop the old orders" (the owner, 2026-12-10); restore point pre-drop-old\ndrop table acme.orders_old;\n' > db/migrations/002-drop.sql && git add -A
+expect_pass git commit -qm drop
+
+msg="survey: a repo that sets data and doesn't run jig schema check in check.sh is listed"
+out=$($J survey 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q \"doesn't run .jig schema check.\"" "$out"
+msg="survey: uncommented, the step is no longer listed"
+sed -i.bak 's/^# python3 .jig\/jig.py schema check/python3 .jig\/jig.py schema check/' .jig/process/scripts/check.sh && rm .jig/process/scripts/check.sh.bak
+out=$($J survey 2>&1); git checkout -q -- .jig/process/scripts/check.sh
+expect_pass sh -c "! echo \"\$0\" | grep -q \"doesn't run .jig schema check.\"" "$out"
+
+# D24: a released repo with a hazard raising its exposure.
+DR="$T/dr"; pcnew "$DR" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
+printf 'mkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh && printf 'dist/\n' >> .gitignore
+cfgset release '{"artifacts": ["dist/*.zip"]}' && dset "c['data'] = {'schema': 'acme'}; c['hazards'] = ['money']; c['exposure'] = 'the owner'" "data"
+$JREL --version 0.1.0 >/dev/null 2>&1
+msg="D24: release refuses an exposure above the last tag's while data.restored is unset, naming D24"
+dset "c['exposure'] = 'the public'" "go public"
+out=$($JREL --version 0.2.0 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D24 exposure rises from the owner to the public' && ! git tag | grep -qx v0.2.0" "$out"
+msg="D24: a restore dated on or before the last tag still refuses"
+dset "c['data']['restored'] = '2020-01-01'" "old restore"
+out=$($JREL --version 0.2.0 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D24' && ! git tag | grep -qx v0.2.0" "$out"
+msg="D24: with data.restored after the last tag, it releases"
+dset "import datetime; c['data']['restored'] = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()" "restored"
+out=$($JREL --version 0.2.0 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && git tag | grep -qx v0.2.0" "$out"
+
+# A pararepo shares its metarepo's schema name.
+DM="$T/dm"; mkdir -p "$DM" && cd "$DM" && git init -q -b main && git config user.email t@t && git config user.name t
+cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
+$J init --meta --name dmeta >/dev/null && git add -A && git commit -qm meta-init
+dset "c['data'] = {'schema': 'acme'}" "TOOL: family schema" && $JREL --feature >/dev/null 2>&1
+DP="$T/dp"; mkdir -p "$DP" && cd "$DP" && git init -q -b main && git config user.email t@t && git config user.name t
+cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+git clone -q "$DM" dmclone && $J init --para dmeta --location dmclone >/dev/null && git add -A && git commit -qm para-init
+msg="data: in a pararepo the hook refuses a schema name other than its metarepo's, naming both"
+dset "c['data'] = {'schema': 'shop'}" "own schema"; out=$($J rules --staged 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q '.data.schema. is \"shop\", and dmeta.s at v0.1.0 is \"acme\"'" "$out"
+msg="data: in a pararepo its metarepo's schema name commits"
+expect_pass dset "c['data'] = {'schema': 'acme'}" "family schema"
+}
+
+
 sec_items() {
 IT="$T/it"; mkdir -p "$IT" && cd "$IT" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -15110,7 +15247,7 @@ msg="family items: in a pararepo, a staged doc tracked with no hold in the metar
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'staging/loose.md is tracked, and meta.s roadmap doesn.t hold it'" "$out"
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items"
+UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file

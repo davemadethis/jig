@@ -21,6 +21,11 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Fixed
 - `jig gate` gates a metarepo job opened on a pararepo's `propose/` branch that changes the roadmap (a move-in or a roadmap edit) once trunk has moved past its note: the gate's merge is judged as that branch, and R5 still refuses every other branch's roadmap change.
 
+### Added
+- A data standard for a repo with a PostgreSQL database: the ruleset `rules-data.md` (names, shapes, privacy and security, D1 to D26) and the `database` skill, both only where the config sets `data`. `jig schema check` reads a schema-only dump and fails naming each rule and object it breaks. The hook refuses a migration that drops or deletes without the owner's quoted word and a restore point (D23), and `jig release` refuses raising `exposure` until a restore from backup is recorded (D24). To adopt it, by hand: set `data` in `.jig/process/config.json` (`schema`, `app_role`, `migrations`), run `/jig:update`, uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`, and list each table the database holds under its system's `tables` with `"spec": "adopted"`.
+- The config takes `hazards` and `exposure`; a system in `.jig/process/systems.json` takes `tables`, each table's shape and spec.
+- A spec that adds a table asks the owner its shape first, every table of the spec at once (`/jig:drafter`), and the hubnode writes the answer into the systems map.
+
 ## v0.20.0 - 2026-12-07
 
 ### Added

@@ -10,37 +10,6 @@
     ],
     "reserved": {}
   },
-  "data-standard": {
-    "spec": ".jig/project/specs/data-standard.md",
-    "state": "gated",
-    "after": [],
-    "owns": [
-      "plugin/templates/jig/process/rules/rules-data.md",
-      "plugin/templates/skills/database/**",
-      "tests/fixtures/data/**",
-      "docs/data.md",
-      "plugin/templates/jig/process/rules/rules-systems.md",
-      "plugin/templates/jig/process/scripts/check.sh",
-      "plugin/skills/update/SKILL.md",
-      "plugin/skills/init/SKILL.md",
-      ".jig/product/decisions/new-app-database-its-own.md",
-      ".jig/product/decisions/new-dataset-pair-from-sixth-table.md",
-      ".jig/product/decisions/new-owner-word-on-table-shape.md",
-      ".jig/product/decisions/new-postgresql-only.md",
-      ".jig/product/decisions/new-table-names-and-schema.md"
-    ],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "docs/commands.md",
-      "docs/hooks.md",
-      "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/hubnode/SKILL.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "pairs": {
     "spec": ".jig/project/specs/pairs.md",
     "state": "claimed",

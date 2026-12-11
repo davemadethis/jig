@@ -39,6 +39,10 @@ The tree is two levels deep unless the owner approves a deeper one in `deep_subs
   table's columns, a route table) is listed here, so a change to the system runs it.
 - `depends`: the systems whose change can break this one, by name.
 - `subsystems`: the same shape, one level down.
+- `tables`: in a repo whose config sets `data`, the database tables and views the system owns,
+  each `{"shape": "table" | "dataset", "spec": "<spec name>" | "adopted"}`: the shape the owner
+  gave it and the spec that added it, or `adopted` for one the database held when the repo took
+  the data rules (`rules-data.md`, D10). The hubnode writes a table's line on the owner's answer.
 
 `boards`, `deep_subsystems` and `not_docs` keep their meaning (`rules-docs.md`, Documentation).
 In a metarepo, the optional `genres` lists its genre folders under `docs/` (`rules-metarepo.md`, A

@@ -90,7 +90,17 @@ Before anything is built:
    is also named unanswered on its `Interpreted:` line, with two to four options, one
    recommended, and a because. The spec is built as its recommended option until the owner
    answers. The spec holds no list of questions.
-8. Show the spec, with its unanswered choices. A drafter in a subnode sends them to the
+8. **A spec that adds a table**, in a repo whose config sets `data` (`.jig/process/rules/rules-data.md`, D10):
+   before any migration is written, recommend a shape for each new table, with its reason: a
+   table of its own, rows in a table that exists (D11), or, from the repo's sixth table of its own
+   on, the dataset pair (D12); never a dataset for a table another points to (D13). The `database`
+   skill's Before adding a table says how. Put every table of the spec to the owner at once, never
+   one by one, with the unanswered choices of step 9: a subnode sends them to the hubnode, a hubnode
+   drafting from its own conversation draws them as one decision card. Quote the answer under
+   Decisions, and list each table's `tables` line for the hubnode to write into
+   `.jig/process/systems.json` (`"<table>": {"shape": "table" | "dataset", "spec": "<this spec>"}`,
+   under the system that owns it).
+9. Show the spec, with its unanswered choices. A drafter in a subnode sends them to the
    hubnode with the spec, and the hubnode puts them to the owner as decision cards
    (`/jig:hubnode`, Rulings). A hubnode drafting from its own conversation draws the cards
    itself (`/jig:decision-cards`). The owner's answer replaces its `Interpreted:` line with the

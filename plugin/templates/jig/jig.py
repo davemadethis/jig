@@ -85,11 +85,15 @@ TEMPLATE_FILES = ("page.md", "spec.md", "process.md", "hardware.md", "skill.md",
                   "decision.md", "idea.md", "workaround.md", "retro.md", "glossary-term.md",
                   "glossary-product.md")
 # The rulebook, one ruleset a file, copied from this copy's rules/ folder. Every repo gets each
-# one but the two a family's repos alone follow, kept only in the kind its config names.
+# one but the two a family's repos alone follow, kept only in the kind its config names, and the
+# data ruleset, kept only where the config sets `data`: a repo with no database loads no data rules.
 RULES_DIR = f"{DIR}/process/rules"
 RULE_FILES = tuple(f"rules-{n}.md" for n in ("jobs", "systems", "docs", "handoff", "workflow", "roadmap", "decisions",
-                                              "staging", "inbox", "release", "metarepo", "pararepo"))
+                                              "staging", "inbox", "release", "metarepo", "pararepo", "data"))
 KIND_RULES = {"rules-metarepo.md": "meta", "rules-pararepo.md": "para"}
+DATA_RULES = "rules-data.md"
+# The rulesets some repos alone follow, each kept in the stash when the tree holds none.
+STASHED_RULES = (*KIND_RULES, DATA_RULES)
 # A role loads each ruleset it reads whole, so survey names one past this many lines. Reported,
 # never refused: what makes a ruleset good is how it reads, not its size.
 RULES_CAP = 200
@@ -143,7 +147,24 @@ BOARD_OPTIONAL = (
     "roles",               # overrides ROLES' tiers and efforts, each with a reason
     "stubnodes",           # the names of the repo's stubnodes, each another machine's session a scope is handed to
     "findings",            # {"<kind>:<path>": "approved" | "deferred: <where>" | "exception: <reason>"}: the owner's answer to each finding
+    "data",                # the repo's database (rules-data.md): DATA_FIELDS
+    "hazards",             # what the product could harm once relied on: a list from HAZARDS
+    "exposure",            # who relies on it today: one of EXPOSURES, raised only at a release
 )
+# The data ruleset's settings (rules-data.md), each with the shape the hook holds it to.
+DATA_FIELDS = {
+    "schema": "the schema name every table and view lives in (D1)",
+    "app_role": "the role the running app connects as (D18)",
+    "library_tables": "the tables a library owns, as schema.table or table (D8)",
+    "migrations": "globs matching the migration files (D15, D23)",
+    "url_env": "the variable holding the development database's URL, DATABASE_URL when unset",
+    "production_host": "the production database's host, never named in a session (D19)",
+    "restored": "the date, YYYY-MM-DD, the database was last restored from its backup (D24)",
+}
+# rules-data.md (Hazards and exposure): the two lists the config's values come from, in this order.
+HAZARDS = ("private data", "credentials", "money", "legal limits", "a physical device", "an open network port",
+           "deleting what cannot be restored")
+EXPOSURES = ("the owner", "invited people", "the public")
 # The docs tree's map is not configuration: which page covers which files, which pages are
 # boards, which deeper pages the owner approved, and where markdown ships as code. Its own file,
 # trunk-only like the board (R5), read with the board so every reader finds the four keys there.
@@ -169,8 +190,12 @@ SYSTEMS_DEFAULTS = {
 }
 SYSTEMS_KEYS = ("systems", "not_docs", "deep_subsystems", "boards", "genres")
 # A system's own keys. `depends` names the systems whose change can break this one, so a change
-# to them runs its tests too; `subsystems` nests the same shape one level down.
-SYSTEM_FIELDS = ("page", "code", "tests", "depends", "subsystems")
+# to them runs its tests too; `subsystems` nests the same shape one level down; `tables` lists the
+# database tables and views the system owns, each with its shape and spec (rules-data.md, D10).
+SYSTEM_FIELDS = ("page", "code", "tests", "depends", "subsystems", "tables")
+# A system's `tables` entry: the shape the owner gave the table (D10) and the spec that added it,
+# or "adopted" for a table the database held when the repo took the standard.
+TABLE_SHAPES = ("table", "dataset")
 # Who does each step. Every session is a node: the hubnode (the owner's) or a subnode, which
 # takes one role on one job. Settings are numbers the tool maps to its own models and efforts:
 # tier 1 is the tool's best model, a higher number a lesser one; effort 0 is its highest, each
@@ -691,6 +716,8 @@ def systems_problems(raw: str) -> list[str]:
                                + ("globs" if k == "code" else "test files or smoke sections"))
             if "depends" in e and not strs(e["depends"]):
                 out.append(f"{SYSTEMS}: system `{full}`: `depends` must be a list of system names")
+            if "tables" in e:
+                out.extend(table_entry_problems(full, e["tables"]))
             if "subsystems" in e:
                 if isinstance(e["subsystems"], dict):
                     check(e["subsystems"], full)
@@ -1242,6 +1269,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
             new_cfg = json.loads(raw)
             out += role_settings(new_cfg)[1]
             out += kind_problems(new_cfg) if isinstance(new_cfg, dict) else []
+            out += data_config_problems(new_cfg, root) if isinstance(new_cfg, dict) else []
             # The old key isn't read: a commit carrying it keeps a setting that looks in effect
             # and isn't. `jig update --apply` removes it.
             if "workflow" in new_cfg:
@@ -1289,6 +1317,14 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     # string or regex that mentions it isn't. jig's own checker is skipped too, since the previous
     # checker, which may match the marker anywhere, judges every update of it.
     out += workaround_rules(trunk, staged, guarded)
+
+    # D23 (rules-data.md) a migration that drops or deletes carries the owner's word and a restore
+    # point: a second migration can't bring back what it removed. Read by the config this commit leaves.
+    data_cfg = (config_of(in_index(CONFIG, staged)) if CONFIG in paths else board.data).get("data")
+    if isinstance(data_cfg, dict) and data_cfg.get("migrations"):
+        for f in paths:
+            if matches(f, data_cfg["migrations"]) and (text := in_index(f, staged)):
+                out += d23_problems(f, text)
 
     # R6 on a job branch always; on trunk only while jobs are open, since solo
     # there is nobody to collide with and the numbers are yours
@@ -6949,6 +6985,12 @@ def cmd_survey(root: Path, args) -> int:
                             for f in sorted((root / RULES_DIR).glob("*.md"))
                             if (n := len(read_text(f, errors="replace").splitlines())) > RULES_CAP]
 
+    # rules-data.md: a repo with a database runs `jig schema check` in its quick check, or no stop
+    # holds D1 to D19. The template carries the step commented, as it carries the build lines.
+    chk = root / DIR / "process" / "scripts" / "check.sh"
+    report["schema_check_missing"] = isinstance(board.get("data"), dict) and not (
+        chk.is_file() and any(re.search(r"\bschema check\b", l) and not l.lstrip().startswith("#")
+                              for l in read_text(chk, errors="replace").splitlines()))
     # The spec template and the ledgers are made on first use, so their absence is no gap.
     for name in ("AGENTS.md", "CLAUDE.md", f"{DIR}/process/scripts/check.sh", f"{DIR}/process/scripts/setup.sh",
                  f"{DIR}/jig.py", RULES_DIR, CONFIG, SYSTEMS, JOBS):
@@ -7049,6 +7091,9 @@ def cmd_survey(root: Path, args) -> int:
               "to a page:")
         for e in report["oversized"]:
             print(f"  {e['path']:<40} {e['lines']} lines")
+    if report["schema_check_missing"]:
+        print(f"\nThe config sets `data`, and {DIR}/process/scripts/check.sh doesn't run `jig schema check`: "
+              f"uncomment its step, so each stop holds the data rules ({RULES_DIR}/{DATA_RULES})")
     if report["long_rules"]:
         print(f"\nRulesets over {RULES_CAP} lines, each loaded whole by the roles that read it: a refine "
               "pass may cut what no role needs. Reported, never refused:")
@@ -10077,6 +10122,27 @@ def retro_problems(root: Path, version: str) -> list[str]:
     return out
 
 
+def restore_problems(cfg: dict, last: str | None) -> list[str]:
+    """D24 (rules-data.md): in a repo with a database and a hazard, exposure rises only once the
+    database has been restored from its backup since the last release: a backup never restored is
+    a hope. Before any release the exposure was the owner's alone."""
+    data = cfg.get("data")
+    if not (isinstance(data, dict) and cfg.get("hazards") and cfg.get("exposure") in EXPOSURES):
+        return []
+    then = config_of(show_at(last, CONFIG)).get("exposure") if last else None
+    then = then if then in EXPOSURES else EXPOSURES[0]
+    if EXPOSURES.index(cfg["exposure"]) <= EXPOSURES.index(then):
+        return []
+    since = git("log", "-1", "--format=%cs", last) if last else ""
+    restored = data.get("restored") or ""
+    if restored and (not since or restored > since):
+        return []
+    return [f"D24 exposure rises from {then} to {cfg['exposure']}, and `data.restored` "
+            + (f"is {restored}, not after {last} ({since})" if restored else "is not set")
+            + f": restore the database from its backup once, then set `data.restored` to that day in {CONFIG} "
+            f"({RULES_DIR}/{DATA_RULES})"]
+
+
 def cmd_release(root: Path, args) -> int:
     stubnode_refuses("release")
     os.chdir(root)        # every git path below, `.` and `add -u` included, is the whole repo
@@ -10120,6 +10186,7 @@ def cmd_release(root: Path, args) -> int:
     last = latest_tag([t for t in git("tag", "--list").splitlines() if pat.match(t)])
     version = next_version(last, args, meta)
     problems += retro_problems(root, version)
+    problems += restore_problems(board.data, last)
     if problems:
         for p in problems:
             print(f"refused: {p}", file=sys.stderr)
@@ -20012,23 +20079,27 @@ def rules_stash(root: Path) -> Path:
 
 
 def rules_sources(root: Path, here: Path) -> dict[str, Path]:
-    """{path under RULES_DIR: its source} for every ruleset ROOT's kind follows: all of them,
-    but a metarepo's only where the config says kind meta, a pararepo's where it says para. The source is
-    HERE's rules/ folder, or for a family ruleset it lacks, the clone's stash."""
+    """{path under RULES_DIR: its source} for every ruleset ROOT follows: all of them,
+    but a metarepo's only where the config says kind meta, a pararepo's where it says para, and the
+    data ruleset where it sets `data`. The source is HERE's rules/ folder, or for one of those it
+    lacks, the clone's stash."""
     out = {}
     for n in RULE_FILES:
         if n in KIND_RULES and not (meta_repo(root) if KIND_RULES[n] == "meta" else para_repo(root)):
             continue
+        if n == DATA_RULES and not data_repo(root):
+            continue
         src = here / "process" / "rules" / n
-        if n in KIND_RULES and not src.is_file() and (rules_stash(root) / n).is_file():
+        if n in STASHED_RULES and not src.is_file() and (rules_stash(root) / n).is_file():
             src = rules_stash(root) / n
         out[f"{RULES_DIR}/{n}"] = src
     return out
 
 
 def stash_family_rules(root: Path, here: Path) -> None:
-    """Keep HERE's family rulesets in the clone's stash, for a kind the repo may become."""
-    for n in KIND_RULES:
+    """Keep HERE's family rulesets, and the data ruleset, in the clone's stash, for a kind the repo
+    may become or a database it may get."""
+    for n in STASHED_RULES:
         if (here / "process" / "rules" / n).is_file():
             rules_stash(root).mkdir(parents=True, exist_ok=True)
             copy_text(here / "process" / "rules" / n, rules_stash(root) / n)
@@ -20054,6 +20125,8 @@ def write_rules(root: Path) -> None:
     for name, theirs in KIND_RULES.items():
         if theirs != kind:
             (jp(root, RULES_DIR) / name).unlink(missing_ok=True)
+    if not data_repo(root):
+        (jp(root, RULES_DIR) / DATA_RULES).unlink(missing_ok=True)
 
 
 def blob_of(src: "Path | bytes") -> bytes:
@@ -20715,6 +20788,11 @@ def meta_repo(root: Path) -> bool:
 def para_repo(root: Path) -> bool:
     """A pararepo, as update reads it: its config says so, or the para.json update converts is there."""
     return is_para(root) or jp(root, OLD_PARA).is_file()
+
+
+def data_repo(root: Path) -> bool:
+    """A repo with a database under the data ruleset: its config sets `data`."""
+    return isinstance(config_here(root).get("data"), dict)
 
 
 # What the family files held that the config doesn't, each with why it goes.
@@ -26737,6 +26815,399 @@ def cmd_watch(root: Path, args) -> int:
         lock.close()
 
 
+# ---------------------------------------------------------------------- data (rules-data.md)
+
+# The dataset pair's columns as the database skill creates them, name and type in order (D14).
+# A dump writes `timestamp with time zone` in full, and pg_dump keeps the column order.
+PAIR_COLUMNS = {
+    "dataset_headers": [("dataset_header_id", "bigint"), ("primary_key", "text"), ("group_name", "text"),
+                        ("verbose_name", "text"), ("sql", "text")],
+    "dataset_rows": [("dataset_row_id", "bigint"), ("dataset_header_id", "bigint"), ("foreign_key", "bigint"),
+                     ("group_order", "integer"),
+                     *[(f"char{i}", "text") for i in range(1, 6)], *[(f"num{i}", "numeric") for i in range(1, 6)],
+                     *[(f"datetime{i}", "timestamp with time zone") for i in range(1, 6)],
+                     *[(f"bool{i}", "boolean") for i in range(1, 6)], ("notes", "text")],
+}
+# D15: the dataset's blank slots, which only a view may name.
+SLOT_RE = re.compile(r"\b(?:char|num|datetime|bool)[1-5]\b")
+# D18: what the app's role may hold on a table, a sequence and the schema.
+APP_GRANTS = {"TABLE": {"SELECT", "INSERT", "UPDATE", "DELETE"}, "SEQUENCE": {"USAGE", "SELECT"},
+              "SCHEMA": {"USAGE"}}
+# Tier 1 rules: no marker silences them.
+DATA_TIER1 = {14}
+D23_RE = re.compile(r"^\s*--\s*jig D23:\s*\S.*;\s*restore point\s+\S+", re.I)
+# D23's statements: those that drop a table or a column, or delete rows. A schema dropped with
+# CASCADE takes its tables with it; a constraint, a default or NOT NULL dropped removes no data.
+D23_DESTRUCTIVE = re.compile(
+    r"\bdrop\s+table\b|\bdrop\s+schema\b.*\bcascade\b|\btruncate\b|\bdelete\s+from\b"
+    r"|\balter\s+table\b.*\bdrop\s+(?:column\b|(?!(?:not|default|constraint|identity|expression)\b)[\w\"]+)",
+    re.I | re.S)
+# D15's marker on a line of code, in a comment: `jig D15: <reason>`.
+D15_LINE_MARK = re.compile(r"\bjig D15:\s*\S")
+
+
+def data_config_problems(conf: dict, root: Path | None = None) -> list[str]:
+    """Why the config's `data`, `hazards` or `exposure` can't be committed: an unknown key under
+    `data`, a value of another shape, a hazard or an exposure off its list, and in a pararepo a
+    schema other than its metarepo's."""
+    out: list[str] = []
+    if "data" in conf:
+        d = conf["data"]
+        if not isinstance(d, dict):
+            return [f"{CONFIG}: `data` must be an object of {', '.join(DATA_FIELDS)}"]
+        out += [f"{CONFIG}: `data.{k}` is not a key it holds; it holds only {', '.join(DATA_FIELDS)}"
+                for k in d if k not in DATA_FIELDS]
+        strs = lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v)
+        for k, v in d.items():
+            if k in ("library_tables", "migrations"):
+                if not strs(v):
+                    out.append(f"{CONFIG}: `data.{k}` must be a list of strings: {DATA_FIELDS[k]}")
+            elif k == "restored":
+                if not (isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v)):
+                    out.append(f"{CONFIG}: `data.restored` must be a date, YYYY-MM-DD: {DATA_FIELDS[k]}")
+            elif k in DATA_FIELDS and not (isinstance(v, str) and v):
+                out.append(f"{CONFIG}: `data.{k}` must be a string: {DATA_FIELDS[k]}")
+    if "hazards" in conf:
+        h = conf["hazards"]
+        if not (isinstance(h, list) and all(isinstance(x, str) for x in h)):
+            out.append(f"{CONFIG}: `hazards` must be a list, each one of: {', '.join(HAZARDS)}")
+        else:
+            out += [f"{CONFIG}: hazard {json.dumps(x)} is not on the list ({RULES_DIR}/{DATA_RULES}, Hazards and "
+                    f"exposure): {', '.join(HAZARDS)}" for x in h if x not in HAZARDS]
+    if "exposure" in conf and conf["exposure"] not in EXPOSURES:
+        out.append(f"{CONFIG}: `exposure` must be one of: {', '.join(EXPOSURES)}, not {json.dumps(conf['exposure'])}")
+    para = para_of(conf)
+    schema = (conf.get("data") or {}).get("schema") if isinstance(conf.get("data"), dict) else None
+    if para and schema and root is not None and (loc := meta_checkout(root, para)) is not None and para.get("pin"):
+        theirs = config_of(show_at(para["pin"], CONFIG, loc)).get("data")
+        want = theirs.get("schema") if isinstance(theirs, dict) else None
+        if want != schema:
+            out.append(f"{CONFIG}: `data.schema` is {json.dumps(schema)}, and {para['meta']}'s at {para['pin']} is "
+                       f"{json.dumps(want) if want else 'unset'}: a metarepo and its pararepos share one schema name (D1)")
+    return out
+
+
+def table_entry_problems(full: str, tables) -> list[str]:
+    """Why a system's `tables` can't be committed: not an object of {shape, spec} entries."""
+    if not isinstance(tables, dict):
+        return [f"{SYSTEMS}: system `{full}`: `tables` must be an object mapping each table or view to "
+                "{\"shape\": \"table\" | \"dataset\", \"spec\": \"<spec name>\" | \"adopted\"}"]
+    out = []
+    for t, e in tables.items():
+        if not (isinstance(e, dict) and set(e) == {"shape", "spec"} and e.get("shape") in TABLE_SHAPES
+                and isinstance(e.get("spec"), str) and e.get("spec")):
+            out.append(f"{SYSTEMS}: system `{full}`: table `{t}` must be {{\"shape\": \"table\" | \"dataset\", "
+                       f"\"spec\": \"<spec name>\" | \"adopted\"}}, not {json.dumps(e)}")
+    return out
+
+
+def d23_problems(path: str, text: str) -> list[str]:
+    """D23: each statement in a migration that drops or deletes needs the owner's word and a restore
+    point on a `-- jig D23:` line before it in the same file. Read per statement, split at each `;`
+    with comments blanked out in place, so an `ALTER TABLE` whose `DROP COLUMN` is on the next line
+    counts, and each is named by the line of its first character, whatever blank or comment lines
+    come before it."""
+    marks = [m.start() for m in re.finditer(r"(?m)^.*$", text) if D23_RE.match(m.group())]
+    code = re.sub(r"--[^\n]*", lambda m: " " * len(m.group()), text)
+    out, at = [], 0
+    for piece in code.split(";"):
+        first = len(piece) - len(piece.lstrip())
+        start, at = at + first, at + len(piece) + 1
+        stmt = " ".join(piece.split())
+        if stmt and D23_DESTRUCTIVE.search(stmt) and not any(m < start for m in marks):
+            out.append(f"D23 {path}:{text.count(chr(10), 0, start) + 1} drops or deletes ({stmt[:60]}) with no "
+                       "line `-- jig D23: <the owner's words, quoted and dated>; restore point <name>` before it: "
+                       f"ask the owner, make the restore point, then write the line ({RULES_DIR}/{DATA_RULES})")
+    return out
+
+
+def sql_name(s: str) -> str:
+    """An identifier as a dump writes it, its quotes taken off."""
+    return s.strip().strip('"')
+
+
+def split_qualified(name: str) -> tuple[str, str]:
+    """`schema.object` as (schema, object); a bare name is in `public`."""
+    parts = [sql_name(p) for p in re.findall(r'"[^"]*"|[^.]+', name.strip())]
+    return (parts[0], parts[1]) if len(parts) > 1 else ("public", parts[0])
+
+
+def split_top(body: str) -> list[str]:
+    """BODY split at each comma outside parentheses: a table's columns and constraints."""
+    out, depth, cur = [], 0, []
+    for ch in body:
+        if ch == "," and depth == 0:
+            out.append("".join(cur))
+            cur = []
+            continue
+        depth += (ch == "(") - (ch == ")")
+        cur.append(ch)
+    return out + ["".join(cur)]
+
+
+def parse_dump(text: str) -> dict:
+    """The parts of a `pg_dump --schema-only` the data rules read: tables with their columns in
+    order, views, constraints, indexes, comments, owners and grants."""
+    # Statements end at `;` at a line's end; a view's body or a function's may hold more, so
+    # dollar-quoted bodies are skipped whole.
+    text = re.sub(r"(?m)^--.*$", "", text)
+    stmts, buf, dollar = [], [], None
+    for line in text.splitlines():
+        buf.append(line)
+        for m in re.finditer(r"\$[A-Za-z_]*\$", line):
+            dollar = None if dollar == m.group() else (dollar or m.group())
+        if dollar is None and line.rstrip().endswith(";"):
+            stmts.append("\n".join(buf).strip())
+            buf = []
+    db = {"tables": {}, "views": set(), "pk": {}, "fks": [], "unique": [], "indexes": [], "comments": {},
+          "owners": [], "grants": [], "identity": set()}
+    ident = r'(?:"[^"]+"|[A-Za-z_][\w$]*)'
+    qual = rf"{ident}(?:\.{ident})?"
+    for st in stmts:
+        flat = " ".join(st.split())
+        if m := re.match(rf"CREATE (?:UNLOGGED )?TABLE ({qual}) \((.*)\);$", st, re.S | re.I):
+            cols = []
+            for raw in split_top(m.group(2)):
+                raw = " ".join(raw.split())
+                if not raw or re.match(r"(CONSTRAINT|PRIMARY KEY|FOREIGN KEY|UNIQUE|CHECK)\b", raw, re.I):
+                    if c := re.match(rf"CONSTRAINT ({ident}) (.*)", raw, re.I):
+                        flat_c = f"ALTER TABLE {m.group(1)} ADD CONSTRAINT {c.group(1)} {c.group(2)};"
+                        stmts.append(flat_c)
+                    continue
+                cm = re.match(rf"({ident}) (.*)", raw)
+                if not cm:
+                    continue
+                rest = cm.group(2)
+                typ = re.split(r"\s+(?:NOT NULL|NULL|DEFAULT|GENERATED|CONSTRAINT|COLLATE|REFERENCES|PRIMARY|UNIQUE|CHECK)\b",
+                               rest, maxsplit=1, flags=re.I)[0].strip().lower()
+                cols.append({"name": sql_name(cm.group(1)), "type": typ, "not_null": bool(re.search(r"\bNOT NULL\b", rest, re.I)),
+                             "auto": bool(re.search(r"\bGENERATED\b.*\bIDENTITY\b|nextval\(", rest, re.I)) or typ in ("serial", "bigserial")})
+            db["tables"][split_qualified(m.group(1))] = cols
+        elif m := re.match(rf"CREATE (?:OR REPLACE )?(?:MATERIALIZED )?VIEW ({qual})", flat, re.I):
+            db["views"].add(split_qualified(m.group(1)))
+        elif m := re.match(rf"ALTER TABLE (?:ONLY )?({qual}) ALTER COLUMN ({ident}) (?:ADD GENERATED .*IDENTITY|SET DEFAULT nextval)", flat, re.I):
+            db["identity"].add((split_qualified(m.group(1)), sql_name(m.group(2))))
+        elif m := re.match(rf"ALTER TABLE (?:ONLY )?({qual}) ADD CONSTRAINT ({ident}) (PRIMARY KEY|UNIQUE|FOREIGN KEY) \(([^)]*)\)(.*);$", flat, re.I):
+            t, kind = split_qualified(m.group(1)), m.group(3).upper()
+            cols = [sql_name(c) for c in m.group(4).split(",")]
+            if kind == "PRIMARY KEY":
+                db["pk"][t] = cols
+                db["unique"].append((t, cols))
+            elif kind == "UNIQUE":
+                db["unique"].append((t, cols))
+            elif r := re.match(rf"\s*REFERENCES ({qual})\s*\(([^)]*)\)", m.group(5), re.I):
+                db["fks"].append({"table": t, "cols": cols, "ref": split_qualified(r.group(1)),
+                                  "ref_cols": [sql_name(c) for c in r.group(2).split(",")], "name": sql_name(m.group(2))})
+        elif m := re.match(rf"CREATE (UNIQUE )?INDEX (?:CONCURRENTLY )?(?:{ident} )?ON (?:ONLY )?({qual})(?: USING \w+)? \(([^)]*)\)", flat, re.I):
+            cols = [sql_name(c.split()[0]) for c in m.group(3).split(",")]
+            db["indexes"].append((split_qualified(m.group(2)), cols))
+            if m.group(1):
+                db["unique"].append((split_qualified(m.group(2)), cols))
+        elif m := re.match(rf"COMMENT ON (TABLE|VIEW|MATERIALIZED VIEW|COLUMN) ({qual}(?:\.{ident})?) IS '((?:[^']|'')*)';$", flat, re.I):
+            parts = [sql_name(p) for p in re.findall(r'"[^"]*"|[^.]+', m.group(2))]
+            key = tuple(parts if m.group(1).upper() == "COLUMN" else split_qualified(m.group(2)))
+            if m.group(1).upper() == "COLUMN" and len(parts) == 2:
+                key = ("public", *parts)
+            db["comments"][key] = m.group(3).replace("''", "'")
+        elif m := re.match(rf"ALTER (TABLE|VIEW|SCHEMA|SEQUENCE|MATERIALIZED VIEW) ({qual}) OWNER TO ({ident});$", flat, re.I):
+            db["owners"].append((m.group(1).upper(), m.group(2), sql_name(m.group(3))))
+        elif m := re.match(rf"GRANT (.+?) ON (?:(TABLE|SEQUENCE|SCHEMA) )?({qual}) TO ({ident})", flat, re.I):
+            privs = {p.strip().upper() for p in m.group(1).split(",")}
+            db["grants"].append(((m.group(2) or "TABLE").upper(), m.group(3), sql_name(m.group(4)), privs))
+    return db
+
+
+def plural_of(obj: str, objects: str) -> bool:
+    """Whether OBJECTS names more than one OBJ, as English plurals the names use."""
+    return objects in (obj, obj + "s", obj + "es") or (obj.endswith("y") and objects == obj[:-1] + "ies")
+
+
+def schema_findings(db: dict, cfg: dict, systems: dict, files: dict[str, str] | None = None,
+                    url: str = "") -> list[tuple[int, str, str]]:
+    """Each broken data rule as (rule, object, what), before markers: D1 to D8, D10, D13 to D15,
+    D18, D19. FILES is the tracked code read for D15 and D19; URL the database URL read."""
+    data = cfg.get("data") if isinstance(cfg.get("data"), dict) else {}
+    schema, app = data.get("schema"), data.get("app_role")
+    library = set(data.get("library_tables") or [])
+    out: list[tuple[int, str, str]] = []
+    names = sorted({n.split("/")[-1] for n, _ in walk_systems(systems)}, key=len, reverse=True)
+    listed: dict[str, tuple[str, dict]] = {}
+    for full, e in walk_systems(systems):
+        for t, v in (e.get("tables") if isinstance(e.get("tables"), dict) else {}).items():
+            listed[t.split(".")[-1]] = (full.split("/")[-1], v if isinstance(v, dict) else {})
+    if not schema:
+        out.append((1, CONFIG, "`data.schema` is not set: name the schema every table lives in"))
+    lib = lambda t: f"{t[0]}.{t[1]}" in library or t[1] in library
+    # D8: an exemption naming no table the database holds is stale, and would pass a later table
+    # by that name unchecked.
+    held = {f"{s}.{n}" for s, n in (*db["tables"], *db["views"])} | {n for _, n in (*db["tables"], *db["views"])}
+    out += [(8, entry, "is listed in `data.library_tables` and the database holds no such table")
+            for entry in sorted(library) if entry not in held]
+    pair = lambda t: re.fullmatch(r"\w+?_(dataset_headers|dataset_rows)", t[1])
+    for (sch, name), cols in sorted(db["tables"].items()):
+        obj = f"{sch}.{name}"
+        if lib((sch, name)):
+            continue
+        if schema and sch != schema:
+            out.append((1, obj, f"lives in `{sch}`, not the config's schema `{schema}`"))
+        sys_ = next((s for s in names if name.startswith(s + "_")), None)
+        if sys_ is None:
+            out.append((2, obj, f"is not `<system>_<objects>` for a system in {SYSTEMS}"
+                                + (f" ({', '.join(names)})" if names else "")))
+        pk = db["pk"].get((sch, name))
+        first = cols[0] if cols else None
+        auto = first and (first["auto"] or ((sch, name), first["name"]) in db["identity"])
+        if not (first and pk == [first["name"]] and first["type"] in ("integer", "bigint", "int", "int4", "int8")
+                and first["not_null"] and auto):
+            out.append((3, obj, "its first column is not its primary key, an auto-incrementing integer of at least "
+                                "32 bits, not null"))
+        if pk and len(pk) == 1 and sys_:
+            objects = name[len(sys_) + 1:]
+            if not (pk[0].endswith("_id") and plural_of(pk[0][:-3], objects)):
+                out.append((4, f"{obj}.{pk[0]}", f"the primary key is not `<object>_id` for the objects `{objects}`"))
+        fks = [f for f in db["fks"] if f["table"] == (sch, name)]
+        fk_cols = [c for f in fks for c in f["cols"]]
+        if not pair((sch, name)):
+            for c in cols:
+                if c["name"].endswith("_id") and c["name"] not in (pk or []) and c["name"] not in fk_cols:
+                    out.append((5, f"{obj}.{c['name']}", "ends `_id` and is neither the primary key nor a foreign key"))
+            for f in fks:
+                if f["cols"] != f["ref_cols"]:
+                    out.append((6, f"{obj}.{','.join(f['cols'])}", f"points to {'.'.join(f['ref'])}."
+                                f"{','.join(f['ref_cols'])} and does not carry its name"))
+            after = [c["name"] for c in cols[1:1 + len(set(fk_cols))]]
+            if fk_cols and set(after) != set(fk_cols):
+                out.append((6, obj, f"its foreign keys ({', '.join(dict.fromkeys(fk_cols))}) do not sit right after "
+                                    "its primary key"))
+        indexed = {c[0] for t, c in db["indexes"] + db["unique"] if t == (sch, name) and c}
+        for c in cols:
+            if c["name"].endswith("_id") and c["name"] not in indexed:
+                out.append((7, f"{obj}.{c['name']}", "is not indexed"))
+        if pk and not any(t == (sch, name) and cs == pk for t, cs in db["unique"]):
+            out.append((7, obj, "its primary key's index is not unique"))
+        if name not in listed:
+            out.append((10, obj, f"no system in {SYSTEMS} lists it under `tables` with its shape and spec: put its "
+                                 "shape to the owner"))
+        if m := pair((sch, name)):
+            want = PAIR_COLUMNS[m.group(1)]
+            have = [(c["name"], c["type"]) for c in cols]
+            if have != want:
+                out.append((14, obj, "does not hold exactly the database skill's columns: "
+                                     + ", ".join(f"{n} {t}" for n, t in want)))
+    for (sch, name) in sorted(db["views"]):
+        obj = f"{sch}.{name}"
+        if lib((sch, name)):
+            continue
+        if schema and sch != schema:
+            out.append((1, obj, f"lives in `{sch}`, not the config's schema `{schema}`"))
+        if not any(name.startswith(s + "v_") for s in names):
+            out.append((2, obj, "is not `<system>v_<objects>` for a system in " + SYSTEMS))
+    for f in db["fks"]:
+        if re.fullmatch(r"\w+?_dataset_rows", f["ref"][1]):
+            out.append((13, f"{'.'.join(f['table'])}.{','.join(f['cols'])}",
+                        "points into the dataset rows: whatever another table points to is a table of its own"))
+    views = {n for _, n in db["views"]}
+    for t, (sys_, v) in sorted(listed.items()):
+        if v.get("shape") == "dataset":
+            view = t if t.startswith(sys_ + "v_") else re.sub(rf"^{re.escape(sys_)}_", f"{sys_}v_", t)
+            if view not in views:
+                out.append((15, t, f"is a dataset with no view `{view}`"))
+    for path, text in (files or {}).items():
+        for i, line in enumerate(text.splitlines(), 1):
+            if SLOT_RE.search(line) and not D15_LINE_MARK.search(line):
+                out.append((15, f"{path}:{i}", f"names {SLOT_RE.search(line).group()} outside a view"))
+                break
+    if not app:
+        out.append((18, CONFIG, "`data.app_role` is not set: name the role the running app connects as"))
+    else:
+        for kind, obj, owner in db["owners"]:
+            if owner == app:
+                out.append((18, f"{sql_name(obj)}", f"is owned by the app's role `{app}` ({kind.lower()})"))
+        for kind, obj, who, privs in db["grants"]:
+            extra = privs - APP_GRANTS.get(kind, set())
+            if who == app and extra:
+                out.append((18, f"{sql_name(obj)}", f"grants the app's role `{app}` {', '.join(sorted(extra))}"))
+    if "private data" in (cfg.get("hazards") or []):
+        host = data.get("production_host")
+        if not host:
+            out.append((19, CONFIG, "the private-data hazard is listed and `data.production_host` is not set"))
+        else:
+            if url and host in url:
+                out.append((19, data.get("url_env") or "DATABASE_URL", f"the URL this session reads names the production host"))
+            for path, text in (files or {}).items():
+                if host in text and path != CONFIG:
+                    out.append((19, path, "names the production host"))
+    return out
+
+
+def silenced(db: dict, rule: int, obj: str) -> bool:
+    """A tier 2 finding on OBJ is silenced by a `COMMENT ON` it, or on its table, reading `jig D<rule>:`."""
+    if rule in DATA_TIER1:
+        return False
+    parts = tuple(obj.split("."))
+    keys = [parts, parts[:2]] if len(parts) >= 2 else [parts]
+    return any(re.search(rf"\bjig D{rule}:\s*\S", db["comments"].get(k, "")) for k in keys)
+
+
+def cmd_schema(root: Path, args) -> int:
+    """`jig schema check`: read a schema-only dump and fail on each broken data rule."""
+    cfg = config_here(root)
+    if not isinstance(cfg.get("data"), dict):
+        print(f"jig schema check: {CONFIG} sets no `data`: this repo has no database under {DATA_RULES}")
+        return 1
+    data = cfg["data"]
+    var = data.get("url_env") or "DATABASE_URL"
+    url = os.environ.get(var, "")
+    if args.dump:
+        p = Path(args.dump)
+        if not p.is_file():
+            print(f"jig schema check: no dump at {args.dump}")
+            return 1
+        text = read_text(p, errors="replace")
+    else:
+        if not shutil.which("pg_dump"):
+            print("jig schema check: `pg_dump` is not on PATH: install PostgreSQL's client tools, or pass --dump <file>. "
+                  "Nothing was read, so nothing passes")
+            return 1
+        if not url:
+            print(f"jig schema check: `${var}` is not set: it holds the development database's URL ({CONFIG}, "
+                  "`data.url_env`). Nothing was read, so nothing passes")
+            return 1
+        r = subprocess.run(["pg_dump", "--schema-only", "--no-password", url], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+        if r.returncode != 0 or not r.stdout.strip():
+            why = (r.stderr or "").strip().splitlines()
+            print(f"jig schema check: pg_dump could not read the database at `${var}`: "
+                  f"{why[-1] if why else 'it printed nothing'}. Nothing was read, so nothing passes")
+            return 1
+        text = r.stdout
+    db = parse_dump(text)
+    if not db["tables"] and not db["views"] and not re.search(r"CREATE SCHEMA", text, re.I):
+        print("jig schema check: the dump holds no schema, table or view: nothing to check, so nothing passes")
+        return 1
+    systems = config_of(read_systems_text(root)).get("systems") or {}
+    migrations = data.get("migrations") or []
+    own = (f"{DIR}/", ".claude/skills/database/")
+    files = {}
+    for f in tracked(root):
+        if f.startswith(own) or matches(f, migrations):
+            continue
+        try:
+            files[f] = read_text(root / f)
+        except (OSError, UnicodeDecodeError, ValueError):
+            continue
+    found = sorted(((r, o, w) for r, o, w in schema_findings(db, cfg, systems, files, url) if not silenced(db, r, o)),
+                   key=lambda f: f[0])
+    for r, o, w in found:
+        print(f"D{r} {o}: {w}")
+    if found:
+        print(f"jig schema check: {len(found)} broken ({RULES_DIR}/{DATA_RULES}). A tier 2 rule on an object is "
+              "silenced by `COMMENT ON` it reading `jig D<n>: <reason>`")
+        return 1
+    print(f"jig schema check: {len(db['tables'])} tables and {len(db['views'])} views hold the data rules")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     # The console's encoding, not the file's: on Windows a pipe or a console takes the code page,
     # which has no → or ⇢, and the first line holding one would crash. errors="replace" so a
@@ -26918,6 +27389,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="the arguments are decision ids or glossary terms: list every tracked place naming each")
     g = sub.add_parser("gate", help="verify a job (or this branch) is mergeable")
     g.add_argument("name", nargs="?")
+    sc = sub.add_parser("schema", help="the data rules (rules-data.md): `jig schema check` reads the database's schema")
+    sc.add_argument("action", choices=["check"])
+    sc.add_argument("--dump", help="a `pg_dump --schema-only` file to read, in place of the database at $<data.url_env>")
     sv = sub.add_parser("survey", help="inventory the repo against the jig shape")
     sv.add_argument("--json", action="store_true")
     sv.add_argument("--levels", action="store_true", help="each page's level with its evidence, imports included")
@@ -27029,6 +27503,7 @@ def main(argv: list[str] | None = None) -> int:
         "item": cmd_item, "release": cmd_release, "propose": cmd_propose, "roadmap": cmd_roadmap, "family": cmd_family,
         "rig": cmd_rig, "inbox": cmd_inbox, "node": cmd_node, "take": cmd_take, "send": cmd_send, "watch": cmd_watch, "pause": cmd_pause,
         "done-elsewhere": cmd_done_elsewhere, "move-in": cmd_move_in, "move": cmd_move, "privacy": cmd_privacy,
+        "schema": cmd_schema,
     }[args.cmd]
     return fn(root, args)
 
