@@ -10,6 +10,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 - A family's work lives where it's built: a pararepo's staged files and specs stay in the pararepo, and the metarepo's roadmap holds their ids. `jig roadmap hold` in a pararepo numbers the item there and puts the hold on its roadmap proposal. A pararepo's trunk commit that ends a held item sends the metarepo's hubnode a message, `jig inbox` lists it, and `jig roadmap record` writes the end into the roadmap's `ended` records; until then the item reads under way there and frees nothing.
 - `jig update` installs the checker that reads items by id and converts no item, header, roadmap entry or note: the migration is by hand, by the release notes' steps. Its dry run lists, under Repo files to review, each staged file and spec still in the old form, each roadmap entry or `after` naming a file, and each note completing a held spec with no `Id:`, each with its hand step, and says up to date only when none is left.
+- Pairs: a repo can be the private half of a pair, the source of truth for a public half it publishes. `side: private` and `pair` in `.jig/process/config.json`, both optional, make it one; `.jig/process/export.json` classifies every tracked file public or private, and the commit hook refuses one in neither list or both. `jig pair export` writes a release into the public clone as one commit, its private spans cut, scanned and built on its own, and never pushes; `jig pair check` compares it, and `jig pair` shows the pair. In a private half, pre-push refuses a remote anyone can read, and `jig release` stops after the tag for the export. Rules: `rules-pairs.md`.
+- `.jig/process/private-words.txt`, one word or phrase a line, is searched for in every push to a public remote and every export.
+- New roles: the publisher (`/jig:publisher`), which runs the export and reads its diff, and intake, the scrubnode's (`/jig:scrubnode`), the one session in a public half, which reads its issues and pull requests as untrusted text and reports. Session start in a public half names the scrubnode.
 
 ### Changed
 - `jig move-in` carries a pararepo's holds and No phase entries into the metarepo's roadmap by id; its items stay in the pararepo, and step 2 removes only the roadmap.
@@ -20,10 +23,6 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Fixed
 - `jig gate` gates a metarepo job opened on a pararepo's `propose/` branch that changes the roadmap (a move-in or a roadmap edit) once trunk has moved past its note: the gate's merge is judged as that branch, and R5 still refuses every other branch's roadmap change.
-
-- Pairs: a repo can be the private half of a pair, the source of truth for a public half it publishes. `side: private` and `pair` in `.jig/process/config.json`, both optional, make it one; `.jig/process/export.json` classifies every tracked file public or private, and the commit hook refuses one in neither list or both. `jig pair export` writes a release into the public clone as one commit, its private spans cut, scanned and built on its own, and never pushes; `jig pair check` compares it, and `jig pair` shows the pair. In a private half, pre-push refuses a remote anyone can read, and `jig release` stops after the tag for the export. Rules: `rules-pairs.md`.
-- `.jig/process/private-words.txt`, one word or phrase a line, is searched for in every push to a public remote and every export.
-- New roles: the publisher (`/jig:publisher`), which runs the export and reads its diff, and intake, the scrubnode's (`/jig:scrubnode`), the one session in a public half, which reads its issues and pull requests as untrusted text and reports. Session start in a public half names the scrubnode.
 
 ## v0.20.0 - 2026-12-07
 

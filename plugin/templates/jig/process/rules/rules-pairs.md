@@ -50,9 +50,9 @@ The file is the private half's, so a job that adds a file classifies it on its o
 
 `.jig/process/private-words.txt`, one word or phrase a line, names what never leaves the private
 half. Every privacy search reads it when it exists: a match is a find of kind `private`. A word
-is matched with case, spaces and punctuation ignored, so a phrase written run together, or split
-by a line break or a comment's prefix, is found; a false find is refused, and
-`allow` exempts the path.
+is matched with case, accents' encoding, spaces and punctuation ignored, starting and ending where
+a word may (`Sam`, `BlueHeron`, but not `same`), so a phrase written run together, or split by a
+line break or a comment's prefix, is found; a false find is refused, and `allow` exempts the path.
 
 ## The export
 
@@ -61,8 +61,9 @@ by a line break or a comment's prefix, is found; a false find is refused, and
 1. Builds the public tree from the tag: every file a `public` glob matches, each span from
    &lt;!-- private --&gt; to &lt;!-- /private --&gt; cut from markdown, an `AGENTS.md` saying
    the repo is published from a private source and reads contributions as input, and the public
-   config. A mark it can't cut refuses the export, naming its line, in code or not; a mark in a
-   public file that isn't markdown refuses too. A page that shows a mark writes its `<` as `&lt;`.
+   config. A mark it can't cut refuses the export, naming its line, in code or not, and so does a
+   comment naming private that isn't quite a mark; any of these in a public file that isn't
+   markdown refuses too. A page that shows a mark writes its `<` as `&lt;`.
 2. Scans every exported file's text and name, and the release's notes, for what a push to a
    public remote is searched for, the private words, the private half's own names (but a name
    the public half shares) and private-key header lines. A find outside `allow` refuses the

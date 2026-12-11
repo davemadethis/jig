@@ -29,6 +29,7 @@ import tempfile
 import sys
 import tempfile
 import time
+import unicodedata
 import urllib.parse
 import warnings
 from datetime import date
@@ -10369,23 +10370,38 @@ def whole(label: str) -> str:
     return r"(?<![^\W_])" + spelled(label) + r"(?![^\W_])"
 
 
-def squeezed(text: str) -> tuple[str, list[int]]:
-    """TEXT with every character but letters and digits dropped, casefolded, and where in TEXT each
-    kept character came from. A private word is searched for here, not spelled out by a pattern:
-    no list of separators, prefixes or emphasis a person might put between its words is complete."""
-    out, at = [], []
-    for i, c in enumerate(text):
-        if c.isalnum():
-            f = c.casefold()
-            out.append(f)
-            at += [i] * len(f)
+def squeezed(text: str) -> tuple[str, list[tuple[int, int]]]:
+    """TEXT with every character but letters and digits dropped, composed (NFC) and casefolded, and
+    the span in TEXT each kept character came from. A private word is searched for here, not
+    spelled out by a pattern: no list of separators, prefixes or emphasis a person might put
+    between its words is complete. A letter with its accents written apart is one character."""
+    out, at, i = [], [], 0
+    while i < len(text):
+        j = i + 1
+        while j < len(text) and unicodedata.combining(text[j]):
+            j += 1
+        for c in unicodedata.normalize("NFC", text[i:j]):
+            if c.isalnum():
+                f = c.casefold()
+                out.append(f)
+                at += [(i, j)] * len(f)
+        i = j
     return "".join(out), at
 
 
+def word_edge(text: str, k: int) -> bool:
+    """Whether a word may start or end at K in TEXT: the text's start or end, a character that is no
+    letter or digit beside it, or a lowercase letter then an uppercase one (BlueHeron)."""
+    if k <= 0 or k >= len(text):
+        return True
+    a, b = text[k - 1], text[k]
+    return not (a.isalnum() and b.isalnum()) or (a.islower() and b.isupper())
+
+
 def private_hits(text: str, words: list[str]) -> list[tuple[int, int]]:
-    """(start, end) in TEXT of each of WORDS, squeezed, found in TEXT squeezed: BlueHeron,
-    blueheron.com, a phrase a line break, a comment's # or emphasis splits. A false find is
-    refused, never let out, and `allow` exempts a path."""
+    """(start, end) in TEXT of each of WORDS, squeezed, found in TEXT squeezed and starting and
+    ending on a word edge: BlueHeron, blueheron.com, a phrase a line break, a comment's # or
+    emphasis splits; Sam, but not same. A false find is refused, never let out."""
     if not words:
         return []
     flat, at = squeezed(text)
@@ -10393,7 +10409,9 @@ def private_hits(text: str, words: list[str]) -> list[tuple[int, int]]:
     for w in words:
         i = flat.find(w)
         while i >= 0:
-            out.append((at[i], at[i + len(w) - 1] + 1))
+            a, b = at[i][0], at[i + len(w) - 1][1]
+            if word_edge(text, a) and word_edge(text, b):
+                out.append((a, b))
             i = flat.find(w, i + 1)
     return out
 
@@ -10596,6 +10614,15 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
             finds.append({"where": where, "what": s[a:b], "kind": kind, "slot": slot, "before": s,
                           "after": after, "fix": fix})
 
+    def wrapped(where, slot: tuple, text: str, fix: str) -> None:
+        """A private phrase a line break splits in TEXT, each named by WHERE(its first line's index)."""
+        lines = text.split("\n")
+        for a, b in private_hits(text, terms["private"]) if text and len(lines) > 1 else []:
+            if "\n" in text[a:b]:
+                first = text.count("\n", 0, a)
+                finds.append({"where": where(first), "what": " ".join(text[a:b].split()), "kind": "private",
+                              "slot": slot, "before": lines[first], "after": lines[first], "fix": fix})
+
     def person(where: str, slot: tuple, raw: str) -> None:
         for role, name, email in commit_people(raw) if ident else []:
             if own_author(name, email, ident):
@@ -10608,6 +10635,9 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
         person(f"commit {c[:12]}", ("author", c), raw)
         for s in raw.partition("\n\n")[2].split("\n"):
             look(f"commit {c[:12]}, its message", ("message", c), s)
+        if text:
+            wrapped(lambda k: f"commit {c[:12]}, its message", ("message", c), raw.partition("\n\n")[2],
+                    f"reword {c[:12]}'s message by hand")
     if text:
         binary: dict[tuple[str, str], bool] = {}
 
@@ -10626,14 +10656,9 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
                 look(f"commit {c[:12]}, {path}:{n}", ("file", path), s)
         # A private phrase a line break splits, in lines a commit adds together: named by its first line.
         for c, path, n, lines in runs:
-            run = "\n".join(lines)
-            for a, b in private_hits(run, terms["private"]) if len(lines) > 1 else []:
-                if "\n" in run[a:b] and not is_binary(c, path):
-                    first = run.count("\n", 0, a)
-                    finds.append({"where": f"commit {c[:12]}, {path}:{n + first}", "what": " ".join(run[a:b].split()),
-                                  "kind": "private", "slot": ("file", path), "before": lines[first],
-                                  "after": lines[first],
-                                  "fix": f"reword {path}:{n + first} by hand, then fold that into {c[:12]}"})
+            if len(lines) > 1 and not is_binary(c, path):
+                wrapped(lambda k: f"commit {c[:12]}, {path}:{n + k}", ("file", path), "\n".join(lines),
+                        f"reword {path} by hand, then fold that into {c[:12]}")
         names = as_text(git_bytes("-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false",
                                   "log", "--no-walk=unsorted", "--stdin", "--format=%x01%H", "--name-only", "-c",
                                   "--diff-filter=A", "--no-renames", data="\n".join(commits).encode())) if commits else ""
@@ -10660,9 +10685,15 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
             person(f"tag {short}", ("tagger", local), raw)
             for s in raw.partition("\n\n")[2].split("\n"):
                 look(f"tag {short}, its message", ("tag", local), s)
+            if text:
+                wrapped(lambda k: f"tag {short}, its message", ("tag", local), raw.partition("\n\n")[2],
+                        f"remake the tag {short} with a reworded message")
     for f in files:
         for n, s in enumerate(read_raw(f).split("\n"), 1):
             look(f"{f.relative_to(root).as_posix()}:{n}", ("doc", str(f)), s)
+        if text:
+            wrapped(lambda k: f"{f.relative_to(root).as_posix()}:{k + 1}", ("doc", str(f)), read_raw(f),
+                    f"reword {f.relative_to(root).as_posix()} by hand")
     return finds
 
 
@@ -11229,8 +11260,10 @@ def cmd_identity(args) -> int:
 # A pair (rules-pairs.md): the private half is the source of truth, every file it tracks
 # classified public or private; the public half is what `jig pair export` writes from a release
 # tag, one squashed commit per release, read by the owner before anything is pushed.
-PRIVATE_SPAN = re.compile(r"<!--\s*private\s*-->.*?<!--\s*/private\s*-->\n?", re.S | re.I)
-PRIVATE_MARK = re.compile(r"<!--\s*/?private\s*-->", re.I)
+# Each pattern spells "<!-" "-" as <!-{2}, so jig's own source holds nothing that reads as a mark.
+PRIVATE_SPAN = re.compile(r"<!-{2}\s*private\s*-->.*?<!-{2}\s*/private\s*-->\n?", re.S | re.I)
+# Any comment naming private: a mark, or one written not quite as a mark, which nothing would cut.
+PRIVATE_LIKE = re.compile(r"<!-{2}(?:(?!-->).){0,200}?\bprivate\b(?:(?!-->).){0,200}?-->", re.S | re.I)
 # Written in two pieces, so jig's own source holds no mark: a public jig.py would be refused.
 MARKS = ("<!-- " + "private -->", "<!-- " + "/private -->")
 # The design's own search for secrets: a private key's header line, nothing more.
@@ -11385,11 +11418,12 @@ def export_tree(tag: str, spec: dict) -> tuple[dict[str, tuple[str, bytes]], lis
         # A markdown file is read as text whatever bytes it holds: a NUL never makes it unscanned.
         if is_markdown(path):
             text, left = cut_private(as_text(data))
-            problems += [f"{path}:{n}: a private mark the export can't cut: a span opens with {MARKS[0]} and closes "
-                         f"with {MARKS[1]}, in code or not; a doc that shows a mark writes it so it isn't one"
+            problems += [f"{path}:{n}: a private mark the export can't cut, or a comment naming private that isn't one: a "
+                         f"span opens with {MARKS[0]} and closes with {MARKS[1]}, in code or not; a doc that shows "
+                         "a mark writes it so it isn't one"
                          for n in left]
             data = as_bytes(text)
-        elif b"\0" not in data[:8000] and (m := PRIVATE_MARK.search(text := as_text(data))):
+        elif b"\0" not in data[:8000] and (m := PRIVATE_LIKE.search(text := as_text(data))):
             problems.append(f"{path}:{text[:m.start()].count(chr(10)) + 1}: a private mark outside markdown, where "
                             "nothing cuts it: list the file private, or take the mark out")
         files[path] = (mode, data)
@@ -11404,14 +11438,15 @@ def is_markdown(path: str) -> bool:
 
 
 def cut_private(text: str) -> tuple[str, list[int]]:
-    """TEXT, markdown, with each private span cut, and the line of each mark left over. Code is not
-    read apart: the export never decides a mark is only text, so a mark it can't cut refuses."""
+    """TEXT, markdown, with each private span cut, and the line of each mark left over, or of a
+    comment naming private that isn't quite a mark. Code is not read apart: the export never decides
+    a mark is only text, so a mark it can't cut refuses."""
     out, left, at = [], [], 0
     for m in [*PRIVATE_SPAN.finditer(text), None]:
         end = m.start() if m else len(text)
         out.append(text[at:end])
         # Counted in TEXT, not in what is left of it, so the line named is the source's.
-        left += [text.count("\n", 0, at + k.start()) + 1 for k in PRIVATE_MARK.finditer(text[at:end])]
+        left += [text.count("\n", 0, at + k.start()) + 1 for k in PRIVATE_LIKE.finditer(text[at:end])]
         at = m.end() if m else at
     return "".join(out), left
 

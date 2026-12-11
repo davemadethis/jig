@@ -14954,7 +14954,7 @@ print(j.export_finds(files, [], spec, t)[0], j.export_finds(files, [], {**spec, 
 PY
 ); git checkout -q -- .jig/process/config.json
 expect_pass test "$out" = "['README.md:1: ember-meta (repo)'] []"
-msg="pairs: a private phrase is found however it is spelled or split: run together, a domain, a comment's or quote's wrap, bold, a NUL in a .md"
+msg="pairs: a private phrase is found however it is spelled or split: run together, a domain, a comment's or quote's wrap, bold, a NUL in a .md, accents written apart; only on word edges: Sam, not same"
 out=$(python3 - <<'PY2'
 import importlib.util
 s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
@@ -14963,21 +14963,25 @@ spec = {'public': ['*'], 'private': [], 'allow': {}, 'check': 'true'}
 for text in ('a BlueHeron b', 'see blueheron.com', '# a blue\n# heron', '// a blue\n// heron', '> a blue\n> heron', 'a **blue** heron', 'a blue_heron()'):
     print(len(j.export_finds({'a.py': ('100644', text.encode())}, [], spec, t)[0]), end=' ')
 print(j.export_finds({'d.md': ('100644', b'x\0y\nblue heron\n')}, [], spec, t)[0])
+w = [j.squeezed(x)[0] for x in ('Sam', 'caf\u00e9')]
+print([('the same sample, and Sam'[a:b]) for a, b in j.private_hits('the same sample, and Sam', w)],
+      len(j.private_hits('a cafe\u0301 here', w)), len(j.private_hits('BlueHerons', [j.squeezed('blue heron')[0]])))
 PY2
 )
-expect_pass test "$out" = "1 1 1 1 1 1 1 ['d.md:2: blue heron (private)']"
-msg="pairs: code hides no mark: a span after an unclosed fence or a stray backtick is cut, and a mark in code with no partner is left, by its line"
+expect_pass test "$out" = "1 1 1 1 1 1 1 ['d.md:2: blue heron (private)']
+['Sam'] 1 0"
+msg="pairs: code hides no mark: a span after an unclosed fence or a stray backtick is cut; a mark in code with no partner, or a comment naming private that isn't quite a mark, is left, by its line"
 out=$(python3 - <<'PY2'
 import importlib.util
 s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
 o, c = j.MARKS
 for t in (f"```sh\necho hi\n\nText.\n{o}\nsecret plans\n{c}\nEnd.\n", f"Use ` carefully. {o}secret plans{c} and `x`.\n",
-          f"A\n\n```\n{o}\n```\n"):
+          f"A\n\n```\n{o}\n```\n", '<!' + '-- private: until launch -->\nsecret plans\n<!' + '-- /private: -->\n'):
     text, left = j.cut_private(t)
     print('secret' in text, left, end=' ')
 PY2
 )
-expect_pass test "$out" = "False [] False [] False [4] "
+expect_pass test "$out" = "False [] False [] False [4] True [1, 3] "
 msg="pairs: the export refuses a mark it can't cut, in a code span too, naming its line, and writes nothing"
 printf 'Mark a span with `<\041-- private -->`.\n' >> README.md; ptag v0.0.9
 out=$($J pair export v0.0.9 2>&1); rc=$?
@@ -15040,9 +15044,11 @@ git config remote.open.pushurl "ext::git receive-pack $PR/open2.git" && git conf
 expect_pass sh -c "git push -q open main && test -n \"\$(git -C '$PR/open2.git' for-each-ref)\""
 msg="pairs: push privacy finds a private phrase a commit's added lines wrap across a comment's prefix, named by its first line"
 printf 'blue heron\n' > .jig/process/private-words.txt
-printf '# seen near a blue\n# heron at dusk\n' > note.sh && git add note.sh && git commit -qm note
+printf '# seen near a blue\n# heron at dusk\n' > note.sh && git add note.sh && printf 'note\n\nOn the blue\nheron launch.\n' | git commit -qF -
 out=$(git push -q open main 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'note.sh:1: blue # heron'" "$out"
+msg="pairs: push privacy reads a commit message whole: a private phrase its wrap splits is found"
+expect_pass sh -c "echo \"\$0\" | grep -q 'its message: blue heron'" "$out"
 msg="pairs: init copies rules-pairs.md, and the skills and rules say what each part does"
 expect_pass sh -c "test -f .jig/process/rules/rules-pairs.md && cd '$R' && test -f plugin/skills/publisher/SKILL.md && test -f plugin/skills/scrubnode/SKILL.md && grep -q 'scrubnode' plugin/skills/hubnode/SKILL.md && grep -q 'pair export' plugin/skills/hubnode/SKILL.md && grep -q 'publisher' plugin/skills/subnode/SKILL.md && grep -q 'settings.local.json' plugin/skills/publisher/SKILL.md && grep -q 'settings.local.json' plugin/skills/scrubnode/SKILL.md"
 rm -f "$T/identity.json"
