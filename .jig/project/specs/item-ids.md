@@ -109,7 +109,7 @@ From bug-gate-propose-branch:
 
 ## Decisions
 From item-ids:
-- The migration is by hand, checked by `jig update`'s dry run. The owner, 2026-12-10: "do the migration by hand and only check after that the docs were in the right format rather than trying to write more migration code when half the goal of 1.0.0 is to lose the thousands of lines of old migration code that are costing us so many hours of rework"; and, on where the check lives: "strip the conversion; jig update's dry run lists what's left to convert by hand". The hand steps go in the 0.20.1 release notes, written at the release.
+- The migration is by hand, checked by `jig update`'s dry run. The owner, 2026-12-10: "do the migration by hand and only check after that the docs were in the right format rather than trying to write more migration code when half the goal of 1.0.0 is to lose the thousands of lines of old migration code that are costing us so many hours of rework"; and, on where the check lives: "strip the conversion; jig update's dry run lists what's left to convert by hand". The hand steps go in the 0.21.0 release notes, written at the release.
 - Interpreted: "we'll increase to six digits later" needs no later work: the number is padded to five digits and never cut, so the id pattern takes five or more.
 - Interpreted: the placeholder is `<name>-?<slug>`, as a record's is `?-<slug>`, so a citation of it (an `after:`, a `split-from:`) is rewritten when it is numbered.
 - Interpreted: the commands are `jig item id`, `jig item split` and `jig item join`; join, since `jig merge` is the job merge.
@@ -127,8 +127,8 @@ From bug-gate-propose-branch:
 - Interpreted: the scratch is judged as the job's branch only where a rule asks whether the change is on a `propose/` branch. R1, R2 and the rest keep the empty name, since R2 would refuse the scratch as outside the job's worktree.
 - Interpreted: the job is the one `job_of_change` finds, the branch tip, else the one branch whose first-parent line holds HEAD. With none, or more than one, there is no branch and R5 refuses as it does today.
 
-Kept separate from cards-every-turn: the owner, 2026-12-09, put this work in its own scope to ship in 0.20.1 ahead of the rest of 1.0.0: "The specs to address problems 1-3 need to be done next and we need to release another jig before 1.0.0"
-Kept separate from hubnode-guardrails: the owner, 2026-12-09, put this work in its own scope to ship in 0.20.1 ahead of the rest of 1.0.0: "The specs to address problems 1-3 need to be done next and we need to release another jig before 1.0.0"
+Kept separate from cards-every-turn: the owner, 2026-12-09, put this work in its own scope to ship in 0.21.0 ahead of the rest of 1.0.0: "The specs to address problems 1-3 need to be done next and we need to release another jig before 1.0.0"
+Kept separate from hubnode-guardrails: the owner, 2026-12-09, put this work in its own scope to ship in 0.21.0 ahead of the rest of 1.0.0: "The specs to address problems 1-3 need to be done next and we need to release another jig before 1.0.0"
 
 ## Investigation (from bug-gate-propose-branch)
 
