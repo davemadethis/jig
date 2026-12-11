@@ -31,6 +31,11 @@ first run installs the new checker, and the second converts your files to the cu
 Update a metarepo and its pararepos in one sitting, the metarepo first. Get every repo onto
 0.19 or later: 1.0.0 will update only from there.
 
+Coming to 0.21.0, the update converts nothing. Every staged file and spec now has an
+[item](docs/glossary.md#item) id, and you give the ids by hand. Follow the steps in the
+0.21.0 release notes: in a family, the pararepos go first this time. `/jig:update`'s dry run
+lists each step you have left.
+
 ## 🧭 A first job
 
 We'll walk one small job from start to finish, in a repo with a `src/app.py` and a `src/other.py`.
@@ -114,12 +119,16 @@ takes it.
   your name, email, home folder, session ids and your other repos' names. It refuses the push
   until you rewrite them with `jig privacy` or let that push through.
   [More](docs/hooks.md#git-hooks).
+- **Databases.** Set `data` in a repo's config and it gets a standard for its PostgreSQL
+  database: names, table shapes, privacy and security. `jig schema check` reads the schema and
+  names each rule it breaks. The hook refuses a migration that drops or deletes until it has
+  your quoted word and a restore point. [More](docs/data.md).
 
 ## 📚 Read more
 
 - [Jobs](docs/jobs.md): the board, owned files, the rules, handoff, gate and merge.
 - [Workflows](docs/workflows.md): [nodes](docs/glossary.md#node), roles, workflows, and who takes each step.
-- [Records](docs/records.md): the repo's [systems](docs/glossary.md#system), each with its code, tests and page; pages, the [decision records](docs/glossary.md#record) and [ledgers](docs/glossary.md#ledger), the [roadmap](docs/glossary.md#roadmap) (its scopes hold the staged docs and specs they plan, in the order they start), [staging](docs/glossary.md#staging) and releases.
+- [Records](docs/records.md): the repo's [systems](docs/glossary.md#system), each with its code, tests and page; pages, the [decision records](docs/glossary.md#record) and [ledgers](docs/glossary.md#ledger), the [roadmap](docs/glossary.md#roadmap) (its scopes hold the [items](docs/glossary.md#item) they plan, by id, in the order they start), [staging](docs/glossary.md#staging) and releases.
 - [Metarepos](docs/metarepos.md): several repos sharing one set of decisions and one roadmap through a [metarepo](docs/glossary.md#metarepo), and moving a claim from one repo to another.
 - [Commands](docs/commands.md): every skill and checker command.
 - [Hooks](docs/hooks.md): what runs, when, and why it's safe.
