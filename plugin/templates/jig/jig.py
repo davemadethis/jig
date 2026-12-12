@@ -10456,19 +10456,10 @@ def squeezed(text: str) -> tuple[str, list[tuple[int, int]]]:
     return "".join(out), at
 
 
-def word_edge(text: str, k: int) -> bool:
-    """Whether a word may start or end at K in TEXT: the text's start or end, a character that is no
-    letter or digit beside it, or a lowercase letter then an uppercase one (BlueHeron)."""
-    if k <= 0 or k >= len(text):
-        return True
-    a, b = text[k - 1], text[k]
-    return not (a.isalnum() and b.isalnum()) or (a.islower() and b.isupper())
-
-
 def private_hits(text: str, words: list[str]) -> list[tuple[int, int]]:
-    """(start, end) in TEXT of each of WORDS, squeezed, found in TEXT squeezed and starting and
-    ending on a word edge: BlueHeron, blueheron.com, a phrase a line break, a comment's # or
-    emphasis splits; Sam, but not same. A false find is refused, never let out."""
+    """(start, end) in TEXT of each of WORDS, squeezed, found anywhere in TEXT squeezed: BlueHeron,
+    BlueHeron2, blueheron.com, a phrase a line break, a comment's # or emphasis splits. A false find
+    (Sam in same) is answered in the list, by a longer phrase, never by a smarter search."""
     if not words:
         return []
     flat, at = squeezed(text)
@@ -10476,9 +10467,7 @@ def private_hits(text: str, words: list[str]) -> list[tuple[int, int]]:
     for w in words:
         i = flat.find(w)
         while i >= 0:
-            a, b = at[i][0], at[i + len(w) - 1][1]
-            if word_edge(text, a) and word_edge(text, b):
-                out.append((a, b))
+            out.append((at[i][0], at[i + len(w) - 1][1]))
             i = flat.find(w, i + 1)
     return out
 
@@ -11332,7 +11321,7 @@ PRIVATE_SPAN = re.compile(r"<!-{2}\s*private\s*-->.*?<!-{2}\s*/private\s*-->\n?"
 # Any comment naming private: a mark, or one written not quite as a mark, which nothing would cut.
 PRIVATE_LIKE = re.compile(r"<!-{2}(?:(?!-->).){0,200}?\bprivate\b(?:(?!-->).){0,200}?-->", re.S | re.I)
 # Written in two pieces, so jig's own source holds no mark: a public jig.py would be refused.
-MARKS = ("<!-- " + "private -->", "<!-- " + "/private -->")
+MARKS = ("<!-" + "- private -->", "<!-" + "- /private -->")
 # The design's own search for secrets: a private key's header line, nothing more.
 KEY_HEADER = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----")
 # The kinds of find `allow` may exempt a path from: push privacy's, and the export's own.

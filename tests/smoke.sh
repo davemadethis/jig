@@ -14954,7 +14954,7 @@ print(j.export_finds(files, [], spec, t)[0], j.export_finds(files, [], {**spec, 
 PY
 ); git checkout -q -- .jig/process/config.json
 expect_pass test "$out" = "['README.md:1: ember-meta (repo)'] []"
-msg="pairs: a private phrase is found however it is spelled or split: run together, a domain, a comment's or quote's wrap, bold, a NUL in a .md, accents written apart; only on word edges: Sam, not same"
+msg="pairs: a private phrase is found however it is spelled or split: run together, a domain, a comment's or quote's wrap, bold, a NUL in a .md, accents written apart, a version number or a prefix beside it; anywhere, so a listed Sam hits same too"
 out=$(python3 - <<'PY2'
 import importlib.util
 s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
@@ -14965,11 +14965,12 @@ for text in ('a BlueHeron b', 'see blueheron.com', '# a blue\n# heron', '// a bl
 print(j.export_finds({'d.md': ('100644', b'x\0y\nblue heron\n')}, [], spec, t)[0])
 w = [j.squeezed(x)[0] for x in ('Sam', 'caf\u00e9')]
 print([('the same sample, and Sam'[a:b]) for a, b in j.private_hits('the same sample, and Sam', w)],
-      len(j.private_hits('a cafe\u0301 here', w)), len(j.private_hits('BlueHerons', [j.squeezed('blue heron')[0]])))
+      len(j.private_hits('a cafe\u0301 here', w)),
+      [len(j.private_hits(x, [j.squeezed(y)[0] for y in ('blue heron', 'heron')])) for x in ('BlueHeron2 build', 'heron2', 'v2heron', 'APIHeron', 'BlueHerons')])
 PY2
 )
 expect_pass test "$out" = "1 1 1 1 1 1 1 ['d.md:2: blue heron (private)']
-['Sam'] 1 0"
+['sam', 'sam', 'Sam'] 1 [2, 1, 1, 1, 2]"
 msg="pairs: code hides no mark: a span after an unclosed fence or a stray backtick is cut; a mark in code with no partner, or a comment naming private that isn't quite a mark, is left, by its line"
 out=$(python3 - <<'PY2'
 import importlib.util

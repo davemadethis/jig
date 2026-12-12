@@ -50,9 +50,11 @@ The file is the private half's, so a job that adds a file classifies it on its o
 
 `.jig/process/private-words.txt`, one word or phrase a line, names what never leaves the private
 half. Every privacy search reads it when it exists: a match is a find of kind `private`. A word
-is matched with case, accents' encoding, spaces and punctuation ignored, starting and ending where
-a word may (`Sam`, `BlueHeron`, but not `same`), so a phrase written run together, or split by a
-line break or a comment's prefix, is found; a false find is refused, and `allow` exempts the path.
+is matched anywhere, with case, accents' encoding, spaces and punctuation ignored, so a phrase
+written run together, or split by a line break or a comment's prefix, is found. The list holds
+every spelling and form of a word that the model filling it finds, plurals and version numbers
+included: the search isn't made smarter to find them. A false find (`Sam` in `same`) is answered
+in the list, by a longer phrase (`Sam Lee`) or, on the owner's yes, by taking the line off.
 
 ## The export
 
