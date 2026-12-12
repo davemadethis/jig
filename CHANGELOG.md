@@ -5,6 +5,8 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+## v0.21.0 - 2026-12-12
+
 ### Added
 - Items: every staged file and spec has one id, `<repo>-<number>`, from the moment it lands on trunk to its end. Numbers are given on trunk alone and never twice: by `jig merge` for the items a merge brings, by `jig roadmap hold` for a staged file it commits, and by `jig item id <file>…` for one committed by hand. Off trunk an item carries the placeholder `<repo>-?<file stem>`. `jig item show <id>` prints an item's file, state and what holds it; `jig item split` and `jig item join` replace items with new ones that name where they came from, the roadmap's holds and waits following.
 - A family's work lives where it's built: a pararepo's staged files and specs stay in the pararepo, and the metarepo's roadmap holds their ids. `jig roadmap hold` in a pararepo numbers the item there and puts the hold on its roadmap proposal. A pararepo's trunk commit that ends a held item sends the metarepo's hubnode a message, `jig inbox` lists it, and `jig roadmap record` writes the end into the roadmap's `ended` records; until then the item reads under way there and frees nothing.
