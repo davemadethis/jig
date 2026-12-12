@@ -3,6 +3,7 @@
 Source: the owner, 2026-12-07, in jig's hubnode session: "When the model finishes a turn and proposes paths forward or asks questions, I want that to happen through a visual button-based UI via jig when jig is installed. It should show all options in one panel, and each item should have an "elaborate", "hold", and "other" option such that the next turn shows each "elaborate" item with more context and background and shows a list of "held" items. The "other" option should allow the user to input a response into their own text box for that item. Each turn should show all three options even on previously elaborated or held items. An item that selects an answer or "other" is answered and can be left out of the next turn and instead can be acted on right away."
 
 Source: the owner, 2026-12-09, in jig's hubnode session: "group decision cards when possible by scope, feature, etc as you see fit; order decision cards by what you think could start first to last; update the command from `/decision-cards` to `/decide`"
+Scope: 1.0.0/build-any-order
 
 ## Intent
 In a repo on jig, every turn that ends by proposing paths forward or asking the owner anything ends with one decision card. Each item on it carries Elaborate, Hold and Other. Items answered are acted on at once, and items elaborated or held come back on the next card until the owner answers them. Items are grouped by what they belong to and ordered by what could start first, and the skill is `/jig:decide`.

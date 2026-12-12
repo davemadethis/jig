@@ -2,6 +2,7 @@
 
 Source: the owner, 2026-12-10: "start ... the public/private pair jobs now", on the owner's pair design, 2026-12-09, whose Decided list holds the owner's rulings of 2026-12-09
 Source: the owner, chat with Claude, 2026-12-09; unreviewed (staged as scrub-public-history-provenance-note.md)
+Scope: 1.0.0/privacy
 
 ## Intent
 Any repo on jig can be the private half of a pair: the source of truth, with every tracked file classified, from which one command generates its public half, scans it, builds it and commits it as one squashed commit per release, for the owner to read before anything is pushed. A publisher exports, and a scrubnode in the public clone reads outside contributions as untrusted input.

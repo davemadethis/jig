@@ -31,26 +31,30 @@
         },
         {
           "id": "release-0-20-1",
-          "text": "Fixes for moving a pararepo's roadmap into its metarepo, the three faults a repo on jig reported on 0.20.0, then the 0.20.1 release and each repo's update onto it. Comes before the rest of 1.0.0's work.",
+          "text": "Fixes for moving a pararepo's roadmap into its metarepo and the three faults a repo on jig reported on 0.20.0. They shipped as 0.21.0, with the data standard and the smoke fixture fix, and each repo updates onto it. Comes before the rest of 1.0.0's work.",
           "holds": [
             "spec:item-ids"
           ]
         },
         {
           "id": "build",
-          "text": "The 1.0 work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: staged: trim.md; staged: worker-chain.md; staged: jig-modules.md; staged: tests-by-module.md; staged: check-records.md; staged: handoff-review-flow.md; spec: .jig/specs/hubnode-guardrails.md; staged: skills-point-only.md (after build-any-order).",
-          "after": [
-            "1.0.0/release-0-19"
-          ]
-        },
-        {
-          "id": "build-any-order",
-          "text": "1.0 work that takes any time after the release. Holds: staged: cross-system-guides.md; staged: rules-code-and-tests.md (a feature request). And staged: stubnode.md (after push-privacy.md, in 1.0.0/privacy).",
+          "text": "The 1.0 work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: staged: trim.md; staged: worker-chain.md; staged: jig-modules.md; staged: tests-by-module.md; staged: check-records.md; staged: handoff-review-flow.md; spec: hubnode-guardrails; staged: skills-point-only.md (after build-any-order).",
           "after": [
             "1.0.0/release-0-19"
           ],
           "holds": [
-            "spec:stubnode"
+            "spec:hubnode-guardrails"
+          ]
+        },
+        {
+          "id": "build-any-order",
+          "text": "1.0 work that takes any time after the release. Holds: staged: cross-system-guides.md; staged: rules-code-and-tests.md (a feature request). And staged: stubnode.md (after push-privacy.md, in 1.0.0/privacy). And spec: cards-every-turn.",
+          "after": [
+            "1.0.0/release-0-19"
+          ],
+          "holds": [
+            "spec:stubnode",
+            "spec:cards-every-turn"
           ]
         },
         {
@@ -69,18 +73,20 @@
         },
         {
           "id": "privacy",
-          "text": "What the owner's public repos hold and push. Holds, in order: staged: push-privacy.md; then staged: scrub-public-history.md.",
+          "text": "What the owner's public repos hold and push. Holds, in order: staged: push-privacy.md; then staged: scrub-public-history.md; then spec: pairs, then spec: pair-jig. The owner, 2026-12-12: \"push-privacy, scrub, and pairs should all allow specs to reference their source, where they came from. Not having those sources means we can't tell where specs came from which is problematic. Also, they can reference repos in their family, for example a jig repo can reference other jigs, a [family] repo can reference other [family] repos, all we have to remove is for example [repo] referencing jig and [family]\".",
           "after": [
             "1.0.0/release-0-19"
           ],
           "holds": [
             "spec:push-privacy",
-            "spec:scrub-public-history"
+            "spec:scrub-public-history",
+            "spec:pairs",
+            "spec:pair-jig"
           ]
         },
         {
           "id": "release-1-0",
-          "text": "Release 1.0.0. Holds: staged: update-1-0.md.",
+          "text": "Release 1.0.0. Holds: staged: update-1-0.md. Other releases may come before it, as the work needs them.",
           "after": [
             "1.0.0/build",
             "1.0.0/build-any-order",
