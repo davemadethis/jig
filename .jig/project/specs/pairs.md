@@ -2,6 +2,7 @@
 
 Source: the owner, 2026-12-10: "start ... the public/private pair jobs now", on the owner's pair design, 2026-12-09, whose Decided list holds the owner's rulings of 2026-12-09
 Source: the owner, chat with Claude, 2026-12-09; unreviewed (staged as scrub-public-history-provenance-note.md)
+Scope: 1.0.0/privacy
 
 ## Intent
 Any repo on jig can be the private half of a pair: the source of truth, with every tracked file classified, from which one command generates its public half, scans it, builds it and commits it as one squashed commit per release, for the owner to read before anything is pushed. A publisher exports, and a scrubnode in the public clone reads outside contributions as untrusted input.
@@ -10,7 +11,8 @@ Any repo on jig can be the private half of a pair: the source of truth, with eve
 Config and guards:
 - [ ] `side` (`none`, `private` or `public`) and `pair` are optional keys of `.jig/process/config.json`: absent reads as `side: none`, `pair: null`. `STAMP` is unchanged and `jig update` gains no step (`git diff main -- plugin/templates/jig/jig.py | grep -E '^[+-]STAMP'` prints nothing). `pair` set with any side but `private`, or `side: private` with no `pair`, is refused by the commit hook.
 - [ ] `.jig/process/export.json`, read only when `side` is `private`: `public` and `private` lists of globs, `allow` (a path glob to the kinds of find that path may hold), and `check` (the command that builds and tests the public half). In a private half the commit hook refuses a commit that leaves a tracked file in neither list or in both, naming each file. The repo's own `.jig/` folder is private whatever the lists say: a `public` glob matching it is refused.
-- [ ] `.jig/process/private-words.txt`, one word or phrase a line, is read by `privacy_terms` when it exists: a find of kind `private`, replaced by `[private]`.
+- [ ] `.jig/process/private-words.txt`, one word or phrase a line, is read by `privacy_terms` when it exists: a find of kind `private`, replaced by `[private]`. A listed word is found anywhere in the text, with no word-edge rule. The list holds every spelling and form of each private name (plurals, version numbers, joined forms), filled by a model and approved by the owner. A miss or a false hit is fixed in the list, never by smarter matching.
+- [ ] `.jig/process/family.txt`, one repo name a line, lists the repos in this repo's family, filled by a model and approved by the owner. `privacy_terms` treats each listed name as related, as it does a metarepo and its pararepos, so a spec's `Source:` line or any text may name a repo in the family. A repo off the list is still private. A smoke case: a registered repo named in the list passes the push search and the export scan, and the same name with the list empty refuses.
 - [ ] In a private half, pre-push refuses a push to a remote anyone can read (`remote_is_public`), naming the remote and `side`. A smoke case pushes a private half to a readable bare remote and is refused; the same push from `side: none` goes through.
 
 Export:
@@ -75,6 +77,8 @@ Kept separate from hubnode-guardrails.md: the same reason.
 - Interpreted: a pair sanitizes when the public half is made, not by rewriting a published history afterwards; the private half keeps the messier working material with its provenance (the stager's reading, kept).
 - Interpreted: `pair` names the public half's `jig repos` entry, and the export writes the public half's minimal config, so `side: public` exists and session-start can tell a public half (the design's open item 3; the owner's ruling lists `public` as a value).
 - Interpreted: the export generates `AGENTS.md` and not `CLAUDE.md`. `plugin/templates/jig/` holds nothing Claude-specific, and a `CLAUDE.md` of `@AGENTS.md` can be listed public as it is.
+- The owner, 2026-12-12, on the matcher after review 4: "implement pairs as-is without the \"one search\" - the only recommendation I want you to take is relying on the list a bit more than having a super comprehensive search." So the word-edge rule goes, and spellings and false hits are the list's to cover. Earlier, 2026-12-11: "I'd rather a model search by hand, catch a new name that got through, have to add it to the list and fix the release, then to write code that is still going to miss something eventually."
+- The owner, 2026-12-12: "push-privacy, scrub, and pairs should all allow specs to reference their source, where they came from... they can reference repos in their family, for example a jig repo can reference other jigs, a [family] repo can reference other [family] repos, all we have to remove is for example [repo] referencing jig and [family]". On a family list, a model fills and the owner approves: "Yes, add the list".
 - Interpreted: the private words and the classification are files under `.jig/process/`, so they live only in the private half and a job can change them on its branch.
 - Interpreted: `allow` exempts a path from named kinds of find (made-up session ids in a test, a throwaway test key), never one line. It serves the design's "secret scan with a path allow-list", and is the only exception mechanism.
 - Interpreted: the scan for secrets matches private-key header lines only, as the design's own search did.

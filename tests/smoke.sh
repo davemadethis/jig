@@ -2951,7 +2951,7 @@ for gen in ai-dev jig-0.2; do
   expect_pass sh -c "echo \"\$0\" | grep -q 'older jig.s board: run .jig update. there'" "$out"
 done
 msg="init --para after update and a commit succeeds, and the next update is up to date"
-$UP --apply >/dev/null 2>&1; git add -A && git commit -qm update >/dev/null 2>&1; recs
+$UP --apply >/dev/null 2>&1; byhand; git add -A && git commit -qm update >/dev/null 2>&1; recs
 out=$($J init --para docs --contract 'src/**' 2>&1); rc=$?     # docs: this section's metarepo
 expect_pass sh -c "test $rc = 0 && grep -q '\"kind\": \"para\"' .jig/process/config.json && test \"\$($UP 2>&1 | head -1)\" = 'up to date'" "$out"
 }
@@ -4158,7 +4158,9 @@ n=$(git -C "$SM" branch --list 'propose/*' | wc -l); out=$($JREL --version 1.0.3
 expect_pass sh -c "git tag | grep -qx v1.0.3 && test \$(git -C '$SM' branch --list 'propose/*' | wc -l) = $n"
 msg="buffer: a release after a newer metarepo release, pin not bumped, warns as jig sync does and tags"
 expect_pass sh -c "echo \"\$0\" | grep -q 'sbm v0.5.0 is out; this repo pins v0.4.0' && git tag | grep -qx v1.0.3" "$out"
-(cd "$SM" && git switch -q -c d4 && mkdir -p .jig/project/specs .jig/process/handoffs && printf '# s\n\n## Done when\n\n## Touches\n' > .jig/project/specs/s.md && inum .jig/project/specs/s.md \
+# The spec is numbered on trunk, as `jig merge` would number it, so the plain merge below passes.
+(cd "$SM" && mkdir -p .jig/project/specs .jig/process/handoffs && printf '# s\n\n## Done when\n\n## Touches\n' > .jig/project/specs/s.md && inum .jig/project/specs/s.md \
+  && git add -A && git commit -qm "TOOL: spec s" && git switch -q -c d4 \
   && printf '# h\n\n## Built\n\n## Left\n' > .jig/process/handoffs/h.md && printf '| D-004 | ids are links | accepted (owner) | 2026-11-03 |\n' >> docs/decisions.md \
   && ulog '- D-004' && git add -A && git commit -qm "D-004: links" && $J reviewed >/dev/null \
   && git switch -q main && git merge -q --no-ff --no-edit d4 && $JREL $(mf) >/dev/null)
@@ -4265,7 +4267,7 @@ import importlib.util as u, json, pathlib, subprocess
 s = u.spec_from_file_location('j', '.jig/jig.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
 para = m.para_of(json.load(open('.jig/process/config.json'))); root = pathlib.Path('.').resolve()
 assert m.unreleased_proposals(root, para, 'main', 'HEAD', ['.jig/project/specs/w.md'])
-open('.jig/project/specs/w.md', 'w').write('# w\n\n- meta: bam withdrawn propose/ba-para-buffer-v1.0.1 — moot\n')
+w = open('.jig/project/specs/w.md').read(); open('.jig/project/specs/w.md', 'w').write(w.replace('- meta: bam proposal propose/ba-para-buffer-v1.0.1', '- meta: bam withdrawn propose/ba-para-buffer-v1.0.1 — moot'))
 subprocess.run(['git', 'commit', '-qam', 'specs: w withdrawn'], check=True)
 assert not m.unreleased_proposals(root, para, 'main', 'HEAD', ['.jig/project/specs/w.md'])"
 git revert --no-edit HEAD >/dev/null
@@ -4515,7 +4517,7 @@ out=$($UP 2>&1); before=$(cat .jig/project/buffer/B-02-*.md | shasum); $UP --app
 removals=$(echo "$out" | sed -n '/^Contract removals/,/^$/p')
 expect_pass sh -c "echo \"\$0\" | grep -q \"$mv_hash\" && ! echo \"\$0\" | grep -q 'api/b.py' && test \"\$(cat .jig/project/buffer/B-02-*.md | shasum)\" = '$before'" "$removals"
 msg="removals: once the update is committed, update is up to date and still lists the unanswered move and the pointer"
-git add -A && git -c core.hooksPath=/dev/null commit -qm update; recs
+byhand; git add -A && git -c core.hooksPath=/dev/null commit -qm update; recs
 # The conversion leaves the header to the next commit, so update names it until it is regenerated.
 $J init --para >/dev/null 2>&1; git add AGENTS.md && git commit -qm "header" >/dev/null 2>&1; out=$($UP 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'up to date' && echo \"\$0\" | sed -n '/^Contract removals/,/^\$/p' | grep -q \"$mv_hash\" && echo \"\$0\" | sed -n '/^Metarepo pointers/,/^\$/p' | grep -q 'api/e.py'" "$out"
@@ -5434,7 +5436,7 @@ msg="slash: update --apply stages both renames, removes the emptied subfolders, 
 expect_pass sh -c "$(declare -f renamed); renamed .jig/process/handoffs/a/b-c-2026-01-01.md .jig/process/handoffs/a-b-c-2026-01-01.md && renamed .jig/process/handoffs/x/y-2026-01-01.md .jig/process/handoffs/x-y-2026-01-01-2.md && test ! -e .jig/process/handoffs/a && test ! -e .jig/process/handoffs/x && $UP | grep -qx 'up to date'"
 # An older tool's handoff folder that update moves here whole, subfolders and all: not the bug's.
 ax "$T/slash-ax" "mkdir -p .aidev/handoffs/lane-a && printf '# r1\n' > .aidev/handoffs/lane-a/round-1.md && printf '# Handoff: lane-a\n' > .aidev/handoffs/lane-a/lane-a-2026-01-01.md"
-$UP --apply >/dev/null 2>&1; git add -A && git -c core.hooksPath=/dev/null commit -qm update
+$UP --apply >/dev/null 2>&1; byhand; git add -A && git -c core.hooksPath=/dev/null commit -qm update
 msg="slash: a subfolder update moved from .aidev/handoffs/ stays nested, and a second update is up to date"
 expect_pass sh -c "test -f .jig/process/handoffs/lane-a/round-1.md && test -f .jig/process/handoffs/lane-a/lane-a-2026-01-01.md && $UP | grep -qx 'up to date'"
 }
@@ -5759,7 +5761,12 @@ FD="$T/pd"
 mkdir -p .jig/project/buffer
 printf '| B1 | meta/.jig/project/roadmap.json § Delta alpha: none yet | its phases and list, moved in by hand | owner, 2026-11-23 | Open |\n' | bclaim && git add -A && git commit -qm "buffer: B1"
 $J propose --buffer move-in >/dev/null 2>&1 && git add -A && git commit -qm "specs: move-in"
-fland propose/pd-move-in "GLOSSARY: Delta moves in" "s += '\n## Delta alpha\nScopes:\n- \`x\`: the x (touches docs/p.md)\n\n## Delta No phase\n- \`u\`: parked u (touches docs/p.md)\n- \`v\`: later v\n'"
+fland propose/pd-move-in "GLOSSARY: Delta moves in" "s += '\n## Delta alpha\nScopes:\n- \`x\`: the x (touches docs/p.md)\n'"
+# Meta holds pd's items by their ids, as `jig move-in`'s proposal does: x holds sx, No phase u and v.
+SX=$(idof .jig/project/specs/sx.md); UD=$(idof .jig/project/staging/roadmap-no-phase-u.md); VD=$(idof .jig/project/staging/roadmap-no-phase-v.md)
+( cd "$FM" && python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f))
+[s.setdefault('holds', []).append('$SX') for p in d['phases'] if p.get('product') == 'Delta' for s in p.get('scopes') or [] if s['id'] == 'x']
+d.setdefault('no_phase', []).extend({'entry': e, 'product': 'Delta'} for e in ('$UD', '$VD')); json.dump(d, open(f, 'w'), indent=2)" && plant "meta holds pd's items" )
 cd "$FD"
 msg="family D: the moving-in commit removing pd's roadmap passes, a landed note's Later: line left as history"
 git rm -q .jig/project/roadmap.json

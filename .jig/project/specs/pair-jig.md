@@ -2,6 +2,7 @@
 
 Source: the owner, 2026-12-10: "start ... the public/private pair jobs now", on the owner's pair design, 2026-12-09, whose Decided list holds the owner's rulings of 2026-12-09
 Source: the owner, 2026-12-02, in scrub-public-history's spec, for the items this spec takes from it (Done when, "From scrub-public-history")
+Scope: 1.0.0/privacy
 
 ## Intent
 jig's repo is private and is the source of truth. The repo the plugin installs from is public and generated from it by `jig pair export`, one squashed commit per release, read by the owner before each push. Every copy of jig on the owner's machines works from the private repo.
