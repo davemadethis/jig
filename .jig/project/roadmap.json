@@ -84,7 +84,7 @@
             "spec:scrub-public-history",
             "spec:pairs",
             "spec:pair-jig",
-            "staged:several-pairs.md"
+            "spec:several-pairs"
           ]
         },
         {
