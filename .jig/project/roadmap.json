@@ -37,10 +37,21 @@
           ]
         },
         {
+          "id": "release-0-21-1",
+          "text": "Release 0.21.1, up next: retire consolidate, and the reported fixes the owner picks for it. Holds, in order: spec: retire-consolidate.",
+          "after": [
+            "1.0.0/release-0-20-1"
+          ],
+          "holds": [
+            "spec:retire-consolidate"
+          ]
+        },
+        {
           "id": "build",
           "text": "The 1.0 work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: spec: trim; spec: worker-chain; spec: jig-modules; spec: tests-by-module; spec: check-records; spec: handoff-review-flow; spec: hubnode-guardrails; spec: skills-point-only (after build-any-order); then spec: links; and last, staged: one-way.md, the sweep that does each job one way, with links as its example.",
           "after": [
-            "1.0.0/release-0-19"
+            "1.0.0/release-0-19",
+            "1.0.0/release-0-21-1"
           ],
           "holds": [
             "spec:trim",
@@ -59,7 +70,8 @@
           "id": "build-any-order",
           "text": "1.0 work that takes any time after the release. Holds: spec: cross-system-guides; staged: rules-code-and-tests.md (a feature request). And staged: stubnode.md (after push-privacy.md, in 1.0.0/privacy). And spec: cards-every-turn.",
           "after": [
-            "1.0.0/release-0-19"
+            "1.0.0/release-0-19",
+            "1.0.0/release-0-21-1"
           ],
           "holds": [
             "spec:stubnode",
@@ -71,7 +83,8 @@
           "id": "families",
           "text": "What a metarepo holds and what a pararepo holds, and how a family's repos work together. Holds, in order: spec: meta-para-shape first; then spec: coordinator-subnode, spec: lighter-pinning and staged: move-in-fixes.md.",
           "after": [
-            "1.0.0/release-0-19"
+            "1.0.0/release-0-19",
+            "1.0.0/release-0-21-1"
           ],
           "holds": [
             "spec:meta-para-shape",
@@ -83,7 +96,8 @@
           "id": "reported-fixes",
           "text": "Bugs other repos reported in jig that outlive 1.0, any order after the release. Holds: spec: reported-fixes, which carries the four reports.",
           "after": [
-            "1.0.0/release-0-19"
+            "1.0.0/release-0-19",
+            "1.0.0/release-0-21-1"
           ],
           "holds": [
             "spec:reported-fixes"
@@ -93,7 +107,8 @@
           "id": "privacy",
           "text": "What the owner's public repos hold and push. Holds, in order: staged: push-privacy.md; then spec: scrub-public-history; then spec: pairs, then spec: pair-jig; then staged: several-pairs.md. The owner, 2026-12-12: \"push-privacy, scrub, and pairs should all allow specs to reference their source, where they came from. Not having those sources means we can't tell where specs came from which is problematic. Also, they can reference repos in their family, for example a jig repo can reference other jigs, a [family] repo can reference other [family] repos, all we have to remove is for example [repo] referencing jig and [family]\".",
           "after": [
-            "1.0.0/release-0-19"
+            "1.0.0/release-0-19",
+            "1.0.0/release-0-21-1"
           ],
           "holds": [
             "spec:push-privacy",
