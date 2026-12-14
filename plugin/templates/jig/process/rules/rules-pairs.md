@@ -48,6 +48,11 @@ A private half lists every file it tracks in `.jig/process/export.json`, default
 
 The file is the private half's, so a job that adds a file classifies it on its own branch.
 
+`.jig/process/family.txt`, one repo name a line, lists the repos in this repo's family, filled by a
+model and approved by the owner. Every privacy search treats each listed repo as related, as it
+does a metarepo and its pararepos, so any text, a spec's `Source:` line included, may name it. A
+repo off the list is still another repo.
+
 `.jig/process/private-words.txt`, one word or phrase a line, names what never leaves the private
 half. Every privacy search reads it when it exists: a match is a find of kind `private`. A word
 is matched anywhere, with case, accents' encoding, spaces and punctuation ignored, so a phrase

@@ -14961,6 +14961,19 @@ print(j.export_finds(files, [], spec, t)[0], j.export_finds(files, [], {**spec, 
 PY
 ); git checkout -q -- .jig/process/config.json
 expect_pass test "$out" = "['README.md:1: ember-meta (repo)'] []"
+msg="pairs: a repo family.txt lists is related: the push search and the export scan pass it, and with the list empty both refuse it"
+git init -q "$PR/ember-kit" && $J repos add ember-kit "$PR/ember-kit" >/dev/null
+fam() {
+python3 - <<'PY2'
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+files = {'README.md': ('100644', b'Source: ember-kit\n')}
+spec = {'public': ['README.md'], 'private': [], 'allow': {}, 'check': 'true'}
+print(len(j.privacy_spans('Source: ember-kit', j.privacy_terms(j.repo_root()))), len(j.export_finds(files, [], spec, j.pair_terms(j.repo_root(), 'ember-site'))[0]))
+PY2
+}
+out="$(: > .jig/process/family.txt; fam) / $(printf 'ember-kit\n' > .jig/process/family.txt; fam)"; rm -f .jig/process/family.txt
+expect_pass test "$out" = "1 1 / 0 0"
 msg="pairs: a private phrase is found however it is spelled or split: run together, a domain, a comment's or quote's wrap, bold, a NUL in a .md, accents written apart, a version number or a prefix beside it; anywhere, so a listed Sam hits same too"
 out=$(python3 - <<'PY2'
 import importlib.util

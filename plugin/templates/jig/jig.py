@@ -161,6 +161,9 @@ BOARD_OPTIONAL = (
 SIDES = ("none", "private", "public")
 EXPORT = f"{DIR}/process/export.json"
 PRIVATE_WORDS = f"{DIR}/process/private-words.txt"
+# The repos in this repo's family, one name a line, filled by a model and approved by the owner:
+# each is related, as a metarepo and its pararepos are, so text may name it (rules-pairs.md).
+FAMILY = f"{DIR}/process/family.txt"
 # The data ruleset's settings (rules-data.md), each with the shape the hook holds it to.
 DATA_FIELDS = {
     "schema": "the schema name every table and view lives in (D1)",
@@ -10412,11 +10415,17 @@ def remote_address(path: Path) -> str:
     return ((https_form(url) or url).removesuffix("/").removesuffix(".git")).casefold()
 
 
+def family_list(root: Path) -> set[str]:
+    """The names `.jig/process/family.txt` lists, one a line."""
+    f = jp(root, FAMILY)
+    return {l.strip() for l in read_text(f, errors="replace").splitlines() if l.strip()} if f.is_file() else set()
+
+
 def related_repos(root: Path) -> set[str]:
-    """The repos this one is related to through jig, as their configs name them: a metarepo and
-    all its pararepos."""
+    """The repos this one is related to through jig: a metarepo and all its pararepos, as their
+    configs name them, and the repos its family list names."""
     conf = config_here(root)
-    names, para = set(), para_of(conf)
+    names, para = family_list(root), para_of(conf)
     # A private half and the public half its export writes (rules-pairs.md).
     if side_of(conf) == "private" and isinstance(conf.get("pair"), str):
         names.add(conf["pair"])
@@ -11450,7 +11459,12 @@ def pair_terms(root: Path, pair: str) -> dict:
         if Path(e["path"]).resolve() == me.resolve():
             own |= entry_labels(n, e)
     own = {o for o in own if re.search(r"\w", o) and not name_in(o, public)}
-    kin = {m for m in terms["mine"] if re.search(r"\w", m) and not name_in(m, public) and not name_in(m, own)}
+    # The family list names repos the owner approved naming: the public half may name them too.
+    family = family_list(me)
+    for n, e in repos.items():
+        if any(name_in(f, {n} | repo_names(e) | repo_identity(Path(e["path"]))) for f in family):
+            family |= entry_labels(n, e)
+    kin = {m for m in terms["mine"] if re.search(r"\w", m) and not name_in(m, public | own | family)}
     find = [*terms["find"], *(("private", "[private]", re.compile(whole(o), re.I)) for o in sorted(own, key=len, reverse=True)),
             *(("repo", "another repo", re.compile(whole(o), re.I)) for o in sorted(kin, key=len, reverse=True)),
             ("key", "[key]", KEY_HEADER)]
