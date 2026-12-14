@@ -45,7 +45,7 @@
           "holds": [
             "spec:hubnode-guardrails",
             "spec:links",
-            "spec:one-way"
+            "staged:one-way.md"
           ]
         },
         {
