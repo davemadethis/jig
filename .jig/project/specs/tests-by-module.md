@@ -4,7 +4,10 @@ Source: the owner, jig hubnode session, 2026-11-30 (staged as tests-by-module.md
 
 Source: the owner, 2026-11-30, in jig's hubnode session: "would it also help to break smoke.sh up into more parts? I doubt its necessary to run the whole thing for every test, there are probably relevant parts that might break", and "Smoke could maybe match also." On setups: "stock setups could be updated after jobs or perhaps once per release based on what the jobs changed since last release. Jobs could still create their own missing parts of a fixture when the stock didn't have what it needed, built once instead of each round." Split from the staged `systems-and-modules` spec: job 4 of 5.
 Source: the owner, 2026-11-28, in jig's hubnode session (jig-?feedback-jig-2026-11-28-touched-sections-miss-path-wide-change): "A change that rewrites paths across the repo gets "touched sections" evidence that leaves most of the suite unrun"
+Source: jig's hubnode session / 2026-11-28 (staged as feedback-jig-2026-11-28-touched-sections-miss-path-wide-change.md)
 Source: a repo on jig, 2026-11-26 (jig-?feedback-2026-11-26-proportional-checks), issue 3: "Builders don't run the tests that guard the whole schema and its tables"
+Source: a repo on jig / 2026-11-26 (staged as feedback-2026-11-26-proportional-checks.md)
+Scope: 1.0.0/build
 
 ## Intent
 jig's tests are one file per module. A change runs its modules' tests, and each test starts from a stock setup copied in, not rebuilt every time.

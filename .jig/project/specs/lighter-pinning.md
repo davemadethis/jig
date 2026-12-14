@@ -3,6 +3,7 @@
 Source: the owner, a family's coordinator session, 2026-12-03 (staged as lighter-pinning.md)
 
 Source: the owner, 2026-12-03, in a family's coordinator session: "I think we should also move away from requiring metas and paras to pin and require updates so much. We can probably use that more sparingly." On the coordinator's third recommendation: "3. agreed". What the owner agreed to:
+Scope: 1.0.0/families
 - "A para pins the meta only for an artifact it consumes, not for decisions and docs."
 - "Replace "must update to the new tag" with a works-together statement the meta publishes."
 - "A sync is required only when something the para actually cites changes."

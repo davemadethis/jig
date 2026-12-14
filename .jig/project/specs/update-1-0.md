@@ -7,6 +7,8 @@ Source: the owner, 2026-12-01, on templates and skills: "the templates that get 
 Source: the owner, 2026-12-02, from jig's hubnode session on Windows: "Three old worktrees block jig's update check".
 Source: the owner, 2026-12-10, on item-ids' migration: "I literally said in the damn spec that we could do the migration by hand and only check after that the docs were in the right format rather than trying to write more migration code when half the goal of 1.0.0 is to lose the thousands of lines of old migration code that are costing us so many hours of rework."
 Source: a repo on jig, 2026-12-04 (jig-?feedback-2026-12-04-roadmap-edit-phase-rename), §2: "Recording findings and regenerating AGENTS.md's header can't be separate commits"
+Source: a repo on jig / 2026-12-04 (staged as feedback-2026-12-04-roadmap-edit-phase-rename.md)
+Scope: 1.0.0/release-1-0
 
 
 ## Intent

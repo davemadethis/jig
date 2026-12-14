@@ -1,6 +1,7 @@
 # source-provenance: a staged file's `source:` names its real origin, and only a public copy is scrubbed
 
 Source: the owner, 2026-12-09 (jig-?feedback-2026-12-09-source-line-hides-provenance): "Lol then now there's no point to the source line at all." And: "docs need provenance or there's no point to having a source, the sources typically match the repo anyway so there's no conflict, jig can change the source to "another repo's designer" (for example) when it actually is another repo's designer".
+Source: a repo on jig / 2026-12-09 (staged as feedback-2026-12-09-source-line-hides-provenance.md)
 
 
 ## Intent

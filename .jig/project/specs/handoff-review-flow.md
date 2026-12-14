@@ -4,15 +4,25 @@ Source: the owner, jig hubnode session, 2026-11-30 (staged as handoff-review-flo
 
 Source: the owner, 2026-11-30, in jig's hubnode session, reviewing every waiting item on reviews and handoffs: "Spec B: agreed", then "Settled, finalize all specs." On evidence findings: "yes, and I'd argue that fixing one doesn't merit another review or check".
 Source: the owner, 2026-11-25, in a repo on jig (jig-?feedback-2026-11-25-handoff-churn), issues 1–3: "what a waste! it had been corrected when the second review started!"
+Source: a repo on jig / 2026-11-25 (staged as feedback-2026-11-25-handoff-churn.md)
 Source: a repo on jig, 2026-11-25 (jig-?feedback-2026-11-25-doc-edit-regate), issues 1, 2 and 5: "The Fold-in asks for doc edits after the handoff has already fixed the note's commit"; "Handoff accepts what merge later refuses"; "The hubnode took the costliest path without weighing it or asking".
+Source: a repo on jig / 2026-11-25 (staged as feedback-2026-11-25-doc-edit-regate.md)
 Source: a repo on jig, 2026-11-26 (jig-?feedback-2026-11-26-proportional-checks), issue 4: "Reviews and re-reviews after changes that can't hold a code bug".
+Source: a repo on jig / 2026-11-26 (staged as feedback-2026-11-26-proportional-checks.md)
 Source: the owner, 2026-11-25, in a repo on jig (jig-?feedback-2026-11-25-evidence-strikes-and-full-recheck), issue 1: "the pointless bug that almost ran because nothing was broken but evidence was lacking (thats not a bug)".
+Source: a repo on jig / 2026-11-25 (staged as feedback-2026-11-25-evidence-strikes-and-full-recheck.md)
 Source: the owner, 2026-11-28, in jig's hubnode session (jig-?feedback-jig-2026-11-28-zero-blocking-reads-as-done): "You've offered to handoff and be done 2 or 3 times now and then somehow come back with failing sections and fixes, whats going on?"
+Source: jig's hubnode session / 2026-11-28 (staged as feedback-jig-2026-11-28-zero-blocking-reads-as-done.md)
 Source: the waiting spec `review-cost` (the owner, 2026-11-25 and 2026-11-28): "I dont need to review blocking, blocking get fixed as do should-fix, and you can take from zero up to as many optionals as there are should-fix. After a 3rd strike the bug starts. After that, review findings with me." Folded in here and removed from trunk.
 Source: the owner, 2026-11-26, in jig's hubnode session (jig-?feedback-jig-2026-11-26-narrow-gate-failure-full-recheck), issue 2: "a test-only fix to a gate failure pays a fresh review and a new handoff".
+Source: jig's hubnode session / 2026-11-26 (staged as feedback-jig-2026-11-26-narrow-gate-failure-full-recheck.md)
 Source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-review-churn-indistinguishable): "Strikes count churn exactly like real bugs, so a job can loop on prose its own fix rounds wrote".
+Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-review-churn-indistinguishable.md)
 Source: the owner, 2026-12-05, in a repo on jig (jig-?feedback-2026-12-05-process-pressure-degrades-site-code): "no defect in website code is acceptable to pass a jig check; stop and say jig blocks good work".
+Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-process-pressure-degrades-site-code.md)
 Source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-reviewed-no-at-rev): "`jig reviewed` records HEAD only, so a review of an earlier commit cannot be recorded".
+Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-reviewed-no-at-rev.md)
+Scope: 1.0.0/build
 
 ## Intent
 A handoff commit files its note, and the job's deferred file, and nothing else. Findings about evidence or paperwork block the handoff but cost no strike, and fixing one needs no new review or check. A change to records or docs alone needs no review-change. A review's whole result, not only its blocking count, decides what `jig next` names, and a review is recorded at the commit it read. A defect in the product's code outranks any finding about prose, and is never deferred to finish a step of jig's.

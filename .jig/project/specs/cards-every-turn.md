@@ -5,6 +5,7 @@ Source: the owner, 2026-12-07, in jig's hubnode session: "When the model finishe
 Source: the owner, 2026-12-09, in jig's hubnode session: "group decision cards when possible by scope, feature, etc as you see fit; order decision cards by what you think could start first to last; update the command from `/decision-cards` to `/decide`"
 
 Source: the owner, 2026-12-09, in jig's hubnode session (jig-?feedback-2026-12-09-options-miss-named-choice): "decisions in claude's ui or decision cards often are poorly constructed, in this example the text basically says a or b and then offers a or c, it never offered c (it didn't have to, it's basically "none of the above" or "neither') but if it offered b then there should be a button for b. use decision cards and fix this problem within them"
+Source: a repo on jig / 2026-12-09 (staged as feedback-2026-12-09-options-miss-named-choice.md)
 
 Source: the owner, 2026-12-10, in jig's hubnode session, on a card whose blocks each said What, Why it matters and Trade-offs, with the recommended option first and the realistic others beside it: "Great format on the review. I think there's a spec about updating decision cards, we should add this into it."
 Scope: 1.0.0/build-any-order

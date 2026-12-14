@@ -4,13 +4,20 @@ Source: the owner, jig hubnode session, 2026-11-30 (staged as check-records.md)
 
 Source: the owner, 2026-11-30, in jig's hubnode session, reviewing every waiting item on what checks cost against the five staged specs: "Spec A: agreed, settled." On the forks: "1. yes, adopt check on trunk's way", and "2. yes, docs can't break a test".
 Source: the owner, 2026-11-26, in jig's hubnode session (jig-?feedback-jig-2026-11-26-double-smoke-broad-checks): "Omg would we really have run smoke back to back on the same code then, if we did check and then release?"
+Source: jig's hubnode session / 2026-11-26 (staged as feedback-jig-2026-11-26-double-smoke-broad-checks.md)
 Source: the owner, 2026-11-26, in jig's hubnode session (jig-?feedback-jig-2026-11-26-narrow-gate-failure-full-recheck), issue 1: "file a /jig:feedback on the rule(s) that asked you to waste this much time and resource over such a narrow failure."
+Source: jig's hubnode session / 2026-11-26 (staged as feedback-jig-2026-11-26-narrow-gate-failure-full-recheck.md)
 Source: the owner, 2026-11-25, in a repo on jig (jig-?feedback-2026-11-25-evidence-strikes-and-full-recheck), issue 2: "the unnecessary full recheck".
+Source: a repo on jig / 2026-11-25 (staged as feedback-2026-11-25-evidence-strikes-and-full-recheck.md)
 Source: the owner, 2026-11-26, in a repo on jig (jig-?feedback-2026-11-26-proportional-checks), issues 1, 2 and 5: "dont waste time on checks and tests we dont need just to satisfy jig".
+Source: a repo on jig / 2026-11-26 (staged as feedback-2026-11-26-proportional-checks.md)
 Source: a repo on jig, 2026-11-25 (jig-?feedback-2026-11-25-doc-edit-regate), issues 3 and 4: "A one-line doc edit after a gated commit cost a third handoff and most of a third full check".
+Source: a repo on jig / 2026-11-25 (staged as feedback-2026-11-25-doc-edit-regate.md)
 Source: a repo on jig, 2026-11-25 (jig-?feedback-2026-11-25-handoff-churn), issue 4: "no way to merge on the owner's word without a re-check, except `--batch`".
+Source: a repo on jig / 2026-11-25 (staged as feedback-2026-11-25-handoff-churn.md)
 Source: the owner, 2026-11-24, on a staged request since resolved: "I definitely dont think we need the whole suite every time. What process could we use to narrow it down to a minimum?"
 Source: the owner, 2026-11-25 and 2026-11-28, on a staged request since resolved: "I'm pretty fucking pissed that you did full smokes before reviews when gate runs full suite anyway"; "go ahead and pull "no full suite mid-build" out and into group 1".
+Scope: 1.0.0/build
 
 ## Intent
 A check records what ran, at which commit, passed or failed. A job's gate runs the tests of the systems its change touches, on the merged checkout. The complete suite runs on trunk, once per batch of merges and before a release. A change that can't break a test spends no check, and the owner's word is a record of its own.

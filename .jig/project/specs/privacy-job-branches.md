@@ -1,6 +1,7 @@
 # privacy-job-branches: `jig privacy` rewrites trunk and every open job's branch in one pass
 
 Source: a session in jig, 2026-12-08 (jig-?feedback-2026-12-08-privacy-rewrite-misses-job-branches): "`jig privacy` rewrites only what the current branch's push carries, and refuses while any open job holds those commits"
+Source: a repo on jig / 2026-12-08 (staged as feedback-2026-12-08-privacy-rewrite-misses-job-branches.md)
 Source: a session, 2026-12-10, investigating stored paths (jig-?setup-config-access): "`privacy_terms` searches a push for this host's home folder, not the owner's"
 
 ## Intent

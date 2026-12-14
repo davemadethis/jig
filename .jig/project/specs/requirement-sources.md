@@ -1,11 +1,17 @@
 # requirement-sources: every requirement carries where it came from, and only the owner's words and decisions bind
 
 Source: the owner, 2026-12-05, in a repo on jig (jig-?feedback-2026-12-05-assumptions-read-as-scope): "Local disk only is the answer. Trim in the scope."
+Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-assumptions-read-as-scope.md)
 Source: the owner, 2026-12-07, in a repo on jig (jig-?feedback-2026-12-07-unasked-requirements-spin-strikes): "This case another great example of how a spec's writing led to a bug that didn't matter to the user." And: "Dont rely on memory for what jig should do... report it to me and we'll either mark it as feedback to fix jig or you'll just have to adapt to it next time. I dont want your memories making up for jig's blindspots, that wont help jig improve."
+Source: a repo on jig / 2026-12-07 (staged as feedback-2026-12-07-unasked-requirements-spin-strikes.md)
 Source: the owner, 2026-12-05, in a repo on jig (jig-?feedback-2026-12-05-hub-prescribes-fixes): "Subnodes should be figuring out the solution, the hub's job is to define the problem and any requirements that bound the solution."
+Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-hub-prescribes-fixes.md)
 Source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-done-when-without-unit): "A spec's Done-when threshold had no frame or unit, so it could not be checked"
+Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-done-when-without-unit.md)
 Source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-givens-name-file-outside-touches): "A spec's Givens may name a file that its Touches does not list"
+Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-givens-name-file-outside-touches.md)
 Source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-findings-as-sites-invite-site-fixes): "Findings phrased as a site invite a fix at that site, so the fact stays in several places"
+Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-findings-as-sites-invite-site-fixes.md)
 
 ## Intent
 Every requirement in a spec says where it came from, so an `[assumed]` line, a relay, a review prompt's emphasis or a suggested fix never binds like the owner's word. A finding names the spec line and source it rests on; one resting on an assumption is a question for the owner. The worker owns each fix's design, and the drafter's self-check makes Done when testable and Touches complete.

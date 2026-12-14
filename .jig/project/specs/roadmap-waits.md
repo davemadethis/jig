@@ -1,6 +1,7 @@
 # roadmap-waits: an item says what it waits on, and every wait is hard
 
 Source: a repo on jig, 2026-12-08 (jig-?feedback-2026-12-08-no-phase-entry-waits): "A No phase entry can't say what it waits on". The owner, 2026-12-08, there: "make them hard waits".
+Source: a repo on jig / 2026-12-08 (staged as feedback-2026-12-08-no-phase-entry-waits.md)
 Source: the owner, 2026-12-03, in a family's coordinator session, item 4 of the staged move-in fixes request: "A wait on a scope with no phase should be flagged; it came up three times today."
 
 ## Intent

@@ -3,6 +3,7 @@
 Source: the owner, a family's coordinator session, 2026-12-03 (staged as coordinator-subnode.md)
 
 Source: the owner, 2026-12-03, in a family's coordinator session, on the coordinator's second recommendation: "agree on the coordinator skill moving into jig, let's not make it one session that's persistent but rather spin up a subnode with fresh context when the coordinator is needed and load the skill there. Keep what worked, update what's missing." On the relay rule: "relay/send may get an update later". Reported from a fork of that session: "It seems excessive to me for only three repos to need two more to work together (a meta and a coordinator)", and "Agreed with settlements living in its own session in meta."
+Scope: 1.0.0/families
 
 ## Intent
 When a change crosses a family's repos, the metarepo's hubnode starts a subnode with fresh context that loads `/jig:coordinate`. Everything it needs is in files, and its settlement is committed in the metarepo, so no family needs a separate coordinator repo or plugin.

@@ -1,9 +1,14 @@
 # reported-fixes: four small faults other repos reported, fixed in one job
 
 Source: a repo on jig, 2026-12-04 (jig-?feedback-2026-12-04-staged-index-false-m2): "`jig check` flags a correct, uncommitted decisions index as hand-edited"
+Source: a repo on jig / 2026-12-04 (staged as feedback-2026-12-04-staged-index-false-m2.md)
 Source: a repo on jig, 2026-12-04 (jig-?feedback-2026-12-04-holder-names-check-path): "An invariant held by a check in check.sh can't name its holder on its page"
+Source: a repo on jig / 2026-12-04 (staged as feedback-2026-12-04-holder-names-check-path.md)
 Source: the owner, 2026-12-03, in a repo on jig (jig-?feedback-2026-12-03-leftover-not): "We need a generalized way of naming this, recognizing it, and preventing it from entering our docs or our thinking."
+Source: a repo on jig / 2026-12-03 (staged as feedback-2026-12-03-leftover-not.md)
 Source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-replaces-cannot-name-pending-idea): "A record's Replaces cannot name a `?-<slug>` idea"
+Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-replaces-cannot-name-pending-idea.md)
+Scope: 1.0.0/reported-fixes
 
 ## Intent
 `jig check` reads the decisions index the same way staged or not; an invariant's holder may be a check in the repo's check script; text that replaces a corrected claim says only what is true now; and a record may replace an idea opened and decided in the same job.

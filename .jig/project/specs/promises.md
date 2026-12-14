@@ -1,6 +1,7 @@
 # promises: one home in every repo for what its product promises, and to whom, each promise naming what holds it
 
 Source: the owner, 2026-12-09, in a repo on jig (jig-?feedback-2026-12-09-promises-home):
+Source: a repo on jig / 2026-12-09 (staged as feedback-2026-12-09-promises-home.md)
 - "I agree hard rules and principles are more foundational than decisions. They're ideally fixed lists that barely change whereas decisions get appended constantly. I think they need a first class home and maybe a better model that integrates them into the process of building code."
 - "They make writing specs easier because they give rationale for agents to make their own decisions to keep the app internally consistent."
 - "this makes me question my decision in the rules-code spec for repo's to have no rules of it's own. At the time I couldn't find examples of rules worth keeping, but we've found them: they're principles, hard rules, and dependencies, and there are examples from multiple repos."

@@ -5,6 +5,7 @@ Source: the owner, jig hubnode session, 2026-11-30 (staged as skills-point-only.
 Source: the owner, 2026-11-30, in jig's hubnode session: "I can't think of a reason anything needs to be stated twice unless the second statement is documentation. jig.py, skills, and rules should be architected such that they do not overlap, they call to each other when needed." And: "skills dont need to restate anything in my opinion, they should just point with the minimum amount of context needed for each pointer (if any is needed at all)". Split from the staged `systems-and-modules` spec: job 5 of 5.
 Source: the owner, 2026-11-11, in a repo on jig, from the waiting specs `gate-word` and `rename-job-sync`: "sync has two totally different jobs under one name, keep sync meta/para related and rename the other and audit other commands/names that have more than one job." Name picked Nov 11: `jig catch-up`.
 Source: the waiting spec `refine-rules` (the owner, 2026-11-25): tighten the rulesets still over 200 lines, changing no rule.
+Scope: 1.0.0/build
 All three folded in here on the owner's word, 2026-11-30 ("agreed on both, a new spec and a fold in"; "Batch 2: agreed on all, settled"), since they rewrite the same rule and skill sentences, and removed from trunk.
 
 ## Intent

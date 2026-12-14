@@ -4,7 +4,9 @@ Source: the owner, 2026-12-05, and two reports from a repo on jig, 2026-12-08, i
 
 Source: the owner, 2026-12-05, in a designer session for another repo (jig-?setup-config-access): "You may access jig config, ask for permission and it will be granted. Stage a spec to jig to update the designer and sketcher setup commands to ask for access to jig config noting the user will grant it."
 Source: a repo on jig, 2026-12-08 (jig-?feedback-2026-12-08-designer-pointer-path-in-cowork): "in Cowork the designer command can't write the owner's real path, so every designer hand-edits the repos list"
+Source: a repo on jig / 2026-12-08 (staged as feedback-2026-12-08-designer-pointer-path-in-cowork.md)
 Source: a repo on jig, 2026-12-08 (jig-?feedback-2026-12-08-stored-paths-translate-at-use): "a stored `/Users/...` path is read as a path on whatever host runs the command"
+Source: a repo on jig / 2026-12-08 (staged as feedback-2026-12-08-stored-paths-translate-at-use.md)
 
 The owner, 2026-12-05, after a session said the `designer` command could not run in it: "Part of the designer command is that you're supposed to create that local folder and organize the files that according to the designer's definition in jig, is that not correct? This work should be completed already unless you can explain why its best that it wasn't. Perhaps we need to update that spec we staged to jig."
 

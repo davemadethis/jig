@@ -3,8 +3,11 @@
 Source: the owner, jig hubnode session, 2026-11-30 (staged as cross-system-guides.md)
 
 Source: the owner, 2026-11-30, in a repo on jig (jig-?feedback-2026-11-30-cross-page-docs): "I agree restating there could drift... let's just revert and take it out of core. File a /jig:feedback that there's no safe place to store meta-documentation that covers multiple docs and could drift".
+Source: a repo on jig / 2026-11-30 (staged as feedback-2026-11-30-cross-page-docs.md)
 Source: the owner, 2026-11-30, in jig's hubnode session, on whether it should fold into `systems-map`: "agreed on both, a new spec and a fold in." Then: "Settled, finalize all specs."
 Source: the owner, 2026-12-09, in a repo on jig (jig-?feedback-2026-12-09-promises-home), on that repo's always-read page: "I think part of the issue for me is "core" doesn't mean much anymore", and "I dont think a lone doc called core is a very jig way of holding them".
+Source: a repo on jig / 2026-12-09 (staged as feedback-2026-12-09-promises-home.md)
+Scope: 1.0.0/build-any-order
 
 ## Intent
 An explanation that spans several systems, like a walkthrough or a diagram of a flow, is a guide. It lives above the systems it draws on. It states ideas and order, never the figures its source pages hold, and the fold-in asks about it whenever a section it draws on changes.
