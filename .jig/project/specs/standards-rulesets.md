@@ -1,0 +1,47 @@
+# standards-rulesets: jig's rulesets for code, tests and formats, each rule at the tier its holder makes true
+
+Source: the owner, 2026-11-30, in jig's hubnode session (jig-?rules-code-and-tests): "Since docs has it's own page, code and tests should too. Right now we have no standard for code and tests. We can leave those blank for now, but I'll make it a point to define those also." Then: "stage a document to create rules-code and rules-tests".
+Source: a design session, 2026-12-08 (jig-?rules-code, jig-?rules-tests), the rulesets the owner asked for. The owner, 2026-12-05, on their shape: "Yes to 1-7" (three tiers, five parts to a rule on one line, a rule held only by prose at tier 3, an unused marker failing its check); comments: "Pick "why"."; the default tools: "approved"; rules held by jig and by a metarepo: "jig and metarepo yes"; the prune pass: "I agree to prune before each release, it should be before the final check/test in case it broke something."; hazards: "I like hazards and exposure. I dont think it has to be done at day one. I'd say before the first release, the owner needs to do a risk assessment and fill those out with the model."
+Source: a chat session, 2026-12-09 (jig-?rules-formats, jig-?formats-from-scratch), asked for by the owner: "the second table, as a built-in standard for future repos made with jig"
+Source: the owner, 2026-12-08, on the roadmap change staged with them (jig-?build-scope-standards): "yep stage those, too. Put them at the end of the scope to build 1.0.0"
+
+## Intent
+jig ships `rules-code.md`, `rules-tests.md` and `rules-formats.md` beside `rules-docs.md`, so every repo has one standard for its code, its tests and its file formats. Each rule's tier is what is true the day it lands: a rule whose holder jig doesn't have yet is tier 3, held by the reviewer, as the rulesets themselves say of a rule held only by prose.
+
+## Done when
+- [ ] `plugin/templates/jig/process/rules/rules-code.md`, `rules-tests.md` and `rules-formats.md` land from the staged docs, each rule one line of five parts (id, tier, the rule with `Why:`, holder, when), and reach a repo through `jig init` and `jig update`'s refresh.
+- [ ] A rule keeps tier 1 or 2 only where its holder exists when this job merges: C3 and C4 (`empty-check`), T6 (`jig next`'s test list, `tests-by-module`), T15 (`check-records`), FM4 and FM5 (`one-header-reader`'s check), C12 (the hook's secret check, if the gate finds one in `jig.py`; else tier 3), and a tool-held rule (C2, C6, C9, C10, T14) in a repo whose check runs the tool. Every other rule is tier 3 at review, and the handoff note lists each rule whose tier changed from the staged text, with the holder it waits for.
+- [ ] `rules-code.md`'s "A repo has no rules of its own" sends a repo's promises (principles, hard rules, invariants, dependencies) to the home `promises` gives them, and keeps its other lines.
+- [ ] `marketing/FEATURES.md` has a row for each ruleset, before it lands.
+- [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the `init` and `update` smoke sections pass while building.
+
+## Out of scope
+- Building the holders this job doesn't have: the budget check and its three budgets, the prune pass's check, the hazards and exposure refusals in `jig release`, a marker system with an unused-marker check, C1's survey listing, T1's sample of broken tests, the format check for FM1, FM2 and FM8, and FM6's commands. Each is a cut candidate on the 1.0.0 roadmap, for the owner: each adds code to a release meant to shed it.
+- Checking another repo's `depends` against its imports (C15): `jig-modules` holds jig's own map; other repos' maps are held by review.
+- Migrating any repo's files to `rules-formats.md`: it is for repos made after this release (the stager's reading, below).
+
+## Touches
+- `plugin/templates/jig/process/rules/rules-code.md`, `rules-tests.md`, `rules-formats.md` (new)
+- `plugin/templates/jig/jig.py` (the rules list `jig init` and `jig update` copy, if it names them)
+- `tests/smoke.sh` (`init`, `update`), `marketing/FEATURES.md`
+
+## Alternatives considered
+- Land the rulesets as staged, naming holders still to build: rejected, since "a rule held only by prose is tier 3" (the rulesets' own rule) would make them say more than is true. [seen: the stager's note in `build-scope-standards.md`]
+- Build every holder in 1.0.0: rejected for now, as the owner, 2026-12-05: "It should also be a massively shrunken version of jig, since it's bloated right now." [seen]
+- Keep `rules-formats.md` apart: one job, since all three are new rulesets of one shape in one folder. [assumed]
+
+## Decisions
+- Interpreted, unanswered (the owner's): the rule text the owner hasn't ruled on (every numbered rule but those quoted above, the three budgets, who runs the prune pass, the hazard list and its four rules, the eight things a wanted repo rule turns out to be, C15, FM1 to FM3 and FM6 to FM9's wording) lands as the stager wrote it, the owner reading the rulesets at this spec's card. (1, recommended) land them so, with honest tiers; (2) land only the rules the owner ruled on, and stage the rest back. Because a tier 3 rule costs nothing to keep and the owner asked for whole standards.
+- Interpreted: the owner's "what do you mean by budgets? prune pass on jig or each repo?" was never answered; the budgets land as tier 3 text, with no check.
+- Interpreted: C17 and C18 stay rules at tier 3 here; the owner, 2026-12-05, on C17's subject: "that's definitely something to define in docs and a test to verify it's always true, not a rule", which `promises` gives a home. The owner may cut them to that home.
+- Interpreted: "future repos made with jig" (`rules-formats.md`) means repos created after this release, so no repo is migrated; existing repos read it as tier 3 guidance.
+- Interpreted: FM6 (a field a gate verifies is written by a command) and FM8 (vendor files' hashes in JSON) are tier 3 with no command built, since each command grows `jig.py`.
+
+Kept separate from empty-check: the owner, 2026-12-08, ordered them in `build-scope-standards.md`: "the two fixes first, because the code ruleset states them as rules C3 and C4", the stager's order under the owner's "Put them at the end of the scope".
+
+## Roles
+drafter: tier 2, effort 2
+investigator: tier 2, effort 1
+worker: tier 2, effort 3
+reviewer: tier 2, effort 2
+checker: tier 3, effort 4

@@ -1,0 +1,58 @@
+# tests-by-module: jig's tests split by module, run on stock setups
+
+Source: the owner, jig hubnode session, 2026-11-30 (staged as tests-by-module.md)
+
+Source: the owner, 2026-11-30, in jig's hubnode session: "would it also help to break smoke.sh up into more parts? I doubt its necessary to run the whole thing for every test, there are probably relevant parts that might break", and "Smoke could maybe match also." On setups: "stock setups could be updated after jobs or perhaps once per release based on what the jobs changed since last release. Jobs could still create their own missing parts of a fixture when the stock didn't have what it needed, built once instead of each round." Split from the staged `systems-and-modules` spec: job 4 of 5.
+Source: the owner, 2026-11-28, in jig's hubnode session (jig-?feedback-jig-2026-11-28-touched-sections-miss-path-wide-change): "A change that rewrites paths across the repo gets "touched sections" evidence that leaves most of the suite unrun"
+Source: a repo on jig, 2026-11-26 (jig-?feedback-2026-11-26-proportional-checks), issue 3: "Builders don't run the tests that guard the whole schema and its tables"
+
+## Intent
+jig's tests are one file per module. A change runs its modules' tests, and each test starts from a stock setup copied in, not rebuilt every time.
+
+## Done when
+- [ ] `tests/smoke.sh` is split into one test file per module of `jig-modules`, each listed under its system's tests in jig's `systems.json`. They still run through `jig queue`, `--list` names them, and a module's test file runs alone.
+- [ ] `jig next` names the test files for a job's diff from the systems map: the changed modules' tests, then those of modules that import them.
+- [ ] The worker skill says: before handing off, run the test files `jig next` names, not a set picked by eye. One sentence, in the place `check-records` gives the worker's two levels of check.
+- [ ] Common setups are stock setups, kept under `.git/jig/setups/`:
+  - an initialized repo;
+  - a metarepo and its pararepos;
+  - a repo with an open job.
+
+  A test copies a stock setup in. A setup with worktrees is rebuilt, or its paths rewritten, since worktrees store absolute paths.
+- [ ] A stock setup is rebuilt once per release, or after a job that changed the modules that build it.
+- [ ] The complete suite's time is reported before and after, from `jig checked`'s seconds. It drops.
+- [ ] A test never hard-codes a value `jig.py` defines (the layout stamp, a version, a counter's next number): it reads the value from the code. A check in `check.sh` refuses a test line that compares against a literal equal to one of `jig.py`'s named constants, naming the constant. Every test file passes it (smoke).
+- [ ] `marketing/FEATURES.md` has a row for stock setups, before the code.
+- [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched test files pass while building. The complete suite runs at this job's own gate.
+
+## Out of scope
+- Another repo's tests: `rules-tests.md` will set their standard, staged as `rules-code-and-tests.md`.
+- The skills' rewrite: job 5, `skills-point-only`, which may run in parallel with this one, since the two touch different systems.
+
+## Touches
+- `tests/` (split by module; stock setups)
+- `plugin/templates/jig/jig.py` (`jig next`'s test list), through its module
+- `.jig/process/scripts/check.sh` (the constants lint)
+- `plugin/skills/worker/SKILL.md` (the one sentence)
+- jig's `systems.json` (each system's tests)
+- `AGENTS.md` (Commands: smoke)
+- `marketing/FEATURES.md`
+
+## Alternatives considered
+- Build the setups once per run: improved on by the owner, to stock setups refreshed per release or after a job. [seen]
+
+## Decisions
+- The owner, 2026-12-01, on over-checking, "yes, write them all": this job takes the constants lint. Seen 2026-12-01: seven smoke cases hard-coded the layout stamp (16 or 17) and broke when records-and-ledgers raised it, surfacing only after three batch-gated merges.
+- The owner, 2026-11-30, on the order: after `jig-modules`, whose modules the tests follow.
+- Interpreted: the proportional-checks report's issue 3 (tests that guard a whole schema) is answered by the import-following list: a module every other one imports puts every test file on the list. A repo's own schema tests are that repo's map, under `rules-tests.md`.
+
+Kept separate from skills-point-only: the owner, 2026-11-30, "Go ahead and split into 5 jobs in that order."
+Kept separate from check-records: the owner, 2026-11-30, "Go ahead and split into 5 jobs in that order." (`check-records` was job 5's neighbour, agreed apart as "Spec A".)
+
+
+## Roles
+drafter: tier 2, effort 2
+investigator: tier 2, effort 1
+worker: tier 2, effort 3
+reviewer: tier 2, effort 2
+checker: tier 3, effort 4
