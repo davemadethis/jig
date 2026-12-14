@@ -60,8 +60,9 @@ half. Every privacy search reads it when it exists: a match is a find of kind `p
 is matched anywhere, with case, accents' encoding, spaces and punctuation ignored, so a phrase
 written run together, or split by a line break or a comment's prefix, is found. The list holds
 every spelling and form of a word that the model filling it finds, plurals and version numbers
-included: the search isn't made smarter to find them. A false find (`Sam` in `same`) is answered
-in the list, by a longer phrase (`Sam Lee`) or, on the owner's yes, by taking the line off.
+included: the search isn't made smarter to find them. A listed word is found inside an allowed
+name too, a related repo's included. A false find (`Sam` in `same`) is answered in the list, by a
+longer phrase (`Sam Lee`) or, on the owner's yes, by taking the line off.
 
 ## The export
 

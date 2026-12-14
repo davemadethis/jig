@@ -14969,6 +14969,29 @@ PY2
 }
 out="$(cfgset related '[]'; fam) / $(cfgset related '["ember-kit"]'; fam)"; git checkout -q -- .jig/process/config.json
 expect_pass test "$out" = "1 1 / 0 0"
+msg="pairs: a listed private word inside a related repo's name is still found, by the push search and the export"
+git init -q "$PR/lantern-kit" && $J repos add lantern-kit "$PR/lantern-kit" >/dev/null
+out="$(cfgset related '["lantern-kit"]'; python3 - <<'PY2'
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+files = {'README.md': ('100644', b'Source: lantern-kit\n')}
+spec = {'public': ['README.md'], 'private': [], 'allow': {}, 'check': 'true'}
+print([k for _, _, k, _ in j.privacy_spans('Source: lantern-kit', j.privacy_terms(j.repo_root()))], j.export_finds(files, [], spec, j.pair_terms(j.repo_root(), 'ember-site'))[0])
+PY2
+)"; git checkout -q -- .jig/process/config.json
+expect_pass test "$out" = "['private'] ['README.md:1: lantern (private)']"
+msg="pairs: the export lets the family through: a pararepo's README naming its metarepo, set on trunk, gives no find"
+git init -q "$PR/ember-meta" && $J repos add ember-meta "$PR/ember-meta" >/dev/null
+cfgset kind '"para"' && cfgset meta '"ember-meta"' && git -c core.hooksPath=/dev/null commit -qm fam -- .jig/process/config.json
+out=$(python3 - <<'PY2'
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+files = {'README.md': ('100644', b'Built on ember-meta.\n')}
+spec = {'public': ['README.md'], 'private': [], 'allow': {}, 'check': 'true'}
+print(j.export_finds(files, [], spec, j.pair_terms(j.repo_root(), 'ember-site'))[0])
+PY2
+); git reset -q --soft HEAD~1 && git checkout -q HEAD -- .jig/process/config.json
+expect_pass test "$out" = "[]"
 msg="pairs: a private phrase is found however it is spelled or split: run together, a domain, a comment's or quote's wrap, bold, a NUL in a .md, accents written apart, a version number or a prefix beside it; anywhere, so a listed Sam hits same too"
 out=$(python3 - <<'PY2'
 import importlib.util

@@ -10550,7 +10550,8 @@ def privacy_spans(text: str, terms: dict, replace: dict | None = None) -> list[t
     out, at, starts = [], 0, [a for a, _ in fine]
     for s, e, kind, new in sorted(hits, key=lambda h: (h[0], -h[1])):
         i = bisect.bisect_right(starts, s) - 1
-        if s < at or (i >= 0 and e <= fine[i][1]):
+        # A listed private word wins over an allowed name that holds it (rules-pairs.md).
+        if s < at or (kind != "private" and i >= 0 and e <= fine[i][1]):
             continue
         out.append((s, e, kind, (replace or {}).get(text[s:e].casefold(), new)))
         at = e
