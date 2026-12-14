@@ -14679,14 +14679,17 @@ a = time.time(); subprocess.run(['sh', '.git/hooks/pre-push', 'origin', '$PUB'],
 $J repos word focus --remove >/dev/null
 
 msg="privacy: a metarepo and all its pararepos pass; another repo doesn't"
-cfgset kind '"para"' && cfgset meta '"falcon"' && echo '{"name": "falcon", "kind": "meta", "paras": ["store", "falcon-app"]}' > "$PV/falcon/.jig/process/config.json"
+# The family is read on each repo's trunk, so both configs are committed, and taken back after.
+cfgset kind '"para"' && cfgset meta '"falcon"' && git add -A && git -c core.hooksPath=/dev/null commit -qm fam
+echo '{"name": "falcon", "kind": "meta", "paras": ["store", "falcon-app"]}' > "$PV/falcon/.jig/process/config.json"
+git -C "$PV/falcon" init -q -b main && git -C "$PV/falcon" add -A && git -C "$PV/falcon" -c user.name=t -c user.email=t@t commit -qm fam
 out=$(cd "$PV/store" && python3 - <<PY
 import importlib.util
 s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
 t = j.privacy_terms(j.repo_root())
 print([bool(j.privacy_spans(x, t)) for x in ('falcon', 'falcon-app', 'quartz-lamp')])
 PY
-); git checkout -q -- .
+); git reset -q --hard HEAD~1; rm -rf "$PV/falcon/.git"
 expect_pass test "$out" = "[False, False, True]"
 
 msg="privacy: the owner's other name on a commit is refused by the commit hook"
@@ -14877,6 +14880,9 @@ for c in '"none"|"ember-site"|pair set with side none' '"public"|"ember-site"|pa
   cfgset side "$sd" && cfgset pair "$pr" && expj "$PUBS" && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
   expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'side\\|pair'" "$out"
 done
+msg="pairs: the commit hook refuses a related that isn't a list of repo names"
+cfgset related '"ember-kit"' && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'related. must be a list'" "$out"
 msg="pairs: making a repo private with no export.json is refused"
 cfgset side '"private"' && cfgset pair '"ember-site"' && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'export.json, and there is none'" "$out"
@@ -14950,18 +14956,7 @@ printf 'a\n<\041-- private -->\nb\n' > src/note.txt; ptag v0.0.7
 out=$($J pair export v0.0.7 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'src/note.txt:2: a private mark outside markdown'" "$out"
 git rm -q src/note.txt
-msg="pairs: the private half's family is another repo in the export, unless allow names the path"
-out=$(cfgset kind '"para"' && cfgset meta '"ember-meta"' && python3 - <<'PY'
-import importlib.util
-s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
-t = j.pair_terms(j.repo_root(), 'ember-site')
-files = {'README.md': ('100644', b'see ember-meta and ember-site\n')}
-spec = {'public': ['README.md'], 'private': [], 'allow': {}, 'check': 'true'}
-print(j.export_finds(files, [], spec, t)[0], j.export_finds(files, [], {**spec, 'allow': {'README.md': ['repo']}}, t)[0])
-PY
-); git checkout -q -- .jig/process/config.json
-expect_pass test "$out" = "['README.md:1: ember-meta (repo)'] []"
-msg="pairs: a repo family.txt lists is related: the push search and the export scan pass it, and with the list empty both refuse it"
+msg="pairs: a repo the config's related list names is related: the push search and the export scan pass it, and with the list empty both find it"
 git init -q "$PR/ember-kit" && $J repos add ember-kit "$PR/ember-kit" >/dev/null
 fam() {
 python3 - <<'PY2'
@@ -14972,7 +14967,7 @@ spec = {'public': ['README.md'], 'private': [], 'allow': {}, 'check': 'true'}
 print(len(j.privacy_spans('Source: ember-kit', j.privacy_terms(j.repo_root()))), len(j.export_finds(files, [], spec, j.pair_terms(j.repo_root(), 'ember-site'))[0]))
 PY2
 }
-out="$(: > .jig/process/family.txt; fam) / $(printf 'ember-kit\n' > .jig/process/family.txt; fam)"; rm -f .jig/process/family.txt
+out="$(cfgset related '[]'; fam) / $(cfgset related '["ember-kit"]'; fam)"; git checkout -q -- .jig/process/config.json
 expect_pass test "$out" = "1 1 / 0 0"
 msg="pairs: a private phrase is found however it is spelled or split: run together, a domain, a comment's or quote's wrap, bold, a NUL in a .md, accents written apart, a version number or a prefix beside it; anywhere, so a listed Sam hits same too"
 out=$(python3 - <<'PY2'

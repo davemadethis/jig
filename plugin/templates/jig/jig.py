@@ -150,6 +150,7 @@ BOARD_OPTIONAL = (
     "findings",            # {"<kind>:<path>": "approved" | "deferred: <where>" | "exception: <reason>"}: the owner's answer to each finding
     "side",                # "none", "private" or "public": which half of a pair this repo is (rules-pairs.md); absent is none
     "pair",                # a private half's public half, by its `jig repos` name; absent is null
+    "related",             # the other repos this repo's text may name, by `jig repos` name, owner-approved; absent is []
     "data",                # the repo's database (rules-data.md): DATA_FIELDS
     "hazards",             # what the product could harm once relied on: a list from HAZARDS
     "exposure",            # who relies on it today: one of EXPOSURES, raised only at a release
@@ -161,9 +162,6 @@ BOARD_OPTIONAL = (
 SIDES = ("none", "private", "public")
 EXPORT = f"{DIR}/process/export.json"
 PRIVATE_WORDS = f"{DIR}/process/private-words.txt"
-# The repos in this repo's family, one name a line, filled by a model and approved by the owner:
-# each is related, as a metarepo and its pararepos are, so text may name it (rules-pairs.md).
-FAMILY = f"{DIR}/process/family.txt"
 # The data ruleset's settings (rules-data.md), each with the shape the hook holds it to.
 DATA_FIELDS = {
     "schema": "the schema name every table and view lives in (D1)",
@@ -10415,25 +10413,16 @@ def remote_address(path: Path) -> str:
     return ((https_form(url) or url).removesuffix("/").removesuffix(".git")).casefold()
 
 
-def family_list(root: Path) -> set[str]:
-    """The names `.jig/process/family.txt` lists, one a line."""
-    f = jp(root, FAMILY)
-    return {l.strip() for l in read_text(f, errors="replace").splitlines() if l.strip()} if f.is_file() else set()
-
-
 def related_repos(root: Path) -> set[str]:
-    """The repos this one is related to through jig: a metarepo and all its pararepos, as their
-    configs name them, and the repos its family list names."""
+    """The one place a repo's links are read: its family (a metarepo and its pararepos, as
+    family_names reads them), the other end of its pair, and its owner-approved `related` list.
+    Text may name any of them (rules-pairs.md)."""
+    trunk = Board.trunk_name(root)
+    names, _ = family_names(trunk, load_meta(trunk, root))
     conf = config_here(root)
-    names, para = family_list(root), para_of(conf)
-    # A private half and the public half its export writes (rules-pairs.md).
     if side_of(conf) == "private" and isinstance(conf.get("pair"), str):
         names.add(conf["pair"])
-    if para:
-        names.add(para["meta"])
-        loc = repo_path(para["meta"])
-        conf = config_here(loc) if loc else {}
-    return names | {p for p in conf.get("paras") or [] if isinstance(p, str)}
+    return names | {r for r in conf.get("related") or [] if isinstance(r, str) and r.strip()}
 
 
 def spelled(label: str) -> str:
@@ -11356,8 +11345,8 @@ def side_of(conf: dict) -> str:
 
 
 def side_problems(conf: dict) -> list[str]:
-    """Why a config's `side` and `pair` can't be committed: only a private half names a pair, and
-    a private half always does."""
+    """Why a config's `side`, `pair` and `related` can't be committed: only a private half names a
+    pair, and a private half always does; `related` is a list of repo names."""
     side, pair, out = conf.get("side"), conf.get("pair"), []
     if side is not None and side not in SIDES:
         out.append(f"{CONFIG}: `side` must be one of {', '.join(SIDES)}, not {json.dumps(side)}")
@@ -11368,6 +11357,9 @@ def side_problems(conf: dict) -> list[str]:
                    f"{json.dumps(side or 'none')}")
     if side == "private" and not pair:
         out.append(f"{CONFIG}: `side: private` needs `pair`: the name `jig repos` lists the public half under")
+    related = conf.get("related")
+    if related is not None and not (isinstance(related, list) and all(isinstance(r, str) and r.strip() for r in related)):
+        out.append(f"{CONFIG}: `related` must be a list of repo names, as `jig repos` lists them")
     return out
 
 
@@ -11447,9 +11439,9 @@ def pair_entry(pair: str) -> tuple[str, Path] | tuple[None, None]:
 
 
 def pair_terms(root: Path, pair: str) -> dict:
-    """What an export is searched for: what a push is, the private half's own names and its family's
-    (a metarepo's, its pararepos': other repos, to the public half), but a name the public half
-    shares; private words and private-key headers besides."""
+    """What an export is searched for: what a push is, and the private half's own names but a name
+    the public half shares; private words and private-key headers besides. The repos
+    related_repos names are related here as in a push: the public half may name them."""
     terms = privacy_terms(root)
     repos, me = load_repos(), main_root()
     name, _ = pair_entry(pair)
@@ -11459,16 +11451,9 @@ def pair_terms(root: Path, pair: str) -> dict:
         if Path(e["path"]).resolve() == me.resolve():
             own |= entry_labels(n, e)
     own = {o for o in own if re.search(r"\w", o) and not name_in(o, public)}
-    # The family list names repos the owner approved naming: the public half may name them too.
-    family = family_list(me)
-    for n, e in repos.items():
-        if any(name_in(f, {n} | repo_names(e) | repo_identity(Path(e["path"]))) for f in family):
-            family |= entry_labels(n, e)
-    kin = {m for m in terms["mine"] if re.search(r"\w", m) and not name_in(m, public | own | family)}
     find = [*terms["find"], *(("private", "[private]", re.compile(whole(o), re.I)) for o in sorted(own, key=len, reverse=True)),
-            *(("repo", "another repo", re.compile(whole(o), re.I)) for o in sorted(kin, key=len, reverse=True)),
             ("key", "[key]", KEY_HEADER)]
-    ok = [a for a in terms["allowed"] if not name_in(a, own | kin)]
+    ok = [a for a in terms["allowed"] if not name_in(a, own)]
     return {**terms, "find": find, "allow": re.compile("|".join(whole(a) for a in ok) or r"(?!)", re.I)}
 
 

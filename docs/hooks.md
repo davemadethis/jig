@@ -26,7 +26,7 @@ so a branch can't weaken the rules it's judged by.
 - **pre-push** searches what the remote doesn't have yet, before anything is sent. For a remote
   anyone can read, it refuses a commit, message, tag, file name or branch name that holds
   another of your repos' names, your name or email, a path in your home folder, or a session id.
-  Your own repo's family on jig passes, and so does each repo `.jig/process/family.txt` lists. For every remote, it refuses your own commits made under any
+  Your own repo's family on jig passes, and so do the other half of its pair and each repo the config's `related` lists. For every remote, it refuses your own commits made under any
   name but your GitHub one. It also checks what a metarepo pushes to trunk. In a repo worked from
   two machines, it refuses a push to another node's message branch or to a job the board gives
   another node; in a [stubnode](glossary.md#stubnode)'s clone, anything but its own scopes'

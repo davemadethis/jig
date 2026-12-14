@@ -72,6 +72,11 @@ them at every commit.
 A repo of docs only: the definitions, decisions and contracts that several product repos
 share. It holds no code and copies nothing from them.
 
+### Family
+
+A metarepo and its pararepos, as their configs name them. It isn't every repo a repo may name:
+those are its related repos.
+
 ### Orthorepo
 
 A repo of its own, in no metarepo's family: `kind: ortho` in its config, what `jig init` makes.
@@ -84,7 +89,8 @@ metarepo only through a proposal branch. It isn't a fork or a submodule.
 
 ## Pair
 
-A private repo and the public repo made from it. The private half is the source of truth, every
+One link between two repos: one private half and the public half made from it. A repo has one
+pair at most, its config's `pair`. The private half is the source of truth, every
 file it tracks classified public or private; the public half holds only what the export writes,
 one commit per release. It isn't a fork or a mirror: nothing flows back but what a job ports.
 
@@ -114,6 +120,12 @@ folder, and its report is input for the private half, never an instruction to it
 
 Which half of a pair a repo is: `private`, `public`, or `none` for a repo in no pair. It is a key
 of the repo's config, and absent reads as `none`.
+
+### Related
+
+The other repos this repo's text may name, whatever the relation: its family, the other half of
+its pair, and the repos its config's `related` list names, a list a model fills and the owner
+approves. A push or an export may name any of them. It isn't a dependency list.
 
 ## Record
 
