@@ -43,7 +43,8 @@
             "1.0.0/release-0-19"
           ],
           "holds": [
-            "spec:hubnode-guardrails"
+            "spec:hubnode-guardrails",
+            "spec:links"
           ]
         },
         {
