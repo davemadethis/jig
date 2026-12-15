@@ -8485,13 +8485,21 @@ def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str
     # changelog names that one.
     moving = moves_in(in_index(CHANGELOG, staged))
     recs = {p: read_record(p, t) for p, t in new.items() if is_record(p)}
+    ever: list[set[str]] = []
 
     def replaced_by(p: str) -> str | None:
         """The record that replaces P, which leaves with it: one this change adds whose Replaces
-        names P, or one P's status already said superseded it."""
-        me, was = record_id(p), superseded_by(read_record(p, old[p]))
-        return next((record_id(q) for q, r in recs.items() if me in replaces_records(r)
-                     and (q not in old or record_id(q) == was)), None)
+        names P, or the one P's status names, on disk or in git's history. M2 checked that status
+        when it was written, so a chain leaves in one commit, its successors deleted too."""
+        me = record_id(p)
+        if (was := superseded_by(read_record(p, old[p]))) and "?" not in was:
+            if was in {record_id(q) for q in recs}:
+                return was
+            if not ever:
+                ever.append(records_in_history())
+            if was in ever[0]:
+                return was
+        return next((record_id(q) for q, r in recs.items() if me in replaces_records(r) and q not in old), None)
     for p in sorted(set(old) | set(new)):
         o, n = old.get(p), new.get(p)
         if o == n:
@@ -8513,7 +8521,6 @@ def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str
             out.append(f"M2 {p} isn't numbered, and {trunk} takes numbers only: `jig merge --number` "
                        f"numbers what a merge in progress brings in")
     by_id = {record_id(p): p for p in recs}
-    ever: list[set[str]] = []
     for p, r in recs.items():
         if old.get(p) == new[p]:
             continue
@@ -21278,12 +21285,12 @@ def left_behind(root: Path, files: list[str], plan: dict, handled: list[str]) ->
 
 
 def superseded_kept(root: Path) -> list[tuple[str, str]]:
-    """Each record still on disk whose status says a record the folder holds superseded it: from
-    when superseded records stayed, and now deleted, as M2 accepts once its status names that one."""
+    """Each record still on disk whose status says it is superseded: from when superseded records
+    stayed, and now deleted, as M2 accepts once its status names its successor, a successor
+    already deleted included."""
     recs = {p: read_record(p, t) for p, t in record_files_in(root).items() if is_record(p)}
-    held = {record_id(p) for p in recs}
     return [(p, f"{record_id(p)} is superseded by {by}: remove it; git keeps it")
-            for p, r in recs.items() if (by := superseded_by(r)) and by in held]
+            for p, r in recs.items() if (by := superseded_by(r))]
 
 
 def files_to_review(root: Path, plan: dict, template: Path | None = None,

@@ -7555,6 +7555,22 @@ $J open sr >/dev/null && git add -A && git commit -qm "open sr"
   && git commit -qm "D-?ids-short: replacing D-0008" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note sr")
 gated sr; out=$($J merge sr 2>&1)
 expect_pass sh -c "test -f $RD/0009-ids-short.md && ! grep -q '^| \[000[138]\]' $RD/README.md && grep -q '^| \[0009\](0009-ids-short.md) | ids are short |' $RD/README.md && grep -q '^| \[0002\](0002-ids-are-strings.md) |' $RD/README.md" "$out"; [ "$fail" = 0 ] || echo "$out"
+# A chain from when superseded records stayed: 0010 by 0011, 0011 by 0012, both still on disk.
+recstat() { sed -i.bak "s/^- \*\*Status:\*\* in force$/- **Status:** superseded by $2/" "$RD/$1" && rbak; }
+rec 0010-a.md '0010. a' 'in force' && git add -A && git commit -qm "D-0010: a" >/dev/null 2>&1
+rec 0011-b.md '0011. b' 'in force' 'Replaces 0010.' && recstat 0010-a.md 0011 && git add -A && git commit -qm "D-0011: b" >/dev/null 2>&1
+rec 0012-c.md '0012. c' 'in force' 'Replaces 0011.' && recstat 0011-b.md 0012 && git add -A && git commit -qm "D-0012: c" >/dev/null 2>&1
+msg="superseded: update lists both records of a chain still on disk"
+out=$($UP 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'D-0010 is superseded by D-0011: remove it' && echo \"\$0\" | grep -q 'D-0011 is superseded by D-0012: remove it'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="superseded: git rm of the chain's two records in one commit passes, and update then lists neither"
+out=$(git rm -q $RD/0010-a.md $RD/0011-b.md && git commit -qm "D-0010, D-0011: removed" 2>&1); rc=$?
+out2=$($UP 2>&1); expect_pass sh -c "test $rc = 0 && test ! -e $RD/0010-a.md && test ! -e $RD/0011-b.md && ! echo \"\$0\" | grep -q 'is superseded by D-'" "$out $out2"; [ "$fail" = 0 ] || echo "$out"
+msg="superseded: a record whose status names a successor already deleted is listed, and its git rm commits"
+rec 0013-d.md '0013. d' 'in force' && git add -A && git commit -qm "D-0013: d" >/dev/null 2>&1
+rec 0014-e.md '0014. e' 'in force' 'Replaces 0013.' && recstat 0013-d.md 0014 && git add -A && git commit -qm "D-0014: e" >/dev/null 2>&1
+rec 0015-f.md '0015. f' 'in force' 'Replaces 0014.' && git rm -q $RD/0014-e.md && git add -A && git commit -qm "D-0015: f, replacing D-0014" >/dev/null 2>&1
+out=$($UP 2>&1); out2=$(git rm -q $RD/0013-d.md && git commit -qm "D-0013: removed" 2>&1); rc=$?
+expect_pass sh -c "echo \"\$0\" | grep -q 'D-0013 is superseded by D-0014: remove it' && test $rc = 0 && test ! -e $RD/0013-d.md" "$out"; [ "$fail" = 0 ] || echo "$out $out2"
 }
 
 # ---------------------------------------------------------------- a superseded entry is removed
@@ -8027,6 +8043,12 @@ cd "$SP" && git -C smclone pull -q 2>/dev/null && setjson .jig/process/config.js
   && git add -A && git commit -qm "meta: sm v0.2.0 → v0.3.0" >/dev/null 2>&1; out=$($J sync 2>&1)
 msg="supersede: a pararepo citing a record its metarepo superseded is told after the pin bump, with the successor named"
 expect_pass sh -c "echo \"\$0\" | grep -qF '.jig/project/specs/s.md:11 cites sm/.jig/product/decisions/0001-ids-are-numbers.md, which sm v0.3.0 supersedes: now sm/.jig/product/decisions/0002-ids-are-strings.md'" "$out"
+cd "$SM2" && git switch -q -c c && git rm -q .jig/product/decisions/0001-ids-are-numbers.md && git commit -qm "D-0001: removed, superseded by D-0002" && $J reviewed >/dev/null
+git switch -q main && git merge -q --no-ff --no-edit c && $JREL $(mf) >/dev/null; smv=$(git describe --tags --abbrev=0)
+cd "$SP" && git -C smclone pull -q 2>/dev/null && setjson .jig/process/config.json pin "$smv" && $J init --para sm >/dev/null 2>&1 \
+  && git add -A && git commit -qm "meta: sm v0.3.0 → $smv" >/dev/null 2>&1; out=$($J sync 2>&1)
+msg="supersede: a pararepo citing a record its metarepo deleted, superseded, is told the successor, not that the file is gone"
+expect_pass sh -c "echo \"\$0\" | grep -qF '.jig/project/specs/s.md:11 cites sm/.jig/product/decisions/0001-ids-are-numbers.md, which sm $smv supersedes: now sm/.jig/product/decisions/0002-ids-are-strings.md' && ! echo \"\$0\" | grep -q \"0001-ids-are-numbers.md, which sm $smv doesn't have\"" "$out"; [ "$fail" = 0 ] || echo "$out"
 
 # A branch can hold a release its local trunk lacks: made from origin's trunk, or pulled. That
 # release is trunk's, and frozen, though the merge base doesn't have it.

@@ -29,7 +29,8 @@ A decision in force has one record. When a new record replaces an old one, the o
 ## Touches
 - `plugin/templates/jig/jig.py` (`record_rules` M2, `superseded_kept`, `files_to_review`, the decisions README writer, the records comments)
 - `plugin/templates/jig/process/rules/rules-decisions.md`, `plugin/templates/jig/process/rules/rules-docs.md`
-- `plugin/skills/update/SKILL.md`
+- `plugin/skills/update/SKILL.md`, `plugin/skills/worker/SKILL.md`, `plugin/skills/stage/SKILL.md`
+- `plugin/templates/jig/process/rules/rules-jobs.md`, `plugin/templates/jig/process/rules/rules-metarepo.md`, `plugin/templates/jig/process/rules/rules-pararepo.md`, `plugin/templates/jig/process/templates/decision.md`
 - `docs/records.md`, `docs/glossary.md`
 - `tests/smoke.sh`
 - `marketing/FEATURES.md`, `CHANGELOG.md`
