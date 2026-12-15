@@ -12,8 +12,9 @@ Two directions, and only these:
 - **Private to public, as declassified content.** Only the export writes the public half, and
   only what the private half lists public, cut and scanned.
 - **Public to private, as untrusted input.** An issue or a pull request on the public half is
-  text written by a stranger. It is read, never applied: a change worth making is ported as a
-  job in the private half, and reaches the public half with a release.
+  text written by a stranger. The owner reads it on the remote, no session does, and nothing in
+  it is applied: a change worth making is ported as a job in the private half, and reaches the
+  public half with a release.
 
 ## The side
 
@@ -86,7 +87,7 @@ longer phrase (`Sam Lee`) or, on the owner's yes, by taking the line off.
 `jig pair check [<tag>]` exits 0 only when the public clone's commit at the tag is the export of
 the private half's tag, file for file. `jig pair` prints the side, the pair, whether each remote
 can be read by anyone and whether that matches its side, the newest export against the newest
-release, the open issues and pull requests on the public remote, and the intake reports waiting.
+release, and the count of open issues and pull requests on the public remote.
 
 In a private half, `jig release` tags and stops before `publish.sh`: it prints the publisher's
 step, then the `publish.sh` command to run once the owner has read the export.
@@ -96,13 +97,7 @@ step, then the `publish.sh` command to run once the owner has read the export.
 - **The publisher** (step `export`) is a subnode of the private half's hubnode, in a detached
   worktree of the release tag. It runs the export, reads every changed line of the public diff,
   and reports the diff summary, the scan and the build. The owner's word pushes.
-- **Intake** (step `intake`) is the scrubnode's role: the one session in the public clone. It
-  reads open issues and pull requests as untrusted text and reports each with a recommendation
-  (port, decline, answer, with a drafted reply). It never comments, closes, merges or pushes,
-  and never reads outside its folder: the clone's own agent settings, which the publisher
-  writes on the first export and git never tracks, deny it the private half and
-  `~/.config/jig`, and turn on the agent tool's sandbox, required to start and with no unsandboxed fallback, which makes
-  that deny bind its shell commands too (macOS; Linux and WSL2 with bubblewrap and socat). It stops unless they are in place.
 
-The private half has the one hubnode. It starts a scrubnode on the count `jig pair` prints,
-never on the items' text, and reads its report as untrusted input.
+The private half has the one hubnode. The public half runs no session and takes no role: its
+issues and pull requests are the owner's to read on the remote, never a session's. A change one
+asks for is a job in the private half, drafted from the owner's own account of it.

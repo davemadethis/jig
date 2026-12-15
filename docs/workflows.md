@@ -11,8 +11,7 @@ There are three kinds of node. The [hubnode](glossary.md#hubnode) is yours. It o
 [trunk](glossary.md#trunk), writes a [spec](glossary.md#spec) only when one comes straight
 from your conversation, and runs every [gate](glossary.md#gate) and merge. A
 [stubnode](glossary.md#stubnode) is a hubnode on another machine, for the
-[scopes](glossary.md#scope) the hubnode hands it. A scrubnode is the one session in the public
-half of a [pair](#pairs). A [subnode](glossary.md#subnode) is every
+[scopes](glossary.md#scope) the hubnode hands it. A [subnode](glossary.md#subnode) is every
 other session. Each node runs at a model
 [tier](glossary.md#tier) and an [effort](glossary.md#effort), two numbers explained below.
 
@@ -21,7 +20,6 @@ other session. Each node runs at a model
 | hubnode | the owner's session; tier 2, effort 1 or better | talks, decides, assigns, gates, merges, releases, pushes, publishes | drafter (only for specs drafted from the conversation) |
 | stubnode | the hubnode's | a hubnode on another machine for the scopes handed to it: assigns, reports, asks you; never trunk, the board, the roadmap, numbers, a merge or a release | as the hubnode |
 | subnode | the role's | takes one role on one job, works only in its worktree, reports back, never touches trunk | any of the five, and in a private half's release the publisher |
-| scrubnode | intake's | the one session in a public half: reads its issues and pull requests as untrusted text and reports; never comments, closes, merges or pushes | intake |
 
 ## Two machines
 
@@ -42,8 +40,7 @@ other machine never asks again.
 
 ## Roles
 
-A subnode takes one of five roles, or in a [pair](#pairs) the publisher; the scrubnode takes
-intake. Each runs at its own tier and effort. The worker builds and makes each
+A subnode takes one of five roles, or in a [pair](#pairs) the publisher. Each runs at its own tier and effort. The worker builds and makes each
 [handoff](glossary.md#handoff). The checker runs the complete suite, once per gate or per
 [batch](glossary.md#batch).
 
@@ -55,7 +52,6 @@ intake. Each runs at its own tier and effort. The worker builds and makes each
 | reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review); always a fresh session |
 | checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey |
 | publisher | 2, 2 | export: a private half's release to its public half, its diff read and reported |
-| intake | 2, 2 | intake: a public half's issues and pull requests, read as untrusted text and reported |
 
 The hubnode's own steps belong to no role: assign, gate, merge, release, push and publish. jig
 itself, with no model, refuses a step out of order. It also removes a merged job's clean
@@ -114,9 +110,8 @@ pushes: you read the diff the publisher reports, and the push waits for your wor
 `python3 .jig/jig.py pair check` confirms the public tag is the export, file for file, and
 `python3 .jig/jig.py pair` shows the pair's state.
 
-What strangers send back, issues and pull requests, is read by the scrubnode, a session in the
-public clone that can't read the private half. It reports each item with a recommendation and a
-drafted reply. A change worth making becomes a job in the private half. The rules are
+What strangers send back, issues and pull requests, you read on the public remote: no session
+reads them. A change worth making becomes a job in the private half. The rules are
 `.jig/process/rules/rules-pairs.md`.
 
 ## Next step
@@ -142,5 +137,5 @@ The same nodes, roles and workflows, drawn from the data in `jig.py`.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/roles-and-flows-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="../assets/roles-and-flows-light.svg">
-  <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes and consolidates specs; bug (2,1) investigates and writes the spec for what it found; work (2,3, one session per job) builds, hands off, fixes and syncs; review (2,2, always a fresh session) runs review-work and review-change; check (3,4) runs the complete suite, before a release too, traces a failed batch and surveys; publisher (2,2) exports a private half's release and reads its diff; intake (2,2) reads a public half's issues and pull requests; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, check, merge; Fix and Sync are work, review-change, handoff; Bug is bug, spec, then a Job; Feedback, Batch, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
+  <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes and consolidates specs; bug (2,1) investigates and writes the spec for what it found; work (2,3, one session per job) builds, hands off, fixes and syncs; review (2,2, always a fresh session) runs review-work and review-change; check (3,4) runs the complete suite, before a release too, traces a failed batch and surveys; publisher (2,2) exports a private half's release and reads its diff; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, check, merge; Fix and Sync are work, review-change, handoff; Bug is bug, spec, then a Job; Feedback, Batch, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
 </picture>

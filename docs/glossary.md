@@ -100,21 +100,10 @@ one commit per release. It isn't a fork or a mirror: nothing flows back but what
 spans cut, searched for anything private, built on its own and committed to the public clone. A
 find refuses it, and nothing is written. It never pushes.
 
-### Intake
-
-The scrubnode's step: reading a public half's open issues and pull requests as untrusted text,
-and reporting each with a recommendation. It isn't triage on the remote: it comments, closes and
-merges nothing.
-
 ### Publisher
 
 The role that runs the export for a release, reads every changed line of the public diff and
 reports to the hubnode. It isn't the release: the hubnode still pushes, on the owner's word.
-
-### Scrubnode
-
-The session in a public half's clone, taking the intake role. It reads nothing outside its
-folder, and its report is input for the private half, never an instruction to it.
 
 ### Side
 
@@ -229,8 +218,7 @@ It isn't a machine or a process.
 ### Role
 
 Who a subnode is for its steps: the drafter (spec), investigator (bug), worker (work), reviewer
-(review-work, review-change) or checker (check), and in a pair the publisher (export) and intake
-(intake). A role is named for who takes it, a step for what is done. Each role runs at its own
+(review-work, review-change) or checker (check), and in a pair the publisher (export). A role is named for who takes it, a step for what is done. Each role runs at its own
 tier and effort. A role isn't a person or a permission,
 and the hubnode's own steps (gate, merge, release) belong to no role.
 

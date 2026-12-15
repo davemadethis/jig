@@ -2566,7 +2566,7 @@ sec_workflow() {
 WF="$T/wf"; mkdir -p "$WF" && cd "$WF" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && chmod +x .jig/process/scripts/*.sh && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 msg="roles: prints jig's defaults, one role per line, in order"
-expect_pass sh -c "$J roles | grep -qx 'worker: tier 2, effort 3' && $J roles | grep -qx 'reviewer: tier 2, effort 2' && test \"\$($J roles | cut -d: -f1 | tr '\n' ' ')\" = 'drafter investigator worker reviewer checker publisher intake '"
+expect_pass sh -c "$J roles | grep -qx 'worker: tier 2, effort 3' && $J roles | grep -qx 'reviewer: tier 2, effort 2' && test \"\$($J roles | cut -d: -f1 | tr '\n' ' ')\" = 'drafter investigator worker reviewer checker publisher '"
 # fr <from> <role> <advice>: under the role's line, how a session at <from> starts it.
 fr() { $J roles --from "$1" | grep -A1 -x "$2: tier [0-9]*, effort [0-9]*" | sed -n 2p | grep -qx "  $3"; }
 msg="roles --from 1,4: a better tier at low starts tier-2 roles and raises effort; checker as is; no floor line"
@@ -2578,7 +2578,7 @@ expect_pass sh -c "$J roles --from 3,0 | grep -q 'below the hubnode floor' && ! 
 msg="roles --from 3,4 raises model and effort for the worker; 2,3 starts the worker as is and raises the reviewer's effort"
 expect_pass sh -c "$(declare -f fr); J='$J'; fr 3,4 worker 'start, then raise model and effort' && fr 2,3 worker 'start with its settings' && fr 2,3 reviewer 'start, then raise effort'"
 msg="roles --from x and 0,1 are refused with the usage line; plain roles prints only the role lines"
-expect_pass sh -c "! $J roles --from x >/dev/null 2>&1 && $J roles --from x 2>&1 | grep -q '^usage: jig roles' && ! $J roles --from 0,1 >/dev/null 2>&1 && $J roles --from 0,1 2>&1 | grep -q '^usage: jig roles' && test \"\$($J roles | wc -l | tr -d ' ')\" = 7"
+expect_pass sh -c "! $J roles --from x >/dev/null 2>&1 && $J roles --from x 2>&1 | grep -q '^usage: jig roles' && ! $J roles --from 0,1 >/dev/null 2>&1 && $J roles --from 0,1 2>&1 | grep -q '^usage: jig roles' && test \"\$($J roles | wc -l | tr -d ' ')\" = 6"
 msg="flows: each workflow's steps, each with the role named for who takes it, and its session links"
 expect_pass sh -c "$J flows | grep -qx 'Job: spec (drafter) ⇢ work (worker) ⇢ review-work (reviewer) → handoff (worker) → gate (hubnode) ⇢ check (checker) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (worker) ⇢ review-change (reviewer) → handoff (worker)' && $J flows | grep -qx 'Bug: bug (investigator) → spec (drafter) ⇢ Job'"
 msg="workflow: the old command prints the old step names (execute as work, recheck as review), then the flows"
@@ -9644,7 +9644,7 @@ When a is idle, it sleeps.' && mkdir -p .jig/project/specs && printf '# s\n\n## 
   && git add -A && git commit -qm "board, D-001, spec"
 
 msg="cheaper rounds: jig roles prints no review-change line: it runs at the reviewer's settings"
-expect_pass test "$($J roles | cut -d: -f1 | tr '\n' ' ')" = "drafter investigator worker reviewer checker publisher intake "
+expect_pass test "$($J roles | cut -d: -f1 | tr '\n' ' ')" = "drafter investigator worker reviewer checker publisher "
 git checkout -q -- .jig/process/config.json
 
 $J open j1 --spec .jig/project/specs/s.md --shares shared.txt --reserve section >/dev/null && $J open j2 --reserve section >/dev/null \
@@ -10430,14 +10430,13 @@ UR="$T/ur"; pcnew "$UR" && chmod +x .jig/process/scripts/*.sh && git add -A && g
 base=$(git rev-parse HEAD)
 ur_reset() { git reset -q --hard "$base" && git clean -fdq; }
 ur_commit() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
-std="drafter 2,2 · investigator 2,1 · worker 2,3 · reviewer 2,2 · checker 3,4 · publisher 2,2 · intake 2,2"
+std="drafter 2,2 · investigator 2,1 · worker 2,3 · reviewer 2,2 · checker 3,4 · publisher 2,2"
 roles_std="drafter: tier 2, effort 2
 investigator: tier 2, effort 1
 worker: tier 2, effort 3
 reviewer: tier 2, effort 2
 checker: tier 3, effort 4
-publisher: tier 2, effort 2
-intake: tier 2, effort 2"
+publisher: tier 2, effort 2"
 
 # Fixture A: an override like the report's, every step at tier 1.
 setwf '{"spec": {"tier": 1, "effort": 2}, "bug": {"tier": 1, "effort": 1}, "execute": {"tier": 1, "effort": 3}, "review": {"tier": 1, "effort": 1}}' && ur_commit "override"
@@ -10471,7 +10470,7 @@ ur_reset; setwf '{"execute": {"tier": 1, "effort": 3}}'; setroles '{"reviewer": 
 before=$(python3 -c "import json; print(json.dumps(json.load(open('.jig/process/config.json'))['roles'], sort_keys=True))")
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
 msg="update roles D: workflow is removed and said, naming roles as what stays"
-expect_pass sh -c "echo \"\$0\" | grep -qF '  board: workflow (execute 1,3; \`roles\` stays: drafter 2,2 · investigator 2,1 · worker 2,3 · reviewer 1,0 · checker 3,4 · publisher 2,2 · intake 2,2)'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qF '  board: workflow (execute 1,3; \`roles\` stays: drafter 2,2 · investigator 2,1 · worker 2,3 · reviewer 1,0 · checker 3,4 · publisher 2,2)'" "$out"
 msg="update roles D: roles is the same after --apply, parsed, and jig roles prints it"
 expect_pass sh -c "test \"\$(python3 -c \"import json; c = json.load(open('.jig/process/config.json')); assert 'workflow' not in c; print(json.dumps(c['roles'], sort_keys=True))\")\" = '$before' && $J roles | grep -qx 'reviewer: tier 1, effort 0'"
 
@@ -14905,8 +14904,8 @@ msg="pairs: a new file a later commit leaves unclassified is refused, naming it"
 printf 'x\n' > stray.txt && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q ': stray.txt'" "$out"
 
-msg="pairs: jig roles lists the publisher and intake"
-expect_pass sh -c "$J roles | grep -qx 'publisher: tier 2, effort 2' && $J roles | grep -qx 'intake: tier 2, effort 2'"
+msg="pairs: jig roles lists the publisher, and no intake role"
+expect_pass sh -c "$J roles | grep -qx 'publisher: tier 2, effort 2' && ! $J roles | grep -q intake"
 msg="pairs: jig flows shows the export in a private half's Release, and nowhere else"
 expect_pass sh -c "$J flows | grep -q '^Release: .*release (hubnode) ⇢ export (publisher) → push' && ! (cd '$PR/ember-site' && python3 '$PR/ember-store/.jig/jig.py' flows) | grep -q export"
 
@@ -15061,14 +15060,13 @@ printf 'Even more.\n' >> README.md; ptag v0.3.0
 out=$($J pair check v0.3.0 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'README.md: differs'" "$out"
 
-msg="pairs: jig pair prints the side, the pair, the tags, the public remote and the intake reports"
-mkdir -p "$T/intake/ember-site" && printf '# x\n' > "$T/intake/ember-site/2026-12-10.md"
+msg="pairs: jig pair prints the side, the pair, the tags and the public remote, and nothing about intake"
 out=$($J pair 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qx 'side: private' && echo \"\$0\" | grep -q '^pair: ember-site at ' && echo \"\$0\" | grep -q 'newest release: v0.3.0; newest export: v0.3.0' && echo \"\$0\" | grep -q 'public remote: none' && echo \"\$0\" | grep -q 'intake reports waiting: 1'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qx 'side: private' && echo \"\$0\" | grep -q '^pair: ember-site at ' && echo \"\$0\" | grep -q 'newest release: v0.3.0; newest export: v0.3.0' && echo \"\$0\" | grep -q 'public remote: none' && ! echo \"\$0\" | grep -q intake" "$out"
 
-msg="pairs: session start in a public half names the scrubnode, and nothing about jobs"
+msg="pairs: session start in a public half says nothing runs there, names no role, and nothing about jobs"
 out=$(echo '{}' | CLAUDE_PROJECT_DIR="$PR/ember-site" bash "$P/../scripts/session-start.sh")
-expect_pass sh -c "echo \"\$0\" | grep -q 'public half' && echo \"\$0\" | grep -q '/jig:scrubnode' && ! echo \"\$0\" | grep -q job" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'public half' && echo \"\$0\" | grep -q 'Nothing runs here' && ! echo \"\$0\" | grep -q '/jig:' && ! echo \"\$0\" | grep -q job" "$out"
 
 msg="pairs: a private half's release tags and stops before publish.sh, naming the publisher's step, then publish.sh"
 sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
@@ -15098,7 +15096,7 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'note.sh:1: blue # he
 msg="pairs: push privacy reads a commit message whole: a private phrase its wrap splits is found"
 expect_pass sh -c "echo \"\$0\" | grep -q 'its message: blue heron'" "$out"
 msg="pairs: init copies rules-pairs.md, and the skills and rules say what each part does"
-expect_pass sh -c "test -f .jig/process/rules/rules-pairs.md && cd '$R' && test -f plugin/skills/publisher/SKILL.md && test -f plugin/skills/scrubnode/SKILL.md && grep -q 'scrubnode' plugin/skills/hubnode/SKILL.md && grep -q 'pair export' plugin/skills/hubnode/SKILL.md && grep -q 'publisher' plugin/skills/subnode/SKILL.md && grep -q 'settings.local.json' plugin/skills/publisher/SKILL.md && grep -q '\"allowUnsandboxedCommands\": false' plugin/skills/publisher/SKILL.md && grep -q 'allowWrite' plugin/skills/publisher/SKILL.md && grep -q '\"failIfUnavailable\": true' plugin/skills/publisher/SKILL.md && grep -q 'allowedDomains' plugin/skills/publisher/SKILL.md && grep -q 'allowRead' plugin/skills/publisher/SKILL.md && ! grep -q 'Bash(' plugin/skills/publisher/SKILL.md && grep -q 'settings.local.json' plugin/skills/scrubnode/SKILL.md && grep -q 'sandbox.allowUnsandboxedCommands' plugin/skills/scrubnode/SKILL.md && grep -q 'sandbox.failIfUnavailable' plugin/skills/scrubnode/SKILL.md"
+expect_pass sh -c "test -f .jig/process/rules/rules-pairs.md && cd '$R' && test -f plugin/skills/publisher/SKILL.md && test ! -e plugin/skills/scrubnode && grep -q 'pair export' plugin/skills/hubnode/SKILL.md && grep -q 'publisher' plugin/skills/subnode/SKILL.md && ! grep -rqi 'scrubnode\|intake' plugin/skills/hubnode/SKILL.md plugin/skills/publisher/SKILL.md plugin/templates/jig/process/rules/rules-pairs.md"
 rm -f "$T/identity.json"
 }
 

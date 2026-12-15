@@ -230,12 +230,7 @@ ROLES = {
     # worktree of the release tag. Tier and effort are the reviewer's: it reads closely and decides
     # nothing alone.
     "publisher":    {"session": "new session", "tier": 2, "effort": 2, "steps": ["export"]},
-    # The public half's one session, the scrubnode: it reads strangers' issues and pull requests
-    # as untrusted text, and can't read the private half.
-    "intake":       {"session": "new session, in the public clone", "tier": 2, "effort": 2, "steps": ["intake"]},
 }
-# The skill that takes a role, where its name isn't the role's: intake runs as the scrubnode.
-ROLE_SKILL = {"intake": "scrubnode"}
 # The roles' names before 2026-11-27, when each was its first step's. A `roles` key or a spec's
 # `## Roles` line under one is still read as its new name, and `jig update --apply` rewrites
 # the key, so no repo's override or spec stops counting the day it upgrades.
@@ -11721,11 +11716,6 @@ def open_counts(url: str) -> str:
     return f"{counts[0]} open issue{'s' if counts[0] != 1 else ''}, {counts[1]} open pull request{'s' if counts[1] != 1 else ''}"
 
 
-def intake_dir(name: str) -> Path:
-    """Where a scrubnode opened by hand leaves its reports: one computer's, beside repos.json."""
-    return repos_file().parent / "intake" / name
-
-
 def pair_show(root: Path) -> int:
     board = Board.load(root)
     side = side_of(board.data)
@@ -11734,7 +11724,7 @@ def pair_show(root: Path) -> int:
         print("this repo is the private half of no pair" + (": its public half is written by an export" if side == "public" else ""))
         return 0
     pair = board.data.get("pair") or ""
-    name, loc = pair_entry(pair)
+    _, loc = pair_entry(pair)
     print(f"pair: {pair} at {loc.as_posix() if loc else 'no folder: `jig repos add ' + pair + ' <folder>`'}")
     for where, want, cwd in (("private half", False, root), ("public half", True, loc)):
         if not (cwd and (cwd / ".git").exists()):
@@ -11751,9 +11741,6 @@ def pair_show(root: Path) -> int:
     if loc and (loc / ".git").exists():
         url = git("remote", "get-url", "origin", cwd=str(loc))
         print(f"public remote: {open_counts(url) if url else 'none'}")
-    waiting = sorted({f.name: f for d in {name or pair, loc.name if loc else pair}
-                      for f in (intake_dir(d).glob("*.md") if intake_dir(d).is_dir() else [])}.values())
-    print(f"intake reports waiting: {len(waiting)}" + "".join(f"\n  {f.as_posix()}" for f in waiting))
     return 0
 
 
@@ -22065,7 +22052,7 @@ def owner_said(owner: str) -> str:
     owner = OLD_ROLES.get(owner, owner)
     if owner == "reviewer":
         return "/jig:reviewer (a fresh session, once per handoff)"
-    return f"/jig:{ROLE_SKILL.get(owner, owner)}" if owner else ""
+    return f"/jig:{owner}" if owner else ""
 
 
 def step_hits(text: str) -> str:

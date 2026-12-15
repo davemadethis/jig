@@ -74,8 +74,8 @@ minute. It has four hooks:
   also gets what `jig watch --once` fetched from the other machine, and is told when no watcher
   runs. On a stubnode that run also removes the clean worktree and branch of a scope the
   hubnode merged, and names one that still holds a file. A stubnode's clone is named as one, with `/jig:stubnode`.
-  A public half's clone (`side: public`) is named as one, with `/jig:scrubnode`, and nothing
-  about jobs.
+  A public half's clone (`side: public`) is named as one, published from a private source, where
+  nothing runs, and nothing about jobs.
 
 ## Opting in
 
