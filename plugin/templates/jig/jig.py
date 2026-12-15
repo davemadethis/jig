@@ -8111,8 +8111,8 @@ def replaces_new_ideas(rec: dict) -> list[str]:
 def new_idea_held(slug: str, since: str) -> str:
     """The last commit since SINCE that held the job-new idea `new-<slug>.md`, or ''."""
     path = f"{IDEAS}/new-{slug}.md"
-    c = git("rev-list", "-1", f"{since}..HEAD", "--", path) if since else ""
-    if c and not git("ls-tree", "--name-only", c, "--", path):
+    c = git("rev-list", "-1", f"{since}..HEAD", "--", *flat_paths(path)) if since else ""
+    if c and not exists_at(c, path):
         c = git("rev-parse", "--verify", "-q", f"{c}^")
     return c
 
@@ -9235,7 +9235,7 @@ def highest_in_history(folder: str, revs: list[str]) -> int:
     if folder == IDEAS:
         # An idea a job opened and decided never had a numbered file: its number is in the record.
         nums += [int(m.group(1)) for m in REPLACES_IDEA.finditer(
-            git("grep", "--cached", "-h", "-E", r"idea [0-9]+ \(", "--", f"{DECISIONS}/"))]
+            git("grep", "--cached", "-h", "-E", r"idea [0-9]+ \(", "--", f"{DECISIONS}/"))]  # jig-path: a records folder, which no layout before the folders held
     # Before records, an id was given in the single log or the ideas file, one sequence for both:
     # one dropped there is still taken, so no record or idea takes an old id's number, and an old
     # id names one file.
@@ -9342,8 +9342,8 @@ def decided_new_ideas(files: list[str], revs: list[str],
         if sl in numbered:
             continue
         path = f"{IDEAS}/new-{sl}.md"
-        commit = next((c for r in revs[1:] if (c := git("rev-list", "-1", r, "--", path))), "")
-        if commit and not git("ls-tree", "--name-only", commit, "--", path):
+        commit = next((c for r in revs[1:] if (c := git("rev-list", "-1", r, "--", *flat_paths(path)))), "")
+        if commit and not exists_at(commit, path):
             commit = git("rev-parse", "--verify", "-q", f"{commit}^")
         if commit:
             top += 1
@@ -15481,7 +15481,7 @@ def set_aside(att: Path) -> Path:
 
 def in_head(rel: str) -> bool:
     """Whether the last commit has anything at REL."""
-    return bool(git("rev-parse", "-q", "--verify", "HEAD")) and bool(git("ls-tree", "-r", "--name-only", "HEAD", "--", rel))
+    return bool(exists_at("HEAD", rel))
 
 
 def move_attachments(root: Path, att: Path, landing: str) -> None:
