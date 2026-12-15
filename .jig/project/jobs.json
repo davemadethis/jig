@@ -68,7 +68,7 @@
   },
   "trunk-records": {
     "spec": ".jig/project/specs/bug-trunk-records.md",
-    "state": "gated",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
