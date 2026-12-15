@@ -70,7 +70,9 @@ inline visual, it may; the sections and their contents stay these.
 2. **Can start now:** each `group`, its items in the order given, each with what it comes
    after, and each overlapping pair the group's `overlaps` names. A spec whose `released`
    names a release is shown, here and wherever it is listed, with the label `jig rig` printed:
-   `in <release>, and no handoff note names it: if it was built, delete it`.
+   `in <release>, and no handoff note names it: if it was built, delete it`. Then each `wave:`
+   line, as printed: a roadmap scope's specs that can start now, and the sessions starting it
+   would start (`waves` in the JSON).
 3. **Waiting on:** each item and what it waits for: a job, a spec or a staged file. A taken
    staged file waits on the spec or job that carries it. A blocked scope waits on the scopes
    or phases its `after` names: work, not an answer. In a pararepo the roadmap is the
@@ -110,28 +112,32 @@ in this order:
 3. Each group with no overlap that holds ready staged files: write their specs, in `after`
    order? A lone ready staged file in no such group: write its spec? The stored
    recommendation is the recommended option.
-4. Each spec whose `opens` is `now`: start it as a job? One with the `released` label is asked
+4. Each wave in `waves`, one block: "start wave <scope>", naming its specs and its sessions as
+   the `wave:` line does (recommended where the owner has no reason to hold one back), "start
+   only some of them" (each then asked as below), and "not now". Its specs get no block of
+   their own.
+5. Each other spec whose `opens` is `now`: start it as a job? One with the `released` label is asked
    first whether it was already built, the label shown, in whichever block offers it (the next
    step, an overlap or a placement too): built, it is deleted (§ 4). A staged file is never opened as a
    job: block 3 writes its spec, and the next run offers that spec.
-5. Each group with an overlap, one block whatever its members' `opens`, its pairs perhaps
+6. Each group with an overlap, one block whatever its members' `opens`, its pairs perhaps
    reaching a waiting spec outside the group: "one job for <its items>" (recommended), a
    "keep <item> apart" option for each member the judgments or the group's `append_only`
    flag set apart, then "each its own job". The one reply may give any split. Its ready
    staged files get no block 3 and its pairs no block of their own. An item whose `opens` is
    `after` gets no other block: it builds after another item in its group, and once that
    opens as a job, it waits on that job.
-6. Each dependency cycle named under Waiting on: which item goes first?
-7. Each unconfirmed cross-product wait (`unconfirmed`, a metarepo's): keep it, the waited-on
+7. Each dependency cycle named under Waiting on: which item goes first?
+8. Each unconfirmed cross-product wait (`unconfirmed`, a metarepo's): keep it, the waited-on
    product's repo confirming it with `needed_by` naming the waiter on the scope or phase it names
    (recommended when the work really is needed), or drop it, the waiter's repo removing its
    `after` entry. It blocks nothing meanwhile: the wait itself still blocks as any does.
-8. No block for a `noted` file: it is the hubnode's step (`/jig:hubnode`, Merging), done here
+9. No block for a `noted` file: it is the hubnode's step (`/jig:hubnode`, Merging), done here
    in § 4 as that step says, and drawn under Waiting on you until it is.
-9. Each `concluded` feedback report: drop it (`jig staging drop`), or keep it staged for more
+10. Each `concluded` feedback report: drop it (`jig staging drop`), or keep it staged for more
    of what its `about` says is missing. A changed report is new again, and rig starts
    `/jig:fix` on it.
-10. Each No phase entry, one block: start it now (its `start`, or `/jig:fix` for a report), or
+11. Each No phase entry, one block: start it now (its `start`, or `/jig:fix` for a report), or
     place it in the scope it plainly fits (recommended where one does; where none does, the
     option asks which), or leave it in No phase.
 
@@ -178,6 +184,9 @@ Nothing is ever dropped for it.
 - **A released spec that was built:** `git rm` it and commit on trunk (one a scope holds leaves it
   first: `jig roadmap unhold`). Nothing else is written: git keeps its text.
 - **Start a job:** open it and start its subnode as `/jig:hubnode` says (Assigning a step).
+- **Start a wave:** on this same turn, the owner's, open each of its specs as a job, then start
+  every session its `sessions` names, as `/jig:hubnode` says (Assigning a step, A wave). Each
+  job's worker gets its brief at once; every other session waits, idle, for its step.
 - **A No phase entry started now:** a spec opens as a job, as Start a job; a doc's spec is
   written, as Write a spec; a report starts `/jig:fix`, as for a new feedback item.
 - **A No phase entry placed:** rig changes no roadmap. The hubnode places it as its skill's "A
@@ -197,7 +206,8 @@ The same run, its feedback step and Finished included, without asking for what n
 answer. It takes no `noted` file's step: whether a job logged only some entries is the owner's
 to hear, so those stay listed for an interactive run. Then: write a spec from every ready staged file in no group with an overlap, then run `jig rig --json` again (judging what comes back null, as in step 1) and open and
 start every spec whose `opens` is `now` in that output, except one with the `released` label: whether
-it was built is the owner's answer. A group with an overlap needs the
+it was built is the owner's answer. A wave's specs start as the wave (Start a wave, § 4): `/jig:rig
+auto` is the owner's own word, so its sessions start on it. A group with an overlap needs the
 owner's answer, and an item that comes `after` another waits for that job, so neither starts. Answer
 no open question, break no cycle and take no roadmap step: those are proposed, as blocks, for
 the owner. End with the picture and a short list of what you did.

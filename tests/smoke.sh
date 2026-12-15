@@ -2581,6 +2581,8 @@ msg="roles --from x and 0,1 are refused with the usage line; plain roles prints 
 expect_pass sh -c "! $J roles --from x >/dev/null 2>&1 && $J roles --from x 2>&1 | grep -q '^usage: jig roles' && ! $J roles --from 0,1 >/dev/null 2>&1 && $J roles --from 0,1 2>&1 | grep -q '^usage: jig roles' && test \"\$($J roles | wc -l | tr -d ' ')\" = 5"
 msg="flows: each workflow's steps, each with the role named for who takes it, and its session links"
 expect_pass sh -c "$J flows | grep -qx 'Job: spec (drafter) ⇢ work (worker) ⇢ review-work (reviewer) → handoff (worker) → gate (hubnode) ⇢ check (checker) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (worker) ⇢ review-change (reviewer) → handoff (worker)' && $J flows | grep -qx 'Bug: bug (investigator) → spec (drafter) ⇢ Job'"
+msg="flows: Wave starts every session at assign, then its Jobs and one Batch, one scope at most"
+expect_pass sh -c "$J flows | grep -qx 'Wave: assign (hubnode) ⇢ Jobs → Batch' && $J flows | grep -qx \"  trigger: the owner's yes on a rig wave; controls: one scope at most; its sessions start on that word; one batch check\""
 msg="workflow: the old command prints the old step names (execute as work, recheck as review), then the flows"
 expect_pass sh -c "$J workflow | head -1 | grep -qx 'spec: tier 2, effort 2' && $J workflow | grep -qx 'execute: tier 2, effort 3' && $J workflow | grep -qx 'recheck: tier 2, effort 2' && $J workflow | grep -q '^Job: spec (drafter) ⇢'"
 msg="rules: prints ok on a clean repo, and the old name check prints the same"
@@ -10902,6 +10904,25 @@ expect_pass sh -c "test $rc = 0 && python3 -c \"import json, re; d = json.load(o
 out=$($J roadmap unhold one/panel $OFF 2>&1); git commit -qm "let offline go" >/dev/null 2>&1; rc=$?
 msg="rig placement: unhold takes the wait on the entry with it, naming it, as staging drop does, and the commit passes"
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q \"dropped one/w's wait on one/panel/$OFF\" && python3 -c \"import json, re; d = json.load(open('.jig/project/roadmap.json')); s = {x['id']: x for x in d['phases'][0]['scopes']}; assert 'after' not in s['w'], s\"" "$out"; [ $rc = 0 ] || echo "$out"
+# Waves: each scope with two or more specs that can start now is one wave, never across scopes.
+WV="$T/rgw"; pcnew "$WV" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+mkdir -p .jig/project/specs && for s in a1 a2 a3 b1 c1 c2 loose; do rspec $s "src/$s.txt"; done
+rspec a4 src/a4.txt 'Build after `a1` merges.'
+printf '# Roadmap\n\n## one\nScopes:\n- `a`: a\n- `b`: b\n\n## two\nScopes:\n- `c`: c\n' > .jig/roadmap.md && rj
+for s in a1 a2 a3 a4; do $J roadmap hold one/a .jig/project/specs/$s.md >/dev/null 2>&1; done
+$J roadmap hold one/b .jig/project/specs/b1.md >/dev/null 2>&1
+for s in c1 c2; do $J roadmap hold two/c .jig/project/specs/$s.md >/dev/null 2>&1; done
+git add -A && git commit -qm "specs held in scopes" >/dev/null 2>&1
+msg="rig wave: a scope with three specs that can start is one wave line, its pool 3 workers, 6 reviewers, a checker, an investigator, 2 spares"
+out=$($J rig 2>&1)
+expect_pass sh -c "echo \"\$0\" | sed -n '/^Can start now:/,/^\$/p' | grep -qx '  wave: one/a: 3 jobs, 13 sessions (3 workers, 6 reviewers, 1 checker, 1 investigator, 2 spare reviewers)'" "$out"
+msg="rig wave: a scope whose other spec waits, or holding one spec, is no wave; a spec built after another stays out of its scope's wave"
+expect_pass sh -c "echo \"\$0\" | grep -qx '  wave: two/c: 2 jobs, 10 sessions (2 workers, 4 reviewers, 1 checker, 1 investigator, 2 spare reviewers)' && ! echo \"\$0\" | grep -q 'wave: one/b' && test \$(echo \"\$0\" | grep -c 'wave:') = 2" "$out"
+msg="rig wave: --json carries waves, each its scope, its specs in order and its sessions; a4 (after a1) and loose (no scope) in none"
+expect_pass rstate "w = {x['scope']: x for x in d['waves']}; assert sorted(w) == ['one/a', 'two/c'] and w['one/a']['specs'] == ['.jig/project/specs/a1.md', '.jig/project/specs/a2.md', '.jig/project/specs/a3.md'] and w['one/a']['sessions'] == {'workers': 3, 'reviewers': 6, 'checker': 1, 'investigator': 1, 'spare reviewers': 2, 'total': 13} and not any(s.endswith(('a4.md', 'loose.md', 'b1.md')) for x in d['waves'] for s in x['specs']), d['waves']"
+msg="rig wave: a spec opened as a job leaves its scope's wave, and a scope down to one startable spec is no wave"
+$J open c1 --spec .jig/project/specs/c1.md --owns 'src/c1.txt' >/dev/null 2>&1 && git add -A && git commit -qm "open c1" >/dev/null 2>&1
+expect_pass rstate "assert [x['scope'] for x in d['waves']] == ['one/a'], d['waves']"
 }
 
 # ---------------------------------------------------------------- versions measure the product
