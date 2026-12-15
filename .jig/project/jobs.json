@@ -95,7 +95,7 @@
   },
   "production-host-hash": {
     "spec": ".jig/project/specs/bug-production-host-hash.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -108,7 +108,8 @@
       "tests/fixtures/data/config.json",
       "tests/smoke.sh"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "trunk-records": {
     "spec": ".jig/project/specs/bug-trunk-records.md",
