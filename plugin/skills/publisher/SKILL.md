@@ -45,8 +45,8 @@ refused command can't retry outside it, and with `failIfUnavailable` a session w
 can't start doesn't start at all. The network reaches only the host `gh` reads issues and pull
 requests from; on macOS `gh` verifies TLS through the system trust service, which
 `enableWeakerNetworkIsolation` opens. `gh` stays inside the sandbox: run outside it, it could
-read local files into a request. The one folder it may write and read outside the clone is the
-one a scrubnode opened by hand writes its report to: create it first (`mkdir -p`), since on
+read local files into a request. The one folder it may write outside the clone (never read: the
+`Read` rule covers it) is the one a scrubnode opened by hand writes its report to: create it first (`mkdir -p`), since on
 Linux a missing one can't be written. The sandbox runs on macOS, and on Linux and WSL2 with
 `bubblewrap` and `socat` installed; where it can't run, say so to the hubnode and stop.
 Then add the line `.claude/settings.local.json` to the clone's `.git/info/exclude`, so git never
