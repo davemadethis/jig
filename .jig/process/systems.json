@@ -60,7 +60,7 @@
         "merge_derived",
         "touches",
         "touches_terms",
-        "consolidate",
+        "waiting",
         "holds",
         "holds_update",
         "holders",

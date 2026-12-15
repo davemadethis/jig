@@ -1,11 +1,11 @@
 ---
 name: drafter
-description: The drafter - turn a task request into .jig/project/specs/TASK.md before anything is built, or merge waiting specs whose Touches overlap into one (consolidate); also writes a survey's plan and a redocument's remap. Use for anything bigger than a one-sentence diff, when `jig consolidate` lists a group, or when `jig open` or `jig staging resolve` refuses for one.
+description: The drafter - turn a task request into .jig/project/specs/TASK.md before anything is built, or merge several specs or reports that build one thing into one spec; also writes a survey's plan and a redocument's remap. Use for anything bigger than a one-sentence diff, or when several waiting specs or reports describe one change.
 ---
 
 Read `.jig/process/rules/rules-jobs.md`, `rules-roadmap.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
 `jig` below is `python3 .jig/jig.py`. Your settings are the drafter's (`jig roles`). Your
-steps are spec and consolidate; `jig next` decides what comes after. The hubnode loads this
+steps are spec and group; `jig next` decides what comes after. The hubnode loads this
 role itself only for a spec drafted from its conversation with the owner, whose decisions
 live there; a spec from files (a survey, a feedback group, a staged request) runs in a new
 session, in a detached worktree of trunk the hubnode names, and commits nothing: the hubnode
@@ -19,8 +19,7 @@ The hubnode starts this role with:
 running <model> at <effort>
 If your own model differs from this line, reply with only your running line and stop.
 You are the drafter: run /jig:drafter, in <worktree: the detached worktree of trunk made for
-you>. <spec or consolidate>: <the request, the files to read, or the specs `jig consolidate`
-grouped>.
+you>. <spec or merge>: <the request, the files to read, or the specs and reports to merge>.
 ```
 
 ## Spec
@@ -47,6 +46,8 @@ Before anything is built:
    one line per item, and stays there, unspecced.
    An id the roadmap doesn't have is refused at commit: a new one is the owner's, proposed
    as a roadmap change (`/jig:stage`), never invented here.
+   When the owner removes x, delete x: no "not x" stays behind (a leftover not,
+   `.jig/process/rules/rules-docs.md`, Documentation).
 4. List the files you expect to touch. If the list is long or you're unsure, inspect first and revise. In a pararepo, say whether any is a contract path (`contract_paths` in `.jig/process/config.json`): then the change needs a claim in `.jig/project/buffer/` (or `meta: buffered <claim id>` here), a metarepo proposal (`jig propose`), `meta: <name> pointers <branch>` (`jig propose --pointers`) when it only moves what metarepo pointers point at, or `meta: none — <reason>`. Working ahead of the metarepo while behavior settles is the buffer's job. In a metarepo, a spec that changes a claim lists every place that states it, found by meaning and not only by its words, and its done-when covers each one (`.jig/process/rules/rules-metarepo.md`: Every copy). Each changed claim is stated only at its home, with a pointer everywhere else (`.jig/process/rules/rules-metarepo.md`: What the metarepo holds): a contract lives in the metarepo, where a decision record and the pages citing it as their source are one home; a claim one pararepo owns lives in that pararepo.
    In a repo with decision records or a glossary, run `jig reading-list --claims <record or term>…`
    for each decision record and glossary term the spec changes. List each `copy` it prints in
@@ -121,23 +122,20 @@ file, with the same Done when, Roles and Touches.
 **A bug's spec.** The investigator ends with its own spec, written as `/jig:investigator` says; a spec for
 a job whose third blocking review started Bug carries `Bug-for: <job>` on a line of its own.
 
-## Consolidate
+## Merge
 
-Merge waiting specs whose Touches overlap into one, so they run as one job: one gate, one test
-run, one merge. Read `.jig/process/rules/rules-jobs.md` (The board, "Overlapping specs are answered before they
-open"). Run in the detached worktree of trunk the hubnode names, and commit nothing.
+The group step: write one spec from several when they build one thing: two specs that change the same thing,
+several reports of one problem, or two specs that conflict where one must win. That is a
+reading of what each builds, not of which files each touches: two specs on one file that
+build different things stay two jobs, and `owns`, `shares` and `jig sync` handle the file.
+Run in the detached worktree of trunk the hubnode names, and commit nothing.
 
-1. **List.** `jig consolidate`. Each group is specs no job has taken whose `## Touches` meet,
-   with the paths they share. None listed: stop, each spec opens as its own job.
-2. **Decide, per group, with the owner.** One job is the default: the specs change the same
-   files, so separate jobs pay for the same gate, test run and merge more than once and collide
-   on the way. Keep a pair apart only for a reason the owner gives (one must ship first, they
-   need different reviewers): add `Kept separate from <other spec>: <reason>` to either spec.
-   A group can split: merge some, keep others apart, one line per pair kept.
-3. **Write the merged spec** at `.jig/project/specs/<name>.md`, from the template's headings:
+1. **Read the inputs** the hubnode names, or the waiting specs and staged reports you found
+   describing one change. Two that conflict are a question for the owner: which one wins.
+2. **Write the merged spec** at `.jig/project/specs/<name>.md`, from the template's headings:
    - Title and `## Intent`: one intent covering every input. Show it to the owner.
    - Every input's `Source:` lines, unchanged, at the top: the record of who asked. An input
-     may be a staged file (`/jig:rig`'s "one job" for a group), its content the input. Write the
+     may be a staged file, its content the input. Write the
      merged spec, then `jig item join <each input's id> --into <the merged spec>` in the trunk
      checkout: the merged spec names each on its `joined-from:` line, the inputs end, and the
      roadmap's holds and waits follow. A decisions file isn't joined: name its id in a
@@ -152,10 +150,8 @@ open"). Run in the detached worktree of trunk the hubnode names, and commit noth
    - `## Proposals`, when any input names a metarepo proposal branch (`propose/<repo>-<slug>`):
      one backticked branch per bullet, in the order they should merge. `jig open` reads it and
      the kickoff says to `jig sync`, then merge each into the job's branch in that order.
-4. **Report** the merged spec's path and the inputs it replaces. The hubnode commits it on
-   trunk with the `git rm` of the inputs, in one commit; `jig consolidate` then lists the
-   group no more. It opens the job.
+3. **Report** the merged spec's path and the inputs it replaces. The hubnode commits it on
+   trunk with the `git rm` of the inputs, in one commit, and opens the job.
 
 Never merge two specs one of which an open job already builds: that job takes new scope by an
-amendment to its own spec. Overlap by meaning, two specs changing one claim in different files,
-isn't found here; read for it while writing the merged spec.
+amendment to its own spec.

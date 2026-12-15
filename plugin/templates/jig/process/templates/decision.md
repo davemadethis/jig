@@ -18,7 +18,8 @@ What follows from it: what it forbids, what it costs, what it makes easy.
 
 ## Replaces
 
-The earlier record it replaces (its number), an idea as `idea NN (<its last commit>)`, or nothing.
+The earlier record it replaces (its number), an idea as `idea NN (<its last commit>)` (one this
+job opened and deletes as `idea ?-<slug>`, which `jig merge` numbers), or nothing.
 
 <!-- One page at most. A job writes it as new-<slug>.md and `jig merge` numbers it. Never edited
 after it is committed, but its Status line: `in force`, or `superseded by NNNN` when a later

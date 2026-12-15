@@ -16,7 +16,8 @@
 - .jig/process/workarounds/NN-<slug>.md: keep — <why>
 - .jig/process/workarounds/NN-<slug>.md: stage a fix as <file>
 
-<!-- One record per release, written by /jig:retro before `jig release`, which refuses while a
-deferred file waits that this retro doesn't name. The retro deletes each deferred file it
-settled, in its own commit. `## Workarounds` is needed for a milestone (X.0.0): a line for each
-workaround record, the owner's word on it. Nothing has to be resolved. -->
+<!-- A record for a release with something to settle, written by /jig:retro before `jig release`,
+which refuses while a deferred file waits that this retro doesn't name. The retro deletes each
+deferred file it settled, in its own commit. `## Workarounds` is needed for a milestone (X.0.0)
+with a workaround record: a line for each record, the owner's word on it. Nothing has to be
+resolved. -->

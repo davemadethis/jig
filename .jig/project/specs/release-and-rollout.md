@@ -35,10 +35,6 @@ jig cuts 0.21.0, its last pre-1.0 release, carrying item-ids, data-standard and 
 - Interpreted: this spec was staged for 0.19. 0.19.0 and 0.20.0 shipped (`CHANGELOG.md`) and the release-0-19 scope is done, so its 0.19 Done when (the jobs to merge first, the standing batch-gate rule ending) is settled history and is left out.
 - `--feature`, since the owner named it 0.21.0.
 
-Kept separate from item-ids: an open job builds item-ids, and this spec starts after it merges.
-Kept separate from data-standard: an open job builds data-standard, and this spec starts after it merges.
-Kept separate from pairs: an open job builds pairs, and this spec starts after it merges.
-
 ## Roles
 drafter: tier 2, effort 2
 investigator: tier 2, effort 1

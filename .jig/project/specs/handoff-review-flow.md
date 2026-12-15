@@ -78,7 +78,6 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - The review-churn report's "introduced by the last fix" signal and its reviewer line on deleting a wrong sentence: the cap on rounds after a bug spec is `worker-chain`'s, and every round under an investigator's spec already goes to the owner here.
 - What a scope question is, and the reviewer's and hubnode's text that names it: `requirement-sources`. The reviewer skill's line that records one with `--scope` is this spec's.
 
-
 ## Touches
 - `plugin/templates/jig/jig.py`, through its modules: `cmd_handoff`, `cmd_reviewed`, `cmd_gate`, `cmd_merge`, `jig next`, strikes, the commit hook's note checks
 - `plugin/templates/jig/process/rules/rules-workflow.md`, `rules-handoff.md`
@@ -102,9 +101,6 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - From `review-cost` (the owner, 2026-11-25): "overcorrecting. one round of should-fix with the hubnode stays. what we need to cut back on are subsequent rounds without intervention … and the hubnodes freedom to take tons of optionals … my idea is no more optionals than there are should-fix."
 - Builds after records-and-ledgers, whose handoff template and deferred file it uses.
 - Interpreted: the narrow-gate report's issue 2 (a test-only fix to a gate failure) is answered by the test-only route here and `check-records`' `--rerun`: a new note is still written, at no review's cost.
-
-Kept separate from check-records: the owner, 2026-11-30, agreed them as two specs: "Spec A: agreed, settled" and "Spec B: agreed".
-
 
 ## Roles
 drafter: tier 2, effort 2

@@ -16,7 +16,7 @@ sources:
 - Two roles: one owns the schema and runs migrations; the app's role gets `select, insert, update, delete` on tables and nothing else (D18).
 - Connect with TLS, verifying the server.
 - A library's tables (an auth library's) stay as the library makes them; list them in the config (D8).
-- The repo's config: `data` with `schema`, `app_role`, `library_tables`, `migrations`, `url_env` and `production_host`. `python3 .jig/jig.py schema check` reads the database at `$<url_env>` in the quick check.
+- The repo's config: `data` with `schema`, `app_role`, `library_tables`, `migrations`, `url_env` and `production_host`, the production host's hash, never the host: the owner pipes the host into `python3 .jig/jig.py schema hash-host`, which writes the hash and prints neither, since the config is tracked and pushed. `python3 .jig/jig.py schema check` reads the database at `$<url_env>` in the quick check.
 
 ## Before adding a table
 

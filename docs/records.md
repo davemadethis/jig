@@ -29,7 +29,7 @@ Every page keeps the [page contract](glossary.md#page-contract):
 1. A lead paragraph, with no heading, saying what the system is and why it exists.
 2. Sections named for what the code has (Schema, Renderer, Sync), never Overview or Notes.
 3. An optional Talks to section: what crosses the system's boundary.
-4. An optional Invariants section: only the facts that must hold, each saying why and what test holds it.
+4. An optional Invariants section: only the facts that must hold, each saying why and what holds it: a test, a step of the check script, or what is seen on screen or on a board.
 
 A page stays a single file until it has something else to hold, like a datasheet or a subsystem's
 page. Only then does it get a folder. Your own words live in `docs/glossary.md`, one heading per

@@ -87,11 +87,6 @@ A check records what ran, at which commit, passed or failed. A job's gate runs t
 - Interpreted: the paths that spend no check are those the systems map lists as no system's code, so each repo's map decides, with no separate `paperwork_paths` key.
 - Interpreted: `.git/jig/checks.log` is JSON Lines, one object per run, appended and never rewritten: the format the greenfield table gives a check-run log (jig-?formats-1.0.0-greenfield, row 5), proposed there and not yet ruled, and the cheapest to read with the standard library.
 
-
-Kept separate from handoff-review-flow: the owner, 2026-11-30, agreed them as two specs: "Spec A: agreed, settled" and "Spec B: agreed".
-Kept separate from tests-by-module: the owner, 2026-11-30, "Go ahead and split into 5 jobs in that order"; this job follows `tests-by-module`'s per-module test files.
-
-
 ## Roles
 drafter: tier 2, effort 2
 investigator: tier 2, effort 1

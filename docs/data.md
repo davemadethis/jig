@@ -18,7 +18,7 @@ A repo takes the standard by setting `data` in `.jig/process/config.json`:
 | `library_tables` | the tables a library owns, which keep its names |
 | `migrations` | globs matching the migration files |
 | `url_env` | the variable holding the development database's URL; `DATABASE_URL` when unset |
-| `production_host` | the production database's host, which no session names |
+| `production_host` | the production database's host as `sha256:<hex>`, which no session names. The config is tracked and pushed, so it keeps only the hash: `python3 .jig/jig.py schema hash-host < host.txt` writes it from a file the owner wrote, printing neither, so the host never sits in a command line or a transcript |
 | `restored` | the day, YYYY-MM-DD, the database was last restored from its backup |
 
 Beside it, two top-level keys say what the product could harm and who relies on it:
@@ -55,7 +55,9 @@ migration is written. On the answer, the hubnode writes each table's line into t
 each broken rule it holds (D1 to D8, D10, D13 to D15, D18, D19), one line per rule and object, and
 passes on a schema that keeps them. It also searches the repo's tracked files outside the
 migrations for a dataset's blank columns (`char1` to `bool5`), which only a view may name (D15),
-and, with the private-data hazard listed, for the production host (D19).
+and, with the private-data hazard listed, for the production host (D19): it hashes each
+host-shaped word it finds, the URL's host too, lowercased and without a port, and compares the
+hash with the config's.
 
 A tier 2 rule on one object is silenced by a comment on it that names the rule and gives a reason:
 `COMMENT ON TABLE acme.orders_x IS 'jig D2: <reason>'`. D14, the dataset pair's columns, is tier 1
