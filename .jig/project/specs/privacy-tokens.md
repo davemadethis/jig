@@ -1,0 +1,58 @@
+# privacy-tokens: the owner's details are never committed, and another repo is always its token
+
+Source: the owner, 2026-12-15, in jig's hubnode session: "#1 My personal information, protected. I really care about is my own identifying information like my folders, name, email, etc not getting out." And: "#2 Repo information kept, but anonymized. What if we just hashed repo names and paths (source-provenance paths - excluding the staged file's name)? Then we can match them locally but no one ever knows what they are outside. Doesn't matter public or private, any repo can mention others and the best an outsider can do is see which hashes appear where. The hashes can be stored in my jig config. That way we don't have to worry about who mentions what where, only how its mentioned." On `private-words.txt`: "I dont need to add private words I need rules that dont change on this". On the proposal: "Yes, draft both".
+Source: a repo on jig / 2026-12-08 (staged as feedback-2026-12-08-privacy-rewrite-misses-job-branches.md)
+Source: a repo on jig / 2026-12-09 (staged as feedback-2026-12-09-source-line-hides-provenance.md)
+Source: the owner, chat with Claude, 2026-12-09 (staged as scrub-public-history-provenance-note.md)
+Scope: 1.0.0/privacy
+
+## Intent
+Two rules, the same in every repo whatever its remote's visibility, checked when a commit is made: the owner's own details (names, emails, home folders, machine usernames, session ids) never enter a commit, and another registered repo is written only as its token, a keyed hash its owner's machines compute and no one else can reverse. Nothing else decides what text may hold: no family, pair or `related` exemption, no word list.
+
+## Done when
+- [ ] `~/.config/jig/identity.json` holds the GitHub name and no-reply address, the names and emails they replace, every machine's home folder (`homes`) and machine username (`users`). `jig privacy identity --apply` adds this machine's home folder and username; another machine's are added with `jig privacy identity --home <path> --apply`, on the owner's yes (smoke).
+- [ ] `~/.config/jig/token-key` is written once by `jig privacy identity --apply` when absent (random, 32 bytes), and never into a repo. Copying it to another machine makes every token agree there.
+- [ ] A repo's token is `repo-` and the first 8 hex digits of HMAC-SHA256(token-key, its `jig repos` name, casefolded). `jig repos` prints it beside each entry (smoke).
+- [ ] A token finds its repo anywhere a name does (`repo_matches`: a staged target, an inbox `to`, a metarepo's `paras`, a glossary `Repo:` line, `pair`) (smoke).
+- [ ] The commit hook refuses a commit whose staged text or message holds the owner's details or another registered repo by any of its labels (name, alias, folder, the checkout's own name) or a path into its folder, and prints what to write: "the owner", `~`, `[id]`, or the token. A path into another repo becomes the token followed by the path inside it, so `repo-3f9a2c1b/docs/x.md` keeps the file name. This repo's own labels and `jig` stay plain (smoke: a commit naming another registered repo is refused and the same text with its token passes; a commit holding a home folder is refused).
+- [ ] The rule is the same for every repo and every remote: no remote's visibility is read for it, and the pre-push hook runs the same search over what it sends as a backstop (smoke: a push to a private remote holding another repo's name is refused).
+- [ ] Gone from `jig.py`, the rules and the skills: the family, pair and `related` exemptions in the privacy search, `.jig/process/private-words.txt` and its reading, `jig repos word`'s marks, and `jig privacy --apply`'s rewrite of unpushed commits. `--allow` stays, the owner's permit for one push. `remote_is_public` stays only where the pair's own push refusal and the open-issue count use it.
+- [ ] For `history-cleanup`: `jig privacy history`, read-only, lists every find in every branch and tag of the repo it runs in (files in every commit, file names, commit and tag messages, authors and committers), with these terms; with `gh`, the finds in release notes and attached files too. `--replacements` writes the rewrite's replacements file and mailmap to `~/.config/jig/cleanup/<token>/`, never into a repo: each find's text with its token or placeholder (smoke `privacy`, on a test repo).
+- [ ] `pairs`' export searches what it writes with these terms and nothing else (smoke `pairs`).
+- [ ] A staged file's `source:` and `from:` name another repo by its token, and the real role ("the designer of repo-3f9a2c1b"). `jig staging` and `/jig:rig` print the name beside a token on this machine (smoke `staging`).
+- [ ] `rules-workflow.md` (What a push may hold), `rules-pairs.md`, `rules-staging.md`, the stage, drafter, feedback and hubnode skills, and `docs/commands.md` state the two rules and nothing of the exemptions or the word list.
+- [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and smoke `privacy pairs staging repos inbox metarepo` pass while building.
+
+## Out of scope
+- Cleaning text already committed or pushed: spec `history-cleanup`, which runs `jig privacy history` in each repo once a release carries this.
+- What `pairs` does beyond its search (the export, the classification, the public half): unchanged.
+
+## Touches
+- `plugin/templates/jig/jig.py`: `privacy_terms`, `hook_privacy` (pre-commit and commit-msg), `privacy_finds`, `cmd_privacy`, `merge_privacy`, `pair_terms`, `related_repos` (its privacy use), `private_hits`, `entry_labels`, `repo_matches`, `cmd_repos`, `load_identity`, the staging and rig display of `source:`
+- `plugin/templates/jig/process/rules/rules-workflow.md`, `rules-pairs.md`, `rules-staging.md`
+- `plugin/skills/stage/SKILL.md`, `drafter/SKILL.md`, `feedback/SKILL.md`, `hubnode/SKILL.md`
+- `docs/commands.md`, `CHANGELOG.md`
+- `tests/smoke.sh` (`privacy`, `pairs`, `staging`, `repos`, `inbox`, `metarepo`)
+- Records: `identity.json` and `token-key` (read and written by `jig privacy identity`, read by every privacy search and `jig repos`), each with a Done when line above
+- Process (Homes): the two rules are a ruleset's, `rules-workflow.md`
+
+## Alternatives considered
+- A plain hash of the repo name — rejected because anyone who guesses a name can hash it and match it; the key keeps the token unreadable outside the owner's machines — reason is [seen]
+- A random token stored per repo in `repos.json` — rejected because every new repo would have to be copied to every machine; one key copied once makes them all agree — reason is [assumed]
+- Keep refusing only pushes to public remotes, with the family, pair and `related` exemptions — rejected because the owner asked for rules that don't change with who mentions what where — reason is [seen]
+- Rewrite names to tokens at commit — rejected because the hook would edit what the writer staged; refusing with the token printed keeps the writer's text the writer's — reason is [assumed]
+
+## Decisions
+- One rule for every repo: public or private, family or not (the owner, above).
+- The token is keyed, not a plain hash (the hubnode's proposal, 2026-12-15, accepted with "Yes, draft both").
+- Checked at commit, so nothing needs rewriting later; the push check is a backstop.
+- A repo name that is also a common word is matched as a whole word all the same: the owner, 2026-12-08, "they're my product names almost certainly".
+- Built before 0.22.0, so no release ships `pairs`' exemption lists or `private-words.txt` (the owner, 2026-12-15: "lets finish those two specs before releasing 0.22.0").
+- `history-cleanup`'s code is built here, in one job: it is one search, in `cmd_privacy`; the cleanup itself runs on a released jig in each repo.
+
+## Roles
+drafter: tier 2, effort 2
+investigator: tier 2, effort 1
+worker: tier 2, effort 3
+reviewer: tier 2, effort 2
+checker: tier 3, effort 4

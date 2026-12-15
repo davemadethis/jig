@@ -123,10 +123,9 @@
           ],
           "holds": [
             "spec:push-privacy",
-            "spec:scrub-public-history",
             "spec:pairs",
-            "spec:pair-jig",
-            "staged:several-pairs.md"
+            "spec:privacy-tokens",
+            "spec:history-cleanup"
           ]
         },
         {

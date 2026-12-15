@@ -16,7 +16,6 @@ A repo's links to other repos (its family, its pair, its related list) are each 
 
 ## Out of scope
 - A conversion in `jig update`: migrations are by hand (the owner's rule), so a format change ships a check and a hand step.
-- Several pairs per repo: the held staged doc `several-pairs.md` in 1.0.0/privacy.
 
 ## Touches
 - `plugin/templates/jig/jig.py`: `links`, `family_names`, `related_repos`, `para_of`, `meta_of`, `load_meta`, `paras_at`, the pararepo setup, and every direct read of `meta`, `paras`, `pair` and `related`

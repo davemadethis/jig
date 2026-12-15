@@ -138,7 +138,7 @@ A path in the owner's repos list is always the owner's machine's. Every jig comm
 - The note that the owner will grant access covers jig's config only. No other folder gets one (the staged spec's reading).
 - Jobs, worktrees and the hubnode in a mounted checkout: git and `jobs.json` record worktrees by absolute path. Jobs run where the owner's paths are this host's.
 - The stage, feedback, send and relay skills: they reach a repo with the host's file tools at the stored path, which a grant takes, so they don't change.
-- The home folder a push is searched for: `privacy_terms` uses this host's home, not the owner's. `privacy-job-branches` builds that.
+- The home folder a push is searched for: `privacy_terms` uses this host's home, not the owner's. `privacy-tokens` builds that.
 - The `repos.json.bak-designer*` files earlier sessions left: the owner's to delete. jig never wrote them and reads none.
 - A list that already holds a mounted path, from a `--folder` run before this lands: run `jig designer <repo> --folder <the owner's path>` on the owner's computer. The list's format doesn't change, so there is nothing to convert.
 - The queue's settings and state: one machine's own.
