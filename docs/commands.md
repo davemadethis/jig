@@ -31,7 +31,7 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 - `/jig:reviewer` gives the diff a fresh-context review, once per [handoff](glossary.md#handoff).
 - `/jig:checker` runs the complete suite for a gate, a [batch](glossary.md#batch) or a release.
 - `/jig:subnode` checks a session in as a [subnode](glossary.md#subnode): one [role](glossary.md#role) on one job.
-- `/jig:retro` settles a release's deferred findings (and, for a milestone, its workarounds) with you and writes the release's retro, which `jig release` waits for; at the end of a task it turns a repeated fix into a skill or a line of process.
+- `/jig:retro` settles a release's deferred findings (and, for a milestone, its workarounds) with you and writes the release's retro, which `jig release` waits for while any wait; at the end of a task it turns a repeated fix into a skill or a line of process.
 
 ## The hubnode's
 
@@ -113,7 +113,7 @@ Records:
 - `python3 .jig/jig.py inbox` prints the hubnode's unread messages and marks them read.
 - `python3 .jig/jig.py schema check [--dump <file>]`, in a repo whose config sets `data`, reads a schema-only dump of the development database (`pg_dump --schema-only` of `$DATABASE_URL`, or the variable `data.url_env` names) and fails naming each [data rule](data.md) it breaks and the object; `--dump` reads a file instead. It never passes having read nothing.
 - `python3 .jig/jig.py schema hash-host` reads the production database's host on standard input and writes its hash, `sha256:<hex>` of the lowercased host, into `data.production_host`, printing neither. D19 hashes each host in the URL and the tracked files to compare, so the tracked config never holds the address.
-- `python3 .jig/jig.py release` runs the repo's release and tags it, once the version's retro (`/jig:retro`) has settled the deferred findings.
+- `python3 .jig/jig.py release` runs the repo's release and tags it, once the version's retro (`/jig:retro`) has settled the deferred findings, when any wait.
 - `python3 .jig/jig.py pair` shows a [pair](workflows.md#pairs): the side, the public half's name and folder, whether each remote can be read by anyone and whether that fits its side, the newest export against the newest release, the open issues and pull requests on the public remote (through `gh`, else "unknown"). `pair export [<tag>]` writes the public half from a release tag (default the newest): the public files, private spans cut, scanned and built on their own, committed and tagged in the public clone under your GitHub name and no-reply address, never pushed. `pair check [<tag>]` exits 0 only when the public clone's tag is that export, file for file. In a private half, `release` stops after the tag and names the export.
 
 Across repos:
