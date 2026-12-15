@@ -5589,6 +5589,17 @@ msg="up next: solo on trunk, a scope answered built asks for no roadmap edit bef
 pcfold && sed -i.bak 's/ — built \/ untouched \/ departed: smoke/ — built: syncs/' .jig/process/handoffs/main-*.md && rm .jig/process/handoffs/*.bak && git add -A && git commit -qm "note s"
 out=$($J gate 2>&1)
 expect_pass sh -c "! echo \"\$0\" | grep -q 'answers built for\\|still under'" "$out"
+
+msg="page contract: the review-holder finding names all four holders: a test, a check script's step, the screen, a board"
+PK="$T/page-check-holder"; pcnew "$PK" && mkdir -p src tools docs && printf 'x = 1\n' > src/store.py && printf 'print("ok")\n' > tools/schema_lint.py
+git add -A && git commit -qm init && $J init >/dev/null && board "b['docmap'] = {'docs/store.md': ['src/**', 'tools/**']}" && git add -A && git commit -qm board
+printf '# Store\n\nThe store keeps rows.\n\n## Invariants\n\n- Rows have ids — readers key on them; held by review.\n' > docs/store.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "review holder"
+out=$($J update 2>&1); expect_pass sh -c "echo \"\$0\" | grep 'whose holder names review' | grep -q 'name a test, a check in the repo.s check script by its step, what is seen on screen, or what is seen on a board'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="page contract: an invariant held by a check script's step, named by the step, gets no contract or process line, and its commit passes the hook"
+sed -i.bak 's|^# --- full|python3 tools/schema_lint.py >/dev/null 2>\&1 \|\| fail "the schema lint failed"   # the schema step\n\n# --- full|' .jig/process/scripts/check.sh && rm .jig/process/scripts/check.sh.bak && git add -A && git commit -qm "check: the schema step" >/dev/null 2>&1
+printf '# Store\n\nThe store keeps rows.\n\n## Invariants\n\n- Rows have ids — readers key on them; held by the schema step of the check script.\n' > docs/store.md && git add -A
+cm=$(git commit -qm "docs: held by the schema step" 2>&1; echo "rc=$?"); out=$($J update 2>&1)
+expect_pass sh -c "echo \"\$1\" | grep -qx 'rc=0' && grep -q 'schema_lint' .jig/process/scripts/check.sh && ! echo \"\$0\" | grep -q 'docs/store.md: off the page contract' && ! echo \"\$0\" | grep 'docs/store.md' | grep -q 'names how the repository is worked'" "$out" "$cm"; [ "$fail" = 0 ] || echo "$out" "$cm"
 }
 
 # ---------------------------------------------------------------- one roadmap across a family
@@ -7530,6 +7541,41 @@ gated nn; out=$($J merge nn 2>&1)
 expect_pass sh -c "test -f $RD/0006-new-cache.md && test -f .jig/product/ideas/01-cache.md && test -f .jig/process/workarounds/01-a-patch.md && grep -qx 'One .jig/product/decisions/0006-new-cache.md, D-0006; two .jig/product/ideas/01-cache.md, idea-01; three .jig/process/workarounds/01-a-patch.md, workaround-01.' src/cites.txt" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="names: 0006-new-cache.md is read as numbered: in the README, by its number, and by a release"
 expect_pass sh -c "grep -q '^| .0006.(0006-new-cache.md) | the cache is new |' $RD/README.md && $J decision 6 | grep -qx '# 0006. the cache is new' && ! $JREL --minor 2>&1 | grep -q \"isn't numbered\""
+
+# The README jig merge would write, left uncommitted, reads the same as staged.
+h0=$(git rev-parse HEAD)
+rec 0007-ports.md '0007. ports stay closed' 'in force'
+python3 -c "import sys; from pathlib import Path; sys.path.insert(0, '.jig'); import jig; jig.write_decisions_index(Path('.'))" && git reset -q
+msg="decisions: a new record and the README jig merge would write, uncommitted, give jig check no M2 line for the README"
+out=$($J check 2>&1); expect_pass sh -c "grep -q '0007' $RD/README.md && ! echo \"\$0\" | grep -q 'README.md is written by'" "$out"; [ "$fail" = 0 ] || echo "$out"
+printf '| x |\n' >> $RD/README.md
+msg="decisions: the same README edited by hand gets it, unstaged and staged"
+out=$($J check 2>&1); git add -A; out2=$($J rules --staged 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'README.md is written by' && echo \"\$1\" | grep -q 'README.md is written by'" "$out" "$out2"; [ "$fail" = 0 ] || echo "$out" "$out2"
+undo; git reset -q --hard "$h0"
+
+# An idea a job opens and decides: its record replaces it as idea ?-<slug>, which the merge numbers.
+$J open wi >/dev/null && git add -A && git commit -qm "open wi"
+cd .git/jig/worktrees/wi && mkdir -p .jig/product/ideas
+printf '# ?. which wire format?\n\n- **Date:** 2026-11-08\n- **Status:** open\n- **Touches:** docs/shared.md\n\n## Question\n\nx\n\n## What leans on it\n\nx\n\n## How it'"'"'s settled\n\nx\n' > .jig/product/ideas/new-wire.md
+git add -A && git commit -qm "idea-?wire: which wire" >/dev/null 2>&1; held=$(git rev-parse HEAD)
+git rm -q .jig/product/ideas/new-wire.md
+printf '# ?. the wire is json\n\n- **Date:** 2026-11-08\n- **Status:** in force\n- **Touches:** docs/shared.md\n\n## Context\n\nx\n\n## Decision\n\ny\n\n## Consequences\n\nz\n\n## Replaces\n\nidea ?-wire\n' > $RD/new-wire-json.md && git add -A
+msg="decisions: a record whose Replaces names idea ?-wire, the job's own idea, deleted in its commit, passes"
+out=$(git commit -qm "D-?wire-json: json" 2>&1); expect_pass sh -c "test \"\$(git log -1 --format=%s)\" = 'D-?wire-json: json'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="decisions: idea ?-ghost, which no commit of the job held, is refused, naming it"
+sed -i.bak 's/^idea ?-wire$/idea ?-ghost/' $RD/new-wire-json.md && rbak && git add -A
+out=$($J rules --staged 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'replaces idea ?-ghost, which no commit of this job held'" "$out"
+$J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note wi" && cd "$DL"
+msg="decisions: jig merge numbers it past the ideas' highest, and the record reads idea 02 (<its last commit>)"
+gated wi; out=$($J merge wi 2>&1)
+expect_pass sh -c "f=\$(ls $RD/*-wire-json.md) && grep -qx 'idea 02 ($held)' \"\$f\" && git log -1 --format=%B | grep -q 'idea-?wire → idea-02' && test -z \"\$(git status --porcelain)\"" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="decisions: a later job's idea takes 03, never the 02 the record holds"
+$J open wj >/dev/null && git add -A && git commit -qm "open wj"
+(cd .git/jig/worktrees/wj && printf '# ?. which port?\n\n- **Date:** 2026-11-09\n- **Status:** open\n- **Touches:** docs/shared.md\n\n## Question\n\nx\n\n## What leans on it\n\nx\n\n## How it'"'"'s settled\n\nx\n' > .jig/product/ideas/new-port.md \
+  && git add -A && git commit -qm "idea-?port: which port" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note wj") >/dev/null 2>&1
+gated wj; $J merge wj >/dev/null 2>&1
+expect_pass test -f .jig/product/ideas/03-port.md
 }
 
 # ---------------------------------------------------------------- a superseded entry is removed
