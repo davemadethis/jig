@@ -126,12 +126,12 @@ stage() {  # stage <file> <target> <kind> <change> <destination> [body]
   printf -- '---\ntarget: %s\nkind: %s\nchange: %s\ndestination: %s\nsource: chat %s\n---\n%b' \
     "$2" "$3" "$4" "$5" "$1" "${6:-# Title\n\nbody\n}" > ".jig/project/staging/$1"
   case "${6:-}" in *"Touches: docs/shared.md"*) [ -f docs/shared.md ] || { mkdir -p docs && printf '# Shared\n' > docs/shared.md; } ;; esac; }
-# fam <family> <repo>…: the repos share a family name in `jig repos`, so each names the others plainly
-# (rules-workflow.md, What a push may hold): every metarepo, its pararepos and a pair set one.
+# fam <family> <repo>…: the repos share a family name in `jig repos`, so each names the others plainly.
 fam() { $PJ repos family "$@" >/dev/null; }
 # tok <repo>: the repo's token, as jig computes it from the key beside the section's repos list.
-hhost() { python3 -c "import hmac, hashlib, sys; print('hmac:' + hmac.new(open(sys.argv[1], 'rb').read(), sys.argv[2].encode(), hashlib.sha256).hexdigest())" "$(dirname "$JIG_CONFIG")/token-key" "$1"; }
 tok() { python3 -c "import hmac, hashlib, sys; print('repo-' + hmac.new(open(sys.argv[1], 'rb').read(), sys.argv[2].casefold().encode(), hashlib.sha256).hexdigest()[:8])" "$(dirname "$JIG_CONFIG")/token-key" "$1"; }
+# hhost <host>: the production host's keyed form, as jig schema hash-host writes it.
+hhost() { python3 -c "import hmac, hashlib, sys; print('hmac:' + hmac.new(open(sys.argv[1], 'rb').read(), sys.argv[2].encode(), hashlib.sha256).hexdigest())" "$(dirname "$JIG_CONFIG")/token-key" "$1"; }
 # srec <title> [status] [touches]: a record (or an idea, with status open) as a staged decisions file
 # holds one, its number `?` until the merge numbers it.
 srec() { if [ "${2:-in force}" = open ] || [ "${2:-}" = proposed ]; then
@@ -1737,7 +1737,6 @@ git clone -q "$MR" mrclone
 
 msg="para: init --para writes kind para and its keys in config.json, the AGENTS.md header, the cache, and ignores the cache"
 $J init --para docs --location mrclone --contract 'api/**' >/dev/null
-$J repos add >/dev/null && fam docsfam docs pr
 expect_pass sh -c "python3 -c \"import json; c = json.load(open('.jig/process/config.json')); assert (c['kind'], c['meta'], c['pin'], c['contract_paths'], c['paras']) == ('para', 'docs', 'v0.1.0', ['api/**'], None), c\" && test ! -e .jig/process/para.json && ! grep -q location .jig/process/config.json && grep -q '\"docs\"' '$T/repos.json' && grep -q 'jig:meta' AGENTS.md && test -f .jig/process/meta-cache/CHANGELOG.md && grep -qx '.jig/process/meta-cache/' .gitignore && grep -qx 'mrclone/' .gitignore"
 msg="para: the generated header is at most 6 lines"
 expect_pass test "$(sed -n '/jig:meta —/,/jig:meta end/p' AGENTS.md | wc -l | tr -d ' ')" -le 6
@@ -2054,7 +2053,7 @@ git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 PP="$T/pp"; mkdir -p "$PP" && cd "$PP" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api docs .jig/project/specs .jig/process/ledgers .jig/process/handoffs && printf 'x=1\n' > api/a.py
 git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-git clone -q "$MM" mmclone && $J init --para mm --location mmclone --contract 'api/**' >/dev/null && $J repos add >/dev/null && fam mmfam mm pp && git add -A && git commit -qm para-init
+git clone -q "$MM" mmclone && $J init --para mm --location mmclone --contract 'api/**' >/dev/null && git add -A && git commit -qm para-init
 mkdir -p .jig/project/buffer
 printf '| B1 | `mm/docs/products/hardware/tamble.md § Interaction (rev 2)` | api/a.py | owner, 2026-11-10 | Open |\n' | bclaim
 printf '# s\n\nPer `mm/docs/products/hardware/tamble.md § Two stages`.\n' > .jig/project/specs/s.md && inum .jig/project/specs/s.md
@@ -2153,7 +2152,7 @@ python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['
 RP="$T/rp"; mkdir -p "$RP" && cd "$RP" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api && printf 'x=1\n' > api/a.py
 git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-git clone -q "$RM" hubclone && $J init --para hub --location hubclone --contract 'api/**' >/dev/null && $J repos add >/dev/null && fam hubfam hub rp && git add -A && git commit -qm para-init
+git clone -q "$RM" hubclone && $J init --para hub --location hubclone --contract 'api/**' >/dev/null && git add -A && git commit -qm para-init
 stage widget-power.md this spec new widget-power.md '# Widget power\n\n## Intent\nPower the widget.\n'
 stage widget-radio.md this spec new widget-radio.md '# Widget radio\n\n## Intent\nA radio for the widget.\n'
 stage widget-dec.md this decisions new .jig/product/decisions/ "$(srec cell)
@@ -5710,7 +5709,8 @@ plant "glossary and pararepos"
 for r in pa pb; do
   fnew $r && mkdir -p docs src && printf '# P\n\nP is.\n' > docs/p.md && printf '# Y\n\nY is.\n' > docs/y.md && printf 'x = 1\n' > src/x.py
   git add -A && git commit -qm init && $J init >/dev/null && board "b['docmap'] = {'docs/y.md': ['src/**']}" && git add -A && git commit -qm board
-  $J init --para meta --location "$FM" >/dev/null 2>&1 && python3 .jig/jig.py repos add "$T/$r" --name $r >/dev/null && fam metafam meta $r && git add -A && git commit -qm para-init
+  $J init --para meta --location "$FM" >/dev/null 2>&1 && git add -A && git commit -qm para-init
+  python3 .jig/jig.py repos add "$T/$r" --name $r >/dev/null
 done
 FA="$T/pa"; FB="$T/pb"
 msg="family: pa and pb, a plain init then init --para, keep no roadmap, and jig rig and jig update there write none"
@@ -5827,7 +5827,7 @@ out=$(git commit -qm 'GLOSSARY: merge mvw' 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && python3 -c \"import json, re; d = json.load(open('.jig/project/roadmap.json')); assert [p['name'] for p in d['phases'] for s in p['scopes'] if s['id'] == 'w'] == ['Demos'], d\"" "$out"
 # A pararepo keeping its own roadmap is its own family: its ids never meet meta's.
 fnew pc && mkdir -p docs && printf '# P\n\nP is.\n' > docs/p.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para meta --location "$FM" >/dev/null 2>&1 && python3 .jig/jig.py repos add "$T/pc" --name pc >/dev/null && fam metafam meta pc && git add -A && git commit -qm para-init
+$J init --para meta --location "$FM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/pc" --name pc >/dev/null
 printf '# Roadmap\n\n## Demos\nScopes:\n- `d`: its own d\n' > .jig/roadmap.md && rj && fspec s 'Demos/d' && git add -A && git commit -qm own
 cd "$FM" && python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras'].append('pc'); json.dump(d, open(f,'w'), indent=2)" && plant "pc joins"
 msg="family: pc keeps its own roadmap: its spec on its own Demos/d isn't read as taking meta's Demos/d"
@@ -5858,7 +5858,7 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R5 the roadmap is th
 # Moving in: pd, with a roadmap of its own, proposes its phases, then removes its roadmap.
 fnew pd && mkdir -p docs src && printf '# P\n\nP is.\n' > docs/p.md && printf 'x = 1\n' > src/x.py
 git add -A && git commit -qm init && $J init >/dev/null && board "b['docmap'] = {'docs/p.md': ['src/**']}" && git add -A && git commit -qm board
-$J init --para meta --location "$FM" >/dev/null 2>&1 && python3 .jig/jig.py repos add "$T/pd" --name pd >/dev/null && fam metafam meta pd && git add -A && git commit -qm para-init
+$J init --para meta --location "$FM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/pd" --name pd >/dev/null
 printf '# Roadmap\n\n## alpha\nScopes:\n- `x`: the x\n\n## No phase\n- `u`: parked u (touches docs/p.md)\n- `v`: later v\n' > .jig/roadmap.md && rj && fspec sx alpha/x && git add -A && git commit -qm own
 mkdir -p .jig/process/handoffs && printf '# Handoff: old\n\nCommit: %s\nDate: 2026-11-01\nSpec: .jig/project/specs/old.md\nLater: No phase/v\n\n## Built\nx\n' "$(git rev-parse HEAD)" > .jig/process/handoffs/old-2026-11-01.md && plant "a landed note leaving No phase/v for later"
 FD="$T/pd"
@@ -5902,7 +5902,7 @@ git commit -qm sweep >/dev/null 2>&1
 # A pararepo with no roadmap and no product in meta yet gets none from the sweep: the owner's
 # "paras don't have a roadmap". It says to propose the product to meta, then move in.
 fnew pe && mkdir -p docs && printf '# Q\n\nQ is.\n\n## Undefined\n\n- Sync — stops at x; parked 2026-11-01.\n' > docs/q.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para meta --location "$FM" >/dev/null 2>&1 && python3 .jig/jig.py repos add "$T/pe" --name pe >/dev/null && fam metafam meta pe && git add -A && git commit -qm para-init
+$J init --para meta --location "$FM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/pe" --name pe >/dev/null
 msg="family D: a plain init's empty roadmap leaves with init --para, in the para-init commit the hook passes"
 expect_pass sh -c "git log -1 --format=%s | grep -qx para-init && test ! -e .jig/project/roadmap.json && test ! -e ROADMAP.md && test -z \"\$(git status --porcelain)\""
 msg="family D: in a pararepo meta names no product of, the sweep refuses, naming the Repo: line and jig move-in, writing nothing"
@@ -5979,7 +5979,8 @@ python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['
 git add -A && git -c core.hooksPath=/dev/null commit -qm "glossary and pararepos"
 for r in pa pb; do
   rnew $r && mkdir -p docs && printf '# P\n\nP is.\n' > docs/p.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-  $J init --para meta --location "$RM" >/dev/null 2>&1 && python3 .jig/jig.py repos add "$T/$r" --name $r >/dev/null && fam metafam meta $r && git add -A && git commit -qm para-init
+  $J init --para meta --location "$RM" >/dev/null 2>&1 && git add -A && git commit -qm para-init
+  python3 .jig/jig.py repos add "$T/$r" --name $r >/dev/null
 done
 RA="$T/pa"; RB="$T/pb"
 cd "$RM"
@@ -6059,7 +6060,8 @@ python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['
 git add -A && git -c core.hooksPath=/dev/null commit -qm "glossary and pararepos"
 for r in pa pb; do
   enew $r && mkdir -p docs && printf '# P\n\nP is.\n' > docs/p.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-  $J init --para meta --location "$EM" >/dev/null 2>&1 && python3 .jig/jig.py repos add "$T/$r" --name $r >/dev/null && fam metafam meta $r && git add -A && git commit -qm para-init
+  $J init --para meta --location "$EM" >/dev/null 2>&1 && git add -A && git commit -qm para-init
+  python3 .jig/jig.py repos add "$T/$r" --name $r >/dev/null
 done
 EA="$T/pa"
 cd "$EM"
@@ -6180,7 +6182,7 @@ mkdir -p .jig/project/specs && printf '# t\n\nSource: smoke\n\n## Intent\nx\n' >
 expect_pass git commit -qm t3
 # A pararepo whose folder isn't its repos name, as `jig propose` names its branch for the folder.
 enew PC && mkdir -p docs && printf '# P\n\nP is.\n' > docs/p.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para meta --location "$EM" >/dev/null 2>&1 && python3 .jig/jig.py repos add "$T/PC" --name pc >/dev/null && fam metafam meta pc && git add -A && git commit -qm para-init
+$J init --para meta --location "$EM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/PC" --name pc >/dev/null
 cd "$EM" && printf '\n# Gizmo\n\nRepo: pc\nKind: software\n\nThe gizmo.\n' >> docs/glossary.md
 python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras']=d['paras']+['pc']; json.dump(d, open(f,'w'), indent=2)"
 git add -A && git -c core.hooksPath=/dev/null commit -qm "gizmo"
@@ -6276,7 +6278,7 @@ assert d['phases'][0]['scopes'][0]['text'] == 'a, again', d
 assert b['note'] == 'Steps:\n- one\n- two\nAfter.' and b['scopes'] == [{'id': 't', 'text': 't (after alpha/a) at first'}, {'id': 'u', 'text': 'one\u2028two\x85three'}, {'id': 'z'}], b"
 # A pararepo's folder may hold what git refuses in a branch name.
 cd "$T" && enew "my repo" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para meta --location "$EM" >/dev/null 2>&1 && python3 .jig/jig.py repos add "$T/my repo" --name spaced >/dev/null && fam metafam meta spaced && git add -A && git commit -qm para-init
+$J init --para meta --location "$EM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/my repo" --name spaced >/dev/null
 (cd "$EM" && printf '\n# Spork\n\nRepo: spaced\nKind: software\n\nThe spork.\n' >> docs/glossary.md \
   && python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras']=d['paras']+['spaced']; json.dump(d, open(f,'w'), indent=2)" \
   && git add -A && git -c core.hooksPath=/dev/null commit -qm spork)
@@ -6304,7 +6306,7 @@ for n in ['app', 'My_App.2', 'a.lock', 'a@b', 'a+b', 'caf' + chr(233), 'x]{}']:
     assert jig.proposal_branch(n, 's') == 'propose/' + n + '-s'
 \""
 msg="propose: a branch two pararepos' names both make is refused, not judged for one"
-(cd "$T" && enew my-repo && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board && python3 .jig/jig.py repos add "$T/my-repo" --name dashed && fam metafam meta dashed) >/dev/null 2>&1
+(cd "$T" && enew my-repo && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board && python3 .jig/jig.py repos add "$T/my-repo" --name dashed) >/dev/null 2>&1
 out=$(cd "$EM" && python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras']=d['paras']+['dashed']; json.dump(d, open(f,'w'), indent=2)" && git add -A && git -c core.hooksPath=/dev/null commit -qm dashed \
   && wt "$T/prop" -b propose/my-repo-t "$(git commit-tree 'main^{tree}' -p main -m 'propose: my repo: nothing written yet')" \
   && cd "$T/prop" && rmd && printf '\n## Spork alpha\nScopes:\n- `s`: s\n' >> .jig/roadmap.md && rj && git add -A && git commit -qm "GLOSSARY: spork" 2>&1); rc=$?
@@ -7142,7 +7144,8 @@ plant "glossary and pararepos"
 for r in pa pb; do
   fnew $r && mkdir -p docs && printf '# P\n\nP is.\n' > docs/p.md
   git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-  $J init --para meta --location "$PM" >/dev/null 2>&1 && $J repos add "$T/$r" --name $r >/dev/null && fam metafam meta $r && git add -A && git commit -qm para-init
+  $J init --para meta --location "$PM" >/dev/null 2>&1 && git add -A && git commit -qm para-init
+  $J repos add "$T/$r" --name $r >/dev/null
 done
 FA_PT="$T/pa"
 cd "$PM"
@@ -7939,7 +7942,7 @@ IF2="$T/il-fam"; mkdir -p "$IF2"
 pcnew "$IF2/meta" && git add -A && git commit -qm init && $J init --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL --feature >/dev/null 2>&1
 printf '\n### Teleport\n\nMoving a wallet.\n' >> docs/glossary.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "GLOSSARY: teleport"
 pcnew "$IF2/pa" && mkdir -p docs && printf '# X\n\nx\n' > docs/x.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para meta --location "$IF2/meta" >/dev/null 2>&1; $J repos add >/dev/null && fam metafam meta pa; git add -A && git commit -qm para-init
+$J init --para meta --location "$IF2/meta" >/dev/null 2>&1; git add -A && git commit -qm para-init
 msg="ideas labels: in a pararepo, an idea labelled with the metarepo's term commits"
 uidea '### D-001 Can it teleport?
 Open (2026-11-24).
@@ -8132,7 +8135,7 @@ Touches: docs/products/x.md'
 emerge e1 "D-0002, idea-01: start" .jig docs && $JREL >/dev/null 2>&1
 L="$IMT/L"; mkdir -p "$L" && cd "$L" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para M --location "$M" --pin v0.1.0 >/dev/null && $J repos add "$L" --name L >/dev/null && fam mfam M L && git add -A && git commit -qm para
+$J init --para M --location "$M" --pin v0.1.0 >/dev/null && $J repos add "$L" --name L >/dev/null && git add -A && git commit -qm para
 mkdir -p .jig/project/specs && printf '# l\n\nSource: chat\n\nAsks `M/.jig/product/ideas/01-does-x-wake.md`.\n' > .jig/project/specs/l.md && inum .jig/project/specs/l.md && git add -A && git commit -qm "l cites idea 01"
 cd "$M"
 msg="ideas meta: a metarepo job that only adds an idea needs no change line (M3)"
@@ -8345,7 +8348,7 @@ When the device sees a gesture, it counts as activity.'
 git add -A && git -c core.hooksPath=/dev/null commit -qm "meta-init" && $JREL >/dev/null
 TQ="$T/tq"; pcnew "$TQ" && mkdir -p docs && printf '# Identity\n' > docs/identity.md && git add -A && git commit -qm init \
   && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para hub --location "$TM" >/dev/null 2>&1 && $J repos add >/dev/null && fam hubfam hub tq && git add -A && git commit -qm "init --para"
+$J init --para hub --location "$TM" >/dev/null 2>&1 && git add -A && git commit -qm "init --para"
 $J open lock --branch b-lock >/dev/null && git add -A && git commit -qm "TOOL: open lock"
 cd .git/jig/worktrees/b-lock
 msg="touches M2: in a pararepo, a pointer to a metarepo page the pin lacks is refused"
@@ -8446,7 +8449,6 @@ Touches: house/docs/features/x.md, house/docs/features/y.md
 When x runs, $r waits."
   git add -A && git commit -qm init && cd "$TH" && $J repos add "$T/$r" --name $r >/dev/null
 done
-$J repos add >/dev/null && fam housefam house pa pb
 msg="touches survey: a metarepo names the page two pararepos rule on and it doesn't, not one it rules on too"
 out=$($J survey 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx '  docs/features/x: pa, pb rule on it, and no entry here does' && ! echo \"\$0\" | grep -q 'docs/features/y:'" "$out"
@@ -8527,7 +8529,7 @@ mkdir -p docs/features && printf '# Gestures\n' > docs/features/gestures.md && g
   && git -c core.hooksPath=/dev/null commit -qm "meta-init" && $JREL >/dev/null
 TR="$T/tr"; pcnew "$TR" && mkdir -p docs && printf '# Own\n' > docs/own.md && git add -A && git commit -qm init \
   && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para docs --location "$TD" >/dev/null 2>&1 && $J repos add >/dev/null && fam docsfam docs tr && git add -A && git commit -qm "init --para" && git switch -q -c x
+$J init --para docs --location "$TD" >/dev/null 2>&1 && git add -A && git commit -qm "init --para" && git switch -q -c x
 msg="touches M2: with a metarepo named docs, docs:<path> is its page and docs/own.md this repo's"
 expect_pass m2 '### D-?a a rules
 Accepted (owner, 2026-11-02).
@@ -8725,7 +8727,7 @@ out=$($J gate tk 2>&1); rc=$?; git worktree remove --force .git/jig/worktrees/ga
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"doesn't answer these pairs\" && echo \"\$0\" | grep -qF 'D-?nk vs .jig/product/decisions § D-00' && echo \"\$0\" | grep -qF '(docs/glossary.md § products)'" "$out"
 TB="$T/tb"; pcnew "$TB" && mkdir -p docs && printf '# Own\n' > docs/own.md && git add -A && git commit -qm init \
   && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para ta --location "$TA" >/dev/null 2>&1 && $J repos add >/dev/null && fam tafam ta tb && git add -A && git commit -qm "init --para" && git switch -q -c x
+$J init --para ta --location "$TA" >/dev/null 2>&1 && git add -A && git commit -qm "init --para" && git switch -q -c x
 msg="touches terms M2: a pararepo names the metarepo's term at the pin"
 expect_pass m2 '### D-?a a rules
 Accepted (owner, 2026-11-13).
@@ -11175,7 +11177,7 @@ emerge e1 "D-0001, D-0002: start" .jig/product/decisions; $JREL >/dev/null 2>&1
 for r in A B C; do
   mkdir -p "$PBT/$r" && cd "$PBT/$r" && git init -q -b main && git config user.email t@t && git config user.name t
   cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-  $J init --para M --location "$M" --pin v0.1.0 >/dev/null && $J repos add "$PBT/$r" --name $r >/dev/null && fam mfam M $r && git add -A && git commit -qm para
+  $J init --para M --location "$M" --pin v0.1.0 >/dev/null && $J repos add "$PBT/$r" --name $r >/dev/null && git add -A && git commit -qm para
 done
 cd "$PBT/A" && mkdir -p docs && printf '# A\n\nA reads `M/docs/products/x.md`.\n' > docs/a.md && git add -A && git commit -qm "a cites x"
 cd "$PBT/B" && mkdir -p .jig/project/specs && printf '# b\n\nSource: chat\n\nPer `M/.jig/product/decisions/0002-two.md`.\n' > .jig/project/specs/b.md && inum .jig/project/specs/b.md && git add -A && git commit -qm "b cites 0002"
@@ -11296,7 +11298,7 @@ Accepted (owner, 2026-11-01).
 Touches: docs/products/x.md' && emerge n1 "D-001, D-002: start" .jig/product/decisions CHANGELOG.md && $JREL >/dev/null 2>&1
 mkdir -p "$PBT/Q" && cd "$PBT/Q" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para N --location "$N" --pin v0.1.0 >/dev/null && $J repos add "$PBT/Q" --name Q >/dev/null && fam nfam N Q && git add -A && git commit -qm para
+$J init --para N --location "$N" --pin v0.1.0 >/dev/null && $J repos add "$PBT/Q" --name Q >/dev/null && git add -A && git commit -qm para
 mkdir -p .jig/project/specs && printf '# q\n\nSource: chat\n\nPer `N/.jig/product/decisions/0002-two.md`, and our own D-002 too.\n' > .jig/project/specs/q.md && inum .jig/project/specs/q.md && git add -A && git commit -qm "q cites D-002"
 cd "$N" && ulog '### D-003 two, again
 Accepted (owner, 2026-11-02). Supersedes D-002.
@@ -11321,7 +11323,7 @@ mkdir -p docs/decisions && for n in 1 2 3; do printf '# 000%s. Use %s\n\n- **Dat
 git add -A && git -c core.hooksPath=/dev/null commit -qm "TOOL: an old log, its ideas, a folder of records" && $J reviewed >/dev/null \
   && git switch -q main && git -c core.hooksPath=/dev/null merge -q --no-ff --no-edit e0 && $JREL --feature >/dev/null 2>&1
 R="$PBT/RR"; pcnew "$R" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para NR --location "$N" --pin v0.1.0 >/dev/null && $J repos add "$R" --name RR >/dev/null && fam nrfam NR RR && git add -A && git commit -qm para
+$J init --para NR --location "$N" --pin v0.1.0 >/dev/null && $J repos add "$R" --name RR >/dev/null && git add -A && git commit -qm para
 mkdir -p docs && printf '# R\n\nPer `NR/.jig/product/decisions.md § D-001` and `NR/.jig/product/ideas.md § D-002`.\n' > docs/r.md && git add -A && git commit -qm "r cites NR's log"
 cd "$N" && $UP --apply >/dev/null 2>&1; git commit -qm "TOOL: jig update, records" >/dev/null 2>&1
 msg="pin bump, renumbered: NR's old log reads D-001 as record 0004 (its title, from git), and D-002 as its idea"
@@ -11391,7 +11393,7 @@ $J repos add "$M" --name M >/dev/null
 
 L="$MV/L"; mkdir -p "$L" && cd "$L" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para M --location "$M" --pin v0.1.0 >/dev/null && $J repos add "$L" --name L >/dev/null && fam mfam M L && git add -A && git commit -qm para
+$J init --para M --location "$M" --pin v0.1.0 >/dev/null && $J repos add "$L" --name L >/dev/null && git add -A && git commit -qm para
 mkdir -p docs && printf '# Dock\n\nPer `M/%s/0002-two.md`, and `M/%s/0001-one.md` before it, and `M/%s/04-four.md` open.\nSee `M/docs/products/tamble/battery.md` and `M/docs/products/tamble/tamble.md § Mods`.\n' $D $D $I > docs/dock.md && git add -A && git commit -qm "dock cites M"
 
 cd "$M"
@@ -11551,7 +11553,7 @@ expect_pass sh -c "echo \"\$0\" | grep -q '0002-two.md (moved: $D/0001-two.md, t
 rm -f .jig/project/staging/pin-bump-M.md && setjson .jig/process/config.json pin v0.1.1 && $J init --para >/dev/null 2>&1 && git add -A && git commit -qm "meta: M v0.1.0 → v0.1.1" >/dev/null 2>&1
 K="$MV/K"; mkdir -p "$K" && cd "$K" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para M --location "$M" --pin v0.1.1 >/dev/null && $J repos add "$K" --name K >/dev/null && fam mfam M K && git add -A && git commit -qm para
+$J init --para M --location "$M" --pin v0.1.1 >/dev/null && $J repos add "$K" --name K >/dev/null && git add -A && git commit -qm para
 ( cd "$M" && cfgset paras '["L", "K"]' && git add -A && git -c core.hooksPath=/dev/null commit -qm "TOOL: K joins" )
 cd "$M"
 msg="moves B (both ends): M's move of 0003 to L is refused while L's trunk has 0006 but no moved-from line for it"
@@ -12637,7 +12639,7 @@ mspec() { mkdir -p .jig/project/specs && printf '# %s\n\nSource: smoke\nScope: %
 mpara() {  # mpara <name> <roadmap>: a pararepo of M keeping a roadmap of its own
   mnew $1 && mkdir -p docs src && printf '# P\n\nP is.\n' > docs/p.md && printf 'x = 1\n' > src/x.py
   git add -A && git commit -qm init && $J init >/dev/null && board "b['docmap'] = {'docs/p.md': ['src/**']}" && git add -A && git commit -qm board
-  $J init --para M --location "$MM" >/dev/null 2>&1 && python3 .jig/jig.py repos add "$T/$1" --name $1 >/dev/null && fam mfam M $1 && git add -A && git commit -qm para-init
+  $J init --para M --location "$MM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/$1" --name $1 >/dev/null
   printf "$2" > .jig/roadmap.md && rj && git add -A && git commit -qm own
   ( cd "$MM" && python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras'].append('$1'); json.dump(d, open(f,'w'), indent=2)" && mplant "$1 joins" ); }
 MM="$T/M"; mnew M && git add -A && git commit -qm init && $J init --meta --name M >/dev/null && git add -A && git commit -qm meta-init
@@ -12645,7 +12647,7 @@ $JREL $(mf) >/dev/null
 cfgset paras '["L"]'
 printf '\n# Tamble\n\nRepo: L\nKind: software\n\nThe wallet app.\n' >> docs/glossary.md && mplant "glossary"
 mnew L && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para M --location "$MM" >/dev/null 2>&1 && python3 .jig/jig.py repos add "$T/L" --name L >/dev/null && fam mfam M L && git add -A && git commit -qm para-init
+$J init --para M --location "$MM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/L" --name L >/dev/null
 python3 .jig/jig.py repos add "$MM" --name M >/dev/null
 mpara pd '# Roadmap\n\n## alpha\nScopes:\n- `x`: the x (touches docs/p.md)\n- `y`: the y (after alpha/x)\n\n## No phase\n- `v`: later v\n'
 FD="$T/pd"
@@ -12805,7 +12807,7 @@ expect_pass sh -c "test $rc = 0 && git diff --cached --name-status | grep -q '^D
 MM2="$T/M2"; mnew M2 && git add -A && git commit -qm init && $J init --meta --name M2 >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 python3 .jig/jig.py repos add "$MM2" --name M2 >/dev/null
 mnew pw && mkdir -p docs && printf '# P\n\nP is.\n' > docs/p.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para M2 --location "$MM2" >/dev/null 2>&1 && python3 .jig/jig.py repos add "$T/pw" --name pw >/dev/null && fam m2fam M2 pw && git add -A && git commit -qm para-init
+$J init --para M2 --location "$MM2" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/pw" --name pw >/dev/null
 printf '# Roadmap\n\n## alpha\nScopes:\n- `x`: the x\n' > .jig/roadmap.md && rj && git add -A && git commit -qm own
 ( cd "$MM2" && python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras']=['pw']; json.dump(d, open(f,'w'), indent=2)" && mplant "pw joins" )
 $J move-in --product Wex --definition "The wex." --apply >/dev/null 2>&1 && git commit -qm "specs: move-in" >/dev/null 2>&1
@@ -12876,7 +12878,7 @@ printf '# Roadmap\n\n## alpha\nScopes:\n- `battery`: the battery (touches docs/p
 mkdir -p .jig/project/specs && printf '# b\n\nSource: smoke\nScope: alpha/battery, alpha/later\n\n## Intent\nx\n' > .jig/project/specs/b.md && inum .jig/project/specs/b.md && gplant "roadmap"
 for r in L K U; do
   gnew $r && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-  $J init --para M --location "$GM" $( [ $r = U ] && echo --contract 'docs/**') >/dev/null 2>&1 && python3 .jig/jig.py repos add "$T/$r" --name $r >/dev/null && fam mfam M $r && git add -A && git commit -qm para-init
+  $J init --para M --location "$GM" $( [ $r = U ] && echo --contract 'docs/**') >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/$r" --name $r >/dev/null
   git rm -q --ignore-unmatch .jig/project/roadmap.json && gplant "$r plans from M"
 done
 GL="$T/L"; GK="$T/K"; GU="$T/U"
@@ -13013,7 +13015,7 @@ expect_pass sh -c "test $mrc = 0 && echo \"\$0\" | grep -q 'kept .jig/project/sp
 # A pararepo keeping a roadmap of its own: up into M's own phases, sideways into K's product section;
 # and M moving a page down to it, a receiver keeping its own.
 gnew Q && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para M --location "$GM" >/dev/null 2>&1 && python3 .jig/jig.py repos add "$T/Q" --name Q >/dev/null && fam mfam M Q && git add -A && git commit -qm para-init
+$J init --para M --location "$GM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/Q" --name Q >/dev/null
 mkdir -p docs && printf '# Q\n\nQ is.\n' > docs/q.md && printf '# Q2\n\nQ2 is.\n' > docs/q2.md
 printf '# Roadmap\n\n## alpha\nScopes:\n- `q1`: q one (touches docs/q.md)\n- `q2`: q two (touches docs/q.md)\n- `q3`: q three (touches docs/q2.md)\n' > .jig/roadmap.md && rj
 mkdir -p .jig/project/specs .jig/project/staging && printf '# t\n\nSource: smoke\nScope: alpha/q2\n\n## Intent\nx\n' > .jig/project/specs/t.md && sphold t
@@ -13089,7 +13091,7 @@ out=$(cd "$GM" && git rm -q docs/lu.md && git commit -qm "DOCS: drop lu" 2>&1); 
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'Tamble alpha/lu1 touches M/docs/lu.md, which this commit leaves with no page'" "$out"
 msg="move (a pointer touch, out of reach): with a family member's checkout gone from disk, a roadmap commit touching a page of it passes, the touch not judged, no traceback"
 mkdir -p "$T/gone" && ( cd "$T/gone" && git init -q -b main && git config user.email t@t && git config user.name t && git commit -q --allow-empty -m init ) \
-  && python3 .jig/jig.py repos add "$T/gone" --name Gone >/dev/null 2>&1 && fam mfam M Gone && rm -rf "$T/gone" \
+  && python3 .jig/jig.py repos add "$T/gone" --name Gone >/dev/null 2>&1 && rm -rf "$T/gone" \
   && ( cd "$GM" && python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras'].append('Gone'); json.dump(d, open(f,'w'), indent=2)" && gplant "Gone joins" )
 out=$(cd "$GM" && python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); [s.update(touches=['Gone/docs/g.md']) for p in d['phases'] if p['name'] == 'alpha' and not p.get('product') for s in p['scopes'] if s['id'] == 'later']; json.dump(d, open(f,'w'), indent=2)" && git add .jig/project/roadmap.json && git commit -qm "GLOSSARY: later touches a page of Gone" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q Traceback" "$out"; [ $rc = 0 ] || echo "$out"
@@ -13230,7 +13232,7 @@ GN="$T/N"; gnew N && git add -A && git commit -qm init && $J init --meta --name 
 python3 .jig/jig.py repos add "$GN" --name N >/dev/null
 python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras']=['V']; json.dump(d, open(f,'w'), indent=2)" && gplant "N's pararepos"
 gnew V && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para N --location "$GN" --contract 'docs/**' >/dev/null 2>&1 && python3 .jig/jig.py repos add "$T/V" --name V >/dev/null && fam nfam N V && git add -A && git commit -qm para-init
+$J init --para N --location "$GN" --contract 'docs/**' >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/V" --name V >/dev/null
 git rm -q --ignore-unmatch .jig/project/roadmap.json && mkdir -p docs && printf '# v\n\nv is.\n' > docs/v.md && gplant "V plans from N; docs/v.md"
 msg="move (up, a contract page): V's step 1 proposes docs/v.md to N; once N merges it, step 2 on V's trunk checkout is refused, naming the job to open, and nothing is staged"
 $J move docs/v.md --to N --apply >/dev/null 2>&1 && git commit -qm "specs: move v" >/dev/null 2>&1
@@ -13952,7 +13954,7 @@ $J repos add "$FM/M" --name M >/dev/null 2>&1
 python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras']=['P', 'P2']; json.dump(d, open(f,'w'), indent=2)" && git add -A && git -c core.hooksPath=/dev/null commit -qm "TOOL: pararepos"
 for r in P P2; do
   pcnew "$FM/$r" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-  $J init --para M --location "$FM/M" >/dev/null 2>&1 && $J repos add "$FM/$r" --name $r >/dev/null 2>&1 && fam mfam M $r && git add -A && git commit -qm para-init >/dev/null 2>&1
+  $J init --para M --location "$FM/M" >/dev/null 2>&1 && git add -A && git commit -qm para-init >/dev/null 2>&1 && $J repos add "$FM/$r" --name $r >/dev/null 2>&1
   mkdir -p docs && printf '# %s page\n\nIt is.\n' "$r" > docs/p.md && git add -A && git -c core.hooksPath=/dev/null commit -qm page
 done
 cd "$FM/P" && git rm -q .jig/project/roadmap.json && git -c core.hooksPath=/dev/null commit -qm "P plans from M"
@@ -14001,7 +14003,7 @@ fmerge e1 "TOOL: entries" && $JREL --feature >/dev/null 2>&1 && $J repos add "$F
 v17 "$FR/Q" && $J init >/dev/null 2>&1 && nh board
 { fentry 4 four; fentry 5 five; } | fadd .jig/decisions.md && nh "D-004, D-005"
 fdrop .jig/decisions.md D-005 && nh "D-005 dropped" && r5=$(git rev-parse --short HEAD)
-$J init --para N --location "$FR/N" >/dev/null 2>&1 && nh para-init && $J repos add "$FR/Q" --name Q >/dev/null 2>&1 && fam nfam N Q
+$J init --para N --location "$FR/N" >/dev/null 2>&1 && nh para-init && $J repos add "$FR/Q" --name Q >/dev/null 2>&1
 unset SMOKE_OLD_JIG   # from here, today's jig
 $UP --apply >/dev/null 2>&1; git commit -qm 'jig update: the checker' >/dev/null 2>&1
 fptr() { echo "$1" | grep 'decisions.md § D-005 five, which' | grep "removed in $r5" | grep -q 'offer a claim for .jig/project/buffer/' \
@@ -14013,7 +14015,7 @@ msg="folders pointers: after the move the dry run says the same"
 out=$($UP 2>&1); expect_pass fptr "$out"
 cd "$FR/N" && $UP --apply >/dev/null 2>&1 && git commit -qm 'TOOL: jig update, the checker' >/dev/null 2>&1; $UP --apply >/dev/null 2>&1; git commit -qm 'TOOL: jig update, the folders' >/dev/null 2>&1
 pcnew "$FR/R" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para N --location "$FR/N" --pin v0.1.0 >/dev/null 2>&1 && $J repos add "$FR/R" --name R >/dev/null 2>&1 && fam nfam N R && git add -A && git commit -qm para-init >/dev/null 2>&1
+$J init --para N --location "$FR/N" --pin v0.1.0 >/dev/null 2>&1 && git add -A && git commit -qm para-init >/dev/null 2>&1 && $J repos add "$FR/R" --name R >/dev/null 2>&1
 mkdir -p docs && printf '# R\n\nAs N/.jig/product/decisions.md § D-002 says, and N/docs/none.md, and D-010.\n' > docs/r.md && git add -A && git commit -qm "page r" >/dev/null 2>&1
 cd "$FR/N" && ulog '### D-003 three
 Accepted (owner, 2026-11-01). Supersedes D-002.
@@ -15377,7 +15379,7 @@ $J init --meta --name dmeta >/dev/null && git add -A && git commit -qm meta-init
 dset "c['data'] = {'schema': 'acme'}" "TOOL: family schema" && $JREL --feature >/dev/null 2>&1
 DP="$T/dp"; mkdir -p "$DP" && cd "$DP" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-git clone -q "$DM" dmclone && $J init --para dmeta --location dmclone >/dev/null && $J repos add >/dev/null && fam dmfam dmeta dp && git add -A && git commit -qm para-init
+git clone -q "$DM" dmclone && $J init --para dmeta --location dmclone >/dev/null && git add -A && git commit -qm para-init
 msg="data: in a pararepo the hook refuses a schema name other than its metarepo's, naming both"
 dset "c['data'] = {'schema': 'shop'}" "own schema"; out=$($J rules --staged 2>&1); undo
 expect_pass sh -c "echo \"\$0\" | grep -q '.data.schema. is \"shop\", and dmeta.s at v0.1.0 is \"acme\"'" "$out"
@@ -15520,7 +15522,8 @@ python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['
 printf '{\n  "products": ["Tamble"],\n  "phases": [\n    {"product": "Tamble", "name": "alpha", "scopes": [{"id": "pairing", "text": "pairing"}]},\n    {"name": "Demos", "scopes": [{"id": "d", "text": "a demo"}]}\n  ],\n  "no_phase": []\n}\n' > .jig/project/roadmap.json
 git add -A && git -c core.hooksPath=/dev/null commit -qm "glossary, pararepo and roadmap"
 FA="$T/pa"; fnew pa && mkdir -p docs && printf '# P\n\nP is.\n' > docs/p.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para meta --location "$FM" >/dev/null 2>&1 && python3 .jig/jig.py repos add "$FA" --name pa >/dev/null && fam metafam meta pa && git add -A && git commit -qm para-init
+$J init --para meta --location "$FM" >/dev/null 2>&1 && git add -A && git commit -qm para-init
+python3 .jig/jig.py repos add "$FA" --name pa >/dev/null && fam metafam meta pa   # an id stays plain inside its family
 heldon() { git -C "$FM" show "$1:.jig/project/roadmap.json" | python3 -c "import json,sys; d=json.load(sys.stdin); print(' '.join(e for p in d['phases'] for s in p.get('scopes') or [] for e in s.get('holds') or []))"; }
 
 msg="family items: in a pararepo, jig roadmap hold numbers the staged file here, tracked on its trunk, and puts its id on the open roadmap proposal in the metarepo"
@@ -15675,8 +15678,7 @@ if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, it
   # or on the run and token this section itself holds there.
   export JIG_CONFIG="$T/repos.json" XDG_CONFIG_HOME="$T/config" XDG_STATE_HOME="$T/state"
   unset JIG_QUEUE_RUN JIG_QUEUE_WIDTH
-  # A machine set up as the owner's are: a token key beside the repos list, so a repo outside a
-  # family is named by its token (rules-workflow.md, What a push may hold).
+  # A machine set up as the owner's are: a token key beside the repos list.
   python3 -c "import os, sys; open(sys.argv[1], 'wb').write(os.urandom(32))" "$T/token-key"
   exec > "$2/$3.out" 2>&1 < /dev/null
   for s in $(echo "$3" | tr , ' '); do
