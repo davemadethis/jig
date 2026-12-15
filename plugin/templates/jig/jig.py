@@ -14216,7 +14216,8 @@ def attachment_links(text: str, old: str, new: str, to: str) -> str:
     text = text.replace(f"{STAGING}/{old}/", f"{new}/")
     rel = posixpath.relpath(new, posixpath.dirname(to) or ".")
     rel = "" if rel == "." else rel + "/"
-    return re.sub(rf"(\]\(|<)(?:\./)?{re.escape(old)}/", lambda m: m.group(1) + rel, text)
+    # Inline (`](x/…)`), angle (`<x/…>`) and reference-style (`[a]: x/…`) links.
+    return re.sub(rf"(\]\(|<|^ {{0,3}}\[[^\]\n]+\]:[ \t]*)(?:\./)?{re.escape(old)}/", lambda m: m.group(1) + rel, text, flags=re.M)
 
 
 def attachments_landing(to: str) -> str:
@@ -14794,6 +14795,18 @@ def attachments_clash(root: Path, att: Path, landing: str) -> str:
                  if f.is_file() and (root / landing / f.relative_to(att)).exists()), "")
 
 
+def set_aside(att: Path) -> Path:
+    """ATT moved into a new temporary folder, out of the working tree; its new path."""
+    out = Path(tempfile.mkdtemp(prefix="jig-attachments-")) / att.name
+    shutil.move(str(att), out)
+    return out
+
+
+def in_head(rel: str) -> bool:
+    """Whether the last commit has anything at REL."""
+    return bool(git("rev-parse", "-q", "--verify", "HEAD")) and bool(git("ls-tree", "-r", "--name-only", "HEAD", "--", rel))
+
+
 def move_attachments(root: Path, att: Path, landing: str) -> None:
     """ATT's files into LANDING, from ROOT, the folder emptied and gone."""
     for f in sorted(att.rglob("*")):
@@ -14995,23 +15008,32 @@ def finish_held(root: Path, path: Path, holders: list[str], message: str, *, to:
     if att:
         # The attachments leave with their doc: into the spec's folder in the same commit, or,
         # beside a doc written for a job to commit, untracked with it; or gone, on a drop.
+        # A folder filled after its doc was held is in no commit yet: the commit names it only
+        # where the last one has it, or git refuses the path.
         rel = f"{STAGING}/{path.stem}"
-        git("add", "-f", "--", rel, check=True)
-        git("rm", "-r", "-q", "--cached", "--", rel, check=True)
-        paths.append(rel)
+        if git("ls-files", "--", rel):
+            git("rm", "-r", "-q", "--cached", "--", rel, check=True)
+        if in_head(rel):
+            paths.append(rel)
         if to:
             landing = attachments_landing(to)
             move_attachments(mr, att, landing)
             git("add", "--", landing, check=True)
             paths.append(landing)
-        elif beside:
-            move_attachments(mr, att, attachments_landing(beside))
-        else:
-            shutil.rmtree(att)
+    # A commit naming a path takes its working-tree copy, so a leaving folder waits outside the
+    # tree while the commit runs, and comes back if it is refused: no file is lost either way.
+    aside = set_aside(att) if att and not to else None
     git("add", "--", *[x for x in paths if (mr / x).exists()], check=True)
     p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, message), "--", *paths], capture_output=True, text=True, encoding="utf-8")
     if p.returncode:
+        if aside:
+            shutil.move(str(aside), att)
         die(f"the commit was refused, and is left staged for you to fix:\n{p.stderr.strip() or p.stdout.strip()}", 1)
+    if aside:
+        if beside:
+            move_attachments(mr, aside, attachments_landing(beside))
+        else:
+            shutil.rmtree(aside.parent)
     verb = "dropped" if drop else "resolved"
     print(f"{verb} {path.name} ({i}): {message.split(': ', 1)[1]}; "
           + (f"{', '.join(holders)} no longer hold{'s' if len(holders) == 1 else ''} it" if drop and own else
@@ -15261,18 +15283,26 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
         git("rm", "-q", "-f", "--", f, check=True)
         fs = [f]
         if att:
+            # Copied there first, removed here only once the commit holds the forward; the commit
+            # names the folder only where the last one has it.
+            rel = f"{STAGING}/{att.name}"
             shutil.copytree(att, there / STAGING / att.name)
-            git("add", "-f", "--", f"{STAGING}/{att.name}", check=True)
-            git("rm", "-r", "-q", "-f", "--", f"{STAGING}/{att.name}", check=True)
-            fs.append(f"{STAGING}/{att.name}")
+            if git("ls-files", "--", rel):
+                git("rm", "-r", "-q", "--cached", "--", rel, check=True)
+            if in_head(rel):
+                fs.append(rel)
+        aside = set_aside(att) if att else None
         p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, f"forward {path.name} to {target} ({iid})"), "--", *fs],
                            capture_output=True, text=True, encoding="utf-8")
         if p.returncode:
             dest.unlink()
             if att:
                 shutil.rmtree(there / STAGING / att.name)
+                shutil.move(str(aside), att)
             die(f"the commit was refused, and is left staged for you to fix; {target}'s copy is taken back:\n"
                 f"{p.stderr.strip() or p.stdout.strip()}", 1)
+        if aside:
+            shutil.rmtree(aside.parent)
         print(f"forwarded {path.name} ({iid}) to {target}'s {STAGING}/, committed as "
               f"{git('rev-parse', '--short', 'HEAD')}; {', '.join(held)} hold{'s' if len(held) == 1 else ''} it "
               f"still, read in {target}. Resolve it in a session there.")

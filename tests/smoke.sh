@@ -1638,6 +1638,19 @@ stage y.md this feature-request new .jig/project/specs/y.md; attach y
 $J roadmap hold "No phase" .jig/project/staging/y.md >/dev/null 2>&1 && git commit -qm 'hold y'
 msg="attachments: drop of a held doc removes its folder in the same commit"
 expect_pass sh -c "$J staging drop y.md --reason 'not needed' >/dev/null 2>&1 && git show --name-status --format= HEAD | grep -q '^D.*staging/y/session-1.png' && git show --name-status --format= HEAD | grep -q '^D.*staging/y.md' && test ! -e .jig/project/staging/y && test -z \"\$(git status --porcelain)\""
+# A folder filled after its doc was held is in no commit yet: each exit still takes it.
+stage xa.md this feature-request new .jig/project/specs/xa.md '# XA\n\nSee [the shot][s].\n\n[s]: xa/session-1.png\n'
+$J roadmap hold "No phase" .jig/project/staging/xa.md >/dev/null 2>&1 && git commit -qm 'hold xa'; attach xa
+msg="attachments: a held doc whose folder came after the hold resolves, the folder in the spec's commit, a reference link kept"
+expect_pass sh -c "$J staging resolve xa.md >/dev/null 2>&1 && git show --name-only --format= HEAD | grep -qx .jig/project/specs/xa/session-1.png && test ! -e .jig/project/staging/xa && grep -qx '\[s\]: xa/session-1.png' .jig/project/specs/xa.md && test -z \"\$(git status --porcelain)\""
+stage xb.md this feature-request new .jig/project/specs/xb.md
+$J roadmap hold "No phase" .jig/project/staging/xb.md >/dev/null 2>&1 && git commit -qm 'hold xb'; attach xb
+msg="attachments: a held doc whose folder came after the hold drops, the folder gone"
+expect_pass sh -c "$J staging drop xb.md --reason 'not needed' >/dev/null 2>&1 && test ! -e .jig/project/staging/xb.md && test ! -e .jig/project/staging/xb && test -z \"\$(git status --porcelain)\""
+stage xc.md other doc new docs/xc.md
+$J roadmap hold "No phase" .jig/project/staging/xc.md >/dev/null 2>&1 && git commit -qm 'hold xc'; attach xc
+msg="attachments: a held doc whose folder came after the hold forwards, its files in the other repo's staging"
+expect_pass sh -c "$J staging resolve xc.md >/dev/null 2>&1 && test -f '$O/.jig/project/staging/xc/session-1.png' && test -f '$O/.jig/project/staging/xc.md' && test ! -e .jig/project/staging/xc && test -z \"\$(git status --porcelain)\""
 stage z.md this doc new docs/z.md; attach z
 msg="attachments: drop of an unheld doc deletes its folder"
 expect_pass sh -c "$J staging drop z.md >/dev/null && test ! -e .jig/project/staging/z"
