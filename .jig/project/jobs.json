@@ -12,7 +12,7 @@
   },
   "retire-consolidate": {
     "spec": ".jig/project/specs/retire-consolidate.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -38,7 +38,8 @@
       "assets/roles-and-flows-light.svg",
       "assets/roles-and-flows-dark.svg"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "superseded-records": {
     "spec": ".jig/project/specs/superseded-records.md",
