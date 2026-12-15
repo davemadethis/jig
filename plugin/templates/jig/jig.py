@@ -4920,7 +4920,7 @@ DOC_HOMES = {
     f"{IDEAS}/": "the questions still to research, each deleted once decided or dropped",
     f"{WORKAROUNDS}/": "a record per patch that is in the code, deleted with its fix",
     f"{DEFERRED_DIR}/": "a job's review findings not taken, until the release's retro settles them",
-    f"{RETROS}/": "one retro per release, the owner's word on each deferred finding",
+    f"{RETROS}/": "a retro per release that had something to settle, the owner's word on each deferred finding",
     f"{TEMPLATES}/": "the shape each record starts from, jig's, rewritten by every update",
     f"{DIR}/project/staging/": "chat-born files waiting to be resolved (untracked)",
 }

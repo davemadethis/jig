@@ -7372,6 +7372,11 @@ h0=$(git rev-parse HEAD)
 msg="decisions: with nothing deferred and no workaround record, a milestone releases with no retro"
 out=$($J release --version 1.0.0 2>&1); expect_pass sh -c "git tag | grep -qx v1.0.0 && test ! -e .jig/process/retros/v1.0.0.md" "$out"; [ "$fail" = 0 ] || echo "$out"
 git tag -d v1.0.0 >/dev/null; git reset -q --hard "$h0"
+mkdir -p .jig/process/retros && printf '# Retro v1.0.0\n\n- **Date:** 2026-11-30\n\n## Deferred files read\n\nnone\n' > .jig/process/retros/v1.0.0.md \
+  && git add -A && git -c core.hooksPath=/dev/null commit -qm "a milestone's retro written anyway"
+msg="decisions: a milestone's retro written anyway, with no ## Workarounds and no workaround record, releases"
+out=$($J release --version 1.0.0 2>&1); expect_pass sh -c "git tag | grep -qx v1.0.0" "$out"; [ "$fail" = 0 ] || echo "$out"
+git tag -d v1.0.0 >/dev/null; git reset -q --hard "$h0"
 mkdir -p .jig/process/workarounds && printf '# 01. x\n\n- **Date:** 2026-11-30\n- **Status:** in force\n- **Where:** a.py\n\n## Context\n\nx\n\n## Patch\n\nx\n\n## Consequences\n\nx\n\n## Alternative rejected\n\nx\n' > .jig/process/workarounds/01-x.md \
   && git add -A && git -c core.hooksPath=/dev/null commit -qm "a workaround record, nothing deferred"
 msg="decisions: a milestone with a workaround record and no retro is refused, naming /jig:retro"

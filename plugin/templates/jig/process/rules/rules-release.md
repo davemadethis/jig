@@ -22,7 +22,7 @@ Y and Z work as above, and X stays 0. Releasing `1.0.0` is the owner's call that
 
 ## Release
 
-`jig release` runs the repo's own protocol. It waits on the release's retro first (Retro, below). On trunk, with a clean tree and nothing staged but what the roadmap holds, it
+`jig release` runs the repo's own protocol. It waits on a retro first when one is owed (Retro, below). On trunk, with a clean tree and nothing staged but what the roadmap holds, it
 runs `.jig/process/scripts/check.sh`, then `.jig/process/scripts/release.sh <version>`: the build and the version
 bump, which only the repo knows how to do. It commits the tracked files the script changed,
 checks that each glob in `release.artifacts` matched a file, turns `## Unreleased` in
