@@ -7367,12 +7367,23 @@ Touches: docs/shared.md
 Ids are numbers.' && ulog '- Ids are numbers.'
 msg="decisions: a record is its own file, numbered, with its fields and sections, and its commit passes"
 git add -A; expect_pass sh -c "git commit -qm 'board, D-0001' && test -f $RD/0001-ids-are-numbers.md && grep -qx '# 0001. ids are numbers' $RD/0001-ids-are-numbers.md"
-msg="decisions: release refuses with no retro for its version, naming /jig:retro"
-out=$($J release --minor 2>&1); expect_pass sh -c "! git tag | grep -qx v0.1.0 && echo \"\$0\" | grep -q 'no retro for v0.1.0: run /jig:retro'" "$out"
-# The retro gate's other refusals, each undone before the release goes ahead.
+# The retro gate's cases, each undone before the release goes ahead.
 h0=$(git rev-parse HEAD)
-mkdir -p .jig/process/deferred .jig/process/retros && printf '# Deferred: a\n' > .jig/process/deferred/a.md \
-  && printf '# Retro v0.1.0\n\n- **Date:** 2026-11-30\n\n## Deferred files read\n\n- data.md\n' > .jig/process/retros/v0.1.0.md \
+msg="decisions: with nothing deferred and no workaround record, a milestone releases with no retro"
+out=$($J release --version 1.0.0 2>&1); expect_pass sh -c "git tag | grep -qx v1.0.0 && test ! -e .jig/process/retros/v1.0.0.md" "$out"; [ "$fail" = 0 ] || echo "$out"
+git tag -d v1.0.0 >/dev/null; git reset -q --hard "$h0"
+mkdir -p .jig/process/workarounds && printf '# 01. x\n\n- **Date:** 2026-11-30\n- **Status:** in force\n- **Where:** a.py\n\n## Context\n\nx\n\n## Patch\n\nx\n\n## Consequences\n\nx\n\n## Alternative rejected\n\nx\n' > .jig/process/workarounds/01-x.md \
+  && git add -A && git -c core.hooksPath=/dev/null commit -qm "a workaround record, nothing deferred"
+msg="decisions: a milestone with a workaround record and no retro is refused, naming /jig:retro"
+out=$($J release --version 1.0.0 2>&1); expect_pass sh -c "! git tag | grep -qx v1.0.0 && echo \"\$0\" | grep -q 'no retro for v1.0.0: run /jig:retro.*1 workaround record wait'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="decisions: a release that is no milestone, with a workaround record and nothing deferred, needs no retro"
+out=$($J release --minor 2>&1); expect_pass sh -c "git tag | grep -qx v0.1.0 && test ! -e .jig/process/retros/v0.1.0.md" "$out"; [ "$fail" = 0 ] || echo "$out"
+git tag -d v0.1.0 >/dev/null; git reset -q --hard "$h0"
+mkdir -p .jig/process/deferred && printf '# Deferred: a\n' > .jig/process/deferred/a.md \
+  && git add -A && git -c core.hooksPath=/dev/null commit -qm "a deferred file"
+msg="decisions: release refuses with a deferred file and no retro for its version, naming /jig:retro"
+out=$($J release --minor 2>&1); expect_pass sh -c "! git tag | grep -qx v0.1.0 && echo \"\$0\" | grep -q 'no retro for v0.1.0: run /jig:retro.*1 deferred file wait'" "$out"; [ "$fail" = 0 ] || echo "$out"
+mkdir -p .jig/process/retros && printf '# Retro v0.1.0\n\n- **Date:** 2026-11-30\n\n## Deferred files read\n\n- data.md\n' > .jig/process/retros/v0.1.0.md \
   && git add -A && git -c core.hooksPath=/dev/null commit -qm "a retro naming another file"
 msg="decisions: release refuses while a deferred file waits that the retro doesn't name, data.md no name for a.md"
 out=$($J release --minor 2>&1); expect_pass sh -c "! git tag | grep -qx v0.1.0 && echo \"\$0\" | grep -q '.jig/process/deferred/a.md is not in .jig/process/retros/v0.1.0.md: run /jig:retro'" "$out"; [ "$fail" = 0 ] || echo "$out"

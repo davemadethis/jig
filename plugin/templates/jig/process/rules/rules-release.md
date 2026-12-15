@@ -56,15 +56,17 @@ jig prints the command to run it again and exits 1.
 
 ## Retro
 
-Every release has a retro, `.jig/process/retros/vX.Y.Z.md`, written by `/jig:retro` from
+A release has a retro, `.jig/process/retros/vX.Y.Z.md`, when there is something for it to settle:
+a file in `.jig/process/deferred/`, or on a milestone a workaround record. `/jig:retro` writes it from
 `.jig/process/templates/retro.md` before `jig release`: a record, never edited after. It names
 each deferred file it read in `.jig/process/deferred/` (one per job, written by `jig handoff`,
 `rules-handoff.md`), and each finding's outcome on the owner's word, let go with the owner's
 reason or staged, named by its item id; in the same commit it deletes the deferred files it settled. The
 retro asks the owner in batches, and before 1.0.0 it may group optionals by job.
 
-`jig release` refuses while no retro exists for the version, or while `.jig/process/deferred/`
-holds a file the retro doesn't name, naming `/jig:retro`. A milestone (`--milestone`, or
-`--version X.0.0`) also needs the retro's `## Workarounds` section: a line for every workaround
-record in `.jig/process/workarounds/`, with the owner's word on each, keep (with why) or stage a
-fix. Nothing has to be resolved.
+`jig release` refuses while `.jig/process/deferred/` holds a file and no retro exists for the
+version, or the retro doesn't name it, naming `/jig:retro`. A milestone (`--milestone`, or
+`--version X.0.0`) with a workaround record in `.jig/process/workarounds/` also needs the retro's
+`## Workarounds` section: a line for every record, with the owner's word on each, keep (with why)
+or stage a fix. With nothing deferred and, on a milestone, no workaround record, the release needs
+no retro; one written anyway is held to the same checks. Nothing has to be resolved.

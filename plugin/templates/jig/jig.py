@@ -10089,26 +10089,33 @@ def names_file(text: str, path: str) -> bool:
 
 
 def retro_problems(root: Path, version: str) -> list[str]:
-    """A release waits on its retro, `.jig/process/retros/vX.Y.Z.md`, which names every deferred
-    file it settled and deletes them: one left in `.jig/process/deferred/` that the retro doesn't
-    name is unsettled. A milestone's retro also has a `## Workarounds` line for each workaround
-    record, the owner's word on it: keep, with why, or stage a fix. Nothing has to be resolved."""
+    """A release waits on a retro, `.jig/process/retros/vX.Y.Z.md`, only when there is something
+    for it to settle: a file in `.jig/process/deferred/`, or on a milestone a workaround record.
+    The retro names every deferred file it settled and deletes them: one left that the retro
+    doesn't name is unsettled. A milestone's retro also has a `## Workarounds` line for each
+    workaround record, the owner's word on it: keep, with why, or stage a fix. A retro written
+    with nothing owed is still held to the same checks. Nothing has to be resolved."""
     retro = f"{RETROS}/v{version}.md"
     path = root / retro
     deferred = sorted(f"{DEFERRED_DIR}/{f.name}" for f in (root / DEFERRED_DIR).glob("*.md")) \
         if (root / DEFERRED_DIR).is_dir() else []
+    milestone = is_milestone(version)
+    records = sorted(f"{WORKAROUNDS}/{f.name}" for f in (root / WORKAROUNDS).glob("*.md")
+                     if is_workaround(f"{WORKAROUNDS}/{f.name}")) \
+        if milestone and (root / WORKAROUNDS).is_dir() else []
     if not path.is_file():
+        if not deferred and not records:
+            return []
+        owed = ([f"{len(deferred)} deferred file{'s' if len(deferred) != 1 else ''}"] if deferred else []) \
+            + ([f"{len(records)} workaround record{'s' if len(records) != 1 else ''}"] if records else [])
         return [f"no retro for v{version}: run /jig:retro, which settles the deferred findings "
-                f"with the owner and writes {retro}"
-                + (f" ({len(deferred)} deferred file{'s' if len(deferred) != 1 else ''} wait)" if deferred else "")]
+                f"and workarounds with the owner and writes {retro} ({' and '.join(owed)} wait)"]
     text = read_text(path, errors="replace")
     out = [f"{f} is not in {retro}: run /jig:retro, which settles it and deletes it"
            for f in deferred if not names_file(text, f)]
-    if is_milestone(version):
+    if records:
         lines = dict(page_sections(text)).get("Workarounds")
         sec = "\n".join(lines) if lines is not None else None
-        records = sorted(f"{WORKAROUNDS}/{f.name}" for f in (root / WORKAROUNDS).glob("*.md")
-                         if is_workaround(f"{WORKAROUNDS}/{f.name}")) if (root / WORKAROUNDS).is_dir() else []
         if sec is None:
             out.append(f"v{version} is a milestone: {retro} needs a `## Workarounds` section, a line for "
                        f"each workaround record with the owner's word (keep, with why, or stage a fix): "

@@ -5,6 +5,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Changed
+- `jig release` waits on a retro only when there is something for it to settle: a file in `.jig/process/deferred/`, or on a milestone a workaround record. With neither, it releases with no retro file; a retro written anyway is held to the same checks.
+
 ## v0.21.0 - 2026-12-12
 
 ### Added
