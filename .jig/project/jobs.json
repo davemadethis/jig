@@ -137,7 +137,8 @@
       "docs/workflows.md",
       "docs/commands.md",
       "tests/smoke.sh",
-      "tests/jrel.sh"
+      "tests/jrel.sh",
+      "plugin/templates/jig/process/templates/retro.md"
     ],
     "reserved": {}
   },
