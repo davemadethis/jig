@@ -36,6 +36,39 @@ A wave is one roadmap scope's startable specs, opened as jobs together on the ow
 - Waves across several scopes — rejected because the owner set one scope as the limit — reason is [seen].
 
 ## Decisions
+- Kept separate from bug-foldin-unticked: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from bug-mark-gated-board: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from bug-owner-docs: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from bug-share-owned-path: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from bug-wrapped-invariants: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from cards-every-turn: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from check-records: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from coordinator-subnode: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from cross-system-guides: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from cross-variant-staging: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from empty-check: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from handoff-review-flow: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from hubnode-guardrails: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from jig-modules: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from lighter-pinning: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from links: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from meta-para-shape: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from one-header-reader: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from per-repo-mcp: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from privacy-job-branches: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from promises: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from record-and-handoff: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from release-and-rollout: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from roadmap-waits: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from setup-config-access: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from skills-point-only: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from source-provenance: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from standards-rulesets: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from survey-page-paths: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from tests-by-module: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from trim: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from update-1-0: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
+- Kept separate from worker-chain: 0.22.0's jobs build in parallel and share one batch check; retire-consolidate removes these lines
 - The pool per wave is the owner's table: per job a worker, a review-work reviewer and a review-change reviewer; per wave one checker, one investigator for a Bug, and two spare reviewers.
 - `docs/workflows.md` and the drawings are owned by job pairs while it is open; this job shares them once pairs merges (the owner, 2026-12-14: "pairs merges first").
 
