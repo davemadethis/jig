@@ -17,7 +17,7 @@ The rulebook is the files in `.jig/process/rules/`, one ruleset each; this is `r
 - **A subnode** is every other session. One job and one role each (`rules-workflow.md`, Workflow): its branch,
   its worktree, its files. It never works in the trunk checkout, never commits on trunk, never
   pushes trunk, never merges. A role with no job of its own (a check for a batch or a
-  release, a spec from files, a consolidate, a bug for a feedback group) works in a detached
+  release, a spec from files, a merge of specs, a bug for a feedback group) works in a detached
   worktree of trunk's tip and commits nothing: the hubnode commits what it wrote.
 - **A stubnode** is a hubnode on another machine, in that machine's clone, for the roadmap
   scopes the hubnode hands it: the scope is the unit handed over, one job each (`jig open <job>
@@ -85,21 +85,18 @@ It also warns, naming each path, when a backticked path in the spec's Touches se
 neither `owns`, `shares` nor `common`; `jig share <job> <path>…` adds paths to an open job's
 shares, refusing one another open job owns.
 
-**Overlapping specs are answered before they open.** A spec is *waiting* when no open job names
+**Waiting specs.** A spec is *waiting* when no open job names
 it and no handoff note's `Spec:` line names it, by its path or its file name alone, until it is
 deleted, unless it carries `Bug-for: <job>` on a line of its own, outside fenced code: a bug spec
 is built in the job it names and reaches trunk only when that job merges, so it never waits. Nor
 does a spec listing buffer claims (`jig propose --buffer`, `jig move-in`), or a move's spec whose
 proposal was withdrawn (a `- move:` line and a `meta: … withdrawn` line): each is a proposal's
-record, and no job takes it. Two waiting specs overlap when their Touches sections meet, at any heading level: one path, a glob
-covering the other's path, or the same `<page> § <term>` (a whole page meets any term on it).
-`jig consolidate` lists each group of overlapping waiting specs with the paths they share, as
-one proposed job. A group is answered one of three ways: one spec carries every input's `Source:`
-lines and the inputs are deleted (the drafter's consolidate writes it), either spec of a pair says
-`Kept separate from <spec>: <reason>`, one line per pair, or a spec that was already built is
-deleted. Until then `jig open` refuses a spec
-in the group, and so does `jig staging resolve` for a file whose mark a spec in it carries.
-A consolidated spec that takes in metarepo proposals lists their branches under `## Proposals`,
+record, and no job takes it. Two waiting specs whose Touches meet open as two jobs, each with
+the shared files in its `shares`, and `jig sync` settles them; the batched complete check keeps
+their test runs few. Specs merge only by what they build: when two change the same thing,
+several reports are one problem, or two conflict and one must win, the drafter's Merge writes
+one spec carrying every input's `Source:` lines, and the hubnode commits it with the inputs
+deleted. A merged spec that takes in metarepo proposals lists their branches under `## Proposals`,
 one backticked `propose/<repo>-<slug>` per bullet, in merge order; `jig open`'s kickoff then says
 to `jig sync` and merge each into the job's branch in that order.
 

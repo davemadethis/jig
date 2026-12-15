@@ -46,7 +46,7 @@ A subnode takes one of five roles, or in a [pair](#pairs) the publisher. Each ru
 
 | Role | Tier, effort | Steps it owns |
 |---|---|---|
-| drafter | 2, 2 | spec, consolidate |
+| drafter | 2, 2 | spec, group |
 | investigator | 2, 1 | bug, then the spec for what it found |
 | worker | 2, 3 | work, handoff, fixes, hand-resolved syncs |
 | reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review); always a fresh session |
@@ -78,7 +78,7 @@ lower number is stronger. So when a new model ships, one file changes and the ru
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a job's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
 | Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
-| Feedback | consolidate ⇢ bug + spec → consolidate ⇢ Job | staged feedback, in the jig repo | one bug + spec per group; overlaps answered before any job opens |
+| Feedback | group ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo | one bug + spec per root cause |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
@@ -137,5 +137,5 @@ The same nodes, roles and workflows, drawn from the data in `jig.py`.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/roles-and-flows-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="../assets/roles-and-flows-light.svg">
-  <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes and consolidates specs; bug (2,1) investigates and writes the spec for what it found; work (2,3, one session per job) builds, hands off, fixes and syncs; review (2,2, always a fresh session) runs review-work and review-change; check (3,4) runs the complete suite, before a release too, traces a failed batch and surveys; publisher (2,2) exports a private half's release and reads its diff; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, check, merge; Fix and Sync are work, review-change, handoff; Bug is bug, spec, then a Job; Feedback, Batch, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
+  <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes specs, and merges several into one when they build one thing; bug (2,1) investigates and writes the spec for what it found; work (2,3, one session per job) builds, hands off, fixes and syncs; review (2,2, always a fresh session) runs review-work and review-change; check (3,4) runs the complete suite, before a release too, traces a failed batch and surveys; publisher (2,2) exports a private half's release and reads its diff; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, check, merge; Fix and Sync are work, review-change, handoff; Bug is bug, spec, then a Job; Feedback, Batch, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
 </picture>

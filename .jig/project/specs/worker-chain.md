@@ -68,11 +68,6 @@ A worker keeps its job until its third strike. The investigator then runs in a n
 - The owner: no release when records-and-ledgers merges. This job and the four after it ship together, in one later release.
 - Seen on trunk at 301a064: the hubnode and reviewer skills still run reviews as subagents, no skill defines a model family, and `tests/smoke.sh` doesn't copy itself, so every item above is still to build.
 
-Kept separate from jig-modules: the owner, 2026-11-30, "Go ahead and split into 5 jobs in that order."
-Kept separate from tests-by-module: the owner, 2026-11-30, "Go ahead and split into 5 jobs in that order."
-Kept separate from skills-point-only: the owner, 2026-11-30, "Go ahead and split into 5 jobs in that order."
-
-
 ## Roles
 drafter: tier 2, effort 2
 investigator: tier 2, effort 1

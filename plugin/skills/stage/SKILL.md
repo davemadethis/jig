@@ -173,8 +173,6 @@ For each file, with the owner:
   sentence, ask the owner one question first; for an update, add to the amended spec's Intent,
   don't replace it); and lists under that spec's Decisions each thing it filled in that the request didn't say, starting `Interpreted:`.
   Show the spec to the owner before it opens as a job.
-- A story's, request's or report's `resolve` refuses while its spec overlaps another waiting
-  spec unanswered: run `jig consolidate`, then the drafter's consolidate (`/jig:drafter`) or a `Kept separate` line.
 - **pin-bump**: written by a metarepo's release, never by a chat. `destination:
   .jig/process/config.json`, `change: update`. It lands as a job: run `/jig:drafter` from it, naming its
   id, for the rewrites it lists and the pin commit, whose body is the request. `resolve` refuses until trunk's config pins its release or a later one; once the job has merged and

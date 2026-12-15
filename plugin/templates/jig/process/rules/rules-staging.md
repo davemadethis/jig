@@ -71,8 +71,6 @@ wrote its records, resolves it when it didn't, and judges with the owner when on
 Any other named file `resolve` would write is noted the same way. `resolve` of a
 decisions file writes its records under their own checks. `jig rig --close` resolves only what rig
 marks built; a file resolve refuses there is left, named.
-A story, request or report whose spec is in an unanswered group of overlapping waiting specs
-(`rules-jobs.md`, The board) isn't resolved until the group is answered.
 
 A staged record, idea, page or section that moves a claim from another repo of the family
 carries the optional `moved-from: <repo>/<path>[ § <heading or id>]` header. `resolve` writes its

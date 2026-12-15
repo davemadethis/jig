@@ -73,7 +73,6 @@ Jobs, for the hubnode:
 - `python3 .jig/jig.py open <name> --spec <path> --owns <files>` opens a job.
 - `python3 .jig/jig.py share <job> <path>` adds a path to an open job's shares.
 - `python3 .jig/jig.py reserve <job> <counter>` gives an open job another scarce number.
-- `python3 .jig/jig.py consolidate` lists waiting specs whose files overlap, to settle before they open.
 - `python3 .jig/jig.py mark <job> <state>` sets a job's state.
 - `python3 .jig/jig.py gate <job>` checks a handoff can merge and sets up its scratch checkout.
 - `python3 .jig/jig.py merge <job>` merges a gated job, on the owner's word.

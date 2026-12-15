@@ -38,8 +38,6 @@ jig ships `rules-code.md`, `rules-tests.md` and `rules-formats.md` beside `rules
 - Interpreted: "future repos made with jig" (`rules-formats.md`) means repos created after this release, so no repo is migrated; existing repos read it as tier 3 guidance.
 - Interpreted: FM6 (a field a gate verifies is written by a command) and FM8 (vendor files' hashes in JSON) are tier 3 with no command built, since each command grows `jig.py`.
 
-Kept separate from empty-check: the owner, 2026-12-08, ordered them in `build-scope-standards.md`: "the two fixes first, because the code ruleset states them as rules C3 and C4", the stager's order under the owner's "Put them at the end of the scope".
-
 ## Roles
 drafter: tier 2, effort 2
 investigator: tier 2, effort 1
