@@ -61,7 +61,8 @@
       ".jig/project/specs/**",
       "rules-jobs.md",
       "rules-workflow.md",
-      "rules-docs.md"
+      "rules-docs.md",
+      "plugin/templates/jig/process/rules/rules-staging.md"
     ],
     "reserved": {}
   },
