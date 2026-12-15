@@ -15022,8 +15022,9 @@ def finish_held(root: Path, path: Path, holders: list[str], message: str, *, to:
             paths.append(landing)
     # A commit naming a path takes its working-tree copy, so a leaving folder waits outside the
     # tree while the commit runs, and comes back if it is refused: no file is lost either way.
+    leaving = f"{STAGING}/{path.stem}"
+    git("add", "--", *[x for x in paths if (mr / x).exists() and x != leaving], check=True)
     aside = set_aside(att) if att and not to else None
-    git("add", "--", *[x for x in paths if (mr / x).exists()], check=True)
     p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, message), "--", *paths], capture_output=True, text=True, encoding="utf-8")
     if p.returncode:
         if aside:
@@ -15032,8 +15033,7 @@ def finish_held(root: Path, path: Path, holders: list[str], message: str, *, to:
     if aside:
         if beside:
             move_attachments(mr, aside, attachments_landing(beside))
-        else:
-            shutil.rmtree(aside.parent)
+        shutil.rmtree(aside.parent, ignore_errors=True)
     verb = "dropped" if drop else "resolved"
     print(f"{verb} {path.name} ({i}): {message.split(': ', 1)[1]}; "
           + (f"{', '.join(holders)} no longer hold{'s' if len(holders) == 1 else ''} it" if drop and own else
