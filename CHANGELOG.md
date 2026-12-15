@@ -11,6 +11,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - `related`, an optional list in `.jig/process/config.json`, filled by a model and approved by the owner: each repo it names is related, as a metarepo and its pararepos are, so any text, a spec's `Source:` line included, may name it in a push to a public remote or an export. An export lets a repo's family and its pair through too.
 - A new role, the publisher (`/jig:publisher`), which runs the export and reads its diff. No session reads a public half's issues or pull requests: you read them on the remote. Session start in a public half says nothing runs there.
 
+### Changed
+- **Breaking:** `data.production_host` holds `sha256:<hex>`, the hash of the lowercased host, so the tracked config no longer publishes the production database's address. D19 hashes each host in the URL and the tracked files to compare, in any case and with any port. A config with the host itself still works and gets a D19 finding: put the host in a file outside the repo, run `python3 .jig/jig.py schema hash-host < <that file>` and commit the config.
+
 ## v0.21.0 - 2026-12-12
 
 ### Added
