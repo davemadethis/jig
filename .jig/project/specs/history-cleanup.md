@@ -6,7 +6,7 @@ Source: jig hubnode session / 2026-12-02 / the owner (staged as scrub-public-his
 Scope: 1.0.0/privacy
 
 ## Intent
-Each repo in the owner's GitHub folder, one at a time and on the owner's word for each, has its whole history (files in every commit, file names, commit and tag messages, authors and committers, releases and their files) rewritten to `privacy-tokens`' rules: another repo as its token, the owner's details as "the owner", `~` or `[id]`, every commit under the GitHub name and no-reply address.
+Each repo in the owner's GitHub folder, one at a time and on the owner's word for each, has its whole history (files in every commit, file names, commit and tag messages, authors and committers, releases and their files) rewritten to `privacy-tokens`' rules: a repo outside its family, the family's name and an id leaving the family as their tokens, names inside the family left plain, the owner's details as "the owner", `~` or `[id]`, every commit under the GitHub name and no-reply address.
 
 Opens once 0.22.0, which carries `privacy-tokens` (its `jig privacy history`), is released and installed in each repo by `/jig:update`.
 
@@ -32,6 +32,7 @@ Opens once 0.22.0, which carries `privacy-tokens` (its `jig privacy history`), i
 - A rewrite command inside jig — rejected because migrations are by hand: jig writes the search and the replacements (built in `privacy-tokens`), and `git filter-repo` does the rewrite — reason is [seen]
 
 ## Decisions
+- Inside a family, names stay plain (the owner, 2026-12-15: "yes keep this exemption"; one family name per repo, in the jig config).
 - The old handoff notes keep their place in history, edited; every release stays, rewritten and re-pointed (the owner, 2026-12-07: "1a, 2a, 3a").
 - One repo at a time, each on its own word: every repo but jig is another repo, read-only without the owner's word.
 
