@@ -29,6 +29,7 @@ import tempfile
 import sys
 import tempfile
 import time
+import unicodedata
 import urllib.parse
 import warnings
 from datetime import date
@@ -89,7 +90,7 @@ TEMPLATE_FILES = ("page.md", "spec.md", "process.md", "hardware.md", "skill.md",
 # data ruleset, kept only where the config sets `data`: a repo with no database loads no data rules.
 RULES_DIR = f"{DIR}/process/rules"
 RULE_FILES = tuple(f"rules-{n}.md" for n in ("jobs", "systems", "docs", "handoff", "workflow", "roadmap", "decisions",
-                                              "staging", "inbox", "release", "metarepo", "pararepo", "data"))
+                                              "staging", "inbox", "release", "pairs", "metarepo", "pararepo", "data"))
 KIND_RULES = {"rules-metarepo.md": "meta", "rules-pararepo.md": "para"}
 DATA_RULES = "rules-data.md"
 # The rulesets some repos alone follow, each kept in the stash when the tree holds none.
@@ -147,10 +148,20 @@ BOARD_OPTIONAL = (
     "roles",               # overrides ROLES' tiers and efforts, each with a reason
     "stubnodes",           # the names of the repo's stubnodes, each another machine's session a scope is handed to
     "findings",            # {"<kind>:<path>": "approved" | "deferred: <where>" | "exception: <reason>"}: the owner's answer to each finding
+    "side",                # "none", "private" or "public": which half of a pair this repo is (rules-pairs.md); absent is none
+    "pair",                # a private half's public half, by its `jig repos` name; absent is null
+    "related",             # the other repos this repo's text may name, by `jig repos` name, owner-approved; absent is []
     "data",                # the repo's database (rules-data.md): DATA_FIELDS
     "hazards",             # what the product could harm once relied on: a list from HAZARDS
     "exposure",            # who relies on it today: one of EXPOSURES, raised only at a release
 )
+# A pair (rules-pairs.md): a private half, the source of truth, and the public half its export
+# writes. Pairing is no kind: any repo may be either half. The classification and the private
+# words are files under .jig/process/, so they live only in the private half and a job may change
+# them on its branch (R5 keeps the config trunk's).
+SIDES = ("none", "private", "public")
+EXPORT = f"{DIR}/process/export.json"
+PRIVATE_WORDS = f"{DIR}/process/private-words.txt"
 # The data ruleset's settings (rules-data.md), each with the shape the hook holds it to.
 DATA_FIELDS = {
     "schema": "the schema name every table and view lives in (D1)",
@@ -158,7 +169,8 @@ DATA_FIELDS = {
     "library_tables": "the tables a library owns, as schema.table or table (D8)",
     "migrations": "globs matching the migration files (D15, D23)",
     "url_env": "the variable holding the development database's URL, DATABASE_URL when unset",
-    "production_host": "the production database's host, never named in a session (D19)",
+    "production_host": "the production database's host as `sha256:<hex>` (`jig schema hash-host`), never named "
+                       "in a session (D19)",
     "restored": "the date, YYYY-MM-DD, the database was last restored from its backup (D24)",
 }
 # rules-data.md (Hazards and exposure): the two lists the config's values come from, in this order.
@@ -215,6 +227,10 @@ ROLES = {
     "reviewer":     {"session": "fresh session", "tier": 2, "effort": 2, "steps": ["review-work", "review-change"], "fresh": True},
     # Fixed commands: the complete suite (before a release too), its trace, a survey.
     "checker":      {"session": "new session", "tier": 3, "effort": 4, "steps": ["check", "trace", "survey"]},
+    # A private half's export (rules-pairs.md): a fresh reader of the public diff, in a detached
+    # worktree of the release tag. Tier and effort are the reviewer's: it reads closely and decides
+    # nothing alone.
+    "publisher":    {"session": "new session", "tier": 2, "effort": 2, "steps": ["export"]},
 }
 # The roles' names before 2026-11-27, when each was its first step's. A `roles` key or a spec's
 # `## Roles` line under one is still read as its new name, and `jig update --apply` rewrites
@@ -859,9 +875,21 @@ class Board:
 
 # ------------------------------------------------------------- roles and flows
 
-def flow_steps(flow: str) -> list[tuple[str, str]]:
+# A private half's release: the publisher exports between the tag and any push, and the owner
+# reads the export first (rules-pairs.md).
+PAIR_RELEASE = "check → release ⇢ export → push → publish"
+
+
+def flows_for(side: str = "none") -> dict:
+    """The workflows as a repo on SIDE runs them: a private half's Release holds the export."""
+    if side != "private":
+        return FLOWS
+    return {**FLOWS, "Release": {**FLOWS["Release"], "steps": PAIR_RELEASE}}
+
+
+def flow_steps(flow: str, side: str = "none") -> list[tuple[str, str]]:
     """FLOW's steps in order, each with the link that leads to it ("" for the first)."""
-    parts = re.split(r"\s+(→|⇢)\s+", FLOWS[flow]["steps"])
+    parts = re.split(r"\s+(→|⇢)\s+", flows_for(side)[flow]["steps"])
     return [("", parts[0])] + list(zip(parts[1::2], parts[2::2]))
 
 
@@ -961,13 +989,13 @@ def role_lines(roles: dict) -> str:
     return "\n".join(f"{k}: tier {v['tier']}, effort {v['effort']}" for k, v in roles.items())
 
 
-def flow_lines() -> str:
+def flow_lines(side: str = "none") -> str:
     def label(step: str) -> str:
         return f"{step} ({step_owner(step)})" if step_owner(step) else step
     out = []
-    for name, f in FLOWS.items():
+    for name, f in flows_for(side).items():
         steps = " ".join(f"{link} {' + '.join(map(label, part.split(' + ')))}".strip()
-                         for link, part in flow_steps(name))
+                         for link, part in flow_steps(name, side))
         out.append(f"{name}: {steps}")
         out.append(f"  trigger: {f['trigger']}" + (f"; controls: {f['controls']}" if f["controls"] else ""))
     return "\n".join(out)
@@ -1019,7 +1047,8 @@ def cmd_roles(root: Path, args) -> int:
 
 def cmd_flows(root: Path, args) -> int:
     """Print each workflow's steps, the node or role that does each, and its links."""
-    print(flow_lines())
+    # The checkout's own config, as `jig roles` reads it: a repo with no board yet is on no side.
+    print(flow_lines(side_of(config_here(main_root()))))
     print("→ goes to a session that exists; ⇢ starts a new one")
     return 0
 
@@ -1270,6 +1299,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
             new_cfg = json.loads(raw)
             out += role_settings(new_cfg)[1]
             out += kind_problems(new_cfg) if isinstance(new_cfg, dict) else []
+            out += side_problems(new_cfg) if isinstance(new_cfg, dict) else []
             out += data_config_problems(new_cfg, root) if isinstance(new_cfg, dict) else []
             # The old key isn't read: a commit carrying it keeps a setting that looks in effect
             # and isn't. `jig update --apply` removes it.
@@ -1290,6 +1320,10 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
                            "~/.config/jig/queue.json (`jig queue` prints its settings)")
         except ValueError as e:
             out.append(f"{CONFIG} is not JSON: {e}")
+    # A private half classifies every file it tracks, judged by the config this commit leaves, so
+    # the commit that makes a repo private is judged too (rules-pairs.md).
+    if side_of(config_of(in_index(CONFIG, staged)) if CONFIG in paths else board.data) == "private":
+        out += classify_rules(staged)
     if DOCMAP in paths and (raw := in_index(DOCMAP, staged)):
         out += docmap_problems(raw)
     if SYSTEMS in paths and (raw := in_index(SYSTEMS, staged)):
@@ -1939,6 +1973,15 @@ def cmd_hook(root: Path, args) -> int:
         # git names what is pushed on stdin: `<local ref> <sha> <remote ref> <sha>`.
         refs = [l.split() for l in sys.stdin.read().splitlines() if len(l.split()) == 4]
         refs = [[git("symbolic-ref", "-q", "HEAD") or l, *rest] if l == "HEAD" else [l, *rest] for l, *rest in refs]
+    # A private half never pushes where anyone can read: its public half is the export's
+    # (rules-pairs.md). First, since that refusal holds whatever the commits hold.
+    if name == "pre-push" and side_of(config_at(Board.trunk_name(main_root()))) == "private":
+        remote, url = (list(args.rest) + ["", ""])[:2]
+        if remote_is_public(url or remote):
+            print(f"jig: refused: {remote or url} can be read by anyone, and this repo is a private half "
+                  f"(side: private in {CONFIG}): its public half is written by `jig pair export`, never "
+                  f"pushed from here ({RULES_DIR}/rules-pairs.md)", file=sys.stderr)
+            return 1
     # Before the board is read: a push of a repo whose board doesn't load is still a push.
     if name in ("pre-push", "pre-commit", "pre-merge-commit") and hook_privacy(root, name, args.rest, refs):
         return 1
@@ -4995,9 +5038,10 @@ def page_problems(text: str) -> list[str]:
                     out.append(f'invariant without a why (" — ") or a holder ("held by"): {clip(item)}')
                 elif holder_names_review(item):
                     out.append("invariant whose holder names review, which holds nothing on a page (no "
-                               "step reads a page's Invariants): for what review covers, name a test or "
-                               "what is seen on screen (on a board, on the board), or move it to the "
-                               f"body; where a test holds it all, drop review: {clip(item)}")
+                               "step reads a page's Invariants): for what review covers, name a test, a "
+                               "check in the repo's check script by its step, what is seen on screen, or "
+                               "what is seen on a board, or move it to the body; where a test "
+                               f"holds it all, drop review: {clip(item)}")
     return out
 
 
@@ -7958,9 +8002,11 @@ RECORD_LINES = 60
 RECORD_STATUS = re.compile(rf"in force|superseded by (\d{{4}}|\?-{SLUG})")
 IDEA_STATUS = re.compile(r"open|proposed")
 # What a record's Replaces names: an earlier record by number (or a job's by `?-<slug>`), or an
-# idea by number with its last commit, where git keeps its text.
-REPLACES_RECORD = re.compile(rf"(?<![\w?/.-])(\d{{4}}|\?-{SLUG})(?![\w-])")
+# idea by number with its last commit, where git keeps its text, or one the same job opened and
+# decided by `idea ?-<slug>`, which `jig merge` numbers.
+REPLACES_RECORD = re.compile(rf"(?<![\w?/.-])(?<!idea )(\d{{4}}|\?-{SLUG})(?![\w-])")
 REPLACES_IDEA = re.compile(r"\bidea (\d+) \(([0-9a-f]{7,40})\)")
+REPLACES_NEW_IDEA = re.compile(rf"\bidea \?-({SLUG})(?![\w-])")
 # Where a rendered entry's own file is, on its heading line, so a reader names the record.
 FILE_MARK = re.compile(r"[ \t]*<!-- jig:file (\S+) -->$")
 RECORDS_JOIN = "## jig:records"
@@ -8055,6 +8101,20 @@ def superseded_by(rec: dict) -> str | None:
 def replaces_records(rec: dict) -> list[str]:
     """The ids of the records REC's Replaces names."""
     return [ref_id(m.group(1)) for m in REPLACES_RECORD.finditer(rec["sections"].get("Replaces", ""))]
+
+
+def replaces_new_ideas(rec: dict) -> list[str]:
+    """The slugs of the job-new ideas REC's Replaces names as `idea ?-<slug>`."""
+    return [m.group(1) for m in REPLACES_NEW_IDEA.finditer(rec["sections"].get("Replaces", ""))]
+
+
+def new_idea_held(slug: str, since: str) -> str:
+    """The last commit since SINCE that held the job-new idea `new-<slug>.md`, or ''."""
+    path = f"{IDEAS}/new-{slug}.md"
+    c = git("rev-list", "-1", f"{since}..HEAD", "--", path) if since else ""
+    if c and not git("ls-tree", "--name-only", c, "--", path):
+        c = git("rev-parse", "--verify", "-q", f"{c}^")
+    return c
 
 
 def replaces_ideas(rec: dict) -> list[tuple[str, str]]:
@@ -8508,14 +8568,27 @@ def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str
                            f"its home is there now, so a change to it is that repo's")
             elif rid not in by_id:
                 out.append(f"M2 {p} replaces {rid[len(REC):]}, which has no record in {DECISIONS}/")
+        for slug in replaces_new_ideas(r):
+            if f"{IDEAS}/new-{slug}.md" in new:
+                out.append(f"M2 {p} replaces idea ?-{slug}, which {IDEAS}/new-{slug}.md still holds: an "
+                           f"idea decided leaves in the commit adding the record that replaces it")
+            elif not new_idea_held(slug, since):
+                out.append(f"M2 {p} replaces idea ?-{slug}, which no commit of this job held as "
+                           f"{IDEAS}/new-{slug}.md: name an idea of trunk's as `idea NN (<its last commit>)`")
         for iid, commit in replaces_ideas(r):
             num = iid[len(IDEA):]
-            if not any(is_idea(f) and int(f.rpartition("/")[2].split("-")[0]) == int(num)
-                       for f in record_paths_at(commit) if f.rpartition("/")[2].split("-")[0].isdigit()):
+            ideas = [f.rpartition("/")[2] for f in record_paths_at(commit) if is_idea(f)]
+            nums = [int(n.split("-")[0]) for n in ideas if n.split("-")[0].isdigit()]
+            # An idea a job opened and decided reaches trunk only in the record: `jig merge` gave
+            # it a number past its commit's ideas, and that commit holds it as `new-<slug>.md`.
+            if int(num) not in nums and not (any(n.startswith("new-") for n in ideas)
+                                             and int(num) > max(nums, default=0)):
                 out.append(f"M2 {p} replaces idea {int(num)} ({commit}), which that commit doesn't hold: "
                            f"name its last commit, where git keeps its text")
-    idx_new = in_index(DECISIONS_INDEX, staged)
-    if idx_new != at_rev(since, DECISIONS_INDEX) and idx_new and idx_new != decisions_index(new).strip():
+    # Stripped on every side: git hands back the staged and the trunk text stripped, and the work
+    # tree's file ends with its newline, so an index jig wrote reads the same staged or not.
+    idx_new = in_index(DECISIONS_INDEX, staged).strip()
+    if idx_new != at_rev(since, DECISIONS_INDEX).strip() and idx_new and idx_new != decisions_index(new).strip():
         out.append(f"M2 {DECISIONS_INDEX} is written by `jig merge` from the records: nobody edits it")
     return out
 
@@ -9153,6 +9226,10 @@ def highest_in_history(folder: str, revs: list[str]) -> int:
     names = git("-c", "core.quotePath=false", "log", "--format=", "--name-only", *revs, "--", f"{folder}/").splitlines()  # jig-path: a records or ledger folder, which no layout before the folders held
     names += git("-c", "core.quotePath=false", "ls-files", "--", f"{folder}/").splitlines()
     nums = [int(m.group(1)) for f in names if (m := re.match(r"(\d+)-", f.rpartition("/")[2]))]
+    if folder == IDEAS:
+        # An idea a job opened and decided never had a numbered file: its number is in the record.
+        nums += [int(m.group(1)) for m in REPLACES_IDEA.finditer(
+            git("grep", "--cached", "-h", "-E", r"idea [0-9]+ \(", "--", f"{DECISIONS}/"))]
     # Before records, an id was given in the single log or the ideas file, one sequence for both:
     # one dropped there is still taken, so no record or idea takes an old id's number, and an old
     # id names one file.
@@ -9181,8 +9258,9 @@ def number_placeholders(root: Path, trunk: str) -> list[str]:
                 top += 1
                 slug = name[4:-3]
                 given.append((folder, slug, f"{top:0{width}d}", prefix, f))
+    decided = decided_new_ideas(files, revs, given)
     items = number_items_in_merge(root)
-    if not given:
+    if not given and not decided:
         write_decisions_index(root)
         note_numbered(items)
         return items
@@ -9207,14 +9285,43 @@ def number_placeholders(root: Path, trunk: str) -> list[str]:
             if f.rpartition("/")[0] == DECISIONS:
                 for (d, sl), n in bare.items():
                     if d == DECISIONS:
-                        new = re.sub(rf"(?<![\w/.?-])\?-{re.escape(sl)}(?![\w.-])", n, new)
+                        new = re.sub(rf"(?<![\w/.?-])(?<!idea )\?-{re.escape(sl)}(?![\w.-])", n, new)
+                for sl, (n, commit) in decided.items():
+                    new = re.sub(rf"\bidea \?-{re.escape(sl)}(?![\w-])", f"idea {n} ({commit})", new)
+        for sl, (n, _) in decided.items():
+            new = re.sub(rf"(?<![\w-]){re.escape(IDEA)}\?{re.escape(sl)}(?![\w-])", f"{IDEA}{n}", new)
         if new != text:
             write_text(root / f, new)
             git("add", "--", f, check=True)
     write_decisions_index(root)
-    lines = [f"{prefix}?{slug} → {prefix}{num}" for _, slug, num, prefix, _ in given] + items
+    lines = ([f"{prefix}?{slug} → {prefix}{num}" for _, slug, num, prefix, _ in given]
+             + [f"{IDEA}?{sl} → {IDEA}{n}" for sl, (n, _) in decided.items()] + items)
     note_numbered(lines)
     return lines
+
+
+def decided_new_ideas(files: list[str], revs: list[str],
+                      given: list[tuple[str, str, str, str, str]]) -> dict[str, tuple[str, str]]:
+    """Each idea a job opened and decided, which a record the merge brings in replaces as
+    `idea ?-<slug>`: its number, past the ideas' highest and those this merge gives, and the
+    last commit of the merge that held it as `new-<slug>.md`, where git keeps its text."""
+    slugs = sorted({sl for f in files if is_record(f)
+                    for sl in replaces_new_ideas(read_record(f, git("show", f":{f}")))})
+    numbered = {slug for folder, slug, *_ in given if folder == IDEAS}
+    top = max([highest_in_history(IDEAS, revs)]
+              + [int(num) for folder, _, num, _, _ in given if folder == IDEAS])
+    out: dict[str, tuple[str, str]] = {}
+    for sl in slugs:
+        if sl in numbered:
+            continue
+        path = f"{IDEAS}/new-{sl}.md"
+        commit = next((c for r in revs[1:] if (c := git("rev-list", "-1", r, "--", path))), "")
+        if commit and not git("ls-tree", "--name-only", commit, "--", path):
+            commit = git("rev-parse", "--verify", "-q", f"{commit}^")
+        if commit:
+            top += 1
+            out[sl] = (f"{top:02d}", commit)
+    return out
 
 
 def note_numbered(lines: list[str]) -> None:
@@ -10282,8 +10389,16 @@ def cmd_release(root: Path, args) -> int:
         print(f"  {f}")
     publish = root / PUBLISH
     # The TODO line means the repo hasn't said what a release publishes yet: it never blocks.
-    if not publish.exists() or any(l.startswith(PUBLISH_TODO)
-                                   for l in read_text(publish).splitlines()):
+    unset = not publish.exists() or any(l.startswith(PUBLISH_TODO) for l in read_text(publish).splitlines())
+    if side_of(board.data) == "private":
+        # The owner reads the export between the tag and any push (rules-pairs.md).
+        again = [Path(c).as_posix() for c in script_cmd(publish)[:-1]] + [PUBLISH, version, *built]
+        print(f"Next, the publisher (a new session, `/jig:publisher`, in a detached worktree of {tag}): "
+              f"{python()} {DIR}/jig.py pair export {tag}, then it reads the public diff and reports.\n"
+              "Once the owner has read the export: "
+              + ("git push --follow-tags" if unset else shlex.join(again)))
+        return 0
+    if unset:
         print("Push it: git push --follow-tags")
         return 0
     rc = run(publish, [version, *built])
@@ -10360,15 +10475,15 @@ def remote_address(path: Path) -> str:
 
 
 def related_repos(root: Path) -> set[str]:
-    """The repos this one is related to through jig, as their configs name them: a metarepo and
-    all its pararepos."""
+    """The one place a repo's links are read: its family (a metarepo and its pararepos, as
+    family_names reads them), the other end of its pair, and its owner-approved `related` list.
+    Text may name any of them (rules-pairs.md)."""
+    trunk = Board.trunk_name(root)
+    names, _ = family_names(trunk, load_meta(trunk, root))
     conf = config_here(root)
-    names, para = set(), para_of(conf)
-    if para:
-        names.add(para["meta"])
-        loc = repo_path(para["meta"])
-        conf = config_here(loc) if loc else {}
-    return names | {p for p in conf.get("paras") or [] if isinstance(p, str)}
+    if side_of(conf) == "private" and isinstance(conf.get("pair"), str):
+        names.add(conf["pair"])
+    return names | {r for r in conf.get("related") or [] if isinstance(r, str) and r.strip()}
 
 
 def spelled(label: str) -> str:
@@ -10379,6 +10494,41 @@ def spelled(label: str) -> str:
 def whole(label: str) -> str:
     """LABEL as a whole word, "_" ending a word as it does in code: north_star_init()."""
     return r"(?<![^\W_])" + spelled(label) + r"(?![^\W_])"
+
+
+def squeezed(text: str) -> tuple[str, list[tuple[int, int]]]:
+    """TEXT with every character but letters and digits dropped, composed (NFC) and casefolded, and
+    the span in TEXT each kept character came from. A private word is searched for here, not
+    spelled out by a pattern: no list of separators, prefixes or emphasis a person might put
+    between its words is complete. A letter with its accents written apart is one character."""
+    out, at, i = [], [], 0
+    while i < len(text):
+        j = i + 1
+        while j < len(text) and unicodedata.combining(text[j]):
+            j += 1
+        for c in unicodedata.normalize("NFC", text[i:j]):
+            if c.isalnum():
+                f = c.casefold()
+                out.append(f)
+                at += [(i, j)] * len(f)
+        i = j
+    return "".join(out), at
+
+
+def private_hits(text: str, words: list[str]) -> list[tuple[int, int]]:
+    """(start, end) in TEXT of each of WORDS, squeezed, found anywhere in TEXT squeezed: BlueHeron,
+    BlueHeron2, blueheron.com, a phrase a line break, a comment's # or emphasis splits. A false find
+    (Sam in same) is answered in the list, by a longer phrase, never by a smarter search."""
+    if not words:
+        return []
+    flat, at = squeezed(text)
+    out = []
+    for w in words:
+        i = flat.find(w)
+        while i >= 0:
+            out.append((at[i][0], at[i + len(w) - 1][1]))
+            i = flat.find(w, i + 1)
+    return out
 
 
 def privacy_terms(root: Path, url: str = "") -> dict:
@@ -10408,6 +10558,10 @@ def privacy_terms(root: Path, url: str = "") -> dict:
                 for x in ident["names"] if len(x.split()) > 1]
         allowed |= {ident["name"], ident["email"]}
     out.append(("session", "[id]", SESSION_ID))
+    # The owner's own list of what never leaves this repo (rules-pairs.md): one word or phrase a line.
+    words = jp(me, PRIVATE_WORDS)
+    private = sorted({f for l in read_text(words, errors="replace").splitlines() if (f := squeezed(l)[0])},
+                     key=len, reverse=True) if words.is_file() else []
     home = Path.home()
     # A home of one folder (/root) is everyone's, and names nobody.
     if len(home.parts) > 2:
@@ -10440,12 +10594,15 @@ def privacy_terms(root: Path, url: str = "") -> dict:
             else:
                 out.append(("repo", "another repo", re.compile(whole(lb), re.I)))
     ok = sorted((a for a in allowed if re.search(r"\w", a)), key=len, reverse=True)
-    return {"find": out, "allow": re.compile("|".join(whole(a) for a in ok), re.I), "identity": ident}
+    return {"find": out, "allow": re.compile("|".join(whole(a) for a in ok), re.I), "identity": ident, "allowed": ok,
+            "mine": mine, "private": private}
 
 
 def privacy_spans(text: str, terms: dict, replace: dict | None = None) -> list[tuple[int, int, str, str]]:
     """(start, end, kind, replacement) for each find in TEXT, none overlapping."""
     hits = [(m.start(), m.end(), kind, new) for kind, new, pat in terms["find"] for m in pat.finditer(text)]
+    listed = private_hits(text, terms.get("private", []))
+    hits += [(a, b, "private", "[private]") for a, b in listed]
     if SESSION_WORD.search(text):
         hits += [(m.start(), m.end(), "session", "[id]") for m in ANY_UUID.finditer(text)]
         hits += [(*m.span("id"), "session", "[id]") for m in SHORT_SESSION.finditer(text)]
@@ -10455,7 +10612,8 @@ def privacy_spans(text: str, terms: dict, replace: dict | None = None) -> list[t
     out, at, starts = [], 0, [a for a, _ in fine]
     for s, e, kind, new in sorted(hits, key=lambda h: (h[0], -h[1])):
         i = bisect.bisect_right(starts, s) - 1
-        if s < at or (i >= 0 and e <= fine[i][1]):
+        # A listed private word wins over an allowed name that holds it (rules-pairs.md).
+        if s < at or ((s, e) not in listed and i >= 0 and e <= fine[i][1]):
             continue
         out.append((s, e, kind, (replace or {}).get(text[s:e].casefold(), new)))
         at = e
@@ -10573,6 +10731,15 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
             finds.append({"where": where, "what": s[a:b], "kind": kind, "slot": slot, "before": s,
                           "after": after, "fix": fix})
 
+    def wrapped(where, slot: tuple, text: str, fix: str) -> None:
+        """A private phrase a line break splits in TEXT, each named by WHERE(its first line's index)."""
+        lines = text.split("\n")
+        for a, b in private_hits(text, terms["private"]) if text and len(lines) > 1 else []:
+            if "\n" in text[a:b]:
+                first = text.count("\n", 0, a)
+                finds.append({"where": where(first), "what": " ".join(text[a:b].split()), "kind": "private",
+                              "slot": slot, "before": lines[first], "after": lines[first], "fix": fix})
+
     def person(where: str, slot: tuple, raw: str) -> None:
         for role, name, email in commit_people(raw) if ident else []:
             if own_author(name, email, ident):
@@ -10585,17 +10752,30 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
         person(f"commit {c[:12]}", ("author", c), raw)
         for s in raw.partition("\n\n")[2].split("\n"):
             look(f"commit {c[:12]}, its message", ("message", c), s)
+        if text:
+            wrapped(lambda k: f"commit {c[:12]}, its message", ("message", c), raw.partition("\n\n")[2],
+                    f"reword {c[:12]}'s message by hand")
     if text:
         binary: dict[tuple[str, str], bool] = {}
-        for c, path, n, s in sent_lines(commits):
-            if not privacy_spans(s, terms):
-                continue
+
+        def is_binary(c: str, path: str) -> bool:
             # Binary or text is the whole file's to say, not that one line's.
             if (c, path) not in binary:
                 binary[c, path] = blob_text(show_blob(c, path))[1] is None
-            if binary[c, path]:
-                continue
-            look(f"commit {c[:12]}, {path}:{n}", ("file", path), s)
+            return binary[c, path]
+        sent, runs = sent_lines(commits), []
+        for c, path, n, s in sent:
+            if runs and runs[-1][:2] == (c, path) and runs[-1][2] + len(runs[-1][3]) == n:
+                runs[-1][3].append(s)
+            else:
+                runs.append((c, path, n, [s]))
+            if privacy_spans(s, terms) and not is_binary(c, path):
+                look(f"commit {c[:12]}, {path}:{n}", ("file", path), s)
+        # A private phrase a line break splits, in lines a commit adds together: named by its first line.
+        for c, path, n, lines in runs:
+            if len(lines) > 1 and not is_binary(c, path):
+                wrapped(lambda k: f"commit {c[:12]}, {path}:{n + k}", ("file", path), "\n".join(lines),
+                        f"reword {path} by hand, then fold that into {c[:12]}")
         names = as_text(git_bytes("-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false",
                                   "log", "--no-walk=unsorted", "--stdin", "--format=%x01%H", "--name-only", "-c",
                                   "--diff-filter=A", "--no-renames", data="\n".join(commits).encode())) if commits else ""
@@ -10622,9 +10802,15 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
             person(f"tag {short}", ("tagger", local), raw)
             for s in raw.partition("\n\n")[2].split("\n"):
                 look(f"tag {short}, its message", ("tag", local), s)
+            if text:
+                wrapped(lambda k: f"tag {short}, its message", ("tag", local), raw.partition("\n\n")[2],
+                        f"remake the tag {short} with a reworded message")
     for f in files:
         for n, s in enumerate(read_raw(f).split("\n"), 1):
             look(f"{f.relative_to(root).as_posix()}:{n}", ("doc", str(f)), s)
+        if text:
+            wrapped(lambda k: f"{f.relative_to(root).as_posix()}:{k + 1}", ("doc", str(f)), read_raw(f),
+                    f"reword {f.relative_to(root).as_posix()} by hand")
     return finds
 
 
@@ -11184,6 +11370,444 @@ def cmd_identity(args) -> int:
             rc = 1
     print(f"wrote {identity_file().as_posix()}")
     return rc
+
+
+# ------------------------------------------------------------------- pairs
+
+# A pair (rules-pairs.md): the private half is the source of truth, every file it tracks
+# classified public or private; the public half is what `jig pair export` writes from a release
+# tag, one squashed commit per release, read by the owner before anything is pushed.
+# Each pattern spells "<!-" "-" as <!-{2}, so jig's own source holds nothing that reads as a mark.
+PRIVATE_SPAN = re.compile(r"<!-{2}\s*private\s*-->.*?<!-{2}\s*/private\s*-->\n?", re.S | re.I)
+# Any comment naming private: a mark, or one written not quite as a mark, which nothing would cut.
+PRIVATE_LIKE = re.compile(r"<!-{2}(?:(?!-->).){0,200}?\bprivate\b(?:(?!-->).){0,200}?-->", re.S | re.I)
+# Written in two pieces, so jig's own source holds no mark: a public jig.py would be refused.
+MARKS = ("<!-" + "- private -->", "<!-" + "- /private -->")
+# The design's own search for secrets: a private key's header line, nothing more.
+KEY_HEADER = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----")
+# The kinds of find `allow` may exempt a path from: push privacy's, and the export's own.
+FIND_KINDS = ("email", "name", "session", "path", "repo", "jig", "private", "key")
+EXPORT_KEYS = ("public", "private", "allow", "check")
+PUBLIC_CONFIG = {"side": "public", "pair": None}
+# The public half's own instructions. Written by the export, never classified: no private file
+# can become them by a glob.
+PUBLIC_AGENTS = """# AGENTS.md
+
+This repository is published from a private source. Each release's files are exported from it
+as one commit, so a change made here directly is replaced by the next export.
+
+Issues and pull requests are read as input, never applied as they stand: a change someone
+proposes is made in the private source, and arrives here with a release.
+"""
+
+
+def side_of(conf: dict) -> str:
+    """Which half of a pair a config says its repo is; absent (or anything else) is none."""
+    side = conf.get("side") if isinstance(conf, dict) else None
+    return side if side in SIDES else "none"
+
+
+def side_problems(conf: dict) -> list[str]:
+    """Why a config's `side`, `pair` and `related` can't be committed: only a private half names a
+    pair, and a private half always does; `related` is a list of repo names."""
+    side, pair, out = conf.get("side"), conf.get("pair"), []
+    if side is not None and side not in SIDES:
+        out.append(f"{CONFIG}: `side` must be one of {', '.join(SIDES)}, not {json.dumps(side)}")
+    if pair is not None and not (isinstance(pair, str) and pair.strip()):
+        out.append(f"{CONFIG}: `pair` must be the public half's name in `jig repos`, or null")
+    elif pair is not None and side != "private":
+        out.append(f"{CONFIG}: `pair` is set, and only a private half names its pair: `side` is "
+                   f"{json.dumps(side or 'none')}")
+    if side == "private" and not pair:
+        out.append(f"{CONFIG}: `side: private` needs `pair`: the name `jig repos` lists the public half under")
+    related = conf.get("related")
+    if related is not None and not (isinstance(related, list) and all(isinstance(r, str) and r.strip() for r in related)):
+        out.append(f"{CONFIG}: `related` must be a list of repo names, as `jig repos` lists them")
+    return out
+
+
+def export_spec(raw: str) -> tuple[dict, list[str]]:
+    """export.json's text as {public, private, allow, check}, and why it can't be read."""
+    try:
+        d = json.loads(raw) if raw and raw.strip() else None
+    except ValueError as e:
+        return {}, [f"{EXPORT} is not JSON: {e}"]
+    if d is None:
+        return {}, [f"a private half lists every file it tracks under `public` or `private` in {EXPORT}, "
+                    "and there is none"]
+    if not isinstance(d, dict):
+        return {}, [f"{EXPORT} must be an object with {', '.join(EXPORT_KEYS)}"]
+    strs = lambda v: isinstance(v, list) and all(isinstance(x, str) and x for x in v)
+    bad = [f"{EXPORT}: `{k}` is not read; the keys are {', '.join(EXPORT_KEYS)}" for k in d if k not in EXPORT_KEYS]
+    bad += [f"{EXPORT}: `{k}` must be a list of globs" for k in ("public", "private") if not strs(d.get(k, []))]
+    allow = d.get("allow", {})
+    if not (isinstance(allow, dict) and all(strs(v) for v in allow.values())):
+        bad.append(f"{EXPORT}: `allow` maps a path glob to the kinds of find that path may hold, as a list")
+        allow = {}
+    bad += [f"{EXPORT}: allow {g}: {k} is no kind of find; the kinds are {', '.join(FIND_KINDS)}"
+            for g, ks in allow.items() for k in ks if k not in FIND_KINDS]
+    if "check" in d and not (isinstance(d["check"], str) and d["check"].strip()):
+        bad.append(f"{EXPORT}: `check` is the command that builds and tests the public half, as one string")
+    if bad:
+        return {}, bad
+    return {"public": d.get("public") or [], "private": d.get("private") or [], "allow": allow,
+            "check": d.get("check") or ""}, []
+
+
+def is_jig_path(path: str) -> bool:
+    return path == DIR or path.startswith(DIR + "/")
+
+
+def classification(files: list[str], spec: dict) -> list[str]:
+    """Why FILES, a private half's tracked files, aren't each classified once. jig's own folder is
+    private whatever the lists say, and the public half's AGENTS.md is the export's to write."""
+    pub, priv = spec["public"], spec["private"]
+    out, neither, both, jig_pub = [], [], [], {}
+    for f in files:
+        globs = [g for g in pub if glob_re(g).match(f)]
+        if is_jig_path(f):
+            for g in globs:
+                jig_pub.setdefault(g, []).append(f)
+        elif globs and matches(f, priv):
+            both.append(f)
+        elif not globs and not matches(f, priv):
+            neither.append(f)
+    for g, fs in jig_pub.items():
+        out.append(f"{EXPORT}: public glob {g} matches {DIR}/, which is private whatever the lists say "
+                   f"({len(fs)} file{'s' if len(fs) > 1 else ''}, {fs[0]} first)")
+    if "AGENTS.md" in files and matches("AGENTS.md", pub):
+        out.append(f"{EXPORT}: AGENTS.md is public, and the export writes the public half's own: list it private")
+    if neither:
+        out.append(f"{len(neither)} tracked file{'s' if len(neither) > 1 else ''} in neither `public` nor "
+                   f"`private` of {EXPORT}: {', '.join(neither)}")
+    if both:
+        out.append(f"{len(both)} tracked file{'s' if len(both) > 1 else ''} in both `public` and `private` "
+                   f"of {EXPORT}: {', '.join(both)}")
+    return out
+
+
+def classify_rules(staged: bool) -> list[str]:
+    """A private half's commit leaves every file it tracks classified (rules-pairs.md)."""
+    spec, bad = export_spec(in_index(EXPORT, staged))
+    if bad:
+        return bad
+    files = [f for f in git_raw("-c", "core.quotePath=false", "ls-files", "-z").split("\0") if f]
+    return classification(files, spec)
+
+
+def pair_entry(pair: str) -> tuple[str, Path] | tuple[None, None]:
+    """The public half's `jig repos` entry: its name and folder."""
+    found = repo_matches(pair)
+    return (found[0], Path(load_repos()[found[0]]["path"])) if len(found) == 1 else (None, None)
+
+
+def pair_terms(root: Path, pair: str) -> dict:
+    """What an export is searched for: what a push is, and the private half's own names but a name
+    the public half shares; private words and private-key headers besides. The repos
+    related_repos names are related here as in a push: the public half may name them."""
+    terms = privacy_terms(root)
+    repos, me = load_repos(), main_root()
+    name, _ = pair_entry(pair)
+    public = entry_labels(name, repos[name]) if name else {pair}
+    own = {me.name} | repo_identity(me)
+    for n, e in repos.items():
+        if Path(e["path"]).resolve() == me.resolve():
+            own |= entry_labels(n, e)
+    own = {o for o in own if re.search(r"\w", o) and not name_in(o, public)}
+    find = [*terms["find"], *(("private", "[private]", re.compile(whole(o), re.I)) for o in sorted(own, key=len, reverse=True)),
+            ("key", "[key]", KEY_HEADER)]
+    ok = [a for a in terms["allowed"] if not name_in(a, own)]
+    return {**terms, "find": find, "allow": re.compile("|".join(whole(a) for a in ok) or r"(?!)", re.I)}
+
+
+def export_tree(tag: str, spec: dict) -> tuple[dict[str, tuple[str, bytes]], list[str]]:
+    """The public half's files as TAG makes them, {path: (mode, bytes)}, and why they can't be: each
+    public file but jig's own and AGENTS.md, its private spans cut from markdown, beside the
+    export's AGENTS.md and minimal config."""
+    rows = as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", tag)).split("\0")
+    files, paths, problems = {}, [], []
+    for row in filter(None, rows):
+        meta, path = row.split("\t", 1)
+        mode, kind, sha = meta.split()
+        paths.append(path)
+        if kind != "blob" or is_jig_path(path) or path == "AGENTS.md" or not matches(path, spec["public"]):
+            continue
+        data = git_bytes("cat-file", "blob", sha)
+        # A markdown file is read as text whatever bytes it holds: a NUL never makes it unscanned.
+        if is_markdown(path):
+            text, left = cut_private(as_text(data))
+            problems += [f"{path}:{n}: a private mark the export can't cut, or a comment naming private that isn't one: a "
+                         f"span opens with {MARKS[0]} and closes with {MARKS[1]}, in code or not; a doc that shows "
+                         "a mark writes it so it isn't one"
+                         for n in left]
+            data = as_bytes(text)
+        elif b"\0" not in data[:8000] and (m := PRIVATE_LIKE.search(text := as_text(data))):
+            problems.append(f"{path}:{text[:m.start()].count(chr(10)) + 1}: a private mark outside markdown, where "
+                            "nothing cuts it: list the file private, or take the mark out")
+        files[path] = (mode, data)
+    problems = classification(paths, spec) + problems
+    files["AGENTS.md"] = ("100644", PUBLIC_AGENTS.encode())
+    files[CONFIG] = ("100644", (json.dumps(PUBLIC_CONFIG, indent=2) + "\n").encode())
+    return files, problems
+
+
+def is_markdown(path: str) -> bool:
+    return path.lower().endswith((".md", ".markdown"))
+
+
+def cut_private(text: str) -> tuple[str, list[int]]:
+    """TEXT, markdown, with each private span cut, and the line of each mark left over, or of a
+    comment naming private that isn't quite a mark. Code is not read apart: the export never decides
+    a mark is only text, so a mark it can't cut refuses."""
+    out, left, at = [], [], 0
+    for m in [*PRIVATE_SPAN.finditer(text), None]:
+        end = m.start() if m else len(text)
+        out.append(text[at:end])
+        # Counted in TEXT, not in what is left of it, so the line named is the source's.
+        left += [text.count("\n", 0, at + k.start()) + 1 for k in PRIVATE_LIKE.finditer(text[at:end])]
+        at = m.end() if m else at
+    return "".join(out), left
+
+
+def export_finds(files: dict, notes: list[tuple[str, str]], spec: dict, terms: dict) -> tuple[list[str], list[str]]:
+    """Each find in the exported files' names and text and in the release's notes that `allow`
+    doesn't exempt, and the binary files, which go out unscanned."""
+    finds, binary = [], []
+
+    def look(where: str, path: str, text: str) -> None:
+        for a, b, kind, _ in privacy_spans(text, terms):
+            if not any(kind in ks and glob_re(g).match(path) for g, ks in spec["allow"].items()):
+                finds.append(f"{where}: {text[a:b]} ({kind})")
+    def whole_text(path: str, text: str) -> None:
+        for n, line in enumerate(text.split("\n"), 1):
+            look(f"{path}:{n}", path, line)
+        # A private phrase a line break splits: found in the whole text, named by its first line.
+        if not any("private" in ks and glob_re(g).match(path) for g, ks in spec["allow"].items()):
+            finds.extend(f"{path}:{text.count(chr(10), 0, a) + 1}: {' '.join(text[a:b].split())} (private)"
+                         for a, b in private_hits(text, terms["private"]) if "\n" in text[a:b])
+    for path, (_, data) in sorted(files.items()):
+        look(f"the file name {path}", path, path)
+        text = as_text(data) if is_markdown(path) else blob_text(data)[0]
+        if text is None:
+            binary.append(path)
+            continue
+        whole_text(path, text)
+    for path, text in notes:
+        whole_text(path, text)
+    return finds, binary
+
+
+def write_tree(dest: Path, files: dict) -> None:
+    for path, (mode, data) in files.items():
+        f = dest / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        if mode == "120000":
+            os.symlink(as_text(data), f)
+            continue
+        f.write_bytes(data)
+        if mode == "100755":
+            f.chmod(f.stat().st_mode | 0o111)
+
+
+def plain_env(**extra) -> dict:
+    """The environment for a command run outside every checkout: no git variable a hook set."""
+    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX")}
+    return {**env, **extra}
+
+
+def export_build(files: dict, check: str) -> tuple[int, str]:
+    """Run CHECK in a bare copy of the exported tree, in a folder outside both checkouts and in
+    no repo, so a public half that needs a private file fails to build."""
+    tmp = Path(tempfile.mkdtemp(prefix="jig-export-"))
+    try:
+        tree = tmp / "public"
+        tree.mkdir()
+        write_tree(tree, files)
+        p = subprocess.run(check, shell=True, cwd=tree, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", env=plain_env(GIT_CEILING_DIRECTORIES=str(tmp)))
+        return p.returncode, p.stdout + p.stderr
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def pair_setup(root: Path) -> tuple["Board", str, str, Path]:
+    """A private half's board, its pair's name, and the public clone's folder; dies otherwise."""
+    board = Board.load(root)
+    if side_of(board.data) != "private":
+        die(f"this repo is no private half: {CONFIG} on {board.trunk} says side {side_of(board.data)} (rules-pairs.md)", 2)
+    pair = board.data.get("pair") or ""
+    name, loc = pair_entry(pair)
+    if not loc:
+        die(f"`jig repos` lists no one repo for pair {pair}: `jig repos add {pair} <folder of the public clone>`", 2)
+    if not (loc / ".git").exists():
+        die(f"{loc} is no git clone: clone the public half there, then export", 2)
+    return board, name, pair, loc
+
+
+def release_tags(cwd=None) -> list[str]:
+    pat = re.compile(TAG_PATTERN)
+    return [t for t in git("tag", "--list", cwd=cwd).splitlines() if pat.match(t)]
+
+
+def export_of(root: Path, tag: str) -> tuple[dict, dict, list[str]]:
+    """TAG's spec and public tree, and every reason it can't be exported as it stands."""
+    if not git("rev-parse", "-q", "--verify", f"refs/tags/{tag}"):
+        die(f"no tag {tag} here", 2)
+    spec, bad = export_spec(show_at(tag, EXPORT))
+    if bad:
+        return {}, {}, bad
+    files, problems = export_tree(tag, spec)
+    return spec, files, problems
+
+
+def cmd_pair(root: Path, args) -> int:
+    root = main_root()
+    if args.action == "export":
+        return pair_export(root, args)
+    if args.action == "check":
+        return pair_check(root, args)
+    return pair_show(root)
+
+
+def pair_export(root: Path, args) -> int:
+    """Build the public half from a release tag, scan it, build it, and commit it in the public
+    clone, tagged; never push (rules-pairs.md, The export)."""
+    board, name, pair, loc = pair_setup(root)
+    tag = args.tag or latest_tag(release_tags())
+    if not tag:
+        die("no release tag to export: `jig release` makes one", 2)
+    ident = load_identity()
+    if not ident:
+        die(f"no {identity_file().as_posix()}: the export commits under the GitHub name and no-reply address "
+            "`jig privacy identity --apply` saves", 2)
+    spec, files, problems = export_of(root, tag)
+    if not problems and not spec["check"]:
+        problems.append(f"{EXPORT} has no `check`: the command that builds and tests the public half")
+    if git("status", "--porcelain", cwd=str(loc)):
+        problems.append(f"{loc} has changes of its own: the export replaces every tracked file there")
+    if git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", cwd=str(loc)):
+        problems.append(f"{loc} already has {tag}: `jig pair check {tag}` compares it")
+    if problems:
+        for p in problems:
+            print(f"refused: {p}", file=sys.stderr)
+        print("Nothing is written.", file=sys.stderr)
+        return 2
+    notes_rel = ((board.data.get("release") or {}).get("notes") or RELEASE_NOTES).replace("{version}", tag.lstrip("v"))
+    notes = [(notes_rel, as_text(raw))] if (raw := show_blob(tag, notes_rel)) else []
+    finds, binary = export_finds(files, notes, spec, pair_terms(root, pair))
+    if finds:
+        print(f"refused: the export of {tag} holds what isn't for the public half, and nothing is written:", file=sys.stderr)
+        for f in finds:
+            print(f"  {f}", file=sys.stderr)
+        print(f"Cut it from the private half (a private span, or the file listed private), or exempt "
+              f"the path from that kind of find in {EXPORT}'s `allow`, then release again.", file=sys.stderr)
+        return 2
+    rc, said = export_build(files, spec["check"])
+    if rc:
+        print(said.rstrip()[-4000:], file=sys.stderr)
+        print(f"refused: `{spec['check']}` exited {rc} in a bare copy of the export of {tag}: the public half "
+              "doesn't build on its own. Nothing is written.", file=sys.stderr)
+        return 2
+    for f in [f for f in git_raw("-c", "core.quotePath=false", "ls-files", "-z", cwd=loc).split("\0") if f]:
+        (loc / f).unlink(missing_ok=True)
+    write_tree(loc, files)
+    who = {"GIT_AUTHOR_NAME": ident["name"], "GIT_AUTHOR_EMAIL": ident["email"],
+           "GIT_COMMITTER_NAME": ident["name"], "GIT_COMMITTER_EMAIL": ident["email"]}
+    env = plain_env(**who)
+    # Unsigned: a signature made with the owner's own key can carry their real address.
+    unsigned = ["-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false"]
+    for cmd in (["git", "add", "-A"], ["git", *unsigned, "commit", "-q", "--allow-empty", "-m", f"release {tag}"],
+                ["git", *unsigned, "tag", "-a", tag, "-m", tag]):
+        p = subprocess.run(cmd, cwd=loc, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if p.returncode:
+            die(f"{' '.join(cmd[:2])} in {loc}: {p.stderr.strip()}", 2)
+    print(f"exported {tag} to {loc} as {git('rev-parse', '--short=12', 'HEAD', cwd=str(loc))}, tagged {tag}, "
+          f"under {ident['name']} <{ident['email']}>; nothing is pushed.")
+    print(git("show", "--stat", "--format=", "HEAD", cwd=str(loc)))
+    if binary:
+        print(f"Exported unscanned, as binary: {', '.join(binary)}")
+    print(f"Read every changed line first: git -C {shlex.quote(loc.as_posix())} show HEAD\n"
+          f"Then, on the owner's word: git -C {shlex.quote(loc.as_posix())} push --follow-tags")
+    return 0
+
+
+def pair_check(root: Path, args) -> int:
+    """Exit 0 only when the public clone's commit at the tag is the export of the private tag."""
+    _, _, _, loc = pair_setup(root)
+    tag = args.tag or latest_tag(release_tags(cwd=str(loc)))
+    if not tag:
+        die(f"{loc} has no release tag yet: `jig pair export` writes one", 2)
+    _, files, problems = export_of(root, tag)
+    if problems:
+        for p in problems:
+            print(f"refused: {p}", file=sys.stderr)
+        return 2
+    if not git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", cwd=str(loc)):
+        print(f"{loc} has no {tag}: not exported yet")
+        return 1
+    rows = as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", tag, cwd=loc)).split("\0")
+    there = {}
+    for row in filter(None, rows):
+        meta, path = row.split("\t", 1)
+        mode, _, sha = meta.split()
+        there[path] = (mode, git_bytes("cat-file", "blob", sha, cwd=loc))
+    differ = sorted(p for p in set(files) | set(there) if files.get(p) != there.get(p))
+    for p in differ:
+        why = "only in the public half" if p not in files else "not in the public half" if p not in there else "differs"
+        print(f"  {p}: {why}")
+    print(f"{loc} at {tag} " + (f"differs from the export of {tag} in {len(differ)} file{'s' if len(differ) > 1 else ''}"
+                                if differ else f"is the export of {tag}, file for file"))
+    return 1 if differ else 0
+
+
+def open_counts(url: str) -> str:
+    """Open issues and pull requests on the public remote, through `gh` where it runs."""
+    gh, web = shutil.which("gh"), https_form(url) or ""
+    m = re.match(r"https://([^/]+)/(.+?)(?:\.git)?/?$", web)
+    if not (gh and m):
+        return "unknown"
+    counts = []
+    for what in ("issue", "pr"):
+        try:
+            p = subprocess.run([gh, what, "list", "-R", f"{m.group(1)}/{m.group(2)}", "--state", "open", "--limit", "1000",
+                                "--json", "number"], capture_output=True, text=True, encoding="utf-8", timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            return "unknown"
+        try:
+            counts.append(len(json.loads(p.stdout)) if p.returncode == 0 else None)
+        except ValueError:
+            counts.append(None)
+    if None in counts:
+        return "unknown"
+    return f"{counts[0]} open issue{'s' if counts[0] != 1 else ''}, {counts[1]} open pull request{'s' if counts[1] != 1 else ''}"
+
+
+def pair_show(root: Path) -> int:
+    board = Board.load(root)
+    side = side_of(board.data)
+    print(f"side: {side}")
+    if side != "private":
+        print("this repo is the private half of no pair" + (": its public half is written by an export" if side == "public" else ""))
+        return 0
+    pair = board.data.get("pair") or ""
+    _, loc = pair_entry(pair)
+    print(f"pair: {pair} at {loc.as_posix() if loc else 'no folder: `jig repos add ' + pair + ' <folder>`'}")
+    for where, want, cwd in (("private half", False, root), ("public half", True, loc)):
+        if not (cwd and (cwd / ".git").exists()):
+            continue
+        for r in git("remote", cwd=str(cwd)).splitlines():
+            url = git("remote", "get-url", "--push", r, cwd=str(cwd))
+            readable = remote_is_public(url)
+            ok = "matches" if readable == want else "DOESN'T match"
+            print(f"  {where} remote {r}: {'anyone can read it' if readable else 'private'}; {ok} its side")
+    ours = latest_tag(release_tags())
+    theirs = latest_tag(release_tags(cwd=str(loc))) if loc and (loc / ".git").exists() else ""
+    print(f"newest release: {ours or 'none'}; newest export: {theirs or 'none'}"
+          + ("" if ours == theirs else f": `jig pair export {ours}` once the publisher runs" if ours else ""))
+    if loc and (loc / ".git").exists():
+        url = git("remote", "get-url", "origin", cwd=str(loc))
+        print(f"public remote: {open_counts(url) if url else 'none'}")
+    return 0
 
 
 # ------------------------------------------------------------------- pararepo
@@ -27289,12 +27913,44 @@ def schema_findings(db: dict, cfg: dict, systems: dict, files: dict[str, str] | 
         if not host:
             out.append((19, CONFIG, "the private-data hazard is listed and `data.production_host` is not set"))
         else:
-            if url and host in url:
-                out.append((19, data.get("url_env") or "DATABASE_URL", f"the URL this session reads names the production host"))
+            want = host if host.startswith("sha256:") else host_hash(host)
+            if want == host and not re.fullmatch(r"sha256:[0-9a-f]{64}", host):
+                out.append((19, CONFIG, "`data.production_host` is not `sha256:` and 64 hex digits: run "
+                                        "`jig schema hash-host` with the host on standard input"))
+            elif want != host:
+                out.append((19, CONFIG, "`data.production_host` holds the host itself, in a tracked file: run "
+                                        "`jig schema hash-host` with the host on standard input to keep only its hash"))
+            if url and names_host(url, want, url=True):
+                out.append((19, data.get("url_env") or "DATABASE_URL", "the URL this session reads names the production host"))
             for path, text in (files or {}).items():
-                if host in text and path != CONFIG:
+                if path != CONFIG and names_host(text, want):
                     out.append((19, path, "names the production host"))
     return out
+
+
+# D19 recognises the production host without holding it: the config is tracked and pushed, so it
+# keeps only a hash, and every host-shaped token in a URL or a file is hashed to compare.
+HOST_TOKEN = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", re.I)
+URL_IN_TEXT = re.compile(r"[a-z][a-z0-9+.-]*://[^\s'\"<>`]+", re.I)
+
+
+def host_hash(host: str) -> str:
+    """The form `data.production_host` keeps: the SHA-256 of the lowercased host, port and scheme dropped."""
+    host = host.strip()
+    if "://" in host:
+        host = urllib.parse.urlsplit(host).hostname or ""
+    host = host.rsplit("@", 1)[-1].split("/")[0].split(":")[0].rstrip(".")
+    return "sha256:" + hashlib.sha256(host.lower().encode()).hexdigest()
+
+
+def names_host(text: str, want: str, url: bool = False) -> bool:
+    """Whether TEXT names the host whose `host_hash` is WANT. The host of each URL in it (TEXT itself,
+    when URL) is hashed too, since a host with no dot (`proddb`) is no host-shaped word."""
+    words = set(HOST_TOKEN.findall(text))
+    for u in ([text.strip()] if url else []) + URL_IN_TEXT.findall(text):
+        with contextlib.suppress(ValueError):
+            words.add(urllib.parse.urlsplit(u).hostname or "")
+    return any(host_hash(t) == want for t in words if t)
 
 
 def silenced(db: dict, rule: int, obj: str) -> bool:
@@ -27306,13 +27962,31 @@ def silenced(db: dict, rule: int, obj: str) -> bool:
     return any(re.search(rf"\bjig D{rule}:\s*\S", db["comments"].get(k, "")) for k in keys)
 
 
+def schema_hash_host(root: Path) -> int:
+    """`jig schema hash-host`: the host from standard input into `data.production_host` as its hash.
+    Read from standard input and never printed, so the host stays out of the session's transcript."""
+    host = sys.stdin.read().strip()
+    if not host:
+        print("jig schema hash-host: nothing on standard input: pipe the production host in, "
+              "e.g. `jig schema hash-host < host.txt`")
+        return 1
+    p = jp(root, CONFIG)
+    cfg = json.loads(read_text(p))
+    cfg["data"]["production_host"] = host_hash(host)
+    write_text(p, json.dumps(cfg, indent=2) + "\n")
+    print(f"jig schema hash-host: `data.production_host` in {CONFIG} now holds the host's hash; commit it")
+    return 0
+
+
 def cmd_schema(root: Path, args) -> int:
     """`jig schema check`: read a schema-only dump and fail on each broken data rule."""
     cfg = config_here(root)
     if not isinstance(cfg.get("data"), dict):
-        print(f"jig schema check: {CONFIG} sets no `data`: this repo has no database under {DATA_RULES}")
+        print(f"jig schema {args.action}: {CONFIG} sets no `data`: this repo has no database under {DATA_RULES}")
         return 1
     data = cfg["data"]
+    if args.action == "hash-host":
+        return schema_hash_host(root)
     var = data.get("url_env") or "DATABASE_URL"
     url = os.environ.get(var, "")
     if args.dump:
@@ -27547,7 +28221,8 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("gate", help="verify a job (or this branch) is mergeable")
     g.add_argument("name", nargs="?")
     sc = sub.add_parser("schema", help="the data rules (rules-data.md): `jig schema check` reads the database's schema")
-    sc.add_argument("action", choices=["check"])
+    sc.add_argument("action", choices=["check", "hash-host"],
+                    help="hash-host: the production host on standard input into `data.production_host` as its hash")
     sc.add_argument("--dump", help="a `pg_dump --schema-only` file to read, in place of the database at $<data.url_env>")
     sv = sub.add_parser("survey", help="inventory the repo against the jig shape")
     sv.add_argument("--json", action="store_true")
@@ -27626,6 +28301,9 @@ def main(argv: list[str] | None = None) -> int:
     pv.add_argument("--id", help="identity: its number")
     pv.add_argument("--name", action="append", help="identity: another name of the owner's")
     pv.add_argument("--email", action="append", help="identity: another address of the owner's")
+    pr = sub.add_parser("pair", help="a private half's public half: show the pair, export a release to it, or check one")
+    pr.add_argument("action", nargs="?", choices=["export", "check"], help="export: write the public half from a release tag; check: compare it")
+    pr.add_argument("tag", nargs="?", help="the release tag (default: the newest)")
     hk = sub.add_parser("hook")
     hk.add_argument("name")
     hk.add_argument("rest", nargs="*")
@@ -27659,7 +28337,7 @@ def main(argv: list[str] | None = None) -> int:
         "survey": cmd_survey, "reading-list": cmd_reading_list, "systems": cmd_systems, "docmap": cmd_systems, "update": cmd_update, "repos": cmd_repos, "staging": cmd_staging,
         "item": cmd_item, "release": cmd_release, "propose": cmd_propose, "roadmap": cmd_roadmap, "family": cmd_family,
         "rig": cmd_rig, "inbox": cmd_inbox, "node": cmd_node, "take": cmd_take, "send": cmd_send, "watch": cmd_watch, "pause": cmd_pause,
-        "done-elsewhere": cmd_done_elsewhere, "move-in": cmd_move_in, "move": cmd_move, "privacy": cmd_privacy,
+        "done-elsewhere": cmd_done_elsewhere, "move-in": cmd_move_in, "move": cmd_move, "privacy": cmd_privacy, "pair": cmd_pair,
         "schema": cmd_schema,
     }[args.cmd]
     return fn(root, args)
