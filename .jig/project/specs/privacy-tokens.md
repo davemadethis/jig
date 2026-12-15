@@ -36,6 +36,38 @@ Two rules, the same in every repo whatever its remote's visibility, checked when
 - Records: `identity.json` and `token-key` (read and written by `jig privacy identity`, read by every privacy search and `jig repos`), each with a Done when line above
 - Process (Homes): the two rules are a ruleset's, `rules-workflow.md`
 
+- Kept separate from bug-foldin-unticked: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from bug-mark-gated-board: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from bug-owner-docs: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from bug-share-owned-path: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from bug-wrapped-invariants: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from cards-every-turn: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from check-records: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from cross-system-guides: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from cross-variant-staging: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from empty-check: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from handoff-review-flow: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from hubnode-guardrails: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from jig-modules: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from lighter-pinning: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from links: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from meta-para-shape: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from one-header-reader: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from per-repo-mcp: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from promises: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from record-and-handoff: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from release-and-rollout: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from requirement-sources: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from roadmap-waits: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from setup-config-access: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from skills-point-only: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from standards-rulesets: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from survey-page-paths: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from tests-by-module: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from trim: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from update-1-0: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+- Kept separate from worker-chain: the owner wants this in 0.22.0, ahead of the waiting specs; retire-consolidate, merged for 0.22.0, removes the overlap refusal these lines answer
+
 ## Alternatives considered
 - A plain hash of the repo name — rejected because anyone who guesses a name can hash it and match it; the key keeps the token unreadable outside the owner's machines — reason is [seen]
 - A random token stored per repo in `repos.json` — rejected because every new repo would have to be copied to every machine; one key copied once makes them all agree — reason is [assumed]
