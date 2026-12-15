@@ -12,7 +12,7 @@
   },
   "superseded-records": {
     "spec": ".jig/project/specs/superseded-records.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
