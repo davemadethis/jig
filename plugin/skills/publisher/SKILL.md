@@ -28,14 +28,20 @@ Before the first export to a public clone (one with no release tag yet), keep th
 that will work there out of this repo. In the clone, write `.claude/settings.local.json`:
 
 ```json
-{"permissions": {"deny": ["Read(/<private>/**)", "Read(~/.config/jig/**)",
-  "Bash(*<private>*)", "Bash(*.config/jig*)"]}}
+{"permissions": {"deny": ["Read(/<private>/**)", "Read(~/.config/jig/**)"]},
+ "sandbox": {"enabled": true, "allowUnsandboxedCommands": false,
+  "filesystem": {"allowWrite": ["~/.config/jig/intake/<public name>"]}}}
 ```
 
 where `<private>` is the private half's absolute path (`git rev-parse --path-format=absolute
 --git-common-dir`, less its `/.git`), so each `Read` rule starts with two slashes, the tool's
-form for an absolute path: `Read(//Users/…/**)`. The `Read` rules stop the file tools; the
-`Bash` rules stop a shell command that names either path, since a `Read` rule doesn't.
+form for an absolute path: `Read(//Users/…/**)`, and `<public name>` is the clone's folder name.
+The `Read` rules stop the file tools. The sandbox makes them bind every shell command too, and
+whatever it starts, however the command spells the path; with unsandboxed commands off, a
+refused command can't retry outside it. The one folder it may write outside the clone is the
+one a scrubnode opened by hand writes its report to: create it first (`mkdir -p`), since on
+Linux a missing one can't be written. The sandbox runs on macOS, and on Linux and WSL2 with
+`bubblewrap` and `socat` installed; where it can't run, say so to the hubnode and stop.
 Then add the line `.claude/settings.local.json` to the clone's `.git/info/exclude`, so git never
 tracks it and no export replaces it. Check both: `git -C <clone> status --porcelain` shows
 nothing for it, and the file reads back. A clone that has the file already keeps it as it is.
