@@ -9817,10 +9817,11 @@ python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); d[
 git rm -q -r .jig/project/specs .jig/process/handoffs && mkdir -p .jig/project/specs .jig/process/handoffs && git add -A && git -c core.hooksPath=/dev/null commit -qm "only what the next cases add waits"
 
 msg="rig: a job opened as ./.jig/project/specs/x.md names that spec; a folder ending in / is everything under it; specs on one file are separate groups"
-cspec x 'app/' && $J open X --spec ./.jig/project/specs/x.md --owns 'app/**' >/dev/null 2>&1
+cspec x 'app/' && git add -A && git commit -qm "spec x" && $J open X --spec ./.jig/project/specs/x.md --owns 'app/**' >/dev/null 2>&1 && git add -A && git commit -qm "open X"
 cspec y 'app/src/x.ts' && cspec z 'app/src/'
 expect_pass waits "assert set(r) == {'y', 'z'} and r['z']['touches'] == ['app/src/**'] and r['y']['group'] != r['z']['group'] and r['y']['opens'] == r['z']['opens'] == 'now', r"
-git checkout -q -- .jig/project/jobs.json && git worktree remove --force .git/jig/worktrees/X && git branch -q -D X && rm .jig/project/specs/[xyz].md
+git worktree remove --force .git/jig/worktrees/X && git branch -q -D X && rm .jig/project/specs/[xyz].md
+python3 -c "import json; f='.jig/project/jobs.json'; d=json.load(open(f)); del d['X']; json.dump(d, open(f,'w'), indent=2)" && git add -A && git -c core.hooksPath=/dev/null commit -qm "close X"
 
 # An investigator's spec nests the template's sections under its own steps: the Touches is read wherever it sits.
 printf '# n1\n\nSource: chat n1\n\n## Touches\n- `lib/a.py`\n```sh\n# run it\n```\n- `lib/n0.py`\n\n### Notes\n- `lib/n1.py`\n\n## Out of scope\n- `lib/far.py`\n' > .jig/project/specs/n1.md && inum .jig/project/specs/n1.md
