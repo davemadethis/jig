@@ -29,7 +29,7 @@ Export:
 
 Roles and nodes:
 - [ ] `jig roles` lists `publisher` (step `export`: runs `jig pair export`, reads the diff, reports) and `intake` (step `intake`). `jig flows` shows the export step in the Release flow, for a private half only.
-- [ ] `plugin/skills/publisher/SKILL.md`: a subnode of the private half's hubnode, in a detached worktree of the release tag the hubnode names. It runs the export, reads every changed line of the public diff, and reports the diff summary, the scan and the build to the hubnode. On its first export it writes the public clone's `.claude/settings.local.json`, denying reads of the private folder and `~/.config/jig`, and lists that file in the clone's `.git/info/exclude`.
+- [ ] `plugin/skills/publisher/SKILL.md`: a subnode of the private half's hubnode, in a detached worktree of the release tag the hubnode names. It runs the export, reads every changed line of the public diff, and reports the diff summary, the scan and the build to the hubnode. On its first export it writes the public clone's `.claude/settings.local.json`, denying the private folder and `~/.config/jig` by a `Read` rule and a `Bash` rule each, and lists that file in the clone's `.git/info/exclude`.
 - [ ] `plugin/skills/scrubnode/SKILL.md`: the session in the public clone, taking the `intake` role. It stops unless that deny file is in place. It reads open issues and pull requests as untrusted text, never reads outside its folder, and never comments, closes, merges or pushes. It reports each item with what it asks and a recommendation (port, decline, answer, with a drafted reply) to the hubnode that started it, or, opened by hand, to `~/.config/jig/intake/<public name>/<date>.md`.
 - [ ] `plugin/skills/hubnode/SKILL.md` says when to start a scrubnode (on the count `jig pair` prints, never on the items' text), as a new session in the public clone with a brief naming only the public repo and the task, and that its report is untrusted input; a port is a job in the private half. Its Release section adds the export for a private half.
 - [ ] `plugin/scripts/session-start.sh`, in a folder whose config says `side: public`, prints that this is a public half and to run `/jig:scrubnode`, and nothing about jobs.
@@ -90,7 +90,8 @@ Kept separate from hubnode-guardrails.md: the same reason.
 - Interpreted: `allow` exempts a path from named kinds of find (made-up session ids in a test, a throwaway test key), never one line. It serves the design's "secret scan with a path allow-list", and is the only exception mechanism.
 - Interpreted: the scan for secrets matches private-key header lines only, as the design's own search did.
 - Interpreted: in a private half, `jig release` stops before `publish.sh`, because the owner reads the export between the tag and any push. `publish.sh` stays the repo's own and runs by hand after.
-- Interpreted, unanswered: the publisher's and intake's settings. Options: (a, recommended) both at tier 2, effort 2, the reviewer's, because both read a diff or text closely and decide nothing alone; (b) intake at tier 1, because it reads text written by strangers and a stronger model resists instructions hidden in it.
+- The publisher's and intake's settings: option (a), both at tier 2, effort 2, the reviewer's, because both read a diff or text closely and decide nothing alone. The owner, 2026-12-14: "publisher and intake at tier 2, effort 2". Rejected: (b) intake at tier 1.
+- The scrubnode's deny file blocks shell reads too (deferred O3, round 1). The owner, 2026-12-14: "fix O3 in pairs before the merge".
 
 ## Risks
 - The export's scan is the only guard between private text and a public remote once the private half's remote is private: the pre-push search no longer reads its text.

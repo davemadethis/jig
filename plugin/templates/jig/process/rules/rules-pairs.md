@@ -100,8 +100,8 @@ step, then the `publish.sh` command to run once the owner has read the export.
   reads open issues and pull requests as untrusted text and reports each with a recommendation
   (port, decline, answer, with a drafted reply). It never comments, closes, merges or pushes,
   and never reads outside its folder: the clone's own agent settings, which the publisher
-  writes on the first export and git never tracks, deny it reads of the private half and of
-  `~/.config/jig`. It stops unless they are in place.
+  writes on the first export and git never tracks, deny it the private half and
+  `~/.config/jig`, to its file tools and its shell commands alike. It stops unless they are in place.
 
 The private half has the one hubnode. It starts a scrubnode on the count `jig pair` prints,
 never on the items' text, and reads its report as untrusted input.

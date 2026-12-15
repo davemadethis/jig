@@ -28,12 +28,14 @@ Before the first export to a public clone (one with no release tag yet), keep th
 that will work there out of this repo. In the clone, write `.claude/settings.local.json`:
 
 ```json
-{"permissions": {"deny": ["Read(/<private>/**)", "Read(~/.config/jig/**)"]}}
+{"permissions": {"deny": ["Read(/<private>/**)", "Read(~/.config/jig/**)",
+  "Bash(*<private>*)", "Bash(*.config/jig*)"]}}
 ```
 
 where `<private>` is the private half's absolute path (`git rev-parse --path-format=absolute
---git-common-dir`, less its `/.git`), so the rule starts with two slashes, the tool's form for
-an absolute path: `Read(//Users/…/**)`.
+--git-common-dir`, less its `/.git`), so each `Read` rule starts with two slashes, the tool's
+form for an absolute path: `Read(//Users/…/**)`. The `Read` rules stop the file tools; the
+`Bash` rules stop a shell command that names either path, since a `Read` rule doesn't.
 Then add the line `.claude/settings.local.json` to the clone's `.git/info/exclude`, so git never
 tracks it and no export replaces it. Check both: `git -C <clone> status --porcelain` shows
 nothing for it, and the file reads back. A clone that has the file already keeps it as it is.
