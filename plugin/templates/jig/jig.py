@@ -158,7 +158,8 @@ DATA_FIELDS = {
     "library_tables": "the tables a library owns, as schema.table or table (D8)",
     "migrations": "globs matching the migration files (D15, D23)",
     "url_env": "the variable holding the development database's URL, DATABASE_URL when unset",
-    "production_host": "the production database's host, never named in a session (D19)",
+    "production_host": "the production database's host as `sha256:<hex>` (`jig schema hash-host`), never named "
+                       "in a session (D19)",
     "restored": "the date, YYYY-MM-DD, the database was last restored from its backup (D24)",
 }
 # rules-data.md (Hazards and exposure): the two lists the config's values come from, in this order.
@@ -27132,12 +27133,38 @@ def schema_findings(db: dict, cfg: dict, systems: dict, files: dict[str, str] | 
         if not host:
             out.append((19, CONFIG, "the private-data hazard is listed and `data.production_host` is not set"))
         else:
-            if url and host in url:
-                out.append((19, data.get("url_env") or "DATABASE_URL", f"the URL this session reads names the production host"))
+            want = host if host.startswith("sha256:") else host_hash(host)
+            if want == host and not re.fullmatch(r"sha256:[0-9a-f]{64}", host):
+                out.append((19, CONFIG, "`data.production_host` is not `sha256:` and 64 hex digits: run "
+                                        "`jig schema hash-host` with the host on standard input"))
+            elif want != host:
+                out.append((19, CONFIG, "`data.production_host` holds the host itself, in a tracked file: run "
+                                        "`jig schema hash-host` with the host on standard input to keep only its hash"))
+            if url and names_host(url, want):
+                out.append((19, data.get("url_env") or "DATABASE_URL", "the URL this session reads names the production host"))
             for path, text in (files or {}).items():
-                if host in text and path != CONFIG:
+                if path != CONFIG and names_host(text, want):
                     out.append((19, path, "names the production host"))
     return out
+
+
+# D19 recognises the production host without holding it: the config is tracked and pushed, so it
+# keeps only a hash, and every host-shaped token in a URL or a file is hashed to compare.
+HOST_TOKEN = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", re.I)
+
+
+def host_hash(host: str) -> str:
+    """The form `data.production_host` keeps: the SHA-256 of the lowercased host, port and scheme dropped."""
+    host = host.strip()
+    if "://" in host:
+        host = urllib.parse.urlsplit(host).hostname or ""
+    host = host.rsplit("@", 1)[-1].split("/")[0].split(":")[0]
+    return "sha256:" + hashlib.sha256(host.lower().encode()).hexdigest()
+
+
+def names_host(text: str, want: str) -> bool:
+    """Whether TEXT names the host whose `host_hash` is WANT."""
+    return any(host_hash(t) == want for t in set(HOST_TOKEN.findall(text)))
 
 
 def silenced(db: dict, rule: int, obj: str) -> bool:
@@ -27149,6 +27176,22 @@ def silenced(db: dict, rule: int, obj: str) -> bool:
     return any(re.search(rf"\bjig D{rule}:\s*\S", db["comments"].get(k, "")) for k in keys)
 
 
+def schema_hash_host(root: Path) -> int:
+    """`jig schema hash-host`: the host from standard input into `data.production_host` as its hash.
+    Read from standard input and never printed, so the host stays out of the session's transcript."""
+    host = sys.stdin.read().strip()
+    if not host:
+        print("jig schema hash-host: nothing on standard input: pipe the production host in, "
+              "e.g. `jig schema hash-host < host.txt`")
+        return 1
+    p = jp(root, CONFIG)
+    cfg = json.loads(read_text(p))
+    cfg["data"]["production_host"] = host_hash(host)
+    write_text(p, json.dumps(cfg, indent=2) + "\n")
+    print(f"jig schema hash-host: `data.production_host` in {CONFIG} now holds the host's hash; commit it")
+    return 0
+
+
 def cmd_schema(root: Path, args) -> int:
     """`jig schema check`: read a schema-only dump and fail on each broken data rule."""
     cfg = config_here(root)
@@ -27156,6 +27199,8 @@ def cmd_schema(root: Path, args) -> int:
         print(f"jig schema check: {CONFIG} sets no `data`: this repo has no database under {DATA_RULES}")
         return 1
     data = cfg["data"]
+    if args.action == "hash-host":
+        return schema_hash_host(root)
     var = data.get("url_env") or "DATABASE_URL"
     url = os.environ.get(var, "")
     if args.dump:
@@ -27390,7 +27435,8 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("gate", help="verify a job (or this branch) is mergeable")
     g.add_argument("name", nargs="?")
     sc = sub.add_parser("schema", help="the data rules (rules-data.md): `jig schema check` reads the database's schema")
-    sc.add_argument("action", choices=["check"])
+    sc.add_argument("action", choices=["check", "hash-host"],
+                    help="hash-host: the production host on standard input into `data.production_host` as its hash")
     sc.add_argument("--dump", help="a `pg_dump --schema-only` file to read, in place of the database at $<data.url_env>")
     sv = sub.add_parser("survey", help="inventory the repo against the jig shape")
     sv.add_argument("--json", action="store_true")

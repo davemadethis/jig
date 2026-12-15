@@ -5,6 +5,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Changed
+- **Breaking:** `data.production_host` holds `sha256:<hex>`, the hash of the lowercased host, so the tracked config no longer publishes the production database's address. D19 hashes each host in the URL and the tracked files to compare, in any case and with any port. A config with the host itself still works and gets a D19 finding: run `echo <host> | python3 .jig/jig.py schema hash-host` and commit the config.
+
 ## v0.21.0 - 2026-12-12
 
 ### Added
