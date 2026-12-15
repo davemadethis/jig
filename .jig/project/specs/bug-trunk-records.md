@@ -44,7 +44,7 @@ A decisions file resolved on trunk lands numbered records the hook takes, with n
 
 ## Alternatives considered
 - (b) M2 accepts a `new-` record on trunk in a resolve's commit and a later merge numbers it — rejected because trunk would then hold unnumbered ids that citations and `jig decision` read, breaking the one rule every other reader keeps — this reason is [seen].
-- (c) `resolve` refuses a decisions file on trunk and says to land it through a job — rejected because it costs a job, a review and a gate for records the owner already ruled — this reason is [assumed].
+- (c) `resolve` refuses a decisions file on trunk and says to land it through a job — rejected because it costs a job, a review and a gate for records the owner already ruled — this reason is [seen]: the owner chose (a) for this job, 2026-12-14.
 
 ## Decisions
 - Kept separate from bug-foldin-unticked: 0.21.1's jobs build in parallel and share one batch check; retire-consolidate removes these lines

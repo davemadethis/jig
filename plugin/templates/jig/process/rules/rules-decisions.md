@@ -40,8 +40,8 @@ pages can cite it before the merge. `jig merge` gives it the next number, past t
 folder has ever held in git's history, so a number is never reused, and rewrites every citation
 of it in the merge commit (its path, and `D-?<slug>`). A merge that stops on conflicts numbers
 them with `jig merge --number`, once they are resolved and added, before its commit. A record
-`jig staging resolve` writes on trunk is numbered there the same way (`rules-staging.md`, Staging);
-on a metarepo's trunk, which takes records only by a merge, it stays `new-`. On trunk
+or idea `jig staging resolve` writes on trunk is numbered there the same way (`rules-staging.md`,
+Staging); a metarepo's trunk takes records only by a merge, so there the resolve refuses, naming a job. On trunk
 every record is numbered: M2 refuses a `new-` record there, and `jig release` refuses to release
 one. A record's id is `D-` and its number (`D-0012`); `jig decision 12`, `D-12`, `0012` and its
 path name the same record.

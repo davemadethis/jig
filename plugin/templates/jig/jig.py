@@ -8476,10 +8476,14 @@ def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str
             continue
         out += record_shape(p, n, not trunk_side)
         if trunk_side and "?" in record_id(p):
-            out.append(f"M2 {p} isn't numbered, and {trunk} takes numbers only: "
-                       + ("`jig merge --number` numbers what this merge brings in" if merging_commits() else
-                          f"`jig staging resolve` on {trunk} numbers the records it writes; one written by "
-                          f"hand goes in a job, as `new-<slug>.md`, and its `jig merge` numbers it"))
+            in_job = "goes in a job, as `new-<slug>.md`, and its `jig merge` numbers it"
+            if merging_commits():
+                how = "`jig merge --number` numbers what this merge brings in"
+            elif load_meta(trunk) is not None:
+                how = f"it {in_job}"
+            else:
+                how = f"`jig staging resolve` on {trunk} numbers the records it writes; one written by hand {in_job}"
+            out.append(f"M2 {p} isn't numbered, and {trunk} takes numbers only: {how}")
     recs = {p: read_record(p, t) for p, t in new.items() if is_record(p)}
     by_id = {record_id(p): p for p in recs}
     for p, r in recs.items():
@@ -14713,11 +14717,16 @@ def cmd_staging(root: Path, args) -> int:
         texts = {rel: text.rstrip("\n") + "\n" for rel, (text, _) in zip(written, recs)}
         given, extra = [], []
         trunk = Board.load(root, working_tree=True).trunk
-        if on_trunk(trunk, git("branch", "--show-current")) and load_meta(trunk) is None:
+        here_trunk = on_trunk(trunk, git("branch", "--show-current"))
+        if here_trunk and load_meta(trunk) is not None:
+            # A metarepo's trunk takes records only by a job's merge (M4), and holds numbers only
+            # (M2): records written here could be committed nowhere.
+            die(f"a metarepo's {trunk} takes records only by a job's merge: resolve {path.name} in a job's "
+                f"worktree, which writes `new-<slug>.md` for its `jig merge` to number", 1)
+        if here_trunk:
             # Trunk holds numbers only (M2), so a resolve there numbers its records as
             # `jig merge` would, in the staged file's order: a record replacing one before it is
-            # the later. In a job's worktree, and on a metarepo's trunk, which takes records only
-            # by a job's merge (M4), they stay `new-` for that merge to number.
+            # the later. In a job's worktree they stay `new-` for its merge to number.
             given = give_numbers(written, ["HEAD"], root)
             texts = {f"{folder}/{num}-{slug}.md": texts[p] for folder, slug, num, _, p in given}
             texts.update(cite_numbers(given, texts))

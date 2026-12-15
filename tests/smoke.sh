@@ -1621,13 +1621,14 @@ cd "$M" && stage m.md this doc new GUIDE.md
 out=$($JREL 2>&1); out2=$($JREL --force 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'release waits while' && ! echo \"\$1\" | grep -q 'waits while'" "$out" "$out2"
 rm .jig/project/staging/m.md
-msg="staging: an open decision resolved into a metarepo lands in the ideas folder, an idea"
+msg="staging: a decisions file resolved on a metarepo's trunk is refused, naming a job, and writes nothing"
 stage dm.md this decisions new .jig/product/decisions/ "$(srec 'which wire format?' open)"
-out=$($J staging resolve dm.md 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '.jig/product/ideas/new-which-wire-format.md written' && grep -qx '# ?. which wire format?' '.jig/product/ideas/new-which-wire-format.md' && test ! -e .jig/product/decisions" "$out"
-# Resolved in the trunk checkout, the idea is committed by a job, as M4 asks.
-mv .jig/product/ideas "$T/dm-ideas"
-cd .git/jig/worktrees/b-gl && mkdir -p .jig/product && cp -R "$T/dm-ideas" .jig/product/ideas && git add -A
+out=$($J staging resolve dm.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"takes records only by a job's merge: resolve dm.md in a job's worktree\" && test ! -e .jig/product/ideas/new-which-wire-format.md && test -f .jig/project/staging/dm.md" "$out"
+msg="staging: resolved in a metarepo job's worktree, an open decision lands in the ideas folder, an idea"
+cd .git/jig/worktrees/b-gl && out=$($J staging resolve dm.md 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '.jig/product/ideas/new-which-wire-format.md written' && grep -qx '# ?. which wire format?' '.jig/product/ideas/new-which-wire-format.md' && test ! -e .jig/product/decisions/new-which-wire-format.md" "$out"
+git add -A
 msg="staging: and a job's commit of it passes M3 and R3, the idea being its own record"; expect_pass git commit -qm "idea-?which-wire-format: x"
 cd "$M"
 
@@ -3975,9 +3976,10 @@ msg="staging: in a metarepo, a misspelt destination (DECISION.md) is refused, na
 stage p3.md this decisions new DECISION.md "$(srec x)"
 out=$($J staging resolve p3.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/product/decisions/' && test ! -e DECISION.md" "$out"
-msg="staging: in a metarepo, destination .jig/product/decisions/ resolves"
+msg="staging: in a metarepo, destination .jig/product/decisions/ passes the header check, and on trunk the resolve names a job"
 stage p3.md this decisions new .jig/product/decisions/ "$(srec x)"
-expect_pass sh -c "$J staging resolve p3.md && grep -qx '# ?. x' '.jig/product/decisions/new-x.md'"
+out=$($J staging resolve p3.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"takes records only by a job's merge\" && test ! -e '.jig/product/decisions/new-x.md'" "$out"; rm .jig/project/staging/p3.md
 
 # Advice in an old-layout repo names jig update first.
 R="$JR" old "$T/fu-old" 75d6b99 jig2
@@ -7554,6 +7556,10 @@ stage tr3.md this decisions new $RD/ "$(srec 'job rule' 'in force' 'none — a t
 msg="trunk records: in a job's worktree the same resolve writes new-<slug>.md, and its merge numbers it"
 (cd .git/jig/worktrees/trj && $J staging resolve tr3.md >/dev/null && git add -A && git commit -qm "D-?job-rule: x" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note trj")
 expect_pass sh -c "git -C .git/jig/worktrees/trj log -1 --format= --name-only HEAD~1 | grep -qx $RD/new-job-rule.md"
+msg="trunk records: in a job's worktree a second record of that title is refused, its new- file there already"
+stage tr4.md this decisions new $RD/ "$(srec 'job rule' 'in force' 'none — a test')"
+out=$(cd .git/jig/worktrees/trj && $J staging resolve tr4.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'new-job-rule.md exists: give the record another title'" "$out"; rm .jig/project/staging/tr4.md
 gated trj; out=$($J merge trj 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'D-?job-rule → D-0004' && grep -qx '# 0004. job rule' $RD/0004-job-rule.md" "$out"; [ "$fail" = 0 ] || echo "$out"
 }
