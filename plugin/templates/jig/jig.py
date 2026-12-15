@@ -205,7 +205,7 @@ TABLE_SHAPES = ("table", "dataset")
 # A role is named for who takes it, a step for what is done: the drafter takes spec, the
 # investigator bug, and so on.
 ROLES = {
-    "drafter":      {"session": "new session", "tier": 2, "effort": 2, "steps": ["spec", "consolidate"]},
+    "drafter":      {"session": "new session", "tier": 2, "effort": 2, "steps": ["spec", "group"]},
     # Before any diff exists; it ends with the spec for what it found.
     "investigator": {"session": "new session", "tier": 2, "effort": 1, "steps": ["bug"],
                      "then": "the spec for what it found"},
@@ -240,9 +240,9 @@ FLOWS = {
     "Bug": {"steps": "bug → spec ⇢ Job",
             "trigger": "a job's third blocking review, a feedback group, or the owner's `/jig:investigator`",
             "controls": "never on a session's own reading that something is broken"},
-    "Feedback": {"steps": "consolidate ⇢ bug + spec → consolidate ⇢ Job",
+    "Feedback": {"steps": "group ⇢ bug + spec ⇢ Job",
                  "trigger": "staged feedback, in the jig repo",
-                 "controls": "one bug + spec per group; overlaps answered before any job opens"},
+                 "controls": "one bug + spec per root cause"},
     "Batch": {"steps": "gate → merge ⇢ check → trace", "trigger": "two or more gated jobs",
               "controls": "one check on trunk; a failure is traced to its merge, then Fix on that job"},
     "Release": {"steps": "check → release → push → publish", "trigger": "the owner's word",
@@ -2084,9 +2084,6 @@ def cmd_open(root: Path, args) -> int:
     owns = args.owns or []
     spec_file = root / spec_key(root, args.spec) if args.spec and args.spec.endswith(".md") else None
     spec_text = read_text(spec_file, errors="replace") if spec_file and spec_file.is_file() else ""
-    # Overlapping specs get one answer before any becomes a job: one job, or kept apart on purpose.
-    if spec_text and (group := group_of(root, board, args.spec)):
-        die(group_refusal(board, group, args.spec))
     # R4 pre-check: a file another open job already changed is shared, never owned
     conflicts = []
     for p in owns:
@@ -2190,7 +2187,7 @@ def cmd_reserve(root: Path, args) -> int:
     return 0
 
 
-# ---------------------------------------------------------------- consolidate
+# ---------------------------------------------------------------- specs
 
 def spec_section(text: str, *names: str) -> str | None:
     """The body of a spec's first section named one of NAMES, or None. The one reader of a
@@ -2219,16 +2216,6 @@ def touches_spans(text: str) -> list[str]:
                 and ("/" in page or re.search(r"\.\w+$", page)):
             out.append(f"{page} § {span.split('§', 1)[1].strip()}" if "§" in span else page)
     return out
-
-
-def touches_meet(a: str, b: str) -> bool:
-    """Two Touches entries name one place: one path, a glob covering the other's path, or the
-    same `<page> § <term>`. A whole page meets any term on it; two terms on one page don't."""
-    pa, _, ta = a.partition(" § ")
-    pb, _, tb = b.partition(" § ")
-    if ta and tb:
-        return pa == pb and ta == tb
-    return pa == pb or matches(pa, [pb]) or matches(pb, [pa])
 
 
 def spec_key(root: Path, spec: str) -> str:
@@ -2290,89 +2277,9 @@ def waiting_specs(root: Path, board: "Board") -> dict[str, str]:
     return out
 
 
-def kept_separate(text: str) -> set[str]:
-    """The specs this one is kept apart from, by a `Kept separate from <spec>: <reason>` line,
-    each as its spec_name."""
-    return {spec_name(m.group(1).strip("`")) for m in
-            re.finditer(r"^[ \t]*(?:[-*][ \t]*)?Kept separate from (\S+?):[ \t]*\S", text, re.M)}
-
-
-def overlap_groups(root: Path, board: "Board") -> list[tuple[list[str], dict]]:
-    """Unanswered groups of waiting specs: specs joined by an overlap no `Kept separate` line
-    answers, with the shared Touches per pair. A merged spec answers by replacing its inputs."""
-    specs = waiting_specs(root, board)
-    touches = {s: touches_spans(t) for s, t in specs.items()}
-    kept = {s: kept_separate(t) for s, t in specs.items()}
-    names = sorted(specs)
-    edges: dict[tuple[str, str], list[str]] = {}
-    for i, a in enumerate(names):
-        for b in names[i + 1:]:
-            if spec_name(b) in kept[a] or spec_name(a) in kept[b]:
-                continue
-            shared = list(dict.fromkeys(x for x in touches[a] if any(touches_meet(x, y) for y in touches[b])))
-            shared += [y for y in touches[b] if y not in shared
-                       and any(touches_meet(x, y) for x in touches[a]) and y not in touches[a]]
-            if shared:
-                edges[(a, b)] = shared
-    groups, seen = [], set()
-    for s in names:
-        if s in seen or not any(s in e for e in edges):
-            continue
-        group, todo = [], [s]
-        while todo:
-            x = todo.pop()
-            if x in seen:
-                continue
-            seen.add(x)
-            group.append(x)
-            todo += [b if a == x else a for a, b in edges if x in (a, b)]
-        group.sort()
-        groups.append((group, {e: v for e, v in edges.items() if e[0] in group}))
-    return groups
-
-
-def group_of(root: Path, board: "Board", spec: str) -> tuple[list[str], dict] | None:
-    want = spec_key(root, spec)
-    return next((g for g in overlap_groups(root, board) if want in g[0]), None)
-
-
 def released_label(tag: str | None) -> str:
     """What a listed spec the newest release, TAG, holds says, so an old built one isn't built again."""
     return f"in {tag}, and no handoff note names it: if it was built, delete it" if tag else ""
-
-
-def labelled(board: "Board", specs: list[str]) -> dict[str, str]:
-    """Each of SPECS to its released_label, "" for one the newest release doesn't hold."""
-    tag = release_tag(board.trunk)
-    released = held_at(tag, specs)
-    return {s: released_label(tag if s in released else "") for s in specs}
-
-
-def group_refusal(board: "Board", group: tuple[list[str], dict], what: str) -> str:
-    specs, edges = group
-    named = [f"{s} ({label})" if label else s for s, label in labelled(board, specs).items()]
-    return (f"{what} is in a group of waiting specs whose Touches overlap: {', '.join(named)}. "
-            "Answer it first: merge them into one spec (the drafter's consolidate, /jig:drafter), add "
-            "`Kept separate from <spec>: <reason>` to one spec of each pair, or delete a spec that was already built. "
-            "`jig consolidate` lists it.")
-
-
-def cmd_consolidate(root: Path, args) -> int:
-    board = Board.load(root, working_tree=True)
-    groups = overlap_groups(root, board)
-    if not groups:
-        print("no waiting specs overlap: each can open as its own job")
-        return 0
-    labels = labelled(board, [s for specs, _ in groups for s in specs])
-    for n, (specs, edges) in enumerate(groups, 1):
-        print(f"group {n}: {len(specs)} specs, proposed as one job")
-        for s in specs:
-            print(f"  {s}" + (f"  {labels[s]}" if labels[s] else ""))
-        for (a, b), shared in edges.items():
-            print(f"    {spec_name(a)} and {spec_name(b)} share: {', '.join(shared)}")
-    print("\nAnswer each group before opening any of it: the drafter's consolidate (/jig:drafter) merges a group into one "
-          "spec, one spec of a pair says `Kept separate from <spec>: <reason>`, or a spec already built is deleted.")
-    return 0
 
 
 def uncovered_touches(board: "Board", spec_text: str, owns: list[str], shares: list[str]) -> list[str]:
@@ -2388,7 +2295,7 @@ def uncovered_touches(board: "Board", spec_text: str, owns: list[str], shares: l
 
 
 def proposal_branches(text: str) -> list[str]:
-    """The metarepo proposals a consolidated spec takes in, in its Proposals section's order."""
+    """The metarepo proposals a merged spec takes in, in its Proposals section's order."""
     return re.findall(r"`(propose/[^`\s]+)`", spec_section(text, "Proposals") or "")
 
 
@@ -14566,13 +14473,6 @@ def cmd_staging(root: Path, args) -> int:
             die(f"destination {rel!r} is outside this repo: give a path relative to its root", 2)
         return out
 
-    def unanswered(spec: str) -> None:
-        """A report resolves once its spec has its overlap answered: resolving is where the
-        hubnode moves on, so an overlap left here would reach `jig open` unread."""
-        board = Board.load(root, working_tree=True)
-        if group := group_of(root, board, spec):
-            die(group_refusal(board, group, f"{spec}, which carries {iid},"), 1)
-
     def names_it(rel: str) -> bool:
         """REL names the item's id: a spec it amended, in its `Source:` line or anywhere."""
         f = inside(rel)
@@ -14609,13 +14509,10 @@ def cmd_staging(root: Path, args) -> int:
         if not names_it(dest):
             die(f"{'a spec update' if kind == 'spec' else 'a ' + kind.replace('feature-', '')} resolves into the spec it names: "
                 f"amend {dest} from it, naming {iid} in its `Source:` line, then resolve again", 1)
-        unanswered(dest)
         return done(f"carried by {dest}")
     if kind in ("user-story", "feature-request", "feedback") and (by := carrier_of(root, iid)):
         # A spec took it in, naming its id on a `Source:` line (one spec for several inputs, the
-        # drafter's consolidate or `/jig:fix`'s group): it ends there, carried.
-        if by.startswith(SPECS):
-            unanswered(by)
+        # drafter's merge or `/jig:fix`'s group): it ends there, carried.
         return done(f"carried by {by}")
     if kind in ("user-story", "feature-request", "feedback", "spec"):
         # The same file becomes the spec: its id, and every wait on it, carry on.
@@ -24044,10 +23941,10 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
         iid = item_id_of(text, path)
         items.append({"kind": "spec", "released": tag if path in released else "", "id": spec_name(path), "path": path, "content": text,
                       "touches": touches_spans(text), "after": built_after(text), "item": iid,
-                      "kept": sorted(kept_separate(text)), "scopes": holding.get(iid, [])})
+                      "scopes": holding.get(iid, [])})
         if iid in listed:
             # A spec No phase holds is asked once, as its placement: start it now, or place it.
-            # It stays an item, so what overlaps it or builds after it still sees it.
+            # It stays an item, so what builds after it still sees it.
             items[-1]["placement"] = iid
         # A move's spec is its step 2's job, which can't start until the receiver's trunk holds it.
         if wait := move_wait(root, path, text):
@@ -24083,7 +23980,7 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
                 "content": read_text(f, errors="replace"), "header": head,
                 "touches": decisions_touches(body) if head.get("kind") == "decisions" else touches_spans(body),
                 "after": [] if kind == "feedback" else [spec_name(n) for n in after_names(head)],
-                "kept": sorted(kept_separate(body)), "scopes": holding.get(iid, []), "item": iid}
+                "scopes": holding.get(iid, []), "item": iid}
         placed = not by and not built and not carrier and iid in listed
         if placed and kind != "feedback":
             # A No phase doc is one question, its placement's: start it now, or place it.
@@ -24161,7 +24058,7 @@ def placements(board: "Board", listed: dict[str, dict], fixing: set[str] = froze
                     "content": f"{NO_PHASE}\0{i['id']}\0place\0{e}", "from": NO_PHASE,
                     "what": f"start it now: {start}; or place it on the roadmap to start later: "
                             f"`jig roadmap hold <phase>/<scope> {shell_word(e)}`, the scope it plainly fits",
-                    "start": start, "touches": [], "after": [], "kept": [], "scopes": [], "entry": e,
+                    "start": start, "touches": [], "after": [], "scopes": [], "entry": e,
                     "placement": True})
     return out
 
@@ -24226,7 +24123,7 @@ def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
                 "content": f"{p['name']}\0{s['id']}\0{s['what']}\0{entry}",
                 "what": entry_need(entry) if entry else s.get("plain", s["what"]),
                 "from": (NO_PHASE if p is lp else f"phase {p['name']}") + (f"; {who} waits on it" if who else ""),
-                "touches": s.get("touches", []), "after": [], "kept": [], "scopes": [],
+                "touches": s.get("touches", []), "after": [], "scopes": [],
                 **({"entry": entry} if entry else {})}
     front = []
     for product in dict.fromkeys(p.get("product", "") for p in phases):
@@ -24297,8 +24194,8 @@ def reach_of(start: str, deps: dict[str, list[str]]) -> set[str]:
 
 def rig_state(root: Path, board: "Board") -> dict:
     """The picture as data: each item with its judgment, what it waits on and its proposed group,
-    then the open jobs with `jig next`'s step for each. In a group, items whose Touches overlap
-    are one job to answer (merge, or keep apart); an item that depends on another opens after it."""
+    then the open jobs with `jig next`'s step for each. A group is items joined by dependency:
+    an item that builds after another opens after it."""
     items = rig_items(root, board)
     store = rig_load_store()
     for i in items:
@@ -24367,22 +24264,10 @@ def rig_state(root: Path, board: "Board") -> dict:
         while parent[x] != x:
             x = parent[x]
         return x
-    overlaps = []
-    meet = lambda a, b: (spec_name(b["id"]) not in a["kept"] and spec_name(a["id"]) not in b["kept"]
-                         and any(touches_meet(x, y) for x in a["touches"] for y in b["touches"]))
     for n, a in enumerate(start):
         for b in start[n + 1:]:
-            if meet(a, b):
-                overlaps.append(sorted([a["path"], b["path"]]))
+            if b["path"] in a["deps"] or a["path"] in b["deps"]:
                 parent[find(b["path"])] = find(a["path"])
-            elif b["path"] in a["deps"] or a["path"] in b["deps"]:
-                parent[find(b["path"])] = find(a["path"])
-    # `jig open` refuses a spec overlapping any waiting spec, one that waits included.
-    starting = {i["path"] for i in start}
-    for a in start:
-        for b in items:
-            if b["kind"] == "spec" and b["path"] not in starting and meet(a, b):
-                overlaps.append(sorted([a["path"], b["path"]]))
     rank = {k: n for n, k in enumerate(RIG_KINDS)}
     sort_key = lambda i: (i.get("order", (9, 0)), rank[i["kind"]], i["path"])
     groups: dict[str, list[dict]] = {}
@@ -24397,47 +24282,24 @@ def rig_state(root: Path, board: "Board") -> dict:
             out.append(pick)
             left.remove(pick)
         ordered.append(out)
-    paired = {p for pair in overlaps for p in pair}
     for g, members in enumerate(ordered, 1):
         inside = {i["path"] for i in members}
         for i in members:
             i["group"] = g
-            # `after` first: until what it builds after opens, there is nothing to answer about it.
-            i["opens"] = ("after" if any(d in inside for d in i["deps"]) else
-                          "answer" if i["path"] in paired else "now")
+            i["opens"] = "after" if any(d in inside for d in i["deps"]) else "now"
     for i in items:
         i.setdefault("group", None)
         i.setdefault("opens", None)
-        del i["kept"]
     jobs = []
     for name in sorted(board.open_jobs()):
         step, who, session, why = next_step(root, board, name)
         jobs.append({"name": name, "step": step, "who": who, "session": session, "why": why})
-    # Every block that asks the owner something counts once: a ring is one question, not one per
-    # member, and a group with overlaps is one question, "one job, or keep some apart", not one per pair.
+    # Every block that asks the owner something counts once: a ring is one question, not one per member.
     asks = [i for i in items if i["state"] in ("open", "unjudged", "concluded", "noted")]
-    pairs = sorted({tuple(p) for p in overlaps})
-    by_path = {i["path"]: i for i in items}
-    appends = append_globs(board)
-    out_groups = []
-    for g in ordered:
-        inside = {i["path"] for i in g}
-        gp = sorted(p for p in pairs if set(p) & inside)
-        members = []
-        for i in g:
-            others = {q for p in gp if i["path"] in p for q in p if q != i["path"]}
-            shared = sorted({t for t in i["touches"] for o in others
-                             for u in by_path[o]["touches"] if touches_meet(t, u)})
-            # A member meeting the rest only in an append file (the log, say) is the one most
-            # likely kept apart: both can add to it without touching each other's lines. The
-            # records folder is one: each adds a record file of its own.
-            members.append({"path": i["path"], "shares": shared,
-                            "append_only": bool(shared) and all(t == f"{DECISIONS}/" or matches(t, appends) for t in shared)})
-        out_groups.append({"paths": [i["path"] for i in g], "overlaps": [list(p) for p in gp], "members": members})
-    asked = [g for g in out_groups if g["overlaps"]]
-    return {"items": sorted(items, key=sort_key), "overlaps": [list(p) for p in pairs],
+    out_groups = [{"paths": [i["path"] for i in g]} for g in ordered]
+    return {"items": sorted(items, key=sort_key),
             "cycles": [list(c) for c in sorted(cycles)], "groups": out_groups,
-            "waiting_on_you": len(asks) + len(asked) + len(cycles) + len(unconfirmed_waits(root, board)), "can_start": sum(i["opens"] == "now" for i in start),
+            "waiting_on_you": len(asks) + len(cycles) + len(unconfirmed_waits(root, board)), "can_start": sum(i["opens"] == "now" for i in start),
             "feedback": sum(i["kind"] == "feedback" for i in items), "jobs": jobs,
             "unreachable": family(root, board.trunk).unreachable,
             "unconfirmed": unconfirmed_waits(root, board),
@@ -24477,8 +24339,6 @@ def rig_text(state: dict) -> str:
             after = [d for d in i["deps"] if d in paths]
             out.append(f"    {i['kind']:<7} {p}" + (f"  (after {', '.join(after)})" if after else "")
                        + label(i))
-        for a, b in group["overlaps"]:
-            out.append(f"    {a} and {b} overlap: one job, or kept apart")
     if not state["groups"]:
         out.append("  nothing")
     out.append("\nWaiting on:")
@@ -24499,14 +24359,10 @@ def rig_text(state: dict) -> str:
                        f"to start later: `jig roadmap hold <phase>/<scope> {shell_word(i['placement'])}`, the scope it plainly fits")
         else:
             out.append(f"  {i['kind']:<7} {i['path']}  {'not judged yet' if i['state'] == 'unjudged' else 'open'}")
-    # A waiting spec outside the group that one of its items overlaps is one of the items asked about.
-    asked = [(g, len(set(group["paths"]) | {x for p in group["overlaps"] for x in p}))
-             for g, group in enumerate(state["groups"], 1) if group["overlaps"]]
-    out += [f"  group {g}: one job for {k} items, or keep some apart" for g, k in asked]
     out += [f"  cycle   {', '.join(c)}: which goes first" for c in state["cycles"]]
     out += [f"  unconfirmed {w} waits on {r}, whose section doesn't say (needed by {w}): rule on it"
             for w, r in state.get("unconfirmed", [])]
-    if not asks and not asked and not state["cycles"] and not state.get("unconfirmed"):
+    if not asks and not state["cycles"] and not state.get("unconfirmed"):
         out.append("  nothing")
     if state.get("family"):
         a, b, c, d = state["family"]
@@ -27289,7 +27145,6 @@ def main(argv: list[str] | None = None) -> int:
     de.add_argument("entry")
     de.add_argument("--at", required=True, help="the commit that did it")
 
-    sub.add_parser("consolidate", help="hubnode: waiting specs whose Touches overlap, to answer before opening")
     sh = sub.add_parser("share", help="hubnode: add paths to an open job's shares")
     sh.add_argument("name")
     sh.add_argument("paths", nargs="+")
@@ -27495,7 +27350,7 @@ def main(argv: list[str] | None = None) -> int:
     load_genres(root)
     fn = {
         "init": cmd_init, "install-hooks": cmd_install_hooks, "status": cmd_status,
-        "open": cmd_open, "reserve": cmd_reserve, "consolidate": cmd_consolidate, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "check": cmd_rules, "checked": cmd_checked, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
+        "open": cmd_open, "reserve": cmd_reserve, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "check": cmd_rules, "checked": cmd_checked, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
         "job": cmd_job, "sync": cmd_sync, "reviewed": cmd_reviewed,
         "handoff": cmd_handoff, "gate": cmd_gate, "hook": cmd_hook,
         "workflow": cmd_workflow, "roles": cmd_roles, "flows": cmd_flows, "next": cmd_next,

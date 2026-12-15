@@ -16,7 +16,7 @@ TRUNK=${2:-main}
 # Picked from one timed pass of every unit, ten at once (2026-11-30, a 10-core Mac): each of
 # these took 135 to 175s there, so a rerun at every core takes about 3 minutes and the whole
 # experiment about half an hour. Each is a unit of its own, so a rerun runs exactly these nine.
-SECTIONS=${QX_SECTIONS:-"glossary glossary_form update sweep rig rules check_levels consolidate boundary"}   # QX_SECTIONS: a quick dry run
+SECTIONS=${QX_SECTIONS:-"glossary glossary_form update sweep rig rules check_levels waiting boundary"}   # QX_SECTIONS: a quick dry run
 CORES=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 SAMPLE=5
 

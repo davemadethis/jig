@@ -5,8 +5,8 @@ description: In the jig repo, start the Feedback workflow on the reports other r
 
 An entry point: the hubnode runs it to start Feedback, by hand or from `/jig:rig`, which in the
 jig repo starts it on each staged report no fix is already working on. The order of its steps is `jig flows`'
-(Feedback), not this page's; what each step needs from the reports is below. The grouping and
-the closing consolidate are the drafter's, each group's investigation and its spec the
+(Feedback), not this page's; what each step needs from the reports is below. The grouping is
+the drafter's, each group's investigation and its spec the
 investigator's, and the jobs that follow are Job's. The roles' settings are `jig roles`'s; the
 hubnode starts each from its skill's brief, with the reports' paths.
 
@@ -14,7 +14,7 @@ Run this in the jig repo only: its `.jig/jig.py`, rulesets and skills are the co
 investigation. Elsewhere, stop and say where to run it. If `jig staging` refuses
 `kind: feedback`, this repo's installed `.jig/` predates it: run `/jig:update` first.
 
-- **Grouping** (the drafter's consolidate). `python3 .jig/jig.py staging` lists what's
+- **Grouping** (the drafter's group step, `/jig:drafter` Merge). `python3 .jig/jig.py staging` lists what's
   staged, and the `feedback/` folder beside your repos list too. Read every file whose kind
   is `feedback`. Group those that look like one root cause; a report with two unrelated
   issues joins two groups.
@@ -38,9 +38,7 @@ investigation. Elsewhere, stop and say where to run it. If `jig staging` refuses
     for every report in the group, the symptom copied from the report in its words, with
     "a repo on jig" for the reporting repo's name and "a session" for a session's. The report's
     `from:` is for the answer to it and goes into no spec or commit. Once every group's spec is
-    written, the closing consolidate (the drafter's): `jig consolidate`, each group it
-    lists merged or kept apart with a `Kept separate from <spec>: <reason>` line per pair,
-    then, for each group, `jig item join <each report's id> --into <its spec>` in the trunk
+    written, for each group, `jig item join <each report's id> --into <its spec>` in the trunk
     checkout, which names every report's id on the spec's `joined-from:` line and ends the
     reports, the roadmap's holds and waits following.
   - **a workaround for one repo** (`/jig:investigator` step 4): `jig staging drop <file>`, saying why and what that repo

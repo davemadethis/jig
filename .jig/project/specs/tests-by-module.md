@@ -49,10 +49,6 @@ jig's tests are one file per module. A change runs its modules' tests, and each 
 - The owner, 2026-11-30, on the order: after `jig-modules`, whose modules the tests follow.
 - Interpreted: the proportional-checks report's issue 3 (tests that guard a whole schema) is answered by the import-following list: a module every other one imports puts every test file on the list. A repo's own schema tests are that repo's map, under `rules-tests.md`.
 
-Kept separate from skills-point-only: the owner, 2026-11-30, "Go ahead and split into 5 jobs in that order."
-Kept separate from check-records: the owner, 2026-11-30, "Go ahead and split into 5 jobs in that order." (`check-records` was job 5's neighbour, agreed apart as "Spec A".)
-
-
 ## Roles
 drafter: tier 2, effort 2
 investigator: tier 2, effort 1

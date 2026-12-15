@@ -5,6 +5,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Removed
+- `jig consolidate` is removed. `jig open` and `jig staging resolve` no longer refuse a spec whose Touches meet another waiting spec's, and `jig rig` groups items only by dependency: two specs on one file open as two jobs, each sharing the file, and `jig sync` settles them. The drafter merges specs only when they build one thing (`/jig:drafter`, Merge). The drafter's steps are spec and group, and Feedback is `group ⇢ bug + spec ⇢ Job`.
+- `Kept separate from` lines are no longer read: delete them from your specs.
+
 ## v0.21.0 - 2026-12-12
 
 ### Added

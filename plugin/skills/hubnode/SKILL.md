@@ -121,10 +121,10 @@ proposal card, or the brief to paste), and never run the step in this session.
 
 Every subnode runs outside the trunk checkout. A job's roles run in its worktree, a gate's
 check in the gate's checkout. A check for a batch or a release, a spec from files,
-consolidate, and bug for a feedback group run in a detached worktree of trunk's tip you make
+a merge of specs, and bug for a feedback group run in a detached worktree of trunk's tip you make
 (`git worktree add --detach .git/jig/worktrees/<role>-<name> <trunk>`) and name in the brief.
 Those commit nothing: you read the result, copy what it wrote onto trunk and commit it there
-(for consolidate, with the `git rm` of the inputs), then remove the worktree.
+(for a merge, with the `git rm` of the inputs), then remove the worktree.
 
 **review** runs as a subagent (the Agent tool) where there is one: always a fresh context,
 given the inputs `/jig:reviewer` names and nothing of this conversation. Where there is none,
@@ -230,9 +230,7 @@ this machine through `jig queue`, with the last complete check's time from `jig 
    is the early warning; `jig gate` refuses it for good.
    Decide: name, branch, what it builds after, which existing files it
    `owns` (only this job may touch) and which it `shares`, and whether it needs a reserved
-   number. Opening more than one job, run `jig consolidate` first: each group it lists
-   becomes one spec (the drafter's consolidate) or gets a `Kept separate from <spec>:
-   <reason>` line per pair, on the owner's word. `jig open` refuses a spec in an unanswered group.
+   number.
 2. `jig open <name> --spec .jig/project/specs/<task>.md --owns <paths> --shares <paths> --after <jobs> --reserve schema`.
    It refuses an `owns` another open branch already touched — move those to `shares`.
    It warns on a Touches path the lists leave out: add it with `jig share <name> <path>`, or
@@ -295,7 +293,7 @@ pins its release. A conflicted merge
 closes at `jig merge --number`. Then it prints `close the
 sessions that worked on <job>`: archive every session you started for that job (work, review,
 check, bug), with the host's tool where it has one, unless one is still working; that one stays,
-and you say why. A session that served no job (a batch check, a consolidate, a feedback
+and you say why. A session that served no job (a batch check, a merge of specs, a feedback
 group's bug or spec) is archived once its report is read and acted on. Name each archived
 session in the report to the owner.
 

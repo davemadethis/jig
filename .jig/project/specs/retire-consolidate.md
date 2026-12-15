@@ -77,6 +77,7 @@ No command refuses or asks because two specs' Touches overlap. Consolidate was a
 - Kept separate from update-1-0: 0.21.1's jobs build in parallel and share one batch check; retire-consolidate removes these lines
 - Kept separate from worker-chain: 0.21.1's jobs build in parallel and share one batch check; retire-consolidate removes these lines
 - Interpreted: rig's overlap grouping ("One job for a group", "Keep an item apart", `opens: answer`) is retired with consolidate. It is the same check, the same `Kept separate` lines, and the same refusal `jig open` made, so the owner's "the kept separate lines, etc." covers it.
+- Interpreted: the drafter's step is named `group` (drafter: spec, group; Feedback: `group ⇢ bug + spec ⇢ Job`) because `merge` is the hubnode's step. The hubnode accepted it, 2026-12-14.
 - Interpreted: the specs of open jobs (pairs, scrub-public-history) keep their `Kept separate` lines. Editing them on trunk would only conflict with their branches, and their merge deletes them.
 
 ## Roles

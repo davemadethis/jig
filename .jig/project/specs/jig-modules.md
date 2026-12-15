@@ -49,10 +49,6 @@ jig's source is a package of modules, one per system in jig's `systems.json`. Re
 - Seen in `depends-holds` (trunk `72d6416`): `cmd_merge`, `cmd_gate`, `cmd_handoff` and `check_rules` call roadmap, record and pararepo functions by name, so the job loop reaches other systems' code.
 - Interpreted, unanswered (the owner's, from `depends-holds`: "whether this is in 1.0.0"): (1, recommended) this job carries the import check and corrects the map; (2) also rewire the job loop to depend on nothing, `depends-holds` whole, as a job after this one; (3) leave `depends` unchecked. Because 1 makes the map true for `check-records` with a check and a JSON edit, and 2 adds code to a release meant to shed it.
 
-Kept separate from tests-by-module: the owner, 2026-11-30, "Go ahead and split into 5 jobs in that order."
-Kept separate from skills-point-only: the owner, 2026-11-30, "Go ahead and split into 5 jobs in that order."
-
-
 ## Roles
 drafter: tier 2, effort 2
 investigator: tier 2, effort 1

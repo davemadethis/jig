@@ -65,10 +65,10 @@ inline visual, it may; the sections and their contents stay these.
 
 1. The count line: how many things wait on the owner's answers (every question: the open
    staged files, each `noted` file and `concluded` feedback report, the open next step, each
-   group with an overlap, each dependency cycle, a ring once, and each unconfirmed
+   dependency cycle, a ring once, and each unconfirmed
    cross-product wait), and how many can start now.
-2. **Can start now:** each `group`, its items in the order given, each with what it comes
-   after, and each overlapping pair the group's `overlaps` names. A spec whose `released`
+2. **Can start now:** each `group`, items joined by what one builds after, in the order given,
+   each with what it comes after. A spec whose `released`
    names a release is shown, here and wherever it is listed, with the label `jig rig` printed:
    `in <release>, and no handoff note names it: if it was built, delete it`.
 3. **Waiting on:** each item and what it waits for: a job, a spec or a staged file. A taken
@@ -79,7 +79,6 @@ inline visual, it may; the sections and their contents stay these.
 4. **Waiting on you:** the open staged files, each `noted` file with the note that carried it
    (the hubnode's step), each `concluded` feedback report with what
    `/jig:fix` found, the next step whose `state` is `open`, each
-   group with an overlap (one line: one job for its items, or keep some apart), each
    dependency cycle (`cycles`), and in a metarepo each cross-product wait no section confirms
    (`unconfirmed`): the owner rules on it, and it blocks nothing. In a family, then the
    `Family:` line when rig printed one (`family`): stale staged files, stale or empty
@@ -107,31 +106,26 @@ in this order:
 
 1. Each open staged file's questions, from its stored judgment.
 2. The next step whose `state` is `open`.
-3. Each group with no overlap that holds ready staged files: write their specs, in `after`
-   order? A lone ready staged file in no such group: write its spec? The stored
+3. Each group that holds ready staged files: write their specs, in `after`
+   order? A lone ready staged file: write its spec? The stored
    recommendation is the recommended option.
 4. Each spec whose `opens` is `now`: start it as a job? One with the `released` label is asked
    first whether it was already built, the label shown, in whichever block offers it (the next
-   step, an overlap or a placement too): built, it is deleted (§ 4). A staged file is never opened as a
-   job: block 3 writes its spec, and the next run offers that spec.
-5. Each group with an overlap, one block whatever its members' `opens`, its pairs perhaps
-   reaching a waiting spec outside the group: "one job for <its items>" (recommended), a
-   "keep <item> apart" option for each member the judgments or the group's `append_only`
-   flag set apart, then "each its own job". The one reply may give any split. Its ready
-   staged files get no block 3 and its pairs no block of their own. An item whose `opens` is
-   `after` gets no other block: it builds after another item in its group, and once that
+   step or a placement too): built, it is deleted (§ 4). A staged file is never opened as a
+   job: block 3 writes its spec, and the next run offers that spec. An item whose `opens` is
+   `after` gets no block of its own: it builds after another item in its group, and once that
    opens as a job, it waits on that job.
-6. Each dependency cycle named under Waiting on: which item goes first?
-7. Each unconfirmed cross-product wait (`unconfirmed`, a metarepo's): keep it, the waited-on
+5. Each dependency cycle named under Waiting on: which item goes first?
+6. Each unconfirmed cross-product wait (`unconfirmed`, a metarepo's): keep it, the waited-on
    product's repo confirming it with `needed_by` naming the waiter on the scope or phase it names
    (recommended when the work really is needed), or drop it, the waiter's repo removing its
    `after` entry. It blocks nothing meanwhile: the wait itself still blocks as any does.
-8. No block for a `noted` file: it is the hubnode's step (`/jig:hubnode`, Merging), done here
+7. No block for a `noted` file: it is the hubnode's step (`/jig:hubnode`, Merging), done here
    in § 4 as that step says, and drawn under Waiting on you until it is.
-9. Each `concluded` feedback report: drop it (`jig staging drop`), or keep it staged for more
+8. Each `concluded` feedback report: drop it (`jig staging drop`), or keep it staged for more
    of what its `about` says is missing. A changed report is new again, and rig starts
    `/jig:fix` on it.
-10. Each No phase entry, one block: start it now (its `start`, or `/jig:fix` for a report), or
+9. Each No phase entry, one block: start it now (its `start`, or `/jig:fix` for a report), or
     place it in the scope it plainly fits (recommended where one does; where none does, the
     option asks which), or leave it in No phase.
 
@@ -158,11 +152,6 @@ Nothing is ever dropped for it.
   it, where the hubnode's rules say). The owner's quoted words are dated and named "the owner".
   Its `after:` header becomes a `` Build after `<spec>` `` line in that spec, naming the spec each
   file it waited for became, so the order survives.
-- **One job for a group:** the drafter's consolidate, with the group's staged files and
-  specs as its inputs, each staged file's mark a `Source:` line. The next run lists those
-  files as taken by the merged spec.
-- **Keep an item apart:** a `Kept separate from <the group's spec>: <reason>` line, in the
-  owner's words: in that item's spec, or under `## Owner's answers` in its staged file.
 - **A cycle's answer:** the item chosen to go first stops building after each ring member it
   names, so it has nothing left to wait for in the ring. In
   a spec, remove those names from its own `Build after` line. In a staged file, remove them
@@ -195,10 +184,9 @@ show the new picture, so the owner sees items move from open to ready to running
 
 The same run, its feedback step and Finished included, without asking for what needs no
 answer. It takes no `noted` file's step: whether a job logged only some entries is the owner's
-to hear, so those stay listed for an interactive run. Then: write a spec from every ready staged file in no group with an overlap, then run `jig rig --json` again (judging what comes back null, as in step 1) and open and
+to hear, so those stay listed for an interactive run. Then: write a spec from every ready staged file, then run `jig rig --json` again (judging what comes back null, as in step 1) and open and
 start every spec whose `opens` is `now` in that output, except one with the `released` label: whether
-it was built is the owner's answer. A group with an overlap needs the
-owner's answer, and an item that comes `after` another waits for that job, so neither starts. Answer
+it was built is the owner's answer. An item that comes `after` another waits for that job, so it doesn't start. Answer
 no open question, break no cycle and take no roadmap step: those are proposed, as blocks, for
 the owner. End with the picture and a short list of what you did.
 
