@@ -27140,7 +27140,7 @@ def schema_findings(db: dict, cfg: dict, systems: dict, files: dict[str, str] | 
             elif want != host:
                 out.append((19, CONFIG, "`data.production_host` holds the host itself, in a tracked file: run "
                                         "`jig schema hash-host` with the host on standard input to keep only its hash"))
-            if url and names_host(url, want):
+            if url and names_host(url, want, url=True):
                 out.append((19, data.get("url_env") or "DATABASE_URL", "the URL this session reads names the production host"))
             for path, text in (files or {}).items():
                 if path != CONFIG and names_host(text, want):
@@ -27158,13 +27158,18 @@ def host_hash(host: str) -> str:
     host = host.strip()
     if "://" in host:
         host = urllib.parse.urlsplit(host).hostname or ""
-    host = host.rsplit("@", 1)[-1].split("/")[0].split(":")[0]
+    host = host.rsplit("@", 1)[-1].split("/")[0].split(":")[0].rstrip(".")
     return "sha256:" + hashlib.sha256(host.lower().encode()).hexdigest()
 
 
-def names_host(text: str, want: str) -> bool:
-    """Whether TEXT names the host whose `host_hash` is WANT."""
-    return any(host_hash(t) == want for t in set(HOST_TOKEN.findall(text)))
+def names_host(text: str, want: str, url: bool = False) -> bool:
+    """Whether TEXT names the host whose `host_hash` is WANT. A URL's own host is hashed too, since a
+    host with no dot (`proddb`) is no host-shaped word."""
+    words = set(HOST_TOKEN.findall(text))
+    if url:
+        with contextlib.suppress(ValueError):
+            words.add(urllib.parse.urlsplit(text.strip()).hostname or "")
+    return any(host_hash(t) == want for t in words if t)
 
 
 def silenced(db: dict, rule: int, obj: str) -> bool:
@@ -27196,7 +27201,7 @@ def cmd_schema(root: Path, args) -> int:
     """`jig schema check`: read a schema-only dump and fail on each broken data rule."""
     cfg = config_here(root)
     if not isinstance(cfg.get("data"), dict):
-        print(f"jig schema check: {CONFIG} sets no `data`: this repo has no database under {DATA_RULES}")
+        print(f"jig schema {args.action}: {CONFIG} sets no `data`: this repo has no database under {DATA_RULES}")
         return 1
     data = cfg["data"]
     if args.action == "hash-host":

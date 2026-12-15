@@ -18,7 +18,7 @@ A repo takes the standard by setting `data` in `.jig/process/config.json`:
 | `library_tables` | the tables a library owns, which keep its names |
 | `migrations` | globs matching the migration files |
 | `url_env` | the variable holding the development database's URL; `DATABASE_URL` when unset |
-| `production_host` | the production database's host as `sha256:<hex>`, which no session names. The config is tracked and pushed, so it keeps only the hash: `echo <host> \| python3 .jig/jig.py schema hash-host` writes it, printing neither |
+| `production_host` | the production database's host as `sha256:<hex>`, which no session names. The config is tracked and pushed, so it keeps only the hash: `python3 .jig/jig.py schema hash-host < host.txt` writes it from a file the owner wrote, printing neither, so the host never sits in a command line or a transcript |
 | `restored` | the day, YYYY-MM-DD, the database was last restored from its backup |
 
 Beside it, two top-level keys say what the product could harm and who relies on it:

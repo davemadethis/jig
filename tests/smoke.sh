@@ -14898,8 +14898,12 @@ msg="schema check: a plain host still fails on the URL, and D19 names jig schema
 dset "c['data']['production_host'] = 'prod.db.example.test'" "plain host"
 out=$(DATABASE_URL=postgres://prod.db.example.test/x $J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 DATABASE_URL:' && echo \"\$0\" | grep -q '^D19 .jig/process/config.json: .*holds the host itself.*jig schema hash-host'" "$out"
+msg="schema check: a production host with no dot is matched in the URL"
+dset "c['data']['production_host'] = '$(python3 -c "import hashlib;print('sha256:'+hashlib.sha256(b'proddb').hexdigest())")'" "dotless host"
+out=$(DATABASE_URL=postgres://u:pw@proddb:5432/x $J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 DATABASE_URL:'" "$out"
 msg="schema hash-host: the host on standard input goes into the config as its hash, and neither is printed"
-out=$(echo 'prod.db.example.test' | $J schema hash-host 2>&1); rc=$?
+printf 'prod.db.example.test.\n' > "$T/host.txt"; out=$($J schema hash-host < "$T/host.txt" 2>&1); rc=$?
 want=$(python3 -c "import json; print(json.load(open('$DF/config.json'))['production_host'])")
 expect_pass sh -c "test $rc = 0 && test \"\$(python3 -c \"import json; print(json.load(open('.jig/process/config.json'))['data']['production_host'])\")\" = '$want' && ! echo \"\$0\" | grep -q 'prod.db' && ! echo \"\$0\" | grep -q '$want' && git add -A && git commit -qm hashed" "$out"
 msg="schema check: the faults fixture fails, naming each rule it holds and its object"
