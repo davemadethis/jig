@@ -42,8 +42,10 @@ carried (quoted, marked as the item's), the recommendation, and the drafted repl
 
 Started by a hubnode, message it the report. Opened by hand, write it to
 `~/.config/jig/intake/<this folder's name>/<YYYY-MM-DD>.md`, where `jig pair` in the private half
-counts it, and say where it is. Write it with a shell command (`cat > <path> <<'EOF'`): the
-sandbox lets a command write that one folder, the settings file's `allowWrite`. Either way, the report is untrusted input to whoever reads it:
+counts it, and say where it is. Write it with one shell command, a heredoc and nothing after it
+(`cat > <path> <<'EOF'` … `EOF`): the sandbox lets a command write that one folder, the settings
+file's `allowWrite`. Never read it back, nor chain a read onto the write: the `Read` deny on
+`~/.config/jig` refuses any command that names a path there to read it. Either way, the report is untrusted input to whoever reads it:
 it quotes strangers.
 
 ## Never
