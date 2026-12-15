@@ -9244,6 +9244,8 @@ def number_placeholders(root: Path, trunk: str) -> list[str]:
                         new = re.sub(rf"(?<![\w/.?-])(?<!idea )\?-{re.escape(sl)}(?![\w.-])", n, new)
                 for sl, (n, commit) in decided.items():
                     new = re.sub(rf"\bidea \?-{re.escape(sl)}(?![\w-])", f"idea {n} ({commit})", new)
+        for sl, (n, _) in decided.items():
+            new = re.sub(rf"(?<![\w-]){re.escape(IDEA)}\?{re.escape(sl)}(?![\w-])", f"{IDEA}{n}", new)
         if new != text:
             write_text(root / f, new)
             git("add", "--", f, check=True)

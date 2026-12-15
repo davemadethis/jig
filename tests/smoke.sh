@@ -7558,6 +7558,7 @@ undo; git reset -q --hard "$h0"
 $J open wi >/dev/null && git add -A && git commit -qm "open wi"
 cd .git/jig/worktrees/wi && mkdir -p .jig/product/ideas
 printf '# ?. which wire format?\n\n- **Date:** 2026-11-08\n- **Status:** open\n- **Touches:** docs/shared.md\n\n## Question\n\nx\n\n## What leans on it\n\nx\n\n## How it'"'"'s settled\n\nx\n' > .jig/product/ideas/new-wire.md
+printf 'The wire waits on idea-?wire.\n' > docs/wire-notes.txt
 git add -A && git commit -qm "idea-?wire: which wire" >/dev/null 2>&1; held=$(git rev-parse HEAD)
 git rm -q .jig/product/ideas/new-wire.md
 printf '# ?. the wire is json\n\n- **Date:** 2026-11-08\n- **Status:** in force\n- **Touches:** docs/shared.md\n\n## Context\n\nx\n\n## Decision\n\ny\n\n## Consequences\n\nz\n\n## Replaces\n\nidea ?-wire\n' > $RD/new-wire-json.md && git add -A
@@ -7570,6 +7571,8 @@ $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && 
 msg="decisions: jig merge numbers it past the ideas' highest, and the record reads idea 02 (<its last commit>)"
 gated wi; out=$($J merge wi 2>&1)
 expect_pass sh -c "f=\$(ls $RD/*-wire-json.md) && grep -qx 'idea 02 ($held)' \"\$f\" && git log -1 --format=%B | grep -q 'idea-?wire → idea-02' && test -z \"\$(git status --porcelain)\"" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="decisions: and rewrites a mention of idea-?wire in another file the merge brings in to idea-02"
+expect_pass grep -qx 'The wire waits on idea-02.' docs/wire-notes.txt; [ "$fail" = 0 ] || echo "$out"
 msg="decisions: a later job's idea takes 03, never the 02 the record holds"
 $J open wj >/dev/null && git add -A && git commit -qm "open wj"
 (cd .git/jig/worktrees/wj && printf '# ?. which port?\n\n- **Date:** 2026-11-09\n- **Status:** open\n- **Touches:** docs/shared.md\n\n## Question\n\nx\n\n## What leans on it\n\nx\n\n## How it'"'"'s settled\n\nx\n' > .jig/product/ideas/new-port.md \
