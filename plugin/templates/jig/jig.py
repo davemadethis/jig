@@ -27151,6 +27151,7 @@ def schema_findings(db: dict, cfg: dict, systems: dict, files: dict[str, str] | 
 # D19 recognises the production host without holding it: the config is tracked and pushed, so it
 # keeps only a hash, and every host-shaped token in a URL or a file is hashed to compare.
 HOST_TOKEN = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", re.I)
+URL_IN_TEXT = re.compile(r"[a-z][a-z0-9+.-]*://[^\s'\"<>`]+", re.I)
 
 
 def host_hash(host: str) -> str:
@@ -27163,12 +27164,12 @@ def host_hash(host: str) -> str:
 
 
 def names_host(text: str, want: str, url: bool = False) -> bool:
-    """Whether TEXT names the host whose `host_hash` is WANT. A URL's own host is hashed too, since a
-    host with no dot (`proddb`) is no host-shaped word."""
+    """Whether TEXT names the host whose `host_hash` is WANT. The host of each URL in it (TEXT itself,
+    when URL) is hashed too, since a host with no dot (`proddb`) is no host-shaped word."""
     words = set(HOST_TOKEN.findall(text))
-    if url:
+    for u in ([text.strip()] if url else []) + URL_IN_TEXT.findall(text):
         with contextlib.suppress(ValueError):
-            words.add(urllib.parse.urlsplit(text.strip()).hostname or "")
+            words.add(urllib.parse.urlsplit(u).hostname or "")
     return any(host_hash(t) == want for t in words if t)
 
 

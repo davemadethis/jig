@@ -14902,6 +14902,11 @@ msg="schema check: a production host with no dot is matched in the URL"
 dset "c['data']['production_host'] = '$(python3 -c "import hashlib;print('sha256:'+hashlib.sha256(b'proddb').hexdigest())")'" "dotless host"
 out=$(DATABASE_URL=postgres://u:pw@proddb:5432/x $J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 DATABASE_URL:'" "$out"
+msg="schema check: a tracked file naming a production host with no dot in a URL fails D19"
+mkdir -p src && printf 'DATABASE_URL=postgres://proddb:5432/app\n' > src/db.env && git add -A && git commit -qm dbenv >/dev/null 2>&1
+out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
+git rm -q src/db.env && git commit -qm 'no dbenv' >/dev/null 2>&1
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 src/db.env: names the production host'" "$out"
 msg="schema hash-host: the host on standard input goes into the config as its hash, and neither is printed"
 printf 'prod.db.example.test.\n' > "$T/host.txt"; out=$($J schema hash-host < "$T/host.txt" 2>&1); rc=$?
 want=$(python3 -c "import json; print(json.load(open('$DF/config.json'))['production_host'])")
