@@ -435,7 +435,7 @@ msg="init: the glossary is seeded in the one form: # Glossary, then # Basic term
 expect_pass sh -c "test \"\$(ls docs)\" = glossary.md && head -1 docs/glossary.md | grep -qx '# Glossary' && grep '^# ' docs/glossary.md | sed -n 2p | grep -qx '# Basic terms' && grep -qx '# '\"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" docs/glossary.md && grep -qx 'Kind: software' docs/glossary.md && $J glossary \"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" | grep -qx 'Kind: software'"
 
 msg="init: .jig/ holds jig.py, the rulesets but the family two, config.json, systems.json, jobs.json, roadmap.json, the five scripts, staging/.gitignore, inbox/.gitignore and the templates, nothing else"
-expect_pass test "$(find .jig -type f | LC_ALL=C sort | tr '\n' ' ')" = ".jig/jig.py .jig/process/config.json .jig/process/rules/rules-decisions.md .jig/process/rules/rules-docs.md .jig/process/rules/rules-handoff.md .jig/process/rules/rules-inbox.md .jig/process/rules/rules-jobs.md .jig/process/rules/rules-release.md .jig/process/rules/rules-roadmap.md .jig/process/rules/rules-staging.md .jig/process/rules/rules-systems.md .jig/process/rules/rules-workflow.md .jig/process/scripts/check.sh .jig/process/scripts/derive.sh .jig/process/scripts/format.sh .jig/process/scripts/publish.sh .jig/process/scripts/release.sh .jig/process/scripts/setup.sh .jig/process/systems.json .jig/process/templates/decision.md .jig/process/templates/deferred.md .jig/process/templates/glossary-product.md .jig/process/templates/glossary-term.md .jig/process/templates/handoff.md .jig/process/templates/hardware.md .jig/process/templates/idea.md .jig/process/templates/no-phase-item.json .jig/process/templates/page.md .jig/process/templates/phase.json .jig/process/templates/process.md .jig/process/templates/retro.md .jig/process/templates/scope.json .jig/process/templates/skill.md .jig/process/templates/spec.md .jig/process/templates/workaround.md .jig/project/inbox/.gitignore .jig/project/jobs.json .jig/project/roadmap.json .jig/project/staging/.gitignore "
+expect_pass test "$(find .jig -type f | LC_ALL=C sort | tr '\n' ' ')" = ".jig/jig.py .jig/process/config.json .jig/process/rules/rules-decisions.md .jig/process/rules/rules-docs.md .jig/process/rules/rules-handoff.md .jig/process/rules/rules-inbox.md .jig/process/rules/rules-jobs.md .jig/process/rules/rules-pairs.md .jig/process/rules/rules-release.md .jig/process/rules/rules-roadmap.md .jig/process/rules/rules-staging.md .jig/process/rules/rules-systems.md .jig/process/rules/rules-workflow.md .jig/process/scripts/check.sh .jig/process/scripts/derive.sh .jig/process/scripts/format.sh .jig/process/scripts/publish.sh .jig/process/scripts/release.sh .jig/process/scripts/setup.sh .jig/process/systems.json .jig/process/templates/decision.md .jig/process/templates/deferred.md .jig/process/templates/glossary-product.md .jig/process/templates/glossary-term.md .jig/process/templates/handoff.md .jig/process/templates/hardware.md .jig/process/templates/idea.md .jig/process/templates/no-phase-item.json .jig/process/templates/page.md .jig/process/templates/phase.json .jig/process/templates/process.md .jig/process/templates/retro.md .jig/process/templates/scope.json .jig/process/templates/skill.md .jig/process/templates/spec.md .jig/process/templates/workaround.md .jig/project/inbox/.gitignore .jig/project/jobs.json .jig/project/roadmap.json .jig/project/staging/.gitignore "
 
 msg="init: specs/ and ledgers/ wait for first use; each record's template is in .jig/process/templates/, the JSON records' from jig.py's one example, and no pararepo buffer template"
 expect_pass sh -c "test ! -e .jig/project/specs -a ! -e .jig/process/ledgers -a ! -e .jig/process/templates/buffer.md && cmp -s .jig/process/templates/spec.md '$P/jig/process/templates/spec.md' && python3 -c \"import json, sys; sys.path.insert(0, '.jig'); import jig; assert json.load(open('.jig/process/templates/scope.json')) == jig.ROADMAP_RECORDS['scope']\""
@@ -2566,7 +2566,7 @@ sec_workflow() {
 WF="$T/wf"; mkdir -p "$WF" && cd "$WF" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && chmod +x .jig/process/scripts/*.sh && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 msg="roles: prints jig's defaults, one role per line, in order"
-expect_pass sh -c "$J roles | grep -qx 'worker: tier 2, effort 3' && $J roles | grep -qx 'reviewer: tier 2, effort 2' && test \"\$($J roles | cut -d: -f1 | tr '\n' ' ')\" = 'drafter investigator worker reviewer checker '"
+expect_pass sh -c "$J roles | grep -qx 'worker: tier 2, effort 3' && $J roles | grep -qx 'reviewer: tier 2, effort 2' && test \"\$($J roles | cut -d: -f1 | tr '\n' ' ')\" = 'drafter investigator worker reviewer checker publisher '"
 # fr <from> <role> <advice>: under the role's line, how a session at <from> starts it.
 fr() { $J roles --from "$1" | grep -A1 -x "$2: tier [0-9]*, effort [0-9]*" | sed -n 2p | grep -qx "  $3"; }
 msg="roles --from 1,4: a better tier at low starts tier-2 roles and raises effort; checker as is; no floor line"
@@ -2578,7 +2578,7 @@ expect_pass sh -c "$J roles --from 3,0 | grep -q 'below the hubnode floor' && ! 
 msg="roles --from 3,4 raises model and effort for the worker; 2,3 starts the worker as is and raises the reviewer's effort"
 expect_pass sh -c "$(declare -f fr); J='$J'; fr 3,4 worker 'start, then raise model and effort' && fr 2,3 worker 'start with its settings' && fr 2,3 reviewer 'start, then raise effort'"
 msg="roles --from x and 0,1 are refused with the usage line; plain roles prints only the role lines"
-expect_pass sh -c "! $J roles --from x >/dev/null 2>&1 && $J roles --from x 2>&1 | grep -q '^usage: jig roles' && ! $J roles --from 0,1 >/dev/null 2>&1 && $J roles --from 0,1 2>&1 | grep -q '^usage: jig roles' && test \"\$($J roles | wc -l | tr -d ' ')\" = 5"
+expect_pass sh -c "! $J roles --from x >/dev/null 2>&1 && $J roles --from x 2>&1 | grep -q '^usage: jig roles' && ! $J roles --from 0,1 >/dev/null 2>&1 && $J roles --from 0,1 2>&1 | grep -q '^usage: jig roles' && test \"\$($J roles | wc -l | tr -d ' ')\" = 6"
 msg="flows: each workflow's steps, each with the role named for who takes it, and its session links"
 expect_pass sh -c "$J flows | grep -qx 'Job: spec (drafter) ⇢ work (worker) ⇢ review-work (reviewer) → handoff (worker) → gate (hubnode) ⇢ check (checker) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (worker) ⇢ review-change (reviewer) → handoff (worker)' && $J flows | grep -qx 'Bug: bug (investigator) → spec (drafter) ⇢ Job'"
 msg="workflow: the old command prints the old step names (execute as work, recheck as review), then the flows"
@@ -5589,6 +5589,17 @@ msg="up next: solo on trunk, a scope answered built asks for no roadmap edit bef
 pcfold && sed -i.bak 's/ — built \/ untouched \/ departed: smoke/ — built: syncs/' .jig/process/handoffs/main-*.md && rm .jig/process/handoffs/*.bak && git add -A && git commit -qm "note s"
 out=$($J gate 2>&1)
 expect_pass sh -c "! echo \"\$0\" | grep -q 'answers built for\\|still under'" "$out"
+
+msg="page contract: the review-holder finding names all four holders: a test, a check script's step, the screen, a board"
+PK="$T/page-check-holder"; pcnew "$PK" && mkdir -p src tools docs && printf 'x = 1\n' > src/store.py && printf 'print("ok")\n' > tools/schema_lint.py
+git add -A && git commit -qm init && $J init >/dev/null && board "b['docmap'] = {'docs/store.md': ['src/**', 'tools/**']}" && git add -A && git commit -qm board
+printf '# Store\n\nThe store keeps rows.\n\n## Invariants\n\n- Rows have ids — readers key on them; held by review.\n' > docs/store.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "review holder"
+out=$($J update 2>&1); expect_pass sh -c "echo \"\$0\" | grep 'whose holder names review' | grep -q 'name a test, a check in the repo.s check script by its step, what is seen on screen, or what is seen on a board'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="page contract: an invariant held by a check script's step, named by the step, gets no contract or process line, and its commit passes the hook"
+sed -i.bak 's|^# --- full|python3 tools/schema_lint.py >/dev/null 2>\&1 \|\| fail "the schema lint failed"   # the schema step\n\n# --- full|' .jig/process/scripts/check.sh && rm .jig/process/scripts/check.sh.bak && git add -A && git commit -qm "check: the schema step" >/dev/null 2>&1
+printf '# Store\n\nThe store keeps rows.\n\n## Invariants\n\n- Rows have ids — readers key on them; held by the schema step of the check script.\n' > docs/store.md && git add -A
+cm=$(git commit -qm "docs: held by the schema step" 2>&1; echo "rc=$?"); out=$($J update 2>&1)
+expect_pass sh -c "echo \"\$1\" | grep -qx 'rc=0' && grep -q 'schema_lint' .jig/process/scripts/check.sh && ! echo \"\$0\" | grep -q 'docs/store.md: off the page contract' && ! echo \"\$0\" | grep 'docs/store.md' | grep -q 'names how the repository is worked'" "$out" "$cm"; [ "$fail" = 0 ] || echo "$out" "$cm"
 }
 
 # ---------------------------------------------------------------- one roadmap across a family
@@ -7530,6 +7541,44 @@ gated nn; out=$($J merge nn 2>&1)
 expect_pass sh -c "test -f $RD/0006-new-cache.md && test -f .jig/product/ideas/01-cache.md && test -f .jig/process/workarounds/01-a-patch.md && grep -qx 'One .jig/product/decisions/0006-new-cache.md, D-0006; two .jig/product/ideas/01-cache.md, idea-01; three .jig/process/workarounds/01-a-patch.md, workaround-01.' src/cites.txt" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="names: 0006-new-cache.md is read as numbered: in the README, by its number, and by a release"
 expect_pass sh -c "grep -q '^| .0006.(0006-new-cache.md) | the cache is new |' $RD/README.md && $J decision 6 | grep -qx '# 0006. the cache is new' && ! $JREL --minor 2>&1 | grep -q \"isn't numbered\""
+
+# The README jig merge would write, left uncommitted, reads the same as staged.
+h0=$(git rev-parse HEAD)
+rec 0007-ports.md '0007. ports stay closed' 'in force'
+python3 -c "import sys; from pathlib import Path; sys.path.insert(0, '.jig'); import jig; jig.write_decisions_index(Path('.'))" && git reset -q
+msg="decisions: a new record and the README jig merge would write, uncommitted, give jig check no M2 line for the README"
+out=$($J check 2>&1); expect_pass sh -c "grep -q '0007' $RD/README.md && ! echo \"\$0\" | grep -q 'README.md is written by'" "$out"; [ "$fail" = 0 ] || echo "$out"
+printf '| x |\n' >> $RD/README.md
+msg="decisions: the same README edited by hand gets it, unstaged and staged"
+out=$($J check 2>&1); git add -A; out2=$($J rules --staged 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'README.md is written by' && echo \"\$1\" | grep -q 'README.md is written by'" "$out" "$out2"; [ "$fail" = 0 ] || echo "$out" "$out2"
+undo; git reset -q --hard "$h0"
+
+# An idea a job opens and decides: its record replaces it as idea ?-<slug>, which the merge numbers.
+$J open wi >/dev/null && git add -A && git commit -qm "open wi"
+cd .git/jig/worktrees/wi && mkdir -p .jig/product/ideas
+printf '# ?. which wire format?\n\n- **Date:** 2026-11-08\n- **Status:** open\n- **Touches:** docs/shared.md\n\n## Question\n\nx\n\n## What leans on it\n\nx\n\n## How it'"'"'s settled\n\nx\n' > .jig/product/ideas/new-wire.md
+printf 'The wire waits on idea-?wire.\n' > docs/wire-notes.txt
+git add -A && git commit -qm "idea-?wire: which wire" >/dev/null 2>&1; held=$(git rev-parse HEAD)
+git rm -q .jig/product/ideas/new-wire.md
+printf '# ?. the wire is json\n\n- **Date:** 2026-11-08\n- **Status:** in force\n- **Touches:** docs/shared.md\n\n## Context\n\nx\n\n## Decision\n\ny\n\n## Consequences\n\nz\n\n## Replaces\n\nidea ?-wire\n' > $RD/new-wire-json.md && git add -A
+msg="decisions: a record whose Replaces names idea ?-wire, the job's own idea, deleted in its commit, passes"
+out=$(git commit -qm "D-?wire-json: json" 2>&1); expect_pass sh -c "test \"\$(git log -1 --format=%s)\" = 'D-?wire-json: json'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="decisions: idea ?-ghost, which no commit of the job held, is refused, naming it"
+sed -i.bak 's/^idea ?-wire$/idea ?-ghost/' $RD/new-wire-json.md && rbak && git add -A
+out=$($J rules --staged 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'replaces idea ?-ghost, which no commit of this job held'" "$out"
+$J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note wi" && cd "$DL"
+msg="decisions: jig merge numbers it past the ideas' highest, and the record reads idea 02 (<its last commit>)"
+gated wi; out=$($J merge wi 2>&1)
+expect_pass sh -c "f=\$(ls $RD/*-wire-json.md) && grep -qx 'idea 02 ($held)' \"\$f\" && git log -1 --format=%B | grep -q 'idea-?wire → idea-02' && test -z \"\$(git status --porcelain)\"" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="decisions: and rewrites a mention of idea-?wire in another file the merge brings in to idea-02"
+expect_pass grep -qx 'The wire waits on idea-02.' docs/wire-notes.txt; [ "$fail" = 0 ] || echo "$out"
+msg="decisions: a later job's idea takes 03, never the 02 the record holds"
+$J open wj >/dev/null && git add -A && git commit -qm "open wj"
+(cd .git/jig/worktrees/wj && printf '# ?. which port?\n\n- **Date:** 2026-11-09\n- **Status:** open\n- **Touches:** docs/shared.md\n\n## Question\n\nx\n\n## What leans on it\n\nx\n\n## How it'"'"'s settled\n\nx\n' > .jig/product/ideas/new-port.md \
+  && git add -A && git commit -qm "idea-?port: which port" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note wj") >/dev/null 2>&1
+gated wj; $J merge wj >/dev/null 2>&1
+expect_pass test -f .jig/product/ideas/03-port.md
 }
 
 # ---------------------------------------------------------------- a superseded entry is removed
@@ -9644,7 +9693,7 @@ When a is idle, it sleeps.' && mkdir -p .jig/project/specs && printf '# s\n\n## 
   && git add -A && git commit -qm "board, D-001, spec"
 
 msg="cheaper rounds: jig roles prints no review-change line: it runs at the reviewer's settings"
-expect_pass test "$($J roles | cut -d: -f1 | tr '\n' ' ')" = "drafter investigator worker reviewer checker "
+expect_pass test "$($J roles | cut -d: -f1 | tr '\n' ' ')" = "drafter investigator worker reviewer checker publisher "
 git checkout -q -- .jig/process/config.json
 
 $J open j1 --spec .jig/project/specs/s.md --shares shared.txt --reserve section >/dev/null && $J open j2 --reserve section >/dev/null \
@@ -10430,12 +10479,13 @@ UR="$T/ur"; pcnew "$UR" && chmod +x .jig/process/scripts/*.sh && git add -A && g
 base=$(git rev-parse HEAD)
 ur_reset() { git reset -q --hard "$base" && git clean -fdq; }
 ur_commit() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
-std="drafter 2,2 · investigator 2,1 · worker 2,3 · reviewer 2,2 · checker 3,4"
+std="drafter 2,2 · investigator 2,1 · worker 2,3 · reviewer 2,2 · checker 3,4 · publisher 2,2"
 roles_std="drafter: tier 2, effort 2
 investigator: tier 2, effort 1
 worker: tier 2, effort 3
 reviewer: tier 2, effort 2
-checker: tier 3, effort 4"
+checker: tier 3, effort 4
+publisher: tier 2, effort 2"
 
 # Fixture A: an override like the report's, every step at tier 1.
 setwf '{"spec": {"tier": 1, "effort": 2}, "bug": {"tier": 1, "effort": 1}, "execute": {"tier": 1, "effort": 3}, "review": {"tier": 1, "effort": 1}}' && ur_commit "override"
@@ -10469,7 +10519,7 @@ ur_reset; setwf '{"execute": {"tier": 1, "effort": 3}}'; setroles '{"reviewer": 
 before=$(python3 -c "import json; print(json.dumps(json.load(open('.jig/process/config.json'))['roles'], sort_keys=True))")
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
 msg="update roles D: workflow is removed and said, naming roles as what stays"
-expect_pass sh -c "echo \"\$0\" | grep -qF '  board: workflow (execute 1,3; \`roles\` stays: drafter 2,2 · investigator 2,1 · worker 2,3 · reviewer 1,0 · checker 3,4)'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qF '  board: workflow (execute 1,3; \`roles\` stays: drafter 2,2 · investigator 2,1 · worker 2,3 · reviewer 1,0 · checker 3,4 · publisher 2,2)'" "$out"
 msg="update roles D: roles is the same after --apply, parsed, and jig roles prints it"
 expect_pass sh -c "test \"\$(python3 -c \"import json; c = json.load(open('.jig/process/config.json')); assert 'workflow' not in c; print(json.dumps(c['roles'], sort_keys=True))\")\" = '$before' && $J roles | grep -qx 'reviewer: tier 1, effort 0'"
 
@@ -14677,14 +14727,17 @@ a = time.time(); subprocess.run(['sh', '.git/hooks/pre-push', 'origin', '$PUB'],
 $J repos word focus --remove >/dev/null
 
 msg="privacy: a metarepo and all its pararepos pass; another repo doesn't"
-cfgset kind '"para"' && cfgset meta '"falcon"' && echo '{"name": "falcon", "kind": "meta", "paras": ["store", "falcon-app"]}' > "$PV/falcon/.jig/process/config.json"
+# The family is read on each repo's trunk, so both configs are committed, and taken back after.
+cfgset kind '"para"' && cfgset meta '"falcon"' && git add -A && git -c core.hooksPath=/dev/null commit -qm fam
+echo '{"name": "falcon", "kind": "meta", "paras": ["store", "falcon-app"]}' > "$PV/falcon/.jig/process/config.json"
+git -C "$PV/falcon" init -q -b main && git -C "$PV/falcon" add -A && git -C "$PV/falcon" -c user.name=t -c user.email=t@t commit -qm fam
 out=$(cd "$PV/store" && python3 - <<PY
 import importlib.util
 s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
 t = j.privacy_terms(j.repo_root())
 print([bool(j.privacy_spans(x, t)) for x in ('falcon', 'falcon-app', 'quartz-lamp')])
 PY
-); git checkout -q -- .
+); git reset -q --hard HEAD~1; rm -rf "$PV/falcon/.git"
 expect_pass test "$out" = "[False, False, True]"
 
 msg="privacy: the owner's other name on a commit is refused by the commit hook"
@@ -14845,6 +14898,255 @@ srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, dir
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 u = f'http://127.0.0.1:{srv.server_address[1]}/'
 assert j.remote_is_public(u + 'store.git') and not j.remote_is_public(u + 'none.git')"
+}
+
+# ---------------------------------------------------------------- pairs
+sec_pairs() {
+# A private half, its public clone and a plain repo; every name here is made up. A remote whose
+# push goes through ext:: is read as one anyone can read; a folder is private.
+PR="$T/pr"; mkdir -p "$PR"
+PGH=ann-dev PML=ann@example.test PNR="7+ann-dev@users.noreply.github.com"
+printf '{"name": "%s", "email": "%s", "names": ["Ann Example"], "emails": ["%s"]}\n' "$PGH" "$PNR" "$PML" > "$T/identity.json"
+pcnew "$PR/ember-store" && git config user.name "$PGH" && git config user.email "$PNR"
+chmod +x .jig/process/scripts/*.sh
+mkdir -p src notes && printf '# Store\n\nA store.\n<\041-- private -->\nkept in priv only\n<\041-- /private -->\nThe end.\n' > README.md   # \041 is !: no mark in smoke.sh itself
+printf 'test -f VERSION\n' > src/app.sh && chmod +x src/app.sh && printf '0.0.0\n' > VERSION && printf 'secret plans\n' > notes/secret.md
+printf 'dist/\n' > .gitignore
+git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+git init -q -b main "$PR/ember-site" && git -C "$PR/ember-site" config user.name "$PGH" && git -C "$PR/ember-site" config user.email "$PNR"
+$J repos add ember-store "$PR/ember-store" >/dev/null; $J repos add ember-site "$PR/ember-site" >/dev/null
+ptag() { git add -A && git commit -qm "$1" && git tag -a "$1" -m "$1"; }   # ptag <tag>: commit what's here and tag it
+pubhead() { git -C "$PR/ember-site" rev-parse -q --verify HEAD; }
+expj() { printf '{"public": [%s], "private": ["AGENTS.md", "CLAUDE.md", ".gitignore", "CHANGELOG.md", "docs/**", "notes/**", "dist/**"]%s}\n' "$1" "${2:+, $2}" > .jig/process/export.json; }
+PUBS='"README.md", "VERSION", "src/**"'
+
+msg="pairs: side and pair are optional, absent reads as side none, and jig pair says so"
+expect_pass sh -c "python3 -c \"import json; c = json.load(open('.jig/process/config.json')); assert 'side' not in c and 'pair' not in c\" && $J pair | grep -qx 'side: none'"
+for c in '"none"|"ember-site"|pair set with side none' '"public"|"ember-site"|pair set with side public' '"private"|null|side private with no pair' '"secret"|null|a side jig does not know'; do
+  IFS='|' read -r sd pr why <<<"$c"
+  msg="pairs: the commit hook refuses $why"
+  cfgset side "$sd" && cfgset pair "$pr" && expj "$PUBS" && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+  expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'side\\|pair'" "$out"
+done
+msg="pairs: the commit hook refuses a related that isn't a list of repo names"
+cfgset related '"ember-kit"' && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'related. must be a list'" "$out"
+msg="pairs: making a repo private with no export.json is refused"
+cfgset side '"private"' && cfgset pair '"ember-site"' && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'export.json, and there is none'" "$out"
+msg="pairs: a file in neither list is refused, naming it"
+cfgset side '"private"' && cfgset pair '"ember-site"' && expj '"README.md", "src/**"' && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'in neither .public. nor .private.*: VERSION'" "$out"
+msg="pairs: a file in both lists is refused, naming it"
+cfgset side '"private"' && cfgset pair '"ember-site"' && expj "$PUBS, \"notes/**\"" && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'in both .public. and .private.*: notes/secret.md'" "$out"
+msg="pairs: a public glob matching .jig/ is refused, whatever the private list says"
+cfgset side '"private"' && cfgset pair '"ember-site"' && expj "$PUBS, \".jig/process/*.json\"" && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'public glob .jig/process/\*.json matches .jig/'" "$out"
+msg="pairs: AGENTS.md in the public list is refused: the export writes it"
+cfgset side '"private"' && cfgset pair '"ember-site"' && expj "$PUBS, \"AGENTS.md\"" && sed -i.bak 's/"AGENTS.md", //' .jig/process/export.json && rm .jig/process/export.json.bak && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'AGENTS.md is public'" "$out"
+msg="pairs: a private half with every file classified commits"
+cfgset side '"private"' && cfgset pair '"ember-site"' && expj "$PUBS" '"check": "sh src/app.sh"' && git add -A
+expect_pass git commit -qm "pair with ember-site"
+msg="pairs: a new file a later commit leaves unclassified is refused, naming it"
+printf 'x\n' > stray.txt && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q ': stray.txt'" "$out"
+
+msg="pairs: jig roles lists the publisher, and no intake role"
+expect_pass sh -c "$J roles | grep -qx 'publisher: tier 2, effort 2' && ! $J roles | grep -q intake"
+msg="pairs: jig flows shows the export in a private half's Release, and nowhere else"
+expect_pass sh -c "$J flows | grep -q '^Release: .*release (hubnode) ⇢ export (publisher) → push' && ! (cd '$PR/ember-site' && python3 '$PR/ember-store/.jig/jig.py' flows) | grep -q export"
+
+msg="pairs: private-words.txt is read by privacy_terms: a find of kind private, replaced by [private]"
+printf 'lantern\nblue heron\n' > .jig/process/private-words.txt
+out=$(python3 - <<'PY'
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+t = j.privacy_terms(j.repo_root())
+print([(k, r) for _, _, k, r in j.privacy_spans('a lantern and a Blue-Heron', t)])
+PY
+)
+expect_pass test "$out" = "[('private', '[private]'), ('private', '[private]')]"
+git add -A && git commit -qm words
+
+msg="pairs: the export refuses a private word in a public file, listing it, and writes nothing"
+printf 'by lantern light\n' >> README.md; ptag v0.0.1
+out=$($J pair export v0.0.1 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'README.md:5: lantern (private)' && ! git -C '$PR/ember-site' rev-parse -q --verify HEAD" "$out"
+sed -i.bak '/lantern/d' README.md && rm README.md.bak
+msg="pairs: the export refuses the private half's own name, which the public half doesn't share"
+printf 'see ember-store\n' >> README.md; ptag v0.0.2
+out=$($J pair export v0.0.2 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'README.md:5: ember-store (private)'" "$out"
+sed -i.bak '/see ember-store/d' README.md && rm README.md.bak
+msg="pairs: the export refuses a private-key header line"
+printf -- '-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n' > src/key.pem; ptag v0.0.3
+out=$($J pair export v0.0.3 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'src/key.pem:1: .*(key)'" "$out"
+msg="pairs: the export reads the release's notes: an email there refuses it"
+expj "$PUBS" '"check": "sh src/app.sh", "allow": {"src/key.pem": ["key"]}'; mkdir -p dist && printf 'write to %s\n' "$PML" > dist/notes-0.0.4.md && git add -f dist/notes-0.0.4.md; ptag v0.0.4
+out=$($J pair export v0.0.4 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'dist/notes-0.0.4.md:1: $PML (email)' && ! echo \"\$0\" | grep -q key.pem" "$out"
+git rm -q dist/notes-0.0.4.md
+msg="pairs: the export refuses when check fails in a bare copy, a private file it needs missing"
+expj "$PUBS" '"check": "test -f notes/secret.md", "allow": {"src/key.pem": ["key"]}'; ptag v0.0.5
+out=$($J pair export v0.0.5 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'exited 1 in a bare copy' && ! git -C '$PR/ember-site' rev-parse -q --verify HEAD" "$out"
+expj "$PUBS" '"check": "sh src/app.sh", "allow": {"src/key.pem": ["key"]}'
+msg="pairs: a private phrase a line break splits is found in the export, named by its first line"
+printf 'Seen near a blue\nheron at dusk.\n' >> README.md; ptag v0.0.6
+out=$($J pair export v0.0.6 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'README.md:5: blue heron (private)'" "$out"
+sed -i.bak -e '/blue$/d' -e '/^heron/d' README.md && rm README.md.bak
+msg="pairs: a private mark in a public file that isn't markdown is reported, as nothing cuts it there"
+printf 'a\n<\041-- private -->\nb\n' > src/note.txt; ptag v0.0.7
+out=$($J pair export v0.0.7 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'src/note.txt:2: a private mark outside markdown'" "$out"
+git rm -q src/note.txt
+msg="pairs: a repo the config's related list names is related: the push search and the export scan pass it, and with the list empty both find it"
+git init -q "$PR/ember-kit" && $J repos add ember-kit "$PR/ember-kit" >/dev/null
+fam() {
+python3 - <<'PY2'
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+files = {'README.md': ('100644', b'Source: ember-kit\n')}
+spec = {'public': ['README.md'], 'private': [], 'allow': {}, 'check': 'true'}
+print(len(j.privacy_spans('Source: ember-kit', j.privacy_terms(j.repo_root()))), len(j.export_finds(files, [], spec, j.pair_terms(j.repo_root(), 'ember-site'))[0]))
+PY2
+}
+out="$(cfgset related '[]'; fam) / $(cfgset related '["ember-kit"]'; fam)"; git checkout -q -- .jig/process/config.json
+expect_pass test "$out" = "1 1 / 0 0"
+msg="pairs: a listed private word inside a related repo's name is still found, by the push search and the export"
+git init -q "$PR/lantern-kit" && $J repos add lantern-kit "$PR/lantern-kit" >/dev/null
+out="$(cfgset related '["lantern-kit"]'; python3 - <<'PY2'
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+files = {'README.md': ('100644', b'Source: lantern-kit\n')}
+spec = {'public': ['README.md'], 'private': [], 'allow': {}, 'check': 'true'}
+print([k for _, _, k, _ in j.privacy_spans('Source: lantern-kit', j.privacy_terms(j.repo_root()))], j.export_finds(files, [], spec, j.pair_terms(j.repo_root(), 'ember-site'))[0])
+PY2
+)"; git checkout -q -- .jig/process/config.json
+expect_pass test "$out" = "['private'] ['README.md:1: lantern (private)']"
+msg="pairs: the private half's own name inside its pair's name is covered by that name, while a listed word inside it is still found"
+out=$(python3 - <<'PY2'
+import importlib.util, re
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+t = {'find': [('private', '[private]', re.compile(j.whole('heron'), re.I))], 'allow': re.compile(j.whole('heron-site'), re.I), 'private': []}
+print(j.privacy_spans('Install heron-site from its releases.', t), len(j.privacy_spans('Install heron-site.', {**t, 'private': ['heron']})))
+PY2
+)
+expect_pass test "$out" = "[] 1"
+msg="pairs: the export lets the family through: a pararepo's README naming its metarepo, set on trunk, gives no find"
+git init -q "$PR/ember-meta" && $J repos add ember-meta "$PR/ember-meta" >/dev/null
+cfgset kind '"para"' && cfgset meta '"ember-meta"' && git -c core.hooksPath=/dev/null commit -qm fam -- .jig/process/config.json
+out=$(python3 - <<'PY2'
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+files = {'README.md': ('100644', b'Built on ember-meta.\n')}
+spec = {'public': ['README.md'], 'private': [], 'allow': {}, 'check': 'true'}
+print(j.export_finds(files, [], spec, j.pair_terms(j.repo_root(), 'ember-site'))[0])
+PY2
+); git reset -q --soft HEAD~1 && git checkout -q HEAD -- .jig/process/config.json
+expect_pass test "$out" = "[]"
+msg="pairs: a private phrase is found however it is spelled or split: run together, a domain, a comment's or quote's wrap, bold, a NUL in a .md, accents written apart, a version number or a prefix beside it; anywhere, so a listed Sam hits same too"
+out=$(python3 - <<'PY2'
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+t = j.pair_terms(j.repo_root(), 'ember-site')
+spec = {'public': ['*'], 'private': [], 'allow': {}, 'check': 'true'}
+for text in ('a BlueHeron b', 'see blueheron.com', '# a blue\n# heron', '// a blue\n// heron', '> a blue\n> heron', 'a **blue** heron', 'a blue_heron()'):
+    print(len(j.export_finds({'a.py': ('100644', text.encode())}, [], spec, t)[0]), end=' ')
+print(j.export_finds({'d.md': ('100644', b'x\0y\nblue heron\n')}, [], spec, t)[0])
+w = [j.squeezed(x)[0] for x in ('Sam', 'caf\u00e9')]
+print([('the same sample, and Sam'[a:b]) for a, b in j.private_hits('the same sample, and Sam', w)],
+      len(j.private_hits('a cafe\u0301 here', w)),
+      [len(j.private_hits(x, [j.squeezed(y)[0] for y in ('blue heron', 'heron')])) for x in ('BlueHeron2 build', 'heron2', 'v2heron', 'APIHeron', 'BlueHerons')])
+PY2
+)
+expect_pass test "$out" = "1 1 1 1 1 1 1 ['d.md:2: blue heron (private)']
+['sam', 'sam', 'Sam'] 1 [2, 1, 1, 1, 2]"
+msg="pairs: code hides no mark: a span after an unclosed fence or a stray backtick is cut; a mark in code with no partner, or a comment naming private that isn't quite a mark, is left, by its line"
+out=$(python3 - <<'PY2'
+import importlib.util
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+o, c = j.MARKS
+for t in (f"```sh\necho hi\n\nText.\n{o}\nsecret plans\n{c}\nEnd.\n", f"Use ` carefully. {o}secret plans{c} and `x`.\n",
+          f"A\n\n```\n{o}\n```\n", '<!' + '-- private: until launch -->\nsecret plans\n<!' + '-- /private: -->\n'):
+    text, left = j.cut_private(t)
+    print('secret' in text, left, end=' ')
+PY2
+)
+expect_pass test "$out" = "False [] False [] False [4] True [1, 3] "
+msg="pairs: the export refuses a mark it can't cut, in a code span too, naming its line, and writes nothing"
+printf 'Mark a span with `<\041-- private -->`.\n' >> README.md; ptag v0.0.9
+out=$($J pair export v0.0.9 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"README.md:8: a private mark the export can't cut\" && ! git -C '$PR/ember-site' rev-parse -q --verify HEAD" "$out"
+sed -i.bak '/Mark a span with/d' README.md && rm README.md.bak
+printf 'Show a mark as &lt;\041-- private --&gt;.\n' >> README.md
+git -C "$PR/ember-site" config commit.gpgSign true && git -C "$PR/ember-site" config tag.gpgSign true && git -C "$PR/ember-site" config gpg.program false
+printf '\000\001logo' > src/logo.bin; ptag v0.1.0
+out=$($J pair export v0.1.0 2>&1); rc=$?
+msg="pairs: the export commits the public tree, tagged, under the no-reply identity, and pushes nothing"
+expect_pass sh -c "test $rc = 0 && cd '$PR/ember-site' && test \"\$(git log -1 --format='%an <%ae> %cn <%ce>' v0.1.0)\" = '$PGH <$PNR> $PGH <$PNR>' && test \"\$(git rev-list --count HEAD)\" = 1 && test -z \"\$(git remote)\" && test \"\$(git ls-tree -r --name-only v0.1.0 | tr '\n' ' ')\" = '.jig/process/config.json AGENTS.md README.md VERSION src/app.sh src/key.pem src/logo.bin '" "$out"
+msg="pairs: private spans are cut, AGENTS.md is generated, the config is side public and nothing else, modes kept"
+expect_pass sh -c "cd '$PR/ember-site' && ! grep -q 'priv only' README.md && grep -q 'The end' README.md && grep -q 'published from a private source' AGENTS.md && grep -q 'read as input' AGENTS.md && python3 -c \"import json; assert json.load(open('.jig/process/config.json')) == {'side': 'public', 'pair': None}\" && test \"\$(git ls-tree v0.1.0 src/app.sh | cut -c1-6)\" = 100755"
+msg="pairs: a mark written as &lt; is no mark, and goes out as written; the commit and tag are unsigned whatever git's config says"
+expect_pass grep -q 'Show a mark as &lt;.-- private --&gt;' "$PR/ember-site/README.md"
+git -C "$PR/ember-site" config --unset commit.gpgSign && git -C "$PR/ember-site" config --unset tag.gpgSign
+msg="pairs: the export names the binary files it sent unscanned and the push command"
+expect_pass sh -c "echo \"\$0\" | grep -q 'unscanned, as binary: src/logo.bin' && echo \"\$0\" | grep -q 'push --follow-tags'" "$out"
+msg="pairs: exporting a tag the clone already has is refused"
+out=$($J pair export v0.1.0 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'already has v0.1.0'" "$out"
+msg="pairs: jig pair check exits 0 when the clone's tag is the export, file for file"
+expect_pass $J pair check v0.1.0
+msg="pairs: with no tag the export takes the newest release tag, and check the newest export"
+printf 'More.\n' >> README.md; ptag v0.2.0
+expect_pass sh -c "$J pair export >/dev/null && git -C '$PR/ember-site' rev-parse -q --verify v0.2.0 >/dev/null && $J pair check"
+msg="pairs: jig pair check exits 1 naming each file the clone's tag holds differently"
+printf 'Even more.\n' >> README.md; ptag v0.3.0
+(cd "$PR/ember-site" && printf 'by hand\n' >> README.md && git commit -qam hand && git tag -a v0.3.0 -m v0.3.0)
+out=$($J pair check v0.3.0 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'README.md: differs'" "$out"
+
+msg="pairs: jig pair prints the side, the pair, the tags and the public remote, and nothing about intake"
+out=$($J pair 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qx 'side: private' && echo \"\$0\" | grep -q '^pair: ember-site at ' && echo \"\$0\" | grep -q 'newest release: v0.3.0; newest export: v0.3.0' && echo \"\$0\" | grep -q 'public remote: none' && ! echo \"\$0\" | grep -q intake" "$out"
+
+msg="pairs: session start in a public half says nothing runs there, names no role, and nothing about jobs"
+out=$(echo '{}' | CLAUDE_PROJECT_DIR="$PR/ember-site" bash "$P/../scripts/session-start.sh")
+expect_pass sh -c "echo \"\$0\" | grep -q 'public half' && echo \"\$0\" | grep -q 'Nothing runs here' && ! echo \"\$0\" | grep -q '/jig:' && ! echo \"\$0\" | grep -q job" "$out"
+
+msg="pairs: a private half's release tags and stops before publish.sh, naming the publisher's step, then publish.sh"
+sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
+printf 'printf "%%s\\n" "$version" > VERSION\nmkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh
+sed -i.bak '/^# TODO: publish steps/d' .jig/process/scripts/publish.sh && rm .jig/process/scripts/publish.sh.bak
+printf 'touch "%s"\n' "$T/pr-published" >> .jig/process/scripts/publish.sh
+board "b['release'] = {'artifacts': ['dist/app-*.zip']}"
+git add -A && git commit -qm "release protocol"
+out=$($JREL --version 1.0.0 2>&1)
+expect_pass sh -c "git tag | grep -qx v1.0.0 && test ! -e '$T/pr-published' && echo \"\$0\" | grep -q 'pair export v1.0.0' && echo \"\$0\" | grep -q '/jig:publisher' && echo \"\$0\" | grep -q 'publish.sh 1.0.0'" "$out"
+
+msg="pairs: pre-push refuses a private half's push to a remote anyone can read, naming the remote and side"
+git init -q --bare "$PR/open.git"; git remote add open "$PR/open.git"
+git config remote.open.pushurl "ext::git receive-pack $PR/open.git" && git config protocol.ext.allow always
+out=$(git push -q open main 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'side: private' && echo \"\$0\" | grep -q 'refused: open' && test -z \"\$(git -C '$PR/open.git' for-each-ref)\"" "$out"
+msg="pairs: the same push from a repo on side none goes through"
+pcnew "$PR/plain" && git config user.name "$PGH" && git config user.email "$PNR" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+git init -q --bare "$PR/open2.git"; git remote add open "$PR/open2.git"
+git config remote.open.pushurl "ext::git receive-pack $PR/open2.git" && git config protocol.ext.allow always
+expect_pass sh -c "git push -q open main && test -n \"\$(git -C '$PR/open2.git' for-each-ref)\""
+msg="pairs: push privacy finds a private phrase a commit's added lines wrap across a comment's prefix, named by its first line"
+printf 'blue heron\n' > .jig/process/private-words.txt
+printf '# seen near a blue\n# heron at dusk\n' > note.sh && git add note.sh && printf 'note\n\nOn the blue\nheron launch.\n' | git commit -qF -
+out=$(git push -q open main 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'note.sh:1: blue # heron'" "$out"
+msg="pairs: push privacy reads a commit message whole: a private phrase its wrap splits is found"
+expect_pass sh -c "echo \"\$0\" | grep -q 'its message: blue heron'" "$out"
+msg="pairs: init copies rules-pairs.md, and the skills and rules say what each part does"
+expect_pass sh -c "test -f .jig/process/rules/rules-pairs.md && cd '$R' && test -f plugin/skills/publisher/SKILL.md && test ! -e plugin/skills/scrubnode && grep -q 'pair export' plugin/skills/hubnode/SKILL.md && grep -q 'publisher' plugin/skills/subnode/SKILL.md && ! grep -rqi 'scrubnode\|intake' plugin/skills/hubnode/SKILL.md plugin/skills/publisher/SKILL.md plugin/templates/jig/process/rules/rules-pairs.md"
+rm -f "$T/identity.json"
 }
 
 # ---------------------------------------------------------------- data
@@ -15279,7 +15581,7 @@ msg="family items: in a pararepo, a staged doc tracked with no hold in the metar
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'staging/loose.md is tracked, and meta.s roadmap doesn.t hold it'" "$out"
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data"
+UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line consolidate cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data pairs"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file

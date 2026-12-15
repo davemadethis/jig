@@ -10,34 +10,6 @@
     ],
     "reserved": {}
   },
-  "pairs": {
-    "spec": ".jig/project/specs/pairs.md",
-    "state": "claimed",
-    "after": [],
-    "owns": [
-      "plugin/templates/jig/process/rules/rules-pairs.md",
-      "plugin/skills/publisher/**",
-      "plugin/skills/scrubnode/**",
-      "plugin/skills/subnode/SKILL.md",
-      "plugin/scripts/session-start.sh",
-      "docs/workflows.md",
-      "scripts/roles_svg.py",
-      "assets/roles-and-flows-light.svg",
-      "assets/roles-and-flows-dark.svg"
-    ],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "docs/commands.md",
-      "docs/hooks.md",
-      "CHANGELOG.md",
-      "plugin/skills/hubnode/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
-      "plugin/templates/jig/process/rules/rules-release.md",
-      "docs/glossary.md"
-    ],
-    "reserved": {}
-  },
   "retire-consolidate": {
     "spec": ".jig/project/specs/retire-consolidate.md",
     "state": "claimed",
@@ -68,7 +40,7 @@
   },
   "superseded-records": {
     "spec": ".jig/project/specs/superseded-records.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -91,11 +63,12 @@
       "plugin/templates/jig/process/rules/rules-pararepo.md",
       "plugin/templates/jig/process/templates/decision.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "production-host-hash": {
     "spec": ".jig/project/specs/bug-production-host-hash.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -108,11 +81,12 @@
       "tests/fixtures/data/config.json",
       "tests/smoke.sh"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "trunk-records": {
     "spec": ".jig/project/specs/bug-trunk-records.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -122,11 +96,12 @@
       "tests/smoke.sh",
       "plugin/templates/jig/process/rules/rules-decisions.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "retro-when-owed": {
     "spec": ".jig/project/specs/bug-retro-when-owed.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
@@ -137,13 +112,15 @@
       "docs/workflows.md",
       "docs/commands.md",
       "tests/smoke.sh",
-      "tests/jrel.sh"
+      "tests/jrel.sh",
+      "plugin/templates/jig/process/templates/retro.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "staged-attachments": {
     "spec": ".jig/project/specs/bug-staged-attachments.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -153,26 +130,21 @@
       "docs/commands.md",
       "tests/smoke.sh"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
-  "reported-fixes": {
-    "spec": ".jig/project/specs/reported-fixes.md",
+  "waves": {
+    "spec": ".jig/project/specs/waves.md",
     "state": "claimed",
     "after": [],
     "owns": [],
     "shares": [
       "plugin/templates/jig/jig.py",
-      "plugin/templates/jig/process/rules/rules-docs.md",
-      "rules-decisions.md",
-      "plugin/skills/reviewer/SKILL.md",
-      "drafter/SKILL.md",
-      "worker/SKILL.md",
-      "tests/smoke.sh",
-      "plugin/templates/jig/process/rules/rules-decisions.md",
-      "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/worker/SKILL.md",
-      "plugin/templates/jig/process/templates/page.md",
-      "plugin/skills/redocument/SKILL.md"
+      "plugin/skills/rig/SKILL.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "docs/commands.md",
+      "tests/smoke.sh"
     ],
     "reserved": {}
   }
