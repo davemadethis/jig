@@ -28,8 +28,8 @@ Before anything is built:
 
 1. Restate the intent in one sentence. If you can't, ask — one question, the hard one, not the obvious one — but only one the owner's own words leave open, checked as `/jig:decision-cards` (Is it open?) says.
 2. Copy the spec template to `.jig/project/specs/<kebab-task-name>.md` (create `.jig/project/specs/` if it isn't there yet) and fill it: copy `.jig/process/templates/spec.md`, the repo's copy of jig's template (`jig update` reports a `.jig/project/specs/_template.md` of the repo's own that differs). "Done when" must be checkable by running something.
-3. In `Source:` write "the owner" or the role, and the date: no person's name, session or
-   unrelated repo. Its header is an item's (`.jig/process/rules/rules-staging.md`, Staging): `id` is the
+3. In `Source:` write "the owner" or the role, and the date: no person's name or session, and
+   a repo outside this one's family by its token, as `jig repos` prints it. Its header is an item's (`.jig/process/rules/rules-staging.md`, Staging): `id` is the
    placeholder `<repo>-?<file name less .md>`, which trunk numbers. A spec committed by hand on
    trunk is numbered first, `jig item id <spec>`, or the hook refuses it; a job's spec is
    numbered at its merge. The spec names no scope: the scope that holds it says so. Hold it there

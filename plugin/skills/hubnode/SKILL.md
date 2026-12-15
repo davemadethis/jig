@@ -76,12 +76,16 @@ next step.
 ## Assigning a step
 
 `jig next <job>` names the step, the role that does it, and whether it continues a session
-or starts a new one. When a subnode finishes or stops, run `jig next` and start the role it
+or starts a new one. When a subnode finishes or stops, read its report, then run `jig next` and start the role it
 names, at that role's settings, without being told: draft, build, review, fix, hand off, the
 next entry of a scope. A new session starts only where the role needs a fresh context
 (the reviewer), different settings, or nothing but files (the checker); one session per role per job,
 and the worker's session keeps the build through every fix and sync. A session never changes
 model or effort once it holds context: the change discards its cache.
+
+Relay a subnode's report in its facts: what changed, in which file, how many. Leave out
+generalities like breaks, all, well beyond unless you checked them, and check a claim before you
+pass it on.
 
 `jig roles` gives each role a tier and an effort; `tiers.json` maps them: `model[tier]`
 and `effort[effort]`. A number with no entry there (tier 4 today) is refused: tell the owner

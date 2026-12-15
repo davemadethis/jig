@@ -74,8 +74,10 @@ share. It holds no code and copies nothing from them.
 
 ### Family
 
-A metarepo and its pararepos, as their configs name them. It isn't every repo a repo may name:
-those are its related repos.
+The repos that share a family name in `jig repos` (`jig repos family <name> <repo>…`), most
+often a metarepo and its pararepos, or the two halves of a pair. Inside a family, text names each
+repo plainly; outside it, a repo is written as its [token](#token). A repo with no family name is a
+family of one.
 
 ### Orthorepo
 
@@ -105,16 +107,18 @@ find refuses it, and nothing is written. It never pushes.
 The role that runs the export for a release, reads every changed line of the public diff and
 reports to the hubnode. It isn't the release: the hubnode still pushes, on the owner's word.
 
-### Related
-
-The other repos this repo's text may name, whatever the relation: its family, the other half of
-its pair, and the repos its config's `related` list names, a list a model fills and the owner
-approves. A push or an export may name any of them. It isn't a dependency list.
-
 ### Side
 
 Which half of a pair a repo is: `private`, `public`, or `none` for a repo in no pair. It is a key
 of the repo's config, and absent reads as `none`.
+
+### Token
+
+How text outside a repo's [family](#family) writes that repo: `repo-` and 8 hex digits of a hash
+keyed by `~/.config/jig/token-key`, so only the owner's machines can make or read it. A path into
+the repo is `<token>/<path>` and an item id `<token>-NNNNN`. `jig repos` prints each token, and
+`jig staging` and `jig rig` print the name beside it. It isn't encryption: it only keeps the name
+out of the text.
 
 ## Record
 

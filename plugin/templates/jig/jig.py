@@ -10464,8 +10464,9 @@ def read_token_key(f: Path) -> bytes | None:
 
 
 REPO_TOKEN = re.compile(r"\brepo-[0-9a-f]{8}\b")
-# The tool's own name: every repo's commands, folder (`.jig/`) and skills say it, so it is no
-# repo's name in text. The jig repo's folder and records are its token outside its family all the same.
+# The tool's own name is public, and every repo's paths, commands and skills say it (`.jig/`,
+# `jig sync`), so it stays plain everywhere: one constant, not a family exemption, and that
+# covers a family named jig too. A path into the jig repo's folder is still refused outside its family.
 TOOL_NAME = "jig"
 
 
@@ -10944,6 +10945,13 @@ def find_line(x: dict) -> str:
                                             f" → {x['new']}" if x.get("new") else "")
 
 
+def family_hint(finds: list[dict]) -> str:
+    """For a find that is another repo: the other answer, when it is of this repo's family."""
+    return (f"\nA repo of this one's family is named plainly once both have its family name, on the owner's yes: "
+            f"`{python()} {DIR}/jig.py repos family <name> <this repo> <that repo>`"
+            if any(x.get("kind") in ("repo", "family") for x in finds) else "")
+
+
 def no_key_hint(finds: list[dict]) -> str:
     return (f"No token key on this machine, so no token is shown: `{python()} {DIR}/jig.py privacy identity --apply` "
             f"makes {token_key_file().as_posix()}; copy it from a machine that has one, so the tokens agree.\n"
@@ -11061,7 +11069,7 @@ def hook_privacy(root: Path, name: str, rest: list, refs: list) -> int:
                       f"({RULES_DIR}/rules-workflow.md, What a push may hold):", file=sys.stderr)
                 for x in finds:
                     print(find_line(x), file=sys.stderr)
-                print(f"{no_key_hint(finds)}Write what each arrow gives, then commit again.", file=sys.stderr)
+                print(f"{no_key_hint(finds)}Write what each arrow gives, then commit again.{family_hint(finds)}", file=sys.stderr)
                 return 1
             return 0
         if name != "pre-push":
