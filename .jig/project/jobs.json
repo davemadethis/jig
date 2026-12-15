@@ -126,7 +126,7 @@
   },
   "retro-when-owed": {
     "spec": ".jig/project/specs/bug-retro-when-owed.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -140,7 +140,8 @@
       "tests/jrel.sh",
       "plugin/templates/jig/process/templates/retro.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "staged-attachments": {
     "spec": ".jig/project/specs/bug-staged-attachments.md",
