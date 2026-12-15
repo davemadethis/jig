@@ -229,8 +229,9 @@ Your spec carries the job's remap rows and the Sources. You write only your page
    Every claim of the old page, a Rules entry or a house-format section's statement, gets
    exactly one fate:
    - **still true of the code** → described in the body;
-   - **passes the admission test** (a why it must hold, and what holds it: a named test, or
-     what is seen on screen; review is no holder) → `## Invariants`,
+   - **passes the admission test** (a why it must hold, and what holds it: a named test, a
+     check in the repo's check script named by its step, what is seen on screen, or what is
+     seen on a board; review is no holder) → `## Invariants`,
      as `- <fact> — <why>; held by <holder>.`;
    - **a parked intent, a status or a plan** (an `## Undefined`, `## Status` or `## Roadmap`
      section, "phase 3", a priority order) → a No phase candidate in the report, naming

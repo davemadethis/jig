@@ -95,6 +95,9 @@ Its job is to find the reason this change is wrong. Its questions:
    heading or a word: a `## Status` section describing a status call, or a motor's three
    phases, is the product. "Demo priorities: A, then B" is the
    roadmap's, never an entry. The hook catches paths and scope ids; prose is yours to catch.
+10. Does any text the diff adds deny something only a reader of the old version would think of,
+    a leftover not (`.jig/process/rules/rules-docs.md`, Documentation)? Where the owner's ruling
+    removed x and the change still names x, that is blocking.
 
 A file in `.jig/project/staging/` is not decided; a finding that rests on one says so.
 

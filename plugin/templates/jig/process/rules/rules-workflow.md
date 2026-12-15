@@ -61,7 +61,9 @@ or holds the owner's name, email, home folder or session ids. A commit the owner
 name but their GitHub one is refused to every remote. So in anything committed, write "the owner"
 and a date, "a session" and "another repo", never the name or id. A refused push is the owner's to
 answer: show them what `jig privacy` prints, and only on their yes run the `--apply` it names, or
-`--allow` with their words to let that one push through.
+`--allow` with their words to let that one push through. In the private half of a pair, a push to a
+remote anyone can read is refused outright: the public half is written only by the export
+(`rules-pairs.md`).
 
 **Fixed, whatever the config says:** the owner's word before merge, push and publish; a fresh
 session for every review; a complete check before a release. The commit hook refuses any

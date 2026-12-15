@@ -55,6 +55,10 @@ the session. Never stop at "no access": the folder is the owner's to grant. If t
 don't create the folder. Say `new` or `update`, and make `destination` as precise as you can,
 never an absolute path.
 
+**Attachments.** A file the staged doc relies on (a screenshot, a report, a log) goes in a folder
+named for it beside it: `x/` for `x.md`, linked from the doc as `x/<file>`. It travels with the
+doc and is never an item of its own (`.jig/process/rules/rules-staging.md`, Staging).
+
 A user story names who wants what and why. A feature request just describes what the thing
 should do, in the owner's words ("I want it to do xyz"): free prose, no template, no Done-when.
 Pick whichever fits what was said. For a request, `change: update` means it changes a feature a
