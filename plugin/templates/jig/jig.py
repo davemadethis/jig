@@ -10540,7 +10540,8 @@ def privacy_terms(root: Path, url: str = "") -> dict:
 def privacy_spans(text: str, terms: dict, replace: dict | None = None) -> list[tuple[int, int, str, str]]:
     """(start, end, kind, replacement) for each find in TEXT, none overlapping."""
     hits = [(m.start(), m.end(), kind, new) for kind, new, pat in terms["find"] for m in pat.finditer(text)]
-    hits += [(a, b, "private", "[private]") for a, b in private_hits(text, terms.get("private", []))]
+    listed = private_hits(text, terms.get("private", []))
+    hits += [(a, b, "private", "[private]") for a, b in listed]
     if SESSION_WORD.search(text):
         hits += [(m.start(), m.end(), "session", "[id]") for m in ANY_UUID.finditer(text)]
         hits += [(*m.span("id"), "session", "[id]") for m in SHORT_SESSION.finditer(text)]
@@ -10551,7 +10552,7 @@ def privacy_spans(text: str, terms: dict, replace: dict | None = None) -> list[t
     for s, e, kind, new in sorted(hits, key=lambda h: (h[0], -h[1])):
         i = bisect.bisect_right(starts, s) - 1
         # A listed private word wins over an allowed name that holds it (rules-pairs.md).
-        if s < at or (kind != "private" and i >= 0 and e <= fine[i][1]):
+        if s < at or ((s, e) not in listed and i >= 0 and e <= fine[i][1]):
             continue
         out.append((s, e, kind, (replace or {}).get(text[s:e].casefold(), new)))
         at = e

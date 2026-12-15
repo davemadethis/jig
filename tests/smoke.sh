@@ -14980,6 +14980,15 @@ print([k for _, _, k, _ in j.privacy_spans('Source: lantern-kit', j.privacy_term
 PY2
 )"; git checkout -q -- .jig/process/config.json
 expect_pass test "$out" = "['private'] ['README.md:1: lantern (private)']"
+msg="pairs: the private half's own name inside its pair's name is covered by that name, while a listed word inside it is still found"
+out=$(python3 - <<'PY2'
+import importlib.util, re
+s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+t = {'find': [('private', '[private]', re.compile(j.whole('heron'), re.I))], 'allow': re.compile(j.whole('heron-site'), re.I), 'private': []}
+print(j.privacy_spans('Install heron-site from its releases.', t), len(j.privacy_spans('Install heron-site.', {**t, 'private': ['heron']})))
+PY2
+)
+expect_pass test "$out" = "[] 1"
 msg="pairs: the export lets the family through: a pararepo's README naming its metarepo, set on trunk, gives no find"
 git init -q "$PR/ember-meta" && $J repos add ember-meta "$PR/ember-meta" >/dev/null
 cfgset kind '"para"' && cfgset meta '"ember-meta"' && git -c core.hooksPath=/dev/null commit -qm fam -- .jig/process/config.json
