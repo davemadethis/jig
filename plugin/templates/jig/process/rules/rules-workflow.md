@@ -165,7 +165,7 @@ waits on the owner's answers counts every question: each open or unjudged staged
 `noted` file and `concluded` feedback report, the open next step, each No phase entry (one
 question: start it now, or place it on the roadmap to start later) and each dependency cycle, a ring once; `--json` prints it as
 data. Each roadmap scope holding two or more specs that can start now (no open job builds them,
-nothing they build after waits) is a **wave**, printed under Can start now as
+no unmet `after`, no release holds them) is a **wave**, printed under Can start now as
 `wave: <phase>/<scope>: <N> jobs, <S> sessions (…)` and in `--json` as `waves`: per job a
 worker and two reviewers, per wave a checker, an investigator and two spare reviewers. A spec
 belongs to the first scope holding it, so a wave never spans two scopes, and a spec no scope

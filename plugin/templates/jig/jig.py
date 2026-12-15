@@ -25111,10 +25111,12 @@ def rig_state(root: Path, board: "Board") -> dict:
 def rig_waves(items: list[dict]) -> list[dict]:
     """Each roadmap scope's specs that can start now, as one wave when there are two or more,
     with the sessions it starts. A spec belongs to the first scope holding it, so no wave spans
-    two scopes; a spec no scope holds, or one that builds after another, is in none: the owner set one scope as a wave's limit."""
+    two scopes, the limit the owner set. A spec no scope holds, one that builds after another, or
+    one a release holds is in none: whether that last was built already is the owner's answer,
+    asked on its own."""
     by_scope: dict[str, list[str]] = {}
     for i in items:
-        if i["kind"] == "spec" and i["opens"] == "now" and i["scopes"]:
+        if i["kind"] == "spec" and i["opens"] == "now" and i["scopes"] and not i.get("released"):
             by_scope.setdefault(i["scopes"][0], []).append(i["path"])
     out = []
     for scope, specs in by_scope.items():

@@ -11012,6 +11012,12 @@ expect_pass rstate "w = {x['scope']: x for x in d['waves']}; assert sorted(w) ==
 msg="rig wave: a spec opened as a job leaves its scope's wave, and a scope down to one startable spec is no wave"
 $J open c1 --spec .jig/project/specs/c1.md --owns 'src/c1.txt' >/dev/null 2>&1 && git add -A && git commit -qm "open c1" >/dev/null 2>&1
 expect_pass rstate "assert [x['scope'] for x in d['waves']] == ['one/a'], d['waves']"
+msg="rig wave: a spec a release holds is in no wave, keeping its own question; two new ones in its scope are the wave"
+git tag v0.1.0 && rspec a5 src/a5.txt && $J roadmap hold one/a .jig/project/specs/a5.md >/dev/null 2>&1 && git add -A && git commit -qm a5 >/dev/null 2>&1
+w1=$(rstate "print(d['waves'])")
+rspec a6 src/a6.txt && $J roadmap hold one/a .jig/project/specs/a6.md >/dev/null 2>&1 && git add -A && git commit -qm a6 >/dev/null 2>&1
+cw() { test "$w1" = "[]" && rstate "assert [(x['scope'], x['specs']) for x in d['waves']] == [('one/a', ['.jig/project/specs/a5.md', '.jig/project/specs/a6.md'])] and i['.jig/project/specs/a1.md']['released'] == 'v0.1.0', d['waves']"; }
+expect_pass cw
 }
 
 # ---------------------------------------------------------------- versions measure the product
