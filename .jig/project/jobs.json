@@ -126,7 +126,7 @@
   },
   "retro-when-owed": {
     "spec": ".jig/project/specs/bug-retro-when-owed.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -137,9 +137,11 @@
       "docs/workflows.md",
       "docs/commands.md",
       "tests/smoke.sh",
-      "tests/jrel.sh"
+      "tests/jrel.sh",
+      "plugin/templates/jig/process/templates/retro.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "staged-attachments": {
     "spec": ".jig/project/specs/bug-staged-attachments.md",
@@ -172,7 +174,9 @@
       "plugin/skills/drafter/SKILL.md",
       "plugin/skills/worker/SKILL.md",
       "plugin/templates/jig/process/templates/page.md",
-      "plugin/skills/redocument/SKILL.md"
+      "plugin/skills/redocument/SKILL.md",
+      "plugin/templates/jig/process/templates/decision.md",
+      "plugin/templates/jig/process/templates/idea.md"
     ],
     "reserved": {}
   }
