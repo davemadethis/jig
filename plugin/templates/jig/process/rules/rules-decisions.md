@@ -1,7 +1,8 @@
 # Decision records rules
 
-A repo keeps two kinds of file. A **record** is written once and never deleted, and changes
-only on its status line: a decision record, a handoff note, a retro. A **ledger** item lives
+A repo keeps two kinds of file. A **record** is written once and changes only on its status
+line: a decision record, a handoff note, a retro. A decision record is deleted once a later
+record replaces it, git keeping it, so the folder holds one record per decision in force. A **ledger** item lives
 only while it is open, and its file is deleted once it is settled, git keeping it: an idea, a
 workaround, a buffer claim, a job's deferred findings. This ruleset covers decisions, ideas, the
 changelog and moves between repos.
@@ -44,13 +45,18 @@ every record is numbered: M2 refuses a `new-` record there, and `jig release` re
 one. A record's id is `D-` and its number (`D-0012`); `jig decision 12`, `D-12`, `0012` and its
 path name the same record.
 
-**Never edited, never deleted.** A committed record changes only on its status line. A change of
-mind is a new record whose `## Replaces` names the old one, and the old one's status line says
-`superseded by <the new one>`, in the same commit. A record whose Replaces names another
-without its status saying so amends it. `jig merge` writes `.jig/product/decisions/README.md`,
-one row per record with its number, title, date and status, and `amended by NNNN` where a later
-record amends it; no one edits it by hand. A record leaves its repo only by moving to another
-repo of its family, with a move line (Moves).
+**Never edited; deleted once replaced.** A committed record changes only on its status line. A
+change of mind is a new record whose `## Replaces` names the old one, and the old one is
+deleted in the same commit: git's history keeps its text, and the new record's Replaces says
+where it went. A record still on disk whose status says `superseded by <the new one>` (written
+when superseded records stayed) is deleted in any later commit; `jig update` lists each. A
+record whose Replaces names another that stays on disk with no such status amends it. Replaces
+may name a record the folder no longer holds, never a number it has never held. `jig merge`
+writes `.jig/product/decisions/README.md`, one row per record on disk with its number, title,
+date and status, and `amended by NNNN` where a later record amends it; no one edits it by hand.
+Otherwise a record leaves its repo only by moving to another repo of its family, with a move
+line (Moves). `jig decision <number>` reads a deleted record from git, with the record that
+superseded it.
 
 **Touches** names the pages the decision rules on, comma-separated, as pointers
 (`<repo>/<path>`, `<repo>:<path>`, or a path of this repo's own), each page in either form. A
@@ -88,11 +94,12 @@ picks the repo when the number is in more than one. In a metarepo, `jig survey` 
 its pages two pararepos' records touch while none of its own does: that ruling is probably the
 metarepo's.
 
-**Checked** by the hook (M2), on every commit that touches the folder: a record is never
-deleted but by a move, never edited but on its status line; a record added or changed has its
+**Checked** by the hook (M2), on every commit that touches the folder: a record is
+deleted only in the commit adding the record whose Replaces names it, in a later one once its
+status names that record, or by a move, and never edited but on its status line; a record added or changed has its
 template's fields and sections, and Touches whose every page and term is there, or
 `none — <reason>`; a superseded status names a later record whose Replaces names it back; a
-Replaces names a record that exists; on trunk, every record is numbered; and the README is
+Replaces names a record the folder holds or once held; on trunk, every record is numbered; and the README is
 jig's. On a branch the folder is judged from where the branch left trunk, so a later commit may
 correct an earlier one as their squash would.
 

@@ -35,8 +35,8 @@ A question that binds the pararepos is an idea in the metarepo's `.jig/product/i
 asked, cited as `<meta>/.jig/product/ideas/03-<slug>.md` before it is answered; it moves to
 `proposed`, then is decided (deleted in the commit adding the record whose Replaces names it) or
 dropped. Records and ideas are entry files always, and each is recorded by itself: M3 asks no
-change line for one. A reversed decision is a new record that replaces the old, whose status
-then says `superseded by` it.
+change line for one. A reversed decision is a new record that replaces the old, which is
+deleted in the same commit, git keeping it.
 
 A repo's kind is `kind` in `.jig/process/config.json`: `ortho` for an orthorepo, a repo of its
 own; `meta` for a metarepo; `para` for a pararepo. Each side's gates are on only when trunk's
@@ -91,7 +91,7 @@ its pin bump with the term's new home, `<meta>/docs/glossary.md § <term>`.
 | Gate | Refuses |
 |---|---|
 | M1 | a source file outside `.jig/` in the metarepo |
-| M2 | in every repo, a decision record deleted but by a move, or edited anywhere but its status line; a record or idea added or changed without its template's fields and sections, or with Touches naming what is no docs page there, a `§` that is no term of that glossary, or a `none` not written `none — <reason>`; a superseded status naming no later record whose Replaces names it back, a Replaces naming no record; an unnumbered record on trunk; the README by hand (`rules-decisions.md`, Decision records) |
+| M2 | in every repo, a decision record deleted with no later record replacing it and no move, or edited anywhere but its status line; a record or idea added or changed without its template's fields and sections, or with Touches naming what is no docs page there, a `§` that is no term of that glossary, or a `none` not written `none — <reason>`; a superseded status naming no later record whose Replaces names it back, a Replaces naming a record the folder never held; an unnumbered record on trunk; the README by hand (`rules-decisions.md`, Decision records) |
 | M3 | an entry file changed without a line in `CHANGELOG.md` or a decision record, judged on the branch since it left trunk: a line an earlier commit on the branch added covers this one, and a commit that drops the branch's only line is refused; and any change to a released section of `CHANGELOG.md` but ` [YANKED]` |
 | M4 | a commit on trunk that isn't a merge (jig's own files under `.jig/` excepted, but not the records and ideas: a decision is reviewed work); a detached HEAD at trunk, or behind it, is trunk |
 | M5 | a merge into trunk of a commit `jig reviewed` never recorded. A commit counts as reviewed when a recorded one is its first-parent ancestor and nothing of the job's changed since: handoff notes and the deferred files they write in `.jig/process/deferred/` (committed after the review by design) and syncs of trunk that `jig sync` would make don't count. A job's sync of trunk and the gate's scratch merge aren't merges into trunk; a merge on a detached HEAD at trunk, or behind it, is |
@@ -154,7 +154,7 @@ Two rules for the metarepo's own pages:
   when the claim lives in the metarepo does the update give the new text, on the decision and the
   pages that cite it as their source; it keeps an old "Accepted (who, date)" only on what it
   still covers. A decision changes only when the stale claim is one: a new record replaces it,
-  and the old one's status says `superseded by` it (`rules-decisions.md`, Decision records). A
+  and the old one is deleted (`rules-decisions.md`, Decision records). A
   pararepo citing the old record hears of it at its next pin bump, with the successor named. A page update needs no new sign-off: the decision behind it is
   already the owner's.
 - **Every copy.** A metarepo spec that changes a claim lists every place that states it, found

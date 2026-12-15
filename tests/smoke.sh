@@ -7402,9 +7402,9 @@ expect_refuse r2 0002-ports.md '0002. Ports stay closed' 'accepted'
 msg="decisions M2: a record missing a section is refused"
 rec 0002-ports.md '0002. Ports stay closed' 'in force' && sed -i.bak '/^## Consequences$/,/^z$/d' $RD/0002-ports.md && rbak && git add -A
 out=$($J rules --staged 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'has no .## Consequences. section'" "$out"
-msg="decisions M2: Replaces naming no record is refused"
+msg="decisions M2: Replaces naming a number the folder has never held is refused"
 out=$(rec 0002-ports.md '0002. Ports stay closed' 'in force' 0009 && git add -A && $J rules --staged 2>&1); undo
-expect_pass sh -c "echo \"\$0\" | grep -q 'replaces 0009, which has no record'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'replaces 0009, which .jig/product/decisions/ has never held'" "$out"
 msg="decisions M2: a record marked superseded with no later record replacing it is refused"
 sed -i.bak 's/^- \*\*Status:\*\* in force$/- **Status:** superseded by 0002/' $RD/0001-ids-are-numbers.md && rbak && git add -A
 out=$($J rules --staged 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'superseded by 0002, which has no record'" "$out"
@@ -7414,9 +7414,9 @@ out=$($J rules --staged 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q \
 msg="decisions: a record edited anywhere but its status line is refused"
 sed -i.bak 's/^Ids are numbers\.$/Ids are words./' $RD/0001-ids-are-numbers.md && rbak && git add -A
 out=$(git commit -qm edit 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'never edited but on its'" "$out"
-msg="decisions: a record deleted is refused"
+msg="decisions: a record deleted with no record replacing it is refused"
 git rm -q $RD/0001-ids-are-numbers.md; out=$(git commit -qm gone 2>&1); undo
-expect_pass sh -c "echo \"\$0\" | grep -q 'a decision record is never deleted'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'a decision record is deleted only once a later record replaces it'" "$out"
 msg="decisions: a commit editing a line under ## v0.1.0 in CHANGELOG.md is refused"
 sed -i.bak 's/^- Ids are numbers\.$/- Ids are strings./' CHANGELOG.md && rm CHANGELOG.md.bak && git add -A
 out=$(git commit -qm edit 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 'release v0.1.0 is frozen on main'" "$out"
@@ -7530,6 +7530,31 @@ gated nn; out=$($J merge nn 2>&1)
 expect_pass sh -c "test -f $RD/0006-new-cache.md && test -f .jig/product/ideas/01-cache.md && test -f .jig/process/workarounds/01-a-patch.md && grep -qx 'One .jig/product/decisions/0006-new-cache.md, D-0006; two .jig/product/ideas/01-cache.md, idea-01; three .jig/process/workarounds/01-a-patch.md, workaround-01.' src/cites.txt" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="names: 0006-new-cache.md is read as numbered: in the README, by its number, and by a release"
 expect_pass sh -c "grep -q '^| .0006.(0006-new-cache.md) | the cache is new |' $RD/README.md && $J decision 6 | grep -qx '# 0006. the cache is new' && ! $JREL --minor 2>&1 | grep -q \"isn't numbered\""
+
+# A superseded record is deleted, git keeping it: M2 and update say the same.
+msg="superseded: update's dry run lists 0001, superseded by 0002 and still on disk, to remove"
+out=$($UP 2>&1); expect_pass sh -c "echo \"\$0\" | sed -n '/^Repo files to review/,/^\$/p' | grep -q '^  $RD/0001-ids-are-numbers.md: D-0001 is superseded by D-0002: remove it; git keeps it'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="superseded: git rm of 0001, its status naming 0002, commits"
+out=$(git rm -q $RD/0001-ids-are-numbers.md && git commit -qm "D-0001: removed, superseded by D-0002" 2>&1); expect_pass sh -c "test ! -e $RD/0001-ids-are-numbers.md && git log -1 --format=%s | grep -q 'D-0001: removed'" "$out"
+msg="superseded: the next dry run lists no superseded record"
+out=$($UP 2>&1); expect_pass sh -c "! echo \"\$0\" | grep -q 'is superseded by D-'" "$out"
+msg="superseded: jig decision 1 reads the deleted record from git, naming the record that superseded it"
+out=$($J decision 1 2>&1); expect_pass sh -c "echo \"\$0\" | grep -qx '# 0001. ids are numbers' && echo \"\$0\" | grep -q 'superseded by D-0002 ids are strings'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="superseded: deleting 0002, which 0004 only amends (0002 in force), is refused"
+git rm -q $RD/0002-ids-are-strings.md; out=$(git commit -qm gone 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q '0002-ids-are-strings.md: a decision record is deleted only once a later record replaces it'" "$out"
+msg="superseded: a new record whose Replaces names 0003, with 0003 deleted in the same commit and no status edit, passes"
+rec 0007-store-rw.md '0007. the store opens read-write' 'in force' 'Replaces 0003.' && git rm -q $RD/0003-store-ro.md && git add -A
+out=$(git commit -qm "D-0007: read-write, replacing D-0003" 2>&1); expect_pass sh -c "test ! -e $RD/0003-store-ro.md && git log -1 --format=%s | grep -q 'D-0007'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="superseded: a later record whose Replaces names deleted 0001 passes: git's history holds it"
+rec 0008-ids-checked.md '0008. ids are checked' 'in force' 'Narrows 0001, as 0002 left it.' && git add -A
+out=$(git commit -qm "D-0008: checked" 2>&1); expect_pass sh -c "git log -1 --format=%s | grep -q 'D-0008'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="superseded: jig merge's README lists only records on disk, and the next record takes 0009, reusing no deleted number"
+$J open sr >/dev/null && git add -A && git commit -qm "open sr"
+(cd .git/jig/worktrees/sr && rec new-ids-short.md '?. ids are short' 'in force' 'Replaces 0008.' && git rm -q $RD/0008-ids-checked.md && git add -A \
+  && git commit -qm "D-?ids-short: replacing D-0008" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note sr")
+gated sr; out=$($J merge sr 2>&1)
+expect_pass sh -c "test -f $RD/0009-ids-short.md && ! grep -q '^| \[000[138]\]' $RD/README.md && grep -q '^| \[0009\](0009-ids-short.md) | ids are short |' $RD/README.md && grep -q '^| \[0002\](0002-ids-are-strings.md) |' $RD/README.md" "$out"; [ "$fail" = 0 ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- a superseded entry is removed
@@ -9221,9 +9246,9 @@ expect_pass sh -c "sed -n '/^## v1.0.0/,/^## v0.9.0/p' '$T/ml.view' | grep -qx -
 msg="merge-log: the run's output commits unedited"
 expect_pass git commit -qm "TOOL: merge the log"
 $J open rm >/dev/null 2>&1 && git add -A && git commit -qm "open rm" && cd .git/jig/worktrees/rm
-msg="merge-log: a later job deleting the superseded record 0002 is refused: a record is never deleted"
+msg="merge-log: a later job deleting the superseded record 0002 passes: its status names 0003, whose Replaces names it"
 git rm -q .jig/product/decisions/0002-b.md; out=$(git commit -qm "D-0002: removed" 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0" "$out"
+expect_pass sh -c "test $rc = 0" "$out"
 msg="merge-log: removing a released change line is refused as frozen"
 python3 -c "f='CHANGELOG.md'; s=open(f).read(); b='- D-001, D-002 the first rules\n'; assert b in s; open(f,'w').write(s.replace(b, ''))" && git add -A
 out=$(git commit -qm "CHANGELOG: drop" 2>&1); undo

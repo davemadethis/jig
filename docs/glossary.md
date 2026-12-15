@@ -84,9 +84,10 @@ metarepo only through a proposal branch. It isn't a fork or a submodule.
 
 ## Record
 
-A file written once and never deleted, changing only on its status line: a decision record in
+A file written once, changing only on its status line: a decision record in
 `.jig/product/decisions/` (when, what it decided and why, what it replaced), a handoff note, a
-release's retro. It isn't a wiki page. A changed mind is a new record that replaces the old one.
+release's retro. It isn't a wiki page. A changed mind is a new record that replaces the old one,
+which is deleted and kept in git.
 
 ### Idea
 

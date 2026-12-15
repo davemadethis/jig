@@ -152,7 +152,7 @@ For each file, with the owner:
   `new-<slug>.md`, an open or proposed one in `.jig/product/ideas/`. Lines before the first record (doc
   edits listed with them) are refused: apply those with the owner, delete them from the staged file,
   resolve again. An `update` is new records, each one replacing what it changes (its `## Replaces`
-  names it, the old one's status `superseded by` it), never an edit; write them, then `resolve`
+  names it, and the old one is deleted, git keeping it), never an edit; write them, then `resolve`
   confirms them by title. A record is the change's own record, so M3 needs no line for it.
 - **roadmap**: `destination: .jig/project/roadmap.json`, `change: update`; the body says what to add,
   rename, reorder or drop (a phase, a scope, an exit box) and why. It is the owner's decision,

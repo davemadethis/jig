@@ -41,8 +41,7 @@ parallel jobs don't fight for its cores.
   `.jig/process/templates/decision.md` (`.jig/process/rules/rules-decisions.md`, Decision records), which
   any job may add; `jig merge` numbers it. A change a release's reader can act on is a line under
   `## Unreleased` in `CHANGELOG.md`. A record is never edited: to change one trunk has, write a new
-  record whose `## Replaces` names it, and set the old one's status to `superseded by <new>` in the
-  same commit. An open question is an idea in `.jig/product/ideas/`.
+  record whose `## Replaces` names it, and delete the old one in the same commit; git keeps it. An open question is an idea in `.jig/product/ideas/`.
 - Keep merges mechanical: append rather than edit shared prose; new routes in your own
   handler registered by one line; new tests in your own file; a new fixture as a new file.
 - Commit often. The hook runs the rules; when it refuses, fix the cause. Never `--no-verify`.

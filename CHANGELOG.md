@@ -5,6 +5,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Changed
+- A superseded decision record is deleted, and git keeps it: a new record whose `## Replaces` names the old one deletes it in the same commit, with no status edit, and the folder holds one record per decision in force. M2 accepts that deletion, and a Replaces naming a record the folder once held. A record still on disk whose status says `superseded by` a record the folder holds is listed by `jig update` under Repo files to review, as `D-NNNN is superseded by D-MMMM: remove it; git keeps it`; `git rm` it. `jig decision <number>` reads a deleted record from git, with the record that superseded it.
+
 ## v0.21.0 - 2026-12-12
 
 ### Added

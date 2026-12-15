@@ -46,8 +46,9 @@ PROCESS_DIR = f"{DIR}/process"
 CONFIG = f"{DIR}/process/config.json"
 JOBS = f"{DIR}/project/jobs.json"
 LEGACY_BOARD = f"{DIR}/lanes.json"   # the one-file board, before version 8
-# A repo keeps two kinds of file. A record is written once and never deleted: a decision, a
-# handoff, a retro; only its status line changes. A ledger holds an item only while it is open
+# A repo keeps two kinds of file. A record is written once and never edited but on its status
+# line: a decision, a handoff, a retro. A decision record is deleted once a later record
+# replaces it, and git keeps its text: one record per decision in force. A ledger holds an item only while it is open
 # (an idea, a workaround, a buffer claim, a job's deferred findings): settled, the file is
 # deleted and git keeps it.
 DECISIONS = f"{DIR}/product/decisions"
@@ -4916,7 +4917,7 @@ DOC_HOMES = {
     f"docs/{DATASHEETS}/": "a vendor document two systems use: reference files only, never a page",
     f"{DIR}/project/specs/": "a task in flight",
     f"{DIR}/process/process.md": "how the repo is worked where no other home takes it, one section per topic, read on demand",
-    f"{DECISIONS}/": "one record per decision, never deleted, changed only on its status line",
+    f"{DECISIONS}/": "one record per decision in force, changed only on its status line, deleted once a later record replaces it",
     f"{IDEAS}/": "the questions still to research, each deleted once decided or dropped",
     f"{WORKAROUNDS}/": "a record per patch that is in the code, deleted with its fix",
     f"{DEFERRED_DIR}/": "a job's review findings not taken, until the release's retro settles them",
@@ -7897,8 +7898,9 @@ def cmd_meta_init(root: Path, args) -> int:
 # ---------------------------------------------------------------- decision records
 
 # A decision is a record of its own, `.jig/product/decisions/NNNN-<slug>.md`: written once,
-# never deleted, changed only on its status line. A superseded one stays, its status naming the
-# record that replaced it. An open question is an idea, `.jig/product/ideas/NN-<slug>.md`, a
+# changed only on its status line. A later record whose Replaces names it supersedes it, and it
+# is deleted, in that commit or a later one, so the folder holds only the decisions in force;
+# git keeps its text, and the later record's Replaces says where it went. An open question is an idea, `.jig/product/ideas/NN-<slug>.md`, a
 # ledger item: it changes in place and is deleted once decided or dropped. A release's change
 # lines live in CHANGELOG.md, frozen once released.
 #
@@ -8157,6 +8159,16 @@ def records_log(changelog: str, files: dict[str, str]) -> str:
     for p, r in recs.items():
         if is_record(p) and (by := superseded_by(r)):
             sups.setdefault(by, []).append(record_id(p))
+    # A superseded record is deleted, so the record whose Replaces names one the folder no
+    # longer holds superseded it: the latest such record, as a later one could only amend it.
+    held = {record_id(p) for p in recs if is_record(p)}
+    gone: dict[str, str] = {}
+    for p in sorted((p for p in recs if is_record(p)), key=lambda p: (number_of(p), p)):
+        for rid in replaces_records(recs[p]):
+            if rid not in held:
+                gone[rid] = record_id(p)
+    for rid, by in gone.items():
+        sups.setdefault(by, []).append(rid)
     order = sorted(recs, key=lambda p: (is_idea(p), number_of(p), p))
     decisions = [render_entry(p, recs[p], sups.get(record_id(p), [])) for p in order if is_record(p)]
     ideas = [render_entry(p, recs[p], []) for p in order if is_idea(p)]
@@ -8444,31 +8456,53 @@ def decisions_index(files: dict[str, str]) -> str:
                                      if record_id(p) in amends and not superseded_by(r) else "")
         title = r["title"].replace("|", "\\|")
         rows.append(f"| [{num}]({p.rpartition('/')[2]}) | {title} | {r['fields'].get('Date', '')} | {status} |")
-    return ("# Decision records\n\nOne record per decision: written once, never deleted, changed only on its "
-            "status line. `jig merge` writes this index; nobody edits it.\n\n"
+    return ("# Decision records\n\nOne record per decision in force: written once, changed only on its "
+            "status line, and deleted once a later record replaces it; git keeps its text. `jig merge` "
+            "writes this index; nobody edits it.\n\n"
             "| Record | Title | Date | Status |\n|---|---|---|---|\n" + "".join(r + "\n" for r in rows))
 
 
+def records_in_history() -> set[str]:
+    """The id of every numbered record the decisions folder held in HEAD's history, or holds in
+    the index or a merge in progress: where a deleted record's text is."""
+    # -m: `jig merge` numbers a record in the merge commit, which git log lists no files for unless asked.
+    names = git("-c", "core.quotePath=false", "log", "-m", "--format=", "--name-only", "HEAD", *merging_commits(),
+                "--", f"{DECISIONS}/").splitlines()  # jig-path: the records folder, which no layout before the folders held
+    names += git("-c", "core.quotePath=false", "ls-files", "--", f"{DECISIONS}/").splitlines()
+    return {record_id(f) for f in names if is_record(f) and not f.rpartition("/")[2].startswith("new-")}
+
+
 def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str]:
-    """M2 for records and ideas: a record is never deleted, but as it moves to another repo of the
-    family with its move line, and never edited but on its status line; a record or idea added or changed holds its template's fields and sections; a
+    """M2 for records and ideas: a record is deleted only once a later record replaces it (the
+    change adding that record, or one after the old record's status named it), or as it moves
+    to another repo of the family with its move line; never edited but on its status line; a record or idea added or changed holds its template's fields and sections; a
     supersedes link runs both ways, from the old record's status to the new one's Replaces; on
     trunk every record is numbered; the README is jig's."""
     since = since_trunk(trunk)
     old, new = records_at(since), records_staged(staged)
     out: list[str] = []
-    # A record leaves only by moving: the change's move line in the changelog names it.
+    # A record leaves once a later record replaces it, or by moving: the change's move line in the
+    # changelog names that one.
     moving = moves_in(in_index(CHANGELOG, staged))
+    recs = {p: read_record(p, t) for p, t in new.items() if is_record(p)}
+
+    def replaced_by(p: str) -> str | None:
+        """The record that replaces P, which leaves with it: one this change adds whose Replaces
+        names P, or one P's status already said superseded it."""
+        me, was = record_id(p), superseded_by(read_record(p, old[p]))
+        return next((record_id(q) for q, r in recs.items() if me in replaces_records(r)
+                     and (q not in old or record_id(q) == was)), None)
     for p in sorted(set(old) | set(new)):
         o, n = old.get(p), new.get(p)
         if o == n:
             continue
         if n is None:
-            if is_record(p) and p not in moving:
-                out.append(f"M2 {p}: a decision record is never deleted; a new record replaces it, "
-                           f"and its status line says `superseded by <the new one>`. One moving to a repo "
-                           f"of its family leaves with `- {record_id(p)}: moved to <repo>/<its path there>.` "
-                           f"in {CHANGELOG} under ## Unreleased ### Removed")
+            if is_record(p) and p not in moving and not replaced_by(p):
+                out.append(f"M2 {p}: a decision record is deleted only once a later record replaces it: "
+                           f"add the record whose `## Replaces` names {record_id(p)[len(REC):]} in the same "
+                           f"commit, and git keeps this one. One moving to a repo of its family leaves with "
+                           f"`- {record_id(p)}: moved to <repo>/<its path there>.` in {CHANGELOG} under "
+                           f"## Unreleased ### Removed")
             continue
         if o is not None and is_record(p) and but_status(o) != but_status(n):
             out.append(f"M2 {p}: a record is never edited but on its `- **Status:**` line; a change "
@@ -8478,8 +8512,8 @@ def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str
         if trunk_side and "?" in record_id(p):
             out.append(f"M2 {p} isn't numbered, and {trunk} takes numbers only: `jig merge --number` "
                        f"numbers what a merge in progress brings in")
-    recs = {p: read_record(p, t) for p, t in new.items() if is_record(p)}
     by_id = {record_id(p): p for p in recs}
+    ever: list[set[str]] = []
     for p, r in recs.items():
         if old.get(p) == new[p]:
             continue
@@ -8506,7 +8540,12 @@ def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str
                 out.append(f"M2 {p} replaces {rid[len(REC):]}, which the changelog moved to {moving[rid]}: "
                            f"its home is there now, so a change to it is that repo's")
             elif rid not in by_id:
-                out.append(f"M2 {p} replaces {rid[len(REC):]}, which has no record in {DECISIONS}/")
+                # A superseded record is deleted, and git keeps it: Replaces may name one the folder
+                # held once, never a number it has not.
+                if not ever:
+                    ever.append(records_in_history())
+                if rid not in ever[0]:
+                    out.append(f"M2 {p} replaces {rid[len(REC):]}, which {DECISIONS}/ has never held")
         for iid, commit in replaces_ideas(r):
             num = iid[len(IDEA):]
             if not any(is_idea(f) and int(f.rpartition("/")[2].split("-")[0]) == int(num)
@@ -9255,9 +9294,10 @@ def head_texts_at(rev: str, paths: list[str]) -> list[tuple[str, str]]:
 
 def removed_entry(want: str, rev: str = "HEAD",
                   cwd: str | None = None) -> tuple[str, dict, dict | None] | None:
-    """An idea the ideas folder no longer has: the last commit of REV's history that held it,
-    the idea as it stood there, and the record that decided it, whose Replaces names it, in the
-    commit that deleted it. A record leaves only by moving to another repo, so it has no decider."""
+    """An idea or record its folder no longer has: the last commit of REV's history that held
+    it, the entry as it stood there, and the record whose Replaces names it in the commit that
+    deleted it: the record that decided the idea, or superseded the record. A record that moved
+    to another repo has none."""
     idea = want.startswith(IDEA)
     if not (idea or want.startswith(REC)) or "?" in want:
         return None
@@ -9270,7 +9310,8 @@ def removed_entry(want: str, rev: str = "HEAD",
         had = next((e for e in log_entries(entries_at(f"{c}^", cwd)) if e["id"] == want), None)
         if had:
             by = next((e for e in here if e["section"] != IDEAS
-                       and any(int(m.group(1)) == num for m in REPLACES_IDEA.finditer(e["block"]))), None)
+                       and (want in replaced(e) if not idea else
+                            any(int(m.group(1)) == num for m in REPLACES_IDEA.finditer(e["block"])))), None)
             return git("rev-parse", f"{c}^", cwd=cwd), had, by
     return None
 
@@ -9318,9 +9359,8 @@ def record_text(root: Path, e: dict) -> str:
 
 
 def cmd_decision(root: Path, args) -> int:
-    """Print a decision record and its supersedes chain. Every record stays in its folder, a
-    superseded one too; an idea the folder no longer has is read from git, with the record that
-    decided it."""
+    """Print a decision record and its supersedes chain. A record or idea its folder no longer
+    has is read from git, with the record that superseded or decided it."""
     if args.page:
         return decisions_on_page(root, args.page)
     if not args.id:
@@ -9347,7 +9387,8 @@ def cmd_decision(root: Path, args) -> int:
         print(f"\n{want} was {kind}; it stood last at {commit[:7]}, in {e['file']}"
               + (f", released in {tag}." if tag else "."))
         if by:
-            print(f"  decided by {by['id']} {by['title']}: `jig decision {by['id']}` reads it.")
+            print(f"  {'decided' if want.startswith(IDEA) else 'superseded'} by {by['id']} {by['title']}: "
+                  f"`jig decision {by['id']}` reads it.")
         if ptr := moves_in(text).get(want):
             print(f"  {want} moved to {ptr}.")
         return 0
@@ -13163,6 +13204,12 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
                     # Moved down: not missing, but somewhere else, which the reader rewrites to.
                     out.append(f"{f}:{n} cites {name}/{path}{f' § {shown_section(plain(section), code)}' if section else ''}, "
                                f"which {name} {at_} moved: now {shown_pointer(gone_to, ours)}")
+                elif level == NO_FILE and is_record(path) and (later := max(
+                        (e for e in entries if is_record(e) and record_id(path) in
+                         replaces_records(read_record(e, meta_text(e) or ""))), key=number_of, default=None)):
+                    # A superseded record is deleted: the citation moves to the latest record naming
+                    # it under Replaces, as records_log reads it.
+                    out.append(f"{f}:{n} cites {name}/{path}, which {name} {at_} supersedes: now {name}/{later}")
                 elif level == NO_FILE:
                     out.append(f"{f}:{n} cites {name}/{path}{f' § {shown_section(plain(section), code)}' if moved else ''}, "
                                f"which {name} {at_} doesn't have{moved}")
@@ -13170,7 +13217,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
                     out.append(f"{f}:{n} cites {name}/{path} § {shown_section(plain(section), code)}, "
                                f"which {name} {at_} has no heading for{moved}")
                 elif is_record(path) and body and (by := superseded_by(read_record(path, body))):
-                    # A superseded record stays, as history: the citation moves to its successor.
+                    # A superseded record not yet deleted: the citation moves to its successor.
                     later = next((e for e in entries if is_record(e) and record_id(e) == by), None)
                     went = moves.get(by) if not later else None
                     out.append(f"{f}:{n} cites {name}/{path}, which {name} {at_} supersedes"
@@ -21231,13 +21278,12 @@ def left_behind(root: Path, files: list[str], plan: dict, handled: list[str]) ->
 
 
 def superseded_kept(root: Path) -> list[tuple[str, str]]:
-    """Each entry the log still holds that another supersedes: a log from when released sections
-    were frozen kept it, and now the superseding commit removes it."""
-    # The ideas too: an idea's Supersedes is a proposal's, which retires nothing, as in the log.
-    entries = log_entries(read_entries_text(root))
-    home = {e["id"]: e["file"] for e in entries}
-    return [(home[s], f"{s} is superseded by {e['id']}: remove it; the entry superseding it names it")
-            for e in entries for s in replaced(e) if s in home]
+    """Each record still on disk whose status says a record the folder holds superseded it: from
+    when superseded records stayed, and now deleted, as M2 accepts once its status names that one."""
+    recs = {p: read_record(p, t) for p, t in record_files_in(root).items() if is_record(p)}
+    held = {record_id(p) for p in recs}
+    return [(p, f"{record_id(p)} is superseded by {by}: remove it; git keeps it")
+            for p, r in recs.items() if (by := superseded_by(r)) and by in held]
 
 
 def files_to_review(root: Path, plan: dict, template: Path | None = None,
