@@ -12,6 +12,7 @@
       "plugin/templates/jig/process/rules/rules-workflow.md",
       "plugin/templates/jig/process/rules/rules-pairs.md",
       "plugin/templates/jig/process/rules/rules-staging.md",
+      "plugin/templates/jig/process/rules/rules-data.md",
       "plugin/skills/stage/SKILL.md",
       "plugin/skills/drafter/SKILL.md",
       "plugin/skills/feedback/SKILL.md",
