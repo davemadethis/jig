@@ -5,6 +5,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Fixed
+- `jig staging resolve` of a decisions file on trunk numbers its records there as `jig merge` would, rewriting the citations among them, and stages them with the README, so trunk's hook takes the commit. In a job's worktree, and on a metarepo's trunk, it still writes `new-<slug>.md` for the merge to number. M2's refusal of an unnumbered record on trunk names `jig staging resolve`, and names `jig merge --number` only during a merge.
+
 ## v0.21.0 - 2026-12-12
 
 ### Added

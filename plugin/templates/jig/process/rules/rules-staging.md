@@ -57,7 +57,11 @@ never resolved by matching its records against the folder: one a merged job's sp
 `noted` with that spec, and the hubnode reads that job and the records, then drops it when the job
 wrote its records, resolves it when it didn't, and judges with the owner when only some are there.
 Any other named file `resolve` would write is noted the same way. `resolve` of a
-decisions file writes its records under their own checks. `jig rig --close` resolves only what rig
+decisions file writes its records under their own checks. On trunk it numbers them as `jig merge`
+would, in the file's order, rewriting each citation of a placeholder among them, and stages them
+with the README (a held file's commit takes them): trunk holds numbers only. In a job's worktree,
+and on a metarepo's trunk, which takes records only by a merge, it writes `new-<slug>.md` for the
+merge to number. `jig rig --close` resolves only what rig
 marks built; a file resolve refuses there is left, named.
 A story, request or report whose spec is in an unanswered group of overlapping waiting specs
 (`rules-jobs.md`, The board) isn't resolved until the group is answered.
