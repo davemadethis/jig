@@ -1,13 +1,14 @@
 # Handoff: reported-fixes
 
-Commit: 8d69c547816caa0927ebb763abfac5dfc24667b7
+Commit: 5777db68fe7d70d4a09cbacdfbb61320a6b74e40
 Date: 2026-12-14
 Spec: .jig/project/specs/reported-fixes.md
+Replaces: .jig/process/handoffs/reported-fixes-2026-12-14.md
 Deferred: .jig/process/deferred/reported-fixes.md
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at high
-Review-change: tier 2, effort 2
-Review-change ran: claude-opus-5-5 at high
+Review-change: tier and effort not recorded
+Review-change ran: no review: docs-only change, waived by the owner
 
 ## Built
 - `jig check` reads the decisions README alike staged or not: M2 compares it stripped on every side.
@@ -26,6 +27,7 @@ Review-change ran: claude-opus-5-5 at high
 ## Review
 - Round 1, review-work main...a3e5a23: 0 blocking; taken: 2 should-fix (decision.md, idea.md name `idea ?-<slug>`), 1 optional (merge rewrites `idea-?<slug>` in every file); deferred: 1 (the bound on `idea N`, in the Deferred file).
 - Round 2, review-change a3e5a23..8d69c54: 0 blocking, nothing new.
+- Round 3, 8d69c54..5777db6: no review, docs-only, waived by the owner. The one sentence, in docs/records.md (the page contract, item 4): "An optional Invariants section: only the facts that must hold, each saying why and what holds it: a test, a step of the check script, or what is seen on screen or on a board." The code it states: `plugin/templates/jig/jig.py` page-contract check (the `" — "` and `"held by"` test at line 4993, and the review-holder finding at 4995-5000 naming the four holders), as `rules-docs.md` (Documentation, item 4) defines them.
 
 ## Fold-in
 <!-- Every documentation page that covers code this changed: does it still describe the
