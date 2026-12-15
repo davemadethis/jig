@@ -100,21 +100,6 @@
     "reserved": {},
     "check": "batch"
   },
-  "staged-attachments": {
-    "spec": ".jig/project/specs/bug-staged-attachments.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "plugin/templates/jig/process/rules/rules-staging.md",
-      "plugin/skills/stage/SKILL.md",
-      "docs/commands.md",
-      "tests/smoke.sh"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "waves": {
     "spec": ".jig/project/specs/waves.md",
     "state": "claimed",

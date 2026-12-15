@@ -1288,6 +1288,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     out += item_rules(trunk, branch, staged, guarded)
     if branch == trunk and staged:
         out += holds_rules(board, paths, guarded)
+        out += attachment_rules(staged)
     if JOBS in paths or CONFIG in paths:
         out += node_board_rules(staged)
     out += boundary_rules(trunk, branch, staged, paths, meta, board.data.get("not_docs") or [])
@@ -14817,6 +14818,50 @@ def staged_files(root: Path) -> list[Path]:
     return sorted(f for f in d.iterdir() if f.is_file() and f.suffix == ".md") if d.exists() else []
 
 
+# A staged doc `x.md` may carry its attachments (a screenshot, a report) in a folder `x/` beside
+# it, as a page holding other files sits in a folder named for it. The folder is no item: it is
+# held, landed, forwarded and dropped with its doc, in the same commit.
+def attachments_of(path: Path) -> Path | None:
+    """The folder of attachments beside the staged doc at PATH, if it has one."""
+    d = path.parent / path.stem
+    return d if d.is_dir() else None
+
+
+def orphan_attachments(root: Path) -> list[Path]:
+    """Folders in staging with no doc of their name beside them."""
+    d = root / STAGING
+    return sorted(x for x in d.iterdir() if x.is_dir() and not (d / f"{x.name}.md").is_file()) if d.is_dir() else []
+
+
+def attachment_links(text: str, old: str, new: str, to: str) -> str:
+    """TEXT, the doc landed at TO, with its links into the attachments folder named OLD pointing
+    at NEW, the folder's place beside it: a staging path becomes NEW's path, and a link relative
+    to the doc (`](x/…)`, `<x/…>`) is made relative to TO."""
+    text = text.replace(f"{STAGING}/{old}/", f"{new}/")
+    rel = posixpath.relpath(new, posixpath.dirname(to) or ".")
+    rel = "" if rel == "." else rel + "/"
+    # Inline (`](x/…)`), angle (`<x/…>`) and reference-style (`[a]: x/…`) links.
+    return re.sub(rf"(\]\(|<|^ {{0,3}}\[[^\]\n]+\]:[ \t]*)(?:\./)?{re.escape(old)}/", lambda m: m.group(1) + rel, text, flags=re.M)
+
+
+def attachments_landing(to: str) -> str:
+    """Where a doc landed at TO keeps its attachments: a folder named for it beside it, or the
+    page's own folder when it already sits in one named for it."""
+    d, stem = posixpath.dirname(to), posixpath.splitext(posixpath.basename(to))[0]
+    return d if posixpath.basename(d) == stem else posixpath.join(d, stem)
+
+
+def attachment_rules(staged: bool) -> list[str]:
+    """A tracked file in a staging folder sits beside a tracked doc of the folder's name: the
+    attachments leave with their doc, so a folder without one was left behind."""
+    files = git("-c", "core.quotePath=false", "ls-files", *(["--cached"] if staged else []), "--", STAGING).splitlines()
+    docs = {f for f in files if posixpath.dirname(f) == STAGING}
+    return [f"{f} is tracked in a staging folder with no {STAGING}/{f[len(STAGING) + 1:].split('/')[0]}.md beside it: "
+            "attachments are held, landed and dropped with their doc; move it where its work is, or `git rm` it"
+            for f in files if posixpath.dirname(f) != STAGING
+            and f"{STAGING}/{f[len(STAGING) + 1:].split('/')[0]}.md" not in docs]
+
+
 def read_staged(path: Path) -> tuple[dict, str, list[str]]:
     """The header (a `key: value` block between --- lines), the body, and what's wrong."""
     text = read_text(path, errors="replace").replace("\r\n", "\n")
@@ -15085,7 +15130,8 @@ def cmd_staging(root: Path, args) -> int:
         root = main_root()
         files, cycles, blocked = batch_order(staged_files(root))
         waiting = fallback_files()
-        if not files and not waiting:
+        orphans = orphan_attachments(root)
+        if not files and not waiting and not orphans:
             print(f"nothing staged in {STAGING}")
             return 0
         if files:
@@ -15098,8 +15144,10 @@ def cmd_staging(root: Path, args) -> int:
             head, _, problems = read_staged(f)
             origin = f", from {head['from']}" if head.get("from") else ""
             waits = f", after {', '.join(after_names(head))}" if after_names(head) else ""
+            att = attachments_of(f) if f.parent == root / STAGING else None
+            with_att = f", with {att.name}/" if att else ""
             print(f"  {f.name}: {head.get('change', '?')} {head.get('kind', '?')} for "
-                  f"{head.get('target', '?')} → {head.get('destination', '?')}{origin}{waits}")
+                  f"{head.get('target', '?')} → {head.get('destination', '?')}{origin}{waits}{with_att}")
             for p in problems:
                 print(f"      {p}")
                 bad = True
@@ -15108,6 +15156,9 @@ def cmd_staging(root: Path, args) -> int:
             if stuck := stuck_note(f.name, cycles, blocked):
                 print(f"      {stuck}")
                 bad = True
+        for d in orphans:
+            print(f"  {d.name}/: attachments with no {d.name}.md beside them; move them where their work is, or delete the folder")
+            bad = True
         return 1 if bad else 0
 
     if not args.file:
@@ -15135,7 +15186,9 @@ def cmd_staging(root: Path, args) -> int:
             return finish_held(root, path, held, f"drop {path.name}: {reason} ({iid})", drop=True)
         # A staged file was never committed, so a record of dropping it would point at nothing.
         path.unlink()
-        print(f"dropped {path.name}")
+        if att := attachments_of(path):
+            shutil.rmtree(att)
+        print(f"dropped {path.name}" + (f" and {att.name}/" if att else ""))
         return 0
     if getattr(args, "reason", ""):
         die("--reason goes with drop", 2)
@@ -15157,19 +15210,37 @@ def cmd_staging(root: Path, args) -> int:
     # check read as another repo's.
     if not addressed_here(target, root):
         return forward(root, path, head, held, iid)
+    att = attachments_of(path) if path.parent == main_root() / STAGING else None
+    if att and (kind in ("decisions", "roadmap", "pin-bump") or change == "update" or dest in RULES_NAMES):
+        die(no_landing(path), 1)
 
-    def done(msg: str, to: str = "") -> int:
+    def done(msg: str, to: str = "", beside: str = "") -> int:
         """Resolved: moved TO the specs folder, the same item, or ended here, the commit naming its
         id so the roadmap reads it done. A held file leaves by a trunk commit; an unheld one was
-        never committed."""
+        never committed. Its attachments land beside the doc landed at BESIDE (TO, for a spec)."""
+        beside = beside or to
+        if att and not beside:
+            die(no_landing(path), 1)
         if held:
-            return finish_held(root, path, held, f"resolve {path.name}: {msg}" + ("" if to else f" ({iid})"), to=to)
+            return finish_held(root, path, held, f"resolve {path.name}: {msg}" + ("" if to else f" ({iid})"), to=to,
+                               beside=beside)
         if to:
             inside(to).parent.mkdir(parents=True, exist_ok=True)
             write_text(inside(to), read_text(path))
         path.unlink()
-        print(f"resolved {path.name}: {msg}")
+        if att:
+            move_attachments(root, att, attachments_landing(beside))
+        print(f"resolved {path.name}: {msg}" + (f", {att.name}/ to {attachments_landing(beside)}/" if att else ""))
         return 0
+
+    def with_links(text: str, to: str) -> str:
+        """TEXT, landing at TO, its links into the attachments pointing where they land."""
+        if not att:
+            return text
+        if clash := attachments_clash(root, att, attachments_landing(to)):
+            die(f"{clash} exists: {att.name}/ lands beside {to}, at {attachments_landing(to)}/; rename the file "
+                "in one of them, then resolve again", 1)
+        return attachment_links(text, att.name, attachments_landing(to), to)
 
     came = head.get("moved-from", "")
 
@@ -15248,7 +15319,7 @@ def cmd_staging(root: Path, args) -> int:
             die(f"{to} exists: name the staged file for its own spec, or stage it as `change: update` "
                 "to the spec it changes", 1)
         text, filled = as_spec(root, with_item_header(read_text(path), {"id": iid, "destination": to}), path.stem)
-        write_text(path, text)
+        write_text(path, with_links(text, to))
         return done(f"moved to {to}, {iid} specced{filled}", to)
     if kind in ("spec", "doc") and not bare_path(dest) or kind == "decisions" and re.search(r"[\s:,;]|^$", dest):
         die(f"destination {dest!r} isn't a path yet: find the page, put its path in the header, "
@@ -15326,13 +15397,48 @@ def cmd_staging(root: Path, args) -> int:
     out = inside(dest)
     if out.exists():
         die(f"{dest} exists: stage it as `change: update`, or pick another path", 1)
+    body = with_links(body, dest)
     out.parent.mkdir(parents=True, exist_ok=True)
     filled = ""
     write_text(out, body.strip("\n") + "\n")
     if came:
         write_text(inside(CHANGELOG), moved_here(read_text(inside(CHANGELOG)) if inside(CHANGELOG).exists() else "", landed_as(dest)))
         filled += f", with its moved-from line in {CHANGELOG}"
-    return done(f"written to {dest}{filled}")
+    return done(f"written to {dest}{filled}", beside=dest)
+
+
+def no_landing(path: Path) -> str:
+    return (f"{path.stem}/ holds {path.name}'s attachments, and resolving it lands no doc for them to sit beside: "
+            f"move what the work needs beside the page or spec that carries it, delete {path.stem}/ "
+            "(`git rm -r` once held), then resolve again")
+
+
+def attachments_clash(root: Path, att: Path, landing: str) -> str:
+    """The first file of ATT that would land on one already at LANDING, from ROOT; "" for none."""
+    return next((f"{landing}/{f.relative_to(att).as_posix()}" for f in sorted(att.rglob("*"))
+                 if f.is_file() and (root / landing / f.relative_to(att)).exists()), "")
+
+
+def set_aside(att: Path) -> Path:
+    """ATT moved into a new temporary folder, out of the working tree; its new path."""
+    out = Path(tempfile.mkdtemp(prefix="jig-attachments-")) / att.name
+    shutil.move(str(att), out)
+    return out
+
+
+def in_head(rel: str) -> bool:
+    """Whether the last commit has anything at REL."""
+    return bool(git("rev-parse", "-q", "--verify", "HEAD")) and bool(git("ls-tree", "-r", "--name-only", "HEAD", "--", rel))
+
+
+def move_attachments(root: Path, att: Path, landing: str) -> None:
+    """ATT's files into LANDING, from ROOT, the folder emptied and gone."""
+    for f in sorted(att.rglob("*")):
+        if f.is_file():
+            out = root / landing / f.relative_to(att)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(f), out)
+    shutil.rmtree(att)
 
 
 def staged_records(body: str) -> list[tuple[str, dict]]:
@@ -15502,7 +15608,7 @@ def note_specs(root: Path, note: str) -> list[str]:
 
 
 def finish_held(root: Path, path: Path, holders: list[str], message: str, *, to: str = "",
-                drop: bool = False) -> int:
+                drop: bool = False, beside: str = "") -> int:
     """A held staged file leaves in one trunk commit, its entry never rewritten: moved to TO in
     the specs folder (`git mv`, the same item), or removed (`git rm`), its work ended, resolved or
     DROPped. A drop takes the entry and each wait on it too: the work is cancelled."""
@@ -15516,16 +15622,42 @@ def finish_held(root: Path, path: Path, holders: list[str], message: str, *, to:
         drop_entry(data, i)
         write_text(mr / ROADMAP, roadmap_dumps(data))
         paths.append(ROADMAP)
+    att = attachments_of(path)
     if to:
         (mr / to).parent.mkdir(parents=True, exist_ok=True)
         git("mv", "-f", "--", f"{STAGING}/{path.name}", to, check=True)
         paths.append(to)
     else:
         git("rm", "-q", "-f", "--", f"{STAGING}/{path.name}", check=True)
-    git("add", "--", *[x for x in paths if (mr / x).exists()], check=True)
+    if att:
+        # The attachments leave with their doc: into the spec's folder in the same commit, or,
+        # beside a doc written for a job to commit, untracked with it; or gone, on a drop.
+        # A folder filled after its doc was held is in no commit yet: the commit names it only
+        # where the last one has it, or git refuses the path.
+        rel = f"{STAGING}/{path.stem}"
+        if git("ls-files", "--", rel):
+            git("rm", "-r", "-q", "--cached", "--", rel, check=True)
+        if in_head(rel):
+            paths.append(rel)
+        if to:
+            landing = attachments_landing(to)
+            move_attachments(mr, att, landing)
+            git("add", "--", landing, check=True)
+            paths.append(landing)
+    # A commit naming a path takes its working-tree copy, so a leaving folder waits outside the
+    # tree while the commit runs, and comes back if it is refused: no file is lost either way.
+    leaving = f"{STAGING}/{path.stem}"
+    git("add", "--", *[x for x in paths if (mr / x).exists() and x != leaving], check=True)
+    aside = set_aside(att) if att and not to else None
     p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, message), "--", *paths], capture_output=True, text=True, encoding="utf-8")
     if p.returncode:
+        if aside:
+            shutil.move(str(aside), att)
         die(f"the commit was refused, and is left staged for you to fix:\n{p.stderr.strip() or p.stdout.strip()}", 1)
+    if aside:
+        if beside:
+            move_attachments(mr, aside, attachments_landing(beside))
+        shutil.rmtree(aside.parent, ignore_errors=True)
     verb = "dropped" if drop else "resolved"
     print(f"{verb} {path.name} ({i}): {message.split(': ', 1)[1]}; "
           + (f"{', '.join(holders)} no longer hold{'s' if len(holders) == 1 else ''} it" if drop and own else
@@ -15762,6 +15894,9 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
     dest = there / STAGING / path.name
     if dest.exists():
         die(f"{target} already has {STAGING}/{path.name}", 2)
+    att = attachments_of(path)
+    if att and (there / STAGING / att.name).exists():
+        die(f"{target} already has {STAGING}/{att.name}/", 2)
     dest.parent.mkdir(parents=True, exist_ok=True)
     if held:
         # A held item leaves this trunk in one commit whose message is no end: it lives on in
@@ -15770,18 +15905,36 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
         write_text(dest, read_text(path))
         f = f"{STAGING}/{path.name}"
         git("rm", "-q", "-f", "--", f, check=True)
-        p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, f"forward {path.name} to {target} ({iid})"), "--", f],
+        fs = [f]
+        if att:
+            # Copied there first, removed here only once the commit holds the forward; the commit
+            # names the folder only where the last one has it.
+            rel = f"{STAGING}/{att.name}"
+            shutil.copytree(att, there / STAGING / att.name)
+            if git("ls-files", "--", rel):
+                git("rm", "-r", "-q", "--cached", "--", rel, check=True)
+            if in_head(rel):
+                fs.append(rel)
+        aside = set_aside(att) if att else None
+        p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, f"forward {path.name} to {target} ({iid})"), "--", *fs],
                            capture_output=True, text=True, encoding="utf-8")
         if p.returncode:
             dest.unlink()
+            if att:
+                shutil.rmtree(there / STAGING / att.name)
+                shutil.move(str(aside), att)
             die(f"the commit was refused, and is left staged for you to fix; {target}'s copy is taken back:\n"
                 f"{p.stderr.strip() or p.stdout.strip()}", 1)
+        if aside:
+            shutil.rmtree(aside.parent)
         print(f"forwarded {path.name} ({iid}) to {target}'s {STAGING}/, committed as "
               f"{git('rev-parse', '--short', 'HEAD')}; {', '.join(held)} hold{'s' if len(held) == 1 else ''} it "
               f"still, read in {target}. Resolve it in a session there.")
     else:
         shutil.move(str(path), dest)
-        print(f"forwarded {path.name} to {target}'s {STAGING}/; resolve it in a session there.")
+        if att:
+            shutil.move(str(att), there / STAGING / att.name)
+        print(f"forwarded {path.name}" + (f" and {att.name}/" if att else "") + f" to {target}'s {STAGING}/; resolve it in a session there.")
     if para and target == para.get("meta"):
         print(f"If a spec here depends on it: jig propose <spec> <slug>.")
     return 0
@@ -17244,7 +17397,9 @@ def later_line(text: str) -> "re.Match | None":
 
 def is_spec(path: str) -> bool:
     # _template.md is the shape a spec starts from, not a task: its placeholder takes nothing.
-    return path.startswith(SPECS) and path.endswith(".md") and not Path(path).name.startswith("_")
+    # Directly in the folder: a spec's attachments (`specs/x/report.md`) are no spec.
+    return path.startswith(SPECS) and "/" not in path[len(SPECS):] and path.endswith(".md") \
+        and not Path(path).name.startswith("_")
 
 
 def note_spec(path: str) -> str:
@@ -18693,10 +18848,12 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
             if take:
                 data["no_phase"].append({"entry": e, **({"product": product} if product else {})})
         if staged:
+            # A doc's attachments folder is tracked and let go with it.
+            fs = [f] + ([f.removesuffix(".md")] if (root / f.removesuffix(".md")).is_dir() else [])
             if take:
-                git("add", "-f", "--", f, check=True)
-            elif git("ls-files", "--", f):
-                git("rm", "-q", "--cached", "--", f, check=True)
+                git("add", "-f", "--", *fs, check=True)
+            elif git("ls-files", "--", *fs):
+                git("rm", "-r", "-q", "--cached", "--", *[x for x in fs if git("ls-files", "--", x)], check=True)
         elif f and take and not git("ls-files", "--", f):
             git("add", "--", f, check=True)
         said.append(f"{'held' if take else 'let go'} {e} {'in' if take else 'from'} {holder}")
