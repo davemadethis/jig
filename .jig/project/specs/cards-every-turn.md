@@ -8,7 +8,7 @@ Source: the owner, 2026-12-09, in jig's hubnode session (jig-?feedback-2026-12-0
 Source: a repo on jig / 2026-12-09 (staged as feedback-2026-12-09-options-miss-named-choice.md)
 
 Source: the owner, 2026-12-10, in jig's hubnode session, on a card whose blocks each said What, Why it matters and Trade-offs, with the recommended option first and the realistic others beside it: "Great format on the review. I think there's a spec about updating decision cards, we should add this into it."
-Scope: 1.0.0/build-any-order
+Scope: No phase
 
 ## Intent
 The hubnode puts its decisions to the owner as one decision card, and a card is drawn whenever someone calls `/jig:decide`. Each item on it carries Elaborate, Hold and Other. Items answered are acted on at once, and items elaborated or held come back on the next card until the owner answers them. Items are grouped by what they belong to and ordered by what could start first, and the skill is `/jig:decide`.

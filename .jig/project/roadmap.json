@@ -3,7 +3,7 @@
   "phases": [
     {
       "name": "1.0.0",
-      "note": "One version for every repo, the architecture rebuilt on it, and none of the code that carried older versions. The owner, 2026-12-01: \"convert every repo, and stop supporting jig older than that version, and trim out aaaaalll the excess code. That'll be version 1.0.0.\" Then: \"let's include 'After 1.0.0' and 'Independent of order' before cutting 1.0.0\", and the prefix before the release.",
+      "note": "One version for every repo, the architecture rebuilt on it, and none of the code that carried older versions. The owner, 2026-12-01: \"convert every repo, and stop supporting jig older than that version, and trim out aaaaalll the excess code. That'll be version 1.0.0.\"",
       "exit": [
         {
           "text": "Every registered repo runs the release before 1.0.0, applied by its own jig update",
@@ -55,7 +55,7 @@
         },
         {
           "id": "build",
-          "text": "The 1.0 work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: spec: trim; spec: worker-chain; spec: jig-modules; spec: tests-by-module; spec: check-records; spec: handoff-review-flow; spec: hubnode-guardrails; spec: skills-point-only (after build-any-order); then spec: links; and last, staged: one-way.md, the sweep that does each job one way, with links as its example.",
+          "text": "The 1.0 work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: spec: trim; spec: worker-chain; spec: jig-modules; spec: tests-by-module; spec: one-header-reader; spec: empty-check; spec: check-records; spec: handoff-review-flow; spec: hubnode-guardrails; spec: standards-rulesets; and last, staged: one-way.md, the sweep that does each job one way.",
           "after": [
             "1.0.0/release-0-19",
             "1.0.0/release-0-21-1"
@@ -65,30 +65,29 @@
             "spec:worker-chain",
             "spec:jig-modules",
             "spec:tests-by-module",
+            "spec:one-header-reader",
+            "spec:empty-check",
             "spec:check-records",
             "spec:handoff-review-flow",
             "spec:hubnode-guardrails",
-            "spec:skills-point-only",
-            "spec:links",
+            "spec:standards-rulesets",
             "staged:one-way.md"
           ]
         },
         {
           "id": "build-any-order",
-          "text": "1.0 work that takes any time after the release. Holds: spec: cross-system-guides; staged: rules-code-and-tests.md (a feature request). And staged: stubnode.md (after push-privacy.md, in 1.0.0/privacy). And spec: cards-every-turn.",
+          "text": "1.0 work that takes any time after the release. Holds: spec: stubnode.",
           "after": [
             "1.0.0/release-0-19",
             "1.0.0/release-0-21-1"
           ],
           "holds": [
-            "spec:stubnode",
-            "spec:cards-every-turn",
-            "spec:cross-system-guides"
+            "spec:stubnode"
           ]
         },
         {
           "id": "families",
-          "text": "What a metarepo holds and what a pararepo holds, and how a family's repos work together. Holds, in order: spec: meta-para-shape first; then spec: coordinator-subnode, spec: lighter-pinning and staged: move-in-fixes.md.",
+          "text": "What a metarepo holds and what a pararepo holds, how a family's repos work together, and the shared list of registered repos. Holds, in order: spec: meta-para-shape first; then spec: coordinator-subnode, spec: lighter-pinning, spec: cross-variant-staging and spec: setup-config-access.",
           "after": [
             "1.0.0/release-0-19",
             "1.0.0/release-0-21-1"
@@ -96,12 +95,27 @@
           "holds": [
             "spec:meta-para-shape",
             "spec:coordinator-subnode",
-            "spec:lighter-pinning"
+            "spec:lighter-pinning",
+            "spec:cross-variant-staging",
+            "spec:setup-config-access"
+          ]
+        },
+        {
+          "id": "records",
+          "text": "Where requirements come from, the designer's records and handoffs, and what a roadmap item waits on. Holds, in any order: spec: requirement-sources, spec: record-and-handoff, spec: roadmap-waits.",
+          "after": [
+            "1.0.0/release-0-19",
+            "1.0.0/release-0-21-1"
+          ],
+          "holds": [
+            "spec:requirement-sources",
+            "spec:record-and-handoff",
+            "spec:roadmap-waits"
           ]
         },
         {
           "id": "reported-fixes",
-          "text": "Bugs other repos reported in jig that can wait, any order after 0.21.1. Holds: spec: bug-owner-docs, spec: bug-mark-gated-board, spec: bug-wrapped-invariants, spec: bug-share-owned-path, spec: bug-foldin-unticked.",
+          "text": "Bugs reported in jig that can wait, any order after 0.21.1. Holds: spec: bug-owner-docs, spec: bug-mark-gated-board, spec: bug-wrapped-invariants, spec: bug-share-owned-path, spec: bug-foldin-unticked, spec: survey-page-paths.",
           "after": [
             "1.0.0/release-0-19",
             "1.0.0/release-0-21-1"
@@ -111,12 +125,13 @@
             "spec:bug-mark-gated-board",
             "spec:bug-wrapped-invariants",
             "spec:bug-share-owned-path",
-            "spec:bug-foldin-unticked"
+            "spec:bug-foldin-unticked",
+            "spec:survey-page-paths"
           ]
         },
         {
           "id": "privacy",
-          "text": "What the owner's public repos hold and push. Holds, in order: staged: push-privacy.md; then spec: scrub-public-history; then spec: pairs, then spec: pair-jig; then staged: several-pairs.md. The owner, 2026-12-12: \"push-privacy, scrub, and pairs should all allow specs to reference their source, where they came from. Not having those sources means we can't tell where specs came from which is problematic. Also, they can reference repos in their family, for example a jig repo can reference other jigs, a [family] repo can reference other [family] repos, all we have to remove is for example [repo] referencing jig and [family]\".",
+          "text": "What the owner's public repos hold and push. Holds, in order: staged: push-privacy.md; then spec: scrub-public-history; then spec: pairs, then spec: pair-jig; then staged: several-pairs.md. The owner, 2026-12-12: \"push-privacy, scrub, and pairs should all allow specs to reference their source, where they came from. Not having those sources means we can't tell where specs came from which is problematic. Also, they can reference repos in their family, for example a jig repo can reference other jigs, [a repo in another family] can reference [the repos in its family], all we have to remove is for example [a repo outside both families] referencing jig and [that other family]\".",
           "after": [
             "1.0.0/release-0-19",
             "1.0.0/release-0-21-1"
@@ -130,14 +145,11 @@
         },
         {
           "id": "release-1-0",
-          "text": "Release 1.0.0. Holds: spec: update-1-0. Other releases may come before it, as the work needs them.",
+          "text": "Release 1.0.0. Other releases may come before it, as the work needs them.",
           "after": [
             "1.0.0/build",
             "1.0.0/build-any-order",
             "1.0.0/privacy"
-          ],
-          "holds": [
-            "spec:update-1-0"
           ]
         },
         {
@@ -151,5 +163,27 @@
       ]
     }
   ],
-  "no_phase": []
+  "no_phase": [
+    {
+      "entry": "spec:cards-every-turn"
+    },
+    {
+      "entry": "spec:cross-system-guides"
+    },
+    {
+      "entry": "spec:skills-point-only"
+    },
+    {
+      "entry": "spec:update-1-0"
+    },
+    {
+      "entry": "spec:promises"
+    },
+    {
+      "entry": "spec:per-repo-mcp"
+    },
+    {
+      "entry": "staged:families.md"
+    }
+  ]
 }

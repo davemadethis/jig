@@ -4,6 +4,7 @@ Source: the owner, cross-repo planning chat, 2026-12-07 (staged as cross-variant
 
 Source: the owner, 2026-12-03: "can hubs register repos in a .config file and can other hubs stage files to other repos simply by finding them through config, the way jig can? will it work on mac, windows, and pc? Ultimately I want version of jig to be cross-compatible in that they can both access the same repo list and use it to stage docs."
 Source: the owner, 2026-12-07: "so they share one registered list, cjig needs fixes for windows, but jig hardcodes staging so may not find where cjig keeps it?", then "(1) settled" and "stage a spec to jig to design it's own method for compatibility in staging to cjig repos (or other future jig variants)".
+Scope: 1.0.0/families
 
 ## Intent
 A jig variant that keeps its files in another folder (`.cjig/`, say) and registers its repos in the same `~/.config/jig/repos.json` is a place jig can list, stage into and forward to, on macOS, Windows and Linux, with no `.jig/` folder in the variant's repo.

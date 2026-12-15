@@ -1,6 +1,7 @@
 # one-header-reader: one function reads every header jig writes, literally
 
 Source: the owner, 2026-12-09 (jig-?formats-1.0.0-greenfield), on the chat's proposal: "yesss one reader sounds like the way to do this, an excellent example of the simplification I want to bring to jig. ... I approve of these changes." And: "the first table, for scope 1.0.0".
+Scope: 1.0.0/build
 
 What was approved, as the chat wrote it: a flat header, `---` lines around `key: value` lines, one field per line, split at the first colon, values literal strings, nothing coerced or nested; a list is one comma-separated line, read by one list helper that strips the brackets and quotes models write; one reader for what jig writes or templates; `parse_record` keeps its lenient reading only for foreign ADRs, with its `strip` fixed to remove a matched pair; anything nested is JSON; a block list in a jig-written header is refused ("write `a, b` on one line").
 

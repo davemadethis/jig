@@ -4,6 +4,7 @@ Source: a session, 2026-12-05, after a read of every registered repo (staged as 
 
 Source: the owner, 2026-12-05, after a read of all sixteen registered repos (jig-?no-silent-skip, staged beside this spec): "agreed we wont fix them now by repo, but rather jig 1.0.0 should fix all of them." In the same message: "It should also be a massively shrunken version of jig, since it's bloated right now."
 Source: the owner, 2026-12-08, on these two specs: "yep stage those, too. Put them at the end of the scope to build 1.0.0".
+Scope: 1.0.0/build
 
 What it rests on, from the stager's read on 2026-12-05 (no repo named):
 - The template `check.sh` has every command commented out under a TODO; unedited, it prints "check: quick" and exits 0. Four registered repos run it unedited. [seen]
