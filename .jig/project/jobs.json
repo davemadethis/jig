@@ -34,7 +34,9 @@
       "rules-jobs.md",
       "rules-workflow.md",
       "rules-docs.md",
-      "plugin/templates/jig/process/rules/rules-staging.md"
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "assets/roles-and-flows-light.svg",
+      "assets/roles-and-flows-dark.svg"
     ],
     "reserved": {}
   },
