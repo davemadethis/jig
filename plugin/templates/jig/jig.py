@@ -5036,9 +5036,10 @@ def page_problems(text: str) -> list[str]:
                     out.append(f'invariant without a why (" — ") or a holder ("held by"): {clip(item)}')
                 elif holder_names_review(item):
                     out.append("invariant whose holder names review, which holds nothing on a page (no "
-                               "step reads a page's Invariants): for what review covers, name a test or "
-                               "what is seen on screen (on a board, on the board), or move it to the "
-                               f"body; where a test holds it all, drop review: {clip(item)}")
+                               "step reads a page's Invariants): for what review covers, name a test, a "
+                               "check in the repo's check script by its step, what is seen on screen, or "
+                               "what is seen on a board, or move it to the body; where a test "
+                               f"holds it all, drop review: {clip(item)}")
     return out
 
 
@@ -7999,9 +8000,11 @@ RECORD_LINES = 60
 RECORD_STATUS = re.compile(rf"in force|superseded by (\d{{4}}|\?-{SLUG})")
 IDEA_STATUS = re.compile(r"open|proposed")
 # What a record's Replaces names: an earlier record by number (or a job's by `?-<slug>`), or an
-# idea by number with its last commit, where git keeps its text.
-REPLACES_RECORD = re.compile(rf"(?<![\w?/.-])(\d{{4}}|\?-{SLUG})(?![\w-])")
+# idea by number with its last commit, where git keeps its text, or one the same job opened and
+# decided by `idea ?-<slug>`, which `jig merge` numbers.
+REPLACES_RECORD = re.compile(rf"(?<![\w?/.-])(?<!idea )(\d{{4}}|\?-{SLUG})(?![\w-])")
 REPLACES_IDEA = re.compile(r"\bidea (\d+) \(([0-9a-f]{7,40})\)")
+REPLACES_NEW_IDEA = re.compile(rf"\bidea \?-({SLUG})(?![\w-])")
 # Where a rendered entry's own file is, on its heading line, so a reader names the record.
 FILE_MARK = re.compile(r"[ \t]*<!-- jig:file (\S+) -->$")
 RECORDS_JOIN = "## jig:records"
@@ -8096,6 +8099,20 @@ def superseded_by(rec: dict) -> str | None:
 def replaces_records(rec: dict) -> list[str]:
     """The ids of the records REC's Replaces names."""
     return [ref_id(m.group(1)) for m in REPLACES_RECORD.finditer(rec["sections"].get("Replaces", ""))]
+
+
+def replaces_new_ideas(rec: dict) -> list[str]:
+    """The slugs of the job-new ideas REC's Replaces names as `idea ?-<slug>`."""
+    return [m.group(1) for m in REPLACES_NEW_IDEA.finditer(rec["sections"].get("Replaces", ""))]
+
+
+def new_idea_held(slug: str, since: str) -> str:
+    """The last commit since SINCE that held the job-new idea `new-<slug>.md`, or ''."""
+    path = f"{IDEAS}/new-{slug}.md"
+    c = git("rev-list", "-1", f"{since}..HEAD", "--", path) if since else ""
+    if c and not git("ls-tree", "--name-only", c, "--", path):
+        c = git("rev-parse", "--verify", "-q", f"{c}^")
+    return c
 
 
 def replaces_ideas(rec: dict) -> list[tuple[str, str]]:
@@ -8549,14 +8566,27 @@ def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str
                            f"its home is there now, so a change to it is that repo's")
             elif rid not in by_id:
                 out.append(f"M2 {p} replaces {rid[len(REC):]}, which has no record in {DECISIONS}/")
+        for slug in replaces_new_ideas(r):
+            if f"{IDEAS}/new-{slug}.md" in new:
+                out.append(f"M2 {p} replaces idea ?-{slug}, which {IDEAS}/new-{slug}.md still holds: an "
+                           f"idea decided leaves in the commit adding the record that replaces it")
+            elif not new_idea_held(slug, since):
+                out.append(f"M2 {p} replaces idea ?-{slug}, which no commit of this job held as "
+                           f"{IDEAS}/new-{slug}.md: name an idea of trunk's as `idea NN (<its last commit>)`")
         for iid, commit in replaces_ideas(r):
             num = iid[len(IDEA):]
-            if not any(is_idea(f) and int(f.rpartition("/")[2].split("-")[0]) == int(num)
-                       for f in record_paths_at(commit) if f.rpartition("/")[2].split("-")[0].isdigit()):
+            ideas = [f.rpartition("/")[2] for f in record_paths_at(commit) if is_idea(f)]
+            nums = [int(n.split("-")[0]) for n in ideas if n.split("-")[0].isdigit()]
+            # An idea a job opened and decided reaches trunk only in the record: `jig merge` gave
+            # it a number past its commit's ideas, and that commit holds it as `new-<slug>.md`.
+            if int(num) not in nums and not (any(n.startswith("new-") for n in ideas)
+                                             and int(num) > max(nums, default=0)):
                 out.append(f"M2 {p} replaces idea {int(num)} ({commit}), which that commit doesn't hold: "
                            f"name its last commit, where git keeps its text")
-    idx_new = in_index(DECISIONS_INDEX, staged)
-    if idx_new != at_rev(since, DECISIONS_INDEX) and idx_new and idx_new != decisions_index(new).strip():
+    # Stripped on every side: git hands back the staged and the trunk text stripped, and the work
+    # tree's file ends with its newline, so an index jig wrote reads the same staged or not.
+    idx_new = in_index(DECISIONS_INDEX, staged).strip()
+    if idx_new != at_rev(since, DECISIONS_INDEX).strip() and idx_new and idx_new != decisions_index(new).strip():
         out.append(f"M2 {DECISIONS_INDEX} is written by `jig merge` from the records: nobody edits it")
     return out
 
@@ -9194,6 +9224,10 @@ def highest_in_history(folder: str, revs: list[str]) -> int:
     names = git("-c", "core.quotePath=false", "log", "--format=", "--name-only", *revs, "--", f"{folder}/").splitlines()  # jig-path: a records or ledger folder, which no layout before the folders held
     names += git("-c", "core.quotePath=false", "ls-files", "--", f"{folder}/").splitlines()
     nums = [int(m.group(1)) for f in names if (m := re.match(r"(\d+)-", f.rpartition("/")[2]))]
+    if folder == IDEAS:
+        # An idea a job opened and decided never had a numbered file: its number is in the record.
+        nums += [int(m.group(1)) for m in REPLACES_IDEA.finditer(
+            git("grep", "--cached", "-h", "-E", r"idea [0-9]+ \(", "--", f"{DECISIONS}/"))]
     # Before records, an id was given in the single log or the ideas file, one sequence for both:
     # one dropped there is still taken, so no record or idea takes an old id's number, and an old
     # id names one file.
@@ -9222,8 +9256,9 @@ def number_placeholders(root: Path, trunk: str) -> list[str]:
                 top += 1
                 slug = name[4:-3]
                 given.append((folder, slug, f"{top:0{width}d}", prefix, f))
+    decided = decided_new_ideas(files, revs, given)
     items = number_items_in_merge(root)
-    if not given:
+    if not given and not decided:
         write_decisions_index(root)
         note_numbered(items)
         return items
@@ -9248,14 +9283,43 @@ def number_placeholders(root: Path, trunk: str) -> list[str]:
             if f.rpartition("/")[0] == DECISIONS:
                 for (d, sl), n in bare.items():
                     if d == DECISIONS:
-                        new = re.sub(rf"(?<![\w/.?-])\?-{re.escape(sl)}(?![\w.-])", n, new)
+                        new = re.sub(rf"(?<![\w/.?-])(?<!idea )\?-{re.escape(sl)}(?![\w.-])", n, new)
+                for sl, (n, commit) in decided.items():
+                    new = re.sub(rf"\bidea \?-{re.escape(sl)}(?![\w-])", f"idea {n} ({commit})", new)
+        for sl, (n, _) in decided.items():
+            new = re.sub(rf"(?<![\w-]){re.escape(IDEA)}\?{re.escape(sl)}(?![\w-])", f"{IDEA}{n}", new)
         if new != text:
             write_text(root / f, new)
             git("add", "--", f, check=True)
     write_decisions_index(root)
-    lines = [f"{prefix}?{slug} → {prefix}{num}" for _, slug, num, prefix, _ in given] + items
+    lines = ([f"{prefix}?{slug} → {prefix}{num}" for _, slug, num, prefix, _ in given]
+             + [f"{IDEA}?{sl} → {IDEA}{n}" for sl, (n, _) in decided.items()] + items)
     note_numbered(lines)
     return lines
+
+
+def decided_new_ideas(files: list[str], revs: list[str],
+                      given: list[tuple[str, str, str, str, str]]) -> dict[str, tuple[str, str]]:
+    """Each idea a job opened and decided, which a record the merge brings in replaces as
+    `idea ?-<slug>`: its number, past the ideas' highest and those this merge gives, and the
+    last commit of the merge that held it as `new-<slug>.md`, where git keeps its text."""
+    slugs = sorted({sl for f in files if is_record(f)
+                    for sl in replaces_new_ideas(read_record(f, git("show", f":{f}")))})
+    numbered = {slug for folder, slug, *_ in given if folder == IDEAS}
+    top = max([highest_in_history(IDEAS, revs)]
+              + [int(num) for folder, _, num, _, _ in given if folder == IDEAS])
+    out: dict[str, tuple[str, str]] = {}
+    for sl in slugs:
+        if sl in numbered:
+            continue
+        path = f"{IDEAS}/new-{sl}.md"
+        commit = next((c for r in revs[1:] if (c := git("rev-list", "-1", r, "--", path))), "")
+        if commit and not git("ls-tree", "--name-only", commit, "--", path):
+            commit = git("rev-parse", "--verify", "-q", f"{commit}^")
+        if commit:
+            top += 1
+            out[sl] = (f"{top:02d}", commit)
+    return out
 
 
 def note_numbered(lines: list[str]) -> None:
