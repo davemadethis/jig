@@ -26,7 +26,7 @@ order.
 
 | Role | Tier, effort | Steps it owns | An override must keep |
 |---|---|---|---|
-| drafter | 2, 2 | spec, consolidate | — |
+| drafter | 2, 2 | spec, group (one spec from several that build one thing) | — |
 | investigator | 2, 1 | bug, then the spec for what it found | tier no worse than the drafter's; effort no lower |
 | worker | 2, 3 | work, handoff, fixes, hand-resolved syncs | tier no better than the drafter's; effort lower |
 | reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review); always a fresh session | tier no worse than the worker's; any effort |
@@ -49,8 +49,9 @@ job's worker); `⇢` starts a new one.
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a job's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
 | Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
-| Feedback | consolidate ⇢ bug + spec → consolidate ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one bug + spec per group; overlaps answered before any job opens |
+| Feedback | group ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one bug + spec per root cause |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
+| Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave | one scope at most; its sessions start on that word; one batch check |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:redocument` | the spec is the remap; the last job is the cleanup |
@@ -61,7 +62,9 @@ or holds the owner's name, email, home folder or session ids. A commit the owner
 name but their GitHub one is refused to every remote. So in anything committed, write "the owner"
 and a date, "a session" and "another repo", never the name or id. A refused push is the owner's to
 answer: show them what `jig privacy` prints, and only on their yes run the `--apply` it names, or
-`--allow` with their words to let that one push through.
+`--allow` with their words to let that one push through. In the private half of a pair, a push to a
+remote anyone can read is refused outright: the public half is written only by the export
+(`rules-pairs.md`).
 
 **Fixed, whatever the config says:** the owner's word before merge, push and publish; a fresh
 session for every review; a complete check before a release. The commit hook refuses any
@@ -148,29 +151,29 @@ what, what waits on the owner, and the open jobs with `jig next`'s step for each
 kinds of item: a **ready spec** (a waiting spec, as The board defines it; one the newest release also holds says so where it is
 listed, since an old one may be built already: if it was, it is deleted), a **staged file**,
 which a model reading it calls **ready** (it can become a spec as it is) or **open** (it needs
-the owner's answers first), and the roadmap's **next step** (`rules-roadmap.md`, Roadmap). Ready items whose Touches
-overlap, with no `Kept separate` line, are one job to answer (merged, or kept apart); an item
+the owner's answers first), and the roadmap's **next step** (`rules-roadmap.md`, Roadmap). Items are grouped only by
+dependency, never by Touches: an item
 that depends on another (a staged file's `after:` header, a spec's `Build after <name>` line)
 is in the same group and opens after it, with nothing to answer; one that depends on an open
 job, named or by its spec's name, or on an item not ready, waits on it, and a dependency
 cycle waits on the owner. A move's spec (a `- move:` line) waits on its receiver until step 2
-is next, read by `jig move`'s own reader (`rules-pararepo.md`, Moving a claim). An item that could start but overlaps any waiting spec, one that
-waits included, is to answer first, since `jig open` refuses it. The order is
+is next, read by `jig move`'s own reader (`rules-pararepo.md`, Moving a claim). The order is
 fixed, so the same state prints the same bytes: what's ready in a scope first (the roadmap's
 next step, then the specs scopes hold, in walk order, then the specs nothing holds), then the staged docs, held ones in their
 scopes' order and then loose, then No phase; within each, kind, dependency, path. Its count of what
 waits on the owner's answers counts every question: each open or unjudged staged file, each
 `noted` file and `concluded` feedback report, the open next step, each No phase entry (one
-question: start it now, or place it on the roadmap to start later), each group with an overlap (once, however many pairs it holds: one job for its
-items, or keep some apart) and each dependency cycle, a ring once; `--json` prints it as
-data, each group with, per member, the Touches it shares with the rest and whether all of them
-are append files (`append_only`): a member that meets its group only in the records or the changelog is the one most
-likely kept apart. In a family, after Waiting on you, rig prints one line when the family
+question: start it now, or place it on the roadmap to start later) and each dependency cycle, a ring once; `--json` prints it as
+data. Each roadmap scope holding two or more specs that can start now (no open job builds them,
+no unmet `after`, no release holds them) is a **wave**, printed under Can start now as
+`wave: <phase>/<scope>: <N> jobs, <S> sessions (…)` and in `--json` as `waves`: per job a
+worker and two reviewers, per wave a checker, an investigator and two spare reviewers. A spec
+belongs to the first scope holding it, so a wave never spans two scopes, and a spec no scope
+holds is in none. The owner's yes on it is the Wave workflow. In a family, after Waiting on you, rig prints one line when the family
 report (`rules-metarepo.md`, The family report) holds a stale staged file, a stale or empty proposal, a record
 or a pair: `Family: <n> stale staged, <m> stale or empty proposals, <k> entries touch labelled
 work, <j> pairs of names: jig family`. It counts in neither number: a report, not a question. A staged decisions file's Touches are its records' Touches, less a
-pointer into another repo, plus `.jig/product/decisions/`, so it meets the spec written from it by
-the same rule. A staged file a spec in the tree or an open job's spec carries, by its exact
+pointer into another repo, plus `.jig/product/decisions/`. A staged file a spec in the tree or an open job's spec carries, by its exact
 mark, is **taken**: it waits on that spec or job, in no group, and counts nowhere. A spec in
 flight carries: a waiting spec, an open job's spec, or one whose only notes are partial. One a
 finished spec still in the tree or a landed, non-partial note's header carries (a whole

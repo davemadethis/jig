@@ -27,7 +27,8 @@ page or contract where one exists. Calls inside the system stay in the body.>
 ## Invariants
 
 <Optional; delete the section if nothing qualifies. Only load-bearing facts, each with why it
-must hold and what holds it: a named test, or what is seen on screen. An entry nothing holds
-goes in the body.>
+must hold and what holds it: a named test, a check in the repo's check script named by its
+step, what is seen on screen, or what is seen on a board. An entry nothing holds goes in the
+body.>
 
 - <Fact> — <why it must hold>; held by <test_name>.

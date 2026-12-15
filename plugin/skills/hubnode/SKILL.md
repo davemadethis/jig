@@ -119,12 +119,23 @@ the model line is right, and tell the owner once that its effort is unconfirmed.
 When the host refuses to start a session on this turn, offer it to the owner instead (a
 proposal card, or the brief to paste), and never run the step in this session.
 
+**A wave.** The host lets you start a session only on a turn the owner began, so a step whose
+session starts when it comes waits on the owner to click a card. A wave (`jig rig`'s `wave:`
+line, the Wave flow in `jig flows`) starts them all on the owner's yes, on that turn: the
+sessions its `sessions` names, each at its role's settings as above, with the holding prompt
+(only the `running` line, then wait) where its brief isn't due yet. Each job's worker gets its
+brief at once. After that each step is a message briefing one idle session of its role, never a
+new session. A session briefed for one review is never briefed for another, so every review
+keeps a fresh context; the spare reviewers take the reviews past a job's two, the investigator
+a Bug, the checker the wave's one batch check. A pool used up before its wave ends is topped
+up on the owner's next message, never by waiting on a card.
+
 Every subnode runs outside the trunk checkout. A job's roles run in its worktree, a gate's
 check in the gate's checkout. A check for a batch or a release, a spec from files,
-consolidate, and bug for a feedback group run in a detached worktree of trunk's tip you make
+a merge of specs, and bug for a feedback group run in a detached worktree of trunk's tip you make
 (`git worktree add --detach .git/jig/worktrees/<role>-<name> <trunk>`) and name in the brief.
 Those commit nothing: you read the result, copy what it wrote onto trunk and commit it there
-(for consolidate, with the `git rm` of the inputs), then remove the worktree.
+(for a merge, with the `git rm` of the inputs), then remove the worktree.
 
 **review** runs as a subagent (the Agent tool) where there is one: always a fresh context,
 given the inputs `/jig:reviewer` names and nothing of this conversation. Where there is none,
@@ -230,9 +241,7 @@ this machine through `jig queue`, with the last complete check's time from `jig 
    is the early warning; `jig gate` refuses it for good.
    Decide: name, branch, what it builds after, which existing files it
    `owns` (only this job may touch) and which it `shares`, and whether it needs a reserved
-   number. Opening more than one job, run `jig consolidate` first: each group it lists
-   becomes one spec (the drafter's consolidate) or gets a `Kept separate from <spec>:
-   <reason>` line per pair, on the owner's word. `jig open` refuses a spec in an unanswered group.
+   number.
 2. `jig open <name> --spec .jig/project/specs/<task>.md --owns <paths> --shares <paths> --after <jobs> --reserve schema`.
    It refuses an `owns` another open branch already touched — move those to `shares`.
    It warns on a Touches path the lists leave out: add it with `jig share <name> <path>`, or
@@ -295,7 +304,7 @@ pins its release. A conflicted merge
 closes at `jig merge --number`. Then it prints `close the
 sessions that worked on <job>`: archive every session you started for that job (work, review,
 check, bug), with the host's tool where it has one, unless one is still working; that one stays,
-and you say why. A session that served no job (a batch check, a consolidate, a feedback
+and you say why. A session that served no job (a batch check, a merge of specs, a feedback
 group's bug or spec) is archived once its report is read and acted on. Name each archived
 session in the report to the owner.
 
@@ -340,6 +349,19 @@ level in the release card with a one-line reason, from `.jig/process/rules/rules
 owner's yes releases it; don't ask the owner to pick it. In a
 metarepo, report the release's line for each pararepo to the owner: a pin-bump request staged,
 or why not.
+
+In a private half (`side: private`, `.jig/process/rules/rules-pairs.md`), `jig release` tags and
+stops before `publish.sh`. Start the publisher (`/jig:publisher`) in a detached worktree of the
+tag (`git worktree add --detach .git/jig/worktrees/publisher-<tag> <tag>`): it runs
+`jig pair export <tag>`, reads the public diff and reports. Show the owner its report; the public clone's
+push, and then `publish.sh`, wait for the owner's word. A refused export is fixed in the private
+half and released again: never edit the public clone.
+
+## A pair
+
+`jig pair` prints the pair's state and the count of open issues and pull requests on the public
+remote. Those are the owner's to read on the remote: never read them yourself, and never start a
+session in the public clone.
 
 ## A roadmap change
 

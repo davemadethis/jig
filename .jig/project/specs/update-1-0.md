@@ -10,7 +10,6 @@ Source: a repo on jig, 2026-12-04 (jig-?feedback-2026-12-04-roadmap-edit-phase-r
 Source: a repo on jig / 2026-12-04 (staged as feedback-2026-12-04-roadmap-edit-phase-rename.md)
 Scope: 1.0.0/release-1-0
 
-
 ## Intent
 From 1.0.0 on, `jig update` refreshes jig's own files and checks the repo's own files against jig's templates. A layout change is a numbered migration of hand steps, confirmed by that check; `jig.py` converts nothing. Every shape jig writes has its template in `.jig`, and skills ship in jig, copied into a repo only to customize them.
 
@@ -90,9 +89,6 @@ From 1.0.0 on, `jig update` refreshes jig's own files and checks the repo's own 
 - The owner, 2026-12-01: skills live in jig by default. Moving non-essential ones to a separate collection was considered, and the owner leans against it.
 - The owner, 2026-12-04, placed the roadmap-edit report's §2 here.
 - Interpreted: "We should adopt the standard of versioned migrations" (2026-12-01) and "do the migration by hand and only check after that the docs were in the right format" (2026-12-10) are one design: versions stay numbered and stamped, and each is hand steps plus the shape check, so the playbook's mechanical moves leave `jig.py`. With no move made by update, the worktree table's third row ("moves or removes a file") has no plan to block, and the hand steps carry it instead.
-
-Kept separate from trim: the owner, 2026-12-01, "trim should go first and then update".
-
 
 ## Roles
 drafter: tier 2, effort 2

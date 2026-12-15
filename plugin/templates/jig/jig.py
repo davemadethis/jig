@@ -29,6 +29,7 @@ import tempfile
 import sys
 import tempfile
 import time
+import unicodedata
 import urllib.parse
 import warnings
 from datetime import date
@@ -90,7 +91,7 @@ TEMPLATE_FILES = ("page.md", "spec.md", "process.md", "hardware.md", "skill.md",
 # data ruleset, kept only where the config sets `data`: a repo with no database loads no data rules.
 RULES_DIR = f"{DIR}/process/rules"
 RULE_FILES = tuple(f"rules-{n}.md" for n in ("jobs", "systems", "docs", "handoff", "workflow", "roadmap", "decisions",
-                                              "staging", "inbox", "release", "metarepo", "pararepo", "data"))
+                                              "staging", "inbox", "release", "pairs", "metarepo", "pararepo", "data"))
 KIND_RULES = {"rules-metarepo.md": "meta", "rules-pararepo.md": "para"}
 DATA_RULES = "rules-data.md"
 # The rulesets some repos alone follow, each kept in the stash when the tree holds none.
@@ -148,10 +149,20 @@ BOARD_OPTIONAL = (
     "roles",               # overrides ROLES' tiers and efforts, each with a reason
     "stubnodes",           # the names of the repo's stubnodes, each another machine's session a scope is handed to
     "findings",            # {"<kind>:<path>": "approved" | "deferred: <where>" | "exception: <reason>"}: the owner's answer to each finding
+    "side",                # "none", "private" or "public": which half of a pair this repo is (rules-pairs.md); absent is none
+    "pair",                # a private half's public half, by its `jig repos` name; absent is null
+    "related",             # the other repos this repo's text may name, by `jig repos` name, owner-approved; absent is []
     "data",                # the repo's database (rules-data.md): DATA_FIELDS
     "hazards",             # what the product could harm once relied on: a list from HAZARDS
     "exposure",            # who relies on it today: one of EXPOSURES, raised only at a release
 )
+# A pair (rules-pairs.md): a private half, the source of truth, and the public half its export
+# writes. Pairing is no kind: any repo may be either half. The classification and the private
+# words are files under .jig/process/, so they live only in the private half and a job may change
+# them on its branch (R5 keeps the config trunk's).
+SIDES = ("none", "private", "public")
+EXPORT = f"{DIR}/process/export.json"
+PRIVATE_WORDS = f"{DIR}/process/private-words.txt"
 # The data ruleset's settings (rules-data.md), each with the shape the hook holds it to.
 DATA_FIELDS = {
     "schema": "the schema name every table and view lives in (D1)",
@@ -159,7 +170,8 @@ DATA_FIELDS = {
     "library_tables": "the tables a library owns, as schema.table or table (D8)",
     "migrations": "globs matching the migration files (D15, D23)",
     "url_env": "the variable holding the development database's URL, DATABASE_URL when unset",
-    "production_host": "the production database's host, never named in a session (D19)",
+    "production_host": "the production database's host as `sha256:<hex>` (`jig schema hash-host`), never named "
+                       "in a session (D19)",
     "restored": "the date, YYYY-MM-DD, the database was last restored from its backup (D24)",
 }
 # rules-data.md (Hazards and exposure): the two lists the config's values come from, in this order.
@@ -206,7 +218,7 @@ TABLE_SHAPES = ("table", "dataset")
 # A role is named for who takes it, a step for what is done: the drafter takes spec, the
 # investigator bug, and so on.
 ROLES = {
-    "drafter":      {"session": "new session", "tier": 2, "effort": 2, "steps": ["spec", "consolidate"]},
+    "drafter":      {"session": "new session", "tier": 2, "effort": 2, "steps": ["spec", "group"]},
     # Before any diff exists; it ends with the spec for what it found.
     "investigator": {"session": "new session", "tier": 2, "effort": 1, "steps": ["bug"],
                      "then": "the spec for what it found"},
@@ -216,6 +228,10 @@ ROLES = {
     "reviewer":     {"session": "fresh session", "tier": 2, "effort": 2, "steps": ["review-work", "review-change"], "fresh": True},
     # Fixed commands: the complete suite (before a release too), its trace, a survey.
     "checker":      {"session": "new session", "tier": 3, "effort": 4, "steps": ["check", "trace", "survey"]},
+    # A private half's export (rules-pairs.md): a fresh reader of the public diff, in a detached
+    # worktree of the release tag. Tier and effort are the reviewer's: it reads closely and decides
+    # nothing alone.
+    "publisher":    {"session": "new session", "tier": 2, "effort": 2, "steps": ["export"]},
 }
 # The roles' names before 2026-11-27, when each was its first step's. A `roles` key or a spec's
 # `## Roles` line under one is still read as its new name, and `jig update --apply` rewrites
@@ -241,11 +257,14 @@ FLOWS = {
     "Bug": {"steps": "bug → spec ⇢ Job",
             "trigger": "a job's third blocking review, a feedback group, or the owner's `/jig:investigator`",
             "controls": "never on a session's own reading that something is broken"},
-    "Feedback": {"steps": "consolidate ⇢ bug + spec → consolidate ⇢ Job",
+    "Feedback": {"steps": "group ⇢ bug + spec ⇢ Job",
                  "trigger": "staged feedback, in the jig repo",
-                 "controls": "one bug + spec per group; overlaps answered before any job opens"},
+                 "controls": "one bug + spec per root cause"},
     "Batch": {"steps": "gate → merge ⇢ check → trace", "trigger": "two or more gated jobs",
               "controls": "one check on trunk; a failure is traced to its merge, then Fix on that job"},
+    # Every session the wave's Jobs need starts at assign, so each later step goes to one that exists.
+    "Wave": {"steps": "assign ⇢ Jobs → Batch", "trigger": "the owner's yes on a rig wave",
+             "controls": "one scope at most; its sessions start on that word; one batch check"},
     "Release": {"steps": "check → release → push → publish", "trigger": "the owner's word",
                 "controls": "refused while a batch check is owed; push and publish only on the owner's word"},
     "Survey": {"steps": "survey ⇢ spec ⇢ Jobs", "trigger": "`/jig:survey`, `/jig:adopt`, `/jig:update`",
@@ -253,6 +272,13 @@ FLOWS = {
     "Redocument": {"steps": "spec ⇢ Jobs ⇢ Batch ⇢ Job", "trigger": "`/jig:redocument`",
                    "controls": "the spec is the remap; the last job is the cleanup"},
 }
+# The sessions a wave starts on the owner's word. The host lets a session start others only on the
+# owner's own turn, so a step that waited for its session to start would wait on the owner. Each
+# job needs a worker and two reviewers (review-work, then a fresh one for review-change); the wave
+# shares a checker for its batch check, an investigator for a Bug, and two spare reviewers for
+# reviews past the second.
+WAVE_PER_JOB = {"workers": 1, "reviewers": 2}
+WAVE_SHARED = {"checker": 1, "investigator": 1, "spare reviewers": 2}
 # Whatever the config says. Everything else the hubnode may propose to change, with a reason,
 # and applies only on the owner's yes.
 FIXED_RULES = ["the owner's word before merge, push and publish",
@@ -860,9 +886,21 @@ class Board:
 
 # ------------------------------------------------------------- roles and flows
 
-def flow_steps(flow: str) -> list[tuple[str, str]]:
+# A private half's release: the publisher exports between the tag and any push, and the owner
+# reads the export first (rules-pairs.md).
+PAIR_RELEASE = "check → release ⇢ export → push → publish"
+
+
+def flows_for(side: str = "none") -> dict:
+    """The workflows as a repo on SIDE runs them: a private half's Release holds the export."""
+    if side != "private":
+        return FLOWS
+    return {**FLOWS, "Release": {**FLOWS["Release"], "steps": PAIR_RELEASE}}
+
+
+def flow_steps(flow: str, side: str = "none") -> list[tuple[str, str]]:
     """FLOW's steps in order, each with the link that leads to it ("" for the first)."""
-    parts = re.split(r"\s+(→|⇢)\s+", FLOWS[flow]["steps"])
+    parts = re.split(r"\s+(→|⇢)\s+", flows_for(side)[flow]["steps"])
     return [("", parts[0])] + list(zip(parts[1::2], parts[2::2]))
 
 
@@ -962,13 +1000,13 @@ def role_lines(roles: dict) -> str:
     return "\n".join(f"{k}: tier {v['tier']}, effort {v['effort']}" for k, v in roles.items())
 
 
-def flow_lines() -> str:
+def flow_lines(side: str = "none") -> str:
     def label(step: str) -> str:
         return f"{step} ({step_owner(step)})" if step_owner(step) else step
     out = []
-    for name, f in FLOWS.items():
+    for name, f in flows_for(side).items():
         steps = " ".join(f"{link} {' + '.join(map(label, part.split(' + ')))}".strip()
-                         for link, part in flow_steps(name))
+                         for link, part in flow_steps(name, side))
         out.append(f"{name}: {steps}")
         out.append(f"  trigger: {f['trigger']}" + (f"; controls: {f['controls']}" if f["controls"] else ""))
     return "\n".join(out)
@@ -1020,7 +1058,8 @@ def cmd_roles(root: Path, args) -> int:
 
 def cmd_flows(root: Path, args) -> int:
     """Print each workflow's steps, the node or role that does each, and its links."""
-    print(flow_lines())
+    # The checkout's own config, as `jig roles` reads it: a repo with no board yet is on no side.
+    print(flow_lines(side_of(config_here(main_root()))))
     print("→ goes to a session that exists; ⇢ starts a new one")
     return 0
 
@@ -1260,6 +1299,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     out += item_rules(trunk, branch, staged, guarded)
     if branch == trunk and staged:
         out += holds_rules(board, paths, guarded)
+        out += attachment_rules(staged)
     if JOBS in paths or CONFIG in paths:
         out += node_board_rules(staged)
     out += boundary_rules(trunk, branch, staged, paths, meta, board.data.get("not_docs") or [])
@@ -1270,6 +1310,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
             new_cfg = json.loads(raw)
             out += role_settings(new_cfg)[1]
             out += kind_problems(new_cfg) if isinstance(new_cfg, dict) else []
+            out += side_problems(new_cfg) if isinstance(new_cfg, dict) else []
             out += data_config_problems(new_cfg, root) if isinstance(new_cfg, dict) else []
             # The old key isn't read: a commit carrying it keeps a setting that looks in effect
             # and isn't. `jig update --apply` removes it.
@@ -1290,6 +1331,10 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
                            "~/.config/jig/queue.json (`jig queue` prints its settings)")
         except ValueError as e:
             out.append(f"{CONFIG} is not JSON: {e}")
+    # A private half classifies every file it tracks, judged by the config this commit leaves, so
+    # the commit that makes a repo private is judged too (rules-pairs.md).
+    if side_of(config_of(in_index(CONFIG, staged)) if CONFIG in paths else board.data) == "private":
+        out += classify_rules(staged)
     if DOCMAP in paths and (raw := in_index(DOCMAP, staged)):
         out += docmap_problems(raw)
     if SYSTEMS in paths and (raw := in_index(SYSTEMS, staged)):
@@ -1939,6 +1984,15 @@ def cmd_hook(root: Path, args) -> int:
         # git names what is pushed on stdin: `<local ref> <sha> <remote ref> <sha>`.
         refs = [l.split() for l in sys.stdin.read().splitlines() if len(l.split()) == 4]
         refs = [[git("symbolic-ref", "-q", "HEAD") or l, *rest] if l == "HEAD" else [l, *rest] for l, *rest in refs]
+    # A private half never pushes where anyone can read: its public half is the export's
+    # (rules-pairs.md). First, since that refusal holds whatever the commits hold.
+    if name == "pre-push" and side_of(config_at(Board.trunk_name(main_root()))) == "private":
+        remote, url = (list(args.rest) + ["", ""])[:2]
+        if remote_is_public(url or remote):
+            print(f"jig: refused: {remote or url} can be read by anyone, and this repo is a private half "
+                  f"(side: private in {CONFIG}): its public half is written by `jig pair export`, never "
+                  f"pushed from here ({RULES_DIR}/rules-pairs.md)", file=sys.stderr)
+            return 1
     # Before the board is read: a push of a repo whose board doesn't load is still a push.
     if name in ("pre-push", "pre-commit", "pre-merge-commit") and hook_privacy(root, name, args.rest, refs):
         return 1
@@ -2085,9 +2139,6 @@ def cmd_open(root: Path, args) -> int:
     owns = args.owns or []
     spec_file = root / spec_key(root, args.spec) if args.spec and args.spec.endswith(".md") else None
     spec_text = read_text(spec_file, errors="replace") if spec_file and spec_file.is_file() else ""
-    # Overlapping specs get one answer before any becomes a job: one job, or kept apart on purpose.
-    if spec_text and (group := group_of(root, board, args.spec)):
-        die(group_refusal(board, group, args.spec))
     # R4 pre-check: a file another open job already changed is shared, never owned
     conflicts = []
     for p in owns:
@@ -2191,7 +2242,7 @@ def cmd_reserve(root: Path, args) -> int:
     return 0
 
 
-# ---------------------------------------------------------------- consolidate
+# ---------------------------------------------------------------- specs
 
 def spec_section(text: str, *names: str) -> str | None:
     """The body of a spec's first section named one of NAMES, or None. The one reader of a
@@ -2220,16 +2271,6 @@ def touches_spans(text: str) -> list[str]:
                 and ("/" in page or re.search(r"\.\w+$", page)):
             out.append(f"{page} § {span.split('§', 1)[1].strip()}" if "§" in span else page)
     return out
-
-
-def touches_meet(a: str, b: str) -> bool:
-    """Two Touches entries name one place: one path, a glob covering the other's path, or the
-    same `<page> § <term>`. A whole page meets any term on it; two terms on one page don't."""
-    pa, _, ta = a.partition(" § ")
-    pb, _, tb = b.partition(" § ")
-    if ta and tb:
-        return pa == pb and ta == tb
-    return pa == pb or matches(pa, [pb]) or matches(pb, [pa])
 
 
 def spec_key(root: Path, spec: str) -> str:
@@ -2291,89 +2332,9 @@ def waiting_specs(root: Path, board: "Board") -> dict[str, str]:
     return out
 
 
-def kept_separate(text: str) -> set[str]:
-    """The specs this one is kept apart from, by a `Kept separate from <spec>: <reason>` line,
-    each as its spec_name."""
-    return {spec_name(m.group(1).strip("`")) for m in
-            re.finditer(r"^[ \t]*(?:[-*][ \t]*)?Kept separate from (\S+?):[ \t]*\S", text, re.M)}
-
-
-def overlap_groups(root: Path, board: "Board") -> list[tuple[list[str], dict]]:
-    """Unanswered groups of waiting specs: specs joined by an overlap no `Kept separate` line
-    answers, with the shared Touches per pair. A merged spec answers by replacing its inputs."""
-    specs = waiting_specs(root, board)
-    touches = {s: touches_spans(t) for s, t in specs.items()}
-    kept = {s: kept_separate(t) for s, t in specs.items()}
-    names = sorted(specs)
-    edges: dict[tuple[str, str], list[str]] = {}
-    for i, a in enumerate(names):
-        for b in names[i + 1:]:
-            if spec_name(b) in kept[a] or spec_name(a) in kept[b]:
-                continue
-            shared = list(dict.fromkeys(x for x in touches[a] if any(touches_meet(x, y) for y in touches[b])))
-            shared += [y for y in touches[b] if y not in shared
-                       and any(touches_meet(x, y) for x in touches[a]) and y not in touches[a]]
-            if shared:
-                edges[(a, b)] = shared
-    groups, seen = [], set()
-    for s in names:
-        if s in seen or not any(s in e for e in edges):
-            continue
-        group, todo = [], [s]
-        while todo:
-            x = todo.pop()
-            if x in seen:
-                continue
-            seen.add(x)
-            group.append(x)
-            todo += [b if a == x else a for a, b in edges if x in (a, b)]
-        group.sort()
-        groups.append((group, {e: v for e, v in edges.items() if e[0] in group}))
-    return groups
-
-
-def group_of(root: Path, board: "Board", spec: str) -> tuple[list[str], dict] | None:
-    want = spec_key(root, spec)
-    return next((g for g in overlap_groups(root, board) if want in g[0]), None)
-
-
 def released_label(tag: str | None) -> str:
     """What a listed spec the newest release, TAG, holds says, so an old built one isn't built again."""
     return f"in {tag}, and no handoff note names it: if it was built, delete it" if tag else ""
-
-
-def labelled(board: "Board", specs: list[str]) -> dict[str, str]:
-    """Each of SPECS to its released_label, "" for one the newest release doesn't hold."""
-    tag = release_tag(board.trunk)
-    released = held_at(tag, specs)
-    return {s: released_label(tag if s in released else "") for s in specs}
-
-
-def group_refusal(board: "Board", group: tuple[list[str], dict], what: str) -> str:
-    specs, edges = group
-    named = [f"{s} ({label})" if label else s for s, label in labelled(board, specs).items()]
-    return (f"{what} is in a group of waiting specs whose Touches overlap: {', '.join(named)}. "
-            "Answer it first: merge them into one spec (the drafter's consolidate, /jig:drafter), add "
-            "`Kept separate from <spec>: <reason>` to one spec of each pair, or delete a spec that was already built. "
-            "`jig consolidate` lists it.")
-
-
-def cmd_consolidate(root: Path, args) -> int:
-    board = Board.load(root, working_tree=True)
-    groups = overlap_groups(root, board)
-    if not groups:
-        print("no waiting specs overlap: each can open as its own job")
-        return 0
-    labels = labelled(board, [s for specs, _ in groups for s in specs])
-    for n, (specs, edges) in enumerate(groups, 1):
-        print(f"group {n}: {len(specs)} specs, proposed as one job")
-        for s in specs:
-            print(f"  {s}" + (f"  {labels[s]}" if labels[s] else ""))
-        for (a, b), shared in edges.items():
-            print(f"    {spec_name(a)} and {spec_name(b)} share: {', '.join(shared)}")
-    print("\nAnswer each group before opening any of it: the drafter's consolidate (/jig:drafter) merges a group into one "
-          "spec, one spec of a pair says `Kept separate from <spec>: <reason>`, or a spec already built is deleted.")
-    return 0
 
 
 def uncovered_touches(board: "Board", spec_text: str, owns: list[str], shares: list[str]) -> list[str]:
@@ -2389,7 +2350,7 @@ def uncovered_touches(board: "Board", spec_text: str, owns: list[str], shares: l
 
 
 def proposal_branches(text: str) -> list[str]:
-    """The metarepo proposals a consolidated spec takes in, in its Proposals section's order."""
+    """The metarepo proposals a merged spec takes in, in its Proposals section's order."""
     return re.findall(r"`(propose/[^`\s]+)`", spec_section(text, "Proposals") or "")
 
 
@@ -4921,7 +4882,7 @@ DOC_HOMES = {
     f"{IDEAS}/": "the questions still to research, each deleted once decided or dropped",
     f"{WORKAROUNDS}/": "a record per patch that is in the code, deleted with its fix",
     f"{DEFERRED_DIR}/": "a job's review findings not taken, until the release's retro settles them",
-    f"{RETROS}/": "one retro per release, the owner's word on each deferred finding",
+    f"{RETROS}/": "a retro per release that had something to settle, the owner's word on each deferred finding",
     f"{TEMPLATES}/": "the shape each record starts from, jig's, rewritten by every update",
     f"{DIR}/project/staging/": "chat-born files waiting to be resolved (untracked)",
 }
@@ -4995,9 +4956,10 @@ def page_problems(text: str) -> list[str]:
                     out.append(f'invariant without a why (" — ") or a holder ("held by"): {clip(item)}')
                 elif holder_names_review(item):
                     out.append("invariant whose holder names review, which holds nothing on a page (no "
-                               "step reads a page's Invariants): for what review covers, name a test or "
-                               "what is seen on screen (on a board, on the board), or move it to the "
-                               f"body; where a test holds it all, drop review: {clip(item)}")
+                               "step reads a page's Invariants): for what review covers, name a test, a "
+                               "check in the repo's check script by its step, what is seen on screen, or "
+                               "what is seen on a board, or move it to the body; where a test "
+                               f"holds it all, drop review: {clip(item)}")
     return out
 
 
@@ -7959,9 +7921,11 @@ RECORD_LINES = 60
 RECORD_STATUS = re.compile(rf"in force|superseded by (\d{{4}}|\?-{SLUG})")
 IDEA_STATUS = re.compile(r"open|proposed")
 # What a record's Replaces names: an earlier record by number (or a job's by `?-<slug>`), or an
-# idea by number with its last commit, where git keeps its text.
-REPLACES_RECORD = re.compile(rf"(?<![\w?/.-])(\d{{4}}|\?-{SLUG})(?![\w-])")
+# idea by number with its last commit, where git keeps its text, or one the same job opened and
+# decided by `idea ?-<slug>`, which `jig merge` numbers.
+REPLACES_RECORD = re.compile(rf"(?<![\w?/.-])(?<!idea )(\d{{4}}|\?-{SLUG})(?![\w-])")
 REPLACES_IDEA = re.compile(r"\bidea (\d+) \(([0-9a-f]{7,40})\)")
+REPLACES_NEW_IDEA = re.compile(rf"\bidea \?-({SLUG})(?![\w-])")
 # Where a rendered entry's own file is, on its heading line, so a reader names the record.
 FILE_MARK = re.compile(r"[ \t]*<!-- jig:file (\S+) -->$")
 RECORDS_JOIN = "## jig:records"
@@ -8056,6 +8020,20 @@ def superseded_by(rec: dict) -> str | None:
 def replaces_records(rec: dict) -> list[str]:
     """The ids of the records REC's Replaces names."""
     return [ref_id(m.group(1)) for m in REPLACES_RECORD.finditer(rec["sections"].get("Replaces", ""))]
+
+
+def replaces_new_ideas(rec: dict) -> list[str]:
+    """The slugs of the job-new ideas REC's Replaces names as `idea ?-<slug>`."""
+    return [m.group(1) for m in REPLACES_NEW_IDEA.finditer(rec["sections"].get("Replaces", ""))]
+
+
+def new_idea_held(slug: str, since: str) -> str:
+    """The last commit since SINCE that held the job-new idea `new-<slug>.md`, or ''."""
+    path = f"{IDEAS}/new-{slug}.md"
+    c = git("rev-list", "-1", f"{since}..HEAD", "--", *flat_paths(path)) if since else ""
+    if c and not exists_at(c, path):
+        c = git("rev-parse", "--verify", "-q", f"{c}^")
+    return c
 
 
 def replaces_ideas(rec: dict) -> list[tuple[str, str]]:
@@ -8518,8 +8496,14 @@ def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str
             continue
         out += record_shape(p, n, not trunk_side)
         if trunk_side and "?" in record_id(p):
-            out.append(f"M2 {p} isn't numbered, and {trunk} takes numbers only: `jig merge --number` "
-                       f"numbers what a merge in progress brings in")
+            in_job = "goes in a job, as `new-<slug>.md`, and its `jig merge` numbers it"
+            if merging_commits():
+                how = "`jig merge --number` numbers what this merge brings in"
+            elif load_meta(trunk) is not None:
+                how = f"it {in_job}"
+            else:
+                how = f"`jig staging resolve` on {trunk} numbers the records it writes; one written by hand {in_job}"
+            out.append(f"M2 {p} isn't numbered, and {trunk} takes numbers only: {how}")
     by_id = {record_id(p): p for p in recs}
     for p, r in recs.items():
         if old.get(p) == new[p]:
@@ -8553,14 +8537,27 @@ def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str
                     ever.append(records_in_history())
                 if rid not in ever[0]:
                     out.append(f"M2 {p} replaces {rid[len(REC):]}, which {DECISIONS}/ has never held")
+        for slug in replaces_new_ideas(r):
+            if f"{IDEAS}/new-{slug}.md" in new:
+                out.append(f"M2 {p} replaces idea ?-{slug}, which {IDEAS}/new-{slug}.md still holds: an "
+                           f"idea decided leaves in the commit adding the record that replaces it")
+            elif not new_idea_held(slug, since):
+                out.append(f"M2 {p} replaces idea ?-{slug}, which no commit of this job held as "
+                           f"{IDEAS}/new-{slug}.md: name an idea of trunk's as `idea NN (<its last commit>)`")
         for iid, commit in replaces_ideas(r):
             num = iid[len(IDEA):]
-            if not any(is_idea(f) and int(f.rpartition("/")[2].split("-")[0]) == int(num)
-                       for f in record_paths_at(commit) if f.rpartition("/")[2].split("-")[0].isdigit()):
+            ideas = [f.rpartition("/")[2] for f in record_paths_at(commit) if is_idea(f)]
+            nums = [int(n.split("-")[0]) for n in ideas if n.split("-")[0].isdigit()]
+            # An idea a job opened and decided reaches trunk only in the record: `jig merge` gave
+            # it a number past its commit's ideas, and that commit holds it as `new-<slug>.md`.
+            if int(num) not in nums and not (any(n.startswith("new-") for n in ideas)
+                                             and int(num) > max(nums, default=0)):
                 out.append(f"M2 {p} replaces idea {int(num)} ({commit}), which that commit doesn't hold: "
                            f"name its last commit, where git keeps its text")
-    idx_new = in_index(DECISIONS_INDEX, staged)
-    if idx_new != at_rev(since, DECISIONS_INDEX) and idx_new and idx_new != decisions_index(new).strip():
+    # Stripped on every side: git hands back the staged and the trunk text stripped, and the work
+    # tree's file ends with its newline, so an index jig wrote reads the same staged or not.
+    idx_new = in_index(DECISIONS_INDEX, staged).strip()
+    if idx_new != at_rev(since, DECISIONS_INDEX).strip() and idx_new and idx_new != decisions_index(new).strip():
         out.append(f"M2 {DECISIONS_INDEX} is written by `jig merge` from the records: nobody edits it")
     return out
 
@@ -9198,6 +9195,10 @@ def highest_in_history(folder: str, revs: list[str]) -> int:
     names = git("-c", "core.quotePath=false", "log", "--format=", "--name-only", *revs, "--", f"{folder}/").splitlines()  # jig-path: a records or ledger folder, which no layout before the folders held
     names += git("-c", "core.quotePath=false", "ls-files", "--", f"{folder}/").splitlines()
     nums = [int(m.group(1)) for f in names if (m := re.match(r"(\d+)-", f.rpartition("/")[2]))]
+    if folder == IDEAS:
+        # An idea a job opened and decided never had a numbered file: its number is in the record.
+        nums += [int(m.group(1)) for m in REPLACES_IDEA.finditer(
+            git("grep", "--cached", "-h", "-E", r"idea [0-9]+ \(", "--", f"{DECISIONS}/"))]  # jig-path: a records folder, which no layout before the folders held
     # Before records, an id was given in the single log or the ideas file, one sequence for both:
     # one dropped there is still taken, so no record or idea takes an old id's number, and an old
     # id names one file.
@@ -9208,35 +9209,32 @@ def highest_in_history(folder: str, revs: list[str]) -> int:
     return max(nums, default=0)
 
 
-def number_placeholders(root: Path, trunk: str) -> list[str]:
-    """`jig merge`: number each `new-<slug>.md` record, idea and workaround the merge brings in,
-    past the highest number its folder's history ever held, and rewrite every citation of it
-    (its path, a record's `superseded by ?-<slug>` and Replaces, the id `D-?<slug>`) in every
-    file the merge changes, then write the decisions' README. Called with the merge staged,
-    before its commit; the merge message lists each number, so git log keeps the map."""
-    files = [f for f in git("-c", "core.quotePath=false", "diff", "--cached", "--name-only",
-                            "--diff-filter=AMR", "HEAD").splitlines() if f]
-    revs = ["HEAD", *merging_commits()]
+def give_numbers(paths: list[str], revs: list[str], root: "Path | None" = None) -> list[tuple[str, str, str, str, str]]:
+    """A number for each `new-<slug>.md` in PATHS, in their order, past the highest its folder's
+    history in REVS ever held (and, with ROOT, any numbered file on disk there, written but not
+    yet committed): (folder, slug, number, id prefix, path)."""
     given: list[tuple[str, str, str, str, str]] = []
     for folder, width, prefix in NUMBERED:
         top = highest_in_history(folder, revs)
-        for f in sorted(files):
+        if root is not None and (root / folder).is_dir():
+            top = max([top, *(int(m.group(1)) for f in (root / folder).iterdir() if (m := re.match(r"(\d+)-", f.name)))])
+        for f in paths:
             d, _, name = f.rpartition("/")
             if d == folder and name.startswith("new-") and name.endswith(".md"):
                 top += 1
-                slug = name[4:-3]
-                given.append((folder, slug, f"{top:0{width}d}", prefix, f))
-    items = number_items_in_merge(root)
-    if not given:
-        write_decisions_index(root)
-        note_numbered(items)
-        return items
-    texts = dict(head_texts_at(":", files))
-    for folder, slug, num, prefix, path in given:
-        new_path = f"{folder}/{num}-{slug}.md"
-        git("mv", "-f", "--", path, new_path, check=True)
-        texts[new_path] = texts.pop(path, "")
+                given.append((folder, name[4:-3], f"{top:0{width}d}", prefix, f))
+    return given
+
+
+def cite_numbers(given: list[tuple[str, str, str, str, str]], texts: dict[str, str],
+                 decided: "dict[str, tuple[str, str]] | None" = None) -> dict[str, str]:
+    """TEXTS, keyed by each file's numbered path, with every citation of GIVEN's placeholders
+    rewritten to its number: its path, a record's `superseded by ?-<slug>` and Replaces, the id
+    `D-?<slug>`, and a numbered file's own `# ?.` heading; and each DECIDED idea's (a merge's
+    `decided_new_ideas`) as `idea NN (<commit>)`. Only the texts that changed."""
+    decided = decided or {}
     bare = {(folder, slug): num for folder, slug, num, _, _ in given}
+    out: dict[str, str] = {}
     for f, text in texts.items():
         new = text
         for folder, slug, num, prefix, _ in given:
@@ -9252,14 +9250,68 @@ def number_placeholders(root: Path, trunk: str) -> list[str]:
             if f.rpartition("/")[0] == DECISIONS:
                 for (d, sl), n in bare.items():
                     if d == DECISIONS:
-                        new = re.sub(rf"(?<![\w/.?-])\?-{re.escape(sl)}(?![\w.-])", n, new)
+                        new = re.sub(rf"(?<![\w/.?-])(?<!idea )\?-{re.escape(sl)}(?![\w.-])", n, new)
+                for sl, (n, commit) in decided.items():
+                    new = re.sub(rf"\bidea \?-{re.escape(sl)}(?![\w-])", f"idea {n} ({commit})", new)
+        for sl, (n, _) in decided.items():
+            new = re.sub(rf"(?<![\w-]){re.escape(IDEA)}\?{re.escape(sl)}(?![\w-])", f"{IDEA}{n}", new)
         if new != text:
-            write_text(root / f, new)
-            git("add", "--", f, check=True)
+            out[f] = new
+    return out
+
+
+def number_placeholders(root: Path, trunk: str) -> list[str]:
+    """`jig merge`: number each `new-<slug>.md` record, idea and workaround the merge brings in,
+    and rewrite every citation of it in every file the merge changes, then write the decisions'
+    README. Called with the merge staged, before its commit; the merge message lists each
+    number, so git log keeps the map."""
+    files = [f for f in git("-c", "core.quotePath=false", "diff", "--cached", "--name-only",
+                            "--diff-filter=AMR", "HEAD").splitlines() if f]
+    revs = ["HEAD", *merging_commits()]
+    given = give_numbers(sorted(files), revs)
+    decided = decided_new_ideas(files, revs, given)
+    items = number_items_in_merge(root)
+    if not given and not decided:
+        write_decisions_index(root)
+        note_numbered(items)
+        return items
+    texts = dict(head_texts_at(":", files))
+    for folder, slug, num, prefix, path in given:
+        new_path = f"{folder}/{num}-{slug}.md"
+        git("mv", "-f", "--", path, new_path, check=True)
+        texts[new_path] = texts.pop(path, "")
+    for f, new in cite_numbers(given, texts, decided).items():
+        write_text(root / f, new)
+        git("add", "--", f, check=True)
     write_decisions_index(root)
-    lines = [f"{prefix}?{slug} → {prefix}{num}" for _, slug, num, prefix, _ in given] + items
+    lines = ([f"{prefix}?{slug} → {prefix}{num}" for _, slug, num, prefix, _ in given]
+             + [f"{IDEA}?{sl} → {IDEA}{n}" for sl, (n, _) in decided.items()] + items)
     note_numbered(lines)
     return lines
+
+
+def decided_new_ideas(files: list[str], revs: list[str],
+                      given: list[tuple[str, str, str, str, str]]) -> dict[str, tuple[str, str]]:
+    """Each idea a job opened and decided, which a record the merge brings in replaces as
+    `idea ?-<slug>`: its number, past the ideas' highest and those this merge gives, and the
+    last commit of the merge that held it as `new-<slug>.md`, where git keeps its text."""
+    slugs = sorted({sl for f in files if is_record(f)
+                    for sl in replaces_new_ideas(read_record(f, git("show", f":{f}")))})
+    numbered = {slug for folder, slug, *_ in given if folder == IDEAS}
+    top = max([highest_in_history(IDEAS, revs)]
+              + [int(num) for folder, _, num, _, _ in given if folder == IDEAS])
+    out: dict[str, tuple[str, str]] = {}
+    for sl in slugs:
+        if sl in numbered:
+            continue
+        path = f"{IDEAS}/new-{sl}.md"
+        commit = next((c for r in revs[1:] if (c := git("rev-list", "-1", r, "--", *flat_paths(path)))), "")
+        if commit and not exists_at(commit, path):
+            commit = git("rev-parse", "--verify", "-q", f"{commit}^")
+        if commit:
+            top += 1
+            out[sl] = (f"{top:02d}", commit)
+    return out
 
 
 def note_numbered(lines: list[str]) -> None:
@@ -10137,26 +10189,33 @@ def names_file(text: str, path: str) -> bool:
 
 
 def retro_problems(root: Path, version: str) -> list[str]:
-    """A release waits on its retro, `.jig/process/retros/vX.Y.Z.md`, which names every deferred
-    file it settled and deletes them: one left in `.jig/process/deferred/` that the retro doesn't
-    name is unsettled. A milestone's retro also has a `## Workarounds` line for each workaround
-    record, the owner's word on it: keep, with why, or stage a fix. Nothing has to be resolved."""
+    """A release waits on a retro, `.jig/process/retros/vX.Y.Z.md`, only when there is something
+    for it to settle: a file in `.jig/process/deferred/`, or on a milestone a workaround record.
+    The retro names every deferred file it settled and deletes them: one left that the retro
+    doesn't name is unsettled. A milestone's retro also has a `## Workarounds` line for each
+    workaround record, the owner's word on it: keep, with why, or stage a fix. A retro written
+    with nothing owed is still held to the same checks. Nothing has to be resolved."""
     retro = f"{RETROS}/v{version}.md"
     path = root / retro
     deferred = sorted(f"{DEFERRED_DIR}/{f.name}" for f in (root / DEFERRED_DIR).glob("*.md")) \
         if (root / DEFERRED_DIR).is_dir() else []
+    milestone = is_milestone(version)
+    records = sorted(f"{WORKAROUNDS}/{f.name}" for f in (root / WORKAROUNDS).glob("*.md")
+                     if is_workaround(f"{WORKAROUNDS}/{f.name}")) \
+        if milestone and (root / WORKAROUNDS).is_dir() else []
     if not path.is_file():
+        if not deferred and not records:
+            return []
+        owed = ([f"{len(deferred)} deferred file{'s' if len(deferred) != 1 else ''}"] if deferred else []) \
+            + ([f"{len(records)} workaround record{'s' if len(records) != 1 else ''}"] if records else [])
         return [f"no retro for v{version}: run /jig:retro, which settles the deferred findings "
-                f"with the owner and writes {retro}"
-                + (f" ({len(deferred)} deferred file{'s' if len(deferred) != 1 else ''} wait)" if deferred else "")]
+                f"and workarounds with the owner and writes {retro} ({' and '.join(owed)} wait)"]
     text = read_text(path, errors="replace")
     out = [f"{f} is not in {retro}: run /jig:retro, which settles it and deletes it"
            for f in deferred if not names_file(text, f)]
-    if is_milestone(version):
+    if records:
         lines = dict(page_sections(text)).get("Workarounds")
         sec = "\n".join(lines) if lines is not None else None
-        records = sorted(f"{WORKAROUNDS}/{f.name}" for f in (root / WORKAROUNDS).glob("*.md")
-                         if is_workaround(f"{WORKAROUNDS}/{f.name}")) if (root / WORKAROUNDS).is_dir() else []
         if sec is None:
             out.append(f"v{version} is a milestone: {retro} needs a `## Workarounds` section, a line for "
                        f"each workaround record with the owner's word (keep, with why, or stage a fix): "
@@ -10329,8 +10388,16 @@ def cmd_release(root: Path, args) -> int:
         print(f"  {f}")
     publish = root / PUBLISH
     # The TODO line means the repo hasn't said what a release publishes yet: it never blocks.
-    if not publish.exists() or any(l.startswith(PUBLISH_TODO)
-                                   for l in read_text(publish).splitlines()):
+    unset = not publish.exists() or any(l.startswith(PUBLISH_TODO) for l in read_text(publish).splitlines())
+    if side_of(board.data) == "private":
+        # The owner reads the export between the tag and any push (rules-pairs.md).
+        again = [Path(c).as_posix() for c in script_cmd(publish)[:-1]] + [PUBLISH, version, *built]
+        print(f"Next, the publisher (a new session, `/jig:publisher`, in a detached worktree of {tag}): "
+              f"{python()} {DIR}/jig.py pair export {tag}, then it reads the public diff and reports.\n"
+              "Once the owner has read the export: "
+              + ("git push --follow-tags" if unset else shlex.join(again)))
+        return 0
+    if unset:
         print("Push it: git push --follow-tags")
         return 0
     rc = run(publish, [version, *built])
@@ -10407,15 +10474,15 @@ def remote_address(path: Path) -> str:
 
 
 def related_repos(root: Path) -> set[str]:
-    """The repos this one is related to through jig, as their configs name them: a metarepo and
-    all its pararepos."""
+    """The one place a repo's links are read: its family (a metarepo and its pararepos, as
+    family_names reads them), the other end of its pair, and its owner-approved `related` list.
+    Text may name any of them (rules-pairs.md)."""
+    trunk = Board.trunk_name(root)
+    names, _ = family_names(trunk, load_meta(trunk, root))
     conf = config_here(root)
-    names, para = set(), para_of(conf)
-    if para:
-        names.add(para["meta"])
-        loc = repo_path(para["meta"])
-        conf = config_here(loc) if loc else {}
-    return names | {p for p in conf.get("paras") or [] if isinstance(p, str)}
+    if side_of(conf) == "private" and isinstance(conf.get("pair"), str):
+        names.add(conf["pair"])
+    return names | {r for r in conf.get("related") or [] if isinstance(r, str) and r.strip()}
 
 
 def spelled(label: str) -> str:
@@ -10426,6 +10493,41 @@ def spelled(label: str) -> str:
 def whole(label: str) -> str:
     """LABEL as a whole word, "_" ending a word as it does in code: north_star_init()."""
     return r"(?<![^\W_])" + spelled(label) + r"(?![^\W_])"
+
+
+def squeezed(text: str) -> tuple[str, list[tuple[int, int]]]:
+    """TEXT with every character but letters and digits dropped, composed (NFC) and casefolded, and
+    the span in TEXT each kept character came from. A private word is searched for here, not
+    spelled out by a pattern: no list of separators, prefixes or emphasis a person might put
+    between its words is complete. A letter with its accents written apart is one character."""
+    out, at, i = [], [], 0
+    while i < len(text):
+        j = i + 1
+        while j < len(text) and unicodedata.combining(text[j]):
+            j += 1
+        for c in unicodedata.normalize("NFC", text[i:j]):
+            if c.isalnum():
+                f = c.casefold()
+                out.append(f)
+                at += [(i, j)] * len(f)
+        i = j
+    return "".join(out), at
+
+
+def private_hits(text: str, words: list[str]) -> list[tuple[int, int]]:
+    """(start, end) in TEXT of each of WORDS, squeezed, found anywhere in TEXT squeezed: BlueHeron,
+    BlueHeron2, blueheron.com, a phrase a line break, a comment's # or emphasis splits. A false find
+    (Sam in same) is answered in the list, by a longer phrase, never by a smarter search."""
+    if not words:
+        return []
+    flat, at = squeezed(text)
+    out = []
+    for w in words:
+        i = flat.find(w)
+        while i >= 0:
+            out.append((at[i][0], at[i + len(w) - 1][1]))
+            i = flat.find(w, i + 1)
+    return out
 
 
 def privacy_terms(root: Path, url: str = "") -> dict:
@@ -10455,6 +10557,10 @@ def privacy_terms(root: Path, url: str = "") -> dict:
                 for x in ident["names"] if len(x.split()) > 1]
         allowed |= {ident["name"], ident["email"]}
     out.append(("session", "[id]", SESSION_ID))
+    # The owner's own list of what never leaves this repo (rules-pairs.md): one word or phrase a line.
+    words = jp(me, PRIVATE_WORDS)
+    private = sorted({f for l in read_text(words, errors="replace").splitlines() if (f := squeezed(l)[0])},
+                     key=len, reverse=True) if words.is_file() else []
     home = Path.home()
     # A home of one folder (/root) is everyone's, and names nobody.
     if len(home.parts) > 2:
@@ -10487,12 +10593,15 @@ def privacy_terms(root: Path, url: str = "") -> dict:
             else:
                 out.append(("repo", "another repo", re.compile(whole(lb), re.I)))
     ok = sorted((a for a in allowed if re.search(r"\w", a)), key=len, reverse=True)
-    return {"find": out, "allow": re.compile("|".join(whole(a) for a in ok), re.I), "identity": ident}
+    return {"find": out, "allow": re.compile("|".join(whole(a) for a in ok), re.I), "identity": ident, "allowed": ok,
+            "mine": mine, "private": private}
 
 
 def privacy_spans(text: str, terms: dict, replace: dict | None = None) -> list[tuple[int, int, str, str]]:
     """(start, end, kind, replacement) for each find in TEXT, none overlapping."""
     hits = [(m.start(), m.end(), kind, new) for kind, new, pat in terms["find"] for m in pat.finditer(text)]
+    listed = private_hits(text, terms.get("private", []))
+    hits += [(a, b, "private", "[private]") for a, b in listed]
     if SESSION_WORD.search(text):
         hits += [(m.start(), m.end(), "session", "[id]") for m in ANY_UUID.finditer(text)]
         hits += [(*m.span("id"), "session", "[id]") for m in SHORT_SESSION.finditer(text)]
@@ -10502,7 +10611,8 @@ def privacy_spans(text: str, terms: dict, replace: dict | None = None) -> list[t
     out, at, starts = [], 0, [a for a, _ in fine]
     for s, e, kind, new in sorted(hits, key=lambda h: (h[0], -h[1])):
         i = bisect.bisect_right(starts, s) - 1
-        if s < at or (i >= 0 and e <= fine[i][1]):
+        # A listed private word wins over an allowed name that holds it (rules-pairs.md).
+        if s < at or ((s, e) not in listed and i >= 0 and e <= fine[i][1]):
             continue
         out.append((s, e, kind, (replace or {}).get(text[s:e].casefold(), new)))
         at = e
@@ -10620,6 +10730,15 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
             finds.append({"where": where, "what": s[a:b], "kind": kind, "slot": slot, "before": s,
                           "after": after, "fix": fix})
 
+    def wrapped(where, slot: tuple, text: str, fix: str) -> None:
+        """A private phrase a line break splits in TEXT, each named by WHERE(its first line's index)."""
+        lines = text.split("\n")
+        for a, b in private_hits(text, terms["private"]) if text and len(lines) > 1 else []:
+            if "\n" in text[a:b]:
+                first = text.count("\n", 0, a)
+                finds.append({"where": where(first), "what": " ".join(text[a:b].split()), "kind": "private",
+                              "slot": slot, "before": lines[first], "after": lines[first], "fix": fix})
+
     def person(where: str, slot: tuple, raw: str) -> None:
         for role, name, email in commit_people(raw) if ident else []:
             if own_author(name, email, ident):
@@ -10632,17 +10751,30 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
         person(f"commit {c[:12]}", ("author", c), raw)
         for s in raw.partition("\n\n")[2].split("\n"):
             look(f"commit {c[:12]}, its message", ("message", c), s)
+        if text:
+            wrapped(lambda k: f"commit {c[:12]}, its message", ("message", c), raw.partition("\n\n")[2],
+                    f"reword {c[:12]}'s message by hand")
     if text:
         binary: dict[tuple[str, str], bool] = {}
-        for c, path, n, s in sent_lines(commits):
-            if not privacy_spans(s, terms):
-                continue
+
+        def is_binary(c: str, path: str) -> bool:
             # Binary or text is the whole file's to say, not that one line's.
             if (c, path) not in binary:
                 binary[c, path] = blob_text(show_blob(c, path))[1] is None
-            if binary[c, path]:
-                continue
-            look(f"commit {c[:12]}, {path}:{n}", ("file", path), s)
+            return binary[c, path]
+        sent, runs = sent_lines(commits), []
+        for c, path, n, s in sent:
+            if runs and runs[-1][:2] == (c, path) and runs[-1][2] + len(runs[-1][3]) == n:
+                runs[-1][3].append(s)
+            else:
+                runs.append((c, path, n, [s]))
+            if privacy_spans(s, terms) and not is_binary(c, path):
+                look(f"commit {c[:12]}, {path}:{n}", ("file", path), s)
+        # A private phrase a line break splits, in lines a commit adds together: named by its first line.
+        for c, path, n, lines in runs:
+            if len(lines) > 1 and not is_binary(c, path):
+                wrapped(lambda k: f"commit {c[:12]}, {path}:{n + k}", ("file", path), "\n".join(lines),
+                        f"reword {path} by hand, then fold that into {c[:12]}")
         names = as_text(git_bytes("-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false",
                                   "log", "--no-walk=unsorted", "--stdin", "--format=%x01%H", "--name-only", "-c",
                                   "--diff-filter=A", "--no-renames", data="\n".join(commits).encode())) if commits else ""
@@ -10669,9 +10801,15 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
             person(f"tag {short}", ("tagger", local), raw)
             for s in raw.partition("\n\n")[2].split("\n"):
                 look(f"tag {short}, its message", ("tag", local), s)
+            if text:
+                wrapped(lambda k: f"tag {short}, its message", ("tag", local), raw.partition("\n\n")[2],
+                        f"remake the tag {short} with a reworded message")
     for f in files:
         for n, s in enumerate(read_raw(f).split("\n"), 1):
             look(f"{f.relative_to(root).as_posix()}:{n}", ("doc", str(f)), s)
+        if text:
+            wrapped(lambda k: f"{f.relative_to(root).as_posix()}:{k + 1}", ("doc", str(f)), read_raw(f),
+                    f"reword {f.relative_to(root).as_posix()} by hand")
     return finds
 
 
@@ -11231,6 +11369,444 @@ def cmd_identity(args) -> int:
             rc = 1
     print(f"wrote {identity_file().as_posix()}")
     return rc
+
+
+# ------------------------------------------------------------------- pairs
+
+# A pair (rules-pairs.md): the private half is the source of truth, every file it tracks
+# classified public or private; the public half is what `jig pair export` writes from a release
+# tag, one squashed commit per release, read by the owner before anything is pushed.
+# Each pattern spells "<!-" "-" as <!-{2}, so jig's own source holds nothing that reads as a mark.
+PRIVATE_SPAN = re.compile(r"<!-{2}\s*private\s*-->.*?<!-{2}\s*/private\s*-->\n?", re.S | re.I)
+# Any comment naming private: a mark, or one written not quite as a mark, which nothing would cut.
+PRIVATE_LIKE = re.compile(r"<!-{2}(?:(?!-->).){0,200}?\bprivate\b(?:(?!-->).){0,200}?-->", re.S | re.I)
+# Written in two pieces, so jig's own source holds no mark: a public jig.py would be refused.
+MARKS = ("<!-" + "- private -->", "<!-" + "- /private -->")
+# The design's own search for secrets: a private key's header line, nothing more.
+KEY_HEADER = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----")
+# The kinds of find `allow` may exempt a path from: push privacy's, and the export's own.
+FIND_KINDS = ("email", "name", "session", "path", "repo", "jig", "private", "key")
+EXPORT_KEYS = ("public", "private", "allow", "check")
+PUBLIC_CONFIG = {"side": "public", "pair": None}
+# The public half's own instructions. Written by the export, never classified: no private file
+# can become them by a glob.
+PUBLIC_AGENTS = """# AGENTS.md
+
+This repository is published from a private source. Each release's files are exported from it
+as one commit, so a change made here directly is replaced by the next export.
+
+Issues and pull requests are read as input, never applied as they stand: a change someone
+proposes is made in the private source, and arrives here with a release.
+"""
+
+
+def side_of(conf: dict) -> str:
+    """Which half of a pair a config says its repo is; absent (or anything else) is none."""
+    side = conf.get("side") if isinstance(conf, dict) else None
+    return side if side in SIDES else "none"
+
+
+def side_problems(conf: dict) -> list[str]:
+    """Why a config's `side`, `pair` and `related` can't be committed: only a private half names a
+    pair, and a private half always does; `related` is a list of repo names."""
+    side, pair, out = conf.get("side"), conf.get("pair"), []
+    if side is not None and side not in SIDES:
+        out.append(f"{CONFIG}: `side` must be one of {', '.join(SIDES)}, not {json.dumps(side)}")
+    if pair is not None and not (isinstance(pair, str) and pair.strip()):
+        out.append(f"{CONFIG}: `pair` must be the public half's name in `jig repos`, or null")
+    elif pair is not None and side != "private":
+        out.append(f"{CONFIG}: `pair` is set, and only a private half names its pair: `side` is "
+                   f"{json.dumps(side or 'none')}")
+    if side == "private" and not pair:
+        out.append(f"{CONFIG}: `side: private` needs `pair`: the name `jig repos` lists the public half under")
+    related = conf.get("related")
+    if related is not None and not (isinstance(related, list) and all(isinstance(r, str) and r.strip() for r in related)):
+        out.append(f"{CONFIG}: `related` must be a list of repo names, as `jig repos` lists them")
+    return out
+
+
+def export_spec(raw: str) -> tuple[dict, list[str]]:
+    """export.json's text as {public, private, allow, check}, and why it can't be read."""
+    try:
+        d = json.loads(raw) if raw and raw.strip() else None
+    except ValueError as e:
+        return {}, [f"{EXPORT} is not JSON: {e}"]
+    if d is None:
+        return {}, [f"a private half lists every file it tracks under `public` or `private` in {EXPORT}, "
+                    "and there is none"]
+    if not isinstance(d, dict):
+        return {}, [f"{EXPORT} must be an object with {', '.join(EXPORT_KEYS)}"]
+    strs = lambda v: isinstance(v, list) and all(isinstance(x, str) and x for x in v)
+    bad = [f"{EXPORT}: `{k}` is not read; the keys are {', '.join(EXPORT_KEYS)}" for k in d if k not in EXPORT_KEYS]
+    bad += [f"{EXPORT}: `{k}` must be a list of globs" for k in ("public", "private") if not strs(d.get(k, []))]
+    allow = d.get("allow", {})
+    if not (isinstance(allow, dict) and all(strs(v) for v in allow.values())):
+        bad.append(f"{EXPORT}: `allow` maps a path glob to the kinds of find that path may hold, as a list")
+        allow = {}
+    bad += [f"{EXPORT}: allow {g}: {k} is no kind of find; the kinds are {', '.join(FIND_KINDS)}"
+            for g, ks in allow.items() for k in ks if k not in FIND_KINDS]
+    if "check" in d and not (isinstance(d["check"], str) and d["check"].strip()):
+        bad.append(f"{EXPORT}: `check` is the command that builds and tests the public half, as one string")
+    if bad:
+        return {}, bad
+    return {"public": d.get("public") or [], "private": d.get("private") or [], "allow": allow,
+            "check": d.get("check") or ""}, []
+
+
+def is_jig_path(path: str) -> bool:
+    return path == DIR or path.startswith(DIR + "/")
+
+
+def classification(files: list[str], spec: dict) -> list[str]:
+    """Why FILES, a private half's tracked files, aren't each classified once. jig's own folder is
+    private whatever the lists say, and the public half's AGENTS.md is the export's to write."""
+    pub, priv = spec["public"], spec["private"]
+    out, neither, both, jig_pub = [], [], [], {}
+    for f in files:
+        globs = [g for g in pub if glob_re(g).match(f)]
+        if is_jig_path(f):
+            for g in globs:
+                jig_pub.setdefault(g, []).append(f)
+        elif globs and matches(f, priv):
+            both.append(f)
+        elif not globs and not matches(f, priv):
+            neither.append(f)
+    for g, fs in jig_pub.items():
+        out.append(f"{EXPORT}: public glob {g} matches {DIR}/, which is private whatever the lists say "
+                   f"({len(fs)} file{'s' if len(fs) > 1 else ''}, {fs[0]} first)")
+    if "AGENTS.md" in files and matches("AGENTS.md", pub):
+        out.append(f"{EXPORT}: AGENTS.md is public, and the export writes the public half's own: list it private")
+    if neither:
+        out.append(f"{len(neither)} tracked file{'s' if len(neither) > 1 else ''} in neither `public` nor "
+                   f"`private` of {EXPORT}: {', '.join(neither)}")
+    if both:
+        out.append(f"{len(both)} tracked file{'s' if len(both) > 1 else ''} in both `public` and `private` "
+                   f"of {EXPORT}: {', '.join(both)}")
+    return out
+
+
+def classify_rules(staged: bool) -> list[str]:
+    """A private half's commit leaves every file it tracks classified (rules-pairs.md)."""
+    spec, bad = export_spec(in_index(EXPORT, staged))
+    if bad:
+        return bad
+    files = [f for f in git_raw("-c", "core.quotePath=false", "ls-files", "-z").split("\0") if f]
+    return classification(files, spec)
+
+
+def pair_entry(pair: str) -> tuple[str, Path] | tuple[None, None]:
+    """The public half's `jig repos` entry: its name and folder."""
+    found = repo_matches(pair)
+    return (found[0], Path(load_repos()[found[0]]["path"])) if len(found) == 1 else (None, None)
+
+
+def pair_terms(root: Path, pair: str) -> dict:
+    """What an export is searched for: what a push is, and the private half's own names but a name
+    the public half shares; private words and private-key headers besides. The repos
+    related_repos names are related here as in a push: the public half may name them."""
+    terms = privacy_terms(root)
+    repos, me = load_repos(), main_root()
+    name, _ = pair_entry(pair)
+    public = entry_labels(name, repos[name]) if name else {pair}
+    own = {me.name} | repo_identity(me)
+    for n, e in repos.items():
+        if Path(e["path"]).resolve() == me.resolve():
+            own |= entry_labels(n, e)
+    own = {o for o in own if re.search(r"\w", o) and not name_in(o, public)}
+    find = [*terms["find"], *(("private", "[private]", re.compile(whole(o), re.I)) for o in sorted(own, key=len, reverse=True)),
+            ("key", "[key]", KEY_HEADER)]
+    ok = [a for a in terms["allowed"] if not name_in(a, own)]
+    return {**terms, "find": find, "allow": re.compile("|".join(whole(a) for a in ok) or r"(?!)", re.I)}
+
+
+def export_tree(tag: str, spec: dict) -> tuple[dict[str, tuple[str, bytes]], list[str]]:
+    """The public half's files as TAG makes them, {path: (mode, bytes)}, and why they can't be: each
+    public file but jig's own and AGENTS.md, its private spans cut from markdown, beside the
+    export's AGENTS.md and minimal config."""
+    rows = as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", tag)).split("\0")
+    files, paths, problems = {}, [], []
+    for row in filter(None, rows):
+        meta, path = row.split("\t", 1)
+        mode, kind, sha = meta.split()
+        paths.append(path)
+        if kind != "blob" or is_jig_path(path) or path == "AGENTS.md" or not matches(path, spec["public"]):
+            continue
+        data = git_bytes("cat-file", "blob", sha)
+        # A markdown file is read as text whatever bytes it holds: a NUL never makes it unscanned.
+        if is_markdown(path):
+            text, left = cut_private(as_text(data))
+            problems += [f"{path}:{n}: a private mark the export can't cut, or a comment naming private that isn't one: a "
+                         f"span opens with {MARKS[0]} and closes with {MARKS[1]}, in code or not; a doc that shows "
+                         "a mark writes it so it isn't one"
+                         for n in left]
+            data = as_bytes(text)
+        elif b"\0" not in data[:8000] and (m := PRIVATE_LIKE.search(text := as_text(data))):
+            problems.append(f"{path}:{text[:m.start()].count(chr(10)) + 1}: a private mark outside markdown, where "
+                            "nothing cuts it: list the file private, or take the mark out")
+        files[path] = (mode, data)
+    problems = classification(paths, spec) + problems
+    files["AGENTS.md"] = ("100644", PUBLIC_AGENTS.encode())
+    files[CONFIG] = ("100644", (json.dumps(PUBLIC_CONFIG, indent=2) + "\n").encode())
+    return files, problems
+
+
+def is_markdown(path: str) -> bool:
+    return path.lower().endswith((".md", ".markdown"))
+
+
+def cut_private(text: str) -> tuple[str, list[int]]:
+    """TEXT, markdown, with each private span cut, and the line of each mark left over, or of a
+    comment naming private that isn't quite a mark. Code is not read apart: the export never decides
+    a mark is only text, so a mark it can't cut refuses."""
+    out, left, at = [], [], 0
+    for m in [*PRIVATE_SPAN.finditer(text), None]:
+        end = m.start() if m else len(text)
+        out.append(text[at:end])
+        # Counted in TEXT, not in what is left of it, so the line named is the source's.
+        left += [text.count("\n", 0, at + k.start()) + 1 for k in PRIVATE_LIKE.finditer(text[at:end])]
+        at = m.end() if m else at
+    return "".join(out), left
+
+
+def export_finds(files: dict, notes: list[tuple[str, str]], spec: dict, terms: dict) -> tuple[list[str], list[str]]:
+    """Each find in the exported files' names and text and in the release's notes that `allow`
+    doesn't exempt, and the binary files, which go out unscanned."""
+    finds, binary = [], []
+
+    def look(where: str, path: str, text: str) -> None:
+        for a, b, kind, _ in privacy_spans(text, terms):
+            if not any(kind in ks and glob_re(g).match(path) for g, ks in spec["allow"].items()):
+                finds.append(f"{where}: {text[a:b]} ({kind})")
+    def whole_text(path: str, text: str) -> None:
+        for n, line in enumerate(text.split("\n"), 1):
+            look(f"{path}:{n}", path, line)
+        # A private phrase a line break splits: found in the whole text, named by its first line.
+        if not any("private" in ks and glob_re(g).match(path) for g, ks in spec["allow"].items()):
+            finds.extend(f"{path}:{text.count(chr(10), 0, a) + 1}: {' '.join(text[a:b].split())} (private)"
+                         for a, b in private_hits(text, terms["private"]) if "\n" in text[a:b])
+    for path, (_, data) in sorted(files.items()):
+        look(f"the file name {path}", path, path)
+        text = as_text(data) if is_markdown(path) else blob_text(data)[0]
+        if text is None:
+            binary.append(path)
+            continue
+        whole_text(path, text)
+    for path, text in notes:
+        whole_text(path, text)
+    return finds, binary
+
+
+def write_tree(dest: Path, files: dict) -> None:
+    for path, (mode, data) in files.items():
+        f = dest / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        if mode == "120000":
+            os.symlink(as_text(data), f)
+            continue
+        f.write_bytes(data)
+        if mode == "100755":
+            f.chmod(f.stat().st_mode | 0o111)
+
+
+def plain_env(**extra) -> dict:
+    """The environment for a command run outside every checkout: no git variable a hook set."""
+    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX")}
+    return {**env, **extra}
+
+
+def export_build(files: dict, check: str) -> tuple[int, str]:
+    """Run CHECK in a bare copy of the exported tree, in a folder outside both checkouts and in
+    no repo, so a public half that needs a private file fails to build."""
+    tmp = Path(tempfile.mkdtemp(prefix="jig-export-"))
+    try:
+        tree = tmp / "public"
+        tree.mkdir()
+        write_tree(tree, files)
+        p = subprocess.run(check, shell=True, cwd=tree, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", env=plain_env(GIT_CEILING_DIRECTORIES=str(tmp)))
+        return p.returncode, p.stdout + p.stderr
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def pair_setup(root: Path) -> tuple["Board", str, str, Path]:
+    """A private half's board, its pair's name, and the public clone's folder; dies otherwise."""
+    board = Board.load(root)
+    if side_of(board.data) != "private":
+        die(f"this repo is no private half: {CONFIG} on {board.trunk} says side {side_of(board.data)} (rules-pairs.md)", 2)
+    pair = board.data.get("pair") or ""
+    name, loc = pair_entry(pair)
+    if not loc:
+        die(f"`jig repos` lists no one repo for pair {pair}: `jig repos add {pair} <folder of the public clone>`", 2)
+    if not (loc / ".git").exists():
+        die(f"{loc} is no git clone: clone the public half there, then export", 2)
+    return board, name, pair, loc
+
+
+def release_tags(cwd=None) -> list[str]:
+    pat = re.compile(TAG_PATTERN)
+    return [t for t in git("tag", "--list", cwd=cwd).splitlines() if pat.match(t)]
+
+
+def export_of(root: Path, tag: str) -> tuple[dict, dict, list[str]]:
+    """TAG's spec and public tree, and every reason it can't be exported as it stands."""
+    if not git("rev-parse", "-q", "--verify", f"refs/tags/{tag}"):
+        die(f"no tag {tag} here", 2)
+    spec, bad = export_spec(show_at(tag, EXPORT))
+    if bad:
+        return {}, {}, bad
+    files, problems = export_tree(tag, spec)
+    return spec, files, problems
+
+
+def cmd_pair(root: Path, args) -> int:
+    root = main_root()
+    if args.action == "export":
+        return pair_export(root, args)
+    if args.action == "check":
+        return pair_check(root, args)
+    return pair_show(root)
+
+
+def pair_export(root: Path, args) -> int:
+    """Build the public half from a release tag, scan it, build it, and commit it in the public
+    clone, tagged; never push (rules-pairs.md, The export)."""
+    board, name, pair, loc = pair_setup(root)
+    tag = args.tag or latest_tag(release_tags())
+    if not tag:
+        die("no release tag to export: `jig release` makes one", 2)
+    ident = load_identity()
+    if not ident:
+        die(f"no {identity_file().as_posix()}: the export commits under the GitHub name and no-reply address "
+            "`jig privacy identity --apply` saves", 2)
+    spec, files, problems = export_of(root, tag)
+    if not problems and not spec["check"]:
+        problems.append(f"{EXPORT} has no `check`: the command that builds and tests the public half")
+    if git("status", "--porcelain", cwd=str(loc)):
+        problems.append(f"{loc} has changes of its own: the export replaces every tracked file there")
+    if git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", cwd=str(loc)):
+        problems.append(f"{loc} already has {tag}: `jig pair check {tag}` compares it")
+    if problems:
+        for p in problems:
+            print(f"refused: {p}", file=sys.stderr)
+        print("Nothing is written.", file=sys.stderr)
+        return 2
+    notes_rel = ((board.data.get("release") or {}).get("notes") or RELEASE_NOTES).replace("{version}", tag.lstrip("v"))
+    notes = [(notes_rel, as_text(raw))] if (raw := show_blob(tag, notes_rel)) else []
+    finds, binary = export_finds(files, notes, spec, pair_terms(root, pair))
+    if finds:
+        print(f"refused: the export of {tag} holds what isn't for the public half, and nothing is written:", file=sys.stderr)
+        for f in finds:
+            print(f"  {f}", file=sys.stderr)
+        print(f"Cut it from the private half (a private span, or the file listed private), or exempt "
+              f"the path from that kind of find in {EXPORT}'s `allow`, then release again.", file=sys.stderr)
+        return 2
+    rc, said = export_build(files, spec["check"])
+    if rc:
+        print(said.rstrip()[-4000:], file=sys.stderr)
+        print(f"refused: `{spec['check']}` exited {rc} in a bare copy of the export of {tag}: the public half "
+              "doesn't build on its own. Nothing is written.", file=sys.stderr)
+        return 2
+    for f in [f for f in git_raw("-c", "core.quotePath=false", "ls-files", "-z", cwd=loc).split("\0") if f]:
+        (loc / f).unlink(missing_ok=True)
+    write_tree(loc, files)
+    who = {"GIT_AUTHOR_NAME": ident["name"], "GIT_AUTHOR_EMAIL": ident["email"],
+           "GIT_COMMITTER_NAME": ident["name"], "GIT_COMMITTER_EMAIL": ident["email"]}
+    env = plain_env(**who)
+    # Unsigned: a signature made with the owner's own key can carry their real address.
+    unsigned = ["-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false"]
+    for cmd in (["git", "add", "-A"], ["git", *unsigned, "commit", "-q", "--allow-empty", "-m", f"release {tag}"],
+                ["git", *unsigned, "tag", "-a", tag, "-m", tag]):
+        p = subprocess.run(cmd, cwd=loc, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if p.returncode:
+            die(f"{' '.join(cmd[:2])} in {loc}: {p.stderr.strip()}", 2)
+    print(f"exported {tag} to {loc} as {git('rev-parse', '--short=12', 'HEAD', cwd=str(loc))}, tagged {tag}, "
+          f"under {ident['name']} <{ident['email']}>; nothing is pushed.")
+    print(git("show", "--stat", "--format=", "HEAD", cwd=str(loc)))
+    if binary:
+        print(f"Exported unscanned, as binary: {', '.join(binary)}")
+    print(f"Read every changed line first: git -C {shlex.quote(loc.as_posix())} show HEAD\n"
+          f"Then, on the owner's word: git -C {shlex.quote(loc.as_posix())} push --follow-tags")
+    return 0
+
+
+def pair_check(root: Path, args) -> int:
+    """Exit 0 only when the public clone's commit at the tag is the export of the private tag."""
+    _, _, _, loc = pair_setup(root)
+    tag = args.tag or latest_tag(release_tags(cwd=str(loc)))
+    if not tag:
+        die(f"{loc} has no release tag yet: `jig pair export` writes one", 2)
+    _, files, problems = export_of(root, tag)
+    if problems:
+        for p in problems:
+            print(f"refused: {p}", file=sys.stderr)
+        return 2
+    if not git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", cwd=str(loc)):
+        print(f"{loc} has no {tag}: not exported yet")
+        return 1
+    rows = as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", tag, cwd=loc)).split("\0")
+    there = {}
+    for row in filter(None, rows):
+        meta, path = row.split("\t", 1)
+        mode, _, sha = meta.split()
+        there[path] = (mode, git_bytes("cat-file", "blob", sha, cwd=loc))
+    differ = sorted(p for p in set(files) | set(there) if files.get(p) != there.get(p))
+    for p in differ:
+        why = "only in the public half" if p not in files else "not in the public half" if p not in there else "differs"
+        print(f"  {p}: {why}")
+    print(f"{loc} at {tag} " + (f"differs from the export of {tag} in {len(differ)} file{'s' if len(differ) > 1 else ''}"
+                                if differ else f"is the export of {tag}, file for file"))
+    return 1 if differ else 0
+
+
+def open_counts(url: str) -> str:
+    """Open issues and pull requests on the public remote, through `gh` where it runs."""
+    gh, web = shutil.which("gh"), https_form(url) or ""
+    m = re.match(r"https://([^/]+)/(.+?)(?:\.git)?/?$", web)
+    if not (gh and m):
+        return "unknown"
+    counts = []
+    for what in ("issue", "pr"):
+        try:
+            p = subprocess.run([gh, what, "list", "-R", f"{m.group(1)}/{m.group(2)}", "--state", "open", "--limit", "1000",
+                                "--json", "number"], capture_output=True, text=True, encoding="utf-8", timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            return "unknown"
+        try:
+            counts.append(len(json.loads(p.stdout)) if p.returncode == 0 else None)
+        except ValueError:
+            counts.append(None)
+    if None in counts:
+        return "unknown"
+    return f"{counts[0]} open issue{'s' if counts[0] != 1 else ''}, {counts[1]} open pull request{'s' if counts[1] != 1 else ''}"
+
+
+def pair_show(root: Path) -> int:
+    board = Board.load(root)
+    side = side_of(board.data)
+    print(f"side: {side}")
+    if side != "private":
+        print("this repo is the private half of no pair" + (": its public half is written by an export" if side == "public" else ""))
+        return 0
+    pair = board.data.get("pair") or ""
+    _, loc = pair_entry(pair)
+    print(f"pair: {pair} at {loc.as_posix() if loc else 'no folder: `jig repos add ' + pair + ' <folder>`'}")
+    for where, want, cwd in (("private half", False, root), ("public half", True, loc)):
+        if not (cwd and (cwd / ".git").exists()):
+            continue
+        for r in git("remote", cwd=str(cwd)).splitlines():
+            url = git("remote", "get-url", "--push", r, cwd=str(cwd))
+            readable = remote_is_public(url)
+            ok = "matches" if readable == want else "DOESN'T match"
+            print(f"  {where} remote {r}: {'anyone can read it' if readable else 'private'}; {ok} its side")
+    ours = latest_tag(release_tags())
+    theirs = latest_tag(release_tags(cwd=str(loc))) if loc and (loc / ".git").exists() else ""
+    print(f"newest release: {ours or 'none'}; newest export: {theirs or 'none'}"
+          + ("" if ours == theirs else f": `jig pair export {ours}` once the publisher runs" if ours else ""))
+    if loc and (loc / ".git").exists():
+        url = git("remote", "get-url", "origin", cwd=str(loc))
+        print(f"public remote: {open_counts(url) if url else 'none'}")
+    return 0
 
 
 # ------------------------------------------------------------------- pararepo
@@ -14247,6 +14823,50 @@ def staged_files(root: Path) -> list[Path]:
     return sorted(f for f in d.iterdir() if f.is_file() and f.suffix == ".md") if d.exists() else []
 
 
+# A staged doc `x.md` may carry its attachments (a screenshot, a report) in a folder `x/` beside
+# it, as a page holding other files sits in a folder named for it. The folder is no item: it is
+# held, landed, forwarded and dropped with its doc, in the same commit.
+def attachments_of(path: Path) -> Path | None:
+    """The folder of attachments beside the staged doc at PATH, if it has one."""
+    d = path.parent / path.stem
+    return d if d.is_dir() else None
+
+
+def orphan_attachments(root: Path) -> list[Path]:
+    """Folders in staging with no doc of their name beside them."""
+    d = root / STAGING
+    return sorted(x for x in d.iterdir() if x.is_dir() and not (d / f"{x.name}.md").is_file()) if d.is_dir() else []
+
+
+def attachment_links(text: str, old: str, new: str, to: str) -> str:
+    """TEXT, the doc landed at TO, with its links into the attachments folder named OLD pointing
+    at NEW, the folder's place beside it: a staging path becomes NEW's path, and a link relative
+    to the doc (`](x/…)`, `<x/…>`) is made relative to TO."""
+    text = text.replace(f"{STAGING}/{old}/", f"{new}/")
+    rel = posixpath.relpath(new, posixpath.dirname(to) or ".")
+    rel = "" if rel == "." else rel + "/"
+    # Inline (`](x/…)`), angle (`<x/…>`) and reference-style (`[a]: x/…`) links.
+    return re.sub(rf"(\]\(|<|^ {{0,3}}\[[^\]\n]+\]:[ \t]*)(?:\./)?{re.escape(old)}/", lambda m: m.group(1) + rel, text, flags=re.M)
+
+
+def attachments_landing(to: str) -> str:
+    """Where a doc landed at TO keeps its attachments: a folder named for it beside it, or the
+    page's own folder when it already sits in one named for it."""
+    d, stem = posixpath.dirname(to), posixpath.splitext(posixpath.basename(to))[0]
+    return d if posixpath.basename(d) == stem else posixpath.join(d, stem)
+
+
+def attachment_rules(staged: bool) -> list[str]:
+    """A tracked file in a staging folder sits beside a tracked doc of the folder's name: the
+    attachments leave with their doc, so a folder without one was left behind."""
+    files = git("-c", "core.quotePath=false", "ls-files", *(["--cached"] if staged else []), "--", STAGING).splitlines()
+    docs = {f for f in files if posixpath.dirname(f) == STAGING}
+    return [f"{f} is tracked in a staging folder with no {STAGING}/{f[len(STAGING) + 1:].split('/')[0]}.md beside it: "
+            "attachments are held, landed and dropped with their doc; move it where its work is, or `git rm` it"
+            for f in files if posixpath.dirname(f) != STAGING
+            and f"{STAGING}/{f[len(STAGING) + 1:].split('/')[0]}.md" not in docs]
+
+
 def read_staged(path: Path) -> tuple[dict, str, list[str]]:
     """The header (a `key: value` block between --- lines), the body, and what's wrong."""
     text = read_text(path, errors="replace").replace("\r\n", "\n")
@@ -14515,7 +15135,8 @@ def cmd_staging(root: Path, args) -> int:
         root = main_root()
         files, cycles, blocked = batch_order(staged_files(root))
         waiting = fallback_files()
-        if not files and not waiting:
+        orphans = orphan_attachments(root)
+        if not files and not waiting and not orphans:
             print(f"nothing staged in {STAGING}")
             return 0
         if files:
@@ -14528,8 +15149,10 @@ def cmd_staging(root: Path, args) -> int:
             head, _, problems = read_staged(f)
             origin = f", from {head['from']}" if head.get("from") else ""
             waits = f", after {', '.join(after_names(head))}" if after_names(head) else ""
+            att = attachments_of(f) if f.parent == root / STAGING else None
+            with_att = f", with {att.name}/" if att else ""
             print(f"  {f.name}: {head.get('change', '?')} {head.get('kind', '?')} for "
-                  f"{head.get('target', '?')} → {head.get('destination', '?')}{origin}{waits}")
+                  f"{head.get('target', '?')} → {head.get('destination', '?')}{origin}{waits}{with_att}")
             for p in problems:
                 print(f"      {p}")
                 bad = True
@@ -14538,6 +15161,9 @@ def cmd_staging(root: Path, args) -> int:
             if stuck := stuck_note(f.name, cycles, blocked):
                 print(f"      {stuck}")
                 bad = True
+        for d in orphans:
+            print(f"  {d.name}/: attachments with no {d.name}.md beside them; move them where their work is, or delete the folder")
+            bad = True
         return 1 if bad else 0
 
     if not args.file:
@@ -14565,7 +15191,9 @@ def cmd_staging(root: Path, args) -> int:
             return finish_held(root, path, held, f"drop {path.name}: {reason} ({iid})", drop=True)
         # A staged file was never committed, so a record of dropping it would point at nothing.
         path.unlink()
-        print(f"dropped {path.name}")
+        if att := attachments_of(path):
+            shutil.rmtree(att)
+        print(f"dropped {path.name}" + (f" and {att.name}/" if att else ""))
         return 0
     if getattr(args, "reason", ""):
         die("--reason goes with drop", 2)
@@ -14587,19 +15215,38 @@ def cmd_staging(root: Path, args) -> int:
     # check read as another repo's.
     if not addressed_here(target, root):
         return forward(root, path, head, held, iid)
+    att = attachments_of(path) if path.parent == main_root() / STAGING else None
+    if att and (kind in ("decisions", "roadmap", "pin-bump") or change == "update" or dest in RULES_NAMES):
+        die(no_landing(path), 1)
 
-    def done(msg: str, to: str = "") -> int:
+    def done(msg: str, to: str = "", beside: str = "", extra: "list[str] | None" = None) -> int:
         """Resolved: moved TO the specs folder, the same item, or ended here, the commit naming its
-        id so the roadmap reads it done. A held file leaves by a trunk commit; an unheld one was
-        never committed."""
+        id so the roadmap reads it done. A held file leaves by a trunk commit, with the EXTRA
+        files the resolve wrote; an unheld one was never committed. Its attachments land beside the
+        doc landed at BESIDE (TO, for a spec)."""
+        beside = beside or to
+        if att and not beside:
+            die(no_landing(path), 1)
         if held:
-            return finish_held(root, path, held, f"resolve {path.name}: {msg}" + ("" if to else f" ({iid})"), to=to)
+            return finish_held(root, path, held, f"resolve {path.name}: {msg}" + ("" if to else f" ({iid})"), to=to,
+                               beside=beside, extra=extra or [])
         if to:
             inside(to).parent.mkdir(parents=True, exist_ok=True)
             write_text(inside(to), read_text(path))
         path.unlink()
-        print(f"resolved {path.name}: {msg}")
+        if att:
+            move_attachments(root, att, attachments_landing(beside))
+        print(f"resolved {path.name}: {msg}" + (f", {att.name}/ to {attachments_landing(beside)}/" if att else ""))
         return 0
+
+    def with_links(text: str, to: str) -> str:
+        """TEXT, landing at TO, its links into the attachments pointing where they land."""
+        if not att:
+            return text
+        if clash := attachments_clash(root, att, attachments_landing(to)):
+            die(f"{clash} exists: {att.name}/ lands beside {to}, at {attachments_landing(to)}/; rename the file "
+                "in one of them, then resolve again", 1)
+        return attachment_links(text, att.name, attachments_landing(to), to)
 
     came = head.get("moved-from", "")
 
@@ -14619,13 +15266,6 @@ def cmd_staging(root: Path, args) -> int:
         if escapes(rel) or not out.is_relative_to(root.resolve()):
             die(f"destination {rel!r} is outside this repo: give a path relative to its root", 2)
         return out
-
-    def unanswered(spec: str) -> None:
-        """A report resolves once its spec has its overlap answered: resolving is where the
-        hubnode moves on, so an overlap left here would reach `jig open` unread."""
-        board = Board.load(root, working_tree=True)
-        if group := group_of(root, board, spec):
-            die(group_refusal(board, group, f"{spec}, which carries {iid},"), 1)
 
     def names_it(rel: str) -> bool:
         """REL names the item's id: a spec it amended, in its `Source:` line or anywhere."""
@@ -14663,13 +15303,10 @@ def cmd_staging(root: Path, args) -> int:
         if not names_it(dest):
             die(f"{'a spec update' if kind == 'spec' else 'a ' + kind.replace('feature-', '')} resolves into the spec it names: "
                 f"amend {dest} from it, naming {iid} in its `Source:` line, then resolve again", 1)
-        unanswered(dest)
         return done(f"carried by {dest}")
     if kind in ("user-story", "feature-request", "feedback") and (by := carrier_of(root, iid)):
         # A spec took it in, naming its id on a `Source:` line (one spec for several inputs, the
-        # drafter's consolidate or `/jig:fix`'s group): it ends there, carried.
-        if by.startswith(SPECS):
-            unanswered(by)
+        # drafter's merge or `/jig:fix`'s group): it ends there, carried.
         return done(f"carried by {by}")
     if kind in ("user-story", "feature-request", "feedback", "spec"):
         # The same file becomes the spec: its id, and every wait on it, carry on.
@@ -14678,7 +15315,7 @@ def cmd_staging(root: Path, args) -> int:
             die(f"{to} exists: name the staged file for its own spec, or stage it as `change: update` "
                 "to the spec it changes", 1)
         text, filled = as_spec(root, with_item_header(read_text(path), {"id": iid, "destination": to}), path.stem)
-        write_text(path, text)
+        write_text(path, with_links(text, to))
         return done(f"moved to {to}, {iid} specced{filled}", to)
     if kind in ("spec", "doc") and not bare_path(dest) or kind == "decisions" and re.search(r"[\s:,;]|^$", dest):
         die(f"destination {dest!r} isn't a path yet: find the page, put its path in the header, "
@@ -14744,25 +15381,85 @@ def cmd_staging(root: Path, args) -> int:
             written.append(rel)
         if problems:
             die("\n  ".join([f"{path.name} isn't ready to land:", *problems]), 1)
-        for rel, (text, _) in zip(written, recs):
+        texts = {rel: text.rstrip("\n") + "\n" for rel, (text, _) in zip(written, recs)}
+        given, extra = [], []
+        trunk = Board.load(root, working_tree=True).trunk
+        here_trunk = on_trunk(trunk, git("branch", "--show-current"))
+        if here_trunk and load_meta(trunk) is not None:
+            # A metarepo's trunk takes records only by a job's merge (M4), and holds numbers only
+            # (M2): records written here could be committed nowhere.
+            die(f"a metarepo's {trunk} takes records only by a job's merge: resolve {path.name} in a job's "
+                f"worktree, which writes `new-<slug>.md` for its `jig merge` to number", 1)
+        if here_trunk:
+            # Trunk holds numbers only (M2), so a resolve there numbers its records as
+            # `jig merge` would, in the staged file's order: a record replacing one before it is
+            # the later. In a job's worktree they stay `new-` for its merge to number.
+            given = give_numbers(written, ["HEAD"], root)
+            texts = {f"{folder}/{num}-{slug}.md": texts[p] for folder, slug, num, _, p in given}
+            texts.update(cite_numbers(given, texts))
+            written = list(texts)
+        for rel, text in texts.items():
             inside(rel).parent.mkdir(parents=True, exist_ok=True)
-            write_text(inside(rel), text.rstrip("\n") + "\n")
+            write_text(inside(rel), text)
         if came:
-            # Numbered with its record at the merge: number_placeholders rewrites the id
-            # everywhere. Its moved-from line is the changelog's.
+            # In a job, numbered with its record at the merge: number_placeholders rewrites the
+            # id everywhere. Its moved-from line is the changelog's.
             write_text(inside(CHANGELOG), moved_here(read_text(inside(CHANGELOG)) if inside(CHANGELOG).exists() else "",
                                                     written[0]))
-        return done(", ".join(written) + " written" + (", with its moved-from line" if came else ""))
+        if given:
+            extra = written + ([CHANGELOG] if came else [])
+            if any(is_record(p) for p in written) and write_decisions_index(root):
+                extra.append(DECISIONS_INDEX)
+            # Staged together, so the README (staged as `jig merge` stages it) is judged with its records.
+            git("add", "--", *extra, check=True)
+        numbered = f" ({', '.join(f'{prefix}?{slug} → {prefix}{num}' for _, slug, num, prefix, _ in given)})" if given else ""
+        return done(", ".join(written) + " written" + numbered + (", with its moved-from line" if came else "")
+                    + ("" if held or not given else f"; staged: commit them on {trunk}"), extra=extra)
     out = inside(dest)
     if out.exists():
         die(f"{dest} exists: stage it as `change: update`, or pick another path", 1)
+    body = with_links(body, dest)
     out.parent.mkdir(parents=True, exist_ok=True)
     filled = ""
     write_text(out, body.strip("\n") + "\n")
     if came:
         write_text(inside(CHANGELOG), moved_here(read_text(inside(CHANGELOG)) if inside(CHANGELOG).exists() else "", landed_as(dest)))
         filled += f", with its moved-from line in {CHANGELOG}"
-    return done(f"written to {dest}{filled}")
+    return done(f"written to {dest}{filled}", beside=dest)
+
+
+def no_landing(path: Path) -> str:
+    return (f"{path.stem}/ holds {path.name}'s attachments, and resolving it lands no doc for them to sit beside: "
+            f"move what the work needs beside the page or spec that carries it, delete {path.stem}/ "
+            "(`git rm -r` once held), then resolve again")
+
+
+def attachments_clash(root: Path, att: Path, landing: str) -> str:
+    """The first file of ATT that would land on one already at LANDING, from ROOT; "" for none."""
+    return next((f"{landing}/{f.relative_to(att).as_posix()}" for f in sorted(att.rglob("*"))
+                 if f.is_file() and (root / landing / f.relative_to(att)).exists()), "")
+
+
+def set_aside(att: Path) -> Path:
+    """ATT moved into a new temporary folder, out of the working tree; its new path."""
+    out = Path(tempfile.mkdtemp(prefix="jig-attachments-")) / att.name
+    shutil.move(str(att), out)
+    return out
+
+
+def in_head(rel: str) -> bool:
+    """Whether the last commit has anything at REL."""
+    return bool(exists_at("HEAD", rel))
+
+
+def move_attachments(root: Path, att: Path, landing: str) -> None:
+    """ATT's files into LANDING, from ROOT, the folder emptied and gone."""
+    for f in sorted(att.rglob("*")):
+        if f.is_file():
+            out = root / landing / f.relative_to(att)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(f), out)
+    shutil.rmtree(att)
 
 
 def staged_records(body: str) -> list[tuple[str, dict]]:
@@ -14932,7 +15629,7 @@ def note_specs(root: Path, note: str) -> list[str]:
 
 
 def finish_held(root: Path, path: Path, holders: list[str], message: str, *, to: str = "",
-                drop: bool = False) -> int:
+                drop: bool = False, beside: str = "", extra: "list[str] | None" = None) -> int:
     """A held staged file leaves in one trunk commit, its entry never rewritten: moved to TO in
     the specs folder (`git mv`, the same item), or removed (`git rm`), its work ended, resolved or
     DROPped. A drop takes the entry and each wait on it too: the work is cancelled."""
@@ -14946,16 +15643,44 @@ def finish_held(root: Path, path: Path, holders: list[str], message: str, *, to:
         drop_entry(data, i)
         write_text(mr / ROADMAP, roadmap_dumps(data))
         paths.append(ROADMAP)
+    att = attachments_of(path)
     if to:
         (mr / to).parent.mkdir(parents=True, exist_ok=True)
         git("mv", "-f", "--", f"{STAGING}/{path.name}", to, check=True)
         paths.append(to)
     else:
         git("rm", "-q", "-f", "--", f"{STAGING}/{path.name}", check=True)
-    git("add", "--", *[x for x in paths if (mr / x).exists()], check=True)
+    if att:
+        # The attachments leave with their doc: into the spec's folder in the same commit, or,
+        # beside a doc written for a job to commit, untracked with it; or gone, on a drop.
+        # A folder filled after its doc was held is in no commit yet: the commit names it only
+        # where the last one has it, or git refuses the path.
+        rel = f"{STAGING}/{path.stem}"
+        if git("ls-files", "--", rel):
+            git("rm", "-r", "-q", "--cached", "--", rel, check=True)
+        if in_head(rel):
+            paths.append(rel)
+        if to:
+            landing = attachments_landing(to)
+            move_attachments(mr, att, landing)
+            git("add", "--", landing, check=True)
+            paths.append(landing)
+    # What the resolve itself wrote (a decisions file's numbered records) lands in the same commit.
+    paths += extra or []
+    # A commit naming a path takes its working-tree copy, so a leaving folder waits outside the
+    # tree while the commit runs, and comes back if it is refused: no file is lost either way.
+    leaving = f"{STAGING}/{path.stem}"
+    git("add", "--", *[x for x in paths if (mr / x).exists() and x != leaving], check=True)
+    aside = set_aside(att) if att and not to else None
     p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, message), "--", *paths], capture_output=True, text=True, encoding="utf-8")
     if p.returncode:
+        if aside:
+            shutil.move(str(aside), att)
         die(f"the commit was refused, and is left staged for you to fix:\n{p.stderr.strip() or p.stdout.strip()}", 1)
+    if aside:
+        if beside:
+            move_attachments(mr, aside, attachments_landing(beside))
+        shutil.rmtree(aside.parent, ignore_errors=True)
     verb = "dropped" if drop else "resolved"
     print(f"{verb} {path.name} ({i}): {message.split(': ', 1)[1]}; "
           + (f"{', '.join(holders)} no longer hold{'s' if len(holders) == 1 else ''} it" if drop and own else
@@ -15192,6 +15917,9 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
     dest = there / STAGING / path.name
     if dest.exists():
         die(f"{target} already has {STAGING}/{path.name}", 2)
+    att = attachments_of(path)
+    if att and (there / STAGING / att.name).exists():
+        die(f"{target} already has {STAGING}/{att.name}/", 2)
     dest.parent.mkdir(parents=True, exist_ok=True)
     if held:
         # A held item leaves this trunk in one commit whose message is no end: it lives on in
@@ -15200,18 +15928,36 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
         write_text(dest, read_text(path))
         f = f"{STAGING}/{path.name}"
         git("rm", "-q", "-f", "--", f, check=True)
-        p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, f"forward {path.name} to {target} ({iid})"), "--", f],
+        fs = [f]
+        if att:
+            # Copied there first, removed here only once the commit holds the forward; the commit
+            # names the folder only where the last one has it.
+            rel = f"{STAGING}/{att.name}"
+            shutil.copytree(att, there / STAGING / att.name)
+            if git("ls-files", "--", rel):
+                git("rm", "-r", "-q", "--cached", "--", rel, check=True)
+            if in_head(rel):
+                fs.append(rel)
+        aside = set_aside(att) if att else None
+        p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, f"forward {path.name} to {target} ({iid})"), "--", *fs],
                            capture_output=True, text=True, encoding="utf-8")
         if p.returncode:
             dest.unlink()
+            if att:
+                shutil.rmtree(there / STAGING / att.name)
+                shutil.move(str(aside), att)
             die(f"the commit was refused, and is left staged for you to fix; {target}'s copy is taken back:\n"
                 f"{p.stderr.strip() or p.stdout.strip()}", 1)
+        if aside:
+            shutil.rmtree(aside.parent)
         print(f"forwarded {path.name} ({iid}) to {target}'s {STAGING}/, committed as "
               f"{git('rev-parse', '--short', 'HEAD')}; {', '.join(held)} hold{'s' if len(held) == 1 else ''} it "
               f"still, read in {target}. Resolve it in a session there.")
     else:
         shutil.move(str(path), dest)
-        print(f"forwarded {path.name} to {target}'s {STAGING}/; resolve it in a session there.")
+        if att:
+            shutil.move(str(att), there / STAGING / att.name)
+        print(f"forwarded {path.name}" + (f" and {att.name}/" if att else "") + f" to {target}'s {STAGING}/; resolve it in a session there.")
     if para and target == para.get("meta"):
         print(f"If a spec here depends on it: jig propose <spec> <slug>.")
     return 0
@@ -16674,7 +17420,9 @@ def later_line(text: str) -> "re.Match | None":
 
 def is_spec(path: str) -> bool:
     # _template.md is the shape a spec starts from, not a task: its placeholder takes nothing.
-    return path.startswith(SPECS) and path.endswith(".md") and not Path(path).name.startswith("_")
+    # Directly in the folder: a spec's attachments (`specs/x/report.md`) are no spec.
+    return path.startswith(SPECS) and "/" not in path[len(SPECS):] and path.endswith(".md") \
+        and not Path(path).name.startswith("_")
 
 
 def note_spec(path: str) -> str:
@@ -18123,10 +18871,12 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
             if take:
                 data["no_phase"].append({"entry": e, **({"product": product} if product else {})})
         if staged:
+            # A doc's attachments folder is tracked and let go with it.
+            fs = [f] + ([f.removesuffix(".md")] if (root / f.removesuffix(".md")).is_dir() else [])
             if take:
-                git("add", "-f", "--", f, check=True)
-            elif git("ls-files", "--", f):
-                git("rm", "-q", "--cached", "--", f, check=True)
+                git("add", "-f", "--", *fs, check=True)
+            elif git("ls-files", "--", *fs):
+                git("rm", "-r", "-q", "--cached", "--", *[x for x in fs if git("ls-files", "--", x)], check=True)
         elif f and take and not git("ls-files", "--", f):
             git("add", "--", f, check=True)
         said.append(f"{'held' if take else 'let go'} {e} {'in' if take else 'from'} {holder}")
@@ -20401,8 +21151,8 @@ def converted(root: Path, texts: "dict[str, str | None] | None" = None) -> dict:
     entries, keep = old_entries(log, prefix)
     idea_entries_, _ = old_entries(ideas, prefix)
     decisions = [e for e in entries if e["word"] == "Accepted"]
-    # The log removed an entry when a new one superseded it; a record stays, so each one the
-    # log no longer holds comes back from git as it last stood, superseded.
+    # The log removed an entry when a new one superseded it: each one the log no longer holds
+    # comes back from git as it last stood, a superseded record, which update then lists to remove.
     gone_from_log = superseded_from_history(decisions, prefix)
     decisions += gone_from_log
     opened = [e for e in entries if e["word"] != "Accepted"] + idea_entries_
@@ -24097,10 +24847,10 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
         iid = item_id_of(text, path)
         items.append({"kind": "spec", "released": tag if path in released else "", "id": spec_name(path), "path": path, "content": text,
                       "touches": touches_spans(text), "after": built_after(text), "item": iid,
-                      "kept": sorted(kept_separate(text)), "scopes": holding.get(iid, [])})
+                      "scopes": holding.get(iid, [])})
         if iid in listed:
             # A spec No phase holds is asked once, as its placement: start it now, or place it.
-            # It stays an item, so what overlaps it or builds after it still sees it.
+            # It stays an item, so what builds after it still sees it.
             items[-1]["placement"] = iid
         # A move's spec is its step 2's job, which can't start until the receiver's trunk holds it.
         if wait := move_wait(root, path, text):
@@ -24136,7 +24886,7 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
                 "content": read_text(f, errors="replace"), "header": head,
                 "touches": decisions_touches(body) if head.get("kind") == "decisions" else touches_spans(body),
                 "after": [] if kind == "feedback" else [spec_name(n) for n in after_names(head)],
-                "kept": sorted(kept_separate(body)), "scopes": holding.get(iid, []), "item": iid}
+                "scopes": holding.get(iid, []), "item": iid}
         placed = not by and not built and not carrier and iid in listed
         if placed and kind != "feedback":
             # A No phase doc is one question, its placement's: start it now, or place it.
@@ -24214,7 +24964,7 @@ def placements(board: "Board", listed: dict[str, dict], fixing: set[str] = froze
                     "content": f"{NO_PHASE}\0{i['id']}\0place\0{e}", "from": NO_PHASE,
                     "what": f"start it now: {start}; or place it on the roadmap to start later: "
                             f"`jig roadmap hold <phase>/<scope> {shell_word(e)}`, the scope it plainly fits",
-                    "start": start, "touches": [], "after": [], "kept": [], "scopes": [], "entry": e,
+                    "start": start, "touches": [], "after": [], "scopes": [], "entry": e,
                     "placement": True})
     return out
 
@@ -24279,7 +25029,7 @@ def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
                 "content": f"{p['name']}\0{s['id']}\0{s['what']}\0{entry}",
                 "what": entry_need(entry) if entry else s.get("plain", s["what"]),
                 "from": (NO_PHASE if p is lp else f"phase {p['name']}") + (f"; {who} waits on it" if who else ""),
-                "touches": s.get("touches", []), "after": [], "kept": [], "scopes": [],
+                "touches": s.get("touches", []), "after": [], "scopes": [],
                 **({"entry": entry} if entry else {})}
     front = []
     for product in dict.fromkeys(p.get("product", "") for p in phases):
@@ -24350,8 +25100,8 @@ def reach_of(start: str, deps: dict[str, list[str]]) -> set[str]:
 
 def rig_state(root: Path, board: "Board") -> dict:
     """The picture as data: each item with its judgment, what it waits on and its proposed group,
-    then the open jobs with `jig next`'s step for each. In a group, items whose Touches overlap
-    are one job to answer (merge, or keep apart); an item that depends on another opens after it."""
+    then the open jobs with `jig next`'s step for each. A group is items joined by dependency:
+    an item that builds after another opens after it."""
     items = rig_items(root, board)
     store = rig_load_store()
     for i in items:
@@ -24420,22 +25170,10 @@ def rig_state(root: Path, board: "Board") -> dict:
         while parent[x] != x:
             x = parent[x]
         return x
-    overlaps = []
-    meet = lambda a, b: (spec_name(b["id"]) not in a["kept"] and spec_name(a["id"]) not in b["kept"]
-                         and any(touches_meet(x, y) for x in a["touches"] for y in b["touches"]))
     for n, a in enumerate(start):
         for b in start[n + 1:]:
-            if meet(a, b):
-                overlaps.append(sorted([a["path"], b["path"]]))
+            if b["path"] in a["deps"] or a["path"] in b["deps"]:
                 parent[find(b["path"])] = find(a["path"])
-            elif b["path"] in a["deps"] or a["path"] in b["deps"]:
-                parent[find(b["path"])] = find(a["path"])
-    # `jig open` refuses a spec overlapping any waiting spec, one that waits included.
-    starting = {i["path"] for i in start}
-    for a in start:
-        for b in items:
-            if b["kind"] == "spec" and b["path"] not in starting and meet(a, b):
-                overlaps.append(sorted([a["path"], b["path"]]))
     rank = {k: n for n, k in enumerate(RIG_KINDS)}
     sort_key = lambda i: (i.get("order", (9, 0)), rank[i["kind"]], i["path"])
     groups: dict[str, list[dict]] = {}
@@ -24450,54 +25188,57 @@ def rig_state(root: Path, board: "Board") -> dict:
             out.append(pick)
             left.remove(pick)
         ordered.append(out)
-    paired = {p for pair in overlaps for p in pair}
     for g, members in enumerate(ordered, 1):
         inside = {i["path"] for i in members}
         for i in members:
             i["group"] = g
-            # `after` first: until what it builds after opens, there is nothing to answer about it.
-            i["opens"] = ("after" if any(d in inside for d in i["deps"]) else
-                          "answer" if i["path"] in paired else "now")
+            i["opens"] = "after" if any(d in inside for d in i["deps"]) else "now"
     for i in items:
         i.setdefault("group", None)
         i.setdefault("opens", None)
-        del i["kept"]
     jobs = []
     for name in sorted(board.open_jobs()):
         step, who, session, why = next_step(root, board, name)
         jobs.append({"name": name, "step": step, "who": who, "session": session, "why": why})
-    # Every block that asks the owner something counts once: a ring is one question, not one per
-    # member, and a group with overlaps is one question, "one job, or keep some apart", not one per pair.
+    # Every block that asks the owner something counts once: a ring is one question, not one per member.
     asks = [i for i in items if i["state"] in ("open", "unjudged", "concluded", "noted")]
-    pairs = sorted({tuple(p) for p in overlaps})
-    by_path = {i["path"]: i for i in items}
-    appends = append_globs(board)
-    out_groups = []
-    for g in ordered:
-        inside = {i["path"] for i in g}
-        gp = sorted(p for p in pairs if set(p) & inside)
-        members = []
-        for i in g:
-            others = {q for p in gp if i["path"] in p for q in p if q != i["path"]}
-            shared = sorted({t for t in i["touches"] for o in others
-                             for u in by_path[o]["touches"] if touches_meet(t, u)})
-            # A member meeting the rest only in an append file (the log, say) is the one most
-            # likely kept apart: both can add to it without touching each other's lines. The
-            # records folder is one: each adds a record file of its own.
-            members.append({"path": i["path"], "shares": shared,
-                            "append_only": bool(shared) and all(t == f"{DECISIONS}/" or matches(t, appends) for t in shared)})
-        out_groups.append({"paths": [i["path"] for i in g], "overlaps": [list(p) for p in gp], "members": members})
-    asked = [g for g in out_groups if g["overlaps"]]
-    return {"items": sorted(items, key=sort_key), "overlaps": [list(p) for p in pairs],
+    out_groups = [{"paths": [i["path"] for i in g]} for g in ordered]
+    return {"items": sorted(items, key=sort_key),
             "cycles": [list(c) for c in sorted(cycles)], "groups": out_groups,
-            "waiting_on_you": len(asks) + len(asked) + len(cycles) + len(unconfirmed_waits(root, board)), "can_start": sum(i["opens"] == "now" for i in start),
+            "waiting_on_you": len(asks) + len(cycles) + len(unconfirmed_waits(root, board)), "can_start": sum(i["opens"] == "now" for i in start),
             "feedback": sum(i["kind"] == "feedback" for i in items), "jobs": jobs,
+            "waves": rig_waves(sorted(items, key=sort_key)),
             "unreachable": family(root, board.trunk).unreachable,
             "unconfirmed": unconfirmed_waits(root, board),
             # A report, not a question: counted in neither number.
             "family": family_rig_counts(root, board),
             # Closing needs no answer, so finished specs count in neither number.
             "finished": finished_specs(Snapshot(board.trunk), board)}
+
+
+def rig_waves(items: list[dict]) -> list[dict]:
+    """Each roadmap scope's specs that can start now, as one wave when there are two or more,
+    with the sessions it starts. A spec belongs to the first scope holding it, so no wave spans
+    two scopes, the limit the owner set. A spec no scope holds, one that builds after another, or
+    one a release holds is in none: whether that last was built already is the owner's answer,
+    asked on its own."""
+    by_scope: dict[str, list[str]] = {}
+    for i in items:
+        if i["kind"] == "spec" and i["opens"] == "now" and i["scopes"] and not i.get("released"):
+            by_scope.setdefault(i["scopes"][0], []).append(i["path"])
+    out = []
+    for scope, specs in by_scope.items():
+        if len(specs) < 2:
+            continue
+        sessions = {k: v * len(specs) for k, v in WAVE_PER_JOB.items()} | WAVE_SHARED
+        out.append({"scope": scope, "specs": specs, "sessions": dict(sessions, total=sum(sessions.values()))})
+    return out
+
+
+def wave_line(w: dict) -> str:
+    s = w["sessions"]
+    return (f"wave: {w['scope']}: {len(w['specs'])} jobs, {s['total']} sessions ("
+            + ", ".join(f"{v} {k}" for k, v in s.items() if k != "total") + ")")
 
 
 def family_rig_counts(root: Path, board: "Board") -> list[int]:
@@ -24530,10 +25271,9 @@ def rig_text(state: dict) -> str:
             after = [d for d in i["deps"] if d in paths]
             out.append(f"    {i['kind']:<7} {p}" + (f"  (after {', '.join(after)})" if after else "")
                        + label(i))
-        for a, b in group["overlaps"]:
-            out.append(f"    {a} and {b} overlap: one job, or kept apart")
     if not state["groups"]:
         out.append("  nothing")
+    out += [f"  {wave_line(w)}" for w in state.get("waves", [])]
     out.append("\nWaiting on:")
     waits = [i for i in items if i["waits_on"]]
     out += [(f"  next    {i['id']}" if i["kind"] == "next-step" else f"  {i['kind']:<7} {i['path']}")
@@ -24552,14 +25292,10 @@ def rig_text(state: dict) -> str:
                        f"to start later: `jig roadmap hold <phase>/<scope> {shell_word(i['placement'])}`, the scope it plainly fits")
         else:
             out.append(f"  {i['kind']:<7} {i['path']}  {'not judged yet' if i['state'] == 'unjudged' else 'open'}")
-    # A waiting spec outside the group that one of its items overlaps is one of the items asked about.
-    asked = [(g, len(set(group["paths"]) | {x for p in group["overlaps"] for x in p}))
-             for g, group in enumerate(state["groups"], 1) if group["overlaps"]]
-    out += [f"  group {g}: one job for {k} items, or keep some apart" for g, k in asked]
     out += [f"  cycle   {', '.join(c)}: which goes first" for c in state["cycles"]]
     out += [f"  unconfirmed {w} waits on {r}, whose section doesn't say (needed by {w}): rule on it"
             for w, r in state.get("unconfirmed", [])]
-    if not asks and not asked and not state["cycles"] and not state.get("unconfirmed"):
+    if not asks and not state["cycles"] and not state.get("unconfirmed"):
         out.append("  nothing")
     if state.get("family"):
         a, b, c, d = state["family"]
@@ -27185,12 +27921,44 @@ def schema_findings(db: dict, cfg: dict, systems: dict, files: dict[str, str] | 
         if not host:
             out.append((19, CONFIG, "the private-data hazard is listed and `data.production_host` is not set"))
         else:
-            if url and host in url:
-                out.append((19, data.get("url_env") or "DATABASE_URL", f"the URL this session reads names the production host"))
+            want = host if host.startswith("sha256:") else host_hash(host)
+            if want == host and not re.fullmatch(r"sha256:[0-9a-f]{64}", host):
+                out.append((19, CONFIG, "`data.production_host` is not `sha256:` and 64 hex digits: run "
+                                        "`jig schema hash-host` with the host on standard input"))
+            elif want != host:
+                out.append((19, CONFIG, "`data.production_host` holds the host itself, in a tracked file: run "
+                                        "`jig schema hash-host` with the host on standard input to keep only its hash"))
+            if url and names_host(url, want, url=True):
+                out.append((19, data.get("url_env") or "DATABASE_URL", "the URL this session reads names the production host"))
             for path, text in (files or {}).items():
-                if host in text and path != CONFIG:
+                if path != CONFIG and names_host(text, want):
                     out.append((19, path, "names the production host"))
     return out
+
+
+# D19 recognises the production host without holding it: the config is tracked and pushed, so it
+# keeps only a hash, and every host-shaped token in a URL or a file is hashed to compare.
+HOST_TOKEN = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", re.I)
+URL_IN_TEXT = re.compile(r"[a-z][a-z0-9+.-]*://[^\s'\"<>`]+", re.I)
+
+
+def host_hash(host: str) -> str:
+    """The form `data.production_host` keeps: the SHA-256 of the lowercased host, port and scheme dropped."""
+    host = host.strip()
+    if "://" in host:
+        host = urllib.parse.urlsplit(host).hostname or ""
+    host = host.rsplit("@", 1)[-1].split("/")[0].split(":")[0].rstrip(".")
+    return "sha256:" + hashlib.sha256(host.lower().encode()).hexdigest()
+
+
+def names_host(text: str, want: str, url: bool = False) -> bool:
+    """Whether TEXT names the host whose `host_hash` is WANT. The host of each URL in it (TEXT itself,
+    when URL) is hashed too, since a host with no dot (`proddb`) is no host-shaped word."""
+    words = set(HOST_TOKEN.findall(text))
+    for u in ([text.strip()] if url else []) + URL_IN_TEXT.findall(text):
+        with contextlib.suppress(ValueError):
+            words.add(urllib.parse.urlsplit(u).hostname or "")
+    return any(host_hash(t) == want for t in words if t)
 
 
 def silenced(db: dict, rule: int, obj: str) -> bool:
@@ -27202,13 +27970,31 @@ def silenced(db: dict, rule: int, obj: str) -> bool:
     return any(re.search(rf"\bjig D{rule}:\s*\S", db["comments"].get(k, "")) for k in keys)
 
 
+def schema_hash_host(root: Path) -> int:
+    """`jig schema hash-host`: the host from standard input into `data.production_host` as its hash.
+    Read from standard input and never printed, so the host stays out of the session's transcript."""
+    host = sys.stdin.read().strip()
+    if not host:
+        print("jig schema hash-host: nothing on standard input: pipe the production host in, "
+              "e.g. `jig schema hash-host < host.txt`")
+        return 1
+    p = jp(root, CONFIG)
+    cfg = json.loads(read_text(p))
+    cfg["data"]["production_host"] = host_hash(host)
+    write_text(p, json.dumps(cfg, indent=2) + "\n")
+    print(f"jig schema hash-host: `data.production_host` in {CONFIG} now holds the host's hash; commit it")
+    return 0
+
+
 def cmd_schema(root: Path, args) -> int:
     """`jig schema check`: read a schema-only dump and fail on each broken data rule."""
     cfg = config_here(root)
     if not isinstance(cfg.get("data"), dict):
-        print(f"jig schema check: {CONFIG} sets no `data`: this repo has no database under {DATA_RULES}")
+        print(f"jig schema {args.action}: {CONFIG} sets no `data`: this repo has no database under {DATA_RULES}")
         return 1
     data = cfg["data"]
+    if args.action == "hash-host":
+        return schema_hash_host(root)
     var = data.get("url_env") or "DATABASE_URL"
     url = os.environ.get(var, "")
     if args.dump:
@@ -27342,7 +28128,6 @@ def main(argv: list[str] | None = None) -> int:
     de.add_argument("entry")
     de.add_argument("--at", required=True, help="the commit that did it")
 
-    sub.add_parser("consolidate", help="hubnode: waiting specs whose Touches overlap, to answer before opening")
     sh = sub.add_parser("share", help="hubnode: add paths to an open job's shares")
     sh.add_argument("name")
     sh.add_argument("paths", nargs="+")
@@ -27443,7 +28228,8 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("gate", help="verify a job (or this branch) is mergeable")
     g.add_argument("name", nargs="?")
     sc = sub.add_parser("schema", help="the data rules (rules-data.md): `jig schema check` reads the database's schema")
-    sc.add_argument("action", choices=["check"])
+    sc.add_argument("action", choices=["check", "hash-host"],
+                    help="hash-host: the production host on standard input into `data.production_host` as its hash")
     sc.add_argument("--dump", help="a `pg_dump --schema-only` file to read, in place of the database at $<data.url_env>")
     sv = sub.add_parser("survey", help="inventory the repo against the jig shape")
     sv.add_argument("--json", action="store_true")
@@ -27522,6 +28308,9 @@ def main(argv: list[str] | None = None) -> int:
     pv.add_argument("--id", help="identity: its number")
     pv.add_argument("--name", action="append", help="identity: another name of the owner's")
     pv.add_argument("--email", action="append", help="identity: another address of the owner's")
+    pr = sub.add_parser("pair", help="a private half's public half: show the pair, export a release to it, or check one")
+    pr.add_argument("action", nargs="?", choices=["export", "check"], help="export: write the public half from a release tag; check: compare it")
+    pr.add_argument("tag", nargs="?", help="the release tag (default: the newest)")
     hk = sub.add_parser("hook")
     hk.add_argument("name")
     hk.add_argument("rest", nargs="*")
@@ -27548,14 +28337,14 @@ def main(argv: list[str] | None = None) -> int:
     load_genres(root)
     fn = {
         "init": cmd_init, "install-hooks": cmd_install_hooks, "status": cmd_status,
-        "open": cmd_open, "reserve": cmd_reserve, "consolidate": cmd_consolidate, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "check": cmd_rules, "checked": cmd_checked, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
+        "open": cmd_open, "reserve": cmd_reserve, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "check": cmd_rules, "checked": cmd_checked, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
         "job": cmd_job, "sync": cmd_sync, "reviewed": cmd_reviewed,
         "handoff": cmd_handoff, "gate": cmd_gate, "hook": cmd_hook,
         "workflow": cmd_workflow, "roles": cmd_roles, "flows": cmd_flows, "next": cmd_next,
         "survey": cmd_survey, "reading-list": cmd_reading_list, "systems": cmd_systems, "docmap": cmd_systems, "update": cmd_update, "repos": cmd_repos, "staging": cmd_staging,
         "item": cmd_item, "release": cmd_release, "propose": cmd_propose, "roadmap": cmd_roadmap, "family": cmd_family,
         "rig": cmd_rig, "inbox": cmd_inbox, "node": cmd_node, "take": cmd_take, "send": cmd_send, "watch": cmd_watch, "pause": cmd_pause,
-        "done-elsewhere": cmd_done_elsewhere, "move-in": cmd_move_in, "move": cmd_move, "privacy": cmd_privacy,
+        "done-elsewhere": cmd_done_elsewhere, "move-in": cmd_move_in, "move": cmd_move, "privacy": cmd_privacy, "pair": cmd_pair,
         "schema": cmd_schema,
     }[args.cmd]
     return fn(root, args)

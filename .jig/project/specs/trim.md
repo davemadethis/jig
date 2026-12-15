@@ -64,9 +64,6 @@ jig keeps only the commands, flags and skills it needs, with one rule for which 
 
 - The owner, 2026-12-11: "we can go ahead and cut 0.20.1, actually its probably 0.21.0". The last pre-1.0 release is 0.21.0, and its layout is trim's floor; item-ids' format is migrated by hand in it.
 
-Kept separate from update-1-0: the owner, 2026-12-01, "trim should go first and then update".
-
-
 ## Roles
 drafter: tier 2, effort 2
 investigator: tier 2, effort 1

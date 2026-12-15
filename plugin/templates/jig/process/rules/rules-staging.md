@@ -15,8 +15,9 @@ inbox message's quote included, however plainly it quotes him. Each file's heade
 path, with no space and no `:`, `,` or `;`: a spec, doc or decisions file whose destination
 carries anything else (`.jig/product/decisions/, on branch x`, `see docs/x.md`) is refused, never
 guessed at. A decisions file holds records, each `# ?. <title>` first as the template has it, and
-its destination is `.jig/product/decisions/`: each lands as `new-<slug>.md`, an open or proposed one
-as an idea in `.jig/product/ideas/`. The `target` is the repo that owns the subject, as
+its destination is `.jig/product/decisions/`: each lands there, an open or proposed one as an idea
+in `.jig/product/ideas/`, numbered on trunk and as `new-<slug>.md` in a job (below, at `resolve` of
+a decisions file). The `target` is the repo that owns the subject, as
 a claim's home is chosen (`rules-metarepo.md`, What the metarepo holds), never the repo the chat happens to run in.
 
 Every staged file and spec is an **item**, with one id from the moment it lands on trunk to its end.
@@ -33,6 +34,18 @@ header says `staged:` or `status:`, and the hook refuses either. On trunk the ho
 with no number (naming `jig item id`), two items with one id, and an item whose id changes. An item keeps
 its id through a rename, every edit and the move into `.jig/project/specs/`; a split or join writes new ones
 (`rules-roadmap.md`, Items).
+
+A staged doc `x.md` may carry its attachments (screenshots, a report) in a folder `x/` beside it,
+as a page holding other files sits in a folder named for it. The folder is no item, and nothing
+in it is read as one: it goes where its doc goes, in the same commit. `jig roadmap hold` tracks it
+with the doc and `unhold` lets it go; `resolve` moves it beside where the doc lands, a spec's into
+`.jig/project/specs/x/` and a new page's into a folder named for the page, each link in the doc into it
+made to point there; `drop` and a forward take it too. A resolve that lands no doc (an update, a
+carried file, decision records, a roadmap change, a pin bump) is refused while the folder is there:
+move what the work needs beside the page or spec that carries it, and delete the folder. A spec is
+a file directly in the specs folder, so a `.md` among a spec's attachments is none. A folder in
+staging with no doc of its name is listed by `jig staging`, and the hook refuses each tracked file
+in one, naming its path.
 
 `jig staging resolve <file>` lands it. A story, request, report or new spec becomes its spec: the
 same file moves into `.jig/project/specs/` (its stem's name, or a spec's destination there), keeping its id,
@@ -57,10 +70,12 @@ never resolved by matching its records against the folder: one a merged job's sp
 `noted` with that spec, and the hubnode reads that job and the records, then drops it when the job
 wrote its records, resolves it when it didn't, and judges with the owner when only some are there.
 Any other named file `resolve` would write is noted the same way. `resolve` of a
-decisions file writes its records under their own checks. `jig rig --close` resolves only what rig
+decisions file writes its records under their own checks. On trunk it numbers them, and the
+ideas it holds, as `jig merge` would, in the file's order, rewriting each citation of a
+placeholder among them, and stages them with the README (a held file's commit takes them): trunk
+holds numbers only. In a job's worktree it writes `new-<slug>.md` for the job's merge to number. A
+metarepo's trunk takes records only by a merge, so there it refuses, naming a job. `jig rig --close` resolves only what rig
 marks built; a file resolve refuses there is left, named.
-A story, request or report whose spec is in an unanswered group of overlapping waiting specs
-(`rules-jobs.md`, The board) isn't resolved until the group is answered.
 
 A staged record, idea, page or section that moves a claim from another repo of the family
 carries the optional `moved-from: <repo>/<path>[ § <heading or id>]` header. `resolve` writes its

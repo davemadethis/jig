@@ -19,7 +19,7 @@ other session. Each node runs at a model
 |---|---|---|---|
 | hubnode | the owner's session; tier 2, effort 1 or better | talks, decides, assigns, gates, merges, releases, pushes, publishes | drafter (only for specs drafted from the conversation) |
 | stubnode | the hubnode's | a hubnode on another machine for the scopes handed to it: assigns, reports, asks you; never trunk, the board, the roadmap, numbers, a merge or a release | as the hubnode |
-| subnode | the role's | takes one role on one job, works only in its worktree, reports back, never touches trunk | any of the five |
+| subnode | the role's | takes one role on one job, works only in its worktree, reports back, never touches trunk | any of the five, and in a private half's release the publisher |
 
 ## Two machines
 
@@ -40,17 +40,18 @@ other machine never asks again.
 
 ## Roles
 
-A subnode takes one of five roles. Each runs at its own tier and effort. The worker builds and makes each
+A subnode takes one of five roles, or in a [pair](#pairs) the publisher. Each runs at its own tier and effort. The worker builds and makes each
 [handoff](glossary.md#handoff). The checker runs the complete suite, once per gate or per
 [batch](glossary.md#batch).
 
 | Role | Tier, effort | Steps it owns |
 |---|---|---|
-| drafter | 2, 2 | spec, consolidate |
+| drafter | 2, 2 | spec, group |
 | investigator | 2, 1 | bug, then the spec for what it found |
 | worker | 2, 3 | work, handoff, fixes, hand-resolved syncs |
 | reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review); always a fresh session |
 | checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey |
+| publisher | 2, 2 | export: a private half's release to its public half, its diff read and reported |
 
 The hubnode's own steps belong to no role: assign, gate, merge, release, push and publish. jig
 itself, with no model, refuses a step out of order. It also removes a merged job's clean
@@ -77,8 +78,9 @@ lower number is stronger. So when a new model ships, one file changes and the ru
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a job's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
 | Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
-| Feedback | consolidate ⇢ bug + spec → consolidate ⇢ Job | staged feedback, in the jig repo | one bug + spec per group; overlaps answered before any job opens |
+| Feedback | group ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo | one bug + spec per root cause |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
+| Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave | one scope at most; its sessions start on that word; one batch check |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:redocument` | the spec is the remap; the last job is the cleanup |
@@ -86,7 +88,32 @@ lower number is stronger. So when a new model ships, one file changes and the ru
 Some things are fixed, whatever the config says. Merge, push and publish wait for the owner's
 word. Every review runs in a fresh session. A release always gets a complete check first.
 
-`python3 .jig/jig.py flows` prints the same table from the data.
+`python3 .jig/jig.py flows` prints the same table from the data. In a private half it prints
+Release as `check → release ⇢ export → push → publish`: the publisher's export comes between the
+tag and any push.
+
+## Pairs
+
+A repo can keep its working material private and still publish. In a pair, the private half is
+the source of truth and the public half is generated from it: `side: private` and `pair: <the
+public half's repos name>` in `.jig/process/config.json` make a repo a private half. Its
+`.jig/process/export.json` lists every tracked file as public or private, and the commit hook
+refuses a file in neither list or in both. `.jig/` is always private. Its pushes go only to
+remotes nobody else can read.
+
+Each release, the publisher runs `python3 .jig/jig.py pair export <tag>`. The export takes the
+public files, cuts each span from &lt;!-- private --&gt; to its close from markdown, and writes the public half's own
+agent instructions. It scans the result for your names, home paths, session ids, other repos' names, this repo's own
+names, the words in `.jig/process/private-words.txt` and private keys, and refuses on any find, or on a private mark it can't cut.
+Then it builds and tests the result on its own, with the `check` command `export.json` names.
+Only then does it commit it to the public clone as one commit, tagged with the release. It never
+pushes: you read the diff the publisher reports, and the push waits for your word.
+`python3 .jig/jig.py pair check` confirms the public tag is the export, file for file, and
+`python3 .jig/jig.py pair` shows the pair's state.
+
+What strangers send back, issues and pull requests, you read on the public remote: no session
+reads them. A change worth making becomes a job in the private half. The rules are
+`.jig/process/rules/rules-pairs.md`.
 
 ## Next step
 
@@ -104,6 +131,12 @@ asking, and leaves your questions open for later. In a [metarepo](glossary.md#me
 `python3 .jig/jig.py family` when a staged file or a proposal has sat past a week, a proposal is empty, a pending
 decision touches labelled work, or names may clash.
 
+A roadmap scope with two or more specs that can start now is a wave. The rig prints one `wave:`
+line for it, with the sessions it needs: per job a worker and two reviewers, and per wave a
+checker, an investigator and two spare reviewers. It offers the wave as one decision. On your
+yes the hubnode opens every spec as a job and starts all of those sessions on that turn, idle
+until each is briefed, so no later step waits on you to start one. A wave is one scope at most.
+
 ## The drawing
 
 The same nodes, roles and workflows, drawn from the data in `jig.py`.
@@ -111,5 +144,5 @@ The same nodes, roles and workflows, drawn from the data in `jig.py`.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/roles-and-flows-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="../assets/roles-and-flows-light.svg">
-  <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes and consolidates specs; bug (2,1) investigates and writes the spec for what it found; work (2,3, one session per job) builds, hands off, fixes and syncs; review (2,2, always a fresh session) runs review-work and review-change; check (3,4) runs the complete suite, before a release too, traces a failed batch and surveys; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, check, merge; Fix and Sync are work, review-change, handoff; Bug is bug, spec, then a Job; Feedback, Batch, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
+  <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes specs, and merges several into one when they build one thing; bug (2,1) investigates and writes the spec for what it found; work (2,3, one session per job) builds, hands off, fixes and syncs; review (2,2, always a fresh session) runs review-work and review-change; check (3,4) runs the complete suite, before a release too, traces a failed batch and surveys; publisher (2,2) exports a private half's release and reads its diff; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, check, merge; Fix and Sync are work, review-change, handoff; Bug is bug, spec, then a Job; Feedback, Batch, Wave, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
 </picture>

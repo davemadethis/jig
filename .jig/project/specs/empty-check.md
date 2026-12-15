@@ -53,8 +53,6 @@ A check script that runs no check is shown as empty wherever jig shows a check's
 - Interpreted: the "serious edit" the owner suggested on 2026-12-05 is `trim`; these land at the end of the build, as the owner placed them, after `check-records`, whose record they add to.
 - Interpreted: the two staged specs are one job: both change the template check, survey and the check record, and the owner placed them together.
 
-Kept separate from check-records: the owner, 2026-12-08, placed these "at the end of the scope to build 1.0.0", after `check-records`.
-
 ## Roles
 drafter: tier 2, effort 2
 investigator: tier 2, effort 1

@@ -16,8 +16,9 @@ Run the repo's copy, from trunk with a clean tree:
 python3 .jig/jig.py release            # --feature, --milestone, or --version X.Y.Z for the first
 ```
 
-The release waits on its retro: `/jig:retro` settles the deferred findings with the owner and writes
-`.jig/process/retros/vX.Y.Z.md` first (`.jig/process/rules/rules-release.md`, Retro). It renames `## Unreleased`
+The release waits on a retro when there is something to settle, a deferred file or a milestone's
+workaround record: `/jig:retro` settles them with the owner and writes `.jig/process/retros/vX.Y.Z.md`
+first (`.jig/process/rules/rules-release.md`, Retro). It renames `## Unreleased`
 in `CHANGELOG.md` to `## vX.Y.Z - <date>` and adds an empty one above it. Before it runs, read Unreleased with the owner. Propose the level as
 `.jig/process/rules/rules-release.md` § Versioning says: the highest level of any change in Unreleased, with a
 one-line reason. A `**Breaking:**` line tells readers what to do and doesn't raise the level.

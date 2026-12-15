@@ -5,6 +5,28 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Added
+- Pairs: a repo can be the private half of a pair, the source of truth for a public half it publishes. `side: private` and `pair` in `.jig/process/config.json`, both optional, make it one; `.jig/process/export.json` classifies every tracked file public or private, and the commit hook refuses one in neither list or both. `jig pair export` writes a release into the public clone as one commit, its private spans cut, scanned and built on its own, and never pushes; `jig pair check` compares it, and `jig pair` shows the pair. In a private half, pre-push refuses a remote anyone can read, and `jig release` stops after the tag for the export. Rules: `rules-pairs.md`.
+- `.jig/process/private-words.txt`, one word or phrase a line, is searched for in every push to a public remote and every export.
+- `related`, an optional list in `.jig/process/config.json`, filled by a model and approved by the owner: each repo it names is related, as a metarepo and its pararepos are, so any text, a spec's `Source:` line included, may name it in a push to a public remote or an export. An export lets a repo's family and its pair through too.
+- A new role, the publisher (`/jig:publisher`), which runs the export and reads its diff. No session reads a public half's issues or pull requests: you read them on the remote. Session start in a public half says nothing runs there.
+
+### Changed
+- **Breaking:** `data.production_host` holds `sha256:<hex>`, the hash of the lowercased host, so the tracked config no longer publishes the production database's address. D19 hashes each host in the URL and the tracked files to compare, in any case and with any port. A config with the host itself still works and gets a D19 finding: put the host in a file outside the repo, run `python3 .jig/jig.py schema hash-host < <that file>` and commit the config.
+
+### Changed
+- `jig release` waits on a retro only when there is something for it to settle: a file in `.jig/process/deferred/`, or on a milestone a workaround record. With neither, it releases with no retro file; a retro written anyway is held to the same checks.
+
+### Removed
+- `jig consolidate` is removed. `jig open` and `jig staging resolve` no longer refuse a spec whose Touches meet another waiting spec's, and `jig rig` groups items only by dependency: two specs on one file open as two jobs, each sharing the file, and `jig sync` settles them. The drafter merges specs only when they build one thing (`/jig:drafter`, Merge). The drafter's steps are spec and group, and Feedback is `group ⇢ bug + spec ⇢ Job`.
+- `Kept separate from` lines are no longer read: delete them from your specs.
+
+### Fixed
+- `jig staging resolve` of a decisions file on trunk numbers its records there as `jig merge` would, rewriting the citations among them, and stages them with the README, so trunk's hook takes the commit. In a job's worktree it still writes `new-<slug>.md` for the merge to number; on a metarepo's trunk, which takes records only by a merge, it refuses, naming a job. M2's refusal of an unnumbered record on trunk names `jig staging resolve`, and names `jig merge --number` only during a merge.
+
+### Added
+- Waves: `jig rig` prints a `wave:` line for each roadmap scope with two or more specs that can start now, with the sessions it needs (per job a worker and two reviewers; per wave a checker, an investigator and two spare reviewers), and `--json` carries `waves`. `/jig:rig` offers each wave as one decision; on your yes the hubnode opens its specs as jobs and starts every session then, idle until briefed, so no later step waits on you to start one. A wave is one scope at most. `jig flows` names it, the Wave workflow.
+
 ### Changed
 - A superseded decision record is deleted, and git keeps it: a new record whose `## Replaces` names the old one deletes it in the same commit, with no status edit, and the folder holds one record per decision in force. M2 accepts that deletion, and a Replaces naming a record the folder once held. A record still on disk whose status says `superseded by` is listed by `jig update` under Repo files to review, as `D-NNNN is superseded by D-MMMM: remove it; git keeps it`; `git rm` it. `jig decision <number>` reads a deleted record from git, with the record that superseded it.
 
