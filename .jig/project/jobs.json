@@ -126,7 +126,7 @@
   },
   "retro-when-owed": {
     "spec": ".jig/project/specs/bug-retro-when-owed.md",
-    "state": "gated",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
@@ -159,7 +159,7 @@
   },
   "reported-fixes": {
     "spec": ".jig/project/specs/reported-fixes.md",
-    "state": "gated",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
