@@ -170,7 +170,9 @@
       "tests/smoke.sh",
       "plugin/templates/jig/process/rules/rules-decisions.md",
       "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/worker/SKILL.md"
+      "plugin/skills/worker/SKILL.md",
+      "plugin/templates/jig/process/templates/page.md",
+      "plugin/skills/redocument/SKILL.md"
     ],
     "reserved": {}
   }
