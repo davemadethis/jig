@@ -1615,6 +1615,64 @@ msg="staging: listed in repos.json, it is forwarded into that repo's .jig/projec
 expect_pass sh -c "$J staging resolve f.md && test -f '$O/.jig/project/staging/f.md' && test ! -e .jig/project/staging/f.md"
 rm .jig/project/staging/w.md
 
+# A staged doc's folder of attachments, x/ beside x.md, is held, landed and dropped with it.
+SA="$T/sta"; mkdir -p "$SA" && cd "$SA" && git init -q -b main && git config user.email t@t && git config user.name t
+cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+printf '{"products": [], "phases": [], "no_phase": []}\n' > .jig/project/roadmap.json && git add -A && git commit -qm roadmap
+attach() { mkdir -p ".jig/project/staging/$1" && printf 'PNG' > ".jig/project/staging/$1/session-1.png" && printf '# Report\n\nwhat the screen showed\n' > ".jig/project/staging/$1/report.md"; }
+stage x.md this feature-request new .jig/project/specs/x.md '# X\n\nSee [the shot](x/session-1.png) and <.jig/project/staging/x/report.md>.\n'; attach x
+msg="attachments: jig staging lists a doc with its folder"
+expect_pass sh -c "$J staging | grep -q 'x.md: new feature-request.*, with x/'"
+msg="attachments: roadmap hold stages the doc and its folder, and the commit passes, neither file in the folder read as an item"
+$J roadmap hold "No phase" .jig/project/staging/x.md >/dev/null 2>&1
+expect_pass sh -c "git diff --cached --name-only | grep -qx .jig/project/staging/x/session-1.png && git diff --cached --name-only | grep -qx .jig/project/staging/x/report.md && git commit -qm 'hold x'"
+XID=$(idof .jig/project/staging/x.md)
+msg="attachments: resolve to a spec moves x/ to specs/x/ in the same commit, and the doc's links still resolve"
+$J staging resolve x.md >/dev/null 2>&1
+expect_pass sh -c "git show --name-only --format= HEAD | grep -qx .jig/project/specs/x/session-1.png && git show --name-only --format= HEAD | grep -qx .jig/project/specs/x.md && git show --no-renames --name-status --format= HEAD | grep -q '^D.*staging/x/report.md' && test ! -e .jig/project/staging/x && grep -qF '](x/session-1.png)' .jig/project/specs/x.md && grep -qF '<.jig/project/specs/x/report.md>' .jig/project/specs/x.md && test -f .jig/project/specs/x/session-1.png && test -z \"\$(git status --porcelain)\""
+msg="attachments: a .md in specs/x/ is no spec, only a file directly in the specs folder"
+expect_pass python3 -c "import sys; sys.path.insert(0, '.jig'); import jig; assert not jig.is_spec('.jig/project/specs/x/report.md') and jig.is_spec('.jig/project/specs/x.md') and not jig.is_item('.jig/project/staging/x/report.md')"
+msg="attachments: a commit after the landing passes, specs/x/report.md read as no waiting spec"
+expect_pass sh -c "printf 'more\n' >> .jig/project/specs/x/report.md && git commit -qam 'x: report' && ! $J status 2>&1 | grep -q report"
+stage y.md this feature-request new .jig/project/specs/y.md; attach y
+$J roadmap hold "No phase" .jig/project/staging/y.md >/dev/null 2>&1 && git commit -qm 'hold y'
+msg="attachments: drop of a held doc removes its folder in the same commit"
+expect_pass sh -c "$J staging drop y.md --reason 'not needed' >/dev/null 2>&1 && git show --name-status --format= HEAD | grep -q '^D.*staging/y/session-1.png' && git show --name-status --format= HEAD | grep -q '^D.*staging/y.md' && test ! -e .jig/project/staging/y && test -z \"\$(git status --porcelain)\""
+# A folder filled after its doc was held is in no commit yet: each exit still takes it.
+stage xa.md this feature-request new .jig/project/specs/xa.md '# XA\n\nSee [the shot][s].\n\n[s]: xa/session-1.png\n'
+$J roadmap hold "No phase" .jig/project/staging/xa.md >/dev/null 2>&1 && git commit -qm 'hold xa'; attach xa
+msg="attachments: a held doc whose folder came after the hold resolves, the folder in the spec's commit, a reference link kept"
+expect_pass sh -c "$J staging resolve xa.md >/dev/null 2>&1 && git show --name-only --format= HEAD | grep -qx .jig/project/specs/xa/session-1.png && test ! -e .jig/project/staging/xa && grep -qx '\[s\]: xa/session-1.png' .jig/project/specs/xa.md && test -z \"\$(git status --porcelain)\""
+stage xb.md this feature-request new .jig/project/specs/xb.md
+$J roadmap hold "No phase" .jig/project/staging/xb.md >/dev/null 2>&1 && git commit -qm 'hold xb'; attach xb
+msg="attachments: a held doc whose folder came after the hold drops, the folder gone"
+expect_pass sh -c "$J staging drop xb.md --reason 'not needed' >/dev/null 2>&1 && test ! -e .jig/project/staging/xb.md && test ! -e .jig/project/staging/xb && test -z \"\$(git status --porcelain)\""
+stage xc.md other doc new docs/xc.md
+$J roadmap hold "No phase" .jig/project/staging/xc.md >/dev/null 2>&1 && git commit -qm 'hold xc'; attach xc
+msg="attachments: a held doc whose folder came after the hold forwards, its files in the other repo's staging"
+expect_pass sh -c "$J staging resolve xc.md >/dev/null 2>&1 && test -f '$O/.jig/project/staging/xc/session-1.png' && test -f '$O/.jig/project/staging/xc.md' && test ! -e .jig/project/staging/xc && test -z \"\$(git status --porcelain)\""
+stage z.md this doc new docs/z.md; attach z
+msg="attachments: drop of an unheld doc deletes its folder"
+expect_pass sh -c "$J staging drop z.md >/dev/null && test ! -e .jig/project/staging/z"
+stage u.md this doc new docs/u.md '# U\n\n![shot](u/session-1.png)\n'; attach u
+msg="attachments: a new doc resolved lands its folder beside it, its links pointing there"
+expect_pass sh -c "$J staging resolve u.md >/dev/null && test -f docs/u/session-1.png && test -f docs/u/report.md && grep -qF '](u/session-1.png)' docs/u.md && test ! -e .jig/project/staging/u"
+rm -rf docs/u docs/u.md
+stage v.md this doc update docs/v.md; attach v
+msg="attachments: an update, which lands no doc, is refused while its folder is there"
+out=$($J staging resolve v.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'v/ holds v.md.s attachments'" "$out"
+rm -rf .jig/project/staging/v .jig/project/staging/v.md
+attach o
+msg="attachments: jig staging lists a folder with no doc of its name, and exits 1"
+out=$($J staging); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'o/: attachments with no o.md'" "$out"
+msg="attachments: a tracked folder in staging with no doc of its name is refused by the hook, under its real path"
+git add -f .jig/project/staging/o
+out=$(git commit -qm orphan 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/project/staging/o/session-1.png is tracked in a staging folder with no .jig/project/staging/o.md'" "$out"
+git rm -r -q --cached .jig/project/staging/o && rm -rf .jig/project/staging/o
+
 msg="staging: a metarepo's release refuses while anything is staged; --force gets past it"
 cd "$M" && stage m.md this doc new GUIDE.md
 out=$($JREL 2>&1); out2=$($JREL --force 2>&1)
@@ -15206,6 +15264,29 @@ msg="schema check: the clean fixture passes, a migration naming char1 included"
 mkdir -p db/migrations && printf 'create view acme.ordersv_custom_fields as select r.char1 as label from acme.orders_dataset_rows r;\n' > db/migrations/001-fields.sql && git add -A && git commit -qm m1 >/dev/null 2>&1
 out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'hold the data rules'" "$out"
+msg="schema check: with only the host's hash in the config, a URL naming another host passes"
+out=$(DATABASE_URL=postgres://u:pw@dev.db.example.test:5432/x $J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && ! grep -q 'prod.db.example.test' .jig/process/config.json" "$out"
+msg="schema check: the hashed host matches a URL in any case and with a port"
+out=$(DATABASE_URL=postgres://u:pw@PROD.db.example.test:5432/x $J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 DATABASE_URL: the URL this session reads names the production host'" "$out"
+msg="schema check: a plain host still fails on the URL, and D19 names jig schema hash-host"
+dset "c['data']['production_host'] = 'prod.db.example.test'" "plain host"
+out=$(DATABASE_URL=postgres://prod.db.example.test/x $J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 DATABASE_URL:' && echo \"\$0\" | grep -q '^D19 .jig/process/config.json: .*holds the host itself.*jig schema hash-host'" "$out"
+msg="schema check: a production host with no dot is matched in the URL"
+dset "c['data']['production_host'] = '$(python3 -c "import hashlib;print('sha256:'+hashlib.sha256(b'proddb').hexdigest())")'" "dotless host"
+out=$(DATABASE_URL=postgres://u:pw@proddb:5432/x $J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 DATABASE_URL:'" "$out"
+msg="schema check: a tracked file naming a production host with no dot in a URL fails D19"
+mkdir -p src && printf 'DATABASE_URL=postgres://proddb:5432/app\n' > src/db.env && git add -A && git commit -qm dbenv >/dev/null 2>&1
+out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
+git rm -q src/db.env && git commit -qm 'no dbenv' >/dev/null 2>&1
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 src/db.env: names the production host'" "$out"
+msg="schema hash-host: the host on standard input goes into the config as its hash, and neither is printed"
+printf 'prod.db.example.test.\n' > "$T/host.txt"; out=$($J schema hash-host < "$T/host.txt" 2>&1); rc=$?
+want=$(python3 -c "import json; print(json.load(open('$DF/config.json'))['production_host'])")
+expect_pass sh -c "test $rc = 0 && test \"\$(python3 -c \"import json; print(json.load(open('.jig/process/config.json'))['data']['production_host'])\")\" = '$want' && ! echo \"\$0\" | grep -q 'prod.db' && ! echo \"\$0\" | grep -q '$want' && git add -A && git commit -qm hashed" "$out"
 msg="schema check: the faults fixture fails, naming each rule it holds and its object"
 python3 -c "import json; f='.jig/process/systems.json'; d=json.load(open(f)); d['systems']['orders']['tables'] = json.load(open('$DF/faults-tables.json')); json.dump(d, open(f,'w'), indent=2)"
 mkdir -p src && printf 'label = row.char3\n' > src/app.py && printf 'HOST = "prod.db.example.test"\n' > src/settings.py
@@ -15216,6 +15297,8 @@ out=$($J schema check --dump "$DF/faults.sql" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && for l in 'D1 other.orders_misplaced:' 'D8 public.sessions:' 'D2 acme.billing_invoices:' 'D3 acme.orders_notes:' 'D4 acme.orders_carts.basket_id:' 'D5 acme.orders_books.large_book_id:' 'D6 acme.orders_shipments.parent_order_id:' 'D7 acme.orders_payments.order_id:' 'D10 acme.orders_unlisted:' 'D13 acme.orders_tags.dataset_row_id:' 'D14 acme.orders_dataset_rows:' 'D15 orders_colors:' 'D18 acme.orders_line_items:' 'D19 src/settings.py:'; do echo \"\$0\" | grep -qF \"\$l\" || { echo \"missing \$l\"; exit 1; }; done" "$out"
 msg="schema check: D15's search names a tracked file outside the migrations naming a dataset's slot, and passes a line marked jig D15"
 expect_pass sh -c "echo \"\$0\" | grep -q '^D15 src/app.py:1: names char3' && ! echo \"\$0\" | grep -q 'db/migrations' && ! echo \"\$0\" | grep -q 'src/admin.py'" "$out"
+msg="schema check: with the hash, a tracked file naming the host fails D19 and the config is not named"
+expect_pass sh -c "! echo \"\$0\" | grep -q '^D19 .jig/process/config.json'" "$out"
 msg="schema check: D8 names only the library entry the database lacks"
 expect_pass sh -c "! echo \"\$0\" | grep -q '^D8 public.users'" "$out"
 msg="schema check: a COMMENT ON reading jig D2 silences D2 on that object, and jig D14 never silences D14"
