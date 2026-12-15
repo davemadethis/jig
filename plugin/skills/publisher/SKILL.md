@@ -29,8 +29,11 @@ that will work there out of this repo. In the clone, write `.claude/settings.loc
 
 ```json
 {"permissions": {"deny": ["Read(/<private>/**)", "Read(~/.config/jig/**)"]},
- "sandbox": {"enabled": true, "allowUnsandboxedCommands": false,
-  "filesystem": {"allowWrite": ["~/.config/jig/intake/<public name>"]}}}
+ "sandbox": {"enabled": true, "failIfUnavailable": true, "allowUnsandboxedCommands": false,
+  "enableWeakerNetworkIsolation": true,
+  "network": {"allowedDomains": ["api.github.com"]},
+  "filesystem": {"allowWrite": ["~/.config/jig/intake/<public name>"],
+   "allowRead": ["~/.config/jig/intake/<public name>"]}}}
 ```
 
 where `<private>` is the private half's absolute path (`git rev-parse --path-format=absolute
@@ -38,7 +41,11 @@ where `<private>` is the private half's absolute path (`git rev-parse --path-for
 form for an absolute path: `Read(//Users/…/**)`, and `<public name>` is the clone's folder name.
 The `Read` rules stop the file tools. The sandbox makes them bind every shell command too, and
 whatever it starts, however the command spells the path; with unsandboxed commands off, a
-refused command can't retry outside it. The one folder it may write outside the clone is the
+refused command can't retry outside it, and with `failIfUnavailable` a session whose sandbox
+can't start doesn't start at all. The network reaches only the host `gh` reads issues and pull
+requests from; on macOS `gh` verifies TLS through the system trust service, which
+`enableWeakerNetworkIsolation` opens. `gh` stays inside the sandbox: run outside it, it could
+read local files into a request. The one folder it may write and read outside the clone is the
 one a scrubnode opened by hand writes its report to: create it first (`mkdir -p`), since on
 Linux a missing one can't be written. The sandbox runs on macOS, and on Linux and WSL2 with
 `bubblewrap` and `socat` installed; where it can't run, say so to the hubnode and stop.

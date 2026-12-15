@@ -101,7 +101,7 @@ step, then the `publish.sh` command to run once the owner has read the export.
   (port, decline, answer, with a drafted reply). It never comments, closes, merges or pushes,
   and never reads outside its folder: the clone's own agent settings, which the publisher
   writes on the first export and git never tracks, deny it the private half and
-  `~/.config/jig`, and turn on the agent tool's sandbox with no unsandboxed fallback, which makes
+  `~/.config/jig`, and turn on the agent tool's sandbox, required to start and with no unsandboxed fallback, which makes
   that deny bind its shell commands too (macOS; Linux and WSL2 with bubblewrap and socat). It stops unless they are in place.
 
 The private half has the one hubnode. It starts a scrubnode on the count `jig pair` prints,
