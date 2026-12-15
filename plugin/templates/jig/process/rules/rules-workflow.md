@@ -56,9 +56,10 @@ job's worker); `⇢` starts a new one.
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:redocument` | the spec is the remap; the last job is the cleanup |
 
-**What a push may hold.** Two rules, the same in every repo whatever its remote, checked by the
+**What a push may hold.** Two rules for a repo with a remote anyone can read, checked by the
 commit hook on the lines a commit adds, its file names and its message, and again by the pre-push
-hook over what is sent:
+hook over what a push to such a remote sends. A repo with no remote, or only private ones, isn't
+searched; jig still writes tokens there, so its text stays safe if it goes public later:
 1. The owner's own details never enter a commit: their names, emails, home folders, machine
    usernames and session ids. Write "the owner", `~` and `[id]`. A commit made under any name but
    their GitHub one is refused.

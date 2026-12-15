@@ -10621,7 +10621,7 @@ def privacy_terms(me: Path | None = None) -> dict:
     """What every commit and push is searched for (rules-workflow.md, What a push may hold): the
     owner's details, and every registered repo outside ME's family by any of its labels, its
     family name or a path into its folder. ME is this repo, unless an export writes another's
-    text. The same in every repo, whatever its remote: nothing here reads who may see the text."""
+    text. Who may read the text is the hooks' question (public_remote), not this one's."""
     me = me or main_root()
     ident, repos, key, fam = load_identity(), load_repos(), token_key(), families()
     mine_entry = my_entry(me)
@@ -10887,9 +10887,21 @@ def remote_is_public(url: str) -> bool:
 
 
 def privacy_finds(root: Path, refs: list, remote: str, url: str, files=()) -> list[dict]:
-    """What refuses a push, whoever can read the remote: the commit hook's own search, run again
-    over what is sent as a backstop for commits made without it."""
-    return privacy_scan(root, refs, remote, files)
+    """What refuses a push: every author find, and the text finds when anyone can read the remote.
+    The commit hook's own search, run again over what is sent, as a backstop."""
+    finds = privacy_scan(root, refs, remote, files)
+    texts = [f for f in finds if f["kind"] != "author"]
+    return finds if not texts or remote_is_public(url) else [f for f in finds if f["kind"] == "author"]
+
+
+def public_remote() -> str:
+    """The first of this repo's remotes, fetch or push address, that anyone can read; empty when
+    none is. Only there is a commit searched (rules-workflow.md, What a push may hold)."""
+    for r in git("remote").split():
+        for url in dict.fromkeys([git("remote", "get-url", r), git("remote", "get-url", "--push", r)]):
+            if url and remote_is_public(url):
+                return url
+    return ""
 
 
 def short_code(*parts) -> str:
@@ -11064,9 +11076,10 @@ def hook_privacy(root: Path, name: str, rest: list, refs: list) -> int:
                 return 1
         if name in ("pre-commit", "commit-msg"):
             finds = commit_finds(name, rest)
-            if finds:
-                print(f"jig: this commit is refused: it holds what no commit holds, in any repo "
-                      f"({RULES_DIR}/rules-workflow.md, What a push may hold):", file=sys.stderr)
+            # Asked only once something is found: a clean commit costs no call to the remote.
+            if finds and (seen := public_remote()):
+                print(f"jig: this commit is refused: anyone can read {seen}, and it holds what no commit "
+                      f"there holds ({RULES_DIR}/rules-workflow.md, What a push may hold):", file=sys.stderr)
                 for x in finds:
                     print(find_line(x), file=sys.stderr)
                 print(f"{no_key_hint(finds)}Write what each arrow gives, then commit again.{family_hint(finds)}", file=sys.stderr)
@@ -11106,8 +11119,10 @@ def release_notes(root: Path, board: "Board", version: str) -> list[Path]:
 
 
 def merge_privacy(root: Path, msg: str) -> list[str]:
-    """What a merge message holds that no commit holds."""
-    return [msg[s:e] for s, e, *_ in privacy_spans(msg, privacy_terms())]
+    """What a merge message holds that no commit holds, when the remote its trunk is pushed to is public."""
+    _, _, url = default_push(root)
+    hits = [msg[s:e] for s, e, *_ in privacy_spans(msg, privacy_terms())] if url else []
+    return hits if hits and remote_is_public(url) else []
 
 
 def cmd_privacy(root: Path, args) -> int:
