@@ -159,7 +159,7 @@
   },
   "reported-fixes": {
     "spec": ".jig/project/specs/reported-fixes.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -178,7 +178,8 @@
       "plugin/templates/jig/process/templates/decision.md",
       "plugin/templates/jig/process/templates/idea.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "waves": {
     "spec": ".jig/project/specs/waves.md",
