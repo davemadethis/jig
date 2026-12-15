@@ -14,6 +14,7 @@ Source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-findings-as-sites-in
 Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-findings-as-sites-invite-site-fixes.md)
 Source: a repo on jig, 2026-12-05: "Counts written into prose had no derivation, and reviewers' counts propagated unchecked"
 Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-numbers-in-prose-need-a-command.md)
+Scope: 1.0.0/records
 
 ## Intent
 Every requirement in a spec says where it came from, so an `[assumed]` line, a relay, a review prompt's emphasis or a suggested fix never binds like the owner's word. A finding names the spec line and source it rests on; one resting on an assumption is a question for the owner. The worker owns each fix's design, and the drafter's self-check makes Done when testable and Touches complete.
