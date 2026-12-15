@@ -40,7 +40,7 @@
   },
   "waves": {
     "spec": ".jig/project/specs/waves.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -54,6 +54,7 @@
       "assets/roles-and-flows-dark.svg",
       "docs/workflows.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
