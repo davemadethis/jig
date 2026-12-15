@@ -73,7 +73,7 @@ From 1.0.0 on, `jig update` refreshes jig's own files and checks the repo's own 
 ## Out of scope
 - Removing old shapes and the command audit: `trim`, before this.
 - Code that converts a repo's files: none is written (the owner, 2026-12-10).
-- The roadmap-edit report's §1 (`superseded_kept`) is `trim`'s, and its §3 (`Scope:` lines checked from trunk) was built by `item-ids`.
+- The roadmap-edit report's §1 (`superseded_kept`) is `superseded-records`'s, and its §3 (`Scope:` lines checked from trunk) was built by `item-ids`.
 - `jig status` naming leftover worktrees (the owner, 2026-12-02: "leave out the leftover list"), and removing any worktree or branch.
 
 ## Touches

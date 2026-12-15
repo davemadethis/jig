@@ -12,6 +12,8 @@ Source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-givens-name-file-out
 Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-givens-name-file-outside-touches.md)
 Source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-findings-as-sites-invite-site-fixes): "Findings phrased as a site invite a fix at that site, so the fact stays in several places"
 Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-findings-as-sites-invite-site-fixes.md)
+Source: a repo on jig, 2026-12-05: "Counts written into prose had no derivation, and reviewers' counts propagated unchecked"
+Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-numbers-in-prose-need-a-command.md)
 
 ## Intent
 Every requirement in a spec says where it came from, so an `[assumed]` line, a relay, a review prompt's emphasis or a suggested fix never binds like the owner's word. A finding names the spec line and source it rests on; one resting on an assumption is a question for the owner. The worker owns each fix's design, and the drafter's self-check makes Done when testable and Touches complete.
@@ -20,6 +22,7 @@ Every requirement in a spec says where it came from, so an `[assumed]` line, a r
 **The drafter** (`plugin/skills/drafter/SKILL.md`, the spec template):
 - [ ] Each Done-when item names its source: the owner's words, a decision, or the `[assumed]` or `Interpreted:` tag of the line it rests on.
 - [ ] Each Done-when item names the command that tests it, or the unit and frame of any number in it.
+- [ ] A count written into a spec, a handoff note or a review finding names the command that gives it, and the reviewer skill says to rerun it rather than carry the number forward.
 - [ ] Every file the spec says will change, anywhere in it, is in Touches, since `jig consolidate` reads only Touches.
 
 **The reviewer** (`plugin/skills/reviewer/SKILL.md`):

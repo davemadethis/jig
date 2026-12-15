@@ -22,6 +22,8 @@ Source: the owner, 2026-12-05, in a repo on jig (jig-?feedback-2026-12-05-proces
 Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-process-pressure-degrades-site-code.md)
 Source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-reviewed-no-at-rev): "`jig reviewed` records HEAD only, so a review of an earlier commit cannot be recorded".
 Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-reviewed-no-at-rev.md)
+Source: a repo on jig, 2026-12-14: "`jig handoff` refuses when only a text file changed since the review"
+Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-handoff-refuses-text-edit.md)
 Scope: 1.0.0/build
 
 ## Intent

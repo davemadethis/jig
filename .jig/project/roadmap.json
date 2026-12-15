@@ -38,12 +38,18 @@
         },
         {
           "id": "release-0-21-1",
-          "text": "Release 0.21.1, up next: retire consolidate, and the reported fixes the owner picks for it. Holds, in order: spec: retire-consolidate.",
+          "text": "Release 0.21.1, up next: retire consolidate, and the reported fixes that block repos now, so their update brings them. Holds, any order: spec: retire-consolidate, spec: superseded-records, spec: bug-production-host-hash, spec: bug-trunk-records, spec: bug-retro-when-owed, spec: bug-staged-attachments, spec: reported-fixes.",
           "after": [
             "1.0.0/release-0-20-1"
           ],
           "holds": [
-            "spec:retire-consolidate"
+            "spec:retire-consolidate",
+            "spec:superseded-records",
+            "spec:bug-production-host-hash",
+            "spec:bug-trunk-records",
+            "spec:bug-retro-when-owed",
+            "spec:bug-staged-attachments",
+            "spec:reported-fixes"
           ]
         },
         {
@@ -94,13 +100,17 @@
         },
         {
           "id": "reported-fixes",
-          "text": "Bugs other repos reported in jig that outlive 1.0, any order after the release. Holds: spec: reported-fixes, which carries the four reports.",
+          "text": "Bugs other repos reported in jig that can wait, any order after 0.21.1. Holds: spec: bug-owner-docs, spec: bug-mark-gated-board, spec: bug-wrapped-invariants, spec: bug-share-owned-path, spec: bug-foldin-unticked.",
           "after": [
             "1.0.0/release-0-19",
             "1.0.0/release-0-21-1"
           ],
           "holds": [
-            "spec:reported-fixes"
+            "spec:bug-owner-docs",
+            "spec:bug-mark-gated-board",
+            "spec:bug-wrapped-invariants",
+            "spec:bug-share-owned-path",
+            "spec:bug-foldin-unticked"
           ]
         },
         {

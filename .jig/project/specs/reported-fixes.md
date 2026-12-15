@@ -8,7 +8,7 @@ Source: the owner, 2026-12-03, in a repo on jig (jig-?feedback-2026-12-03-leftov
 Source: a repo on jig / 2026-12-03 (staged as feedback-2026-12-03-leftover-not.md)
 Source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-replaces-cannot-name-pending-idea): "A record's Replaces cannot name a `?-<slug>` idea"
 Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-replaces-cannot-name-pending-idea.md)
-Scope: 1.0.0/reported-fixes
+Scope: 1.0.0/release-0-21-1
 
 ## Intent
 `jig check` reads the decisions index the same way staged or not; an invariant's holder may be a check in the repo's check script; text that replaces a corrected claim says only what is true now; and a record may replace an idea opened and decided in the same job.
