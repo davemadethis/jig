@@ -146,7 +146,7 @@
   },
   "staged-attachments": {
     "spec": ".jig/project/specs/bug-staged-attachments.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -156,7 +156,8 @@
       "docs/commands.md",
       "tests/smoke.sh"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "reported-fixes": {
     "spec": ".jig/project/specs/reported-fixes.md",
