@@ -7662,10 +7662,10 @@ expect_pass sh -c "echo \"\$0\" | grep -q 'D-0013 is superseded by D-0014: remov
 
 # The README jig merge would write, left uncommitted, reads the same as staged.
 h0=$(git rev-parse HEAD)
-rec 0007-ports.md '0007. ports stay closed' 'in force'
+rec 0016-ports.md '0016. ports stay closed' 'in force'
 python3 -c "import sys; from pathlib import Path; sys.path.insert(0, '.jig'); import jig; jig.write_decisions_index(Path('.'))" && git reset -q
 msg="decisions: a new record and the README jig merge would write, uncommitted, give jig check no M2 line for the README"
-out=$($J check 2>&1); expect_pass sh -c "grep -q '0007' $RD/README.md && ! echo \"\$0\" | grep -q 'README.md is written by'" "$out"; [ "$fail" = 0 ] || echo "$out"
+out=$($J check 2>&1); expect_pass sh -c "grep -q '0016-ports.md) | ports stay closed' $RD/README.md && ! echo \"\$0\" | grep -q 'README.md is written by'" "$out"; [ "$fail" = 0 ] || echo "$out"
 printf '| x |\n' >> $RD/README.md
 msg="decisions: the same README edited by hand gets it, unstaged and staged"
 out=$($J check 2>&1); git add -A; out2=$($J rules --staged 2>&1)
