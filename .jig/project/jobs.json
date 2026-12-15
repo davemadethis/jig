@@ -12,7 +12,7 @@
   },
   "pairs": {
     "spec": ".jig/project/specs/pairs.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [
       "plugin/templates/jig/process/rules/rules-pairs.md",
@@ -113,7 +113,7 @@
   },
   "trunk-records": {
     "spec": ".jig/project/specs/bug-trunk-records.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -123,7 +123,8 @@
       "tests/smoke.sh",
       "plugin/templates/jig/process/rules/rules-decisions.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "retro-when-owed": {
     "spec": ".jig/project/specs/bug-retro-when-owed.md",
