@@ -82,7 +82,13 @@
       "CHANGELOG.md",
       ".jig/project/specs/trim.md",
       "rules-decisions.md",
-      "rules-docs.md"
+      "rules-docs.md",
+      "plugin/skills/worker/SKILL.md",
+      "plugin/skills/stage/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/templates/jig/process/rules/rules-metarepo.md",
+      "plugin/templates/jig/process/rules/rules-pararepo.md",
+      "plugin/templates/jig/process/templates/decision.md"
     ],
     "reserved": {}
   },
