@@ -160,7 +160,7 @@
   },
   "reported-fixes": {
     "spec": ".jig/project/specs/reported-fixes.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
