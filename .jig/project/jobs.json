@@ -64,7 +64,10 @@
       "plugin/skills/hubnode/SKILL.md",
       "plugin/templates/jig/process/rules/rules-workflow.md",
       "docs/commands.md",
-      "tests/smoke.sh"
+      "tests/smoke.sh",
+      "assets/roles-and-flows-light.svg",
+      "assets/roles-and-flows-dark.svg",
+      "docs/workflows.md"
     ],
     "reserved": {}
   }
