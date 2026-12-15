@@ -43,6 +43,8 @@ parallel jobs don't fight for its cores.
   `## Unreleased` in `CHANGELOG.md`. A record is never edited: to change one trunk has, write a new
   record whose `## Replaces` names it, and set the old one's status to `superseded by <new>` in the
   same commit. An open question is an idea in `.jig/product/ideas/`.
+- When the owner removes x, delete x: no "not x" stays behind (a leftover not,
+  `.jig/process/rules/rules-docs.md`, Documentation).
 - Keep merges mechanical: append rather than edit shared prose; new routes in your own
   handler registered by one line; new tests in your own file; a new fixture as a new file.
 - Commit often. The hook runs the rules; when it refuses, fix the cause. Never `--no-verify`.
