@@ -27,6 +27,30 @@ said=$(claude plugin validate ./plugin 2>&1) || { printf '%s\n' "$said" >&2; fai
 # PYTHONDONTWRITEBYTECODE says, and smoke copies that folder into every .jig/ it makes.
 "${py[@]}" -W error -c 'import pathlib, sys
 for f in sys.argv[1:]: compile(pathlib.Path(f).read_text(encoding="utf-8"), f, "exec")' plugin/templates/jig/jig.py scripts/roles_svg.py || fail "jig.py does not compile"
+# A top-level name defined twice in jig.py: the later one silently wins, so a new function named
+# like an old one breaks every caller of the old one, and compiles.
+"${py[@]}" - plugin/templates/jig/jig.py <<'PY' || fail "jig.py defines a top-level name twice: rename one"
+import ast, sys
+path = sys.argv[1]
+with open(path, encoding="utf-8") as f:
+    tree = ast.parse(f.read())
+seen, bad = {}, []
+for n in tree.body:
+    if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        names = [n.name]
+    elif isinstance(n, (ast.Assign, ast.AnnAssign)):
+        names = [t.id for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)]
+    else:
+        continue
+    for name in names:
+        if name in seen:
+            bad.append(f"{path}:{n.lineno}: {name} is defined twice, at lines {seen[name]} and {n.lineno}")
+        else:
+            seen[name] = n.lineno
+for line in bad:
+    print(line, file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
 # Every text read and write in jig.py names UTF-8: with none named Python follows the locale, a
 # code page on Windows. Its helpers read_text(p) and write_text(p, s) name it; this names each
 # line that reads or writes text another way without it.

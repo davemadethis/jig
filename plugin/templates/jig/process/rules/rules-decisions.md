@@ -27,8 +27,9 @@ A decision is a file of its own, `.jig/product/decisions/NNNN-<slug>.md`, writte
 The title states the decision. The Status is `in force`, or `superseded by NNNN`. `## Context`
 says what made a choice necessary, `## Decision` what was chosen, `## Consequences` what it
 forbids, what it costs and what it makes easy, and `## Replaces` the earlier record it replaces
-(its number), an idea as `idea NN (<its last commit>)`, or `nothing`. A record `jig update`
-converted from the single log keeps who decided as `- **Decided by:**`. A record is about the
+(its number), an idea as `idea NN (<its last commit>)` (Ideas), or `nothing`. A record says what is
+true now, with no leftover not (`rules-docs.md`, Documentation): what was wrong goes in
+`## Context`. A record `jig update` converted from the single log keeps who decided as `- **Decided by:**`. A record is about the
 product (`rules-docs.md`, Documentation, Product and project): a priority order, a delivery
 queue or a phase is the roadmap's, never a record, and a record names no spec, handoff or scope.
 
@@ -116,7 +117,9 @@ it is answered. An idea changes in place while it is open.
 An idea leaves by deletion, one of three ways, each refused otherwise:
 
 - **decided**: the commit deleting it adds the record whose `## Replaces` names it as
-  `idea NN (<its last commit>)`;
+  `idea NN (<its last commit>)`, or, for an idea the same job opened (`new-<slug>.md`), as
+  `idea ?-<slug>`, which `jig merge` rewrites to `idea NN (<its last commit>)`, numbering it
+  past the ideas' highest;
 - **dropped**: the commit message says why, on a line `Dropped idea NN: <reason>` (the
   commit-msg hook reads it);
 - **moved**, in a repo of a family, with its move line (Moves).

@@ -35,6 +35,18 @@ with no number (naming `jig item id`), two items with one id, and an item whose 
 its id through a rename, every edit and the move into `.jig/project/specs/`; a split or join writes new ones
 (`rules-roadmap.md`, Items).
 
+A staged doc `x.md` may carry its attachments (screenshots, a report) in a folder `x/` beside it,
+as a page holding other files sits in a folder named for it. The folder is no item, and nothing
+in it is read as one: it goes where its doc goes, in the same commit. `jig roadmap hold` tracks it
+with the doc and `unhold` lets it go; `resolve` moves it beside where the doc lands, a spec's into
+`.jig/project/specs/x/` and a new page's into a folder named for the page, each link in the doc into it
+made to point there; `drop` and a forward take it too. A resolve that lands no doc (an update, a
+carried file, decision records, a roadmap change, a pin bump) is refused while the folder is there:
+move what the work needs beside the page or spec that carries it, and delete the folder. A spec is
+a file directly in the specs folder, so a `.md` among a spec's attachments is none. A folder in
+staging with no doc of its name is listed by `jig staging`, and the hook refuses each tracked file
+in one, naming its path.
+
 `jig staging resolve <file>` lands it. A story, request, report or new spec becomes its spec: the
 same file moves into `.jig/project/specs/` (its stem's name, or a spec's destination there), keeping its id,
 with every section of the spec template it lacks added, and its `## Roles` filled, for the drafter to

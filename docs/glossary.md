@@ -72,6 +72,11 @@ them at every commit.
 A repo of docs only: the definitions, decisions and contracts that several product repos
 share. It holds no code and copies nothing from them.
 
+### Family
+
+A metarepo and its pararepos, as their configs name them. It isn't every repo a repo may name:
+those are its related repos.
+
 ### Orthorepo
 
 A repo of its own, in no metarepo's family: `kind: ortho` in its config, what `jig init` makes.
@@ -81,6 +86,35 @@ It isn't a monorepo.
 
 A code, firmware or hardware repo that cites a metarepo at a released tag. It changes the
 metarepo only through a proposal branch. It isn't a fork or a submodule.
+
+## Pair
+
+One link between two repos: one private half and the public half made from it. A repo has one
+pair at most, its config's `pair`. The private half is the source of truth, every
+file it tracks classified public or private; the public half holds only what the export writes,
+one commit per release. It isn't a fork or a mirror: nothing flows back but what a job ports.
+
+### Export
+
+`jig pair export`: the public half's files built from a release tag of the private half, private
+spans cut, searched for anything private, built on its own and committed to the public clone. A
+find refuses it, and nothing is written. It never pushes.
+
+### Publisher
+
+The role that runs the export for a release, reads every changed line of the public diff and
+reports to the hubnode. It isn't the release: the hubnode still pushes, on the owner's word.
+
+### Related
+
+The other repos this repo's text may name, whatever the relation: its family, the other half of
+its pair, and the repos its config's `related` list names, a list a model fills and the owner
+approves. A push or an export may name any of them. It isn't a dependency list.
+
+### Side
+
+Which half of a pair a repo is: `private`, `public`, or `none` for a repo in no pair. It is a key
+of the repo's config, and absent reads as `none`.
 
 ## Record
 
@@ -184,8 +218,8 @@ It isn't a machine or a process.
 ### Role
 
 Who a subnode is for its steps: the drafter (spec), investigator (bug), worker (work), reviewer
-(review-work, review-change) or checker (check). A role is named for who takes it, a step for
-what is done. Each role runs at its own tier and effort. A role isn't a person or a permission,
+(review-work, review-change) or checker (check), and in a pair the publisher (export). A role is named for who takes it, a step for what is done. Each role runs at its own
+tier and effort. A role isn't a person or a permission,
 and the hubnode's own steps (gate, merge, release) belong to no role.
 
 ### Stubnode
