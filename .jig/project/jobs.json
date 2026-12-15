@@ -68,7 +68,7 @@
   },
   "superseded-records": {
     "spec": ".jig/project/specs/superseded-records.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -91,7 +91,8 @@
       "plugin/templates/jig/process/rules/rules-pararepo.md",
       "plugin/templates/jig/process/templates/decision.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "production-host-hash": {
     "spec": ".jig/project/specs/bug-production-host-hash.md",
