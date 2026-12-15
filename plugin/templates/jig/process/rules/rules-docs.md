@@ -250,7 +250,7 @@ that name.
 Each kind of document has one home: rules in `AGENTS.md`, and the rules about documentation
 here; what the code is now and its invariants in `docs/`; a task in flight in
 `.jig/project/specs/`, removed once its job merges, its scopes kept on its handoff note; decisions that outlive their spec in
-`.jig/product/decisions/`, one record each, and what a release changed in `CHANGELOG.md`; open
+`.jig/product/decisions/`, one record each while in force (a replaced one is deleted, kept in git), and what a release changed in `CHANGELOG.md`; open
 questions in `.jig/product/ideas/`; the phases, scopes and parked work ahead in `.jig/project/roadmap.json`; patches in the code in `.jig/process/workarounds/`; review findings not taken
 in `.jig/process/deferred/`, until the release's retro, recorded in `.jig/process/retros/`, settles them; a procedure an agent runs in a skill, and the rest of how the
 repo is worked in `.jig/process/process.md`, never in `docs/`; what outsiders need in `README.md`;

@@ -56,8 +56,9 @@ first two; a new system's page covers no code until its job writes it, so survey
 
 ## Records and ledgers
 
-A repo keeps two kinds of file. A [record](glossary.md#record) is written once and never deleted.
-It changes only on its status line: a decision record, a [handoff](glossary.md#handoff) note, a retro.
+A repo keeps two kinds of file. A [record](glossary.md#record) is written once and changes
+only on its status line: a decision record, a [handoff](glossary.md#handoff) note, a retro. A
+decision record is deleted once a later one replaces it, and git keeps it.
 A [ledger](glossary.md#ledger) item lives only while it's open: an idea, a workaround, a buffer
 claim, a job's deferred findings. Once it's settled, its file is deleted and git keeps it.
 
@@ -69,11 +70,13 @@ and four short sections: Context, Decision, Consequences, and what it Replaces. 
 one as `new-store-read-only.md`, and the merge gives it the next number, rewriting every citation.
 A number is never used twice. A record's id is its number, `D-0012`, in every repo.
 
-You change your mind by writing a new record whose Replaces names the old one, and the old one's
-status says `superseded by` it. Nothing is deleted, so the folder is the whole history, and
-`.jig/product/decisions/README.md`, which the merge writes, lists every record with its status.
+You change your mind by writing a new record whose Replaces names the old one, and deleting the
+old one in the same commit. The folder holds one record per decision in force; git's history
+holds the rest, and `.jig/product/decisions/README.md`, which the merge writes, lists every record
+on disk with its status. A record still on disk whose status says `superseded by` a later one is
+from before, and `jig update` lists it to remove.
 Each record names the pages it touches. When two touch one page, the handoff has to say whether
-they agree. `python3 .jig/jig.py decision 12` prints a record and what replaced it.
+they agree. `python3 .jig/jig.py decision 12` prints a record and what replaced it, from git if it was deleted.
 
 What you still need to research before you can decide it is an [idea](glossary.md#idea), a ledger
 item in `.jig/product/ideas/`: the question, what leans on it, and what would settle it. An idea

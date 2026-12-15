@@ -110,8 +110,8 @@ a rename changes both of its paths: R3–R5, P1, P2 and P4 count each.
   jobs are open, except a `propose/` branch in a metarepo (`rules-metarepo.md`, Metarepo, rule 1).
 - **R3** A job changes only its `owns`, its `shares`, `common`, or files new to the repo, and
   adds decision records, ideas and `CHANGELOG.md` lines (`rules-decisions.md`), whatever its lists
-  say: a record never changes but on its status line, a superseded one's status naming the new
-  record that replaces it; an idea changes in place and leaves as `rules-decisions.md` (Ideas)
+  say: a record never changes but on its status line, and is deleted in the commit adding
+  the record whose Replaces names it; an idea changes in place and leaves as `rules-decisions.md` (Ideas)
   says; in `CHANGELOG.md` it changes in place only a line it added itself. A workaround record
   comes and goes with its comment (R7), and a buffer claim as `rules-pararepo.md` says.
 - **R4** Another open job's `owns` is refused even if this job also lists it.

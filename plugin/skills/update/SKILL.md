@@ -130,7 +130,7 @@ old text is left alone unless the owner raises it.
   the rewrite that drops the reference and keeps the product fact. A sentence that is all project leaves the
   page, and if its work is still live it becomes a held staged doc.
 - A **decision record** the owner names as project scope (none is listed): sort it with them. A record
-  is never deleted. **Split**: a new record replacing it keeps the product part, and the project
+  is never edited; a new record replacing it deletes it, and git keeps it. **Split**: a new record replacing it keeps the product part, and the project
   part goes to the roadmap. **All project**: a new record replacing it says the choice is the
   roadmap's now, and the work, if still live, becomes a roadmap item. **Keep**: it is a product
   decision. Before `--merge-log`, a register row the owner strikes has `struck` in its Status cell,

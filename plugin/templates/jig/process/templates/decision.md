@@ -22,5 +22,5 @@ The earlier record it replaces (its number), an idea as `idea NN (<its last comm
 job opened and deletes as `idea ?-<slug>`, which `jig merge` numbers), or nothing.
 
 <!-- One page at most. A job writes it as new-<slug>.md and `jig merge` numbers it. Never edited
-after it is committed, but its Status line: `in force`, or `superseded by NNNN` when a later
-record's Replaces names it. Touches is `none — <reason>` for a rule on no page. -->
+after it is committed, but its Status line, `in force`; a later record whose Replaces names it
+deletes it, and git keeps it. Touches is `none — <reason>` for a rule on no page. -->

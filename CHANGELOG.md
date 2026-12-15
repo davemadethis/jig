@@ -27,6 +27,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Added
 - Waves: `jig rig` prints a `wave:` line for each roadmap scope with two or more specs that can start now, with the sessions it needs (per job a worker and two reviewers; per wave a checker, an investigator and two spare reviewers), and `--json` carries `waves`. `/jig:rig` offers each wave as one decision; on your yes the hubnode opens its specs as jobs and starts every session then, idle until briefed, so no later step waits on you to start one. A wave is one scope at most. `jig flows` names it, the Wave workflow.
 
+### Changed
+- A superseded decision record is deleted, and git keeps it: a new record whose `## Replaces` names the old one deletes it in the same commit, with no status edit, and the folder holds one record per decision in force. M2 accepts that deletion, and a Replaces naming a record the folder once held. A record still on disk whose status says `superseded by` is listed by `jig update` under Repo files to review, as `D-NNNN is superseded by D-MMMM: remove it; git keeps it`; `git rm` it. `jig decision <number>` reads a deleted record from git, with the record that superseded it.
+
 ## v0.21.0 - 2026-12-12
 
 ### Added

@@ -59,7 +59,7 @@ jig keeps only the commands, flags and skills it needs, with one rule for which 
 
 ## Decisions
 - The owner, 2026-12-01: the audit is part of the trim, and the trim goes before the new update.
-- The owner, 2026-12-03, on the two bugs a repo reported in update: "don't build the update bugs: I check for changed section names when each old repo updates, and drop the wrong remove line in trim".
+- The owner, 2026-12-03, on the two bugs a repo reported in update: "don't build the update bugs: I check for changed section names when each old repo updates".
 - The owner, 2026-12-01: corner cases that almost never happen rank optional at most.
 
 - The owner, 2026-12-11: "we can go ahead and cut 0.20.1, actually its probably 0.21.0". The last pre-1.0 release is 0.21.0, and its layout is trim's floor; item-ids' format is migrated by hand in it.

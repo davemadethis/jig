@@ -28,7 +28,7 @@ text, matched whole; in prose it is any heading the text after `§` begins with.
 starts with a number, `2` or `2.1`, names the heading whose leading number is exactly that: `§ 2` is
 `## 2. Motes`, not `### 2.1` or `## 20`, and words after the number aren't compared. Headings are
 compared as read, code and emphasis marks dropped. The name folds case (`App/…` is `app/…`); the
-path and heading don't. A pointer to a superseded decision record isn't checked: the record stays, and its status names its successor.
+path and heading don't. A pointer to a superseded decision record is named with its successor: a record the metarepo deleted is found by the later record whose Replaces names it.
 
 ### Moving a claim
 
