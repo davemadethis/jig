@@ -16,7 +16,10 @@
       "plugin/skills/stage/SKILL.md",
       "plugin/skills/drafter/SKILL.md",
       "plugin/skills/feedback/SKILL.md",
-      "plugin/skills/hubnode/SKILL.md"
+      "plugin/skills/hubnode/SKILL.md",
+      "docs/glossary.md",
+      "docs/hooks.md",
+      "docs/workflows.md"
     ],
     "reserved": {}
   }
