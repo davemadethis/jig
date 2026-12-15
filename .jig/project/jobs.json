@@ -174,7 +174,9 @@
       "plugin/skills/drafter/SKILL.md",
       "plugin/skills/worker/SKILL.md",
       "plugin/templates/jig/process/templates/page.md",
-      "plugin/skills/redocument/SKILL.md"
+      "plugin/skills/redocument/SKILL.md",
+      "plugin/templates/jig/process/templates/decision.md",
+      "plugin/templates/jig/process/templates/idea.md"
     ],
     "reserved": {}
   }
