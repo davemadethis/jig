@@ -1579,17 +1579,18 @@ stage r.md this decisions new .jig/product/decisions/ "and edit the glossary
 $(srec one)"
 expect_refuse $J staging resolve r.md
 stage r.md this decisions new .jig/product/decisions/ "$(srec one)"
-expect_pass sh -c "$J staging resolve r.md && grep -qx '# ?. one' '.jig/product/decisions/new-one.md'"
-msg="staging: a record whose file exists already is refused as new"
+out=$($J staging resolve r.md 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'D-?one → D-0001' && grep -qx '# 0001. one' '.jig/product/decisions/0001-one.md' && test ! -e '.jig/product/decisions/new-one.md'" "$out"
+msg="staging: on trunk a second record of the same title takes the next number, staged with the README"
 stage r.md this decisions new .jig/product/decisions/ "$(srec one)"
-expect_refuse $J staging resolve r.md
+expect_pass sh -c "$J staging resolve r.md >/dev/null && test -f '.jig/product/decisions/0002-one.md' && git diff --cached --name-only | grep -qx '.jig/product/decisions/0002-one.md' && git diff --cached --name-only | grep -qx '.jig/product/decisions/README.md'"
 msg="staging: decisions for any folder but the decisions folder are refused, naming it"
 stage r.md this decisions new docs/decisions.md "$(srec two)"
 out=$($J staging resolve r.md 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'not .jig/product/decisions/' && test ! -e docs/decisions.md" "$out"
 msg="staging: a record with no Status field is refused"
 stage r.md this decisions new .jig/product/decisions/ "$(srec three | grep -v Status)"
 expect_refuse $J staging resolve r.md; rm .jig/project/staging/r.md
-rm -f '.jig/product/decisions/new-one.md'
+git rm -q -r --cached --ignore-unmatch .jig/product/decisions >/dev/null && rm -rf .jig/product/decisions
 
 msg="staging: drop deletes the file and records nothing"
 stage q.md this doc new docs/q.md
@@ -1678,13 +1679,14 @@ cd "$M" && stage m.md this doc new GUIDE.md
 out=$($JREL 2>&1); out2=$($JREL --force 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'release waits while' && ! echo \"\$1\" | grep -q 'waits while'" "$out" "$out2"
 rm .jig/project/staging/m.md
-msg="staging: an open decision resolved into a metarepo lands in the ideas folder, an idea"
+msg="staging: a decisions file resolved on a metarepo's trunk is refused, naming a job, and writes nothing"
 stage dm.md this decisions new .jig/product/decisions/ "$(srec 'which wire format?' open)"
-out=$($J staging resolve dm.md 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '.jig/product/ideas/new-which-wire-format.md written' && grep -qx '# ?. which wire format?' '.jig/product/ideas/new-which-wire-format.md' && test ! -e .jig/product/decisions" "$out"
-# Resolved in the trunk checkout, the idea is committed by a job, as M4 asks.
-mv .jig/product/ideas "$T/dm-ideas"
-cd .git/jig/worktrees/b-gl && mkdir -p .jig/product && cp -R "$T/dm-ideas" .jig/product/ideas && git add -A
+out=$($J staging resolve dm.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"takes records only by a job's merge: resolve dm.md in a job's worktree\" && test ! -e .jig/product/ideas/new-which-wire-format.md && test -f .jig/project/staging/dm.md" "$out"
+msg="staging: resolved in a metarepo job's worktree, an open decision lands in the ideas folder, an idea"
+cd .git/jig/worktrees/b-gl && out=$($J staging resolve dm.md 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '.jig/product/ideas/new-which-wire-format.md written' && grep -qx '# ?. which wire format?' '.jig/product/ideas/new-which-wire-format.md' && test ! -e .jig/product/decisions/new-which-wire-format.md" "$out"
+git add -A
 msg="staging: and a job's commit of it passes M3 and R3, the idea being its own record"; expect_pass git commit -qm "idea-?which-wire-format: x"
 cd "$M"
 
@@ -2343,13 +2345,11 @@ stage dd.md this decisions new .jig/product/decisions/ "$(srec nine)"
 sed -i.bak "1a\\
 id: $(pid dd)
 " .jig/project/staging/dd.md && rm .jig/project/staging/dd.md.bak
-expect_pass sh -c "grep -qx 'id: $(pid dd)' .jig/project/staging/dd.md && $J staging resolve dd.md && grep -qx '# ?. nine' '.jig/product/decisions/new-nine.md' && ! grep -q '^id:' '.jig/product/decisions/new-nine.md' && ! grep -q '$(pid dd)' '.jig/product/decisions/new-nine.md'"
+expect_pass sh -c "grep -qx 'id: $(pid dd)' .jig/project/staging/dd.md && $J staging resolve dd.md && grep -qx '# [0-9]*. nine' .jig/product/decisions/[0-9]*-nine.md && ! grep -q '^id:' .jig/product/decisions/[0-9]*-nine.md && ! grep -q '$(pid dd)' .jig/product/decisions/[0-9]*-nine.md"
 msg="staging: an empty decisions destination is still refused by the header check"
 stage de.md this decisions new '' "$(srec ten)"
 expect_refuse $J staging resolve de.md
-msg="staging: a record whose file is there already is refused as new"
-stage de.md this decisions new .jig/product/decisions/ "$(srec nine)"
-expect_refuse $J staging resolve de.md; rm .jig/project/staging/de.md
+rm .jig/project/staging/de.md
 }
 
 # ---------------------------------------------------------------- merge after a sync, the gate's own scratch merge, jig reserve
@@ -4034,9 +4034,10 @@ msg="staging: in a metarepo, a misspelt destination (DECISION.md) is refused, na
 stage p3.md this decisions new DECISION.md "$(srec x)"
 out=$($J staging resolve p3.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/product/decisions/' && test ! -e DECISION.md" "$out"
-msg="staging: in a metarepo, destination .jig/product/decisions/ resolves"
+msg="staging: in a metarepo, destination .jig/product/decisions/ passes the header check, and on trunk the resolve names a job"
 stage p3.md this decisions new .jig/product/decisions/ "$(srec x)"
-expect_pass sh -c "$J staging resolve p3.md && grep -qx '# ?. x' '.jig/product/decisions/new-x.md'"
+out=$($J staging resolve p3.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"takes records only by a job's merge\" && test ! -e '.jig/product/decisions/new-x.md'" "$out"; rm .jig/project/staging/p3.md
 
 # Advice in an old-layout repo names jig update first.
 R="$JR" old "$T/fu-old" 75d6b99 jig2
@@ -7653,6 +7654,37 @@ $J open wj >/dev/null && git add -A && git commit -qm "open wj"
   && git add -A && git commit -qm "idea-?port: which port" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note wj") >/dev/null 2>&1
 gated wj; $J merge wj >/dev/null 2>&1
 expect_pass test -f .jig/product/ideas/03-port.md
+
+# A decisions file resolved on trunk numbers its records as jig merge would, so trunk's hook takes them;
+# in a job's worktree it writes new-<slug>.md for the job's merge to number.
+TRR="$T/trunk-records"; pcnew "$TRR" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+mkdir -p .jig/project/staging
+stage tr1.md this decisions new $RD/ "$(srec 'one rule' 'in force' 'none — a test')"
+msg="trunk records: resolved on trunk, a decisions file's record is numbered, the number printed, and nothing new- written"
+out=$($J staging resolve tr1.md 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'D-?one-rule → D-0001' && grep -qx '# 0001. one rule' $RD/0001-one-rule.md && test ! -e $RD/new-one-rule.md" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="trunk records: what the resolve staged, the record and the README, is a commit trunk's hook takes"
+out=$(git commit -qm "D-0001: one rule" 2>&1); expect_pass sh -c "test -z \"\$(git status --porcelain -- $RD)\" && git log -1 --name-only --format= | grep -qx $RD/0001-one-rule.md && grep -q '0001-one-rule.md' $RD/README.md" "$out"; [ "$fail" = 0 ] || echo "$out"
+stage tr2.md this decisions new $RD/ "$(srec 'first rule' 'superseded by ?-second-rule' 'none — a test')
+$(srec 'second rule' 'in force' 'none — a test' | sed 's/^nothing$/Replaces ?-first-rule/')"
+msg="trunk records: two records, the second replacing the first by its placeholder, are numbered in order and the citations read the numbers"
+out=$($J staging resolve tr2.md 2>&1)
+expect_pass sh -c "grep -q '^- \*\*Status:\*\* superseded by 0003\$' $RD/0002-first-rule.md && grep -qx 'Replaces 0002' $RD/0003-second-rule.md && ! grep -q '?-' $RD/0002-first-rule.md $RD/0003-second-rule.md && git commit -qm 'D-0002, D-0003: rules'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="trunk records: a record written by hand on trunk as new- is refused, naming jig staging resolve and not jig merge --number"
+srec 'by hand' 'in force' 'none — a test' > $RD/new-by-hand.md && git add -A
+out=$(git commit -qm "by hand" 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q \"new-by-hand.md isn't numbered\" && echo \"\$0\" | grep -q 'jig staging resolve' && ! echo \"\$0\" | grep -q 'jig merge --number'" "$out"; [ "$fail" = 0 ] || echo "$out"
+$J open trj >/dev/null && git add -A && git commit -qm "open trj"
+stage tr3.md this decisions new $RD/ "$(srec 'job rule' 'in force' 'none — a test')"
+msg="trunk records: in a job's worktree the same resolve writes new-<slug>.md, and its merge numbers it"
+(cd .git/jig/worktrees/trj && $J staging resolve tr3.md >/dev/null && git add -A && git commit -qm "D-?job-rule: x" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note trj")
+expect_pass sh -c "git -C .git/jig/worktrees/trj log -1 --format= --name-only HEAD~1 | grep -qx $RD/new-job-rule.md"
+msg="trunk records: in a job's worktree a second record of that title is refused, its new- file there already"
+stage tr4.md this decisions new $RD/ "$(srec 'job rule' 'in force' 'none — a test')"
+out=$(cd .git/jig/worktrees/trj && $J staging resolve tr4.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'new-job-rule.md exists: give the record another title'" "$out"; rm .jig/project/staging/tr4.md
+gated trj; out=$($J merge trj 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'D-?job-rule → D-0004' && grep -qx '# 0004. job rule' $RD/0004-job-rule.md" "$out"; [ "$fail" = 0 ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- a superseded entry is removed
@@ -11899,8 +11931,8 @@ msg="close: jig rig --close resolves none of them"
 out=$($J rig --close 2>&1)
 expect_pass sh -c "! echo \"\$0\" | grep -q '^resolved' && test -f .jig/project/staging/rq9.md && test -f .jig/project/staging/us.md && test -f .jig/project/staging/dc.md" "$out"
 msg="close: by hand, the title-only match isn't taken for the log's entry: resolve adds the new one, a proposal, as an idea"
-expect_pass sh -c "$J staging resolve dc.md | grep -q '.jig/product/ideas/new-use-sqlite.md written' && test \$(cat .jig/product/decisions/[0-9]*.md .jig/product/ideas/*.md | grep -c 'Use SQLite') = 2"
-rm -f '.jig/product/ideas/new-use-sqlite.md' .jig/project/staging/rq9.md .jig/project/staging/us.md .jig/project/staging/dc.md
+expect_pass sh -c "$J staging resolve dc.md | grep -q '.jig/product/ideas/[0-9]*-use-sqlite.md written (idea-?use-sqlite → idea-[0-9]*)' && test \$(cat .jig/product/decisions/[0-9]*.md .jig/product/ideas/*.md | grep -c 'Use SQLite') = 2"
+git rm -q --cached --ignore-unmatch .jig/product/ideas/[0-9]*-use-sqlite.md >/dev/null; rm -f .jig/product/ideas/[0-9]*-use-sqlite.md .jig/project/staging/rq9.md .jig/project/staging/us.md .jig/project/staging/dc.md
 
 cspec ra '' "$(printf 'Source: chat ra1.md (%s)\nSource: chat ra2.md (%s)' "$(pid ra1)" "$(pid ra2)")" && git add -A && git commit -qm "spec ra" >/dev/null
 stage ra1.md this feature-request new .jig/project/specs/ra.md && perl -pi -e 's/^(source: .*)$/$1\nafter: ra2.md/' .jig/project/staging/ra1.md

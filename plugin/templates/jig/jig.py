@@ -8018,8 +8018,8 @@ def replaces_new_ideas(rec: dict) -> list[str]:
 def new_idea_held(slug: str, since: str) -> str:
     """The last commit since SINCE that held the job-new idea `new-<slug>.md`, or ''."""
     path = f"{IDEAS}/new-{slug}.md"
-    c = git("rev-list", "-1", f"{since}..HEAD", "--", path) if since else ""
-    if c and not git("ls-tree", "--name-only", c, "--", path):
+    c = git("rev-list", "-1", f"{since}..HEAD", "--", *flat_paths(path)) if since else ""
+    if c and not exists_at(c, path):
         c = git("rev-parse", "--verify", "-q", f"{c}^")
     return c
 
@@ -8444,8 +8444,14 @@ def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str
             continue
         out += record_shape(p, n, not trunk_side)
         if trunk_side and "?" in record_id(p):
-            out.append(f"M2 {p} isn't numbered, and {trunk} takes numbers only: `jig merge --number` "
-                       f"numbers what a merge in progress brings in")
+            in_job = "goes in a job, as `new-<slug>.md`, and its `jig merge` numbers it"
+            if merging_commits():
+                how = "`jig merge --number` numbers what this merge brings in"
+            elif load_meta(trunk) is not None:
+                how = f"it {in_job}"
+            else:
+                how = f"`jig staging resolve` on {trunk} numbers the records it writes; one written by hand {in_job}"
+            out.append(f"M2 {p} isn't numbered, and {trunk} takes numbers only: {how}")
     recs = {p: read_record(p, t) for p, t in new.items() if is_record(p)}
     by_id = {record_id(p): p for p in recs}
     for p, r in recs.items():
@@ -9136,7 +9142,7 @@ def highest_in_history(folder: str, revs: list[str]) -> int:
     if folder == IDEAS:
         # An idea a job opened and decided never had a numbered file: its number is in the record.
         nums += [int(m.group(1)) for m in REPLACES_IDEA.finditer(
-            git("grep", "--cached", "-h", "-E", r"idea [0-9]+ \(", "--", f"{DECISIONS}/"))]
+            git("grep", "--cached", "-h", "-E", r"idea [0-9]+ \(", "--", f"{DECISIONS}/"))]  # jig-path: a records folder, which no layout before the folders held
     # Before records, an id was given in the single log or the ideas file, one sequence for both:
     # one dropped there is still taken, so no record or idea takes an old id's number, and an old
     # id names one file.
@@ -9147,36 +9153,32 @@ def highest_in_history(folder: str, revs: list[str]) -> int:
     return max(nums, default=0)
 
 
-def number_placeholders(root: Path, trunk: str) -> list[str]:
-    """`jig merge`: number each `new-<slug>.md` record, idea and workaround the merge brings in,
-    past the highest number its folder's history ever held, and rewrite every citation of it
-    (its path, a record's `superseded by ?-<slug>` and Replaces, the id `D-?<slug>`) in every
-    file the merge changes, then write the decisions' README. Called with the merge staged,
-    before its commit; the merge message lists each number, so git log keeps the map."""
-    files = [f for f in git("-c", "core.quotePath=false", "diff", "--cached", "--name-only",
-                            "--diff-filter=AMR", "HEAD").splitlines() if f]
-    revs = ["HEAD", *merging_commits()]
+def give_numbers(paths: list[str], revs: list[str], root: "Path | None" = None) -> list[tuple[str, str, str, str, str]]:
+    """A number for each `new-<slug>.md` in PATHS, in their order, past the highest its folder's
+    history in REVS ever held (and, with ROOT, any numbered file on disk there, written but not
+    yet committed): (folder, slug, number, id prefix, path)."""
     given: list[tuple[str, str, str, str, str]] = []
     for folder, width, prefix in NUMBERED:
         top = highest_in_history(folder, revs)
-        for f in sorted(files):
+        if root is not None and (root / folder).is_dir():
+            top = max([top, *(int(m.group(1)) for f in (root / folder).iterdir() if (m := re.match(r"(\d+)-", f.name)))])
+        for f in paths:
             d, _, name = f.rpartition("/")
             if d == folder and name.startswith("new-") and name.endswith(".md"):
                 top += 1
-                slug = name[4:-3]
-                given.append((folder, slug, f"{top:0{width}d}", prefix, f))
-    decided = decided_new_ideas(files, revs, given)
-    items = number_items_in_merge(root)
-    if not given and not decided:
-        write_decisions_index(root)
-        note_numbered(items)
-        return items
-    texts = dict(head_texts_at(":", files))
-    for folder, slug, num, prefix, path in given:
-        new_path = f"{folder}/{num}-{slug}.md"
-        git("mv", "-f", "--", path, new_path, check=True)
-        texts[new_path] = texts.pop(path, "")
+                given.append((folder, name[4:-3], f"{top:0{width}d}", prefix, f))
+    return given
+
+
+def cite_numbers(given: list[tuple[str, str, str, str, str]], texts: dict[str, str],
+                 decided: "dict[str, tuple[str, str]] | None" = None) -> dict[str, str]:
+    """TEXTS, keyed by each file's numbered path, with every citation of GIVEN's placeholders
+    rewritten to its number: its path, a record's `superseded by ?-<slug>` and Replaces, the id
+    `D-?<slug>`, and a numbered file's own `# ?.` heading; and each DECIDED idea's (a merge's
+    `decided_new_ideas`) as `idea NN (<commit>)`. Only the texts that changed."""
+    decided = decided or {}
     bare = {(folder, slug): num for folder, slug, num, _, _ in given}
+    out: dict[str, str] = {}
     for f, text in texts.items():
         new = text
         for folder, slug, num, prefix, _ in given:
@@ -9198,8 +9200,33 @@ def number_placeholders(root: Path, trunk: str) -> list[str]:
         for sl, (n, _) in decided.items():
             new = re.sub(rf"(?<![\w-]){re.escape(IDEA)}\?{re.escape(sl)}(?![\w-])", f"{IDEA}{n}", new)
         if new != text:
-            write_text(root / f, new)
-            git("add", "--", f, check=True)
+            out[f] = new
+    return out
+
+
+def number_placeholders(root: Path, trunk: str) -> list[str]:
+    """`jig merge`: number each `new-<slug>.md` record, idea and workaround the merge brings in,
+    and rewrite every citation of it in every file the merge changes, then write the decisions'
+    README. Called with the merge staged, before its commit; the merge message lists each
+    number, so git log keeps the map."""
+    files = [f for f in git("-c", "core.quotePath=false", "diff", "--cached", "--name-only",
+                            "--diff-filter=AMR", "HEAD").splitlines() if f]
+    revs = ["HEAD", *merging_commits()]
+    given = give_numbers(sorted(files), revs)
+    decided = decided_new_ideas(files, revs, given)
+    items = number_items_in_merge(root)
+    if not given and not decided:
+        write_decisions_index(root)
+        note_numbered(items)
+        return items
+    texts = dict(head_texts_at(":", files))
+    for folder, slug, num, prefix, path in given:
+        new_path = f"{folder}/{num}-{slug}.md"
+        git("mv", "-f", "--", path, new_path, check=True)
+        texts[new_path] = texts.pop(path, "")
+    for f, new in cite_numbers(given, texts, decided).items():
+        write_text(root / f, new)
+        git("add", "--", f, check=True)
     write_decisions_index(root)
     lines = ([f"{prefix}?{slug} → {prefix}{num}" for _, slug, num, prefix, _ in given]
              + [f"{IDEA}?{sl} → {IDEA}{n}" for sl, (n, _) in decided.items()] + items)
@@ -9222,8 +9249,8 @@ def decided_new_ideas(files: list[str], revs: list[str],
         if sl in numbered:
             continue
         path = f"{IDEAS}/new-{sl}.md"
-        commit = next((c for r in revs[1:] if (c := git("rev-list", "-1", r, "--", path))), "")
-        if commit and not git("ls-tree", "--name-only", commit, "--", path):
+        commit = next((c for r in revs[1:] if (c := git("rev-list", "-1", r, "--", *flat_paths(path)))), "")
+        if commit and not exists_at(commit, path):
             commit = git("rev-parse", "--verify", "-q", f"{commit}^")
         if commit:
             top += 1
@@ -15128,16 +15155,17 @@ def cmd_staging(root: Path, args) -> int:
     if att and (kind in ("decisions", "roadmap", "pin-bump") or change == "update" or dest in RULES_NAMES):
         die(no_landing(path), 1)
 
-    def done(msg: str, to: str = "", beside: str = "") -> int:
+    def done(msg: str, to: str = "", beside: str = "", extra: "list[str] | None" = None) -> int:
         """Resolved: moved TO the specs folder, the same item, or ended here, the commit naming its
-        id so the roadmap reads it done. A held file leaves by a trunk commit; an unheld one was
-        never committed. Its attachments land beside the doc landed at BESIDE (TO, for a spec)."""
+        id so the roadmap reads it done. A held file leaves by a trunk commit, with the EXTRA
+        files the resolve wrote; an unheld one was never committed. Its attachments land beside the
+        doc landed at BESIDE (TO, for a spec)."""
         beside = beside or to
         if att and not beside:
             die(no_landing(path), 1)
         if held:
             return finish_held(root, path, held, f"resolve {path.name}: {msg}" + ("" if to else f" ({iid})"), to=to,
-                               beside=beside)
+                               beside=beside, extra=extra or [])
         if to:
             inside(to).parent.mkdir(parents=True, exist_ok=True)
             write_text(inside(to), read_text(path))
@@ -15289,15 +15317,40 @@ def cmd_staging(root: Path, args) -> int:
             written.append(rel)
         if problems:
             die("\n  ".join([f"{path.name} isn't ready to land:", *problems]), 1)
-        for rel, (text, _) in zip(written, recs):
+        texts = {rel: text.rstrip("\n") + "\n" for rel, (text, _) in zip(written, recs)}
+        given, extra = [], []
+        trunk = Board.load(root, working_tree=True).trunk
+        here_trunk = on_trunk(trunk, git("branch", "--show-current"))
+        if here_trunk and load_meta(trunk) is not None:
+            # A metarepo's trunk takes records only by a job's merge (M4), and holds numbers only
+            # (M2): records written here could be committed nowhere.
+            die(f"a metarepo's {trunk} takes records only by a job's merge: resolve {path.name} in a job's "
+                f"worktree, which writes `new-<slug>.md` for its `jig merge` to number", 1)
+        if here_trunk:
+            # Trunk holds numbers only (M2), so a resolve there numbers its records as
+            # `jig merge` would, in the staged file's order: a record replacing one before it is
+            # the later. In a job's worktree they stay `new-` for its merge to number.
+            given = give_numbers(written, ["HEAD"], root)
+            texts = {f"{folder}/{num}-{slug}.md": texts[p] for folder, slug, num, _, p in given}
+            texts.update(cite_numbers(given, texts))
+            written = list(texts)
+        for rel, text in texts.items():
             inside(rel).parent.mkdir(parents=True, exist_ok=True)
-            write_text(inside(rel), text.rstrip("\n") + "\n")
+            write_text(inside(rel), text)
         if came:
-            # Numbered with its record at the merge: number_placeholders rewrites the id
-            # everywhere. Its moved-from line is the changelog's.
+            # In a job, numbered with its record at the merge: number_placeholders rewrites the
+            # id everywhere. Its moved-from line is the changelog's.
             write_text(inside(CHANGELOG), moved_here(read_text(inside(CHANGELOG)) if inside(CHANGELOG).exists() else "",
                                                     written[0]))
-        return done(", ".join(written) + " written" + (", with its moved-from line" if came else ""))
+        if given:
+            extra = written + ([CHANGELOG] if came else [])
+            if any(is_record(p) for p in written) and write_decisions_index(root):
+                extra.append(DECISIONS_INDEX)
+            # Staged together, so the README (staged as `jig merge` stages it) is judged with its records.
+            git("add", "--", *extra, check=True)
+        numbered = f" ({', '.join(f'{prefix}?{slug} → {prefix}{num}' for _, slug, num, prefix, _ in given)})" if given else ""
+        return done(", ".join(written) + " written" + numbered + (", with its moved-from line" if came else "")
+                    + ("" if held or not given else f"; staged: commit them on {trunk}"), extra=extra)
     out = inside(dest)
     if out.exists():
         die(f"{dest} exists: stage it as `change: update`, or pick another path", 1)
@@ -15332,7 +15385,7 @@ def set_aside(att: Path) -> Path:
 
 def in_head(rel: str) -> bool:
     """Whether the last commit has anything at REL."""
-    return bool(git("rev-parse", "-q", "--verify", "HEAD")) and bool(git("ls-tree", "-r", "--name-only", "HEAD", "--", rel))
+    return bool(exists_at("HEAD", rel))
 
 
 def move_attachments(root: Path, att: Path, landing: str) -> None:
@@ -15512,7 +15565,7 @@ def note_specs(root: Path, note: str) -> list[str]:
 
 
 def finish_held(root: Path, path: Path, holders: list[str], message: str, *, to: str = "",
-                drop: bool = False, beside: str = "") -> int:
+                drop: bool = False, beside: str = "", extra: "list[str] | None" = None) -> int:
     """A held staged file leaves in one trunk commit, its entry never rewritten: moved to TO in
     the specs folder (`git mv`, the same item), or removed (`git rm`), its work ended, resolved or
     DROPped. A drop takes the entry and each wait on it too: the work is cancelled."""
@@ -15548,6 +15601,8 @@ def finish_held(root: Path, path: Path, holders: list[str], message: str, *, to:
             move_attachments(mr, att, landing)
             git("add", "--", landing, check=True)
             paths.append(landing)
+    # What the resolve itself wrote (a decisions file's numbered records) lands in the same commit.
+    paths += extra or []
     # A commit naming a path takes its working-tree copy, so a leaving folder waits outside the
     # tree while the commit runs, and comes back if it is refused: no file is lost either way.
     leaving = f"{STAGING}/{path.stem}"
