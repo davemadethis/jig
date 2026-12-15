@@ -3,7 +3,7 @@
   "phases": [
     {
       "name": "1.0.0",
-      "note": "One version for every repo, the architecture rebuilt on it, and none of the code that carried older versions. The owner, 2026-12-01: \"convert every repo, and stop supporting jig older than that version, and trim out aaaaalll the excess code. That'll be version 1.0.0.\" Then: \"let's include 'After 1.0.0' and 'Independent of order' before cutting 1.0.0\", and the prefix before the release.",
+      "note": "One version for every repo, the architecture rebuilt on it, and none of the code that carried older versions. The owner, 2026-12-01: \"convert every repo, and stop supporting jig older than that version, and trim out aaaaalll the excess code. That'll be version 1.0.0.\"",
       "exit": [
         {
           "text": "Every registered repo runs the release before 1.0.0, applied by its own jig update",
@@ -68,8 +68,6 @@
             "spec:check-records",
             "spec:handoff-review-flow",
             "spec:hubnode-guardrails",
-            "spec:skills-point-only",
-            "spec:links",
             "staged:one-way.md"
           ]
         },
@@ -81,9 +79,7 @@
             "1.0.0/release-0-21-1"
           ],
           "holds": [
-            "spec:stubnode",
-            "spec:cards-every-turn",
-            "spec:cross-system-guides"
+            "spec:stubnode"
           ]
         },
         {
@@ -116,7 +112,7 @@
         },
         {
           "id": "privacy",
-          "text": "What the owner's public repos hold and push. Holds, in order: staged: push-privacy.md; then spec: scrub-public-history; then spec: pairs, then spec: pair-jig; then staged: several-pairs.md. The owner, 2026-12-12: \"push-privacy, scrub, and pairs should all allow specs to reference their source, where they came from. Not having those sources means we can't tell where specs came from which is problematic. Also, they can reference repos in their family, for example a jig repo can reference other jigs, a [family] repo can reference other [family] repos, all we have to remove is for example [repo] referencing jig and [family]\".",
+          "text": "What the owner's public repos hold and push. Holds, in order: staged: push-privacy.md; then spec: scrub-public-history; then spec: pairs, then spec: pair-jig; then staged: several-pairs.md. The owner, 2026-12-12: \"push-privacy, scrub, and pairs should all allow specs to reference their source, where they came from. Not having those sources means we can't tell where specs came from which is problematic. Also, they can reference repos in their family, for example a jig repo can reference other jigs, [a repo in another family] can reference [the repos in its family], all we have to remove is for example [a repo outside both families] referencing jig and [that other family]\".",
           "after": [
             "1.0.0/release-0-19",
             "1.0.0/release-0-21-1"
@@ -135,9 +131,6 @@
             "1.0.0/build",
             "1.0.0/build-any-order",
             "1.0.0/privacy"
-          ],
-          "holds": [
-            "spec:update-1-0"
           ]
         },
         {
@@ -151,5 +144,27 @@
       ]
     }
   ],
-  "no_phase": []
+  "no_phase": [
+    {
+      "entry": "spec:cards-every-turn"
+    },
+    {
+      "entry": "spec:cross-system-guides"
+    },
+    {
+      "entry": "spec:skills-point-only"
+    },
+    {
+      "entry": "spec:update-1-0"
+    },
+    {
+      "entry": "spec:promises"
+    },
+    {
+      "entry": "spec:per-repo-mcp"
+    },
+    {
+      "entry": "staged:families.md"
+    }
+  ]
 }

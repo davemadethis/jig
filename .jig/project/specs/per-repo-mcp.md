@@ -3,6 +3,7 @@
 Source: the owner, a chat session, 2026-12-09 (staged as per-repo-mcp.md)
 
 Source: the owner, 2026-12-09, in a chat: "So [another of the owner's repos] still handles licensing, telemetry, and hosting/deployment. Jig handles MCP setup per-repo which it could use in conjunction with [it] (or without)." And: "secrets: agreed we should use env-var expansion and check urls for tokens". And: "I see, then we'll keep [that repo] and wont rely on connectors. They're a security risk anyway."
+Scope: No phase
 
 ## Intent
 A repo's agents reach only the tool servers that repo declares, each scoped to that repo's non-production resources, and no committed server URL carries a credential.
