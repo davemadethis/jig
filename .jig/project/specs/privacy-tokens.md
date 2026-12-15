@@ -7,20 +7,25 @@ Source: the owner, chat with Claude, 2026-12-09 (staged as scrub-public-history-
 Scope: 1.0.0/privacy
 
 ## Intent
-Two rules, the same in every repo whatever its remote's visibility, checked when a commit is made: the owner's own details (names, emails, home folders, machine usernames, session ids) never enter a commit, and another registered repo is written only as its token, a keyed hash its owner's machines compute and no one else can reverse. Nothing else decides what text may hold: no family, pair or `related` exemption, no word list.
+Two rules, the same in every repo whatever its remote's visibility, checked when a commit is made: the owner's own details (names, emails, home folders, machine usernames, session ids) never enter a commit, and a registered repo outside this repo's family is written only as its token, a keyed hash its owner's machines compute and no one else can reverse. The one question is whether two repos share a family name: inside the family, repo names, the family name and item ids stay plain; outside it, each is its token. Nothing else decides what text may hold: no pair or `related` exemption, no hard-coded `jig`, no word list.
 
 ## Done when
 - [ ] `~/.config/jig/identity.json` holds the GitHub name and no-reply address, the names and emails they replace, every machine's home folder (`homes`) and machine username (`users`). `jig privacy identity --apply` adds this machine's home folder and username; another machine's are added with `jig privacy identity --home <path> --apply`, on the owner's yes (smoke).
 - [ ] `~/.config/jig/token-key` is written once by `jig privacy identity --apply` when absent (random, 32 bytes), and never into a repo. Copying it to another machine makes every token agree there.
 - [ ] A repo's token is `repo-` and the first 8 hex digits of HMAC-SHA256(token-key, its `jig repos` name, casefolded). `jig repos` prints it beside each entry (smoke).
+- [ ] Each `jig repos` entry holds at most one family name (`family`, such as `[family]`, `zen` or `jig`) in `~/.config/jig`'s registry, set with `jig repos family <name> <repo>…`. A repo has one family; how it works there (`meta`/`paras`, `pair`) stays in the repo's config, unchanged. A repo with no family name has only itself. `jig repos` prints each entry's family and warns when a repo's `meta`, `paras` or `pair` names a repo outside its family (smoke `repos`).
 - [ ] A token finds its repo anywhere a name does (`repo_matches`: a staged target, an inbox `to`, a metarepo's `paras`, a glossary `Repo:` line, `pair`) (smoke).
-- [ ] The commit hook refuses a commit whose staged text or message holds the owner's details or another registered repo by any of its labels (name, alias, folder, the checkout's own name) or a path into its folder, and prints what to write: "the owner", `~`, `[id]`, or the token. A path into another repo becomes the token followed by the path inside it, so `repo-3f9a2c1b/docs/x.md` keeps the file name. This repo's own labels and `jig` stay plain (smoke: a commit naming another registered repo is refused and the same text with its token passes; a commit holding a home folder is refused).
+- [ ] The commit hook refuses a commit whose staged text or message holds the owner's details, or a registered repo outside this repo's family by any of its labels (name, alias, folder, the checkout's own name), its family name, or a path into its folder, and prints what to write: "the owner", `~`, `[id]`, or the token. A path into another repo becomes the token followed by the path inside it, so `repo-3f9a2c1b/docs/x.md` keeps the file name. This repo's own labels and those of its family, and the family name, stay plain (smoke: a commit naming a repo outside the family is refused and the same text with its token passes; a commit naming a repo of its family passes; a commit holding a home folder is refused).
+- [ ] jig writes a token wherever it writes a repo outside the family into committed text, and every reader resolves a name or a token through the one token-aware match. An item id leaving the family carries its repo's token as its prefix (`repo-3f9a2c1b-00042`); inside the family an id stays as its repo wrote it (smoke `family`, `movein`, `move`, `pararepo`).
 - [ ] The rule is the same for every repo and every remote: no remote's visibility is read for it, and the pre-push hook runs the same search over what it sends as a backstop (smoke: a push to a private remote holding another repo's name is refused).
-- [ ] Gone from `jig.py`, the rules and the skills: the family, pair and `related` exemptions in the privacy search, `.jig/process/private-words.txt` and its reading, `jig repos word`'s marks, and `jig privacy --apply`'s rewrite of unpushed commits. `--allow` stays, the owner's permit for one push. `remote_is_public` stays only where the pair's own push refusal and the open-issue count use it.
+- [ ] Gone from `jig.py`, the rules and the skills: the pair exemption and the `related` list in the privacy search, the hard-coded `jig` case in `privacy_terms` (jig's family is a family name now), `.jig/process/private-words.txt` and its reading, `jig repos word`'s marks, and `jig privacy --apply`'s rewrite of unpushed commits. `--allow` stays, the owner's permit for one push. `remote_is_public` stays only where the pair's own push refusal and the open-issue count use it.
 - [ ] For `history-cleanup`: `jig privacy history`, read-only, lists every find in every branch and tag of the repo it runs in (files in every commit, file names, commit and tag messages, authors and committers), with these terms; with `gh`, the finds in release notes and attached files too. `--replacements` writes the rewrite's replacements file and mailmap to `~/.config/jig/cleanup/<token>/`, never into a repo: each find's text with its token or placeholder (smoke `privacy`, on a test repo).
 - [ ] `pairs`' export searches what it writes with these terms and nothing else (smoke `pairs`).
 - [ ] A staged file's `source:` and `from:` name another repo by its token, and the real role ("the designer of repo-3f9a2c1b"). `jig staging` and `/jig:rig` print the name beside a token on this machine (smoke `staging`).
-- [ ] `rules-workflow.md` (What a push may hold), `rules-pairs.md`, `rules-staging.md`, the stage, drafter, feedback and hubnode skills, and `docs/commands.md` state the two rules and nothing of the exemptions or the word list.
+- [ ] The production host uses the same keyed function: `jig schema hash-host` writes the keyed form into `data.production_host`, and `jig schema check` refuses an old `sha256:` value with the command to run (smoke `data`; `rules-data.md` D19 says so).
+- [ ] `rules-workflow.md` (What a push may hold), `rules-pairs.md`, `rules-staging.md`, the stage, drafter, feedback and hubnode skills, and `docs/commands.md` state the two rules and the family question, and nothing of the pair exemption, the `related` list or the word list.
+- [ ] `plugin/skills/hubnode/SKILL.md`, where it reads subnodes' reports, says: "Relay a subnode's report in its facts: what changed, in which file, how many. Leave out generalities like breaks, all, well beyond unless you checked them, and check a claim before you pass it on."
+- [ ] The smoke's fake repos and folders have specific made-up names, never a word prose uses, and each block makes its own repos rather than reusing names an earlier block registered.
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and smoke `privacy pairs staging repos inbox metarepo` pass while building.
 
 ## Out of scope
@@ -29,10 +34,11 @@ Two rules, the same in every repo whatever its remote's visibility, checked when
 
 ## Touches
 - `plugin/templates/jig/jig.py`: `privacy_terms`, `hook_privacy` (pre-commit and commit-msg), `privacy_finds`, `cmd_privacy`, `merge_privacy`, `pair_terms`, `related_repos` (its privacy use), `private_hits`, `entry_labels`, `repo_matches`, `cmd_repos`, `load_identity`, the staging and rig display of `source:`
-- `plugin/templates/jig/process/rules/rules-workflow.md`, `rules-pairs.md`, `rules-staging.md`
+- `plugin/templates/jig/jig.py`: `cmd_schema` (`hash-host`, `check`), the family field in `load_repos`/`cmd_repos`, every writer of another repo's name into committed text
+- `plugin/templates/jig/process/rules/rules-workflow.md`, `rules-pairs.md`, `rules-staging.md`, `rules-data.md` (D19)
 - `plugin/skills/stage/SKILL.md`, `drafter/SKILL.md`, `feedback/SKILL.md`, `hubnode/SKILL.md`
 - `docs/commands.md`, `CHANGELOG.md`
-- `tests/smoke.sh` (`privacy`, `pairs`, `staging`, `repos`, `inbox`, `metarepo`)
+- `tests/smoke.sh` (`privacy`, `pairs`, `staging`, `repos`, `inbox`, `metarepo`, `data`, and every section that registers a repo with `jig repos add`)
 - Records: `identity.json` and `token-key` (read and written by `jig privacy identity`, read by every privacy search and `jig repos`), each with a Done when line above
 - Process (Homes): the two rules are a ruleset's, `rules-workflow.md`
 
@@ -75,7 +81,10 @@ Two rules, the same in every repo whatever its remote's visibility, checked when
 - Rewrite names to tokens at commit — rejected because the hook would edit what the writer staged; refusing with the token printed keeps the writer's text the writer's — reason is [assumed]
 
 ## Decisions
-- One rule for every repo: public or private, family or not (the owner, above).
+- One rule for every repo, public or private; the one question is the family name (the owner, 2026-12-15, "All correct" on the hubnode's summary: families light, a family name per `jig repos` entry, same family plain, outside it tokens).
+- Families, light version: one `family` name per registry entry; meta/paras and pair stay as the repo's config has them. The thorough version, one head-and-members config shape replacing meta/paras and pair, is staged separately and is not this job.
+- The key stays in `~/.config/jig/token-key`, behind `token_key()` (the owner, 2026-12-15: "I'm okay with the key for tokenizing being in jig config, not 1password ... rely on the key in config for now").
+- The production host is hashed with the same keyed function, so one key covers every keyed form.
 - The token is keyed, not a plain hash (the hubnode's proposal, 2026-12-15, accepted with "Yes, draft both").
 - Checked at commit, so nothing needs rewriting later; the push check is a backstop.
 - A repo name that is also a common word is matched as a whole word all the same: the owner, 2026-12-08, "they're my product names almost certainly".
