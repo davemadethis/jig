@@ -29,8 +29,9 @@ Don't file one-offs. Twice is the bar.
 
 ## Before a release
 
-`jig release` refuses until the version has its retro, `.jig/process/retros/vX.Y.Z.md`, naming every
-file in `.jig/process/deferred/` (`.jig/process/rules/rules-release.md`, Retro). Ask the owner for the
+`jig release` refuses while `.jig/process/deferred/` holds a file, or a milestone has a workaround record,
+until the version has its retro, `.jig/process/retros/vX.Y.Z.md`, naming every deferred file
+(`.jig/process/rules/rules-release.md`, Retro). With neither, the release needs no retro: skip these steps. Ask the owner for the
 version first (`rules-release.md`, Versioning), then:
 
 1. Read each deferred file: one per job, every finding its review rounds didn't take, with its round,

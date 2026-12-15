@@ -14,6 +14,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Changed
 - **Breaking:** `data.production_host` holds `sha256:<hex>`, the hash of the lowercased host, so the tracked config no longer publishes the production database's address. D19 hashes each host in the URL and the tracked files to compare, in any case and with any port. A config with the host itself still works and gets a D19 finding: put the host in a file outside the repo, run `python3 .jig/jig.py schema hash-host < <that file>` and commit the config.
 
+### Changed
+- `jig release` waits on a retro only when there is something for it to settle: a file in `.jig/process/deferred/`, or on a milestone a workaround record. With neither, it releases with no retro file; a retro written anyway is held to the same checks.
+
 ## v0.21.0 - 2026-12-12
 
 ### Added
