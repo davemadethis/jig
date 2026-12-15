@@ -1615,6 +1615,51 @@ msg="staging: listed in repos.json, it is forwarded into that repo's .jig/projec
 expect_pass sh -c "$J staging resolve f.md && test -f '$O/.jig/project/staging/f.md' && test ! -e .jig/project/staging/f.md"
 rm .jig/project/staging/w.md
 
+# A staged doc's folder of attachments, x/ beside x.md, is held, landed and dropped with it.
+SA="$T/sta"; mkdir -p "$SA" && cd "$SA" && git init -q -b main && git config user.email t@t && git config user.name t
+cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+printf '{"products": [], "phases": [], "no_phase": []}\n' > .jig/project/roadmap.json && git add -A && git commit -qm roadmap
+attach() { mkdir -p ".jig/project/staging/$1" && printf 'PNG' > ".jig/project/staging/$1/session-1.png" && printf '# Report\n\nwhat the screen showed\n' > ".jig/project/staging/$1/report.md"; }
+stage x.md this feature-request new .jig/project/specs/x.md '# X\n\nSee [the shot](x/session-1.png) and <.jig/project/staging/x/report.md>.\n'; attach x
+msg="attachments: jig staging lists a doc with its folder"
+expect_pass sh -c "$J staging | grep -q 'x.md: new feature-request.*, with x/'"
+msg="attachments: roadmap hold stages the doc and its folder, and the commit passes, neither file in the folder read as an item"
+$J roadmap hold "No phase" .jig/project/staging/x.md >/dev/null 2>&1
+expect_pass sh -c "git diff --cached --name-only | grep -qx .jig/project/staging/x/session-1.png && git diff --cached --name-only | grep -qx .jig/project/staging/x/report.md && git commit -qm 'hold x'"
+XID=$(idof .jig/project/staging/x.md)
+msg="attachments: resolve to a spec moves x/ to specs/x/ in the same commit, and the doc's links still resolve"
+$J staging resolve x.md >/dev/null 2>&1
+expect_pass sh -c "git show --name-only --format= HEAD | grep -qx .jig/project/specs/x/session-1.png && git show --name-only --format= HEAD | grep -qx .jig/project/specs/x.md && git show --no-renames --name-status --format= HEAD | grep -q '^D.*staging/x/report.md' && test ! -e .jig/project/staging/x && grep -qF '](x/session-1.png)' .jig/project/specs/x.md && grep -qF '<.jig/project/specs/x/report.md>' .jig/project/specs/x.md && test -f .jig/project/specs/x/session-1.png && test -z \"\$(git status --porcelain)\""
+msg="attachments: a .md in specs/x/ is no spec, only a file directly in the specs folder"
+expect_pass python3 -c "import sys; sys.path.insert(0, '.jig'); import jig; assert not jig.is_spec('.jig/project/specs/x/report.md') and jig.is_spec('.jig/project/specs/x.md') and not jig.is_item('.jig/project/staging/x/report.md')"
+msg="attachments: a commit after the landing passes, specs/x/report.md read as no waiting spec"
+expect_pass sh -c "printf 'more\n' >> .jig/project/specs/x/report.md && git commit -qam 'x: report' && ! $J status 2>&1 | grep -q report"
+stage y.md this feature-request new .jig/project/specs/y.md; attach y
+$J roadmap hold "No phase" .jig/project/staging/y.md >/dev/null 2>&1 && git commit -qm 'hold y'
+msg="attachments: drop of a held doc removes its folder in the same commit"
+expect_pass sh -c "$J staging drop y.md --reason 'not needed' >/dev/null 2>&1 && git show --name-status --format= HEAD | grep -q '^D.*staging/y/session-1.png' && git show --name-status --format= HEAD | grep -q '^D.*staging/y.md' && test ! -e .jig/project/staging/y && test -z \"\$(git status --porcelain)\""
+stage z.md this doc new docs/z.md; attach z
+msg="attachments: drop of an unheld doc deletes its folder"
+expect_pass sh -c "$J staging drop z.md >/dev/null && test ! -e .jig/project/staging/z"
+stage u.md this doc new docs/u.md '# U\n\n![shot](u/session-1.png)\n'; attach u
+msg="attachments: a new doc resolved lands its folder beside it, its links pointing there"
+expect_pass sh -c "$J staging resolve u.md >/dev/null && test -f docs/u/session-1.png && test -f docs/u/report.md && grep -qF '](u/session-1.png)' docs/u.md && test ! -e .jig/project/staging/u"
+rm -rf docs/u docs/u.md
+stage v.md this doc update docs/v.md; attach v
+msg="attachments: an update, which lands no doc, is refused while its folder is there"
+out=$($J staging resolve v.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'v/ holds v.md.s attachments'" "$out"
+rm -rf .jig/project/staging/v .jig/project/staging/v.md
+attach o
+msg="attachments: jig staging lists a folder with no doc of its name, and exits 1"
+out=$($J staging); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'o/: attachments with no o.md'" "$out"
+msg="attachments: a tracked folder in staging with no doc of its name is refused by the hook, under its real path"
+git add -f .jig/project/staging/o
+out=$(git commit -qm orphan 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/project/staging/o/session-1.png is tracked in a staging folder with no .jig/project/staging/o.md'" "$out"
+git rm -r -q --cached .jig/project/staging/o && rm -rf .jig/project/staging/o
+
 msg="staging: a metarepo's release refuses while anything is staged; --force gets past it"
 cd "$M" && stage m.md this doc new GUIDE.md
 out=$($JREL 2>&1); out2=$($JREL --force 2>&1)
