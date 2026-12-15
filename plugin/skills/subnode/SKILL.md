@@ -1,6 +1,6 @@
 ---
 name: subnode
-description: Check in as a subnode - a session that takes one role (drafter, investigator, worker, reviewer or checker) on one job, works only in its worktree, and reports back to the hubnode. Use at the start of any session a hubnode started, on a kickoff message, or on "work on job X".
+description: Check in as a subnode - a session that takes one role (drafter, investigator, worker, reviewer, checker or publisher) on one job, works only in its worktree, and reports back to the hubnode. Use at the start of any session a hubnode started, on a kickoff message, or on "work on job X".
 ---
 
 Read `.jig/process/rules/rules-jobs.md` and `rules-workflow.md` first, then the rulesets your role's skill names. `jig` below is `python3 .jig/jig.py`.
@@ -20,13 +20,13 @@ briefing it.
    no detached worktree, stop and ask the hubnode to open one. Never create a job branch
    yourself.
 2. Work in the worktree your brief names, nowhere else: the job's worktree, a gate's scratch
-   checkout, or a detached worktree of trunk for a check, a spec from files or a feedback
-   group's bug. Never the trunk checkout. In a detached worktree you commit nothing: the
+   checkout, a detached worktree of trunk for a check, a spec from files or a feedback
+   group's bug, or the publisher's detached worktree of a release tag. Never the trunk checkout. In a detached worktree you commit nothing: the
    hubnode commits what you wrote.
 3. `jig rules`. If you are behind trunk and your role builds (the worker), `jig sync` and run the
    checks before changing anything.
-4. Load the role your brief names: `/jig:drafter`, `/jig:investigator`, `/jig:worker`, `/jig:reviewer` or
-   `/jig:checker`. No role named (a session resumed after compaction, say): ask the hubnode which.
+4. Load the role your brief names: `/jig:drafter`, `/jig:investigator`, `/jig:worker`, `/jig:reviewer`,
+   `/jig:checker` or, in a private half's release, `/jig:publisher`. No role named (a session resumed after compaction, say): ask the hubnode which.
 5. Say in three lines: the job, your role, and what you will do first.
 
 ## Report back
