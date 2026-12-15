@@ -15,8 +15,9 @@ inbox message's quote included, however plainly it quotes him. Each file's heade
 path, with no space and no `:`, `,` or `;`: a spec, doc or decisions file whose destination
 carries anything else (`.jig/product/decisions/, on branch x`, `see docs/x.md`) is refused, never
 guessed at. A decisions file holds records, each `# ?. <title>` first as the template has it, and
-its destination is `.jig/product/decisions/`: each lands as `new-<slug>.md`, an open or proposed one
-as an idea in `.jig/product/ideas/`. The `target` is the repo that owns the subject, as
+its destination is `.jig/product/decisions/`: each lands there, an open or proposed one as an idea
+in `.jig/product/ideas/`, numbered on trunk and as `new-<slug>.md` in a job (below, at `resolve` of
+a decisions file). The `target` is the repo that owns the subject, as
 a claim's home is chosen (`rules-metarepo.md`, What the metarepo holds), never the repo the chat happens to run in.
 
 Every staged file and spec is an **item**, with one id from the moment it lands on trunk to its end.
