@@ -51,6 +51,7 @@ job's worker); `⇢` starts a new one.
 | Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
 | Feedback | group ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one bug + spec per root cause |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
+| Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave | one scope at most; its sessions start on that word; one batch check |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:redocument` | the spec is the remap; the last job is the cleanup |
@@ -163,7 +164,12 @@ scopes' order and then loose, then No phase; within each, kind, dependency, path
 waits on the owner's answers counts every question: each open or unjudged staged file, each
 `noted` file and `concluded` feedback report, the open next step, each No phase entry (one
 question: start it now, or place it on the roadmap to start later) and each dependency cycle, a ring once; `--json` prints it as
-data. In a family, after Waiting on you, rig prints one line when the family
+data. Each roadmap scope holding two or more specs that can start now (no open job builds them,
+no unmet `after`, no release holds them) is a **wave**, printed under Can start now as
+`wave: <phase>/<scope>: <N> jobs, <S> sessions (…)` and in `--json` as `waves`: per job a
+worker and two reviewers, per wave a checker, an investigator and two spare reviewers. A spec
+belongs to the first scope holding it, so a wave never spans two scopes, and a spec no scope
+holds is in none. The owner's yes on it is the Wave workflow. In a family, after Waiting on you, rig prints one line when the family
 report (`rules-metarepo.md`, The family report) holds a stale staged file, a stale or empty proposal, a record
 or a pair: `Family: <n> stale staged, <m> stale or empty proposals, <k> entries touch labelled
 work, <j> pairs of names: jig family`. It counts in neither number: a report, not a question. A staged decisions file's Touches are its records' Touches, less a

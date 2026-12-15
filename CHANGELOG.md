@@ -24,6 +24,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Fixed
 - `jig staging resolve` of a decisions file on trunk numbers its records there as `jig merge` would, rewriting the citations among them, and stages them with the README, so trunk's hook takes the commit. In a job's worktree it still writes `new-<slug>.md` for the merge to number; on a metarepo's trunk, which takes records only by a merge, it refuses, naming a job. M2's refusal of an unnumbered record on trunk names `jig staging resolve`, and names `jig merge --number` only during a merge.
 
+### Added
+- Waves: `jig rig` prints a `wave:` line for each roadmap scope with two or more specs that can start now, with the sessions it needs (per job a worker and two reviewers; per wave a checker, an investigator and two spare reviewers), and `--json` carries `waves`. `/jig:rig` offers each wave as one decision; on your yes the hubnode opens its specs as jobs and starts every session then, idle until briefed, so no later step waits on you to start one. A wave is one scope at most. `jig flows` names it, the Wave workflow.
+
 ## v0.21.0 - 2026-12-12
 
 ### Added

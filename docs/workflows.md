@@ -80,6 +80,7 @@ lower number is stronger. So when a new model ships, one file changes and the ru
 | Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
 | Feedback | group ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo | one bug + spec per root cause |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
+| Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave | one scope at most; its sessions start on that word; one batch check |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:redocument` | the spec is the remap; the last job is the cleanup |
@@ -130,6 +131,12 @@ asking, and leaves your questions open for later. In a [metarepo](glossary.md#me
 `python3 .jig/jig.py family` when a staged file or a proposal has sat past a week, a proposal is empty, a pending
 decision touches labelled work, or names may clash.
 
+A roadmap scope with two or more specs that can start now is a wave. The rig prints one `wave:`
+line for it, with the sessions it needs: per job a worker and two reviewers, and per wave a
+checker, an investigator and two spare reviewers. It offers the wave as one decision. On your
+yes the hubnode opens every spec as a job and starts all of those sessions on that turn, idle
+until each is briefed, so no later step waits on you to start one. A wave is one scope at most.
+
 ## The drawing
 
 The same nodes, roles and workflows, drawn from the data in `jig.py`.
@@ -137,5 +144,5 @@ The same nodes, roles and workflows, drawn from the data in `jig.py`.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/roles-and-flows-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="../assets/roles-and-flows-light.svg">
-  <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes specs, and merges several into one when they build one thing; bug (2,1) investigates and writes the spec for what it found; work (2,3, one session per job) builds, hands off, fixes and syncs; review (2,2, always a fresh session) runs review-work and review-change; check (3,4) runs the complete suite, before a release too, traces a failed batch and surveys; publisher (2,2) exports a private half's release and reads its diff; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, check, merge; Fix and Sync are work, review-change, handoff; Bug is bug, spec, then a Job; Feedback, Batch, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
+  <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes specs, and merges several into one when they build one thing; bug (2,1) investigates and writes the spec for what it found; work (2,3, one session per job) builds, hands off, fixes and syncs; review (2,2, always a fresh session) runs review-work and review-change; check (3,4) runs the complete suite, before a release too, traces a failed batch and surveys; publisher (2,2) exports a private half's release and reads its diff; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, check, merge; Fix and Sync are work, review-change, handoff; Bug is bug, spec, then a Job; Feedback, Batch, Wave, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
 </picture>

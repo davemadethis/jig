@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="1003" viewBox="0 0 880 1003" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img">
-<rect width="880" height="1003" fill="#0d1117"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="1066" viewBox="0 0 880 1066" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img">
+<rect width="880" height="1066" fill="#0d1117"/>
 <text x="24.0" y="37.0" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start">Roles</text>
 <rect x="24.0" y="49.0" width="269.3" height="98.0" rx="8" fill="none" stroke="#d29922" stroke-width="0.5"/>
 <circle cx="40.0" cy="67.5" r="4" fill="#d29922"/>
@@ -155,49 +155,61 @@
 <text x="388.5" y="767.0" font-size="11" font-weight="600" fill="#4493f8" text-anchor="start">C</text>
 <text x="120.0" y="790.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">two or more gated jobs · one check on trunk; a failure is traced to its merge, then Fix on that job</text>
 <line x1="24" y1="802.0" x2="856" y2="802.0" stroke="#3d444d" stroke-width="0.5"/>
-<text x="24.0" y="828.0" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start">Release</text>
-<rect x="120.0" y="814.0" width="59.0" height="20" rx="10" fill="#4493f8" fill-opacity="0.14" stroke="#4493f8" stroke-width="0.5"/>
-<text x="129.0" y="828.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">check</text>
-<text x="163.8" y="830.0" font-size="11" font-weight="600" fill="#4493f8" text-anchor="start">C</text>
-<text x="190.0" y="828.0" font-size="13" font-weight="400" fill="#9198a1" text-anchor="middle">→</text>
-<rect x="197.0" y="814.0" width="71.3" height="20" rx="10" fill="#d29922" fill-opacity="0.14" stroke="#d29922" stroke-width="0.5"/>
-<text x="206.0" y="828.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">release</text>
-<text x="253.1" y="830.0" font-size="11" font-weight="600" fill="#d29922" text-anchor="start">H</text>
-<text x="279.2" y="828.0" font-size="13" font-weight="400" fill="#9198a1" text-anchor="middle">→</text>
-<rect x="286.2" y="814.0" width="52.8" height="20" rx="10" fill="#d29922" fill-opacity="0.14" stroke="#d29922" stroke-width="0.5"/>
-<text x="295.2" y="828.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">push</text>
-<text x="323.9" y="830.0" font-size="11" font-weight="600" fill="#d29922" text-anchor="start">H</text>
-<text x="350.0" y="828.0" font-size="13" font-weight="400" fill="#9198a1" text-anchor="middle">→</text>
-<rect x="357.0" y="814.0" width="71.3" height="20" rx="10" fill="#d29922" fill-opacity="0.14" stroke="#d29922" stroke-width="0.5"/>
-<text x="366.0" y="828.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">publish</text>
-<text x="413.2" y="830.0" font-size="11" font-weight="600" fill="#d29922" text-anchor="start">H</text>
-<text x="120.0" y="853.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">the owner's word · refused while a batch check is owed; push and publish only on the owner's word</text>
+<text x="24.0" y="828.0" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start">Wave</text>
+<rect x="120.0" y="814.0" width="65.1" height="20" rx="10" fill="#d29922" fill-opacity="0.14" stroke="#d29922" stroke-width="0.5"/>
+<text x="129.0" y="828.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">assign</text>
+<text x="170.0" y="830.0" font-size="11" font-weight="600" fill="#d29922" text-anchor="start">H</text>
+<text x="196.1" y="828.0" font-size="13" font-weight="400" fill="#f85149" text-anchor="middle">⇢</text>
+<rect x="203.1" y="814.0" width="42.6" height="20" rx="10" fill="none" stroke="#e6edf3" stroke-width="0.5"/>
+<text x="212.1" y="828.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">Jobs</text>
+<text x="256.8" y="828.0" font-size="13" font-weight="400" fill="#9198a1" text-anchor="middle">→</text>
+<rect x="263.8" y="814.0" width="48.8" height="20" rx="10" fill="none" stroke="#e6edf3" stroke-width="0.5"/>
+<text x="272.8" y="828.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">Batch</text>
+<text x="120.0" y="853.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">the owner's yes on a rig wave · one scope at most; its sessions start on that word; one batch check</text>
 <line x1="24" y1="865.0" x2="856" y2="865.0" stroke="#3d444d" stroke-width="0.5"/>
-<text x="24.0" y="891.0" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start">Survey</text>
-<rect x="120.0" y="877.0" width="65.1" height="20" rx="10" fill="#4493f8" fill-opacity="0.14" stroke="#4493f8" stroke-width="0.5"/>
-<text x="129.0" y="891.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">survey</text>
-<text x="170.0" y="893.0" font-size="11" font-weight="600" fill="#4493f8" text-anchor="start">C</text>
-<text x="196.1" y="891.0" font-size="13" font-weight="400" fill="#f85149" text-anchor="middle">⇢</text>
-<rect x="203.1" y="877.0" width="52.8" height="20" rx="10" fill="#ab7df8" fill-opacity="0.14" stroke="#ab7df8" stroke-width="0.5"/>
-<text x="212.1" y="891.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">spec</text>
-<text x="240.8" y="893.0" font-size="11" font-weight="600" fill="#ab7df8" text-anchor="start">D</text>
-<text x="266.9" y="891.0" font-size="13" font-weight="400" fill="#f85149" text-anchor="middle">⇢</text>
-<rect x="273.9" y="877.0" width="42.6" height="20" rx="10" fill="none" stroke="#e6edf3" stroke-width="0.5"/>
-<text x="282.9" y="891.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">Jobs</text>
-<text x="120.0" y="916.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">/jig:survey, /jig:adopt, /jig:update</text>
+<text x="24.0" y="891.0" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start">Release</text>
+<rect x="120.0" y="877.0" width="59.0" height="20" rx="10" fill="#4493f8" fill-opacity="0.14" stroke="#4493f8" stroke-width="0.5"/>
+<text x="129.0" y="891.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">check</text>
+<text x="163.8" y="893.0" font-size="11" font-weight="600" fill="#4493f8" text-anchor="start">C</text>
+<text x="190.0" y="891.0" font-size="13" font-weight="400" fill="#9198a1" text-anchor="middle">→</text>
+<rect x="197.0" y="877.0" width="71.3" height="20" rx="10" fill="#d29922" fill-opacity="0.14" stroke="#d29922" stroke-width="0.5"/>
+<text x="206.0" y="891.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">release</text>
+<text x="253.1" y="893.0" font-size="11" font-weight="600" fill="#d29922" text-anchor="start">H</text>
+<text x="279.2" y="891.0" font-size="13" font-weight="400" fill="#9198a1" text-anchor="middle">→</text>
+<rect x="286.2" y="877.0" width="52.8" height="20" rx="10" fill="#d29922" fill-opacity="0.14" stroke="#d29922" stroke-width="0.5"/>
+<text x="295.2" y="891.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">push</text>
+<text x="323.9" y="893.0" font-size="11" font-weight="600" fill="#d29922" text-anchor="start">H</text>
+<text x="350.0" y="891.0" font-size="13" font-weight="400" fill="#9198a1" text-anchor="middle">→</text>
+<rect x="357.0" y="877.0" width="71.3" height="20" rx="10" fill="#d29922" fill-opacity="0.14" stroke="#d29922" stroke-width="0.5"/>
+<text x="366.0" y="891.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">publish</text>
+<text x="413.2" y="893.0" font-size="11" font-weight="600" fill="#d29922" text-anchor="start">H</text>
+<text x="120.0" y="916.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">the owner's word · refused while a batch check is owed; push and publish only on the owner's word</text>
 <line x1="24" y1="928.0" x2="856" y2="928.0" stroke="#3d444d" stroke-width="0.5"/>
-<text x="24.0" y="954.0" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start">Redocument</text>
-<rect x="120.0" y="940.0" width="52.8" height="20" rx="10" fill="#ab7df8" fill-opacity="0.14" stroke="#ab7df8" stroke-width="0.5"/>
-<text x="129.0" y="954.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">spec</text>
-<text x="157.6" y="956.0" font-size="11" font-weight="600" fill="#ab7df8" text-anchor="start">D</text>
-<text x="183.8" y="954.0" font-size="13" font-weight="400" fill="#f85149" text-anchor="middle">⇢</text>
-<rect x="190.8" y="940.0" width="42.6" height="20" rx="10" fill="none" stroke="#e6edf3" stroke-width="0.5"/>
-<text x="199.8" y="954.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">Jobs</text>
-<text x="244.4" y="954.0" font-size="13" font-weight="400" fill="#f85149" text-anchor="middle">⇢</text>
-<rect x="251.4" y="940.0" width="48.8" height="20" rx="10" fill="none" stroke="#e6edf3" stroke-width="0.5"/>
-<text x="260.4" y="954.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">Batch</text>
-<text x="311.2" y="954.0" font-size="13" font-weight="400" fill="#f85149" text-anchor="middle">⇢</text>
-<rect x="318.2" y="940.0" width="36.5" height="20" rx="10" fill="none" stroke="#e6edf3" stroke-width="0.5"/>
-<text x="327.2" y="954.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">Job</text>
-<text x="120.0" y="979.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">/jig:redocument · the spec is the remap; the last job is the cleanup</text>
+<text x="24.0" y="954.0" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start">Survey</text>
+<rect x="120.0" y="940.0" width="65.1" height="20" rx="10" fill="#4493f8" fill-opacity="0.14" stroke="#4493f8" stroke-width="0.5"/>
+<text x="129.0" y="954.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">survey</text>
+<text x="170.0" y="956.0" font-size="11" font-weight="600" fill="#4493f8" text-anchor="start">C</text>
+<text x="196.1" y="954.0" font-size="13" font-weight="400" fill="#f85149" text-anchor="middle">⇢</text>
+<rect x="203.1" y="940.0" width="52.8" height="20" rx="10" fill="#ab7df8" fill-opacity="0.14" stroke="#ab7df8" stroke-width="0.5"/>
+<text x="212.1" y="954.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">spec</text>
+<text x="240.8" y="956.0" font-size="11" font-weight="600" fill="#ab7df8" text-anchor="start">D</text>
+<text x="266.9" y="954.0" font-size="13" font-weight="400" fill="#f85149" text-anchor="middle">⇢</text>
+<rect x="273.9" y="940.0" width="42.6" height="20" rx="10" fill="none" stroke="#e6edf3" stroke-width="0.5"/>
+<text x="282.9" y="954.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">Jobs</text>
+<text x="120.0" y="979.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">/jig:survey, /jig:adopt, /jig:update</text>
+<line x1="24" y1="991.0" x2="856" y2="991.0" stroke="#3d444d" stroke-width="0.5"/>
+<text x="24.0" y="1017.0" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start">Redocument</text>
+<rect x="120.0" y="1003.0" width="52.8" height="20" rx="10" fill="#ab7df8" fill-opacity="0.14" stroke="#ab7df8" stroke-width="0.5"/>
+<text x="129.0" y="1017.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">spec</text>
+<text x="157.6" y="1019.0" font-size="11" font-weight="600" fill="#ab7df8" text-anchor="start">D</text>
+<text x="183.8" y="1017.0" font-size="13" font-weight="400" fill="#f85149" text-anchor="middle">⇢</text>
+<rect x="190.8" y="1003.0" width="42.6" height="20" rx="10" fill="none" stroke="#e6edf3" stroke-width="0.5"/>
+<text x="199.8" y="1017.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">Jobs</text>
+<text x="244.4" y="1017.0" font-size="13" font-weight="400" fill="#f85149" text-anchor="middle">⇢</text>
+<rect x="251.4" y="1003.0" width="48.8" height="20" rx="10" fill="none" stroke="#e6edf3" stroke-width="0.5"/>
+<text x="260.4" y="1017.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">Batch</text>
+<text x="311.2" y="1017.0" font-size="13" font-weight="400" fill="#f85149" text-anchor="middle">⇢</text>
+<rect x="318.2" y="1003.0" width="36.5" height="20" rx="10" fill="none" stroke="#e6edf3" stroke-width="0.5"/>
+<text x="327.2" y="1017.0" font-size="11" font-weight="400" fill="#e6edf3" text-anchor="start">Job</text>
+<text x="120.0" y="1042.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">/jig:redocument · the spec is the remap; the last job is the cleanup</text>
 </svg>

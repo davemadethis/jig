@@ -119,6 +119,17 @@ the model line is right, and tell the owner once that its effort is unconfirmed.
 When the host refuses to start a session on this turn, offer it to the owner instead (a
 proposal card, or the brief to paste), and never run the step in this session.
 
+**A wave.** The host lets you start a session only on a turn the owner began, so a step whose
+session starts when it comes waits on the owner to click a card. A wave (`jig rig`'s `wave:`
+line, the Wave flow in `jig flows`) starts them all on the owner's yes, on that turn: the
+sessions its `sessions` names, each at its role's settings as above, with the holding prompt
+(only the `running` line, then wait) where its brief isn't due yet. Each job's worker gets its
+brief at once. After that each step is a message briefing one idle session of its role, never a
+new session. A session briefed for one review is never briefed for another, so every review
+keeps a fresh context; the spare reviewers take the reviews past a job's two, the investigator
+a Bug, the checker the wave's one batch check. A pool used up before its wave ends is topped
+up on the owner's next message, never by waiting on a card.
+
 Every subnode runs outside the trunk checkout. A job's roles run in its worktree, a gate's
 check in the gate's checkout. A check for a batch or a release, a spec from files,
 a merge of specs, and bug for a feedback group run in a detached worktree of trunk's tip you make

@@ -76,7 +76,7 @@ Jobs, for the hubnode:
 - `python3 .jig/jig.py mark <job> <state>` sets a job's state.
 - `python3 .jig/jig.py gate <job>` checks a handoff can merge and sets up its scratch checkout.
 - `python3 .jig/jig.py merge <job>` merges a gated job, on the owner's word.
-- `python3 .jig/jig.py rig` prints the repo's picture.
+- `python3 .jig/jig.py rig` prints the repo's picture. Each `wave:` line is a roadmap scope's specs that can start now, with the sessions starting them as one wave would start; `/jig:rig` offers it as one decision.
 
 Jobs, for anyone:
 

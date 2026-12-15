@@ -261,6 +261,9 @@ FLOWS = {
                  "controls": "one bug + spec per root cause"},
     "Batch": {"steps": "gate → merge ⇢ check → trace", "trigger": "two or more gated jobs",
               "controls": "one check on trunk; a failure is traced to its merge, then Fix on that job"},
+    # Every session the wave's Jobs need starts at assign, so each later step goes to one that exists.
+    "Wave": {"steps": "assign ⇢ Jobs → Batch", "trigger": "the owner's yes on a rig wave",
+             "controls": "one scope at most; its sessions start on that word; one batch check"},
     "Release": {"steps": "check → release → push → publish", "trigger": "the owner's word",
                 "controls": "refused while a batch check is owed; push and publish only on the owner's word"},
     "Survey": {"steps": "survey ⇢ spec ⇢ Jobs", "trigger": "`/jig:survey`, `/jig:adopt`, `/jig:update`",
@@ -268,6 +271,13 @@ FLOWS = {
     "Redocument": {"steps": "spec ⇢ Jobs ⇢ Batch ⇢ Job", "trigger": "`/jig:redocument`",
                    "controls": "the spec is the remap; the last job is the cleanup"},
 }
+# The sessions a wave starts on the owner's word. The host lets a session start others only on the
+# owner's own turn, so a step that waited for its session to start would wait on the owner. Each
+# job needs a worker and two reviewers (review-work, then a fresh one for review-change); the wave
+# shares a checker for its batch check, an investigator for a Bug, and two spare reviewers for
+# reviews past the second.
+WAVE_PER_JOB = {"workers": 1, "reviewers": 2}
+WAVE_SHARED = {"checker": 1, "investigator": 1, "spare reviewers": 2}
 # Whatever the config says. Everything else the hubnode may propose to change, with a reason,
 # and applies only on the owner's yes.
 FIXED_RULES = ["the owner's word before merge, push and publish",
@@ -25144,12 +25154,38 @@ def rig_state(root: Path, board: "Board") -> dict:
             "cycles": [list(c) for c in sorted(cycles)], "groups": out_groups,
             "waiting_on_you": len(asks) + len(cycles) + len(unconfirmed_waits(root, board)), "can_start": sum(i["opens"] == "now" for i in start),
             "feedback": sum(i["kind"] == "feedback" for i in items), "jobs": jobs,
+            "waves": rig_waves(sorted(items, key=sort_key)),
             "unreachable": family(root, board.trunk).unreachable,
             "unconfirmed": unconfirmed_waits(root, board),
             # A report, not a question: counted in neither number.
             "family": family_rig_counts(root, board),
             # Closing needs no answer, so finished specs count in neither number.
             "finished": finished_specs(Snapshot(board.trunk), board)}
+
+
+def rig_waves(items: list[dict]) -> list[dict]:
+    """Each roadmap scope's specs that can start now, as one wave when there are two or more,
+    with the sessions it starts. A spec belongs to the first scope holding it, so no wave spans
+    two scopes, the limit the owner set. A spec no scope holds, one that builds after another, or
+    one a release holds is in none: whether that last was built already is the owner's answer,
+    asked on its own."""
+    by_scope: dict[str, list[str]] = {}
+    for i in items:
+        if i["kind"] == "spec" and i["opens"] == "now" and i["scopes"] and not i.get("released"):
+            by_scope.setdefault(i["scopes"][0], []).append(i["path"])
+    out = []
+    for scope, specs in by_scope.items():
+        if len(specs) < 2:
+            continue
+        sessions = {k: v * len(specs) for k, v in WAVE_PER_JOB.items()} | WAVE_SHARED
+        out.append({"scope": scope, "specs": specs, "sessions": dict(sessions, total=sum(sessions.values()))})
+    return out
+
+
+def wave_line(w: dict) -> str:
+    s = w["sessions"]
+    return (f"wave: {w['scope']}: {len(w['specs'])} jobs, {s['total']} sessions ("
+            + ", ".join(f"{v} {k}" for k, v in s.items() if k != "total") + ")")
 
 
 def family_rig_counts(root: Path, board: "Board") -> list[int]:
@@ -25184,6 +25220,7 @@ def rig_text(state: dict) -> str:
                        + label(i))
     if not state["groups"]:
         out.append("  nothing")
+    out += [f"  {wave_line(w)}" for w in state.get("waves", [])]
     out.append("\nWaiting on:")
     waits = [i for i in items if i["waits_on"]]
     out += [(f"  next    {i['id']}" if i["kind"] == "next-step" else f"  {i['kind']:<7} {i['path']}")
