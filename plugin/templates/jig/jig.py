@@ -14,13 +14,16 @@ import copy
 import difflib
 import fnmatch
 import functools
+import getpass
 import hashlib
+import hmac
 import io
 import json
 import os
 import platform
 import posixpath
 import re
+import secrets
 import shlex
 import shutil
 import socket
@@ -32,6 +35,7 @@ import time
 import unicodedata
 import urllib.parse
 import warnings
+import zipfile
 from datetime import date
 from pathlib import Path
 from typing import NamedTuple
@@ -151,18 +155,16 @@ BOARD_OPTIONAL = (
     "findings",            # {"<kind>:<path>": "approved" | "deferred: <where>" | "exception: <reason>"}: the owner's answer to each finding
     "side",                # "none", "private" or "public": which half of a pair this repo is (rules-pairs.md); absent is none
     "pair",                # a private half's public half, by its `jig repos` name; absent is null
-    "related",             # the other repos this repo's text may name, by `jig repos` name, owner-approved; absent is []
     "data",                # the repo's database (rules-data.md): DATA_FIELDS
     "hazards",             # what the product could harm once relied on: a list from HAZARDS
     "exposure",            # who relies on it today: one of EXPOSURES, raised only at a release
 )
 # A pair (rules-pairs.md): a private half, the source of truth, and the public half its export
-# writes. Pairing is no kind: any repo may be either half. The classification and the private
-# words are files under .jig/process/, so they live only in the private half and a job may change
-# them on its branch (R5 keeps the config trunk's).
+# writes. Pairing is no kind: any repo may be either half. The classification is a file under
+# .jig/process/, so it lives only in the private half and a job may change it on its branch
+# (R5 keeps the config trunk's).
 SIDES = ("none", "private", "public")
 EXPORT = f"{DIR}/process/export.json"
-PRIVATE_WORDS = f"{DIR}/process/private-words.txt"
 # The data ruleset's settings (rules-data.md), each with the shape the hook holds it to.
 DATA_FIELDS = {
     "schema": "the schema name every table and view lives in (D1)",
@@ -170,7 +172,7 @@ DATA_FIELDS = {
     "library_tables": "the tables a library owns, as schema.table or table (D8)",
     "migrations": "globs matching the migration files (D15, D23)",
     "url_env": "the variable holding the development database's URL, DATABASE_URL when unset",
-    "production_host": "the production database's host as `sha256:<hex>` (`jig schema hash-host`), never named "
+    "production_host": "the production database's host as `hmac:<hex>`, keyed by the token key (`jig schema hash-host`), never named "
                        "in a session (D19)",
     "restored": "the date, YYYY-MM-DD, the database was last restored from its backup (D24)",
 }
@@ -1994,7 +1996,7 @@ def cmd_hook(root: Path, args) -> int:
                   f"pushed from here ({RULES_DIR}/rules-pairs.md)", file=sys.stderr)
             return 1
     # Before the board is read: a push of a repo whose board doesn't load is still a push.
-    if name in ("pre-push", "pre-commit", "pre-merge-commit") and hook_privacy(root, name, args.rest, refs):
+    if name in ("pre-push", "pre-commit", "pre-merge-commit", "commit-msg") and hook_privacy(root, name, args.rest, refs):
         return 1
     try:
         board = Board.load(root)
@@ -3039,7 +3041,8 @@ def cmd_merge(root: Path, args) -> int:
         msg += "\n\nCheck: batch"
     held = merge_privacy(root, msg)
     if held:
-        die(f"the merge message holds {', '.join(held)}, which the remote {trunk} is pushed to shouldn't get: reword it", 2)
+        die(f"the merge message holds {', '.join(held)}, which no commit holds ({RULES_DIR}/rules-workflow.md, "
+            "What a push may hold): reword it", 2)
     p = subprocess.run(["git", "merge", "--no-ff", "--no-commit", "-m", msg, branch],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     merging = bool(git("rev-parse", "-q", "--verify", "MERGE_HEAD"))
@@ -10423,7 +10426,6 @@ SHORT_SESSION = re.compile(r"session[^\w\n]{1,4}(?:id[^\w\n]{1,4})?(?P<id>[a-z]+
 SESSION_WORD = re.compile(r"session|\bresum(?:e|ed|ing)\b|\bchat", re.I)
 ANY_UUID = re.compile(rf"(?<![0-9a-f]){UUID}(?![0-9a-f])", re.I)
 AUTHOR_KEYS = tuple(f"{who}.{k}" for who in ("user", "author", "committer") for k in ("name", "email"))
-TAG_SIGNATURE = re.compile(r"^-----BEGIN (?:PGP|SSH) SIGNATURE-----", re.M)
 RELEASE_NOTES = "dist/notes-{version}.md"
 
 
@@ -10439,9 +10441,140 @@ def load_identity() -> dict | None:
         return None
     d = read_json(f)
     if not (d.get("name") and d.get("email") and all(
-            isinstance(d.get(k), list) and all(isinstance(x, str) and x for x in d[k]) for k in ("names", "emails"))):
+            isinstance(d.get(k), list) and all(isinstance(x, str) and x for x in d[k]) for k in ("names", "emails"))
+            and all(isinstance(d.get(k, []), list) and all(isinstance(x, str) and x for x in d.get(k, []))
+                    for k in ("homes", "users"))):
         die(f"{f} isn't what `jig privacy identity --apply` writes: run it again", 2)
-    return d
+    return {"homes": [], "users": [], **d}
+
+
+def token_key_file() -> Path:
+    """The key every token is made with: beside identity.json, never in a repo. Copied to another
+    machine, it makes every token agree there."""
+    return repos_file().parent / "token-key"
+
+
+def token_key() -> bytes | None:
+    return read_token_key(token_key_file())
+
+
+@functools.cache
+def read_token_key(f: Path) -> bytes | None:
+    return f.read_bytes() if f.is_file() and f.stat().st_size else None
+
+
+REPO_TOKEN = re.compile(r"\brepo-[0-9a-f]{8}\b")
+# The tool's own name: every repo's commands, folder (`.jig/`) and skills say it, so it is no
+# repo's name in text. The jig repo's folder and records are its token outside its family all the same.
+TOOL_NAME = "jig"
+
+
+def repo_token(name: str, key: bytes | None = None) -> str | None:
+    """A repo, or a family name, as text outside its family writes it: keyed, so no one without
+    the key can tell which it is, and the same on every machine holding the key
+    (rules-workflow.md, What a push may hold)."""
+    key = key or token_key()
+    if not key or not name:
+        return None
+    return "repo-" + hmac.new(key, name.casefold().encode(), hashlib.sha256).hexdigest()[:8]
+
+
+def token_names() -> dict[str, str]:
+    """{token: `jig repos` name} for every listed repo, on this machine."""
+    key = token_key()
+    return {repo_token(n, key): n for n in load_repos()} if key else {}
+
+
+def with_names(text: str) -> str:
+    """TEXT with each token's repo, or family, beside it, for this machine's reader only: never written."""
+    key = token_key()
+    if not key or not REPO_TOKEN.search(text):
+        return text
+    names = token_names()
+    names.update({repo_token(f, key): f"family {f}" for f in families().values() if f})
+    return REPO_TOKEN.sub(lambda m: f"{m.group()} ({names[m.group()]})" if m.group() in names else m.group(), text)
+
+
+def families() -> dict[str, str]:
+    """{`jig repos` name: its family name, or ""}: the one place a repo's family is read."""
+    return {n: e["family"] if isinstance(e.get("family"), str) else "" for n, e in load_repos().items()}
+
+
+def my_entry(me: Path | None = None) -> str | None:
+    """The `jig repos` name of the repo checked out at ME (this one): by its folder, or by where it
+    is fetched from, so a second clone of it is the same repo."""
+    me = me or main_root()
+    here = remote_address(me)
+    # A clone made from this checkout's folder is fetched from it: the same repo too.
+    mine = {here, me.resolve().as_posix().casefold()} - {""}
+    for n, e in load_repos().items():
+        path = Path(e["path"])
+        there = remote_address(path)
+        if path.resolve() == me.resolve() or there in mine or (
+                there and not https_form(there) and Path(there).resolve().as_posix().casefold() in mine):
+            return n
+    return None
+
+
+def entry_of(name: str | None) -> str | None:
+    found = repo_matches(name) if name else []
+    return found[0] if len(found) == 1 else None
+
+
+def same_family(a: str | None, b: str | None) -> bool:
+    """The one question every privacy search and writer asks: whether repos A and B, by any name
+    or token, are one repo or share a family name in `jig repos`. A repo with no family name has
+    only itself."""
+    ea, eb = entry_of(a), entry_of(b)
+    if ea is None or eb is None:
+        return bool(a and b and name_in(a, {b}))
+    fam = families()
+    return ea == eb or bool(fam.get(ea) and fam[ea].casefold() == (fam.get(eb) or "").casefold())
+
+
+def repo_ref(name: str, me: Path | None = None) -> str:
+    """How text jig writes in the repo at ME (this one) names repo NAME: as written inside its
+    family, its token outside it; with no key yet its name, which the commit hook then refuses
+    with the way to make the key. A token is returned as it is."""
+    name = (name or "").strip()
+    if REPO_TOKEN.fullmatch(name):
+        return name
+    mine = my_entry(me)
+    if mine is not None and same_family(mine, name):
+        return name
+    return repo_token(entry_of(name) or name) or name
+
+
+def with_tokens(names: set[str]) -> set[str]:
+    """NAMES and, for each a `jig repos` entry answers to, the other way text writes that repo:
+    its token beside a name, its name beside a token. So a reader that matches names finds a
+    repo whichever way a file wrote it."""
+    out = set(names)
+    if not token_key():
+        return out
+    for n in names:
+        found = repo_matches(n) if n else []
+        if len(found) == 1:
+            out |= {found[0], repo_token(found[0]) or ""}
+    return out - {""}
+
+
+# An item id in text: the repo it was born in (a name, or outside its family its token) and its
+# number or placeholder slug.
+ID_IN_TEXT = re.compile(r"(?<![\w.-])(?P<repo>[A-Za-z0-9][\w.-]*?)-(?P<rest>\d{5,}|\?[\w.-]+)(?![\w-])")
+
+
+def ids_to(text: str, there: Path) -> str:
+    """TEXT for the repo at THERE: inside this repo's family as it is; outside it, each of this
+    repo's own ids under this repo's token (`repo-3f9a2c1b-00042`)."""
+    me = item_prefix()
+    mine = my_entry()
+    if mine is None or same_family(mine, my_entry(there) or there.name):
+        return text
+    tok = repo_token(mine)
+    if not tok:
+        return text
+    return ID_IN_TEXT.sub(lambda m: f"{tok}-{m.group('rest')}" if name_in(m.group("repo"), {me, mine}) else m.group(), text)
 
 
 def git_bytes(*args: str, data: bytes = b"", env: dict | None = None, cwd=None) -> bytes:
@@ -10473,18 +10606,6 @@ def remote_address(path: Path) -> str:
     return ((https_form(url) or url).removesuffix("/").removesuffix(".git")).casefold()
 
 
-def related_repos(root: Path) -> set[str]:
-    """The one place a repo's links are read: its family (a metarepo and its pararepos, as
-    family_names reads them), the other end of its pair, and its owner-approved `related` list.
-    Text may name any of them (rules-pairs.md)."""
-    trunk = Board.trunk_name(root)
-    names, _ = family_names(trunk, load_meta(trunk, root))
-    conf = config_here(root)
-    if side_of(conf) == "private" and isinstance(conf.get("pair"), str):
-        names.add(conf["pair"])
-    return names | {r for r in conf.get("related") or [] if isinstance(r, str) and r.strip()}
-
-
 def spelled(label: str) -> str:
     """LABEL's separators as a person varies them: north-star, north_star, NorthStar."""
     return r"[-_. ]?".join(re.escape(p) for p in re.split(r"[-_. ]+", label) if p)
@@ -10495,58 +10616,23 @@ def whole(label: str) -> str:
     return r"(?<![^\W_])" + spelled(label) + r"(?![^\W_])"
 
 
-def squeezed(text: str) -> tuple[str, list[tuple[int, int]]]:
-    """TEXT with every character but letters and digits dropped, composed (NFC) and casefolded, and
-    the span in TEXT each kept character came from. A private word is searched for here, not
-    spelled out by a pattern: no list of separators, prefixes or emphasis a person might put
-    between its words is complete. A letter with its accents written apart is one character."""
-    out, at, i = [], [], 0
-    while i < len(text):
-        j = i + 1
-        while j < len(text) and unicodedata.combining(text[j]):
-            j += 1
-        for c in unicodedata.normalize("NFC", text[i:j]):
-            if c.isalnum():
-                f = c.casefold()
-                out.append(f)
-                at += [(i, j)] * len(f)
-        i = j
-    return "".join(out), at
-
-
-def private_hits(text: str, words: list[str]) -> list[tuple[int, int]]:
-    """(start, end) in TEXT of each of WORDS, squeezed, found anywhere in TEXT squeezed: BlueHeron,
-    BlueHeron2, blueheron.com, a phrase a line break, a comment's # or emphasis splits. A false find
-    (Sam in same) is answered in the list, by a longer phrase, never by a smarter search."""
-    if not words:
-        return []
-    flat, at = squeezed(text)
-    out = []
-    for w in words:
-        i = flat.find(w)
-        while i >= 0:
-            out.append((at[i][0], at[i + len(w) - 1][1]))
-            i = flat.find(w, i + 1)
-    return out
-
-
-def privacy_terms(root: Path, url: str = "") -> dict:
-    """What a push is searched for, built from this machine's own lists at the moment of the push."""
-    me, ident = main_root(), load_identity()
-    repos, related, here = load_repos(), related_repos(me), remote_address(me)
-    mine, tool, unrelated = {me.name} | repo_identity(me) | related, {"jig"}, []
+def privacy_terms(me: Path | None = None) -> dict:
+    """What every commit and push is searched for (rules-workflow.md, What a push may hold): the
+    owner's details, and every registered repo outside ME's family by any of its labels, its
+    family name or a path into its folder. ME is this repo, unless an export writes another's
+    text. The same in every repo, whatever its remote: nothing here reads who may see the text."""
+    me = me or main_root()
+    ident, repos, key, fam = load_identity(), load_repos(), token_key(), families()
+    mine_entry = my_entry(me)
+    my_family = fam.get(mine_entry or "", "").casefold()
+    mine, others = {me.name} | repo_identity(me), []
     for n, e in repos.items():
-        path = Path(e["path"])
-        # By what a repo is, never by its folder: two repos may sit in folders of one name.
-        own = {n} | repo_names(e) | repo_identity(path)
-        if path.resolve() == me.resolve() or (here and remote_address(path) == here) or any(name_in(r, own) for r in related):
+        # same_family's question, asked of the entries at hand.
+        if n == mine_entry or (my_family and fam[n].casefold() == my_family):
             mine |= entry_labels(n, e)
-        elif name_in("jig", own):
-            tool |= entry_labels(n, e)
-            unrelated.append((n, e, True))
         else:
-            unrelated.append((n, e, False))
-    allowed = mine | tool
+            others.append((n, e))
+    allowed = mine | {TOOL_NAME} | ({my_family} if my_family else set())
     out = []
     if ident:
         firsts = [n.split()[0] for n in ident["names"] if len(n.split()) > 1]
@@ -10555,53 +10641,36 @@ def privacy_terms(root: Path, url: str = "") -> dict:
         out += [("name", "the owner", re.compile(rf"(?<![^\W_]){re.escape(x)}(?![^\W_])")) for x in (*ident["names"], *firsts, *lasts)]
         out += [("name", "the owner", re.compile(r"(?<!\w)" + r"\s+".join(map(re.escape, x.split())) + r"(?!\w)", re.I))
                 for x in ident["names"] if len(x.split()) > 1]
+        out += [("user", "the owner", re.compile(whole(u), re.I)) for u in ident["users"] if re.search(r"\w", u)]
         allowed |= {ident["name"], ident["email"]}
     out.append(("session", "[id]", SESSION_ID))
-    # The owner's own list of what never leaves this repo (rules-pairs.md): one word or phrase a line.
-    words = jp(me, PRIVATE_WORDS)
-    private = sorted({f for l in read_text(words, errors="replace").splitlines() if (f := squeezed(l)[0])},
-                     key=len, reverse=True) if words.is_file() else []
-    home = Path.home()
-    # A home of one folder (/root) is everyone's, and names nobody.
-    if len(home.parts) > 2:
-        out += [("path", "~", re.compile(re.escape(h) + r"(?![\w-])", re.I if os.name == "nt" else 0))
-                for h in {home.as_posix(), str(home)}]
-    # The accounts the owner's own repos are under: the last folder but one of each one's address.
-    accounts = {m.group(1) for a in (here, *(remote_address(Path(e["path"])) for e in repos.values()))
-                if (m := re.match(r"https?://.+/([^/]+)/[^/]+$", a))} | ({ident["name"]} if ident else set())
+    homes = {Path.home(), *(Path(h) for h in (ident or {}).get("homes", []))}
+    for home in homes:
+        # A home of one folder (/root) is everyone's, and names nobody.
+        if len(home.parts) > 2:
+            out += [("path", "~", re.compile(re.escape(h) + r"(?![\w-])", re.I if os.name == "nt" else 0))
+                    for h in {home.as_posix(), str(home)}]
     rest = r"[^\s()<>`\"']*"
-    for n, e, is_tool in unrelated:
-        labels_ = entry_labels(n, e)
-        out.append(("path", "another repo", re.compile(re.escape(Path(e["path"]).as_posix()) + r"(?![\w-])")))
-        if is_tool:
-            # Through any folder or web address; a worktree's own `.git/jig/` folder is no pointer.
-            if not any(name_in(lb, mine) for lb in {n} | repo_names(e)):
-                out += [("jig", "jig's own records", re.compile(
-                    rf"(?<![\w-])(?<!\.git/){spelled(lb)}[/\\](?:[\w.@-]+[/\\]){{0,6}}\.jig[/\\](?:project|process)\b{rest}",
-                    re.I)) for lb in labels_]
-            continue
-        words = {w.casefold() for w in e.get("words", []) if isinstance(w, str)}
-        for lb in sorted(labels_, key=len, reverse=True):
-            if name_in(lb, allowed) or not re.search(r"\w", lb):
-                continue
-            if lb.casefold() in words:
-                w = spelled(lb) + r"(?![\w-]|\.\w)"
-                held = "|".join(map(re.escape, sorted(accounts)))
-                out.append(("repo", "another repo", re.compile(
-                    (rf"(?<![\w-])(?:{held})/{w}|" if held else "")
-                    + rf"(?<![\w-]){spelled(lb)}\.git\b|(?:\.\.|~(?:[/\\][\w.@-]+){{0,8}})[/\\]{w}", re.I)))
-            else:
-                out.append(("repo", "another repo", re.compile(whole(lb), re.I)))
+    for n, e in others:
+        tok = repo_token(n, key) or "its token"
+        into = lambda m, t=tok: t + (m.group("rest") or "").replace("\\", "/")
+        # A path into its folder keeps the path inside it: repo-3f9a2c1b/docs/x.md.
+        out.append(("path", into, re.compile(re.escape(Path(e["path"]).as_posix()) + rf"(?P<rest>/{rest})?(?![\w-])")))
+        for lb in sorted(entry_labels(n, e), key=len, reverse=True):
+            if not name_in(lb, allowed) and re.search(r"\w", lb):
+                out.append(("repo", tok, re.compile(whole(lb), re.I)))
+    for f in sorted({f for f in fam.values() if f and f.casefold() != my_family}, key=len, reverse=True):
+        if not name_in(f, allowed) and re.search(r"\w", f):
+            out.append(("family", repo_token(f, key) or "its token", re.compile(whole(f), re.I)))
     ok = sorted((a for a in allowed if re.search(r"\w", a)), key=len, reverse=True)
-    return {"find": out, "allow": re.compile("|".join(whole(a) for a in ok), re.I), "identity": ident, "allowed": ok,
-            "mine": mine, "private": private}
+    return {"find": out, "allow": re.compile("|".join(whole(a) for a in ok) or r"(?!)", re.I), "identity": ident,
+            "allowed": ok, "mine": mine, "key": key}
 
 
-def privacy_spans(text: str, terms: dict, replace: dict | None = None) -> list[tuple[int, int, str, str]]:
-    """(start, end, kind, replacement) for each find in TEXT, none overlapping."""
-    hits = [(m.start(), m.end(), kind, new) for kind, new, pat in terms["find"] for m in pat.finditer(text)]
-    listed = private_hits(text, terms.get("private", []))
-    hits += [(a, b, "private", "[private]") for a, b in listed]
+def privacy_spans(text: str, terms: dict) -> list[tuple[int, int, str, str]]:
+    """(start, end, kind, what to write instead) for each find in TEXT, none overlapping."""
+    hits = [(m.start(), m.end(), kind, new(m) if callable(new) else new)
+            for kind, new, pat in terms["find"] for m in pat.finditer(text)]
     if SESSION_WORD.search(text):
         hits += [(m.start(), m.end(), "session", "[id]") for m in ANY_UUID.finditer(text)]
         hits += [(*m.span("id"), "session", "[id]") for m in SHORT_SESSION.finditer(text)]
@@ -10611,10 +10680,9 @@ def privacy_spans(text: str, terms: dict, replace: dict | None = None) -> list[t
     out, at, starts = [], 0, [a for a, _ in fine]
     for s, e, kind, new in sorted(hits, key=lambda h: (h[0], -h[1])):
         i = bisect.bisect_right(starts, s) - 1
-        # A listed private word wins over an allowed name that holds it (rules-pairs.md).
-        if s < at or ((s, e) not in listed and i >= 0 and e <= fine[i][1]):
+        if s < at or (i >= 0 and e <= fine[i][1]):
             continue
-        out.append((s, e, kind, (replace or {}).get(text[s:e].casefold(), new)))
+        out.append((s, e, kind, new))
         at = e
     return out
 
@@ -10716,28 +10784,17 @@ def blob_text(raw: bytes) -> tuple[str | None, str | None]:
         return None, None
 
 
-def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | None = None,
-                 files: list | tuple = (), text: bool = True) -> list[dict]:
+def privacy_scan(root: Path, refs: list, remote: str, files: list | tuple = (), text: bool = True) -> list[dict]:
     """Every find in what REFS ((local ref, sha, remote ref, remote sha) each) would send, and in
     FILES, documents a release sends beside them. TEXT off looks at authors alone."""
-    terms = privacy_terms(root, url)
+    terms = privacy_terms()
     ident, finds = terms["identity"], []
 
     def look(where: str, slot: tuple, s: str, fix: str = "") -> None:
-        spans = privacy_spans(s, terms, replace) if text else []
-        after = s if fix else scrubbed(s, spans)
-        for a, b, kind, _ in spans:
+        spans = privacy_spans(s, terms) if text else []
+        for a, b, kind, new in spans:
             finds.append({"where": where, "what": s[a:b], "kind": kind, "slot": slot, "before": s,
-                          "after": after, "fix": fix})
-
-    def wrapped(where, slot: tuple, text: str, fix: str) -> None:
-        """A private phrase a line break splits in TEXT, each named by WHERE(its first line's index)."""
-        lines = text.split("\n")
-        for a, b in private_hits(text, terms["private"]) if text and len(lines) > 1 else []:
-            if "\n" in text[a:b]:
-                first = text.count("\n", 0, a)
-                finds.append({"where": where(first), "what": " ".join(text[a:b].split()), "kind": "private",
-                              "slot": slot, "before": lines[first], "after": lines[first], "fix": fix})
+                          "after": scrubbed(s, spans), "new": new, "fix": fix})
 
     def person(where: str, slot: tuple, raw: str) -> None:
         for role, name, email in commit_people(raw) if ident else []:
@@ -10751,9 +10808,6 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
         person(f"commit {c[:12]}", ("author", c), raw)
         for s in raw.partition("\n\n")[2].split("\n"):
             look(f"commit {c[:12]}, its message", ("message", c), s)
-        if text:
-            wrapped(lambda k: f"commit {c[:12]}, its message", ("message", c), raw.partition("\n\n")[2],
-                    f"reword {c[:12]}'s message by hand")
     if text:
         binary: dict[tuple[str, str], bool] = {}
 
@@ -10762,19 +10816,9 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
             if (c, path) not in binary:
                 binary[c, path] = blob_text(show_blob(c, path))[1] is None
             return binary[c, path]
-        sent, runs = sent_lines(commits), []
-        for c, path, n, s in sent:
-            if runs and runs[-1][:2] == (c, path) and runs[-1][2] + len(runs[-1][3]) == n:
-                runs[-1][3].append(s)
-            else:
-                runs.append((c, path, n, [s]))
+        for c, path, n, s in sent_lines(commits):
             if privacy_spans(s, terms) and not is_binary(c, path):
                 look(f"commit {c[:12]}, {path}:{n}", ("file", path), s)
-        # A private phrase a line break splits, in lines a commit adds together: named by its first line.
-        for c, path, n, lines in runs:
-            if len(lines) > 1 and not is_binary(c, path):
-                wrapped(lambda k: f"commit {c[:12]}, {path}:{n + k}", ("file", path), "\n".join(lines),
-                        f"reword {path} by hand, then fold that into {c[:12]}")
         names = as_text(git_bytes("-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false",
                                   "log", "--no-walk=unsorted", "--stdin", "--format=%x01%H", "--name-only", "-c",
                                   "--diff-filter=A", "--no-renames", data="\n".join(commits).encode())) if commits else ""
@@ -10801,15 +10845,9 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
             person(f"tag {short}", ("tagger", local), raw)
             for s in raw.partition("\n\n")[2].split("\n"):
                 look(f"tag {short}, its message", ("tag", local), s)
-            if text:
-                wrapped(lambda k: f"tag {short}, its message", ("tag", local), raw.partition("\n\n")[2],
-                        f"remake the tag {short} with a reworded message")
     for f in files:
         for n, s in enumerate(read_raw(f).split("\n"), 1):
             look(f"{f.relative_to(root).as_posix()}:{n}", ("doc", str(f)), s)
-        if text:
-            wrapped(lambda k: f"{f.relative_to(root).as_posix()}:{k + 1}", ("doc", str(f)), read_raw(f),
-                    f"reword {f.relative_to(root).as_posix()} by hand")
     return finds
 
 
@@ -10847,11 +10885,10 @@ def remote_is_public(url: str) -> bool:
         "error: 401", "error: 403", "error: 404"))
 
 
-def privacy_finds(root: Path, refs: list, remote: str, url: str, replace: dict | None = None, files=()) -> list[dict]:
-    """What refuses a push: every author find, and the text finds when anyone can read the remote."""
-    finds = privacy_scan(root, refs, remote, url, replace, files)
-    texts = [f for f in finds if f["kind"] != "author"]
-    return finds if not texts or remote_is_public(url) else [f for f in finds if f["kind"] == "author"]
+def privacy_finds(root: Path, refs: list, remote: str, url: str, files=()) -> list[dict]:
+    """What refuses a push, whoever can read the remote: the commit hook's own search, run again
+    over what is sent as a backstop for commits made without it."""
+    return privacy_scan(root, refs, remote, files)
 
 
 def short_code(*parts) -> str:
@@ -10861,10 +10898,6 @@ def short_code(*parts) -> str:
 def push_code(refs: list, url: str, finds: list[dict]) -> str:
     """One push: these refs at these commits, to this remote, with these finds."""
     return short_code(url, sorted(list(r[1:]) for r in refs), sorted([f["where"], f["what"]] for f in finds))
-
-
-def change_code(refs: list, url: str, changes: list[dict]) -> str:
-    return short_code(url, sorted(list(r[1:]) for r in refs), [[list(c["slot"]), c["before"], c["after"]] for c in changes])
 
 
 def privacy_state() -> Path:
@@ -10905,6 +10938,18 @@ def push_arrived(refs: list, remote: str) -> int:
                for _, sha, there, _ in refs if there.startswith("refs/heads/") and set(sha) != {"0"})
 
 
+def find_line(x: dict) -> str:
+    """One find as the writer reads it: where, what, and what to write instead."""
+    return f"  {x['where']}: {x['what']}" + (f"\n    rename it: {x['fix']}" if x["fix"] else
+                                            f" → {x['new']}" if x.get("new") else "")
+
+
+def no_key_hint(finds: list[dict]) -> str:
+    return (f"No token key on this machine, so no token is shown: `{python()} {DIR}/jig.py privacy identity --apply` "
+            f"makes {token_key_file().as_posix()}; copy it from a machine that has one, so the tokens agree.\n"
+            if any(x.get("new") == "its token" or str(x.get("new", "")).startswith("its token/") for x in finds) else "")
+
+
 def refuse_push(what: str, refs: list, remote: str, url: str, finds: list[dict], files=()) -> bool:
     """Print the refusal of WHAT and remember it for `jig privacy`; False when the owner let it through."""
     if not finds:
@@ -10920,34 +10965,107 @@ def refuse_push(what: str, refs: list, remote: str, url: str, finds: list[dict],
     f.parent.mkdir(parents=True, exist_ok=True)
     write_text(f, json.dumps({"refs": refs, "remote": remote, "url": url, "code": code,
                               "files": [str(x) for x in files]}) + "\n")
-    print(f"jig: {what} is refused, and nothing was sent. It holds what isn't for this remote:", file=sys.stderr)
+    print(f"jig: {what} is refused, and nothing was sent. It holds what no commit holds "
+          f"({RULES_DIR}/rules-workflow.md, What a push may hold):", file=sys.stderr)
     for x in finds:
-        print(f"  {x['where']}: {x['what']}" + (f"\n    rename it: {x['fix']}" if x["fix"] else ""), file=sys.stderr)
-    print(f"To see a rewrite (it changes nothing): {python()} {DIR}/jig.py privacy\n"
-          f"To let this one {what.split()[-1]} through, on the owner's word: {python()} {DIR}/jig.py privacy "
-          f"--allow {code} --why \"<the owner's words>\"", file=sys.stderr)
+        print(find_line(x), file=sys.stderr)
+    print(f"{no_key_hint(finds)}Write what each arrow gives in a new commit, or clean the history (`{python()} {DIR}/jig.py "
+          f"privacy history`).\nTo let this one {what.split()[-1]} through, on the owner's word: {python()} {DIR}/jig.py "
+          f"privacy --allow {code} --why \"<the owner's words>\"", file=sys.stderr)
     return True
+
+
+def diff_path(p: str) -> str:
+    """A `+++ b/<path>` line's path, git's quoting undone; empty for /dev/null."""
+    p = p.rstrip("\t")
+    if p.startswith('"'):
+        p = as_text(re.sub(rb"\\([0-7]{3}|.)", lambda m: bytes([int(m.group(1), 8)]) if len(m.group(1)) == 3
+                           else {b"t": b"\t", b"n": b"\n"}.get(m.group(1), m.group(1)), as_bytes(p[1:-1])))
+    return p[2:] if p.startswith("b/") else ""
+
+
+def staged_lines() -> list[tuple[str, int, str]]:
+    """(path, line number, text) for each line the index adds to HEAD, or holds in a first commit."""
+    base = git("rev-parse", "-q", "--verify", "HEAD") or as_text(git_bytes("hash-object", "-t", "tree", "--stdin")).strip()
+    raw = as_text(git_bytes("-c", "core.quotePath=false", "diff", "--cached", "-U0", "--text", "--no-color",
+                            "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", base))
+    out, path, n, body = [], "", 0, False
+    for line in raw.split("\n"):
+        if line.startswith("diff --"):
+            path, body = "", False
+        elif line.startswith("@@"):
+            n, body = int(re.match(r"@@ .*?\+(\d+)", line).group(1)), True
+        elif not body and line.startswith("+++ "):
+            path = diff_path(line[4:])
+        elif body and line.startswith("+"):
+            out.append((path, n, line[1:]))
+            n += 1
+        elif body and line.startswith(" "):
+            n += 1
+    # --text reads past .gitattributes, so what is binary is decided here, by the file itself.
+    odd = {p for p, _, s in out if "\0" in s}
+    keep = {p: blob_text(git_bytes("cat-file", "blob", f":{p}")) for p in odd}
+    out = [r for r in out if r[0] not in odd]
+    for p, (text, enc) in keep.items():
+        if text is not None:
+            had = set((blob_text(show_blob("HEAD", p))[0] or "").split("\n")) if git("rev-parse", "-q", "--verify", "HEAD") else set()
+            out += [(p, k, l) for k, l in enumerate(text.split("\n"), 1) if l not in had]
+    return out
+
+
+def commit_finds(name: str, rest: list) -> list[dict]:
+    """What a commit about to be made holds that no commit holds: in the lines and file names it
+    adds (pre-commit) or in its message (commit-msg)."""
+    terms, finds = privacy_terms(), []
+
+    def look(where: str, s: str) -> None:
+        for a, b, kind, new in privacy_spans(s, terms):
+            finds.append({"where": where, "what": s[a:b], "kind": kind, "new": new, "fix": ""})
+    if name == "commit-msg":
+        text = read_text(Path(rest[0]), errors="replace") if rest else ""
+        for k, s in enumerate(text.split("\n"), 1):
+            if s.startswith("# ------------------------ >8 ------------------------"):
+                break
+            if not s.startswith("#"):
+                look(f"the commit message, line {k}", s)
+        return finds
+    for path, n, s in staged_lines():
+        look(f"{path}:{n}", s)
+    added = as_text(git_bytes("-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--diff-filter=A",
+                              "--no-renames", "-z")).split("\0")
+    for p in filter(None, added):
+        look(f"the file name {p}", p)
+    return finds
 
 
 def hook_privacy(root: Path, name: str, rest: list, refs: list) -> int:
     """The privacy half of a hook. An error refuses: a check that failed found nothing out."""
     try:
         ident = load_identity()
-        if name in ("pre-commit", "pre-merge-commit"):
-            if not ident:
-                return 0
+        if name in ("pre-commit", "pre-merge-commit") and ident:
             people = []
             for role in ("AUTHOR", "COMMITTER"):
                 m = re.match(r"(.*?) ?<([^<>]*)>", git("var", f"GIT_{role}_IDENT"))
                 people.append(m.groups() if m else ("", ""))
             # Whoever commits on this computer is the owner; the author may be someone else's.
-            if people[1] == (ident["name"], ident["email"]) and not own_author(*people[0], ident):
-                return 0
-            bad = people[1] if people[1] != (ident["name"], ident["email"]) else people[0]
-            print(f"jig: this commit would be made as {bad[0]} <{bad[1]}>, not {ident['name']} <{ident['email']}>. "
-                  f"Set git's name and address with `{python()} {DIR}/jig.py privacy identity --apply`, on the owner's yes",
-                  file=sys.stderr)
-            return 1
+            if not (people[1] == (ident["name"], ident["email"]) and not own_author(*people[0], ident)):
+                bad = people[1] if people[1] != (ident["name"], ident["email"]) else people[0]
+                print(f"jig: this commit would be made as {bad[0]} <{bad[1]}>, not {ident['name']} <{ident['email']}>. "
+                      f"Set git's name and address with `{python()} {DIR}/jig.py privacy identity --apply`, on the owner's yes",
+                      file=sys.stderr)
+                return 1
+        if name in ("pre-commit", "commit-msg"):
+            finds = commit_finds(name, rest)
+            if finds:
+                print(f"jig: this commit is refused: it holds what no commit holds, in any repo "
+                      f"({RULES_DIR}/rules-workflow.md, What a push may hold):", file=sys.stderr)
+                for x in finds:
+                    print(find_line(x), file=sys.stderr)
+                print(f"{no_key_hint(finds)}Write what each arrow gives, then commit again.", file=sys.stderr)
+                return 1
+            return 0
+        if name != "pre-push":
+            return 0
         if not ident:
             print(f"jig: no {identity_file().as_posix()}, so this push isn't searched for the owner's name, email or "
                   f"author names: `{python()} {DIR}/jig.py privacy identity`", file=sys.stderr)
@@ -10980,17 +11098,15 @@ def release_notes(root: Path, board: "Board", version: str) -> list[Path]:
 
 
 def merge_privacy(root: Path, msg: str) -> list[str]:
-    """What a merge message holds that the remote its trunk is pushed to shouldn't get."""
-    _, _, url = default_push(root)
-    if not url:
-        return []
-    terms = privacy_terms(root, url)
-    hits = [msg[s:e] for s, e, *_ in privacy_spans(msg, terms)]
-    return hits if hits and remote_is_public(url) else []
+    """What a merge message holds that no commit holds."""
+    return [msg[s:e] for s, e, *_ in privacy_spans(msg, privacy_terms())]
 
 
 def cmd_privacy(root: Path, args) -> int:
-    """Show what a refused push holds and how it would read, and on the owner's yes rewrite it."""
+    """Show what a refused push holds and what to write instead; let it through once on the
+    owner's word; or list every find in this repo's history (`history`)."""
+    if args.action == "history":
+        return privacy_history(root, args)
     if args.allow:
         st = read_json(privacy_state())
         if st.get("code") != args.allow:
@@ -11000,12 +11116,6 @@ def cmd_privacy(root: Path, args) -> int:
         permit_write("allow", args.allow, args.why, push_arrived(st["refs"], st["remote"]))
         print("The same push goes through once: push again.")
         return 0
-    replace = {}
-    for r in args.replace or []:
-        old, sep, new = r.partition("=")
-        if not sep or not old:
-            die("--replace takes OLD=NEW", 2)
-        replace[old.casefold()] = new
     st = read_json(privacy_state())
     refs, remote, url = (st["refs"], st["remote"], st["url"]) if st.get("refs") else default_push(root)
     # By name, so a branch that moved since the refusal is read where it is now.
@@ -11014,293 +11124,94 @@ def cmd_privacy(root: Path, args) -> int:
     files = [Path(f) for f in st.get("files", []) if Path(f).is_file()]
     if not refs:
         die("no refused push here, and this branch has no remote to push to", 2)
-    finds = privacy_finds(root, refs, remote, url, replace, files)
+    finds = privacy_finds(root, refs, remote, url, files)
     if not finds:
         print("Nothing found: push again.")
         return 0
-    changes = []
-    for f in finds:
-        c = {k: f[k] for k in ("slot", "before", "after", "where")}
-        if not f["fix"] and not any(c["slot"] == d["slot"] and c["before"] == d["before"] for d in changes):
-            changes.append(c)
-    for f in finds:
-        if f["fix"]:
-            print(f"{f['where']}: not rewritten, rename it yourself\n  {f['fix']}")
-    for c in changes:
-        print(f"{c['where']}\n  - {c['before']}\n  + {c['after']}")
-    if not changes:
-        return 1
-    reach = rewrite_reach(refs, remote, changes)
-    if reach["move"]:
-        print(f"Moves: {', '.join(sorted(reach['move']))}. A rewritten commit gets a new hash, put in wherever these "
-              "commits' messages, or lines they add, give the old one in full (a message also where it's shortened).")
-    if reach["signed"]:
-        print(f"Loses its signature: {', '.join(reach['signed'])}")
-    code = change_code(refs, url, [*changes, {"slot": ("moves",), "before": json.dumps(sorted(
-        [r, git("rev-parse", r)] for r in reach["move"])), "after": json.dumps(reach["signed"])}])
-    if not args.apply:
-        more = "".join(f" --replace {shlex.quote(r)}" for r in args.replace or [])
-        print(f"\nNothing is changed. To make these changes, on the owner's yes:\n"
-              f"  {python()} {DIR}/jig.py privacy --apply {code}{more}\n"
-              f"Other wording: --replace OLD=NEW, where OLD is the text found.")
-        return 1
-    if args.apply != code:
-        die("the changes aren't the ones shown with that code: run `jig privacy` again and show the owner these", 2)
-    return rewrite_unpushed(root, refs, remote, url, changes, files, reach)
+    for x in finds:
+        print(find_line(x))
+    print(f"{no_key_hint(finds)}Nothing is changed. Write what each arrow gives in a new commit; what is already "
+          f"committed stays in the history until it is cleaned (`{python()} {DIR}/jig.py privacy history`).")
+    return 1
 
 
-def rewrite_reach(refs: list, remote: str, changes: list[dict]) -> dict:
-    """What making CHANGES touches: the commits they start in, the refs that move, the commits
-    rebuilt, and the signatures lost."""
-    lines: dict[str, dict[str, str]] = {}
-    said: dict[tuple, dict[str, str]] = {}
-    for c in changes:
-        if c["slot"][0] == "file":
-            lines.setdefault(c["slot"][1], {})[c["before"]] = c["after"]
-        elif c["slot"][0] in ("message", "tag"):
-            said.setdefault(tuple(c["slot"]), {})[c["before"]] = c["after"]
-    # The commits a change starts in: each line's, message's or author's own.
-    authors = {c["slot"][1] for c in changes if c["slot"][0] == "author"}
-    start = authors | {c["slot"][1] for c in changes if c["slot"][0] == "message"}
-    start |= {c for c, p, _, s in sent_lines(unpushed(refs, remote)) if s in lines.get(p, {})}
-    move: set[str] = {c["slot"][1] for c in changes if c["slot"][0] in ("tag", "tagger")}
-    for c in start:
-        move.update(git("for-each-ref", f"--contains={c}", "--format=%(refname)", "refs/heads", "refs/tags").splitlines())
-    tips = [git("rev-parse", f"{r}^{{commit}}") for r in sorted(move)]
-    todo = as_text(git_bytes("rev-list", "--topo-order", "--reverse", *tips, "--not", "--remotes")).split() if start else []
-    below, signed = set(), []
-    for c in todo:
-        head = as_text(git_bytes("cat-file", "commit", c)).partition("\n\n")[0]
-        if c in start or below & set(re.findall(r"^parent (\w+)$", head, re.M)):
-            below.add(c)
-            if re.search(r"^(?:gpgsig|gpgsig-sha256|mergetag) ", head, re.M):
-                signed.append(f"commit {c[:12]}")
-    for r in sorted(move):
-        if git("cat-file", "-t", r) == "tag" and TAG_SIGNATURE.search(as_text(git_bytes("cat-file", "tag", r))):
-            signed.append(r.removeprefix("refs/tags/"))
-    return {"lines": lines, "said": said, "start": start, "authors": authors, "move": move, "todo": todo, "signed": signed,
-            "taggers": {c["slot"][1] for c in changes if c["slot"][0] == "tagger"}}
+def release_finds(root: Path, terms: dict) -> tuple[list[dict], str]:
+    """Each find in the GitHub releases' notes and attached files, and why none could be read."""
+    gh = shutil.which("gh")
+    if not gh:
+        return [], "no `gh`, so the releases' notes and files weren't read"
+    if not any("github.com" in git("remote", "get-url", r, cwd=str(root)) for r in git("remote", cwd=str(root)).split()):
+        return [], "no GitHub remote, so no releases to read"
+    p = subprocess.run([gh, "release", "list", "--limit", "1000", "--json", "tagName"], capture_output=True, cwd=root)
+    if p.returncode:
+        return [], f"gh release list: {p.stderr.decode(errors='replace').strip() or 'failed'}"
+    finds = []
 
-
-def rewrite_unpushed(root: Path, refs: list, remote: str, url: str, changes: list[dict], files: list[Path], reach: dict) -> int:
-    """Make CHANGES in the unpushed commits and tags: build the new ones aside, search and check
-    them, and only then move what points at the old ones."""
-    ident, board = load_identity(), Board.load(root)
-    lines, said, start, move, todo = (reach[k] for k in ("lines", "said", "start", "move", "todo"))
-    for c in start:
-        for r in git("for-each-ref", f"--contains={c}", "--format=%(refname)", "refs/remotes").splitlines():
-            die(f"{c[:12]} is already on {r.removeprefix('refs/remotes/')}: nothing pushed is rewritten. "
-                "The refusal names the one-push permit", 2)
-    for job in board.open_jobs():
-        if f"refs/heads/{board.branch(job)}" in move:
-            die(f"job {job} is open and its branch holds a commit this would rewrite: wait until it closes, or let "
-                f"this push through on the owner's word (the refusal names --allow)", 2)
-    # No local ref says which tags a remote has, so each one is asked.
-    tags = {r for r in move if r.startswith("refs/tags/")}
-    configured = git("remote").splitlines()
-    for where in ([*configured] if remote in configured else [*configured, url]) if tags else []:
-        p = subprocess.run(["git", "ls-remote", "--tags", where], capture_output=True)
-        if p.returncode:
-            die(f"can't ask {where} which tags it has, and a tag it has is never rewritten: try again when it answers", 2)
-        there = {l.split("\t")[-1].removesuffix("^{}") for l in as_text(p.stdout).splitlines()}
-        for r in sorted(tags & there):
-            die(f"{r.removeprefix('refs/tags/')} is already on {where}: nothing pushed is rewritten. "
-                "The refusal names the one-push permit", 2)
-    if start and not move:
-        die("no local branch or tag holds these commits: put one on them first", 2)
-    # Every worktree that moves is clean, so that putting the new files there loses nothing.
-    trees = []
-    for block in git("worktree", "list", "--porcelain").split("\n\n"):
-        d = dict(l.partition(" ")[::2] for l in block.splitlines())
-        if (d.get("branch") in move or "detached" in d) and not Path(d["worktree"]).is_dir():
-            die(f"{d['worktree']} is gone, and git still lists it as a worktree: run `git worktree prune` first", 2)
-        if d.get("branch") in move:
-            if git("status", "--porcelain", "--untracked-files=no", cwd=d["worktree"]):
-                die(f"{d['worktree']} has uncommitted changes: commit them first", 2)
-            trees.append((d["worktree"], d["HEAD"], d["branch"]))
-        elif "detached" in d and any(subprocess.run(["git", "merge-base", "--is-ancestor", c, d["HEAD"]],
-                                                    capture_output=True).returncode == 0 for c in start):
-            die(f"{d['worktree']} stands on a commit this would rewrite: remove that worktree first", 2)
-    every = set(todo)
-    hashes: dict[str, set[str]] = {}
-    for c, p, _, s in sent_lines(todo):
-        if any(h in every for h in re.findall(r"\b[0-9a-f]{40}\b", s)):
-            hashes.setdefault(p, set()).add(s)
-    docs = {}
-    for f in files:
-        own = {c["before"]: c["after"] for c in changes if c["slot"] == ("doc", str(f))}
-        docs[f] = "\n".join(own.get(s, s) for s in read_raw(f).split("\n"))
-    new: dict[str, str] = {}
-
-    def renamed(s: str) -> str:
-        """S with each rewritten commit's hash, whole or shortened, as its new one."""
-        def one(m: re.Match) -> str:
-            full = [o for o in new if o.startswith(m.group())] if len(m.group()) < 40 else [m.group()]
-            return new.get(full[0], m.group())[:len(m.group())] if len(full) == 1 else m.group()
-        return re.sub(r"\b[0-9a-f]{7,40}\b", one, s)
-
-    def people(head: str) -> str:
-        def one(m: re.Match) -> str:
-            return f"{m.group(1)} {ident['name']} <{ident['email']}>{m.group(4)}" \
-                if ident and own_author(m.group(2), m.group(3), ident) else m.group()
-        return re.sub(r"^(author|committer|tagger) (.*?) ?<([^<>\n]*)>( \d+ [-+]\d+)$", one, head, flags=re.M)
-
-    with tempfile.TemporaryDirectory() as tmp:
-        index = {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
-        for c in todo:
-            head, _, body = as_text(git_bytes("cat-file", "commit", c)).partition("\n\n")
-            parents = re.findall(r"^parent (\w+)$", head, re.M)
-            touched = c in start or any(p in new for p in parents)
-            paths = sorted(set(lines) | set(hashes))
-            puts = []
-            if touched and paths:
-                listed = as_text(git_bytes("--literal-pathspecs", "ls-tree", "--full-tree", "-z", "-r", c, "--", *paths))  # jig-path: any path of the repo's, by its own name at that commit
-                for row in filter(None, listed.split("\0")):
-                    meta, _, p = row.partition("\t")
-                    mode, kind, blob = meta.split()
-                    if kind != "blob":
-                        continue
-                    old, enc = blob_text(git_bytes("cat-file", "blob", blob))
-                    if old is None:
-                        continue
-                    out = "\n".join(renamed(lines.get(p, {}).get(s, s)) if s in hashes.get(p, ()) else lines.get(p, {}).get(s, s)
-                                    for s in old.split("\n"))
-                    if out != old:
-                        sha = as_text(git_bytes("hash-object", "-w", "--no-filters", "--stdin", data=as_bytes(out) if enc == "utf-8" else out.encode(enc))).strip()
-                        puts.append(f"{mode} {sha}\t{p}\0")
-            if not touched:
+    def look(where: str, text: str) -> None:
+        for n, s in enumerate(text.split("\n"), 1):
+            for a, b, kind, new in privacy_spans(s, terms):
+                finds.append({"where": f"{where}:{n}", "what": s[a:b], "kind": kind, "new": new, "fix": ""})
+    for tag in [r["tagName"] for r in json.loads(p.stdout or b"[]")]:
+        v = subprocess.run([gh, "release", "view", tag, "--json", "body"], capture_output=True, cwd=root)
+        look(f"release {tag}, its notes", json.loads(v.stdout or b"{}").get("body") or "" if not v.returncode else "")
+        with tempfile.TemporaryDirectory() as tmp:
+            if subprocess.run([gh, "release", "download", tag, "--dir", tmp], capture_output=True, cwd=root).returncode:
                 continue
-            if puts:
-                git_bytes("read-tree", c, env=index)
-                git_bytes("update-index", "-z", "--index-info", data=as_bytes("".join(puts)), env=index)
-                tree = as_text(git_bytes("write-tree", env=index)).strip()
-                head = re.sub(r"\Atree \w+", f"tree {tree}", head)
-            # A signature is of the old text, and would say the new text is forged.
-            head = re.sub(r"\n(?:gpgsig|gpgsig-sha256|mergetag) [^\n]*(?:\n [^\n]*)*", "", head)
-            head = re.sub(r"^parent (\w+)$", lambda m: f"parent {new.get(m.group(1), m.group(1))}", head, flags=re.M)
-            own = said.get(("message", c), {})
-            body = "\n".join(renamed(own.get(s, s)) for s in body.split("\n"))
-            raw = as_bytes((people(head) if c in reach["authors"] else head) + "\n\n" + body)
-            made = as_text(git_bytes("hash-object", "-w", "-t", "commit", "--stdin", data=raw)).strip()
-            if made != c:
-                new[c] = made
-        to: dict[str, tuple[str, str]] = {}
-        for r in sorted(move):
-            old = git("rev-parse", r)
-            if git("cat-file", "-t", old) == "tag":
-                head, _, body = as_text(git_bytes("cat-file", "tag", old)).partition("\n\n")
-                body = TAG_SIGNATURE.split(body)[0]
-                own = said.get(("tag", r), {})
-                body = "\n".join(renamed(own.get(s, s)) for s in body.split("\n"))
-                head = re.sub(r"\Aobject (\w+)", lambda m: f"object {new.get(m.group(1), m.group(1))}",
-                              people(head) if r in reach["taggers"] else head)
-                made = as_text(git_bytes("hash-object", "-w", "-t", "tag", "--stdin", data=as_bytes(head + "\n\n" + body))).strip()
-            else:
-                made = new.get(old, old)
-            if made != old:
-                to[r] = (old, made)
-        after = [[l, to[l][1] if l in to else new.get(sha, sha), r, had] for l, sha, r, had in refs]
-        left = [f for f in privacy_finds(root, after, remote, url) if not f["fix"]]
-        terms = privacy_terms(root, url)
-        left += [{"where": f.name, "what": text[a:b]} for f, text in docs.items() for a, b, *_ in privacy_spans(text, terms)]
-        if left:
-            for f in left:
-                print(f"  {f['where']}: {f['what']}", file=sys.stderr)
-            die("the rewrite still holds these, so nothing is changed", 2)
-        # Every commit the rewrite makes that a ref, moved or pushed by its id, stands at.
-        tips = {(git("rev-parse", f"{o}^{{commit}}"), git("rev-parse", f"{n}^{{commit}}")): r for r, (o, n) in sorted(to.items(), reverse=True)}
-        tips = {**{(sha, new[sha]): board.trunk for _, sha, *_ in refs if sha in new}, **tips}
-        bad, checked, skipped = check_rewrite(tmp, tips, board.trunk, to, new)
-        if bad:
-            die(f"jig's own check of the rewrite failed, so nothing is changed:\n{bad}", 2)
-    if to:
-        git_bytes("update-ref", "--stdin", data="".join(f"update {r} {n} {o}\n" for r, (o, n) in to.items()).encode())
-    for path, was, branch in trees:
-        if branch in to:
-            git_bytes("read-tree", "-m", "-u", was, to[branch][1], cwd=path)
-    for f, text in docs.items():
-        write_raw(f, text)
-    # The records of reviews and checks name commits: the same work keeps its record.
-    for log in (git_common() / "jig" / "reviewed.log", checked_log()):
-        if log.exists() and new:
-            write_text(log, renamed(read_text(log)))
-    privacy_state().unlink(missing_ok=True)
-    print(f"Rewrote {len(new)} commit{'' if len(new) == 1 else 's'}; moved {', '.join(to) or 'no ref'}. The search passed"
-          + (f", and jig's check of {', '.join(checked)}." if checked else "; jig's check read no file." if skipped else "; no file changed, so jig's check had nothing to read.")
-          + "".join(f" No jig to check {s}." for s in skipped)
-          + " Push again.")
+            for f in sorted(Path(tmp).rglob("*")):
+                if not f.is_file():
+                    continue
+                raw = f.read_bytes()
+                if zipfile.is_zipfile(f):
+                    with zipfile.ZipFile(f) as z:
+                        for m in z.namelist():
+                            look(f"release {tag}, {f.name}, the file name", m)
+                            text = blob_text(z.read(m))[0]
+                            if text is not None:
+                                look(f"release {tag}, {f.name}, {m}", text)
+                elif (text := blob_text(raw)[0]) is not None:
+                    look(f"release {tag}, {f.name}", text)
+    return finds, ""
+
+
+def privacy_history(root: Path, args) -> int:
+    """`privacy history`: every find in every branch and tag here, read-only; with --replacements,
+    the cleanup's replacements file and mailmap, written beside identity.json, never in a repo."""
+    z = "0" * 40
+    refs = [[r, sha, r, z] for sha, r in (l.split() for l in git(
+        "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads", "refs/tags").splitlines())]
+    finds = privacy_scan(root, refs, "")
+    more, why = release_finds(root, privacy_terms())
+    finds += more
+    for x in finds:
+        print(find_line(x) if x["kind"] != "author" else f"  {x['where']}: {x['what']} → {x['after']}")
+    if why:
+        print(f"({why})")
+    print(f"{len(finds)} found in {len(refs)} branches and tags" + ("" if finds else ": nothing to clean"))
+    if finds:
+        print(no_key_hint(finds), end="")
+    if not args.replacements:
+        return 1 if finds else 0
+    me = main_root().resolve()
+    name = next((n for n, e in load_repos().items() if Path(e["path"]).resolve() == me), None)
+    tok = repo_token(name) if name else None
+    if not tok:
+        die("the replacements are filed under this repo's token: " + (
+            f"`{python()} {DIR}/jig.py repos add` first" if not name else
+            f"no token key: `{python()} {DIR}/jig.py privacy identity --apply`"), 2)
+    if any(x.get("new") == "its token" or str(x.get("new", "")).startswith("its token/") for x in finds):
+        die("a find has no token to write: make the key first", 2)
+    out = identity_file().parent / "cleanup" / tok
+    out.mkdir(parents=True, exist_ok=True)
+    texts = {x["what"]: x["new"] for x in finds if x["kind"] != "author" and x.get("new")}
+    # Longest first, so a path is replaced whole before a name inside it.
+    write_text(out / "replacements.txt", "".join(f"literal:{old}==>{new}\n" for old, new in
+                                                 sorted(texts.items(), key=lambda t: (-len(t[0]), t[0]))))
+    ident = load_identity() or {}
+    mailmap = sorted({f"{ident.get('name')} <{ident.get('email')}> {x['what']}\n" for x in finds if x["kind"] == "author"})
+    write_text(out / "mailmap", "".join(mailmap))
+    print(f"wrote {(out / 'replacements.txt').as_posix()} and {(out / 'mailmap').as_posix()}")
     return 0
 
-
-def check_rewrite(tmp: str, tips: dict, trunk: str, to: dict, new: dict) -> tuple[str, list[str], list[str]]:
-    """What jig's rules newly refuse in the files the rewrite changed, the files read, and those at a
-    tip with no jig to read them (from before the repo took it up, a gh-pages branch): in a
-    throwaway clone, each is staged whole on a commit without it, once as it was and once as
-    rewritten, and only a refusal the first didn't have counts. So a branch equal to trunk, or one
-    already failing a rule, is judged by what the rewrite did."""
-    clone = Path(tmp) / "clone"
-    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX")}
-    git_bytes("clone", "-q", "--shared", "--no-checkout", str(git_common()), str(clone))
-    (clone / ".git" / "jig").mkdir(exist_ok=True)
-    for log in (git_common() / "jig" / "reviewed.log", checked_log()):
-        if log.exists():
-            text = read_text(log)
-            write_text(clone / ".git" / "jig" / log.name, text + "".join(
-                l.replace(o, n) + "\n" for o, n in new.items() for l in text.splitlines() if o in l))
-
-    def refusals(branch: str, tip: str, names: list[str]) -> tuple[list[str], str]:
-        git_bytes("update-ref", "--no-deref", "HEAD", tip, cwd=clone)
-        git_bytes("reset", "-q", "--hard", tip, cwd=clone)
-        # The board stays, so the rules have one to read: its own change is staged over it.
-        keep = {CONFIG, SYSTEMS, DOCMAP, JOBS}
-        gone = [n for n in names if n not in keep]
-        old = git("rev-parse", tip)
-        git_bytes("symbolic-ref", "HEAD", branch, cwd=clone)
-        git_bytes("update-ref", branch, old, cwd=clone)
-        if gone:
-            git_bytes("--literal-pathspecs", "rm", "-q", "--cached", "--", *gone, cwd=clone)
-        for n in (x for x in names if x in keep):
-            # An earlier form of the same file, differing in nothing a rule reads, so its whole text is staged.
-            p = clone / n
-            if p.is_file():
-                git_bytes("update-index", "--cacheinfo", f"100644,{git('rev-parse', base_of[n], cwd=str(clone))},{n}", cwd=clone)  # jig-path: base_of, marked where it is made
-        base = as_text(git_bytes("commit-tree", as_text(git_bytes("write-tree", cwd=clone)).strip(), "-m", "base", cwd=clone,
-                                 env={f"GIT_{w}_{k}": "jig" for w in ("AUTHOR", "COMMITTER") for k in ("NAME", "EMAIL")})).strip()
-        git_bytes("update-ref", branch, base, cwd=clone)
-        git_bytes("read-tree", tip, cwd=clone)
-        p = subprocess.run([sys.executable, str(clone / DIR / "jig.py"), "check", "--staged"], cwd=clone, env=env, capture_output=True)
-        said = (p.stdout + p.stderr).decode(errors="replace").strip()
-        return (said.splitlines() if p.returncode else []), said
-
-    checked, skipped = set(), []
-    for (was, now), ref in tips.items():
-        # A tip no branch stands at (a tag's, a push by commit id) is judged as trunk's.
-        branch = ref if ref.startswith("refs/heads/") else f"refs/heads/{trunk}"
-        for r in git("for-each-ref", "--format=%(refname)", "refs/heads", "refs/tags").splitlines():
-            git_bytes("update-ref", r, to[r][1] if r in to else git("rev-parse", r), cwd=clone)
-        names = [n for n in as_text(git_bytes("diff", "--name-only", "--no-renames", "-z", was, now)).split("\0") if n]
-        if not names:
-            continue
-        if not all(show_blob(now, f) for f in (f"{DIR}/jig.py", CONFIG)):
-            skipped.append(f"{', '.join(names)} at {ref.split('/', 2)[-1]}")
-            continue
-        checked |= set(names)
-        base_of = {n: f"{was}:{n}" for n in names}  # jig-path: a changed file by its own name, at the commit it was read from
-        before, _ = refusals(branch, was, names)
-        after, said = refusals(branch, now, names)
-        if set(after) - set(before):
-            return said, [], []
-        # A rule reads JSON only where it has a reason to: a file that was JSON still is.
-        for n in (x for x in names if x.endswith(".json")):
-            try:
-                json.loads(as_text(show_blob(was, n)))
-            except ValueError:
-                continue
-            try:
-                json.loads(as_text(show_blob(now, n)))
-            except ValueError as e:
-                return f"{n} is no longer JSON: {e}", [], []
-    return "", sorted(checked), skipped
 
 
 def cmd_identity(args) -> int:
@@ -11341,22 +11252,34 @@ def cmd_identity(args) -> int:
                 drops.append((scope, where, key, ", ".join(have)))
     names -= {name, ""}
     emails -= {email, ""}
-    data = {"name": name, "email": email, "names": sorted(names), "emails": sorted(emails)}
+    # This machine's home folder and username, and each other machine's the owner names: a
+    # path or login in text names them as surely as their name does.
+    homes = {*was.get("homes", []), Path.home().as_posix(), *(Path(h).expanduser().as_posix() for h in args.home or [])}
+    users = {*was.get("users", []), getpass.getuser(), *(Path(h).name for h in args.home or [])} - {""}
+    data = {"name": name, "email": email, "names": sorted(names), "emails": sorted(emails),
+            "homes": sorted(homes), "users": sorted(users)}
     print(f"Every commit and tag: {name} <{email}>")
-    print(f"Refused in a push: {', '.join([*data['names'], *data['emails']]) or 'no other name or email found'} "
+    print(f"Refused in every commit: {', '.join([*data['names'], *data['emails']]) or 'no other name or email found'} "
           "(add one with --name or --email)")
+    print(f"  home folders: {', '.join(data['homes'])}; usernames: {', '.join(data['users'])} "
+          "(another machine's with --home <its home folder>)")
+    if not token_key():
+        print(f"  and a token key, written once to {token_key_file().as_posix()}: copy it to the owner's other "
+              "machines, so every token agrees")
     for key, want, have in sets:
         print(f"  git's own {key}: {have} → {want}")
     for scope, where, key, have in drops:
         print(f"  {'git' if scope == '--global' else where}: {key} {have} → removed")
-    plain = sorted({n for n, e in load_repos().items() if re.fullmatch(r"[a-z]+", n) and n not in e.get("words", [])})
-    if plain:
-        print(f"Repo names that may be ordinary words: {', '.join(plain)}. Mark each that is: jig repos word <name>")
     if not args.apply:
         print("\nNothing is changed. On the owner's yes: the same command with --apply")
         return 0
     identity_file().parent.mkdir(parents=True, exist_ok=True)
     write_text(identity_file(), json.dumps(data, indent=2) + "\n")
+    if not token_key():
+        token_key_file().write_bytes(secrets.token_bytes(32))
+        with contextlib.suppress(OSError):
+            token_key_file().chmod(0o600)
+        read_token_key.cache_clear()
     for key, want, _ in sets:
         git("config", "--global", "--replace-all", key, want, check=True)
     for scope, where, key, _ in drops:
@@ -11384,8 +11307,8 @@ PRIVATE_LIKE = re.compile(r"<!-{2}(?:(?!-->).){0,200}?\bprivate\b(?:(?!-->).){0,
 MARKS = ("<!-" + "- private -->", "<!-" + "- /private -->")
 # The design's own search for secrets: a private key's header line, nothing more.
 KEY_HEADER = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----")
-# The kinds of find `allow` may exempt a path from: push privacy's, and the export's own.
-FIND_KINDS = ("email", "name", "session", "path", "repo", "jig", "private", "key")
+# The kinds of find `allow` may exempt a path from: every commit's, and the export's own.
+FIND_KINDS = ("email", "name", "user", "session", "path", "repo", "family", "key")
 EXPORT_KEYS = ("public", "private", "allow", "check")
 PUBLIC_CONFIG = {"side": "public", "pair": None}
 # The public half's own instructions. Written by the export, never classified: no private file
@@ -11407,8 +11330,8 @@ def side_of(conf: dict) -> str:
 
 
 def side_problems(conf: dict) -> list[str]:
-    """Why a config's `side`, `pair` and `related` can't be committed: only a private half names a
-    pair, and a private half always does; `related` is a list of repo names."""
+    """Why a config's `side` and `pair` can't be committed: only a private half names a pair, and a
+    private half always does."""
     side, pair, out = conf.get("side"), conf.get("pair"), []
     if side is not None and side not in SIDES:
         out.append(f"{CONFIG}: `side` must be one of {', '.join(SIDES)}, not {json.dumps(side)}")
@@ -11419,9 +11342,6 @@ def side_problems(conf: dict) -> list[str]:
                    f"{json.dumps(side or 'none')}")
     if side == "private" and not pair:
         out.append(f"{CONFIG}: `side: private` needs `pair`: the name `jig repos` lists the public half under")
-    related = conf.get("related")
-    if related is not None and not (isinstance(related, list) and all(isinstance(r, str) and r.strip() for r in related)):
-        out.append(f"{CONFIG}: `related` must be a list of repo names, as `jig repos` lists them")
     return out
 
 
@@ -11501,22 +11421,12 @@ def pair_entry(pair: str) -> tuple[str, Path] | tuple[None, None]:
 
 
 def pair_terms(root: Path, pair: str) -> dict:
-    """What an export is searched for: what a push is, and the private half's own names but a name
-    the public half shares; private words and private-key headers besides. The repos
-    related_repos names are related here as in a push: the public half may name them."""
-    terms = privacy_terms(root)
-    repos, me = load_repos(), main_root()
-    name, _ = pair_entry(pair)
-    public = entry_labels(name, repos[name]) if name else {pair}
-    own = {me.name} | repo_identity(me)
-    for n, e in repos.items():
-        if Path(e["path"]).resolve() == me.resolve():
-            own |= entry_labels(n, e)
-    own = {o for o in own if re.search(r"\w", o) and not name_in(o, public)}
-    find = [*terms["find"], *(("private", "[private]", re.compile(whole(o), re.I)) for o in sorted(own, key=len, reverse=True)),
-            ("key", "[key]", KEY_HEADER)]
-    ok = [a for a in terms["allowed"] if not name_in(a, own)]
-    return {**terms, "find": find, "allow": re.compile("|".join(whole(a) for a in ok) or r"(?!)", re.I)}
+    """What an export is searched for: the two rules every commit is held to, asked from the
+    public half's side, since the text becomes the public half's; and a private key's header
+    besides. Nothing else: the private half is plain there only when the two share a family."""
+    _, path = pair_entry(pair)
+    terms = privacy_terms(path or root)
+    return {**terms, "find": [*terms["find"], ("key", "[key]", KEY_HEADER)]}
 
 
 def export_tree(tag: str, spec: dict) -> tuple[dict[str, tuple[str, bytes]], list[str]]:
@@ -11580,10 +11490,6 @@ def export_finds(files: dict, notes: list[tuple[str, str]], spec: dict, terms: d
     def whole_text(path: str, text: str) -> None:
         for n, line in enumerate(text.split("\n"), 1):
             look(f"{path}:{n}", path, line)
-        # A private phrase a line break splits: found in the whole text, named by its first line.
-        if not any("private" in ks and glob_re(g).match(path) for g, ks in spec["allow"].items()):
-            finds.extend(f"{path}:{text.count(chr(10), 0, a) + 1}: {' '.join(text[a:b].split())} (private)"
-                         for a, b in private_hits(text, terms["private"]) if "\n" in text[a:b])
     for path, (_, data) in sorted(files.items()):
         look(f"the file name {path}", path, path)
         text = as_text(data) if is_markdown(path) else blob_text(data)[0]
@@ -11790,7 +11696,7 @@ def pair_show(root: Path) -> int:
         return 0
     pair = board.data.get("pair") or ""
     _, loc = pair_entry(pair)
-    print(f"pair: {pair} at {loc.as_posix() if loc else 'no folder: `jig repos add ' + pair + ' <folder>`'}")
+    print(with_names(f"pair: {pair} at {loc.as_posix() if loc else 'no folder: `jig repos add ' + pair + ' <folder>`'}"))
     for where, want, cwd in (("private half", False, root), ("public half", True, loc)):
         if not (cwd and (cwd / ".git").exists()):
             continue
@@ -12105,8 +12011,12 @@ def repo_matches(name: str) -> list[str]:
     gives itself. One rule for every place a repo is typed (a staged target, an inbox
     message's `to`, a designer). A human types it, so case is ignored throughout: `App` finds
     `app`, and a `Frontend` one entry calls itself and a `frontend` another lists are one name.
-    More than one entry is no answer: the lookup never picks by order or by case."""
+    More than one entry is no answer: the lookup never picks by order or by case. A token
+    finds the repo it is made from."""
     repos = load_repos()
+    if REPO_TOKEN.fullmatch((name or "").strip()):
+        found = token_names().get(name.strip())
+        return [found] if found else []
     return [n for n, e in repos.items()
             if name_in(name, {n} | repo_names(e) | repo_identity(Path(e["path"])))]
 
@@ -12205,8 +12115,8 @@ def cmd_repos(root: Path, args) -> int:
         return 0
     if args.action == "alias":
         return repos_alias(repos, args)
-    if args.action == "word":
-        return repos_word(repos, args)
+    if args.action == "family":
+        return repos_family(repos, args)
     if args.action == "which":
         return repos_which(args.kind)
     for name, e in sorted(repos.items()):
@@ -12214,8 +12124,10 @@ def cmd_repos(root: Path, args) -> int:
         print(f"  {name:<24} {e['kind']:<5} {e['path']}{missing}{'   ← here' if name in mine else ''}")
         if repo_names(e):
             print(f"  {'':<24} aliases: {', '.join(sorted(repo_names(e)))}")
-        if e.get("words"):
-            print(f"  {'':<24} ordinary words: {', '.join(e['words'])}")
+        if e.get("family"):
+            print(f"  {'':<24} family: {e['family']}")
+        if tok := repo_token(name):
+            print(f"  {'':<24} token: {tok}")
         for _, p, f in designer_pointers({name: e}):
             shared = designer_sharers(repos, name, p, Path(f).expanduser())
             print(f"  {'':<24} designer{f' for {p}' if p else ''}: {f}"
@@ -12223,7 +12135,10 @@ def cmd_repos(root: Path, args) -> int:
                      + shared_folder_way_out(name, p, shared[0]) if shared else ""))
     if not repos:
         print(f"no repos in {repos_file().as_posix()}: jig repos add")
+    elif not token_key():
+        print(f"no token key, so no tokens: `jig privacy identity --apply` writes {token_key_file().as_posix()}")
     warn_near_duplicates(repos)
+    warn_outside_family(repos)
     # The same lookup staging and forwarding use, so an alias for the jig repo counts too.
     if repo_path("jig") is None:
         print(f"tool reports wait in {feedback_dir().as_posix()} while the jig repo isn't registered")
@@ -12341,23 +12256,44 @@ def repos_alias(repos: dict, args) -> int:
     return 0
 
 
-def repos_word(repos: dict, args) -> int:
-    """`repos word <name>`: the name is also an ordinary word, so a push is refused for it only
-    where it plainly names the repo."""
-    if not args.kind:
-        die("usage: jig repos word <name> [--remove]", 2)
-    for n, e in repos.items():
-        if name_in(args.kind, entry_labels(n, e)):
-            words = {w for w in e.get("words", []) if w.casefold() != args.kind.casefold()}
-            if not args.remove:
-                words.add(args.kind)
-            e["words"] = sorted(words)
-            if not words:
-                e.pop("words")
-            save_repos(repos)
-            print(f"{n}: {args.kind} is {'no longer ' if args.remove else ''}marked as an ordinary word")
-            return 0
-    die(unknown_repo(args.kind), 2)
+def repos_family(repos: dict, args) -> int:
+    """`repos family <name> <repo>…`: the family name those repos share, the one question every
+    privacy search asks (rules-workflow.md, What a push may hold). `--remove` takes it off them."""
+    targets = [t for t in [args.path, *(args.more or [])] if t] if not args.remove else \
+        [t for t in [args.kind, args.path, *(args.more or [])] if t]
+    fam = None if args.remove else args.kind
+    if not targets or (not args.remove and not (fam and re.search(r"\w", fam))):
+        die("usage: jig repos family <name> <repo>…, or family --remove <repo>…", 2)
+    names = []
+    for t in targets:
+        found = repo_matches(t)
+        if len(found) != 1:
+            die(unknown_repo(t), 2)
+        names.append(found[0])
+    for n in names:
+        if fam:
+            repos[n]["family"] = fam
+        else:
+            repos[n].pop("family", None)
+    save_repos(repos)
+    for n in names:
+        print(f"{n}: " + (f"family {fam}" if fam else "no family"))
+    warn_outside_family(repos)
+    return 0
+
+
+def warn_outside_family(repos: dict) -> None:
+    """A repo's `meta`, `paras` and `pair` name repos it works with, and its text names them
+    plainly only inside its family: each one outside it is named, so the owner sets a family."""
+    fam = families()
+    for n, e in sorted(repos.items()):
+        conf = config_here(Path(e["path"])) if Path(e["path"]).is_dir() else {}
+        named = [("meta", conf.get("meta"))] + [("paras", p) for p in conf.get("paras") or []] + [("pair", conf.get("pair"))]
+        for key, other in named:
+            o = entry_of(other) if isinstance(other, str) else None
+            if o and o != n and not (fam.get(n) and fam[n].casefold() == (fam.get(o) or "").casefold()):
+                print(f"warning: {n}'s `{key}` names {o}, outside its family: `jig repos family <name> "
+                      f"{shell_word(n)} {shell_word(o)}`, or its text names {o} by its token")
 
 
 DESIGNER_PARTS = ("record", "drafts", "staged")
@@ -14952,12 +14888,22 @@ def this_repo_names(root: Path) -> set[str]:
     # and any alias you gave this checkout in repos.json
     names |= {lb for n, e in load_repos().items() if Path(e["path"]).resolve() == main_root().resolve()
               for lb in {n} | repo_names(e)}
-    return names - {""}
+    names = with_tokens(names - {""})
+    # A repo outside this one's family writes it as its name's token, listed here or not.
+    return names | {t for n in names - {"this"} if (t := repo_token(n)) and not REPO_TOKEN.fullmatch(n)}
 
 
 def name_in(name: str | None, names: set[str]) -> bool:
-    """A human types a repo's name, so `App` and `app` are one repo."""
-    return (name or "").casefold() in {n.casefold() for n in names - {""}}
+    """A human types a repo's name, so `App` and `app` are one repo; and text outside a family
+    names a repo by its token, so a token and the name it is made from are one repo too."""
+    n, names = (name or "").casefold(), {x.casefold() for x in names - {""}}
+    if not n or n in names:
+        return bool(n)
+    key = token_key()
+    if not key:
+        return False
+    tokens = lambda s: {s} if REPO_TOKEN.fullmatch(s) else {repo_token(s, key)}
+    return bool(tokens(n) & {t for x in names for t in tokens(x)})
 
 
 def names_this_repo(name: str | None, root: Path) -> bool:
@@ -15151,8 +15097,11 @@ def cmd_staging(root: Path, args) -> int:
             waits = f", after {', '.join(after_names(head))}" if after_names(head) else ""
             att = attachments_of(f) if f.parent == root / STAGING else None
             with_att = f", with {att.name}/" if att else ""
-            print(f"  {f.name}: {head.get('change', '?')} {head.get('kind', '?')} for "
-                  f"{head.get('target', '?')} → {head.get('destination', '?')}{origin}{waits}{with_att}")
+            print(with_names(f"  {f.name}: {head.get('change', '?')} {head.get('kind', '?')} for "
+                             f"{head.get('target', '?')} → {head.get('destination', '?')}{origin}{waits}{with_att}"))
+            # A source that names a repo by its token is read with the repo beside it, here only.
+            if REPO_TOKEN.search(head.get("source") or ""):
+                print(f"      source: {with_names(head['source'])}")
             for p in problems:
                 print(f"      {p}")
                 bad = True
@@ -15925,7 +15874,11 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
         # A held item leaves this trunk in one commit whose message is no end: it lives on in
         # TARGET, under its own id, and the roadmap here keeps holding it, read there.
         # Written there first, so the text is always in one repo or the other.
-        write_text(dest, read_text(path))
+        moved = ids_to(read_text(path), there)
+        if moved != read_text(path):
+            write_text(dest, moved)
+        else:
+            shutil.copyfile(path, dest)
         f = f"{STAGING}/{path.name}"
         git("rm", "-q", "-f", "--", f, check=True)
         fs = [f]
@@ -15939,7 +15892,7 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
             if in_head(rel):
                 fs.append(rel)
         aside = set_aside(att) if att else None
-        p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, f"forward {path.name} to {target} ({iid})"), "--", *fs],
+        p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, f"forward {path.name} to {repo_ref(target)} ({iid})"), "--", *fs],
                            capture_output=True, text=True, encoding="utf-8")
         if p.returncode:
             dest.unlink()
@@ -15954,7 +15907,12 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
               f"{git('rev-parse', '--short', 'HEAD')}; {', '.join(held)} hold{'s' if len(held) == 1 else ''} it "
               f"still, read in {target}. Resolve it in a session there.")
     else:
-        shutil.move(str(path), dest)
+        # Rewritten only where an id leaves the family, so the file's own bytes travel otherwise.
+        if (moved := ids_to(read_text(path), there)) != read_text(path):
+            write_text(dest, moved)
+            path.unlink()
+        else:
+            shutil.move(str(path), dest)
         if att:
             shutil.move(str(att), there / STAGING / att.name)
         print(f"forwarded {path.name}" + (f" and {att.name}/" if att else "") + f" to {target}'s {STAGING}/; resolve it in a session there.")
@@ -25405,7 +25363,13 @@ def cmd_rig(root: Path, args) -> int:
         print(f"stored the judgment of {path}")
         return 0
     state = rig_state(root, board)
-    print(json.dumps(state, indent=2, sort_keys=True) if args.json else rig_text(state))
+    # A token is read here with its repo beside it: this machine's reader only, never written. The
+    # JSON keeps its values as they are, and names the tokens apart.
+    names = token_names()
+    seen = {t: names[t] for t in sorted(set(REPO_TOKEN.findall(json.dumps(state)))) if t in names} if args.json else {}
+    if seen:
+        state = {**state, "token_names": seen}
+    print(json.dumps(state, indent=2, sort_keys=True) if args.json else with_names(rig_text(state)))
     return 0
 
 
@@ -27920,10 +27884,18 @@ def schema_findings(db: dict, cfg: dict, systems: dict, files: dict[str, str] | 
         host = data.get("production_host")
         if not host:
             out.append((19, CONFIG, "the private-data hazard is listed and `data.production_host` is not set"))
+        elif host.startswith("sha256:"):
+            # The unkeyed form an older jig wrote: anyone who guesses the host can hash it and match.
+            out.append((19, CONFIG, "`data.production_host` is the unkeyed `sha256:` form: run `jig schema hash-host` "
+                                    "with the host on standard input to keep its keyed form"))
+        elif not token_key():
+            out.append((19, CONFIG, f"no token key on this machine, so the production host can't be recognised: "
+                                    f"copy {token_key_file().as_posix()} from a machine that has one, or "
+                                    "`jig privacy identity --apply` writes one"))
         else:
-            want = host if host.startswith("sha256:") else host_hash(host)
-            if want == host and not re.fullmatch(r"sha256:[0-9a-f]{64}", host):
-                out.append((19, CONFIG, "`data.production_host` is not `sha256:` and 64 hex digits: run "
+            want = host if host.startswith("hmac:") else host_hash(host)
+            if want == host and not re.fullmatch(r"hmac:[0-9a-f]{64}", host):
+                out.append((19, CONFIG, "`data.production_host` is not `hmac:` and 64 hex digits: run "
                                         "`jig schema hash-host` with the host on standard input"))
             elif want != host:
                 out.append((19, CONFIG, "`data.production_host` holds the host itself, in a tracked file: run "
@@ -27937,18 +27909,20 @@ def schema_findings(db: dict, cfg: dict, systems: dict, files: dict[str, str] | 
 
 
 # D19 recognises the production host without holding it: the config is tracked and pushed, so it
-# keeps only a hash, and every host-shaped token in a URL or a file is hashed to compare.
+# keeps only a keyed hash, made with the token key, and every host-shaped token in a URL or a file
+# is hashed the same way to compare.
 HOST_TOKEN = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", re.I)
 URL_IN_TEXT = re.compile(r"[a-z][a-z0-9+.-]*://[^\s'\"<>`]+", re.I)
 
 
 def host_hash(host: str) -> str:
-    """The form `data.production_host` keeps: the SHA-256 of the lowercased host, port and scheme dropped."""
+    """The form `data.production_host` keeps: the HMAC-SHA256, by the token key, of the lowercased
+    host, port and scheme dropped. The key is repo_token's, so one key covers every keyed form."""
     host = host.strip()
     if "://" in host:
         host = urllib.parse.urlsplit(host).hostname or ""
     host = host.rsplit("@", 1)[-1].split("/")[0].split(":")[0].rstrip(".")
-    return "sha256:" + hashlib.sha256(host.lower().encode()).hexdigest()
+    return "hmac:" + hmac.new(token_key() or b"", host.lower().encode(), hashlib.sha256).hexdigest()
 
 
 def names_host(text: str, want: str, url: bool = False) -> bool:
@@ -27978,11 +27952,15 @@ def schema_hash_host(root: Path) -> int:
         print("jig schema hash-host: nothing on standard input: pipe the production host in, "
               "e.g. `jig schema hash-host < host.txt`")
         return 1
+    if not token_key():
+        print(f"jig schema hash-host: no token key on this machine: copy {token_key_file().as_posix()} from a "
+              "machine that has one, or `jig privacy identity --apply` writes one")
+        return 1
     p = jp(root, CONFIG)
     cfg = json.loads(read_text(p))
     cfg["data"]["production_host"] = host_hash(host)
     write_text(p, json.dumps(cfg, indent=2) + "\n")
-    print(f"jig schema hash-host: `data.production_host` in {CONFIG} now holds the host's hash; commit it")
+    print(f"jig schema hash-host: `data.production_host` in {CONFIG} now holds the host's keyed hash; commit it")
     return 0
 
 
@@ -28282,10 +28260,11 @@ def main(argv: list[str] | None = None) -> int:
     sk.add_argument("--product", help="the product designer it sketches for (default: the repo's own designer)")
     sk.add_argument("--name", required=True, help="the sketcher's folder name under the designer's sketches/")
     rp = sub.add_parser("repos", help="list, add to or remove from where your repos live (user config)")
-    rp.add_argument("action", nargs="?", choices=["add", "rename", "alias", "word", "which", "remove"])
-    rp.add_argument("kind", nargs="?", help="add: the checkout, or its name before the checkout; rename: the new name; alias, which, remove: the repo; word: a name that is also an ordinary word")
-    rp.add_argument("path", nargs="?", help="add: the checkout, after its name; alias: the alias")
-    rp.add_argument("--remove", action="store_true", help="alias: drop it; word: unmark it")
+    rp.add_argument("action", nargs="?", choices=["add", "rename", "alias", "family", "which", "remove"])
+    rp.add_argument("kind", nargs="?", help="add: the checkout, or its name before the checkout; rename: the new name; alias, which, remove: the repo; family: the family name")
+    rp.add_argument("path", nargs="?", help="add: the checkout, after its name; alias: the alias; family: the first repo")
+    rp.add_argument("more", nargs="*", help="family: the other repos")
+    rp.add_argument("--remove", action="store_true", help="alias: drop it; family: take it off the repos named")
     rp.add_argument("--name", help="add: the name to call it by (default: its own)")
     up = sub.add_parser("update", help="bring this repo to the current jig layout (dry run)")
     up.add_argument("--apply", action="store_true", help="make the changes the dry run lists")
@@ -28298,10 +28277,12 @@ def main(argv: list[str] | None = None) -> int:
     rg.add_argument("--store-get", metavar="PATH", help="print an item's stored judgment, if it still holds")
     rg.add_argument("--store-put", metavar="PATH", help="store an item's judgment, a JSON object on stdin")
     rg.add_argument("--close", action="store_true", help="hubnode, on trunk: remove the finished specs, their scopes kept on their notes, in one commit")
-    pv = sub.add_parser("privacy", help="what a refused push holds, its rewrite, and the owner's permit for one push")
-    pv.add_argument("action", nargs="?", choices=["identity"], help="identity: the GitHub name and no-reply address every commit carries")
-    pv.add_argument("--apply", nargs="?", const="yes", metavar="CODE", help="on the owner's yes: make the changes shown with CODE (identity: no code)")
-    pv.add_argument("--replace", action="append", metavar="OLD=NEW", help="other wording for a text found")
+    pv = sub.add_parser("privacy", help="what a refused push holds and what to write instead, the owner's permit for one push, the history's finds")
+    pv.add_argument("action", nargs="?", choices=["identity", "history"], help="identity: the owner's details and the token key; "
+                    "history: every find in every branch and tag here, read-only")
+    pv.add_argument("--apply", action="store_true", help="identity, on the owner's yes: write it")
+    pv.add_argument("--home", action="append", help="identity: another machine's home folder")
+    pv.add_argument("--replacements", action="store_true", help="history: write the cleanup's replacements file and mailmap")
     pv.add_argument("--allow", metavar="CODE", help="on the owner's word: let the refused push through once")
     pv.add_argument("--why", help="with --allow: the owner's words")
     pv.add_argument("--github", help="identity: the GitHub account")
