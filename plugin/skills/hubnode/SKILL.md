@@ -341,6 +341,19 @@ owner's yes releases it; don't ask the owner to pick it. In a
 metarepo, report the release's line for each pararepo to the owner: a pin-bump request staged,
 or why not.
 
+In a private half (`side: private`, `.jig/process/rules/rules-pairs.md`), `jig release` tags and
+stops before `publish.sh`. Start the publisher (`/jig:publisher`) in a detached worktree of the
+tag (`git worktree add --detach .git/jig/worktrees/publisher-<tag> <tag>`): it runs
+`jig pair export <tag>`, reads the public diff and reports. Show the owner its report; the public clone's
+push, and then `publish.sh`, wait for the owner's word. A refused export is fixed in the private
+half and released again: never edit the public clone.
+
+## A pair
+
+`jig pair` prints the pair's state and the count of open issues and pull requests on the public
+remote. Those are the owner's to read on the remote: never read them yourself, and never start a
+session in the public clone.
+
 ## A roadmap change
 
 A staged `kind: roadmap` file proposes changes to `.jig/project/roadmap.json`: a phase, a scope or an
