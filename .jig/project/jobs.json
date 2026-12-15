@@ -37,5 +37,134 @@
       "docs/glossary.md"
     ],
     "reserved": {}
+  },
+  "retire-consolidate": {
+    "spec": ".jig/project/specs/retire-consolidate.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/skills/drafter/SKILL.md",
+      "plugin/skills/rig/SKILL.md",
+      "plugin/skills/stage/SKILL.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "plugin/skills/fix/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "docs/commands.md",
+      "docs/workflows.md",
+      "tests/smoke.sh",
+      "tests/queue-experiment.sh",
+      "marketing/FEATURES.md",
+      "CHANGELOG.md",
+      ".jig/project/specs/**",
+      "rules-jobs.md",
+      "rules-workflow.md",
+      "rules-docs.md"
+    ],
+    "reserved": {}
+  },
+  "superseded-records": {
+    "spec": ".jig/project/specs/superseded-records.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/process/rules/rules-decisions.md",
+      "plugin/templates/jig/process/rules/rules-docs.md",
+      "plugin/skills/update/SKILL.md",
+      "docs/records.md",
+      "docs/glossary.md",
+      "tests/smoke.sh",
+      "marketing/FEATURES.md",
+      "CHANGELOG.md",
+      ".jig/project/specs/trim.md",
+      "rules-decisions.md",
+      "rules-docs.md"
+    ],
+    "reserved": {}
+  },
+  "production-host-hash": {
+    "spec": ".jig/project/specs/bug-production-host-hash.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/process/rules/rules-data.md",
+      "plugin/templates/skills/database/SKILL.md",
+      "docs/data.md",
+      "docs/commands.md",
+      "marketing/FEATURES.md",
+      "tests/fixtures/data/config.json",
+      "tests/smoke.sh"
+    ],
+    "reserved": {}
+  },
+  "trunk-records": {
+    "spec": ".jig/project/specs/bug-trunk-records.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "rules-decisions.md",
+      "tests/smoke.sh",
+      "plugin/templates/jig/process/rules/rules-decisions.md"
+    ],
+    "reserved": {}
+  },
+  "retro-when-owed": {
+    "spec": ".jig/project/specs/bug-retro-when-owed.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/process/rules/rules-release.md",
+      "plugin/skills/retro/SKILL.md",
+      "plugin/skills/release/SKILL.md",
+      "docs/workflows.md",
+      "docs/commands.md",
+      "tests/smoke.sh",
+      "tests/jrel.sh"
+    ],
+    "reserved": {}
+  },
+  "staged-attachments": {
+    "spec": ".jig/project/specs/bug-staged-attachments.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "plugin/skills/stage/SKILL.md",
+      "docs/commands.md",
+      "tests/smoke.sh"
+    ],
+    "reserved": {}
+  },
+  "reported-fixes": {
+    "spec": ".jig/project/specs/reported-fixes.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/process/rules/rules-docs.md",
+      "rules-decisions.md",
+      "plugin/skills/reviewer/SKILL.md",
+      "drafter/SKILL.md",
+      "worker/SKILL.md",
+      "tests/smoke.sh",
+      "plugin/templates/jig/process/rules/rules-decisions.md",
+      "plugin/skills/drafter/SKILL.md",
+      "plugin/skills/worker/SKILL.md"
+    ],
+    "reserved": {}
   }
 }
