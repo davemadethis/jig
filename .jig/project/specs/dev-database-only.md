@@ -75,6 +75,7 @@ D19's host check becomes positive: `jig schema setup` marks the development data
 - The mark lives in the database, not only on the machine: a branch copies its parent's schema, comment included, so a branch passes with nothing recorded for it, and a database built from the migrations never has it, since the hook refuses a migration carrying it. The mark is no credential: knowing it opens nothing.
 - Interpreted, accepted by the hubnode (2026-12-15): "jig sets up the database" is read as `jig schema setup` creating the schema and marking it; the roles, `search_path` and TLS stay the skill's steps, so the change is no larger than the check needs. Repos that already have a development database mark it with `--existing`, on the owner's word, since their databases already hold tables.
 - Interpreted, accepted by the hubnode (2026-12-16): D19 says the development database and its branches are never a branch, copy or restore of production, and staging and production are never copied, restored or promoted from them, being built from the migrations (Done when 8): the mark holds only while that does, since a dump or a promoted branch carries the schema's comment.
+- The owner, 2026-12-16, on that D19 clause: "keep the D19 clause as written". It settles the Interpreted line above.
 - Interpreted, accepted by the hubnode (2026-12-15): D19 stays under the private-data hazard, as it is marked now; this spec changes how it is held, not when it is on.
 - Built after `privacy-tokens`, which removes the production host; the hubnode's brief.
 
