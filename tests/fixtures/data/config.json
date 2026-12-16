@@ -1,1 +1,1 @@
-{"schema": "acme", "app_role": "app", "library_tables": ["public.users"], "migrations": ["db/migrations/*.sql"], "production_host": "sha256:bb78995162116b3d950108e864d04a23f9d4dc8399f9ad0fbb74c2ee548dd8fe"}
+{"schema": "acme", "app_role": "app", "library_tables": ["public.users"], "migrations": ["db/migrations/*.sql"]}
