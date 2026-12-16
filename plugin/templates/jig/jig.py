@@ -27643,7 +27643,8 @@ D15_LINE_MARK = re.compile(r"\bjig D15:\s*\S")
 DEV_MARK = "jig development"
 DEV_MARK_RE = re.compile(r"\bjig development ([0-9a-f]{16})\b")
 DEV_DATABASE = "dev-database"   # in .git/jig/: the mark of the development database this clone set up
-PG_PASSWORD_URL = re.compile(r"postgres(?:ql)?://[^\s:/@'\"`]+:[^\s@/'\"`]+@", re.I)
+# A password starting `$` is a variable's name (`${POSTGRES_PASSWORD}`), as compose and CI files write it: no credential.
+PG_PASSWORD_URL = re.compile(r"postgres(?:ql)?://[^\s:/@'\"`]+:[^\s@/'\"`$][^\s@/'\"`]*@", re.I)
 D19_LINE_MARK = re.compile(r"\bjig D19:\s*\S")
 
 
@@ -28030,8 +28031,9 @@ def schema_setup(root: Path, data: dict, existing: bool) -> int:
     def failed(r: subprocess.CompletedProcess) -> int:
         why = (r.stderr or "").strip().splitlines()
         why = why[-1].replace(url, f"${var}") if why else "it printed nothing"
+        # libpq echoes the host as written; urlsplit lowercases it.
         print(f"jig schema setup: psql could not reach the database at `${var}`: "
-              f"{why.replace(host, '<host>') if host else why}")
+              f"{re.sub(re.escape(host), '<host>', why, flags=re.I) if host else why}")
         return 1
     r = run_psql(url, "select (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace "
                       "where n.nspname = :'s' and c.relkind in ('r', 'p', 'v', 'm', 'f')), coalesce(obj_description("

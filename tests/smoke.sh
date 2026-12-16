@@ -15359,6 +15359,9 @@ expect_pass sh -c "test $rc = 0 && test ! -e '$T/pgstate.log' && test \"\$(cat '
 msg="schema setup: a clone recording another mark is refused, naming the record to delete"
 printf '0|jig development 0123456789abcdef\n' > "$T/pgstate"; out=$(psetup); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'delete .*dev-database' && test \"\$(cat '$REC')\" = '$mark'" "$out"
+msg="schema setup: a clone recording a mark is refused before marking a new schema, and nothing is written"
+printf '0|\n' > "$T/pgstate"; rm -f "$T/pgstate.log"; out=$(psetup); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'delete .*dev-database' && test ! -e '$T/pgstate.log' && test \"\$(cat '$REC')\" = '$mark'" "$out"
 msg="schema check: with a mark recorded, a dump carrying another mark, or none, fails D19 naming the dump"
 cp "$DF/clean.sql" "$T/marked.sql" && printf "COMMENT ON SCHEMA acme IS 'jig development %s';\n" "$mark" >> "$T/marked.sql"
 out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
@@ -15374,11 +15377,11 @@ expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 \\\$DATABASE_URL
 msg="schema check: with no mark recorded, D19's database check says it did not run and counts nothing"
 rm -f "$REC"; out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qF 'D19: no development database is recorded in this clone (jig schema setup), so the check of which database this is did not run'" "$out"
-msg="schema check: a tracked file holding a PostgreSQL URL with a password fails D19 by file and line; a line marked jig D19 passes"
-mkdir -p src && printf 'x = 1\nURL = "postgresql://app:s3cret@dev.example.test/x"\nDOC = "postgres://user:pass@host/db"  # jig D19: an example in the help text\n' > src/conn.py && git add -A && git commit -qm conn >/dev/null 2>&1
+msg="schema check: a tracked file holding a PostgreSQL URL with a password fails D19 by file and line; a line marked jig D19, or a password that is a variable, passes"
+mkdir -p src && printf 'x = 1\nURL = "postgresql://app:s3cret@dev.example.test/x"\nDOC = "postgres://user:pass@host/db"  # jig D19: an example in the help text\nENV = "postgres://app:${POSTGRES_PASSWORD}@db:5432/app postgres://app:$PW@h/x"\n' > src/conn.py && git add -A && git commit -qm conn >/dev/null 2>&1
 out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
 git rm -q src/conn.py && git commit -qm 'no conn' >/dev/null 2>&1
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 src/conn.py:2: holds a PostgreSQL URL with a password' && ! echo \"\$0\" | grep -q 'src/conn.py:3'" "$out"
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 src/conn.py:2: holds a PostgreSQL URL with a password' && ! echo \"\$0\" | grep -qE 'src/conn.py:[34]'" "$out"
 msg="D19: the hook refuses a migration holding the development mark, naming the file and line"
 printf -- "create table acme.orders_v (v_id bigint);\ncomment on schema acme is 'jig development 0123456789abcdef';\n" > db/migrations/002-mark.sql && git add -A
 out=$(git commit -qm mark 2>&1); rc=$?; undo; rm -f db/migrations/002-mark.sql

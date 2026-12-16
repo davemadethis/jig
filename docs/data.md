@@ -59,21 +59,11 @@ and, with the private-data hazard listed, for a PostgreSQL URL holding a passwor
 file and line; a line reading `jig D19: <reason>` passes. With the hazard listed it also checks which
 database it read: the schema must carry the comment `jig development <mark>` with the mark
 `.git/jig/dev-database` records, or D19 fails naming `$<url_env>`, or the dump. A branch of the
-development database carries the comment too; staging and production, built from the migrations,
-never do, since the hook refuses a migration holding `jig development`. A clone with no mark
+development database carries the comment too; staging and production never do: they are built
+from the migrations, which the hook refuses to let hold `jig development`, and never copied,
+restored or promoted from the development database or its branches, which are never a branch,
+copy or restore of production. A clone with no mark
 recorded, as in CI, says that check did not run and runs every other.
-
-## Setting up the development database
-
-`python3 .jig/jig.py schema setup` connects with `psql` to the database at `$<url_env>`. On a new
-schema, with no tables, views or comment, it creates `data.schema` and marks it with
-`COMMENT ON SCHEMA <schema> IS 'jig development <mark>'`, the mark 16 random hex digits, and
-writes the mark to `.git/jig/dev-database`, which every worktree of the clone shares. On a schema
-already marked it writes nothing to the database and records that mark, so a second clone or
-machine agrees with the first; a clone already recording another mark is refused until that file
-is deleted. An unmarked schema that holds tables is refused: `--existing` marks it, on the owner's
-word that it is the development database. It prints neither the URL nor its host. The roles,
-`search_path` and TLS stay the `database` skill's steps.
 
 A tier 2 rule on one object is silenced by a comment on it that names the rule and gives a reason:
 `COMMENT ON TABLE acme.orders_x IS 'jig D2: <reason>'`. D14, the dataset pair's columns, is tier 1
@@ -114,7 +104,8 @@ By hand, in a repo with a database:
 2. Run `/jig:update`. It writes `rules-data.md` and installs the `database` skill into
    `.claude/skills/database/`, never over one that is there.
 3. Run `jig schema setup --existing` on the owner's word that `$<url_env>` holds the development
-   database, or `jig schema setup` on a new one.
+   database, or `jig schema setup` on a new one ([commands](commands.md)); the roles,
+   `search_path` and TLS stay the `database` skill's steps.
 4. Uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`.
 5. List each table the database already holds under its system's `tables` with
    `"spec": "adopted"`.

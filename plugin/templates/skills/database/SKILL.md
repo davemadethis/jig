@@ -112,7 +112,6 @@ where h.primary_key = 'custom_field_id';
 - Don't name a non-key column with `_id`, or put a key in a URL.
 - Don't drop `security_invoker = true`: without it a view runs with its owner's rights.
 - Don't connect to staging or production from a session once the product holds private data. Use the development database or a branch of it (D19).
-- Don't write `jig development` in a migration: only the development database carries the mark (D19).
 - Don't change the schema except by a committed migration (D26).
 - Don't drop or delete in a migration without the owner's word and a restore point (on Neon, a branch), written on the line `-- jig D23: <the owner's words, quoted and dated>; restore point <name>`.
 
