@@ -6,6 +6,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ## Unreleased
 
 ### Added
+- `jig schema setup` creates and marks the development database's schema, and records the mark in the clone. With the private-data hazard listed, `jig schema check` fails D19 on a database without that mark and on a tracked PostgreSQL URL holding a password, and the hook refuses a migration holding the mark. Repos with a development database already run `jig schema setup --existing`, on the owner's word.
 - Pairs: a repo can be the private half of a pair, the source of truth for a public half it publishes. `side: private` and `pair` in `.jig/process/config.json`, both optional, make it one; `.jig/process/export.json` classifies every tracked file public or private, and the commit hook refuses one in neither list or both. `jig pair export` writes a release into the public clone as one commit, its private spans cut, scanned and built on its own, and never pushes; `jig pair check` compares it, and `jig pair` shows the pair. In a private half, pre-push refuses a remote anyone can read, and `jig release` stops after the tag for the export. Rules: `rules-pairs.md`.
 - A new role, the publisher (`/jig:publisher`), which runs the export and reads its diff. No session reads a public half's issues or pull requests: you read them on the remote. Session start in a public half says nothing runs there.
 

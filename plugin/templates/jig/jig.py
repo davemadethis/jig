@@ -21,6 +21,7 @@ import os
 import platform
 import posixpath
 import re
+import secrets
 import shlex
 import shutil
 import socket
@@ -1371,6 +1372,9 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
         for f in paths:
             if matches(f, data_cfg["migrations"]) and (text := in_index(f, staged)):
                 out += d23_problems(f, text)
+                if (at := text.find(DEV_MARK)) >= 0:
+                    out.append(f"D19 {f}:{text.count(chr(10), 0, at) + 1} holds `{DEV_MARK}`, the development "
+                               "database's mark: a database built from the migrations must never carry it")
 
     # R6 on a job branch always; on trunk only while jobs are open, since solo
     # there is nobody to collide with and the numbers are yours
@@ -27633,6 +27637,14 @@ D23_DESTRUCTIVE = re.compile(
     re.I | re.S)
 # D15's marker on a line of code, in a comment: `jig D15: <reason>`.
 D15_LINE_MARK = re.compile(r"\bjig D15:\s*\S")
+# D19: the development database's schema carries this comment, a random mark after it, written by
+# `jig schema setup` and recorded in the clone; staging and production, built from the migrations,
+# never carry it. A PostgreSQL URL with a password in a tracked file is a credential every session reads.
+DEV_MARK = "jig development"
+DEV_MARK_RE = re.compile(r"\bjig development ([0-9a-f]{16})\b")
+DEV_DATABASE = "dev-database"   # in .git/jig/: the mark of the development database this clone set up
+PG_PASSWORD_URL = re.compile(r"postgres(?:ql)?://[^\s:/@'\"`]+:[^\s@/'\"`]+@", re.I)
+D19_LINE_MARK = re.compile(r"\bjig D19:\s*\S")
 
 
 def data_config_problems(conf: dict, root: Path | None = None) -> list[str]:
@@ -27749,7 +27761,7 @@ def parse_dump(text: str) -> dict:
             stmts.append("\n".join(buf).strip())
             buf = []
     db = {"tables": {}, "views": set(), "pk": {}, "fks": [], "unique": [], "indexes": [], "comments": {},
-          "owners": [], "grants": [], "identity": set()}
+          "owners": [], "grants": [], "identity": set(), "schema_comments": {}}
     ident = r'(?:"[^"]+"|[A-Za-z_][\w$]*)'
     qual = rf"{ident}(?:\.{ident})?"
     for st in stmts:
@@ -27798,6 +27810,8 @@ def parse_dump(text: str) -> dict:
             if m.group(1).upper() == "COLUMN" and len(parts) == 2:
                 key = ("public", *parts)
             db["comments"][key] = m.group(3).replace("''", "'")
+        elif m := re.match(rf"COMMENT ON SCHEMA ({ident}) IS '((?:[^']|'')*)';$", flat, re.I):
+            db["schema_comments"][sql_name(m.group(1))] = m.group(2).replace("''", "'")
         elif m := re.match(rf"ALTER (TABLE|VIEW|SCHEMA|SEQUENCE|MATERIALIZED VIEW) ({qual}) OWNER TO ({ident});$", flat, re.I):
             db["owners"].append((m.group(1).upper(), m.group(2), sql_name(m.group(3))))
         elif m := re.match(rf"GRANT (.+?) ON (?:(TABLE|SEQUENCE|SCHEMA) )?({qual}) TO ({ident})", flat, re.I):
@@ -27812,9 +27826,10 @@ def plural_of(obj: str, objects: str) -> bool:
 
 
 def schema_findings(db: dict, cfg: dict, systems: dict, files: dict[str, str] | None = None,
-                    url: str = "") -> list[tuple[int, str, str]]:
+                    url: str = "", mark: str | None = None, source: str = "") -> list[tuple[int, str, str]]:
     """Each broken data rule as (rule, object, what), before markers: D1 to D8, D10, D13 to D15,
-    D18, D19. FILES is the tracked code read for D15 and D19; URL the database URL read."""
+    D18, D19. FILES is the tracked code read for D15 and D19; URL the database URL read; MARK the
+    development database's mark this clone records, if any, and SOURCE what D19 names for the database read."""
     data = cfg.get("data") if isinstance(cfg.get("data"), dict) else {}
     schema, app = data.get("schema"), data.get("app_role")
     library = set(data.get("library_tables") or [])
@@ -27933,6 +27948,13 @@ def schema_findings(db: dict, cfg: dict, systems: dict, files: dict[str, str] | 
             for path, text in (files or {}).items():
                 if path != CONFIG and names_host(text, want):
                     out.append((19, path, "names the production host"))
+    if "private data" in (cfg.get("hazards") or []):
+        if mark and f"{DEV_MARK} {mark}" not in db["schema_comments"].get(schema or "", ""):
+            out.append((19, source, "is not the development database this clone set up"))
+        for path, text in (files or {}).items():
+            for i, line in enumerate(text.splitlines(), 1):
+                if PG_PASSWORD_URL.search(line) and not D19_LINE_MARK.search(line):
+                    out.append((19, f"{path}:{i}", "holds a PostgreSQL URL with a password: keep it in the environment"))
     return out
 
 
@@ -27986,8 +28008,64 @@ def schema_hash_host(root: Path) -> int:
     return 0
 
 
+def run_psql(url: str, sql: str, schema: str) -> subprocess.CompletedProcess:
+    """SQL run on the database at URL, on standard input so `:'s'` and `:"s"` quote SCHEMA."""
+    return subprocess.run(["psql", "--no-password", "-X", "-q", "-A", "-t", "-F", "|", "-v", "ON_ERROR_STOP=1",
+                           "-v", f"s={schema}", url], input=sql, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+
+
+def schema_setup(root: Path, data: dict, existing: bool) -> int:
+    """`jig schema setup`: create the development database's schema and mark it, or take the mark it
+    already carries, and record the mark in the clone. Prints neither the URL nor its host."""
+    var = data.get("url_env") or "DATABASE_URL"
+    url, schema = os.environ.get(var, ""), data.get("schema")
+    lacks = [w for w, ok in (("`psql` on PATH: install PostgreSQL's client tools", shutil.which("psql")),
+                             (f"URL in `${var}`", url), (f"`data.schema` in {CONFIG}", schema)) if not ok]
+    if lacks:
+        print(f"jig schema setup: no {' and no '.join(lacks)}. Nothing was written")
+        return 1
+    host = urllib.parse.urlsplit(url).hostname or ""
+
+    def failed(r: subprocess.CompletedProcess) -> int:
+        why = (r.stderr or "").strip().splitlines()
+        why = why[-1].replace(url, f"${var}") if why else "it printed nothing"
+        print(f"jig schema setup: psql could not reach the database at `${var}`: "
+              f"{why.replace(host, '<host>') if host else why}")
+        return 1
+    r = run_psql(url, "select (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace "
+                      "where n.nspname = :'s' and c.relkind in ('r', 'p', 'v', 'm', 'f')), coalesce(obj_description("
+                      "(select oid from pg_namespace where nspname = :'s'), 'pg_namespace'), '');\n", schema)
+    if r.returncode != 0:
+        return failed(r)
+    count, _, comment = r.stdout.rstrip("\n").partition("|")
+    record = node_dir() / DEV_DATABASE
+    had = read_text(record).strip() if record.is_file() else ""
+    found = DEV_MARK_RE.search(comment)
+    if not found and (comment.strip() or count.strip() != "0") and not existing:
+        print(f"jig schema setup: the schema `{schema}` already holds tables, views or a comment, and jig marks "
+              "only a new development database. On the owner's word that this is the development database, "
+              "run it again with --existing")
+        return 1
+    mark = found.group(1) if found else secrets.token_hex(8)
+    if had and had != mark:
+        print(f"jig schema setup: this clone records another development database: delete {record} first, "
+              "if this one replaces it. Nothing was written")
+        return 1
+    if not found:
+        r = run_psql(url, f"create schema if not exists :\"s\";\ncomment on schema :\"s\" is '{DEV_MARK} {mark}';\n", schema)
+        if r.returncode != 0:
+            return failed(r)
+    record.parent.mkdir(parents=True, exist_ok=True)
+    write_text(record, mark + "\n")
+    print(f"jig schema setup: the schema `{schema}` {'carried' if found else 'now carries'} this clone's "
+          f"development mark, recorded in {record}")
+    return 0
+
+
 def cmd_schema(root: Path, args) -> int:
-    """`jig schema check`: read a schema-only dump and fail on each broken data rule."""
+    """`jig schema check`: read a schema-only dump and fail on each broken data rule.
+    `jig schema setup`: mark the development database (schema_setup)."""
     cfg = config_here(root)
     if not isinstance(cfg.get("data"), dict):
         print(f"jig schema {args.action}: {CONFIG} sets no `data`: this repo has no database under {DATA_RULES}")
@@ -27995,6 +28073,8 @@ def cmd_schema(root: Path, args) -> int:
     data = cfg["data"]
     if args.action == "hash-host":
         return schema_hash_host(root)
+    if args.action == "setup":
+        return schema_setup(root, data, args.existing)
     var = data.get("url_env") or "DATABASE_URL"
     url = os.environ.get(var, "")
     if args.dump:
@@ -28035,7 +28115,13 @@ def cmd_schema(root: Path, args) -> int:
             files[f] = read_text(root / f)
         except (OSError, UnicodeDecodeError, ValueError):
             continue
-    found = sorted(((r, o, w) for r, o, w in schema_findings(db, cfg, systems, files, url) if not silenced(db, r, o)),
+    record = node_dir() / DEV_DATABASE
+    mark = read_text(record).strip() if record.is_file() else None
+    if not mark and "private data" in (cfg.get("hazards") or []):
+        print("D19: no development database is recorded in this clone (jig schema setup), so the check of "
+              "which database this is did not run")
+    found = sorted(((r, o, w) for r, o, w in schema_findings(db, cfg, systems, files, url, mark,
+                                                             args.dump or f"${var}") if not silenced(db, r, o)),
                    key=lambda f: f[0])
     for r, o, w in found:
         print(f"D{r} {o}: {w}")
@@ -28228,8 +28314,11 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("gate", help="verify a job (or this branch) is mergeable")
     g.add_argument("name", nargs="?")
     sc = sub.add_parser("schema", help="the data rules (rules-data.md): `jig schema check` reads the database's schema")
-    sc.add_argument("action", choices=["check", "hash-host"],
-                    help="hash-host: the production host on standard input into `data.production_host` as its hash")
+    sc.add_argument("action", choices=["check", "setup", "hash-host"],
+                    help="setup: create and mark the development database's schema (D19); "
+                         "hash-host: the production host on standard input into `data.production_host` as its hash")
+    sc.add_argument("--existing", action="store_true",
+                    help="setup: mark a schema that already holds tables, on the owner's word that it is the development database")
     sc.add_argument("--dump", help="a `pg_dump --schema-only` file to read, in place of the database at $<data.url_env>")
     sv = sub.add_parser("survey", help="inventory the repo against the jig shape")
     sv.add_argument("--json", action="store_true")

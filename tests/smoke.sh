@@ -15322,6 +15322,68 @@ msg="schema check: the clean fixture passes, a migration naming char1 included"
 mkdir -p db/migrations && printf 'create view acme.ordersv_custom_fields as select r.char1 as label from acme.orders_dataset_rows r;\n' > db/migrations/001-fields.sql && git add -A && git commit -qm m1 >/dev/null 2>&1
 out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'hold the data rules'" "$out"
+# D19's mark: a stand-in psql keeps the schema's table count and comment in a file, "<count>|<comment>".
+mkdir -p "$T/psql" && cat > "$T/psql/psql" <<'PSQL'
+#!/bin/sh
+sql=$(cat)
+st="$PGSTATE"
+case "$sql" in
+  select*) cat "$st" ;;
+  *"comment on schema"*) c=$(printf '%s\n' "$sql" | sed -n "s/^comment on schema .* is '\(.*\)';\$/\1/p")
+    printf '%s|%s\n' "$(cut -d'|' -f1 "$st")" "$c" > "$st"; printf '%s\n' "$sql" >> "$st.log" ;;
+esac
+PSQL
+chmod +x "$T/psql/psql"
+DEVURL=postgres://app:pw@dev-17.db.example.test:5432/x; REC="$(git rev-parse --git-common-dir)/jig/dev-database"
+psetup() { PGSTATE="$T/pgstate" DATABASE_URL="$DEVURL" PATH="$TU/psql:$PATH" $J schema setup "$@" 2>&1; }
+msg="schema setup: with no psql on PATH it fails, saying what it lacks, and records nothing"
+mkdir -p "$T/nopsql" && ln -sf "$(command -v git)" "$T/nopsql/git" && ln -sf "$(command -v python3)" "$T/nopsql/python3"
+out=$(DATABASE_URL="$DEVURL" PATH="$TU/nopsql" python3 .jig/jig.py schema setup 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'no .psql. on PATH' && test ! -e '$REC'" "$out"
+msg="schema setup: with no URL in the variable it fails, naming the variable"
+out=$(env -u DATABASE_URL PATH="$TU/psql:$PATH" $J schema setup 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'no URL in .\\\$DATABASE_URL.' && test ! -e '$REC'" "$out"
+msg="schema setup: an unmarked schema holding tables is refused, and --existing marks it"
+printf '3|\n' > "$T/pgstate"; out=$(psetup); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q -- '--existing' && test ! -e '$T/pgstate.log' && test ! -e '$REC'" "$out"
+out=$(psetup --existing); rc=$?
+expect_pass sh -c "test $rc = 0 && grep -qE \"^comment on schema :\\\"s\\\" is 'jig development [0-9a-f]{16}';\" '$T/pgstate.log'" "$out"
+rm -f "$REC" "$T/pgstate.log"
+msg="schema setup: a new schema is created and marked, the mark recorded in the clone, and neither the URL nor its host printed"
+printf '0|\n' > "$T/pgstate"; out=$(psetup); rc=$?
+mark=$(cat "$REC" 2>/dev/null)
+expect_pass sh -c "test $rc = 0 && echo '$mark' | grep -qxE '[0-9a-f]{16}' && grep -q 'create schema if not exists' '$T/pgstate.log' && grep -q \"jig development $mark\" '$T/pgstate' && ! echo \"\$0\" | grep -q 'dev-17' && ! echo \"\$0\" | grep -q 'postgres:'" "$out"
+msg="schema setup: a schema already marked is written nothing and its mark recorded, as a second clone would"
+rm -f "$REC" "$T/pgstate.log"; out=$(psetup); rc=$?
+expect_pass sh -c "test $rc = 0 && test ! -e '$T/pgstate.log' && test \"\$(cat '$REC')\" = '$mark'" "$out"
+msg="schema setup: a clone recording another mark is refused, naming the record to delete"
+printf '0|jig development 0123456789abcdef\n' > "$T/pgstate"; out=$(psetup); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'delete .*dev-database' && test \"\$(cat '$REC')\" = '$mark'" "$out"
+msg="schema check: with a mark recorded, a dump carrying another mark, or none, fails D19 naming the dump"
+cp "$DF/clean.sql" "$T/marked.sql" && printf "COMMENT ON SCHEMA acme IS 'jig development %s';\n" "$mark" >> "$T/marked.sql"
+out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -qF 'D19 $DF/clean.sql: is not the development database this clone set up'" "$out"
+msg="schema check: a dump carrying the clone's mark passes D19"
+out=$($J schema check --dump "$T/marked.sql" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q D19" "$out"
+msg="schema check: read from the database, the finding names the variable"
+printf '#!/bin/sh\ncat "%s"\n' "$DF/clean.sql" > "$T/psql/pg_dump" && chmod +x "$T/psql/pg_dump"
+out=$(DATABASE_URL="$DEVURL" PATH="$TU/psql:$PATH" $J schema check 2>&1); rc=$?
+rm "$T/psql/pg_dump"
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 \\\$DATABASE_URL: is not the development database this clone set up'" "$out"
+msg="schema check: with no mark recorded, D19's database check says it did not run and counts nothing"
+rm -f "$REC"; out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qF 'D19: no development database is recorded in this clone (jig schema setup), so the check of which database this is did not run'" "$out"
+msg="schema check: a tracked file holding a PostgreSQL URL with a password fails D19 by file and line; a line marked jig D19 passes"
+mkdir -p src && printf 'x = 1\nURL = "postgresql://app:s3cret@dev.example.test/x"\nDOC = "postgres://user:pass@host/db"  # jig D19: an example in the help text\n' > src/conn.py && git add -A && git commit -qm conn >/dev/null 2>&1
+out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
+git rm -q src/conn.py && git commit -qm 'no conn' >/dev/null 2>&1
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 src/conn.py:2: holds a PostgreSQL URL with a password' && ! echo \"\$0\" | grep -q 'src/conn.py:3'" "$out"
+msg="D19: the hook refuses a migration holding the development mark, naming the file and line"
+printf -- "create table acme.orders_v (v_id bigint);\ncomment on schema acme is 'jig development 0123456789abcdef';\n" > db/migrations/002-mark.sql && git add -A
+out=$(git commit -qm mark 2>&1); rc=$?; undo; rm -f db/migrations/002-mark.sql
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D19 db/migrations/002-mark.sql:2 holds .jig development.'" "$out"
+
 msg="schema check: with only the host's hash in the config, a URL naming another host passes"
 out=$(DATABASE_URL=postgres://u:pw@dev.db.example.test:5432/x $J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && ! grep -q 'prod.db.example.test' .jig/process/config.json" "$out"

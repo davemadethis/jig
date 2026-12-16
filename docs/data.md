@@ -55,9 +55,25 @@ migration is written. On the answer, the hubnode writes each table's line into t
 each broken rule it holds (D1 to D8, D10, D13 to D15, D18, D19), one line per rule and object, and
 passes on a schema that keeps them. It also searches the repo's tracked files outside the
 migrations for a dataset's blank columns (`char1` to `bool5`), which only a view may name (D15),
-and, with the private-data hazard listed, for the production host (D19): it hashes each
-host-shaped word it finds, the URL's host too, lowercased and without a port, and compares the
-hash with the config's.
+and, with the private-data hazard listed, for a PostgreSQL URL holding a password (D19), named by
+file and line; a line reading `jig D19: <reason>` passes. With the hazard listed it also checks which
+database it read: the schema must carry the comment `jig development <mark>` with the mark
+`.git/jig/dev-database` records, or D19 fails naming `$<url_env>`, or the dump. A branch of the
+development database carries the comment too; staging and production, built from the migrations,
+never do, since the hook refuses a migration holding `jig development`. A clone with no mark
+recorded, as in CI, says that check did not run and runs every other.
+
+## Setting up the development database
+
+`python3 .jig/jig.py schema setup` connects with `psql` to the database at `$<url_env>`. On a new
+schema, with no tables, views or comment, it creates `data.schema` and marks it with
+`COMMENT ON SCHEMA <schema> IS 'jig development <mark>'`, the mark 16 random hex digits, and
+writes the mark to `.git/jig/dev-database`, which every worktree of the clone shares. On a schema
+already marked it writes nothing to the database and records that mark, so a second clone or
+machine agrees with the first; a clone already recording another mark is refused until that file
+is deleted. An unmarked schema that holds tables is refused: `--existing` marks it, on the owner's
+word that it is the development database. It prints neither the URL nor its host. The roles,
+`search_path` and TLS stay the `database` skill's steps.
 
 A tier 2 rule on one object is silenced by a comment on it that names the rule and gives a reason:
 `COMMENT ON TABLE acme.orders_x IS 'jig D2: <reason>'`. D14, the dataset pair's columns, is tier 1
@@ -97,8 +113,10 @@ By hand, in a repo with a database:
 1. Set `data` in `.jig/process/config.json`, with at least `schema`, `app_role` and `migrations`.
 2. Run `/jig:update`. It writes `rules-data.md` and installs the `database` skill into
    `.claude/skills/database/`, never over one that is there.
-3. Uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`.
-4. List each table the database already holds under its system's `tables` with
+3. Run `jig schema setup --existing` on the owner's word that `$<url_env>` holds the development
+   database, or `jig schema setup` on a new one.
+4. Uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`.
+5. List each table the database already holds under its system's `tables` with
    `"spec": "adopted"`.
 
 Then run `jig schema check` against a development branch and fix, or mark, what it names.
