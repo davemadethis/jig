@@ -22,7 +22,7 @@ so a branch can't weaken the rules it's judged by.
   `private`, or `side: private` with no `pair`, is refused too.
   In a repo with a [database under the data rules](data.md), so is a migration that drops a table
   or a column, drops a schema with `CASCADE`, truncates or deletes rows with no `-- jig D23:` line before it carrying the owner's
-  quoted words and a restore point, and a config `data` or a systems map `tables` of the wrong shape.
+  quoted words and a restore point, a migration holding `jig development`, the development database's mark (D19),
 - **commit-msg** searches the commit message for the same things, and checks a [metarepo](glossary.md#metarepo)'s commit subjects. On trunk, a commit that
   deletes an item the roadmap holds must say how it ended, in the subject `jig staging resolve|drop`
   or `jig item split|join` writes.

@@ -12,11 +12,11 @@ sources:
 ## Set up once
 
 - One database per app; a family's repos share one only on the owner's word (D25).
-- `create schema acme;` with the name from the repo's config. Set the roles' `search_path` to it (`alter role <role> in database <db> set search_path to acme;`), so a name written without a schema lands there. The auth library's documentation says its migrations follow `search_path`; not yet tried here.
+- `python3 .jig/jig.py schema setup` creates the schema named in the repo's config and marks it as the development database (D19). On a database that already holds tables it asks for `--existing`: run that only on the owner's word that this is the development database. Set the roles' `search_path` to it (`alter role <role> in database <db> set search_path to acme;`), so a name written without a schema lands there. The auth library's documentation says its migrations follow `search_path`; not yet tried here.
 - Two roles: one owns the schema and runs migrations; the app's role gets `select, insert, update, delete` on tables and nothing else (D18).
 - Connect with TLS, verifying the server.
 - A library's tables (an auth library's) stay as the library makes them; list them in the config (D8).
-- The repo's config: `data` with `schema`, `app_role`, `library_tables`, `migrations`, `url_env` and `production_host`, the production host's hash, never the host: the owner pipes the host into `python3 .jig/jig.py schema hash-host`, which writes the hash and prints neither, since the config is tracked and pushed. `python3 .jig/jig.py schema check` reads the database at `$<url_env>` in the quick check.
+- The repo's config: `data` with `schema`, `app_role`, `library_tables`, `migrations`, and `url_env`. `python3 .jig/jig.py schema check` reads the database at `$<url_env>` in the quick check.
 
 ## Before adding a table
 
@@ -111,7 +111,7 @@ where h.primary_key = 'custom_field_id';
 - Don't read or write `char1`..`bool5` outside a view.
 - Don't name a non-key column with `_id`, or put a key in a URL.
 - Don't drop `security_invoker = true`: without it a view runs with its owner's rights.
-- Don't connect to production from a session once the product holds private data. Use a branch (D19).
+- Don't connect to staging or production from a session once the product holds private data. Use the development database or a branch of it (D19).
 - Don't change the schema except by a committed migration (D26).
 - Don't drop or delete in a migration without the owner's word and a restore point (on Neon, a branch), written on the line `-- jig D23: <the owner's words, quoted and dated>; restore point <name>`.
 

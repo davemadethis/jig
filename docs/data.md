@@ -53,7 +53,16 @@ migration is written. On the answer, the hubnode writes each table's line into t
 `pg_dump --schema-only` of the URL in `$<url_env>`, or the file `--dump <file>` names. It fails on
 each broken rule it holds (D1 to D8, D10, D13 to D15, D18), one line per rule and object, and
 passes on a schema that keeps them. It also searches the repo's tracked files outside the
-migrations for a dataset's blank columns (`char1` to `bool5`), which only a view may name (D15).
+migrations for a dataset's blank columns (`char1` to `bool5`), which only a view may name (D15),
+and, with the private-data hazard listed, for a PostgreSQL URL holding a password (D19), named by
+file and line; a line reading `jig D19: <reason>` passes. With the hazard listed it also checks which
+database it read: the schema must carry the comment `jig development <mark>` with the mark
+`.git/jig/dev-database` records, or D19 fails naming `$<url_env>`, or the dump. A branch of the
+development database carries the comment too; staging and production never do: they are built
+from the migrations, which the hook refuses to let hold `jig development`, and never copied,
+restored or promoted from the development database or its branches, which are never a branch,
+copy or restore of production. A clone with no mark
+recorded, as in CI, says that check did not run and runs every other.
 
 A tier 2 rule on one object is silenced by a comment on it that names the rule and gives a reason:
 `COMMENT ON TABLE acme.orders_x IS 'jig D2: <reason>'`. D14, the dataset pair's columns, is tier 1
@@ -93,8 +102,11 @@ By hand, in a repo with a database:
 1. Set `data` in `.jig/process/config.json`, with at least `schema`, `app_role` and `migrations`.
 2. Run `/jig:update`. It writes `rules-data.md` and installs the `database` skill into
    `.claude/skills/database/`, never over one that is there.
-3. Uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`.
-4. List each table the database already holds under its system's `tables` with
+3. Run `jig schema setup --existing` on the owner's word that `$<url_env>` holds the development
+   database, or `jig schema setup` on a new one ([commands](commands.md)); the roles,
+   `search_path` and TLS stay the `database` skill's steps.
+4. Uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`.
+5. List each table the database already holds under its system's `tables` with
    `"spec": "adopted"`.
 
 Then run `jig schema check` against a development branch and fix, or mark, what it names.
