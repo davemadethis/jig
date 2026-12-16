@@ -63,7 +63,7 @@ A decision card is drawn only when the owner calls `/jig:decide`: it gathers eve
 - A ledger of held items in `.git/jig/` — rejected because a need jig already handles uses that path as-is, and the conversation plus the compaction line keep them [seen: the owner's rule against new gates or ledgers].
 
 ## Decisions
-- The owner, 2026-12-16: "I dont want it to run every turn, only when I call it, but the rest holds including bringing back held on the next card". A card is drawn only on `/jig:decide`, and held items come back on the next card drawn.
+- The owner, 2026-12-15: "I dont want it to run every turn, only when I call it, but the rest holds including bringing back held on the next card". A card is drawn only on `/jig:decide`, and held items come back on the next card drawn.
 - The owner, 2026-12-11: "update the cards and the command to /jig:decide, but dont do them automatically every turn." Cards are drawn for the hubnode's decisions and whenever someone calls `/jig:decide`; the every-turn coverage, the AGENTS.md line and the any-session scope of the 2026-12-07 request are out.
 - Interpreted: Other's answer reads `on <item>: <text>`, like Elaborate's and Hold's, so the combined reply stays one line per item.
 - Interpreted: an elaborated item leads the next card and held items close it, so the new context is read first.
