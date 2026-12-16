@@ -15593,7 +15593,7 @@ $J roadmap hold 'Demos/d' .jig/project/staging/idea.md >/dev/null 2>&1; git add 
 out=$($J staging resolve idea.md 2>&1); rc=$?
 msg="family items: a held idea the metarepo forwards keeps its meta- id in the pararepo, leaves meta's trunk by one commit that ends nothing, and later trunk commits pass"
 expect_pass sh -c "test $rc = 0 && echo '$IDEA' | grep -qE '^meta-[0-9]{5}\$' && grep -qx 'id: $IDEA' '$FA/.jig/project/staging/idea.md' && test ! -e .jig/project/staging/idea.md \
-  && test -z \"\$(git status --porcelain)\" && git log -1 --format=%s | grep -qxF 'ROADMAP: forward idea.md to pa ($IDEA)' \
+  && test -z \"\$(git status --porcelain)\" && git log -1 --format=%s | grep -qxF 'ROADMAP: forward idea.md to $(tok pa) ($IDEA)' \
   && git commit -q --allow-empty -m 'ROADMAP: a later change'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="family items: with the pararepo out of reach, the forwarded item reads unknown, not cancelled, and the scope holding it alone isn't done"
 mv "$FA" "$T/pa-away"
