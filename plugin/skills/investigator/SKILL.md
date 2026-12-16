@@ -26,7 +26,8 @@ trunk for a feedback group>, on <the symptom, in the reporter's words> for <job,
 feedback group's files>. <For a job at its third strike: the findings each blocking review left.>
 ```
 
-Run this in order. Write it to `.jig/project/specs/bug-<name>.md`. Nothing gets edited until step 5 is done.
+Run this in order. Write it to `.jig/project/specs/bug-<name>.md`, and give it its id with `jig item id`
+before its first commit, as `/jig:drafter` does, or the hook refuses it. Nothing gets edited until step 5 is done.
 
 ## 1. Why — up to 3 loops
 Why did this happen? Answer. Why that? Answer. Stop at a root or at 3.
