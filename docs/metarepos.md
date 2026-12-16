@@ -97,8 +97,8 @@ metarepo, so nothing moves on the metarepo's trunk until its owner merges it at 
 label the metarepo's glossary lacks is left off and staged there as a new term.
 
 Work lives in the repo that builds it. A pararepo's staged files and specs stay in the pararepo,
-and the metarepo's roadmap holds their ids. `roadmap hold` in a pararepo's trunk checkout numbers
-the item there and puts the hold on its open roadmap proposal. When a pararepo's trunk commit ends
+and the metarepo's roadmap holds their ids. `roadmap hold` in a pararepo's trunk checkout gives
+the item its id if it has none, commits it there, and puts the hold on its open roadmap proposal. When a pararepo's trunk commit ends
 a held item, its hook sends the metarepo's hubnode a message on `jig/messages/<repo>`. `jig inbox`
 lists it there, and `roadmap record` writes the end into the roadmap's `ended` records for the
 hubnode to commit. Until then the item reads under way in the metarepo, and nothing waiting on it

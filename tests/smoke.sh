@@ -122,9 +122,19 @@ branch_commit() {  # branch_commit <branch> <subject>: commit what's staged on a
   git switch -q -c "$1" && git commit -qm "$2"; }
 m2() { ulog "$1" && git add -A
   $J rules --staged; local rc=$?; git reset -q; git checkout -q -- .; git clean -fdq .jig/product CHANGELOG.md; return $rc; }
-stage() {  # stage <file> <target> <kind> <change> <destination> [body]
-  printf -- '---\ntarget: %s\nkind: %s\nchange: %s\ndestination: %s\nsource: chat %s\n---\n%b' \
-    "$2" "$3" "$4" "$5" "$1" "${6:-# Title\n\nbody\n}" > ".jig/project/staging/$1"
+# ulid: a new item id, as jig makes one. sid <stem>: the id this repo's test gave the staged file
+# <stem>.md, made the first time it is asked for, so a spec can cite it before it is staged.
+sid() { d="$(git rev-parse --git-common-dir 2>/dev/null || echo "$T")/smoke-ids"; mkdir -p "$d"; [ -f "$d/$1" ] || ulid > "$d/$1"; cat "$d/$1"; }
+# ULID_PY: new_item_id's algorithm, for the shell's `ulid` and byhand's Python alike.
+ULID_PY='import secrets, time
+def ulid():
+    n = (time.time_ns() // 1_000_000) << 80 | secrets.randbits(80)
+    return "".join("0123456789ABCDEFGHJKMNPQRSTVWXYZ"[(n >> s) & 31] for s in range(125, -1, -5))'
+ulid() { python3 -c "$ULID_PY
+print(ulid())"; }
+stage() {  # stage <file> <target> <kind> <change> <destination> [body]: with its id, as /jig:stage writes one
+  printf -- '---\nid: %s\ntarget: %s\nkind: %s\nchange: %s\ndestination: %s\nsource: chat %s\n---\n%b' \
+    "$(sid "${1%.md}")" "$2" "$3" "$4" "$5" "$1" "${6:-# Title\n\nbody\n}" > ".jig/project/staging/$1"
   case "${6:-}" in *"Touches: docs/shared.md"*) [ -f docs/shared.md ] || { mkdir -p docs && printf '# Shared\n' > docs/shared.md; } ;; esac; }
 # fam <family> <repo>…: the repos share a family name in `jig repos`, so each names the others plainly.
 fam() { $PJ repos family "$@" >/dev/null; }
@@ -143,44 +153,36 @@ tok() { python3 -c "import hmac, hashlib, sys; print('repo-' + hmac.new(open(sys
 srec() { if [ "${2:-in force}" = open ] || [ "${2:-}" = proposed ]; then
     printf '# ?. %s\n\n- **Date:** 2026-10-30\n- **Status:** %s\n- **Touches:** %s\n\n## Question\n\nx\n\n## What leans on it\n\nx\n\n## How it'"'"'s settled\n\nx\n' "$1" "$2" "${3:-docs/shared.md}"
   else printf '# ?. %s\n\n- **Date:** 2026-10-29\n- **Status:** %s\n- **Touches:** %s\n\n## Context\n\nx\n\n## Decision\n\ny\n\n## Consequences\n\nz\n\n## Replaces\n\nnothing\n' "$1" "${2:-in force}" "${3:-docs/shared.md}"; fi; }
-# inum <file>…: number items written by hand, as the drafter does before committing on trunk
-# (`jig item id`); nothing off trunk, where `jig merge` numbers them.
-# pid <stem>: the placeholder id of an item named <stem>.md, written here and not yet numbered.
-pid() { echo "$(python3 -c "import json,os; f=[p for p in ('.jig/process/config.json', '.jig/config.json') if os.path.isfile(p)]; print(f and json.load(open(f[0])).get('name') or os.path.basename(os.getcwd()))")-?$1"; }
+# inum <file>…: give items written by hand their ids (`jig item id`), as the drafter does.
 # idof <file>: an item's id, from its header.
 idof() { sed -n 's/^id: //p' "$1" | head -1; }
 inum() { $J item id "$@" >/dev/null 2>&1; true; }
 # byhand: the items' migration by hand, as the release notes' steps run it in a repo planned before
 # ids: `jig item id` each tracked item, its `staged:`, `status:` and `Scope:` lines deleted, each roadmap
-# entry and wait by id, a held closed spec's note given the next number, and an untracked staged
-# file its placeholder; all staged, for the caller's commit.
+# entry and wait by id, and a held closed spec's note given a ULID; all staged, for the caller's commit.
 byhand() {
-  for f in $(git ls-files .jig/project/staging .jig/project/specs | grep '\.md$'); do
-    case "$(idof "$f")" in *-[0-9][0-9][0-9][0-9][0-9]*) ;; *) inum "$f";; esac; done
   python3 - <<'PY'
-import glob, json, os, re, subprocess
+import glob, re
 for f in glob.glob('.jig/project/staging/*.md') + glob.glob('.jig/project/specs/*.md'):
     t = open(f).read()
     n = re.sub(r'(?m)^(staged|status): .*\n', '', t)
     n = re.sub(r'(?m)^Scope:.*\n', '', n)
-    if f.startswith('.jig/project/staging/') and not re.search(r'(?m)^id: ', n) and subprocess.run(['git', 'ls-files', '--error-unmatch', f], capture_output=True).returncode:
-        name = json.load(open('.jig/process/config.json')).get('name') or os.path.basename(os.getcwd())
-        head = f'id: {name}-?{os.path.basename(f)[:-3]}\n'
-        n = n.replace('---\n', '---\n' + head, 1) if n.startswith('---\n') else f'---\n{head}---\n' + n
     if n != t: open(f, 'w').write(n)
+PY
+  for f in $(git ls-files .jig/project/staging .jig/project/specs | grep '\.md$'); do inum "$f"; done
+  ULID_PY="$ULID_PY" python3 - <<'PY'
+import glob, os, re, subprocess
+exec(os.environ['ULID_PY'])
 idof = lambda f: (re.findall(r'(?m)^id: (\S+)', open(f).read()) or [''])[0] if os.path.isfile(f) else ''
 r = '.jig/project/roadmap.json'
 if os.path.isfile(r):
     raw = open(r).read()
-    nums = [int(x) for x in re.findall(r'-(\d{5,})\b', subprocess.run(['git', 'log', '-p', '--format='], capture_output=True, text=True).stdout + raw)]
-    top = max(nums, default=0)
-    name = json.load(open('.jig/process/config.json')).get('name') or os.path.basename(os.getcwd())
     def to_id(m):
-        global top
         k, n = m.group(1), m.group(2)
         f = f'.jig/project/staging/{n}' if k == 'staged' else f'.jig/project/specs/{n}.md'
+        if os.path.isfile(f) and not idof(f): subprocess.run(['python3', '.jig/jig.py', 'item', 'id', f], capture_output=True)
         if idof(f): return idof(f)
-        top += 1; i = f'{name}-{top:05d}'
+        i = ulid()
         for note in glob.glob('.jig/process/handoffs/*.md'):
             t = open(note).read()
             if re.search(rf'(?m)^Spec: \S*/{re.escape(n)}\.md$', t) and not re.search(r'(?m)^Id: ', t):
@@ -288,8 +290,8 @@ sbland() {  # sbland <proposal branch> <term>: the metarepo writes it, merges an
     && git merge -q --no-ff --no-edit "$1" && $JREL $(mf) >/dev/null); }
 sbbump() { setjson .jig/process/config.json pin "$1" && $J init --para >/dev/null 2>&1 && git add -A && git commit -qm "meta: sbm → $1"; }
 fb() {  # fb <dir> <file> [from]: a feedback report, with a from: line when given one
-  mkdir -p "$1" && printf -- '---\ntarget: this\nkind: feedback\nchange: new\ndestination: a fix in jig\nsource: chat %s\n%bjig_version: abc123\n---\n# R\n' \
-    "$2" "${3:+from: $3\n}" > "$1/$2"; }
+  mkdir -p "$1" && printf -- '---\nid: %s\ntarget: this\nkind: feedback\nchange: new\ndestination: a fix in jig\nsource: chat %s\n%bjig_version: abc123\n---\n# R\n' \
+    "$(sid "${2%.md}")" "$2" "${3:+from: $3\n}" > "$1/$2"; }
 fbj() { fb "$@" && sed -i.bak 's/^target: this$/target: jig/' "$1/$2" && rm "$1/$2.bak"; }
 
 # ---------------------------------------------------------------- rules
@@ -1502,7 +1504,7 @@ rm .jig/project/staging/zq.md; $J repos remove zelquor >/dev/null
 
 msg="staging: a new spec moves into .jig/project/specs/ as the same item, its sections added, and leaves staging"
 $J staging resolve a.md >/dev/null
-expect_pass sh -c "grep -qx 'id: $(pid a)' .jig/project/specs/a.md && grep -qx '## Done when' .jig/project/specs/a.md && test ! -e .jig/project/staging/a.md && ! grep -q 'staged as' .jig/project/specs/a.md"
+expect_pass sh -c "grep -qx 'id: $(sid a)' .jig/project/specs/a.md && grep -qx '## Done when' .jig/project/specs/a.md && test ! -e .jig/project/staging/a.md && ! grep -q 'staged as' .jig/project/specs/a.md"
 msg="staging: a new spec whose path exists is refused"
 stage a.md this spec new a.md; expect_refuse $J staging resolve a.md; rm .jig/project/staging/a.md
 
@@ -1512,31 +1514,31 @@ expect_refuse $J staging resolve d.md
 printf '\nnew text\n' >> docs/x/x.md && git add docs/x/x.md && git commit -qm "x: new text"
 msg="staging: a commit to the page that doesn't name the id isn't provenance"
 expect_refuse $J staging resolve d.md
-printf 'more\n' >> docs/x/x.md && git commit -qam "x: more ($(pid d))"
+printf 'more\n' >> docs/x/x.md && git commit -qam "x: more ($(sid d))"
 msg="staging: once one names it, the update resolves"
 expect_pass sh -c "$J staging resolve d.md && test ! -e .jig/project/staging/d.md"
 
 msg="staging: an update to AGENTS.md with no trunk commit naming the id is refused, naming the commit route"
 stage g.md this doc update AGENTS.md
 out=$($J staging resolve g.md 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'with $(pid g) in the commit message' && ! echo \"\$0\" | grep -q 'keeping'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'with $(sid g) in the commit message' && ! echo \"\$0\" | grep -q 'keeping'" "$out"
 msg="staging: a commit naming the id that didn't change AGENTS.md doesn't count"
-git commit -q --allow-empty -m "x ($(pid g))"
+git commit -q --allow-empty -m "x ($(sid g))"
 expect_refuse $J staging resolve g.md
 printf '\n- one more rule\n' >> AGENTS.md && git add AGENTS.md
-git commit -qm "agents: one more rule ($(pid g))"
+git commit -qm "agents: one more rule ($(sid g))"
 msg="staging: once a trunk commit that changed AGENTS.md names the id, it resolves with nothing in the file"
 expect_pass sh -c "$J staging resolve g.md && test ! -e .jig/project/staging/g.md && ! grep -q 'g.md\|?g' AGENTS.md"
 msg="staging: the id only on the merge of a job that changed AGENTS.md resolves it"
 stage h.md this doc update AGENTS.md
 git switch -q -c rules-job && printf -- '- a rule from a job\n' >> AGENTS.md && git commit -qam "agents: a rule"
-git switch -q main && git merge -q --no-ff rules-job -m "merge rules-job ($(pid h))"
+git switch -q main && git merge -q --no-ff rules-job -m "merge rules-job ($(sid h))"
 expect_pass sh -c "$J staging resolve h.md && test ! -e .jig/project/staging/h.md"
 msg="staging: a new GEMINI.md is written with nothing added, and resolves once a trunk commit adding it names the id"
 stage m.md this doc new GEMINI.md '# Gemini\n\n- a rule\n'
 expect_refuse $J staging resolve m.md
 expect_pass sh -c "test -e .jig/project/staging/m.md && grep -qx '# Gemini' GEMINI.md && ! grep -q 'm.md' GEMINI.md"
-git add GEMINI.md && git commit -qm "gemini ($(pid m))"
+git add GEMINI.md && git commit -qm "gemini ($(sid m))"
 expect_pass sh -c "$J staging resolve m.md && test ! -e .jig/project/staging/m.md && ! grep -q 'm.md' GEMINI.md"
 
 msg="staging: a new doc is written as its body, with nothing added"
@@ -1566,7 +1568,7 @@ expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'staged:'" "$out"; rm 
 
 msg="staging: a story resolves into its own spec, the same item"
 stage s.md this user-story new 'a login flow'
-expect_pass sh -c "$J staging resolve s.md && grep -qx 'id: $(pid s)' .jig/project/specs/s.md && grep -qx '## Intent' .jig/project/specs/s.md && test ! -e .jig/project/staging/s.md"
+expect_pass sh -c "$J staging resolve s.md && grep -qx 'id: $(sid s)' .jig/project/specs/s.md && grep -qx '## Intent' .jig/project/specs/s.md && test ! -e .jig/project/staging/s.md"
 
 msg="staging: a feature request is listed, and its header passes"
 stage fr.md this feature-request new 'export to csv' 'I want it to export the log as a csv.\n'
@@ -1577,16 +1579,16 @@ expect_pass sh -c "$J staging resolve fr.md && test ! -e .jig/project/staging/fr
 msg="staging: an update request naming spec A waits while only spec B names its id"
 printf '# A\n' > .jig/project/specs/fra.md && inum .jig/project/specs/fra.md
 stage fu.md this feature-request update .jig/project/specs/fra.md 'I want the export to include dates.\n'
-printf '# B\n\nSource: chat (%s)\n' "$(pid fu)" > .jig/project/specs/frb.md && inum .jig/project/specs/frb.md
+printf '# B\n\nSource: chat (%s)\n' "$(sid fu)" > .jig/project/specs/frb.md && inum .jig/project/specs/frb.md
 out=$($J staging resolve fu.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'a request resolves into the spec it names'" "$out"
-printf '\nSource: chat %s: "I want the export to include dates."\n' "$(pid fu)" >> .jig/project/specs/fra.md
+printf '\nSource: chat %s: "I want the export to include dates."\n' "$(sid fu)" >> .jig/project/specs/fra.md
 msg="staging: once spec A names it, the update request resolves, and no spec is written for it"
 expect_pass sh -c "$J staging resolve fu.md && test ! -e .jig/project/staging/fu.md && test ! -e .jig/project/specs/fu.md"
 msg="staging: a story extending spec A waits until A names its id, then resolves"
 stage su.md this user-story update .jig/project/specs/fra.md 'dates in the export'
 expect_refuse $J staging resolve su.md
-printf 'Source: chat %s\n' "$(pid su)" >> .jig/project/specs/fra.md
+printf 'Source: chat %s\n' "$(sid su)" >> .jig/project/specs/fra.md
 expect_pass sh -c "$J staging resolve su.md && test ! -e .jig/project/specs/su.md"
 msg="staging: a misspelt kind is refused, naming the kinds"
 stage fk.md this feature new 'x'
@@ -2378,10 +2380,7 @@ out=$($J staging resolve dd.md 2>&1)
 expect_pass sh -c "! $J staging resolve dd.md >/dev/null 2>&1 && echo \"\$0\" | grep -q 'destination' && test ! -e '.jig/product/decisions/new-nine.md'" "$out"
 msg="staging: destination .jig/product/decisions/ resolves there, and the staged file's id stays out of the record"
 stage dd.md this decisions new .jig/product/decisions/ "$(srec nine)"
-sed -i.bak "1a\\
-id: $(pid dd)
-" .jig/project/staging/dd.md && rm .jig/project/staging/dd.md.bak
-expect_pass sh -c "grep -qx 'id: $(pid dd)' .jig/project/staging/dd.md && $J staging resolve dd.md && grep -qx '# [0-9]*. nine' .jig/product/decisions/[0-9]*-nine.md && ! grep -q '^id:' .jig/product/decisions/[0-9]*-nine.md && ! grep -q '$(pid dd)' .jig/product/decisions/[0-9]*-nine.md"
+expect_pass sh -c "grep -qx 'id: $(sid dd)' .jig/project/staging/dd.md && $J staging resolve dd.md && grep -qx '# [0-9]*. nine' .jig/product/decisions/[0-9]*-nine.md && ! grep -q '^id:' .jig/product/decisions/[0-9]*-nine.md && ! grep -q '$(sid dd)' .jig/product/decisions/[0-9]*-nine.md"
 msg="staging: an empty decisions destination is still refused by the header check"
 stage de.md this decisions new '' "$(srec ten)"
 expect_refuse $J staging resolve de.md
@@ -4653,7 +4652,7 @@ fb .jig/project/staging r1.md widget
 out=$($J staging 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'r1.md: new feedback for this.*from widget'" "$out"
 msg="feedback: a report a spec carries by its Source line resolves as carried: it leaves staging, and no spec of its own is made"
-mkdir -p .jig/project/specs && printf '# Fix\n\nSource: chat r1.md ('"$(pid r1)"')\n' > .jig/project/specs/fix-r1.md && inum .jig/project/specs/fix-r1.md
+mkdir -p .jig/project/specs && printf '# Fix\n\nSource: chat r1.md ('"$(sid r1)"')\n' > .jig/project/specs/fix-r1.md && inum .jig/project/specs/fix-r1.md
 out=$($J staging resolve r1.md 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && test ! -e .jig/project/staging/r1.md && test ! -e .jig/project/specs/r1.md" "$out"
 
@@ -4669,7 +4668,11 @@ FJ="$T/fb2/jig"; pcnew "$FJ" && git add -A && git commit -qm init && $J init >/d
 msg="feedback: in a repo named jig, a target: jig report in the fallback no spec carries resolves into the specs folder, keeping its id"
 fbj "$T/fb/feedback" r3.md widget
 out=$($J staging resolve r3.md 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && test ! -e '$T/fb/feedback/r3.md' && grep -qx 'id: $(pid r3)' .jig/project/specs/r3.md" "$out"
+expect_pass sh -c "test $rc = 0 && test ! -e '$T/fb/feedback/r3.md' && grep -qx 'id: $(sid r3)' .jig/project/specs/r3.md" "$out"
+msg="feedback: a report staged with no id, as a chat writes one, resolves into a spec carrying a new ULID"
+fbj "$T/fb/feedback" r4.md widget && sed -i.bak '/^id: /d' "$T/fb/feedback/r4.md" && rm "$T/fb/feedback/r4.md.bak"
+out=$($J staging resolve r4.md 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && grep -qE '^id: [0-7][0-9A-Z]{25}\$' .jig/project/specs/r4.md" "$out"
 
 FR="$T/fb-rel"; pcnew "$FR" && git add -A && git commit -qm init && $J init --meta --name fr >/dev/null && git add -A && git commit -qm meta-init
 fb "$T/fb/feedback" other.md widget && sed -i.bak 's/^target: this$/target: elsewhere/' "$T/fb/feedback/other.md" && rm "$T/fb/feedback/other.md.bak"
@@ -5573,7 +5576,7 @@ printf '# t\n\nSource: smoke\nScope: alpha/screen, alpha/offline, alpha/dark\n\n
 msg="up next: a roadmap with ## No phase parses: its item is a staged doc No phase holds, and scopes name their pages"
 git add -A && expect_pass git commit -qm roadmap
 msg="up next: jig roadmap lists No phase apart from the phases, each entry with its state"
-expect_pass sh -c "$J roadmap | grep -qx 'No phase' && ! $J roadmap | grep -q '^No phase  ' && $J roadmap | grep -qE '^  1\. [a-z-]+-[0-9]{5} +staged +roadmap-no-phase-later.md'"
+expect_pass sh -c "$J roadmap | grep -qx 'No phase' && ! $J roadmap | grep -q '^No phase  ' && $J roadmap | grep -qE '^  1\. [0-7][0-9A-Z]{25} +staged +roadmap-no-phase-later.md'"
 msg="up next: jig roadmap show draws No phase after the phases, a box of its entries"
 out=$($J roadmap show 2>&1)
 expect_pass python3 -c "
@@ -5787,7 +5790,7 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'warning: meta.s .jig/
 out=$(git revert --no-edit HEAD 2>&1 >/dev/null) || echo "revert of no p: $out"
 msg="family: from a job's worktree in pa, jig roadmap counts pa's spec once, never as another repo's"
 $J open W --owns 'lib/**' >/dev/null && git add -A && git commit -qm "open W"
-expect_pass sh -c "cd .git/jig/worktrees/W && $J roadmap | grep -A1 -E '^  Tamble alpha/z2 ' | grep -qE '^    1\. pa-[0-9]{5} .* s2\.md' && ! $J roadmap | grep -q 'pa:'"
+expect_pass sh -c "cd .git/jig/worktrees/W && $J roadmap | grep -A1 -E '^  Tamble alpha/z2 ' | grep -qE '^    1\. [0-7][0-9A-Z]{25} .* s2\.md' && ! $J roadmap | grep -q 'pa:'"
 cd "$FM"
 msg="family: with pb out of the repos file, meta's roadmap shows pb's open scopes unknown, naming pb"
 cp "$T/repos.json" "$T/repos.full" && python3 -c "import json; f='$T/repos.json'; d=json.load(open(f)); d.pop('pb'); json.dump(d, open(f,'w'))"
@@ -5945,7 +5948,7 @@ expect_pass cmp -s .jig/project/roadmap.json "$T/pe.roadmap"
 git reset -q --hard
 msg="family D: and the sweep writes its items there, as before"
 out=$($UP --apply --sweep 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && test \"\$(grep -cE '\"entry\": \"pe-[0-9]{5}\"' .jig/project/roadmap.json)\" = 2 && grep -qxE 'id: pe-[0-9]{5}' .jig/project/staging/q-sync.md" "$out"
+expect_pass sh -c "test $rc = 0 && test \"\$(grep -cE '\"entry\": \"[0-7][0-9A-Z]{25}\"' .jig/project/roadmap.json)\" = 2 && grep -qxE 'id: [0-7][0-9A-Z]{25}' .jig/project/staging/q-sync.md" "$out"
 git commit -qm sweep >/dev/null 2>&1
 msg="family D: removing that roadmap is refused while meta holds none of its products: its phases would be on no trunk"
 git rm -q .jig/project/roadmap.json; out=$(git commit -qm "move in" 2>&1); rc=$?; git reset -q --hard
@@ -6192,7 +6195,7 @@ msg="roadmap edit: a label meta's glossary lacks is left off the branch's line a
 edraft "s = s.replace('the z4 work', 'the z4 work (labels tamble-mesh)')"
 out=$($J roadmap --edit 2>&1); rc=$?
 L="$EM/.jig/project/staging/label-tamble-mesh.md"
-expect_pass sh -c "test $rc = 0 && git -C '$EM' show '$br:.jig/project/roadmap.json' | $RMAP md | grep -qx -- '- \`z4\`: the z4 work' && grep -qx 'target: meta' '$L' && grep -qx 'kind: doc' '$L' && grep -qx 'destination: docs/glossary.md' '$L' && grep -q 'Tamble alpha/z4' '$L' && grep -q 'pa' '$L' && echo \"\$0\" | grep -q 'added once the term lands'" "$out"
+expect_pass sh -c "test $rc = 0 && git -C '$EM' show '$br:.jig/project/roadmap.json' | $RMAP md | grep -qx -- '- \`z4\`: the z4 work' && grep -qx 'target: meta' '$L' && grep -qx 'kind: doc' '$L' && grep -qx 'destination: docs/glossary.md' '$L' && grep -q 'Tamble alpha/z4' '$L' && grep -q 'pa' '$L' && grep -qE '^id: [0-7][0-9A-Z]{25}\$' '$L' && echo \"\$0\" | grep -q 'added once the term lands'" "$out"
 msg="roadmap edit: jig staging check passes on the staged label"
 expect_pass $J staging check "$L"
 rm "$L"; git add -A && git commit -qm "specs: B3" >/dev/null
@@ -6423,7 +6426,7 @@ git reset -q --hard HEAD~1
 msg="labels: jig roadmap --label Teleport lists pairing, host and beta's q, with their states, and nothing else"
 lspec s1 alpha/host && git add -A && git commit -qm s1
 out=$($J roadmap --label Teleport)
-expect_pass sh -c "echo \"\$0\" | grep -qE '^  alpha/pairing +open' && echo \"\$0\" | grep -qE '^  alpha/host +taken' && echo \"\$0\" | grep -qE '^    1\. [a-z-]+-[0-9]{5} +specced +s1.md' && echo \"\$0\" | grep -qE '^  beta/q +open' && test \$(echo \"\$0\" | grep -c '^  [a-z]') = 3" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qE '^  alpha/pairing +open' && echo \"\$0\" | grep -qE '^  alpha/host +taken' && echo \"\$0\" | grep -qE '^    1\. [0-7][0-9A-Z]{25} +specced +s1.md' && echo \"\$0\" | grep -qE '^  beta/q +open' && test \$(echo \"\$0\" | grep -c '^  [a-z]') = 3" "$out"
 msg="labels: --label of a term no glossary holds is refused, naming the terms"
 out=$($J roadmap --label nope 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q -- '--label nope: no glossary term; known: Teleport, Tamble compatibility'" "$out"
@@ -6491,7 +6494,7 @@ import sys; t = sys.argv[1]
 assert '- alpha (Prototype, done) ' in t and '- beta (Prototype, current) ' in t, t
 beta = t.split('- beta (')[1]
 assert '[ota' in beta and 'open]' in beta and '[radio' in beta and sys.argv[2] in beta and 'specced' in beta, t
-assert '[battery' in t.split('- beta (')[0] and 'done]' in t.split('- beta (')[0], t" "$out" "$S3"
+assert '[battery' in t.split('- beta (')[0] and 'done]' in t.split('- beta (')[0], t" "$out" " s3 "
 msg="roadmap: show writes no file: there is no ROADMAP.md, and nothing to commit"
 expect_pass sh -c "test ! -e ROADMAP.md && test -z \"\$(git status --porcelain)\""
 # The chart's layout, against tests/fixtures/roadmap-show: a scope one column past what it waits
@@ -6501,7 +6504,9 @@ expect_pass sh -c "test ! -e ROADMAP.md && test -z \"\$(git status --porcelain)\
 here=$PWD; pcnew "$T/chart" && git add -A && git commit -qm init && $J init --meta --name chart >/dev/null && git add -A && git commit -qm board
 printf '\n# Widget\n\nRepo: none\nKind: software\n\nThe widget.\n\n# Gadget\n\nRepo: none\nKind: software\n\nThe gadget.\n\n### ui\n\nThe screens.\n\n### net\n\nThe radio.\n' >> docs/glossary.md
 git add -A && git -c core.hooksPath=/dev/null commit -qm glossary
-for f in pay case; do stage $f.md this feature-request new .jig/project/specs/$f.md "$f\n"; inum .jig/project/staging/$f.md; git add -f .jig/project/staging/$f.md; done
+# The fixture holds pay and case by fixed ids.
+n=0; for f in pay case; do n=$((n+1)); stage $f.md this feature-request new .jig/project/specs/$f.md "$f\n"
+  sed -i.bak "s/^id: .*/id: 01KCZ3Q8M2V7H4N6PXRB5TAD0$n/" .jig/project/staging/$f.md && rm .jig/project/staging/$f.md.bak; git add -f .jig/project/staging/$f.md; done
 cp "$FX/roadmap-show/roadmap.json" .jig/project/roadmap.json && git add -A && git commit -qm "GLOSSARY: roadmap"
 msg="roadmap: jig roadmap show draws the fixture chart as expected, banded past 100 columns"
 expect_pass sh -c "$J roadmap show 2>&1 | diff '$FX/roadmap-show/show.txt' -"
@@ -6547,11 +6552,11 @@ expect_pass sh -c "$J staging | grep -q 'r.md: update roadmap for this → .jig/
 msg="roadmap: resolve refuses until a trunk commit to .jig/project/roadmap.json carries its mark"
 expect_refuse $J staging resolve r.md
 rmd && printf '\n## v1\nScopes:\n- `case`: the enclosure\n' >> .jig/roadmap.md && rj && git add -A
-git commit -qm "roadmap: v1" -m "Source: chat r.md ($(pid r))"
+git commit -qm "roadmap: v1" -m "Source: chat r.md ($(sid r))"
 msg="roadmap: after that commit it resolves"
 expect_pass sh -c "$J staging resolve r.md && test ! -e .jig/project/staging/r.md"
 msg="roadmap: a mark in a commit that didn't touch .jig/project/roadmap.json doesn't count"
-stage q.md this roadmap update .jig/project/roadmap.json 'x\n' && git commit -q --allow-empty -m "x" -m "Source: chat q.md ($(pid q))"
+stage q.md this roadmap update .jig/project/roadmap.json 'x\n' && git commit -q --allow-empty -m "x" -m "Source: chat q.md ($(sid q))"
 expect_refuse $J staging resolve q.md; rm .jig/project/staging/q.md
 msg="roadmap: a roadmap change staged as change: new is refused"
 stage n.md this roadmap new .jig/project/roadmap.json 'x\n'
@@ -6750,7 +6755,7 @@ expect_pass python3 -c "
 import sys; t = sys.argv[1]
 assert t.index('- alpha (Prototype, current) ') < t.index('- beta (Prototype, next) ') < t.index('- No phase '), t
 u = t.split('- No phase ')[1]
-assert '[' + sys.argv[2] in u and 'staged' in u and 'No phase (' not in t, t" "$out" "$(idof .jig/project/staging/roadmap-no-phase-pay.md)"
+assert '[' + sys.argv[2] in u and 'staged' in u and 'No phase (' not in t, t" "$out" "roadmap-no-pha"
 msg="no phase: jig roadmap prints the note under its phase and lists No phase apart from the phases, its entries in order"
 expect_pass sh -c "$J roadmap | grep -A1 '^alpha  Prototype, current' | grep -q '^  The first build' && $J roadmap | grep -qx 'No phase' && $J roadmap | grep -qE '^  1\. $(idof .jig/project/staging/roadmap-no-phase-pay.md) +staged' && $J roadmap | grep -qE '^  2\. $(idof .jig/project/staging/roadmap-no-phase-pairing.md) +staged' && ! $J roadmap | grep -q '^No phase  '"
 msg="no phase: an old item's doc is a feature request of its text, tracked"
@@ -6790,9 +6795,10 @@ printf '\n### nope\n\nA label.\n' >> docs/glossary.md
 git add -A && git -c core.hooksPath=/dev/null commit -qm old
 out=$($J update 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'convert .jig/roadmap.md to .jig/project/roadmap.json'" "$out"
-$J update --apply >/dev/null 2>&1; byhand
+$J update --apply >/dev/null 2>&1; HID=$(idof .jig/project/staging/roadmap-a-s.md); byhand
 expect_pass python3 -c "
 import json, re; d = json.load(open('.jig/project/roadmap.json'))
+assert re.fullmatch(r'[0-7][0-9A-Z]{25}', '$HID'), '$HID'
 assert d['products'] == [] and [p['name'] for p in d['phases']] == ['a'], d
 a = d['phases'][0]
 assert a['note'] == 'The a note.' and a['exit'] == [{'text': 'boots', 'done': False}], a
@@ -7203,7 +7209,7 @@ out=$($J roadmap --type pilot 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'Familiar App Pilot A  Pilot, next' && test \$(echo \"\$0\" | grep -cE '^[A-Z].*  (Prototype|Pilot|Production), ') = 1 && ! echo \"\$0\" | grep -q 'No phase'" "$out"
 msg="filters: --state open drops every taken and done scope, and every phase left empty"
 out=$($J roadmap --state open 2>&1); all=$($J roadmap 2>&1)
-expect_pass sh -c "echo \"\$1\" | grep -qE '^  Familiar App alpha/f0 +done' && ! echo \"\$0\" | grep -q 'Familiar App alpha/f0 ' && echo \"\$0\" | grep -q '^  Familiar App alpha/f1 ' && ! echo \"\$0\" | grep -q 'Tamble alpha/w1 ' && ! echo \"\$0\" | grep -q 'Tamble Launch' && echo \"\$0\" | grep -q '^  Tamble alpha/w2 ' && echo \"\$0\" | grep -qx 'Familiar App No phase' && echo \"\$0\" | grep -qE '^  1\. [a-z-]+-[0-9]{5} +staged'" "$out" "$all"
+expect_pass sh -c "echo \"\$1\" | grep -qE '^  Familiar App alpha/f0 +done' && ! echo \"\$0\" | grep -q 'Familiar App alpha/f0 ' && echo \"\$0\" | grep -q '^  Familiar App alpha/f1 ' && ! echo \"\$0\" | grep -q 'Tamble alpha/w1 ' && ! echo \"\$0\" | grep -q 'Tamble Launch' && echo \"\$0\" | grep -q '^  Tamble alpha/w2 ' && echo \"\$0\" | grep -qx 'Familiar App No phase' && echo \"\$0\" | grep -qE '^  1\. [0-7][0-9A-Z]{25} +staged'" "$out" "$all"
 msg="filters: --state blocked prints only open scopes with an unmet after"
 out=$($J roadmap --state blocked 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^  Tamble alpha/w2 .*after Tamble alpha/w1' && test \$(echo \"\$0\" | grep -c '^  ') = 1 && ! echo \"\$0\" | grep -q 'Familiar App'" "$out"
@@ -8895,7 +8901,7 @@ expect_pass sh -c "tr '\n' ' ' < '$P/../skills/stage/SKILL.md' | tr -s ' ' > '$T
 msg="staging: a request staged ; unreviewed resolves as carried by a spec naming its id, writing no spec of its own"
 stage un.md this feature-request new 'export' 'I want csv.\n'
 sed -i.bak 's/^source: chat un.md$/source: chat; unreviewed/' .jig/project/staging/un.md && rm .jig/project/staging/un.md.bak
-printf '# Un\n\nSource: chat; unreviewed ('"$(pid un)"'): "I want csv."\n' > .jig/project/specs/uncsv.md && inum .jig/project/specs/uncsv.md
+printf '# Un\n\nSource: chat; unreviewed ('"$(sid un)"'): "I want csv."\n' > .jig/project/specs/uncsv.md && inum .jig/project/specs/uncsv.md
 expect_pass sh -c "$J staging resolve un.md && test ! -e .jig/project/staging/un.md && test ! -e .jig/project/specs/un.md"
 msg="rules-staging.md § Staging: the target sentence and the Accepted warning"
 expect_pass sh -c "sed -n '/^## Staging/,\$p' '$P/jig/process/rules/rules-staging.md' | tr '\n' ' ' > '$T/st' && grep -q 'repo that owns the subject' '$T/st' && grep -q 'warns on each record of a .decisions. file whose status says .in force.' '$T/st'"
@@ -8926,7 +8932,7 @@ before=$(git status --porcelain); out=$($UP --sweep 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Dry run' && test ! -e .jig/project/roadmap.json && test -z \"\$1\"" "$out" "$before"
 msg="sweep: --apply --sweep creates .jig/project/roadmap.json with both as staged docs No phase holds, tracked, removes the section, and commits"
 out=$($UP --apply --sweep 2>&1)
-expect_pass sh -c "grep -qE '\"[a-z-]+-[0-9]{5}\"' .jig/project/roadmap.json && grep -qxE 'id: [a-z-]+-[0-9]{5}' .jig/project/staging/p-sync-over-ble.md && grep -qx 'Sync over BLE' .jig/project/staging/p-sync-over-ble.md && grep -qx 'Stopped at: the GATT table.' .jig/project/staging/p-sync-over-ble.md && grep -qx 'Pages it touches: docs/p.md.' .jig/project/staging/p-sync-over-ble.md && git diff --cached --name-only | grep -qx .jig/project/staging/p-sync-over-ble.md && grep -rq 'Parked 2026-11-02.' .jig/project/staging && ! grep -q Undefined docs/p.md && grep -q '^half done' docs/p.md && git commit -qm sweep" "$out"
+expect_pass sh -c "grep -qE '\"[0-7][0-9A-Z]{25}\"' .jig/project/roadmap.json && grep -qxE 'id: [0-7][0-9A-Z]{25}' .jig/project/staging/p-sync-over-ble.md && grep -qx 'Sync over BLE' .jig/project/staging/p-sync-over-ble.md && grep -qx 'Stopped at: the GATT table.' .jig/project/staging/p-sync-over-ble.md && grep -qx 'Pages it touches: docs/p.md.' .jig/project/staging/p-sync-over-ble.md && git diff --cached --name-only | grep -qx .jig/project/staging/p-sync-over-ble.md && grep -rq 'Parked 2026-11-02.' .jig/project/staging && ! grep -q Undefined docs/p.md && grep -q '^half done' docs/p.md && git commit -qm sweep" "$out"
 msg="sweep: a second dry run says nothing about it"
 out=$($UP 2>&1); expect_pass sh -c "! echo \"\$0\" | grep -q 'Undefined' && $UP --sweep | grep -q 'nothing to sweep'" "$out"
 msg="sweep: on a branch, --apply --sweep with entries trunk's roadmap lacks is refused, naming trunk (R5)"
@@ -8971,7 +8977,7 @@ cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git c
 mkdir -p docs/g && printf '# A\n\nA is.\n\n## Undefined\n\n- Export — stops at CSV; parked 2026-11-03.\n' > docs/g/a.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "GLOSSARY: a"
 msg="sweep: on a metarepo's trunk --apply --sweep writes the roadmap only, and names a job for the pages"
 out=$($UP --apply --sweep 2>&1)
-expect_pass sh -c "grep -qE '\"[a-z-]+-[0-9]{5}\"' .jig/project/roadmap.json && grep -qx 'Stopped at: CSV.' .jig/project/staging/a-export.md && grep -q Undefined docs/g/a.md && echo \"\$0\" | grep -q 'jig open project-sweep --shares docs/g/a.md' && git commit -qm 'TOOL: up next'" "$out"
+expect_pass sh -c "grep -qE '\"[0-7][0-9A-Z]{25}\"' .jig/project/roadmap.json && grep -qx 'Stopped at: CSV.' .jig/project/staging/a-export.md && grep -q Undefined docs/g/a.md && echo \"\$0\" | grep -q 'jig open project-sweep --shares docs/g/a.md' && git commit -qm 'TOOL: up next'" "$out"
 $J open project-sweep --shares docs/g/a.md >/dev/null && git add -A && git commit -qm "TOOL: open project-sweep"
 msg="sweep: in the job's worktree --apply --sweep removes the section whose entries trunk's roadmap holds, and commits"
 cd .git/jig/worktrees/project-sweep && out=$($UP --apply --sweep 2>&1) && ulog '- GLOSSARY: parked work leaves the pages.'
@@ -10040,8 +10046,8 @@ printf '# ab\n\nSource: chat a\nSource: chat b\n\n## Touches\n- `docs/shared.md`
 git add -A && git commit -qm "specs: ab from a and b"
 
 msg="staging resolve: a report whose spec's Touches meet another waiting spec's resolves, carried by that spec"
-mkdir -p .jig/project/staging && printf -- '---\ntarget: this\nkind: feedback\nfrom: elsewhere\nchange: new\ndestination: x\nsource: chat r\n---\nbody\n' > .jig/project/staging/r.md
-cspec d 'docs/shared.md § Intro' 'Source: chat r ('"$(pid r)"')'
+mkdir -p .jig/project/staging && printf -- '---\nid: %s\ntarget: this\nkind: feedback\nfrom: elsewhere\nchange: new\ndestination: x\nsource: chat r\n---\nbody\n' "$(sid r)" > .jig/project/staging/r.md
+cspec d 'docs/shared.md § Intro' 'Source: chat r ('"$(sid r)"')'
 out=$($J staging resolve r.md 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'carried by .jig/project/specs/d.md' && test ! -f .jig/project/staging/r.md" "$out"
 git add -A && git commit -qm "spec d"
@@ -10521,15 +10527,15 @@ stage loose.md this feature-request new .jig/project/specs/loose.md 'loose\n'
 msg="holds: a scope holding none reads as today, open"
 expect_pass sh -c "$J roadmap | grep -qE '^  alpha/b +open\$'"
 out=$($J roadmap hold alpha/a .jig/project/staging/req.md 2>&1); RQ=$(idof .jig/project/staging/req.md)
-msg="holds: hold numbers a staged doc, stages it with git add -f at its own path, and the roadmap, committing nothing"
-expect_pass sh -c "echo \"\$0\" | grep -q 'numbered req.md: $(pid req) → $RQ' && echo \"\$0\" | grep -q 'held $RQ in alpha/a' && git diff --cached --name-only | grep -qx .jig/project/staging/req.md && git diff --cached --name-only | grep -qx .jig/project/roadmap.json && test -z \"\$(git log -1 --format=%s | grep hold)\"" "$out"
+msg="holds: hold stages a staged doc with git add -f at its own path, and the roadmap, committing nothing"
+expect_pass sh -c "echo \"\$0\" | grep -q 'held $RQ in alpha/a' && git diff --cached --name-only | grep -qx .jig/project/staging/req.md && git diff --cached --name-only | grep -qx .jig/project/roadmap.json && test -z \"\$(git log -1 --format=%s | grep hold)\"" "$out"
 git commit -qm "hold req"
 msg="holds: a staged doc has one place in the plan: holding it again elsewhere, by its id, is refused"
 expect_refuse $J roadmap hold "No phase" "$RQ"
 msg="holds: roadmap lists a scope's entries in order, each its id, state and file; the scope is open while all are staged"
 expect_pass sh -c "$J roadmap | grep -A1 -E '^  alpha/a +open' | grep -qE '^    1\. $RQ +staged +req.md'"
-msg="holds: show draws each entry under its scope"
-expect_pass sh -c "$J roadmap show | grep -q '$RQ'"
+msg="holds: show draws each entry under its scope, by its name"
+expect_pass sh -c "$J roadmap show | grep -q ' 1\. req '"
 msg="holds: --json carries each scope's holds with their states"
 expect_pass sh -c "$J roadmap --json | python3 -c \"import json,sys; d = json.load(sys.stdin); s = d['phases'][0]['scopes'][0]; assert [(h['entry'], h['state']) for h in s['holds']] == [('$RQ', 'staged')], s\""
 # The hook keeps the roadmap and the files in step.
@@ -11243,7 +11249,7 @@ expect_pass sh -c "$J rig --json | python3 -c \"import json,sys; i={x['path']: x
 msg="pin bump: resolve refuses while trunk pins v0.1.0, naming the job"
 out=$($J staging resolve pin-bump-$PM.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'pin v0.1.1' && echo \"\$0\" | grep -q 'job' && test -f .jig/project/staging/pin-bump-$PM.md" "$out"
-mark="Source: chat pin-bump-$PM.md ($(i=$(idof .jig/project/staging/pin-bump-$PM.md); echo "${i:-$(pid pin-bump-$PM)}"))"
+mark="Source: chat pin-bump-$PM.md ($(idof .jig/project/staging/pin-bump-$PM.md))"
 mkdir -p .jig/project/specs && printf '# pin\n\n%s\n\n## Touches\n- `docs/a.md`\n' "$mark" > .jig/project/specs/pin.md && inum .jig/project/specs/pin.md
 printf '{"call": "ready"}' | $J rig --store-put .jig/project/staging/pin-bump-$PM.md >/dev/null
 msg="pin bump: with a waiting spec carrying its mark, the request is taken"
@@ -11263,7 +11269,7 @@ out=$($J sync 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'M v0.1.2 is out; this repo pins v0.1.0.' && echo \"\$0\" | grep -q '  v0.1.1: \*\*Breaking:\*\* docs/products/x.md moved' && ! echo \"\$0\" | grep -q 'a major release'" "$out"
 
 # The job: its spec carries the request's mark, and it moves the pin and rewrites the use.
-mark="Source: chat pin-bump-$PM.md ($(i=$(idof .jig/project/staging/pin-bump-$PM.md); echo "${i:-$(pid pin-bump-$PM)}"))"
+mark="Source: chat pin-bump-$PM.md ($(idof .jig/project/staging/pin-bump-$PM.md))"
 printf '# pin\n\n%s\n\n## Touches\n- `docs/a.md`\n' "$mark" > .jig/project/specs/pin.md && inum .jig/project/specs/pin.md && git add -A && git commit -qm "spec: pin"
 $J open pin --spec .jig/project/specs/pin.md --owns docs/a.md --shares .jig/process/config.json AGENTS.md >/dev/null && git add -A && git commit -qm "open pin"
 out=$(cd .git/jig/worktrees/pin && sed -i.bak 's|M/docs/products/x.md|M/docs/products/z.md|' docs/a.md && rm docs/a.md.bak && setjson .jig/process/config.json pin v0.1.2 \
@@ -11833,7 +11839,7 @@ msg="rig batch: Touches none adds only the records folder, another repo's pointe
 expect_pass rj "assert i['.jig/project/staging/dn.md']['touches'] == ['.jig/product/decisions/'] and i['.jig/project/staging/dp.md']['touches'] == ['docs/features/y.md', '.jig/product/decisions/'] \
 and i['.jig/project/staging/sq.md']['touches'] == [] and i['.jig/project/staging/ss.md']['touches'] == ['docs/other.md'], i"
 rm .jig/project/staging/dn.md .jig/project/staging/dp.md .jig/project/staging/sq.md .jig/project/staging/ss.md
-bspec ea '.jig/project/staging/da.md' 'Source: chat da.md ('"$(pid da)"')' && bspec eb '.jig/project/staging/db.md' 'Source: chat db.md ('"$(pid db)"')'
+bspec ea '.jig/project/staging/da.md' 'Source: chat da.md ('"$(sid da)"')' && bspec eb '.jig/project/staging/db.md' 'Source: chat db.md ('"$(sid db)"')'
 msg="rig batch: a staged file a waiting spec carries is taken, waits on that spec, and is in no group"
 expect_pass rj "a, b = i['.jig/project/staging/da.md'], i['.jig/project/staging/db.md']
 assert (a['state'], a['waits_on'], a['group']) == ('taken', ['spec .jig/project/specs/ea.md'], None) and b['waits_on'] == ['spec .jig/project/specs/eb.md'] and b['group'] is None, (a, b)"
@@ -11849,7 +11855,7 @@ stage b4.md this feature-request new .jig/project/specs/b4.md '# B4\n\nplease\n'
 ready b1.md b2.md b3.md b4.md
 msg="rig batch, round 1: the batch groups by dependency only: b4 after b1, b2 and b3 their own, nothing asked"
 expect_pass rj "g = {x['path'].rsplit('/', 1)[1]: x['group'] for x in d['items'] if x['path'].startswith('.jig/project/staging/b')}; assert None not in g.values() and g['b1.md'] == g['b4.md'] and len(set(g.values())) == 3 and d['waiting_on_you'] == 0 and i['.jig/project/staging/b4.md']['opens'] == 'after', (g, d['waiting_on_you'], d['groups'])"
-marks=$(for f in b1 b2 b3 b4; do printf 'Source: chat %s.md (%s)\n' $f "$(pid $f)"; done)
+marks=$(for f in b1 b2 b3 b4; do printf 'Source: chat %s.md (%s)\n' $f "$(sid $f)"; done)
 bspec batch docs/features/x.md "$marks"
 msg="rig batch, round 2: once one spec carries all four marks, the four are taken by it and nothing is asked"
 expect_pass rj "b = [i['.jig/project/staging/b%d.md' % n] for n in (1, 2, 3, 4)]
@@ -11883,7 +11889,7 @@ msg="rig feedback: a report /jig:fix ended with still staged is concluded: it le
 expect_pass sh -c "$J rig | sed -n '/^Waiting on you:/,/^\$/p' | grep -q '  feedback .jig/project/staging/fb.md  /jig:fix concluded: no repro: needs the board config' \
   && ! $J rig | sed -n '/^Running:/,/^\$/p' | grep -q fb.md && $J rig | head -1 | grep -q '^1 thing waiting on your answers'"
 printf '{"call": "fixing", "about": "group 1", "context": "fix-1"}' | $J rig --store-put .jig/project/staging/fb.md >/dev/null
-bspec fbs docs/other.md "Source: chat fb.md ($(pid fb))"
+bspec fbs docs/other.md "Source: chat fb.md ($(sid fb))"
 msg="rig feedback: once a waiting spec carries its mark it is taken, waits on that spec, leaves Running and isn't counted"
 expect_pass rj "f = i['.jig/project/staging/fb.md']; assert f['state'] == 'taken' and f['waits_on'] == ['spec .jig/project/specs/fbs.md'] and d['feedback'] == 0, f"
 msg="rig feedback: a taken report is listed under Waiting on, not under Running"
@@ -11911,7 +11917,7 @@ cjob() {  # cjob <job> <spec> [--partial] [extra command in the worktree]: open,
 cstate() { $J roadmap | grep -E "^  $1 " | awk '{print $2}'; }
 cfin() { $J rig --json | python3 -c "import json,sys; d=json.load(sys.stdin); f=[x['spec'] for x in d['finished']]; i={x['path']: x for x in d['items']}; $1"; }
 printf '# Roadmap\n\n## a\nScopes:\n- `x`: the x\n- `y`: the y\n- `z`: the z\n' > .jig/roadmap.md && rj
-cspec sc a/x "$(printf 'Source: chat d1.md (%s)\nSource: chat rq.md (%s): "please x"' "$(pid d1)" "$(pid rq)")" && cspec s2 && cspec sp '' 'Source: chat d2.md ('"$(pid d2)"')'
+cspec sc a/x "$(printf 'Source: chat d1.md (%s)\nSource: chat rq.md (%s): "please x"' "$(sid d1)" "$(sid rq)")" && cspec s2 && cspec sp '' 'Source: chat d2.md ('"$(sid d2)"')'
 cspec w '' 'Build after `sc` merges.'
 git add -A && git commit -qm "specs and roadmap"; SCID=$(idof .jig/project/specs/sc.md)
 stage d1.md this decisions new .jig/product/decisions.md '### D-?d1 Use d1\nAccepted (owner, 2026-11-18).\nTouches: none — smoke\n' \
@@ -11932,7 +11938,7 @@ msg="close: the close-sessions line follows the removal line"
 expect_pass sh -c "echo \"\$0\" | grep -A1 \"^removed JC's\" | grep -qx 'close the sessions that worked on JC'" "$out"
 msg="close: the merge deletes nothing in staging and names no drop; the note's header keeps both marks"
 expect_pass sh -c "test -f .jig/project/staging/d1.md && test -f .jig/project/staging/rq.md && ! echo \"\$0\" | grep -qi 'drop' \
-  && git show HEAD:$note | sed '/^## /,\$d' | grep -qx 'Source: chat d1.md ('"$(pid d1)"')' && git show HEAD:$note | sed '/^## /,\$d' | grep -q '^Source: chat rq.md ('"$(pid rq)"')'" "$out"
+  && git show HEAD:$note | sed '/^## /,\$d' | grep -qx 'Source: chat d1.md ('"$(sid d1)"')' && git show HEAD:$note | sed '/^## /,\$d' | grep -q '^Source: chat rq.md ('"$(sid rq)"')'" "$out"
 msg="close: the carried request is built, listed under Finished; the carried decisions file is noted, the hubnode's step, counted"
 expect_pass sh -c "$J rig --json | python3 -c \"import json,sys; d=json.load(sys.stdin); i={x['path']: x for x in d['items']}; r, c = i['.jig/project/staging/rq.md'], i['.jig/project/staging/d1.md']; assert r['state'] == 'built' and c['state'] == 'noted' and c['noted'] == '$note' and c['group'] is None and d['waiting_on_you'] >= 1, (r, c)\" \
   && $J rig | sed -n '/^Finished:/,\$p' | grep -q 'staged  .jig/project/staging/rq.md  built: $note carries it' && $J rig | sed -n '/^Waiting on you:/,/^\$/p' | grep -q 'd1.md  noted: $note carried it; the hubnode.s step'"
@@ -11968,7 +11974,7 @@ msg="close: a trunk roadmap edit dropping a scope whose every entry has ended is
 rmd && sed -i.bak '/`x`/d' .jig/roadmap.md && rm .jig/roadmap.md.bak && rj && git add -A
 expect_pass git commit -qm "drop x"
 
-cspec so a/z 'Source: chat d3.md ('"$(pid d3)"')' && git add -A && git commit -qm so && stage d3.md this decisions new .jig/product/decisions.md
+cspec so a/z 'Source: chat d3.md ('"$(sid d3)"')' && git add -A && git commit -qm so && stage d3.md this decisions new .jig/product/decisions.md
 printf 'so\n' > so.txt && git add -A && git commit -qm "work so" && $J reviewed >/dev/null && $J handoff --spec .jig/project/specs/so.md >/dev/null 2>&1 \
   && pcfold && git add -A && git commit -qm "note so"
 msg="close: a solo spec its landed note completes is finished; a partial note's spec and an open job's are not"
@@ -11989,7 +11995,7 @@ expect_pass sh -c "test $rc = 0 && test \$(git rev-list --count $head..HEAD) = 1
   && git diff --name-status HEAD^ HEAD | grep -qx 'D	.jig/project/specs/so.md' && test -f .jig/project/staging/d3.md && ! echo \"\$0\" | grep -q dropped \
   && test \"\$($J roadmap | grep '^  [^ ]')\" = \"\$1\" && ! $J roadmap | grep -q stale && test -z \"\$(git status --porcelain)\"" "$out" "$before"
 # A merge finished by hand after a conflict closes what a clean one does, at `jig merge --number`.
-cspec cf '' 'Source: chat d5.md ('"$(pid d5)"')' && printf 'trunk\n' > shared.txt && git add -A && git commit -qm "cf, shared" >/dev/null
+cspec cf '' 'Source: chat d5.md ('"$(sid d5)"')' && printf 'trunk\n' > shared.txt && git add -A && git commit -qm "cf, shared" >/dev/null
 stage d5.md this feature-request new .jig/project/specs/cf.md
 $J open CF --spec .jig/project/specs/cf.md --owns 'CF/**' --shares shared.txt >/dev/null && git add -A && git commit -qm "open CF" >/dev/null
 ( cd .git/jig/worktrees/CF && printf '# cf bug\n\nBug-for: CF\n' > .jig/project/specs/cf-bug.md && inum .jig/project/specs/cf-bug.md && printf 'job\n' > shared.txt && git add -A && git commit -qm "CF: x" \
@@ -12012,7 +12018,7 @@ msg="close: after jig rig --close, the name opens"
 expect_pass sh -c "$J rig --close >/dev/null && $J open OB --owns 'ob/**' >/dev/null && git add -A && git commit -qm 'open OB' >/dev/null"
 
 # Staging's one exit is resolve: a file split across two specs is taken until the last closes.
-cspec h1 '' 'Source: chat d4.md ('"$(pid d4)"')' && cspec h2 '' 'Source: chat d4.md ('"$(pid d4)"')' && git add -A && git commit -qm "h1 h2" >/dev/null
+cspec h1 '' 'Source: chat d4.md ('"$(sid d4)"')' && cspec h2 '' 'Source: chat d4.md ('"$(sid d4)"')' && git add -A && git commit -qm "h1 h2" >/dev/null
 stage d4.md this feature-request new .jig/project/specs/h.md
 cjob H1 h1
 msg="close: a staged file another spec still carries stays when the first one closes"
@@ -12026,7 +12032,7 @@ printf '#!/bin/sh\nexit 0\n' > .jig/process/scripts/derive.sh && git add -A && g
 msg="close: once the last spec carrying it closes, it is built, and jig rig --close resolves it"
 out=$($J merge H2 2>&1)
 expect_pass sh -c "! echo \"\$0\" | grep -qi drop && test -f .jig/project/staging/d4.md && $J rig --close | grep -q '^resolved d4.md: carried by .jig/process/handoffs/H[12]-' && test ! -e .jig/project/staging/d4.md" "$out"
-cspec dq '' 'Source: chat dd.md ('"$(pid dd)"')' && git add -A && git commit -qm "spec dq" >/dev/null
+cspec dq '' 'Source: chat dd.md ('"$(sid dd)"')' && git add -A && git commit -qm "spec dq" >/dev/null
 stage dd.md this decisions new .jig/product/decisions.md '### D-?d1 Use d1\nAccepted (owner, 2026-11-18).\nTouches: none — smoke\n\n### D-?d9 Use d9\nAccepted (owner, 2026-11-18).\nTouches: none — smoke\n'
 cjob DQ dq && gated DQ && $J merge DQ >/dev/null 2>&1
 msg="close: a decisions file a merged job carried is noted for the hubnode, and --close leaves it, the log untouched"
@@ -12036,12 +12042,12 @@ expect_pass sh -c "! echo \"\$0\" | grep -q dd.md && test -f .jig/project/stagin
 rm .jig/project/staging/dd.md
 
 # The third review's repros: a spec removed by hand, a revert, an old mark, a released spec. Nothing deletes.
-cspec ab '' 'Source: chat da.md ('"$(pid da)"')' && git add -A && git commit -qm "spec ab" >/dev/null
+cspec ab '' 'Source: chat da.md ('"$(sid da)"')' && git add -A && git commit -qm "spec ab" >/dev/null
 stage da.md this decisions new .jig/product/decisions.md
 git rm -q .jig/project/specs/ab.md && git commit -qm "owner: drop spec ab" >/dev/null
-cspec rv '' 'Source: chat dr.md ('"$(pid dr)"')' && git add -A && git commit -qm "spec rv" >/dev/null
+cspec rv '' 'Source: chat dr.md ('"$(sid dr)"')' && git add -A && git commit -qm "spec rv" >/dev/null
 stage dr.md this decisions new .jig/product/decisions.md && git revert --no-edit HEAD >/dev/null
-cspec old '' 'Source: chat notes.md ('"$(pid notes)"')' && git add -A && git commit -qm "spec old" >/dev/null
+cspec old '' 'Source: chat notes.md ('"$(sid notes)"')' && git add -A && git commit -qm "spec old" >/dev/null
 git rm -q .jig/project/specs/old.md && git commit -qm "old done" >/dev/null && stage notes.md this decisions new .jig/product/decisions.md
 msg="close: a spec removed by hand, a reverted one and an old one leave their files ordinary staged items"
 expect_pass cfin "assert all(i['.jig/project/staging/' + n]['state'] == 'unjudged' and 'covered' not in i['.jig/project/staging/' + n] for n in ('da.md', 'dr.md', 'notes.md')), [i['.jig/project/staging/' + n] for n in ('da.md', 'dr.md', 'notes.md')]"
@@ -12049,14 +12055,14 @@ msg="close: jig rig --close deletes none of them"
 out=$($J rig --close 2>&1)
 expect_pass sh -c "! echo \"\$0\" | grep -q dropped && test -f .jig/project/staging/da.md && test -f .jig/project/staging/dr.md && test -f .jig/project/staging/notes.md" "$out"
 rm .jig/project/staging/da.md .jig/project/staging/dr.md .jig/project/staging/notes.md
-cspec rel '' 'Source: chat dx.md ('"$(pid dx)"')' && git add -A && git commit -qm "spec rel" >/dev/null && git tag v9.0.0
+cspec rel '' 'Source: chat dx.md ('"$(sid dx)"')' && git add -A && git commit -qm "spec rel" >/dev/null && git tag v9.0.0
 stage dx.md this decisions new .jig/product/decisions.md
 msg="close: a released spec with no note still waits: its staged file is taken by it"
 expect_pass cfin "x = i['.jig/project/staging/dx.md']; assert x['state'] == 'taken' and x['waits_on'] == ['spec .jig/project/specs/rel.md'], x"
 # Built is only what a finished spec or a closed spec's note carries (the review of 4ce7cf2).
-cspec rel2 '' 'Source: chat rq9.md ('"$(pid rq9)"')' && git add -A && git commit -qm "spec rel2" >/dev/null && git tag v9.1.0
+cspec rel2 '' 'Source: chat rq9.md ('"$(sid rq9)"')' && git add -A && git commit -qm "spec rel2" >/dev/null && git tag v9.1.0
 stage rq9.md this feature-request new .jig/project/specs/rel2.md
-cspec wt '' 'Source: chat us.md ('"$(pid us)"')' && git add -A && git commit -qm "spec wt" >/dev/null
+cspec wt '' 'Source: chat us.md ('"$(sid us)"')' && git add -A && git commit -qm "spec wt" >/dev/null
 stage us.md this user-story new .jig/project/specs/wt.md
 ulog '### D-500 Use SQLite
 Accepted (the owner, 2026-10-01).
@@ -12073,7 +12079,7 @@ msg="close: by hand, the title-only match isn't taken for the log's entry: resol
 expect_pass sh -c "$J staging resolve dc.md | grep -q '.jig/product/ideas/[0-9]*-use-sqlite.md written (idea-?use-sqlite → idea-[0-9]*)' && test \$(cat .jig/product/decisions/[0-9]*.md .jig/product/ideas/*.md | grep -c 'Use SQLite') = 2"
 git rm -q --cached --ignore-unmatch .jig/product/ideas/[0-9]*-use-sqlite.md >/dev/null; rm -f .jig/product/ideas/[0-9]*-use-sqlite.md .jig/project/staging/rq9.md .jig/project/staging/us.md .jig/project/staging/dc.md
 
-cspec ra '' "$(printf 'Source: chat ra1.md (%s)\nSource: chat ra2.md (%s)' "$(pid ra1)" "$(pid ra2)")" && git add -A && git commit -qm "spec ra" >/dev/null
+cspec ra '' "$(printf 'Source: chat ra1.md (%s)\nSource: chat ra2.md (%s)' "$(sid ra1)" "$(sid ra2)")" && git add -A && git commit -qm "spec ra" >/dev/null
 stage ra1.md this feature-request new .jig/project/specs/ra.md && perl -pi -e 's/^(source: .*)$/$1\nafter: ra2.md/' .jig/project/staging/ra1.md
 stage ra2.md this feature-request new .jig/project/specs/ra.md
 cjob RA ra && gated RA && $J merge RA >/dev/null 2>&1
@@ -12082,19 +12088,19 @@ out=$($J rig --close 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx 'left ra1.md staged: resolve refused it (above)' && echo \"\$0\" | grep -q '^resolved ra2.md: carried by .jig/process/handoffs/RA-' && test -f .jig/project/staging/ra1.md" "$out"
 msg="close: the next --close resolves it"
 expect_pass sh -c "$J rig --close | grep -q '^resolved ra1.md: carried by .jig/process/handoffs/RA-' && test ! -e .jig/project/staging/ra1.md"
-cspec tt '' 'Source: chat tt.md ('"$(pid tt)"'), and a note after it' && git add -A && git commit -qm "spec tt" >/dev/null
+cspec tt '' 'Source: chat tt.md ('"$(sid tt)"'), and a note after it' && git add -A && git commit -qm "spec tt" >/dev/null
 stage tt.md this feature-request new .jig/project/specs/tt.md
-msg="close: taken and built read a mark one way: a line with text after the mark carries nothing in flight either"
-expect_pass cfin "x = i['.jig/project/staging/tt.md']; assert x['state'] == 'unjudged' and x['waits_on'] == [], x"
+msg="close: a Source: line naming the id with text after it carries it: the staged file is taken by the spec"
+expect_pass cfin "x = i['.jig/project/staging/tt.md']; assert x['state'] == 'taken' and x['waits_on'] == ['spec .jig/project/specs/tt.md'], x"
 rm .jig/project/staging/tt.md
-mkdir -p docs && printf '# A\n\ntext\n\n<!-- Source: chat ua.md ('"$(pid ua)"') -->\n' > docs/ua.md
-printf '# B\n\ntext. Source: chat ub.md ('"$(pid ub)"').\n' > docs/ub.md && printf '# C\n\ntext\n\n- Source: chat uc.md ('"$(pid uc)"')\n' > docs/uc.md
-git add -A && git commit -qm "docs with provenance ($(pid ua), $(pid ub), $(pid uc))" >/dev/null
+mkdir -p docs && printf '# A\n\ntext\n\n<!-- Source: chat ua.md ('"$(sid ua)"') -->\n' > docs/ua.md
+printf '# B\n\ntext. Source: chat ub.md ('"$(sid ub)"').\n' > docs/ub.md && printf '# C\n\ntext\n\n- Source: chat uc.md ('"$(sid uc)"')\n' > docs/uc.md
+git add -A && git commit -qm "docs with provenance ($(sid ua), $(sid ub), $(sid uc))" >/dev/null
 for n in ua ub uc; do stage $n.md this doc update docs/$n.md; done
 msg="close: a doc update lands once a trunk commit to its page names its id, wherever the commit names it"
 expect_pass sh -c "for n in ua ub uc; do $J staging resolve \$n.md >/dev/null || exit 1; done; test -z \"\$(ls .jig/project/staging | grep '^u[abc].md')\""
 cspec fqq '' "$(printf '```\nBug-for: FQ\n```')" && cspec fqs && git add -A && git commit -qm "a spec quoting FQ's line" >/dev/null
-cjob FQ fqs "" "printf '# fq bug\n\nBug-for: FQ\n' > .jig/project/specs/fq-bug.md"
+cjob FQ fqs "" "printf '# fq bug\n\nBug-for: FQ\n' > .jig/project/specs/fq-bug.md && $J item id .jig/project/specs/fq-bug.md >/dev/null"
 msg="close: merging FQ closes its own Bug-for spec and leaves a spec quoting the line in a fence"
 gated FQ; out=$($J merge FQ 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx 'closed .jig/project/specs/fq-bug.md' && ! git cat-file -e HEAD:.jig/project/specs/fq-bug.md 2>/dev/null && git cat-file -e HEAD:.jig/project/specs/fqq.md" "$out"
@@ -12116,10 +12122,10 @@ expect_pass sh -c "echo \"\$0\" | grep -q 'job LN: gate' && ! echo \"\$0\" | gre
 gated LT; out=$($J merge LT 2>&1); rc=$?
 note=$(git ls-files .jig/process/handoffs | grep '/LT-')
 msg="close: the merge writes no Later: line, the untaken work stays waiting on the roadmap, and rig has no Left for later"
-expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q 'left for later' && ! git show HEAD:$note | grep -q '^Later:' && $J roadmap | grep -qE '^  [0-9]+\. [a-z-]+-[0-9]{5} +staged +roadmap-no-phase-labels.md' && ! $J rig | grep -q 'Left for later' && $J rig --json | python3 -c \"import json,sys; assert 'later' not in json.load(sys.stdin)\"" "$out"
+expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q 'left for later' && ! git show HEAD:$note | grep -q '^Later:' && $J roadmap | grep -qE '^  [0-9]+\. [0-7][0-9A-Z]{25} +staged +roadmap-no-phase-labels.md' && ! $J rig | grep -q 'Left for later' && $J rig --json | python3 -c \"import json,sys; assert 'later' not in json.load(sys.stdin)\"" "$out"
 msg="close: jig gate shows a Bug-for spec's Out of scope line too, under its file"
 cspec lb && git add -A && git commit -qm "lb"
-cjob LB lb "" "printf '# lb bug\n\nBug-for: LB\n\n## Out of scope\n- the colours: the theme job does it\n' > .jig/project/specs/lb-bug.md"
+cjob LB lb "" "printf '# lb bug\n\nBug-for: LB\n\n## Out of scope\n- the colours: the theme job does it\n' > .jig/project/specs/lb-bug.md && $J item id .jig/project/specs/lb-bug.md >/dev/null"
 out=$($J gate LB 2>&1); git worktree remove --force .git/jig/worktrees/gate-LB 2>/dev/null
 expect_pass sh -c "echo \"\$0\" | sed -n '/^Closes with the spec at merge:/,/^\$/p' | grep -A1 '^  .jig/project/specs/lb-bug.md:' | grep -q 'out of scope  - the colours: the theme job does it'" "$out"
 msg="close: jig rig --close during a merge in progress commits nothing: the merge stays the user's"
@@ -12127,6 +12133,16 @@ head=$(git rev-parse HEAD); side=$(git commit-tree "HEAD^{tree}" -p HEAD -m side
 git merge -q --no-commit --no-ff "$side" >/dev/null 2>&1; out=$($J rig --close 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && test \"\$(git rev-parse HEAD)\" = $head && git rev-parse -q --verify MERGE_HEAD >/dev/null && echo \"\$0\" | grep -q 'a merge is in progress here'" "$out"
 git merge --abort
+# Items ended before ids were ULIDs keep their old-form ids: history reads their ends.
+stage old.md this feature-request new .jig/project/specs/old.md && perl -pi -e 's/^id: .*/id: later-00012/' .jig/project/staging/old.md
+mkdir -p .jig/project/specs && printf -- '---\nid: later-00013\n---\n# ol\n\nSource: smoke\n\n## Intent\nx\n' > .jig/project/specs/ol.md
+git add -f .jig/project/staging/old.md .jig/project/specs/ol.md && $J roadmap hold 'No phase' .jig/project/staging/old.md .jig/project/specs/ol.md >/dev/null 2>&1 \
+  && git -c core.hooksPath=/dev/null commit -qm "old.md and ol.md, before ULIDs"
+git rm -q .jig/project/staging/old.md && git -c core.hooksPath=/dev/null commit -qm "drop old.md: not needed (later-00012)"
+printf '# Handoff: ol\n\nCommit: %s\nDate: 2026-11-04\nSpec: .jig/project/specs/ol.md\nId: later-00013\n\n## Built\nx\n' "$(git rev-parse HEAD)" > .jig/process/handoffs/ol-2026-11-04.md
+git rm -q .jig/project/specs/ol.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "close ol"
+msg="close: items with old-form ids, ended before the change by a drop's subject and by a note's Id: line, read cancelled and done, and a trunk commit holding them passes"
+expect_pass sh -c "$J roadmap | grep -qE ' later-00012 +cancelled' && $J roadmap | grep -qE ' later-00013 +done' && git commit -q --allow-empty -m later"; [ "$fail" = 0 ] || $J roadmap
 }
 
 sec_claims() {
@@ -12926,7 +12942,7 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^1. land it in L: nex
 msg="move (down): --apply writes move-d-0002.md here and stages in L the record unnumbered with moved-from:, its date kept, its Replaces nothing"
 out=$($J move D-0002 --to L --apply 2>&1); rc=$?
 SL="$GL/.jig/project/staging/move-d-0002.md"
-expect_pass sh -c "test $rc = 0 && test -f .jig/project/specs/move-d-0002.md && grep -qx 'moved-from: M/$D/0002-two.md' '$SL' && grep -qx 'destination: $D/' '$SL' && grep -qx '# ?. two' '$SL' && grep -qx -- '- \*\*Date:\*\* 2026-11-02' '$SL' && grep -qx -- '- \*\*Touches:\*\* none — moved from M' '$SL' && ! grep -qx '0001' '$SL'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$SL"; }
+expect_pass sh -c "test $rc = 0 && test -f .jig/project/specs/move-d-0002.md && grep -qx 'moved-from: M/$D/0002-two.md' '$SL' && grep -qE '^id: [0-7][0-9A-Z]{25}\$' '$SL' && grep -qx 'destination: $D/' '$SL' && grep -qx '# ?. two' '$SL' && grep -qx -- '- \*\*Date:\*\* 2026-11-02' '$SL' && grep -qx -- '- \*\*Touches:\*\* none — moved from M' '$SL' && ! grep -qx '0001' '$SL'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$SL"; }
 git commit -qm "TOOL: move D-0002" >/dev/null 2>&1
 msg="move (down): before L lands it, step 2 waits on L's owner"
 expect_pass sh -c "$J move D-0002 --to L | grep -q '^2. remove it here: waiting on L'"
@@ -12958,7 +12974,7 @@ expect_pass rigquiet move-d-0002
 msg="move (a page down): step 1 stages docs/battery.md in L with its moved-from line"
 out=$($J move docs/products/tamble/battery.md --to L --as docs/battery.md --apply 2>&1); rc=$?
 SB="$GL/.jig/project/staging/move-docs-products-tamble-battery-md.md"
-expect_pass sh -c "test $rc = 0 && grep -qx 'destination: docs/battery.md' '$SB' && grep -qx 'moved-from: M/docs/products/tamble/battery.md' '$SB'" "$out"; [ $rc = 0 ] || echo "$out"
+expect_pass sh -c "test $rc = 0 && grep -qx 'destination: docs/battery.md' '$SB' && grep -qx 'moved-from: M/docs/products/tamble/battery.md' '$SB' && grep -qE '^id: [0-7][0-9A-Z]{25}\$' '$SB'" "$out"; [ $rc = 0 ] || echo "$out"
 git commit -qm "TOOL: move battery" >/dev/null 2>&1
 ( cd "$GL" && gland move-docs-products-tamble-battery-md.md )
 msg="move (a page down): step 2 in M's job removes the page with its move line, says jig merge re-points the touches and every scope stays, and leaves .jig/project/roadmap.json alone"
@@ -13933,7 +13949,7 @@ open(p, 'w').write(s)
 PY
 nh "D-006 supersedes D-005; D-012 dropped"
 printf '{"j": {"branch": "j", "state": "claimed"}}\n' > .jig/jobs.json && nh "open j" && printf '{}\n' > .jig/jobs.json && nh "close j"
-python3 -c "import json; p='.jig/roadmap.json'; d=json.load(open(p)); d['no_phase'].append({'id': 'q', 'text': 'q'}); open(p, 'w').write(json.dumps(d, indent=2) + '\n')" && git add -A && git -c core.hooksPath=/dev/null commit -qm "ROADMAP: q" -m "Source: chat q.md ($(pid q))"
+python3 -c "import json; p='.jig/roadmap.json'; d=json.load(open(p)); d['no_phase'].append({'id': 'q', 'text': 'q'}); open(p, 'w').write(json.dumps(d, indent=2) + '\n')" && git add -A && git -c core.hooksPath=/dev/null commit -qm "ROADMAP: q" -m "Source: chat q.md ($(sid q))"
 printf '# a\n\nSource: smoke\n\n## Intent\nx\n' > .jig/specs/a.md && nh "spec a" && a_sha=$(git rev-parse HEAD)
 mkdir -p .jig/handoffs && printf '# Handoff: main\n\nSpec: .jig/specs/a.md\nCommit: %s\nDate: 2026-11-03\n' "$a_sha" > .jig/handoffs/main-2026-11-03.md && nh "note a" && note_sha=$(git rev-parse HEAD)
 printf '# b\n\nSource: smoke\n\n## Intent\nx\n' > .jig/specs/b.md && nh "spec b" && git tag v0.1.0 && flat_sha=$(git rev-parse HEAD)
@@ -14092,7 +14108,7 @@ msg="folders holds: after the checker's commit, the dry run on the 0.17 tree nam
 expect_pass sh -c "test $c1 = 0 && echo \"\$0\" | grep -qxF '  .jig/roadmap.json → .jig/project/roadmap.json' && echo \"\$0\" | grep -q 'give each scope and No phase item' && echo \"\$0\" | grep -q 'roadmap-no-phase-q.md'" "$out"
 $UP --apply >/dev/null 2>&1; byhand
 msg="folders holds: the second run moves the roadmap into project/ with q an entry, its staged doc staged in project/staging/"
-expect_pass sh -c "test ! -e .jig/roadmap.json && python3 -c \"import json, re; d = json.load(open('.jig/project/roadmap.json')); e = [r['entry'] for r in d['no_phase']]; assert len(e) == 1 and re.fullmatch(r'[a-z0-9-]+-[0-9]{5}', e[0]) and 'id: ' + e[0] in open('.jig/project/staging/roadmap-no-phase-q.md').read(), d\" && { git ls-files --error-unmatch .jig/project/staging/roadmap-no-phase-q.md >/dev/null 2>&1 || git diff --cached --name-only | grep -qx .jig/project/staging/roadmap-no-phase-q.md; }"
+expect_pass sh -c "test ! -e .jig/roadmap.json && python3 -c \"import json, re; d = json.load(open('.jig/project/roadmap.json')); e = [r['entry'] for r in d['no_phase']]; assert len(e) == 1 and re.fullmatch(r'[0-7][0-9A-Z]{25}', e[0]) and 'id: ' + e[0] in open('.jig/project/staging/roadmap-no-phase-q.md').read(), d\" && { git ls-files --error-unmatch .jig/project/staging/roadmap-no-phase-q.md >/dev/null 2>&1 || git diff --cached --name-only | grep -qx .jig/project/staging/roadmap-no-phase-q.md; }"
 msg="folders holds: that commit passes the hook"
 expect_pass git commit -qm 'jig update: the folders and the holds'
 
@@ -14626,7 +14642,8 @@ echo a3 > src/a.py
 msg="stubnode: the staged doc the stubnode moves into the specs folder on the scope's branch, its id kept, passes the commit hook"
 expect_pass sh -c "git add -A && git commit -qm 'rework'"
 $J reviewed >/dev/null && $J handoff --spec .jig/project/specs/rework.md >/dev/null 2>&1 && fold && git add -A && git commit -qm "hand off rework" >/dev/null
-printf '# three\n\nSource: x\n\n## Intent\nx\n\n## Touches\n- `src/a.py`\n' > .jig/project/specs/three.md
+printf '# three\n\nSource: x\n\n## Intent\nx\n\n## Touches\n- `src/a.py`\n' > .jig/project/specs/three.md && inum .jig/project/specs/three.md
+THREE=$(idof .jig/project/specs/three.md)
 msg="stubnode: a spec the stubnode drafts for its scope commits on the scope's branch before any hold"
 expect_pass sh -c "git add -A && git commit -qm 'spec three'"
 $J send hubnode --job far-s --needs open --file .jig/project/specs/three.md "three, for alpha/s" >/dev/null
@@ -14635,8 +14652,7 @@ cd "$HUB"
 msg="stubnode: --needs open --file carries the spec to the hubnode's inbox"
 expect_pass sh -c "$J inbox | grep -q '^# three'"
 git fetch -q origin far-s 2>/dev/null
-msg="stubnode: the hubnode holds a spec that is only on the scope's branch by its placeholder, and node covers passes the hold"
-THREE=$(pid three)
+msg="stubnode: the hubnode holds a spec that is only on the scope's branch by its id, and node covers passes the hold"
 expect_pass sh -c "$J roadmap hold alpha/s $THREE >/dev/null && git commit -qam 'hold three in alpha/s' >/dev/null && $J node covers >/dev/null"
 git push -q origin main 2>/dev/null && $J send far --job far-s --needs take "three is held" >/dev/null
 cd "$STB"
@@ -14685,9 +14701,8 @@ $J open six --spec .jig/project/specs/six.md >/dev/null 2>&1 && git add -A && gi
 msg="stubnode: setup: six is an open job's spec, five is held in alpha/u too"
 expect_pass sh -c "grep -q '\"six\"' .jig/project/jobs.json && $J item show $FIVE | grep -q 'held by alpha/u'"
 out=$($J merge far-s 2>&1)
-msg="stubnode: merge keeps the rework's entry, its staged doc now the spec the branch moved it to, and numbers the placeholder held, rewriting the hold"
-N3=$(echo "$out" | sed -n 's/^numbered .*three → //p')
-expect_pass sh -c "grep -q '$REW' .jig/project/roadmap.json && test ! -e .jig/project/staging/rework.md && grep -qx 'Id: $REW' .jig/process/handoffs/*.md && test -n '$N3' && ! grep -q -- '$THREE' .jig/project/roadmap.json && grep -q '$N3' .jig/project/roadmap.json && test '$N3' != '$THREE' && test -z \"\$(git status --porcelain)\"" "$out"
+msg="stubnode: merge keeps the rework's entry, its staged doc now the spec the branch moved it to, and the drafted spec's hold, its id unchanged"
+expect_pass sh -c "grep -q '$REW' .jig/project/roadmap.json && test ! -e .jig/project/staging/rework.md && grep -qx 'Id: $REW' .jig/process/handoffs/*.md && echo '$THREE' | grep -qE '^[0-7][0-9A-Z]{25}\$' && grep -q '$THREE' .jig/project/roadmap.json && test -z \"\$(git status --porcelain)\"" "$out"
 msg="stubnode: the merge lets go of the entry done elsewhere in the merge commit, whose message names where it was done"
 expect_pass sh -c "! grep -q '$TWO' .jig/project/roadmap.json && ! grep -q '$FOUR' .jig/project/roadmap.json && git log -1 --format=%B | grep -qE '^$TWO: done elsewhere, at [0-9a-f]{40}\$' && git log -1 --format=%B | grep -qE '^$FOUR: done elsewhere, at [0-9a-f]{40}\$'"
 msg="stubnode: the merge keeps a done-elsewhere spec another scope holds or an open job builds, letting go of its hold in this scope only"
@@ -15408,69 +15423,78 @@ setjson .jig/process/config.json name app && git add -A && git commit -qm "TOOL:
 # ispec <name>: a spec with no header, as a person writes one by hand.
 ispec() { mkdir -p .jig/project/specs && printf '# %s\n\nSource: smoke\n\n## Intent\nx\n' "$1" > ".jig/project/specs/$1.md"; }
 
+ULIDRE='^[0-7][0-9A-HJKMNP-TV-Z]{25}$'
 msg="items: jig staging check names a staged: and a status: header, and passes the shared header"
 mkdir -p "$T/batch" && printf -- '---\nstaged: true\ntarget: this\nkind: spec\nchange: new\ndestination: .jig/project/specs/o.md\nsource: chat\nstatus: staged\n---\nx\n' > "$T/batch/old.md"
-printf -- '---\nid: app-?new\ntarget: this\nkind: spec\nchange: new\ndestination: .jig/project/specs/n.md\nsource: chat\n---\nx\n' > "$T/batch/new.md"
+printf -- '---\nid: 01KCZZ0000000000000000NEW0\ntarget: this\nkind: spec\nchange: new\ndestination: .jig/project/specs/n.md\nsource: chat\n---\nx\n' > "$T/batch/new.md"
 out=$($J staging check "$T/batch/old.md" "$T/batch/new.md" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'staged: an item' && echo \"\$0\" | grep -q 'status: an item' && echo \"\$0\" | grep -qx 'new.md: ok'" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
 
 msg="items: on trunk a spec with no id is refused, naming jig item id"
 ispec a && git add -A; out=$(git commit -qm "spec a" 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'jig item id .jig/project/specs/a.md'" "$out"
-msg="items: a placeholder id is refused on trunk too"
+msg="items: an id that is no ULID nor the old form is refused, naming the fix: delete its id: line, then jig item id"
 printf -- '---\nid: app-?a\nkind: spec\ntarget: this\nchange: new\ndestination: .jig/project/specs/a.md\nsource: smoke\n---\n# a\n' > .jig/project/specs/a.md && git add -A
 out=$(git commit -qm "spec a" 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'the placeholder app-?a'" "$out"
-ispec a; ispec b
-msg="items: jig item id numbers each from 0, five digits, in path order, writing the spec's header"
-out=$($J item id .jig/project/specs/a.md .jig/project/specs/b.md 2>&1)
-expect_pass sh -c "test '$(idof .jig/project/specs/a.md)' = app-00001 && test '$(idof .jig/project/specs/b.md)' = app-00002 && grep -qx 'kind: spec' .jig/project/specs/a.md && grep -qx 'destination: .jig/project/specs/a.md' .jig/project/specs/a.md && grep -qx 'source: smoke' .jig/project/specs/a.md && grep -q '^# a' .jig/project/specs/a.md" "$out"; [ "$fail" = 0 ] || cat .jig/project/specs/a.md
-msg="items: numbered, they commit on trunk"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'the id app-?a, which is no id: delete its .id:. line, then .jig item id'" "$out"
+msg="items: a new item with the old id form is refused"
+printf -- '---\nid: app-00001\nkind: spec\ntarget: this\nchange: new\ndestination: .jig/project/specs/a.md\nsource: smoke\n---\n# a\n' > .jig/project/specs/a.md && git add -A
+out=$(git commit -qm "spec a" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'new item with the old id form app-00001'" "$out"
+git reset -q; ispec a; ispec b
+msg="items: jig item id gives each a ULID, two in a row differing, none naming the repo, writing the spec's header"
+out=$($J item id .jig/project/specs/a.md .jig/project/specs/b.md 2>&1); A=$(idof .jig/project/specs/a.md); B=$(idof .jig/project/specs/b.md)
+expect_pass sh -c "echo '$A' | grep -qE '$ULIDRE' && echo '$B' | grep -qE '$ULIDRE' && test '$A' != '$B' && ! echo '$A $B' | grep -qi app \
+  && echo \"\$0\" | grep -qx '.jig/project/specs/a.md: $A' && grep -qx 'kind: spec' .jig/project/specs/a.md && grep -qx 'destination: .jig/project/specs/a.md' .jig/project/specs/a.md \
+  && grep -qx 'source: smoke' .jig/project/specs/a.md && grep -q '^# a' .jig/project/specs/a.md" "$out"; [ "$fail" = 0 ] || cat .jig/project/specs/a.md
+msg="items: jig item id leaves an item that has an id as it is, and prints it"
+expect_pass sh -c "$J item id .jig/project/specs/a.md | grep -qx '.jig/project/specs/a.md: $A' && test '$(idof .jig/project/specs/a.md)' = '$A'"
+msg="items: with ids, they commit on trunk"
 git add -A && expect_pass git commit -qm "specs a, b"
-msg="items: jig item id off trunk is refused: numbers are given on trunk alone"
-git switch -q -c side; ispec c; expect_refuse $J item id .jig/project/specs/c.md; rm .jig/project/specs/c.md; git switch -q main
+msg="items: off trunk, a spec with no id is refused too, and jig item id gives it one there"
+git switch -q -c side; ispec c; git add -A; expect_refuse git commit -qm "spec c"
+$J item id .jig/project/specs/c.md >/dev/null; git add -A; expect_pass git commit -qm "spec c"
+git switch -q main
 msg="items: a commit changing an item's id is refused, naming split and join"
-sed -i.bak 's/^id: app-00002/id: app-00009/' .jig/project/specs/b.md && rm .jig/project/specs/b.md.bak && git add -A
+sed -i.bak "s/^id: $B/id: 01KCZZ00000000000000000000/" .jig/project/specs/b.md && rm .jig/project/specs/b.md.bak && git add -A
 out=$(git commit -qm "renumber" 2>&1); rc=$?; git reset -q; git checkout -q -- .jig/project/specs/b.md
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'changes its id from app-00002 to app-00009' && echo \"\$0\" | grep -q 'jig item split'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'changes its id from $B to 01KCZZ00000000000000000000' && echo \"\$0\" | grep -q 'jig item split'" "$out"
 msg="items: two items carrying one id are refused"
 cp .jig/project/specs/a.md .jig/project/specs/a2.md && git add -A
 out=$(git commit -qm "copy" 2>&1); rc=$?; rm .jig/project/specs/a2.md; git reset -q
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'carry one id, app-00001'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'carry one id, $A'" "$out"
 msg="items: a rename keeps the id and passes"
 git mv .jig/project/specs/b.md .jig/project/specs/b-renamed.md && expect_pass git commit -qm "rename b"
+msg="items: an old-form id given its ULID by hand passes"
+printf -- '---\nid: app-00007\nkind: spec\ntarget: this\nchange: new\ndestination: .jig/project/specs/o.md\nsource: smoke\n---\n# o\n' > .jig/project/specs/o.md
+git add -A && git -c core.hooksPath=/dev/null commit -qm "an old-form item"
+sed -i.bak '/^id: /d' .jig/project/specs/o.md && rm .jig/project/specs/o.md.bak && $J item id .jig/project/specs/o.md >/dev/null
+git add -A && expect_pass git commit -qm "o: its ULID"
 
-msg="items: two jobs each adding a spec, merged one after the other, get consecutive numbers"
+msg="items: two jobs each adding a spec with its id: the merges keep each id and number no item"
 for j in ja jb; do $J open $j >/dev/null 2>&1 && git add -A && git commit -qm "open $j" >/dev/null; done
-for j in ja jb; do (cd .git/jig/worktrees/$j && ispec "s-$j" && git add -A && git commit -qm "spec $j" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note $j") >/dev/null 2>&1; done
+for j in ja jb; do (cd .git/jig/worktrees/$j && ispec "s-$j" && $J item id ".jig/project/specs/s-$j.md" && git add -A && git commit -qm "spec $j" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note $j") >/dev/null 2>&1; done
+SJA=$(git -C .git/jig/worktrees/ja show HEAD:.jig/project/specs/s-ja.md | sed -n 's/^id: //p')
 mo=$( (gated ja && $J merge ja && gated jb && $J merge jb) 2>&1)
-expect_pass sh -c "test '$(idof .jig/project/specs/s-ja.md)' = app-00003 && test '$(idof .jig/project/specs/s-jb.md)' = app-00004 && git log -2 --format=%B | grep -q 'Numbered: app-?s-jb → app-00004'"; [ "$fail" = 0 ] || echo "$mo"
-msg="items: a number freed by a delete isn't given again"
-git rm -q .jig/project/specs/s-jb.md && git commit -qm "drop s-jb" && ispec d && $J item id .jig/project/specs/d.md >/dev/null
-expect_pass test "$(idof .jig/project/specs/d.md)" = app-00005
-git add -A && git commit -qm "spec d"
-msg="items: the 100,000th id is six digits, never cut"
-ispec big && printf -- '---\nid: app-99999\nkind: spec\ntarget: this\nchange: new\ndestination: .jig/project/specs/n.md\nsource: smoke\n---\n# n\n' > .jig/project/specs/n.md
-$J item id .jig/project/specs/big.md >/dev/null
-expect_pass test "$(idof .jig/project/specs/big.md)" = app-100000
-rm .jig/project/specs/big.md .jig/project/specs/n.md
+expect_pass sh -c "echo '$SJA' | grep -qE '$ULIDRE' && test '$(idof .jig/project/specs/s-ja.md)' = '$SJA' && echo '$(idof .jig/project/specs/s-jb.md)' | grep -qE '$ULIDRE' && ! git log -2 --format=%B | grep -q 'Numbered:'"; [ "$fail" = 0 ] || echo "$mo"
 
-msg="items: jig roadmap hold numbers the staged file it tracks"
-stage h.md this feature-request new .jig/project/specs/h.md
+msg="items: jig roadmap hold gives the staged file it tracks a ULID"
+stage h.md this feature-request new .jig/project/specs/h.md && sed -i.bak '/^id: /d' .jig/project/staging/h.md && rm .jig/project/staging/h.md.bak
 python3 -c "import json; p='.jig/project/roadmap.json'; d=json.load(open(p)); d['phases']=[{'name':'alpha','scopes':[{'id':'s'}]}]; open(p,'w').write(json.dumps(d, indent=2)+'\n')"
 git add -A && git commit -qm "roadmap" >/dev/null
 out=$($J roadmap hold alpha/s .jig/project/staging/h.md 2>&1)
-expect_pass sh -c "test '$(idof .jig/project/staging/h.md)' = app-00006 && echo \"\$0\" | grep -q 'numbered h.md: app-?h → app-00006' && git commit -qm 'hold h'" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
+expect_pass sh -c "echo '$(idof .jig/project/staging/h.md)' | grep -qE '$ULIDRE' && echo \"\$0\" | grep -q 'gave h.md the id $(idof .jig/project/staging/h.md)' && git commit -qm 'hold h'" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
 
 # Split and join: the new items take the old ones' places, once, and the waits follow.
 H=$(idof .jig/project/staging/h.md)
 python3 -c "import json; p='.jig/project/roadmap.json'; d=json.load(open(p)); d['phases'][0]['scopes'].append({'id': 'w', 'after': ['alpha/s/$H']}); open(p,'w').write(json.dumps(d, indent=2)+'\n')"
 git add -A && git commit -qm "w waits on h" >/dev/null
 stage h1.md this feature-request new .jig/project/specs/h1.md 'one half\n'; stage h2.md this feature-request new .jig/project/specs/h2.md 'other half\n'
+inum .jig/project/staging/h2.md; H2PRE=$(idof .jig/project/staging/h2.md)
 out=$($J item split $H --into .jig/project/staging/h1.md .jig/project/staging/h2.md 2>&1); rc=$?
 H1=$(idof .jig/project/staging/h1.md); H2=$(idof .jig/project/staging/h2.md)
-msg="items: jig item split puts the new ids in the old one's place, its waits following, the old id in each new header, in one trunk commit ending it"
-expect_pass sh -c "test $rc = 0 && test ! -e .jig/project/staging/h.md && grep -qx 'split-from: $H' .jig/project/staging/h1.md && grep -qx 'split-from: $H' .jig/project/staging/h2.md \
+msg="items: jig item split puts the new ids in the old one's place, its waits following, the old id in each new header, keeping an id a new item carries, in one trunk commit ending it"
+expect_pass sh -c "test $rc = 0 && test '$H2' = '$H2PRE' && echo '$H1' | grep -qE '$ULIDRE' && test ! -e .jig/project/staging/h.md && grep -qx 'split-from: $H' .jig/project/staging/h1.md && grep -qx 'split-from: $H' .jig/project/staging/h2.md \
   && git log -1 --format=%B | grep -qxF 'split into $H1, $H2 ($H)' && test -z \"\$(git status --porcelain -- .jig/project)\" \
   && python3 -c \"import json; d=json.load(open('.jig/project/roadmap.json')); s={x['id']: x for x in d['phases'][0]['scopes']}; assert s['s']['holds'] == ['$H1', '$H2'] and s['w']['after'] == ['alpha/s/$H1', 'alpha/s/$H2'], s\" \
   && $J item show $H1 | grep -q 'held by alpha/s' && $J roadmap | grep -qE '^  alpha/s +open'" "$out"; [ "$fail" = 0 ] || echo "$out"
@@ -15508,20 +15532,33 @@ git add -A && git add -f .jig/project/staging/pay.md && git -c core.hooksPath=/d
 msg="items by hand: the dry run converts nothing and lists each item, entry and note left, each with its step, and says no up to date"
 out=$($UP 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && ! echo \"\$0\" | grep -qx 'up to date' && ! echo \"\$0\" | grep -qi 'give every item' \
-  && echo \"\$0\" | grep -q '.jig/project/staging/pay.md: no number: .jig item id' && echo \"\$0\" | grep -q '.jig/project/staging/pay.md: its header says .staged:.' \
+  && echo \"\$0\" | grep -q '.jig/project/staging/pay.md: no id: delete its .id:. line, run .jig item id' && echo \"\$0\" | grep -q '.jig/project/staging/pay.md: its header says .staged:.' \
   && echo \"\$0\" | grep -q '.jig/project/specs/w.md: a .Scope:. line (alpha/s)' && echo \"\$0\" | grep -q '.jig/project/roadmap.json: .staged:pay.md. names a file' \
   && echo \"\$0\" | grep -q '.jig/project/roadmap.json: .spec:w. names a file' && echo \"\$0\" | grep -q '.jig/process/handoffs/d-2026-11-01.md: completes spec .d.' \
   && test -z \"\$(git status --porcelain)\"" "$out"; [ "$fail" = 0 ] || echo "$out"
+DID=$(echo "$out" | sed -n 's/.*completes spec .d.*add .Id: \([0-9A-Z]*\). under.*/\1/p')
 msg="items by hand: until it's migrated, a commit touching no item and not the roadmap passes"
 printf 'x\n' > notes.txt && git add notes.txt && expect_pass git commit -qm "an unrelated change"
 msg="items by hand: after the hand steps, committed together, the dry run lists none and says up to date"
 $J item id .jig/project/staging/pay.md .jig/project/specs/w.md >/dev/null 2>&1
-PAY=$(idof .jig/project/staging/pay.md); W=$(idof .jig/project/specs/w.md); DID=old-00003
+PAY=$(idof .jig/project/staging/pay.md); W=$(idof .jig/project/specs/w.md)
 sed -i.bak '/^staged: /d;/^status: /d' .jig/project/staging/pay.md && sed -i.bak '/^Scope: /d' .jig/project/specs/w.md && rm -f .jig/project/*/*.bak
 python3 -c "import re; f='.jig/process/handoffs/d-2026-11-01.md'; t=open(f).read(); open(f,'w').write(re.sub(r'(?m)^(Spec: .*)$', r'\1\nId: $DID', t))"
 python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); s=d['phases'][0]['scopes']; s[0]['holds']=['$PAY', '$DID', '$W']; s[1]['after']=['alpha/s/$W']; json.dump(d, open(f,'w'), indent=2)"
 git add -A; out=$(git commit -qm "items: migrated by hand" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo '$PAY $W' | grep -qE '^old-[0-9]{5} old-[0-9]{5}\$' && $UP 2>&1 | grep -qx 'up to date' && ! $UP 2>&1 | grep -q 'names a file\|no number\|completes spec'" "$out"; [ "$fail" = 0 ] || { echo "$out"; $UP; }
+expect_pass sh -c "test $rc = 0 && echo '$PAY' | grep -qE '$ULIDRE' && echo '$W' | grep -qE '$ULIDRE' && echo '$DID' | grep -qE '$ULIDRE' && $UP 2>&1 | grep -qx 'up to date' && ! $UP 2>&1 | grep -q 'names a file\|no id\|completes spec'" "$out"; [ "$fail" = 0 ] || { echo "$out"; $UP; }
+# A repo whose items carry the old `<name>-<number>` ids: listed with each file naming the id, then given ULIDs by hand.
+printf -- '---\nid: old-00004\ntarget: this\nkind: spec\nchange: new\ndestination: .jig/project/specs/v.md\nsource: chat\n---\n# V\n' > .jig/project/specs/v.md
+python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); s=d['phases'][0]['scopes']; s[0]['holds'].append('old-00004'); s[1]['after'].append('alpha/s/old-00004'); json.dump(d, open(f,'w'), indent=2)"
+git add -A && git -c core.hooksPath=/dev/null commit -qm "an old-form item"
+msg="items by hand: an item with an old-form id is listed with the files naming it and the hand step"
+out=$($UP 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '.jig/project/specs/v.md: id old-00004: delete its .id:. line, run .jig item id .jig/project/specs/v.md., and put the new id in place of the old in .jig/project/roadmap.json, all in one trunk commit'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="items by hand: the hand step run, the old id changes to a ULID in one trunk commit and the list comes back empty"
+sed -i.bak '/^id: /d' .jig/project/specs/v.md && rm -f .jig/project/specs/v.md.bak && $J item id .jig/project/specs/v.md >/dev/null; V=$(idof .jig/project/specs/v.md)
+sed -i.bak "s/old-00004/$V/g" .jig/project/roadmap.json && rm -f .jig/project/roadmap.json.bak
+git add -A; out=$(git commit -qm "items: v given its ULID" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo '$V' | grep -qE '$ULIDRE' && $UP 2>&1 | grep -qx 'up to date'" "$out"; [ "$fail" = 0 ] || { echo "$out"; $UP; }
 }
 
 # ---------------------------------------------------------------- a family's items, where they're built
@@ -15539,18 +15576,18 @@ $J init --para meta --location "$FM" >/dev/null 2>&1 && git add -A && git commit
 python3 .jig/jig.py repos add "$FA" --name pa >/dev/null
 heldon() { git -C "$FM" show "$1:.jig/project/roadmap.json" | python3 -c "import json,sys; d=json.load(sys.stdin); print(' '.join(e for p in d['phases'] for s in p.get('scopes') or [] for e in s.get('holds') or []))"; }
 
-msg="family items: in a pararepo, jig roadmap hold numbers the staged file here, tracked on its trunk, and puts its id on the open roadmap proposal in the metarepo"
+msg="family items: in a pararepo, jig roadmap hold gives the staged file here its id, tracked on its trunk, and puts its id on the open roadmap proposal in the metarepo"
 stage x.md this feature-request new .jig/project/specs/x.md
 metamain=$(git -C "$FM" rev-parse main)
 out=$($J roadmap hold 'Tamble alpha/pairing' x.md 2>&1); rc=$?
 X=$(idof .jig/project/staging/x.md)
 br=$(git -C "$FM" for-each-ref --format='%(refname:short)' "refs/heads/propose/$(tok pa)-roadmap-*")
-expect_pass sh -c "test $rc = 0 && test '$X' = pa-00001 && git ls-files --error-unmatch .jig/project/staging/x.md && test -n '$br' && echo ' $(heldon "$br") ' | grep -q ' $X ' && test \"\$(git -C '$FM' rev-parse main)\" = '$metamain'" "$out"; [ "$fail" = 0 ] || echo "$out"
+expect_pass sh -c "test $rc = 0 && echo '$X' | grep -qE '^[0-7][0-9A-Z]{25}\$' && git ls-files --error-unmatch .jig/project/staging/x.md && test -n '$br' && echo ' $(heldon "$br") ' | grep -q ' $X ' && test \"\$(git -C '$FM' rev-parse main)\" = '$metamain'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="family items: the item, the claim and the proposal's spec commit on the pararepo's trunk"
 git add -A && expect_pass git commit -qm "hold x"
-msg="family items: a placeholder is held in no pararepo's hold: the metarepo's roadmap holds only an id a trunk gave"
+msg="family items: a word that is no id and no file is held in no pararepo's hold"
 out=$($J roadmap hold 'Tamble alpha/pairing' 'pa-?later' 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'pa-?later is a placeholder: meta.s roadmap holds only an id a trunk gave'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"'pa-?later' is no entry\"" "$out"
 git -C "$FM" -c core.hooksPath=/dev/null merge -q --no-ff "$br" -m "roadmap: pa's proposal" >/dev/null 2>&1
 (cd "$FM" && python3 -c "import json,sys; f='.jig/project/roadmap.json'; d=json.load(open(f)); d['phases'][1]['scopes'][0]['after']=['Tamble alpha/pairing/$X']; d['phases'][0]['scopes'][0]['needed_by']=['Demos/d']; json.dump(d, open(f,'w'), indent=2)" \
   && git add -A && git -c core.hooksPath=/dev/null commit -qm "roadmap: d waits on x")
@@ -15613,14 +15650,14 @@ printf '# z1\n\nSource: smoke\n\n## Intent\nx\n' > .jig/project/specs/z1.md && p
 out=$($J item split $Z --into .jig/project/specs/z1.md .jig/project/specs/z2.md 2>&1); Z1=$(idof .jig/project/specs/z1.md); Z2=$(idof .jig/project/specs/z2.md)
 cd "$FM"; rec=$($J roadmap record 2>&1); git commit -qm "ROADMAP: record ends: $Z split" >/dev/null 2>&1
 msg="family items: jig roadmap record of a pararepo's split puts its new ids in the old one's place, the end recorded"
-expect_pass sh -c "echo '$Z1 $Z2' | grep -qE '^pa-[0-9]{5} pa-[0-9]{5}\$' && python3 -c \"import json; d=json.load(open('.jig/project/roadmap.json')); h=d['phases'][0]['scopes'][0]['holds']; assert '$Z' not in h and h[-2:] == ['$Z1', '$Z2'], h; assert any(e.get('item') == '$Z' and e.get('end') == 'split' for e in d['ended']), d['ended']\""; [ "$fail" = 0 ] || echo "$out
+expect_pass sh -c "echo '$Z1 $Z2' | grep -qE '^[0-7][0-9A-Z]{25} [0-7][0-9A-Z]{25}\$' && python3 -c \"import json; d=json.load(open('.jig/project/roadmap.json')); h=d['phases'][0]['scopes'][0]['holds']; assert '$Z' not in h and h[-2:] == ['$Z1', '$Z2'], h; assert any(e.get('item') == '$Z' and e.get('end') == 'split' for e in d['ended']), d['ended']\""; [ "$fail" = 0 ] || echo "$out
 $rec"
 # A held idea the metarepo forwards to its pararepo: it keeps its id, and meta's plan reads it there.
 stage idea.md pa feature-request new .jig/project/specs/idea.md 'An idea.\n'
 $J roadmap hold 'Demos/d' .jig/project/staging/idea.md >/dev/null 2>&1; git add -A; git commit -qm "ROADMAP: hold idea" >/dev/null 2>&1; IDEA=$(idof .jig/project/staging/idea.md)
 out=$($J staging resolve idea.md 2>&1); rc=$?
-msg="family items: a held idea the metarepo forwards keeps its meta- id in the pararepo, leaves meta's trunk by one commit that ends nothing, and later trunk commits pass"
-expect_pass sh -c "test $rc = 0 && echo '$IDEA' | grep -qE '^meta-[0-9]{5}\$' && grep -qx 'id: $IDEA' '$FA/.jig/project/staging/idea.md' && test ! -e .jig/project/staging/idea.md \
+msg="family items: a held idea the metarepo forwards keeps its id in the pararepo, leaves meta's trunk by one commit that ends nothing, and later trunk commits pass"
+expect_pass sh -c "test $rc = 0 && echo '$IDEA' | grep -qE '^[0-7][0-9A-Z]{25}\$' && grep -qx 'id: $IDEA' '$FA/.jig/project/staging/idea.md' && test ! -e .jig/project/staging/idea.md \
   && test -z \"\$(git status --porcelain)\" && git log -1 --format=%s | grep -qxF 'ROADMAP: forward idea.md to $(tok pa) ($IDEA)' \
   && git commit -q --allow-empty -m 'ROADMAP: a later change'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="family items: with the pararepo out of reach, the forwarded item reads unknown, not cancelled, and the scope holding it alone isn't done"
@@ -15673,6 +15710,43 @@ stage loose.md this feature-request new .jig/project/specs/loose.md 'loose\n' &&
 git add -f .jig/project/staging/loose.md; out=$(git commit -qm "track loose" 2>&1); rc=$?; git reset -q; rm -f .jig/project/staging/loose.md
 msg="family items: in a pararepo, a staged doc tracked with no hold in the metarepo's roadmap is refused, naming it"
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'staging/loose.md is tracked, and meta.s roadmap doesn.t hold it'" "$out"
+msg="family items: jig item show names an id no repo reachable here knows"
+expect_pass sh -c "$J item show 01KCZ3Q8M2V7H4N6PXRB5TAD9Z | grep -q '^01KCZ3Q8M2V7H4N6PXRB5TAD9Z: found in no repo reachable here'"
+msg="family items: in the metarepo, jig item show names the pararepo that knows the item"
+expect_pass sh -c "cd '$FM' && $J item show $Y | grep -q '^$Y: pa'"; [ "$fail" = 0 ] || (cd "$FM" && $J item show $Y)
+# Ids from before ULIDs: two pararepo items under old-form ids, held in the metarepo, written before the change.
+stage oe.md this feature-request new .jig/project/specs/oe.md && perl -pi -e 's/^id: .*/id: pa-00003/' .jig/project/staging/oe.md
+stage oc.md this feature-request new .jig/project/specs/oc.md && perl -pi -e 's/^id: .*/id: pa-00004/' .jig/project/staging/oc.md
+git add -f .jig/project/staging/oe.md .jig/project/staging/oc.md && git -c core.hooksPath=/dev/null commit -qm "oe, oc, before ULIDs"
+(cd "$FM" && python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); d['phases'][0]['scopes'][0]['holds'] += ['pa-00003', 'pa-00004']; json.dump(d, open(f,'w'), indent=2)" \
+  && git add -A && git -c core.hooksPath=/dev/null commit -qm "ROADMAP: hold oe, oc")
+git rm -q .jig/project/staging/oe.md && git -c core.hooksPath=/dev/null commit -qm "drop oe.md: not needed (pa-00003)"
+git commit -q --allow-empty -m "after the drop" >/dev/null 2>&1
+cd "$FM"; rec=$($J roadmap record 2>&1); git commit -qm "ROADMAP: record ends" >/dev/null 2>&1
+msg="family items: an old-form pararepo item dropped before the change sends its end, and recorded, reads cancelled in the metarepo"
+expect_pass sh -c "echo \"\$0\" | grep -q '^recorded pa-00003 cancelled' && test \"$(mst pa-00003)\" = \"['cancelled']\"" "$rec"; [ "$fail" = 0 ] || { echo "$rec"; mst pa-00003; }
+# The pararepo converts oc by hand; the metarepo then commits its new id in the old one's place.
+cd "$FA"
+msg="family items: in the pararepo, update's dry run lists the held old-form item, its step after the metarepo's commit"
+out=$($UP 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'oc.md.*id pa-00004: delete its .id:. line.*after the metarepo.s trunk commit putting it in the old one.s place'" "$out"; [ "$fail" = 0 ] || echo "$out"
+perl -ni -e 'print unless /^id: /' .jig/project/staging/oc.md && $J item id .jig/project/staging/oc.md >/dev/null; OC=$(idof .jig/project/staging/oc.md)
+cd "$FM"
+ohold() { python3 -c "import json,sys; f='.jig/project/roadmap.json'; d=json.load(open(f)); h=d['phases'][0]['scopes'][0]['holds']; i=h.index('pa-00004'); h[i:i+1]=sys.argv[1:]; json.dump(d, open(f,'w'), indent=2)" "$@"; }
+msg="family items: in the metarepo, another repo's old-form id leaving with no ULID in its place, and no end recorded, is refused"
+ohold; git add -A; out=$(git commit -qm "ROADMAP: oc out" 2>&1); rc=$?; git reset -q --hard
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'takes pa-00004 out of the plan'" "$out"
+stage mo.md this feature-request new .jig/project/specs/mo.md && git add -f .jig/project/staging/mo.md && git -c core.hooksPath=/dev/null commit -qm "mo"; MO=$(idof .jig/project/staging/mo.md)
+msg="family items: in the metarepo, an old-form id replaced by one of the metarepo's own items is refused"
+ohold "$MO"; git add -A; out=$(git commit -qm "ROADMAP: oc is mo" 2>&1); rc=$?; git reset -q --hard
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'takes pa-00004 out of the plan'" "$out"
+git rm -q --cached .jig/project/staging/mo.md && rm .jig/project/staging/mo.md && git -c core.hooksPath=/dev/null commit -qm "mo out"
+msg="family items: in the metarepo, the pararepo's new ULID in its old id's place commits"
+ohold "$OC"; git add -A; out=$(git commit -qm "ROADMAP: oc's ULID" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0" "$out"; [ "$fail" = 0 ] || echo "$out"
+cd "$FA"; git add -A; out=$(git commit -qm "oc: its ULID" 2>&1); rc=$?
+msg="family items: then the pararepo's hand-step commit passes, and the metarepo reads the item staged"
+expect_pass sh -c "test $rc = 0 && echo '$OC' | grep -qE '^[0-7][0-9A-Z]{25}\$' && test \"$(mst $OC)\" = \"['staged']\"" "$out"; [ "$fail" = 0 ] || { echo "$out"; mst $OC; }
 }
 
 UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data pairs"

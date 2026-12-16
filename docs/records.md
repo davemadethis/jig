@@ -99,7 +99,7 @@ Every stand-alone repo and metarepo keeps a roadmap, with its empty structure if
 trunk writes it then. A pararepo keeps none: it plans from its metarepo's. The roadmap lists
 phases in order, and each phase lists its
 [scopes](glossary.md#scope). A scope's text says what it is for, and its `holds` lists the work it
-plans, in the order it starts, by [item](glossary.md#item) id (`widget-00012`): staged docs in
+plans, in the order it starts, by [item](glossary.md#item) id (`01KCZ3Q8M2V7H4N6PXRB5TAD9E`): staged docs in
 `.jig/project/staging/` and [specs](glossary.md#spec). A scope holding entries is done when every one
 has ended, so nobody ticks a box to show progress: an item is staged, specced once its spec is
 written, under way while a job builds it, done once that job's note lands on trunk, and cancelled
@@ -107,7 +107,7 @@ once dropped, split or joined.
 
 `python3 .jig/jig.py roadmap hold alpha/screen <staged doc>` puts an entry
 at the end of a scope's list, by its id, and `roadmap unhold` takes it off. Holding a staged doc
-numbers it and tracks it: it's committed where it is, in `.jig/project/staging/`, with the roadmap
+gives it an id if it has none and tracks it: it's committed where it is, in `.jig/project/staging/`, with the roadmap
 change, on your yes. Staged docs nobody holds stay untracked. When a held doc becomes its spec
 (`jig staging resolve`), the same file moves into the specs folder and keeps its id, so the
 roadmap doesn't change; a held doc you drop (`jig staging drop <file> --reason "…"`) takes its

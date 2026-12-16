@@ -57,13 +57,14 @@
         },
         {
           "id": "quality-of-life",
-          "text": "Quality of life, up next after 0.22.0: every worktree jig uses is removed by the command that records its work, and decision cards drawn when the owner calls for them, bringing held items back. Holds, in any order: staged: worktree-lifecycle.md, spec: cards-every-turn.",
+          "text": "Quality of life, up next after 0.22.0: every worktree jig uses is removed by the command that records its work, and decision cards drawn when the owner calls for them, bringing held items back, and a home for guides, notes for the owner and reports to the owner. Holds, in any order: staged: worktree-lifecycle.md, spec: cards-every-turn, spec: cross-system-guides.",
           "after": [
             "1.0.0/release-0-21-1"
           ],
           "holds": [
             "staged:worktree-lifecycle.md",
-            "spec:cards-every-turn"
+            "spec:cards-every-turn",
+            "spec:cross-system-guides"
           ]
         },
         {
@@ -128,13 +129,12 @@
         },
         {
           "id": "reported-fixes",
-          "text": "Bugs reported in jig that can wait, any order after 0.21.1. Holds: spec: bug-owner-docs, spec: bug-mark-gated-board, spec: bug-wrapped-invariants, spec: bug-share-owned-path, spec: bug-foldin-unticked, spec: survey-page-paths.",
+          "text": "Bugs reported in jig that can wait, any order after 0.21.1. Holds: spec: bug-mark-gated-board, spec: bug-wrapped-invariants, spec: bug-share-owned-path, spec: bug-foldin-unticked, spec: survey-page-paths.",
           "after": [
             "1.0.0/release-0-19",
             "1.0.0/release-0-21-1"
           ],
           "holds": [
-            "spec:bug-owner-docs",
             "spec:bug-mark-gated-board",
             "spec:bug-wrapped-invariants",
             "spec:bug-share-owned-path",
@@ -177,9 +177,6 @@
     }
   ],
   "no_phase": [
-    {
-      "entry": "spec:cross-system-guides"
-    },
     {
       "entry": "spec:skills-point-only"
     },

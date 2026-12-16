@@ -44,7 +44,7 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   `<phase>/<scope>/<id>`, or `No phase/<id>` (`<Product> No phase/<id>`). The list's order is the order
   the work starts in. A scope may hold none, and then reads as open (States, below). `jig roadmap
   hold <phase>/<scope> <entry>…` (or `No phase`, `<Product> No phase`) takes ids or files: holding a
-  staged doc numbers it and tracks it with `git add -f` at its own path; a report waiting in the
+  staged doc gives it an id if it has none and tracks it with `git add -f` at its own path; a report waiting in the
   `feedback/` folder beside the repos list is copied into `.jig/project/staging/` first. `jig roadmap
   unhold` takes an entry off, untracks a staged doc (`git rm --cached`) and leaves the file in
   place. Holding in a scope an entry No phase holds moves it (placing it, rig's question): its No
@@ -61,9 +61,11 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   end. A request carried into a spec reads as that spec does, done once its note lands, an end its
   repo sends the metarepo like any other; one forwarded
   to another repo is read there, *unknown* from here when that repo can't be. Only the subjects jig
-  writes end an item. `jig item show <id>…` prints an item's repo, file, state and every scope or No phase list that
+  writes end an item, read with either id form, so an item ended under an old id still ends. `jig item
+  show <id>…` prints the repo whose trunk knows the item (this one's index, ends, carried and forwarded
+  items, or another family repo's), or that none reachable does, and its file, state and every scope or No phase list that
   holds it; `jig status` names each open job's scope, by its spec's id. `jig item split <id> --into
-  <file>…` and `jig item join <id>… --into <file>` write the new items, numbered, with `split-from:
+  <file>…` and `jig item join <id>… --into <file>` write the new items, each given a ULID unless it carries one, with `split-from:
   <id>` or `joined-from: <id>, <id>`, remove the old ones and, where the roadmap holds them, put the
   new ids in each list that held any old one, once (a staged one held in two places is refused: it has
   one), and turn each wait on an old id into a wait on each new one: one trunk
@@ -178,13 +180,14 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
 - **No `Scope:` line.** The scope's `holds` is the one link from the roadmap to its work, so a spec
   carries no `Scope:` line: the hook refuses one, naming `jig roadmap hold`.
 - **Held files on trunk.** The hook refuses, on trunk: a tracked file under `.jig/project/staging/` no
-  entry holds; an entry of this repo naming an id no item on trunk carries and nothing ended; an
+  entry holds; an entry naming an id no item on trunk carries and nothing ended (in a metarepo, such an
+  id is another repo's item, read on its own trunk); an
   entry twice in one list, or a staged doc held twice; and a
   committed doc citing a `.jig/project/staging/` path, since a staged doc leaves when its entry follows
   its work (`rules-staging.md`, Staging).
 - **Ends.** An item lives in the repo that builds it: the pararepo its product's `Repo:` names,
   else the metarepo. A pararepo holds its own item with `jig roadmap hold` in its trunk checkout:
-  the item is numbered and staged on its trunk, and the hold goes onto its open roadmap proposal
+  the item is given its id and staged on its trunk, and the hold goes onto its open roadmap proposal
   in the metarepo, as an edit does (Edits, below). When a pararepo's trunk commit ends an item the
   metarepo's roadmap holds (done, cancelled, split or joined), its hook commits a message for the
   metarepo's hubnode on `jig/messages/<repo>` in the metarepo's checkout, naming the id, its end
@@ -196,13 +199,12 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   place and its waits follow them; a cancel takes the waits on it away. The metarepo's own items,
   and every item of a stand-alone repo, take their end from their own trunk: nothing is recorded
   for them. On the metarepo's trunk the hook refuses a change that takes another repo's held id
-  out of the plan before its end is recorded, judged on the roadmap file alone.
-- **A stubnode's spec is held by its placeholder.** A spec a stubnode drafts rides its scope's
-  branch with its placeholder, so the hubnode holds it as `<name>-?<stem>` in that scope; the
-  scope's `jig merge` numbers it and rewrites the hold to its id. Only a scope a stubnode builds
-  holds a placeholder, and only in the repo's own roadmap: anywhere else the hook refuses it,
-  naming `jig item id`, and in a pararepo, whose hold travels on a proposal, a stubnode's spec is
-  held by its id once its scope's merge numbers it there. A staged doc held
+  out of the plan before its end is recorded, judged on the roadmap file alone, but an old-form id
+  whose place the same commit gives a new ULID: a pararepo writes its items' ULIDs, the
+  metarepo's hubnode puts them in place of the old ids in one trunk commit, and then the pararepo
+  commits them, since its hook refuses a tracked staged doc the metarepo's roadmap doesn't hold.
+- **A stubnode's spec.** A spec a stubnode drafts rides its scope's branch, held by its id like any
+  spec, which it has from birth. A staged doc held
   in the scope after its branch was cut reaches the branch by `jig sync`, and `git mv` into the
   specs folder keeps its id, so its entry stands.
 - **A spec takes only what it builds.** A spec builds what it builds; its scope's other entries,
