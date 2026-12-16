@@ -21,7 +21,8 @@
       "docs/hooks.md",
       "docs/workflows.md",
       "docs/data.md",
-      "tests/fixtures/data/config.json"
+      "tests/fixtures/data/config.json",
+      "docs/metarepos.md"
     ],
     "reserved": {}
   },
