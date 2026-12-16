@@ -43,7 +43,8 @@
       "plugin/templates/jig/process/rules/rules-roadmap.md",
       "plugin/templates/jig/process/templates/spec.md",
       "tests/smoke.sh",
-      "plugin/skills/subnode/SKILL.md"
+      "plugin/skills/subnode/SKILL.md",
+      "tests/roadmap.py"
     ],
     "reserved": {}
   },
