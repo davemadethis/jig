@@ -4617,6 +4617,10 @@ msg="feedback: in a repo named jig, a target: jig report in the fallback no spec
 fbj "$T/fb/feedback" r3.md widget
 out=$($J staging resolve r3.md 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && test ! -e '$T/fb/feedback/r3.md' && grep -qx 'id: $(sid r3)' .jig/project/specs/r3.md" "$out"
+msg="feedback: a report staged with no id, as a chat writes one, resolves into a spec carrying a new ULID"
+fbj "$T/fb/feedback" r4.md widget && sed -i.bak '/^id: /d' "$T/fb/feedback/r4.md" && rm "$T/fb/feedback/r4.md.bak"
+out=$($J staging resolve r4.md 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && grep -qE '^id: [0-7][0-9A-Z]{25}\$' .jig/project/specs/r4.md" "$out"
 
 FR="$T/fb-rel"; pcnew "$FR" && git add -A && git commit -qm init && $J init --meta --name fr >/dev/null && git add -A && git commit -qm meta-init
 fb "$T/fb/feedback" other.md widget && sed -i.bak 's/^target: this$/target: elsewhere/' "$T/fb/feedback/other.md" && rm "$T/fb/feedback/other.md.bak"
@@ -6689,7 +6693,7 @@ expect_pass python3 -c "
 import sys; t = sys.argv[1]
 assert t.index('- alpha (Prototype, current) ') < t.index('- beta (Prototype, next) ') < t.index('- No phase '), t
 u = t.split('- No phase ')[1]
-assert '[' + sys.argv[2] in u and 'staged' in u and 'No phase (' not in t, t" "$out" "$(idof .jig/project/staging/roadmap-no-phase-pay.md)"
+assert '[' + sys.argv[2] in u and 'staged' in u and 'No phase (' not in t, t" "$out" "roadmap-no-pha"
 msg="no phase: jig roadmap prints the note under its phase and lists No phase apart from the phases, its entries in order"
 expect_pass sh -c "$J roadmap | grep -A1 '^alpha  Prototype, current' | grep -q '^  The first build' && $J roadmap | grep -qx 'No phase' && $J roadmap | grep -qE '^  1\. $(idof .jig/project/staging/roadmap-no-phase-pay.md) +staged' && $J roadmap | grep -qE '^  2\. $(idof .jig/project/staging/roadmap-no-phase-pairing.md) +staged' && ! $J roadmap | grep -q '^No phase  '"
 msg="no phase: an old item's doc is a feature request of its text, tracked"

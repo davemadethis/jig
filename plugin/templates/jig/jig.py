@@ -16896,7 +16896,9 @@ def show_columns(phases: list[dict], items: list[dict]) -> dict[str, int]:
 
 
 def show_cell(s: dict) -> str:
-    name = s["id"].rsplit("/", 1)[1]
+    # A No phase entry is an item, named as entry_cell names one.
+    path = (s.get("holds") or [{}])[0].get("path") if "entry" in s else ""
+    name = Path(path).stem if path else s["id"].rsplit("/", 1)[1]
     state = "blocked" if s["state"] == "open" and s.get("waits") else s["state"]
     room = SHOW_CELL - 3 - len(state)          # the brackets, and one space before the state
     name = name if len(name) <= room else name[:room - 1] + "…"
