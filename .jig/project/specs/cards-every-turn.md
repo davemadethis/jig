@@ -1,4 +1,4 @@
-# cards-every-turn: decision cards as `/jig:decide`, for the hubnode's decisions and whenever someone calls it
+# cards-every-turn: decision cards as `/jig:decide`, drawn when the owner calls it
 
 Source: the owner, 2026-12-07, in jig's hubnode session: "When the model finishes a turn and proposes paths forward or asks questions, I want that to happen through a visual button-based UI via jig when jig is installed. It should show all options in one panel, and each item should have an "elaborate", "hold", and "other" option such that the next turn shows each "elaborate" item with more context and background and shows a list of "held" items. The "other" option should allow the user to input a response into their own text box for that item. Each turn should show all three options even on previously elaborated or held items. An item that selects an answer or "other" is answered and can be left out of the next turn and instead can be acted on right away."
 
@@ -8,14 +8,14 @@ Source: the owner, 2026-12-09, in jig's hubnode session (jig-?feedback-2026-12-0
 Source: a repo on jig / 2026-12-09 (staged as feedback-2026-12-09-options-miss-named-choice.md)
 
 Source: the owner, 2026-12-10, in jig's hubnode session, on a card whose blocks each said What, Why it matters and Trade-offs, with the recommended option first and the realistic others beside it: "Great format on the review. I think there's a spec about updating decision cards, we should add this into it."
-Scope: No phase
+Scope: 1.0.0/quality-of-life
 
 ## Intent
-The hubnode puts its decisions to the owner as one decision card, and a card is drawn whenever someone calls `/jig:decide`. Each item on it carries Elaborate, Hold and Other. Items answered are acted on at once, and items elaborated or held come back on the next card until the owner answers them. Items are grouped by what they belong to and ordered by what could start first, and the skill is `/jig:decide`.
+A decision card is drawn only when the owner calls `/jig:decide`: it gathers every decision open for the owner, and the held ones, into one card. Between calls the hubnode asks as it does now. Each item on it carries Elaborate, Hold and Other. Items answered are acted on at once, and items elaborated or held come back on the next card until the owner answers them. Items are grouped by what they belong to and ordered by what could start first, and the skill is `/jig:decide`.
 
 ## Done when
 **When a card is drawn.**
-- [ ] `/jig:decide` draws a card for the hubnode's decisions to the owner, and whenever someone calls it. Its description says so. A subnode's questions still go to the hubnode, never onto a card (smoke: the description and the skill's opening say it).
+- [ ] `/jig:decide` draws a card only when the owner calls it, holding every decision open for the owner and every held item; no skill draws one on its own. Its description says so. A subnode's questions still go to the hubnode, never onto a card (smoke: the description and the skill's opening say it).
 
 **The card.**
 - [ ] All open items sit in one panel. Each item has its options as buttons, with one recommended, and three standing buttons: Elaborate, Hold and Other (smoke: the skill's card has the three on every block).
@@ -63,6 +63,7 @@ The hubnode puts its decisions to the owner as one decision card, and a card is 
 - A ledger of held items in `.git/jig/` — rejected because a need jig already handles uses that path as-is, and the conversation plus the compaction line keep them [seen: the owner's rule against new gates or ledgers].
 
 ## Decisions
+- The owner, 2026-12-15: "I dont want it to run every turn, only when I call it, but the rest holds including bringing back held on the next card". A card is drawn only on `/jig:decide`, and held items come back on the next card drawn.
 - The owner, 2026-12-11: "update the cards and the command to /jig:decide, but dont do them automatically every turn." Cards are drawn for the hubnode's decisions and whenever someone calls `/jig:decide`; the every-turn coverage, the AGENTS.md line and the any-session scope of the 2026-12-07 request are out.
 - Interpreted: Other's answer reads `on <item>: <text>`, like Elaborate's and Hold's, so the combined reply stays one line per item.
 - Interpreted: an elaborated item leads the next card and held items close it, so the new context is read first.
