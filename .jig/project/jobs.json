@@ -19,7 +19,9 @@
       "plugin/skills/hubnode/SKILL.md",
       "docs/glossary.md",
       "docs/hooks.md",
-      "docs/workflows.md"
+      "docs/workflows.md",
+      "docs/data.md",
+      "tests/fixtures/data/config.json"
     ],
     "reserved": {}
   },
