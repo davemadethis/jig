@@ -130,8 +130,6 @@ stage() {  # stage <file> <target> <kind> <change> <destination> [body]
 fam() { $PJ repos family "$@" >/dev/null; }
 # tok <repo>: the repo's token, as jig computes it from the key beside the section's repos list.
 tok() { python3 -c "import hmac, hashlib, sys; print('repo-' + hmac.new(open(sys.argv[1], 'rb').read(), sys.argv[2].casefold().encode(), hashlib.sha256).hexdigest()[:8])" "$(dirname "$JIG_CONFIG")/token-key" "$1"; }
-# hhost <host>: the production host's keyed form, as jig schema hash-host writes it.
-hhost() { python3 -c "import hmac, hashlib, sys; print('hmac:' + hmac.new(open(sys.argv[1], 'rb').read(), sys.argv[2].encode(), hashlib.sha256).hexdigest())" "$(dirname "$JIG_CONFIG")/token-key" "$1"; }
 # srec <title> [status] [touches]: a record (or an idea, with status open) as a staged decisions file
 # holds one, its number `?` until the merge numbers it.
 srec() { if [ "${2:-in force}" = open ] || [ "${2:-}" = proposed ]; then
@@ -15219,7 +15217,7 @@ msg="data: a repo whose config sets no data gets no rules-data.md, and update wr
 $UP --apply >/dev/null 2>&1; git commit -qm update >/dev/null 2>&1
 expect_pass sh -c "test ! -e .jig/process/rules/rules-data.md && test -f .jig/process/rules/rules-jobs.md"
 msg="data: once the config sets data, update --apply writes rules-data.md"
-dset "c['data'] = json.load(open('$DF/config.json')); c['data']['production_host'] = '$(hhost prod.db.example.test)'" "data"
+dset "c['data'] = json.load(open('$DF/config.json'))" "data"
 $UP --apply >/dev/null 2>&1
 expect_pass sh -c "cmp -s .jig/process/rules/rules-data.md '$P/jig/process/rules/rules-data.md' && git commit -qm 'update: data rules'"
 msg="data: the hook refuses a key under data it doesn't know, naming it"
@@ -15249,48 +15247,20 @@ msg="schema check: the clean fixture passes, a migration naming char1 included"
 mkdir -p db/migrations && printf 'create view acme.ordersv_custom_fields as select r.char1 as label from acme.orders_dataset_rows r;\n' > db/migrations/001-fields.sql && git add -A && git commit -qm m1 >/dev/null 2>&1
 out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'hold the data rules'" "$out"
-msg="schema check: with only the host's hash in the config, a URL naming another host passes"
-out=$(DATABASE_URL=postgres://u:pw@dev.db.example.test:5432/x $J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && ! grep -q 'prod.db.example.test' .jig/process/config.json" "$out"
-msg="schema check: the hashed host matches a URL in any case and with a port"
-out=$(DATABASE_URL=postgres://u:pw@PROD.db.example.test:5432/x $J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 DATABASE_URL: the URL this session reads names the production host'" "$out"
-msg="schema check: a plain host still fails on the URL, and D19 names jig schema hash-host"
-dset "c['data']['production_host'] = 'prod.db.example.test'" "plain host"
-out=$(DATABASE_URL=postgres://prod.db.example.test/x $J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 DATABASE_URL:' && echo \"\$0\" | grep -q '^D19 .jig/process/config.json: .*holds the host itself.*jig schema hash-host'" "$out"
-msg="schema check: a production host with no dot is matched in the URL"
-dset "c['data']['production_host'] = '$(hhost proddb)'" "dotless host"
-out=$(DATABASE_URL=postgres://u:pw@proddb:5432/x $J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 DATABASE_URL:'" "$out"
-msg="schema check: a tracked file naming a production host with no dot in a URL fails D19"
-mkdir -p src && printf 'DATABASE_URL=postgres://proddb:5432/app\n' > src/db.env && git add -A && git commit -qm dbenv >/dev/null 2>&1
-out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
-git rm -q src/db.env && git commit -qm 'no dbenv' >/dev/null 2>&1
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 src/db.env: names the production host'" "$out"
-msg="schema hash-host: the host on standard input goes into the config as its hash, and neither is printed"
-printf 'prod.db.example.test.\n' > "$T/host.txt"; out=$($J schema hash-host < "$T/host.txt" 2>&1); rc=$?
-want=$(hhost prod.db.example.test)
-expect_pass sh -c "test $rc = 0 && test \"\$(python3 -c \"import json; print(json.load(open('.jig/process/config.json'))['data']['production_host'])\")\" = '$want' && ! echo \"\$0\" | grep -q 'prod.db' && ! echo \"\$0\" | grep -q '$want' && git add -A && git commit -qm hashed" "$out"
-msg="schema check: the unkeyed sha256: form of the host is refused, naming jig schema hash-host"
-dset "c['data']['production_host'] = '$(python3 -c "import hashlib;print('sha256:'+hashlib.sha256(b'prod.db.example.test').hexdigest())")'" "sha256 host"
-out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?; dset "c['data']['production_host'] = '$(hhost prod.db.example.test)'" "keyed host"
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 .jig/process/config.json: .*unkeyed .sha256:. form.*jig schema hash-host'" "$out"
-msg="schema check: with no token key on the machine, D19 says the host can't be recognised and where the key goes"
-mkdir -p "$T/nokey"; out=$(JIG_CONFIG="$T/nokey/repos.json" XDG_CONFIG_HOME="$T/nokey/config" $J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^D19 .jig/process/config.json: no token key on this machine'" "$out"
+msg="schema check: a config still holding production_host passes, told the key is no longer read and can be deleted"
+dset "c['data']['production_host'] = 'prod.db.example.test'" "old key"; out=$($J schema check --dump "$DF/clean.sql" 2>&1); rc=$?
+dset "c['data'].pop('production_host')" "old key gone"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'data.production_host. in .jig/process/config.json is no longer read: delete it'" "$out"
 msg="schema check: the faults fixture fails, naming each rule it holds and its object"
 python3 -c "import json; f='.jig/process/systems.json'; d=json.load(open(f)); d['systems']['orders']['tables'] = json.load(open('$DF/faults-tables.json')); json.dump(d, open(f,'w'), indent=2)"
-mkdir -p src && printf 'label = row.char3\n' > src/app.py && printf 'HOST = "prod.db.example.test"\n' > src/settings.py
+mkdir -p src && printf 'label = row.char3\n' > src/app.py
 printf 'SLOTS = ("char1", "char2")  # jig D15: the admin page lists the slots by name\n' > src/admin.py
 python3 -c "import json; f='.jig/process/config.json'; c=json.load(open(f)); c['data']['library_tables'].append('public.sessions'); json.dump(c, open(f,'w'), indent=2)"
 git add -A && git commit -qm faults >/dev/null 2>&1
 out=$($J schema check --dump "$DF/faults.sql" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 1 && for l in 'D1 other.orders_misplaced:' 'D8 public.sessions:' 'D2 acme.billing_invoices:' 'D3 acme.orders_notes:' 'D4 acme.orders_carts.basket_id:' 'D5 acme.orders_books.large_book_id:' 'D6 acme.orders_shipments.parent_order_id:' 'D7 acme.orders_payments.order_id:' 'D10 acme.orders_unlisted:' 'D13 acme.orders_tags.dataset_row_id:' 'D14 acme.orders_dataset_rows:' 'D15 orders_colors:' 'D18 acme.orders_line_items:' 'D19 src/settings.py:'; do echo \"\$0\" | grep -qF \"\$l\" || { echo \"missing \$l\"; exit 1; }; done" "$out"
+expect_pass sh -c "test $rc = 1 && for l in 'D1 other.orders_misplaced:' 'D8 public.sessions:' 'D2 acme.billing_invoices:' 'D3 acme.orders_notes:' 'D4 acme.orders_carts.basket_id:' 'D5 acme.orders_books.large_book_id:' 'D6 acme.orders_shipments.parent_order_id:' 'D7 acme.orders_payments.order_id:' 'D10 acme.orders_unlisted:' 'D13 acme.orders_tags.dataset_row_id:' 'D14 acme.orders_dataset_rows:' 'D15 orders_colors:' 'D18 acme.orders_line_items:'; do echo \"\$0\" | grep -qF \"\$l\" || { echo \"missing \$l\"; exit 1; }; done" "$out"
 msg="schema check: D15's search names a tracked file outside the migrations naming a dataset's slot, and passes a line marked jig D15"
 expect_pass sh -c "echo \"\$0\" | grep -q '^D15 src/app.py:1: names char3' && ! echo \"\$0\" | grep -q 'db/migrations' && ! echo \"\$0\" | grep -q 'src/admin.py'" "$out"
-msg="schema check: with the hash, a tracked file naming the host fails D19 and the config is not named"
-expect_pass sh -c "! echo \"\$0\" | grep -q '^D19 .jig/process/config.json'" "$out"
 msg="schema check: D8 names only the library entry the database lacks"
 expect_pass sh -c "! echo \"\$0\" | grep -q '^D8 public.users'" "$out"
 msg="schema check: a COMMENT ON reading jig D2 silences D2 on that object, and jig D14 never silences D14"
