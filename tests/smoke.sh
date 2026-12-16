@@ -6428,7 +6428,7 @@ import sys; t = sys.argv[1]
 assert '- alpha (Prototype, done) ' in t and '- beta (Prototype, current) ' in t, t
 beta = t.split('- beta (')[1]
 assert '[ota' in beta and 'open]' in beta and '[radio' in beta and sys.argv[2] in beta and 'specced' in beta, t
-assert '[battery' in t.split('- beta (')[0] and 'done]' in t.split('- beta (')[0], t" "$out" "$S3"
+assert '[battery' in t.split('- beta (')[0] and 'done]' in t.split('- beta (')[0], t" "$out" " s3 "
 msg="roadmap: show writes no file: there is no ROADMAP.md, and nothing to commit"
 expect_pass sh -c "test ! -e ROADMAP.md && test -z \"\$(git status --porcelain)\""
 # The chart's layout, against tests/fixtures/roadmap-show: a scope one column past what it waits
@@ -6438,7 +6438,9 @@ expect_pass sh -c "test ! -e ROADMAP.md && test -z \"\$(git status --porcelain)\
 here=$PWD; pcnew "$T/chart" && git add -A && git commit -qm init && $J init --meta --name chart >/dev/null && git add -A && git commit -qm board
 printf '\n# Widget\n\nRepo: none\nKind: software\n\nThe widget.\n\n# Gadget\n\nRepo: none\nKind: software\n\nThe gadget.\n\n### ui\n\nThe screens.\n\n### net\n\nThe radio.\n' >> docs/glossary.md
 git add -A && git -c core.hooksPath=/dev/null commit -qm glossary
-for f in pay case; do stage $f.md this feature-request new .jig/project/specs/$f.md "$f\n"; inum .jig/project/staging/$f.md; git add -f .jig/project/staging/$f.md; done
+# The fixture holds pay and case by fixed ids.
+n=0; for f in pay case; do n=$((n+1)); stage $f.md this feature-request new .jig/project/specs/$f.md "$f\n"
+  sed -i.bak "s/^id: .*/id: 01KCZ3Q8M2V7H4N6PXRB5TAD0$n/" .jig/project/staging/$f.md && rm .jig/project/staging/$f.md.bak; git add -f .jig/project/staging/$f.md; done
 cp "$FX/roadmap-show/roadmap.json" .jig/project/roadmap.json && git add -A && git commit -qm "GLOSSARY: roadmap"
 msg="roadmap: jig roadmap show draws the fixture chart as expected, banded past 100 columns"
 expect_pass sh -c "$J roadmap show 2>&1 | diff '$FX/roadmap-show/show.txt' -"
@@ -10463,8 +10465,8 @@ msg="holds: a staged doc has one place in the plan: holding it again elsewhere, 
 expect_refuse $J roadmap hold "No phase" "$RQ"
 msg="holds: roadmap lists a scope's entries in order, each its id, state and file; the scope is open while all are staged"
 expect_pass sh -c "$J roadmap | grep -A1 -E '^  alpha/a +open' | grep -qE '^    1\. $RQ +staged +req.md'"
-msg="holds: show draws each entry under its scope"
-expect_pass sh -c "$J roadmap show | grep -q '$RQ'"
+msg="holds: show draws each entry under its scope, by its name"
+expect_pass sh -c "$J roadmap show | grep -q ' 1\. req '"
 msg="holds: --json carries each scope's holds with their states"
 expect_pass sh -c "$J roadmap --json | python3 -c \"import json,sys; d = json.load(sys.stdin); s = d['phases'][0]['scopes'][0]; assert [(h['entry'], h['state']) for h in s['holds']] == [('$RQ', 'staged')], s\""
 # The hook keeps the roadmap and the files in step.
@@ -12014,8 +12016,8 @@ msg="close: the next --close resolves it"
 expect_pass sh -c "$J rig --close | grep -q '^resolved ra1.md: carried by .jig/process/handoffs/RA-' && test ! -e .jig/project/staging/ra1.md"
 cspec tt '' 'Source: chat tt.md ('"$(sid tt)"'), and a note after it' && git add -A && git commit -qm "spec tt" >/dev/null
 stage tt.md this feature-request new .jig/project/specs/tt.md
-msg="close: taken and built read a mark one way: a line with text after the mark carries nothing in flight either"
-expect_pass cfin "x = i['.jig/project/staging/tt.md']; assert x['state'] == 'unjudged' and x['waits_on'] == [], x"
+msg="close: taken and built read a mark one way: a Source: line naming the id carries it, text after it or not"
+expect_pass cfin "x = i['.jig/project/staging/tt.md']; assert x['state'] == 'taken' and x['waits_on'] == ['spec .jig/project/specs/tt.md'], x"
 rm .jig/project/staging/tt.md
 mkdir -p docs && printf '# A\n\ntext\n\n<!-- Source: chat ua.md ('"$(sid ua)"') -->\n' > docs/ua.md
 printf '# B\n\ntext. Source: chat ub.md ('"$(sid ub)"').\n' > docs/ub.md && printf '# C\n\ntext\n\n- Source: chat uc.md ('"$(sid uc)"')\n' > docs/uc.md
@@ -12024,7 +12026,7 @@ for n in ua ub uc; do stage $n.md this doc update docs/$n.md; done
 msg="close: a doc update lands once a trunk commit to its page names its id, wherever the commit names it"
 expect_pass sh -c "for n in ua ub uc; do $J staging resolve \$n.md >/dev/null || exit 1; done; test -z \"\$(ls .jig/project/staging | grep '^u[abc].md')\""
 cspec fqq '' "$(printf '```\nBug-for: FQ\n```')" && cspec fqs && git add -A && git commit -qm "a spec quoting FQ's line" >/dev/null
-cjob FQ fqs "" "printf '# fq bug\n\nBug-for: FQ\n' > .jig/project/specs/fq-bug.md"
+cjob FQ fqs "" "printf '# fq bug\n\nBug-for: FQ\n' > .jig/project/specs/fq-bug.md && $J item id .jig/project/specs/fq-bug.md >/dev/null"
 msg="close: merging FQ closes its own Bug-for spec and leaves a spec quoting the line in a fence"
 gated FQ; out=$($J merge FQ 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx 'closed .jig/project/specs/fq-bug.md' && ! git cat-file -e HEAD:.jig/project/specs/fq-bug.md 2>/dev/null && git cat-file -e HEAD:.jig/project/specs/fqq.md" "$out"
@@ -12049,7 +12051,7 @@ msg="close: the merge writes no Later: line, the untaken work stays waiting on t
 expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q 'left for later' && ! git show HEAD:$note | grep -q '^Later:' && $J roadmap | grep -qE '^  [0-9]+\. [0-7][0-9A-Z]{25} +staged +roadmap-no-phase-labels.md' && ! $J rig | grep -q 'Left for later' && $J rig --json | python3 -c \"import json,sys; assert 'later' not in json.load(sys.stdin)\"" "$out"
 msg="close: jig gate shows a Bug-for spec's Out of scope line too, under its file"
 cspec lb && git add -A && git commit -qm "lb"
-cjob LB lb "" "printf '# lb bug\n\nBug-for: LB\n\n## Out of scope\n- the colours: the theme job does it\n' > .jig/project/specs/lb-bug.md"
+cjob LB lb "" "printf '# lb bug\n\nBug-for: LB\n\n## Out of scope\n- the colours: the theme job does it\n' > .jig/project/specs/lb-bug.md && $J item id .jig/project/specs/lb-bug.md >/dev/null"
 out=$($J gate LB 2>&1); git worktree remove --force .git/jig/worktrees/gate-LB 2>/dev/null
 expect_pass sh -c "echo \"\$0\" | sed -n '/^Closes with the spec at merge:/,/^\$/p' | grep -A1 '^  .jig/project/specs/lb-bug.md:' | grep -q 'out of scope  - the colours: the theme job does it'" "$out"
 msg="close: jig rig --close during a merge in progress commits nothing: the merge stays the user's"

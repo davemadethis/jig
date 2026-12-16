@@ -13506,7 +13506,9 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
             body += ["## Rewrites", "", *[f"- {l}" for l in rewrites], ""]
         if ids:
             body += ["## Removed or superseded", "", *[f"- {l}" for l in ids], ""]
-        head = {"id": new_item_id(), "target": para_name, "kind": PIN_BUMP_KIND,
+        # An open request rewritten is the same item: what carries it names its id.
+        head = {"id": (h.get("id") if open_ else "") or new_item_id(),
+                "target": para_name, "kind": PIN_BUMP_KIND,
                 "change": "update", "destination": CONFIG,
                 "source": f"{name} release {tag} / {date.today().isoformat()}",
                 "from": name, "pin": pin, "release": tag}
@@ -16354,9 +16356,9 @@ ROADMAP_RECORDS = {
               "after": ["Product beta/scope"], "needed_by": ["Other alpha/scope"], "scopes": []},
     "scope": {"id": "scope", "text": "What the scope is for", "labels": ["feature"],
               "touches": ["docs/page.md"], "after": ["alpha/other"], "needed_by": ["Other alpha/scope"],
-              "holds": ["repo-00012", "repo-00013"]},
-    "no_phase": {"entry": "repo-00014", "product": "Product"},
-    "ended": {"item": "other-00015", "end": "split", "into": ["other-00016", "other-00017"]},
+              "holds": ["01KCZ3Q8M2V7H4N6PXRB5TAD9C", "01KCZ3Q8M2V7H4N6PXRB5TAD9D"]},
+    "no_phase": {"entry": "01KCZ3Q8M2V7H4N6PXRB5TAD9E", "product": "Product"},
+    "ended": {"item": "01KCZ3Q8M2V7H4N6PXRB5TAD9F", "end": "split", "into": ["01KCZ3Q8M2V7H4N6PXRB5TAD9G", "01KCZ3Q8M2V7H4N6PXRB5TAD9H"]},
 }
 ROADMAP_SEED_DATA = {"products": [], "phases": [], "no_phase": []}
 # A metarepo's record of each end another repo's message brought (`jig roadmap record`): its
@@ -16902,9 +16904,9 @@ def show_cell(s: dict) -> str:
 
 
 def entry_cell(n: int, h: dict) -> str:
-    """An entry under its scope's cell: its place in the order, its item's id, and its state,
-    one cell wide."""
-    name = h["entry"]
+    """An entry under its scope's cell: its place in the order, its item's name (its file's, the
+    id only where the file isn't here), and its state, one cell wide."""
+    name = Path(h["path"]).stem if h.get("path") else h["entry"]
     head = f" {n}. "
     room = SHOW_CELL - len(head) - 2 - len(h["state"])
     name = name if len(name) <= room else name[:room - 1] + "…"
