@@ -1,7 +1,7 @@
 {
   "dev-database-only": {
     "spec": ".jig/project/specs/dev-database-only.md",
-    "state": "ready",
+    "state": "gated",
     "after": [
       "privacy-tokens"
     ],
@@ -16,6 +16,7 @@
       "tests/smoke.sh",
       "docs/hooks.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
