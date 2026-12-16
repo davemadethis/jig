@@ -27,7 +27,7 @@
   },
   "random-ids": {
     "spec": ".jig/project/specs/random-ids.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -51,7 +51,8 @@
       "plugin/skills/investigator/SKILL.md",
       "plugin/templates/jig/process/rules/rules-pararepo.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "dev-database-only": {
     "spec": ".jig/project/specs/dev-database-only.md",
