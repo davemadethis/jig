@@ -200,8 +200,9 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   and every item of a stand-alone repo, take their end from their own trunk: nothing is recorded
   for them. On the metarepo's trunk the hook refuses a change that takes another repo's held id
   out of the plan before its end is recorded, judged on the roadmap file alone, but an old-form id
-  whose place the same commit gives a new ULID: a pararepo gives its items ULIDs on its own trunk
-  first, then the metarepo's hubnode puts the new ids in place of the old in one trunk commit.
+  whose place the same commit gives a new ULID: a pararepo writes its items' ULIDs, the
+  metarepo's hubnode puts them in place of the old ids in one trunk commit, and then the pararepo
+  commits them, since its hook refuses a tracked staged doc the metarepo's roadmap doesn't hold.
 - **A stubnode's spec.** A spec a stubnode drafts rides its scope's branch, held by its id like any
   spec, which it has from birth. A staged doc held
   in the scope after its branch was cut reaches the branch by `jig sync`, and `git mv` into the
