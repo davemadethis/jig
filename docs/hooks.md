@@ -10,7 +10,10 @@ sets of hooks: git hooks the checker installs in your repo, and plugin hooks Cla
 so a branch can't weaken the rules it's judged by.
 
 - **pre-commit** and **pre-merge-commit** check that git's name and address are your GitHub ones
-  (once `jig privacy identity` has saved them), then run the rules on what's staged. A commit outside the
+  (once `jig privacy identity` has saved them), then run the rules on what's staged. In a repo with
+  a remote anyone can read, they refuse an added line or file name that holds your name, email, home folder, machine username or session id,
+  or names a registered repo outside this repo's [family](glossary.md#family) by anything but its
+  [token](glossary.md#token), and print the `jig repos family` line that would let it pass. A commit outside the
   [job](glossary.md#job)'s files, a scarce number the branch doesn't hold, a [workaround](glossary.md#workaround) with
   no workaround record, or a code file no [system](glossary.md#system) claims is refused, with the reason.
   In the private half of a [pair](workflows.md#pairs), a commit that leaves a tracked file in
@@ -20,14 +23,12 @@ so a branch can't weaken the rules it's judged by.
   In a repo with a [database under the data rules](data.md), so is a migration that drops a table
   or a column, drops a schema with `CASCADE`, truncates or deletes rows with no `-- jig D23:` line before it carrying the owner's
   quoted words and a restore point, and a config `data` or a systems map `tables` of the wrong shape.
-- **commit-msg** checks a [metarepo](glossary.md#metarepo)'s commit subjects. On trunk, a commit that
+- **commit-msg** searches the commit message for the same things, and checks a [metarepo](glossary.md#metarepo)'s commit subjects. On trunk, a commit that
   deletes an item the roadmap holds must say how it ended, in the subject `jig staging resolve|drop`
   or `jig item split|join` writes.
 - **pre-push** searches what the remote doesn't have yet, before anything is sent. For a remote
-  anyone can read, it refuses a commit, message, tag, file name or branch name that holds
-  another of your repos' names, your name or email, a path in your home folder, or a session id.
-  Your own repo's family on jig passes, and so do the other half of its pair and each repo the config's `related` lists. For every remote, it refuses your own commits made under any
-  name but your GitHub one. It also checks what a metarepo pushes to trunk. In a repo worked from
+  anyone can read, it refuses a commit, message, tag, file name or branch name that holds the same
+  things. For every remote, it refuses your own commits made under any name but your GitHub one. It also checks what a metarepo pushes to trunk. In a repo worked from
   two machines, it refuses a push to another node's message branch or to a job the board gives
   another node; in a [stubnode](glossary.md#stubnode)'s clone, anything but its own scopes'
   branches and its message branch, and any tag, deletion or push that isn't a fast-forward. Once
@@ -44,8 +45,9 @@ so a branch can't weaken the rules it's judged by.
 
 A repo that already had hooks keeps them: jig chains each one as a `.local` hook beside its own.
 
-A refused push names `jig privacy`. It shows how each find would read, and changes nothing until
-you say yes to the code it prints. It can also let that one push through.
+A refused push lists each find with what it would read as, and names `jig privacy history`, which
+writes a replacements file and a mailmap for cleaning the history and changes nothing in the repo.
+On the owner's word, `jig privacy --allow <code>` lets that one push through.
 
 Hooks can't stop everything. `git push --no-verify`, another `core.hooksPath`, a clone where
 `install-hooks` never ran, and a file uploaded by hand (a release made with `gh`, a web page) all

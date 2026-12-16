@@ -140,7 +140,9 @@ resolves or drops files from it. A report resolves like a story: into a spec, th
 
 While anything is staged, a report for this repo in that `feedback/` folder included,
 `jig release` refuses; `--force` releases anyway, and the release commit says how many
-are staged. Commits, pushes and gates don't look at staging. A file's `source:` and its file name reach a commit, so
-neither names a person, a session or an unrelated repo (`rules-workflow.md`, What a push may hold). A chat needs access to `~/.config/jig/` (where
+are staged. Commits, pushes and gates don't look at staging. A file's `source:` and `from:` and its file name reach a commit, so
+none names the owner or a session, and each names a repo outside the target's family by its token
+and its real role ("the designer of repo-3f9a2c1b"), as `jig repos` prints it (`rules-workflow.md`,
+What a push may hold). `jig staging` prints the name beside a token, on this machine only. A chat needs access to `~/.config/jig/` (where
 `jig repos` keeps paths) and then to one repo's `.jig/project/staging/`; a sweep that skips what the target
 already has also reads its `.jig/project/specs/`, `.jig/project/roadmap.json` and `.jig/product/decisions/`.

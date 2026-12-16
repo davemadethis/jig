@@ -42,28 +42,16 @@ A private half lists every file it tracks in `.jig/process/export.json`, default
   in neither or in both, naming each. `.jig/` is private whatever the lists say, and a `public`
   glob matching a file in it is refused. `AGENTS.md` in `public` is refused: the export writes
   the public half's own.
-- `allow` maps a path glob to the kinds of find that path may hold: `email`, `name`, `session`,
-  `path`, `repo`, `jig`, `private`, `key`. It is the only exception there is, and it is a
+- `allow` maps a path glob to the kinds of find that path may hold: `email`, `name`, `user`,
+  `session`, `path`, `repo`, `family`, `key`. It is the only exception there is, and it is a
   path's, never a line's.
 - `check` is the command that builds and tests the public half on its own.
 
 The file is the private half's, so a job that adds a file classifies it on its own branch.
 
-`related`, an optional list in `.jig/process/config.json` beside `meta`, `paras` and `pair`,
-names the other repos this repo's text may name, whatever the relation; absent, it is empty. A
-model fills it and the owner approves it, on trunk like any config change. Every privacy search
-and the export treat a repo's family, the other half of its pair and each repo `related` lists as
-related, so any text, a spec's `Source:` line included, may name them. A repo off all of them is
-still another repo.
-
-`.jig/process/private-words.txt`, one word or phrase a line, names what never leaves the private
-half. Every privacy search reads it when it exists: a match is a find of kind `private`. A word
-is matched anywhere, with case, accents' encoding, spaces and punctuation ignored, so a phrase
-written run together, or split by a line break or a comment's prefix, is found. The list holds
-every spelling and form of a word that the model filling it finds, plurals and version numbers
-included: the search isn't made smarter to find them. A listed word is found inside an allowed
-name too, a related repo's included. A false find (`Sam` in `same`) is answered in the list, by a
-longer phrase (`Sam Lee`) or, on the owner's yes, by taking the line off.
+The two halves name each other plainly only when they share a family name in `jig repos`
+(`rules-workflow.md`, What a push may hold): `jig repos` warns when a private half's `pair` names
+a repo outside its family. No other list says what text may name.
 
 ## The export
 
@@ -75,9 +63,9 @@ longer phrase (`Sam Lee`) or, on the owner's yes, by taking the line off.
    config. A mark it can't cut refuses the export, naming its line, in code or not, and so does a
    comment naming private that isn't quite a mark; any of these in a public file that isn't
    markdown refuses too. A page that shows a mark writes its `<` as `&lt;`.
-2. Scans every exported file's text and name, and the release's notes, for what a push to a
-   public remote is searched for, the private words, the private half's own names (but a name
-   the public half shares) and private-key header lines. A find outside `allow` refuses the
+2. Scans every exported file's text and name, and the release's notes, for what every commit is
+   searched for, asked from the public half's side (its family plain, every other repo its
+   token), and for private-key header lines. A find outside `allow` refuses the
    export, listing each, and nothing is written. Binary files go out unscanned, and are listed.
 3. Runs `check` in a bare copy of the tree, outside both checkouts. A failure refuses it.
 4. Replaces every tracked file in the public clone with the tree, commits it as one commit

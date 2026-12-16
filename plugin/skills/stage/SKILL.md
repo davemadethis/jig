@@ -17,7 +17,7 @@ target: <repo name from `jig repos`, or "this">
 kind: spec | doc | decisions | user-story | feature-request | feedback | roadmap | pin-bump
 change: new | update
 destination: <inside the target: a path if known, else a filename, else a description>
-source: <the owner, or the role / date: no person's name, session id or unrelated repo's name>
+source: <the owner, or the role / date: no person's name or session id; a repo outside the target's family by its token>
 after: <optional: staged file names this one waits for, comma-separated>
 ---
 ```
@@ -133,7 +133,8 @@ the owner, and `resolve` forwards it. Not settled: back to `Proposed` or `Open`,
 before `resolve`. The owner says; don't judge alone. A note in the file that asks what the
 owner's quoted words state is answered by them, and one that asks a fact about the repo is
 settled by reading the repo: neither goes to the owner (`/jig:decision-cards`, Is it open?).
-A designer names itself in `source:` (`<repo>'s designer`, `<repo>'s designer for <product>`).
+A designer names itself in `source:` (`<repo>'s designer`, `<repo>'s designer for <product>`),
+its repo by its token where the target is outside its family (`the designer of repo-3f9a2c1b`).
 When a file a metarepo's designer staged and one a pararepo's designer staged clash on a product
 or repo ruling, name both files and the point when you ask the second question: the pararepo
 designer's side lands, and the metarepo designer's clashing part comes out before `resolve`, or

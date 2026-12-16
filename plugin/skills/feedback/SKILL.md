@@ -30,7 +30,7 @@ Then:
    change: new
    destination: a fix in jig
    source: <date> / a repo on jig
-   from: <this repo's name>
+   from: <this repo's token, from `jig repos`, unless it is of jig's family>
    jig_version: <first 12 hex digits of `git hash-object .jig/jig.py`>
    ---
    ```

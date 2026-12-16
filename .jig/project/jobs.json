@@ -1,32 +1,4 @@
 {
-  "privacy-tokens": {
-    "spec": ".jig/project/specs/privacy-tokens.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "docs/commands.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
-      "plugin/templates/jig/process/rules/rules-pairs.md",
-      "plugin/templates/jig/process/rules/rules-staging.md",
-      "plugin/templates/jig/process/rules/rules-data.md",
-      "plugin/skills/stage/SKILL.md",
-      "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/feedback/SKILL.md",
-      "plugin/skills/hubnode/SKILL.md",
-      "docs/glossary.md",
-      "docs/hooks.md",
-      "docs/workflows.md",
-      "docs/data.md",
-      "tests/fixtures/data/config.json",
-      "docs/metarepos.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "dev-database-only": {
     "spec": ".jig/project/specs/dev-database-only.md",
     "state": "ready",
