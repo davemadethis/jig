@@ -16,7 +16,9 @@ your memory of a workflow. You may load `spec` yourself, only for a spec drafted
 conversation, whose decisions live here.
 
 Every decision you put to the owner (a merge, a release, a ruling, a reconfiguration) goes
-out as `/jig:decision-cards` says.
+out as `/jig:decision-cards` says. In anything said to the owner (a message, a card, a report),
+an item is named by its name, a spec or a staged doc as its title or file says; its id goes only
+in commands and files.
 
 ## Every session
 
@@ -375,7 +377,7 @@ trunk commit to the roadmap.
 Planning when work starts is a roadmap change too: a scope, or No phase, holds the work it
 plans, staged docs and specs, by id, in order. On the owner's yes, `jig roadmap hold
 <phase>/<scope> <entry>…` in the trunk checkout adds entries, given as ids or files (a staged doc
-numbered and tracked where it stands), and `jig roadmap unhold` takes them off; show the staged
+given an id if it has none, and tracked where it stands), and `jig roadmap unhold` takes them off; show the staged
 diff, then commit it on trunk. A staged doc nothing holds stays untracked. A held doc resolves or
 drops by one commit of its own (`jig staging resolve`, `drop --reason`), its entry unchanged.
 Placing a No phase entry, rig's question, is the same hold: `jig roadmap hold <phase>/<scope>

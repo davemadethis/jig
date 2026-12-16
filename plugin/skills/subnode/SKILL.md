@@ -33,7 +33,9 @@ briefing it.
 
 When your step is done, message the hubnode: the job, your role, the commit or the record
 you made, and the commands you ran with their output. Then `jig next` says what follows;
-continue only when it is yours and the hubnode says so.
+continue only when it is yours and the hubnode says so. The hubnode relays your report to the
+owner, so in it an item (a spec, a staged doc) is named by its name; its id goes only in commands
+and files.
 
 When you write or change a `Proposed` entry, or meet a question only the owner can answer,
 message the hubnode then, with your reading and the alternative you rejected, and keep going.

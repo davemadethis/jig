@@ -20,18 +20,18 @@ in `.jig/product/ideas/`, numbered on trunk and as `new-<slug>.md` in a job (bel
 a decisions file). The `target` is the repo that owns the subject, as
 a claim's home is chosen (`rules-metarepo.md`, What the metarepo holds), never the repo the chat happens to run in.
 
-Every staged file and spec is an **item**, with one id from the moment it lands on trunk to its end.
+Every staged file and spec is an **item**, with one id from the moment it is written to its end.
 The header is `.jig/process/templates/spec.md`'s, shared by every item: `id`, `kind`, `target`, `change`,
 `destination`, `source`, and `after`, `split-from` and `joined-from` when used. A staged item needs the
-header and any body; a spec needs every section. An id is `<name>-<number>`, `<name>` the repo's `name`
-in `.jig/process/config.json` and the number zero-padded to five digits, never cut. Off trunk (a worktree, a
-job's branch, a file staged and not committed) an item carries the placeholder `<name>-?<slug>`, its file
-name's stem. Numbers are given on trunk alone, one past the highest that prefix ever had in trunk's
-history, and never twice: by `jig merge` for each item a merge brings, by `jig roadmap hold` for a staged
-file it commits, and by `jig item id <file>…` for an item committed by hand. Every citation of a
-placeholder (an `after:`, a wait) is rewritten when it is numbered. An item's folder is its state, so no
-header says `staged:` or `status:`, and the hook refuses either. On trunk the hook also refuses an item
-with no number (naming `jig item id`), two items with one id, and an item whose id changes. An item keeps
+header and any body; a spec needs every section. An id is a ULID, 26 letters and digits, made where
+the item is written with no coordination: it names no repo (its `source` says where it came from, its
+folder where it landed) and is never renumbered. jig writes one into each item it writes; `jig item id
+<file>…` gives one to an item written by hand, in any checkout on any branch. A file staged from a chat
+that can't run jig has none until `jig roadmap hold` gives it one as it tracks it. An item's folder is
+its state, so no header says `staged:` or `status:`, and the hook refuses either. On any branch the hook
+also refuses a tracked item with no id (naming `jig item id`), a new item with the id form before ULIDs
+(a repo name, a dash and a number, still read for items that have one), two items with one id, and an item whose id
+changes, but from that old form to a ULID. An item keeps
 its id through a rename, every edit and the move into `.jig/project/specs/`; a split or join writes new ones
 (`rules-roadmap.md`, Items).
 
