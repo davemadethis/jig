@@ -29,6 +29,35 @@ The tests run with none of the caller's git variables, so a run under `git bisec
 - Clearing the variables in `jig checked --trace`'s printed command: it fixes that one caller and leaves a hook or any other wrapper able to do the same; clearing them where the tests start covers every caller.
 
 ## Decisions
+Kept separate from bug-foldin-unticked: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); bug-foldin-unticked is later work.
+Kept separate from bug-mark-gated-board: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); bug-mark-gated-board is later work.
+Kept separate from bug-share-owned-path: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); bug-share-owned-path is later work.
+Kept separate from bug-wrapped-invariants: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); bug-wrapped-invariants is later work.
+Kept separate from cards-every-turn: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); cards-every-turn is later work.
+Kept separate from check-records: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); check-records is later work.
+Kept separate from coordinator-subnode: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); coordinator-subnode is later work.
+Kept separate from cross-system-guides: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); cross-system-guides is later work.
+Kept separate from cross-variant-staging: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); cross-variant-staging is later work.
+Kept separate from empty-check: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); empty-check is later work.
+Kept separate from handoff-review-flow: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); handoff-review-flow is later work.
+Kept separate from hubnode-guardrails: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); hubnode-guardrails is later work.
+Kept separate from jig-modules: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); jig-modules is later work.
+Kept separate from lighter-pinning: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); lighter-pinning is later work.
+Kept separate from meta-para-shape: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); meta-para-shape is later work.
+Kept separate from one-header-reader: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); one-header-reader is later work.
+Kept separate from per-repo-mcp: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); per-repo-mcp is later work.
+Kept separate from promises: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); promises is later work.
+Kept separate from record-and-handoff: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); record-and-handoff is later work.
+Kept separate from requirement-sources: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); requirement-sources is later work.
+Kept separate from roadmap-waits: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); roadmap-waits is later work.
+Kept separate from setup-config-access: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); setup-config-access is later work.
+Kept separate from skills-point-only: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); skills-point-only is later work.
+Kept separate from standards-rulesets: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); standards-rulesets is later work.
+Kept separate from survey-page-paths: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); survey-page-paths is later work.
+Kept separate from tests-by-module: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); tests-by-module is later work.
+Kept separate from trim: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); trim is later work.
+Kept separate from update-1-0: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); update-1-0 is later work.
+Kept separate from worker-chain: this job is the two tests/smoke.sh lines that block the 0.22.0 release's complete check, opened on the owner's word (2026-12-16); worker-chain is later work.
 
 ## Roles
 drafter: tier 2, effort 2
