@@ -52,7 +52,7 @@
             "spec:reported-fixes",
             "spec:waves",
             "spec:random-ids",
-            "staged:dev-database-only.md"
+            "spec:dev-database-only"
           ]
         },
         {
