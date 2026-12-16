@@ -38,7 +38,7 @@
         },
         {
           "id": "release-0-21-1",
-          "text": "Release 0.22.0, up next (planned as 0.21.1; waves made it a feature release): retire consolidate, waves, and the reported fixes that block repos now, so their update brings them. Holds, any order: spec: retire-consolidate, spec: superseded-records, spec: bug-production-host-hash, spec: bug-trunk-records, spec: bug-retro-when-owed, spec: bug-staged-attachments, spec: reported-fixes, spec: waves; and staged: random-ids.md, item ids as ULIDs.",
+          "text": "Release 0.22.0, up next (planned as 0.21.1; waves made it a feature release): retire consolidate, waves, and the reported fixes that block repos now, so their update brings them. Holds, any order: spec: retire-consolidate, spec: superseded-records, spec: bug-production-host-hash, spec: bug-trunk-records, spec: bug-retro-when-owed, spec: bug-staged-attachments, spec: reported-fixes, spec: waves; spec: random-ids, item ids as ULIDs; and staged: dev-database-only.md, D19 checks a session's database is the development one jig set up, for the first deploy with the deployment tool.",
           "after": [
             "1.0.0/release-0-20-1"
           ],
@@ -51,7 +51,8 @@
             "spec:bug-staged-attachments",
             "spec:reported-fixes",
             "spec:waves",
-            "spec:random-ids"
+            "spec:random-ids",
+            "staged:dev-database-only.md"
           ]
         },
         {
