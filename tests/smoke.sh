@@ -125,7 +125,13 @@ m2() { ulog "$1" && git add -A
 # ulid: a new item id, as jig makes one. sid <stem>: the id this repo's test gave the staged file
 # <stem>.md, made the first time it is asked for, so a spec can cite it before it is staged.
 sid() { d="$(git rev-parse --git-common-dir 2>/dev/null || echo "$T")/smoke-ids"; mkdir -p "$d"; [ -f "$d/$1" ] || ulid > "$d/$1"; cat "$d/$1"; }
-ulid() { python3 -c "import secrets,time; n=(time.time_ns()//1000000)<<80|secrets.randbits(80); print(''.join('0123456789ABCDEFGHJKMNPQRSTVWXYZ'[(n>>s)&31] for s in range(125,-1,-5)))"; }
+# ULID_PY: new_item_id's algorithm, for the shell's `ulid` and byhand's Python alike.
+ULID_PY='import secrets, time
+def ulid():
+    n = (time.time_ns() // 1_000_000) << 80 | secrets.randbits(80)
+    return "".join("0123456789ABCDEFGHJKMNPQRSTVWXYZ"[(n >> s) & 31] for s in range(125, -1, -5))'
+ulid() { python3 -c "$ULID_PY
+print(ulid())"; }
 stage() {  # stage <file> <target> <kind> <change> <destination> [body]: with its id, as /jig:stage writes one
   printf -- '---\nid: %s\ntarget: %s\nkind: %s\nchange: %s\ndestination: %s\nsource: chat %s\n---\n%b' \
     "$(sid "${1%.md}")" "$2" "$3" "$4" "$5" "$1" "${6:-# Title\n\nbody\n}" > ".jig/project/staging/$1"
@@ -144,7 +150,7 @@ inum() { $J item id "$@" >/dev/null 2>&1; true; }
 # entry and wait by id, and a held closed spec's note given a ULID; all staged, for the caller's commit.
 byhand() {
   python3 - <<'PY'
-import glob, os, re, secrets, subprocess, time
+import glob, re
 for f in glob.glob('.jig/project/staging/*.md') + glob.glob('.jig/project/specs/*.md'):
     t = open(f).read()
     n = re.sub(r'(?m)^(staged|status): .*\n', '', t)
@@ -152,11 +158,9 @@ for f in glob.glob('.jig/project/staging/*.md') + glob.glob('.jig/project/specs/
     if n != t: open(f, 'w').write(n)
 PY
   for f in $(git ls-files .jig/project/staging .jig/project/specs | grep '\.md$'); do inum "$f"; done
-  python3 - <<'PY'
-import glob, os, re, secrets, subprocess, time
-def ulid():
-    n = (time.time_ns() // 1_000_000) << 80 | secrets.randbits(80)
-    return "".join("0123456789ABCDEFGHJKMNPQRSTVWXYZ"[(n >> s) & 31] for s in range(125, -1, -5))
+  ULID_PY="$ULID_PY" python3 - <<'PY'
+import glob, os, re, subprocess
+exec(os.environ['ULID_PY'])
 idof = lambda f: (re.findall(r'(?m)^id: (\S+)', open(f).read()) or [''])[0] if os.path.isfile(f) else ''
 r = '.jig/project/roadmap.json'
 if os.path.isfile(r):
