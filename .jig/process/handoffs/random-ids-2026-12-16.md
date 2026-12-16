@@ -46,13 +46,6 @@ Round 3, review-change 8c24863..06043cd: 0 blocking; taken: 0 should-fix, 0 opti
 - [x] docs/metarepos.md — updated: hold gives the id if there is none   (2 files)
 - [x] docs/records.md — updated: example id and hold wording   (5 files)
 - [x] docs/workflows.md — no change because it names no ids   (5 files)
-- [ ] docs/commands.md — updated / no change because ___   (6 files)
-- [ ] docs/data.md — updated / no change because ___   (1 file)
-- [ ] docs/hooks.md — updated / no change because ___   (1 file)
-- [ ] docs/jobs.md — updated / no change because ___   (3 files)
-- [ ] docs/metarepos.md — updated / no change because ___   (2 files)
-- [ ] docs/records.md — updated / no change because ___   (5 files)
-- [ ] docs/workflows.md — updated / no change because ___   (5 files)
 
 ## Shared files changed
 The job owns nothing; every file is a share. jig.py (the ids), tests/smoke.sh, tests/roadmap.py
