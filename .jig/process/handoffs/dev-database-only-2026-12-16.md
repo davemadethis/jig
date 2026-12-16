@@ -36,6 +36,8 @@ Review-change ran: no review: docs-only change, waived by the owner
 - Round 1, review-work main...f0b55df: 0 blocking; taken: 3 should-fix, 3 optional; deferred: 0
 - Round 2, review-change f0b55df..67daeab: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 2 (the fix round is spent)
 - Round 3, review-change 67daeab..7867812: waived, docs-only (the owner's standing ruling); it holds the merge of main (trunk's files and the spec's dates) and the docs/hooks.md:22 clause stating jig.py:1375-1377
+- The owner, 2026-12-16, on the D19 clause from round 1 (finding 3): "keep the D19 clause as written". It is in the spec's Decisions beside the Interpreted line it settles.
+- Sync onto privacy-tokens (merge 6c1adbe): six files conflicted, all resolved by hand. This job's D19 mark, setup and check are kept, and privacy-tokens' removals of `production_host`, `hash-host` and the host check are kept. Trunk's notice for a leftover `data.production_host` key stays, beside `jig schema setup`.
 
 ## Fold-in
 <!-- Every documentation page that covers code this changed: does it still describe the
@@ -72,4 +74,4 @@ In a repo with `data` set and a development PostgreSQL database at `$DATABASE_UR
 
 ## Left
 <!-- what remains on this job -->
-- The sync onto privacy-tokens after it merges. The old production-host code (`production_host`, `hash-host`, `host_hash`, `names_host`) is still in place for that job to remove. Expect conflicts in jig.py, rules-data.md and smoke `data`; that sync gets a review-change.
+- Nothing: the sync onto privacy-tokens is done.
