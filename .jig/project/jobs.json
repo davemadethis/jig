@@ -65,7 +65,8 @@
       "docs/data.md",
       "docs/commands.md",
       "CHANGELOG.md",
-      "tests/smoke.sh"
+      "tests/smoke.sh",
+      "docs/hooks.md"
     ],
     "reserved": {}
   }
