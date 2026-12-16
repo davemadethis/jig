@@ -1,7 +1,7 @@
 {
   "privacy-tokens": {
     "spec": ".jig/project/specs/privacy-tokens.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -24,7 +24,8 @@
       "tests/fixtures/data/config.json",
       "docs/metarepos.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "dev-database-only": {
     "spec": ".jig/project/specs/dev-database-only.md",
