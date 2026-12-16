@@ -7669,7 +7669,7 @@ def claim_drop_problems(root: Path, para: dict, msg_file: str) -> list[str]:
     for i in gone:
         tag = answered.get(i)
         branches = [m.group("branch") for t in specs if tuple(was[i]) in proposed_rows([t])
-                    for m in PROPOSAL.finditer(t) if m.group("branch") and m.group("meta") == para.get("meta")]
+                    for m in PROPOSAL.finditer(t) if m.group("branch") and name_in(m.group("meta"), {para.get("meta") or ""})]
         if branches and not tag:
             # Only the metarepo knows whether a release holds the branch; sync fetched it first.
             loc = loc or meta_checkout(root, para)
@@ -10366,7 +10366,7 @@ def cmd_release(root: Path, args) -> int:
     msg = f"release {tag}"
     if proposed:
         git("add", "--", str(proposed[0].relative_to(root)), check=True)
-        msg += f"\n\nProposed the sync buffer's open claims to {para['meta']} as {proposed[1]}."
+        msg += f"\n\nProposed the sync buffer's open claims to {repo_ref(para['meta'])} as {proposed[1]}."
     if left:
         msg += (f"\n\nReleased with {len(left)} staged file{'s' if len(left) > 1 else ''} left "
                 "unresolved.")
@@ -13093,7 +13093,7 @@ def unreleased_proposals(root: Path, para: dict, trunk: str, commit: str, named:
              for m in PROPOSAL.finditer(git("show", f"{commit}:{s}") or git("show", f"{trunk}:{s}") or s)]  # jig-path: trunk, read only while a job is open: jig open dies on a 0.17 board, so no job exists while trunk is still on 0.17's layout
     # A withdrawal is the owner's word on trunk: it wins over a job's copy from before it.
     gone = {w.group("branch") for s in specs for w in WITHDRAWN.finditer(git("show", f"{trunk}:{s}") or "")  # jig-path: trunk, read only while a job is open: jig open dies on a 0.17 board, so no job exists while trunk is still on 0.17's layout
-            if w.group("meta") == para.get("meta")}
+            if name_in(w.group("meta"), {para.get("meta") or ""})}
     cited = [(s, m) for s, m in found if m.group("branch") and m.group("branch") not in gone]
     ahead = [(s, m) for s, m in found if m.group("pbranch")]
     if not cited and not ahead:
@@ -13158,14 +13158,14 @@ def sync_meta(root: Path) -> int:
         # Withdrawn, then released anyway: its rows still Open are answered, by --answered.
         for w in WITHDRAWN.finditer(text):
             owed = [i for i in listed_rows(text) if i in open_ids]
-            if w.group("meta") == name and owed:
+            if name_in(w.group("meta"), {name}) and owed:
                 first = next((t for t in tags if proposal_in(loc, w.group("branch"), t)), None)
                 if first:
                     print(f"proposal {w.group('branch')} ({spec.relative_to(root).as_posix()}): withdrawn, but "
                           f"released by {first}: once the pin holds it, `jig sync --answered "
                           f"{','.join(owed)} --in {first} --reason <text>`")
         for m in PROPOSAL.finditer(text):
-            if m.group("branch") and m.group("meta") == name:
+            if m.group("branch") and name_in(m.group("meta"), {name}):
                 first = next((t for t in sorted(set(tags) | {pin}, key=version_key)
                               if proposal_in(loc, m.group("branch"), t)), None)
                 # A buffer proposal whose rows all left Open some other way waits on nothing.
@@ -13192,7 +13192,7 @@ def sync_meta(root: Path) -> int:
                 rows = [i for i, r in proposed_copy(text).items() if tuple(r) in still]
                 if rows:
                     buffered.append((spec, m.group("branch"), rows))
-            elif m.group("pbranch") and m.group("pmeta") == name:
+            elif m.group("pbranch") and name_in(m.group("pmeta"), {name}):
                 b = m.group("pbranch")
                 first = next((t for t in sorted(set(tags) | {pin}, key=version_key)
                               if proposal_in(loc, b, t)), None)
@@ -13229,7 +13229,8 @@ def sync_meta(root: Path) -> int:
                     git("rm", "-q", "--", str(files[i].relative_to(root)), check=True)
             fill_cache(root, loc, settles)
             git("add", "--", CONFIG, "AGENTS.md", check=True)
-            subject = f"meta: {name} {pin} → {settles}" if moved else f"meta: {name} {pin}: take {', '.join(ids)}"
+            ref = repo_ref(name)
+            subject = f"meta: {ref} {pin} → {settles}" if moved else f"meta: {ref} {pin}: take {', '.join(ids)}"
             done = subprocess.run(["git", "commit", "-q", "-m", subject, "-m",
                                    "\n".join(body + ["", f"Took {', '.join(ids)}: "
                                                       f"{', '.join(b for _, b, _ in closing)} released "
@@ -13285,7 +13286,7 @@ def sync_answered(root: Path, ids: str, release: str | None, reason: str | None)
         die(f"not an open claim in {BUFFER_DIR}/: {', '.join(bad)}", 2)
     for i in want:
         git("rm", "-q", "--", str(files[i].relative_to(root)), check=True)
-    subject = f"meta: {name} {pin}: {', '.join(want)} answered in {release}"
+    subject = f"meta: {repo_ref(name)} {pin}: {', '.join(want)} answered in {release}"
     lines = "\n".join(f"Answered {i} in {release}: {reason}" for i in want)
     if subprocess.run(["git", "commit", "-q", "-m", subject, "-m", lines], cwd=root).returncode:
         die(f"the commit was refused: {BUFFER_DIR}/ is staged as jig wrote it", 1)
@@ -13297,7 +13298,7 @@ def sync_answered(root: Path, ids: str, release: str | None, reason: str | None)
         listed = set(listed_rows(text))
         if listed & set(want) and not listed & still:
             for m in PROPOSAL.finditer(text):
-                if m.group("branch") and m.group("meta") == name and not proposal_in(loc, m.group("branch"), pin):
+                if m.group("branch") and name_in(m.group("meta"), {name}) and not proposal_in(loc, m.group("branch"), pin):
                     print(f"{m.group('branch')} ({spec.relative_to(root).as_posix()}) carries no open claim now: "
                           f"{withdraw_line(m.group('branch'))} if {name} won't release it")
     return 0
@@ -13322,8 +13323,8 @@ def newer_release(root: Path, loc: Path, name: str, pin: str, latest: str) -> li
     return [f"{name} {latest} is out; this repo pins {pin}.",
             *(["Breaking, to act on:", *breaking] if breaking else []), "",
             *changes_report(root, loc, pin, latest),
-            f"\nTo take it: set \"pin\" to \"{latest}\" in {CONFIG}, run `jig init --para {shell_word(name)}`, "
-            f"and commit those alone as `meta: {name} {pin} → {latest}` with this report as the body."]
+            f"\nTo take it: set \"pin\" to \"{latest}\" in {CONFIG}, run `jig init --para {shell_word(repo_ref(name))}`, "
+            f"and commit those alone as `meta: {repo_ref(name)} {pin} → {latest}` with this report as the body."]
 
 
 PIN_BUMP_KIND = "pin-bump"
@@ -13365,9 +13366,10 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
             if " has no row for" in l and (m := re.match(r"(.+?:\d+) cites .*? § (\S+), which ", l)):
                 rows.setdefault(m.group(2), []).append(m.group(1))
                 continue
-            cited = re.search(rf"cites {re.escape(name)}/(\S+?)(?:[ ,]|$)", l)
-            if cited and cited.group(1) in moved and ": now " not in l:
-                l += f": now `{repo_ref(name, there)}/{moved[cited.group(1)]}`"
+            cited = re.search(r"cites (\S+?)/(\S+?)(?:[ ,]|$)", l)
+            cited = cited if cited and name_in(cited.group(1), {name}) else None
+            if cited and cited.group(2) in moved and ": now " not in l:
+                l += f": now `{repo_ref(name, there)}/{moved[cited.group(2)]}`"
             rewrites.append(l)
         then = log_entries(entries_at(since))
         then_files = {e["id"]: e["file"] for e in then}
@@ -13641,7 +13643,9 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
     # per entry, or one with a lookbehind, over every line of a big repo is too slow for a sync.
     one = re.compile("|".join(map(re.escape, bare))) if bare else None
     rows = re.compile(rf"(?<!\w)({ids})(?!\w)")
-    named = (f"{name.casefold()}/", f"{name.casefold()}:")
+    # The metarepo by any name or token a citation may write it as (name_in, with_tokens).
+    named = tuple(f"{n.casefold()}{c}" for n in with_tokens({name}) for c in "/:")
+    ref = repo_ref(name, root)
     gloss = glossary_terms(meta_text(GLOSSARY) or "")
     # Move lines are the changelog's; a pin from before records keeps them in its single log.
     moves = moves_in((meta_text(CHANGELOG) or "") + "\n" + (meta_text(OLD_LOG) or ""))
@@ -13658,7 +13662,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
             if by not in by_id:
                 return moves.get(by)
             held = by_id[by]
-        return f"{name}/{held}" if held else None
+        return f"{ref}/{held}" if held else None
     out = []
     for f, text in head_texts([p for p in small if not p.startswith(f"{DIR}/")  # jig-path: paths from this revision's own listing (ls-tree), read at that revision
                                or p.startswith(REPO_TEXT_DIRS)],
@@ -13681,6 +13685,9 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
             for m in POINTER.finditer(line) if any(t in line.casefold() for t in named) else ():
                 if not name_in(m.group("name"), {name}):
                     continue
+                # The citation as the file wrote it; what jig asks to be written names the metarepo
+                # as this repo's text does (ref).
+                cited_as = m.group("name")
                 path = m.group("path").rstrip(".")
                 # A pointer written before the folders names 0.17's path: read where it is now.
                 path = flat_of(path, back=True) or path
@@ -13704,10 +13711,10 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
                     # An old id names, by number, the record or idea that holds that entry now; a
                     # record superseded since, its successor. A rewrite, never a missing row.
                     if held := old_held(conv, int(re.search(r"\d+$", row.group(1)).group(0))):
-                        out.append(f"{f}:{n} cites {name}/{path} § {row.group(1)}, the log {name} converted to "
+                        out.append(f"{f}:{n} cites {cited_as}/{path} § {row.group(1)}, the log {ref} converted to "
                                    f"records: now `{shown_pointer(held, ours, root)}`")
                     else:
-                        out.append(f"{f}:{n} cites {name}/{path} § {row.group(1)}, which {name} {pin} has no row for")
+                        out.append(f"{f}:{n} cites {cited_as}/{path} § {row.group(1)}, which {ref} {pin} has no row for")
                     continue
                 if row and (not code or row.group(1) == plain(section)):
                     # A decision is a log entry's heading, or a row in a register from before the log.
@@ -13716,43 +13723,43 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
                         # A superseded entry is removed from the log: the citation moves to its successor.
                         by = holds_now(row.group(1), body, pin if loc else None,
                                        str(loc) if loc else None)
-                        now = shown_pointer(by, ours, root) if by and "/" in by else f"{name}/{path} § {by}"
-                        out.append(f"{f}:{n} cites {name}/{path} § {row.group(1)}, which {name} {pin} has no row for"
+                        now = shown_pointer(by, ours, root) if by and "/" in by else f"{ref}/{path} § {by}"
+                        out.append(f"{f}:{n} cites {cited_as}/{path} § {row.group(1)}, which {ref} {pin} has no row for"
                                    + (f": now {now}" if by else ""))
                     continue
                 level, _ = pointer_gap(path, section or None, code, body)
                 # A term the README's glossary held is in the glossary file now.
-                moved = (f": now `{name}/{GLOSSARY} § {term}`"
+                moved = (f": now `{ref}/{GLOSSARY} § {term}`"
                          if level and path == "README.md" and section
                          and (term := glossary_term_in(plain(section), gloss)) else "")
                 gone_to = moved_to(moves, path, section) if level and not roadmap else None
                 if gone_to:
                     # Moved down: not missing, but somewhere else, which the reader rewrites to.
-                    out.append(f"{f}:{n} cites {name}/{path}{f' § {shown_section(plain(section), code)}' if section else ''}, "
-                               f"which {name} {at_} moved: now {shown_pointer(gone_to, ours, root)}")
+                    out.append(f"{f}:{n} cites {cited_as}/{path}{f' § {shown_section(plain(section), code)}' if section else ''}, "
+                               f"which {ref} {at_} moved: now {shown_pointer(gone_to, ours, root)}")
                 elif level == NO_FILE and is_record(path) and (later := max(
                         (e for e in entries if is_record(e) and record_id(path) in
                          replaces_records(read_record(e, meta_text(e) or ""))), key=number_of, default=None)):
                     # A superseded record is deleted: the citation moves to the latest record naming
                     # it under Replaces, as records_log reads it.
-                    out.append(f"{f}:{n} cites {name}/{path}, which {name} {at_} supersedes: now {name}/{later}")
+                    out.append(f"{f}:{n} cites {cited_as}/{path}, which {ref} {at_} supersedes: now {ref}/{later}")
                 elif level == NO_FILE:
-                    out.append(f"{f}:{n} cites {name}/{path}{f' § {shown_section(plain(section), code)}' if moved else ''}, "
-                               f"which {name} {at_} doesn't have{moved}")
+                    out.append(f"{f}:{n} cites {cited_as}/{path}{f' § {shown_section(plain(section), code)}' if moved else ''}, "
+                               f"which {ref} {at_} doesn't have{moved}")
                 elif level == NO_HEADING:
-                    out.append(f"{f}:{n} cites {name}/{path} § {shown_section(plain(section), code)}, "
-                               f"which {name} {at_} has no heading for{moved}")
+                    out.append(f"{f}:{n} cites {cited_as}/{path} § {shown_section(plain(section), code)}, "
+                               f"which {ref} {at_} has no heading for{moved}")
                 elif is_record(path) and body and (by := superseded_by(read_record(path, body))):
                     # A superseded record not yet deleted: the citation moves to its successor.
                     later = next((e for e in entries if is_record(e) and record_id(e) == by), None)
                     went = moves.get(by) if not later else None
-                    out.append(f"{f}:{n} cites {name}/{path}, which {name} {at_} supersedes"
-                               + (f": now {name}/{later}" if later else
+                    out.append(f"{f}:{n} cites {cited_as}/{path}, which {ref} {at_} supersedes"
+                               + (f": now {ref}/{later}" if later else
                                   f" by {by}, which it moved: now {shown_pointer(went, ours, root)}" if went else f" by {by}"))
             for m in one.finditer(line) if one else ():
                 before, after = line[m.start() - 1:m.start()], line[m.end():m.end() + 1]
                 if not re.match(r"[\w./:-]", before) and not re.match(r"[\w/-]", after):
-                    out.append(f"{f}:{n} cites {m.group(0)} bare: write it as `{name}/{m.group(0)}`")
+                    out.append(f"{f}:{n} cites {m.group(0)} bare: write it as `{ref}/{m.group(0)}`")
     return list(dict.fromkeys(out))
 
 
@@ -14071,7 +14078,7 @@ def pointer_cleanup(root: Path) -> list[str]:
         # and nothing else will fix it. A metarepo out of reach can't say, so it stays pending.
         branches = [x.group("pbranch") or x.group("branch") for x in
                     trunk_answers(commit, Board.trunk_name(root), [f"{DIR}/project/specs/", *olds[f"{DIR}/project/specs/"]])
-                    if (x.group("pbranch") or x.group("branch")) and (x.group("pmeta") or x.group("meta")) == meta]
+                    if (x.group("pbranch") or x.group("branch")) and name_in(x.group("pmeta") or x.group("meta"), {meta})]
         pinned = [b for b in branches if loc is not None and pin and proposal_in(loc, b, pin)]
         pending = [b for b in branches if b not in pinned]
         if pending:
@@ -14186,7 +14193,7 @@ def cmd_propose(root: Path, args) -> int:
     if not spec.exists():
         die(f"no spec at {args.spec}", 2)
     branch = open_proposal(para, loc, args.slug)
-    line = f"- meta: {para['meta']} {'pointers' if args.pointers else 'proposal'} {branch}"
+    line = f"- meta: {repo_ref(para['meta'])} {'pointers' if args.pointers else 'proposal'} {branch}"
     text = read_text(spec)
     if re.search(r"^## Decisions\s*$", text, re.M):
         text = re.sub(r"^(## Decisions\s*\n)", rf"\1{line}\n", text, count=1, flags=re.M)
@@ -14208,7 +14215,7 @@ def withdraw_proposal(root: Path, para: dict, loc: Path, branch: str, reason: st
     name, pin = para["meta"], para["pin"]
     hits = [(spec, m) for spec in sorted((root / SPECS).glob("*.md"))
             for m in PROPOSAL.finditer(read_text(spec))
-            if m.group("branch") == branch and m.group("meta") == name]
+            if m.group("branch") == branch and name_in(m.group("meta"), {name})]
     if not hits:
         die(f"no spec here says `meta: {name} proposal {branch}`", 2)
     git("fetch", "-q", "--tags", cwd=str(loc))
@@ -14222,7 +14229,7 @@ def withdraw_proposal(root: Path, para: dict, loc: Path, branch: str, reason: st
             "and sync closes its rows", 2)
     for spec, m in hits:
         text = read_text(spec)
-        line = re.sub(r"meta: \S+ proposal \S+", lambda _: f"meta: {name} withdrawn {branch} — {reason}",
+        line = re.sub(r"meta: \S+ proposal \S+", lambda _: f"meta: {repo_ref(name)} withdrawn {branch} — {reason}",
                       m.group(0), count=1)
         write_text(spec, text[:m.start()] + line + text[m.end():])
         open_rows = {r[0]: r for r in buffer_rows(buffer_in(root))
@@ -14248,8 +14255,15 @@ def proposal_branch(repo: str, slug: str) -> str:
     return f"propose/{REFUSED_IN_BRANCH.sub('-', repo)}-{slug}"
 
 
+def proposal_names(repo: str, loc: Path) -> list[str]:
+    """The names REPO's proposal branches in the metarepo at LOC may carry: as that repo's text
+    names it (repo_ref), which a new one is made under, and the plain name an older one has."""
+    return list(dict.fromkeys([repo_ref(repo, loc), repo]))
+
+
 def open_proposal(para: dict, loc: Path, slug: str) -> str:
-    branch = proposal_branch(main_root().name, slug)   # the repo's name, not a job's folder
+    me = repo_ref(main_root().name, loc)   # the repo's name, not a job's folder, as the metarepo's text names it
+    branch = proposal_branch(me, slug)
     if git("rev-parse", "-q", "--verify", f"refs/heads/{branch}", cwd=str(loc)):
         die(f"{branch} already exists in {para['meta']}", 2)
     # A branch from the metarepo's trunk, made without checking anything out: main is untouched.
@@ -14257,7 +14271,7 @@ def open_proposal(para: dict, loc: Path, slug: str) -> str:
     # anything is written on it; a branch at trunk's tip is merged already and listed nowhere.
     trunk = Board.trunk_name(loc)
     opening = git("commit-tree", f"{trunk}^{{tree}}", "-p", trunk, "-m",
-                  f"{OPENING}{main_root().name}: nothing written yet", cwd=str(loc), check=True)
+                  f"{OPENING}{me}: nothing written yet", cwd=str(loc), check=True)
     git("branch", branch, opening, cwd=str(loc), check=True)
     return branch
 
@@ -14297,13 +14311,14 @@ def buffer_proposal(root: Path, para: dict, loc: Path, slug: str,
             write_text(f, re.sub(r"(?m)^- \*\*Status:\*\* .*$", f"- **Status:** proposed in {branch}", read_text(f), count=1))
     table = "\n".join([*head, *open_])
     spec.parent.mkdir(parents=True, exist_ok=True)
+    meta = repo_ref(para["meta"])
     write_spec(spec, f"# Buffer proposal: {slug}\n\n"
-        f"Each row is a claim of {para['meta']} at {para['pin']} that this repo has moved away from. "
-        f"For each row, {para['meta']} decides where the claim lives (rules-metarepo.md: What the metarepo holds). "
+        f"Each row is a claim of {meta} at {para['pin']} that this repo has moved away from. "
+        f"For each row, {meta} decides where the claim lives (rules-metarepo.md: What the metarepo holds). "
         f"A contract gets the new text with its source; a claim this repo owns gets a pointer to "
-        f"the \"This repo now\" source wherever {para['meta']} states it, never a copy "
+        f"the \"This repo now\" source wherever {meta} states it, never a copy "
         f"(rules-metarepo.md: Newer wins, Every copy).\n\n"
-        f"## Buffer rows\n{ids}\n{table}\n\n## Decisions\n- meta: {para['meta']} proposal {branch}\n")
+        f"## Buffer rows\n{ids}\n{table}\n\n## Decisions\n- meta: {meta} proposal {branch}\n")
     numbered_here(root, spec)
     return spec, branch
 
@@ -18607,7 +18622,7 @@ def open_roadmap_proposal(root: Path, meta: str, loc: Path) -> tuple[Path | None
     for f in sorted((root / SPECS).glob("roadmap-*.md")) if jp(root, SPECS).is_dir() else []:
         for m in PROPOSAL.finditer(read_text(f)):
             b = m.group("branch") or ""
-            if m.group("meta") == meta and b.startswith(proposal_branch(root.name, "roadmap-")) and \
+            if name_in(m.group("meta"), {meta}) and b.startswith(tuple(proposal_branch(r, "roadmap-") for r in proposal_names(root.name, loc))) and \
                     git("rev-list", "-1", f"{trunk}..{b}", cwd=str(loc)):
                 spec, branch = f, b
     return spec, branch
@@ -18629,7 +18644,8 @@ def roadmap_spec_path(root: Path, loc: Path) -> Path:
     and as a branch in the metarepo at LOC."""
     slug, n = f"roadmap-{time.strftime('%Y-%m-%d')}", 1
     while (root / SPECS / f"{slug}.md").exists() or \
-            git("rev-parse", "-q", "--verify", f"refs/heads/{proposal_branch(root.name, slug)}", cwd=str(loc)):
+            any(git("rev-parse", "-q", "--verify", f"refs/heads/{proposal_branch(r, slug)}", cwd=str(loc))
+                for r in proposal_names(root.name, loc)):
         n += 1
         slug = f"roadmap-{time.strftime('%Y-%m-%d')}-{n}"
     return root / SPECS / f"{slug}.md"
@@ -18644,6 +18660,7 @@ def record_roadmap_row(root: Path, meta: str, spec: Path, branch: str, row: list
     ids = (listed_rows(read_text(spec)) if spec.exists() else []) + [rid]
     table = BUFFER_HEAD.rstrip("\n") + "\n" + "\n".join("| " + " | ".join(rows[i]) + " |" for i in ids if i in rows)
     spec.parent.mkdir(parents=True, exist_ok=True)
+    meta = repo_ref(meta)
     write_spec(spec, f"# Roadmap proposal: {spec.stem}\n\n"
         f"Each row is a change to this repo's sections of {meta}'s {ROADMAP}, written on the branch "
         f"below by `jig roadmap --edit`. {meta} merges it at the next sync its owner calls; this repo's "
@@ -19011,7 +19028,7 @@ def family_report(root: Path, trunk: str) -> dict | None:
     for name, loc in members[1:]:
         for f in sorted((loc / SPECS).glob("*.md")) if (loc / SPECS).is_dir() else []:
             for m in PROPOSAL.finditer(read_text(f, errors="replace")):
-                if m.group("branch") and m.group("meta") == meta_name:
+                if m.group("branch") and name_in(m.group("meta"), {meta_name}):
                     cites.setdefault(m.group("branch"), []).append(f"{name}:{SPECS}{f.name}")
     for b in git("for-each-ref", "--format=%(refname:short)", "refs/heads/propose/", cwd=str(meta_loc)).split():
         empty = proposal_empty(meta_loc, b, mtrunk)
@@ -19563,7 +19580,8 @@ def proposal_section_refusals(branch: str, fork: str, text: str, fam: "Family", 
     for r in meta.get("paras") or []:
         loc = repo_path(r)
         # A repo not on this computer is taken to be in a folder of its listed name.
-        for n, into in ((r if loc is None else loc.name, folders), (r, listed)):
+        # A pararepo outside this one's family names its branch by its token (repo_ref).
+        for n, into in ((r if loc is None else loc.name, folders), (r, listed), (repo_ref(r), listed)):
             if branch.startswith(made := proposal_branch(n, "")):
                 into.append((made, r))
     # Only a folder's name makes a branch, so a listed name counts when no folder's does.
@@ -25588,7 +25606,8 @@ def move_in_records(root: Path, meta: str) -> list[dict]:
     <Product>: none yet` (or roadmap.md, a row written before the conversion), moving in, with
     the `meta:` line naming its branch, live or withdrawn. The product is read from the spec's
     own copy of the claim: `jig sync` may delete the claim's file."""
-    claim = re.compile(rf"{re.escape(meta)}/{ROADMAP_EITHER} § (.+): none yet")
+    # The metarepo by its name or its token, as the claim may have been written (with_tokens).
+    claim = re.compile(rf"(?:{'|'.join(map(re.escape, sorted(with_tokens({meta}))))})/{ROADMAP_EITHER} § (.+): none yet", re.I)
     out = []
     for spec in sorted((root / SPECS).glob("*.md")):
         text = read_text(spec, errors="replace")
@@ -25650,7 +25669,7 @@ def cmd_move_in(root: Path, args) -> int:
     # A re-proposal after a withdrawal takes the next free name, the withdrawn spec left as it is;
     # a run stopped before its commit proposes again under its own record's name.
     spec = rec["spec"] if rec else free_name(root / SPECS, Path(f"{MOVE_IN}.md"))
-    branch = rec["branch"] if rec else proposal_branch(me_root.name, spec.stem)
+    branch = rec["branch"] if rec else proposal_branch(repo_ref(me_root.name, loc), spec.stem)
     glossary = (git("show", f"{branch}:{GLOSSARY}", cwd=str(loc)) if state == "waiting"  # jig-path: another family repo, read only once its trunk is on the folders (family_loc)
                 else trunk_show(loc, GLOSSARY)) or ""
     owners = term_owners(glossary, meta_names(loc, meta_name))
@@ -25772,13 +25791,13 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
     commit judged by the metarepo's hook. Refused or stopped, what it wrote is undone on both
     sides; an interrupt may still leave an empty branch or the row, which a rerun recovers from."""
     text = buffer_in(root)
-    claim = f"{para['meta']}/{ROADMAP} § {product}: none yet"
+    claim = f"{repo_ref(para['meta'])}/{ROADMAP} § {product}: none yet"
     # A run stopped part way, or a withdrawn proposal, left its claim open: it is this one, never a
     # second. Step 1 runs only while no proposal carries a move-in claim live, so any open one is
     # this repo's; under another product, a change of mind: the old claim is deleted and a new
     # one names it under Replaces.
     moving = [r for r in buffer_rows(text) if r[-1] == "Open" and r[2:3] == [MOVE_IN_NOW]
-              and re.fullmatch(rf"{re.escape(para['meta'])}/{ROADMAP_EITHER} § .+: none yet", r[1])]
+              and re.fullmatch(rf"(?:{'|'.join(map(re.escape, sorted(with_tokens({para['meta']}))))})/{ROADMAP_EITHER} § .+: none yet", r[1], re.I)]
     again = next((r for r in moving if r[1] == claim), moving[0] if moving else None)
     files = claim_files(root)
     gone_claim = None
@@ -25789,7 +25808,7 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
         write_claim(root, claim, MOVE_IN_NOW, f"owner, {date.today().isoformat()}", again[0] if again else "")
     made_claim = None if again is not None and again[1] == claim else claim_files(root)[rid]
     slug = spec.stem
-    branch = proposal_branch(main_root().name, slug)
+    branch = proposal_branch(repo_ref(main_root().name, loc), slug)
     # Only a live record's spec is ever here: one whose run stopped before its commit.
     was = read_text(spec) if spec.exists() else None
 
@@ -25968,8 +25987,8 @@ def moved_page_road(fam: "Family", meta_loc: Path | None, path: str, to: str, as
 def spec_proposal(text: str, meta: str) -> tuple[str | None, bool]:
     """The proposal branch a spec's `meta:` line names for META, and whether it is live: a
     withdrawn line names the branch too, never live. (None, False) when it names none."""
-    live = next((m.group("branch") for m in PROPOSAL.finditer(text) if m.group("meta") == meta), None)
-    gone = next((m.group("branch") for m in WITHDRAWN.finditer(text) if m.group("meta") == meta), None)
+    live = next((m.group("branch") for m in PROPOSAL.finditer(text) if name_in(m.group("meta"), {meta})), None)
+    gone = next((m.group("branch") for m in WITHDRAWN.finditer(text) if name_in(m.group("meta"), {meta})), None)
     return (live or gone), bool(live)
 
 
@@ -26111,7 +26130,7 @@ def cmd_move(root: Path, args) -> int:
             print(f"   {rec['branch']}, which {rel} records, is gone from {meta_name} unmerged: "
                   "step 1 proposes it again")
         print(f"   would write: {rel} here, and "
-              + (f"{proposal_branch(main_root().name, spec.stem)} in {to}" if up else f"a staged file for {to}, forwarded")
+              + (f"{proposal_branch(repo_ref(main_root().name, loc), spec.stem)} in {to}" if up else f"a staged file for {to}, forwarded")
               + f", with `moved-from: {mine_ptr}`")
     lists = f"--shares {LOG}" + ("" if path == LOG else f" {shell_word(path)}" if section else f" --owns {shell_word(path)}")
     job = f"`jig open move-{move_slug(what)} --spec {shell_word(rel)} {lists}`"
@@ -26234,9 +26253,9 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
         if not ok:
             drop_proposal(loc, branch)
             die(f"{meta_name}'s hook refused the proposal's commit, so nothing was proposed:\n{out}", 1)
-        note += f"- meta: {meta_name} proposal {branch}\n"
+        note += f"- meta: {repo_ref(meta_name)} proposal {branch}\n"
         if citations:
-            note += (f"\n## {meta_name}'s citations\nIts hubnode points these at the landed text in the "
+            note += (f"\n## {repo_ref(meta_name)}'s citations\nIts hubnode points these at the landed text in the "
                      "job that takes the proposal:\n" + "".join(f"- {c}\n" for c in citations))
         spec.parent.mkdir(parents=True, exist_ok=True)
         write_spec(spec, note)
@@ -26336,7 +26355,7 @@ def move_step2(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
             # P2's answer for a contract page with nothing to propose, on the job's branch.
             ptr = f"{me}/{path}" + (f" § {section}" if section else "")
             write_text(spec, read_text(spec).rstrip("\n")
-                            + f"\n- meta: none — {para['meta']} names nothing of {ptr}; it moved to {there}\n")
+                            + f"\n- meta: none — {repo_ref(para['meta'])} names nothing of {ptr}; it moved to {there}\n")
             git("add", "--", str(spec), check=True)
             notes.append(f"{spec.relative_to(root).as_posix()} answers P2: `meta: none`, {para['meta']} naming nothing of {ptr}")
     print("\n".join(notes))
@@ -26405,7 +26424,7 @@ def move_pointers(root, me, to, para, meta_loc, path, section, landed, spec, roa
     # The page as it was before this step removed the section: HEAD, in the job.
     heads = [plain(h) for h in HEADING.findall(at_rev("HEAD", path) or "")] if section else []
     files_for = [f"{m}/{p}" for m in dict.fromkeys((me, me_m)) for p in ([LOG, IDEAS] if path == LOG else [path])]
-    files_for += [f"{me}/{flat_of(c.split('/', 1)[1])}" for c in files_for if flat_of(c.split("/", 1)[1])]
+    files_for += [f"{c.split('/', 1)[0]}/{flat_of(c.split('/', 1)[1])}" for c in files_for if flat_of(c.split("/", 1)[1])]
     for f in git("grep", "-l", "-F", *[a for c in files_for for a in ("-e", c)], mt, "--", "*.md",
                  cwd=str(meta_loc)).splitlines():
         f = f.split(":", 1)[1] if ":" in f else f
@@ -26430,7 +26449,7 @@ def move_pointers(root, me, to, para, meta_loc, path, section, landed, spec, roa
         drop_proposal(meta_loc, branch)
         die(f"{para['meta']}'s hook refused the pointers commit, so nothing was proposed:\n{out}", 1)
     text = read_text(spec)
-    write_text(spec, text.rstrip("\n") + f"\n- meta: {para['meta']} pointers {branch}\n")
+    write_text(spec, text.rstrip("\n") + f"\n- meta: {repo_ref(para['meta'])} pointers {branch}\n")
     git("add", "--", str(spec), check=True)
     return [f"made {branch} in {para['meta']}: its pointers to {old} name {new}"
             + (", and its roadmap's touches naming the page re-pointed" if road is not None else "")
