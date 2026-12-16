@@ -6952,7 +6952,7 @@ def cmd_survey(root: Path, args) -> int:
                             if (n := len(read_text(f, errors="replace").splitlines())) > RULES_CAP]
 
     # rules-data.md: a repo with a database runs `jig schema check` in its quick check, or no stop
-    # holds D1 to D19. The template carries the step commented, as it carries the build lines.
+    # holds the rules it checks (D1 to D8, D10, D13 to D15, D18). The template carries the step commented, as it carries the build lines.
     chk = root / DIR / "process" / "scripts" / "check.sh"
     report["schema_check_missing"] = isinstance(board.get("data"), dict) and not (
         chk.is_file() and any(re.search(r"\bschema check\b", l) and not l.lstrip().startswith("#")
@@ -8885,10 +8885,13 @@ def pointer_parts(ptr: str) -> tuple[str, str, str | None]:
     return repo, path, section.strip() or None
 
 
-def shown_pointer(ptr: str, here: set[str]) -> str:
-    """PTR as a repo named in HERE reads it: its own path, `docs/battery.md, this repo`."""
+def shown_pointer(ptr: str, here: set[str], me: Path | None = None) -> str:
+    """PTR as a repo named in HERE, at ME, reads it: its own path, `docs/battery.md, this repo`;
+    another repo as text there names it (`repo_ref`)."""
     repo, path, section = pointer_parts(ptr)
-    return f"{path}{f' § {section}' if section else ''}, this repo" if name_in(repo, here) else ptr
+    if name_in(repo, here):
+        return f"{path}{f' § {section}' if section else ''}, this repo"
+    return f"{repo_ref(repo, me)}{ptr[len(repo):]}"
 
 
 def moved_to(moves: dict[str, str], path: str, section: str | None) -> str | None:
@@ -10608,7 +10611,7 @@ def privacy_terms(me: Path | None = None) -> dict:
     my_family = fam.get(mine_entry or "", "").casefold()
     mine, others = {me.name} | repo_identity(me), []
     for n, e in repos.items():
-        if n == mine_entry or (mine_entry is not None and same_family(mine_entry, n)):
+        if same_family(mine_entry, n):
             mine |= entry_labels(n, e)
         else:
             others.append((n, e))
@@ -11029,9 +11032,12 @@ def commit_finds(name: str, rest: list) -> list[dict]:
         return finds
     for path, n, s in staged_lines():
         look(f"{path}:{n}", s)
-    added = as_text(git_bytes("-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--diff-filter=A",
-                              "--no-renames", "-z")).split("\0")
-    for p in filter(None, added):
+    # In a merge, a name either side already holds is not new, as with its lines.
+    sides = [p for p in ("HEAD", git("rev-parse", "-q", "--verify", "MERGE_HEAD")) if p]
+    added = set.intersection(*(set(filter(None, as_text(git_bytes(
+        "-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--diff-filter=A", "--no-renames", "-z",
+        *([side] if git("rev-parse", "-q", "--verify", side) else []))).split("\0"))) for side in sides))
+    for p in sorted(added):
         look(f"the file name {p}", p)
     return finds
 
@@ -13361,7 +13367,7 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
                 continue
             cited = re.search(rf"cites {re.escape(name)}/(\S+?)(?:[ ,]|$)", l)
             if cited and cited.group(1) in moved and ": now " not in l:
-                l += f": now `{name}/{moved[cited.group(1)]}`"
+                l += f": now `{repo_ref(name, there)}/{moved[cited.group(1)]}`"
             rewrites.append(l)
         then = log_entries(entries_at(since))
         then_files = {e["id"]: e["file"] for e in then}
@@ -13385,7 +13391,7 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
                           and (not g.startswith(f"{DIR}/") or g.startswith(REPO_TEXT_DIRS))]
             if files:
                 by = holds_now(i, now_log, tag, str(root))
-                state = f" (moved: {shown_pointer(by, here)})" if by and "/" in by else f" (now {by})" if by else " (removed)"
+                state = f" (moved: {shown_pointer(by, here, there)})" if by and "/" in by else f" (now {by})" if by else " (removed)"
                 ids.append(f"{i}{state}: cited in " + ", ".join(files))
         return rewrites, ids
 
@@ -13408,12 +13414,12 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
         if pin and version_key(pin) >= version_key(tag):
             out.append(f"{para_name}: skipped, it already pins {pin}")
             continue
-        dest = there / STAGING / f"pin-bump-{name}.md"
+        ref = repo_ref(name, there)
+        dest = there / STAGING / f"pin-bump-{ref}.md"
         h = read_staged(dest)[0] if dest.exists() else {}
         # Ours is this metarepo's request; open is ours with a release above the pin. An answered
         # one (the pin holds it) is rewritten only when this release breaks something, as a new
         # request would be; a file of that name that isn't ours is never touched.
-        ref = repo_ref(name, there)
         ours = h.get("kind") == PIN_BUMP_KIND and h.get("from") in (name, ref)
         open_ = ours and bool(h.get("release")) and (not pin or version_key(h["release"]) > version_key(pin))
         here = {para_name}
@@ -13421,7 +13427,7 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
             out.append(f"{para_name}: skipped, it cites nothing {tag} broke")
             continue
         if dest.exists() and not ours:
-            out.append(f"{para_name}: not staged, {STAGING}/{dest.name} there isn't {name}'s pin bump: "
+            out.append(f"{para_name}: not staged, {STAGING}/{dest.name} there isn't {ref}'s pin bump: "
                        "left as it is")
             continue
         # The request covers the whole gap from the pin, so one file serves every release since.
@@ -13434,10 +13440,10 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
             out.append(f"{para_name}: skipped, nothing from {since} to {tag} breaks what it cites"
                        + (f"; {STAGING}/{dest.name} left as it is" if dest.exists() else ""))
             continue
-        body = [f"# {name}: move the pin from {pin} to {tag}", "",
-                f"{name} {tag} broke what this repo cites. Take it in a job: rewrite the uses below, "
-                f"set \"pin\" to \"{tag}\" in {CONFIG}, run `jig init --para {shell_word(name)}`, and commit the pin "
-                f"as `meta: {name} {pin} → {tag}` with this request as the body.", ""]
+        body = [f"# {ref}: move the pin from {pin} to {tag}", "",
+                f"{ref} {tag} broke what this repo cites. Take it in a job: rewrite the uses below, "
+                f"set \"pin\" to \"{tag}\" in {CONFIG}, run `jig init --para {shell_word(ref)}`, and commit the pin "
+                f"as `meta: {ref} {pin} → {tag}` with this request as the body.", ""]
         if breaking:
             body += ["## Breaking", "", *[f"-{l[1:]}" for l in breaking], ""]
         if rewrites:
@@ -13534,7 +13540,7 @@ def changes_report(root: Path, loc: Path, old: str, new: str) -> list[str]:
     for was, now in entries_moved(loc, old, new):
         told.add(was)
         users = used_in(was)
-        state = (f"moved: {shown_pointer(moves[was], here)}" if not now and was in moves
+        state = (f"moved: {shown_pointer(moves[was], here, root)}" if not now and was in moves
                  else 'now ' + now if now else 'removed')
         out.append(f"  {was} ({state}): "
                    + (f"used in {', '.join(users)}" if users else "not used here"))
@@ -13543,7 +13549,7 @@ def changes_report(root: Path, loc: Path, old: str, new: str) -> list[str]:
         users = used_in(term, bool(re.fullmatch(DECISION_IDS, term)))
         # A heading moves as `<page> § <heading>`, and its term is the heading alone.
         ptr = moves.get(term) or next((p for k, p in moves.items() if k.endswith(f" § {term}")), None)
-        state = f" (moved: {shown_pointer(ptr, here)})" if ptr else " (accepted)" if term in decided else ""
+        state = f" (moved: {shown_pointer(ptr, here, root)})" if ptr else " (accepted)" if term in decided else ""
         out.append(f"  {term}{state}: " + (f"used in {', '.join(users)}" if users else "not used here"))
     _, moved, was, now = glossary_changes(loc, old, new)
     for term in moved:
@@ -13699,7 +13705,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
                     # record superseded since, its successor. A rewrite, never a missing row.
                     if held := old_held(conv, int(re.search(r"\d+$", row.group(1)).group(0))):
                         out.append(f"{f}:{n} cites {name}/{path} § {row.group(1)}, the log {name} converted to "
-                                   f"records: now `{shown_pointer(held, ours)}`")
+                                   f"records: now `{shown_pointer(held, ours, root)}`")
                     else:
                         out.append(f"{f}:{n} cites {name}/{path} § {row.group(1)}, which {name} {pin} has no row for")
                     continue
@@ -13710,7 +13716,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
                         # A superseded entry is removed from the log: the citation moves to its successor.
                         by = holds_now(row.group(1), body, pin if loc else None,
                                        str(loc) if loc else None)
-                        now = shown_pointer(by, ours) if by and "/" in by else f"{name}/{path} § {by}"
+                        now = shown_pointer(by, ours, root) if by and "/" in by else f"{name}/{path} § {by}"
                         out.append(f"{f}:{n} cites {name}/{path} § {row.group(1)}, which {name} {pin} has no row for"
                                    + (f": now {now}" if by else ""))
                     continue
@@ -13723,7 +13729,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
                 if gone_to:
                     # Moved down: not missing, but somewhere else, which the reader rewrites to.
                     out.append(f"{f}:{n} cites {name}/{path}{f' § {shown_section(plain(section), code)}' if section else ''}, "
-                               f"which {name} {at_} moved: now {shown_pointer(gone_to, ours)}")
+                               f"which {name} {at_} moved: now {shown_pointer(gone_to, ours, root)}")
                 elif level == NO_FILE and is_record(path) and (later := max(
                         (e for e in entries if is_record(e) and record_id(path) in
                          replaces_records(read_record(e, meta_text(e) or ""))), key=number_of, default=None)):
@@ -13742,7 +13748,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
                     went = moves.get(by) if not later else None
                     out.append(f"{f}:{n} cites {name}/{path}, which {name} {at_} supersedes"
                                + (f": now {name}/{later}" if later else
-                                  f" by {by}, which it moved: now {shown_pointer(went, ours)}" if went else f" by {by}"))
+                                  f" by {by}, which it moved: now {shown_pointer(went, ours, root)}" if went else f" by {by}"))
             for m in one.finditer(line) if one else ():
                 before, after = line[m.start() - 1:m.start()], line[m.end():m.end() + 1]
                 if not re.match(r"[\w./:-]", before) and not re.match(r"[\w/-]", after):
@@ -19583,8 +19589,8 @@ def proposal_section_refusals(branch: str, fork: str, text: str, fam: "Family", 
         a = set((roadmap_records(fork) or {}).get("products") or [])
         b = set((roadmap_records(text) or {}).get("products") or [])
         owners = fam.owners if fork_owners is None else {**fork_owners, **fam.owners}
-        return all(owners.get(p, "") == repo for p in a ^ b)
-    owns = lambda h: whose(h) == repo if h else products_owned()
+        return all(name_in(owners.get(p, ""), {repo}) for p in a ^ b)
+    owns = lambda h: name_in(whose(h), {repo}) if h else products_owned()
     owner = lambda h: whose(h) or "this repo"
     return section_refusals(fork, text, owns, owner, repo, True)
 
@@ -25813,10 +25819,10 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
         files: dict[str, str | None] = {ROADMAP: moved_in(meta_road, own, hmap, mine | {product})}
         if carries:
             files[GLOSSARY] = glossary_add(trunk_show(loc, GLOSSARY) or glossary_seed(), product,
-                                           definition, repo=me, kind="software")
+                                           definition, repo=repo_ref(me, loc), kind="software")
             files[LOG] = log_with_line(trunk_show(loc, LOG) or LOG_SEED, "Added",
-                                       f"- {GLOSSARY} § {product}: {me}'s product, its plan moving in.")
-        subject = f"{'GLOSSARY' if carries else 'ROADMAP'}: {product} moves in from {me}"
+                                       f"- {GLOSSARY} § {product}: {repo_ref(me, loc)}'s product, its plan moving in.")
+        subject = f"{'GLOSSARY' if carries else 'ROADMAP'}: {product} moves in from {repo_ref(me, loc)}"
         ok, out = proposal_commit(loc, branch, files, subject)
     except BaseException:
         undo()
@@ -25920,7 +25926,7 @@ def repoint_moved(road: str, page: str, repo: str, to_page: str, fam: "Family", 
             continue
         home = touch_home(fam, product_of(list_base(key), fam.owners), road_loc)
         new = to_page if home is not None and dest is not None and home.resolve() == dest.resolve() \
-            else f"{repo}/{to_page}"
+            else f"{repo_ref(repo, road_loc)}/{to_page}"
         r["touches"] = [new if names(t, bare) else t for t in pages]
     return roadmap_dumps(data)
 
@@ -26031,7 +26037,9 @@ def move_state(root: Path, what: str, to: str) -> dict:
         # Down or sideways, the spec carrying the move's record is step 1 done: what the receiver
         # does with the file is its owner's, and a drop is that owner's word, never read here.
         rec, state = recs[0], "done"
-    mine_ptr = f"{me}/{LOG} § {section}" if path == LOG else f"{me}/{path}" + (f" § {section}" if section else "")
+    # The receiver's text names this repo as text there does (repo_ref).
+    me_there = repo_ref(me, loc)
+    mine_ptr = f"{me_there}/{LOG} § {section}" if path == LOG else f"{me_there}/{path}" + (f" § {section}" if section else "")
     there_log = trunk_show(loc, LOG) or ""
     # The receiver's record of this thing: its moved-from line naming us, read on its trunk.
     landed = next((w for w, frm in moved_from_in(there_log).items()
@@ -26142,6 +26150,8 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
     """Land the text in the receiver with its moved-from line: staged and forwarded down or
     sideways, a `propose/` branch up, whose commit also carries the page's roadmap items into the
     metarepo's own phases. The spec here is the job that removes it in step 2."""
+    # Text there names this repo, and text here the receiver, as each repo's text does (repo_ref).
+    me_there, to_ref = repo_ref(me, loc), repo_ref(to)
     refuse_flat(loc, to)
     if not meta and not up and meta_loc is not None:
         # Sideways, step 2 rewrites the metarepo's pointers: a move it can't finish isn't begun.
@@ -26156,10 +26166,10 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
         # Its supersedes chain stays in this log: the receiver's copy names none of its ids.
         lines[0] = f"### {their_id} {title}"
         body = [re.sub(r"\s*Supersedes [^.]*\.", "", l) if i == 1 else l for i, l in enumerate(lines)]
-        body = [f"Touches: none — moved from {me}" if l.startswith("Touches:") else l for l in body]
+        body = [f"Touches: none — moved from {me_there}" if l.startswith("Touches:") else l for l in body]
         text, kind, dest, change, there = "\n".join(body) + "\n", "decisions", LOG, "new", their_id
     elif is_record(path) or is_idea(path):
-        text, there = moving_record(path, me)
+        text, there = moving_record(path, me_there)
         kind, dest, change = "decisions", there.rpartition("/")[0] + "/", "new"
     else:
         page = in_index(path, True)
@@ -26175,17 +26185,18 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
         kind, dest = "doc", as_
         change = "update" if section and trunk_show(loc, as_) else "new"
         there = f"{as_} § {section}" if section else as_
-    note = (f"# Move {what} to {to}\n\nSource: `jig move {shell_word(what)} --to {shell_word(to)}`\n\n## Intent\n"
-            f"{what} moves from {me} to {to}, as {there} there. Step 1 lands it there with its "
-            f"moved-from line; step 2, once {to}'s trunk holds it, removes it here with its move line.\n\n"
+    note = (f"# Move {what} to {to_ref}\n\nSource: `jig move {shell_word(what)} --to {shell_word(to_ref)}`\n\n## Intent\n"
+            f"{what} moves from {me} to {to_ref}, as {there} there. Step 1 lands it there with its "
+            f"moved-from line; step 2, once {to_ref}'s trunk holds it, removes it here with its move line.\n\n"
             # The thing itself: its move line is an append to the log any job may make, so two
             # moves meet only when they move one thing.
             f"## Touches\n- `{path}" + (f" § {section}" if section else "") + "`\n"
-            + "\n## Decisions\n" + f"- move: {what} → {to}/{there}\n")
+            + "\n## Decisions\n" + f"- move: {what} → {to_ref}/{there}\n")
     if up:
         meta_name = para["meta"]
         # An id is cited in the log or the ideas file beside it.
-        cites = [f"{me}/{LOG} § {section}", f"{me}/{IDEAS} § {section}"] if path == LOG else [f"{me}/{path}"]
+        cites = [f"{m}/{p}" for m in dict.fromkeys((me, me_there))
+                 for p in ([f"{LOG} § {section}", f"{IDEAS} § {section}"] if path == LOG else [path])]
         citations = git("grep", "-n", "-F", *[a for c in cites for a in ("-e", c)], Board.trunk_name(loc), "--",
                         "*.md", cwd=str(loc)).splitlines()
         branch = open_proposal(para, loc, spec.stem)
@@ -26216,7 +26227,7 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
                 if losing == "meta":
                     files[ROADMAP] = road
             ok, out = proposal_commit(loc, branch, files, f"{there if path == LOG else 'MOVE'}: "
-                                      f"{what} moves up from {me}")
+                                      f"{what} moves up from {me_there}")
         except BaseException:
             drop_proposal(loc, branch)
             raise
@@ -26237,7 +26248,7 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
     staged = root / STAGING / f"{spec.stem}.md"
     staged.parent.mkdir(parents=True, exist_ok=True)
     head = {"id": placeholder_id(staged.name), "target": to, "kind": kind, "change": change, "destination": dest,
-            "source": f"jig move from {me} / {date.today().isoformat()}", "moved-from": mine_ptr}
+            "source": f"jig move from {me_there} / {date.today().isoformat()}", "moved-from": mine_ptr}
     write_text(staged, "---\n" + "".join(f"{k}: {v}\n" for k, v in head.items()) + "---\n" + text)
     spec.parent.mkdir(parents=True, exist_ok=True)
     write_spec(spec, note)
@@ -26386,12 +26397,14 @@ def move_pointers(root, me, to, para, meta_loc, path, section, landed, spec, roa
     command writes, recorded here as `meta: <meta> pointers <branch>`, which P2 accepts."""
     refuse_flat(meta_loc, para["meta"])
     mt = Board.trunk_name(meta_loc)
-    old = f"{me}/{path}" + (f" § {section}" if section else "")
-    new = f"{to}/{landed}" if path != LOG else f"{to}/{LOG} § {landed}"
+    # The metarepo's text names both repos as text there does (repo_ref).
+    me_m, to_m = repo_ref(me, meta_loc), repo_ref(to, meta_loc)
+    old = f"{me_m}/{path}" + (f" § {section}" if section else "")
+    new = f"{to_m}/{landed}" if path != LOG else f"{to_m}/{LOG} § {landed}"
     files: dict[str, str | None] = {}
     # The page as it was before this step removed the section: HEAD, in the job.
     heads = [plain(h) for h in HEADING.findall(at_rev("HEAD", path) or "")] if section else []
-    files_for = [f"{me}/{LOG}", f"{me}/{IDEAS}"] if path == LOG else [f"{me}/{path}"]
+    files_for = [f"{m}/{p}" for m in dict.fromkeys((me, me_m)) for p in ([LOG, IDEAS] if path == LOG else [path])]
     files_for += [f"{me}/{flat_of(c.split('/', 1)[1])}" for c in files_for if flat_of(c.split("/", 1)[1])]
     for f in git("grep", "-l", "-F", *[a for c in files_for for a in ("-e", c)], mt, "--", "*.md",
                  cwd=str(meta_loc)).splitlines():
@@ -26399,7 +26412,7 @@ def move_pointers(root, me, to, para, meta_loc, path, section, landed, spec, roa
         if (flat_of(f, back=True) or f) == LOG:
             continue    # a log's lines are history, frozen once released
         body = trunk_show(meta_loc, f) or ""
-        if (moved := pointers_moved(body, me, path, section, to, landed, heads)) != body:
+        if (moved := pointers_moved(body, me, path, section, to_m, landed, heads)) != body:
             files[f] = moved
     if road is not None:
         files[ROADMAP] = road
@@ -27284,7 +27297,8 @@ def send_ends(root: Path, trunk: str) -> list[str]:
         return []
     held = {e for es in (plan_holders(root, trunk) or {}).values() for e in es}
     repo, meta = item_prefix(), para["meta"]
-    branch = end_branch(repo)
+    branch = end_branch(repo_ref(repo, loc))
+    me = repo_ref(repo, loc)
     todo = [i for i in ended if i in held and i not in sent_ends(loc, branch)
             and i not in recorded_ends(trunk_show(loc, ROADMAP) or "")]
     said = []
@@ -27299,7 +27313,6 @@ def send_ends(root: Path, trunk: str) -> list[str]:
         why = (f"its note {note}" if note else "its resolving commit") if end == "done" else \
             f"the commit that ended it: {git('log', '-1', '--format=%s', '--grep', re.escape(f'({i})'), 'HEAD') or git('log', '-1', '--format=%s')}"
         stamp = time.strftime("%Y-%m-%d-%H%M%S")
-        me = repo_ref(repo, loc)
         head = {"inbox": "true", "to": meta, "from": me, "sent": time.strftime("%Y-%m-%d %H:%M:%S"),
                 "item": i, "end": end, **({"into": ", ".join(into)} if into else {})}
         body = f"{i} ended in {me}: {end}" + (f" into {', '.join(into)}" if into else "") + f", shown by {why}.\n" \

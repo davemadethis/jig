@@ -14,7 +14,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - A new role, the publisher (`/jig:publisher`), which runs the export and reads its diff. No session reads a public half's issues or pull requests: you read them on the remote. Session start in a public half says nothing runs there.
 
 ### Changed
-- `data.production_host` is no longer read, and `jig schema hash-host` is gone: D19 keeps its rule, and its holder is the owner, who sets each session's database URL and each chat's connector. `jig schema check` says the key can be deleted.
+- `data.production_host` is no longer read: D19 keeps its rule, and its holder is the owner, who sets each session's database URL and each chat's connector. `jig schema check` says the key can be deleted.
 - **Breaking:** `jig privacy`'s rewrite of unpushed commits and `jig repos word` are gone: write what a refusal prints in a new commit. A `meta`, `paras` or `pair` naming a repo outside its family needs `jig repos family` once in a public repo, or its commits are refused.
 - `jig release` waits on a retro only when there is something for it to settle: a file in `.jig/process/deferred/`, or on a milestone a workaround record. With neither, it releases with no retro file; a retro written anyway is held to the same checks.
 

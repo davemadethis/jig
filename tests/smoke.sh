@@ -8119,7 +8119,7 @@ Touches: docs/products/x.md'
 emerge e1 "D-0002, idea-01: start" .jig docs && $JREL >/dev/null 2>&1
 L="$IMT/L"; mkdir -p "$L" && cd "$L" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para M --location "$M" --pin v0.1.0 >/dev/null && $J repos add "$L" --name L >/dev/null && git add -A && git commit -qm para
+$J init --para M --location "$M" --pin v0.1.0 >/dev/null && $J repos add "$L" --name L >/dev/null && fam mfam M L && git add -A && git commit -qm para
 mkdir -p .jig/project/specs && printf '# l\n\nSource: chat\n\nAsks `M/.jig/product/ideas/01-does-x-wake.md`.\n' > .jig/project/specs/l.md && inum .jig/project/specs/l.md && git add -A && git commit -qm "l cites idea 01"
 cd "$M"
 msg="ideas meta: a metarepo job that only adds an idea needs no change line (M3)"
@@ -11166,6 +11166,8 @@ done
 cd "$PBT/A" && mkdir -p docs && printf '# A\n\nA reads `M/docs/products/x.md`.\n' > docs/a.md && git add -A && git commit -qm "a cites x"
 cd "$PBT/B" && mkdir -p .jig/project/specs && printf '# b\n\nSource: chat\n\nPer `M/.jig/product/decisions/0002-two.md`.\n' > .jig/project/specs/b.md && inum .jig/project/specs/b.md && git add -A && git commit -qm "b cites 0002"
 cd "$PBT/C" && mkdir -p src .jig/project/specs && printf '# the x product\nx = 1\n' > src/c.py && printf '# c\n\nSource: chat\n\nPer `M/.jig/project/roadmap.json § Later`.\n' > .jig/project/specs/c.md && inum .jig/project/specs/c.md && git add -A && git commit -qm c
+# A, B and C share no family with M, so what M's release writes there names it by its token.
+PM=$(tok M)
 counts() { for r in A B C; do echo "$r $(git -C "$PBT/$r" rev-list --count HEAD) $(git -C "$PBT/$r" show HEAD:.jig/process/config.json | grep '"pin"')"; done; }
 before=$(counts)
 # The release also drops a roadmap heading C cites (the owner's edit, on main): read on trunk
@@ -11177,45 +11179,48 @@ Touches: docs/products/z.md'
 git switch -q -c mv && git add -A && git commit -qm "D-0003: move x" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit mv
 msg="pin bump: a metarepo release with only a move and its Breaking line tags the patch, and names each pararepo"
 out=$($JREL 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && git tag | grep -qx v0.1.1 && echo \"\$0\" | grep -qx 'A: staged .jig/project/staging/pin-bump-M.md (1 rewrite)' \
-  && echo \"\$0\" | grep -qx 'B: staged .jig/project/staging/pin-bump-M.md (1 rewrite, 1 superseded id)' && echo \"\$0\" | grep -qx 'C: skipped, it cites nothing v0.1.1 broke'" "$out"
-[ "$fail" = 0 ] || { echo "$out"; cat "$PBT/A/.jig/project/staging/pin-bump-M.md" "$PBT/B/.jig/project/staging/pin-bump-M.md"; }
-AP="$PBT/A/.jig/project/staging/pin-bump-M.md"
+expect_pass sh -c "test $rc = 0 && git tag | grep -qx v0.1.1 && echo \"\$0\" | grep -qx 'A: staged .jig/project/staging/pin-bump-$PM.md (1 rewrite)' \
+  && echo \"\$0\" | grep -qx 'B: staged .jig/project/staging/pin-bump-$PM.md (1 rewrite, 1 superseded id)' && echo \"\$0\" | grep -qx 'C: skipped, it cites nothing v0.1.1 broke'" "$out"
+[ "$fail" = 0 ] || { echo "$out"; cat "$PBT/A/.jig/project/staging/pin-bump-$PM.md" "$PBT/B/.jig/project/staging/pin-bump-$PM.md"; }
+AP="$PBT/A/.jig/project/staging/pin-bump-$PM.md"
 msg="pin bump: A's request passes staging check, carries the Breaking line and the citation's new home"
-expect_pass sh -c "$J staging check '$AP' && grep -q '\*\*Breaking:\*\* docs/products/x.md moved' '$AP' && grep -q 'now .M/docs/products/z.md.' '$AP'"
+expect_pass sh -c "$J staging check '$AP' && grep -q '\*\*Breaking:\*\* docs/products/x.md moved' '$AP' && grep -q 'now .$PM/docs/products/z.md.' '$AP'"
+msg="pin bump: outside M's family, the request names M by its token in its file name, header and the lines it writes itself"
+expect_pass sh -c "grep -qx 'from: $PM' '$AP' && grep -q '^source: $PM release v0.1.1' '$AP' && grep -qx '# $PM: move the pin from v0.1.0 to v0.1.1' '$AP' \
+  && grep -q 'jig init --para $PM.*as .meta: $PM v0.1.0 → v0.1.1.' '$AP'"
 msg="pin bump: B's request names 0002's successor, as a rewrite and as a superseded id"
-expect_pass sh -c "grep -q 'cites M/.jig/product/decisions/0002-two.md, which M v0.1.1 supersedes: now M/.jig/product/decisions/0003-two-again.md' '$PBT/B/.jig/project/staging/pin-bump-M.md' && grep -q 'D-0002 (now D-0003): cited in .jig/project/specs/b.md' '$PBT/B/.jig/project/staging/pin-bump-M.md'"
+expect_pass sh -c "grep -q 'cites M/.jig/product/decisions/0002-two.md, which M v0.1.1 supersedes: now M/.jig/product/decisions/0003-two-again.md' '$PBT/B/.jig/project/staging/pin-bump-$PM.md' && grep -q 'D-0002 (now D-0003): cited in .jig/project/specs/b.md' '$PBT/B/.jig/project/staging/pin-bump-$PM.md'"
 msg="pin bump: no pararepo gained a commit or moved its pin, and C got nothing"
 after=$(counts)
-expect_pass sh -c "test \"\$1\" = \"\$0\" && test ! -e '$PBT/C/.jig/project/staging/pin-bump-M.md'" "$before" "$after"
+expect_pass sh -c "test \"\$1\" = \"\$0\" && test ! -e '$PBT/C/.jig/project/staging/pin-bump-$PM.md'" "$before" "$after"
 
 cd "$PBT/A"
 msg="pin bump: rig lists the request as a staged file with no Touches"
-expect_pass sh -c "$J rig --json | python3 -c \"import json,sys; i={x['path']: x for x in json.load(sys.stdin)['items']}; x=i['.jig/project/staging/pin-bump-M.md']; assert x['kind'] == 'staged' and x['touches'] == [], x\""
+expect_pass sh -c "$J rig --json | python3 -c \"import json,sys; i={x['path']: x for x in json.load(sys.stdin)['items']}; x=i['.jig/project/staging/pin-bump-$PM.md']; assert x['kind'] == 'staged' and x['touches'] == [], x\""
 msg="pin bump: resolve refuses while trunk pins v0.1.0, naming the job"
-out=$($J staging resolve pin-bump-M.md 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'pin v0.1.1' && echo \"\$0\" | grep -q 'job' && test -f .jig/project/staging/pin-bump-M.md" "$out"
-mark="Source: chat pin-bump-M.md ($(i=$(idof .jig/project/staging/pin-bump-M.md); echo "${i:-$(pid pin-bump-M)}"))"
+out=$($J staging resolve pin-bump-$PM.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'pin v0.1.1' && echo \"\$0\" | grep -q 'job' && test -f .jig/project/staging/pin-bump-$PM.md" "$out"
+mark="Source: chat pin-bump-$PM.md ($(i=$(idof .jig/project/staging/pin-bump-$PM.md); echo "${i:-$(pid pin-bump-$PM)}"))"
 mkdir -p .jig/project/specs && printf '# pin\n\n%s\n\n## Touches\n- `docs/a.md`\n' "$mark" > .jig/project/specs/pin.md && inum .jig/project/specs/pin.md
-printf '{"call": "ready"}' | $J rig --store-put .jig/project/staging/pin-bump-M.md >/dev/null
+printf '{"call": "ready"}' | $J rig --store-put .jig/project/staging/pin-bump-$PM.md >/dev/null
 msg="pin bump: with a waiting spec carrying its mark, the request is taken"
-expect_pass sh -c "$J rig --json | python3 -c \"import json,sys; i={x['path']: x for x in json.load(sys.stdin)['items']}; x=i['.jig/project/staging/pin-bump-M.md']; assert x['state'] == 'taken' and x['waits_on'] == ['spec .jig/project/specs/pin.md'], x\""
+expect_pass sh -c "$J rig --json | python3 -c \"import json,sys; i={x['path']: x for x in json.load(sys.stdin)['items']}; x=i['.jig/project/staging/pin-bump-$PM.md']; assert x['state'] == 'taken' and x['waits_on'] == ['spec .jig/project/specs/pin.md'], x\""
 cd "$M" && printf 'More.\n' >> docs/products/w.md && ulog '- w says more.' && emerge w "D-0003: w" docs/products/w.md .jig/product/decisions CHANGELOG.md && $JREL >/dev/null 2>&1
 cd "$PBT/A"
 msg="pin bump: a second release rewrites the one file, covering v0.1.0 to v0.1.2"
-expect_pass sh -c "test \$(ls .jig/project/staging | grep -c pin-bump) = 1 && grep -qx 'release: v0.1.2' .jig/project/staging/pin-bump-M.md && grep -qx 'pin: v0.1.0' .jig/project/staging/pin-bump-M.md && grep -q 'v0.1.1: \*\*Breaking:\*\*' .jig/project/staging/pin-bump-M.md"
+expect_pass sh -c "test \$(ls .jig/project/staging | grep -c pin-bump) = 1 && grep -qx 'release: v0.1.2' .jig/project/staging/pin-bump-$PM.md && grep -qx 'pin: v0.1.0' .jig/project/staging/pin-bump-$PM.md && grep -q 'v0.1.1: \*\*Breaking:\*\*' .jig/project/staging/pin-bump-$PM.md"
 msg="pin bump: the rewritten request keeps its id, so the spec carrying it still takes it"
-expect_pass sh -c "$J rig --json | python3 -c \"import json,sys; i={x['path']: x for x in json.load(sys.stdin)['items']}; x=i['.jig/project/staging/pin-bump-M.md']; assert x['state'] == 'taken' and x['waits_on'] == ['spec .jig/project/specs/pin.md'], x\""
+expect_pass sh -c "$J rig --json | python3 -c \"import json,sys; i={x['path']: x for x in json.load(sys.stdin)['items']}; x=i['.jig/project/staging/pin-bump-$PM.md']; assert x['state'] == 'taken' and x['waits_on'] == ['spec .jig/project/specs/pin.md'], x\""
 msg="pin bump: A's own release isn't refused by the staged request, and names it"
 out=$($JREL --version 0.1.0 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'staged pin-bump-M.md: M v0.1.2' && git tag | grep -qx v0.1.0" "$out"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'staged pin-bump-$PM.md: M v0.1.2' && git tag | grep -qx v0.1.0" "$out"
 [ "$rc" = 0 ] || echo "$out"
 msg="pin bump: jig sync on A prints the Breaking lines under the release that is out, and no level"
 out=$($J sync 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'M v0.1.2 is out; this repo pins v0.1.0.' && echo \"\$0\" | grep -q '  v0.1.1: \*\*Breaking:\*\* docs/products/x.md moved' && ! echo \"\$0\" | grep -q 'a major release'" "$out"
 
 # The job: its spec carries the request's mark, and it moves the pin and rewrites the use.
-mark="Source: chat pin-bump-M.md ($(i=$(idof .jig/project/staging/pin-bump-M.md); echo "${i:-$(pid pin-bump-M)}"))"
+mark="Source: chat pin-bump-$PM.md ($(i=$(idof .jig/project/staging/pin-bump-$PM.md); echo "${i:-$(pid pin-bump-$PM)}"))"
 printf '# pin\n\n%s\n\n## Touches\n- `docs/a.md`\n' "$mark" > .jig/project/specs/pin.md && inum .jig/project/specs/pin.md && git add -A && git commit -qm "spec: pin"
 $J open pin --spec .jig/project/specs/pin.md --owns docs/a.md --shares .jig/process/config.json AGENTS.md >/dev/null && git add -A && git commit -qm "open pin"
 out=$(cd .git/jig/worktrees/pin && sed -i.bak 's|M/docs/products/x.md|M/docs/products/z.md|' docs/a.md && rm docs/a.md.bak && setjson .jig/process/config.json pin v0.1.2 \
@@ -11224,50 +11229,50 @@ out=$(cd .git/jig/worktrees/pin && sed -i.bak 's|M/docs/products/x.md|M/docs/pro
 [ "$rc" = 0 ] || echo "$out"
 msg="pin bump: merging the job that carries the request and moves the pin says nothing of staging; the request is built"
 gated pin; out=$($J merge pin 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -qi 'drop' && test -f .jig/project/staging/pin-bump-M.md && grep -q '\"pin\": \"v0.1.2\"' .jig/process/config.json \
-  && $J rig --json | python3 -c \"import json,sys; i={x['path']: x for x in json.load(sys.stdin)['items']}; x=i['.jig/project/staging/pin-bump-M.md']; assert x['state'] == 'built' and x['built'].startswith('.jig/process/handoffs/pin-'), x\"" "$out"
+expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -qi 'drop' && test -f .jig/project/staging/pin-bump-$PM.md && grep -q '\"pin\": \"v0.1.2\"' .jig/process/config.json \
+  && $J rig --json | python3 -c \"import json,sys; i={x['path']: x for x in json.load(sys.stdin)['items']}; x=i['.jig/project/staging/pin-bump-$PM.md']; assert x['state'] == 'built' and x['built'].startswith('.jig/process/handoffs/pin-'), x\"" "$out"
 [ "$rc" = 0 ] || echo "$out"
 msg="pin bump: jig rig --close resolves it, the pin holding its release"
-expect_pass sh -c "$J rig --close | grep -q '^resolved pin-bump-M.md: main pins v0.1.2' && test ! -e .jig/project/staging/pin-bump-M.md"
+expect_pass sh -c "$J rig --close | grep -q '^resolved pin-bump-$PM.md: main pins v0.1.2' && test ! -e .jig/project/staging/pin-bump-$PM.md"
 msg="pin bump: a request whose release the pin holds resolves"
 cd "$M" && printf 'Again.\n' >> docs/products/w.md && ulog '- w again.' && emerge w2 "D-0003: w again" docs/products/w.md .jig/product/decisions CHANGELOG.md && $JREL >/dev/null 2>&1
 cd "$PBT/B" && setjson .jig/process/config.json pin v0.1.3 && $J init --para >/dev/null 2>&1 && git add -A && git commit -qm "meta: M v0.1.0 → v0.1.3" >/dev/null 2>&1
-expect_pass sh -c "$J staging resolve pin-bump-M.md && test ! -e .jig/project/staging/pin-bump-M.md"
+expect_pass sh -c "$J staging resolve pin-bump-$PM.md && test ! -e .jig/project/staging/pin-bump-$PM.md"
 msg="pin bump: a same-named file that isn't the metarepo's request is left alone, and named"
-printf -- '---\ntarget: C\nkind: spec\nchange: new\ndestination: .jig/project/specs/x.md\nsource: chat\n---\n# mine\n' > "$PBT/C/.jig/project/staging/pin-bump-M.md"
+printf -- '---\ntarget: C\nkind: spec\nchange: new\ndestination: .jig/project/specs/x.md\nsource: chat\n---\n# mine\n' > "$PBT/C/.jig/project/staging/pin-bump-$PM.md"
 cd "$PBT/C" && printf 'Per `M/docs/products/w.md § W`.\n' > docs.md 2>/dev/null; mkdir -p docs && printf '# C\n\nC reads `M/docs/products/w.md`.\n' > docs/c.md && git add -A && git commit -qm "c cites w" >/dev/null
-printf -- '---\ntarget: A\nkind: pin-bump\nchange: update\ndestination: .jig/process/config.json\nsource: M release v0.1.2 / 2026-11-18\nfrom: M\npin: v0.1.0\nrelease: v0.1.2\n---\n# old\n' > "$PBT/A/.jig/project/staging/pin-bump-M.md"
+printf -- '---\ntarget: A\nkind: pin-bump\nchange: update\ndestination: .jig/process/config.json\nsource: M release v0.1.2 / 2026-11-18\nfrom: M\npin: v0.1.0\nrelease: v0.1.2\n---\n# old\n' > "$PBT/A/.jig/project/staging/pin-bump-$PM.md"
 cd "$M" && git mv docs/products/w.md docs/products/v.md && ulog '- **Breaking:** w is v.' && emerge mvw "D-0003: w is v" docs .jig/product/decisions CHANGELOG.md && out=$($JREL 2>&1)
 msg="pin bump: a request the pin already holds isn't asked again by a release that breaks nothing it cites"
-expect_pass sh -c "echo \"\$0\" | grep -qx 'A: skipped, it cites nothing v0.1.4 broke' && grep -qx 'release: v0.1.2' '$PBT/A/.jig/project/staging/pin-bump-M.md'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qx 'A: skipped, it cites nothing v0.1.4 broke' && grep -qx 'release: v0.1.2' '$PBT/A/.jig/project/staging/pin-bump-$PM.md'" "$out"
 msg="pin bump: a same-named file that isn't the metarepo's request is left alone, and named"
-expect_pass sh -c "echo \"\$0\" | grep -q \"C: not staged, .jig/project/staging/pin-bump-M.md there isn't M's pin bump\" && grep -q '^# mine' '$PBT/C/.jig/project/staging/pin-bump-M.md'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q \"C: not staged, .jig/project/staging/pin-bump-$PM.md there isn't $PM's pin bump\" && grep -q '^# mine' '$PBT/C/.jig/project/staging/pin-bump-$PM.md'" "$out"
 
 # An answered request of ours (the pin holds it) is overwritten when a release breaks something.
 cd "$M" && git mv docs/products/z.md docs/products/u.md && ulog '- **Breaking:** z is u.' && emerge mvz "D-0003: z is u" docs .jig/product/decisions CHANGELOG.md && out=$($JREL 2>&1)
 msg="pin bump: an answered request (release equal to the pin) is overwritten when the next release breaks a citation"
-expect_pass sh -c "echo \"\$0\" | grep -qx 'A: staged .jig/project/staging/pin-bump-M.md (1 rewrite)' && grep -qx 'release: v0.1.5' '$PBT/A/.jig/project/staging/pin-bump-M.md' && grep -q 'now .M/docs/products/u.md.' '$PBT/A/.jig/project/staging/pin-bump-M.md'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qx 'A: staged .jig/project/staging/pin-bump-$PM.md (1 rewrite)' && grep -qx 'release: v0.1.5' '$PBT/A/.jig/project/staging/pin-bump-$PM.md' && grep -q 'now .$PM/docs/products/u.md.' '$PBT/A/.jig/project/staging/pin-bump-$PM.md'" "$out"
 [ "$fail" = 0 ] || echo "$out"
-cd "$PBT/A" && sed -i.bak 's/^release: v0.1.5$/release: v0.1.1/' .jig/project/staging/pin-bump-M.md && rm .jig/project/staging/pin-bump-M.md.bak
+cd "$PBT/A" && sed -i.bak 's/^release: v0.1.5$/release: v0.1.1/' .jig/project/staging/pin-bump-$PM.md && rm .jig/project/staging/pin-bump-$PM.md.bak
 mkdir -p .jig/project/specs && printf '# a3\n\nSource: chat\n\nPer `M/.jig/product/decisions/0003-two-again.md`.\n' > .jig/project/specs/a3.md && inum .jig/project/specs/a3.md && git add -A && git commit -qm "a cites 0003" >/dev/null
 cd "$M" && ulog '### D-004 two, once more
 Accepted (owner, 2026-11-03). Supersedes D-003.
 Touches: none — smoke'
 emerge sup3 "D-0004: supersede 0003" .jig/product/decisions && out=$($JREL 2>&1)
 msg="pin bump: one whose release is below the pin is overwritten the same way, never called foreign"
-expect_pass sh -c "echo \"\$0\" | grep -q '^A: staged .jig/project/staging/pin-bump-M.md (' && ! echo \"\$0\" | grep -q '^A: not staged' && grep -qx 'release: v0.1.6' '$PBT/A/.jig/project/staging/pin-bump-M.md' && grep -q 'D-0003 (now D-0004)' '$PBT/A/.jig/project/staging/pin-bump-M.md'" "$out"
-[ "$fail" = 0 ] || { echo "$out"; cat "$PBT/A/.jig/project/staging/pin-bump-M.md"; }
+expect_pass sh -c "echo \"\$0\" | grep -q '^A: staged .jig/project/staging/pin-bump-$PM.md (' && ! echo \"\$0\" | grep -q '^A: not staged' && grep -qx 'release: v0.1.6' '$PBT/A/.jig/project/staging/pin-bump-$PM.md' && grep -q 'D-0003 (now D-0004)' '$PBT/A/.jig/project/staging/pin-bump-$PM.md'" "$out"
+[ "$fail" = 0 ] || { echo "$out"; cat "$PBT/A/.jig/project/staging/pin-bump-$PM.md"; }
 
 # Only what it broke: an open request whose gap from the pin breaks nothing it cites is left as
 # it stands, though the gap holds a Breaking line (a move, then the move undone).
 cd "$PBT/A" && setjson .jig/process/config.json pin v0.1.6 && $J init --para >/dev/null 2>&1 && printf '# D\n\nD reads `M/docs/products/v.md`.\n' > docs/d.md && git add -A && git commit -qm "meta: M → v0.1.6; d cites v" >/dev/null 2>&1
 cd "$M" && git mv docs/products/v.md docs/products/t.md && ulog '- **Breaking:** v is t.' && emerge mvv "D-0004: v is t" docs .jig/product/decisions CHANGELOG.md && out=$($JREL 2>&1)
 msg="pin bump: a release that breaks a citation opens a request above the pin"
-expect_pass sh -c "echo \"\$0\" | grep -qx 'A: staged .jig/project/staging/pin-bump-M.md (1 rewrite)' && grep -qx 'release: v0.1.7' '$PBT/A/.jig/project/staging/pin-bump-M.md'" "$out"
-held=$(shasum < "$PBT/A/.jig/project/staging/pin-bump-M.md")
+expect_pass sh -c "echo \"\$0\" | grep -qx 'A: staged .jig/project/staging/pin-bump-$PM.md (1 rewrite)' && grep -qx 'release: v0.1.7' '$PBT/A/.jig/project/staging/pin-bump-$PM.md'" "$out"
+held=$(shasum < "$PBT/A/.jig/project/staging/pin-bump-$PM.md")
 cd "$M" && git mv docs/products/t.md docs/products/v.md && ulog '- t is v again.' && emerge mvt "D-0004: t is v again" docs .jig/product/decisions CHANGELOG.md && out=$($JREL 2>&1)
 msg="pin bump: an open request whose gap from the pin breaks nothing it cites is left as it is, Breaking line and all"
-expect_pass sh -c "echo \"\$0\" | grep -qx 'A: skipped, nothing from v0.1.6 to v0.1.8 breaks what it cites; .jig/project/staging/pin-bump-M.md left as it is' && test \"\$(shasum < '$PBT/A/.jig/project/staging/pin-bump-M.md')\" = '$held'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qx 'A: skipped, nothing from v0.1.6 to v0.1.8 breaks what it cites; .jig/project/staging/pin-bump-$PM.md left as it is' && test \"\$(shasum < '$PBT/A/.jig/project/staging/pin-bump-$PM.md')\" = '$held'" "$out"
 [ "$fail" = 0 ] || echo "$out"
 
 # Both logs on the default D- prefix: a qualified citation of a superseded id still selects.
@@ -11290,7 +11295,7 @@ Touches: docs/products/x.md'
 emerge sup "D-0003: supersede 0002" .jig/product/decisions
 msg="pin bump: with D- on both sides, a citation of a superseded record by path selects; the bare id isn't counted"
 out=$($JREL 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qx 'Q: staged .jig/project/staging/pin-bump-N.md (1 rewrite, 1 superseded id)' && grep -q '^- D-0002 (now D-0003): cited in .jig/project/specs/q.md' '$PBT/Q/.jig/project/staging/pin-bump-N.md'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$PBT/Q/.jig/project/staging/pin-bump-N.md"; }
+expect_pass sh -c "echo \"\$0\" | grep -qx 'Q: staged .jig/project/staging/pin-bump-$(tok N).md (1 rewrite, 1 superseded id)' && grep -q '^- D-0002 (now D-0003): cited in .jig/project/specs/q.md' '$PBT/Q/.jig/project/staging/pin-bump-$(tok N).md'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$PBT/Q/.jig/project/staging/pin-bump-$(tok N).md"; }
 # A metarepo whose log converted past a folder of records (renumbered): a pararepo's old
 # pointers into its log and ideas file read through the old log's title in git, never the folder's
 # record of that number.
@@ -11314,8 +11319,8 @@ msg="pin bump, renumbered: NR's old log reads D-001 as record 0004 (its title, f
 view=$(python3 -c "import sys; sys.path.insert(0, '.jig'); import jig; print(jig.old_log_view(jig.records_at('HEAD')))")
 expect_pass sh -c "echo \"\$0\" | grep -qF '### D-0001 log one <!-- jig:file .jig/product/decisions/0004-log-one.md -->' && echo \"\$0\" | grep -qF '### D-0002 an open question <!-- jig:file .jig/product/ideas/02-an-open-question.md -->' && ! echo \"\$0\" | grep -q 'Use 1'" "$view"; [ "$fail" = 0 ] || echo "$view"
 msg="pin bump, renumbered: NR's release asks RR to rewrite D-001 as record 0004's path and D-002 as its idea's, never the folder's 0001"
-out=$($JREL --feature 2>&1); req="$R/.jig/project/staging/pin-bump-NR.md"
-expect_pass sh -c "grep -qF 'docs/r.md:3 cites NR/.jig/product/decisions.md § D-001, the log NR converted to records: now \`NR/.jig/product/decisions/0004-log-one.md\`' '$req' && grep -qF 'docs/r.md:3 cites NR/.jig/product/ideas.md § D-002, the log NR converted to records: now \`NR/.jig/product/ideas/02-an-open-question.md\`' '$req' && ! grep -q 'removed\|0001-use' '$req'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$req"; }
+out=$($JREL --feature 2>&1); req="$R/.jig/project/staging/pin-bump-$(tok NR).md"
+expect_pass sh -c "grep -qF 'docs/r.md:3 cites NR/.jig/product/decisions.md § D-001, the log NR converted to records: now \`$(tok NR)/.jig/product/decisions/0004-log-one.md\`' '$req' && grep -qF 'docs/r.md:3 cites NR/.jig/product/ideas.md § D-002, the log NR converted to records: now \`$(tok NR)/.jig/product/ideas/02-an-open-question.md\`' '$req' && ! grep -q 'removed\|0001-use' '$req'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$req"; }
 # Record 0004 superseded after the conversion: the old pointer follows it to its successor.
 ulog '### D-005 log one, again
 Accepted (owner, 2026-11-03). Supersedes D-004.
@@ -11323,7 +11328,7 @@ Touches: none — a rule'
 emerge again "D-0005: supersede 0004" .jig/product/decisions
 msg="pin bump, renumbered: a record superseded after the conversion sends the old pointer to its successor's path"
 out=$($JREL --feature 2>&1)
-expect_pass sh -c "grep -qF 'docs/r.md:3 cites NR/.jig/product/decisions.md § D-001, the log NR converted to records: now \`NR/.jig/product/decisions/0005-log-one-again.md\`' '$req'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$req"; ls .jig/product/decisions; }
+expect_pass sh -c "grep -qF 'docs/r.md:3 cites NR/.jig/product/decisions.md § D-001, the log NR converted to records: now \`$(tok NR)/.jig/product/decisions/0005-log-one-again.md\`' '$req'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$req"; ls .jig/product/decisions; }
 }
 
 # ---------------------------------------------------------------- moves: a metarepo hands a claim down to its pararepo
@@ -11377,7 +11382,7 @@ $J repos add "$M" --name M >/dev/null
 
 L="$MV/L"; mkdir -p "$L" && cd "$L" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para M --location "$M" --pin v0.1.0 >/dev/null && $J repos add "$L" --name L >/dev/null && git add -A && git commit -qm para
+$J init --para M --location "$M" --pin v0.1.0 >/dev/null && $J repos add "$L" --name L >/dev/null && fam mfam M L && git add -A && git commit -qm para
 mkdir -p docs && printf '# Dock\n\nPer `M/%s/0002-two.md`, and `M/%s/0001-one.md` before it, and `M/%s/04-four.md` open.\nSee `M/docs/products/tamble/battery.md` and `M/docs/products/tamble/tamble.md § Mods`.\n' $D $D $I > docs/dock.md && git add -A && git commit -qm "dock cites M"
 
 cd "$M"
@@ -12657,7 +12662,7 @@ expect_pass sh -c "test $rc = 0 && test \"\$(echo \"\$1\" | wc -l | tr -d ' ')\"
 [ $rc = 0 ] || echo "$out"
 mg=$(git -C "$MM" show propose/pd-move-in:docs/glossary.md); md=$(git -C "$MM" show propose/pd-move-in:CHANGELOG.md); mr=$(git -C "$MM" show propose/pd-move-in:.jig/project/roadmap.json | $RMAP md)
 msg="movein: the proposal adds # Delta, with Repo: pd, Kind: software and its sentence, to M's glossary, with a line under ## Unreleased ### Added"
-expect_pass sh -c "echo \"\$0\" | grep -A6 '^# Delta\$' | grep -q 'The delta app.' && echo \"\$0\" | grep -A3 '^# Delta\$' | grep -qx 'Repo: pd' && echo \"\$0\" | grep -A4 '^# Delta\$' | grep -qx 'Kind: software' \
+expect_pass sh -c "echo \"\$0\" | grep -A6 '^# Delta\$' | grep -q 'The delta app.' && echo \"\$0\" | grep -A3 '^# Delta\$' | grep -qx 'Repo: $(tok pd)' && echo \"\$0\" | grep -A4 '^# Delta\$' | grep -qx 'Kind: software' \
   && echo \"\$1\" | sed -n '/^## Unreleased/,\$p' | grep -A2 '^### Added' | grep -q '§ Delta'" "$mg" "$md"
 msg="movein: the proposal holds ## Delta alpha with y (after Delta alpha/x), its scopes holding pd's ids, and pd's No phase entry by its id, under Delta"
 SX=$(idof "$FD/.jig/project/specs/sx.md"); VD=$(idof "$FD/.jig/project/staging/roadmap-no-phase-v.md")
@@ -12688,7 +12693,7 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'check.sh --full' && !
 ( cd "$MM" && git worktree remove --force .git/jig/worktrees/gate-mj && gated mj && $J merge mj >/dev/null ) >/dev/null 2>&1
 msg="movein: M's job merges the proposal in one merge, its branch deleted, Delta alpha/x's docs/p.md read as pd's page by the merge's own glossary"
 expect_pass sh -c "cd '$MM' && git log -1 --format=%P | grep -q ' ' && ! git rev-parse -q --verify refs/heads/propose/pd-move-in && test ! -e docs/p.md \
-  && grep -qx 'Repo: pd' docs/glossary.md && $J roadmap | grep -q '^Delta alpha '"
+  && grep -qx 'Repo: $(tok pd)' docs/glossary.md && $J roadmap | grep -q '^Delta alpha '"
 msg="movein: with the branch deleted by that merge, step 2 is next"
 expect_pass sh -c "$J move-in --product Delta | grep -q '^2. roadmap leaves: next'"
 msg="movein: after the merge, --apply stages the removal alone: pd's staged doc and specs stay here, tracked, M's roadmap holding their ids and M's staging none of them"
@@ -12701,7 +12706,7 @@ out=$(git commit -qm "move in" 2>&1); rc=$?; expect_pass test $rc = 0; [ $rc = 0
 msg="movein: then jig move-in says pd has moved in, and rig in pd offers Delta alpha/…, read from M"
 expect_pass sh -c "$J move-in | grep -q 'pd has moved in' && $J rig | grep -q 'Delta alpha/'"
 msg="movein: in M, a glossary change dropping Delta's Repo: line is refused, naming it"
-out=$(cd "$MM" && git switch -q -c noowner && sed -i.bak '/^Repo: pd$/d' docs/glossary.md && rm docs/glossary.md.bak && git add -A && git commit -qm "GLOSSARY: no owner" 2>&1); rc=$?
+out=$(cd "$MM" && git switch -q -c noowner && sed -i.bak "/^Repo: $(tok pd)\$/d" docs/glossary.md && rm docs/glossary.md.bak && git add -A && git commit -qm "GLOSSARY: no owner" 2>&1); rc=$?
 (cd "$MM" && git reset -q --hard && git switch -q main && git branch -q -D noowner)
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '# Delta is a product with no .Repo:. line'" "$out"
 msg="movein: in M, dropping the product Delta while the roadmap includes it and heads Delta alpha with it is refused, naming both"
@@ -12978,24 +12983,29 @@ msg="move (an idea up): once M numbers it, step 2 in L's job takes idea 01 out o
 GARGS="idea-01 --to M"; gjob d4 .jig/project/specs/move-idea-01.md "idea-01: up to M" $I/01-four-up.md CHANGELOG.md
 expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && test ! -e $I/01-four-up.md && grep -qx -- '- idea-01: moved to M/$I/01-four-up.md.' CHANGELOG.md \
   && grep -qx '# 01. four-up' '$GM/$I/01-four-up.md'" "$gout $gcom $mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
-msg="move (sideways): in L, jig move docs/l.md --to K stages it in K"
+# K leaves M's family for the sideways move, so each repo's text names the others by token
+# there; it rejoins once the move is merged.
+$PJ repos family --remove K >/dev/null; TK=$(tok K); TL=$(tok L)
+msg="move (sideways, outside the family): in L, jig move docs/l.md --to K stages it in K, its moved-from line naming L by its token, and L's spec names K by its token"
 out=$($J move docs/l.md --to K --apply 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && grep -qx 'moved-from: L/docs/l.md' '$GK/.jig/project/staging/move-docs-l-md.md'" "$out"; [ $rc = 0 ] || echo "$out"
+expect_pass sh -c "test $rc = 0 && grep -qx 'moved-from: $TL/docs/l.md' '$GK/.jig/project/staging/move-docs-l-md.md' && grep -q '^source: jig move from $TL ' '$GK/.jig/project/staging/move-docs-l-md.md' \
+  && grep -qx -- '- move: docs/l.md → $TK/docs/l.md' .jig/project/specs/move-docs-l-md.md" "$out"; [ $rc = 0 ] || echo "$out"
 git commit -qm "specs: move l" >/dev/null 2>&1
-msg="move (rig, sideways): before K lands it, rig in L lists the move's spec under Waiting on, naming K, and not under Can start now"
-expect_pass sh -c "echo \"\$0\" | grep 'move-docs-l-md' | grep -q \"K's moved-from line for docs/l.md\" && ! echo \"\$1\" | grep -q move-docs-l-md" "$(rigsec 'Waiting on')" "$(rigsec 'Can start now')"
+msg="move (rig, sideways): before K lands it, rig in L lists the move's spec under Waiting on, naming K by the token its record holds, its name beside it, and not under Can start now"
+expect_pass sh -c "echo \"\$0\" | grep 'move-docs-l-md' | grep -q \"$TK (K)'s moved-from line for docs/l.md\" && ! echo \"\$1\" | grep -q move-docs-l-md" "$(rigsec 'Waiting on')" "$(rigsec 'Can start now')"
 ( cd "$GK" && gland move-docs-l-md.md )
 msg="move (rig, sideways): once K's trunk holds the moved-from line, rig in L lists the move's spec under Can start now"
 expect_pass sh -c "echo \"\$0\" | grep -q move-docs-l-md && ! echo \"\$1\" | grep -q move-docs-l-md" "$(rigsec 'Can start now')" "$(rigsec 'Waiting on')"
-msg="move (sideways): after K lands it, step 2 in L's job removes the page with its move line and proposes M's pointer rewrite, recorded on the branch; P2 passes"
+msg="move (sideways, outside the family): after K lands it, step 2 in L's job removes the page with its move line naming K by its token and proposes M's pointer rewrite to K's token, recorded on the branch; P2 passes"
 GNOMERGE=1 GARGS="docs/l.md --to K"; gjob lj .jig/project/specs/move-docs-l-md.md "l to K" docs/l.md CHANGELOG.md; GNOMERGE=
-expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test ! -e .git/jig/worktrees/lj/docs/l.md && grep -qx -- '- docs/l.md: moved to K/docs/l.md.' .git/jig/worktrees/lj/CHANGELOG.md \
-  && git -C '$GM' show propose/L-move-docs-l-md-pointers:docs/products/tamble/tamble.md | grep -q 'K/docs/l.md' \
+expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test ! -e .git/jig/worktrees/lj/docs/l.md && grep -qx -- '- docs/l.md: moved to $TK/docs/l.md.' .git/jig/worktrees/lj/CHANGELOG.md \
+  && git -C '$GM' show propose/L-move-docs-l-md-pointers:docs/products/tamble/tamble.md | grep -q '$TK/docs/l.md' \
   && git show lj:.jig/project/specs/move-docs-l-md.md | grep -qx -- '- meta: M pointers propose/L-move-docs-l-md-pointers'" "$gout $gcom"; [ "$fail" = 0 ] || echo "$gout $gcom"
 msg="move (sideways): jig merge keeps the spec naming the pointers branch, rig doesn't list it, and jig sync follows the branch through it"
 gated lj; mout=$($J merge lj 2>&1); mrc=$?
 expect_pass sh -c "test $mrc = 0 && echo \"\$0\" | grep -q 'kept .jig/project/specs/move-docs-l-md.md' && test \"$(rigquiet move-docs-l-md && echo quiet)\" = quiet \
   && $J sync 2>&1 | grep -q 'pointers propose/L-move-docs-l-md-pointers (.jig/project/specs/move-docs-l-md.md):'" "$mout"; [ "$fail" = 0 ] || { echo "$mout"; $J sync 2>&1 | head -20; }
+fam mfam K
 # A pararepo keeping a roadmap of its own: up into M's own phases, sideways into K's product section;
 # and M moving a page down to it, a receiver keeping its own.
 gnew Q && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -13999,7 +14009,7 @@ msg="folders pointers: after the move the dry run says the same"
 out=$($UP 2>&1); expect_pass fptr "$out"
 cd "$FR/N" && $UP --apply >/dev/null 2>&1 && git commit -qm 'TOOL: jig update, the checker' >/dev/null 2>&1; $UP --apply >/dev/null 2>&1; git commit -qm 'TOOL: jig update, the folders' >/dev/null 2>&1
 pcnew "$FR/R" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para N --location "$FR/N" --pin v0.1.0 >/dev/null 2>&1 && git add -A && git commit -qm para-init >/dev/null 2>&1 && $J repos add "$FR/R" --name R >/dev/null 2>&1
+$J init --para N --location "$FR/N" --pin v0.1.0 >/dev/null 2>&1 && git add -A && git commit -qm para-init >/dev/null 2>&1 && $J repos add "$FR/R" --name R >/dev/null 2>&1 && fam nfam N R
 mkdir -p docs && printf '# R\n\nAs N/.jig/product/decisions.md § D-002 says, and N/docs/none.md, and D-010.\n' > docs/r.md && git add -A && git commit -qm "page r" >/dev/null 2>&1
 cd "$FR/N" && ulog '### D-003 three
 Accepted (owner, 2026-11-01). Supersedes D-002.
@@ -14859,8 +14869,8 @@ msg="privacy: text already committed never blocks a commit: only the lines it ad
 addc "see quartz-lamp, from before"; printf 'other\n' > other.md; git add -A; git commit -qm "unrelated" >/dev/null 2>&1; a=$?
 printf 'and more\n' >> doc.md; git add -A; git commit -qm "the same file" >/dev/null 2>&1; b=$?; back
 expect_pass test "$a$b" = 00
-msg="privacy: a merge resolved by hand reads only what neither side holds: the other side's old name passes, a new one is refused"
-addc "see quartz-lamp, from before"; git checkout -q -b mside "$BASE"; addc "mine"; git merge -q main >/dev/null 2>&1
+msg="privacy: a merge resolved by hand reads only what neither side holds: the other side's old name, in a line and a file name, passes; a new one is refused"
+printf 'note\n' > quartz-lamp-note.md; addc "see quartz-lamp, from before"; git checkout -q -b mside "$BASE"; addc "mine"; git merge -q main >/dev/null 2>&1
 { git show main:doc.md; echo mine; } > doc.md; git add doc.md; git commit -q --no-edit >/dev/null 2>&1; a=$?
 git reset -q --hard HEAD~1; git merge -q main >/dev/null 2>&1; { git show main:doc.md; echo mine; echo "and zorvil"; } > doc.md; git add doc.md
 git commit -q --no-edit >/dev/null 2>&1; b=$?; git merge --abort 2>/dev/null; git checkout -q -f main; git branch -qD mside; back
@@ -15504,13 +15514,17 @@ git -C "$FM" -c core.hooksPath=/dev/null merge -q --no-ff "$br" -m "roadmap: pa'
 git rm -q .jig/project/staging/x.md; out=$(git commit -qm "drop x" 2>&1); rc=$?; git reset -q --hard
 msg="family items: in a pararepo, a hand commit deleting an item the metarepo holds, its message naming no end, is refused"
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'which the roadmap holds as $X'" "$out"
-msg="family items: the pararepo's trunk commit that drops the held item puts an end message for the metarepo's hubnode on jig/messages/pa there"
+PTOK=$(tok pa)   # meta and pa share no family, so what pa writes into meta names it by its token
+msg="family items: the pararepo's trunk commit that drops the held item puts an end message for the metarepo's hubnode on its message branch there, named by pa's token"
 out=$($J staging drop x.md --reason "not needed" 2>&1)
-msgs=$(git -C "$FM" ls-tree --name-only jig/messages/pa 2>/dev/null)
-expect_pass sh -c "git log -1 --format=%s | grep -qxF 'drop x.md: not needed ($X)' && test -z \"\$(git status --porcelain)\" && test -n '$msgs' && git -C '$FM' show 'jig/messages/pa:$msgs' | grep -qx 'item: $X' && git -C '$FM' show 'jig/messages/pa:$msgs' | grep -qx 'end: cancelled'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msgs=$(git -C "$FM" ls-tree --name-only jig/messages/$PTOK 2>/dev/null)
+expect_pass sh -c "git log -1 --format=%s | grep -qxF 'drop x.md: not needed ($X)' && test -z \"\$(git status --porcelain)\" && test -n '$msgs' && git -C '$FM' show 'jig/messages/$PTOK:$msgs' | grep -qx 'item: $X' && git -C '$FM' show 'jig/messages/$PTOK:$msgs' | grep -qx 'end: cancelled'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="family items: a second trunk commit sends no second message for it"
 git commit -q --allow-empty -m "nothing" >/dev/null 2>&1
-expect_pass test "$(git -C "$FM" ls-tree --name-only jig/messages/pa | wc -l | tr -d ' ')" = 1
+expect_pass test "$(git -C "$FM" ls-tree --name-only jig/messages/$PTOK | wc -l | tr -d ' ')" = 1
+msg="family items: outside pa's family, the end message names pa by its token, in its branch, file name, from and body (its item keeps its own id)"
+expect_pass sh -c "echo '$msgs' | grep -q -- '-$PTOK-end-' && git -C '$FM' show 'jig/messages/$PTOK:$msgs' | grep -qx 'from: $PTOK' \
+  && git -C '$FM' show 'jig/messages/$PTOK:$msgs' | grep -q 'ended in $PTOK: cancelled'"
 cd "$FM"
 msg="family items: until its end is recorded, the metarepo's trunk commit taking the item out of the plan is refused, naming it"
 python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); d['phases'][0]['scopes'][0].pop('holds'); d['phases'][1]['scopes'][0].pop('after'); json.dump(d, open(f,'w'), indent=2)"
@@ -15583,7 +15597,7 @@ expect_pass sh -c "test $rc = 0 && git log -1 --format=%s | grep -qxF 'resolve r
 mkdir -p .jig/process/handoffs
 printf '# Handoff: c\n\nCommit: %s\nDate: 2026-11-02\nSpec: .jig/project/specs/cs.md\nId: %s\n\n## Built\nx\n' "$(git rev-parse HEAD)" "$CS" > .jig/process/handoffs/c-2026-11-02.md
 git add -A && git -c core.hooksPath=/dev/null commit -qm "note cs" >/dev/null; git commit -q --allow-empty -m "after the note" >/dev/null 2>&1
-sent=$(for m in $(git -C "$FM" ls-tree --name-only jig/messages/pa); do git -C "$FM" show "jig/messages/pa:$m"; done)
+sent=$(for m in $(git -C "$FM" ls-tree --name-only jig/messages/$PTOK); do git -C "$FM" show "jig/messages/$PTOK:$m"; done)
 msg="family items: once the carrier's note lands, the pararepo sends the carried request's end, done, and the metarepo reads it under way until it records it"
 expect_pass sh -c "echo \"\$0\" | grep -qx 'item: $RQ' && test \"\$(echo \"\$0\" | grep -A3 -x 'item: $RQ' | grep -c 'end: done')\" = 1 && test \"$(mst $RQ)\" = \"['under way']\"" "$sent"; [ "$fail" = 0 ] || { echo "$sent"; mst $RQ; }
 cd "$FM"; rec=$($J roadmap record 2>&1); git commit -qm "ROADMAP: record ends" >/dev/null 2>&1
@@ -15605,7 +15619,7 @@ msg="family items: joined into a merged spec that keeps the request's Source: li
 expect_pass sh -c "test $rc = 0 && test ! -e .jig/project/specs/ds2.md && test \"\$0\" = \"['specced']\"" "$(mst $R2)"; [ "$fail" = 0 ] || { echo "$out"; mst $R2; }
 printf '# Handoff: m\n\nCommit: %s\nDate: 2026-11-03\nSpec: .jig/project/specs/mg.md\nId: %s\n\n## Built\nx\n' "$(git rev-parse HEAD)" "$MG" > .jig/process/handoffs/m-2026-11-03.md
 git add -A && git -c core.hooksPath=/dev/null commit -qm "note mg" >/dev/null; git commit -q --allow-empty -m "after the note" >/dev/null 2>&1
-sent=$(for m in $(git -C "$FM" ls-tree --name-only jig/messages/pa); do git -C "$FM" show "jig/messages/pa:$m"; done)
+sent=$(for m in $(git -C "$FM" ls-tree --name-only jig/messages/$PTOK); do git -C "$FM" show "jig/messages/$PTOK:$m"; done)
 cd "$FM"; rec=$($J roadmap record 2>&1); git commit -qm "ROADMAP: record ends" >/dev/null 2>&1
 msg="family items: once the merged spec's note lands, the request's end is sent done, and recorded it reads done in the metarepo"
 expect_pass sh -c "echo \"\$0\" | grep -A3 -x 'item: $R2' | grep -qx 'end: done' && test \"$(mst $R2)\" = \"['done']\"" "$sent"; [ "$fail" = 0 ] || { echo "$sent"; echo "$rec"; mst $R2; }
