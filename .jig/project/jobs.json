@@ -47,13 +47,15 @@
       "tests/roadmap.py",
       "tests/fixtures/roadmap-show/show.txt",
       "tests/fixtures/roadmap-show/show-width-200.txt",
-      "tests/fixtures/roadmap-show/roadmap.json"
+      "tests/fixtures/roadmap-show/roadmap.json",
+      "plugin/skills/investigator/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-pararepo.md"
     ],
     "reserved": {}
   },
   "dev-database-only": {
     "spec": ".jig/project/specs/dev-database-only.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [
       "privacy-tokens"
     ],
