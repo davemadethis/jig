@@ -293,7 +293,7 @@ tell that job to sync before its next handoff. A merge that stops on conflicts: 
 
 Before the merge question, the merge card carries the gate's `Closes with the spec at merge:`
 lines: each `## Out of scope` line, which the merge deletes.
-A clean merge also numbers the items the job brings and removes the job's spec and its
+A clean merge also removes the job's spec and its
 `Bug-for:` specs in the merge commit, each spec's id kept on its note (`Id:`); it prints each. It deletes nothing in
 staging: `/jig:rig`'s `jig rig --close` resolves the requests, stories and reports the job
 built. A staged decisions file its spec named (or any named file resolve would write) stays,

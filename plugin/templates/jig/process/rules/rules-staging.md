@@ -27,7 +27,8 @@ header and any body; a spec needs every section. An id is a ULID, 26 letters and
 the item is written with no coordination: it names no repo (its `source` says where it came from, its
 folder where it landed) and is never renumbered. jig writes one into each item it writes; `jig item id
 <file>…` gives one to an item written by hand, in any checkout on any branch. A file staged from a chat
-that can't run jig has none until `jig roadmap hold` gives it one as it tracks it. An item's folder is
+that can't run jig has none until `jig roadmap hold` gives it one as it tracks it, or `jig staging
+resolve` as it lands it. An item's folder is
 its state, so no header says `staged:` or `status:`, and the hook refuses either. On any branch the hook
 also refuses a tracked item with no id (naming `jig item id`), a new item with the id form before ULIDs
 (a repo name, a dash and a number, still read for items that have one), two items with one id, and an item whose id

@@ -14539,7 +14539,7 @@ def item_rules(trunk: str, branch: str, staged: bool, guarded: list[str]) -> lis
             before = old_id = None
         new_id = head.get("id")
         if not is_item_id(new_id):
-            out.append(f"{p} is an item with {'the id ' + new_id + ', which is no id' if new_id else 'no id'}: "
+            out.append(f"{p} is an item with {'the id ' + new_id + ', which is no id: delete its `id:` line, then' if new_id else 'no id:'} "
                        f"`jig item id {shell_word(p)}` gives it one, then commit")
         elif not before or not old_id:
             if not re.fullmatch(ULID, new_id):
@@ -14796,7 +14796,7 @@ def read_staged(path: Path) -> tuple[dict, str, list[str]]:
     bad += [f"{k}: an item's folder is its state, so its header never says {k}; delete the line"
             for k in RETIRED_ITEM_KEYS if k in head]
     if head.get("id") and not is_item_id(head["id"]):
-        bad.append(f"id {head['id']!r} is no id: `jig item id` gives an item one")
+        bad.append(f"id {head['id']!r} is no id: delete its `id:` line, then `jig item id` gives the item one")
     # A file staged before the roadmap was JSON names its old path: the same roadmap.
     if head.get("kind") == "roadmap" and head.get("destination") and head["destination"] not in (ROADMAP, OLD_ROADMAP):
         bad.append(f"destination {head['destination']!r}: a roadmap change lands in {ROADMAP} only")
@@ -15471,9 +15471,11 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
                     or e in leaving or e in recorded:
                 continue
             # A pararepo's items given ULIDs by hand: the old id leaves where the new one takes
-            # its place, in the same commit.
+            # its place, in the same commit. The new one is checked as no item of this repo's:
+            # reading the pararepo would make this commit wait on reaching it.
             if not re.fullmatch(ULID, e) and all(
-                    len(holders.get(h, [])) > n and re.fullmatch(ULID, holders[h][n]) and holders[h][n] not in before
+                    len(holders.get(h, [])) > n and re.fullmatch(ULID, holders[h][n])
+                    and holders[h][n] not in before and holders[h][n] not in mine
                     for h, es in was.items() if e in es for n in [es.index(e)]):
                 continue
             out.append(f"{ROADMAP}: this commit takes {e} out of the plan, and its end isn't recorded: "
@@ -20322,11 +20324,13 @@ def held_closed_specs(root: Path) -> list[str]:
     return sorted({n for k, n in OLD_ENTRY_IN_JSON.findall(raw) if k == "spec" and not (root / f"{SPECS}{n}.md").is_file()})
 
 
-def items_by_hand(root: Path) -> list[tuple[str, str]]:
+def items_by_hand(root: Path, para: bool = False) -> list[tuple[str, str]]:
     """`jig update`'s dry run, under Repo files to review: each item still in the forms before ids,
     each roadmap entry or `after` naming a file, and each note completing a spec the roadmap holds
     that carries no `Id:`, with its hand step. The update converts none of them: the migration is
-    by hand, by the release notes' steps, and this list is its check."""
+    by hand, by the release notes' steps, and this list is its check. In a pararepo, whose staged
+    docs the metarepo's roadmap holds, the hook here refuses a tracked doc it doesn't hold, so the
+    metarepo's trunk takes the new id first."""
     out: list[tuple[str, str]] = []
     tracked = set(tracked_items(root))
     for d in (STAGING, SPECS.rstrip("/")):
@@ -20343,7 +20347,9 @@ def items_by_hand(root: Path) -> list[tuple[str, str]]:
                          if c != f] if i else []
                 out.append((f, (f"id {i}" if i else "no id") + ": delete its `id:` line, run "
                                f"`jig item id {f}`, and put the new id in place of the old"
-                               + (f" in {', '.join(cites)}" if cites else "") + ", all in one trunk commit"))
+                               + (f" in {', '.join(cites)}" if cites else "") + ", all in one trunk commit"
+                               + (" after the metarepo's trunk commit putting it in the old one's place in its "
+                                  "roadmap" if para and i else "")))
             for k in RETIRED_ITEM_KEYS:
                 if k in head:
                     out.append((f, f"its header says `{k}:`: an item's folder is its state; delete the line"))
@@ -22802,7 +22808,7 @@ def cmd_update(root: Path, args) -> int:
     review += old_log_citations(root)
     review += check_levels_review(root)
     # Items convert by hand: the dry run's list is the migration's check.
-    by_hand = items_by_hand(root)
+    by_hand = items_by_hand(root, load_para(trunk, root) is not None)
     review += by_hand
     # jig's retired AGENTS.md lines are jig's words, so update replaces them; a metarepo's
     # AGENTS.md changes only in a job (M4), so there they are listed as a job's.

@@ -24,7 +24,7 @@ after: <optional: staged file names this one waits for, comma-separated>
 
 Its folder says it is staged, so no line does. Where jig runs, `jig item id <file>` writes its
 `id`, a ULID, first; a file staged from a chat that can't run jig has no `id` line, and `jig roadmap
-hold` gives it one. An id once written is kept as it is.
+hold` or `jig staging resolve` gives it one. An id once written is kept as it is.
 
 A `feedback` file, written by `/jig:feedback`, also carries `from:` (the reporting repo) and
 `jig_version:`. When the jig repo isn't registered it waits in the `feedback/` folder beside your
