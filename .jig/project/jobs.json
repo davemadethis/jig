@@ -40,7 +40,8 @@
       "plugin/templates/jig/process/rules/rules-staging.md",
       "plugin/templates/jig/process/rules/rules-roadmap.md",
       "plugin/templates/jig/process/templates/spec.md",
-      "tests/smoke.sh"
+      "tests/smoke.sh",
+      "plugin/skills/subnode/SKILL.md"
     ],
     "reserved": {}
   }
