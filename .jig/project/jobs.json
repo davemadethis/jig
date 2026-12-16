@@ -22,5 +22,26 @@
       "docs/workflows.md"
     ],
     "reserved": {}
+  },
+  "random-ids": {
+    "spec": ".jig/project/specs/random-ids.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "CHANGELOG.md",
+      "docs/commands.md",
+      "docs/glossary.md",
+      "docs/records.md",
+      "plugin/skills/drafter/SKILL.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "plugin/skills/stage/SKILL.md",
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "plugin/templates/jig/process/rules/rules-roadmap.md",
+      "plugin/templates/jig/process/templates/spec.md",
+      "tests/smoke.sh"
+    ],
+    "reserved": {}
   }
 }
