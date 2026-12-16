@@ -64,8 +64,8 @@ searched; jig still writes tokens there, so its text stays safe if it goes publi
    usernames and session ids. Write "the owner", `~` and `[id]`.
 2. A registered repo outside this repo's family is written only as its token, `repo-` and 8 hex
    digits of a keyed hash that only the owner's machines can make: its name, aliases, folder and
-   own name, its family's name, and any path into its folder (`repo-3f9a2c1b/docs/x.md`); an item
-   id's repo prefix is such a name too. The one question is whether two repos share a family name
+   own name, its family's name, and any path into its folder (`repo-3f9a2c1b/docs/x.md`). The one
+   question is whether two repos share a family name
    in `jig repos` (`jig repos family <name> <repo>…`): inside the family, names and the family name
    stay plain. A repo with no family name has only itself. `jig repos` prints each token.
 
