@@ -15585,6 +15585,10 @@ br=$(git -C "$FM" for-each-ref --format='%(refname:short)' "refs/heads/propose/$
 expect_pass sh -c "test $rc = 0 && echo '$X' | grep -qE '^[0-7][0-9A-Z]{25}\$' && git ls-files --error-unmatch .jig/project/staging/x.md && test -n '$br' && echo ' $(heldon "$br") ' | grep -q ' $X ' && test \"\$(git -C '$FM' rev-parse main)\" = '$metamain'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="family items: the item, the claim and the proposal's spec commit on the pararepo's trunk"
 git add -A && expect_pass git commit -qm "hold x"
+msg="family items: outside meta's family, the claim and the roadmap spec name meta by its token, and the branch's commits name no plain pa"
+expect_pass sh -c "grep -q '^$(tok meta)/.jig/project/roadmap.json § ' .jig/project/buffer/B-01-*.md && grep -q '| $(tok meta)/.jig/project/roadmap.json § ' .jig/project/specs/roadmap-*.md \
+  && ! grep -q '[^-]meta/.jig/project/roadmap.json' .jig/project/buffer/B-01-*.md .jig/project/specs/roadmap-*.md \
+  && git -C '$FM' log --format=%s main..'$br' | grep -q '^roadmap: $(tok pa): ' && ! git -C '$FM' log --format=%s main..'$br' | grep -qw pa"
 msg="family items: a word that is no id and no file is held in no pararepo's hold"
 out=$($J roadmap hold 'Tamble alpha/pairing' 'pa-?later' 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"'pa-?later' is no entry\"" "$out"
@@ -15747,6 +15751,11 @@ expect_pass sh -c "test $rc = 0" "$out"; [ "$fail" = 0 ] || echo "$out"
 cd "$FA"; git add -A; out=$(git commit -qm "oc: its ULID" 2>&1); rc=$?
 msg="family items: then the pararepo's hand-step commit passes, and the metarepo reads the item staged"
 expect_pass sh -c "test $rc = 0 && echo '$OC' | grep -qE '^[0-7][0-9A-Z]{25}\$' && test \"$(mst $OC)\" = \"['staged']\"" "$out"; [ "$fail" = 0 ] || { echo "$out"; mst $OC; }
+cd "$FA" && $J roadmap --draft >/dev/null 2>&1; fdraft="$(git rev-parse --path-format=absolute --git-common-dir)/jig/roadmap-draft.json"
+$RMAP edit "$fdraft" "s = s.replace('\`pairing\`: pairing', '\`pairing\`: pairing (labels tamble-mesh)')"
+out=$($J roadmap --edit 2>&1); FL="$FM/.jig/project/staging/label-tamble-mesh.md"
+msg="family items: a label meta's glossary lacks, staged in meta from outside its family, names pa by its token"
+expect_pass sh -c "test -f '$FL' && grep -q '^source: $(tok pa)' '$FL' && grep -q '^$(tok pa) labels its roadmap work' '$FL' && ! grep -qw pa '$FL'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$FL"; }
 }
 
 UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data pairs"

@@ -18585,6 +18585,7 @@ def stage_label(fam: "Family", label: str, sids: list[str], repo: str) -> Path:
     path = fam.meta_loc / STAGING / f"label-{label_fold(label)}.md"
     have = read_text(path).split("\n## Labels\n", 1)[1].split() if path.exists() and "\n## Labels\n" in read_text(path) else []
     named = sorted(set(have) | {f"`{s}`" for s in sids}) if have else [f"`{s}`" for s in sids]
+    repo = repo_ref(repo, fam.meta_loc)   # the file is the metarepo's text: the asker as it names it
     path.parent.mkdir(parents=True, exist_ok=True)
     write_text(path, f"---\nid: {new_item_id()}\ntarget: {fam.meta_name}\nkind: doc\nchange: update\ndestination: {GLOSSARY}\n"
         f"source: {repo}'s hubnode, {time.strftime('%Y-%m-%d')}\n---\n"
@@ -18822,7 +18823,7 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
     num = max([int(r[0][1:]) for r in buffer_rows(buffer_in(root))
                if re.fullmatch(r"B\d+", r[0])] or [0]) + 1
     if ids:
-        row = [f"B{num}", ", ".join(f"{fam.meta_name}/{ROADMAP} § {h}" for h in heads), "; ".join(ids),
+        row = [f"B{num}", ", ".join(f"{repo_ref(fam.meta_name)}/{ROADMAP} § {h}" for h in heads), "; ".join(ids),
                f"hubnode, {time.strftime('%Y-%m-%d')}", "Open"]
         # The branch first, then the row and the spec: a refused commit leaves nothing written.
         spec, branch = open_roadmap_proposal(root, para["meta"], fam.meta_loc)
@@ -18832,7 +18833,7 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
             branch = open_proposal(para, fam.meta_loc, spec.stem)
         on = roadmap_raw(f"refs/heads/{branch}", cwd=fam.meta_loc)
         why = plumb_commit(fam.meta_loc, branch, ROADMAP, splice_sections(on, drop_labels(new, set(staged)), keep),
-                           f"roadmap: {root.name}: {'; '.join(ids)}")
+                           f"roadmap: {repo_ref(root.name, fam.meta_loc)}: {'; '.join(ids)}")
         if why:
             if opened:
                 git("branch", "-D", branch, cwd=str(fam.meta_loc))
