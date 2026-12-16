@@ -10454,12 +10454,10 @@ def token_key_file() -> Path:
     return repos_file().parent / "token-key"
 
 
-def token_key() -> bytes | None:
-    return read_token_key(token_key_file())
-
-
 @functools.cache
-def read_token_key(f: Path) -> bytes | None:
+def token_key() -> bytes | None:
+    """The token key's bytes, read once a run; None until `jig privacy identity --apply` writes it."""
+    f = token_key_file()
     return f.read_bytes() if f.is_file() and f.stat().st_size else None
 
 
@@ -10560,24 +10558,6 @@ def with_tokens(names: set[str]) -> set[str]:
     return out - {""}
 
 
-# An item id in text: the repo it was born in (a name, or outside its family its token) and its
-# number or placeholder slug.
-ID_IN_TEXT = re.compile(r"(?<![\w.-])(?P<repo>[A-Za-z0-9][\w.-]*?)-(?P<rest>\d{5,}|\?[\w.-]+)(?![\w-])")
-
-
-def ids_to(text: str, there: Path) -> str:
-    """TEXT for the repo at THERE: inside this repo's family as it is; outside it, each of this
-    repo's own ids under this repo's token (`repo-3f9a2c1b-00042`)."""
-    me = item_prefix()
-    mine = my_entry()
-    if mine is None or same_family(mine, my_entry(there) or there.name):
-        return text
-    tok = repo_token(mine)
-    if not tok:
-        return text
-    return ID_IN_TEXT.sub(lambda m: f"{tok}-{m.group('rest')}" if name_in(m.group("repo"), {me, mine}) else m.group(), text)
-
-
 def git_bytes(*args: str, data: bytes = b"", env: dict | None = None, cwd=None) -> bytes:
     """git's output as bytes, dying on a failure: a search that failed must not read as clean."""
     env = {**(cwd_env(cwd) or os.environ), **(env or {})}
@@ -10628,8 +10608,7 @@ def privacy_terms(me: Path | None = None) -> dict:
     my_family = fam.get(mine_entry or "", "").casefold()
     mine, others = {me.name} | repo_identity(me), []
     for n, e in repos.items():
-        # same_family's question, asked of the entries at hand.
-        if n == mine_entry or (my_family and fam[n].casefold() == my_family):
+        if n == mine_entry or (mine_entry is not None and same_family(mine_entry, n)):
             mine |= entry_labels(n, e)
         else:
             others.append((n, e))
@@ -10732,7 +10711,14 @@ def sent_lines(commits: list[str]) -> list[tuple[str, str, int, str]]:
         "-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false", "log",
         "--no-walk=unsorted", "--stdin", "--format=%x01%H", "-p", "--cc", "-U0", "--text", "--no-color", "--no-ext-diff",
         "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", data="\n".join(commits).encode()))
-    out, commit, path, n, width, body = [], "", "", 0, 1, False
+    return text_rows(diff_added(raw), lambda c: git("rev-list", "--parents", "-n1", c).split()[1:])
+
+
+def diff_added(raw: str, commit: str = "") -> list[tuple[str, str, int, str]]:
+    """(commit, path, line number, text) for each added line of RAW, a `-U0` diff: git log's, each
+    commit after a \\x01 line, or one diff of COMMIT's. A combined diff's line is added only where
+    it is new against every parent."""
+    out, path, n, width, body = [], "", 0, 1, False
     for line in raw.split("\n"):
         if line.startswith("\x01"):
             commit, body = line[1:], False
@@ -10742,28 +10728,31 @@ def sent_lines(commits: list[str]) -> list[tuple[str, str, int, str]]:
             m = re.match(r"(@@+) .*?\+(\d+)", line)
             width, n, body = len(m.group(1)) - 1, int(m.group(2)), True
         elif not body and line.startswith("+++ "):
-            p = line[4:].rstrip("\t")
-            if p.startswith('"'):
-                p = as_text(re.sub(rb"\\([0-7]{3}|.)", lambda m: bytes([int(m.group(1), 8)]) if len(m.group(1)) == 3
-                                   else {b"t": b"\t", b"n": b"\n"}.get(m.group(1), m.group(1)), as_bytes(p[1:-1])))
-            path = p[2:] if p.startswith("b/") else ""
+            path = diff_path(line[4:])
         elif body and line[:width] and "-" not in line[:width] and not line.startswith("\\"):
             if line[:width] == "+" * width:
                 out.append((commit, path, n, line[width:]))
             n += 1
-    # --text reads past .gitattributes, so what is binary is decided here, by the file itself.
-    odd = {(c, p) for c, p, _, s in out if "\0" in s}
-    keep = {k: blob_text(show_blob(*k))[1] for k in odd}
-    out = [r for r in out if keep.get(r[:2], "utf-8") == "utf-8"]
-    for (c, p), enc in keep.items():
-        if enc and enc != "utf-8":
-            had = {l for par in git("rev-list", "--parents", "-n1", c).split()[1:]
-                   for l in (blob_text(show_blob(par, p))[0] or "").split("\n")}
-            out += [(c, p, n, l) for n, l in enumerate(blob_text(show_blob(c, p))[0].split("\n"), 1) if l not in had]
     return out
 
 
+def text_rows(rows: list, parents) -> list[tuple[str, str, int, str]]:
+    """ROWS with each file a NUL shows in read by the file itself, since --text reads past
+    .gitattributes: real binary dropped, UTF-16 read whole, less the lines its PARENTS(commit) held."""
+    odd = {(c, p) for c, p, _, s in rows if "\0" in s}
+    out = [r for r in rows if r[:2] not in odd]
+    for c, p in sorted(odd):
+        text = blob_text(show_blob(c, p))[0]
+        if text is not None:
+            had = {l for par in parents(c) for l in (blob_text(show_blob(par, p))[0] or "").split("\n")}
+            out += [(c, p, n, l) for n, l in enumerate(text.split("\n"), 1) if l not in had]
+    return out
+
 def show_blob(commit: str, path: str) -> bytes:
+    """PATH's bytes at COMMIT, or in the index for ":"; empty where it isn't a file."""
+    if commit == ":":
+        row = as_text(git_bytes("--literal-pathspecs", "ls-files", "-s", "-z", "--", path)).split("\0")[0].split("\t")[0].split()  # jig-path: any path of the repo's, by its own name in the index
+        return git_bytes("cat-file", "blob", row[1]) if len(row) == 3 else b""
     rows = as_text(git_bytes("--literal-pathspecs", "ls-tree", "--full-tree", "-z", commit, "--", path))  # jig-path: any path of the repo's, by its own name at that commit
     row = rows.split("\0")[0].split("\t")[0].split()
     return git_bytes("cat-file", "blob", row[2]) if len(row) == 3 and row[1] == "blob" else b""
@@ -11005,33 +10994,22 @@ def diff_path(p: str) -> str:
 
 
 def staged_lines() -> list[tuple[str, int, str]]:
-    """(path, line number, text) for each line the index adds to HEAD, or holds in a first commit."""
-    base = git("rev-parse", "-q", "--verify", "HEAD") or as_text(git_bytes("hash-object", "-t", "tree", "--stdin")).strip()
+    """(path, line number, text) for each line the index adds to HEAD, or holds in a first commit.
+    In a merge, only what neither side holds: text either branch already committed never blocks it."""
+    head = git("rev-parse", "-q", "--verify", "HEAD")
+    base = head or as_text(git_bytes("hash-object", "-t", "tree", "--stdin")).strip()
     raw = as_text(git_bytes("-c", "core.quotePath=false", "diff", "--cached", "-U0", "--text", "--no-color",
                             "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", base))
-    out, path, n, body = [], "", 0, False
-    for line in raw.split("\n"):
-        if line.startswith("diff --"):
-            path, body = "", False
-        elif line.startswith("@@"):
-            n, body = int(re.match(r"@@ .*?\+(\d+)", line).group(1)), True
-        elif not body and line.startswith("+++ "):
-            path = diff_path(line[4:])
-        elif body and line.startswith("+"):
-            out.append((path, n, line[1:]))
-            n += 1
-        elif body and line.startswith(" "):
-            n += 1
-    # --text reads past .gitattributes, so what is binary is decided here, by the file itself.
-    odd = {p for p, _, s in out if "\0" in s}
-    keep = {p: blob_text(git_bytes("cat-file", "blob", f":{p}")) for p in odd}
-    out = [r for r in out if r[0] not in odd]
-    for p, (text, enc) in keep.items():
-        if text is not None:
-            had = set((blob_text(show_blob("HEAD", p))[0] or "").split("\n")) if git("rev-parse", "-q", "--verify", "HEAD") else set()
-            out += [(p, k, l) for k, l in enumerate(text.split("\n"), 1) if l not in had]
-    return out
-
+    parents = [p for p in (head, git("rev-parse", "-q", "--verify", "MERGE_HEAD")) if p]
+    rows = text_rows(diff_added(raw, ":"), lambda c: parents if c == ":" else [])
+    theirs = parents[1:]
+    if theirs:
+        held: dict[str, set] = {}
+        for _, p, _, _ in rows:
+            if p not in held:
+                held[p] = {l for t in theirs for l in (blob_text(show_blob(t, p))[0] or "").split("\n")}
+        rows = [r for r in rows if r[3] not in held[r[1]]]
+    return [(p, n, l) for _, p, n, l in rows]
 
 def commit_finds(name: str, rest: list) -> list[dict]:
     """What a commit about to be made holds that no commit holds: in the lines and file names it
@@ -11214,8 +11192,7 @@ def privacy_history(root: Path, args) -> int:
         print(no_key_hint(finds), end="")
     if not args.replacements:
         return 1 if finds else 0
-    me = main_root().resolve()
-    name = next((n for n, e in load_repos().items() if Path(e["path"]).resolve() == me), None)
+    name = my_entry()
     tok = repo_token(name) if name else None
     if not tok:
         die("the replacements are filed under this repo's token: " + (
@@ -11302,7 +11279,7 @@ def cmd_identity(args) -> int:
         token_key_file().write_bytes(secrets.token_bytes(32))
         with contextlib.suppress(OSError):
             token_key_file().chmod(0o600)
-        read_token_key.cache_clear()
+        token_key.cache_clear()
     for key, want, _ in sets:
         git("config", "--global", "--replace-all", key, want, check=True)
     for scope, where, key, _ in drops:
@@ -11932,7 +11909,8 @@ def with_header(text: str, header: str) -> str:
 
 def repos_file() -> Path:
     """The owner's list of where their repos live. A path is one machine's layout, so it lives
-    here, never in a repo. Of the hooks only pre-push reads it, for the names a push may not hold."""
+    here, never in a repo. The pre-commit, commit-msg and pre-push hooks read it, for the names a
+    commit or push may not hold."""
     if os.environ.get("JIG_CONFIG"):
         return Path(os.environ["JIG_CONFIG"]).expanduser()
     base = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
@@ -12308,13 +12286,12 @@ def repos_family(repos: dict, args) -> int:
 def warn_outside_family(repos: dict) -> None:
     """A repo's `meta`, `paras` and `pair` name repos it works with, and its text names them
     plainly only inside its family: each one outside it is named, so the owner sets a family."""
-    fam = families()
     for n, e in sorted(repos.items()):
         conf = config_here(Path(e["path"])) if Path(e["path"]).is_dir() else {}
         named = [("meta", conf.get("meta"))] + [("paras", p) for p in conf.get("paras") or []] + [("pair", conf.get("pair"))]
         for key, other in named:
             o = entry_of(other) if isinstance(other, str) else None
-            if o and o != n and not (fam.get(n) and fam[n].casefold() == (fam.get(o) or "").casefold()):
+            if o and o != n and not same_family(n, o):
                 print(f"warning: {n}'s `{key}` names {o}, outside its family: `jig repos family <name> "
                       f"{shell_word(n)} {shell_word(o)}`, or its text names {o} by its token")
 
@@ -13436,7 +13413,8 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
         # Ours is this metarepo's request; open is ours with a release above the pin. An answered
         # one (the pin holds it) is rewritten only when this release breaks something, as a new
         # request would be; a file of that name that isn't ours is never touched.
-        ours = h.get("kind") == PIN_BUMP_KIND and h.get("from") == name
+        ref = repo_ref(name, there)
+        ours = h.get("kind") == PIN_BUMP_KIND and h.get("from") in (name, ref)
         open_ = ours and bool(h.get("release")) and (not pin or version_key(h["release"]) > version_key(pin))
         here = {para_name}
         if not open_ and not any(broken(there, para, trunk, prev, here)):
@@ -13468,8 +13446,8 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
             body += ["## Removed or superseded", "", *[f"- {l}" for l in ids], ""]
         head = {"id": placeholder_id(dest.name, para_name), "target": para_name, "kind": PIN_BUMP_KIND,
                 "change": "update", "destination": CONFIG,
-                "source": f"{name} release {tag} / {date.today().isoformat()}",
-                "from": name, "pin": pin, "release": tag}
+                "source": f"{ref} release {tag} / {date.today().isoformat()}",
+                "from": ref, "pin": pin, "release": tag}
         try:
             dest.parent.mkdir(parents=True, exist_ok=True)
             write_text(dest, "---\n" + "".join(f"{k}: {v}\n" for k, v in head.items()) + "---\n" + "\n".join(body))
@@ -14911,9 +14889,7 @@ def this_repo_names(root: Path) -> set[str]:
     # and any alias you gave this checkout in repos.json
     names |= {lb for n, e in load_repos().items() if Path(e["path"]).resolve() == main_root().resolve()
               for lb in {n} | repo_names(e)}
-    names = with_tokens(names - {""})
-    # A repo outside this one's family writes it as its name's token, listed here or not.
-    return names | {t for n in names - {"this"} if (t := repo_token(n)) and not REPO_TOKEN.fullmatch(n)}
+    return with_tokens(names - {""})
 
 
 def name_in(name: str | None, names: set[str]) -> bool:
@@ -15897,11 +15873,7 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
         # A held item leaves this trunk in one commit whose message is no end: it lives on in
         # TARGET, under its own id, and the roadmap here keeps holding it, read there.
         # Written there first, so the text is always in one repo or the other.
-        moved = ids_to(read_text(path), there)
-        if moved != read_text(path):
-            write_text(dest, moved)
-        else:
-            shutil.copyfile(path, dest)
+        write_text(dest, read_text(path))
         f = f"{STAGING}/{path.name}"
         git("rm", "-q", "-f", "--", f, check=True)
         fs = [f]
@@ -15930,12 +15902,7 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
               f"{git('rev-parse', '--short', 'HEAD')}; {', '.join(held)} hold{'s' if len(held) == 1 else ''} it "
               f"still, read in {target}. Resolve it in a session there.")
     else:
-        # Rewritten only where an id leaves the family, so the file's own bytes travel otherwise.
-        if (moved := ids_to(read_text(path), there)) != read_text(path):
-            write_text(dest, moved)
-            path.unlink()
-        else:
-            shutil.move(str(path), dest)
+        shutil.move(str(path), dest)
         if att:
             shutil.move(str(att), there / STAGING / att.name)
         print(f"forwarded {path.name}" + (f" and {att.name}/" if att else "") + f" to {target}'s {STAGING}/; resolve it in a session there.")
@@ -26311,7 +26278,7 @@ def move_step2(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
     if not meta and not up and meta_loc is not None:
         # Sideways, the metarepo takes pointer rewrites: refused before anything here moves.
         refuse_flat(meta_loc, para["meta"])
-    there = f"{to}/{LOG} § {landed_as}" if path == LOG else f"{to}/{landed_as}"
+    there = f"{repo_ref(to)}/{LOG} § {landed_as}" if path == LOG else f"{repo_ref(to)}/{landed_as}"
     logf = root / LOG
     text = read_text(logf) if logf.exists() else LOG_SEED
     if path == LOG:
@@ -27332,11 +27299,12 @@ def send_ends(root: Path, trunk: str) -> list[str]:
         why = (f"its note {note}" if note else "its resolving commit") if end == "done" else \
             f"the commit that ended it: {git('log', '-1', '--format=%s', '--grep', re.escape(f'({i})'), 'HEAD') or git('log', '-1', '--format=%s')}"
         stamp = time.strftime("%Y-%m-%d-%H%M%S")
-        head = {"inbox": "true", "to": meta, "from": repo, "sent": time.strftime("%Y-%m-%d %H:%M:%S"),
+        me = repo_ref(repo, loc)
+        head = {"inbox": "true", "to": meta, "from": me, "sent": time.strftime("%Y-%m-%d %H:%M:%S"),
                 "item": i, "end": end, **({"into": ", ".join(into)} if into else {})}
-        body = f"{i} ended in {repo}: {end}" + (f" into {', '.join(into)}" if into else "") + f", shown by {why}.\n" \
+        body = f"{i} ended in {me}: {end}" + (f" into {', '.join(into)}" if into else "") + f", shown by {why}.\n" \
             f"`jig roadmap record` in {meta}'s trunk checkout records it.\n"
-        name = f"{stamp}-{re.sub(r'[^A-Za-z0-9.-]+', '-', repo)}-end-{i}.md"
+        name = f"{stamp}-{re.sub(r'[^A-Za-z0-9.-]+', '-', me)}-end-{i}.md"
         why_not = plumb_commit(loc, branch, name, message_text(head, body), f"message {name}: {i} {end}", start=True)
         if why_not:
             said.append(f"jig: {i} ended ({end}), and {meta}'s {branch} wasn't written ({why_not}): "

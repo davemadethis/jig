@@ -61,14 +61,16 @@ commit hook on the lines a commit adds, its file names and its message, and agai
 hook over what a push to such a remote sends. A repo with no remote, or only private ones, isn't
 searched; jig still writes tokens there, so its text stays safe if it goes public later:
 1. The owner's own details never enter a commit: their names, emails, home folders, machine
-   usernames and session ids. Write "the owner", `~` and `[id]`. A commit made under any name but
-   their GitHub one is refused.
+   usernames and session ids. Write "the owner", `~` and `[id]`.
 2. A registered repo outside this repo's family is written only as its token, `repo-` and 8 hex
    digits of a keyed hash that only the owner's machines can make: its name, aliases, folder and
-   own name, its family's name, its item ids (`repo-3f9a2c1b-00042`) and any path into its folder
-   (`repo-3f9a2c1b/docs/x.md`). The one question is whether two repos share a family name in
-   `jig repos` (`jig repos family <name> <repo>…`): inside the family, names, the family name and
-   ids stay plain. A repo with no family name has only itself. `jig repos` prints each token.
+   own name, its family's name, and any path into its folder (`repo-3f9a2c1b/docs/x.md`); an item
+   id's repo prefix is such a name too. The one question is whether two repos share a family name
+   in `jig repos` (`jig repos family <name> <repo>…`): inside the family, names and the family name
+   stay plain. A repo with no family name has only itself. `jig repos` prints each token.
+
+In every repo, whatever its remote, the commit hook and pre-push also refuse a commit of the
+owner's made under any name but their GitHub one (`jig privacy identity`).
 
 A refusal prints what to write instead of each find. A refused push is the owner's to answer:
 show them what `jig privacy` prints, and only on their word run the `--allow` it names, with their

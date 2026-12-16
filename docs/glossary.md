@@ -116,7 +116,7 @@ of the repo's config, and absent reads as `none`.
 
 How text outside a repo's [family](#family) writes that repo: `repo-` and 8 hex digits of a hash
 keyed by `~/.config/jig/token-key`, so only the owner's machines can make or read it. A path into
-the repo is `<token>/<path>` and an item id `<token>-NNNNN`. `jig repos` prints each token, and
+the repo is `<token>/<path>`. `jig repos` prints each token, and
 `jig staging` and `jig rig` print the name beside it. It isn't encryption: it only keeps the name
 out of the text.
 

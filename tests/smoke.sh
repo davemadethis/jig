@@ -1703,20 +1703,6 @@ git add -A
 msg="staging: and a job's commit of it passes M3 and R3, the idea being its own record"; expect_pass git commit -qm "idea-?which-wire-format: x"
 cd "$M"
 
-# Its own two repos: drovik forwards to vonbrek, outside its family and then inside it.
-for r in drovik vonbrek; do mkdir -p "$T/$r" && cd "$T/$r" && git init -q -b main && git config user.email t@t && git config user.name t
-  cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board && $J repos add >/dev/null; done
-cd "$T/drovik"
-msg="staging: a forward outside the family writes this repo's item ids under its token"
-stage dv.md vonbrek doc new docs/dv.md '# Dv\n\nper drovik-00007\n'
-$J staging resolve dv.md >/dev/null 2>&1
-expect_pass sh -c "grep -qF 'per $(tok drovik)-00007' '$T/vonbrek/.jig/project/staging/dv.md' && ! grep -q 'drovik-00007' '$T/vonbrek/.jig/project/staging/dv.md'"
-msg="staging: a forward inside the family keeps the ids as written"
-fam drovfam drovik vonbrek; stage dw.md vonbrek doc new docs/dw.md '# Dw\n\nper drovik-00008\n'
-$J staging resolve dw.md >/dev/null 2>&1
-expect_pass grep -qF 'per drovik-00008' "$T/vonbrek/.jig/project/staging/dw.md"
-$J repos remove drovik >/dev/null; $J repos remove vonbrek >/dev/null; cd "$M"
-
 msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner or report on jig are user-only; read-only ones stay listed"
 expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt designer feedback init redocument relay release repos send update "
 
@@ -12878,7 +12864,7 @@ printf '# Roadmap\n\n## alpha\nScopes:\n- `battery`: the battery (touches docs/p
 mkdir -p .jig/project/specs && printf '# b\n\nSource: smoke\nScope: alpha/battery, alpha/later\n\n## Intent\nx\n' > .jig/project/specs/b.md && inum .jig/project/specs/b.md && gplant "roadmap"
 for r in L K U; do
   gnew $r && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-  $J init --para M --location "$GM" $( [ $r = U ] && echo --contract 'docs/**') >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/$r" --name $r >/dev/null
+  $J init --para M --location "$GM" $( [ $r = U ] && echo --contract 'docs/**') >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/$r" --name $r >/dev/null && fam mfam M $r
   git rm -q --ignore-unmatch .jig/project/roadmap.json && gplant "$r plans from M"
 done
 GL="$T/L"; GK="$T/K"; GU="$T/U"
@@ -13015,7 +13001,7 @@ expect_pass sh -c "test $mrc = 0 && echo \"\$0\" | grep -q 'kept .jig/project/sp
 # A pararepo keeping a roadmap of its own: up into M's own phases, sideways into K's product section;
 # and M moving a page down to it, a receiver keeping its own.
 gnew Q && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para M --location "$GM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/Q" --name Q >/dev/null
+$J init --para M --location "$GM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/Q" --name Q >/dev/null && fam mfam M Q
 mkdir -p docs && printf '# Q\n\nQ is.\n' > docs/q.md && printf '# Q2\n\nQ2 is.\n' > docs/q2.md
 printf '# Roadmap\n\n## alpha\nScopes:\n- `q1`: q one (touches docs/q.md)\n- `q2`: q two (touches docs/q.md)\n- `q3`: q three (touches docs/q2.md)\n' > .jig/roadmap.md && rj
 mkdir -p .jig/project/specs .jig/project/staging && printf '# t\n\nSource: smoke\nScope: alpha/q2\n\n## Intent\nx\n' > .jig/project/specs/t.md && sphold t
@@ -13091,7 +13077,7 @@ out=$(cd "$GM" && git rm -q docs/lu.md && git commit -qm "DOCS: drop lu" 2>&1); 
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'Tamble alpha/lu1 touches M/docs/lu.md, which this commit leaves with no page'" "$out"
 msg="move (a pointer touch, out of reach): with a family member's checkout gone from disk, a roadmap commit touching a page of it passes, the touch not judged, no traceback"
 mkdir -p "$T/gone" && ( cd "$T/gone" && git init -q -b main && git config user.email t@t && git config user.name t && git commit -q --allow-empty -m init ) \
-  && python3 .jig/jig.py repos add "$T/gone" --name Gone >/dev/null 2>&1 && rm -rf "$T/gone" \
+  && python3 .jig/jig.py repos add "$T/gone" --name Gone >/dev/null 2>&1 && fam mfam M Gone && rm -rf "$T/gone" \
   && ( cd "$GM" && python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras'].append('Gone'); json.dump(d, open(f,'w'), indent=2)" && gplant "Gone joins" )
 out=$(cd "$GM" && python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); [s.update(touches=['Gone/docs/g.md']) for p in d['phases'] if p['name'] == 'alpha' and not p.get('product') for s in p['scopes'] if s['id'] == 'later']; json.dump(d, open(f,'w'), indent=2)" && git add .jig/project/roadmap.json && git commit -qm "GLOSSARY: later touches a page of Gone" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q Traceback" "$out"; [ $rc = 0 ] || echo "$out"
@@ -13232,7 +13218,7 @@ GN="$T/N"; gnew N && git add -A && git commit -qm init && $J init --meta --name 
 python3 .jig/jig.py repos add "$GN" --name N >/dev/null
 python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['paras']=['V']; json.dump(d, open(f,'w'), indent=2)" && gplant "N's pararepos"
 gnew V && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
-$J init --para N --location "$GN" --contract 'docs/**' >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/V" --name V >/dev/null
+$J init --para N --location "$GN" --contract 'docs/**' >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/V" --name V >/dev/null && fam nfam N V
 git rm -q --ignore-unmatch .jig/project/roadmap.json && mkdir -p docs && printf '# v\n\nv is.\n' > docs/v.md && gplant "V plans from N; docs/v.md"
 msg="move (up, a contract page): V's step 1 proposes docs/v.md to N; once N merges it, step 2 on V's trunk checkout is refused, naming the job to open, and nothing is staged"
 $J move docs/v.md --to N --apply >/dev/null 2>&1 && git commit -qm "specs: move v" >/dev/null 2>&1
@@ -14855,15 +14841,14 @@ msg="privacy: jig repos family sets one family name on each repo named, and jig 
 $J repos family vexfam vexaro zorvil-app >/dev/null; $J repos family quarfam quartz-lamp >/dev/null
 expect_pass sh -c "$J repos | grep -q 'family: vexfam' && $J repos | grep -q 'family: quarfam'"
 msg="privacy: a repo of this one's family and the family name stay plain; one outside it is refused with its token"
-commit_ok "zorvil-app and vexfam, zorvil-app-00042"; a=$?; back
+commit_ok "zorvil-app and vexfam"; a=$?; back
 out=$(printf 'see zorvil\n' >> doc.md; git add -A; git commit -qm k 2>&1); b=$?; git reset -q --hard "$BASE"
 commit_ok "see $(tok zorvil)"; c=$?; back
 expect_pass sh -c "test $a$b$c = 010 && echo \"\$0\" | grep -q 'zorvil → $(tok zorvil)'" "$out"
-msg="privacy: another family's name is refused with its token; an item id outside the family by its token passes"
+msg="privacy: another family's name is refused with its token"
 out=$(printf 'quarfam\n' >> doc.md; git add -A; git commit -qm k 2>&1); a=$?; git reset -q --hard "$BASE"
-commit_ok "$(tok quartz-lamp)-00042"; b=$?; back
-expect_pass sh -c "test $a$b = 10 && echo \"\$0\" | grep -q 'quarfam → $(tok quarfam)'" "$out"
-msg="privacy: an item id of a repo outside the family is refused, its token written before its number"
+expect_pass sh -c "test $a = 1 && echo \"\$0\" | grep -q 'quarfam → $(tok quarfam)'" "$out"
+msg="privacy: an item id's repo prefix is refused like the repo's name"
 out=$(printf 'quartz-lamp-00042\n' >> doc.md; git add -A; git commit -qm k 2>&1); git reset -q --hard "$BASE"
 expect_pass sh -c "echo \"\$0\" | grep -q 'quartz-lamp → $QT'" "$out"
 msg="privacy: jig repos warns when a pararepo's meta names a repo outside its family"
@@ -14876,6 +14861,12 @@ msg="privacy: text already committed never blocks a commit: only the lines it ad
 addc "see quartz-lamp, from before"; printf 'other\n' > other.md; git add -A; git commit -qm "unrelated" >/dev/null 2>&1; a=$?
 printf 'and more\n' >> doc.md; git add -A; git commit -qm "the same file" >/dev/null 2>&1; b=$?; back
 expect_pass test "$a$b" = 00
+msg="privacy: a merge resolved by hand reads only what neither side holds: the other side's old name passes, a new one is refused"
+addc "see quartz-lamp, from before"; git checkout -q -b mside "$BASE"; addc "mine"; git merge -q main >/dev/null 2>&1
+{ git show main:doc.md; echo mine; } > doc.md; git add doc.md; git commit -q --no-edit >/dev/null 2>&1; a=$?
+git reset -q --hard HEAD~1; git merge -q main >/dev/null 2>&1; { git show main:doc.md; echo mine; echo "and zorvil"; } > doc.md; git add doc.md
+git commit -q --no-edit >/dev/null 2>&1; b=$?; git merge --abort 2>/dev/null; git checkout -q -f main; git branch -qD mside; back
+expect_pass test "$a$b" = 01
 
 addc "see quartz-lamp here"; out=$(hookrun); rc=$?
 msg="privacy: the push backstop refuses another repo's name, with file and line and the token"
@@ -15017,8 +15008,6 @@ expect_pass sh -c "grep -q '/home/othermachine' '$T/identity.json' && grep -q '\
 msg="privacy: another machine's username is refused at commit, and its home with ~"
 git remote add origin "$PUB"; commit_ok "by othermachine"; a=$?; back; commit_ok "in /home/othermachine/x"; b=$?; back; git remote remove origin
 expect_pass test "$a$b" = 11
-msg="privacy: the key copied to another machine makes the same tokens"
-cp "$T/token-key" "$T/key-copy"; expect_pass test "$(python3 -c "import hmac, hashlib; print('repo-' + hmac.new(open('$T/key-copy', 'rb').read(), b'quartz-lamp', hashlib.sha256).hexdigest()[:8])")" = "$(tok quartz-lamp)"
 msg="privacy: a remote's address is asked for as anyone would fetch it, sign-in left out"
 expect_pass python3 -c "
 import importlib.util
@@ -15523,7 +15512,7 @@ printf '{\n  "products": ["Tamble"],\n  "phases": [\n    {"product": "Tamble", "
 git add -A && git -c core.hooksPath=/dev/null commit -qm "glossary, pararepo and roadmap"
 FA="$T/pa"; fnew pa && mkdir -p docs && printf '# P\n\nP is.\n' > docs/p.md && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J init --para meta --location "$FM" >/dev/null 2>&1 && git add -A && git commit -qm para-init
-python3 .jig/jig.py repos add "$FA" --name pa >/dev/null && fam metafam meta pa   # an id stays plain inside its family
+python3 .jig/jig.py repos add "$FA" --name pa >/dev/null
 heldon() { git -C "$FM" show "$1:.jig/project/roadmap.json" | python3 -c "import json,sys; d=json.load(sys.stdin); print(' '.join(e for p in d['phases'] for s in p.get('scopes') or [] for e in s.get('holds') or []))"; }
 
 msg="family items: in a pararepo, jig roadmap hold numbers the staged file here, tracked on its trunk, and puts its id on the open roadmap proposal in the metarepo"
