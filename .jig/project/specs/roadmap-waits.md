@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/roadmap-waits.md
 source: a repo on jig, 2026-12-08 (jig-?feedback-2026-12-08-no-phase-entry-waits): "A No phase entry can't say what it waits on". The owner, 2026-12-08, there: "make them hard waits".
+joined-from: 01MA2X5T9T0RKXVWDWPMCS0PTA
 ---
 # roadmap-waits: an item says what it waits on, and every wait is hard
 
