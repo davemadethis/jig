@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/survey-page-paths.md
 source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-survey-never-reads-page-against-code): "`jig survey` never reads a page against the code it describes"
+joined-from: 01MA2X4QX4XVR1AY7026Q7XTFM
 ---
 # survey-page-paths: survey lists each path a page names that no longer exists
 
