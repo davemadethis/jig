@@ -1,0 +1,75 @@
+---
+id: 01MA26XHVMQZ9CSRXCTAJH7CEB
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/coordinator.md
+source: the owner, a family's coordinator session, 2026-12-03 (staged as coordinator-subnode.md); the owner, 2026-12-17, with the hubnode
+---
+# coordinator: a persistent coordinator role for every family, run from the coordinator's own repo
+
+Source: the owner, a family's coordinator session, 2026-12-03 (staged as coordinator-subnode.md)
+
+Source: the owner, 2026-12-03, in a family's coordinator session, on the coordinator's second recommendation: "agree on the coordinator skill moving into jig, let's not make it one session that's persistent but rather spin up a subnode with fresh context when the coordinator is needed and load the skill there. Keep what worked, update what's missing." On the relay rule: "relay/send may get an update later". Reported from a fork of that session: "It seems excessive to me for only three repos to need two more to work together (a meta and a coordinator)", and "Agreed with settlements living in its own session in meta."
+
+Source: the owner, 2026-12-17, in the hubnode's conversation: "Let's also update it from coordinating for only meta/para to coordinating for any family. That means it keeps it's meta/para abilities, but for jig it would be managing a poly family so they dont need to talk to each other as much, it's mostly coordinating with each one-on-one. How it coordinates should be relevant to the family. So if the family work is not done, then this will need to wait on it."
+
+The owner, 2026-12-17: "it made sense to have it as a subnode of a meta when it was only for the [family]-family and [repo] holds the common data and roadmap. Now I'm rethinking the setup to ask what would work for every situation. In my mind, perhaps a single node for coordinating the coordinators, with each subnode being the coordinator for it's family."
+
+The owner, 2026-12-17: "I think I agree it's a role, however I am considering having it be more persistent now, I often reverse decisions because of new developments so this is no different. I like the skill vs. a new name. However, having a subnode in each parent will visually get lost. I can either move those subs to their own section or I can set this up as a new session with the coordinator of coordinators as it's hubnode and each of it's subs being one-per-family which would make them easier to find visually. Each subnode would have to know in that role how to access it's family's repo, it's family's hubnodes, and it would have to know not to write code or edit repos, merely to help coordinate as the skill already implies."
+
+The owner, 2026-12-17: "I think it needs its own folder, coordinator already has one so we'll make it that.", "Then persistence is easy, each family can have a folder in the coordinator project and that itself can sync across machines with git so it moves with the projects.", "I'd rather it message repos directly, we dont need records of the comms that will bloat up incrediblly fast. jig send isn't really used right now, send and relay are flawed and need work.", and "I'd have it offer me a card for each".
+
+The owner, 2026-12-17: "I'd reduce that folder's responsibility as much as possible. The coordinator's last snapshot so it can pick up again, but each repo's state belongs to the repo for example: nothing should exist in two places or one can drift. Coordinators only write to their repo and their folder. One edit: I would like a coordinator to be able to replace me and my word when I've authorized it, so it can merge, push, make rulings, etc." The grant, push excluded, is `grant`.
+
+## Intent
+Each family has a persistent coordinator, a jig role loaded by `/jig:coordinator`, that works for the family as the family's type needs. The coordinators run from one coordinator repo of their own: its hubnode coordinates the coordinators, and each subnode is one family's coordinator. A coordinator keeps only its last snapshot in its family's folder there, reads every repo's state from that repo, writes to nothing else, and messages the family's hubnodes directly. Under a live grant it gives the owner's word as `grant` allows. It builds after `families` and after `grant`.
+
+## Done when
+- [ ] `plugin/skills/coordinator/SKILL.md` exists and keeps what worked: positions collected blind; parts that trade against each other settled as one package, argued once; an objection changes a point only with a new fact or a shown harm to the product; facts snapshotted from each trunk first; one reply each, two rounds at most; each point tagged by what it rests on (the owner's words, agreement, or the coordinator's call), only the last argued; product, then project, then process; the owner's words quoted and dated.
+- [ ] It adds what was missing: before any cross-repo update lands, each hubnode rehearses it in a throwaway copy with hooks on; before anything lands, each hubnode puts one decision card of everything it still needs from the owner (`/jig:decision-cards`) and reports the answers; a point resting on a question the owner holds is placed and left until the owner answers.
+- [ ] The skill runs at two levels in the coordinator repo, one role at both. Its hubnode, as the coordinator of coordinators, takes a change that crosses families. Each subnode is one family's coordinator, kept for that family across changes. A family coordinator finds its family through `jig repos` and the family's head and members (`families`), finds each member's hubnode, and never writes code or edits a member repo.
+- [ ] How it coordinates follows the family's `type` (`families`). In a mono family it keeps the meta/para abilities: its settlement is a staged `decisions` item in the head metarepo's `.jig/project/staging/`, which that hubnode resolves into decision records on the owner's word, each point's rulings citing the positions. In a poly family it works one-on-one with each member's hubnode, and each member's part lands in that member as its own staged item. In a meso family it works with the private head's hubnode alone, since a public runs no session.
+- [ ] A family's folder in the coordinator repo, `families/<family>/`, holds only the coordinator's last snapshot: where it left off, what it waits on, the open points with what each rests on. The snapshot is rewritten in place at each stop and never appended. It copies no repo's state: the skill reads each member's trunk, roadmap and board fresh at every start.
+- [ ] A coordinator writes only its own folder in the coordinator repo. It messages hubnodes directly, by the host's session messaging. It keeps no record of the messages and uses neither `jig send` nor an edit of another repo. A message from it is never the owner's word, except under a live grant naming it (`grant`). When it needs a session started, it offers the owner one card per session.
+- [ ] Under a live grant naming it, the skill acts as `grant` says: it verifies with `jig grant --status`, quotes the owner's grant line, rules and merges through each member's hubnode, and never pushes, releases or publishes. When the owner returns, it gives the summary `grant` defines.
+- [ ] The hubnode skill, in any repo with a family name, sends a change whose Touches cross two or more of the family's repos to the family's coordinator. Where none runs, it offers the owner a card to start one.
+- [ ] `docs/workflows.md` (or the page `jig reading-list` names for the skill) describes the role. `marketing/FEATURES.md` has a row for the coordinator, written before the skill.
+
+## Out of scope
+- A relay rule for rulings the owner gives in another repo's session, and the repair of `jig send` and relay: the owner, 2026-12-17, "send and relay are flawed and need work". That work isn't in this spec.
+- The grant itself, and push, release and publish: `grant`.
+- The family shape and its config keys: `families`. What a mono family's head holds: `meta-para-shape`.
+- Setting up the coordinator repo and moving the separate `coordinate` plugin's content into it: the owner's, outside jig.
+
+## Touches
+- `plugin/skills/coordinator/SKILL.md` (new), `plugin/skills/hubnode/SKILL.md` (when to send a change to the coordinator), `plugin/skills/subnode/SKILL.md` (the coordinator as a subnode with no job)
+- `docs/workflows.md`, `docs/metarepos.md` (a mono family's settlement), `marketing/FEATURES.md`
+- Process homes (`rules-docs.md`, Homes): this is a procedure, so it goes in the skills above, and nothing goes in `jig.py` or the rules.
+
+## Alternatives considered
+- A fresh subnode of the metarepo's hubnode per change (this spec's 2026-12-03 shape): reversed by the owner, 2026-12-17, "I am considering having it be more persistent now", and it was only for a meta and its paras. [seen]
+- A new node type beside hub, sub and stub ("pub or club"): rejected by the owner, "I think I agree it's a role ... I like the skill vs. a new name". [seen]
+- A coordinator subnode inside each family's hubnode: rejected by the owner, "having a subnode in each parent will visually get lost". [seen]
+- A log of the coordinator's messages in its folder: rejected by the owner, "we dont need records of the comms". [seen]
+- Keep the separate `coordinate` plugin: rejected by the owner, 2026-12-03, "moving into jig". [seen]
+
+## Decisions
+- The owner, 2026-12-17, reverses the 2026-12-03 "let's not make it one session that's persistent": "I am considering having it be more persistent now, I often reverse decisions because of new developments so this is no different." Persistence lives in files: "Then persistence is easy, each family can have a folder in the coordinator project".
+- The owner, 2026-12-17, reverses the 2026-12-03 settlement home for every family but mono. The 2026-12-03 "settlements living in its own session in meta" holds only where there is a meta. In a poly or meso family each member's part lands in that member: "each repo's state belongs to the repo".
+- Still in force from 2026-12-03: the skill moves into jig; positions blind, one package, two rounds; the rehearsal and the one card per hubnode; "relay/send may get an update later". The fork's "excessive ... two more [repos]" still holds per family: the one coordinator repo serves every family.
+- Renamed from `coordinator-subnode` to `coordinator`: it is no longer only a subnode, and its id is kept.
+- Interpreted: the skill is `/jig:coordinator`, a role's noun like `/jig:drafter`, in place of the separate plugin's `/coordinate`. The owner chose "the skill", not its name.
+- Interpreted, unanswered (the owner's): who commits a family's folder. (1, recommended) The family coordinator writes its snapshot in the coordinator repo's trunk checkout, in its own folder only. The coordinator repo's hubnode commits the family folders on trunk, and they sync across machines when the owner pushes. (2) Each family coordinator commits its folder on its own branch, `coordinator/<family>`, as node messages ride `jig/messages/<node>`. Recommended because the hubnode already owns trunk and the owner pushes, so (1) needs no new branch or merge. It does need the subnode rule's one exception: a family coordinator works in the trunk checkout, in its folder only.
+- Interpreted: a family coordinator is a subnode with no job, as a drafter from files is. It lives across changes rather than one step, which the subnode skill states as the coordinator's exception.
+- Interpreted: "a card for each" means one card for each session the coordinator needs started, since the host refuses to start a session on a turn another session's message began.
+- Interpreted: in a meso family the coordinator talks to the private head's hubnode alone, since by `rules-pairs.md` a public runs no session.
+- Interpreted: a coordinator repo whose remote anyone can read writes every repo outside a family as its token, by the privacy rule (`rules-workflow.md`, What a push may hold). It gets no exemption.
+
+## Roles
+drafter: tier 2, effort 2
+investigator: tier 2, effort 1
+worker: tier 2, effort 3
+reviewer: tier 2, effort 2
+checker: tier 3, effort 4
+publisher: tier 2, effort 2
