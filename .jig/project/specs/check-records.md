@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/check-records.md
 source: the owner, jig hubnode session, 2026-11-30 (staged as check-records.md)
+joined-from: 01MA2X43RCJDBZ51PVZGJG2XGJ, 01MA2X443Z41BN435ZTQQ8584X, 01MA2X44FMK8RE2XDW7RF3YZSJ
 ---
 # check-records: a check records what ran, and a gate, a merge or a release asks only for what's owed
 
