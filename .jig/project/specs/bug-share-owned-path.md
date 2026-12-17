@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/bug-share-owned-path.md
 source: a repo on jig, 2026-12-14, issue 1: "A path in one job's `owns` can never be shared with a second job"
+joined-from: 01MA2X5F0ZM4B1EXWAN5AXM29E
 ---
 # bug-share-owned-path: `jig share` on the job that owns a path moves it to that job's shares, so a second job can share it
 
