@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/bug-declared-not-guessed.md
 source: five reports from repos on jig and the hubnode, 2026-12-14 to 2026-12-17 (feedback group G7)
+joined-from: jig-?feedback-2026-12-17-process-path-listing-has-no-exception, 01MA2C6SEZ3TPXNYWE0GE1A4WG, 01MA2DFMDGPN3RK8BPN8Z3PACE, 01MA26XHW1Q6QZEX362RFD9X2F
 ---
 # bug-declared-not-guessed: what a thing is comes from a declaration or the owner's answer, never from its shape
 
