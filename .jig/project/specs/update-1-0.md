@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/update-1-0.md
 source: the owner, jig hubnode session, 2026-12-01 (staged as update-1-0.md)
+joined-from: 01MA2X604JC02H5ZCCPD5SXZ8P
 ---
 # update-1-0: numbered hand migrations with a shape check, a template for every shape, and skills that travel with jig
 
