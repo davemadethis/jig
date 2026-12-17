@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/handoff-review-flow.md
 source: the owner, jig hubnode session, 2026-11-30 (staged as handoff-review-flow.md)
+joined-from: 01MA2X3VHG1PQ59CMCKDB8XYZC, 01MA2X3VWKH5BJE7CZ2937XW6R, 01MA2X3W7YH0Q2D8FEWA0BTE93, 01MA26XHW19TKHHXXQJ37FG62G, 01MA2X3WK7NH15D8YR6TE52MBR, 01MA2X3WYS9JXCR68ACDP2Z4FW, 01MA2X3XA77DHP4H15VB91T97C, 01MA2X3XN9M6MTHYAQD0KFN7GJ
 ---
 # handoff-review-flow: a handoff files its note alone, paperwork costs no strike or re-review, and a review's whole result steers the next step
 
