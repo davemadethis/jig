@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/file-origin.md
 source: a repo on jig, 2026-12-14 (staged as feedback-2026-12-14-survey-strays-lack-provenance.md, §1)
+joined-from: 01MA26XHW2DDVXAY2PGGTV7VJX
 ---
 # file-origin: every listing that asks where a file goes says where it came from
 
