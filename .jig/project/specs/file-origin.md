@@ -76,7 +76,7 @@ An owner reading survey's or update's list of files with no home can tell each o
 ## Decisions
 - Interpreted: "every listing that asks someone to decide" is every survey and update line that asks the owner where a tracked file goes: the homeless kinds, code in no system, orphan datasheets and update's no-home row. `jig staging` already shows origin and is left as is.
 - Interpreted: a file's job is the one whose `merge <job>` commit first brought it to trunk; the adding commit's subject gives the why. A spec is removed at merge, so the job's handoff notes that name the file are the "spec or note" the report asks for.
-- Interpreted: the owner's four rules from the report are general jig rules for proposing a stray's home, written into the survey skill, not code, and `not_docs` is named in `.jig/process/systems.json`, where it lives.
+- Answered: the owner's four rules from the report are general jig rules for proposing a stray's home, written into the survey skill, not code, and `not_docs` is named in `.jig/process/systems.json`, where it lives. The owner, 2026-12-17, taking each recommended option: "Take all recommended".
 - Interpreted: "written once, never read since" is dropped because nothing measures reading; "nothing links them" is the fact survey has.
 
 ## Roles

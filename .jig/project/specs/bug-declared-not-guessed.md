@@ -125,13 +125,13 @@ While building:
   - a repo whose `.html` is generated, or whose `.css` is vendored, would have to fight it;
   - the `ending:` proposal still reaches every repo without a refusal it didn't ask for.
   This reason is [assumed].
-- Have the hook refuse a new file whose ending is unanswered, so the question is forced at the first commit. Rejected for now: it adds a refusal in every repo for images, data and lock files. Fold-in's question reaches the same moment without one. This reason is [assumed], and the owner may choose it instead (see Decisions).
+- Have the hook refuse a new file whose ending is unanswered, so the question is forced at the first commit. Rejected: it adds a refusal in every repo for images, data and lock files, and fold-in's question reaches the same moment without one. The owner took this (Decisions).
 - Identify a moved system by git's rename detection of its page (the strays report's second option). Rejected: a page move is not what makes it the same system, its code is. The globs are already in the map, with no history to read. This reason is [seen].
 - Drop the process-path listing for repos whose product is jig-adjacent. Rejected: it needs a flag jig doesn't have, and it would hide a real process line on such a page. This reason is [assumed].
 
 ## Decisions
 
-- Interpreted (the investigator's, not the owner's): the owner's "html and css … should have tests" was said in one repo. This spec makes each repo's owner answer it once, through `ending:` findings. jig's default list stays at today's twelve endings. Widening the default for every repo is the owner's call.
+- Answered: the owner's "html and css … should have tests" was said in one repo. Each repo's owner answers it once, through `ending:` findings; jig's default list stays at today's twelve endings, and the hook does not refuse a new file whose ending is unanswered. The owner, 2026-12-17, taking each recommended option: "Take all recommended".
 - Interpreted: answered findings stay shown with their outcome, as contract exceptions are today, and count as answered. Survey's last line no longer counts them as waiting.
 - Interpreted: an `old-id:` finding's id carries the id as written (`old-id:protocol/templates/hiring-mandate.md:D-1`), one per file and id, not per line.
 - Interpreted: dropping the conversion's bare-id rewrite is in scope. It is the same guess acting instead of proposing, and it would edit a legal template's section names in a repo that isn't a metarepo.

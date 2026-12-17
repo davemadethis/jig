@@ -91,7 +91,7 @@ Each line is a smoke test unless it says otherwise. Each runs the producing comm
 - A spec is in flight while any partial note names it (rig's reading today) — rejected because a full handoff after a partial one finishes the spec, and that would keep it forever — this reason is [seen].
 
 ## Decisions
-- Interpreted: a stubnode's clone may push a pararepo's end branch, fast-forward only, though the reporter's Done when kept it refused. The branch's writer is the pararepo; the clone only carries it, and refusing it there would strand every end made on a stubnode's machine. Rejected: refusing it there, as the report has it.
+- Answered: a stubnode's clone may push a pararepo's end branch, fast-forward only, though the reporter's Done when kept it refused. The branch's writer is the pararepo; the clone only carries it, and refusing it there would strand every end made on a stubnode's machine. Rejected: refusing it there, as the report has it. The owner, 2026-12-17, taking each recommended option: "Take all recommended".
 - Interpreted: an end branch whose name is neither a node nor a pararepo of this metarepo is let through from a hubnode clone and refused from a stubnode's. The name is checked at config time by `node_board_rules`, not guessed at push.
 - Interpreted: a spec's state is its newest landed note's, ordered by `Date:` then path. A partial note after a full one reopens the spec.
 - Interpreted: the roadmap report's drop is not jig's (Givens); the spec takes only its second Done when, as naming, not refusing.
