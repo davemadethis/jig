@@ -48,7 +48,7 @@ jig ships `rules-code.md`, `rules-tests.md` and `rules-formats.md` beside `rules
 - Interpreted: C17 and C18 stay rules at tier 3 here; the owner, 2026-12-05, on C17's subject: "that's definitely something to define in docs and a test to verify it's always true, not a rule", which `promises` gives a home. The owner may cut them to that home.
 - Interpreted: "future repos made with jig" (`rules-formats.md`) means repos created after this release, so no repo is migrated; existing repos read it as tier 3 guidance.
 - The owner, 2026-12-17, on the two rules above: "add the rules for 3 and 4 by content, unnumbered, and tell the hubnode the text is missing".
-- Seen 2026-12-17: the staged rulesets text this spec lands from, with its C1–C18, T1–T15 and FM1–FM9, is not on trunk, in git history, or in `.git/jig/staging-hold-0.19.0/`, which holds only the 2026-11-30 request ("Nothing here is decided"). The hubnode was told that day.
+- Seen 2026-12-17: the rulesets text this spec lands from is three staged docs this spec's scope holds: the code rules, C1–C19 (01MA29QP5AA0BYG2AA45CXKRDA); the test rules, T1–T16 (01MA29QP5BEEGZ9A4RYDTSBPVB); and the format rules, FM1–FM9 (01MA29QP5A5BKBV4JNH0DF2Y2H). Until that day they were untracked in the trunk checkout alone, which no worktree could read.
 - Interpreted: FM6 (a field a gate verifies is written by a command) and FM8 (vendor files' hashes in JSON) are tier 3 with no command built, since each command grows `jig.py`.
 
 ## Roles
