@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/bug-one-judge.md
 source: /jig:fix, group G8 (one rule, one judge), 2026-12-17, from four reports by repos on jig
+joined-from: 01MA2XHYDK9DQVWZBNG6QEAEES, 01MA26XHW43M5NCS4WZERD4KRH
 ---
 # bug-one-judge: each rule jig judges in two places is one function, so what one command makes the next takes
 
