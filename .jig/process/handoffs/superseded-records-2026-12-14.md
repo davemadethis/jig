@@ -1,6 +1,6 @@
 # Handoff: superseded-records
 
-Commit: a494a5e1599582db58f20d64de8b8f994847b49f
+Commit: 333776612a57c0f5d74e810235271b717e45e6f3
 Date: 2026-12-14
 Spec: .jig/project/specs/superseded-records.md
 Id: 01MA26XHZ7V95VPSR2W5ZK1F96
@@ -26,14 +26,14 @@ A superseded decision record is deleted, and git keeps it; M2 and `jig update` a
 - `jig update` lists, `git rm` commits, the next dry run lists nothing: PASS "superseded: update's dry run lists 0001, superseded by 0002 and still on disk, to remove", "superseded: the next dry run lists no superseded record", "superseded: update lists both records of a chain still on disk". The single log's entries are no longer read by `superseded_kept`.
 - `jig merge`'s README lists only records on disk, numbering reuses no number: PASS "superseded: jig merge's README lists only records on disk, and the next record takes 0009, reusing no deleted number".
 - Rules, skill, docs, jig.py texts: edited (Built); `grep -rn "never deleted" plugin/ docs/` finds only the changelog's own line and redocument's cited-claim line.
-- trim.md: the superseded_kept bullet and its reports' Source lines were already gone on trunk (809841f); this job dropped the 12-03 ruling's "drop the wrong remove line in trim" clause. update-1-0.md keeps the 12-04 report's other sections.
+- trim.md: the superseded_kept bullet and its reports' Source lines were already gone on trunk (785b78b); this job dropped the 12-03 ruling's "drop the wrong remove line in trim" clause. update-1-0.md keeps the 12-04 report's other sections.
 - marketing/FEATURES.md is gitignored, in the trunk checkout only: the row text is in the shared notes as superseded-records-features-row.md, for the hubnode. CHANGELOG.md: `## Unreleased` `### Changed` line.
-- Sections run: `jig queue -- .jig/process/scripts/check.sh` rc=0; at 0738f1e the 80 sections `jig next` names, 2667 PASS 0 FAIL; at 3c37ec1 decisions supersede pararepo pararepo_commands pin_bump log_cites, 227 PASS 0 FAIL. tests/redocument-fixture.sh fails on main too (it copies plugin/templates/jig/docs-page.md, absent on main); tests/roadmap.py is a helper, no test.
+- Sections run: `jig queue -- .jig/process/scripts/check.sh` rc=0; at e311d76 the 80 sections `jig next` names, 2667 PASS 0 FAIL; at 2baa0d5 decisions supersede pararepo pararepo_commands pin_bump log_cites, 227 PASS 0 FAIL. tests/redocument-fixture.sh fails on main too (it copies plugin/templates/jig/docs-page.md, absent on main); tests/roadmap.py is a helper, no test.
 
 
 ## Review
-- Round 1, review-work 5512aa2..0738f1e (ran at medium): 1 blocking (B1: a superseded chain couldn't leave: M2 refused deleting a record whose successor was gone, and update stopped listing it) fixed in 3c37ec1; taken: 1 should-fix (a test of a pararepo pointer to a deleted record), 1 optional (the six shared files in Touches); deferred: 0.
-- Round 2, review-change 0738f1e..a494a5e (high): 0 blocking; taken: 0 should-fix, 0 optional; deferred: 1 (meta_citations follows no chain of deleted records).
+- Round 1, review-work edcb849..e311d76 (ran at medium): 1 blocking (B1: a superseded chain couldn't leave: M2 refused deleting a record whose successor was gone, and update stopped listing it) fixed in 2baa0d5; taken: 1 should-fix (a test of a pararepo pointer to a deleted record), 1 optional (the six shared files in Touches); deferred: 0.
+- Round 2, review-change e311d76..3337766 (high): 0 blocking; taken: 0 should-fix, 0 optional; deferred: 1 (meta_citations follows no chain of deleted records).
 
 
 ## Fold-in

@@ -1,6 +1,6 @@
 # Handoff: reported-fixes
 
-Commit: 8d69c547816caa0927ebb763abfac5dfc24667b7
+Commit: 4e130840c85dc352bc0d1587646317022ec8a8be
 Date: 2026-12-14
 Spec: .jig/project/specs/reported-fixes.md
 Id: 01MA26XHYQGVP42P1R1XW156SB
@@ -27,11 +27,11 @@ Review-change ran: claude-opus-5-5 at high
 - The holder, update and the hook: "PASS page contract: an invariant held by a check script's step, named by the step, gets no contract or process line, and its commit passes the hook".
 - Leftover not: rules-docs.md (Documentation, **A leftover not**), rules-decisions.md one pointer (Decision records); reviewer question 10; one line each in drafter (Spec, step 3) and worker (Work). Text, read in the diff.
 - Replaces a job-new idea: "PASS decisions: a record whose Replaces names idea ?-wire, the job's own idea, deleted in its commit, passes", "PASS decisions: idea ?-ghost, which no commit of the job held, is refused, naming it", "PASS decisions: jig merge numbers it past the ideas' highest, and the record reads idea 02 (<its last commit>)", "PASS decisions: and rewrites a mention of idea-?wire in another file the merge brings in to idea-02", "PASS decisions: a later job's idea takes 03, never the 02 the record holds"; rules-decisions.md Ideas lists the form.
-- Every part: `jig queue -- .jig/process/scripts/check.sh` rc 0 at 8d69c54; `jig queue -- bash tests/smoke.sh decisions ideas supersede page_contract update`: 230 PASS, 0 FAIL. The spec's `docs` section doesn't exist; page_contract stands in.
+- Every part: `jig queue -- .jig/process/scripts/check.sh` rc 0 at 4e13084; `jig queue -- bash tests/smoke.sh decisions ideas supersede page_contract update`: 230 PASS, 0 FAIL. The spec's `docs` section doesn't exist; page_contract stands in.
 
 ## Review
-- Round 1, review-work main...a3e5a23: 0 blocking; taken: 2 should-fix (decision.md, idea.md name `idea ?-<slug>`), 1 optional (merge rewrites `idea-?<slug>` in every file); deferred: 1 (the bound on `idea N`, in the Deferred file).
-- Round 2, review-change a3e5a23..8d69c54: 0 blocking, nothing new.
+- Round 1, review-work main...06ca441: 0 blocking; taken: 2 should-fix (decision.md, idea.md name `idea ?-<slug>`), 1 optional (merge rewrites `idea-?<slug>` in every file); deferred: 1 (the bound on `idea N`, in the Deferred file).
+- Round 2, review-change 06ca441..4e13084: 0 blocking, nothing new.
 
 ## Fold-in
 <!-- Every documentation page that covers code this changed: does it still describe the

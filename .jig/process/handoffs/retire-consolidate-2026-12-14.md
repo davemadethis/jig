@@ -1,6 +1,6 @@
 # Handoff: retire-consolidate
 
-Commit: d6794ad4dfacf5fb88fbd5ae3c90bc4773beeacf
+Commit: 2f6507fc68c65ed907ee2f80c2783f498861fa38
 Date: 2026-12-14
 Spec: .jig/project/specs/retire-consolidate.md
 Id: 01MA26XHYRPEPYDM2ATG87NWYW
@@ -29,12 +29,12 @@ The rig, stage, hubnode and fix skills, rules-jobs, rules-workflow, rules-stagin
 - smoke: `sec_consolidate` is `sec_waiting`, the overlap rig cases rewritten; queue-experiment.sh names `waiting`
 - FEATURES.md (gitignored): rows applied by the hubnode on trunk from the shared notes
 - CHANGELOG.md: `### Removed` under Unreleased, both lines
-- `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` → rc=0 at d6794ad
-- Sections run: `python3 .jig/jig.py queue -- bash tests/smoke.sh waiting rig rig_batch rules svg workflow` → 187 PASS, 0 FAIL, rc=0 at d6794ad
+- `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` → rc=0 at 2f6507f
+- Sections run: `python3 .jig/jig.py queue -- bash tests/smoke.sh waiting rig rig_batch rules svg workflow` → 187 PASS, 0 FAIL, rc=0 at 2f6507f
 
 ## Review
-Round 1, review-work 5512aa2..c1b12fd: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 5 (the sixth, FEATURES wording, fixed by the hubnode on trunk)
-Round 2, c1b12fd..c2aae9e: the deferred rows alone, waived as docs-only
+Round 1, review-work edcb849..cc9cb71: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 5 (the sixth, FEATURES wording, fixed by the hubnode on trunk)
+Round 2, cc9cb71..9730c54: the deferred rows alone, waived as docs-only
 
 ## Fold-in
 <!-- Every documentation page that covers code this changed: does it still describe the

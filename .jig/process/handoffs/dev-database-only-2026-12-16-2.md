@@ -1,6 +1,6 @@
 # Handoff: dev-database-only
 
-Commit: 6eca61ba3db2936d9a6b9a9824c7e7c526ab7cb8
+Commit: fa93114641df88d7ce09cd272de84d8c7edd6846
 Date: 2026-12-16
 Spec: .jig/project/specs/dev-database-only.md
 Id: 01MA26XHYGCS8P8FH55XAZESFR
@@ -27,7 +27,7 @@ Review-change ran: no review: the sync onto privacy-tokens, conflicts resolved t
 - 6 the hook refuses a migration holding the mark: smoke data `D19: the hook refuses a migration holding the development mark …` PASS
 - 7 the password URL search, by file and line, with the line marker and `$` variables passing: smoke data `schema check: a tracked file holding a PostgreSQL URL with a password …` PASS
 - 8 docs: rules-data D19 and D26, docs/data.md, docs/commands.md, the skill and CHANGELOG are edited (see the diff)
-- 9 `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` → check-rc=0; `python3 .jig/jig.py queue -- bash tests/smoke.sh data` → smoke-rc=0, 53 PASS, 0 FAIL, at 67daeab; after the sync onto privacy-tokens, at 6eca61b: check-rc=0, smoke data 47 PASS, 0 FAIL (trunk dropped the host cases)
+- 9 `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` → check-rc=0; `python3 .jig/jig.py queue -- bash tests/smoke.sh data` → smoke-rc=0, 53 PASS, 0 FAIL, at c1727f9; after the sync onto privacy-tokens, at fa93114: check-rc=0, smoke data 47 PASS, 0 FAIL (trunk dropped the host cases)
 - Sections run: check and smoke `data`; the full suite is the gate's.
 
 ## Review
@@ -35,12 +35,12 @@ Review-change ran: no review: the sync onto privacy-tokens, conflicts resolved t
      `Round N, <review> <range>: B blocking … taken: N should-fix, M optional; deferred: K`.
      Every finding not taken is a row of the Deferred file above, with its round, rank, where
      and reason [seen/assumed]; with none, delete that file and write `Deferred: none`. -->
-- Round 1, review-work main...f0b55df: 0 blocking; taken: 3 should-fix, 3 optional; deferred: 0
-- Round 2, review-change f0b55df..67daeab: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 2 (the fix round is spent)
-- Round 3, review-change 67daeab..7867812: waived, docs-only (the owner's standing ruling); it holds the merge of main (trunk's files and the spec's dates) and the docs/hooks.md:22 clause stating jig.py:1375-1377
+- Round 1, review-work main...f7c11f1: 0 blocking; taken: 3 should-fix, 3 optional; deferred: 0
+- Round 2, review-change f7c11f1..c1727f9: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 2 (the fix round is spent)
+- Round 3, review-change c1727f9..97dc4ac: waived, docs-only (the owner's standing ruling); it holds the merge of main (trunk's files and the spec's dates) and the docs/hooks.md:22 clause stating jig.py:1375-1377
 - The owner, 2026-12-16, on the D19 clause from round 1 (finding 3): "keep the D19 clause as written". It is in the spec's Decisions beside the Interpreted line it settles.
-- Round 4, review-change 7867812..6eca61b (the sync onto privacy-tokens and the note): waived by the owner, 2026-12-16: "Skip it, gate"
-- Sync onto privacy-tokens (merge 6c1adbe): six files conflicted, all resolved by hand. This job's D19 mark, setup and check are kept, and privacy-tokens' removals of `production_host`, `hash-host` and the host check are kept. Trunk's notice for a leftover `data.production_host` key stays, beside `jig schema setup`.
+- Round 4, review-change 97dc4ac..fa93114 (the sync onto privacy-tokens and the note): waived by the owner, 2026-12-16: "Skip it, gate"
+- Sync onto privacy-tokens (merge 3837de1): six files conflicted, all resolved by hand. This job's D19 mark, setup and check are kept, and privacy-tokens' removals of `production_host`, `hash-host` and the host check are kept. Trunk's notice for a leftover `data.production_host` key stays, beside `jig schema setup`.
 
 ## Fold-in
 <!-- Every documentation page that covers code this changed: does it still describe the

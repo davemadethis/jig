@@ -1,6 +1,6 @@
 # Handoff: privacy-tokens
 
-Commit: 5c91a8109ad146551820ecdc142a7c83a2f8aac5
+Commit: 70c03e19430e8ecb3ff599615a6bce6437376342
 Date: 2026-12-16
 Spec: .jig/project/specs/privacy-tokens.md
 Id: 01MA26XHYM15FA2GNFPXFD1S9G
@@ -26,7 +26,7 @@ pin bump, the end message, the move log, staged files' `source:`/`from:`, sync's
 list, the word list, the unpushed rewrite and the production-host check are gone.
 
 ## Done-when evidence
-Runs: at 547929c (sweep plus sync), `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` rc 0, and smoke privacy pairs staging repos inbox metarepo data pararepo family family_items family_report movein move moves pin_bump touches roadmap_edit folders ideas_labels ideas_meta buffer_answered entry_globs glossary pararepo_commands spaces supersede sync_buffer waiting: 1105 PASS, 0 FAIL. At 892cfe1 (the roadmap --edit fix), check rc 0, and smoke family_items roadmap_edit family family_report: 155 PASS, 0 FAIL.
+Runs: at cd9e32a (sweep plus sync), `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` rc 0, and smoke privacy pairs staging repos inbox metarepo data pararepo family family_items family_report movein move moves pin_bump touches roadmap_edit folders ideas_labels ideas_meta buffer_answered entry_globs glossary pararepo_commands spaces supersede sync_buffer waiting: 1105 PASS, 0 FAIL. At f6803e4 (the roadmap --edit fix), check rc 0, and smoke family_items roadmap_edit family family_report: 155 PASS, 0 FAIL.
 - identity.json and `--home`: smoke privacy (identity, `--apply`, `--home <path> --apply` cases) PASS.
 - token-key written once, 32 bytes, never in a repo: smoke privacy (key cases) PASS; the isolation case says the real config folder is unchanged.
 - token form, `jig repos` prints it: smoke repos and privacy PASS.
@@ -47,14 +47,14 @@ Runs: at 547929c (sweep plus sync), `python3 .jig/jig.py queue -- .jig/process/s
 Test sections run: the 28 above.
 
 ## Review
-Round 1, review-work main...c4c7aa7: 3 blocking (merge refused for committed lines: fixed; ids rewritten outside the family: dropped by the owner's id ruling, ids_to removed; TOOL_NAME: the spec line amended on the owner's word); taken: 8 should-fix (S10 dropped by ruling with the host check removed), 3 optional; deferred: 0
-Round 2, review-change c4c7aa7..cc93940: 2 blocking (merge refused for committed file names; pin bump plain), both fixed; taken: 3 should-fix, 2 optional; deferred: 0
-Round 3, review-change cc93940..2952911: 3 blocking (readers literal; plain `now` targets; proposal branches and opening commits plain), fixed as one principle sweep, recorded without Bug on the owner's word (2026-12-16); taken: 1 should-fix (sync pin commits); deferred: 1 (optional)
-Round 4, review-change 2952911..547929c (the sweep and the sync onto random-ids): 1 blocking (roadmap --edit/hold's claim, subject and label), fixed at 892cfe1, recorded without Bug on the owner's word (2026-12-16); taken: 0 should-fix; deferred: 1 (optional)
-Round 5, review-change 547929c..892cfe1: waived by the owner (2026-12-16, "skip the review and hand off privacy-tokens")
+Round 1, review-work main...4b5a2a0: 3 blocking (merge refused for committed lines: fixed; ids rewritten outside the family: dropped by the owner's id ruling, ids_to removed; TOOL_NAME: the spec line amended on the owner's word); taken: 8 should-fix (S10 dropped by ruling with the host check removed), 3 optional; deferred: 0
+Round 2, review-change 4b5a2a0..72bf4a0: 2 blocking (merge refused for committed file names; pin bump plain), both fixed; taken: 3 should-fix, 2 optional; deferred: 0
+Round 3, review-change 72bf4a0..14fc11d: 3 blocking (readers literal; plain `now` targets; proposal branches and opening commits plain), fixed as one principle sweep, recorded without Bug on the owner's word (2026-12-16); taken: 1 should-fix (sync pin commits); deferred: 1 (optional)
+Round 4, review-change 14fc11d..cd9e32a (the sweep and the sync onto random-ids): 1 blocking (roadmap --edit/hold's claim, subject and label), fixed at f6803e4, recorded without Bug on the owner's word (2026-12-16); taken: 0 should-fix; deferred: 1 (optional)
+Round 5, review-change cd9e32a..f6803e4: waived by the owner (2026-12-16, "skip the review and hand off privacy-tokens")
 Docs-only lines after the review (waived, docs-only review-change):
-- f8859b1, plugin/templates/jig/process/rules/rules-workflow.md:67-68: the clause "an item id's repo prefix is such a name too" goes. Item ids are ULIDs since random-ids (`new_item_id`), so none carries a repo.
-- 5c91a81, docs/metarepos.md:53: "the repo by its token outside the metarepo's family" states jig.py:14265-14266, open_proposal's `me = repo_ref(main_root().name, loc)` and `branch = proposal_branch(me, slug)`.
+- 0ebc4f0, plugin/templates/jig/process/rules/rules-workflow.md:67-68: the clause "an item id's repo prefix is such a name too" goes. Item ids are ULIDs since random-ids (`new_item_id`), so none carries a repo.
+- 70c03e1, docs/metarepos.md:53: "the repo by its token outside the metarepo's family" states jig.py:14265-14266, open_proposal's `me = repo_ref(main_root().name, loc)` and `branch = proposal_branch(me, slug)`.
 
 ## Fold-in
 <!-- Every documentation page that covers code this changed: does it still describe the

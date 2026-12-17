@@ -1,6 +1,6 @@
 # Handoff: retro-when-owed
 
-Commit: 5197f37828d05d709141af249d48b16927c1b555
+Commit: e5edc688341d968ab4319f1a315d86933be4caa0
 Date: 2026-12-14
 Spec: .jig/project/specs/bug-retro-when-owed.md
 Id: 01MA26XHYDM3NYDMBQHZ14KVG4
@@ -20,13 +20,13 @@ Review-change ran: no review: docs-only change, waived by the owner
 - Milestone with a workaround record and no retro: refused — `decisions: a milestone with a workaround record and no retro is refused, naming /jig:retro` PASS; a non-milestone with that record and nothing deferred releases — `decisions: a release that is no milestone, with a workaround record and nothing deferred, needs no retro` PASS.
 - A retro written anyway is still checked — `decisions: release refuses while a deferred file waits that the retro doesn't name …`, `decisions: a milestone's release refuses while its retro has no ## Workarounds …`, `decisions: and while ## Workarounds has no line for a workaround record …` PASS; `decisions: a milestone's retro written anyway, with no ## Workarounds and no workaround record, releases` PASS.
 - Rules, skills, docs say when a retro is required: rules-release.md Release and Retro, plugin/skills/retro/SKILL.md, plugin/skills/release/SKILL.md, plugin/templates/jig/process/templates/retro.md, docs/commands.md lines 34 and 116.
-- `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` rc=0; `python3 .jig/jig.py queue -- bash tests/smoke.sh decisions release` rc=0, PASS=68 FAIL=0 at 16b27a1.
+- `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` rc=0; `python3 .jig/jig.py queue -- bash tests/smoke.sh decisions release` rc=0, PASS=68 FAIL=0 at 2ac70c5.
 - Test sections run: decisions, release (the retro gate's cases live in decisions).
 
 ## Review
-- Round 1, review-work main..4e2cf23: 0 blocking; taken: 3 should-fix, 1 optional; deferred: 0. Should-fix: the jig.py folder description, the retro template's comment and rules-release.md Release still said every release has a retro, all three reworded. Optional: a smoke case for a milestone retro written anyway, added. The reviewer accepted the reading that `## Workarounds` is needed only when a workaround record exists.
-- Round 2, review-change 4e2cf23..16b27a1: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 0.
-- 16b27a1..f7a2c49: no review: docs-only change, waived by the owner. The one sentence changed: docs/commands.md:116, "`python3 .jig/jig.py release` runs the repo's release and tags it, once the version's retro (`/jig:retro`) has settled the deferred findings, when any wait." It states `retro_problems`' branch in plugin/templates/jig/jig.py: with no retro file, no deferred file and no milestone workaround record, it returns no refusal.
+- Round 1, review-work main..09bf473: 0 blocking; taken: 3 should-fix, 1 optional; deferred: 0. Should-fix: the jig.py folder description, the retro template's comment and rules-release.md Release still said every release has a retro, all three reworded. Optional: a smoke case for a milestone retro written anyway, added. The reviewer accepted the reading that `## Workarounds` is needed only when a workaround record exists.
+- Round 2, review-change 09bf473..2ac70c5: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 0.
+- 2ac70c5..e815742: no review: docs-only change, waived by the owner. The one sentence changed: docs/commands.md:116, "`python3 .jig/jig.py release` runs the repo's release and tags it, once the version's retro (`/jig:retro`) has settled the deferred findings, when any wait." It states `retro_problems`' branch in plugin/templates/jig/jig.py: with no retro file, no deferred file and no milestone workaround record, it returns no refusal.
 
 ## Fold-in
 <!-- Every documentation page that covers code this changed: does it still describe the
@@ -51,7 +51,7 @@ Review-change ran: no review: docs-only change, waived by the owner
 - plugin/templates/jig/jig.py: `retro_problems` and the RETROS folder description.
 - plugin/templates/jig/process/rules/rules-release.md: Release and Retro, the rule the owner changed (2026-12-14).
 - plugin/skills/retro/SKILL.md, plugin/skills/release/SKILL.md: when the release waits on the retro.
-- plugin/templates/jig/process/templates/retro.md: the closing comment (added to shares by the hubnode, e42fd74).
+- plugin/templates/jig/process/templates/retro.md: the closing comment (added to shares by the hubnode, 698cbd6).
 - docs/commands.md: lines 34 and 116.
 - tests/smoke.sh: the retro gate's cases in `decisions`.
 - CHANGELOG.md: one line under Unreleased, Changed.

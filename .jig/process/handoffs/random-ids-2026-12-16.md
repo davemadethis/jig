@@ -1,6 +1,6 @@
 # Handoff: random-ids
 
-Commit: 06043cd4fb2c983aacebc6214688b80b1cc1c1ba
+Commit: 3fffd741596b5a521091215cc8358f3eb9f323b3
 Date: 2026-12-16
 Spec: .jig/project/specs/random-ids.md
 Id: 01MA26XHYNZTDR0J7H7S3EKAYB
@@ -34,12 +34,12 @@ a metarepo allowance lets pass. `jig roadmap show` names items by file name.
 - Deleted names: `grep -nE "placeholder_id|item_prefix|HELD_PLACEHOLDER|give_item_ids|is_numbered" plugin/templates/jig/jig.py` printed nothing.
 - roadmap show by name: fixture `tests/fixtures/roadmap-show/`, smoke `roadmap`. PASS.
 - Names to the owner: `grep -n "by its name"` printed hubnode SKILL.md and subnode SKILL.md, one line each.
-- Sections run, after the last code edit: items family_items stubnode holds holders family close inbox move pin_bump labels sweep roadmap_edit sync_buffer update staging r6_ints feedback page_contract roadmap staging_batches waiting rig_batch folders removals: 1149 PASS, 0 FAIL. check.sh exit 0 at 06043cd (text-only edits after the run).
+- Sections run, after the last code edit: items family_items stubnode holds holders family close inbox move pin_bump labels sweep roadmap_edit sync_buffer update staging r6_ints feedback page_contract roadmap staging_batches waiting rig_batch folders removals: 1149 PASS, 0 FAIL. check.sh exit 0 at 3fffd74 (text-only edits after the run).
 
 ## Review
-Round 1, review-work 3634cda: 2 blocking; taken: 4 should-fix, 3 optional; deferred: 0
-Round 2, review-change 3634cda..8c24863: 1 blocking; taken: 1 should-fix, 1 optional; deferred: 1
-Round 3, review-change 8c24863..06043cd: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 0
+Round 1, review-work 655df1e: 2 blocking; taken: 4 should-fix, 3 optional; deferred: 0
+Round 2, review-change 655df1e..eee39ad: 1 blocking; taken: 1 should-fix, 1 optional; deferred: 1
+Round 3, review-change eee39ad..3fffd74: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 0
 
 ## Fold-in
 - [x] docs/commands.md — updated: hold and `item id` say what gives ids   (6 files)

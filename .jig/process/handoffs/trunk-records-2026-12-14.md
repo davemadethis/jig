@@ -1,6 +1,6 @@
 # Handoff: trunk-records
 
-Commit: df288517d25f22578113289c981a1a6c5e760e7f
+Commit: b0dcc344254f42b7572ab234587be5e9df415655
 Date: 2026-12-14
 Spec: .jig/project/specs/bug-trunk-records.md
 Id: 01MA26XHYF0CTQVSMPKRF7DANH
@@ -19,13 +19,13 @@ Review-change ran: no review: docs-only change, waived by the owner
 - In a job's worktree, new-<slug>.md, numbered by `jig merge`: "trunk records: in a job's worktree the same resolve writes new-<slug>.md, and its merge numbers it" PASS; "… a second record of that title is refused" PASS.
 - M2's refusal names `jig staging resolve`, never `jig merge --number` outside a merge: "trunk records: a record written by hand on trunk as new- is refused …" PASS; the existing conflicted-merge test still names `jig merge --number` PASS.
 - rules-staging.md (lines 17–20 and the resolve paragraph) and rules-decisions.md (Numbers) say a resolve on trunk numbers its records: done.
-- `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` → rc 0. `python3 .jig/jig.py queue -- bash tests/smoke.sh staging decisions report_fixes r6_ints close` at 95bebfa → 266 PASS, 0 FAIL. Earlier, at 068144d: `decisions` 49 PASS; staging r6_ints report_fixes close consolidate family_items feedback folders holds inbox move moves pararepo pin_bump repos rig rig_batch roadmap staging_batches → 938 PASS, 0 FAIL; after the sync (88278fc), decisions staging → 147 PASS, 0 FAIL.
+- `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` → rc 0. `python3 .jig/jig.py queue -- bash tests/smoke.sh staging decisions report_fixes r6_ints close` at f04b2af → 266 PASS, 0 FAIL. Earlier, at 7ad69c1: `decisions` 49 PASS; staging r6_ints report_fixes close consolidate family_items feedback folders holds inbox move moves pararepo pin_bump repos rig rig_batch roadmap staging_batches → 938 PASS, 0 FAIL; after the sync (8486c1c), decisions staging → 147 PASS, 0 FAIL.
 - Sections run: staging, decisions, report_fixes, r6_ints, close, consolidate, family_items, feedback, folders, holds, inbox, move, moves, pararepo, pin_bump, repos, rig, rig_batch, roadmap, staging_batches (every section that resolves a decisions file). The rest of `jig next`'s list is the gate's complete suite.
 
 ## Review
-Round 1, review-work 5512aa2..88278fc: 0 blocking; taken: 2 should-fix (M2's message on a metarepo's trunk names only a job; a metarepo trunk's decisions resolve refuses, naming a job, smoke case), 3 optional (a job-worktree "exists" test, ideas named in the rules, the spec's (c) reason retagged [seen]); deferred: 0. Fixed in 95bebfa.
-Round 2, review-change 88278fc..95bebfa: 0 blocking; taken: 1 should-fix (rules-staging.md's decisions-file line still said every record lands as `new-<slug>.md`), 0 optional; deferred: 1 (the Deferred file). Fixed in df28851.
-Round 3, 95bebfa..df28851: no review: docs-only change, waived by the owner. The changed sentence (rules-staging.md lines 17–20): "A decisions file holds records, … and its destination is `.jig/product/decisions/`: each lands there, an open or proposed one as an idea in `.jig/product/ideas/`, numbered on trunk and as `new-<slug>.md` in a job (below, at `resolve` of a decisions file)." The code it states: cmd_staging's decisions branch in plugin/templates/jig/jig.py. It picks IDEAS or DECISIONS by IDEA_STATUS and writes `new-<slug>.md`. When `on_trunk(...)` and `load_meta(trunk) is None`, it renames to the numbers give_numbers gives and rewrites with cite_numbers. On a metarepo's trunk it dies, naming a job.
+Round 1, review-work edcb849..8486c1c: 0 blocking; taken: 2 should-fix (M2's message on a metarepo's trunk names only a job; a metarepo trunk's decisions resolve refuses, naming a job, smoke case), 3 optional (a job-worktree "exists" test, ideas named in the rules, the spec's (c) reason retagged [seen]); deferred: 0. Fixed in f04b2af.
+Round 2, review-change 8486c1c..f04b2af: 0 blocking; taken: 1 should-fix (rules-staging.md's decisions-file line still said every record lands as `new-<slug>.md`), 0 optional; deferred: 1 (the Deferred file). Fixed in b0dcc34.
+Round 3, f04b2af..b0dcc34: no review: docs-only change, waived by the owner. The changed sentence (rules-staging.md lines 17–20): "A decisions file holds records, … and its destination is `.jig/product/decisions/`: each lands there, an open or proposed one as an idea in `.jig/product/ideas/`, numbered on trunk and as `new-<slug>.md` in a job (below, at `resolve` of a decisions file)." The code it states: cmd_staging's decisions branch in plugin/templates/jig/jig.py. It picks IDEAS or DECISIONS by IDEA_STATUS and writes `new-<slug>.md`. When `on_trunk(...)` and `load_meta(trunk) is None`, it renames to the numbers give_numbers gives and rewrites with cite_numbers. On a metarepo's trunk it dies, naming a job.
 
 ## Fold-in
 <!-- Every documentation page that covers code this changed: does it still describe the

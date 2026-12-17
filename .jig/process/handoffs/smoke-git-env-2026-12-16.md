@@ -1,6 +1,6 @@
 # Handoff: smoke-git-env
 
-Commit: aa9c206e21a0c747d1cf6c846bdaab1b25f11166
+Commit: aa025cb25f4313eb3cd2c3c2d60233d4ef738614
 Date: 2026-12-16
 Spec: .jig/project/specs/smoke-git-env.md
 Deferred: .jig/process/deferred/smoke-git-env.md
@@ -18,7 +18,7 @@ tests/smoke.sh clears every `git rev-parse --local-env-vars` variable before any
 - Sections run: next, git_env (versioning runs inside git_env). The complete check is the checker's, on trunk before the release.
 
 ## Review
-Round 1, review-work aa9c206: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 1
+Round 1, review-work aa025cb: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 1
 
 ## Fold-in
 Only tests/smoke.sh changed; no documentation page covers the smoke suite's setup, so nothing went stale.

@@ -1,6 +1,6 @@
 # Handoff: staged-attachments
 
-Commit: 1fbe9cb20d622af9ace463b7ea9584d45d26e506
+Commit: 23a41979ab446f20cbf7cb8ba8e1fe46dfff67f7
 Date: 2026-12-14
 Spec: .jig/project/specs/bug-staged-attachments.md
 Id: 01MA26XHYFET0R774Q6M8CEDV9
@@ -27,13 +27,13 @@ A staged doc `x.md` can carry its attachments in a folder `x/` beside it, and no
 - drop removes `x/` in the same commit: `PASS  attachments: drop of a held doc removes its folder in the same commit`, `PASS  attachments: a held doc whose folder came after the hold drops, the folder gone`, `PASS  attachments: drop of an unheld doc deletes its folder`
 - a tracked folder with no doc is refused by the hook under its real path: `PASS  attachments: a tracked folder in staging with no doc of its name is refused by the hook, under its real path`
 - `rules-staging.md` says what a staged doc's folder is and what happens to it: the new paragraph before `jig staging resolve <file>` lands it.
-- `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` → rc=0; `python3 .jig/jig.py queue -- bash tests/smoke.sh staging` → 113 PASS, 0 FAIL, rc=0 (at 53ce7f4)
-- Sections run: staging (each round); holds, items, family_items, staging_batches, consolidate at 946d378 for the `is_spec` change → 147 PASS, 0 FAIL
+- `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` → rc=0; `python3 .jig/jig.py queue -- bash tests/smoke.sh staging` → 113 PASS, 0 FAIL, rc=0 (at 9b73c91)
+- Sections run: staging (each round); holds, items, family_items, staging_batches, consolidate at 210ee2f for the `is_spec` change → 147 PASS, 0 FAIL
 
 ## Review
-Round 1, review-work 5512aa2..c0acbcc: 1 blocking (B1: a held doc whose folder was never committed couldn't resolve, drop or forward); taken: 0 should-fix, 1 optional (O2, reference links); deferred: 1 (O1)
-Round 2, review-change c0acbcc..73491f1: 0 blocking; taken: 0 should-fix, 2 optional (N1, N2); deferred: 0
-Round 3, review-change 73491f1..1fbe9cb: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 1 (O1, an empty temp folder after a refused commit)
+Round 1, review-work edcb849..f91be81: 1 blocking (B1: a held doc whose folder was never committed couldn't resolve, drop or forward); taken: 0 should-fix, 1 optional (O2, reference links); deferred: 1 (O1)
+Round 2, review-change f91be81..25f42ad: 0 blocking; taken: 0 should-fix, 2 optional (N1, N2); deferred: 0
+Round 3, review-change 25f42ad..23a4197: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 1 (O1, an empty temp folder after a refused commit)
 
 ## Fold-in
 <!-- Every documentation page that covers code this changed: does it still describe the

@@ -1,6 +1,6 @@
 # Handoff: reported-fixes
 
-Commit: 76a566d28deb48fb2798fd85c8b949f0a3873fb3
+Commit: a0e7bfaa5f4b0c965d79c3ea37aa345572d01559
 Date: 2026-12-14
 Spec: .jig/project/specs/reported-fixes.md
 Id: 01MA26XHYQGVP42P1R1XW156SB
@@ -23,12 +23,12 @@ Review-change ran: no review: docs-only change, waived by the owner
 - The holder, update and the hook: "PASS page contract: an invariant held by a check script's step, named by the step, gets no contract or process line, and its commit passes the hook".
 - Leftover not: rules-docs.md (Documentation, **A leftover not**), rules-decisions.md one pointer (Decision records); reviewer question 10; one line each in drafter (Spec, step 3) and worker (Work). Text, read in the diff.
 - Replaces a job-new idea: "PASS decisions: a record whose Replaces names idea ?-wire, the job's own idea, deleted in its commit, passes", "PASS decisions: idea ?-ghost, which no commit of the job held, is refused, naming it", "PASS decisions: jig merge numbers it past the ideas' highest, and the record reads idea 02 (<its last commit>)", "PASS decisions: and rewrites a mention of idea-?wire in another file the merge brings in to idea-02", "PASS decisions: a later job's idea takes 03, never the 02 the record holds"; rules-decisions.md Ideas lists the form.
-- Every part: `jig queue -- .jig/process/scripts/check.sh` rc 0 at 8d69c54; `jig queue -- bash tests/smoke.sh decisions ideas supersede page_contract update`: 230 PASS, 0 FAIL. The spec's `docs` section doesn't exist; page_contract stands in.
+- Every part: `jig queue -- .jig/process/scripts/check.sh` rc 0 at 4e13084; `jig queue -- bash tests/smoke.sh decisions ideas supersede page_contract update`: 230 PASS, 0 FAIL. The spec's `docs` section doesn't exist; page_contract stands in.
 
 ## Review
-- Round 1, review-work main...a3e5a23: 0 blocking; taken: 2 should-fix (decision.md, idea.md name `idea ?-<slug>`), 1 optional (merge rewrites `idea-?<slug>` in every file); deferred: 1 (the bound on `idea N`, in the Deferred file).
-- Round 2, review-change a3e5a23..8d69c54: 0 blocking, nothing new.
-- Round 3, 8d69c54..5777db6: no review, docs-only, waived by the owner. The one sentence, in docs/records.md (the page contract, item 4): "An optional Invariants section: only the facts that must hold, each saying why and what holds it: a test, a step of the check script, or what is seen on screen or on a board." The code it states: `plugin/templates/jig/jig.py` page-contract check (the `" — "` and `"held by"` test at line 4993, and the review-holder finding at 4995-5000 naming the four holders), as `rules-docs.md` (Documentation, item 4) defines them.
+- Round 1, review-work main...06ca441: 0 blocking; taken: 2 should-fix (decision.md, idea.md name `idea ?-<slug>`), 1 optional (merge rewrites `idea-?<slug>` in every file); deferred: 1 (the bound on `idea N`, in the Deferred file).
+- Round 2, review-change 06ca441..4e13084: 0 blocking, nothing new.
+- Round 3, 4e13084..e4fd4e2: no review, docs-only, waived by the owner. The one sentence, in docs/records.md (the page contract, item 4): "An optional Invariants section: only the facts that must hold, each saying why and what holds it: a test, a step of the check script, or what is seen on screen or on a board." The code it states: `plugin/templates/jig/jig.py` page-contract check (the `" — "` and `"held by"` test at line 4993, and the review-holder finding at 4995-5000 naming the four holders), as `rules-docs.md` (Documentation, item 4) defines them.
 
 ## Fold-in
 <!-- Every documentation page that covers code this changed: does it still describe the

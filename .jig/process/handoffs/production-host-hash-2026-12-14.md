@@ -1,6 +1,6 @@
 # Handoff: production-host-hash
 
-Commit: 081d0fcb2cb62bbc7816ae4901580b76ca47834e
+Commit: 9825d214f7ef8e1663481d3a25f94b2c1d6ccdad
 Date: 2026-12-14
 Spec: .jig/project/specs/bug-production-host-hash.md
 Id: 01MA26XHYCCEGW50NT9MPDVHTP
@@ -21,15 +21,15 @@ Review-change ran: claude-opus-5-5 at high
 - Plain host still fails and adds the D19 line: `PASS  schema check: a plain host still fails on the URL, and D19 names jig schema hash-host`.
 - Case and port: `PASS  schema check: the hashed host matches a URL in any case and with a port` (`PROD.db.example.test:5432`).
 - Dotless host (review rounds): `PASS  schema check: a production host with no dot is matched in the URL`, `PASS  schema check: a tracked file naming a production host with no dot in a URL fails D19`.
-- Rules D19, docs/data.md and the database skill's setup say the host is stored as a hash, and why: in the diff at 292d4aa.
+- Rules D19, docs/data.md and the database skill's setup say the host is stored as a hash, and why: in the diff at b12ba41.
 - marketing/FEATURES.md row: added by the hubnode in the trunk checkout (marketing/ is gitignored, outside the worktree).
 - `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh`: rc=0. `python3 .jig/jig.py queue -- bash tests/smoke.sh data`: 39 PASS, 0 FAIL, rc=0.
 - Sections run: data only. `jig next` lists every section because jig.py changed; the complete suite is the gate's.
 
 ## Review
-Round 1, review-work ..faacd64: 0 blocking recorded (the FEATURES.md row, taken by the hubnode in trunk's checkout); taken: 1 should-fix (dotless host in the URL), 3 optional (trailing dot, `< host.txt` form, refusal names the subcommand); deferred: 1 (whole-config rewrite)
-Round 2, review-change faacd64..7011e2d: 0 blocking; taken: 1 should-fix (dotless host in a URL in a tracked file), 0 optional; deferred: 1 (libpq `host=` form)
-Round 3, review-change 7011e2d..292d4aa: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 1 (dotless host followed by `)` or `,`)
+Round 1, review-work ..b64b5e9: 0 blocking recorded (the FEATURES.md row, taken by the hubnode in trunk's checkout); taken: 1 should-fix (dotless host in the URL), 3 optional (trailing dot, `< host.txt` form, refusal names the subcommand); deferred: 1 (whole-config rewrite)
+Round 2, review-change b64b5e9..23191a3: 0 blocking; taken: 1 should-fix (dotless host in a URL in a tracked file), 0 optional; deferred: 1 (libpq `host=` form)
+Round 3, review-change 23191a3..b12ba41: 0 blocking; taken: 0 should-fix, 0 optional; deferred: 1 (dotless host followed by `)` or `,`)
 
 ## Fold-in
 <!-- Every documentation page that covers code this changed: does it still describe the
