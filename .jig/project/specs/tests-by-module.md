@@ -15,6 +15,7 @@ Source: the owner, 2026-11-28, in jig's hubnode session (jig-?feedback-jig-2026-
 Source: jig's hubnode session / 2026-11-28 (staged as feedback-jig-2026-11-28-touched-sections-miss-path-wide-change.md)
 Source: a repo on jig, 2026-11-26 (jig-?feedback-2026-11-26-proportional-checks), issue 3: "Builders don't run the tests that guard the whole schema and its tables"
 Source: a repo on jig / 2026-11-26 (staged as feedback-2026-11-26-proportional-checks.md)
+Source: the owner, 2026-12-16, in jig's hubnode session, after privacy-tokens took five review rounds to route every repo name, written by hand in about fifty places, through one function: "how can we make sure jig doesn't allow us to build another piece of software like this". On hostile tests: "Keep change 4".
 
 ## Intent
 jig's tests are one file per module. A change runs its modules' tests, and each test starts from a stock setup copied in, not rebuilt every time.
@@ -29,6 +30,8 @@ jig's tests are one file per module. A change runs its modules' tests, and each 
   - a repo with an open job.
 
   A test copies a stock setup in. A setup with worktrees is rebuilt, or its paths rewritten, since worktrees store absolute paths.
+- [ ] Each stock setup's repos carry unique canary names (`canary-<random>`) and sit outside any family. A test that needs a family asks for one by name, and the handoff note lists each test that had to (`rules-tests.md`'s rule on testing the forbidden case, from standards-rulesets).
+- [ ] At the end of each test file's run, the harness scans every repo the file made, its commits, branch names and staged files, for a canary repo's plain name written in a repo outside its family, and fails the file naming the repo, the path and the line (smoke: a test that commits a plain canary name into an outside repo fails its file; one that writes its token passes).
 - [ ] A stock setup is rebuilt once per release, or after a job that changed the modules that build it.
 - [ ] The complete suite's time is reported before and after, from `jig checked`'s seconds. It drops.
 - [ ] A test never hard-codes a value `jig.py` defines (the layout stamp, a version, a counter's next number): it reads the value from the code. A check in `check.sh` refuses a test line that compares against a literal equal to one of `jig.py`'s named constants, naming the constant. Every test file passes it (smoke).
@@ -52,6 +55,7 @@ jig's tests are one file per module. A change runs its modules' tests, and each 
 - Build the setups once per run: improved on by the owner, to stock setups refreshed per release or after a job. [seen]
 
 ## Decisions
+- The owner, 2026-12-16: "Keep change 4", tests that start from the forbidden case and scan for a canary; jig's harness and stock setups hold it here.
 - The owner, 2026-12-01, on over-checking, "yes, write them all": this job takes the constants lint. Seen 2026-12-01: seven smoke cases hard-coded the layout stamp (16 or 17) and broke when records-and-ledgers raised it, surfacing only after three batch-gated merges.
 - The owner, 2026-11-30, on the order: after `jig-modules`, whose modules the tests follow.
 - Interpreted: the proportional-checks report's issue 3 (tests that guard a whole schema) is answered by the import-following list: a module every other one imports puts every test file on the list. A repo's own schema tests are that repo's map, under `rules-tests.md`.
