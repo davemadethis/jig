@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/record-and-handoff.md
 source: the owner, 2026-12-08 and 2026-12-09 (staged as record-and-handoff.md)
+joined-from: 01MA2X6CXMJW9FCCQ5GQJS6PB8
 ---
 # record-and-handoff: designers and sketchers each keep a record and a handoff, save them on `/checkpoint`, and a sketcher may stage
 
