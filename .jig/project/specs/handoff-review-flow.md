@@ -33,6 +33,7 @@ Source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-reviewed-no-at-rev):
 Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-reviewed-no-at-rev.md)
 Source: a repo on jig, 2026-12-14: "`jig handoff` refuses when only a text file changed since the review"
 Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-handoff-refuses-text-edit.md)
+Source: a repo on jig, 2026-12-15: "A failing test made to pass by changing its setup hides the break it found". The test-only route's part; `requirement-sources` carries the rest.
 
 ## Intent
 A handoff commit files its note, and the job's deferred file, and nothing else. Findings about evidence or paperwork block the handoff but cost no strike, and fixing one needs no new review or check. A change to records or docs alone needs no review-change. A review's whole result, not only its blocking count, decides what `jig next` names, and a review is recorded at the commit it read. A defect in the product's code outranks any finding about prose, and is never deferred to finish a step of jig's.
@@ -63,7 +64,7 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - [ ] A review is recorded against the job's own changed hunks, by content, not only the commit. A later commit whose job hunks are unchanged keeps the review: a clean sync, a re-handoff, a note-only fix. A review-change reads only the hunks whose content changed. The gate's reading of the note is kept the same way when the note and the hunks are unchanged (smoke).
 - [ ] Page checks are kept the same way: a page answered in fold-in isn't asked again while the page and the code it covers are unchanged (smoke).
 - [ ] A commit that changes code only in comments or formatting needs no review-change and spends no check: jig proves it, since each changed file's parse tree with comments stripped is identical before and after (Python's `ast`; for a file jig can't parse, the route isn't offered) (smoke).
-- [ ] A commit that changes only test files needs no review-change, with one catch. Each section's PASS count is recorded with its run, and a test-only change that lowers a section's count, or removes an assertion, is refused at handoff until the note has one line per section saying why (smoke).
+- [ ] A commit that changes only test files needs no review-change when each test file it changes, other than one it adds, has a line on the worker's list of changed tests in the note's Done-when evidence (`<file> § <case or section>: <what changed> ← <source>`, from `requirement-sources`), and the gate reads each line against its source, as it reads a doc page's lines against the code. A changed test file with no line is refused at handoff, naming the file (smoke: a test-only commit that adds a setup line to an existing section is refused with no line, and taken with one, which the gate prints).
 - [ ] Every step skipped under these routes (docs, tests, comments and formatting, and the waived skill and rule text) is recorded as waived, with its route. `check-records`' release review reads that list (smoke).
 
 **The merge refusal.**
@@ -110,6 +111,7 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - From `review-cost` (the owner, 2026-11-25): "overcorrecting. one round of should-fix with the hubnode stays. what we need to cut back on are subsequent rounds without intervention … and the hubnodes freedom to take tons of optionals … my idea is no more optionals than there are should-fix."
 - Builds after records-and-ledgers, whose handoff template and deferred file it uses.
 - Interpreted: the narrow-gate report's issue 2 (a test-only fix to a gate failure) is answered by the test-only route here and `check-records`' `--rerun`: a new note is still written, at no review's cost.
+- Interpreted (the investigator, 2026-12-17, waiting on the owner): the test-only route's catch is the list of changed tests with their sources, in place of recording each section's PASS count. A test fixed to pass by an added setup line raises the count and removes nothing, so the count catch takes it unreviewed [seen: `feedback-2026-12-15-test-setup-masks-failure.md`, 25 → 26 pass]. A removed assertion or case is a changed file, so it needs its line too. This replaces a catch the owner approved on 2026-12-01 ("yes, write them all"), so it builds only on his yes.
 
 ## Roles
 drafter: tier 2, effort 2
