@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/promises.md
 source: the owner, 2026-12-09, in a repo on jig (jig-?feedback-2026-12-09-promises-home):
+joined-from: 01MA2X599A7435QHEB494R2Q17
 ---
 # promises: one home in every repo for what its product promises, and to whom, each promise naming what holds it
 
