@@ -14,10 +14,10 @@ Source: the owner, 2026-12-16, asked for one job for both: "Both, and spin out a
 The tests run with none of the caller's git variables, so a run under `git bisect run` or a hook can't write into the real repo; and the `next` case that removes a `Bug-for:` line removes only that line, keeping the spec's id.
 
 ## Done when
-- [ ] `tests/smoke.sh` clears every variable `git rev-parse --local-env-vars` lists before any case runs, with a comment saying why (a caller's `GIT_DIR` sent setup commands into the real repo).
-- [ ] A smoke case runs a section with `GIT_DIR` and `GIT_WORK_TREE` set to a scratch repo and shows that repo's config unchanged afterwards.
-- [ ] The `next` case "the line removed later in the part counts for nothing" (tests/smoke.sh, section `next`) deletes only the `Bug-for:` line, no `inum`, and passes.
-- [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and `python3 .jig/jig.py queue -- bash tests/smoke.sh next` pass while building. The complete check runs on trunk before the release.
+- [x] `tests/smoke.sh` clears every variable `git rev-parse --local-env-vars` lists before any case runs, with a comment saying why (a caller's `GIT_DIR` sent setup commands into the real repo).
+- [x] A smoke case runs a section with `GIT_DIR` and `GIT_WORK_TREE` set to a scratch repo and shows that repo's config unchanged afterwards.
+- [x] The `next` case "the line removed later in the part counts for nothing" (tests/smoke.sh, section `next`) deletes only the `Bug-for:` line, no `inum`, and passes.
+- [x] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and `python3 .jig/jig.py queue -- bash tests/smoke.sh next` pass while building. The complete check runs on trunk before the release.
 
 ## Out of scope
 - `jig checked --trace`'s printed command itself: once the tests clear the variables, the printed bisect is safe as it is.
