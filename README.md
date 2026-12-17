@@ -31,10 +31,10 @@ first run installs the new checker, and the second converts your files to the cu
 Update a metarepo and its pararepos in one sitting, the metarepo first. Get every repo onto
 0.19 or later: 1.0.0 will update only from there.
 
-Coming to 0.21.0, the update converts nothing. Every staged file and spec now has an
-[item](docs/glossary.md#item) id, and you give the ids by hand. Follow the steps in the
-0.21.0 release notes: in a family, the pararepos go first this time. `/jig:update`'s dry run
-lists each step you have left.
+Coming to 0.22.0, the update converts nothing by itself. An [item](docs/glossary.md#item)'s
+id is now a ULID, made when the item is written, and you give each live item its new id by
+hand. Follow the steps in the 0.22.0 release notes: in a family, the metarepo goes first.
+`/jig:update`'s dry run lists each step you have left.
 
 ## 🧭 A first job
 
@@ -115,14 +115,20 @@ takes it.
   it designs and never edits the repo. A [sketcher](docs/glossary.md#sketcher) sketches for one
   designer, and the designer stages a ready sketch. Start one by saying "you're the sketcher
   for the widget in fw".
-- **Private pushes.** Before a push to a public remote, jig searches what you're sending for
-  your name, email, home folder, session ids and your other repos' names. It refuses the push
-  until you rewrite them with `jig privacy` or let that push through.
-  [More](docs/hooks.md#git-hooks).
+- **Privacy.** In a repo with a public remote, your name, email, home folders, machine
+  username and session ids never enter a commit. Your other repos appear only as a token,
+  `repo-` and 8 hex digits, unless they share this repo's family (`jig repos family`). The
+  commit hook checks what each commit adds, and pre-push checks again.
+  `jig privacy history` lists what older commits already hold. [More](docs/hooks.md#git-hooks).
+- **Pairs.** A private repo can publish a public half. `jig pair export` writes each release
+  into the public clone as one commit, with its private parts cut, and never pushes.
+  `/jig:publisher` reads that diff before you push it.
 - **Databases.** Set `data` in a repo's config and it gets a standard for its PostgreSQL
   database: names, table shapes, privacy and security. `jig schema check` reads the schema and
-  names each rule it breaks. The hook refuses a migration that drops or deletes until it has
-  your quoted word and a restore point. [More](docs/data.md).
+  names each rule it breaks. `jig schema setup` marks your development database, and with
+  private data listed, `jig schema check` refuses a database without that mark. The hook
+  refuses a migration that drops or deletes until it has your quoted word and a restore
+  point. [More](docs/data.md).
 
 ## 📚 Read more
 
