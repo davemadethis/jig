@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/tests-by-module.md
 source: the owner, jig hubnode session, 2026-11-30 (staged as tests-by-module.md)
+joined-from: 01MA2X4AHB6YRPXA5B118D814D
 ---
 # tests-by-module: jig's tests split by module, run on stock setups
 
