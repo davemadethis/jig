@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/bug-mark-gated-board.md
 source: a repo on jig, 2026-12-14 (01MA26XHW35H986V4AC3JPFV8M), issue 2: "`jig mark <job> gated` leaves the board uncommitted, and `jig merge` refuses it". The owner, 2026-12-14, there: "that's a problem"
+joined-from: 01MA26XHW35H986V4AC3JPFV8M
 ---
 # bug-mark-gated-board: `jig mark <job> gated` commits its board change, so `jig merge` runs next with no hand step
 
