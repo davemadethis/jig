@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/bug-items-by-name.md
 source: a repo on jig, 2026-12-17: "Items are shown to the owner by id, not by name"
+joined-from: jig-?feedback-2026-12-17-items-shown-by-id-not-name
 ---
 # bug-items-by-name: an item has one id and one name, and every output a person reads uses the name
 
