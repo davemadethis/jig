@@ -8,6 +8,9 @@
 # the same time, are independent. Output is printed section by section, in file order, and the
 # last case proves the user's real jig config was left alone.
 set -u
+# None of the caller's git variables: under `git bisect run` or a hook, a GIT_DIR left set sent the
+# sections' setup (git init, git config) into the caller's repo, which got core.bare=true.
+unset $(git rev-parse --local-env-vars)
 # Listing and hash of every file under a folder; empty when it doesn't exist.
 cfg_state() { python3 - "$1" <<'PY'
 import hashlib, os, sys
@@ -2934,7 +2937,8 @@ expect_pass sh -c "$J next | grep -q '^k9: bug — '"
 printf '\nBug-for: k9\n' >> .jig/project/specs/k9-bug.md && git commit -qam "k9: the draft names its job"
 msg="next: the draft given its Bug-for: line in a later commit lifts the limit: review-change"
 expect_pass sh -c "$J next | grep -q '^k9: review-change — '"
-printf '# k9 bug, a draft\n' > .jig/project/specs/k9-bug.md && inum .jig/project/specs/k9-bug.md && git commit -qam "k9: line removed"
+# Only the line goes: the spec keeps its id, as every item keeps its id to its end.
+grep -v '^Bug-for:' .jig/project/specs/k9-bug.md > k9-bug.tmp && mv k9-bug.tmp .jig/project/specs/k9-bug.md && git commit -qam "k9: line removed"
 msg="next and reviewed: the line removed later in the part counts for nothing"
 expect_pass sh -c "$J next | grep -q '^k9: bug — ' && ! $J reviewed --change --tier 2 --effort 2 --blocking 0 >/dev/null 2>&1"
 cd "$NX"
@@ -15824,7 +15828,18 @@ msg="family items: a label meta's glossary lacks, staged in meta from outside it
 expect_pass sh -c "test -f '$FL' && grep -q '^source: $(tok pa)' '$FL' && grep -q '^$(tok pa) labels its roadmap work' '$FL' && ! grep -qw pa '$FL'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$FL"; }
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data pairs"
+# ---------------------------------------------------------------- a caller's git variables reach no repo
+sec_git_env() {
+GE="$T/ge"; git init -q "$GE" && cd "$GE"
+before=$(cat .git/config; git for-each-ref)
+msg="git env: a section run with GIT_DIR and GIT_WORK_TREE set to another repo passes"
+out=$(GIT_DIR="$GE/.git" GIT_WORK_TREE="$GE" bash "$TESTS/$(basename "$0")" versioning 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '^PASS  versioning: ' && ! echo \"\$0\" | grep -q '^FAIL'" "$out"
+msg="git env: that repo's config and refs are unchanged afterwards"
+expect_pass test "$(cat .git/config; git for-each-ref)" = "$before"
+}
+
+UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data pairs git_env"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
