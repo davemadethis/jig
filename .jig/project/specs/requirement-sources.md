@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/requirement-sources.md
 source: the owner, 2026-12-05, in a repo on jig (jig-?feedback-2026-12-05-assumptions-read-as-scope): "Local disk only is the answer. Trim in the scope."
+joined-from: 01MA2X4G5J87YGAV1V0P6NV7EM, 01MA2X4GGTKYHY0TKS89ZE7532, 01MA2X4GW6XKEWGNXZG3K8J7X2, 01MA2X4H7VB5D0KBYE7R01XD2X, 01MA2X4HJZR8WD285JXQVX1K9M, 01MA2X4HXWQ7P6WQ48BF431TQZ, 01MA2X4J8W1MBEPEX6SKP1DQ7V
 ---
 # requirement-sources: every requirement carries where it came from, and only the owner's words and decisions bind
 
