@@ -1,12 +1,13 @@
 {
   "smoke-git-env": {
     "spec": ".jig/project/specs/smoke-git-env.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
       "tests/smoke.sh"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
