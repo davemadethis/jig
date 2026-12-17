@@ -3,6 +3,7 @@
 Commit: 5777db68fe7d70d4a09cbacdfbb61320a6b74e40
 Date: 2026-12-14
 Spec: .jig/project/specs/reported-fixes.md
+Id: 01MA26XHYQGVP42P1R1XW156SB
 Replaces: .jig/process/handoffs/reported-fixes-2026-12-14.md
 Deferred: .jig/process/deferred/reported-fixes.md
 Review: tier 2, effort 2

@@ -3,6 +3,7 @@
 Commit: 5197f37828d05d709141af249d48b16927c1b555
 Date: 2026-12-14
 Spec: .jig/project/specs/bug-retro-when-owed.md
+Id: 01MA26XHYDM3NYDMBQHZ14KVG4
 Replaces: .jig/process/handoffs/retro-when-owed-2026-12-14.md
 Deferred: none
 Review: tier 2, effort 2

@@ -1,3 +1,11 @@
+---
+id: 01MA26XHVYCDRDSEF0X2CDVJ30
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/standards-rulesets.md
+source: the owner, 2026-11-30, in jig's hubnode session (jig-?rules-code-and-tests): "Since docs has it's own page, code and tests should too. Right now we have no standard for code and tests. We can leave those blank for now, but I'll make it a point to define those also." Then: "stage a document to create rules-code and rules-tests".
+---
 # standards-rulesets: jig's rulesets for code, tests and formats, each rule at the tier its holder makes true
 
 Source: the owner, 2026-11-30, in jig's hubnode session (jig-?rules-code-and-tests): "Since docs has it's own page, code and tests should too. Right now we have no standard for code and tests. We can leave those blank for now, but I'll make it a point to define those also." Then: "stage a document to create rules-code and rules-tests".
@@ -5,7 +13,6 @@ Source: jig's hubnode session / 2026-11-30 (staged as rules-code-and-tests.md)
 Source: a design session, 2026-12-08 (jig-?rules-code, jig-?rules-tests), the rulesets the owner asked for. The owner, 2026-12-05, on their shape: "Yes to 1-7" (three tiers, five parts to a rule on one line, a rule held only by prose at tier 3, an unused marker failing its check); comments: "Pick "why"."; the default tools: "approved"; rules held by jig and by a metarepo: "jig and metarepo yes"; the prune pass: "I agree to prune before each release, it should be before the final check/test in case it broke something."; hazards: "I like hazards and exposure. I dont think it has to be done at day one. I'd say before the first release, the owner needs to do a risk assessment and fill those out with the model."
 Source: a chat session, 2026-12-09 (jig-?rules-formats, jig-?formats-from-scratch), asked for by the owner: "the second table, as a built-in standard for future repos made with jig"
 Source: the owner, 2026-12-08, on the roadmap change staged with them (jig-?build-scope-standards): "yep stage those, too. Put them at the end of the scope to build 1.0.0"
-Scope: 1.0.0/build
 
 ## Intent
 jig ships `rules-code.md`, `rules-tests.md` and `rules-formats.md` beside `rules-docs.md`, so every repo has one standard for its code, its tests and its file formats. Each rule's tier is what is true the day it lands: a rule whose holder jig doesn't have yet is tier 3, held by the reviewer, as the rulesets themselves say of a rule held only by prose.

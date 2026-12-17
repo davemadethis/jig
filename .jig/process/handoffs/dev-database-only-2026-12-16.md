@@ -3,6 +3,7 @@
 Commit: 7867812160e54e7fecda7f014f331f9ad5a8f767
 Date: 2026-12-16
 Spec: .jig/project/specs/dev-database-only.md
+Id: 01MA26XHYGCS8P8FH55XAZESFR
 Scope: 1.0.0/release-0-21-1
 Source: the owner, 2026-12-15, in jig's hubnode session: "I want jig to set up the database, and [the deployment tool] to host and deploy it. What achieves that?" Then, told that staging goes with production (the deployment tool hosts it, deploys to it and holds its credentials) while jig sets up and checks only the development side: "This is the way to do it." (staged as dev-database-only.md)
 Deferred: .jig/process/deferred/dev-database-only.md

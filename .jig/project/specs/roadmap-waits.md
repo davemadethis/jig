@@ -1,9 +1,16 @@
+---
+id: 01MA26XHVXC32RTW4RKFJ3ZGE4
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/roadmap-waits.md
+source: a repo on jig, 2026-12-08 (jig-?feedback-2026-12-08-no-phase-entry-waits): "A No phase entry can't say what it waits on". The owner, 2026-12-08, there: "make them hard waits".
+---
 # roadmap-waits: an item says what it waits on, and every wait is hard
 
 Source: a repo on jig, 2026-12-08 (jig-?feedback-2026-12-08-no-phase-entry-waits): "A No phase entry can't say what it waits on". The owner, 2026-12-08, there: "make them hard waits".
 Source: a repo on jig / 2026-12-08 (staged as feedback-2026-12-08-no-phase-entry-waits.md)
 Source: the owner, 2026-12-03, in a family's coordinator session, item 4 of the staged move-in fixes request: "A wait on a scope with no phase should be flagged; it came up three times today."
-Scope: 1.0.0/records
 
 ## Intent
 An item names what it waits on in its own `after:`, with the refs a scope's `after` takes, checked the same way. `jig open` starts nothing while something it waits on isn't done, and a phase or scope left waiting on a No phase entry is named.

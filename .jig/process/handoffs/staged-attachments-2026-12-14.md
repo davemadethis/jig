@@ -3,6 +3,7 @@
 Commit: 1fbe9cb20d622af9ace463b7ea9584d45d26e506
 Date: 2026-12-14
 Spec: .jig/project/specs/bug-staged-attachments.md
+Id: 01MA26XHYFET0R774Q6M8CEDV9
 Scope: 1.0.0/release-0-21-1
 Source: a repo on jig / 2026-12-11 (staged as feedback-2026-12-11-staged-attachments.md)
 Deferred: .jig/process/deferred/staged-attachments.md

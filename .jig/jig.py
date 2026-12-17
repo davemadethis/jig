@@ -14,13 +14,16 @@ import copy
 import difflib
 import fnmatch
 import functools
+import getpass
 import hashlib
+import hmac
 import io
 import json
 import os
 import platform
 import posixpath
 import re
+import secrets
 import shlex
 import shutil
 import socket
@@ -29,8 +32,10 @@ import tempfile
 import sys
 import tempfile
 import time
+import unicodedata
 import urllib.parse
 import warnings
+import zipfile
 from datetime import date
 from pathlib import Path
 from typing import NamedTuple
@@ -46,8 +51,9 @@ PROCESS_DIR = f"{DIR}/process"
 CONFIG = f"{DIR}/process/config.json"
 JOBS = f"{DIR}/project/jobs.json"
 LEGACY_BOARD = f"{DIR}/lanes.json"   # the one-file board, before version 8
-# A repo keeps two kinds of file. A record is written once and never deleted: a decision, a
-# handoff, a retro; only its status line changes. A ledger holds an item only while it is open
+# A repo keeps two kinds of file. A record is written once and never edited but on its status
+# line: a decision, a handoff, a retro. A decision record is deleted once a later record
+# replaces it, and git keeps its text: one record per decision in force. A ledger holds an item only while it is open
 # (an idea, a workaround, a buffer claim, a job's deferred findings): settled, the file is
 # deleted and git keeps it.
 DECISIONS = f"{DIR}/product/decisions"
@@ -85,11 +91,15 @@ TEMPLATE_FILES = ("page.md", "spec.md", "process.md", "hardware.md", "skill.md",
                   "decision.md", "idea.md", "workaround.md", "retro.md", "glossary-term.md",
                   "glossary-product.md")
 # The rulebook, one ruleset a file, copied from this copy's rules/ folder. Every repo gets each
-# one but the two a family's repos alone follow, kept only in the kind its config names.
+# one but the two a family's repos alone follow, kept only in the kind its config names, and the
+# data ruleset, kept only where the config sets `data`: a repo with no database loads no data rules.
 RULES_DIR = f"{DIR}/process/rules"
 RULE_FILES = tuple(f"rules-{n}.md" for n in ("jobs", "systems", "docs", "handoff", "workflow", "roadmap", "decisions",
-                                              "staging", "inbox", "release", "metarepo", "pararepo"))
+                                              "staging", "inbox", "release", "pairs", "metarepo", "pararepo", "data"))
 KIND_RULES = {"rules-metarepo.md": "meta", "rules-pararepo.md": "para"}
+DATA_RULES = "rules-data.md"
+# The rulesets some repos alone follow, each kept in the stash when the tree holds none.
+STASHED_RULES = (*KIND_RULES, DATA_RULES)
 # A role loads each ruleset it reads whole, so survey names one past this many lines. Reported,
 # never refused: what makes a ruleset good is how it reads, not its size.
 RULES_CAP = 200
@@ -104,8 +114,9 @@ STATES = ["claimed", "building", "ready", "gated", "parked"]
 # trunk's committed checker is ROADMAP_JSON_STAMP or newer (knows_roadmap_json), as it adds the
 # glossary's title only from GLOSSARY_TITLE_STAMP (knows_glossary_title), gives the roadmap's
 # scopes and No phase entries to hold only from HOLDS_STAMP (knows_holds), and moves 0.17's files
-# into the folders only from FOLDERS_STAMP (knows_folders).
-STAMP = 18
+# into the folders only from FOLDERS_STAMP (knows_folders). Items it converts not at all: from
+# STAMP 19 its dry run lists each still in the forms before ids, migrated by hand (items_by_hand).
+STAMP = 19
 BOARD_DEFAULTS = {
     "version": STAMP,
     "name": "",            # init and update fill it with the folder name; staging's targets match it
@@ -142,7 +153,33 @@ BOARD_OPTIONAL = (
     "roles",               # overrides ROLES' tiers and efforts, each with a reason
     "stubnodes",           # the names of the repo's stubnodes, each another machine's session a scope is handed to
     "findings",            # {"<kind>:<path>": "approved" | "deferred: <where>" | "exception: <reason>"}: the owner's answer to each finding
+    "side",                # "none", "private" or "public": which half of a pair this repo is (rules-pairs.md); absent is none
+    "pair",                # a private half's public half, by its `jig repos` name; absent is null
+    "data",                # the repo's database (rules-data.md): DATA_FIELDS
+    "hazards",             # what the product could harm once relied on: a list from HAZARDS
+    "exposure",            # who relies on it today: one of EXPOSURES, raised only at a release
 )
+# A pair (rules-pairs.md): a private half, the source of truth, and the public half its export
+# writes. Pairing is no kind: any repo may be either half. The classification is a file under
+# .jig/process/, so it lives only in the private half and a job may change it on its branch
+# (R5 keeps the config trunk's).
+SIDES = ("none", "private", "public")
+EXPORT = f"{DIR}/process/export.json"
+# The data ruleset's settings (rules-data.md), each with the shape the hook holds it to.
+DATA_FIELDS = {
+    "schema": "the schema name every table and view lives in (D1)",
+    "app_role": "the role the running app connects as (D18)",
+    "library_tables": "the tables a library owns, as schema.table or table (D8)",
+    "migrations": "globs matching the migration files (D15, D23)",
+    "url_env": "the variable holding the development database's URL, DATABASE_URL when unset",
+    "restored": "the date, YYYY-MM-DD, the database was last restored from its backup (D24)",
+}
+# A key an older config holds and nothing reads: passed, and `jig schema check` says it can go.
+DATA_UNREAD = "production_host"
+# rules-data.md (Hazards and exposure): the two lists the config's values come from, in this order.
+HAZARDS = ("private data", "credentials", "money", "legal limits", "a physical device", "an open network port",
+           "deleting what cannot be restored")
+EXPOSURES = ("the owner", "invited people", "the public")
 # The docs tree's map is not configuration: which page covers which files, which pages are
 # boards, which deeper pages the owner approved, and where markdown ships as code. Its own file,
 # trunk-only like the board (R5), read with the board so every reader finds the four keys there.
@@ -168,8 +205,12 @@ SYSTEMS_DEFAULTS = {
 }
 SYSTEMS_KEYS = ("systems", "not_docs", "deep_subsystems", "boards", "genres")
 # A system's own keys. `depends` names the systems whose change can break this one, so a change
-# to them runs its tests too; `subsystems` nests the same shape one level down.
-SYSTEM_FIELDS = ("page", "code", "tests", "depends", "subsystems")
+# to them runs its tests too; `subsystems` nests the same shape one level down; `tables` lists the
+# database tables and views the system owns, each with its shape and spec (rules-data.md, D10).
+SYSTEM_FIELDS = ("page", "code", "tests", "depends", "subsystems", "tables")
+# A system's `tables` entry: the shape the owner gave the table (D10) and the spec that added it,
+# or "adopted" for a table the database held when the repo took the standard.
+TABLE_SHAPES = ("table", "dataset")
 # Who does each step. Every session is a node: the hubnode (the owner's) or a subnode, which
 # takes one role on one job. Settings are numbers the tool maps to its own models and efforts:
 # tier 1 is the tool's best model, a higher number a lesser one; effort 0 is its highest, each
@@ -179,7 +220,7 @@ SYSTEM_FIELDS = ("page", "code", "tests", "depends", "subsystems")
 # A role is named for who takes it, a step for what is done: the drafter takes spec, the
 # investigator bug, and so on.
 ROLES = {
-    "drafter":      {"session": "new session", "tier": 2, "effort": 2, "steps": ["spec", "consolidate"]},
+    "drafter":      {"session": "new session", "tier": 2, "effort": 2, "steps": ["spec", "group"]},
     # Before any diff exists; it ends with the spec for what it found.
     "investigator": {"session": "new session", "tier": 2, "effort": 1, "steps": ["bug"],
                      "then": "the spec for what it found"},
@@ -189,6 +230,10 @@ ROLES = {
     "reviewer":     {"session": "fresh session", "tier": 2, "effort": 2, "steps": ["review-work", "review-change"], "fresh": True},
     # Fixed commands: the complete suite (before a release too), its trace, a survey.
     "checker":      {"session": "new session", "tier": 3, "effort": 4, "steps": ["check", "trace", "survey"]},
+    # A private half's export (rules-pairs.md): a fresh reader of the public diff, in a detached
+    # worktree of the release tag. Tier and effort are the reviewer's: it reads closely and decides
+    # nothing alone.
+    "publisher":    {"session": "new session", "tier": 2, "effort": 2, "steps": ["export"]},
 }
 # The roles' names before 2026-11-27, when each was its first step's. A `roles` key or a spec's
 # `## Roles` line under one is still read as its new name, and `jig update --apply` rewrites
@@ -214,11 +259,14 @@ FLOWS = {
     "Bug": {"steps": "bug → spec ⇢ Job",
             "trigger": "a job's third blocking review, a feedback group, or the owner's `/jig:investigator`",
             "controls": "never on a session's own reading that something is broken"},
-    "Feedback": {"steps": "consolidate ⇢ bug + spec → consolidate ⇢ Job",
+    "Feedback": {"steps": "group ⇢ bug + spec ⇢ Job",
                  "trigger": "staged feedback, in the jig repo",
-                 "controls": "one bug + spec per group; overlaps answered before any job opens"},
+                 "controls": "one bug + spec per root cause"},
     "Batch": {"steps": "gate → merge ⇢ check → trace", "trigger": "two or more gated jobs",
               "controls": "one check on trunk; a failure is traced to its merge, then Fix on that job"},
+    # Every session the wave's Jobs need starts at assign, so each later step goes to one that exists.
+    "Wave": {"steps": "assign ⇢ Jobs → Batch", "trigger": "the owner's yes on a rig wave",
+             "controls": "one scope at most; its sessions start on that word; one batch check"},
     "Release": {"steps": "check → release → push → publish", "trigger": "the owner's word",
                 "controls": "refused while a batch check is owed; push and publish only on the owner's word"},
     "Survey": {"steps": "survey ⇢ spec ⇢ Jobs", "trigger": "`/jig:survey`, `/jig:adopt`, `/jig:update`",
@@ -226,6 +274,13 @@ FLOWS = {
     "Redocument": {"steps": "spec ⇢ Jobs ⇢ Batch ⇢ Job", "trigger": "`/jig:redocument`",
                    "controls": "the spec is the remap; the last job is the cleanup"},
 }
+# The sessions a wave starts on the owner's word. The host lets a session start others only on the
+# owner's own turn, so a step that waited for its session to start would wait on the owner. Each
+# job needs a worker and two reviewers (review-work, then a fresh one for review-change); the wave
+# shares a checker for its batch check, an investigator for a Bug, and two spare reviewers for
+# reviews past the second.
+WAVE_PER_JOB = {"workers": 1, "reviewers": 2}
+WAVE_SHARED = {"checker": 1, "investigator": 1, "spare reviewers": 2}
 # Whatever the config says. Everything else the hubnode may propose to change, with a reason,
 # and applies only on the owner's yes.
 FIXED_RULES = ["the owner's word before merge, push and publish",
@@ -690,6 +745,8 @@ def systems_problems(raw: str) -> list[str]:
                                + ("globs" if k == "code" else "test files or smoke sections"))
             if "depends" in e and not strs(e["depends"]):
                 out.append(f"{SYSTEMS}: system `{full}`: `depends` must be a list of system names")
+            if "tables" in e:
+                out.extend(table_entry_problems(full, e["tables"]))
             if "subsystems" in e:
                 if isinstance(e["subsystems"], dict):
                     check(e["subsystems"], full)
@@ -831,9 +888,21 @@ class Board:
 
 # ------------------------------------------------------------- roles and flows
 
-def flow_steps(flow: str) -> list[tuple[str, str]]:
+# A private half's release: the publisher exports between the tag and any push, and the owner
+# reads the export first (rules-pairs.md).
+PAIR_RELEASE = "check → release ⇢ export → push → publish"
+
+
+def flows_for(side: str = "none") -> dict:
+    """The workflows as a repo on SIDE runs them: a private half's Release holds the export."""
+    if side != "private":
+        return FLOWS
+    return {**FLOWS, "Release": {**FLOWS["Release"], "steps": PAIR_RELEASE}}
+
+
+def flow_steps(flow: str, side: str = "none") -> list[tuple[str, str]]:
     """FLOW's steps in order, each with the link that leads to it ("" for the first)."""
-    parts = re.split(r"\s+(→|⇢)\s+", FLOWS[flow]["steps"])
+    parts = re.split(r"\s+(→|⇢)\s+", flows_for(side)[flow]["steps"])
     return [("", parts[0])] + list(zip(parts[1::2], parts[2::2]))
 
 
@@ -933,13 +1002,13 @@ def role_lines(roles: dict) -> str:
     return "\n".join(f"{k}: tier {v['tier']}, effort {v['effort']}" for k, v in roles.items())
 
 
-def flow_lines() -> str:
+def flow_lines(side: str = "none") -> str:
     def label(step: str) -> str:
         return f"{step} ({step_owner(step)})" if step_owner(step) else step
     out = []
-    for name, f in FLOWS.items():
+    for name, f in flows_for(side).items():
         steps = " ".join(f"{link} {' + '.join(map(label, part.split(' + ')))}".strip()
-                         for link, part in flow_steps(name))
+                         for link, part in flow_steps(name, side))
         out.append(f"{name}: {steps}")
         out.append(f"  trigger: {f['trigger']}" + (f"; controls: {f['controls']}" if f["controls"] else ""))
     return "\n".join(out)
@@ -991,7 +1060,8 @@ def cmd_roles(root: Path, args) -> int:
 
 def cmd_flows(root: Path, args) -> int:
     """Print each workflow's steps, the node or role that does each, and its links."""
-    print(flow_lines())
+    # The checkout's own config, as `jig roles` reads it: a repo with no board yet is on no side.
+    print(flow_lines(side_of(config_here(main_root()))))
     print("→ goes to a session that exists; ⇢ starts a new one")
     return 0
 
@@ -1202,12 +1272,14 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
         if f in guarded and branch != trunk and not (f == CONFIG and pin_only(trunk, staged)):
             out.append(f"R5 the board is the hubnode's: {f} is edited on {trunk} only"
                        + (f"; a pararepo's branch may change `pin` alone" if f == CONFIG and para else ""))
-    # A phase or a scope is the owner's decision: the roadmap changes on trunk alone.
+    # A phase or a scope is the owner's decision: the roadmap changes on trunk alone. The gate's
+    # scratch merge of a job opened on a `propose/` branch is judged as that branch, as R6 reads it.
+    as_branch = judged_branch(board, branch) if meta is not None and branch != trunk else branch
     for f in (ROADMAP, OLD_ROADMAP):
         # A pararepo's change to its products' sections reaches a metarepo only by its
         # `propose/` branch, merged on trunk on the owner's yes: the one other place it may be.
         if f in guarded and branch != trunk and not (f == ROADMAP and meta is not None
-                                                     and proposed_branch(branch, trunk)):
+                                                     and proposed_branch(as_branch, trunk)):
             out.append(f"R5 the roadmap is the owner's: {f} is edited on {trunk} only"
                        + (", or on a propose/ branch `jig propose` opened that isn't merged yet"
                           if meta is not None and f == ROADMAP else ""))
@@ -1219,15 +1291,17 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
                        "in its scope's other entries and its text. Delete the line")
     if meta is not None and (GLOSSARY in paths or ROADMAP in paths):
         now = term_owners(in_index(GLOSSARY, staged))
-        if GLOSSARY in paths and (branch == trunk or proposed_branch(branch, trunk)):
+        if GLOSSARY in paths and (branch == trunk or proposed_branch(as_branch, trunk)):
             # A product's term and the phases it owns land in one merge (`jig move-in`): its
             # headings are read by the commit's own glossary, as by the commit's own roadmap.
             family(main_root(), trunk).owners = now
     if GLOSSARY in paths or meta is not None and ROADMAP in paths:
         out += glossary_rules(meta is not None, staged)
-    out += roadmap_rules(board, branch, staged, paths, guarded)
+    out += roadmap_rules(board, branch, staged, paths, guarded, as_branch)
+    out += item_rules(trunk, branch, staged, guarded)
     if branch == trunk and staged:
         out += holds_rules(board, paths, guarded)
+        out += attachment_rules(staged)
     if JOBS in paths or CONFIG in paths:
         out += node_board_rules(staged)
     out += boundary_rules(trunk, branch, staged, paths, meta, board.data.get("not_docs") or [])
@@ -1238,6 +1312,8 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
             new_cfg = json.loads(raw)
             out += role_settings(new_cfg)[1]
             out += kind_problems(new_cfg) if isinstance(new_cfg, dict) else []
+            out += side_problems(new_cfg) if isinstance(new_cfg, dict) else []
+            out += data_config_problems(new_cfg, root) if isinstance(new_cfg, dict) else []
             # The old key isn't read: a commit carrying it keeps a setting that looks in effect
             # and isn't. `jig update --apply` removes it.
             if "workflow" in new_cfg:
@@ -1257,6 +1333,10 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
                            "~/.config/jig/queue.json (`jig queue` prints its settings)")
         except ValueError as e:
             out.append(f"{CONFIG} is not JSON: {e}")
+    # A private half classifies every file it tracks, judged by the config this commit leaves, so
+    # the commit that makes a repo private is judged too (rules-pairs.md).
+    if side_of(config_of(in_index(CONFIG, staged)) if CONFIG in paths else board.data) == "private":
+        out += classify_rules(staged)
     if DOCMAP in paths and (raw := in_index(DOCMAP, staged)):
         out += docmap_problems(raw)
     if SYSTEMS in paths and (raw := in_index(SYSTEMS, staged)):
@@ -1285,6 +1365,17 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     # string or regex that mentions it isn't. jig's own checker is skipped too, since the previous
     # checker, which may match the marker anywhere, judges every update of it.
     out += workaround_rules(trunk, staged, guarded)
+
+    # D23 (rules-data.md) a migration that drops or deletes carries the owner's word and a restore
+    # point: a second migration can't bring back what it removed. Read by the config this commit leaves.
+    data_cfg = (config_of(in_index(CONFIG, staged)) if CONFIG in paths else board.data).get("data")
+    if isinstance(data_cfg, dict) and data_cfg.get("migrations"):
+        for f in paths:
+            if matches(f, data_cfg["migrations"]) and (text := in_index(f, staged)):
+                out += d23_problems(f, text)
+                if (at := text.find(DEV_MARK)) >= 0:
+                    out.append(f"D19 {f}:{text.count(chr(10), 0, at) + 1} holds `{DEV_MARK}`, the development "
+                               "database's mark: a database built from the migrations must never carry it")
 
     # R6 on a job branch always; on trunk only while jobs are open, since solo
     # there is nobody to collide with and the numbers are yours
@@ -1654,6 +1745,9 @@ HOOK = """#!/bin/sh
 if [ {name} = pre-push ]; then refs=$(cat); fi
 feed() {{ if [ {name} = pre-push ]; then printf '%s\n' "$refs" | "$@"; else "$@"; fi; }}
 [ -x "$0.local" ] && {{ feed "$0.local" "$@" || exit $?; }}
+# After a commit, only a pararepo has anything to do (its ends, for the metarepo): elsewhere
+# this hook stops here, so a commit costs no second run of jig.
+if [ {name} = post-commit ]; then git show {trunk}:{dir}/process/config.json 2>/dev/null | grep -q '"kind": *"para"' || exit 0; fi
 copy=$(mktemp "${{TMPDIR:-/tmp}}/jig.XXXXXX") || exit 0
 git show {trunk}:{dir}/jig.py > "$copy" 2>/dev/null || {{ rm -f "$copy"; exit 0; }}
 # The Python that wrote this hook, or python3 where that path no longer runs: a Python moved
@@ -1690,7 +1784,7 @@ def live_python(text: str) -> str | None:
 
 
 HOOKS = ("pre-commit", "pre-merge-commit", "pre-push", "post-checkout", "post-merge",
-         "commit-msg")
+         "commit-msg", "post-commit")
 # ai-dev was jig under its old name, and claude-lane the tool jig grew from: their hooks are
 # ours to rewrite, not a predecessor's to keep.
 HOOK_MARKERS = ("# jig hook", "# aidev hook", "claude-lane.py")
@@ -1878,8 +1972,15 @@ def cmd_hook(root: Path, args) -> int:
     name = args.name
     # git just brought another commit's files into this checkout: a new worktree (its
     # previous ref is all zeros) or a merge. Neither needs the board.
-    if name == "post-merge":
-        run_setup(root)
+    if name in ("post-merge", "post-commit"):
+        if name == "post-merge":
+            run_setup(root)
+        # A pararepo's trunk commit may end an item the metarepo's roadmap holds: its hubnode
+        # hears of it from here, the one place every end passes.
+        try:
+            send_ends(root, Board.trunk_name(root))
+        except SystemExit:
+            pass
         return 0
     if name == "post-checkout" and args.rest and set(args.rest[0]) == {"0"}:
         run_setup(root)
@@ -1888,8 +1989,17 @@ def cmd_hook(root: Path, args) -> int:
         # git names what is pushed on stdin: `<local ref> <sha> <remote ref> <sha>`.
         refs = [l.split() for l in sys.stdin.read().splitlines() if len(l.split()) == 4]
         refs = [[git("symbolic-ref", "-q", "HEAD") or l, *rest] if l == "HEAD" else [l, *rest] for l, *rest in refs]
+    # A private half never pushes where anyone can read: its public half is the export's
+    # (rules-pairs.md). First, since that refusal holds whatever the commits hold.
+    if name == "pre-push" and side_of(config_at(Board.trunk_name(main_root()))) == "private":
+        remote, url = (list(args.rest) + ["", ""])[:2]
+        if remote_is_public(url or remote):
+            print(f"jig: refused: {remote or url} can be read by anyone, and this repo is a private half "
+                  f"(side: private in {CONFIG}): its public half is written by `jig pair export`, never "
+                  f"pushed from here ({RULES_DIR}/rules-pairs.md)", file=sys.stderr)
+            return 1
     # Before the board is read: a push of a repo whose board doesn't load is still a push.
-    if name in ("pre-push", "pre-commit", "pre-merge-commit") and hook_privacy(root, name, args.rest, refs):
+    if name in ("pre-push", "pre-commit", "pre-merge-commit", "commit-msg") and hook_privacy(root, name, args.rest, refs):
         return 1
     try:
         board = Board.load(root)
@@ -1908,6 +2018,7 @@ def cmd_hook(root: Path, args) -> int:
         refusals += idea_drop_problems(args.rest[0]) if args.rest else []
         para = load_para(board.trunk)
         refusals += claim_drop_problems(root, para, args.rest[0]) if para and args.rest else []
+        refusals += held_end_problems(board, read_text(Path(args.rest[0]), errors="replace")) if args.rest else []
         for r in refusals:
             print(f"jig: {r}", file=sys.stderr)
         return 1 if refusals else 0
@@ -1958,7 +2069,7 @@ def cmd_status(root: Path, args) -> int:
         notes = handoff_notes(br, name)
         print(f"  {name:<20} {l.get('state',''):<9} behind:{behind}{dirty}"
               f"  handoffs:{len(notes)}  after:{','.join(l.get('after',[])) or '-'}"
-              + (f"  scope {l['scope']} on {l['node']}" if l.get("node") else ""))
+              + (f"  scope {l['scope']} on {l['node']}" if l.get("node") else job_scope_said(board, name, l)))
     for k, v in (board.data.get("reserve") or {}).items():
         if isinstance(v, dict) and v.get("pattern"):
             print(f"reserve {k}: next free {next_number(board, k, v)}")
@@ -1968,6 +2079,17 @@ def cmd_status(root: Path, args) -> int:
         print(f"last complete check: {recs[-1]['seconds']}s on {recs[-1]['date']} "
               f"({recs[-1]['commit'][:12]})" + (f" on CI: {recs[-1]['url']}" if recs[-1]["url"] else ""))
     return 0
+
+
+def job_scope_said(board: "Board", name: str, job: dict) -> str:
+    """Where a job's spec is held, by its id in the roadmap this repo plans from: `  scope <ref>`,
+    or "" for a spec nothing holds."""
+    spec = job.get("spec") or ""
+    if not is_spec(spec):
+        return ""
+    text = show_at(board.branch(name), spec) or show_at(board.trunk, spec)
+    hs = scopes_holding(board).get(item_id_of(text), [])
+    return f"  scope {', '.join(hs)}" if hs else ""
 
 
 def file_safe(name: str) -> str:
@@ -2022,9 +2144,6 @@ def cmd_open(root: Path, args) -> int:
     owns = args.owns or []
     spec_file = root / spec_key(root, args.spec) if args.spec and args.spec.endswith(".md") else None
     spec_text = read_text(spec_file, errors="replace") if spec_file and spec_file.is_file() else ""
-    # Overlapping specs get one answer before any becomes a job: one job, or kept apart on purpose.
-    if spec_text and (group := group_of(root, board, args.spec)):
-        die(group_refusal(board, group, args.spec))
     # R4 pre-check: a file another open job already changed is shared, never owned
     conflicts = []
     for p in owns:
@@ -2128,7 +2247,7 @@ def cmd_reserve(root: Path, args) -> int:
     return 0
 
 
-# ---------------------------------------------------------------- consolidate
+# ---------------------------------------------------------------- specs
 
 def spec_section(text: str, *names: str) -> str | None:
     """The body of a spec's first section named one of NAMES, or None. The one reader of a
@@ -2157,16 +2276,6 @@ def touches_spans(text: str) -> list[str]:
                 and ("/" in page or re.search(r"\.\w+$", page)):
             out.append(f"{page} § {span.split('§', 1)[1].strip()}" if "§" in span else page)
     return out
-
-
-def touches_meet(a: str, b: str) -> bool:
-    """Two Touches entries name one place: one path, a glob covering the other's path, or the
-    same `<page> § <term>`. A whole page meets any term on it; two terms on one page don't."""
-    pa, _, ta = a.partition(" § ")
-    pb, _, tb = b.partition(" § ")
-    if ta and tb:
-        return pa == pb and ta == tb
-    return pa == pb or matches(pa, [pb]) or matches(pb, [pa])
 
 
 def spec_key(root: Path, spec: str) -> str:
@@ -2228,89 +2337,9 @@ def waiting_specs(root: Path, board: "Board") -> dict[str, str]:
     return out
 
 
-def kept_separate(text: str) -> set[str]:
-    """The specs this one is kept apart from, by a `Kept separate from <spec>: <reason>` line,
-    each as its spec_name."""
-    return {spec_name(m.group(1).strip("`")) for m in
-            re.finditer(r"^[ \t]*(?:[-*][ \t]*)?Kept separate from (\S+?):[ \t]*\S", text, re.M)}
-
-
-def overlap_groups(root: Path, board: "Board") -> list[tuple[list[str], dict]]:
-    """Unanswered groups of waiting specs: specs joined by an overlap no `Kept separate` line
-    answers, with the shared Touches per pair. A merged spec answers by replacing its inputs."""
-    specs = waiting_specs(root, board)
-    touches = {s: touches_spans(t) for s, t in specs.items()}
-    kept = {s: kept_separate(t) for s, t in specs.items()}
-    names = sorted(specs)
-    edges: dict[tuple[str, str], list[str]] = {}
-    for i, a in enumerate(names):
-        for b in names[i + 1:]:
-            if spec_name(b) in kept[a] or spec_name(a) in kept[b]:
-                continue
-            shared = list(dict.fromkeys(x for x in touches[a] if any(touches_meet(x, y) for y in touches[b])))
-            shared += [y for y in touches[b] if y not in shared
-                       and any(touches_meet(x, y) for x in touches[a]) and y not in touches[a]]
-            if shared:
-                edges[(a, b)] = shared
-    groups, seen = [], set()
-    for s in names:
-        if s in seen or not any(s in e for e in edges):
-            continue
-        group, todo = [], [s]
-        while todo:
-            x = todo.pop()
-            if x in seen:
-                continue
-            seen.add(x)
-            group.append(x)
-            todo += [b if a == x else a for a, b in edges if x in (a, b)]
-        group.sort()
-        groups.append((group, {e: v for e, v in edges.items() if e[0] in group}))
-    return groups
-
-
-def group_of(root: Path, board: "Board", spec: str) -> tuple[list[str], dict] | None:
-    want = spec_key(root, spec)
-    return next((g for g in overlap_groups(root, board) if want in g[0]), None)
-
-
 def released_label(tag: str | None) -> str:
     """What a listed spec the newest release, TAG, holds says, so an old built one isn't built again."""
     return f"in {tag}, and no handoff note names it: if it was built, delete it" if tag else ""
-
-
-def labelled(board: "Board", specs: list[str]) -> dict[str, str]:
-    """Each of SPECS to its released_label, "" for one the newest release doesn't hold."""
-    tag = release_tag(board.trunk)
-    released = held_at(tag, specs)
-    return {s: released_label(tag if s in released else "") for s in specs}
-
-
-def group_refusal(board: "Board", group: tuple[list[str], dict], what: str) -> str:
-    specs, edges = group
-    named = [f"{s} ({label})" if label else s for s, label in labelled(board, specs).items()]
-    return (f"{what} is in a group of waiting specs whose Touches overlap: {', '.join(named)}. "
-            "Answer it first: merge them into one spec (the drafter's consolidate, /jig:drafter), add "
-            "`Kept separate from <spec>: <reason>` to one spec of each pair, or delete a spec that was already built. "
-            "`jig consolidate` lists it.")
-
-
-def cmd_consolidate(root: Path, args) -> int:
-    board = Board.load(root, working_tree=True)
-    groups = overlap_groups(root, board)
-    if not groups:
-        print("no waiting specs overlap: each can open as its own job")
-        return 0
-    labels = labelled(board, [s for specs, _ in groups for s in specs])
-    for n, (specs, edges) in enumerate(groups, 1):
-        print(f"group {n}: {len(specs)} specs, proposed as one job")
-        for s in specs:
-            print(f"  {s}" + (f"  {labels[s]}" if labels[s] else ""))
-        for (a, b), shared in edges.items():
-            print(f"    {spec_name(a)} and {spec_name(b)} share: {', '.join(shared)}")
-    print("\nAnswer each group before opening any of it: the drafter's consolidate (/jig:drafter) merges a group into one "
-          "spec, one spec of a pair says `Kept separate from <spec>: <reason>`, or a spec already built is deleted.")
-    return 0
 
 
 def uncovered_touches(board: "Board", spec_text: str, owns: list[str], shares: list[str]) -> list[str]:
@@ -2326,7 +2355,7 @@ def uncovered_touches(board: "Board", spec_text: str, owns: list[str], shares: l
 
 
 def proposal_branches(text: str) -> list[str]:
-    """The metarepo proposals a consolidated spec takes in, in its Proposals section's order."""
+    """The metarepo proposals a merged spec takes in, in its Proposals section's order."""
     return re.findall(r"`(propose/[^`\s]+)`", spec_section(text, "Proposals") or "")
 
 
@@ -3015,7 +3044,8 @@ def cmd_merge(root: Path, args) -> int:
         msg += "\n\nCheck: batch"
     held = merge_privacy(root, msg)
     if held:
-        die(f"the merge message holds {', '.join(held)}, which the remote {trunk} is pushed to shouldn't get: reword it", 2)
+        die(f"the merge message holds {', '.join(held)}, which no commit holds ({RULES_DIR}/rules-workflow.md, "
+            "What a push may hold): reword it", 2)
     p = subprocess.run(["git", "merge", "--no-ff", "--no-commit", "-m", msg, branch],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     merging = bool(git("rev-parse", "-q", "--verify", "MERGE_HEAD"))
@@ -3141,17 +3171,17 @@ def job_specs(rev: str, name: str, trunk: str) -> set[str]:
 
 
 def close_scope(root: Path, board: "Board", trunk: str, job: dict) -> str:
-    """In a scope's merge, clean or finished at --number: its staged entries become the specs
-    its branch wrote, and its done-elsewhere entries are let go of. Returns the merge message's
-    lines naming where each was done ("" for none)."""
-    for line in scope_merge_holds(job):
-        print(line)
+    """In a scope's merge, clean or finished at --number: its done-elsewhere entries are let go
+    of (an item its branch moved into the specs folder keeps its id, so its entry stands).
+    Returns the merge message's lines naming where each was done ("" for none)."""
     # Done elsewhere is the board entry's, which the merge deletes: the hold goes with it, and
     # the merge message keeps where it was done.
     held = roadmap_holders(read_raw(main_root() / ROADMAP)).get(job["scope"], [])
     gone = {e: c for e, c in (job.get("done_elsewhere") or {}).items() if e in held}
     if not gone:
         return ""
+    # Found before the hold goes: letting go untracks a staged doc, and the index is how it's found.
+    paths = {e: entry_path(e) for e in gone}
     # Its closing line asks for a commit on the owner's yes; this merge commit is that.
     with contextlib.redirect_stdout(io.StringIO()):
         roadmap_hold(root, family(), trunk, [job["scope"], *gone], False)
@@ -3159,10 +3189,10 @@ def close_scope(root: Path, board: "Board", trunk: str, job: dict) -> str:
     # as work still waiting (an unheld staged doc holds up the release). A spec another scope
     # still holds, or an open job builds, is in flight: only its hold goes.
     open_specs = {Path(j["spec"]).name for j in board.jobs.values() if is_spec(j.get("spec", ""))}
+    still = {e for es in roadmap_holders(read_raw(main_root() / ROADMAP)).values() for e in es}
     for e in gone:
-        f = entry_path(e)
-        if e.startswith("spec:") and (Path(f).name in open_specs or (
-                (root / f).is_file() and spec_scopes(read_text(root / f, errors="replace")))):
+        f = paths[e]
+        if not f or is_spec(f) and (Path(f).name in open_specs or e in still):
             continue
         if git("ls-files", "--", f):
             git("rm", "-q", "-f", "--", f, check=True)
@@ -3898,7 +3928,7 @@ NOTE = """# Handoff: {job}
 Commit: {head}
 Date: {today}
 Spec: {spec}
-{partial}{replaces}Deferred: {deferred}
+{item}{partial}{replaces}Deferred: {deferred}
 {ran}
 ## Built
 <!-- what this delivers, in a few lines -->
@@ -4007,7 +4037,7 @@ def roadmap_items(rev: str, states: tuple[str, ...] = ("taken",)) -> list[tuple[
         for sc in p["scopes"]:
             # A scope holding a spec not yet done is work in flight, as a taken one is: a spec
             # waits until a job opens it, and working alone none ever does.
-            building = any(h["entry"].startswith("spec:") and h["state"] != "done" for h in sc["holds"])
+            building = any(h["state"] in ("specced", "under way") for h in sc["holds"])
             if sc["state"] in states or ("taken" in states and building and sc["state"] != "done"):
                 out.append(("Scope", sc["id"], sc["bare"], sc["touches"]))
     return out
@@ -4147,8 +4177,11 @@ def cmd_handoff(root: Path, args) -> int:
         text = read_text(template) if template.exists() else "# Deferred: <job>\n"
         write_text(deferred, text.replace("<job>", name, 1))
     earlier = handoff_notes("HEAD", name)
+    # The spec's id: the roadmap reads its item done once a landed note that isn't partial names
+    # it.
+    iid = item_id_of(read_text(root / spec, errors="replace")) if spec and is_spec(spec) and (root / spec).is_file() else ""
     write_text(path, NOTE.format(job=name, head=head, today=date.today().isoformat(),
-                                spec=spec or "(none)", ran=ran_lines,
+                                spec=spec or "(none)", ran=ran_lines, item=f"Id: {iid}\n" if iid else "",
                                 deferred=deferred.relative_to(root).as_posix(),
                                 replaces=f"Replaces: {earlier[-1]}\n" if earlier else "",
                                 partial="Partial: yes\n" if args.partial else "",
@@ -4851,11 +4884,11 @@ DOC_HOMES = {
     f"docs/{DATASHEETS}/": "a vendor document two systems use: reference files only, never a page",
     f"{DIR}/project/specs/": "a task in flight",
     f"{DIR}/process/process.md": "how the repo is worked where no other home takes it, one section per topic, read on demand",
-    f"{DECISIONS}/": "one record per decision, never deleted, changed only on its status line",
+    f"{DECISIONS}/": "one record per decision in force, changed only on its status line, deleted once a later record replaces it",
     f"{IDEAS}/": "the questions still to research, each deleted once decided or dropped",
     f"{WORKAROUNDS}/": "a record per patch that is in the code, deleted with its fix",
     f"{DEFERRED_DIR}/": "a job's review findings not taken, until the release's retro settles them",
-    f"{RETROS}/": "one retro per release, the owner's word on each deferred finding",
+    f"{RETROS}/": "a retro per release that had something to settle, the owner's word on each deferred finding",
     f"{TEMPLATES}/": "the shape each record starts from, jig's, rewritten by every update",
     f"{DIR}/project/staging/": "chat-born files waiting to be resolved (untracked)",
 }
@@ -4929,9 +4962,10 @@ def page_problems(text: str) -> list[str]:
                     out.append(f'invariant without a why (" — ") or a holder ("held by"): {clip(item)}')
                 elif holder_names_review(item):
                     out.append("invariant whose holder names review, which holds nothing on a page (no "
-                               "step reads a page's Invariants): for what review covers, name a test or "
-                               "what is seen on screen (on a board, on the board), or move it to the "
-                               f"body; where a test holds it all, drop review: {clip(item)}")
+                               "step reads a page's Invariants): for what review covers, name a test, a "
+                               "check in the repo's check script by its step, what is seen on screen, or "
+                               "what is seen on a board, or move it to the body; where a test "
+                               f"holds it all, drop review: {clip(item)}")
     return out
 
 
@@ -6920,6 +6954,12 @@ def cmd_survey(root: Path, args) -> int:
                             for f in sorted((root / RULES_DIR).glob("*.md"))
                             if (n := len(read_text(f, errors="replace").splitlines())) > RULES_CAP]
 
+    # rules-data.md: a repo with a database runs `jig schema check` in its quick check, or no stop
+    # holds the rules it checks (D1 to D8, D10, D13 to D15, D18). The template carries the step commented, as it carries the build lines.
+    chk = root / DIR / "process" / "scripts" / "check.sh"
+    report["schema_check_missing"] = isinstance(board.get("data"), dict) and not (
+        chk.is_file() and any(re.search(r"\bschema check\b", l) and not l.lstrip().startswith("#")
+                              for l in read_text(chk, errors="replace").splitlines()))
     # The spec template and the ledgers are made on first use, so their absence is no gap.
     for name in ("AGENTS.md", "CLAUDE.md", f"{DIR}/process/scripts/check.sh", f"{DIR}/process/scripts/setup.sh",
                  f"{DIR}/jig.py", RULES_DIR, CONFIG, SYSTEMS, JOBS):
@@ -7020,6 +7060,9 @@ def cmd_survey(root: Path, args) -> int:
               "to a page:")
         for e in report["oversized"]:
             print(f"  {e['path']:<40} {e['lines']} lines")
+    if report["schema_check_missing"]:
+        print(f"\nThe config sets `data`, and {DIR}/process/scripts/check.sh doesn't run `jig schema check`: "
+              f"uncomment its step, so each stop holds the data rules ({RULES_DIR}/{DATA_RULES})")
     if report["long_rules"]:
         print(f"\nRulesets over {RULES_CAP} lines, each loaded whole by the roles that read it: a refine "
               "pass may cut what no role needs. Reported, never refused:")
@@ -7629,7 +7672,7 @@ def claim_drop_problems(root: Path, para: dict, msg_file: str) -> list[str]:
     for i in gone:
         tag = answered.get(i)
         branches = [m.group("branch") for t in specs if tuple(was[i]) in proposed_rows([t])
-                    for m in PROPOSAL.finditer(t) if m.group("branch") and m.group("meta") == para.get("meta")]
+                    for m in PROPOSAL.finditer(t) if m.group("branch") and name_in(m.group("meta"), {para.get("meta") or ""})]
         if branches and not tag:
             # Only the metarepo knows whether a release holds the branch; sync fetched it first.
             loc = loc or meta_checkout(root, para)
@@ -7823,8 +7866,9 @@ def cmd_meta_init(root: Path, args) -> int:
 # ---------------------------------------------------------------- decision records
 
 # A decision is a record of its own, `.jig/product/decisions/NNNN-<slug>.md`: written once,
-# never deleted, changed only on its status line. A superseded one stays, its status naming the
-# record that replaced it. An open question is an idea, `.jig/product/ideas/NN-<slug>.md`, a
+# changed only on its status line. A later record whose Replaces names it supersedes it, and it
+# is deleted, in that commit or a later one, so the folder holds only the decisions in force;
+# git keeps its text, and the later record's Replaces says where it went. An open question is an idea, `.jig/product/ideas/NN-<slug>.md`, a
 # ledger item: it changes in place and is deleted once decided or dropped. A release's change
 # lines live in CHANGELOG.md, frozen once released.
 #
@@ -7883,9 +7927,11 @@ RECORD_LINES = 60
 RECORD_STATUS = re.compile(rf"in force|superseded by (\d{{4}}|\?-{SLUG})")
 IDEA_STATUS = re.compile(r"open|proposed")
 # What a record's Replaces names: an earlier record by number (or a job's by `?-<slug>`), or an
-# idea by number with its last commit, where git keeps its text.
-REPLACES_RECORD = re.compile(rf"(?<![\w?/.-])(\d{{4}}|\?-{SLUG})(?![\w-])")
+# idea by number with its last commit, where git keeps its text, or one the same job opened and
+# decided by `idea ?-<slug>`, which `jig merge` numbers.
+REPLACES_RECORD = re.compile(rf"(?<![\w?/.-])(?<!idea )(\d{{4}}|\?-{SLUG})(?![\w-])")
 REPLACES_IDEA = re.compile(r"\bidea (\d+) \(([0-9a-f]{7,40})\)")
+REPLACES_NEW_IDEA = re.compile(rf"\bidea \?-({SLUG})(?![\w-])")
 # Where a rendered entry's own file is, on its heading line, so a reader names the record.
 FILE_MARK = re.compile(r"[ \t]*<!-- jig:file (\S+) -->$")
 RECORDS_JOIN = "## jig:records"
@@ -7980,6 +8026,20 @@ def superseded_by(rec: dict) -> str | None:
 def replaces_records(rec: dict) -> list[str]:
     """The ids of the records REC's Replaces names."""
     return [ref_id(m.group(1)) for m in REPLACES_RECORD.finditer(rec["sections"].get("Replaces", ""))]
+
+
+def replaces_new_ideas(rec: dict) -> list[str]:
+    """The slugs of the job-new ideas REC's Replaces names as `idea ?-<slug>`."""
+    return [m.group(1) for m in REPLACES_NEW_IDEA.finditer(rec["sections"].get("Replaces", ""))]
+
+
+def new_idea_held(slug: str, since: str) -> str:
+    """The last commit since SINCE that held the job-new idea `new-<slug>.md`, or ''."""
+    path = f"{IDEAS}/new-{slug}.md"
+    c = git("rev-list", "-1", f"{since}..HEAD", "--", *flat_paths(path)) if since else ""
+    if c and not exists_at(c, path):
+        c = git("rev-parse", "--verify", "-q", f"{c}^")
+    return c
 
 
 def replaces_ideas(rec: dict) -> list[tuple[str, str]]:
@@ -8083,6 +8143,16 @@ def records_log(changelog: str, files: dict[str, str]) -> str:
     for p, r in recs.items():
         if is_record(p) and (by := superseded_by(r)):
             sups.setdefault(by, []).append(record_id(p))
+    # A superseded record is deleted, so the record whose Replaces names one the folder no
+    # longer holds superseded it: the latest such record, as a later one could only amend it.
+    held = {record_id(p) for p in recs if is_record(p)}
+    gone: dict[str, str] = {}
+    for p in sorted((p for p in recs if is_record(p)), key=lambda p: (number_of(p), p)):
+        for rid in replaces_records(recs[p]):
+            if rid not in held:
+                gone[rid] = record_id(p)
+    for rid, by in gone.items():
+        sups.setdefault(by, []).append(rid)
     order = sorted(recs, key=lambda p: (is_idea(p), number_of(p), p))
     decisions = [render_entry(p, recs[p], sups.get(record_id(p), [])) for p in order if is_record(p)]
     ideas = [render_entry(p, recs[p], []) for p in order if is_idea(p)]
@@ -8370,31 +8440,61 @@ def decisions_index(files: dict[str, str]) -> str:
                                      if record_id(p) in amends and not superseded_by(r) else "")
         title = r["title"].replace("|", "\\|")
         rows.append(f"| [{num}]({p.rpartition('/')[2]}) | {title} | {r['fields'].get('Date', '')} | {status} |")
-    return ("# Decision records\n\nOne record per decision: written once, never deleted, changed only on its "
-            "status line. `jig merge` writes this index; nobody edits it.\n\n"
+    return ("# Decision records\n\nOne record per decision in force: written once, changed only on its "
+            "status line, and deleted once a later record replaces it; git keeps its text. `jig merge` "
+            "writes this index; nobody edits it.\n\n"
             "| Record | Title | Date | Status |\n|---|---|---|---|\n" + "".join(r + "\n" for r in rows))
 
 
+def records_in_history() -> set[str]:
+    """The id of every numbered record the decisions folder held in HEAD's history, or holds in
+    the index or a merge in progress: where a deleted record's text is."""
+    # -m: `jig merge` numbers a record in the merge commit, which git log lists no files for unless asked.
+    names = git("-c", "core.quotePath=false", "log", "-m", "--format=", "--name-only", "HEAD", *merging_commits(),
+                "--", f"{DECISIONS}/").splitlines()  # jig-path: the records folder, which no layout before the folders held
+    names += git("-c", "core.quotePath=false", "ls-files", "--", f"{DECISIONS}/").splitlines()
+    return {record_id(f) for f in names if is_record(f) and not f.rpartition("/")[2].startswith("new-")}
+
+
 def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str]:
-    """M2 for records and ideas: a record is never deleted, but as it moves to another repo of the
-    family with its move line, and never edited but on its status line; a record or idea added or changed holds its template's fields and sections; a
+    """M2 for records and ideas: a record is deleted only once a later record replaces it (the
+    change adding that record, or one after the old record's status named it), or as it moves
+    to another repo of the family with its move line; never edited but on its status line; a record or idea added or changed holds its template's fields and sections; a
     supersedes link runs both ways, from the old record's status to the new one's Replaces; on
     trunk every record is numbered; the README is jig's."""
     since = since_trunk(trunk)
     old, new = records_at(since), records_staged(staged)
     out: list[str] = []
-    # A record leaves only by moving: the change's move line in the changelog names it.
+    # A record leaves once a later record replaces it, or by moving: the change's move line in the
+    # changelog names that one.
     moving = moves_in(in_index(CHANGELOG, staged))
+    recs = {p: read_record(p, t) for p, t in new.items() if is_record(p)}
+    ever: list[set[str]] = []
+
+    def replaced_by(p: str) -> str | None:
+        """The record that replaces P, which leaves with it: one this change adds whose Replaces
+        names P, or the one P's status names, on disk or in git's history. M2 checked that status
+        when it was written, so a chain leaves in one commit, its successors deleted too."""
+        me = record_id(p)
+        if (was := superseded_by(read_record(p, old[p]))) and "?" not in was:
+            if was in {record_id(q) for q in recs}:
+                return was
+            if not ever:
+                ever.append(records_in_history())
+            if was in ever[0]:
+                return was
+        return next((record_id(q) for q, r in recs.items() if me in replaces_records(r) and q not in old), None)
     for p in sorted(set(old) | set(new)):
         o, n = old.get(p), new.get(p)
         if o == n:
             continue
         if n is None:
-            if is_record(p) and p not in moving:
-                out.append(f"M2 {p}: a decision record is never deleted; a new record replaces it, "
-                           f"and its status line says `superseded by <the new one>`. One moving to a repo "
-                           f"of its family leaves with `- {record_id(p)}: moved to <repo>/<its path there>.` "
-                           f"in {CHANGELOG} under ## Unreleased ### Removed")
+            if is_record(p) and p not in moving and not replaced_by(p):
+                out.append(f"M2 {p}: a decision record is deleted only once a later record replaces it: "
+                           f"add the record whose `## Replaces` names {record_id(p)[len(REC):]} in the same "
+                           f"commit, and git keeps this one. One moving to a repo of its family leaves with "
+                           f"`- {record_id(p)}: moved to <repo>/<its path there>.` in {CHANGELOG} under "
+                           f"## Unreleased ### Removed")
             continue
         if o is not None and is_record(p) and but_status(o) != but_status(n):
             out.append(f"M2 {p}: a record is never edited but on its `- **Status:**` line; a change "
@@ -8402,9 +8502,14 @@ def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str
             continue
         out += record_shape(p, n, not trunk_side)
         if trunk_side and "?" in record_id(p):
-            out.append(f"M2 {p} isn't numbered, and {trunk} takes numbers only: `jig merge --number` "
-                       f"numbers what a merge in progress brings in")
-    recs = {p: read_record(p, t) for p, t in new.items() if is_record(p)}
+            in_job = "goes in a job, as `new-<slug>.md`, and its `jig merge` numbers it"
+            if merging_commits():
+                how = "`jig merge --number` numbers what this merge brings in"
+            elif load_meta(trunk) is not None:
+                how = f"it {in_job}"
+            else:
+                how = f"`jig staging resolve` on {trunk} numbers the records it writes; one written by hand {in_job}"
+            out.append(f"M2 {p} isn't numbered, and {trunk} takes numbers only: {how}")
     by_id = {record_id(p): p for p in recs}
     for p, r in recs.items():
         if old.get(p) == new[p]:
@@ -8432,15 +8537,33 @@ def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str
                 out.append(f"M2 {p} replaces {rid[len(REC):]}, which the changelog moved to {moving[rid]}: "
                            f"its home is there now, so a change to it is that repo's")
             elif rid not in by_id:
-                out.append(f"M2 {p} replaces {rid[len(REC):]}, which has no record in {DECISIONS}/")
+                # A superseded record is deleted, and git keeps it: Replaces may name one the folder
+                # held once, never a number it has not.
+                if not ever:
+                    ever.append(records_in_history())
+                if rid not in ever[0]:
+                    out.append(f"M2 {p} replaces {rid[len(REC):]}, which {DECISIONS}/ has never held")
+        for slug in replaces_new_ideas(r):
+            if f"{IDEAS}/new-{slug}.md" in new:
+                out.append(f"M2 {p} replaces idea ?-{slug}, which {IDEAS}/new-{slug}.md still holds: an "
+                           f"idea decided leaves in the commit adding the record that replaces it")
+            elif not new_idea_held(slug, since):
+                out.append(f"M2 {p} replaces idea ?-{slug}, which no commit of this job held as "
+                           f"{IDEAS}/new-{slug}.md: name an idea of trunk's as `idea NN (<its last commit>)`")
         for iid, commit in replaces_ideas(r):
             num = iid[len(IDEA):]
-            if not any(is_idea(f) and int(f.rpartition("/")[2].split("-")[0]) == int(num)
-                       for f in record_paths_at(commit) if f.rpartition("/")[2].split("-")[0].isdigit()):
+            ideas = [f.rpartition("/")[2] for f in record_paths_at(commit) if is_idea(f)]
+            nums = [int(n.split("-")[0]) for n in ideas if n.split("-")[0].isdigit()]
+            # An idea a job opened and decided reaches trunk only in the record: `jig merge` gave
+            # it a number past its commit's ideas, and that commit holds it as `new-<slug>.md`.
+            if int(num) not in nums and not (any(n.startswith("new-") for n in ideas)
+                                             and int(num) > max(nums, default=0)):
                 out.append(f"M2 {p} replaces idea {int(num)} ({commit}), which that commit doesn't hold: "
                            f"name its last commit, where git keeps its text")
-    idx_new = in_index(DECISIONS_INDEX, staged)
-    if idx_new != at_rev(since, DECISIONS_INDEX) and idx_new and idx_new != decisions_index(new).strip():
+    # Stripped on every side: git hands back the staged and the trunk text stripped, and the work
+    # tree's file ends with its newline, so an index jig wrote reads the same staged or not.
+    idx_new = in_index(DECISIONS_INDEX, staged).strip()
+    if idx_new != at_rev(since, DECISIONS_INDEX).strip() and idx_new and idx_new != decisions_index(new).strip():
         out.append(f"M2 {DECISIONS_INDEX} is written by `jig merge` from the records: nobody edits it")
     return out
 
@@ -8537,7 +8660,7 @@ def idea_label_check(ideas: list[dict], base: str, staged: bool, home: str
     only the label lines this commit adds or changes are: those of BASE, the ideas file and the
     log's ## Open as trunk has them, are left alone (a dropped term is the metarepo's commit, not
     this one's, and the fold moves a block unchanged). With the metarepo out of reach they pass
-    unchecked, as a roadmap's Scope: lines do."""
+    unchecked."""
     fam = family()
     if not fam.reads_meta:
         return idea_glossary(staged), set()
@@ -8765,10 +8888,13 @@ def pointer_parts(ptr: str) -> tuple[str, str, str | None]:
     return repo, path, section.strip() or None
 
 
-def shown_pointer(ptr: str, here: set[str]) -> str:
-    """PTR as a repo named in HERE reads it: its own path, `docs/battery.md, this repo`."""
+def shown_pointer(ptr: str, here: set[str], me: Path | None = None) -> str:
+    """PTR as a repo named in HERE, at ME, reads it: its own path, `docs/battery.md, this repo`;
+    another repo as text there names it (`repo_ref`)."""
     repo, path, section = pointer_parts(ptr)
-    return f"{path}{f' § {section}' if section else ''}, this repo" if name_in(repo, here) else ptr
+    if name_in(repo, here):
+        return f"{path}{f' § {section}' if section else ''}, this repo"
+    return f"{repo_ref(repo, me)}{ptr[len(repo):]}"
 
 
 def moved_to(moves: dict[str, str], path: str, section: str | None) -> str | None:
@@ -9078,6 +9204,10 @@ def highest_in_history(folder: str, revs: list[str]) -> int:
     names = git("-c", "core.quotePath=false", "log", "--format=", "--name-only", *revs, "--", f"{folder}/").splitlines()  # jig-path: a records or ledger folder, which no layout before the folders held
     names += git("-c", "core.quotePath=false", "ls-files", "--", f"{folder}/").splitlines()
     nums = [int(m.group(1)) for f in names if (m := re.match(r"(\d+)-", f.rpartition("/")[2]))]
+    if folder == IDEAS:
+        # An idea a job opened and decided never had a numbered file: its number is in the record.
+        nums += [int(m.group(1)) for m in REPLACES_IDEA.finditer(
+            git("grep", "--cached", "-h", "-E", r"idea [0-9]+ \(", "--", f"{DECISIONS}/"))]  # jig-path: a records folder, which no layout before the folders held
     # Before records, an id was given in the single log or the ideas file, one sequence for both:
     # one dropped there is still taken, so no record or idea takes an old id's number, and an old
     # id names one file.
@@ -9088,33 +9218,32 @@ def highest_in_history(folder: str, revs: list[str]) -> int:
     return max(nums, default=0)
 
 
-def number_placeholders(root: Path, trunk: str) -> list[str]:
-    """`jig merge`: number each `new-<slug>.md` record, idea and workaround the merge brings in,
-    past the highest number its folder's history ever held, and rewrite every citation of it
-    (its path, a record's `superseded by ?-<slug>` and Replaces, the id `D-?<slug>`) in every
-    file the merge changes, then write the decisions' README. Called with the merge staged,
-    before its commit; the merge message lists each number, so git log keeps the map."""
-    files = [f for f in git("-c", "core.quotePath=false", "diff", "--cached", "--name-only",
-                            "--diff-filter=AMR", "HEAD").splitlines() if f]
-    revs = ["HEAD", *merging_commits()]
+def give_numbers(paths: list[str], revs: list[str], root: "Path | None" = None) -> list[tuple[str, str, str, str, str]]:
+    """A number for each `new-<slug>.md` in PATHS, in their order, past the highest its folder's
+    history in REVS ever held (and, with ROOT, any numbered file on disk there, written but not
+    yet committed): (folder, slug, number, id prefix, path)."""
     given: list[tuple[str, str, str, str, str]] = []
     for folder, width, prefix in NUMBERED:
         top = highest_in_history(folder, revs)
-        for f in sorted(files):
+        if root is not None and (root / folder).is_dir():
+            top = max([top, *(int(m.group(1)) for f in (root / folder).iterdir() if (m := re.match(r"(\d+)-", f.name)))])
+        for f in paths:
             d, _, name = f.rpartition("/")
             if d == folder and name.startswith("new-") and name.endswith(".md"):
                 top += 1
-                slug = name[4:-3]
-                given.append((folder, slug, f"{top:0{width}d}", prefix, f))
-    if not given:
-        write_decisions_index(root)
-        return []
-    texts = dict(head_texts_at(":", files))
-    for folder, slug, num, prefix, path in given:
-        new_path = f"{folder}/{num}-{slug}.md"
-        git("mv", "-f", "--", path, new_path, check=True)
-        texts[new_path] = texts.pop(path, "")
+                given.append((folder, name[4:-3], f"{top:0{width}d}", prefix, f))
+    return given
+
+
+def cite_numbers(given: list[tuple[str, str, str, str, str]], texts: dict[str, str],
+                 decided: "dict[str, tuple[str, str]] | None" = None) -> dict[str, str]:
+    """TEXTS, keyed by each file's numbered path, with every citation of GIVEN's placeholders
+    rewritten to its number: its path, a record's `superseded by ?-<slug>` and Replaces, the id
+    `D-?<slug>`, and a numbered file's own `# ?.` heading; and each DECIDED idea's (a merge's
+    `decided_new_ideas`) as `idea NN (<commit>)`. Only the texts that changed."""
+    decided = decided or {}
     bare = {(folder, slug): num for folder, slug, num, _, _ in given}
+    out: dict[str, str] = {}
     for f, text in texts.items():
         new = text
         for folder, slug, num, prefix, _ in given:
@@ -9130,16 +9259,73 @@ def number_placeholders(root: Path, trunk: str) -> list[str]:
             if f.rpartition("/")[0] == DECISIONS:
                 for (d, sl), n in bare.items():
                     if d == DECISIONS:
-                        new = re.sub(rf"(?<![\w/.?-])\?-{re.escape(sl)}(?![\w.-])", n, new)
+                        new = re.sub(rf"(?<![\w/.?-])(?<!idea )\?-{re.escape(sl)}(?![\w.-])", n, new)
+                for sl, (n, commit) in decided.items():
+                    new = re.sub(rf"\bidea \?-{re.escape(sl)}(?![\w-])", f"idea {n} ({commit})", new)
+        for sl, (n, _) in decided.items():
+            new = re.sub(rf"(?<![\w-]){re.escape(IDEA)}\?{re.escape(sl)}(?![\w-])", f"{IDEA}{n}", new)
         if new != text:
-            write_text(root / f, new)
-            git("add", "--", f, check=True)
+            out[f] = new
+    return out
+
+
+def number_placeholders(root: Path, trunk: str) -> list[str]:
+    """`jig merge`: number each `new-<slug>.md` record, idea and workaround the merge brings in,
+    and rewrite every citation of it in every file the merge changes, then write the decisions'
+    README. Called with the merge staged, before its commit; the merge message lists each
+    number, so git log keeps the map."""
+    files = [f for f in git("-c", "core.quotePath=false", "diff", "--cached", "--name-only",
+                            "--diff-filter=AMR", "HEAD").splitlines() if f]
+    revs = ["HEAD", *merging_commits()]
+    given = give_numbers(sorted(files), revs)
+    decided = decided_new_ideas(files, revs, given)
+    if not given and not decided:
+        write_decisions_index(root)
+        return []
+    texts = dict(head_texts_at(":", files))
+    for folder, slug, num, prefix, path in given:
+        new_path = f"{folder}/{num}-{slug}.md"
+        git("mv", "-f", "--", path, new_path, check=True)
+        texts[new_path] = texts.pop(path, "")
+    for f, new in cite_numbers(given, texts, decided).items():
+        write_text(root / f, new)
+        git("add", "--", f, check=True)
     write_decisions_index(root)
-    lines = [f"{prefix}?{slug} → {prefix}{num}" for _, slug, num, prefix, _ in given]
-    msg = Path(git("rev-parse", "--path-format=absolute", "--git-path", "MERGE_MSG"))
-    if msg.is_file():
-        write_text(msg, read_text(msg).rstrip("\n") + "\n\nNumbered: " + ", ".join(lines) + "\n")
+    lines = ([f"{prefix}?{slug} → {prefix}{num}" for _, slug, num, prefix, _ in given]
+             + [f"{IDEA}?{sl} → {IDEA}{n}" for sl, (n, _) in decided.items()])
+    note_numbered(lines)
     return lines
+
+
+def decided_new_ideas(files: list[str], revs: list[str],
+                      given: list[tuple[str, str, str, str, str]]) -> dict[str, tuple[str, str]]:
+    """Each idea a job opened and decided, which a record the merge brings in replaces as
+    `idea ?-<slug>`: its number, past the ideas' highest and those this merge gives, and the
+    last commit of the merge that held it as `new-<slug>.md`, where git keeps its text."""
+    slugs = sorted({sl for f in files if is_record(f)
+                    for sl in replaces_new_ideas(read_record(f, git("show", f":{f}")))})
+    numbered = {slug for folder, slug, *_ in given if folder == IDEAS}
+    top = max([highest_in_history(IDEAS, revs)]
+              + [int(num) for folder, _, num, _, _ in given if folder == IDEAS])
+    out: dict[str, tuple[str, str]] = {}
+    for sl in slugs:
+        if sl in numbered:
+            continue
+        path = f"{IDEAS}/new-{sl}.md"
+        commit = next((c for r in revs[1:] if (c := git("rev-list", "-1", r, "--", *flat_paths(path)))), "")
+        if commit and not exists_at(commit, path):
+            commit = git("rev-parse", "--verify", "-q", f"{commit}^")
+        if commit:
+            top += 1
+            out[sl] = (f"{top:02d}", commit)
+    return out
+
+
+def note_numbered(lines: list[str]) -> None:
+    """The merge message lists each number given, so git log keeps the map."""
+    msg = Path(git("rev-parse", "--path-format=absolute", "--git-path", "MERGE_MSG"))
+    if lines and msg.is_file():
+        write_text(msg, read_text(msg).rstrip("\n") + "\n\nNumbered: " + ", ".join(lines) + "\n")
 
 
 def write_decisions_index(root: Path) -> bool:
@@ -9174,9 +9360,10 @@ def head_texts_at(rev: str, paths: list[str]) -> list[tuple[str, str]]:
 
 def removed_entry(want: str, rev: str = "HEAD",
                   cwd: str | None = None) -> tuple[str, dict, dict | None] | None:
-    """An idea the ideas folder no longer has: the last commit of REV's history that held it,
-    the idea as it stood there, and the record that decided it, whose Replaces names it, in the
-    commit that deleted it. A record leaves only by moving to another repo, so it has no decider."""
+    """An idea or record its folder no longer has: the last commit of REV's history that held
+    it, the entry as it stood there, and the record whose Replaces names it in the commit that
+    deleted it: the record that decided the idea, or superseded the record. A record that moved
+    to another repo has none."""
     idea = want.startswith(IDEA)
     if not (idea or want.startswith(REC)) or "?" in want:
         return None
@@ -9189,7 +9376,8 @@ def removed_entry(want: str, rev: str = "HEAD",
         had = next((e for e in log_entries(entries_at(f"{c}^", cwd)) if e["id"] == want), None)
         if had:
             by = next((e for e in here if e["section"] != IDEAS
-                       and any(int(m.group(1)) == num for m in REPLACES_IDEA.finditer(e["block"]))), None)
+                       and (want in replaced(e) if not idea else
+                            any(int(m.group(1)) == num for m in REPLACES_IDEA.finditer(e["block"])))), None)
             return git("rev-parse", f"{c}^", cwd=cwd), had, by
     return None
 
@@ -9237,9 +9425,8 @@ def record_text(root: Path, e: dict) -> str:
 
 
 def cmd_decision(root: Path, args) -> int:
-    """Print a decision record and its supersedes chain. Every record stays in its folder, a
-    superseded one too; an idea the folder no longer has is read from git, with the record that
-    decided it."""
+    """Print a decision record and its supersedes chain. A record or idea its folder no longer
+    has is read from git, with the record that superseded or decided it."""
     if args.page:
         return decisions_on_page(root, args.page)
     if not args.id:
@@ -9266,7 +9453,8 @@ def cmd_decision(root: Path, args) -> int:
         print(f"\n{want} was {kind}; it stood last at {commit[:7]}, in {e['file']}"
               + (f", released in {tag}." if tag else "."))
         if by:
-            print(f"  decided by {by['id']} {by['title']}: `jig decision {by['id']}` reads it.")
+            print(f"  {'decided' if want.startswith(IDEA) else 'superseded'} by {by['id']} {by['title']}: "
+                  f"`jig decision {by['id']}` reads it.")
         if ptr := moves_in(text).get(want):
             print(f"  {want} moved to {ptr}.")
         return 0
@@ -10008,26 +10196,33 @@ def names_file(text: str, path: str) -> bool:
 
 
 def retro_problems(root: Path, version: str) -> list[str]:
-    """A release waits on its retro, `.jig/process/retros/vX.Y.Z.md`, which names every deferred
-    file it settled and deletes them: one left in `.jig/process/deferred/` that the retro doesn't
-    name is unsettled. A milestone's retro also has a `## Workarounds` line for each workaround
-    record, the owner's word on it: keep, with why, or stage a fix. Nothing has to be resolved."""
+    """A release waits on a retro, `.jig/process/retros/vX.Y.Z.md`, only when there is something
+    for it to settle: a file in `.jig/process/deferred/`, or on a milestone a workaround record.
+    The retro names every deferred file it settled and deletes them: one left that the retro
+    doesn't name is unsettled. A milestone's retro also has a `## Workarounds` line for each
+    workaround record, the owner's word on it: keep, with why, or stage a fix. A retro written
+    with nothing owed is still held to the same checks. Nothing has to be resolved."""
     retro = f"{RETROS}/v{version}.md"
     path = root / retro
     deferred = sorted(f"{DEFERRED_DIR}/{f.name}" for f in (root / DEFERRED_DIR).glob("*.md")) \
         if (root / DEFERRED_DIR).is_dir() else []
+    milestone = is_milestone(version)
+    records = sorted(f"{WORKAROUNDS}/{f.name}" for f in (root / WORKAROUNDS).glob("*.md")
+                     if is_workaround(f"{WORKAROUNDS}/{f.name}")) \
+        if milestone and (root / WORKAROUNDS).is_dir() else []
     if not path.is_file():
+        if not deferred and not records:
+            return []
+        owed = ([f"{len(deferred)} deferred file{'s' if len(deferred) != 1 else ''}"] if deferred else []) \
+            + ([f"{len(records)} workaround record{'s' if len(records) != 1 else ''}"] if records else [])
         return [f"no retro for v{version}: run /jig:retro, which settles the deferred findings "
-                f"with the owner and writes {retro}"
-                + (f" ({len(deferred)} deferred file{'s' if len(deferred) != 1 else ''} wait)" if deferred else "")]
+                f"and workarounds with the owner and writes {retro} ({' and '.join(owed)} wait)"]
     text = read_text(path, errors="replace")
     out = [f"{f} is not in {retro}: run /jig:retro, which settles it and deletes it"
            for f in deferred if not names_file(text, f)]
-    if is_milestone(version):
+    if records:
         lines = dict(page_sections(text)).get("Workarounds")
         sec = "\n".join(lines) if lines is not None else None
-        records = sorted(f"{WORKAROUNDS}/{f.name}" for f in (root / WORKAROUNDS).glob("*.md")
-                         if is_workaround(f"{WORKAROUNDS}/{f.name}")) if (root / WORKAROUNDS).is_dir() else []
         if sec is None:
             out.append(f"v{version} is a milestone: {retro} needs a `## Workarounds` section, a line for "
                        f"each workaround record with the owner's word (keep, with why, or stage a fix): "
@@ -10039,6 +10234,27 @@ def retro_problems(root: Path, version: str) -> list[str]:
                                                 and re.search(r"(?i)\b(keep|kept|stage|staged)\b", l)
                                                 for l in sec.splitlines())]
     return out
+
+
+def restore_problems(cfg: dict, last: str | None) -> list[str]:
+    """D24 (rules-data.md): in a repo with a database and a hazard, exposure rises only once the
+    database has been restored from its backup since the last release: a backup never restored is
+    a hope. Before any release the exposure was the owner's alone."""
+    data = cfg.get("data")
+    if not (isinstance(data, dict) and cfg.get("hazards") and cfg.get("exposure") in EXPOSURES):
+        return []
+    then = config_of(show_at(last, CONFIG)).get("exposure") if last else None
+    then = then if then in EXPOSURES else EXPOSURES[0]
+    if EXPOSURES.index(cfg["exposure"]) <= EXPOSURES.index(then):
+        return []
+    since = git("log", "-1", "--format=%cs", last) if last else ""
+    restored = data.get("restored") or ""
+    if restored and (not since or restored > since):
+        return []
+    return [f"D24 exposure rises from {then} to {cfg['exposure']}, and `data.restored` "
+            + (f"is {restored}, not after {last} ({since})" if restored else "is not set")
+            + f": restore the database from its backup once, then set `data.restored` to that day in {CONFIG} "
+            f"({RULES_DIR}/{DATA_RULES})"]
 
 
 def cmd_release(root: Path, args) -> int:
@@ -10084,6 +10300,7 @@ def cmd_release(root: Path, args) -> int:
     last = latest_tag([t for t in git("tag", "--list").splitlines() if pat.match(t)])
     version = next_version(last, args, meta)
     problems += retro_problems(root, version)
+    problems += restore_problems(board.data, last)
     if problems:
         for p in problems:
             print(f"refused: {p}", file=sys.stderr)
@@ -10150,7 +10367,7 @@ def cmd_release(root: Path, args) -> int:
     msg = f"release {tag}"
     if proposed:
         git("add", "--", str(proposed[0].relative_to(root)), check=True)
-        msg += f"\n\nProposed the sync buffer's open claims to {para['meta']} as {proposed[1]}."
+        msg += f"\n\nProposed the sync buffer's open claims to {repo_ref(para['meta'])} as {proposed[1]}."
     if left:
         msg += (f"\n\nReleased with {len(left)} staged file{'s' if len(left) > 1 else ''} left "
                 "unresolved.")
@@ -10178,8 +10395,16 @@ def cmd_release(root: Path, args) -> int:
         print(f"  {f}")
     publish = root / PUBLISH
     # The TODO line means the repo hasn't said what a release publishes yet: it never blocks.
-    if not publish.exists() or any(l.startswith(PUBLISH_TODO)
-                                   for l in read_text(publish).splitlines()):
+    unset = not publish.exists() or any(l.startswith(PUBLISH_TODO) for l in read_text(publish).splitlines())
+    if side_of(board.data) == "private":
+        # The owner reads the export between the tag and any push (rules-pairs.md).
+        again = [Path(c).as_posix() for c in script_cmd(publish)[:-1]] + [PUBLISH, version, *built]
+        print(f"Next, the publisher (a new session, `/jig:publisher`, in a detached worktree of {tag}): "
+              f"{python()} {DIR}/jig.py pair export {tag}, then it reads the public diff and reports.\n"
+              "Once the owner has read the export: "
+              + ("git push --follow-tags" if unset else shlex.join(again)))
+        return 0
+    if unset:
         print("Push it: git push --follow-tags")
         return 0
     rc = run(publish, [version, *built])
@@ -10205,7 +10430,6 @@ SHORT_SESSION = re.compile(r"session[^\w\n]{1,4}(?:id[^\w\n]{1,4})?(?P<id>[a-z]+
 SESSION_WORD = re.compile(r"session|\bresum(?:e|ed|ing)\b|\bchat", re.I)
 ANY_UUID = re.compile(rf"(?<![0-9a-f]){UUID}(?![0-9a-f])", re.I)
 AUTHOR_KEYS = tuple(f"{who}.{k}" for who in ("user", "author", "committer") for k in ("name", "email"))
-TAG_SIGNATURE = re.compile(r"^-----BEGIN (?:PGP|SSH) SIGNATURE-----", re.M)
 RELEASE_NOTES = "dist/notes-{version}.md"
 
 
@@ -10221,9 +10445,121 @@ def load_identity() -> dict | None:
         return None
     d = read_json(f)
     if not (d.get("name") and d.get("email") and all(
-            isinstance(d.get(k), list) and all(isinstance(x, str) and x for x in d[k]) for k in ("names", "emails"))):
+            isinstance(d.get(k), list) and all(isinstance(x, str) and x for x in d[k]) for k in ("names", "emails"))
+            and all(isinstance(d.get(k, []), list) and all(isinstance(x, str) and x for x in d.get(k, []))
+                    for k in ("homes", "users"))):
         die(f"{f} isn't what `jig privacy identity --apply` writes: run it again", 2)
-    return d
+    return {"homes": [], "users": [], **d}
+
+
+def token_key_file() -> Path:
+    """The key every token is made with: beside identity.json, never in a repo. Copied to another
+    machine, it makes every token agree there."""
+    return repos_file().parent / "token-key"
+
+
+@functools.cache
+def token_key() -> bytes | None:
+    """The token key's bytes, read once a run; None until `jig privacy identity --apply` writes it."""
+    f = token_key_file()
+    return f.read_bytes() if f.is_file() and f.stat().st_size else None
+
+
+REPO_TOKEN = re.compile(r"\brepo-[0-9a-f]{8}\b")
+# The tool's own name is public, and every repo's paths, commands and skills say it (`.jig/`,
+# `jig sync`), so it stays plain everywhere: one constant, not a family exemption, and that
+# covers a family named jig too. A path into the jig repo's folder is still refused outside its family.
+TOOL_NAME = "jig"
+
+
+def repo_token(name: str, key: bytes | None = None) -> str | None:
+    """A repo, or a family name, as text outside its family writes it: keyed, so no one without
+    the key can tell which it is, and the same on every machine holding the key
+    (rules-workflow.md, What a push may hold)."""
+    key = key or token_key()
+    if not key or not name:
+        return None
+    return "repo-" + hmac.new(key, name.casefold().encode(), hashlib.sha256).hexdigest()[:8]
+
+
+def token_names() -> dict[str, str]:
+    """{token: `jig repos` name} for every listed repo, on this machine."""
+    key = token_key()
+    return {repo_token(n, key): n for n in load_repos()} if key else {}
+
+
+def with_names(text: str) -> str:
+    """TEXT with each token's repo, or family, beside it, for this machine's reader only: never written."""
+    key = token_key()
+    if not key or not REPO_TOKEN.search(text):
+        return text
+    names = token_names()
+    names.update({repo_token(f, key): f"family {f}" for f in families().values() if f})
+    return REPO_TOKEN.sub(lambda m: f"{m.group()} ({names[m.group()]})" if m.group() in names else m.group(), text)
+
+
+def families() -> dict[str, str]:
+    """{`jig repos` name: its family name, or ""}: the one place a repo's family is read."""
+    return {n: e["family"] if isinstance(e.get("family"), str) else "" for n, e in load_repos().items()}
+
+
+def my_entry(me: Path | None = None) -> str | None:
+    """The `jig repos` name of the repo checked out at ME (this one): by its folder, or by where it
+    is fetched from, so a second clone of it is the same repo."""
+    me = me or main_root()
+    here = remote_address(me)
+    # A clone made from this checkout's folder is fetched from it: the same repo too.
+    mine = {here, me.resolve().as_posix().casefold()} - {""}
+    for n, e in load_repos().items():
+        path = Path(e["path"])
+        there = remote_address(path)
+        if path.resolve() == me.resolve() or there in mine or (
+                there and not https_form(there) and Path(there).resolve().as_posix().casefold() in mine):
+            return n
+    return None
+
+
+def entry_of(name: str | None) -> str | None:
+    found = repo_matches(name) if name else []
+    return found[0] if len(found) == 1 else None
+
+
+def same_family(a: str | None, b: str | None) -> bool:
+    """The one question every privacy search and writer asks: whether repos A and B, by any name
+    or token, are one repo or share a family name in `jig repos`. A repo with no family name has
+    only itself."""
+    ea, eb = entry_of(a), entry_of(b)
+    if ea is None or eb is None:
+        return bool(a and b and name_in(a, {b}))
+    fam = families()
+    return ea == eb or bool(fam.get(ea) and fam[ea].casefold() == (fam.get(eb) or "").casefold())
+
+
+def repo_ref(name: str, me: Path | None = None) -> str:
+    """How text jig writes in the repo at ME (this one) names repo NAME: as written inside its
+    family, its token outside it; with no key yet its name, which the commit hook then refuses
+    with the way to make the key. A token is returned as it is."""
+    name = (name or "").strip()
+    if REPO_TOKEN.fullmatch(name):
+        return name
+    mine = my_entry(me)
+    if mine is not None and same_family(mine, name):
+        return name
+    return repo_token(entry_of(name) or name) or name
+
+
+def with_tokens(names: set[str]) -> set[str]:
+    """NAMES and, for each a `jig repos` entry answers to, the other way text writes that repo:
+    its token beside a name, its name beside a token. So a reader that matches names finds a
+    repo whichever way a file wrote it."""
+    out = set(names)
+    if not token_key():
+        return out
+    for n in names:
+        found = repo_matches(n) if n else []
+        if len(found) == 1:
+            out |= {found[0], repo_token(found[0]) or ""}
+    return out - {""}
 
 
 def git_bytes(*args: str, data: bytes = b"", env: dict | None = None, cwd=None) -> bytes:
@@ -10255,18 +10591,6 @@ def remote_address(path: Path) -> str:
     return ((https_form(url) or url).removesuffix("/").removesuffix(".git")).casefold()
 
 
-def related_repos(root: Path) -> set[str]:
-    """The repos this one is related to through jig, as their configs name them: a metarepo and
-    all its pararepos."""
-    conf = config_here(root)
-    names, para = set(), para_of(conf)
-    if para:
-        names.add(para["meta"])
-        loc = repo_path(para["meta"])
-        conf = config_here(loc) if loc else {}
-    return names | {p for p in conf.get("paras") or [] if isinstance(p, str)}
-
-
 def spelled(label: str) -> str:
     """LABEL's separators as a person varies them: north-star, north_star, NorthStar."""
     return r"[-_. ]?".join(re.escape(p) for p in re.split(r"[-_. ]+", label) if p)
@@ -10277,23 +10601,22 @@ def whole(label: str) -> str:
     return r"(?<![^\W_])" + spelled(label) + r"(?![^\W_])"
 
 
-def privacy_terms(root: Path, url: str = "") -> dict:
-    """What a push is searched for, built from this machine's own lists at the moment of the push."""
-    me, ident = main_root(), load_identity()
-    repos, related, here = load_repos(), related_repos(me), remote_address(me)
-    mine, tool, unrelated = {me.name} | repo_identity(me) | related, {"jig"}, []
+def privacy_terms(me: Path | None = None) -> dict:
+    """What every commit and push is searched for (rules-workflow.md, What a push may hold): the
+    owner's details, and every registered repo outside ME's family by any of its labels, its
+    family name or a path into its folder. ME is this repo, unless an export writes another's
+    text. Who may read the text is the hooks' question (public_remote), not this one's."""
+    me = me or main_root()
+    ident, repos, key, fam = load_identity(), load_repos(), token_key(), families()
+    mine_entry = my_entry(me)
+    my_family = fam.get(mine_entry or "", "").casefold()
+    mine, others = {me.name} | repo_identity(me), []
     for n, e in repos.items():
-        path = Path(e["path"])
-        # By what a repo is, never by its folder: two repos may sit in folders of one name.
-        own = {n} | repo_names(e) | repo_identity(path)
-        if path.resolve() == me.resolve() or (here and remote_address(path) == here) or any(name_in(r, own) for r in related):
+        if same_family(mine_entry, n):
             mine |= entry_labels(n, e)
-        elif name_in("jig", own):
-            tool |= entry_labels(n, e)
-            unrelated.append((n, e, True))
         else:
-            unrelated.append((n, e, False))
-    allowed = mine | tool
+            others.append((n, e))
+    allowed = mine | {TOOL_NAME} | ({my_family} if my_family else set())
     out = []
     if ident:
         firsts = [n.split()[0] for n in ident["names"] if len(n.split()) > 1]
@@ -10302,46 +10625,36 @@ def privacy_terms(root: Path, url: str = "") -> dict:
         out += [("name", "the owner", re.compile(rf"(?<![^\W_]){re.escape(x)}(?![^\W_])")) for x in (*ident["names"], *firsts, *lasts)]
         out += [("name", "the owner", re.compile(r"(?<!\w)" + r"\s+".join(map(re.escape, x.split())) + r"(?!\w)", re.I))
                 for x in ident["names"] if len(x.split()) > 1]
+        out += [("user", "the owner", re.compile(whole(u), re.I)) for u in ident["users"] if re.search(r"\w", u)]
         allowed |= {ident["name"], ident["email"]}
     out.append(("session", "[id]", SESSION_ID))
-    home = Path.home()
-    # A home of one folder (/root) is everyone's, and names nobody.
-    if len(home.parts) > 2:
-        out += [("path", "~", re.compile(re.escape(h) + r"(?![\w-])", re.I if os.name == "nt" else 0))
-                for h in {home.as_posix(), str(home)}]
-    # The accounts the owner's own repos are under: the last folder but one of each one's address.
-    accounts = {m.group(1) for a in (here, *(remote_address(Path(e["path"])) for e in repos.values()))
-                if (m := re.match(r"https?://.+/([^/]+)/[^/]+$", a))} | ({ident["name"]} if ident else set())
+    homes = {Path.home(), *(Path(h) for h in (ident or {}).get("homes", []))}
+    for home in homes:
+        # A home of one folder (/root) is everyone's, and names nobody.
+        if len(home.parts) > 2:
+            out += [("path", "~", re.compile(re.escape(h) + r"(?![\w-])", re.I if os.name == "nt" else 0))
+                    for h in {home.as_posix(), str(home)}]
     rest = r"[^\s()<>`\"']*"
-    for n, e, is_tool in unrelated:
-        labels_ = entry_labels(n, e)
-        out.append(("path", "another repo", re.compile(re.escape(Path(e["path"]).as_posix()) + r"(?![\w-])")))
-        if is_tool:
-            # Through any folder or web address; a worktree's own `.git/jig/` folder is no pointer.
-            if not any(name_in(lb, mine) for lb in {n} | repo_names(e)):
-                out += [("jig", "jig's own records", re.compile(
-                    rf"(?<![\w-])(?<!\.git/){spelled(lb)}[/\\](?:[\w.@-]+[/\\]){{0,6}}\.jig[/\\](?:project|process)\b{rest}",
-                    re.I)) for lb in labels_]
-            continue
-        words = {w.casefold() for w in e.get("words", []) if isinstance(w, str)}
-        for lb in sorted(labels_, key=len, reverse=True):
-            if name_in(lb, allowed) or not re.search(r"\w", lb):
-                continue
-            if lb.casefold() in words:
-                w = spelled(lb) + r"(?![\w-]|\.\w)"
-                held = "|".join(map(re.escape, sorted(accounts)))
-                out.append(("repo", "another repo", re.compile(
-                    (rf"(?<![\w-])(?:{held})/{w}|" if held else "")
-                    + rf"(?<![\w-]){spelled(lb)}\.git\b|(?:\.\.|~(?:[/\\][\w.@-]+){{0,8}})[/\\]{w}", re.I)))
-            else:
-                out.append(("repo", "another repo", re.compile(whole(lb), re.I)))
+    for n, e in others:
+        tok = repo_token(n, key) or "its token"
+        into = lambda m, t=tok: t + (m.group("rest") or "").replace("\\", "/")
+        # A path into its folder keeps the path inside it: repo-3f9a2c1b/docs/x.md.
+        out.append(("path", into, re.compile(re.escape(Path(e["path"]).as_posix()) + rf"(?P<rest>/{rest})?(?![\w-])")))
+        for lb in sorted(entry_labels(n, e), key=len, reverse=True):
+            if not name_in(lb, allowed) and re.search(r"\w", lb):
+                out.append(("repo", tok, re.compile(whole(lb), re.I)))
+    for f in sorted({f for f in fam.values() if f and f.casefold() != my_family}, key=len, reverse=True):
+        if not name_in(f, allowed) and re.search(r"\w", f):
+            out.append(("family", repo_token(f, key) or "its token", re.compile(whole(f), re.I)))
     ok = sorted((a for a in allowed if re.search(r"\w", a)), key=len, reverse=True)
-    return {"find": out, "allow": re.compile("|".join(whole(a) for a in ok), re.I), "identity": ident}
+    return {"find": out, "allow": re.compile("|".join(whole(a) for a in ok) or r"(?!)", re.I), "identity": ident,
+            "allowed": ok, "mine": mine, "key": key}
 
 
-def privacy_spans(text: str, terms: dict, replace: dict | None = None) -> list[tuple[int, int, str, str]]:
-    """(start, end, kind, replacement) for each find in TEXT, none overlapping."""
-    hits = [(m.start(), m.end(), kind, new) for kind, new, pat in terms["find"] for m in pat.finditer(text)]
+def privacy_spans(text: str, terms: dict) -> list[tuple[int, int, str, str]]:
+    """(start, end, kind, what to write instead) for each find in TEXT, none overlapping."""
+    hits = [(m.start(), m.end(), kind, new(m) if callable(new) else new)
+            for kind, new, pat in terms["find"] for m in pat.finditer(text)]
     if SESSION_WORD.search(text):
         hits += [(m.start(), m.end(), "session", "[id]") for m in ANY_UUID.finditer(text)]
         hits += [(*m.span("id"), "session", "[id]") for m in SHORT_SESSION.finditer(text)]
@@ -10353,7 +10666,7 @@ def privacy_spans(text: str, terms: dict, replace: dict | None = None) -> list[t
         i = bisect.bisect_right(starts, s) - 1
         if s < at or (i >= 0 and e <= fine[i][1]):
             continue
-        out.append((s, e, kind, (replace or {}).get(text[s:e].casefold(), new)))
+        out.append((s, e, kind, new))
         at = e
     return out
 
@@ -10402,7 +10715,14 @@ def sent_lines(commits: list[str]) -> list[tuple[str, str, int, str]]:
         "-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false", "log",
         "--no-walk=unsorted", "--stdin", "--format=%x01%H", "-p", "--cc", "-U0", "--text", "--no-color", "--no-ext-diff",
         "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", data="\n".join(commits).encode()))
-    out, commit, path, n, width, body = [], "", "", 0, 1, False
+    return text_rows(diff_added(raw), lambda c: git("rev-list", "--parents", "-n1", c).split()[1:])
+
+
+def diff_added(raw: str, commit: str = "") -> list[tuple[str, str, int, str]]:
+    """(commit, path, line number, text) for each added line of RAW, a `-U0` diff: git log's, each
+    commit after a \\x01 line, or one diff of COMMIT's. A combined diff's line is added only where
+    it is new against every parent."""
+    out, path, n, width, body = [], "", 0, 1, False
     for line in raw.split("\n"):
         if line.startswith("\x01"):
             commit, body = line[1:], False
@@ -10412,28 +10732,31 @@ def sent_lines(commits: list[str]) -> list[tuple[str, str, int, str]]:
             m = re.match(r"(@@+) .*?\+(\d+)", line)
             width, n, body = len(m.group(1)) - 1, int(m.group(2)), True
         elif not body and line.startswith("+++ "):
-            p = line[4:].rstrip("\t")
-            if p.startswith('"'):
-                p = as_text(re.sub(rb"\\([0-7]{3}|.)", lambda m: bytes([int(m.group(1), 8)]) if len(m.group(1)) == 3
-                                   else {b"t": b"\t", b"n": b"\n"}.get(m.group(1), m.group(1)), as_bytes(p[1:-1])))
-            path = p[2:] if p.startswith("b/") else ""
+            path = diff_path(line[4:])
         elif body and line[:width] and "-" not in line[:width] and not line.startswith("\\"):
             if line[:width] == "+" * width:
                 out.append((commit, path, n, line[width:]))
             n += 1
-    # --text reads past .gitattributes, so what is binary is decided here, by the file itself.
-    odd = {(c, p) for c, p, _, s in out if "\0" in s}
-    keep = {k: blob_text(show_blob(*k))[1] for k in odd}
-    out = [r for r in out if keep.get(r[:2], "utf-8") == "utf-8"]
-    for (c, p), enc in keep.items():
-        if enc and enc != "utf-8":
-            had = {l for par in git("rev-list", "--parents", "-n1", c).split()[1:]
-                   for l in (blob_text(show_blob(par, p))[0] or "").split("\n")}
-            out += [(c, p, n, l) for n, l in enumerate(blob_text(show_blob(c, p))[0].split("\n"), 1) if l not in had]
     return out
 
 
+def text_rows(rows: list, parents) -> list[tuple[str, str, int, str]]:
+    """ROWS with each file a NUL shows in read by the file itself, since --text reads past
+    .gitattributes: real binary dropped, UTF-16 read whole, less the lines its PARENTS(commit) held."""
+    odd = {(c, p) for c, p, _, s in rows if "\0" in s}
+    out = [r for r in rows if r[:2] not in odd]
+    for c, p in sorted(odd):
+        text = blob_text(show_blob(c, p))[0]
+        if text is not None:
+            had = {l for par in parents(c) for l in (blob_text(show_blob(par, p))[0] or "").split("\n")}
+            out += [(c, p, n, l) for n, l in enumerate(text.split("\n"), 1) if l not in had]
+    return out
+
 def show_blob(commit: str, path: str) -> bytes:
+    """PATH's bytes at COMMIT, or in the index for ":"; empty where it isn't a file."""
+    if commit == ":":
+        row = as_text(git_bytes("--literal-pathspecs", "ls-files", "-s", "-z", "--", path)).split("\0")[0].split("\t")[0].split()  # jig-path: any path of the repo's, by its own name in the index
+        return git_bytes("cat-file", "blob", row[1]) if len(row) == 3 else b""
     rows = as_text(git_bytes("--literal-pathspecs", "ls-tree", "--full-tree", "-z", commit, "--", path))  # jig-path: any path of the repo's, by its own name at that commit
     row = rows.split("\0")[0].split("\t")[0].split()
     return git_bytes("cat-file", "blob", row[2]) if len(row) == 3 and row[1] == "blob" else b""
@@ -10455,19 +10778,17 @@ def blob_text(raw: bytes) -> tuple[str | None, str | None]:
         return None, None
 
 
-def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | None = None,
-                 files: list | tuple = (), text: bool = True) -> list[dict]:
+def privacy_scan(root: Path, refs: list, remote: str, files: list | tuple = (), text: bool = True) -> list[dict]:
     """Every find in what REFS ((local ref, sha, remote ref, remote sha) each) would send, and in
     FILES, documents a release sends beside them. TEXT off looks at authors alone."""
-    terms = privacy_terms(root, url)
+    terms = privacy_terms()
     ident, finds = terms["identity"], []
 
     def look(where: str, slot: tuple, s: str, fix: str = "") -> None:
-        spans = privacy_spans(s, terms, replace) if text else []
-        after = s if fix else scrubbed(s, spans)
-        for a, b, kind, _ in spans:
+        spans = privacy_spans(s, terms) if text else []
+        for a, b, kind, new in spans:
             finds.append({"where": where, "what": s[a:b], "kind": kind, "slot": slot, "before": s,
-                          "after": after, "fix": fix})
+                          "after": scrubbed(s, spans), "new": new, "fix": fix})
 
     def person(where: str, slot: tuple, raw: str) -> None:
         for role, name, email in commit_people(raw) if ident else []:
@@ -10483,15 +10804,15 @@ def privacy_scan(root: Path, refs: list, remote: str, url: str, replace: dict | 
             look(f"commit {c[:12]}, its message", ("message", c), s)
     if text:
         binary: dict[tuple[str, str], bool] = {}
-        for c, path, n, s in sent_lines(commits):
-            if not privacy_spans(s, terms):
-                continue
+
+        def is_binary(c: str, path: str) -> bool:
             # Binary or text is the whole file's to say, not that one line's.
             if (c, path) not in binary:
                 binary[c, path] = blob_text(show_blob(c, path))[1] is None
-            if binary[c, path]:
-                continue
-            look(f"commit {c[:12]}, {path}:{n}", ("file", path), s)
+            return binary[c, path]
+        for c, path, n, s in sent_lines(commits):
+            if privacy_spans(s, terms) and not is_binary(c, path):
+                look(f"commit {c[:12]}, {path}:{n}", ("file", path), s)
         names = as_text(git_bytes("-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false",
                                   "log", "--no-walk=unsorted", "--stdin", "--format=%x01%H", "--name-only", "-c",
                                   "--diff-filter=A", "--no-renames", data="\n".join(commits).encode())) if commits else ""
@@ -10558,11 +10879,22 @@ def remote_is_public(url: str) -> bool:
         "error: 401", "error: 403", "error: 404"))
 
 
-def privacy_finds(root: Path, refs: list, remote: str, url: str, replace: dict | None = None, files=()) -> list[dict]:
-    """What refuses a push: every author find, and the text finds when anyone can read the remote."""
-    finds = privacy_scan(root, refs, remote, url, replace, files)
+def privacy_finds(root: Path, refs: list, remote: str, url: str, files=()) -> list[dict]:
+    """What refuses a push: every author find, and the text finds when anyone can read the remote.
+    The commit hook's own search, run again over what is sent, as a backstop."""
+    finds = privacy_scan(root, refs, remote, files)
     texts = [f for f in finds if f["kind"] != "author"]
     return finds if not texts or remote_is_public(url) else [f for f in finds if f["kind"] == "author"]
+
+
+def public_remote() -> str:
+    """The first of this repo's remotes, fetch or push address, that anyone can read; empty when
+    none is. Only there is a commit searched (rules-workflow.md, What a push may hold)."""
+    for r in git("remote").split():
+        for url in dict.fromkeys([git("remote", "get-url", r), git("remote", "get-url", "--push", r)]):
+            if url and remote_is_public(url):
+                return url
+    return ""
 
 
 def short_code(*parts) -> str:
@@ -10572,10 +10904,6 @@ def short_code(*parts) -> str:
 def push_code(refs: list, url: str, finds: list[dict]) -> str:
     """One push: these refs at these commits, to this remote, with these finds."""
     return short_code(url, sorted(list(r[1:]) for r in refs), sorted([f["where"], f["what"]] for f in finds))
-
-
-def change_code(refs: list, url: str, changes: list[dict]) -> str:
-    return short_code(url, sorted(list(r[1:]) for r in refs), [[list(c["slot"]), c["before"], c["after"]] for c in changes])
 
 
 def privacy_state() -> Path:
@@ -10616,6 +10944,25 @@ def push_arrived(refs: list, remote: str) -> int:
                for _, sha, there, _ in refs if there.startswith("refs/heads/") and set(sha) != {"0"})
 
 
+def find_line(x: dict) -> str:
+    """One find as the writer reads it: where, what, and what to write instead."""
+    return f"  {x['where']}: {x['what']}" + (f"\n    rename it: {x['fix']}" if x["fix"] else
+                                            f" → {x['new']}" if x.get("new") else "")
+
+
+def family_hint(finds: list[dict]) -> str:
+    """For a find that is another repo: the other answer, when it is of this repo's family."""
+    return (f"\nA repo of this one's family is named plainly once both have its family name, on the owner's yes: "
+            f"`{python()} {DIR}/jig.py repos family <name> <this repo> <that repo>`"
+            if any(x.get("kind") in ("repo", "family") for x in finds) else "")
+
+
+def no_key_hint(finds: list[dict]) -> str:
+    return (f"No token key on this machine, so no token is shown: `{python()} {DIR}/jig.py privacy identity --apply` "
+            f"makes {token_key_file().as_posix()}; copy it from a machine that has one, so the tokens agree.\n"
+            if any(x.get("new") == "its token" or str(x.get("new", "")).startswith("its token/") for x in finds) else "")
+
+
 def refuse_push(what: str, refs: list, remote: str, url: str, finds: list[dict], files=()) -> bool:
     """Print the refusal of WHAT and remember it for `jig privacy`; False when the owner let it through."""
     if not finds:
@@ -10631,34 +10978,100 @@ def refuse_push(what: str, refs: list, remote: str, url: str, finds: list[dict],
     f.parent.mkdir(parents=True, exist_ok=True)
     write_text(f, json.dumps({"refs": refs, "remote": remote, "url": url, "code": code,
                               "files": [str(x) for x in files]}) + "\n")
-    print(f"jig: {what} is refused, and nothing was sent. It holds what isn't for this remote:", file=sys.stderr)
+    print(f"jig: {what} is refused, and nothing was sent. It holds what no commit holds "
+          f"({RULES_DIR}/rules-workflow.md, What a push may hold):", file=sys.stderr)
     for x in finds:
-        print(f"  {x['where']}: {x['what']}" + (f"\n    rename it: {x['fix']}" if x["fix"] else ""), file=sys.stderr)
-    print(f"To see a rewrite (it changes nothing): {python()} {DIR}/jig.py privacy\n"
-          f"To let this one {what.split()[-1]} through, on the owner's word: {python()} {DIR}/jig.py privacy "
-          f"--allow {code} --why \"<the owner's words>\"", file=sys.stderr)
+        print(find_line(x), file=sys.stderr)
+    print(f"{no_key_hint(finds)}Write what each arrow gives in a new commit, or clean the history (`{python()} {DIR}/jig.py "
+          f"privacy history`).\nTo let this one {what.split()[-1]} through, on the owner's word: {python()} {DIR}/jig.py "
+          f"privacy --allow {code} --why \"<the owner's words>\"", file=sys.stderr)
     return True
+
+
+def diff_path(p: str) -> str:
+    """A `+++ b/<path>` line's path, git's quoting undone; empty for /dev/null."""
+    p = p.rstrip("\t")
+    if p.startswith('"'):
+        p = as_text(re.sub(rb"\\([0-7]{3}|.)", lambda m: bytes([int(m.group(1), 8)]) if len(m.group(1)) == 3
+                           else {b"t": b"\t", b"n": b"\n"}.get(m.group(1), m.group(1)), as_bytes(p[1:-1])))
+    return p[2:] if p.startswith("b/") else ""
+
+
+def staged_lines() -> list[tuple[str, int, str]]:
+    """(path, line number, text) for each line the index adds to HEAD, or holds in a first commit.
+    In a merge, only what neither side holds: text either branch already committed never blocks it."""
+    head = git("rev-parse", "-q", "--verify", "HEAD")
+    base = head or as_text(git_bytes("hash-object", "-t", "tree", "--stdin")).strip()
+    raw = as_text(git_bytes("-c", "core.quotePath=false", "diff", "--cached", "-U0", "--text", "--no-color",
+                            "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", base))
+    parents = [p for p in (head, git("rev-parse", "-q", "--verify", "MERGE_HEAD")) if p]
+    rows = text_rows(diff_added(raw, ":"), lambda c: parents if c == ":" else [])
+    theirs = parents[1:]
+    if theirs:
+        held: dict[str, set] = {}
+        for _, p, _, _ in rows:
+            if p not in held:
+                held[p] = {l for t in theirs for l in (blob_text(show_blob(t, p))[0] or "").split("\n")}
+        rows = [r for r in rows if r[3] not in held[r[1]]]
+    return [(p, n, l) for _, p, n, l in rows]
+
+def commit_finds(name: str, rest: list) -> list[dict]:
+    """What a commit about to be made holds that no commit holds: in the lines and file names it
+    adds (pre-commit) or in its message (commit-msg)."""
+    terms, finds = privacy_terms(), []
+
+    def look(where: str, s: str) -> None:
+        for a, b, kind, new in privacy_spans(s, terms):
+            finds.append({"where": where, "what": s[a:b], "kind": kind, "new": new, "fix": ""})
+    if name == "commit-msg":
+        text = read_text(Path(rest[0]), errors="replace") if rest else ""
+        for k, s in enumerate(text.split("\n"), 1):
+            if s.startswith("# ------------------------ >8 ------------------------"):
+                break
+            if not s.startswith("#"):
+                look(f"the commit message, line {k}", s)
+        return finds
+    for path, n, s in staged_lines():
+        look(f"{path}:{n}", s)
+    # In a merge, a name either side already holds is not new, as with its lines.
+    sides = [p for p in ("HEAD", git("rev-parse", "-q", "--verify", "MERGE_HEAD")) if p]
+    added = set.intersection(*(set(filter(None, as_text(git_bytes(
+        "-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--diff-filter=A", "--no-renames", "-z",
+        *([side] if git("rev-parse", "-q", "--verify", side) else []))).split("\0"))) for side in sides))
+    for p in sorted(added):
+        look(f"the file name {p}", p)
+    return finds
 
 
 def hook_privacy(root: Path, name: str, rest: list, refs: list) -> int:
     """The privacy half of a hook. An error refuses: a check that failed found nothing out."""
     try:
         ident = load_identity()
-        if name in ("pre-commit", "pre-merge-commit"):
-            if not ident:
-                return 0
+        if name in ("pre-commit", "pre-merge-commit") and ident:
             people = []
             for role in ("AUTHOR", "COMMITTER"):
                 m = re.match(r"(.*?) ?<([^<>]*)>", git("var", f"GIT_{role}_IDENT"))
                 people.append(m.groups() if m else ("", ""))
             # Whoever commits on this computer is the owner; the author may be someone else's.
-            if people[1] == (ident["name"], ident["email"]) and not own_author(*people[0], ident):
-                return 0
-            bad = people[1] if people[1] != (ident["name"], ident["email"]) else people[0]
-            print(f"jig: this commit would be made as {bad[0]} <{bad[1]}>, not {ident['name']} <{ident['email']}>. "
-                  f"Set git's name and address with `{python()} {DIR}/jig.py privacy identity --apply`, on the owner's yes",
-                  file=sys.stderr)
-            return 1
+            if not (people[1] == (ident["name"], ident["email"]) and not own_author(*people[0], ident)):
+                bad = people[1] if people[1] != (ident["name"], ident["email"]) else people[0]
+                print(f"jig: this commit would be made as {bad[0]} <{bad[1]}>, not {ident['name']} <{ident['email']}>. "
+                      f"Set git's name and address with `{python()} {DIR}/jig.py privacy identity --apply`, on the owner's yes",
+                      file=sys.stderr)
+                return 1
+        if name in ("pre-commit", "commit-msg"):
+            finds = commit_finds(name, rest)
+            # Asked only once something is found: a clean commit costs no call to the remote.
+            if finds and (seen := public_remote()):
+                print(f"jig: this commit is refused: anyone can read {seen}, and it holds what no commit "
+                      f"there holds ({RULES_DIR}/rules-workflow.md, What a push may hold):", file=sys.stderr)
+                for x in finds:
+                    print(find_line(x), file=sys.stderr)
+                print(f"{no_key_hint(finds)}Write what each arrow gives, then commit again.{family_hint(finds)}", file=sys.stderr)
+                return 1
+            return 0
+        if name != "pre-push":
+            return 0
         if not ident:
             print(f"jig: no {identity_file().as_posix()}, so this push isn't searched for the owner's name, email or "
                   f"author names: `{python()} {DIR}/jig.py privacy identity`", file=sys.stderr)
@@ -10691,17 +11104,17 @@ def release_notes(root: Path, board: "Board", version: str) -> list[Path]:
 
 
 def merge_privacy(root: Path, msg: str) -> list[str]:
-    """What a merge message holds that the remote its trunk is pushed to shouldn't get."""
+    """What a merge message holds that no commit holds, when the remote its trunk is pushed to is public."""
     _, _, url = default_push(root)
-    if not url:
-        return []
-    terms = privacy_terms(root, url)
-    hits = [msg[s:e] for s, e, *_ in privacy_spans(msg, terms)]
+    hits = [msg[s:e] for s, e, *_ in privacy_spans(msg, privacy_terms())] if url else []
     return hits if hits and remote_is_public(url) else []
 
 
 def cmd_privacy(root: Path, args) -> int:
-    """Show what a refused push holds and how it would read, and on the owner's yes rewrite it."""
+    """Show what a refused push holds and what to write instead; let it through once on the
+    owner's word; or list every find in this repo's history (`history`)."""
+    if args.action == "history":
+        return privacy_history(root, args)
     if args.allow:
         st = read_json(privacy_state())
         if st.get("code") != args.allow:
@@ -10711,12 +11124,6 @@ def cmd_privacy(root: Path, args) -> int:
         permit_write("allow", args.allow, args.why, push_arrived(st["refs"], st["remote"]))
         print("The same push goes through once: push again.")
         return 0
-    replace = {}
-    for r in args.replace or []:
-        old, sep, new = r.partition("=")
-        if not sep or not old:
-            die("--replace takes OLD=NEW", 2)
-        replace[old.casefold()] = new
     st = read_json(privacy_state())
     refs, remote, url = (st["refs"], st["remote"], st["url"]) if st.get("refs") else default_push(root)
     # By name, so a branch that moved since the refusal is read where it is now.
@@ -10725,293 +11132,93 @@ def cmd_privacy(root: Path, args) -> int:
     files = [Path(f) for f in st.get("files", []) if Path(f).is_file()]
     if not refs:
         die("no refused push here, and this branch has no remote to push to", 2)
-    finds = privacy_finds(root, refs, remote, url, replace, files)
+    finds = privacy_finds(root, refs, remote, url, files)
     if not finds:
         print("Nothing found: push again.")
         return 0
-    changes = []
-    for f in finds:
-        c = {k: f[k] for k in ("slot", "before", "after", "where")}
-        if not f["fix"] and not any(c["slot"] == d["slot"] and c["before"] == d["before"] for d in changes):
-            changes.append(c)
-    for f in finds:
-        if f["fix"]:
-            print(f"{f['where']}: not rewritten, rename it yourself\n  {f['fix']}")
-    for c in changes:
-        print(f"{c['where']}\n  - {c['before']}\n  + {c['after']}")
-    if not changes:
-        return 1
-    reach = rewrite_reach(refs, remote, changes)
-    if reach["move"]:
-        print(f"Moves: {', '.join(sorted(reach['move']))}. A rewritten commit gets a new hash, put in wherever these "
-              "commits' messages, or lines they add, give the old one in full (a message also where it's shortened).")
-    if reach["signed"]:
-        print(f"Loses its signature: {', '.join(reach['signed'])}")
-    code = change_code(refs, url, [*changes, {"slot": ("moves",), "before": json.dumps(sorted(
-        [r, git("rev-parse", r)] for r in reach["move"])), "after": json.dumps(reach["signed"])}])
-    if not args.apply:
-        more = "".join(f" --replace {shlex.quote(r)}" for r in args.replace or [])
-        print(f"\nNothing is changed. To make these changes, on the owner's yes:\n"
-              f"  {python()} {DIR}/jig.py privacy --apply {code}{more}\n"
-              f"Other wording: --replace OLD=NEW, where OLD is the text found.")
-        return 1
-    if args.apply != code:
-        die("the changes aren't the ones shown with that code: run `jig privacy` again and show the owner these", 2)
-    return rewrite_unpushed(root, refs, remote, url, changes, files, reach)
+    for x in finds:
+        print(find_line(x))
+    print(f"{no_key_hint(finds)}Nothing is changed. Write what each arrow gives in a new commit; what is already "
+          f"committed stays in the history until it is cleaned (`{python()} {DIR}/jig.py privacy history`).")
+    return 1
 
 
-def rewrite_reach(refs: list, remote: str, changes: list[dict]) -> dict:
-    """What making CHANGES touches: the commits they start in, the refs that move, the commits
-    rebuilt, and the signatures lost."""
-    lines: dict[str, dict[str, str]] = {}
-    said: dict[tuple, dict[str, str]] = {}
-    for c in changes:
-        if c["slot"][0] == "file":
-            lines.setdefault(c["slot"][1], {})[c["before"]] = c["after"]
-        elif c["slot"][0] in ("message", "tag"):
-            said.setdefault(tuple(c["slot"]), {})[c["before"]] = c["after"]
-    # The commits a change starts in: each line's, message's or author's own.
-    authors = {c["slot"][1] for c in changes if c["slot"][0] == "author"}
-    start = authors | {c["slot"][1] for c in changes if c["slot"][0] == "message"}
-    start |= {c for c, p, _, s in sent_lines(unpushed(refs, remote)) if s in lines.get(p, {})}
-    move: set[str] = {c["slot"][1] for c in changes if c["slot"][0] in ("tag", "tagger")}
-    for c in start:
-        move.update(git("for-each-ref", f"--contains={c}", "--format=%(refname)", "refs/heads", "refs/tags").splitlines())
-    tips = [git("rev-parse", f"{r}^{{commit}}") for r in sorted(move)]
-    todo = as_text(git_bytes("rev-list", "--topo-order", "--reverse", *tips, "--not", "--remotes")).split() if start else []
-    below, signed = set(), []
-    for c in todo:
-        head = as_text(git_bytes("cat-file", "commit", c)).partition("\n\n")[0]
-        if c in start or below & set(re.findall(r"^parent (\w+)$", head, re.M)):
-            below.add(c)
-            if re.search(r"^(?:gpgsig|gpgsig-sha256|mergetag) ", head, re.M):
-                signed.append(f"commit {c[:12]}")
-    for r in sorted(move):
-        if git("cat-file", "-t", r) == "tag" and TAG_SIGNATURE.search(as_text(git_bytes("cat-file", "tag", r))):
-            signed.append(r.removeprefix("refs/tags/"))
-    return {"lines": lines, "said": said, "start": start, "authors": authors, "move": move, "todo": todo, "signed": signed,
-            "taggers": {c["slot"][1] for c in changes if c["slot"][0] == "tagger"}}
+def release_finds(root: Path, terms: dict) -> tuple[list[dict], str]:
+    """Each find in the GitHub releases' notes and attached files, and why none could be read."""
+    gh = shutil.which("gh")
+    if not gh:
+        return [], "no `gh`, so the releases' notes and files weren't read"
+    if not any("github.com" in git("remote", "get-url", r, cwd=str(root)) for r in git("remote", cwd=str(root)).split()):
+        return [], "no GitHub remote, so no releases to read"
+    p = subprocess.run([gh, "release", "list", "--limit", "1000", "--json", "tagName"], capture_output=True, cwd=root)
+    if p.returncode:
+        return [], f"gh release list: {p.stderr.decode(errors='replace').strip() or 'failed'}"
+    finds = []
 
-
-def rewrite_unpushed(root: Path, refs: list, remote: str, url: str, changes: list[dict], files: list[Path], reach: dict) -> int:
-    """Make CHANGES in the unpushed commits and tags: build the new ones aside, search and check
-    them, and only then move what points at the old ones."""
-    ident, board = load_identity(), Board.load(root)
-    lines, said, start, move, todo = (reach[k] for k in ("lines", "said", "start", "move", "todo"))
-    for c in start:
-        for r in git("for-each-ref", f"--contains={c}", "--format=%(refname)", "refs/remotes").splitlines():
-            die(f"{c[:12]} is already on {r.removeprefix('refs/remotes/')}: nothing pushed is rewritten. "
-                "The refusal names the one-push permit", 2)
-    for job in board.open_jobs():
-        if f"refs/heads/{board.branch(job)}" in move:
-            die(f"job {job} is open and its branch holds a commit this would rewrite: wait until it closes, or let "
-                f"this push through on the owner's word (the refusal names --allow)", 2)
-    # No local ref says which tags a remote has, so each one is asked.
-    tags = {r for r in move if r.startswith("refs/tags/")}
-    configured = git("remote").splitlines()
-    for where in ([*configured] if remote in configured else [*configured, url]) if tags else []:
-        p = subprocess.run(["git", "ls-remote", "--tags", where], capture_output=True)
-        if p.returncode:
-            die(f"can't ask {where} which tags it has, and a tag it has is never rewritten: try again when it answers", 2)
-        there = {l.split("\t")[-1].removesuffix("^{}") for l in as_text(p.stdout).splitlines()}
-        for r in sorted(tags & there):
-            die(f"{r.removeprefix('refs/tags/')} is already on {where}: nothing pushed is rewritten. "
-                "The refusal names the one-push permit", 2)
-    if start and not move:
-        die("no local branch or tag holds these commits: put one on them first", 2)
-    # Every worktree that moves is clean, so that putting the new files there loses nothing.
-    trees = []
-    for block in git("worktree", "list", "--porcelain").split("\n\n"):
-        d = dict(l.partition(" ")[::2] for l in block.splitlines())
-        if (d.get("branch") in move or "detached" in d) and not Path(d["worktree"]).is_dir():
-            die(f"{d['worktree']} is gone, and git still lists it as a worktree: run `git worktree prune` first", 2)
-        if d.get("branch") in move:
-            if git("status", "--porcelain", "--untracked-files=no", cwd=d["worktree"]):
-                die(f"{d['worktree']} has uncommitted changes: commit them first", 2)
-            trees.append((d["worktree"], d["HEAD"], d["branch"]))
-        elif "detached" in d and any(subprocess.run(["git", "merge-base", "--is-ancestor", c, d["HEAD"]],
-                                                    capture_output=True).returncode == 0 for c in start):
-            die(f"{d['worktree']} stands on a commit this would rewrite: remove that worktree first", 2)
-    every = set(todo)
-    hashes: dict[str, set[str]] = {}
-    for c, p, _, s in sent_lines(todo):
-        if any(h in every for h in re.findall(r"\b[0-9a-f]{40}\b", s)):
-            hashes.setdefault(p, set()).add(s)
-    docs = {}
-    for f in files:
-        own = {c["before"]: c["after"] for c in changes if c["slot"] == ("doc", str(f))}
-        docs[f] = "\n".join(own.get(s, s) for s in read_raw(f).split("\n"))
-    new: dict[str, str] = {}
-
-    def renamed(s: str) -> str:
-        """S with each rewritten commit's hash, whole or shortened, as its new one."""
-        def one(m: re.Match) -> str:
-            full = [o for o in new if o.startswith(m.group())] if len(m.group()) < 40 else [m.group()]
-            return new.get(full[0], m.group())[:len(m.group())] if len(full) == 1 else m.group()
-        return re.sub(r"\b[0-9a-f]{7,40}\b", one, s)
-
-    def people(head: str) -> str:
-        def one(m: re.Match) -> str:
-            return f"{m.group(1)} {ident['name']} <{ident['email']}>{m.group(4)}" \
-                if ident and own_author(m.group(2), m.group(3), ident) else m.group()
-        return re.sub(r"^(author|committer|tagger) (.*?) ?<([^<>\n]*)>( \d+ [-+]\d+)$", one, head, flags=re.M)
-
-    with tempfile.TemporaryDirectory() as tmp:
-        index = {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
-        for c in todo:
-            head, _, body = as_text(git_bytes("cat-file", "commit", c)).partition("\n\n")
-            parents = re.findall(r"^parent (\w+)$", head, re.M)
-            touched = c in start or any(p in new for p in parents)
-            paths = sorted(set(lines) | set(hashes))
-            puts = []
-            if touched and paths:
-                listed = as_text(git_bytes("--literal-pathspecs", "ls-tree", "--full-tree", "-z", "-r", c, "--", *paths))  # jig-path: any path of the repo's, by its own name at that commit
-                for row in filter(None, listed.split("\0")):
-                    meta, _, p = row.partition("\t")
-                    mode, kind, blob = meta.split()
-                    if kind != "blob":
-                        continue
-                    old, enc = blob_text(git_bytes("cat-file", "blob", blob))
-                    if old is None:
-                        continue
-                    out = "\n".join(renamed(lines.get(p, {}).get(s, s)) if s in hashes.get(p, ()) else lines.get(p, {}).get(s, s)
-                                    for s in old.split("\n"))
-                    if out != old:
-                        sha = as_text(git_bytes("hash-object", "-w", "--no-filters", "--stdin", data=as_bytes(out) if enc == "utf-8" else out.encode(enc))).strip()
-                        puts.append(f"{mode} {sha}\t{p}\0")
-            if not touched:
+    def look(where: str, text: str) -> None:
+        for n, s in enumerate(text.split("\n"), 1):
+            for a, b, kind, new in privacy_spans(s, terms):
+                finds.append({"where": f"{where}:{n}", "what": s[a:b], "kind": kind, "new": new, "fix": ""})
+    for tag in [r["tagName"] for r in json.loads(p.stdout or b"[]")]:
+        v = subprocess.run([gh, "release", "view", tag, "--json", "body"], capture_output=True, cwd=root)
+        look(f"release {tag}, its notes", json.loads(v.stdout or b"{}").get("body") or "" if not v.returncode else "")
+        with tempfile.TemporaryDirectory() as tmp:
+            if subprocess.run([gh, "release", "download", tag, "--dir", tmp], capture_output=True, cwd=root).returncode:
                 continue
-            if puts:
-                git_bytes("read-tree", c, env=index)
-                git_bytes("update-index", "-z", "--index-info", data=as_bytes("".join(puts)), env=index)
-                tree = as_text(git_bytes("write-tree", env=index)).strip()
-                head = re.sub(r"\Atree \w+", f"tree {tree}", head)
-            # A signature is of the old text, and would say the new text is forged.
-            head = re.sub(r"\n(?:gpgsig|gpgsig-sha256|mergetag) [^\n]*(?:\n [^\n]*)*", "", head)
-            head = re.sub(r"^parent (\w+)$", lambda m: f"parent {new.get(m.group(1), m.group(1))}", head, flags=re.M)
-            own = said.get(("message", c), {})
-            body = "\n".join(renamed(own.get(s, s)) for s in body.split("\n"))
-            raw = as_bytes((people(head) if c in reach["authors"] else head) + "\n\n" + body)
-            made = as_text(git_bytes("hash-object", "-w", "-t", "commit", "--stdin", data=raw)).strip()
-            if made != c:
-                new[c] = made
-        to: dict[str, tuple[str, str]] = {}
-        for r in sorted(move):
-            old = git("rev-parse", r)
-            if git("cat-file", "-t", old) == "tag":
-                head, _, body = as_text(git_bytes("cat-file", "tag", old)).partition("\n\n")
-                body = TAG_SIGNATURE.split(body)[0]
-                own = said.get(("tag", r), {})
-                body = "\n".join(renamed(own.get(s, s)) for s in body.split("\n"))
-                head = re.sub(r"\Aobject (\w+)", lambda m: f"object {new.get(m.group(1), m.group(1))}",
-                              people(head) if r in reach["taggers"] else head)
-                made = as_text(git_bytes("hash-object", "-w", "-t", "tag", "--stdin", data=as_bytes(head + "\n\n" + body))).strip()
-            else:
-                made = new.get(old, old)
-            if made != old:
-                to[r] = (old, made)
-        after = [[l, to[l][1] if l in to else new.get(sha, sha), r, had] for l, sha, r, had in refs]
-        left = [f for f in privacy_finds(root, after, remote, url) if not f["fix"]]
-        terms = privacy_terms(root, url)
-        left += [{"where": f.name, "what": text[a:b]} for f, text in docs.items() for a, b, *_ in privacy_spans(text, terms)]
-        if left:
-            for f in left:
-                print(f"  {f['where']}: {f['what']}", file=sys.stderr)
-            die("the rewrite still holds these, so nothing is changed", 2)
-        # Every commit the rewrite makes that a ref, moved or pushed by its id, stands at.
-        tips = {(git("rev-parse", f"{o}^{{commit}}"), git("rev-parse", f"{n}^{{commit}}")): r for r, (o, n) in sorted(to.items(), reverse=True)}
-        tips = {**{(sha, new[sha]): board.trunk for _, sha, *_ in refs if sha in new}, **tips}
-        bad, checked, skipped = check_rewrite(tmp, tips, board.trunk, to, new)
-        if bad:
-            die(f"jig's own check of the rewrite failed, so nothing is changed:\n{bad}", 2)
-    if to:
-        git_bytes("update-ref", "--stdin", data="".join(f"update {r} {n} {o}\n" for r, (o, n) in to.items()).encode())
-    for path, was, branch in trees:
-        if branch in to:
-            git_bytes("read-tree", "-m", "-u", was, to[branch][1], cwd=path)
-    for f, text in docs.items():
-        write_raw(f, text)
-    # The records of reviews and checks name commits: the same work keeps its record.
-    for log in (git_common() / "jig" / "reviewed.log", checked_log()):
-        if log.exists() and new:
-            write_text(log, renamed(read_text(log)))
-    privacy_state().unlink(missing_ok=True)
-    print(f"Rewrote {len(new)} commit{'' if len(new) == 1 else 's'}; moved {', '.join(to) or 'no ref'}. The search passed"
-          + (f", and jig's check of {', '.join(checked)}." if checked else "; jig's check read no file." if skipped else "; no file changed, so jig's check had nothing to read.")
-          + "".join(f" No jig to check {s}." for s in skipped)
-          + " Push again.")
+            for f in sorted(Path(tmp).rglob("*")):
+                if not f.is_file():
+                    continue
+                raw = f.read_bytes()
+                if zipfile.is_zipfile(f):
+                    with zipfile.ZipFile(f) as z:
+                        for m in z.namelist():
+                            look(f"release {tag}, {f.name}, the file name", m)
+                            text = blob_text(z.read(m))[0]
+                            if text is not None:
+                                look(f"release {tag}, {f.name}, {m}", text)
+                elif (text := blob_text(raw)[0]) is not None:
+                    look(f"release {tag}, {f.name}", text)
+    return finds, ""
+
+
+def privacy_history(root: Path, args) -> int:
+    """`privacy history`: every find in every branch and tag here, read-only; with --replacements,
+    the cleanup's replacements file and mailmap, written beside identity.json, never in a repo."""
+    z = "0" * 40
+    refs = [[r, sha, r, z] for sha, r in (l.split() for l in git(
+        "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads", "refs/tags").splitlines())]
+    finds = privacy_scan(root, refs, "")
+    more, why = release_finds(root, privacy_terms())
+    finds += more
+    for x in finds:
+        print(find_line(x) if x["kind"] != "author" else f"  {x['where']}: {x['what']} → {x['after']}")
+    if why:
+        print(f"({why})")
+    print(f"{len(finds)} found in {len(refs)} branches and tags" + ("" if finds else ": nothing to clean"))
+    if finds:
+        print(no_key_hint(finds), end="")
+    if not args.replacements:
+        return 1 if finds else 0
+    name = my_entry()
+    tok = repo_token(name) if name else None
+    if not tok:
+        die("the replacements are filed under this repo's token: " + (
+            f"`{python()} {DIR}/jig.py repos add` first" if not name else
+            f"no token key: `{python()} {DIR}/jig.py privacy identity --apply`"), 2)
+    if any(x.get("new") == "its token" or str(x.get("new", "")).startswith("its token/") for x in finds):
+        die("a find has no token to write: make the key first", 2)
+    out = identity_file().parent / "cleanup" / tok
+    out.mkdir(parents=True, exist_ok=True)
+    texts = {x["what"]: x["new"] for x in finds if x["kind"] != "author" and x.get("new")}
+    # Longest first, so a path is replaced whole before a name inside it.
+    write_text(out / "replacements.txt", "".join(f"literal:{old}==>{new}\n" for old, new in
+                                                 sorted(texts.items(), key=lambda t: (-len(t[0]), t[0]))))
+    ident = load_identity() or {}
+    mailmap = sorted({f"{ident.get('name')} <{ident.get('email')}> {x['what']}\n" for x in finds if x["kind"] == "author"})
+    write_text(out / "mailmap", "".join(mailmap))
+    print(f"wrote {(out / 'replacements.txt').as_posix()} and {(out / 'mailmap').as_posix()}")
     return 0
 
-
-def check_rewrite(tmp: str, tips: dict, trunk: str, to: dict, new: dict) -> tuple[str, list[str], list[str]]:
-    """What jig's rules newly refuse in the files the rewrite changed, the files read, and those at a
-    tip with no jig to read them (from before the repo took it up, a gh-pages branch): in a
-    throwaway clone, each is staged whole on a commit without it, once as it was and once as
-    rewritten, and only a refusal the first didn't have counts. So a branch equal to trunk, or one
-    already failing a rule, is judged by what the rewrite did."""
-    clone = Path(tmp) / "clone"
-    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX")}
-    git_bytes("clone", "-q", "--shared", "--no-checkout", str(git_common()), str(clone))
-    (clone / ".git" / "jig").mkdir(exist_ok=True)
-    for log in (git_common() / "jig" / "reviewed.log", checked_log()):
-        if log.exists():
-            text = read_text(log)
-            write_text(clone / ".git" / "jig" / log.name, text + "".join(
-                l.replace(o, n) + "\n" for o, n in new.items() for l in text.splitlines() if o in l))
-
-    def refusals(branch: str, tip: str, names: list[str]) -> tuple[list[str], str]:
-        git_bytes("update-ref", "--no-deref", "HEAD", tip, cwd=clone)
-        git_bytes("reset", "-q", "--hard", tip, cwd=clone)
-        # The board stays, so the rules have one to read: its own change is staged over it.
-        keep = {CONFIG, SYSTEMS, DOCMAP, JOBS}
-        gone = [n for n in names if n not in keep]
-        old = git("rev-parse", tip)
-        git_bytes("symbolic-ref", "HEAD", branch, cwd=clone)
-        git_bytes("update-ref", branch, old, cwd=clone)
-        if gone:
-            git_bytes("--literal-pathspecs", "rm", "-q", "--cached", "--", *gone, cwd=clone)
-        for n in (x for x in names if x in keep):
-            # An earlier form of the same file, differing in nothing a rule reads, so its whole text is staged.
-            p = clone / n
-            if p.is_file():
-                git_bytes("update-index", "--cacheinfo", f"100644,{git('rev-parse', base_of[n], cwd=str(clone))},{n}", cwd=clone)  # jig-path: base_of, marked where it is made
-        base = as_text(git_bytes("commit-tree", as_text(git_bytes("write-tree", cwd=clone)).strip(), "-m", "base", cwd=clone,
-                                 env={f"GIT_{w}_{k}": "jig" for w in ("AUTHOR", "COMMITTER") for k in ("NAME", "EMAIL")})).strip()
-        git_bytes("update-ref", branch, base, cwd=clone)
-        git_bytes("read-tree", tip, cwd=clone)
-        p = subprocess.run([sys.executable, str(clone / DIR / "jig.py"), "check", "--staged"], cwd=clone, env=env, capture_output=True)
-        said = (p.stdout + p.stderr).decode(errors="replace").strip()
-        return (said.splitlines() if p.returncode else []), said
-
-    checked, skipped = set(), []
-    for (was, now), ref in tips.items():
-        # A tip no branch stands at (a tag's, a push by commit id) is judged as trunk's.
-        branch = ref if ref.startswith("refs/heads/") else f"refs/heads/{trunk}"
-        for r in git("for-each-ref", "--format=%(refname)", "refs/heads", "refs/tags").splitlines():
-            git_bytes("update-ref", r, to[r][1] if r in to else git("rev-parse", r), cwd=clone)
-        names = [n for n in as_text(git_bytes("diff", "--name-only", "--no-renames", "-z", was, now)).split("\0") if n]
-        if not names:
-            continue
-        if not all(show_blob(now, f) for f in (f"{DIR}/jig.py", CONFIG)):
-            skipped.append(f"{', '.join(names)} at {ref.split('/', 2)[-1]}")
-            continue
-        checked |= set(names)
-        base_of = {n: f"{was}:{n}" for n in names}  # jig-path: a changed file by its own name, at the commit it was read from
-        before, _ = refusals(branch, was, names)
-        after, said = refusals(branch, now, names)
-        if set(after) - set(before):
-            return said, [], []
-        # A rule reads JSON only where it has a reason to: a file that was JSON still is.
-        for n in (x for x in names if x.endswith(".json")):
-            try:
-                json.loads(as_text(show_blob(was, n)))
-            except ValueError:
-                continue
-            try:
-                json.loads(as_text(show_blob(now, n)))
-            except ValueError as e:
-                return f"{n} is no longer JSON: {e}", [], []
-    return "", sorted(checked), skipped
 
 
 def cmd_identity(args) -> int:
@@ -11052,22 +11259,34 @@ def cmd_identity(args) -> int:
                 drops.append((scope, where, key, ", ".join(have)))
     names -= {name, ""}
     emails -= {email, ""}
-    data = {"name": name, "email": email, "names": sorted(names), "emails": sorted(emails)}
+    # This machine's home folder and username, and each other machine's the owner names: a
+    # path or login in text names them as surely as their name does.
+    homes = {*was.get("homes", []), Path.home().as_posix(), *(Path(h).expanduser().as_posix() for h in args.home or [])}
+    users = {*was.get("users", []), getpass.getuser(), *(Path(h).name for h in args.home or [])} - {""}
+    data = {"name": name, "email": email, "names": sorted(names), "emails": sorted(emails),
+            "homes": sorted(homes), "users": sorted(users)}
     print(f"Every commit and tag: {name} <{email}>")
-    print(f"Refused in a push: {', '.join([*data['names'], *data['emails']]) or 'no other name or email found'} "
+    print(f"Refused in every commit: {', '.join([*data['names'], *data['emails']]) or 'no other name or email found'} "
           "(add one with --name or --email)")
+    print(f"  home folders: {', '.join(data['homes'])}; usernames: {', '.join(data['users'])} "
+          "(another machine's with --home <its home folder>)")
+    if not token_key():
+        print(f"  and a token key, written once to {token_key_file().as_posix()}: copy it to the owner's other "
+              "machines, so every token agrees")
     for key, want, have in sets:
         print(f"  git's own {key}: {have} → {want}")
     for scope, where, key, have in drops:
         print(f"  {'git' if scope == '--global' else where}: {key} {have} → removed")
-    plain = sorted({n for n, e in load_repos().items() if re.fullmatch(r"[a-z]+", n) and n not in e.get("words", [])})
-    if plain:
-        print(f"Repo names that may be ordinary words: {', '.join(plain)}. Mark each that is: jig repos word <name>")
     if not args.apply:
         print("\nNothing is changed. On the owner's yes: the same command with --apply")
         return 0
     identity_file().parent.mkdir(parents=True, exist_ok=True)
     write_text(identity_file(), json.dumps(data, indent=2) + "\n")
+    if not token_key():
+        token_key_file().write_bytes(secrets.token_bytes(32))
+        with contextlib.suppress(OSError):
+            token_key_file().chmod(0o600)
+        token_key.cache_clear()
     for key, want, _ in sets:
         git("config", "--global", "--replace-all", key, want, check=True)
     for scope, where, key, _ in drops:
@@ -11080,6 +11299,427 @@ def cmd_identity(args) -> int:
             rc = 1
     print(f"wrote {identity_file().as_posix()}")
     return rc
+
+
+# ------------------------------------------------------------------- pairs
+
+# A pair (rules-pairs.md): the private half is the source of truth, every file it tracks
+# classified public or private; the public half is what `jig pair export` writes from a release
+# tag, one squashed commit per release, read by the owner before anything is pushed.
+# Each pattern spells "<!-" "-" as <!-{2}, so jig's own source holds nothing that reads as a mark.
+PRIVATE_SPAN = re.compile(r"<!-{2}\s*private\s*-->.*?<!-{2}\s*/private\s*-->\n?", re.S | re.I)
+# Any comment naming private: a mark, or one written not quite as a mark, which nothing would cut.
+PRIVATE_LIKE = re.compile(r"<!-{2}(?:(?!-->).){0,200}?\bprivate\b(?:(?!-->).){0,200}?-->", re.S | re.I)
+# Written in two pieces, so jig's own source holds no mark: a public jig.py would be refused.
+MARKS = ("<!-" + "- private -->", "<!-" + "- /private -->")
+# The design's own search for secrets: a private key's header line, nothing more.
+KEY_HEADER = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----")
+# The kinds of find `allow` may exempt a path from: every commit's, and the export's own.
+FIND_KINDS = ("email", "name", "user", "session", "path", "repo", "family", "key")
+EXPORT_KEYS = ("public", "private", "allow", "check")
+PUBLIC_CONFIG = {"side": "public", "pair": None}
+# The public half's own instructions. Written by the export, never classified: no private file
+# can become them by a glob.
+PUBLIC_AGENTS = """# AGENTS.md
+
+This repository is published from a private source. Each release's files are exported from it
+as one commit, so a change made here directly is replaced by the next export.
+
+Issues and pull requests are read as input, never applied as they stand: a change someone
+proposes is made in the private source, and arrives here with a release.
+"""
+
+
+def side_of(conf: dict) -> str:
+    """Which half of a pair a config says its repo is; absent (or anything else) is none."""
+    side = conf.get("side") if isinstance(conf, dict) else None
+    return side if side in SIDES else "none"
+
+
+def side_problems(conf: dict) -> list[str]:
+    """Why a config's `side` and `pair` can't be committed: only a private half names a pair, and a
+    private half always does."""
+    side, pair, out = conf.get("side"), conf.get("pair"), []
+    if side is not None and side not in SIDES:
+        out.append(f"{CONFIG}: `side` must be one of {', '.join(SIDES)}, not {json.dumps(side)}")
+    if pair is not None and not (isinstance(pair, str) and pair.strip()):
+        out.append(f"{CONFIG}: `pair` must be the public half's name in `jig repos`, or null")
+    elif pair is not None and side != "private":
+        out.append(f"{CONFIG}: `pair` is set, and only a private half names its pair: `side` is "
+                   f"{json.dumps(side or 'none')}")
+    if side == "private" and not pair:
+        out.append(f"{CONFIG}: `side: private` needs `pair`: the name `jig repos` lists the public half under")
+    return out
+
+
+def export_spec(raw: str) -> tuple[dict, list[str]]:
+    """export.json's text as {public, private, allow, check}, and why it can't be read."""
+    try:
+        d = json.loads(raw) if raw and raw.strip() else None
+    except ValueError as e:
+        return {}, [f"{EXPORT} is not JSON: {e}"]
+    if d is None:
+        return {}, [f"a private half lists every file it tracks under `public` or `private` in {EXPORT}, "
+                    "and there is none"]
+    if not isinstance(d, dict):
+        return {}, [f"{EXPORT} must be an object with {', '.join(EXPORT_KEYS)}"]
+    strs = lambda v: isinstance(v, list) and all(isinstance(x, str) and x for x in v)
+    bad = [f"{EXPORT}: `{k}` is not read; the keys are {', '.join(EXPORT_KEYS)}" for k in d if k not in EXPORT_KEYS]
+    bad += [f"{EXPORT}: `{k}` must be a list of globs" for k in ("public", "private") if not strs(d.get(k, []))]
+    allow = d.get("allow", {})
+    if not (isinstance(allow, dict) and all(strs(v) for v in allow.values())):
+        bad.append(f"{EXPORT}: `allow` maps a path glob to the kinds of find that path may hold, as a list")
+        allow = {}
+    bad += [f"{EXPORT}: allow {g}: {k} is no kind of find; the kinds are {', '.join(FIND_KINDS)}"
+            for g, ks in allow.items() for k in ks if k not in FIND_KINDS]
+    if "check" in d and not (isinstance(d["check"], str) and d["check"].strip()):
+        bad.append(f"{EXPORT}: `check` is the command that builds and tests the public half, as one string")
+    if bad:
+        return {}, bad
+    return {"public": d.get("public") or [], "private": d.get("private") or [], "allow": allow,
+            "check": d.get("check") or ""}, []
+
+
+def is_jig_path(path: str) -> bool:
+    return path == DIR or path.startswith(DIR + "/")
+
+
+def classification(files: list[str], spec: dict) -> list[str]:
+    """Why FILES, a private half's tracked files, aren't each classified once. jig's own folder is
+    private whatever the lists say, and the public half's AGENTS.md is the export's to write."""
+    pub, priv = spec["public"], spec["private"]
+    out, neither, both, jig_pub = [], [], [], {}
+    for f in files:
+        globs = [g for g in pub if glob_re(g).match(f)]
+        if is_jig_path(f):
+            for g in globs:
+                jig_pub.setdefault(g, []).append(f)
+        elif globs and matches(f, priv):
+            both.append(f)
+        elif not globs and not matches(f, priv):
+            neither.append(f)
+    for g, fs in jig_pub.items():
+        out.append(f"{EXPORT}: public glob {g} matches {DIR}/, which is private whatever the lists say "
+                   f"({len(fs)} file{'s' if len(fs) > 1 else ''}, {fs[0]} first)")
+    if "AGENTS.md" in files and matches("AGENTS.md", pub):
+        out.append(f"{EXPORT}: AGENTS.md is public, and the export writes the public half's own: list it private")
+    if neither:
+        out.append(f"{len(neither)} tracked file{'s' if len(neither) > 1 else ''} in neither `public` nor "
+                   f"`private` of {EXPORT}: {', '.join(neither)}")
+    if both:
+        out.append(f"{len(both)} tracked file{'s' if len(both) > 1 else ''} in both `public` and `private` "
+                   f"of {EXPORT}: {', '.join(both)}")
+    return out
+
+
+def classify_rules(staged: bool) -> list[str]:
+    """A private half's commit leaves every file it tracks classified (rules-pairs.md)."""
+    spec, bad = export_spec(in_index(EXPORT, staged))
+    if bad:
+        return bad
+    files = [f for f in git_raw("-c", "core.quotePath=false", "ls-files", "-z").split("\0") if f]
+    return classification(files, spec)
+
+
+def pair_entry(pair: str) -> tuple[str, Path] | tuple[None, None]:
+    """The public half's `jig repos` entry: its name and folder."""
+    found = repo_matches(pair)
+    return (found[0], Path(load_repos()[found[0]]["path"])) if len(found) == 1 else (None, None)
+
+
+def pair_terms(root: Path, pair: str) -> dict:
+    """What an export is searched for: the two rules every commit is held to, asked from the
+    public half's side, since the text becomes the public half's; and a private key's header
+    besides. Nothing else: the private half is plain there only when the two share a family."""
+    _, path = pair_entry(pair)
+    terms = privacy_terms(path or root)
+    return {**terms, "find": [*terms["find"], ("key", "[key]", KEY_HEADER)]}
+
+
+def export_tree(tag: str, spec: dict) -> tuple[dict[str, tuple[str, bytes]], list[str]]:
+    """The public half's files as TAG makes them, {path: (mode, bytes)}, and why they can't be: each
+    public file but jig's own and AGENTS.md, its private spans cut from markdown, beside the
+    export's AGENTS.md and minimal config."""
+    rows = as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", tag)).split("\0")
+    files, paths, problems = {}, [], []
+    for row in filter(None, rows):
+        meta, path = row.split("\t", 1)
+        mode, kind, sha = meta.split()
+        paths.append(path)
+        if kind != "blob" or is_jig_path(path) or path == "AGENTS.md" or not matches(path, spec["public"]):
+            continue
+        data = git_bytes("cat-file", "blob", sha)
+        # A markdown file is read as text whatever bytes it holds: a NUL never makes it unscanned.
+        if is_markdown(path):
+            text, left = cut_private(as_text(data))
+            problems += [f"{path}:{n}: a private mark the export can't cut, or a comment naming private that isn't one: a "
+                         f"span opens with {MARKS[0]} and closes with {MARKS[1]}, in code or not; a doc that shows "
+                         "a mark writes it so it isn't one"
+                         for n in left]
+            data = as_bytes(text)
+        elif b"\0" not in data[:8000] and (m := PRIVATE_LIKE.search(text := as_text(data))):
+            problems.append(f"{path}:{text[:m.start()].count(chr(10)) + 1}: a private mark outside markdown, where "
+                            "nothing cuts it: list the file private, or take the mark out")
+        files[path] = (mode, data)
+    problems = classification(paths, spec) + problems
+    files["AGENTS.md"] = ("100644", PUBLIC_AGENTS.encode())
+    files[CONFIG] = ("100644", (json.dumps(PUBLIC_CONFIG, indent=2) + "\n").encode())
+    return files, problems
+
+
+def is_markdown(path: str) -> bool:
+    return path.lower().endswith((".md", ".markdown"))
+
+
+def cut_private(text: str) -> tuple[str, list[int]]:
+    """TEXT, markdown, with each private span cut, and the line of each mark left over, or of a
+    comment naming private that isn't quite a mark. Code is not read apart: the export never decides
+    a mark is only text, so a mark it can't cut refuses."""
+    out, left, at = [], [], 0
+    for m in [*PRIVATE_SPAN.finditer(text), None]:
+        end = m.start() if m else len(text)
+        out.append(text[at:end])
+        # Counted in TEXT, not in what is left of it, so the line named is the source's.
+        left += [text.count("\n", 0, at + k.start()) + 1 for k in PRIVATE_LIKE.finditer(text[at:end])]
+        at = m.end() if m else at
+    return "".join(out), left
+
+
+def export_finds(files: dict, notes: list[tuple[str, str]], spec: dict, terms: dict) -> tuple[list[str], list[str]]:
+    """Each find in the exported files' names and text and in the release's notes that `allow`
+    doesn't exempt, and the binary files, which go out unscanned."""
+    finds, binary = [], []
+
+    def look(where: str, path: str, text: str) -> None:
+        for a, b, kind, _ in privacy_spans(text, terms):
+            if not any(kind in ks and glob_re(g).match(path) for g, ks in spec["allow"].items()):
+                finds.append(f"{where}: {text[a:b]} ({kind})")
+    def whole_text(path: str, text: str) -> None:
+        for n, line in enumerate(text.split("\n"), 1):
+            look(f"{path}:{n}", path, line)
+    for path, (_, data) in sorted(files.items()):
+        look(f"the file name {path}", path, path)
+        text = as_text(data) if is_markdown(path) else blob_text(data)[0]
+        if text is None:
+            binary.append(path)
+            continue
+        whole_text(path, text)
+    for path, text in notes:
+        whole_text(path, text)
+    return finds, binary
+
+
+def write_tree(dest: Path, files: dict) -> None:
+    for path, (mode, data) in files.items():
+        f = dest / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        if mode == "120000":
+            os.symlink(as_text(data), f)
+            continue
+        f.write_bytes(data)
+        if mode == "100755":
+            f.chmod(f.stat().st_mode | 0o111)
+
+
+def plain_env(**extra) -> dict:
+    """The environment for a command run outside every checkout: no git variable a hook set."""
+    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX")}
+    return {**env, **extra}
+
+
+def export_build(files: dict, check: str) -> tuple[int, str]:
+    """Run CHECK in a bare copy of the exported tree, in a folder outside both checkouts and in
+    no repo, so a public half that needs a private file fails to build."""
+    tmp = Path(tempfile.mkdtemp(prefix="jig-export-"))
+    try:
+        tree = tmp / "public"
+        tree.mkdir()
+        write_tree(tree, files)
+        p = subprocess.run(check, shell=True, cwd=tree, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", env=plain_env(GIT_CEILING_DIRECTORIES=str(tmp)))
+        return p.returncode, p.stdout + p.stderr
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def pair_setup(root: Path) -> tuple["Board", str, str, Path]:
+    """A private half's board, its pair's name, and the public clone's folder; dies otherwise."""
+    board = Board.load(root)
+    if side_of(board.data) != "private":
+        die(f"this repo is no private half: {CONFIG} on {board.trunk} says side {side_of(board.data)} (rules-pairs.md)", 2)
+    pair = board.data.get("pair") or ""
+    name, loc = pair_entry(pair)
+    if not loc:
+        die(f"`jig repos` lists no one repo for pair {pair}: `jig repos add {pair} <folder of the public clone>`", 2)
+    if not (loc / ".git").exists():
+        die(f"{loc} is no git clone: clone the public half there, then export", 2)
+    return board, name, pair, loc
+
+
+def release_tags(cwd=None) -> list[str]:
+    pat = re.compile(TAG_PATTERN)
+    return [t for t in git("tag", "--list", cwd=cwd).splitlines() if pat.match(t)]
+
+
+def export_of(root: Path, tag: str) -> tuple[dict, dict, list[str]]:
+    """TAG's spec and public tree, and every reason it can't be exported as it stands."""
+    if not git("rev-parse", "-q", "--verify", f"refs/tags/{tag}"):
+        die(f"no tag {tag} here", 2)
+    spec, bad = export_spec(show_at(tag, EXPORT))
+    if bad:
+        return {}, {}, bad
+    files, problems = export_tree(tag, spec)
+    return spec, files, problems
+
+
+def cmd_pair(root: Path, args) -> int:
+    root = main_root()
+    if args.action == "export":
+        return pair_export(root, args)
+    if args.action == "check":
+        return pair_check(root, args)
+    return pair_show(root)
+
+
+def pair_export(root: Path, args) -> int:
+    """Build the public half from a release tag, scan it, build it, and commit it in the public
+    clone, tagged; never push (rules-pairs.md, The export)."""
+    board, name, pair, loc = pair_setup(root)
+    tag = args.tag or latest_tag(release_tags())
+    if not tag:
+        die("no release tag to export: `jig release` makes one", 2)
+    ident = load_identity()
+    if not ident:
+        die(f"no {identity_file().as_posix()}: the export commits under the GitHub name and no-reply address "
+            "`jig privacy identity --apply` saves", 2)
+    spec, files, problems = export_of(root, tag)
+    if not problems and not spec["check"]:
+        problems.append(f"{EXPORT} has no `check`: the command that builds and tests the public half")
+    if git("status", "--porcelain", cwd=str(loc)):
+        problems.append(f"{loc} has changes of its own: the export replaces every tracked file there")
+    if git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", cwd=str(loc)):
+        problems.append(f"{loc} already has {tag}: `jig pair check {tag}` compares it")
+    if problems:
+        for p in problems:
+            print(f"refused: {p}", file=sys.stderr)
+        print("Nothing is written.", file=sys.stderr)
+        return 2
+    notes_rel = ((board.data.get("release") or {}).get("notes") or RELEASE_NOTES).replace("{version}", tag.lstrip("v"))
+    notes = [(notes_rel, as_text(raw))] if (raw := show_blob(tag, notes_rel)) else []
+    finds, binary = export_finds(files, notes, spec, pair_terms(root, pair))
+    if finds:
+        print(f"refused: the export of {tag} holds what isn't for the public half, and nothing is written:", file=sys.stderr)
+        for f in finds:
+            print(f"  {f}", file=sys.stderr)
+        print(f"Cut it from the private half (a private span, or the file listed private), or exempt "
+              f"the path from that kind of find in {EXPORT}'s `allow`, then release again.", file=sys.stderr)
+        return 2
+    rc, said = export_build(files, spec["check"])
+    if rc:
+        print(said.rstrip()[-4000:], file=sys.stderr)
+        print(f"refused: `{spec['check']}` exited {rc} in a bare copy of the export of {tag}: the public half "
+              "doesn't build on its own. Nothing is written.", file=sys.stderr)
+        return 2
+    for f in [f for f in git_raw("-c", "core.quotePath=false", "ls-files", "-z", cwd=loc).split("\0") if f]:
+        (loc / f).unlink(missing_ok=True)
+    write_tree(loc, files)
+    who = {"GIT_AUTHOR_NAME": ident["name"], "GIT_AUTHOR_EMAIL": ident["email"],
+           "GIT_COMMITTER_NAME": ident["name"], "GIT_COMMITTER_EMAIL": ident["email"]}
+    env = plain_env(**who)
+    # Unsigned: a signature made with the owner's own key can carry their real address.
+    unsigned = ["-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false"]
+    for cmd in (["git", "add", "-A"], ["git", *unsigned, "commit", "-q", "--allow-empty", "-m", f"release {tag}"],
+                ["git", *unsigned, "tag", "-a", tag, "-m", tag]):
+        p = subprocess.run(cmd, cwd=loc, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if p.returncode:
+            die(f"{' '.join(cmd[:2])} in {loc}: {p.stderr.strip()}", 2)
+    print(f"exported {tag} to {loc} as {git('rev-parse', '--short=12', 'HEAD', cwd=str(loc))}, tagged {tag}, "
+          f"under {ident['name']} <{ident['email']}>; nothing is pushed.")
+    print(git("show", "--stat", "--format=", "HEAD", cwd=str(loc)))
+    if binary:
+        print(f"Exported unscanned, as binary: {', '.join(binary)}")
+    print(f"Read every changed line first: git -C {shlex.quote(loc.as_posix())} show HEAD\n"
+          f"Then, on the owner's word: git -C {shlex.quote(loc.as_posix())} push --follow-tags")
+    return 0
+
+
+def pair_check(root: Path, args) -> int:
+    """Exit 0 only when the public clone's commit at the tag is the export of the private tag."""
+    _, _, _, loc = pair_setup(root)
+    tag = args.tag or latest_tag(release_tags(cwd=str(loc)))
+    if not tag:
+        die(f"{loc} has no release tag yet: `jig pair export` writes one", 2)
+    _, files, problems = export_of(root, tag)
+    if problems:
+        for p in problems:
+            print(f"refused: {p}", file=sys.stderr)
+        return 2
+    if not git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", cwd=str(loc)):
+        print(f"{loc} has no {tag}: not exported yet")
+        return 1
+    rows = as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", tag, cwd=loc)).split("\0")
+    there = {}
+    for row in filter(None, rows):
+        meta, path = row.split("\t", 1)
+        mode, _, sha = meta.split()
+        there[path] = (mode, git_bytes("cat-file", "blob", sha, cwd=loc))
+    differ = sorted(p for p in set(files) | set(there) if files.get(p) != there.get(p))
+    for p in differ:
+        why = "only in the public half" if p not in files else "not in the public half" if p not in there else "differs"
+        print(f"  {p}: {why}")
+    print(f"{loc} at {tag} " + (f"differs from the export of {tag} in {len(differ)} file{'s' if len(differ) > 1 else ''}"
+                                if differ else f"is the export of {tag}, file for file"))
+    return 1 if differ else 0
+
+
+def open_counts(url: str) -> str:
+    """Open issues and pull requests on the public remote, through `gh` where it runs."""
+    gh, web = shutil.which("gh"), https_form(url) or ""
+    m = re.match(r"https://([^/]+)/(.+?)(?:\.git)?/?$", web)
+    if not (gh and m):
+        return "unknown"
+    counts = []
+    for what in ("issue", "pr"):
+        try:
+            p = subprocess.run([gh, what, "list", "-R", f"{m.group(1)}/{m.group(2)}", "--state", "open", "--limit", "1000",
+                                "--json", "number"], capture_output=True, text=True, encoding="utf-8", timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            return "unknown"
+        try:
+            counts.append(len(json.loads(p.stdout)) if p.returncode == 0 else None)
+        except ValueError:
+            counts.append(None)
+    if None in counts:
+        return "unknown"
+    return f"{counts[0]} open issue{'s' if counts[0] != 1 else ''}, {counts[1]} open pull request{'s' if counts[1] != 1 else ''}"
+
+
+def pair_show(root: Path) -> int:
+    board = Board.load(root)
+    side = side_of(board.data)
+    print(f"side: {side}")
+    if side != "private":
+        print("this repo is the private half of no pair" + (": its public half is written by an export" if side == "public" else ""))
+        return 0
+    pair = board.data.get("pair") or ""
+    _, loc = pair_entry(pair)
+    print(with_names(f"pair: {pair} at {loc.as_posix() if loc else 'no folder: `jig repos add ' + pair + ' <folder>`'}"))
+    for where, want, cwd in (("private half", False, root), ("public half", True, loc)):
+        if not (cwd and (cwd / ".git").exists()):
+            continue
+        for r in git("remote", cwd=str(cwd)).splitlines():
+            url = git("remote", "get-url", "--push", r, cwd=str(cwd))
+            readable = remote_is_public(url)
+            ok = "matches" if readable == want else "DOESN'T match"
+            print(f"  {where} remote {r}: {'anyone can read it' if readable else 'private'}; {ok} its side")
+    ours = latest_tag(release_tags())
+    theirs = latest_tag(release_tags(cwd=str(loc))) if loc and (loc / ".git").exists() else ""
+    print(f"newest release: {ours or 'none'}; newest export: {theirs or 'none'}"
+          + ("" if ours == theirs else f": `jig pair export {ours}` once the publisher runs" if ours else ""))
+    if loc and (loc / ".git").exists():
+        url = git("remote", "get-url", "origin", cwd=str(loc))
+        print(f"public remote: {open_counts(url) if url else 'none'}")
+    return 0
 
 
 # ------------------------------------------------------------------- pararepo
@@ -11276,7 +11916,8 @@ def with_header(text: str, header: str) -> str:
 
 def repos_file() -> Path:
     """The owner's list of where their repos live. A path is one machine's layout, so it lives
-    here, never in a repo. Of the hooks only pre-push reads it, for the names a push may not hold."""
+    here, never in a repo. The pre-commit, commit-msg and pre-push hooks read it, for the names a
+    commit or push may not hold."""
     if os.environ.get("JIG_CONFIG"):
         return Path(os.environ["JIG_CONFIG"]).expanduser()
     base = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
@@ -11378,8 +12019,12 @@ def repo_matches(name: str) -> list[str]:
     gives itself. One rule for every place a repo is typed (a staged target, an inbox
     message's `to`, a designer). A human types it, so case is ignored throughout: `App` finds
     `app`, and a `Frontend` one entry calls itself and a `frontend` another lists are one name.
-    More than one entry is no answer: the lookup never picks by order or by case."""
+    More than one entry is no answer: the lookup never picks by order or by case. A token
+    finds the repo it is made from."""
     repos = load_repos()
+    if REPO_TOKEN.fullmatch((name or "").strip()):
+        found = token_names().get(name.strip())
+        return [found] if found else []
     return [n for n, e in repos.items()
             if name_in(name, {n} | repo_names(e) | repo_identity(Path(e["path"])))]
 
@@ -11478,8 +12123,8 @@ def cmd_repos(root: Path, args) -> int:
         return 0
     if args.action == "alias":
         return repos_alias(repos, args)
-    if args.action == "word":
-        return repos_word(repos, args)
+    if args.action == "family":
+        return repos_family(repos, args)
     if args.action == "which":
         return repos_which(args.kind)
     for name, e in sorted(repos.items()):
@@ -11487,8 +12132,10 @@ def cmd_repos(root: Path, args) -> int:
         print(f"  {name:<24} {e['kind']:<5} {e['path']}{missing}{'   ← here' if name in mine else ''}")
         if repo_names(e):
             print(f"  {'':<24} aliases: {', '.join(sorted(repo_names(e)))}")
-        if e.get("words"):
-            print(f"  {'':<24} ordinary words: {', '.join(e['words'])}")
+        if e.get("family"):
+            print(f"  {'':<24} family: {e['family']}")
+        if tok := repo_token(name):
+            print(f"  {'':<24} token: {tok}")
         for _, p, f in designer_pointers({name: e}):
             shared = designer_sharers(repos, name, p, Path(f).expanduser())
             print(f"  {'':<24} designer{f' for {p}' if p else ''}: {f}"
@@ -11496,7 +12143,10 @@ def cmd_repos(root: Path, args) -> int:
                      + shared_folder_way_out(name, p, shared[0]) if shared else ""))
     if not repos:
         print(f"no repos in {repos_file().as_posix()}: jig repos add")
+    elif not token_key():
+        print(f"no token key, so no tokens: `jig privacy identity --apply` writes {token_key_file().as_posix()}")
     warn_near_duplicates(repos)
+    warn_outside_family(repos)
     # The same lookup staging and forwarding use, so an alias for the jig repo counts too.
     if repo_path("jig") is None:
         print(f"tool reports wait in {feedback_dir().as_posix()} while the jig repo isn't registered")
@@ -11614,23 +12264,43 @@ def repos_alias(repos: dict, args) -> int:
     return 0
 
 
-def repos_word(repos: dict, args) -> int:
-    """`repos word <name>`: the name is also an ordinary word, so a push is refused for it only
-    where it plainly names the repo."""
-    if not args.kind:
-        die("usage: jig repos word <name> [--remove]", 2)
-    for n, e in repos.items():
-        if name_in(args.kind, entry_labels(n, e)):
-            words = {w for w in e.get("words", []) if w.casefold() != args.kind.casefold()}
-            if not args.remove:
-                words.add(args.kind)
-            e["words"] = sorted(words)
-            if not words:
-                e.pop("words")
-            save_repos(repos)
-            print(f"{n}: {args.kind} is {'no longer ' if args.remove else ''}marked as an ordinary word")
-            return 0
-    die(unknown_repo(args.kind), 2)
+def repos_family(repos: dict, args) -> int:
+    """`repos family <name> <repo>…`: the family name those repos share, the one question every
+    privacy search asks (rules-workflow.md, What a push may hold). `--remove` takes it off them."""
+    targets = [t for t in [args.path, *(args.more or [])] if t] if not args.remove else \
+        [t for t in [args.kind, args.path, *(args.more or [])] if t]
+    fam = None if args.remove else args.kind
+    if not targets or (not args.remove and not (fam and re.search(r"\w", fam))):
+        die("usage: jig repos family <name> <repo>…, or family --remove <repo>…", 2)
+    names = []
+    for t in targets:
+        found = repo_matches(t)
+        if len(found) != 1:
+            die(unknown_repo(t), 2)
+        names.append(found[0])
+    for n in names:
+        if fam:
+            repos[n]["family"] = fam
+        else:
+            repos[n].pop("family", None)
+    save_repos(repos)
+    for n in names:
+        print(f"{n}: " + (f"family {fam}" if fam else "no family"))
+    warn_outside_family(repos)
+    return 0
+
+
+def warn_outside_family(repos: dict) -> None:
+    """A repo's `meta`, `paras` and `pair` name repos it works with, and its text names them
+    plainly only inside its family: each one outside it is named, so the owner sets a family."""
+    for n, e in sorted(repos.items()):
+        conf = config_here(Path(e["path"])) if Path(e["path"]).is_dir() else {}
+        named = [("meta", conf.get("meta"))] + [("paras", p) for p in conf.get("paras") or []] + [("pair", conf.get("pair"))]
+        for key, other in named:
+            o = entry_of(other) if isinstance(other, str) else None
+            if o and o != n and not same_family(n, o):
+                print(f"warning: {n}'s `{key}` names {o}, outside its family: `jig repos family <name> "
+                      f"{shell_word(n)} {shell_word(o)}`, or its text names {o} by its token")
 
 
 DESIGNER_PARTS = ("record", "drafts", "staged")
@@ -11994,6 +12664,23 @@ def ignore_line(root: Path, line: str) -> None:
 
 
 def job_of_change(board: "Board", branch: str) -> dict | None:
+    name = job_name_of_change(board, branch)
+    return board.jobs[name] if name else None
+
+
+def judged_branch(board: "Board", branch: str) -> str:
+    """The branch a change is judged as where a rule asks whether it is on a `propose/` branch:
+    the current one, or for the gate's scratch checkout (a detached HEAD off trunk) the branch
+    of the one job `job_name_of_change` finds, so the gate's merge of trunk is judged as `jig
+    sync` judges the same merge into that branch. Every other rule keeps the empty name: R2
+    would refuse the scratch as outside the job's worktree."""
+    if branch:
+        return branch
+    name = job_name_of_change(board, branch)
+    return board.branch(name) if name else ""
+
+
+def job_name_of_change(board: "Board", branch: str) -> str | None:
     """The open job a change belongs to. On its branch, that job. A merge that commits on trunk
     (`jig merge`) brings the job in as MERGE_HEAD; the gate's scratch checkout is the job's
     commit, detached, with trunk merged into it. Either way the job is the one whose branch
@@ -12002,7 +12689,7 @@ def job_of_change(board: "Board", branch: str) -> dict | None:
     holds it. A job stacked on another holds its commits too, but off its own line; anything
     still ambiguous, or an octopus merge, belongs to no job, so no spec but the change's answers."""
     if branch and branch != board.trunk:
-        return board.job_for_branch(branch)[1]
+        return board.job_for_branch(branch)[0]
     merging = merging_commits()
     if len(merging) > 1:
         return None
@@ -12015,7 +12702,7 @@ def job_of_change(board: "Board", branch: str) -> dict | None:
         exact = [n for n, t in tips.items() if t == c]
         own = exact or [n for n, t in tips.items() if t and c in
                         git("rev-list", "--first-parent", t, f"^{board.trunk}", "--").split()]
-        return board.jobs[own[0]] if len(own) == 1 else None
+        return own[0] if len(own) == 1 else None
     return None
 
 
@@ -12407,7 +13094,7 @@ def unreleased_proposals(root: Path, para: dict, trunk: str, commit: str, named:
              for m in PROPOSAL.finditer(git("show", f"{commit}:{s}") or git("show", f"{trunk}:{s}") or s)]  # jig-path: trunk, read only while a job is open: jig open dies on a 0.17 board, so no job exists while trunk is still on 0.17's layout
     # A withdrawal is the owner's word on trunk: it wins over a job's copy from before it.
     gone = {w.group("branch") for s in specs for w in WITHDRAWN.finditer(git("show", f"{trunk}:{s}") or "")  # jig-path: trunk, read only while a job is open: jig open dies on a 0.17 board, so no job exists while trunk is still on 0.17's layout
-            if w.group("meta") == para.get("meta")}
+            if name_in(w.group("meta"), {para.get("meta") or ""})}
     cited = [(s, m) for s, m in found if m.group("branch") and m.group("branch") not in gone]
     ahead = [(s, m) for s, m in found if m.group("pbranch")]
     if not cited and not ahead:
@@ -12472,14 +13159,14 @@ def sync_meta(root: Path) -> int:
         # Withdrawn, then released anyway: its rows still Open are answered, by --answered.
         for w in WITHDRAWN.finditer(text):
             owed = [i for i in listed_rows(text) if i in open_ids]
-            if w.group("meta") == name and owed:
+            if name_in(w.group("meta"), {name}) and owed:
                 first = next((t for t in tags if proposal_in(loc, w.group("branch"), t)), None)
                 if first:
                     print(f"proposal {w.group('branch')} ({spec.relative_to(root).as_posix()}): withdrawn, but "
                           f"released by {first}: once the pin holds it, `jig sync --answered "
                           f"{','.join(owed)} --in {first} --reason <text>`")
         for m in PROPOSAL.finditer(text):
-            if m.group("branch") and m.group("meta") == name:
+            if m.group("branch") and name_in(m.group("meta"), {name}):
                 first = next((t for t in sorted(set(tags) | {pin}, key=version_key)
                               if proposal_in(loc, m.group("branch"), t)), None)
                 # A buffer proposal whose rows all left Open some other way waits on nothing.
@@ -12506,7 +13193,7 @@ def sync_meta(root: Path) -> int:
                 rows = [i for i, r in proposed_copy(text).items() if tuple(r) in still]
                 if rows:
                     buffered.append((spec, m.group("branch"), rows))
-            elif m.group("pbranch") and m.group("pmeta") == name:
+            elif m.group("pbranch") and name_in(m.group("pmeta"), {name}):
                 b = m.group("pbranch")
                 first = next((t for t in sorted(set(tags) | {pin}, key=version_key)
                               if proposal_in(loc, b, t)), None)
@@ -12543,7 +13230,8 @@ def sync_meta(root: Path) -> int:
                     git("rm", "-q", "--", str(files[i].relative_to(root)), check=True)
             fill_cache(root, loc, settles)
             git("add", "--", CONFIG, "AGENTS.md", check=True)
-            subject = f"meta: {name} {pin} → {settles}" if moved else f"meta: {name} {pin}: take {', '.join(ids)}"
+            ref = repo_ref(name)
+            subject = f"meta: {ref} {pin} → {settles}" if moved else f"meta: {ref} {pin}: take {', '.join(ids)}"
             done = subprocess.run(["git", "commit", "-q", "-m", subject, "-m",
                                    "\n".join(body + ["", f"Took {', '.join(ids)}: "
                                                       f"{', '.join(b for _, b, _ in closing)} released "
@@ -12599,7 +13287,7 @@ def sync_answered(root: Path, ids: str, release: str | None, reason: str | None)
         die(f"not an open claim in {BUFFER_DIR}/: {', '.join(bad)}", 2)
     for i in want:
         git("rm", "-q", "--", str(files[i].relative_to(root)), check=True)
-    subject = f"meta: {name} {pin}: {', '.join(want)} answered in {release}"
+    subject = f"meta: {repo_ref(name)} {pin}: {', '.join(want)} answered in {release}"
     lines = "\n".join(f"Answered {i} in {release}: {reason}" for i in want)
     if subprocess.run(["git", "commit", "-q", "-m", subject, "-m", lines], cwd=root).returncode:
         die(f"the commit was refused: {BUFFER_DIR}/ is staged as jig wrote it", 1)
@@ -12611,7 +13299,7 @@ def sync_answered(root: Path, ids: str, release: str | None, reason: str | None)
         listed = set(listed_rows(text))
         if listed & set(want) and not listed & still:
             for m in PROPOSAL.finditer(text):
-                if m.group("branch") and m.group("meta") == name and not proposal_in(loc, m.group("branch"), pin):
+                if m.group("branch") and name_in(m.group("meta"), {name}) and not proposal_in(loc, m.group("branch"), pin):
                     print(f"{m.group('branch')} ({spec.relative_to(root).as_posix()}) carries no open claim now: "
                           f"{withdraw_line(m.group('branch'))} if {name} won't release it")
     return 0
@@ -12636,8 +13324,8 @@ def newer_release(root: Path, loc: Path, name: str, pin: str, latest: str) -> li
     return [f"{name} {latest} is out; this repo pins {pin}.",
             *(["Breaking, to act on:", *breaking] if breaking else []), "",
             *changes_report(root, loc, pin, latest),
-            f"\nTo take it: set \"pin\" to \"{latest}\" in {CONFIG}, run `jig init --para {shell_word(name)}`, "
-            f"and commit those alone as `meta: {name} {pin} → {latest}` with this report as the body."]
+            f"\nTo take it: set \"pin\" to \"{latest}\" in {CONFIG}, run `jig init --para {shell_word(repo_ref(name))}`, "
+            f"and commit those alone as `meta: {repo_ref(name)} {pin} → {latest}` with this report as the body."]
 
 
 PIN_BUMP_KIND = "pin-bump"
@@ -12679,9 +13367,10 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
             if " has no row for" in l and (m := re.match(r"(.+?:\d+) cites .*? § (\S+), which ", l)):
                 rows.setdefault(m.group(2), []).append(m.group(1))
                 continue
-            cited = re.search(rf"cites {re.escape(name)}/(\S+?)(?:[ ,]|$)", l)
-            if cited and cited.group(1) in moved and ": now " not in l:
-                l += f": now `{name}/{moved[cited.group(1)]}`"
+            cited = re.search(r"cites (\S+?)/(\S+?)(?:[ ,]|$)", l)
+            cited = cited if cited and name_in(cited.group(1), {name}) else None
+            if cited and cited.group(2) in moved and ": now " not in l:
+                l += f": now `{repo_ref(name, there)}/{moved[cited.group(2)]}`"
             rewrites.append(l)
         then = log_entries(entries_at(since))
         then_files = {e["id"]: e["file"] for e in then}
@@ -12705,7 +13394,7 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
                           and (not g.startswith(f"{DIR}/") or g.startswith(REPO_TEXT_DIRS))]
             if files:
                 by = holds_now(i, now_log, tag, str(root))
-                state = f" (moved: {shown_pointer(by, here)})" if by and "/" in by else f" (now {by})" if by else " (removed)"
+                state = f" (moved: {shown_pointer(by, here, there)})" if by and "/" in by else f" (now {by})" if by else " (removed)"
                 ids.append(f"{i}{state}: cited in " + ", ".join(files))
         return rewrites, ids
 
@@ -12728,19 +13417,20 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
         if pin and version_key(pin) >= version_key(tag):
             out.append(f"{para_name}: skipped, it already pins {pin}")
             continue
-        dest = there / STAGING / f"pin-bump-{name}.md"
+        ref = repo_ref(name, there)
+        dest = there / STAGING / f"pin-bump-{ref}.md"
         h = read_staged(dest)[0] if dest.exists() else {}
         # Ours is this metarepo's request; open is ours with a release above the pin. An answered
         # one (the pin holds it) is rewritten only when this release breaks something, as a new
         # request would be; a file of that name that isn't ours is never touched.
-        ours = h.get("kind") == PIN_BUMP_KIND and h.get("from") == name
+        ours = h.get("kind") == PIN_BUMP_KIND and h.get("from") in (name, ref)
         open_ = ours and bool(h.get("release")) and (not pin or version_key(h["release"]) > version_key(pin))
         here = {para_name}
         if not open_ and not any(broken(there, para, trunk, prev, here)):
             out.append(f"{para_name}: skipped, it cites nothing {tag} broke")
             continue
         if dest.exists() and not ours:
-            out.append(f"{para_name}: not staged, {STAGING}/{dest.name} there isn't {name}'s pin bump: "
+            out.append(f"{para_name}: not staged, {STAGING}/{dest.name} there isn't {ref}'s pin bump: "
                        "left as it is")
             continue
         # The request covers the whole gap from the pin, so one file serves every release since.
@@ -12753,19 +13443,22 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
             out.append(f"{para_name}: skipped, nothing from {since} to {tag} breaks what it cites"
                        + (f"; {STAGING}/{dest.name} left as it is" if dest.exists() else ""))
             continue
-        body = [f"# {name}: move the pin from {pin} to {tag}", "",
-                f"{name} {tag} broke what this repo cites. Take it in a job: rewrite the uses below, "
-                f"set \"pin\" to \"{tag}\" in {CONFIG}, run `jig init --para {shell_word(name)}`, and commit the pin "
-                f"as `meta: {name} {pin} → {tag}` with this request as the body.", ""]
+        body = [f"# {ref}: move the pin from {pin} to {tag}", "",
+                f"{ref} {tag} broke what this repo cites. Take it in a job: rewrite the uses below, "
+                f"set \"pin\" to \"{tag}\" in {CONFIG}, run `jig init --para {shell_word(ref)}`, and commit the pin "
+                f"as `meta: {ref} {pin} → {tag}` with this request as the body.", ""]
         if breaking:
             body += ["## Breaking", "", *[f"-{l[1:]}" for l in breaking], ""]
         if rewrites:
             body += ["## Rewrites", "", *[f"- {l}" for l in rewrites], ""]
         if ids:
             body += ["## Removed or superseded", "", *[f"- {l}" for l in ids], ""]
-        head = {"staged": "true", "target": para_name, "kind": PIN_BUMP_KIND, "change": "update",
-                "destination": CONFIG, "source": f"{name} release {tag} / {date.today().isoformat()}",
-                "from": name, "pin": pin, "release": tag, "status": "staged"}
+        # An open request rewritten is the same item: what carries it names its id.
+        head = {"id": (h.get("id") if open_ else "") or new_item_id(),
+                "target": para_name, "kind": PIN_BUMP_KIND,
+                "change": "update", "destination": CONFIG,
+                "source": f"{ref} release {tag} / {date.today().isoformat()}",
+                "from": ref, "pin": pin, "release": tag}
         try:
             dest.parent.mkdir(parents=True, exist_ok=True)
             write_text(dest, "---\n" + "".join(f"{k}: {v}\n" for k, v in head.items()) + "---\n" + "\n".join(body))
@@ -12852,7 +13545,7 @@ def changes_report(root: Path, loc: Path, old: str, new: str) -> list[str]:
     for was, now in entries_moved(loc, old, new):
         told.add(was)
         users = used_in(was)
-        state = (f"moved: {shown_pointer(moves[was], here)}" if not now and was in moves
+        state = (f"moved: {shown_pointer(moves[was], here, root)}" if not now and was in moves
                  else 'now ' + now if now else 'removed')
         out.append(f"  {was} ({state}): "
                    + (f"used in {', '.join(users)}" if users else "not used here"))
@@ -12861,7 +13554,7 @@ def changes_report(root: Path, loc: Path, old: str, new: str) -> list[str]:
         users = used_in(term, bool(re.fullmatch(DECISION_IDS, term)))
         # A heading moves as `<page> § <heading>`, and its term is the heading alone.
         ptr = moves.get(term) or next((p for k, p in moves.items() if k.endswith(f" § {term}")), None)
-        state = f" (moved: {shown_pointer(ptr, here)})" if ptr else " (accepted)" if term in decided else ""
+        state = f" (moved: {shown_pointer(ptr, here, root)})" if ptr else " (accepted)" if term in decided else ""
         out.append(f"  {term}{state}: " + (f"used in {', '.join(users)}" if users else "not used here"))
     _, moved, was, now = glossary_changes(loc, old, new)
     for term in moved:
@@ -12953,7 +13646,9 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
     # per entry, or one with a lookbehind, over every line of a big repo is too slow for a sync.
     one = re.compile("|".join(map(re.escape, bare))) if bare else None
     rows = re.compile(rf"(?<!\w)({ids})(?!\w)")
-    named = (f"{name.casefold()}/", f"{name.casefold()}:")
+    # The metarepo by any name or token a citation may write it as (name_in, with_tokens).
+    named = tuple(f"{n.casefold()}{c}" for n in with_tokens({name}) for c in "/:")
+    ref = repo_ref(name, root)
     gloss = glossary_terms(meta_text(GLOSSARY) or "")
     # Move lines are the changelog's; a pin from before records keeps them in its single log.
     moves = moves_in((meta_text(CHANGELOG) or "") + "\n" + (meta_text(OLD_LOG) or ""))
@@ -12970,7 +13665,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
             if by not in by_id:
                 return moves.get(by)
             held = by_id[by]
-        return f"{name}/{held}" if held else None
+        return f"{ref}/{held}" if held else None
     out = []
     for f, text in head_texts([p for p in small if not p.startswith(f"{DIR}/")  # jig-path: paths from this revision's own listing (ls-tree), read at that revision
                                or p.startswith(REPO_TEXT_DIRS)],
@@ -12993,6 +13688,9 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
             for m in POINTER.finditer(line) if any(t in line.casefold() for t in named) else ():
                 if not name_in(m.group("name"), {name}):
                     continue
+                # The citation as the file wrote it; what jig asks to be written names the metarepo
+                # as this repo's text does (ref).
+                cited_as = m.group("name")
                 path = m.group("path").rstrip(".")
                 # A pointer written before the folders names 0.17's path: read where it is now.
                 path = flat_of(path, back=True) or path
@@ -13016,10 +13714,10 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
                     # An old id names, by number, the record or idea that holds that entry now; a
                     # record superseded since, its successor. A rewrite, never a missing row.
                     if held := old_held(conv, int(re.search(r"\d+$", row.group(1)).group(0))):
-                        out.append(f"{f}:{n} cites {name}/{path} § {row.group(1)}, the log {name} converted to "
-                                   f"records: now `{shown_pointer(held, ours)}`")
+                        out.append(f"{f}:{n} cites {cited_as}/{path} § {row.group(1)}, the log {ref} converted to "
+                                   f"records: now `{shown_pointer(held, ours, root)}`")
                     else:
-                        out.append(f"{f}:{n} cites {name}/{path} § {row.group(1)}, which {name} {pin} has no row for")
+                        out.append(f"{f}:{n} cites {cited_as}/{path} § {row.group(1)}, which {ref} {pin} has no row for")
                     continue
                 if row and (not code or row.group(1) == plain(section)):
                     # A decision is a log entry's heading, or a row in a register from before the log.
@@ -13028,37 +13726,43 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
                         # A superseded entry is removed from the log: the citation moves to its successor.
                         by = holds_now(row.group(1), body, pin if loc else None,
                                        str(loc) if loc else None)
-                        now = shown_pointer(by, ours) if by and "/" in by else f"{name}/{path} § {by}"
-                        out.append(f"{f}:{n} cites {name}/{path} § {row.group(1)}, which {name} {pin} has no row for"
+                        now = shown_pointer(by, ours, root) if by and "/" in by else f"{ref}/{path} § {by}"
+                        out.append(f"{f}:{n} cites {cited_as}/{path} § {row.group(1)}, which {ref} {pin} has no row for"
                                    + (f": now {now}" if by else ""))
                     continue
                 level, _ = pointer_gap(path, section or None, code, body)
                 # A term the README's glossary held is in the glossary file now.
-                moved = (f": now `{name}/{GLOSSARY} § {term}`"
+                moved = (f": now `{ref}/{GLOSSARY} § {term}`"
                          if level and path == "README.md" and section
                          and (term := glossary_term_in(plain(section), gloss)) else "")
                 gone_to = moved_to(moves, path, section) if level and not roadmap else None
                 if gone_to:
                     # Moved down: not missing, but somewhere else, which the reader rewrites to.
-                    out.append(f"{f}:{n} cites {name}/{path}{f' § {shown_section(plain(section), code)}' if section else ''}, "
-                               f"which {name} {at_} moved: now {shown_pointer(gone_to, ours)}")
+                    out.append(f"{f}:{n} cites {cited_as}/{path}{f' § {shown_section(plain(section), code)}' if section else ''}, "
+                               f"which {ref} {at_} moved: now {shown_pointer(gone_to, ours, root)}")
+                elif level == NO_FILE and is_record(path) and (later := max(
+                        (e for e in entries if is_record(e) and record_id(path) in
+                         replaces_records(read_record(e, meta_text(e) or ""))), key=number_of, default=None)):
+                    # A superseded record is deleted: the citation moves to the latest record naming
+                    # it under Replaces, as records_log reads it.
+                    out.append(f"{f}:{n} cites {cited_as}/{path}, which {ref} {at_} supersedes: now {ref}/{later}")
                 elif level == NO_FILE:
-                    out.append(f"{f}:{n} cites {name}/{path}{f' § {shown_section(plain(section), code)}' if moved else ''}, "
-                               f"which {name} {at_} doesn't have{moved}")
+                    out.append(f"{f}:{n} cites {cited_as}/{path}{f' § {shown_section(plain(section), code)}' if moved else ''}, "
+                               f"which {ref} {at_} doesn't have{moved}")
                 elif level == NO_HEADING:
-                    out.append(f"{f}:{n} cites {name}/{path} § {shown_section(plain(section), code)}, "
-                               f"which {name} {at_} has no heading for{moved}")
+                    out.append(f"{f}:{n} cites {cited_as}/{path} § {shown_section(plain(section), code)}, "
+                               f"which {ref} {at_} has no heading for{moved}")
                 elif is_record(path) and body and (by := superseded_by(read_record(path, body))):
-                    # A superseded record stays, as history: the citation moves to its successor.
+                    # A superseded record not yet deleted: the citation moves to its successor.
                     later = next((e for e in entries if is_record(e) and record_id(e) == by), None)
                     went = moves.get(by) if not later else None
-                    out.append(f"{f}:{n} cites {name}/{path}, which {name} {at_} supersedes"
-                               + (f": now {name}/{later}" if later else
-                                  f" by {by}, which it moved: now {shown_pointer(went, ours)}" if went else f" by {by}"))
+                    out.append(f"{f}:{n} cites {cited_as}/{path}, which {ref} {at_} supersedes"
+                               + (f": now {ref}/{later}" if later else
+                                  f" by {by}, which it moved: now {shown_pointer(went, ours, root)}" if went else f" by {by}"))
             for m in one.finditer(line) if one else ():
                 before, after = line[m.start() - 1:m.start()], line[m.end():m.end() + 1]
                 if not re.match(r"[\w./:-]", before) and not re.match(r"[\w/-]", after):
-                    out.append(f"{f}:{n} cites {m.group(0)} bare: write it as `{name}/{m.group(0)}`")
+                    out.append(f"{f}:{n} cites {m.group(0)} bare: write it as `{ref}/{m.group(0)}`")
     return list(dict.fromkeys(out))
 
 
@@ -13377,7 +14081,7 @@ def pointer_cleanup(root: Path) -> list[str]:
         # and nothing else will fix it. A metarepo out of reach can't say, so it stays pending.
         branches = [x.group("pbranch") or x.group("branch") for x in
                     trunk_answers(commit, Board.trunk_name(root), [f"{DIR}/project/specs/", *olds[f"{DIR}/project/specs/"]])
-                    if (x.group("pbranch") or x.group("branch")) and (x.group("pmeta") or x.group("meta")) == meta]
+                    if (x.group("pbranch") or x.group("branch")) and name_in(x.group("pmeta") or x.group("meta"), {meta})]
         pinned = [b for b in branches if loc is not None and pin and proposal_in(loc, b, pin)]
         pending = [b for b in branches if b not in pinned]
         if pending:
@@ -13492,7 +14196,7 @@ def cmd_propose(root: Path, args) -> int:
     if not spec.exists():
         die(f"no spec at {args.spec}", 2)
     branch = open_proposal(para, loc, args.slug)
-    line = f"- meta: {para['meta']} {'pointers' if args.pointers else 'proposal'} {branch}"
+    line = f"- meta: {repo_ref(para['meta'])} {'pointers' if args.pointers else 'proposal'} {branch}"
     text = read_text(spec)
     if re.search(r"^## Decisions\s*$", text, re.M):
         text = re.sub(r"^(## Decisions\s*\n)", rf"\1{line}\n", text, count=1, flags=re.M)
@@ -13514,7 +14218,7 @@ def withdraw_proposal(root: Path, para: dict, loc: Path, branch: str, reason: st
     name, pin = para["meta"], para["pin"]
     hits = [(spec, m) for spec in sorted((root / SPECS).glob("*.md"))
             for m in PROPOSAL.finditer(read_text(spec))
-            if m.group("branch") == branch and m.group("meta") == name]
+            if m.group("branch") == branch and name_in(m.group("meta"), {name})]
     if not hits:
         die(f"no spec here says `meta: {name} proposal {branch}`", 2)
     git("fetch", "-q", "--tags", cwd=str(loc))
@@ -13528,7 +14232,7 @@ def withdraw_proposal(root: Path, para: dict, loc: Path, branch: str, reason: st
             "and sync closes its rows", 2)
     for spec, m in hits:
         text = read_text(spec)
-        line = re.sub(r"meta: \S+ proposal \S+", lambda _: f"meta: {name} withdrawn {branch} — {reason}",
+        line = re.sub(r"meta: \S+ proposal \S+", lambda _: f"meta: {repo_ref(name)} withdrawn {branch} — {reason}",
                       m.group(0), count=1)
         write_text(spec, text[:m.start()] + line + text[m.end():])
         open_rows = {r[0]: r for r in buffer_rows(buffer_in(root))
@@ -13554,8 +14258,15 @@ def proposal_branch(repo: str, slug: str) -> str:
     return f"propose/{REFUSED_IN_BRANCH.sub('-', repo)}-{slug}"
 
 
+def proposal_names(repo: str, loc: Path) -> list[str]:
+    """The names REPO's proposal branches in the metarepo at LOC may carry: as that repo's text
+    names it (repo_ref), which a new one is made under, and the plain name an older one has."""
+    return list(dict.fromkeys([repo_ref(repo, loc), repo]))
+
+
 def open_proposal(para: dict, loc: Path, slug: str) -> str:
-    branch = proposal_branch(main_root().name, slug)   # the repo's name, not a job's folder
+    me = repo_ref(main_root().name, loc)   # the repo's name, not a job's folder, as the metarepo's text names it
+    branch = proposal_branch(me, slug)
     if git("rev-parse", "-q", "--verify", f"refs/heads/{branch}", cwd=str(loc)):
         die(f"{branch} already exists in {para['meta']}", 2)
     # A branch from the metarepo's trunk, made without checking anything out: main is untouched.
@@ -13563,7 +14274,7 @@ def open_proposal(para: dict, loc: Path, slug: str) -> str:
     # anything is written on it; a branch at trunk's tip is merged already and listed nowhere.
     trunk = Board.trunk_name(loc)
     opening = git("commit-tree", f"{trunk}^{{tree}}", "-p", trunk, "-m",
-                  f"{OPENING}{main_root().name}: nothing written yet", cwd=str(loc), check=True)
+                  f"{OPENING}{me}: nothing written yet", cwd=str(loc), check=True)
     git("branch", branch, opening, cwd=str(loc), check=True)
     return branch
 
@@ -13603,13 +14314,15 @@ def buffer_proposal(root: Path, para: dict, loc: Path, slug: str,
             write_text(f, re.sub(r"(?m)^- \*\*Status:\*\* .*$", f"- **Status:** proposed in {branch}", read_text(f), count=1))
     table = "\n".join([*head, *open_])
     spec.parent.mkdir(parents=True, exist_ok=True)
-    write_text(spec, f"# Buffer proposal: {slug}\n\n"
-        f"Each row is a claim of {para['meta']} at {para['pin']} that this repo has moved away from. "
-        f"For each row, {para['meta']} decides where the claim lives (rules-metarepo.md: What the metarepo holds). "
+    meta = repo_ref(para["meta"])
+    write_spec(spec, f"# Buffer proposal: {slug}\n\n"
+        f"Each row is a claim of {meta} at {para['pin']} that this repo has moved away from. "
+        f"For each row, {meta} decides where the claim lives (rules-metarepo.md: What the metarepo holds). "
         f"A contract gets the new text with its source; a claim this repo owns gets a pointer to "
-        f"the \"This repo now\" source wherever {para['meta']} states it, never a copy "
+        f"the \"This repo now\" source wherever {meta} states it, never a copy "
         f"(rules-metarepo.md: Newer wins, Every copy).\n\n"
-        f"## Buffer rows\n{ids}\n{table}\n\n## Decisions\n- meta: {para['meta']} proposal {branch}\n")
+        f"## Buffer rows\n{ids}\n{table}\n\n## Decisions\n- meta: {meta} proposal {branch}\n")
+    id_items(root, [spec.relative_to(root).as_posix()])
     return spec, branch
 
 
@@ -13619,7 +14332,351 @@ def buffer_proposal(root: Path, para: dict, loc: Path, slug: str,
 # authoritative, and it can reach a contract only through `jig staging resolve`.
 STAGING = f"{DIR}/project/staging"
 KINDS = ("spec", "doc", "decisions", "user-story", "feature-request", "feedback", "roadmap", "pin-bump")
-HEADER_KEYS = ("staged", "target", "kind", "change", "destination", "source", "status")
+HEADER_KEYS = ("target", "kind", "change", "destination", "source")
+
+
+# -------------------------------------------------------------------- items
+
+# Every staged file and spec is an item: one id from the moment it is written to its end, its
+# folder its state (staged in the staging folder, specced in the specs folder). The id is a ULID,
+# made where the item is written with no coordination, so it names no repo and is never renumbered.
+ULID = r"[0-7][0-9A-HJKMNP-TV-Z]{25}"
+# An id: a ULID, or the form before them, a repo name, a dash and five or more digits, read
+# (never written) until each repo's items are given ULIDs by hand; ended items keep it in history.
+ITEM_ID = rf"(?:{ULID}|[A-Za-z0-9][\w.-]*-\d{{5,}})"
+ITEM_KEYS = ("kind", "target", "change", "destination", "source")
+# Retired keys: the folder says whether an item is staged, so neither is written or read.
+RETIRED_ITEM_KEYS = ("staged", "status")
+HEADER_BLOCK = re.compile(r"---\n(.*?)\n---\n?", re.S)
+
+
+def is_item(path: str) -> bool:
+    """A staged file or a spec, by its path from the root."""
+    d, _, name = path.rpartition("/")
+    return (d == STAGING and name.endswith(".md")) or is_spec(path)
+
+
+def item_header(text: str) -> tuple[dict, str, bool]:
+    """TEXT's header as a dict, the text after it, and whether it has one."""
+    text = text.replace("\r\n", "\n")
+    m = HEADER_BLOCK.match(text)
+    if not m:
+        return {}, text, False
+    head = {}
+    for line in m.group(1).splitlines():
+        k, sep, v = line.partition(":")
+        if sep:
+            head[k.strip()] = v.strip()
+    return head, text[m.end():], True
+
+
+def new_item_id() -> str:
+    """A ULID: 48 bits of the time in milliseconds, then 80 random, in Crockford base32."""
+    n = (time.time_ns() // 1_000_000) << 80 | secrets.randbits(80)
+    return "".join("0123456789ABCDEFGHJKMNPQRSTVWXYZ"[(n >> s) & 31] for s in range(125, -1, -5))
+
+
+def is_item_id(item: str | None) -> bool:
+    return bool(item) and bool(re.fullmatch(ITEM_ID, item))
+
+
+def item_id_of(text: str) -> str:
+    """The item's id, its header's; an item with none has none."""
+    return item_header(text)[0].get("id", "")
+
+
+def with_item_header(text: str, updates: dict) -> str:
+    """TEXT with UPDATES set in its header, `id` first, other keys in place; a text with no header
+    gets one. A key set to None is removed."""
+    head, body, had = item_header(text)
+    keys = list(head)
+    for k, v in updates.items():
+        if v is None:
+            head.pop(k, None)
+        else:
+            head[k] = v
+            if k not in keys:
+                keys.append(k)
+    order = (["id"] if "id" in head else []) + [k for k in keys if k != "id" and k in head]
+    return "---\n" + "".join(f"{k}: {head[k]}\n" for k in order) + "---\n" + (body if had else text)
+
+
+def spec_item_defaults(path: str, text: str) -> dict:
+    """The header a spec written with none gets: a spec for this repo, landed where it is, its
+    source its first `Source:` line's words."""
+    m = re.search(r"(?m)^Source:[ \t]*(.*)$", text)
+    return {"kind": "spec", "target": "this", "change": "new", "destination": path,
+            "source": (m.group(1).strip() if m else "") or "this repo"}
+
+
+def write_spec(spec: Path, text: str) -> None:
+    """TEXT written as SPEC, keeping the header it has: a spec jig rewrites (a proposal's rows,
+    a withdrawal) is the same item, and an item's id never changes."""
+    head = item_header(read_text(spec))[0] if spec.is_file() else {}
+    write_text(spec, with_item_header(text, head) if head.get("id") else text)
+
+
+def id_items(root: Path, paths: list[str]) -> list[tuple[str, str]]:
+    """A ULID for each item at PATHS (from ROOT) with no id; a spec with no header gets the spec's
+    whole. Returns (path, new id) for each given."""
+    out = []
+    for p in sorted(paths):
+        f = root / p
+        if not f.is_file():
+            continue
+        text = read_text(f)
+        head, _, had = item_header(text)
+        if head.get("id"):
+            continue
+        new = new_item_id()
+        updates = {"id": new}
+        if not had and is_spec(p):
+            updates.update(spec_item_defaults(p, text))
+        write_text(f, with_item_header(text, updates))
+        out.append((p, new))
+    return out
+
+
+def item_renames(staged: bool) -> dict[str, str]:
+    """Each item the change moves, new path to old: git's rename detection, so a staged file
+    moved into the specs folder and filled in is still one item."""
+    args = ["--cached"] if staged else []
+    out = {}
+    for line in git("-c", "core.quotePath=false", "diff", "-M", "--name-status", *args, "HEAD").splitlines():
+        st, *ps = line.split("\t")
+        if st.startswith("R") and len(ps) == 2:
+            out[ps[1]] = ps[0]
+    return out
+
+
+def body_top(text: str) -> str:
+    """TEXT above its first `## ` section: where a spec's header lines are, not its prose."""
+    return text.split("\n## ", 1)[0]
+
+
+def item_rules(trunk: str, branch: str, staged: bool, guarded: list[str]) -> list[str]:
+    """What an item may be, on any branch: never a `staged:` or `status:` header (its folder says);
+    an id, a ULID when it is new, unchanged but from the old form to a ULID, and no other item's;
+    on trunk, its header whole."""
+    out: list[str] = []
+    items = [p for p in guarded if is_item(p)]
+    if not items:
+        return out
+    now = {p: in_index(p, staged) for p in items}
+    # A roadmap still in the forms before ids: the items migrate by hand, in one commit with it.
+    raw = in_index(ROADMAP, staged) or ""
+    data = roadmap_load(raw) if raw else None
+    # Only 0.17's No phase items say so: scopes holding nothing yet are a new roadmap's too.
+    if OLD_ENTRY_IN_JSON.search(raw) or data and any(isinstance(i, dict) and "id" in i for i in data.get("no_phase") or []):
+        return [f"{', '.join(p for p, t in now.items() if t)}: this repo's items have no ids yet, nor "
+                f"{ROADMAP} the holds that name them: migrate them by hand, by the release notes' steps, "
+                "in one commit with the roadmap; `jig update`'s dry run lists each left, under Repo files "
+                "to review"] \
+            if any(now.values()) else []
+    for p, text in now.items():
+        if not text:
+            continue
+        head, _, had = item_header(text)
+        retired = [k for k in RETIRED_ITEM_KEYS if k in head]
+        if retired:
+            out.append(f"{p}: its header says {', '.join(f'`{k}:`' for k in retired)}: an item's folder "
+                       "is its state, so neither is written; delete the line")
+        top = body_top(item_header(text)[1])
+        if is_spec(p) and re.search(r"^Scope:", top, re.M):
+            out.append(f"{p} has a `Scope:` line: the scope's holds are the one link from the roadmap "
+                       "to its work; delete the line, and hold the spec with `jig roadmap hold`")
+    renames = item_renames(staged)
+    has_head = bool(git("rev-parse", "-q", "--verify", "HEAD"))
+    for p, text in now.items():
+        if not text:
+            continue
+        head, _, had = item_header(text)
+        before = at_rev("HEAD", renames.get(p, p)) if has_head else ""
+        old_id = item_header(before)[0].get("id") if before else None
+        came = re.split(r",\s*", f"{head.get('split-from') or ''},{head.get('joined-from') or ''}")
+        if p in renames and old_id in came:
+            # Git reads a new item much like the one it was split or joined from as a rename of it.
+            before = old_id = None
+        new_id = head.get("id")
+        if not is_item_id(new_id):
+            out.append(f"{p} is an item with {'the id ' + new_id + ', which is no id: delete its `id:` line, then' if new_id else 'no id:'} "
+                       f"`jig item id {shell_word(p)}` gives it one, then commit")
+        elif not before or not old_id:
+            if not re.fullmatch(ULID, new_id):
+                out.append(f"{p} is a new item with the old id form {new_id}: delete its `id:` line and "
+                           f"`jig item id {shell_word(p)}` gives it a ULID")
+            missing = [k for k in ITEM_KEYS if not head.get(k)]
+            if had and missing and on_trunk(trunk, branch):
+                out.append(f"{p}: its header has no {', '.join(missing)}: every item's header names "
+                           f"{', '.join(ITEM_KEYS)}")
+        elif new_id != old_id and not (re.fullmatch(ULID, new_id) and not re.fullmatch(ULID, old_id)):
+            out.append(f"{p} changes its id from {old_id} to {new_id}: an item keeps its id to its end; "
+                       "a split or a join writes new items (`jig item split`, `jig item join`)")
+    ids: dict[str, list[str]] = {}
+    for p in git("-c", "core.quotePath=false", "ls-files", "--", STAGING, SPECS).splitlines():
+        if is_item(p):
+            i = item_header(in_index(p, staged) or "")[0].get("id")
+            if is_item_id(i):
+                ids.setdefault(i, []).append(p)
+    for i, ps in sorted(ids.items()):
+        if len(ps) > 1 and set(ps) & set(items):
+            out.append(f"{', '.join(ps)} carry one id, {i}: an id names one item")
+    return out
+
+
+def cmd_item(root: Path, args) -> int:
+    """`jig item id <file>…`: a ULID for each item with no id, in any checkout on any branch: how an
+    item written by hand gets its id. `show`, `split` and `join`: item_show, item_split."""
+    if args.action == "show":
+        return item_show(root, args.what)
+    if args.action in ("split", "join"):
+        return item_split(root, args.action, args.what, args.into)
+    if args.into:
+        die("--into goes with split and join", 2)
+    paths = []
+    for w in args.what:
+        f = Path(w)
+        f = (Path.cwd() / f) if not f.is_absolute() else f
+        try:
+            rel = f.resolve().relative_to(root.resolve()).as_posix()
+        except ValueError:
+            die(f"{w} is not in this repo", 2)
+        if not is_item(rel) or not f.is_file():
+            die(f"{w} is no item: an item is a file in {STAGING}/ or {SPECS}", 2)
+        paths.append(rel)
+    id_items(root, paths)
+    for p in paths:
+        print(f"{p}: {item_id_of(read_text(root / p))}")
+    return 0
+
+
+def item_show(root: Path, ids: list[str]) -> int:
+    """`jig item show <id>…`: each item's repo, file, state, and every scope or No phase list that
+    holds it, in the roadmap this repo plans from (a pararepo's, its metarepo's trunk)."""
+    board = Board.load(root)
+    fam = family(main_root(), board.trunk)
+    snap = Snapshot(board.trunk)
+    state = family_states(snap, fam)
+    holding = scopes_holding(board)
+    bad = 0
+    def known(sn: Snapshot) -> set[str]:
+        return set(item_index(sn)) | set(ended_items(sn)) | set(carried_items(sn)) | set(forwarded_items(sn))
+    here = known(snap)
+    for i in ids:
+        if not ENTRY.fullmatch(i):
+            print(f"{i}: no id: an id is a ULID, 26 letters and digits")
+            bad = 1
+            continue
+        # An id names no repo: the repo is the one whose trunk knows the item.
+        where = "this repo" if i in here else next(
+            (label for label, sn in (fam.others if fam is not None else []) if i in known(sn)), "")
+        f = item_index(snap).get(i, "")
+        print(f"{i}: {where or 'found in no repo reachable here'}" + (f", {f}" if f else "") + f", {state(i)}")
+        for h in holding.get(i, []):
+            print(f"  held by {h}")
+        if not holding.get(i):
+            print("  held by nothing")
+    return bad
+
+
+def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
+    """`jig item split <id> --into <file>…` and `jig item join <id>… --into <file>`: the new items
+    written beside the old, each with its id and naming where it came from (`split-from:`,
+    `joined-from:`), the old ones removed, and where the roadmap holds them, the new ids put in
+    their place and every wait on one following each new id: one trunk commit, on the owner's yes,
+    whose message ends the old ones (cancelled, with the new ids found from them)."""
+    if not into:
+        die(f"jig item {verb} needs --into <file>…: the new items, written first", 2)
+    if verb == "split" and len(words) != 1:
+        die("jig item split <id> --into <file>…: one id, split into several", 2)
+    if verb == "join" and len(into) != 1:
+        die("jig item join <id>… --into <file>: the ids, joined into one", 2)
+    trunk = Board.trunk_name(main_root())
+    if git("branch", "--show-current") != trunk or not is_main_worktree(root):
+        die(f"a {verb} is a commit on {trunk}: run this in the {trunk} checkout", 1)
+    if git("status", "--porcelain", "--untracked-files=no", "--", ROADMAP):
+        die(f"{ROADMAP} has uncommitted changes: commit or discard them first", 1)
+    index = item_index(Snapshot(where="files"))
+    olds = []
+    for w in words:
+        f = index.get(w) or next((str(p.relative_to(root).as_posix()) for d in (STAGING, SPECS.rstrip("/"))
+                                  if (root / d).is_dir() for p in sorted((root / d).glob("*.md"))
+                                  if item_header(read_text(p, errors="replace"))[0].get("id") == w), "")
+        if not f:
+            die(f"no item {w} here: name an item's id, from its header, in {STAGING}/ or {SPECS}", 2)
+        olds.append((w, f))
+    news = []
+    for w in into:
+        rel = (Path.cwd() / w).resolve().relative_to(root.resolve()).as_posix() if not Path(w).is_absolute() \
+            else Path(w).resolve().relative_to(root.resolve()).as_posix()
+        if not is_item(rel) or not (root / rel).is_file():
+            die(f"{w} is no item file: write each new item in {STAGING}/ or {SPECS} first", 2)
+        if rel in {f for _, f in olds}:
+            die(f"{w} is an old item: the new ones are new files", 2)
+        news.append(rel)
+    # Held where this repo plans: its own roadmap, or a pararepo's metarepo's.
+    hs = plan_holders(root, trunk)
+    if hs is None:
+        hs = {h: [w for w, f in olds if git("ls-files", "--", f) and f.startswith(STAGING + "/")]
+              for h in unreached_holders(trunk, root)}
+    where = sorted({h for w, _ in olds for h, es in hs.items() if w in es})
+    if len(where) > 1 and any(not is_spec(f) for f in news):
+        # A staged doc has one place in the plan: the new one can't take each old one's place.
+        die(f"{', '.join(i for i, _ in olds)} are held by {' and '.join(where)}, and a staged doc has one "
+            f"place in the plan: unhold all but one first (`jig roadmap unhold`), or {verb} into a spec", 2)
+    key = "split-from" if verb == "split" else "joined-from"
+    came = ", ".join(i for i, _ in olds)
+    for f in news:
+        text = read_text(root / f)
+        head = item_header(text)[0]
+        updates = {key: came}
+        if not head:
+            updates.update(spec_item_defaults(f, text) if is_spec(f) else
+                           {"kind": "feature-request", "target": "this", "change": "new",
+                            "destination": f"{SPECS}{Path(f).name}", "source": f"{verb} of {came}"})
+        if head.get("id") in {i for i, _ in olds}:
+            die(f"{f} carries the old item's id {head['id']}: a {verb} writes new items", 2)
+        write_text(root / f, with_item_header(text, updates))
+    id_items(root, news)
+    new_ids = [item_id_of(read_text(root / f)) for f in news]
+    raw = read_raw(root / ROADMAP) if (root / ROADMAP).is_file() else ""
+    data = roadmap_load(raw) if roadmap_records(raw) else None
+    said = []
+    held = bool(where)
+    if data is not None:
+        # Each list that held any old id holds the new ones, once, in the first old one's place,
+        # and every wait on an old id waits on each new one: the work is theirs now. The same
+        # following a recorded end in a metarepo does.
+        for old, _ in olds:
+            said += follow_ends(data, old, new_ids)
+    paths = []
+    for _, f in olds:
+        if git("ls-files", "--", f):
+            git("rm", "-q", "-f", "--", f, check=True)
+            paths.append(f)
+        else:
+            (root / f).unlink()
+    for f in news:
+        # A staged item is tracked only while the roadmap holds it; a spec is always tracked.
+        if is_spec(f) or held:
+            git("add", "-f", "--", f, check=True)
+            paths.append(f)
+    if held and data is not None:
+        write_text(root / ROADMAP, roadmap_dumps(data))
+        git("add", "--", ROADMAP, check=True)
+        paths.append(ROADMAP)
+    for line in said:
+        print(line)
+    if not paths:
+        print(f"{verb}: {came} → {', '.join(new_ids)}; nothing of it was tracked, so nothing is committed")
+        return 0
+    body = "\n".join(f"{verb} into {', '.join(new_ids)} ({old})" for old, _ in olds)
+    msg = item_subject(root, f"{verb} {came}: into {', '.join(new_ids)}") + f"\n\n{body}"
+    p = subprocess.run(["git", "commit", "-q", "-m", msg, "--", *paths], capture_output=True, text=True, encoding="utf-8")
+    if p.returncode:
+        die(f"the commit was refused, and is left staged for you to fix:\n{p.stderr.strip() or p.stdout.strip()}", 1)
+    print(f"{verb}: {came} → {', '.join(new_ids)}, committed as {git('rev-parse', '--short', 'HEAD')}")
+    return 0
 
 
 def feedback_dir() -> Path:
@@ -13632,6 +14689,50 @@ def staged_files(root: Path) -> list[Path]:
     d = root / STAGING
     # Markdown only: a .DS_Store or an editor's swap file is not a staged file.
     return sorted(f for f in d.iterdir() if f.is_file() and f.suffix == ".md") if d.exists() else []
+
+
+# A staged doc `x.md` may carry its attachments (a screenshot, a report) in a folder `x/` beside
+# it, as a page holding other files sits in a folder named for it. The folder is no item: it is
+# held, landed, forwarded and dropped with its doc, in the same commit.
+def attachments_of(path: Path) -> Path | None:
+    """The folder of attachments beside the staged doc at PATH, if it has one."""
+    d = path.parent / path.stem
+    return d if d.is_dir() else None
+
+
+def orphan_attachments(root: Path) -> list[Path]:
+    """Folders in staging with no doc of their name beside them."""
+    d = root / STAGING
+    return sorted(x for x in d.iterdir() if x.is_dir() and not (d / f"{x.name}.md").is_file()) if d.is_dir() else []
+
+
+def attachment_links(text: str, old: str, new: str, to: str) -> str:
+    """TEXT, the doc landed at TO, with its links into the attachments folder named OLD pointing
+    at NEW, the folder's place beside it: a staging path becomes NEW's path, and a link relative
+    to the doc (`](x/…)`, `<x/…>`) is made relative to TO."""
+    text = text.replace(f"{STAGING}/{old}/", f"{new}/")
+    rel = posixpath.relpath(new, posixpath.dirname(to) or ".")
+    rel = "" if rel == "." else rel + "/"
+    # Inline (`](x/…)`), angle (`<x/…>`) and reference-style (`[a]: x/…`) links.
+    return re.sub(rf"(\]\(|<|^ {{0,3}}\[[^\]\n]+\]:[ \t]*)(?:\./)?{re.escape(old)}/", lambda m: m.group(1) + rel, text, flags=re.M)
+
+
+def attachments_landing(to: str) -> str:
+    """Where a doc landed at TO keeps its attachments: a folder named for it beside it, or the
+    page's own folder when it already sits in one named for it."""
+    d, stem = posixpath.dirname(to), posixpath.splitext(posixpath.basename(to))[0]
+    return d if posixpath.basename(d) == stem else posixpath.join(d, stem)
+
+
+def attachment_rules(staged: bool) -> list[str]:
+    """A tracked file in a staging folder sits beside a tracked doc of the folder's name: the
+    attachments leave with their doc, so a folder without one was left behind."""
+    files = git("-c", "core.quotePath=false", "ls-files", *(["--cached"] if staged else []), "--", STAGING).splitlines()
+    docs = {f for f in files if posixpath.dirname(f) == STAGING}
+    return [f"{f} is tracked in a staging folder with no {STAGING}/{f[len(STAGING) + 1:].split('/')[0]}.md beside it: "
+            "attachments are held, landed and dropped with their doc; move it where its work is, or `git rm` it"
+            for f in files if posixpath.dirname(f) != STAGING
+            and f"{STAGING}/{f[len(STAGING) + 1:].split('/')[0]}.md" not in docs]
 
 
 def read_staged(path: Path) -> tuple[dict, str, list[str]]:
@@ -13652,8 +14753,10 @@ def read_staged(path: Path) -> tuple[dict, str, list[str]]:
         bad.append("no from: a report names the repo it came from")
     if head.get("change") and head["change"] not in ("new", "update"):
         bad.append(f"change {head['change']!r} is not new or update")
-    if head.get("staged") and head["staged"] != "true":
-        bad.append("staged is not true")
+    bad += [f"{k}: an item's folder is its state, so its header never says {k}; delete the line"
+            for k in RETIRED_ITEM_KEYS if k in head]
+    if head.get("id") and not is_item_id(head["id"]):
+        bad.append(f"id {head['id']!r} is no id: delete its `id:` line, then `jig item id` gives the item one")
     # A file staged before the roadmap was JSON names its old path: the same roadmap.
     if head.get("kind") == "roadmap" and head.get("destination") and head["destination"] not in (ROADMAP, OLD_ROADMAP):
         bad.append(f"destination {head['destination']!r}: a roadmap change lands in {ROADMAP} only")
@@ -13668,12 +14771,6 @@ def read_staged(path: Path) -> tuple[dict, str, list[str]]:
     if head.get("kind") == "roadmap" and head.get("change") == "new":
         bad.append(f"change new: a roadmap change is `change: update` to {ROADMAP}")
     return head, m.group(2), bad
-
-
-def provenance(head: dict, path: Path) -> str:
-    """What a landed file carries to say where it came from. The staged file's name makes it
-    one file's mark: two files from the same session can't stand in for each other."""
-    return f"Source: {head.get('source', '')} (staged as {path.name})"
 
 
 def staged_summary(root: Path) -> str:
@@ -13723,12 +14820,20 @@ def this_repo_names(root: Path) -> set[str]:
     # and any alias you gave this checkout in repos.json
     names |= {lb for n, e in load_repos().items() if Path(e["path"]).resolve() == main_root().resolve()
               for lb in {n} | repo_names(e)}
-    return names - {""}
+    return with_tokens(names - {""})
 
 
 def name_in(name: str | None, names: set[str]) -> bool:
-    """A human types a repo's name, so `App` and `app` are one repo."""
-    return (name or "").casefold() in {n.casefold() for n in names - {""}}
+    """A human types a repo's name, so `App` and `app` are one repo; and text outside a family
+    names a repo by its token, so a token and the name it is made from are one repo too."""
+    n, names = (name or "").casefold(), {x.casefold() for x in names - {""}}
+    if not n or n in names:
+        return bool(n)
+    key = token_key()
+    if not key:
+        return False
+    tokens = lambda s: {s} if REPO_TOKEN.fullmatch(s) else {repo_token(s, key)}
+    return bool(tokens(n) & {t for x in names for t in tokens(x)})
 
 
 def names_this_repo(name: str | None, root: Path) -> bool:
@@ -13821,6 +14926,30 @@ def fill_roles(root: Path, text: str) -> tuple[str, str]:
             + (f"\n{rest}" if rest else "")), "; ## Roles filled"
 
 
+def as_spec(root: Path, text: str, stem: str) -> tuple[str, str]:
+    """A staged item's TEXT as a spec: a title, then every section the spec template has that it
+    lacks, as the template has it, for the drafter to fill; `## Roles` as `jig roles` prints it.
+    What it said already stays first, under its own headings. Returns the text and what was added."""
+    head = HEADER_BLOCK.match(text)
+    top, body = (text[:head.end()], text[head.end():]) if head else ("", text)
+    body = body.strip("\n")
+    if not re.match(r"# ", body):
+        body = f"# {stem}\n\n{body}" if body else f"# {stem}"
+    tpl = root / TEMPLATES / "spec.md"
+    tpl = tpl if tpl.is_file() else main_root() / TEMPLATES / "spec.md"
+    have = {m.group(1).strip().lower() for m in re.finditer(r"^## (.+)$", body, re.M)}
+    # `## Roles (from the repo)`, `## roles` or an older template's `## Workflow` is its Roles.
+    if any(re.match(r"(?:roles|workflow)\b", h) for h in have):
+        have.add("roles")
+    added = []
+    for m in re.finditer(r"^## (.+?)\n(.*?)(?=^## |\Z)", read_text(tpl) if tpl.is_file() else "", re.M | re.S):
+        if m.group(1).strip().lower() not in have:
+            body += f"\n\n## {m.group(1).strip()}\n" + m.group(2).rstrip("\n")
+            added.append(m.group(1).strip())
+    out, roles = fill_roles(root, top + body.rstrip("\n") + "\n")
+    return out, (f"; sections added: {', '.join(added)}" if added else "") + roles
+
+
 def cmd_staging_check(args) -> int:
     """Headers only, from the plugin's copy outside any repo: a chat writes a batch from
     outside the target and can't run `jig staging` there."""
@@ -13882,7 +15011,8 @@ def cmd_staging(root: Path, args) -> int:
         root = main_root()
         files, cycles, blocked = batch_order(staged_files(root))
         waiting = fallback_files()
-        if not files and not waiting:
+        orphans = orphan_attachments(root)
+        if not files and not waiting and not orphans:
             print(f"nothing staged in {STAGING}")
             return 0
         if files:
@@ -13895,8 +15025,13 @@ def cmd_staging(root: Path, args) -> int:
             head, _, problems = read_staged(f)
             origin = f", from {head['from']}" if head.get("from") else ""
             waits = f", after {', '.join(after_names(head))}" if after_names(head) else ""
-            print(f"  {f.name}: {head.get('change', '?')} {head.get('kind', '?')} for "
-                  f"{head.get('target', '?')} → {head.get('destination', '?')}{origin}{waits}")
+            att = attachments_of(f) if f.parent == root / STAGING else None
+            with_att = f", with {att.name}/" if att else ""
+            print(with_names(f"  {f.name}: {head.get('change', '?')} {head.get('kind', '?')} for "
+                             f"{head.get('target', '?')} → {head.get('destination', '?')}{origin}{waits}{with_att}"))
+            # A source that names a repo by its token is read with the repo beside it, here only.
+            if REPO_TOKEN.search(head.get("source") or ""):
+                print(f"      source: {with_names(head['source'])}")
             for p in problems:
                 print(f"      {p}")
                 bad = True
@@ -13905,6 +15040,9 @@ def cmd_staging(root: Path, args) -> int:
             if stuck := stuck_note(f.name, cycles, blocked):
                 print(f"      {stuck}")
                 bad = True
+        for d in orphans:
+            print(f"  {d.name}/: attachments with no {d.name}.md beside them; move them where their work is, or delete the folder")
+            bad = True
         return 1 if bad else 0
 
     if not args.file:
@@ -13922,19 +15060,26 @@ def cmd_staging(root: Path, args) -> int:
     held = held_in_roadmap(root, path)
     if held:
         holds_ready(root)
+    iid = item_id_of(read_text(path, errors="replace"))
     if args.action == "drop":
         if held:
             reason = (getattr(args, "reason", "") or "").strip()
             if not reason:
                 die(f"{path.name} is held by {', '.join(held)}: drop it with --reason \"<the owner's words>\", "
                     "which its commit carries", 2)
-            return finish_held(root, path, held, [], f"drop {path.name}: {reason}")
+            return finish_held(root, path, held, f"drop {path.name}: {reason} ({iid})", drop=True)
         # A staged file was never committed, so a record of dropping it would point at nothing.
         path.unlink()
-        print(f"dropped {path.name}")
+        if att := attachments_of(path):
+            shutil.rmtree(att)
+        print(f"dropped {path.name}" + (f" and {att.name}/" if att else ""))
         return 0
     if getattr(args, "reason", ""):
         die("--reason goes with drop", 2)
+    if not iid:
+        # Staged where jig couldn't run, it has no id: it gets one as it is first tracked.
+        iid = new_item_id()
+        write_text(path, with_item_header(read_text(path), {"id": iid}))
     head, body, problems = read_staged(path)
     if problems:
         die(f"{path.name}: {'; '.join(problems)}", 2)
@@ -13947,21 +15092,44 @@ def cmd_staging(root: Path, args) -> int:
             + (f"{stuck}, so no order resolves it; fix one header's after:" if stuck else
                f"resolve or drop {'it' if len(still) == 1 else 'them'} first"), 1)
     kind, change, dest = (head.get(k, "") for k in ("kind", "change", "destination"))
-    mark = provenance(head, path)
 
     target = head["target"]
     # The one lookup `staging check` and `jig inbox` use, so resolve never lands a file the
     # check read as another repo's.
     if not addressed_here(target, root):
-        return forward(root, path, head)
+        return forward(root, path, head, held, iid)
+    att = attachments_of(path) if path.parent == main_root() / STAGING else None
+    if att and (kind in ("decisions", "roadmap", "pin-bump") or change == "update" or dest in RULES_NAMES):
+        die(no_landing(path), 1)
 
-    def done(msg: str, specs: list[str] = ()) -> int:
-        """Resolved: SPECS are what it became, which a held file's entry turns into."""
+    def done(msg: str, to: str = "", beside: str = "", extra: "list[str] | None" = None) -> int:
+        """Resolved: moved TO the specs folder, the same item, or ended here, the commit naming its
+        id so the roadmap reads it done. A held file leaves by a trunk commit, with the EXTRA
+        files the resolve wrote; an unheld one was never committed. Its attachments land beside the
+        doc landed at BESIDE (TO, for a spec)."""
+        beside = beside or to
+        if att and not beside:
+            die(no_landing(path), 1)
         if held:
-            return finish_held(root, path, held, list(specs), f"resolve {path.name}: {msg}")
+            return finish_held(root, path, held, f"resolve {path.name}: {msg}" + ("" if to else f" ({iid})"), to=to,
+                               beside=beside, extra=extra or [])
+        if to:
+            inside(to).parent.mkdir(parents=True, exist_ok=True)
+            write_text(inside(to), read_text(path))
         path.unlink()
-        print(f"resolved {path.name}: {msg}")
+        if att:
+            move_attachments(root, att, attachments_landing(beside))
+        print(f"resolved {path.name}: {msg}" + (f", {att.name}/ to {attachments_landing(beside)}/" if att else ""))
         return 0
+
+    def with_links(text: str, to: str) -> str:
+        """TEXT, landing at TO, its links into the attachments pointing where they land."""
+        if not att:
+            return text
+        if clash := attachments_clash(root, att, attachments_landing(to)):
+            die(f"{clash} exists: {att.name}/ lands beside {to}, at {attachments_landing(to)}/; rename the file "
+                "in one of them, then resolve again", 1)
+        return attachment_links(text, att.name, attachments_landing(to), to)
 
     came = head.get("moved-from", "")
 
@@ -13982,19 +15150,17 @@ def cmd_staging(root: Path, args) -> int:
             die(f"destination {rel!r} is outside this repo: give a path relative to its root", 2)
         return out
 
-    def unanswered(spec: str) -> None:
-        """A report resolves once its spec has its overlap answered: resolving is where the
-        hubnode moves on, so an overlap left here would reach `jig open` unread."""
-        board = Board.load(root, working_tree=True)
-        if group := group_of(root, board, spec):
-            die(group_refusal(board, group, f"{spec}, which carries `{mark}`,"), 1)
-
-    def landed(rel: str, carrier: bool = False) -> bool:
-        """The mark is in REL. A spec carrying a request holds it as a whole `Source:` line, as rig
-        reads a carrier; a doc or spec update may hold it anywhere: a comment, a sentence, a list."""
+    def names_it(rel: str) -> bool:
+        """REL names the item's id: a spec it amended, in its `Source:` line or anywhere."""
         f = inside(rel)
-        text = read_text(f, errors="replace") if f.exists() else None
-        return text is not None and (carries(text, mark) if carrier else mark in text)
+        return f.is_file() and re.search(rf"(?<![\w.?-]){re.escape(iid)}(?![\w.-])", read_text(f, errors="replace")) is not None
+
+    def logged(rel: str) -> bool:
+        """A commit on trunk that changed REL names the id: a page, the roadmap or a rules file
+        carries no id, so the commit that changed it says what it resolved. --full-history sees a
+        job's own commits under its merge, the usual way the file arrives."""
+        trunk = Board.load(root, working_tree=True).trunk
+        return bool(git("log", trunk, "--full-history", "-F", f"--grep={iid}", "--format=%h", "--", *flat_paths(rel)))
 
     if kind == "pin-bump":
         # The pin is this repo's buffer: it moves in a reviewed job that rewrites the uses the
@@ -14010,34 +15176,30 @@ def cmd_staging(root: Path, args) -> int:
         # The roadmap carries no provenance lines, so the owner reads it as the plan; the
         # commit that applied the change on trunk carries the mark in its message instead.
         trunk = Board.load(root, working_tree=True).trunk
-        if not git("log", trunk, "-F", f"--grep={mark}", "--format=%h", "--", *flat_paths(ROADMAP)):
+        if not logged(ROADMAP):
             die(f"a roadmap change lands on {trunk}: write it with `jig roadmap --draft`, show the owner "
-                f"the diff, `jig roadmap --edit` on a yes, and commit {ROADMAP} with `{mark}` in the "
+                f"the diff, `jig roadmap --edit` on a yes, and commit {ROADMAP} with {iid} in the "
                 "message, then resolve again", 1)
         return done(f"applied to {ROADMAP} on {trunk}")
-    if kind == "feature-request" and change == "update" and bare_path(dest):
-        # The header names the spec the request changes; another spec carrying the mark would
-        # resolve it while the named one is never amended.
-        if not landed(dest, carrier=True) and (note := note_carrying(root, mark)):
-            return done(f"carried by {note}", note_specs(root, note))
-        if not landed(dest, carrier=True):
-            die(f"a request resolves into a spec: amend {dest}, the spec it names, from it, "
-                f"carrying `{mark}`, then resolve again", 1)
-        unanswered(dest)
-        return done(f"carried by {dest}", [dest])
-    if kind in ("user-story", "feature-request", "feedback"):
-        specs = [s for s in (root / SPECS).glob("*.md") if carries(read_text(s), mark)]
-        # Its spec has closed: the note that kept the spec's marks says what built it.
-        if not specs and (note := note_carrying(root, mark)):
-            return done(f"carried by {note}", note_specs(root, note))
-        if not specs:
-            how = "write a new spec" if change == "new" else "amend the spec it extends"
-            what = {"user-story": "a story", "feature-request": "a request"}.get(kind, "a report")
-            die(f"{what} resolves into a spec: {how} under {DIR}/project/specs/ from it, carrying "
-                f"`{mark}`, then resolve again", 1)
-        for s in specs:
-            unanswered(s.relative_to(root).as_posix())
-        return done(f"carried by {specs[0].relative_to(root).as_posix()}", [s.relative_to(root).as_posix() for s in specs])
+    if kind in ("feature-request", "user-story", "spec") and change == "update" and bare_path(dest):
+        # The header names the spec it changes: the spec takes it in, naming its id.
+        if not names_it(dest):
+            die(f"{'a spec update' if kind == 'spec' else 'a ' + kind.replace('feature-', '')} resolves into the spec it names: "
+                f"amend {dest} from it, naming {iid} in its `Source:` line, then resolve again", 1)
+        return done(f"carried by {dest}")
+    if kind in ("user-story", "feature-request", "feedback") and (by := carrier_of(root, iid)):
+        # A spec took it in, naming its id on a `Source:` line (one spec for several inputs, the
+        # drafter's merge or `/jig:fix`'s group): it ends there, carried.
+        return done(f"carried by {by}")
+    if kind in ("user-story", "feature-request", "feedback", "spec"):
+        # The same file becomes the spec: its id, and every wait on it, carry on.
+        to = dest if kind == "spec" and bare_path(dest) and dest.startswith(SPECS) else f"{SPECS}{path.stem}.md"
+        if inside(to).exists():
+            die(f"{to} exists: name the staged file for its own spec, or stage it as `change: update` "
+                "to the spec it changes", 1)
+        text, filled = as_spec(root, with_item_header(read_text(path), {"id": iid, "destination": to}), path.stem)
+        write_text(path, with_links(text, to))
+        return done(f"moved to {to}, {iid} specced{filled}", to)
     if kind in ("spec", "doc") and not bare_path(dest) or kind == "decisions" and re.search(r"[\s:,;]|^$", dest):
         die(f"destination {dest!r} isn't a path yet: find the page, put its path in the header, "
             "then resolve again", 1)
@@ -14048,22 +15210,20 @@ def cmd_staging(root: Path, args) -> int:
         # Records land in the decisions folder, ideas in the ideas folder: nowhere else.
         die(f"`destination:` is {dest}, not {DECISIONS}/: decisions land as records there (ideas in "
             f"{IDEAS}/); fix the header, then resolve again", 1)
-    if kind == "spec" and not dest.startswith(f"{DIR}/project/specs/"):
-        dest = f"{DIR}/project/specs/{Path(dest).name}"
     if dest in RULES_NAMES:
         # A root rules file is loaded on every agent turn, so a provenance line there costs
         # every load: like the roadmap, the trunk commit that changed it carries the mark.
         # --full-history sees a mark on a job's merge commit, the usual way the file arrives.
         trunk = Board.load(root, working_tree=True).trunk
-        if git("log", trunk, "--full-history", "-F", f"--grep={mark}", "--format=%h", "--", *flat_paths(dest)):
+        if logged(dest):
             return done(f"applied to {dest} on {trunk}")
         if change == "new" and not inside(dest).exists():
             write_text(inside(dest), body.lstrip("\n"))
-            step = f"wrote {dest} with no mark in it: commit it"
+            step = f"wrote {dest}: commit it"
         else:
             step = f"needs judgment: edit {dest} with this file's content and commit the edit"
-        die(f"{step}, on {trunk} or in a job merged to {trunk}, with `{mark}` in the commit "
-            "message, never in the file, then resolve again", 1)
+        die(f"{step}, on {trunk} or in a job merged to {trunk}, with {iid} in the commit "
+            "message, then resolve again", 1)
     if change == "update":
         if kind == "decisions":
             # A record is never edited: an update is a new record whose Replaces names the old
@@ -14074,9 +15234,10 @@ def cmd_staging(root: Path, args) -> int:
                 die(f"write {', '.join(missing)} as new records in {DECISIONS}/ (a record is never edited: a "
                     f"new one names what it replaces), then resolve again", 1)
             return done(f"records confirmed in {DECISIONS}/")
-        if not landed(dest):
-            die(f"needs judgment: edit {dest} with this file's content, keeping `{mark}` in it "
-                "as provenance, then resolve again", 1)
+        if not logged(dest):
+            trunk = Board.load(root, working_tree=True).trunk
+            die(f"needs judgment: edit {dest} with this file's content and commit the edit on {trunk}, "
+                f"with {iid} in the commit message, then resolve again", 1)
         if came:
             write_text(inside(CHANGELOG), moved_here(read_text(inside(CHANGELOG)) if inside(CHANGELOG).exists() else "", landed_as(dest)))
             return done(f"{dest} carries it; its moved-from line is in {CHANGELOG}")
@@ -14103,31 +15264,85 @@ def cmd_staging(root: Path, args) -> int:
             written.append(rel)
         if problems:
             die("\n  ".join([f"{path.name} isn't ready to land:", *problems]), 1)
-        for rel, (text, _) in zip(written, recs):
+        texts = {rel: text.rstrip("\n") + "\n" for rel, (text, _) in zip(written, recs)}
+        given, extra = [], []
+        trunk = Board.load(root, working_tree=True).trunk
+        here_trunk = on_trunk(trunk, git("branch", "--show-current"))
+        if here_trunk and load_meta(trunk) is not None:
+            # A metarepo's trunk takes records only by a job's merge (M4), and holds numbers only
+            # (M2): records written here could be committed nowhere.
+            die(f"a metarepo's {trunk} takes records only by a job's merge: resolve {path.name} in a job's "
+                f"worktree, which writes `new-<slug>.md` for its `jig merge` to number", 1)
+        if here_trunk:
+            # Trunk holds numbers only (M2), so a resolve there numbers its records as
+            # `jig merge` would, in the staged file's order: a record replacing one before it is
+            # the later. In a job's worktree they stay `new-` for its merge to number.
+            given = give_numbers(written, ["HEAD"], root)
+            texts = {f"{folder}/{num}-{slug}.md": texts[p] for folder, slug, num, _, p in given}
+            texts.update(cite_numbers(given, texts))
+            written = list(texts)
+        for rel, text in texts.items():
             inside(rel).parent.mkdir(parents=True, exist_ok=True)
-            write_text(inside(rel), text.rstrip("\n") + "\n")
+            write_text(inside(rel), text)
         if came:
-            # Numbered with its record at the merge: number_placeholders rewrites the id
-            # everywhere. Its moved-from line is the changelog's.
+            # In a job, numbered with its record at the merge: number_placeholders rewrites the
+            # id everywhere. Its moved-from line is the changelog's.
             write_text(inside(CHANGELOG), moved_here(read_text(inside(CHANGELOG)) if inside(CHANGELOG).exists() else "",
                                                     written[0]))
-        return done(", ".join(written) + " written" + (", with its moved-from line" if came else ""))
+        if given:
+            extra = written + ([CHANGELOG] if came else [])
+            if any(is_record(p) for p in written) and write_decisions_index(root):
+                extra.append(DECISIONS_INDEX)
+            # Staged together, so the README (staged as `jig merge` stages it) is judged with its records.
+            git("add", "--", *extra, check=True)
+        numbered = f" ({', '.join(f'{prefix}?{slug} → {prefix}{num}' for _, slug, num, prefix, _ in given)})" if given else ""
+        return done(", ".join(written) + " written" + numbered + (", with its moved-from line" if came else "")
+                    + ("" if held or not given else f"; staged: commit them on {trunk}"), extra=extra)
     out = inside(dest)
     if out.exists():
         die(f"{dest} exists: stage it as `change: update`, or pick another path", 1)
+    body = with_links(body, dest)
     out.parent.mkdir(parents=True, exist_ok=True)
     filled = ""
-    if kind == "spec":
-        first, _, rest = body.lstrip("\n").partition("\n")
-        text, filled = fill_roles(root, f"{first}\n\n{mark}\n{rest}" if first.startswith("#")
-                                     else f"{mark}\n\n{body}")
-        write_text(out, text)
-    else:
-        write_text(out, body.rstrip("\n") + f"\n\n---\n{mark}\n")
+    write_text(out, body.strip("\n") + "\n")
     if came:
         write_text(inside(CHANGELOG), moved_here(read_text(inside(CHANGELOG)) if inside(CHANGELOG).exists() else "", landed_as(dest)))
         filled += f", with its moved-from line in {CHANGELOG}"
-    return done(f"written to {dest}{filled}", [dest] if kind == "spec" else [])
+    return done(f"written to {dest}{filled}", beside=dest)
+
+
+def no_landing(path: Path) -> str:
+    return (f"{path.stem}/ holds {path.name}'s attachments, and resolving it lands no doc for them to sit beside: "
+            f"move what the work needs beside the page or spec that carries it, delete {path.stem}/ "
+            "(`git rm -r` once held), then resolve again")
+
+
+def attachments_clash(root: Path, att: Path, landing: str) -> str:
+    """The first file of ATT that would land on one already at LANDING, from ROOT; "" for none."""
+    return next((f"{landing}/{f.relative_to(att).as_posix()}" for f in sorted(att.rglob("*"))
+                 if f.is_file() and (root / landing / f.relative_to(att)).exists()), "")
+
+
+def set_aside(att: Path) -> Path:
+    """ATT moved into a new temporary folder, out of the working tree; its new path."""
+    out = Path(tempfile.mkdtemp(prefix="jig-attachments-")) / att.name
+    shutil.move(str(att), out)
+    return out
+
+
+def in_head(rel: str) -> bool:
+    """Whether the last commit has anything at REL."""
+    return bool(exists_at("HEAD", rel))
+
+
+def move_attachments(root: Path, att: Path, landing: str) -> None:
+    """ATT's files into LANDING, from ROOT, the folder emptied and gone."""
+    for f in sorted(att.rglob("*")):
+        if f.is_file():
+            out = root / landing / f.relative_to(att)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(f), out)
+    shutil.rmtree(att)
 
 
 def staged_records(body: str) -> list[tuple[str, dict]]:
@@ -14156,8 +15371,7 @@ def holds_roadmap(staged: bool = True) -> str:
 def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[str]:
     """On trunk, the roadmap's entries and the files they name say one thing: a tracked staged
     doc is held, a held one is tracked, a held spec is on trunk, merged or open, no entry sits
-    twice in a list nor a staged doc in two, a held spec's `Scope:` line names its holder and a spec's `Scope:` line its holder
-    holds, and no committed doc cites a staged path, which leaves when its entry follows its work.
+    twice in a list nor a staged doc in two, and no committed doc cites a staged path, which leaves when its entry follows its work.
     jig's own rulesets and templates name the staging folder's files by pattern, not a doc's work:
     an update that rewrites their paths adds those lines, and they cite nothing."""
     raw = holds_roadmap()
@@ -14170,72 +15384,117 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
             out.append(f"{f} line {n} cites {m.group(0)}: a staged doc moves to its spec or leaves, so "
                        "nothing committed points at it; name the work, or the spec it became")
     if not raw:
+        para = load_para(board.trunk)
+        staged = {i: f for i, f in item_index(Snapshot(where="index")).items() if not is_spec(f)} if para else {}
+        # A pararepo's staged docs are held in its metarepo's roadmap: judged there when it can be
+        # reached, and left alone when it can't, so a commit here never waits on another repo.
+        hs = plan_holders(main_root(), board.trunk) if staged else None
+        held = {e for es in (hs or {}).values() for e in es}
+        for i, f in sorted(staged.items()) if hs is not None else []:
+            if i not in held:
+                out.append(f"{f} is tracked, and {para['meta']}'s roadmap doesn't hold it: a staged doc is "
+                           f"untracked until the roadmap holds it (`jig roadmap hold`), or `git rm --cached` it")
         return out
     holders = roadmap_holders(raw)
-    unheld, old_shape = is_unheld(roadmap_load(raw) or {}), is_old_shape(roadmap_load(raw) or {})
     owner: dict[str, list[str]] = {}
     for h, es in holders.items():
         for e in es:
             owner.setdefault(e, []).append(h)
-    tracked = {Path(f).name for f in git("-c", "core.quotePath=false", "ls-files", "--", STAGING).splitlines()
-               if Path(f).name != ".gitignore"}
     snap = Snapshot(where="index")
-    notes = completing_notes(snap)
-    specs = {f for f in snap.ls(SPECS) if is_spec(f)}
-    open_specs = {spec_name(j.get("spec") or "") for j in board.jobs.values() if is_spec(j.get("spec") or "")}
-    for name in sorted(tracked - {e.split(":", 1)[1] for e in owner if e.startswith("staged:")}):
-        out.append(f"{STAGING}/{name} is tracked, and no roadmap entry holds it: a staged doc is "
+    index = item_index(snap)
+    staged_ids = {i for i, f in index.items() if not is_spec(f)}
+    for i in sorted(staged_ids - set(owner)):
+        out.append(f"{index[i]} is tracked, and no roadmap entry holds it: a staged doc is "
                    f"untracked until the roadmap holds it (`jig roadmap hold`), or `git rm --cached` it")
+    ended = ended_items(snap, board)
+    # A carried item reads as its carrier does; a forwarded one lives in another repo now: neither
+    # is a file here.
+    carried, forwarded = carried_items(snap), forwarded_items(snap)
+    # An item this commit deletes ends by its message, which the commit-msg hook reads.
+    leaving = leaving_held(board)
+    meta = load_meta(board.trunk) is not None
     for e, hs in sorted(owner.items()):
-        # A spec may be held by each scope its line takes, once in each; a staged doc, one
-        # nascent piece of work, has one place in the plan.
+        # A spec may be held by several scopes, once in each; a staged doc, one nascent piece of
+        # work, has one place in the plan.
         twice = sorted({h for h in hs if hs.count(h) > 1})
         if twice:
             out.append(f"{ROADMAP}: {', '.join(twice)} holds {e} twice: an entry has one place in a list")
-        elif e.startswith("staged:") and len(hs) > 1:
+        elif e in staged_ids and len(hs) > 1:
             out.append(f"{ROADMAP}: {e} is held by {', '.join(hs)}: a staged doc has one place in the plan")
-        f = entry_path(e)
-        if e.startswith("staged:") and Path(f).name not in tracked:
-            out.append(f"{ROADMAP}: {', '.join(hs)} holds {e}, which isn't tracked: "
-                       f"`jig roadmap hold` adds it (`git add -f {shell_word(f)}`)")
-        if e.startswith("spec:") and f not in specs and not note_for(f, notes) \
-                and spec_name(f) not in open_specs and not set(hs) & handed_scopes(board.jobs):
-            out.append(f"{ROADMAP}: {', '.join(hs)} holds {e}, which is not on {board.trunk}, merged or "
-                       "open: commit the spec, or let it go (`jig roadmap unhold`)")
-    # Both ways, so a spec's line and its holder never disagree: a held spec's line, every one
-    # when the roadmap changes; a line naming a holder, for the specs this commit writes. The
-    # hook writes nothing: the hold is a roadmap change, `jig roadmap hold`. A spec from before
-    # the holds, its line unheld, reads as it did until it is written again.
-    written = {f for f in paths if f in specs}
-    judged = specs if ROADMAP in guarded else written
-    for f in sorted(judged):
-        e, said = spec_entry(f), spec_scopes(snap.show(f))
-        held = owner.get(e, [])
-        for sc in said if f in written else []:
-            if sc in holders and sc not in held:
-                # A roadmap from before the holds takes no hold until `jig update` converts it.
-                # A hold on an unheld roadmap would read it converted, and the update would skip it.
-                fix = ("convert the roadmap first (`jig update --apply`), which holds each taking spec"
-                       if old_shape else
-                       f"convert the roadmap first (`jig update --apply`), which holds each taking spec; "
-                       f"once it holds, `jig roadmap hold {shell_word(sc)} {shell_word(e)}`" if unheld else
-                       f"hold it (`jig roadmap hold {shell_word(sc)} {shell_word(e)}`)")
-                out.append(f"{f} says `Scope: {sc}`, and {sc}'s holds don't list {e}: {fix}, "
-                           f"or take {sc} off its line")
-        for h in held:
-            if h not in said:
-                out.append(f"{ROADMAP}: {h} holds {e}, and {f} doesn't say `Scope: {h}`: add it to the "
-                           "spec's line, or let it go")
+        if e in forwarded:
+            continue
+        # In a metarepo, an item not known here is another repo's, read on its own trunk.
+        if e not in index and e not in ended and e not in carried and e not in leaving \
+                and not set(hs) & handed_scopes(board.jobs) and not meta:
+            out.append(f"{ROADMAP}: {', '.join(hs)} holds {e}, which no item on {board.trunk} carries, "
+                       "and no note or commit ended: commit it, or let it go (`jig roadmap unhold`)")
+    if meta and git("rev-parse", "-q", "--verify", "HEAD"):
+        # A pararepo's item leaves the plan by its end, which this file records: judged on this
+        # file alone, so a commit here never waits on reaching another repo.
+        recorded = recorded_ends(raw)
+        was = roadmap_holders(roadmap_raw("HEAD"))
+        before = {e for es in was.values() for e in es}
+        mine = set(item_index(Snapshot("HEAD")))
+        holders = roadmap_holders(raw)
+        for e in sorted(before - set(owner)):
+            # This repo's own item may be let go (`jig roadmap unhold`), as anywhere.
+            if e in mine and e not in forwarded or e in index or e in ended or e in carried \
+                    or e in leaving or e in recorded:
+                continue
+            # A pararepo's items given ULIDs by hand: the old id leaves where the new one takes
+            # its place, in the same commit. The new one is checked as no item of this repo's:
+            # reading the pararepo would make this commit wait on reaching it.
+            if not re.fullmatch(ULID, e) and all(
+                    len(holders.get(h, [])) > n and re.fullmatch(ULID, holders[h][n])
+                    and holders[h][n] not in before and holders[h][n] not in mine
+                    for h, es in was.items() if e in es for n in [es.index(e)]):
+                continue
+            out.append(f"{ROADMAP}: this commit takes {e} out of the plan, and its end isn't recorded: "
+                       f"another repo's item leaves once `jig roadmap record` writes its end; until then it stays held")
     return out
 
 
+def plan_holders(root: Path, trunk: str) -> dict[str, list[str]] | None:
+    """Each holder in the roadmap this repo plans from, to the entries it holds: the trunk
+    checkout's own, or in a pararepo, which keeps none, the metarepo's trunk and this repo's open
+    roadmap proposal there (what `send_ends` reads). None where that metarepo can't be reached."""
+    para = load_para(trunk, root)
+    if para is None:
+        raw = read_raw(main_root() / ROADMAP) if (main_root() / ROADMAP).is_file() else ""
+        return roadmap_holders(raw) if roadmap_records(raw) else {}
+    loc = meta_checkout(root, para)
+    if loc is None:
+        return None
+    raws = [trunk_show(loc, ROADMAP) or ""]
+    _, prop = open_roadmap_proposal(root, para["meta"], loc)
+    if prop:
+        raws.append(roadmap_raw(f"refs/heads/{prop}", cwd=loc))
+    out: dict[str, list[str]] = {}
+    for raw in raws:
+        for h, es in roadmap_holders(raw).items():
+            out.setdefault(h, []).extend(e for e in es if e not in out[h])
+    return out
+
+
+def unreached_holders(trunk: str, root: Path) -> list[str]:
+    """What holds a tracked staged file in a pararepo whose metarepo can't be reached: it tracks
+    one only while that roadmap holds it, so tracked is held."""
+    return [f"{(load_para(trunk, root) or {}).get('meta', 'the metarepo')}'s roadmap"]
+
+
 def held_in_roadmap(root: Path, path: Path) -> list[str]:
-    """The holders of the staged file at PATH in the trunk checkout's roadmap; none for a file
-    outside the staging folder (a report waiting beside the repos list is never held)."""
+    """The holders of the staged file at PATH in the roadmap this repo plans from; none for a
+    file outside the staging folder (a report waiting beside the repos list is never held)."""
     if path.parent.resolve() != (main_root() / STAGING).resolve():
         return []
-    raw = read_raw(main_root() / ROADMAP) if (main_root() / ROADMAP).is_file() else ""
-    return held_where(raw, f"staged:{path.name}") if roadmap_records(raw) else []
+    i = item_id_of(read_text(path, errors="replace"))
+    if not i:
+        return []
+    trunk = Board.trunk_name(main_root())
+    hs = plan_holders(main_root(), trunk)
+    if hs is None:
+        return unreached_holders(trunk, main_root()) if git("ls-files", "--", f"{STAGING}/{path.name}") else []
+    return [h for h, es in hs.items() if i in es]
 
 
 def holds_ready(root: Path) -> None:
@@ -14256,63 +15515,216 @@ def note_specs(root: Path, note: str) -> list[str]:
     return [m.group(1)] if m else []
 
 
-def finish_held(root: Path, path: Path, holders: list[str], specs: list[str], message: str) -> int:
-    """A held staged file leaves in one trunk commit: the file removed (`git rm`), its entry
-    rewritten in place to each spec it became (none: the entry goes), each spec in the tree
-    carrying the holder on its `Scope:` line."""
+def finish_held(root: Path, path: Path, holders: list[str], message: str, *, to: str = "",
+                drop: bool = False, beside: str = "", extra: "list[str] | None" = None) -> int:
+    """A held staged file leaves in one trunk commit, its entry never rewritten: moved to TO in
+    the specs folder (`git mv`, the same item), or removed (`git rm`), its work ended, resolved or
+    DROPped. A drop takes the entry and each wait on it too: the work is cancelled."""
     mr = main_root()
-    data = roadmap_load(read_raw(mr / ROADMAP))
-    old = f"staged:{path.name}"
-    # Each holder takes the specs it doesn't hold already: a spec held elsewhere too is held
-    # here as well, since its `Scope:` line gains this holder.
-    new = list(dict.fromkeys(spec_entry(f) for f in specs))
+    i = item_id_of(read_text(path, errors="replace"))
+    paths = [f"{STAGING}/{path.name}"]
+    # A pararepo keeps no roadmap: its metarepo takes the entry out once it records the end.
+    own = (mr / ROADMAP).is_file() and roadmap_records(read_raw(mr / ROADMAP))
+    if drop and own:
+        data = roadmap_load(read_raw(mr / ROADMAP))
+        drop_entry(data, i)
+        write_text(mr / ROADMAP, roadmap_dumps(data))
+        paths.append(ROADMAP)
+    att = attachments_of(path)
+    if to:
+        (mr / to).parent.mkdir(parents=True, exist_ok=True)
+        git("mv", "-f", "--", f"{STAGING}/{path.name}", to, check=True)
+        paths.append(to)
+    else:
+        git("rm", "-q", "-f", "--", f"{STAGING}/{path.name}", check=True)
+    if att:
+        # The attachments leave with their doc: into the spec's folder in the same commit, or,
+        # beside a doc written for a job to commit, untracked with it; or gone, on a drop.
+        # A folder filled after its doc was held is in no commit yet: the commit names it only
+        # where the last one has it, or git refuses the path.
+        rel = f"{STAGING}/{path.stem}"
+        if git("ls-files", "--", rel):
+            git("rm", "-r", "-q", "--cached", "--", rel, check=True)
+        if in_head(rel):
+            paths.append(rel)
+        if to:
+            landing = attachments_landing(to)
+            move_attachments(mr, att, landing)
+            git("add", "--", landing, check=True)
+            paths.append(landing)
+    # What the resolve itself wrote (a decisions file's numbered records) lands in the same commit.
+    paths += extra or []
+    # A commit naming a path takes its working-tree copy, so a leaving folder waits outside the
+    # tree while the commit runs, and comes back if it is refused: no file is lost either way.
+    leaving = f"{STAGING}/{path.stem}"
+    git("add", "--", *[x for x in paths if (mr / x).exists() and x != leaving], check=True)
+    aside = set_aside(att) if att and not to else None
+    p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, message), "--", *paths], capture_output=True, text=True, encoding="utf-8")
+    if p.returncode:
+        if aside:
+            shutil.move(str(aside), att)
+        die(f"the commit was refused, and is left staged for you to fix:\n{p.stderr.strip() or p.stdout.strip()}", 1)
+    if aside:
+        if beside:
+            move_attachments(mr, aside, attachments_landing(beside))
+        shutil.rmtree(aside.parent, ignore_errors=True)
+    verb = "dropped" if drop else "resolved"
+    print(f"{verb} {path.name} ({i}): {message.split(': ', 1)[1]}; "
+          + (f"{', '.join(holders)} no longer hold{'s' if len(holders) == 1 else ''} it" if drop and own else
+             f"{', '.join(holders)} hold{'s' if len(holders) == 1 else ''} it until its end is recorded there" if drop else
+             f"{', '.join(holders)} hold{'s' if len(holders) == 1 else ''} it still")
+          + f", committed as {git('rev-parse', '--short', 'HEAD')}")
+    return 0
+
+
+def drop_entry(data: dict, entry: str) -> list[str]:
+    """ENTRY taken off every list in DATA, and every wait on it: its work is cancelled. What it
+    let go, said."""
+    said = []
     for p in data.get("phases") or []:
         for sc in p.get("scopes") or []:
-            if isinstance(sc, dict) and old in (sc.get("holds") or []):
-                hs = sc["holds"]
-                at = hs.index(old)
-                sc["holds"] = hs[:at] + [e for e in new if e not in hs] + hs[at + 1:]
+            if isinstance(sc, dict) and entry in (sc.get("holds") or []):
+                sc["holds"] = [x for x in sc["holds"] if x != entry]
                 if not sc["holds"]:
                     sc.pop("holds")
-    rows = []
-    for r in data.get("no_phase") or []:
-        if isinstance(r, dict) and r.get("entry") == old:
-            have = {x.get("entry") for x in data.get("no_phase") or []
-                    if isinstance(x, dict) and x.get("product") == r.get("product")}
-            rows += [{**r, "entry": e} for e in new if e not in have]
-        else:
-            rows.append(r)
+                said.append(f"{phase_key(p)}/{sc.get('id')}")
     if "no_phase" in data:
-        data["no_phase"] = rows
-    # A wait on the entry follows it to the first spec it became; with none, the work is gone,
-    # and so is the wait.
-    lists = {list_key(str(r.get("product") or "")) for r in data.get("no_phase") or [] if isinstance(r, dict)} \
-        | {list_key(pr) for pr in [""] + [x for x in data.get("products") or [] if isinstance(x, str)]}
-    refs = {f"{at}/{old}": (f"{at}/{new[0]}" if new else None) for at in lists | set(holders)}
+        data["no_phase"] = [r for r in data["no_phase"] if not (isinstance(r, dict) and r.get("entry") == entry)]
     for rec in [p for p in data.get("phases") or [] if isinstance(p, dict)] + \
             [sc for p in data.get("phases") or [] if isinstance(p, dict) for sc in p.get("scopes") or [] if isinstance(sc, dict)]:
         for k in ("after", "needed_by"):
-            if isinstance(rec.get(k), list) and any(r in refs for r in rec[k]):
-                rec[k] = [refs.get(r, r) for r in rec[k] if refs.get(r, r)]
+            if isinstance(rec.get(k), list) and any(r == entry or r.endswith(f"/{entry}") for r in rec[k]):
+                rec[k] = [r for r in rec[k] if not (r == entry or r.endswith(f"/{entry}"))]
                 if not rec[k]:
                     rec.pop(k)
-    write_text(mr / ROADMAP, roadmap_dumps(data))
-    paths = [ROADMAP, f"{STAGING}/{path.name}"]
-    for f in specs:
-        if (mr / f).is_file():
-            text = read_raw(mr / f)
-            write_raw(mr / f, with_scope_line(text, list(dict.fromkeys(spec_scopes(text) + holders))))
-            paths.append(f)
-    git("rm", "-q", "-f", "--", f"{STAGING}/{path.name}", check=True)
-    git("add", "--", *[x for x in paths if (mr / x).exists()], check=True)
-    p = subprocess.run(["git", "commit", "-q", "-m", message, "--", *paths], capture_output=True, text=True, encoding="utf-8")
-    if p.returncode:
-        die(f"the commit was refused, and is left staged for you to fix:\n{p.stderr.strip() or p.stdout.strip()}", 1)
-    verb = "dropped" if message.startswith("drop ") else "resolved"
-    print(f"{verb} {path.name}: {message.split(': ', 1)[1]}; {', '.join(holders)} hold"
-          f"{'s' if len(holders) == 1 else ''} {', '.join(new) or 'nothing in its place'} now, "
-          f"committed as {git('rev-parse', '--short', 'HEAD')}")
-    return 0
+    return said
+
+
+# The subjects jig writes for an item's end or its leaving, matched whole so a hand-written subject
+# that happens to start the same never ends anything: `resolve <file>: <how> (<id>)`, `drop <file>:
+# <the owner's words> (<id>)` (the last parenthesis is the id, whatever the words hold), a split's
+# or join's `split|join into <ids> (<id>)` body lines, a merge's `<id>: done elsewhere`; a carried
+# resolve, `resolve <file>: carried by <spec> (<id>)`; a forward, `forward <file> to <repo> (<id>)`.
+# In a metarepo each leads with `ROADMAP: `, as M6 asks a subject there to lead with what it touches.
+END_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?(?:(resolve|drop) [^\s:]+: .*|(split|join) into [^()\n]+) \(({ITEM_ID})\)$")
+CARRIED_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?resolve [^\s:]+: carried by (\S+) \(({ITEM_ID})\)$")
+FORWARD_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?forward [^\s:]+ to (\S+) \(({ITEM_ID})\)$")
+
+
+def item_subject(root: Path, subject: str) -> str:
+    """SUBJECT as jig writes an item's end or leaving on trunk: led by `ROADMAP: ` in a metarepo (M6)."""
+    return f"ROADMAP: {subject}" if is_meta(root) else subject
+
+
+def message_ends(text: str) -> dict[str, str]:
+    """Each id commit messages TEXT end, to how: resolve done, drop, split or join cancelled, done
+    elsewhere done. A carried resolve is no end (its carrier's work is), nor is a forward (the
+    item lives on in another repo). The first to name an id says."""
+    out: dict[str, str] = {}
+    for m in END_SUBJECT.finditer(text):
+        if m.group(1) == "resolve" and CARRIED_SUBJECT.match(m.group(0)):
+            continue
+        out.setdefault(m.group(3), "done" if m.group(1) == "resolve" else "cancelled")
+    for m in re.finditer(rf"(?m)^({ITEM_ID}): done elsewhere", text):
+        out.setdefault(m.group(1), "done")
+    return out
+
+
+def message_carried(text: str) -> dict[str, str]:
+    """Each id commit messages TEXT resolved as carried, to the spec or note that carries it."""
+    out: dict[str, str] = {}
+    for m in CARRIED_SUBJECT.finditer(text):
+        out.setdefault(m.group(2), m.group(1))
+    return out
+
+
+def message_forwards(text: str) -> dict[str, str]:
+    """Each id commit messages TEXT forwarded, to the repo it went to."""
+    out: dict[str, str] = {}
+    for m in FORWARD_SUBJECT.finditer(text):
+        out.setdefault(m.group(2), m.group(1))
+    return out
+
+
+def trunk_messages(snap: "Snapshot") -> str:
+    """Every message on the first-parent line of SNAP's commit (HEAD for the index or files)."""
+    rev = snap.rev if snap.where == "rev" else "HEAD"
+    cwd = str(snap.cwd) if snap.cwd else None
+    return git("log", "--first-parent", "--format=%B%x00", rev, cwd=cwd) \
+        if git("rev-parse", "-q", "--verify", rev, cwd=cwd) else ""
+
+
+def carried_items(snap: "Snapshot") -> set[str]:
+    """Each item SNAP's trunk resolved as carried: read as its carrier is, found by its id
+    (`carrier_at`), never by the path the subject named, which a rename or a join leaves behind."""
+    return set(message_carried(trunk_messages(snap)))
+
+
+def carrier_at(snap: "Snapshot", iid: str) -> tuple[str, str]:
+    """What carries IID at SNAP, by `carrier_of`'s rule: ("spec", its id) for the spec whose
+    `Source:` line names it, else ("note", its path) for the landed, non-partial note whose head
+    does; ("", "") for none."""
+    for i, f in sorted(item_index(snap).items(), key=lambda x: x[1]):
+        if is_spec(f) and any(names_item(l, iid) for l in carried_lines(snap.show(f) or "")):
+            return "spec", i
+    for n in notes_in(snap):
+        if n.landed and not n.partial and any(names_item(l, iid) for l in carried_lines(note_head(n.body))):
+            return "note", n.path
+    return "", ""
+
+
+def forwarded_items(snap: "Snapshot") -> dict[str, str]:
+    """Each item SNAP's trunk forwarded to another repo, to that repo: its id keeps this repo's
+    prefix, and its state is read there."""
+    return message_forwards(trunk_messages(snap))
+
+
+def leaving_held(board: "Board") -> dict[str, str]:
+    """Each held item this commit deletes from trunk that nothing has ended yet, its id to its
+    file: its end is the commit's message, read by the commit-msg hook."""
+    if not git("rev-parse", "-q", "--verify", "HEAD"):
+        return {}
+    before, now = item_index(Snapshot("HEAD")), item_index(Snapshot(where="index"))
+    if load_para(board.trunk) is None:
+        raw = holds_roadmap()
+        held = {e for es in roadmap_holders(raw).values() for e in es} if raw else set()
+    else:
+        # A pararepo's items are held in its metarepo's roadmap; out of reach, a tracked staged
+        # file is held, as only a held one is tracked there.
+        hs = plan_holders(main_root(), board.trunk)
+        held = {i for i, f in before.items() if f.startswith(STAGING + "/")} if hs is None \
+            else {e for es in hs.values() for e in es}
+    if not held:
+        return {}
+    ended = ended_items(Snapshot(where="index"), board)
+    return {i: f for i, f in before.items() if i in held and i not in now and i not in ended}
+
+
+def held_end_problems(board: "Board", message: str) -> list[str]:
+    """A commit on trunk deleting a held item names how it ended in its message: resolve, drop,
+    split or join, `(<id>)`. `jig staging resolve|drop` and `jig item split|join` write it."""
+    if git("branch", "--show-current") != board.trunk:
+        return []
+    text = "\n".join(l for l in message.splitlines() if not l.startswith("#"))
+    named = set(message_ends(text)) | set(message_carried(text)) | set(message_forwards(text))
+    return [f"this commit deletes {f}, which the roadmap holds as {i}, and its message doesn't say how "
+            f"it ended: `jig staging resolve` or `drop` it, or let it go first (`jig roadmap unhold`)"
+            for i, f in sorted(leaving_held(board).items()) if i not in named]
+
+
+def ended_items(snap: "Snapshot", board: "Board | None" = None) -> dict[str, str]:
+    """Each item SNAP's history ended, to how: `done` once a landed note that isn't partial names
+    its id (`Id:`), or a trunk commit resolved it into a page, a record or the roadmap;
+    `cancelled` once one dropped it, or split or joined it into new items."""
+    out: dict[str, str] = {}
+    # Trunk's own line: each end is a commit there, or a merge's message (done elsewhere).
+    out.update(message_ends(trunk_messages(snap)))
+    for n in notes_in(snap):
+        if n.landed and not n.partial:
+            out.update(dict.fromkeys(n.items, "done"))
+    return out
+
+
 
 
 def resolve_register(root: Path, path: Path, dest: str, change: str, body: str, mark: str,
@@ -14355,7 +15767,7 @@ def resolve_register(root: Path, path: Path, dest: str, change: str, body: str, 
     return done(f"{len(rows)} row{'s' if len(rows) > 1 else ''} appended to {reg.name}{also}")
 
 
-def forward(root: Path, path: Path, head: dict) -> int:
+def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, iid: str = "") -> int:
     """A staged file is resolved in its target. From here it moves into the target's own
     staging, the one place jig writes in another repo, after checking both sides agree."""
     target = head["target"]
@@ -14391,9 +15803,47 @@ def forward(root: Path, path: Path, head: dict) -> int:
     dest = there / STAGING / path.name
     if dest.exists():
         die(f"{target} already has {STAGING}/{path.name}", 2)
+    att = attachments_of(path)
+    if att and (there / STAGING / att.name).exists():
+        die(f"{target} already has {STAGING}/{att.name}/", 2)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(path), dest)
-    print(f"forwarded {path.name} to {target}'s {STAGING}/; resolve it in a session there.")
+    if held:
+        # A held item leaves this trunk in one commit whose message is no end: it lives on in
+        # TARGET, under its own id, and the roadmap here keeps holding it, read there.
+        # Written there first, so the text is always in one repo or the other.
+        write_text(dest, read_text(path))
+        f = f"{STAGING}/{path.name}"
+        git("rm", "-q", "-f", "--", f, check=True)
+        fs = [f]
+        if att:
+            # Copied there first, removed here only once the commit holds the forward; the commit
+            # names the folder only where the last one has it.
+            rel = f"{STAGING}/{att.name}"
+            shutil.copytree(att, there / STAGING / att.name)
+            if git("ls-files", "--", rel):
+                git("rm", "-r", "-q", "--cached", "--", rel, check=True)
+            if in_head(rel):
+                fs.append(rel)
+        aside = set_aside(att) if att else None
+        p = subprocess.run(["git", "commit", "-q", "-m", item_subject(root, f"forward {path.name} to {repo_ref(target)} ({iid})"), "--", *fs],
+                           capture_output=True, text=True, encoding="utf-8")
+        if p.returncode:
+            dest.unlink()
+            if att:
+                shutil.rmtree(there / STAGING / att.name)
+                shutil.move(str(aside), att)
+            die(f"the commit was refused, and is left staged for you to fix; {target}'s copy is taken back:\n"
+                f"{p.stderr.strip() or p.stdout.strip()}", 1)
+        if aside:
+            shutil.rmtree(aside.parent)
+        print(f"forwarded {path.name} ({iid}) to {target}'s {STAGING}/, committed as "
+              f"{git('rev-parse', '--short', 'HEAD')}; {', '.join(held)} hold{'s' if len(held) == 1 else ''} it "
+              f"still, read in {target}. Resolve it in a session there.")
+    else:
+        shutil.move(str(path), dest)
+        if att:
+            shutil.move(str(att), there / STAGING / att.name)
+        print(f"forwarded {path.name}" + (f" and {att.name}/" if att else "") + f" to {target}'s {STAGING}/; resolve it in a session there.")
     if para and target == para.get("meta"):
         print(f"If a spec here depends on it: jig propose <spec> <slug>.")
     return 0
@@ -14620,7 +16070,7 @@ def refs_of(text: str | None) -> list[str]:
 def parse_no_phase(text: str, problems: list[str] | None = None) -> list[dict]:
     """The one list's items, each {id, sid, what, text, touches, after, line}, in file order:
     WHAT without its `(after …)` and `(touches …)`, TEXT without its `(after …)` only, as a
-    scope's text is kept, and SID its id as a `Scope:` line names it."""
+    scope's text is kept, and SID its `<list>/<id>` key."""
     return parse_section(text, NO_PHASE, problems)
 
 
@@ -14879,27 +16329,52 @@ ROADMAP_RECORDS = {
               "after": ["Product beta/scope"], "needed_by": ["Other alpha/scope"], "scopes": []},
     "scope": {"id": "scope", "text": "What the scope is for", "labels": ["feature"],
               "touches": ["docs/page.md"], "after": ["alpha/other"], "needed_by": ["Other alpha/scope"],
-              "holds": ["staged:feature-request.md", "spec:scope-part"]},
-    "no_phase": {"entry": "staged:feature-request.md", "product": "Product"},
+              "holds": ["01KCZ3Q8M2V7H4N6PXRB5TAD9C", "01KCZ3Q8M2V7H4N6PXRB5TAD9D"]},
+    "no_phase": {"entry": "01KCZ3Q8M2V7H4N6PXRB5TAD9E", "product": "Product"},
+    "ended": {"item": "01KCZ3Q8M2V7H4N6PXRB5TAD9F", "end": "split", "into": ["01KCZ3Q8M2V7H4N6PXRB5TAD9G", "01KCZ3Q8M2V7H4N6PXRB5TAD9H"]},
 }
 ROADMAP_SEED_DATA = {"products": [], "phases": [], "no_phase": []}
+# A metarepo's record of each end another repo's message brought (`jig roadmap record`): its
+# waits and holds read another repo's item as ended from here alone, never that repo's trunk.
+ROADMAP_ENDED = "ended"
+ENDS = ("done", "cancelled", "split", "joined")
 # What each record must carry: the rest are left out when empty.
-ROADMAP_REQUIRED = {"phase": ("name",), "scope": ("id",), "no_phase": ("entry",)}
-# An entry a scope or No phase holds: work it plans, in the order it starts. A staged doc is
-# nascent work, named by its file in the staging folder; a spec by its name, its file under the
-# specs folder less `.md`. Holding a staged doc tracks it, so it is committed where it stands.
-ENTRY = re.compile(r"(staged|spec):([A-Za-z0-9][\w.-]*)")
+ROADMAP_REQUIRED = {"phase": ("name",), "scope": ("id",), "no_phase": ("entry",), "ended": ("item", "end")}
+# An entry a scope or No phase holds: work it plans, in the order it starts, named by its item's
+# id, never its file, so a rename, a resolve or a forward leaves the entry as it is.
+ENTRY = re.compile(ITEM_ID)
+# The entries before ids, `staged:<file>` and `spec:<name>`: read only by update's older steps
+# and its dry run's list of what is left to migrate by hand (items_by_hand).
+OLD_ENTRY = re.compile(r"(staged|spec):([A-Za-z0-9][\w.-]*)")
 
 
-def entry_path(entry: str) -> str:
-    """The file an entry names, from the repo's root."""
-    kind, name = ENTRY.fullmatch(entry).groups()
-    return f"{STAGING}/{name}" if kind == "staged" else f"{SPECS}{name}.md"
+def item_index(snap: "Snapshot") -> dict[str, str]:
+    """Each item SNAP tracks, its id to its path: the staged files and the specs."""
+    return read_once(_item_index, snap)
 
 
-def spec_entry(path: str) -> str:
-    """The entry that holds the spec at PATH."""
-    return f"spec:{Path(path).name.removesuffix('.md')}"
+def _item_index(snap: "Snapshot") -> dict[str, str]:
+    paths = [f for f in snap.ls(STAGING) + snap.ls(SPECS) if is_item(f)]
+    out = {}
+    for f, text in snap.texts(paths).items():
+        i = item_header(text)[0].get("id")
+        if i and i not in out:
+            out[i] = f
+    return out
+
+
+def entry_path(entry: str, snap: "Snapshot | None" = None) -> str:
+    """The file an entry's item is now, from the repo's root; "" for an item that has ended or
+    lives in another repo."""
+    return item_index(snap or Snapshot(where="files")).get(entry, "")
+
+
+def path_item(root: Path, path: str) -> str:
+    """The id of the item at PATH (from ROOT): its header's."""
+    f = root / path
+    return item_id_of(read_text(f, errors="replace")) if f.is_file() else ""
+
+
 PARKED = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
@@ -15022,8 +16497,8 @@ def roadmap_phases(raw: str, problems: list[str] | None = None) -> list[dict]:
 
 def roadmap_list_items(raw: str, problems: list[str] | None = None) -> list[dict]:
     """The roadmap file RAW's No phase entries, read from its records, each {id (the entry),
-    sid (`<list>/<entry>`, jig's own key: no `Scope:` line names it), list (its list's key: what
-    a held spec's `Scope:` line names), entry, what, text, touches, after, needed, labels, line}.
+    sid (`<list>/<entry>`, jig's own key), list (its list's key, the holder `jig roadmap hold`
+    names), entry, what, text, touches, after, needed, labels, line}.
     An entry carries no text, pages, waits or labels: the work is the doc or spec it names. The
     list's order is the order its work starts in."""
     problems = [] if problems is None else problems
@@ -15041,8 +16516,8 @@ def roadmap_list_items(raw: str, problems: list[str] | None = None) -> list[dict
 
 def roadmap_holders(raw: str) -> dict[str, list[str]]:
     """{holder: its entries, in order}: each scope's id, and each No phase list's key (`No phase`,
-    `<Product> No phase`), the ids a held spec's `Scope:` line names. Every list a product of
-    `products` may have is a holder, held or not, so a spec may take it before its first entry."""
+    `<Product> No phase`). Every list a product of `products` may have is a holder, held or not,
+    so `jig roadmap hold` may put an item in it before its first entry."""
     out = {sid: p["holds_of"].get(sid, []) for p in roadmap_phases(raw) for sid, _ in p["scopes"]}
     data = roadmap_records(raw) or {}
     out.setdefault(NO_PHASE, [])
@@ -15093,9 +16568,11 @@ def section_records(raw: str) -> list[tuple[str, list]]:
     return out + list(lists.items())
 
 
-def from_sections(sections: list[tuple[str, list]]) -> str:
-    """The roadmap file holding SECTIONS, as section_records gives them."""
+def from_sections(sections: list[tuple[str, list]], rest: dict | None = None) -> str:
+    """The roadmap file holding SECTIONS, as section_records gives them, and REST's fields that
+    are no section (the recorded `ended`), as they were."""
     data = {"products": [], "phases": [], "no_phase": []}
+    data.update({k: copy.deepcopy(v) for k, v in (rest or {}).items() if k not in data})
     for h, recs in sections:
         if not h:
             data["products"] = list(recs[0]) if recs else []
@@ -15232,9 +16709,10 @@ def roadmap_shape(data, where: str = ROADMAP) -> list[str]:
     a record names that `products` doesn't include."""
     if not isinstance(data, dict):
         return [f"{where} is not a JSON object"]
-    out = [f"{where}: `{k}` is not a roadmap field; it holds only {', '.join(ROADMAP_SEED_DATA)}"
-           for k in data if k not in ROADMAP_SEED_DATA]
-    for k in ROADMAP_SEED_DATA:
+    fields = [*ROADMAP_SEED_DATA, ROADMAP_ENDED]
+    out = [f"{where}: `{k}` is not a roadmap field; it holds only {', '.join(fields)}"
+           for k in data if k not in fields]
+    for k in fields:
         if k in data and not isinstance(data[k], list):
             out.append(f"{where}: `{k}` must be a list")
     products = data.get("products") if isinstance(data.get("products"), list) else []
@@ -15276,7 +16754,13 @@ def roadmap_shape(data, where: str = ROADMAP) -> list[str]:
                   r["holds"] if kind == "scope" and isinstance(r.get("holds"), list) else []):
             if isinstance(e, str) and not ENTRY.fullmatch(e):
                 out.append(f"{where}: {at} holds {json.dumps(e, ensure_ascii=False)}: an entry is "
-                           "`staged:<file>` (a file in the staging folder) or `spec:<name>`")
+                           "an item's id, a ULID")
+        if kind == "ended":
+            if isinstance(r.get("end"), str) and r["end"] and r["end"] not in ENDS:
+                out.append(f"{where}: {at}'s `end` is {r['end']}: an end is {', '.join(ENDS)}")
+            for e in [r.get("item")] + (r["into"] if isinstance(r.get("into"), list) else []):
+                if isinstance(e, str) and e and not ENTRY.fullmatch(e):
+                    out.append(f"{where}: {at} names {json.dumps(e, ensure_ascii=False)}: an end is an item's id, a ULID")
         prod = r.get("product")
         if isinstance(prod, str) and prod and prod not in products:
             out.append(f"{where}: {at} names product {prod}, which `products` doesn't include")
@@ -15288,7 +16772,16 @@ def roadmap_shape(data, where: str = ROADMAP) -> list[str]:
                 check(s, "scope", f"{at} scope {s.get('id') if isinstance(s, dict) else '?'}")
     for n, i in enumerate(data.get("no_phase") or [] if isinstance(data.get("no_phase"), list) else [], 1):
         check(i, "no_phase", f"{NO_PHASE} entry {i.get('entry') if isinstance(i, dict) and i.get('entry') else n}")
+    for n, i in enumerate(data.get(ROADMAP_ENDED) or [] if isinstance(data.get(ROADMAP_ENDED), list) else [], 1):
+        check(i, "ended", f"end {i.get('item') if isinstance(i, dict) and i.get('item') else n}")
     return out
+
+
+def recorded_ends(raw: str) -> dict[str, dict]:
+    """Each other repo's end the roadmap file RAW records, its id to its record."""
+    data = roadmap_load(raw) or {}
+    return {r["item"]: r for r in data.get(ROADMAP_ENDED) or []
+            if isinstance(r, dict) and isinstance(r.get("item"), str)}
 
 
 def roadmap_file_problems(raw: str, owners: dict[str, str], glossary: str = GLOSSARY) -> list[str]:
@@ -15376,7 +16869,9 @@ def show_columns(phases: list[dict], items: list[dict]) -> dict[str, int]:
 
 
 def show_cell(s: dict) -> str:
-    name = s["id"].rsplit("/", 1)[1]
+    # A No phase entry is an item, named as entry_cell names one.
+    path = (s.get("holds") or [{}])[0].get("path") if "entry" in s else ""
+    name = Path(path).stem if path else s["id"].rsplit("/", 1)[1]
     state = "blocked" if s["state"] == "open" and s.get("waits") else s["state"]
     room = SHOW_CELL - 3 - len(state)          # the brackets, and one space before the state
     name = name if len(name) <= room else name[:room - 1] + "…"
@@ -15384,9 +16879,9 @@ def show_cell(s: dict) -> str:
 
 
 def entry_cell(n: int, h: dict) -> str:
-    """An entry under its scope's cell: its place in the order, the file or spec it names, and
-    its state, one cell wide."""
-    name = h["entry"].split(":", 1)[1]
+    """An entry under its scope's cell: its place in the order, its item's name (its file's, the
+    id only where the file isn't here), and its state, one cell wide."""
+    name = Path(h["path"]).stem if h.get("path") else h["entry"]
     head = f" {n}. "
     room = SHOW_CELL - len(head) - 2 - len(h["state"])
     name = name if len(name) <= room else name[:room - 1] + "…"
@@ -15622,14 +17117,13 @@ def conversion_waits(root: Path) -> list[str]:
 
 
 def as_entries(raw: str) -> str:
-    """The converted roadmap RAW as its holds conversion leaves it, for the hook's checks: each
-    old No phase item an entry naming the staged doc it becomes. Its text the doc carries."""
+    """The converted roadmap RAW as the hook judges it before its items take ids: each old No
+    phase item becomes a staged doc, held by the id the items step gives it, so its entry is
+    left out here, its text the doc carries."""
     data = roadmap_load(raw)
     if not data:
         return raw
-    data["no_phase"] = [{"entry": f"staged:roadmap-{move_slug(list_key(str(i.get('product') or '')))}-"
-                                  f"{move_slug(str(i['id']))}.md", **({"product": i["product"]} if i.get("product") else {})}
-                        if isinstance(i, dict) and "id" in i else i for i in data.get("no_phase") or []]
+    data["no_phase"] = [i for i in data.get("no_phase") or [] if not (isinstance(i, dict) and "id" in i)]
     return roadmap_dumps(data)
 
 
@@ -15651,8 +17145,8 @@ def waits_of(p: dict, sid: str) -> list[str]:
 
 
 def held_scope(ref: str) -> str | None:
-    """The scope a ref `<phase>/<scope>/<entry>` names an entry of, None for any other ref: an
-    entry is `staged:…` or `spec:…`, and no phase or scope id holds a `/`."""
+    """The scope a ref `<phase>/<scope>/<id>` names an entry of, None for any other ref: no phase
+    or scope id holds a `/`."""
     parts = ref.split("/")
     return "/".join(parts[:2]) if len(parts) == 3 and ENTRY.fullmatch(parts[2]) else None
 
@@ -15793,14 +17287,8 @@ def rings(edges: dict[str, list[str]]) -> list[set[str]]:
 
 
 def roadmap_scopes(text: str) -> set[str]:
-    """Every id a `Scope:` line may name: each phase's scopes and each item of the one list."""
+    """Every holder: each phase's scopes and each No phase list."""
     return set(scope_ids(text))
-
-
-def spec_scopes(text: str) -> list[str]:
-    """The scopes a spec's `Scope:` line takes, in its order."""
-    m = re.search(r"^Scope:[ \t]*(.*)$", text, re.M)
-    return [s.strip().strip("`") for s in m.group(1).split(",") if s.strip()] if m else []
 
 
 # A spec's `Later:` line, retired: work not built stays on the roadmap, unspecced, and a spec
@@ -15815,25 +17303,11 @@ def later_line(text: str) -> "re.Match | None":
     return LATER_LINE.search(text, 0, end)
 
 
-def cited(path: str, text: str, bad) -> str:
-    """What PATH's `Scope:` line names that BAD holds, as a refusal says it: "takes a, b"; ""
-    when none."""
-    took = [s for s in scopes_in(path, text) if bad(s)]
-    return f"takes {', '.join(took)}" if took else ""
-
-
-def takes_scopes(path: str) -> bool:
-    """A spec, or a handoff note, which keeps the scopes of a spec that has closed."""
-    return is_spec(path) or path.startswith(HANDOFFS) and path.endswith(".md")
-
-
-def scopes_in(path: str, text: str) -> list[str]:
-    return spec_scopes(note_head(text) if path.startswith(HANDOFFS) else text)
-
-
 def is_spec(path: str) -> bool:
     # _template.md is the shape a spec starts from, not a task: its placeholder takes nothing.
-    return path.startswith(SPECS) and path.endswith(".md") and not Path(path).name.startswith("_")
+    # Directly in the folder: a spec's attachments (`specs/x/report.md`) are no spec.
+    return path.startswith(SPECS) and "/" not in path[len(SPECS):] and path.endswith(".md") \
+        and not Path(path).name.startswith("_")
 
 
 def note_spec(path: str) -> str:
@@ -15851,6 +17325,7 @@ class Note(NamedTuple):
     date: str
     partial: bool
     landed: bool
+    items: tuple = ()
 
 
 _READ: dict[tuple, object] = {}
@@ -15881,7 +17356,8 @@ def _notes_in(snap: Snapshot) -> list[Note]:
     commits = {n: found(r"^Commit: (\w+)", body) for n, body in bodies.items()}
     landed = snap.landed(set(commits.values()) - {""})
     return [Note(n, body, note_spec(s) if (s := found(r"^Spec: (\S+)", body)) else "",
-                 found(r"^Date: (\S+)", body), bool(re.search(r"^Partial: yes", body, re.M)), commits[n] in landed)
+                 found(r"^Date: (\S+)", body), bool(re.search(r"^Partial: yes", body, re.M)), commits[n] in landed,
+                 tuple(re.findall(r"^Id: (\S+)", note_head(body), re.M)))
             for n, body in bodies.items()]
 
 
@@ -15960,21 +17436,15 @@ def job_note(snap: Snapshot, job: str) -> str:
 
 
 def note_head(text: str) -> str:
-    """A handoff note's header, above its first section: where its `Spec:` and `Scope:` lines
-    are. A line in its prose that happens to start `Scope:` is no scope."""
+    """A handoff note's header, above its first section: where its `Spec:` and `Id:` lines are."""
     return text.split("\n## ", 1)[0]
 
 
-# A staged file's mark in a spec, as `provenance` writes it, with a request's quote after it.
-MARK_LINE = re.compile(r"^Source: .*\(staged as [^)\n]+\).*$", re.M)
-
-
 def close_specs(finished: list[dict], snap: Snapshot) -> list[str]:
-    """Remove each finished spec, its note keeping what outlives it, in the note's header after
-    its `Spec:` line: the spec's `Scope:`, read now so a scope re-pointed after the handoff is
-    carried right, and each staged file's mark it carried, which `resolve` then finds there.
-    Staging itself is untouched: a staged file leaves only by `resolve` or `drop`. Stages the
-    changes in the trunk checkout; returns what it did, a line each."""
+    """Remove each finished spec, its note naming its id in its header (`Id:`, after `Spec:`),
+    which is how the roadmap reads it done: a job's bug spec closes onto its job's note, which
+    gains its id. Staging itself is untouched: a staged file leaves only by `resolve` or `drop`.
+    Stages the changes in the trunk checkout; returns what it did, a line each."""
     root, out = main_root(), []
     for x in finished:
         f, note = x["spec"], x["note"]
@@ -15982,24 +17452,19 @@ def close_specs(finished: list[dict], snap: Snapshot) -> list[str]:
             out.append(f"kept {f}: {x['kept']}")
             continue
         text = snap.show(f)
+        iid = item_id_of(text)
         carry = x.get("carry", note)
         if carry:
             body = read_raw(root / carry)
             head = note_head(body)
-            add = [l for l in MARK_LINE.findall(text) if l not in head.splitlines()]
-            # A job's bug spec closes onto the same note, so a Scope: line already there gains its ids.
-            if ids := spec_scopes(text):
-                have = re.search(r"^Scope:[ \t]*(.*)$", head, re.M)
-                if not have:
-                    add.insert(0, f"Scope: {', '.join(ids)}")
-                else:
-                    old = [i.strip().strip("`") for i in have.group(1).split(",") if i.strip()]
-                    if new := [i for i in ids if i not in old]:
-                        body = body.replace(have.group(0), f"Scope: {', '.join(old + new)}", 1)
+            add = [f"Id: {iid}"] if is_item_id(iid) and iid not in re.findall(r"^Id: (\S+)", head, re.M) else []
+            # Each staged file the spec carried, by its `Source:` line naming the file's id: the
+            # note keeps the line, where `resolve` then finds it.
+            add += [l for l in carried_lines(text, iid) if l not in head.splitlines()]
             if add:
-                body = re.sub(r"^(Spec: .*\n)", lambda m: m.group(1) + "".join(f"{l}\n" for l in add),
+                # After the Spec: line and any Id: lines already under it, a note's header order.
+                body = re.sub(r"^(Spec: .*\n(?:Id: .*\n)*)", lambda m: m.group(1) + "".join(f"{l}\n" for l in add),
                               body, count=1, flags=re.M)
-            if body != read_raw(root / carry):
                 write_raw(root / carry, body)
                 git("add", "--", carry, check=True, cwd=str(root))
         # -f: mid-merge the spec is staged from the job, as a new file.
@@ -16008,32 +17473,52 @@ def close_specs(finished: list[dict], snap: Snapshot) -> list[str]:
     return out
 
 
-def carries(text: str, mark: str) -> bool:
-    """TEXT holds MARK as a whole `Source: … (staged as …)` line, a request's quote after it or
-    not: the mark, not a substring of some longer one."""
-    return any(l == mark or l.startswith(mark + ":") for l in (x.rstrip() for x in MARK_LINE.findall(text)))
+def names_item(text: str, iid: str) -> bool:
+    """TEXT names the item IID as a whole id, not part of a longer one."""
+    return bool(iid) and re.search(rf"(?<![\w.?-]){re.escape(iid)}(?![\w.-])", text) is not None
 
 
-def note_carrying(root: Path, mark: str, trunk: str = "") -> str:
-    """The landed, non-partial handoff note whose header carries MARK: a closed spec's record of
-    what its job built. A partial note's spec is still in flight, so its header counts for nothing."""
+ANY_ITEM = re.compile(rf"(?<![\w.?-]){ITEM_ID}(?![\w.-])")
+
+
+def carried_lines(text: str, own: str = "") -> list[str]:
+    """TEXT's `Source:` lines naming an item other than OWN: the staged files a spec carries."""
+    return [l.rstrip() for l in re.findall(r"^Source: .*$", text, re.M)
+            if any(m != own for m in ANY_ITEM.findall(l))]
+
+
+def carrier_of(root: Path, iid: str) -> str:
+    """The spec in the specs folder, else the landed note, whose `Source:` line names IID: what
+    carries a staged file, from the repo's ROOT. "" for none."""
+    for f in sorted((root / SPECS).glob("*.md")):
+        if any(names_item(l, iid) for l in carried_lines(read_text(f, errors="replace"))):
+            return f.relative_to(root).as_posix()
+    return note_carrying(root, iid)
+
+
+def note_carrying(root: Path, iid: str, trunk: str = "") -> str:
+    """The landed, non-partial handoff note whose header names IID on a `Source:` line: a closed
+    spec's record of what its job built. A partial note's spec is still in flight, so its header
+    counts for nothing."""
     trunk = trunk or Board.trunk_name(root)
     for n in sorted((root / HANDOFFS).glob("*.md")):
         body = read_text(n, errors="replace")
         commit = re.search(r"^Commit: (\w+)", body, re.M)
-        if (carries(note_head(body), mark) and commit and not re.search(r"^Partial: yes", body, re.M)
-                and is_ancestor(commit.group(1), trunk)):
+        if (any(names_item(l, iid) for l in carried_lines(note_head(body))) and commit
+                and not re.search(r"^Partial: yes", body, re.M) and is_ancestor(commit.group(1), trunk)):
             return n.relative_to(root).as_posix()
     return ""
 
 
-def built_by(root: Path, board: "Board", mark: str, finished: list[dict] | None = None) -> str:
+def built_by(root: Path, board: "Board", iid: str, finished: list[dict] | None = None) -> str:
     """What built a staged file, by what the tree holds now: a finished spec still in it (its close
-    pending, or kept) carrying the mark, or a closed spec's note. "" for anything else."""
+    pending, or kept) naming its id IID on a `Source:` line, or a closed spec's note. "" for
+    anything else."""
     for x in finished if finished is not None else finished_specs(Snapshot(board.trunk), board):
-        if carries(read_text(root / x["spec"], errors="replace") if (root / x["spec"]).is_file() else "", mark):
+        text = read_text(root / x["spec"], errors="replace") if (root / x["spec"]).is_file() else ""
+        if any(names_item(l, iid) for l in carried_lines(text)):
             return x["spec"]
-    return note_carrying(root, mark, board.trunk)
+    return note_carrying(root, iid, board.trunk)
 
 
 def quiet_resolve(root: Path, f: Path, carrier: str) -> bool:
@@ -16287,40 +17772,36 @@ def roadmap_list(snap: Snapshot, fam: "Family | None" = None) -> list[dict]:
     return full[1] if full else []
 
 
-_TAKERS: dict[tuple, tuple] = {}
+def family_states(snap: Snapshot, fam: "Family | None") -> "Callable[[str], str]":
+    """Each entry's state: this repo's items read at SNAP, another family repo's at its trunk
+    (FAM's snapshots), `unknown` where that repo can't be read."""
+    own = entry_states(snap)
+    # An id names no repo: each repo is asked whether it has the item.
+    here = set(item_index(snap)) | set(ended_items(snap)) | set(carried_items(snap))
+    others = []
+    for label, sn in (fam.others if fam is not None else []):
+        others.append((entry_states(sn), set(item_index(sn)), set(ended_items(sn)), set(carried_items(sn))))
+    recorded = recorded_ends(fam.text if fam is not None and fam.reads_meta else snap.show(ROADMAP))
 
-
-def scope_takers(snap: Snapshot, label: str = "") -> tuple[dict[str, list[tuple[str, bool]]], dict[str, str]]:
-    """({scope id: [(spec, complete)]}, {closed spec: its note}) from SNAP's specs and notes,
-    each spec named as LABEL's (`<repo>:<path>`) when it is another repo's. A commit's answer
-    never changes, so it is read once per command."""
-    key = (snap.rev, str(snap.cwd), label) if snap.where == "rev" else None
-    if key and key in _TAKERS:
-        return _TAKERS[key]
-    out = _scope_takers(snap, label)
-    if key:
-        _TAKERS[key] = out
-    return out
-
-
-def _scope_takers(snap: Snapshot, label: str) -> tuple[dict[str, list[tuple[str, bool]]], dict[str, str]]:
-    takes: dict[str, list[tuple[str, bool]]] = {}
-    tree = specs_in(snap)
-    notes, bodies = completing_notes(snap), {n.path: n.body for n in notes_in(snap)}
-    name = lambda f: f"{label}:{f}" if label else f
-    for f, text in tree.items():
-        for sc in spec_scopes(text):
-            # A note may name its spec by file name alone; the spec's path or its name both count.
-            takes.setdefault(sc, []).append((name(f), bool(note_for(f, notes))))
-    # A closed spec's scopes live on its note's `Scope:` line; a spec still in the tree wins.
-    names = {Path(f).name for f in tree}
-    closed: dict[str, str] = {}
-    for spec, note in sorted(notes.items()):
-        if spec not in tree and Path(spec).name not in names:
-            for sc in spec_scopes(note_head(bodies[note])):
-                takes.setdefault(sc, []).append((name(spec), True))
-                closed[name(spec)] = name(note)
-    return takes, closed
+    def state(entry: str) -> str:
+        if fam is None or entry in here:
+            return own(entry)
+        if entry in recorded:
+            return "done" if recorded[entry].get("end") == "done" else "cancelled"
+        for reader, items, ended, carried in others:
+            # Another repo's end counts in the plan once the metarepo records it: till then
+            # its work reads under way, and nothing waiting on it is freed.
+            if entry in ended:
+                return "under way"
+            if entry in items:
+                return reader(entry)
+            # Carried into a spec there, it reads as that spec does, its done an end like any.
+            if entry in carried:
+                r = reader(entry)
+                return "under way" if r == "done" else "unknown" if r == "cancelled" else r
+        # Found nowhere, with no end recorded: what became of it isn't known here.
+        return "unknown" if fam.others or fam.unreachable else own(entry)
+    return state
 
 
 _FULL: dict[tuple, object] = {}
@@ -16353,28 +17834,21 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     phases = roadmap_phases(text)
     items = roadmap_list_items(text)
     lp = list_phase(items)
-    takes: dict[str, list[tuple[str, bool]]] = {}
-    closed: dict[str, str] = {}
-    for label, sn in [("", snap)] + (fam.others if fam is not None else []):
-        t, c = scope_takers(sn, label)
-        for sc, specs in t.items():
-            takes.setdefault(sc, []).extend(specs)
-        closed.update(c)
     for p in phases:
         p["product"] = product_of(p["name"], owners)
         p["type"] = phase_type(p["name"], p["product"], terms)
-    state_of = entry_states(snap)
+    state_of = family_states(snap, fam)
+    own = item_index(snap)
     for p in phases + [lp]:
         p["scopes"] = [{"id": sid, "what": what, "bare": p.get("plain_of", {}).get(sid, what),
-                        "touches": p.get("touches_of", {}).get(sid, []), "specs": takes.get(sid, []),
-                        "notes": {f: closed[f] for f, _ in takes.get(sid, []) if f in closed},
+                        "touches": p.get("touches_of", {}).get(sid, []),
                         "after": waits_of(p, sid), "labels": p.get("labels_of", {}).get(sid, ([], 0))[0],
-                        "holds": [{"entry": e, "state": state_of(e)} for e in p.get("holds_of", {}).get(sid, [])]}
+                        "holds": [{"entry": e, "state": state_of(e), "path": own.get(e, "")} for e in p.get("holds_of", {}).get(sid, [])]}
                        for sid, what in p["scopes"]]
         for s in p["scopes"]:
             s["product"] = p.get("product", "")
-            s["state"] = holds_state(s["holds"]) if s["holds"] else (
-                "open" if not s["specs"] else "done" if all(ok for _, ok in s["specs"]) else "taken")
+            # A scope is taken only by what it holds: one holding nothing is open.
+            s["state"] = holds_state(s["holds"]) if s["holds"] else "open"
         # A phase with nothing in it has nothing to finish, so it is never done: it would
         # otherwise read as finished work.
         p["empty"] = not p["scopes"] and not p["exit"]
@@ -16382,7 +17856,7 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     # A No phase entry is its own work: its state is the entry's (waiting, under way or done).
     for s, i in zip(lp["scopes"], items):
         s.update(item=i["id"], plain=i["what"], touches=[], line=0, labels=[], entry=i["entry"],
-                 list=i["list"], state=state_of(i["entry"]), holds=[{"entry": i["entry"], "state": state_of(i["entry"])}],
+                 list=i["list"], state=state_of(i["entry"]), holds=[{"entry": i["entry"], "state": state_of(i["entry"]), "path": own.get(i["entry"], "")}],
                  product=product_of(i["list"].rsplit(" ", 2)[0] if i["list"] != NO_PHASE else "", owners))
     # Specs and notes are read from every repo reached; a product's owner out of reach may hold
     # the one that takes a scope, so its state is unknown rather than open.
@@ -16416,38 +17890,53 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
 
 
 def entry_states(snap: Snapshot):
-    """A reader of each entry's state at SNAP: a staged doc is waiting; a spec is done once it
-    is complete (rules-roadmap.md, A spec is complete), under way while an open job builds it,
-    and waiting otherwise."""
-    notes = completing_notes(snap)
+    """A reader of each entry's state at SNAP, from where its item is: *done* once a landed note
+    names its id or a commit resolved it; *staged* in the staging folder; *under way* while an
+    open job's spec is it; *specced* in the specs folder otherwise; *cancelled* once dropped,
+    split or joined (or gone with no record of its end)."""
+    index = item_index(snap)
+    ended = ended_items(snap)
     try:
         jobs = json.loads(snap.show(JOBS) or "{}")
     except ValueError:
         jobs = {}
-    building = {spec_name(j["spec"]) for j in jobs.values() if isinstance(j, dict) and is_spec(j.get("spec") or "")}
+    building = {posixpath.normpath(j["spec"]) for j in jobs.values() if isinstance(j, dict) and is_spec(j.get("spec") or "")}
     # A handed-over scope's job builds every entry the scope holds.
     handed = {e for sc in {j.get("scope") for j in jobs.values() if isinstance(j, dict) and j.get("scope")}
               for e in roadmap_holders(snap.show(ROADMAP)).get(sc, [])}
 
-    def state(entry: str) -> str:
-        kind, name = ENTRY.fullmatch(entry).groups()
-        if kind == "staged":
-            return "under way" if entry in handed else "waiting"
-        if note_for(entry_path(entry), notes):
+    carried, forwarded = carried_items(snap), forwarded_items(snap)
+
+    def state(entry: str, seen: frozenset = frozenset()) -> str:
+        if ended.get(entry) == "done":
             return "done"
-        return "under way" if name in building or entry in handed else "waiting"
+        if entry in handed:
+            return "under way"
+        f = index.get(entry)
+        if f is None and entry in carried and entry not in seen:
+            # Carried into a spec: its work is the carrier's, found by the id its `Source:` names,
+            # done once that spec's note lands. With no carrier found, what became of it is unknown.
+            kind, c = carrier_at(snap, entry)
+            return "done" if kind == "note" else state(c, seen | {entry}) if kind == "spec" else "unknown"
+        if f is None and entry in forwarded:
+            # Its work went to another repo, read there; from here alone it is unknown.
+            return "unknown"
+        if f is None:
+            return ended.get(entry, "cancelled")
+        if not is_spec(f):
+            return "staged"
+        return "under way" if f in building else "specced"
     return state
 
 
 def holds_state(holds: list[dict]) -> str:
-    """A scope's state from what it holds: done when every entry is; open while it holds only
-    staged docs, none of its work written as a spec yet; taken otherwise, as a spec taking it
-    made it (the owner: a scope is a container, and its specs are its work)."""
+    """A scope's state from what it holds: done when every entry has ended; open while it holds
+    only staged items, none of its work specced yet; taken otherwise (the owner: a scope is a
+    container, and its specs are its work)."""
     states = [h["state"] for h in holds]
-    if all(x == "done" for x in states):
+    if all(x in ("done", "cancelled") for x in states):
         return "done"
-    return "open" if all(x == "waiting" and h["entry"].startswith("staged:")
-                         for x, h in zip(states, holds)) else "taken"
+    return "open" if all(x in ("staged", "cancelled") for x in states) else "taken"
 
 
 # What `jig init` writes, `jig update` adds and a command finding none commits.
@@ -16660,7 +18149,7 @@ def roadmap_filter(phases: list[dict], items: list[dict], filt: dict[str, set[st
         out.append(dict(p, scopes=scopes))
     # A No phase entry is in no phase: `--phase "No phase"`, or its product's list by name,
     # chooses it. Its state is read as a scope's: waiting as open, under way as taken.
-    as_scope = {"waiting": "open", "under way": "taken"}
+    as_scope = {"staged": "open", "specced": "open", "under way": "taken"}
     kept = [i for i in items if "type" not in filt and common(i["product"])
             and scope_in(dict(i, state=as_scope.get(i["state"], i["state"])))
             and ("phase" not in filt or {NO_PHASE.casefold(), i["list"].casefold()} & filt["phase"])]
@@ -16675,6 +18164,10 @@ def cmd_roadmap(root: Path, args) -> int:
     if args.show in ("hold", "unhold"):
         stubnode_refuses(f"roadmap {args.show}", "open", "--file <spec> <text>")
         return roadmap_hold(main_root(), fam, trunk, args.words, args.show == "hold")
+    if args.show == "record":
+        if args.words:
+            die("jig roadmap record takes nothing: it records every end the inbox brought", 2)
+        return roadmap_record(main_root(), fam, trunk)
     if args.words:
         die(f"unexpected {' '.join(args.words)}: only hold and unhold take entries", 2)
     if (args.draft or args.edit is not None) and (roadmap_filters(args) or args.show or args.json or args.id):
@@ -16744,19 +18237,19 @@ def cmd_roadmap(root: Path, args) -> int:
         for t, what in p["exit"]:
             print(f"  [{'x' if t else ' '}] {what}")
         for s in p["scopes"]:
-            specs = ", ".join(f"{f} ({'complete' if ok else 'in progress'})" for f, ok in s["specs"])
             after = f"after {', '.join(s['waits'])}" if s["state"] == "open" and s["waits"] else ""
             labels = f"labels {', '.join(s['labels'])}" if s["labels"] else ""
-            # A scope holding entries is read from them, so its specs are its entries.
-            specs = "" if s["holds"] else specs
             on = next((f"on {j['node']}" for j in board.jobs.values() if j.get("scope") == s["id"] and j.get("node")), "")
-            print(f"  {s['id']:<24} {s['state']:<6} {'  '.join(x for x in (whose(s), on, labels, after, specs) if x)}".rstrip())
+            print(f"  {s['id']:<24} {s['state']:<6} {'  '.join(x for x in (whose(s), on, labels, after) if x)}".rstrip())
             for n, h in enumerate(s["holds"], 1):
-                print(f"    {n}. {h['entry']:<32} {h['state']}".rstrip())
+                name = f"  {Path(h['path']).name}" if h.get("path") else ""
+                print(f"    {n}. {h['entry']:<14} {h['state']:<10}{name}".rstrip())
     for at in dict.fromkeys(s["list"] for s in shown_items):
         print(at)
         for n, s in enumerate((s for s in shown_items if s["list"] == at), 1):
-            print(f"  {n}. {s['entry']:<32} {s['state']}  {whose(s)}".rstrip())
+            path = next((h.get("path") for h in s.get("holds") or [] if h.get("path")), "")
+            name = f"  {Path(path).name}" if path else ""
+            print(f"  {n}. {s['entry']:<14} {s['state']:<10}{name}  {whose(s)}".rstrip())
     return 1 if problems else 0
 
 
@@ -16998,15 +18491,16 @@ def splice_sections(raw: str, new: str, keep) -> str:
         last[lst] = at
         if not lst and last[True] >= at:
             last[True] += 1
-    return from_sections(out)
+    return from_sections(out, roadmap_records(raw))
 
 
-def plumb_commit(loc: Path, branch: str, path: str, text: str, message: str) -> str:
+def plumb_commit(loc: Path, branch: str, path: str, text: str, message: str, start: bool = False) -> str:
     """Commit TEXT as PATH on BRANCH in the checkout at LOC without moving any checkout: a
     temporary index, `commit-tree`, and `update-ref` from the old tip, so a tip moved meanwhile
-    refuses rather than being lost. Returns why it failed, "" once written."""
+    refuses rather than being lost. START: a missing BRANCH begins with this commit. Returns why
+    it failed, "" once written."""
     tip = git("rev-parse", "-q", "--verify", f"refs/heads/{branch}", cwd=str(loc))
-    if not tip:
+    if not tip and not start:
         return f"{branch} isn't there"
     with tempfile.TemporaryDirectory() as d:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(d) / "index")}
@@ -17020,10 +18514,11 @@ def plumb_commit(loc: Path, branch: str, path: str, text: str, message: str) -> 
             return p.stdout.decode("utf-8", "replace").strip()
         try:
             blob = run("hash-object", "-w", "--stdin", stdin=text)
-            run("read-tree", tip)
+            if tip:
+                run("read-tree", tip)
             run("update-index", "--add", "--cacheinfo", f"100644,{blob},{path}")
-            new = run("commit-tree", run("write-tree"), "-p", tip, "-m", message)
-            run("update-ref", f"refs/heads/{branch}", new, tip)
+            new = run("commit-tree", run("write-tree"), *(["-p", tip] if tip else []), "-m", message)
+            run("update-ref", f"refs/heads/{branch}", new, tip or "")
         except RuntimeError as e:
             return str(e)
     return ""
@@ -17038,7 +18533,7 @@ def open_roadmap_proposal(root: Path, meta: str, loc: Path) -> tuple[Path | None
     for f in sorted((root / SPECS).glob("roadmap-*.md")) if jp(root, SPECS).is_dir() else []:
         for m in PROPOSAL.finditer(read_text(f)):
             b = m.group("branch") or ""
-            if m.group("meta") == meta and b.startswith(proposal_branch(root.name, "roadmap-")) and \
+            if name_in(m.group("meta"), {meta}) and b.startswith(tuple(proposal_branch(r, "roadmap-") for r in proposal_names(root.name, loc))) and \
                     git("rev-list", "-1", f"{trunk}..{b}", cwd=str(loc)):
                 spec, branch = f, b
     return spec, branch
@@ -17060,7 +18555,8 @@ def roadmap_spec_path(root: Path, loc: Path) -> Path:
     and as a branch in the metarepo at LOC."""
     slug, n = f"roadmap-{time.strftime('%Y-%m-%d')}", 1
     while (root / SPECS / f"{slug}.md").exists() or \
-            git("rev-parse", "-q", "--verify", f"refs/heads/{proposal_branch(root.name, slug)}", cwd=str(loc)):
+            any(git("rev-parse", "-q", "--verify", f"refs/heads/{proposal_branch(r, slug)}", cwd=str(loc))
+                for r in proposal_names(root.name, loc)):
         n += 1
         slug = f"roadmap-{time.strftime('%Y-%m-%d')}-{n}"
     return root / SPECS / f"{slug}.md"
@@ -17075,12 +18571,14 @@ def record_roadmap_row(root: Path, meta: str, spec: Path, branch: str, row: list
     ids = (listed_rows(read_text(spec)) if spec.exists() else []) + [rid]
     table = BUFFER_HEAD.rstrip("\n") + "\n" + "\n".join("| " + " | ".join(rows[i]) + " |" for i in ids if i in rows)
     spec.parent.mkdir(parents=True, exist_ok=True)
-    write_text(spec, f"# Roadmap proposal: {spec.stem}\n\n"
+    meta = repo_ref(meta)
+    write_spec(spec, f"# Roadmap proposal: {spec.stem}\n\n"
         f"Each row is a change to this repo's sections of {meta}'s {ROADMAP}, written on the branch "
         f"below by `jig roadmap --edit`. {meta} merges it at the next sync its owner calls; this repo's "
         f"sections there are replaced whole, and no other section changes.\n\n"
         f"## Buffer rows\n" + "".join(f"- {i}\n" for i in ids) + f"\n{table}\n\n"
         f"## Decisions\n- meta: {meta} proposal {branch}\n")
+    id_items(root, [spec.relative_to(root).as_posix()])
     return rid
 
 
@@ -17090,45 +18588,43 @@ def stage_label(fam: "Family", label: str, sids: list[str], repo: str) -> Path:
     path = fam.meta_loc / STAGING / f"label-{label_fold(label)}.md"
     have = read_text(path).split("\n## Labels\n", 1)[1].split() if path.exists() and "\n## Labels\n" in read_text(path) else []
     named = sorted(set(have) | {f"`{s}`" for s in sids}) if have else [f"`{s}`" for s in sids]
+    repo = repo_ref(repo, fam.meta_loc)   # the file is the metarepo's text: the asker as it names it
     path.parent.mkdir(parents=True, exist_ok=True)
-    write_text(path, f"---\nstaged: true\ntarget: {fam.meta_name}\nkind: doc\nchange: update\ndestination: {GLOSSARY}\n"
-        f"source: {repo}'s hubnode, {time.strftime('%Y-%m-%d')}\nstatus: staged\n---\n"
+    write_text(path, f"---\nid: {new_item_id()}\ntarget: {fam.meta_name}\nkind: doc\nchange: update\ndestination: {GLOSSARY}\n"
+        f"source: {repo}'s hubnode, {time.strftime('%Y-%m-%d')}\n---\n"
         f"# Label: {label}\n\n{repo} labels its roadmap work `{label}`, a term {GLOSSARY} doesn't have. "
         f"Add it as a term, an `### ` heading under its product or feature, or under `# {BASIC_TERMS}`; {repo}'s next "
         f"`jig roadmap --edit` then puts the label on these.\n\n## Labels\n" + "\n".join(sorted(set(named))) + "\n")
     return path
 
 
-def entry_of(word: str) -> str:
-    """An entry as a person may type it: `staged:<file>`, `spec:<name>`, or the file's path."""
+def hold_word(root: Path, word: str, take: bool, said: list[str]) -> tuple[str, str]:
+    """An entry as a person may type it, an id or an item's file, as (its id, its file from ROOT, or
+    "" where none is here). Holding a staged file with no id (one a chat wrote) gives it one first.
+    A report waiting beside the repos list is copied in."""
     w = word.strip()
-    if w.startswith(f"{STAGING}/"):
-        w = "staged:" + w[len(STAGING) + 1:]
-    elif w.startswith(SPECS) and w.endswith(".md"):
-        w = spec_entry(w)
-    if not ENTRY.fullmatch(w):
-        die(f"{word!r} is no entry: an entry is `staged:<file>` (a file in {STAGING}/) or "
-            f"`spec:<name>` (its file in {SPECS}, less .md)", 2)
-    return w
-
-
-def with_scope_line(text: str, scopes: list[str]) -> str:
-    """A spec's TEXT with its `Scope:` line saying SCOPES: rewritten in place, put under its
-    `Source:` lines (else under its title) where it has none, and taken out when SCOPES is empty."""
-    line = f"Scope: {', '.join(scopes)}"
-    if re.search(r"^Scope:[ \t]*.*$", text, re.M):
-        return re.sub(r"^Scope:[ \t]*.*\n?", line + "\n" if scopes else "", text, count=1, flags=re.M)
-    if not scopes:
-        return text
-    lines = text.split("\n")
-    end = next((i for i, l in enumerate(lines) if l.startswith("## ")), len(lines))
-    src = [i for i in range(end) if lines[i].startswith("Source:")]
-    at = src[-1] + 1 if src else next((i + 1 for i in range(end) if lines[i].startswith("# ")), 0)
-    if not src and at:
-        lines[at:at] = ["", line]
-    else:
-        lines.insert(at, line)
-    return "\n".join(lines)
+    if ENTRY.fullmatch(w):
+        return w, entry_path(w)
+    name = Path(w).name
+    if not name.endswith(".md"):
+        die(f"{word!r} is no entry: an entry is an item's id (a ULID) or its file, "
+            f"in {STAGING}/ or {SPECS}", 2)
+    spec = w.startswith(SPECS) or (not w.startswith(STAGING) and (root / SPECS / name).is_file())
+    f = f"{SPECS}{name}" if spec else f"{STAGING}/{name}"
+    if take and not spec and not (root / f).is_file():
+        waiting = feedback_dir() / name
+        if not waiting.is_file():
+            die(f"no {name} in {STAGING}/ or {feedback_dir().as_posix()}")
+        (root / STAGING).mkdir(parents=True, exist_ok=True)
+        shutil.copy2(waiting, root / f)
+        waiting.unlink()
+        said.append(f"{name} copied from {feedback_dir().as_posix()}")
+    if not (root / f).is_file():
+        die(f"no {f}")
+    if take:
+        for _, new in id_items(root, [f]):
+            said.append(f"gave {name} the id {new}")
+    return item_id_of(read_text(root / f, errors="replace")), f
 
 
 def held_where(raw: str, entry: str) -> list[str]:
@@ -17138,36 +18634,41 @@ def held_where(raw: str, entry: str) -> list[str]:
 
 def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: bool) -> int:
     """`jig roadmap hold|unhold <holder> <entry>…`: put entries in a scope's or a No phase
-    list's order, or take them out, in the trunk checkout's roadmap. Holding a staged doc
-    tracks it where it is (`git add -f`); a report waiting beside the repos list is copied in
-    first. A held spec carries its holder on its `Scope:` line. Letting go untracks a staged doc
-    and leaves the file. Nothing is committed: a roadmap change is the owner's, on trunk."""
+    list's order, or take them out, in the trunk checkout's roadmap, by id. Holding a staged doc
+    gives it an id if it has none and tracks it where it is (`git add -f`); a report waiting beside the repos list is
+    copied in first. Letting go untracks a staged doc and leaves the file. Nothing is committed: a roadmap change is the owner's, on trunk.
+    In a pararepo the item stays here, staged on its trunk, and the hold goes onto this repo's open
+    roadmap proposal in the metarepo, as `jig roadmap --edit` writes there."""
     verb = "hold" if take else "unhold"
     if len(words) < 2:
         die(f"jig roadmap {verb} <phase>/<scope> | \"{NO_PHASE}\" <entry>…", 2)
-    if fam.reads_meta:
-        die(f"the roadmap is {fam.meta_name}'s: hold its entries there, by its own roadmap change")
     here = Path(git("rev-parse", "--show-toplevel") or ".")
     if git("branch", "--show-current") != trunk or not is_main_worktree(here):
         die(f"{verb} in the {trunk} checkout: R5 keeps {ROADMAP} on {trunk}")
-    path = root / ROADMAP
-    raw = read_raw(path) if path.is_file() else ""
+    if fam.reads_meta:
+        if fam.meta_loc is None:
+            die(f"the roadmap is {unreached(fam.meta_name)}'s, which can't be reached here (`jig repos`): nothing held")
+        path, raw = draft_path(), roadmap_base(root, fam, trunk)
+    else:
+        path = root / ROADMAP
+        raw = read_raw(path) if path.is_file() else ""
     data = roadmap_load(raw)
     if data is None:
         die(f"{ROADMAP} is not a JSON object: fix it first")
     if is_old_shape(data):
         die(f"{ROADMAP} is still 0.17's, its {NO_PHASE} items holding nothing: `jig update --apply` converts it, "
             "holding each scope's text and the specs taking it; then hold more")
-    holder, entries = words[0], [entry_of(w) for w in words[1:]]
+    holder = words[0]
     holders = roadmap_holders(raw)
     board = Board.load(root)
-    open_specs = {spec_name(j.get("spec") or "") for j in board.jobs.values() if is_spec(j.get("spec") or "")}
     if holder not in holders:
         die(f"the roadmap has no {holder}: a holder is <phase>/<scope>, or {NO_PHASE} "
             f"(<Product> {NO_PHASE} for a product's list)")
-    said = []
-    for e in entries:
-        f = entry_path(e)
+    said: list[str] = []
+    entries = [hold_word(root, w, take, said) for w in words[1:]]
+    ended = ended_items(Snapshot(trunk), board) if take else {}
+    for e, f in entries:
+        staged = f.startswith(f"{STAGING}/")
         where = held_where(roadmap_dumps(data), e)
         # Held in No phase and now in a scope: the entry moves there, placed (rig's question).
         is_scope = holder in {f"{phase_key(p)}/{x.get('id')}" for p in data.get("phases") or []
@@ -17176,22 +18677,12 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
         if take:
             if holder in where:
                 die(f"{holder} holds {e} already")
-            if e.startswith("staged:") and set(where) - set(moving):
+            if staged and set(where) - set(moving):
                 die(f"{e} is held by {', '.join(where)} already: a staged doc has one place in the plan")
-            if e.startswith("staged:") and not (root / f).is_file():
-                waiting = feedback_dir() / Path(f).name
-                if not waiting.is_file():
-                    die(f"no {Path(f).name} in {STAGING}/ or {feedback_dir().as_posix()}")
-                (root / STAGING).mkdir(parents=True, exist_ok=True)
-                shutil.copy2(waiting, root / f)
-                waiting.unlink()
-                said.append(f"{Path(f).name} copied from {feedback_dir().as_posix()}")
-            # A stubnode's spec rides its scope's branch, and reaches trunk at that job's merge.
-            if e.startswith("spec:") and not (root / f).is_file() and spec_name(f) not in open_specs \
-                    and holder not in handed_scopes(board.jobs) \
-                    and not note_for(f, completing_notes(Snapshot(trunk))):
-                die(f"no {f}, no open job's spec, and no note on {trunk} completes it: "
-                    f"a held spec is on {trunk}, merged or open")
+            # A stubnode's spec rides its scope's branch, and reaches trunk at that job's merge;
+            # in a family, an item not here may be another repo's, on its own trunk.
+            if not f and e not in ended and holder not in handed_scopes(board.jobs) and fam.kind == "own":
+                die(f"no item on {trunk} carries {e}, and nothing ended it: hold an item {trunk} has")
         elif holder not in where:
             die(f"{holder} doesn't hold {e}" + (f": {', '.join(where)} does" if where else ""))
         else:
@@ -17252,20 +18743,23 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
             data["no_phase"] = [r for r in data["no_phase"] if not (isinstance(r, dict) and r.get("entry") == e)]
             if take:
                 data["no_phase"].append({"entry": e, **({"product": product} if product else {})})
-        if e.startswith("staged:"):
+        if staged:
+            # A doc's attachments folder is tracked and let go with it.
+            fs = [f] + ([f.removesuffix(".md")] if (root / f.removesuffix(".md")).is_dir() else [])
             if take:
-                git("add", "-f", "--", f, check=True)
-            elif git("ls-files", "--", f):
-                git("rm", "-q", "--cached", "--", f, check=True)
-        elif (root / f).is_file():
-            text = read_raw(root / f)
-            had = spec_scopes(text)
-            had = [x for x in had if x not in moving]
-            scopes = (had + ([holder] if holder not in had else [])) if take else [x for x in had if x != holder]
-            write_raw(root / f, with_scope_line(text, scopes))
+                git("add", "-f", "--", *fs, check=True)
+            elif git("ls-files", "--", *fs):
+                git("rm", "-r", "-q", "--cached", "--", *[x for x in fs if git("ls-files", "--", x)], check=True)
+        elif f and take and not git("ls-files", "--", f):
             git("add", "--", f, check=True)
         said.append(f"{'held' if take else 'let go'} {e} {'in' if take else 'from'} {holder}")
     write_text(path, roadmap_dumps(data))
+    if fam.reads_meta:
+        for x in said:
+            print(x)
+        if any(f.startswith(f"{STAGING}/") for _, f in entries) and take:
+            print(f"staged what it holds here: commit it on {trunk} with the claim below")
+        return roadmap_edit(root, fam, trunk, str(path))
     git("add", "--", ROADMAP, check=True)
     for x in said:
         print(x)
@@ -17312,11 +18806,6 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
     result = splice_sections(trunk_text, drop_labels(new, set(staged)), keep) if fam.kind == "para" else new
     have = set(Snapshot(trunk).ls("docs/"))
     out += roadmap_problems(result, fam, have, trunk)
-    dropped = dropped_scopes(trunk_text, roadmap_scopes(result), Snapshot(trunk), fam)
-    out += [f"{ROADMAP} drops {', '.join(gone)}, which {f} still {verb}: re-point its {line} line first"
-            for f, gone, line, verb in scope_holders(dropped, [(f, at_rev(trunk, f)) for f in Snapshot(trunk).ls(SPECS)
-                                                   + Snapshot(trunk).ls(HANDOFFS)])]
-    out += others_holding(dropped, fam)
     if out:
         for x in out:
             print(f"{draft}: {unline(x)}" if not x.startswith(ROADMAP) else x)
@@ -17337,7 +18826,7 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
     num = max([int(r[0][1:]) for r in buffer_rows(buffer_in(root))
                if re.fullmatch(r"B\d+", r[0])] or [0]) + 1
     if ids:
-        row = [f"B{num}", ", ".join(f"{fam.meta_name}/{ROADMAP} § {h}" for h in heads), "; ".join(ids),
+        row = [f"B{num}", ", ".join(f"{repo_ref(fam.meta_name)}/{ROADMAP} § {h}" for h in heads), "; ".join(ids),
                f"hubnode, {time.strftime('%Y-%m-%d')}", "Open"]
         # The branch first, then the row and the spec: a refused commit leaves nothing written.
         spec, branch = open_roadmap_proposal(root, para["meta"], fam.meta_loc)
@@ -17347,7 +18836,7 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
             branch = open_proposal(para, fam.meta_loc, spec.stem)
         on = roadmap_raw(f"refs/heads/{branch}", cwd=fam.meta_loc)
         why = plumb_commit(fam.meta_loc, branch, ROADMAP, splice_sections(on, drop_labels(new, set(staged)), keep),
-                           f"roadmap: {root.name}: {'; '.join(ids)}")
+                           f"roadmap: {repo_ref(root.name, fam.meta_loc)}: {'; '.join(ids)}")
         if why:
             if opened:
                 git("branch", "-D", branch, cwd=str(fam.meta_loc))
@@ -17441,7 +18930,7 @@ def family_report(root: Path, trunk: str) -> dict | None:
     for name, loc in members[1:]:
         for f in sorted((loc / SPECS).glob("*.md")) if (loc / SPECS).is_dir() else []:
             for m in PROPOSAL.finditer(read_text(f, errors="replace")):
-                if m.group("branch") and m.group("meta") == meta_name:
+                if m.group("branch") and name_in(m.group("meta"), {meta_name}):
                     cites.setdefault(m.group("branch"), []).append(f"{name}:{SPECS}{f.name}")
     for b in git("for-each-ref", "--format=%(refname:short)", "refs/heads/propose/", cwd=str(meta_loc)).split():
         empty = proposal_empty(meta_loc, b, mtrunk)
@@ -17567,7 +19056,7 @@ def product_file(path: str, meta: dict | None = None) -> bool:
 
 
 def scope_ids(text: str) -> list[str]:
-    """Every id a `Scope:` line may name: each scope, and each No phase list."""
+    """Every holder `jig roadmap hold` may name: each scope, and each No phase list."""
     return list(roadmap_holders(text))
 
 
@@ -17945,8 +19434,8 @@ def proposed_branch(branch: str, trunk: str) -> bool:
 
 def moving_in(para: dict, staged: bool, removed: str | None = None, old_form: bool = False) -> list[str]:
     """The pararepo's commit removing its own roadmap (REMOVED, as JSON: trunk's roadmap.json, or
-    OLD_FORM, its old roadmap.md converted), once its phases and lists are the metarepo's: every
-    `Scope:` line it keeps names the metarepo's ids, read on its trunk."""
+    OLD_FORM, its old roadmap.md converted), once its phases and lists are the metarepo's, read
+    on its trunk."""
     removed = at_rev(Board.trunk_name(main_root()), ROADMAP) if removed is None else removed
     if empty_roadmap(removed) and not old_form:
         # The empty structure an init wrote before `init --para`: nothing in it moves in. An old
@@ -17955,7 +19444,7 @@ def moving_in(para: dict, staged: bool, removed: str | None = None, old_form: bo
     loc = meta_checkout(main_root(), para)
     if loc is None:
         print(f"jig: warning: {unreached(para.get('meta', 'the metarepo'))} isn't reachable here (`jig repos`), so "
-              f"the Scope: lines this commit keeps pass unchecked", file=sys.stderr)
+              f"that its phases are there passes unchecked", file=sys.stderr)
         return []
     text = trunk_show(loc, ROADMAP) or ""
     owners = term_owners(trunk_show(loc, GLOSSARY) or "", meta_names(loc, para.get("meta", "")))
@@ -17971,44 +19460,7 @@ def moving_in(para: dict, staged: bool, removed: str | None = None, old_form: bo
         return [f"{ROADMAP}: this commit removes it, but {para['meta']}'s roadmap holds none of this repo's "
                 f"products yet, so its phases would be on no trunk: name the product in {para['meta']}'s "
                 f"glossary with its `Repo:` line, and propose its phases there first (a claim in {BUFFER_DIR}/, `jig propose`)"]
-    known = roadmap_scopes(text)
-    out = []
-    for f in git("-c", "core.quotePath=false", "ls-files", "--", SPECS, HANDOFFS).splitlines():
-        if takes_scopes(f) and (what := cited(f, in_index(f, staged), lambda sc: sc not in known)):
-            out.append(f"{f} {what}, which {para['meta']}'s {ROADMAP} on its trunk doesn't "
-                       f"have: this commit removes {ROADMAP}, so re-point it to {para['meta']}'s ids here")
-    return out
-
-
-def dropped_scopes(old: str, known: set[str], snap: Snapshot, fam: "Family") -> set[str]:
-    """The scopes and items roadmap OLD has and KNOWN lacks. A built list item stays, shown
-    done, until the owner's roadmap change removes it: its notes keep naming it, so dropping a
-    done one is no drop."""
-    built = {s["id"] for s in roadmap_list(snap, fam) if s["state"] == "done"}
-    return roadmap_scopes(old) - known - built
-
-
-def scope_holders(dropped: set[str], files: list[tuple[str, str]]) -> list[tuple[str, list[str], str, str]]:
-    """(file, the DROPPED ids it names, its line, what the line does) for each spec or note of
-    FILES, (path, text): a `Scope:` line that takes them, naming ids the roadmap must keep."""
-    out = []
-    for f, text in files:
-        if not takes_scopes(f):
-            continue
-        if gone := [s for s in scopes_in(f, text) if s in dropped]:
-            out.append((f, gone, "Scope:", "takes"))
-    return out
-
-
-def others_holding(dropped: set[str], fam: "Family") -> list[str]:
-    """A refusal for each spec or note of a pararepo planning from this roadmap that takes a
-    DROPPED scope: it takes the scopes in its own specs and notes."""
-    out = []
-    for label, sn in fam.others:
-        for f, gone, line, verb in scope_holders(dropped, [(f, sn.show(f)) for f in sn.ls(SPECS) + sn.ls(HANDOFFS)]):
-            out.append(f"{ROADMAP} drops {', '.join(gone)}, which {label}:{f} still {verb}: "
-                       f"{label} re-points its {line} line first")
-    return out
+    return []
 
 
 # A move's own lines in the metarepo's log, added by its proposal: the page landing here with its
@@ -18030,7 +19482,8 @@ def proposal_section_refusals(branch: str, fork: str, text: str, fam: "Family", 
     for r in meta.get("paras") or []:
         loc = repo_path(r)
         # A repo not on this computer is taken to be in a folder of its listed name.
-        for n, into in ((r if loc is None else loc.name, folders), (r, listed)):
+        # A pararepo outside this one's family names its branch by its token (repo_ref).
+        for n, into in ((r if loc is None else loc.name, folders), (r, listed), (repo_ref(r), listed)):
             if branch.startswith(made := proposal_branch(n, "")):
                 into.append((made, r))
     # Only a folder's name makes a branch, so a listed name counts when no folder's does.
@@ -18056,21 +19509,21 @@ def proposal_section_refusals(branch: str, fork: str, text: str, fam: "Family", 
         a = set((roadmap_records(fork) or {}).get("products") or [])
         b = set((roadmap_records(text) or {}).get("products") or [])
         owners = fam.owners if fork_owners is None else {**fork_owners, **fam.owners}
-        return all(owners.get(p, "") == repo for p in a ^ b)
-    owns = lambda h: whose(h) == repo if h else products_owned()
+        return all(name_in(owners.get(p, ""), {repo}) for p in a ^ b)
+    owns = lambda h: name_in(whose(h), {repo}) if h else products_owned()
     owner = lambda h: whose(h) or "this repo"
     return section_refusals(fork, text, owns, owner, repo, True)
 
 
 def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
-                  guarded: list[str]) -> list[str]:
-    """Scopes a spec cites must be the roadmap's. On trunk the commit's own roadmap counts, so
-    one commit can add a scope and the spec taking it, or drop one and re-point its specs."""
+                  guarded: list[str], proposal: str = "") -> list[str]:
+    """The roadmap's own shape on trunk, a proposal's sections, and a pararepo's roadmap staying
+    its metarepo's."""
     trunk = board.trunk
     on_trunk = branch == trunk
     old = at_rev(trunk, ROADMAP)
     fam = family(main_root(), trunk)
-    out, named = [], set()
+    out: list[str] = []
     adds = on_trunk and bool(in_index(ROADMAP, staged))
     if fam.reads_meta and not old and adds and fam.meta_loc is not None \
             and any(fam.ours(p) for p in fam.products_in()):
@@ -18100,7 +19553,8 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
         if empty_roadmap(converted) and not uncarried(old_md, {}):
             return []
         return moving_in(para, staged, converted, old_form=True)
-    if load_meta(trunk) is not None and proposed_branch(branch, trunk) and ROADMAP in paths:
+    proposal = proposal or branch
+    if load_meta(trunk) is not None and proposed_branch(proposal, trunk) and ROADMAP in paths:
         # A pararepo's proposal: its merge is judged on trunk; what it says is checked here too,
         # as `jig roadmap --edit` checks it: only the proposing repo's sections change.
         if shape := roadmap_file_problems(roadmap_raw(staged=True) if staged else roadmap_raw(cwd=Path(".")),
@@ -18114,7 +19568,7 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
         # The branch's own glossary says whose a heading is: a product it proposes is its own.
         if own := in_index(GLOSSARY, staged):
             fam.owners = term_owners(own)
-        problems = proposal_section_refusals(branch, at_rev(fork, ROADMAP) if fork else old, text, fam,
+        problems = proposal_section_refusals(proposal, at_rev(fork, ROADMAP) if fork else old, text, fam,
                                              load_meta(trunk),
                                              term_owners(at_rev(fork, GLOSSARY) or "") if fork else None)
         parsed = roadmap_phases(text, problems)
@@ -18124,26 +19578,10 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
         return [f"{ROADMAP} {unline(x)}" for x in problems]
     if fam.reads_meta and not old and not adds:
         # The roadmap is the metarepo's, read live from its trunk: no release carries it.
-        takers = [f for f in paths if takes_scopes(f) and cited(f, in_index(f, staged), lambda s: True)]
-        if fam.meta_loc is None:
-            if takers:
-                print(f"jig: warning: {unreached(fam.meta_name or 'the metarepo')} isn't reachable here (`jig repos`), "
-                      f"so the Scope: lines in {', '.join(takers)} pass unchecked", file=sys.stderr)
-            return []
-        known = roadmap_scopes(fam.text)
-        for f in takers:
-            if what := cited(f, in_index(f, staged), lambda s: s not in known):
-                out.append(f"{f} {what}, which {fam.meta_name}'s {ROADMAP} on its trunk "
-                           "doesn't have: a Scope: line names <phase>/<scope> from it, or its No phase list")
         return out
     text = in_index(ROADMAP, staged) if on_trunk else old
     if not text and not old:
-        # Every stand-alone repo and metarepo keeps a roadmap, so an id named before trunk has
-        # one names nothing: it would read as placed while no list holds it.
-        return [f"{f} {what}, but {trunk} has no {ROADMAP}: `jig roadmap` in the {trunk} checkout "
-                "writes it, then name ids from it"
-                for f in paths if takes_scopes(f) and (what := cited(f, in_index(f, staged), lambda s: True))]
-    known = roadmap_scopes(text)
+        return out
     if on_trunk and (ROADMAP in paths or GLOSSARY in guarded):
         # Products are a metarepo's (Family reads them only there), so elsewhere a product is
         # refused as jig roadmap reports it, never committed for the readers to miss.
@@ -18163,25 +19601,6 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
         hint = (f" ({GLOSSARY} changes in this commit: re-point or drop the label in it)"
                 if GLOSSARY in guarded else "")
         out += [f"{ROADMAP} {unline(x)}{hint}" for x in roadmap_label_problems(text, in_index(GLOSSARY, staged) or None)]
-    if on_trunk and (ROADMAP in guarded or OLD_ROADMAP in guarded):
-        # Before the conversion, trunk's roadmap is its old roadmap.md, read as converted: a
-        # conversion commit that loses a phase drops its scopes like any other.
-        base = old or (roadmap_dumps(roadmap_data(old_md, {})) if (old_md := at_rev(trunk, OLD_ROADMAP)) else "")
-        dropped = dropped_scopes(base, known, Snapshot(trunk), fam)
-        here = git("-c", "core.quotePath=false", "ls-files", "--", SPECS, HANDOFFS).splitlines()
-        for f, gone, line, verb in scope_holders(dropped, [(f, in_index(f, staged)) for f in here]):
-            named.add(f)
-            out.append(f"{ROADMAP} drops {', '.join(gone)}, which {f} still {verb}: re-point "
-                       f"the {line} line in {f} in this commit")
-        out += others_holding(dropped, fam)
-        for name in fam.unreachable:
-            print(f"jig: warning: {name} isn't reachable here (`jig repos`): a scope its specs take "
-                  "may be dropped unseen", file=sys.stderr)
-    for f in paths:
-        if takes_scopes(f) and f not in named and (what := cited(f, in_index(f, staged),
-                                                                 lambda s: s not in known)):
-            out.append(f"{f} {what}, which {ROADMAP} on {trunk} doesn't have: "
-                       "a Scope: line names <phase>/<scope> from it, or its No phase list")
     return out
 
 
@@ -18446,7 +19865,10 @@ def cmd_inbox(root: Path, args) -> int:
     if not is_main_worktree(root):
         die(f"refused: {INBOX} is the hubnode's; run `jig inbox` in the trunk checkout, {main_root()}", 2)
     try:
-        fetch_messages(Board.load(root))
+        board = Board.load(root)
+        fetch_messages(board)
+        if load_meta(board.trunk) is not None:
+            take_ends(root)
     except SystemExit:
         pass
     msgs, wrong = [], []
@@ -18852,6 +20274,82 @@ def knows_holds(root: Path) -> bool:
     return (trunk_stamp(root) or 0) >= HOLDS_STAMP
 
 
+OLD_ENTRY_IN_JSON = re.compile(r'(?<=["/])(staged|spec):([A-Za-z0-9][\w.-]*)(?=")')
+
+
+def tracked_items(root: Path) -> list[str]:
+    return [f for f in git("-c", "core.quotePath=false", "ls-files", "--", STAGING, SPECS, cwd=str(root)).splitlines()
+            if is_item(f)]
+
+
+def unconverted_item(root: Path, f: str, tracked: bool) -> bool:
+    """Whether the item at F still reads as before ULIDs: a tracked one without one, an untracked
+    one with an id of an older form (one a chat wrote has none, given when it is held), a
+    `staged:` or `status:` header, or a spec's `Scope:` line."""
+    text = read_text(root / f, errors="replace")
+    head = item_header(text)[0]
+    i = head.get("id") or ""
+    return (tracked or bool(i)) and not re.fullmatch(ULID, i) or any(k in head for k in RETIRED_ITEM_KEYS) \
+        or is_spec(f) and bool(re.search(r"^Scope:", body_top(item_header(text)[1]), re.M))
+
+
+def held_closed_specs(root: Path) -> list[str]:
+    """Each `spec:<name>` the roadmap holds whose spec has closed, its file gone."""
+    raw = read_raw(jp(root, ROADMAP)) if jp(root, ROADMAP).is_file() else ""
+    return sorted({n for k, n in OLD_ENTRY_IN_JSON.findall(raw) if k == "spec" and not (root / f"{SPECS}{n}.md").is_file()})
+
+
+def items_by_hand(root: Path, para: bool = False) -> list[tuple[str, str]]:
+    """`jig update`'s dry run, under Repo files to review: each item still in the forms before ids,
+    each roadmap entry or `after` naming a file, and each note completing a spec the roadmap holds
+    that carries no `Id:`, with its hand step. The update converts none of them: the migration is
+    by hand, by the release notes' steps, and this list is its check. In a pararepo, whose staged
+    docs the metarepo's roadmap holds, the hook here refuses a tracked doc it doesn't hold, so the
+    metarepo's trunk takes the new id first."""
+    out: list[tuple[str, str]] = []
+    tracked = set(tracked_items(root))
+    for d in (STAGING, SPECS.rstrip("/")):
+        for p in sorted((root / d).glob("*.md")) if (root / d).is_dir() else []:
+            f = p.relative_to(root).as_posix()
+            if not is_item(f) or not unconverted_item(root, f, f in tracked):
+                continue
+            text = read_text(p, errors="replace")
+            head, body, _ = item_header(text)
+            i = head.get("id") or ""
+            if not re.fullmatch(ULID, i) and (f in tracked or i):
+                # Ended items keep their old ids, which history names; a live one is given a ULID.
+                cites = [c for c in git("grep", "-lF", "-e", i, "--", ".", cwd=str(root)).splitlines()
+                         if c != f] if i else []
+                out.append((f, (f"id {i}" if i else "no id") + ": delete its `id:` line, run "
+                               f"`jig item id {f}`, and put the new id in place of the old"
+                               + (f" in {', '.join(cites)}" if cites else "") + ", all in one trunk commit"
+                               + (" after the metarepo's trunk commit putting it in the old one's place in its "
+                                  "roadmap" if para and i else "")))
+            for k in RETIRED_ITEM_KEYS:
+                if k in head:
+                    out.append((f, f"its header says `{k}:`: an item's folder is its state; delete the line"))
+            if is_spec(f) and (sc := spec_scopes(body_top(body))):
+                out.append((f, f"a `Scope:` line ({', '.join(sc)}): delete it; the scope holds the spec's "
+                               f"id (`jig roadmap hold <scope> {f}` once it has its ULID)"))
+    raw = read_raw(jp(root, ROADMAP)) if jp(root, ROADMAP).is_file() else ""
+    for k, n in dict.fromkeys(OLD_ENTRY_IN_JSON.findall(raw)):
+        f = f"{STAGING}/{n}" if k == "staged" else f"{SPECS}{n}.md"
+        out.append((ROADMAP, f"`{k}:{n}` names a file: write its item's id in its place, entry and "
+                             "`after` alike (`jig roadmap --draft`, then `--edit`)"
+                    + ("" if (root / f).is_file() else
+                       f"; {f} has closed, so its id is the one its note's `Id:` line carries")))
+    notes = [p for p in sorted((root / HANDOFFS).glob("*.md"))] if (root / HANDOFFS).is_dir() else []
+    for n in held_closed_specs(root):
+        for note in notes:
+            text = read_text(note, errors="replace")
+            m = re.search(r"^Spec: (\S+)", text, re.M)
+            if m and Path(note_spec(m.group(1))).name == f"{n}.md" and not re.search(r"^Id: ", text, re.M):
+                out.append((note.relative_to(root).as_posix(),
+                            f"completes spec `{n}`, which {ROADMAP} holds: add `Id: {new_item_id()}` under "
+                            "its `Spec:` line, and hold that id"))
+    return out
+
+
 def unheld_roadmap(root: Path) -> dict | None:
     """ROOT's roadmap where it is still 0.17's, else None: a No phase item with an `id`, or
     scopes of which none holds anything with no No phase entry either. A roadmap holding any
@@ -18887,6 +20385,67 @@ def work_said(r: dict) -> str:
             (f"Stopped at: {r['stopped_at']}." if r.get("stopped_at") else ""),
             (f"Parked {r['parked']}." if r.get("parked") else "")]
     return "\n\n".join([out[0]] + [x for x in said if x]) + "\n"
+
+
+# The forms before items had ids, read only by the update's steps and its hand list: a spec's `Scope:` line
+# (and a closed spec's, kept on its note), and the `staged:<file>` and `spec:<name>` entries.
+
+def spec_scopes(text: str) -> list[str]:
+    """The scopes a spec's `Scope:` line takes, in its order."""
+    m = re.search(r"^Scope:[ \t]*(.*)$", text, re.M)
+    return [s.strip().strip("`") for s in m.group(1).split(",") if s.strip()] if m else []
+
+
+def takes_scopes(path: str) -> bool:
+    """A spec, or a handoff note, which kept the scopes of a spec that had closed."""
+    return is_spec(path) or path.startswith(HANDOFFS) and path.endswith(".md")
+
+
+def scopes_in(path: str, text: str) -> list[str]:
+    return spec_scopes(note_head(text) if path.startswith(HANDOFFS) else text)
+
+
+def spec_entry(path: str) -> str:
+    return f"spec:{Path(path).name.removesuffix('.md')}"
+
+
+def with_scope_line(text: str, scopes: list[str]) -> str:
+    """A spec's TEXT with its `Scope:` line saying SCOPES, in place; added under its `Source:`
+    lines (else its title) where it has none; taken out when SCOPES is empty."""
+    line = f"Scope: {', '.join(scopes)}"
+    if re.search(r"^Scope:[ \t]*.*$", text, re.M):
+        return re.sub(r"^Scope:[ \t]*.*\n?", line + "\n" if scopes else "", text, count=1, flags=re.M)
+    if not scopes:
+        return text
+    lines = text.split("\n")
+    end = next((i for i, l in enumerate(lines) if l.startswith("## ")), len(lines))
+    src = [i for i in range(end) if lines[i].startswith("Source:")]
+    at = src[-1] + 1 if src else next((i + 1 for i in range(end) if lines[i].startswith("# ")), 0)
+    if not src and at:
+        lines[at:at] = ["", line]
+    else:
+        lines.insert(at, line)
+    return "\n".join(lines)
+
+
+def scope_takers(snap: Snapshot, label: str = "") -> tuple[dict[str, list[tuple[str, bool]]], dict[str, str]]:
+    """({scope id: [(spec, complete)]}, {closed spec: its note}) from SNAP's specs' and notes'
+    `Scope:` lines, each spec named as LABEL's (`<repo>:<path>`) when it is another repo's."""
+    takes: dict[str, list[tuple[str, bool]]] = {}
+    tree = specs_in(snap)
+    notes, bodies = completing_notes(snap), {n.path: n.body for n in notes_in(snap)}
+    name = lambda f: f"{label}:{f}" if label else f
+    for f, text in tree.items():
+        for sc in spec_scopes(text):
+            takes.setdefault(sc, []).append((name(f), bool(note_for(f, notes))))
+    names = {Path(f).name for f in tree}
+    closed: dict[str, str] = {}
+    for spec, note in sorted(notes.items()):
+        if spec not in tree and Path(spec).name not in names:
+            for sc in spec_scopes(note_head(bodies[note])):
+                takes.setdefault(sc, []).append((name(spec), True))
+                closed[name(spec)] = name(note)
+    return takes, closed
 
 
 def holds_plan(root: Path) -> list[dict]:
@@ -18951,11 +20510,13 @@ def holds_step_label(root: Path) -> str:
              for ph in data.get("phases") or [] if isinstance(ph, dict)
              for sc in [ph] + [x for x in ph.get("scopes") or [] if isinstance(x, dict)]
              for k in ("after", "needed_by") for r in strs(sc.get(k)) if r in items]
+    # Named by file: the conversion that follows gives each its id.
+    said = [OLD_ENTRY.sub(lambda m: f"{STAGING}/{m.group(2)}" if m.group(1) == "staged" else f"{SPECS}{m.group(2)}.md", x)
+            for x in said]
     return (f"give each scope and {NO_PHASE} item of {ROADMAP} what it holds: a `feature-request` staged doc "
             f"of its own text (its touches, waits and labels as prose), tracked in {STAGING}/, where nothing takes "
             f"it; one a spec takes holds that spec alone. {NO_PHASE} items become entries, a wait "
-            f"on one kept, pointed at its entry (`{NO_PHASE}/staged:<file>`), and "
-            f"`Scope: {NO_PHASE}/<id>` lines say `{NO_PHASE}`: " + "; ".join(said))
+            f"on one kept, pointed at its entry: " + "; ".join(said))
 
 
 def item_ref(item_ids: dict[str, dict], ref: str) -> str:
@@ -19186,7 +20747,7 @@ def template_sources(root: Path, here: Path) -> dict[str, "Path | bytes"]:
     out |= {f"{TEMPLATES}/{n}": roadmap_dumps(ROADMAP_RECORDS[k]).encode() for n, k in JSON_TEMPLATES.items()}
     out[f"{TEMPLATES}/handoff.md"] = NOTE.format(
         job="<job>", head="<the commit it hands off>", today="<YYYY-MM-DD>", spec=f"{DIR}/project/specs/<task>.md",
-        partial="", replaces="Replaces: <the job's earlier note, when it hands off again>\n",
+        item="Id: <the spec's id>\n", partial="", replaces="Replaces: <the job's earlier note, when it hands off again>\n",
         deferred=f"{DEFERRED_DIR}/<job>.md, or none", ran="",
         foldin="- [ ] <page> — updated / no change because ___").encode()
     if para_repo(root):
@@ -19203,23 +20764,27 @@ def rules_stash(root: Path) -> Path:
 
 
 def rules_sources(root: Path, here: Path) -> dict[str, Path]:
-    """{path under RULES_DIR: its source} for every ruleset ROOT's kind follows: all of them,
-    but a metarepo's only where the config says kind meta, a pararepo's where it says para. The source is
-    HERE's rules/ folder, or for a family ruleset it lacks, the clone's stash."""
+    """{path under RULES_DIR: its source} for every ruleset ROOT follows: all of them,
+    but a metarepo's only where the config says kind meta, a pararepo's where it says para, and the
+    data ruleset where it sets `data`. The source is HERE's rules/ folder, or for one of those it
+    lacks, the clone's stash."""
     out = {}
     for n in RULE_FILES:
         if n in KIND_RULES and not (meta_repo(root) if KIND_RULES[n] == "meta" else para_repo(root)):
             continue
+        if n == DATA_RULES and not data_repo(root):
+            continue
         src = here / "process" / "rules" / n
-        if n in KIND_RULES and not src.is_file() and (rules_stash(root) / n).is_file():
+        if n in STASHED_RULES and not src.is_file() and (rules_stash(root) / n).is_file():
             src = rules_stash(root) / n
         out[f"{RULES_DIR}/{n}"] = src
     return out
 
 
 def stash_family_rules(root: Path, here: Path) -> None:
-    """Keep HERE's family rulesets in the clone's stash, for a kind the repo may become."""
-    for n in KIND_RULES:
+    """Keep HERE's family rulesets, and the data ruleset, in the clone's stash, for a kind the repo
+    may become or a database it may get."""
+    for n in STASHED_RULES:
         if (here / "process" / "rules" / n).is_file():
             rules_stash(root).mkdir(parents=True, exist_ok=True)
             copy_text(here / "process" / "rules" / n, rules_stash(root) / n)
@@ -19245,6 +20810,8 @@ def write_rules(root: Path) -> None:
     for name, theirs in KIND_RULES.items():
         if theirs != kind:
             (jp(root, RULES_DIR) / name).unlink(missing_ok=True)
+    if not data_repo(root):
+        (jp(root, RULES_DIR) / DATA_RULES).unlink(missing_ok=True)
 
 
 def blob_of(src: "Path | bytes") -> bytes:
@@ -19465,8 +21032,8 @@ def converted(root: Path, texts: "dict[str, str | None] | None" = None) -> dict:
     entries, keep = old_entries(log, prefix)
     idea_entries_, _ = old_entries(ideas, prefix)
     decisions = [e for e in entries if e["word"] == "Accepted"]
-    # The log removed an entry when a new one superseded it; a record stays, so each one the
-    # log no longer holds comes back from git as it last stood, superseded.
+    # The log removed an entry when a new one superseded it: each one the log no longer holds
+    # comes back from git as it last stood, a superseded record, which update then lists to remove.
     gone_from_log = superseded_from_history(decisions, prefix)
     decisions += gone_from_log
     opened = [e for e in entries if e["word"] != "Accepted"] + idea_entries_
@@ -19908,6 +21475,11 @@ def para_repo(root: Path) -> bool:
     return is_para(root) or jp(root, OLD_PARA).is_file()
 
 
+def data_repo(root: Path) -> bool:
+    """A repo with a database under the data ruleset: its config sets `data`."""
+    return isinstance(config_here(root).get("data"), dict)
+
+
 # What the family files held that the config doesn't, each with why it goes.
 DROPPED_FAMILY_KEYS = {
     "entry_files": "the files a pararepo cites are jig's fixed set: the records, the ideas and every page under docs/",
@@ -20344,13 +21916,12 @@ def left_behind(root: Path, files: list[str], plan: dict, handled: list[str]) ->
 
 
 def superseded_kept(root: Path) -> list[tuple[str, str]]:
-    """Each entry the log still holds that another supersedes: a log from when released sections
-    were frozen kept it, and now the superseding commit removes it."""
-    # The ideas too: an idea's Supersedes is a proposal's, which retires nothing, as in the log.
-    entries = log_entries(read_entries_text(root))
-    home = {e["id"]: e["file"] for e in entries}
-    return [(home[s], f"{s} is superseded by {e['id']}: remove it; the entry superseding it names it")
-            for e in entries for s in replaced(e) if s in home]
+    """Each record still on disk whose status says it is superseded: from when superseded records
+    stayed, and now deleted, as M2 accepts once its status names its successor, a successor
+    already deleted included."""
+    recs = {p: read_record(p, t) for p, t in record_files_in(root).items() if is_record(p)}
+    return [(p, f"{record_id(p)} is superseded by {by}: remove it; git keeps it")
+            for p, r in recs.items() if (by := superseded_by(r))]
 
 
 def files_to_review(root: Path, plan: dict, template: Path | None = None,
@@ -21211,6 +22782,9 @@ def cmd_update(root: Path, args) -> int:
     review += superseded_kept(root)
     review += old_log_citations(root)
     review += check_levels_review(root)
+    # Items convert by hand: the dry run's list is the migration's check.
+    by_hand = items_by_hand(root, load_para(trunk, root) is not None)
+    review += by_hand
     # jig's retired AGENTS.md lines are jig's words, so update replaces them; a metarepo's
     # AGENTS.md changes only in a job (M4), so there they are listed as a job's.
     check_sh = f"{DIR}/process/scripts/check.sh"
@@ -21301,7 +22875,8 @@ def cmd_update(root: Path, args) -> int:
                    or stale_hooks or aidev_state or untracked or cache_line or ref_line or removed
                    or gate_left or retired)
     if not actions:
-        print("up to date")
+        print("up to date" if not by_hand else
+              f"the items' migration is by hand: {len(by_hand)} left, under Repo files to review, by the release notes' steps")
         for w in warnings:
             print(f"warning: {w}")
         # The repo's own files are no layout action, but they are still the plan survey sent here.
@@ -21314,7 +22889,7 @@ def cmd_update(root: Path, args) -> int:
             for line in removal_blocks(root, trunk, always=False):
                 print(line)
         if not (carried or gone_ids or jobs_moves or held):
-            return 0
+            return 1 if by_hand else 0
         # A recorded yes is carried out whether or not the layout is current.
         if args.apply and (refused or dirty):
             print("refused: " + ("; ".join(refused) or
@@ -22663,9 +24238,9 @@ def undefined_sweep(root: Path, files: list[str], roadmap: str) -> list[dict]:
     span}. An entry `<what> — stops at <where>; parked <date>.` becomes a `feature-request`
     staged doc, `<page>-<what>.md`, whose prose is what it says and the page it touches, held in
     No phase. One the roadmap already holds is `there`."""
-    have = roadmap_list_items(roadmap)
-    held = {i["entry"] for i in have}
-    taken = {i["entry"].split(":", 1)[1].removesuffix(".md") for i in have}
+    index = item_index(Snapshot(where="files", cwd=root))
+    held = {Path(index[i["entry"]]).stem for i in roadmap_list_items(roadmap) if i["entry"] in index}
+    taken = set(held) | ({f.stem for f in (root / STAGING).glob("*.md")} if (root / STAGING).is_dir() else set())
     out = []
     for page in product_pages(root, files):
         if page == OLD_LOG:
@@ -22687,7 +24262,7 @@ def undefined_sweep(root: Path, files: list[str], roadmap: str) -> list[dict]:
                 what = re.sub(r"\s+—\s+stops at\s+", "; stops at ", e, count=1).rstrip(" .")
                 words = re.findall(r"[a-z0-9]+", f"{Path(page).stem.lower()} {what.split(';')[0].lower()}")[:4]
                 iid = "-".join(words) or "parked"
-                same = f"staged:{iid}.md" in held or (root / STAGING / f"{iid}.md").is_file()
+                same = iid in held or (root / STAGING / f"{iid}.md").is_file()
                 if not same:
                     base_id, k = iid, 2
                     while iid in taken:
@@ -22698,11 +24273,11 @@ def undefined_sweep(root: Path, files: list[str], roadmap: str) -> list[dict]:
                     rec.update(text=m.group(1), stopped_at=m.group(2), **({"parked": m.group(3)} if m.group(3) else {}))
                 else:
                     rec["text"] = what
-                doc = (f"---\nstaged: true\ntarget: this\nkind: feature-request\nchange: new\n"
+                doc = (f"---\nid: {new_item_id()}\ntarget: this\nkind: feature-request\nchange: new\n"
                        f"destination: {SPECS}{iid}.md\nsource: jig update --sweep, from {page} ## Undefined\n"
-                       f"status: staged\n---\n{work_said(rec)}")
-                items.append({"id": iid, "there": same, "record": {"entry": f"staged:{iid}.md"}, "doc": doc,
-                              "line": f"- staged:{iid}.md: {what} (touches {page})"})
+                       f"---\n{work_said(rec)}")
+                items.append({"id": iid, "there": same, "doc": doc,
+                              "line": f"- {iid}.md: {what} (touches {page})"})
             out.append({"page": page, "items": items, "prose": prose, "span": (a, b)})
     return out
 
@@ -22799,13 +24374,15 @@ def cmd_sweep(root: Path, apply: bool) -> int:
     if new:
         if not roadmap and (why := roadmap_withheld(root)) and why != "para":
             die(why, 2)
-        write_raw(root / ROADMAP, with_list(roadmap, [i["record"] for i in new]))
-        written.append(ROADMAP)
         # Each entry is a staged doc the roadmap holds, so it is tracked where it stands.
         (root / STAGING).mkdir(parents=True, exist_ok=True)
-        for i in new:
-            write_raw(root / STAGING / f"{i['id']}.md", i["doc"])
-            git("add", "-f", "--", f"{STAGING}/{i['id']}.md", check=True)
+        docs = [f"{STAGING}/{i['id']}.md" for i in new]
+        for i, f in zip(new, docs):
+            write_raw(root / f, i["doc"])
+        write_raw(root / ROADMAP, with_list(roadmap, [{"entry": item_id_of(i["doc"])} for i in new]))
+        written.append(ROADMAP)
+        for f in docs:
+            git("add", "-f", "--", f, check=True)
     if pages_here:
         # Every span is a line range of the page as read, so a page's sections go in one write.
         spans: dict[str, list[tuple[int, int]]] = {}
@@ -23141,21 +24718,23 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
     then path order. A staged file's open or ready is the skill's call, read back from the store."""
     items = []
     at, listed = rig_order(board)
+    holding = scopes_holding(board)
     specs = waiting_specs(root, board)
     tag = release_tag(board.trunk)
     released = held_at(tag, list(specs))
     for path, text in specs.items():
+        iid = item_id_of(text)
         items.append({"kind": "spec", "released": tag if path in released else "", "id": spec_name(path), "path": path, "content": text,
-                      "touches": touches_spans(text), "after": built_after(text),
-                      "kept": sorted(kept_separate(text)), "scopes": spec_scopes(text)})
-        if spec_entry(path) in listed:
+                      "touches": touches_spans(text), "after": built_after(text), "item": iid,
+                      "scopes": holding.get(iid, [])})
+        if iid in listed:
             # A spec No phase holds is asked once, as its placement: start it now, or place it.
-            # It stays an item, so what overlaps it or builds after it still sees it.
-            items[-1]["placement"] = spec_entry(path)
+            # It stays an item, so what builds after it still sees it.
+            items[-1]["placement"] = iid
         # A move's spec is its step 2's job, which can't start until the receiver's trunk holds it.
         if wait := move_wait(root, path, text):
             items[-1]["blocked"] = [wait]
-    # A staged file a spec in flight carries, by its exact mark as `resolve` finds it, is that
+    # A staged file a spec in flight names, by its id as `resolve` finds it, is that
     # spec's work: it waits on it, or on the job building it, and is never offered again. In
     # flight is a waiting spec, an open job's, or one whose only notes are partial. Only what
     # the tree holds now counts: nothing is read from history.
@@ -23175,28 +24754,26 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
     finished = finished_specs(snap, board)
     for f in staged_files(main_root()):
         head, body, _ = read_staged(f)
-        mark = provenance(head, f)
-        # One test for taken and built: the mark as a whole `Source:` line, so a file never
-        # changes kind of carrier just because its spec closed.
-        by = sorted(w for w, text in carriers if carries(text, mark))
-        # Built: a finished spec still in the tree or a closed spec's note carries it, and
-        # `resolve` would land it writing nothing. `jig rig --close` resolves it.
-        carrier = "" if by else built_by(root, board, mark, finished)
+        iid = item_id_of(read_text(f, errors="replace"))
+        by = sorted(w for w, text in carriers if any(names_item(l, iid) for l in carried_lines(text)))
+        # Built: a finished spec still in the tree names it, and `resolve` would land it writing
+        # nothing. `jig rig --close` resolves it.
+        carrier = "" if by else built_by(root, board, iid, finished)
         built = carrier if quiet_resolve(root, f, carrier) else ""
         kind = "feedback" if not by and not built and jig_here and head.get("kind") == "feedback" else "staged"
         item = {"kind": kind, "id": f.name, "path": f"{STAGING}/{f.name}",
                 "content": read_text(f, errors="replace"), "header": head,
                 "touches": decisions_touches(body) if head.get("kind") == "decisions" else touches_spans(body),
                 "after": [] if kind == "feedback" else [spec_name(n) for n in after_names(head)],
-                "kept": sorted(kept_separate(body)), "scopes": spec_scopes(body)}
-        placed = not by and not built and not carrier and f"staged:{f.name}" in listed
+                "scopes": holding.get(iid, []), "item": iid}
+        placed = not by and not built and not carrier and iid in listed
         if placed and kind != "feedback":
             # A No phase doc is one question, its placement's: start it now, or place it.
             continue
         if placed:
             # A report No phase holds is still feedback, `/jig:fix`'s: its one question is
             # whether to fix it now or place it on the roadmap.
-            item["placement"] = f"staged:{f.name}"
+            item["placement"] = iid
         if by:
             item["covered"] = by
         elif built:
@@ -23208,8 +24785,7 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
         items.append(item)
     items += rig_next_step(board, [s for i in items for s in i["scopes"]])
     for i in items:
-        e = (spec_entry(i["path"]) if i["kind"] == "spec" else f"staged:{i['id']}"
-             if i["kind"] in ("staged", "feedback") else "")
+        e = i.get("item", "")
         # Rig's order, the owner's: what's ready in a scope first, the walk's step leading;
         # then the staged docs, held in their scopes' order, then loose; No phase last.
         i["order"] = ((0, 0) if i["kind"] == "next-step" else (4, 0) if e in listed else
@@ -23222,6 +24798,18 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
         if i["kind"] == "next-step" and i.get("entry"):
             i["released"] = tag if entry_path(i["entry"]) in released else ""
     return items
+
+
+def scopes_holding(board: "Board") -> dict[str, list[str]]:
+    """{id: each scope or No phase list holding it}, in the roadmap this repo plans from: trunk's,
+    or in a pararepo its metarepo's trunk, read from its local checkout."""
+    fam = family(main_root(), board.trunk)
+    raw = fam.text if fam.reads_meta else show_at(board.trunk, ROADMAP)
+    out: dict[str, list[str]] = {}
+    for h, es in roadmap_holders(raw or "").items():
+        for e in es:
+            out.setdefault(e, []).append(h)
+    return out
 
 
 def rig_order(board: "Board") -> tuple[dict[str, int], dict[str, dict]]:
@@ -23246,15 +24834,16 @@ def placements(board: "Board", listed: dict[str, dict], fixing: set[str] = froze
     fam = family(main_root(), board.trunk)
     out = []
     for e, i in listed.items():
-        if i["state"] != "waiting" or e in fixing or not fam.ours(i.get("product", "")):
+        if i["state"] not in ("staged", "specced") or e in fixing or not fam.ours(i.get("product", "")):
             continue
-        start = (f"open it as a job (`jig open <job> --spec {shell_word(entry_path(e))}`)" if e.startswith("spec:")
-                 else f"write its spec (`jig staging resolve {shell_word(e.split(':', 1)[1])}` once it's written)")
+        f = entry_path(e)
+        start = (f"open it as a job (`jig open <job> --spec {shell_word(f)}`)" if i["state"] == "specced"
+                 else f"make it a spec (`jig staging resolve {shell_word(Path(f).name or e)}`)")
         out.append({"kind": "next-step", "id": i["id"], "path": f"{ROADMAP}#{i['id']}",
                     "content": f"{NO_PHASE}\0{i['id']}\0place\0{e}", "from": NO_PHASE,
                     "what": f"start it now: {start}; or place it on the roadmap to start later: "
                             f"`jig roadmap hold <phase>/<scope> {shell_word(e)}`, the scope it plainly fits",
-                    "start": start, "touches": [], "after": [], "kept": [], "scopes": [], "entry": e,
+                    "start": start, "touches": [], "after": [], "scopes": [], "entry": e,
                     "placement": True})
     return out
 
@@ -23289,14 +24878,14 @@ def rig_next_step(board: "Board", taken: list[str]) -> list[dict]:
 def entry_need(entry: str) -> str:
     """The step a waiting entry needs, as rig offers it: a staged doc resolved into its spec (a
     report in the jig repo fixed first), a spec opened as a job."""
-    kind, name = ENTRY.fullmatch(entry).groups()
-    if kind == "spec":
-        return f"open {entry} as a job (`jig open <job> --spec {shell_word(entry_path(entry))}`)"
-    staged = main_root() / STAGING / name
-    head = read_staged(staged)[0] if staged.is_file() else {}
+    f = entry_path(entry)
+    if is_spec(f):
+        return f"open {entry} as a job (`jig open <job> --spec {shell_word(f)}`)"
+    staged = main_root() / f if f else None
+    head = read_staged(staged)[0] if staged and staged.is_file() else {}
     if head.get("kind") == "feedback" and addressed_here("jig", main_root()):
         return f"fix {entry} (`/jig:fix`), then resolve it"
-    return f"resolve {entry} into its spec (`jig staging resolve {shell_word(name)}`)"
+    return f"resolve {entry} into its spec (`jig staging resolve {shell_word(Path(f).name or entry)}`)"
 
 
 def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
@@ -23319,7 +24908,7 @@ def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
                 "content": f"{p['name']}\0{s['id']}\0{s['what']}\0{entry}",
                 "what": entry_need(entry) if entry else s.get("plain", s["what"]),
                 "from": (NO_PHASE if p is lp else f"phase {p['name']}") + (f"; {who} waits on it" if who else ""),
-                "touches": s.get("touches", []), "after": [], "kept": [], "scopes": [],
+                "touches": s.get("touches", []), "after": [], "scopes": [],
                 **({"entry": entry} if entry else {})}
     front = []
     for product in dict.fromkeys(p.get("product", "") for p in phases):
@@ -23361,8 +24950,7 @@ def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
                     continue
                 # A scope holding entries offers its first waiting spec, in its order: what's
                 # ready gets going. Its staged docs are rig's staged files, lined up after.
-                first = next((h["entry"] for h in s.get("holds") or []
-                              if h["state"] == "waiting" and h["entry"].startswith("spec:")), "")
+                first = next((h["entry"] for h in s.get("holds") or [] if h["state"] == "specced"), "")
                 if s.get("holds") and p is not lp:
                     if first and not s["waits"] and ours(s.get("product", "")):
                         return item(p, s, who, first), blocked
@@ -23391,8 +24979,8 @@ def reach_of(start: str, deps: dict[str, list[str]]) -> set[str]:
 
 def rig_state(root: Path, board: "Board") -> dict:
     """The picture as data: each item with its judgment, what it waits on and its proposed group,
-    then the open jobs with `jig next`'s step for each. In a group, items whose Touches overlap
-    are one job to answer (merge, or keep apart); an item that depends on another opens after it."""
+    then the open jobs with `jig next`'s step for each. A group is items joined by dependency:
+    an item that builds after another opens after it."""
     items = rig_items(root, board)
     store = rig_load_store()
     for i in items:
@@ -23461,22 +25049,10 @@ def rig_state(root: Path, board: "Board") -> dict:
         while parent[x] != x:
             x = parent[x]
         return x
-    overlaps = []
-    meet = lambda a, b: (spec_name(b["id"]) not in a["kept"] and spec_name(a["id"]) not in b["kept"]
-                         and any(touches_meet(x, y) for x in a["touches"] for y in b["touches"]))
     for n, a in enumerate(start):
         for b in start[n + 1:]:
-            if meet(a, b):
-                overlaps.append(sorted([a["path"], b["path"]]))
+            if b["path"] in a["deps"] or a["path"] in b["deps"]:
                 parent[find(b["path"])] = find(a["path"])
-            elif b["path"] in a["deps"] or a["path"] in b["deps"]:
-                parent[find(b["path"])] = find(a["path"])
-    # `jig open` refuses a spec overlapping any waiting spec, one that waits included.
-    starting = {i["path"] for i in start}
-    for a in start:
-        for b in items:
-            if b["kind"] == "spec" and b["path"] not in starting and meet(a, b):
-                overlaps.append(sorted([a["path"], b["path"]]))
     rank = {k: n for n, k in enumerate(RIG_KINDS)}
     sort_key = lambda i: (i.get("order", (9, 0)), rank[i["kind"]], i["path"])
     groups: dict[str, list[dict]] = {}
@@ -23491,54 +25067,57 @@ def rig_state(root: Path, board: "Board") -> dict:
             out.append(pick)
             left.remove(pick)
         ordered.append(out)
-    paired = {p for pair in overlaps for p in pair}
     for g, members in enumerate(ordered, 1):
         inside = {i["path"] for i in members}
         for i in members:
             i["group"] = g
-            # `after` first: until what it builds after opens, there is nothing to answer about it.
-            i["opens"] = ("after" if any(d in inside for d in i["deps"]) else
-                          "answer" if i["path"] in paired else "now")
+            i["opens"] = "after" if any(d in inside for d in i["deps"]) else "now"
     for i in items:
         i.setdefault("group", None)
         i.setdefault("opens", None)
-        del i["kept"]
     jobs = []
     for name in sorted(board.open_jobs()):
         step, who, session, why = next_step(root, board, name)
         jobs.append({"name": name, "step": step, "who": who, "session": session, "why": why})
-    # Every block that asks the owner something counts once: a ring is one question, not one per
-    # member, and a group with overlaps is one question, "one job, or keep some apart", not one per pair.
+    # Every block that asks the owner something counts once: a ring is one question, not one per member.
     asks = [i for i in items if i["state"] in ("open", "unjudged", "concluded", "noted")]
-    pairs = sorted({tuple(p) for p in overlaps})
-    by_path = {i["path"]: i for i in items}
-    appends = append_globs(board)
-    out_groups = []
-    for g in ordered:
-        inside = {i["path"] for i in g}
-        gp = sorted(p for p in pairs if set(p) & inside)
-        members = []
-        for i in g:
-            others = {q for p in gp if i["path"] in p for q in p if q != i["path"]}
-            shared = sorted({t for t in i["touches"] for o in others
-                             for u in by_path[o]["touches"] if touches_meet(t, u)})
-            # A member meeting the rest only in an append file (the log, say) is the one most
-            # likely kept apart: both can add to it without touching each other's lines. The
-            # records folder is one: each adds a record file of its own.
-            members.append({"path": i["path"], "shares": shared,
-                            "append_only": bool(shared) and all(t == f"{DECISIONS}/" or matches(t, appends) for t in shared)})
-        out_groups.append({"paths": [i["path"] for i in g], "overlaps": [list(p) for p in gp], "members": members})
-    asked = [g for g in out_groups if g["overlaps"]]
-    return {"items": sorted(items, key=sort_key), "overlaps": [list(p) for p in pairs],
+    out_groups = [{"paths": [i["path"] for i in g]} for g in ordered]
+    return {"items": sorted(items, key=sort_key),
             "cycles": [list(c) for c in sorted(cycles)], "groups": out_groups,
-            "waiting_on_you": len(asks) + len(asked) + len(cycles) + len(unconfirmed_waits(root, board)), "can_start": sum(i["opens"] == "now" for i in start),
+            "waiting_on_you": len(asks) + len(cycles) + len(unconfirmed_waits(root, board)), "can_start": sum(i["opens"] == "now" for i in start),
             "feedback": sum(i["kind"] == "feedback" for i in items), "jobs": jobs,
+            "waves": rig_waves(sorted(items, key=sort_key)),
             "unreachable": family(root, board.trunk).unreachable,
             "unconfirmed": unconfirmed_waits(root, board),
             # A report, not a question: counted in neither number.
             "family": family_rig_counts(root, board),
             # Closing needs no answer, so finished specs count in neither number.
             "finished": finished_specs(Snapshot(board.trunk), board)}
+
+
+def rig_waves(items: list[dict]) -> list[dict]:
+    """Each roadmap scope's specs that can start now, as one wave when there are two or more,
+    with the sessions it starts. A spec belongs to the first scope holding it, so no wave spans
+    two scopes, the limit the owner set. A spec no scope holds, one that builds after another, or
+    one a release holds is in none: whether that last was built already is the owner's answer,
+    asked on its own."""
+    by_scope: dict[str, list[str]] = {}
+    for i in items:
+        if i["kind"] == "spec" and i["opens"] == "now" and i["scopes"] and not i.get("released"):
+            by_scope.setdefault(i["scopes"][0], []).append(i["path"])
+    out = []
+    for scope, specs in by_scope.items():
+        if len(specs) < 2:
+            continue
+        sessions = {k: v * len(specs) for k, v in WAVE_PER_JOB.items()} | WAVE_SHARED
+        out.append({"scope": scope, "specs": specs, "sessions": dict(sessions, total=sum(sessions.values()))})
+    return out
+
+
+def wave_line(w: dict) -> str:
+    s = w["sessions"]
+    return (f"wave: {w['scope']}: {len(w['specs'])} jobs, {s['total']} sessions ("
+            + ", ".join(f"{v} {k}" for k, v in s.items() if k != "total") + ")")
 
 
 def family_rig_counts(root: Path, board: "Board") -> list[int]:
@@ -23571,10 +25150,9 @@ def rig_text(state: dict) -> str:
             after = [d for d in i["deps"] if d in paths]
             out.append(f"    {i['kind']:<7} {p}" + (f"  (after {', '.join(after)})" if after else "")
                        + label(i))
-        for a, b in group["overlaps"]:
-            out.append(f"    {a} and {b} overlap: one job, or kept apart")
     if not state["groups"]:
         out.append("  nothing")
+    out += [f"  {wave_line(w)}" for w in state.get("waves", [])]
     out.append("\nWaiting on:")
     waits = [i for i in items if i["waits_on"]]
     out += [(f"  next    {i['id']}" if i["kind"] == "next-step" else f"  {i['kind']:<7} {i['path']}")
@@ -23593,14 +25171,10 @@ def rig_text(state: dict) -> str:
                        f"to start later: `jig roadmap hold <phase>/<scope> {shell_word(i['placement'])}`, the scope it plainly fits")
         else:
             out.append(f"  {i['kind']:<7} {i['path']}  {'not judged yet' if i['state'] == 'unjudged' else 'open'}")
-    # A waiting spec outside the group that one of its items overlaps is one of the items asked about.
-    asked = [(g, len(set(group["paths"]) | {x for p in group["overlaps"] for x in p}))
-             for g, group in enumerate(state["groups"], 1) if group["overlaps"]]
-    out += [f"  group {g}: one job for {k} items, or keep some apart" for g, k in asked]
     out += [f"  cycle   {', '.join(c)}: which goes first" for c in state["cycles"]]
     out += [f"  unconfirmed {w} waits on {r}, whose section doesn't say (needed by {w}): rule on it"
             for w, r in state.get("unconfirmed", [])]
-    if not asks and not asked and not state["cycles"] and not state.get("unconfirmed"):
+    if not asks and not state["cycles"] and not state.get("unconfirmed"):
         out.append("  nothing")
     if state.get("family"):
         a, b, c, d = state["family"]
@@ -23710,7 +25284,13 @@ def cmd_rig(root: Path, args) -> int:
         print(f"stored the judgment of {path}")
         return 0
     state = rig_state(root, board)
-    print(json.dumps(state, indent=2, sort_keys=True) if args.json else rig_text(state))
+    # A token is read here with its repo beside it: this machine's reader only, never written. The
+    # JSON keeps its values as they are, and names the tokens apart.
+    names = token_names()
+    seen = {t: names[t] for t in sorted(set(REPO_TOKEN.findall(json.dumps(state)))) if t in names} if args.json else {}
+    if seen:
+        state = {**state, "token_names": seen}
+    print(json.dumps(state, indent=2, sort_keys=True) if args.json else with_names(rig_text(state)))
     return 0
 
 
@@ -23859,17 +25439,11 @@ def move_in_map(text: str, product: str, owned: set[str]) -> dict[str, str]:
 
 
 def map_ref(ref: str, hmap: dict[str, str]) -> str | None:
-    """A `<phase>`, `<phase>/<scope>` or `<list>/<id>` ref with its heading mapped, for a move-in,
-    which carries no holds: a wait on an entry a scope held waits on that scope, and one on a No
-    phase entry, which stays in the pararepo, is None, dropped."""
-    if (sc := held_scope(ref)) is not None:
-        ref = sc
-    if ref in hmap:
-        return hmap[ref]
-    head, sep, rest = ref.rpartition("/")
-    if sep and is_list_heading(head) and ENTRY.fullmatch(rest):
-        return None
-    return f"{hmap[head]}/{rest}" if sep and head in hmap else ref
+    """A `<phase>`, `<phase>/<scope>`, `<phase>/<scope>/<id>` or `<list>/<id>` ref with its
+    heading mapped, for a move-in: the holds move with their ids, so a wait on an entry still
+    names it. No heading holds a `/`."""
+    head, sep, rest = ref.partition("/")
+    return f"{hmap.get(head, head)}{sep}{rest}"
 
 
 def mapped_sections(raw: str, hmap: dict[str, str], owned: set[str]) -> dict:
@@ -23905,30 +25479,13 @@ def moved_in(meta_raw: str, own_raw: str, hmap: dict[str, str], owned: set[str])
     HMAP gives: its phases after the metarepo's, its items in the list, its products included."""
     meta = roadmap_load(meta_raw) or copy.deepcopy(ROADMAP_SEED_DATA)
     own = mapped_sections(own_raw, hmap, owned)
-    # What a scope or No phase holds is this repo's own files, which the metarepo's roadmap
-    # never holds: its scopes move with their text, and its entries stay here, named.
-    for p in own.get("phases") or []:
-        for sc in p.get("scopes") or []:
-            if isinstance(sc, dict):
-                sc.pop("holds", None)
-    own["no_phase"] = [i for i in own.get("no_phase") or [] if not (isinstance(i, dict) and "entry" in i)]
+    # What a scope or No phase holds is ids: the items stay in this repo, where they're built,
+    # and the metarepo's roadmap holds them as it holds its own.
     meta.setdefault("phases", []).extend(own.get("phases") or [])
     meta.setdefault("no_phase", []).extend(own.get("no_phase") or [])
     used = [r.get("product") for r in (own.get("phases") or []) + (own.get("no_phase") or []) if r.get("product")]
     meta["products"] = list(dict.fromkeys(list(meta.get("products") or []) + used))
     return roadmap_dumps(meta)
-
-
-def move_in_takers(snap_files: list[str], read) -> dict[str, list[str]]:
-    """{roadmap id: [spec or note naming it]} over SNAP_FILES, read by READ: its `Scope:` line
-    takes the id, naming the roadmap moving in."""
-    out: dict[str, list[str]] = {}
-    for f in snap_files:
-        if takes_scopes(f):
-            text = read(f)
-            for s in dict.fromkeys(scopes_in(f, text)):
-                out.setdefault(s, []).append(f)
-    return out
 
 
 def move_in_left(root: Path, meta: str) -> str:
@@ -23956,7 +25513,8 @@ def move_in_records(root: Path, meta: str) -> list[dict]:
     <Product>: none yet` (or roadmap.md, a row written before the conversion), moving in, with
     the `meta:` line naming its branch, live or withdrawn. The product is read from the spec's
     own copy of the claim: `jig sync` may delete the claim's file."""
-    claim = re.compile(rf"{re.escape(meta)}/{ROADMAP_EITHER} § (.+): none yet")
+    # The metarepo by its name or its token, as the claim may have been written (with_tokens).
+    claim = re.compile(rf"(?:{'|'.join(map(re.escape, sorted(with_tokens({meta}))))})/{ROADMAP_EITHER} § (.+): none yet", re.I)
     out = []
     for spec in sorted((root / SPECS).glob("*.md")):
         text = read_text(spec, errors="replace")
@@ -24018,7 +25576,7 @@ def cmd_move_in(root: Path, args) -> int:
     # A re-proposal after a withdrawal takes the next free name, the withdrawn spec left as it is;
     # a run stopped before its commit proposes again under its own record's name.
     spec = rec["spec"] if rec else free_name(root / SPECS, Path(f"{MOVE_IN}.md"))
-    branch = rec["branch"] if rec else proposal_branch(me_root.name, spec.stem)
+    branch = rec["branch"] if rec else proposal_branch(repo_ref(me_root.name, loc), spec.stem)
     glossary = (git("show", f"{branch}:{GLOSSARY}", cwd=str(loc)) if state == "waiting"  # jig-path: another family repo, read only once its trunk is on the folders (family_loc)
                 else trunk_show(loc, GLOSSARY)) or ""
     owners = term_owners(glossary, meta_names(loc, meta_name))
@@ -24091,8 +25649,6 @@ def cmd_move_in(root: Path, args) -> int:
               f"{meta_name} with {', '.join(f'## {h}' for h in hmap.values())} appended to its {ROADMAP}")
     # Step 2.
     missing = sorted(s for s, n in sid_map.items() if n not in roadmap_scopes(meta_road))
-    takers = move_in_takers(git("-c", "core.quotePath=false", "ls-files", "--", SPECS, HANDOFFS).splitlines(),
-                            lambda f: in_index(f, True))
     if staged_out:
         print(f"2. roadmap leaves: staged, waiting on the owner's yes; the hubnode commits it on {trunk}")
     elif not proposed:
@@ -24103,9 +25659,8 @@ def cmd_move_in(root: Path, args) -> int:
     else:
         print("2. roadmap leaves: next")
         for s in missing:
-            print(f"   {s} → {sid_map[s]} isn't on {meta_name}'s {meta_trunk}"
-                  + (f": re-point {', '.join(takers[s])} by hand" if takers.get(s) else ""))
-        print(f"   would write: git rm {ROADMAP}, and each Scope: line re-pointed by the map")
+            print(f"   {s} → {sid_map[s]} isn't on {meta_name}'s {meta_trunk}")
+        print(f"   would write: git rm {ROADMAP}; its items stay here, held there by their ids")
     if not args.apply:
         return 0
     if not proposed:
@@ -24129,34 +25684,10 @@ def cmd_move_in(root: Path, args) -> int:
     if state != "merged" or staged_out:
         print("Nothing to apply: the next step waits on a yes.")
         return 0
-    # Its held staged docs leave the plan with the roadmap: untracked, left in place, named.
-    held = [e.split(":", 1)[1] for es in roadmap_holders(read_raw(root / ROADMAP)).values()
-            for e in es if e.startswith("staged:")] if (root / ROADMAP).is_file() else []
+    # Its staged files and specs stay here, tracked: the metarepo's roadmap holds their ids now.
     git("rm", "-q", "--", ROADMAP, check=True)
-    for name in held:
-        if git("ls-files", "--", f"{STAGING}/{name}"):
-            git("rm", "-q", "--cached", "--", f"{STAGING}/{name}", check=True)
-    if held:
-        print(f"{', '.join(held)}: held by this repo's roadmap, untracked now and left in {STAGING}/: "
-              f"the metarepo's roadmap holds only its own files")
-    known = roadmap_scopes(meta_road)
-    for f in sorted({f for fs in takers.values() for f in fs}):
-        path = root / f
-        text = was = read_text(path)
-        # A note's header holds its Scope: line; a line in its prose is no record.
-        head_end = len(note_head(text)) if f.startswith(HANDOFFS) else len(text)
-        if m := re.compile(r"^Scope:[ \t]*(.*)$", re.M).search(text, 0, head_end):
-            new = ", ".join(sid_map[s] if sid_map.get(s) in known else s
-                            for s in (x.strip().strip("`") for x in m.group(1).split(",") if x.strip()))
-            if new != m.group(1).strip():
-                text = text[:m.start(1)] + new + text[m.end(1):]
-        if text != was:
-            write_text(path, text)
-            git("add", "--", f, check=True)
-    left = sorted({f for s in missing for f in takers.get(s, [])})
-    print(f"staged: {ROADMAP} removed, Scope: lines re-pointed. The hubnode commits it "
-          f"on {trunk} on the owner's yes" + (f"; first re-point {', '.join(left)} by hand: the hook "
-                                               "refuses the commit while they name an id that isn't there" if left else "") + ".")
+    print(f"staged: {ROADMAP} removed; its items stay here, held by {meta_name}'s roadmap by their ids. "
+          f"The hubnode commits it on {trunk} on the owner's yes.")
     return 0
 
 
@@ -24167,13 +25698,13 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
     commit judged by the metarepo's hook. Refused or stopped, what it wrote is undone on both
     sides; an interrupt may still leave an empty branch or the row, which a rerun recovers from."""
     text = buffer_in(root)
-    claim = f"{para['meta']}/{ROADMAP} § {product}: none yet"
+    claim = f"{repo_ref(para['meta'])}/{ROADMAP} § {product}: none yet"
     # A run stopped part way, or a withdrawn proposal, left its claim open: it is this one, never a
     # second. Step 1 runs only while no proposal carries a move-in claim live, so any open one is
     # this repo's; under another product, a change of mind: the old claim is deleted and a new
     # one names it under Replaces.
     moving = [r for r in buffer_rows(text) if r[-1] == "Open" and r[2:3] == [MOVE_IN_NOW]
-              and re.fullmatch(rf"{re.escape(para['meta'])}/{ROADMAP_EITHER} § .+: none yet", r[1])]
+              and re.fullmatch(rf"(?:{'|'.join(map(re.escape, sorted(with_tokens({para['meta']}))))})/{ROADMAP_EITHER} § .+: none yet", r[1], re.I)]
     again = next((r for r in moving if r[1] == claim), moving[0] if moving else None)
     files = claim_files(root)
     gone_claim = None
@@ -24184,7 +25715,7 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
         write_claim(root, claim, MOVE_IN_NOW, f"owner, {date.today().isoformat()}", again[0] if again else "")
     made_claim = None if again is not None and again[1] == claim else claim_files(root)[rid]
     slug = spec.stem
-    branch = proposal_branch(main_root().name, slug)
+    branch = proposal_branch(repo_ref(main_root().name, loc), slug)
     # Only a live record's spec is ever here: one whose run stopped before its commit.
     was = read_text(spec) if spec.exists() else None
 
@@ -24207,14 +25738,17 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
             undo()
             die(f"{rid} in {BUFFER_DIR}/ is already proposed as it stands: `jig propose --withdraw` its proposal first", 2)
         spec, branch = made
+        if was is not None and item_header(was)[0].get("id"):
+            # The same record proposed again is the same item: its id stays.
+            write_text(spec, with_item_header(read_text(spec), item_header(was)[0]))
         meta_road = trunk_show(loc, ROADMAP) or ""
         files: dict[str, str | None] = {ROADMAP: moved_in(meta_road, own, hmap, mine | {product})}
         if carries:
             files[GLOSSARY] = glossary_add(trunk_show(loc, GLOSSARY) or glossary_seed(), product,
-                                           definition, repo=me, kind="software")
+                                           definition, repo=repo_ref(me, loc), kind="software")
             files[LOG] = log_with_line(trunk_show(loc, LOG) or LOG_SEED, "Added",
-                                       f"- {GLOSSARY} § {product}: {me}'s product, its plan moving in.")
-        subject = f"{'GLOSSARY' if carries else 'ROADMAP'}: {product} moves in from {me}"
+                                       f"- {GLOSSARY} § {product}: {repo_ref(me, loc)}'s product, its plan moving in.")
+        subject = f"{'GLOSSARY' if carries else 'ROADMAP'}: {product} moves in from {repo_ref(me, loc)}"
         ok, out = proposal_commit(loc, branch, files, subject)
     except BaseException:
         undo()
@@ -24232,7 +25766,7 @@ def move_in_propose(root: Path, para: dict, loc: Path, product: str, me: str, ow
 
 
 def move_slug(text: str) -> str:
-    """A name for a branch, a spec or a placeholder id: lower case, words joined by `-`."""
+    """A name for a branch or a spec: lower case, words joined by `-`."""
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "moved"
 
 
@@ -24272,8 +25806,8 @@ def free_md(base: str, used: set[str]) -> str:
 
 def held_doc(rec: dict, source: str, dest: str) -> str:
     """A held `feature-request` staged doc of a scope's or item's record, landing at DEST."""
-    return (f"---\nstaged: true\ntarget: this\nkind: feature-request\nchange: new\n"
-            f"destination: {dest}\nsource: {source}\nstatus: staged\n---\n{work_said(rec)}")
+    return (f"---\nid: {new_item_id()}\ntarget: this\nkind: feature-request\nchange: new\n"
+            f"destination: {dest}\nsource: {source}\n---\n{work_said(rec)}")
 
 
 def write_held(root: Path, docs: dict[str, str]) -> None:
@@ -24318,7 +25852,7 @@ def repoint_moved(road: str, page: str, repo: str, to_page: str, fam: "Family", 
             continue
         home = touch_home(fam, product_of(list_base(key), fam.owners), road_loc)
         new = to_page if home is not None and dest is not None and home.resolve() == dest.resolve() \
-            else f"{repo}/{to_page}"
+            else f"{repo_ref(repo, road_loc)}/{to_page}"
         r["touches"] = [new if names(t, bare) else t for t in pages]
     return roadmap_dumps(data)
 
@@ -24360,8 +25894,8 @@ def moved_page_road(fam: "Family", meta_loc: Path | None, path: str, to: str, as
 def spec_proposal(text: str, meta: str) -> tuple[str | None, bool]:
     """The proposal branch a spec's `meta:` line names for META, and whether it is live: a
     withdrawn line names the branch too, never live. (None, False) when it names none."""
-    live = next((m.group("branch") for m in PROPOSAL.finditer(text) if m.group("meta") == meta), None)
-    gone = next((m.group("branch") for m in WITHDRAWN.finditer(text) if m.group("meta") == meta), None)
+    live = next((m.group("branch") for m in PROPOSAL.finditer(text) if name_in(m.group("meta"), {meta})), None)
+    gone = next((m.group("branch") for m in WITHDRAWN.finditer(text) if name_in(m.group("meta"), {meta})), None)
     return (live or gone), bool(live)
 
 
@@ -24429,7 +25963,9 @@ def move_state(root: Path, what: str, to: str) -> dict:
         # Down or sideways, the spec carrying the move's record is step 1 done: what the receiver
         # does with the file is its owner's, and a drop is that owner's word, never read here.
         rec, state = recs[0], "done"
-    mine_ptr = f"{me}/{LOG} § {section}" if path == LOG else f"{me}/{path}" + (f" § {section}" if section else "")
+    # The receiver's text names this repo as text there does (repo_ref).
+    me_there = repo_ref(me, loc)
+    mine_ptr = f"{me_there}/{LOG} § {section}" if path == LOG else f"{me_there}/{path}" + (f" § {section}" if section else "")
     there_log = trunk_show(loc, LOG) or ""
     # The receiver's record of this thing: its moved-from line naming us, read on its trunk.
     landed = next((w for w, frm in moved_from_in(there_log).items()
@@ -24501,7 +26037,7 @@ def cmd_move(root: Path, args) -> int:
             print(f"   {rec['branch']}, which {rel} records, is gone from {meta_name} unmerged: "
                   "step 1 proposes it again")
         print(f"   would write: {rel} here, and "
-              + (f"{proposal_branch(main_root().name, spec.stem)} in {to}" if up else f"a staged file for {to}, forwarded")
+              + (f"{proposal_branch(repo_ref(main_root().name, loc), spec.stem)} in {to}" if up else f"a staged file for {to}, forwarded")
               + f", with `moved-from: {mine_ptr}`")
     lists = f"--shares {LOG}" + ("" if path == LOG else f" {shell_word(path)}" if section else f" --owns {shell_word(path)}")
     job = f"`jig open move-{move_slug(what)} --spec {shell_word(rel)} {lists}`"
@@ -24540,6 +26076,8 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
     """Land the text in the receiver with its moved-from line: staged and forwarded down or
     sideways, a `propose/` branch up, whose commit also carries the page's roadmap items into the
     metarepo's own phases. The spec here is the job that removes it in step 2."""
+    # Text there names this repo, and text here the receiver, as each repo's text does (repo_ref).
+    me_there, to_ref = repo_ref(me, loc), repo_ref(to)
     refuse_flat(loc, to)
     if not meta and not up and meta_loc is not None:
         # Sideways, step 2 rewrites the metarepo's pointers: a move it can't finish isn't begun.
@@ -24554,10 +26092,10 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
         # Its supersedes chain stays in this log: the receiver's copy names none of its ids.
         lines[0] = f"### {their_id} {title}"
         body = [re.sub(r"\s*Supersedes [^.]*\.", "", l) if i == 1 else l for i, l in enumerate(lines)]
-        body = [f"Touches: none — moved from {me}" if l.startswith("Touches:") else l for l in body]
+        body = [f"Touches: none — moved from {me_there}" if l.startswith("Touches:") else l for l in body]
         text, kind, dest, change, there = "\n".join(body) + "\n", "decisions", LOG, "new", their_id
     elif is_record(path) or is_idea(path):
-        text, there = moving_record(path, me)
+        text, there = moving_record(path, me_there)
         kind, dest, change = "decisions", there.rpartition("/")[0] + "/", "new"
     else:
         page = in_index(path, True)
@@ -24573,17 +26111,18 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
         kind, dest = "doc", as_
         change = "update" if section and trunk_show(loc, as_) else "new"
         there = f"{as_} § {section}" if section else as_
-    note = (f"# Move {what} to {to}\n\nSource: `jig move {shell_word(what)} --to {shell_word(to)}`\n\n## Intent\n"
-            f"{what} moves from {me} to {to}, as {there} there. Step 1 lands it there with its "
-            f"moved-from line; step 2, once {to}'s trunk holds it, removes it here with its move line.\n\n"
+    note = (f"# Move {what} to {to_ref}\n\nSource: `jig move {shell_word(what)} --to {shell_word(to_ref)}`\n\n## Intent\n"
+            f"{what} moves from {me} to {to_ref}, as {there} there. Step 1 lands it there with its "
+            f"moved-from line; step 2, once {to_ref}'s trunk holds it, removes it here with its move line.\n\n"
             # The thing itself: its move line is an append to the log any job may make, so two
             # moves meet only when they move one thing.
             f"## Touches\n- `{path}" + (f" § {section}" if section else "") + "`\n"
-            + "\n## Decisions\n" + f"- move: {what} → {to}/{there}\n")
+            + "\n## Decisions\n" + f"- move: {what} → {to_ref}/{there}\n")
     if up:
         meta_name = para["meta"]
         # An id is cited in the log or the ideas file beside it.
-        cites = [f"{me}/{LOG} § {section}", f"{me}/{IDEAS} § {section}"] if path == LOG else [f"{me}/{path}"]
+        cites = [f"{m}/{p}" for m in dict.fromkeys((me, me_there))
+                 for p in ([f"{LOG} § {section}", f"{IDEAS} § {section}"] if path == LOG else [path])]
         citations = git("grep", "-n", "-F", *[a for c in cites for a in ("-e", c)], Board.trunk_name(loc), "--",
                         "*.md", cwd=str(loc)).splitlines()
         branch = open_proposal(para, loc, spec.stem)
@@ -24614,31 +26153,32 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
                 if losing == "meta":
                     files[ROADMAP] = road
             ok, out = proposal_commit(loc, branch, files, f"{there if path == LOG else 'MOVE'}: "
-                                      f"{what} moves up from {me}")
+                                      f"{what} moves up from {me_there}")
         except BaseException:
             drop_proposal(loc, branch)
             raise
         if not ok:
             drop_proposal(loc, branch)
             die(f"{meta_name}'s hook refused the proposal's commit, so nothing was proposed:\n{out}", 1)
-        note += f"- meta: {meta_name} proposal {branch}\n"
+        note += f"- meta: {repo_ref(meta_name)} proposal {branch}\n"
         if citations:
-            note += (f"\n## {meta_name}'s citations\nIts hubnode points these at the landed text in the "
+            note += (f"\n## {repo_ref(meta_name)}'s citations\nIts hubnode points these at the landed text in the "
                      "job that takes the proposal:\n" + "".join(f"- {c}\n" for c in citations))
         spec.parent.mkdir(parents=True, exist_ok=True)
-        write_text(spec, note)
+        write_spec(spec, note)
+        id_items(root, [spec.relative_to(root).as_posix()])
         git("add", "--", str(spec), check=True)
         print(f"made {branch} in {meta_name}, one commit its hook passed; staged {spec.relative_to(root).as_posix()}. "
-              f"It waits on {meta_name}'s owner: a job opened on that branch takes it and numbers it.")
+              f"It waits on {meta_name}'s owner: a job opened on that branch takes it.")
         return 0
     staged = root / STAGING / f"{spec.stem}.md"
     staged.parent.mkdir(parents=True, exist_ok=True)
-    head = {"staged": "true", "target": to, "kind": kind, "change": change, "destination": dest,
-            "source": f"jig move from {me} / {date.today().isoformat()}", "status": "staged",
-            "moved-from": mine_ptr}
+    head = {"id": new_item_id(), "target": to, "kind": kind, "change": change, "destination": dest,
+            "source": f"jig move from {me_there} / {date.today().isoformat()}", "moved-from": mine_ptr}
     write_text(staged, "---\n" + "".join(f"{k}: {v}\n" for k, v in head.items()) + "---\n" + text)
     spec.parent.mkdir(parents=True, exist_ok=True)
-    write_text(spec, note)
+    write_spec(spec, note)
+    id_items(root, [spec.relative_to(root).as_posix()])
     git("add", "--", str(spec), check=True)
     forward(root, staged, head)
     print(f"staged {spec.relative_to(root).as_posix()} here. It waits on {to}'s owner: a job there resolves "
@@ -24675,7 +26215,7 @@ def move_step2(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
     if not meta and not up and meta_loc is not None:
         # Sideways, the metarepo takes pointer rewrites: refused before anything here moves.
         refuse_flat(meta_loc, para["meta"])
-    there = f"{to}/{LOG} § {landed_as}" if path == LOG else f"{to}/{landed_as}"
+    there = f"{repo_ref(to)}/{LOG} § {landed_as}" if path == LOG else f"{repo_ref(to)}/{landed_as}"
     logf = root / LOG
     text = read_text(logf) if logf.exists() else LOG_SEED
     if path == LOG:
@@ -24722,7 +26262,7 @@ def move_step2(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
             # P2's answer for a contract page with nothing to propose, on the job's branch.
             ptr = f"{me}/{path}" + (f" § {section}" if section else "")
             write_text(spec, read_text(spec).rstrip("\n")
-                            + f"\n- meta: none — {para['meta']} names nothing of {ptr}; it moved to {there}\n")
+                            + f"\n- meta: none — {repo_ref(para['meta'])} names nothing of {ptr}; it moved to {there}\n")
             git("add", "--", str(spec), check=True)
             notes.append(f"{spec.relative_to(root).as_posix()} answers P2: `meta: none`, {para['meta']} naming nothing of {ptr}")
     print("\n".join(notes))
@@ -24783,20 +26323,22 @@ def move_pointers(root, me, to, para, meta_loc, path, section, landed, spec, roa
     command writes, recorded here as `meta: <meta> pointers <branch>`, which P2 accepts."""
     refuse_flat(meta_loc, para["meta"])
     mt = Board.trunk_name(meta_loc)
-    old = f"{me}/{path}" + (f" § {section}" if section else "")
-    new = f"{to}/{landed}" if path != LOG else f"{to}/{LOG} § {landed}"
+    # The metarepo's text names both repos as text there does (repo_ref).
+    me_m, to_m = repo_ref(me, meta_loc), repo_ref(to, meta_loc)
+    old = f"{me_m}/{path}" + (f" § {section}" if section else "")
+    new = f"{to_m}/{landed}" if path != LOG else f"{to_m}/{LOG} § {landed}"
     files: dict[str, str | None] = {}
     # The page as it was before this step removed the section: HEAD, in the job.
     heads = [plain(h) for h in HEADING.findall(at_rev("HEAD", path) or "")] if section else []
-    files_for = [f"{me}/{LOG}", f"{me}/{IDEAS}"] if path == LOG else [f"{me}/{path}"]
-    files_for += [f"{me}/{flat_of(c.split('/', 1)[1])}" for c in files_for if flat_of(c.split("/", 1)[1])]
+    files_for = [f"{m}/{p}" for m in dict.fromkeys((me, me_m)) for p in ([LOG, IDEAS] if path == LOG else [path])]
+    files_for += [f"{c.split('/', 1)[0]}/{flat_of(c.split('/', 1)[1])}" for c in files_for if flat_of(c.split("/", 1)[1])]
     for f in git("grep", "-l", "-F", *[a for c in files_for for a in ("-e", c)], mt, "--", "*.md",
                  cwd=str(meta_loc)).splitlines():
         f = f.split(":", 1)[1] if ":" in f else f
         if (flat_of(f, back=True) or f) == LOG:
             continue    # a log's lines are history, frozen once released
         body = trunk_show(meta_loc, f) or ""
-        if (moved := pointers_moved(body, me, path, section, to, landed, heads)) != body:
+        if (moved := pointers_moved(body, me, path, section, to_m, landed, heads)) != body:
             files[f] = moved
     if road is not None:
         files[ROADMAP] = road
@@ -24814,7 +26356,7 @@ def move_pointers(root, me, to, para, meta_loc, path, section, landed, spec, roa
         drop_proposal(meta_loc, branch)
         die(f"{para['meta']}'s hook refused the pointers commit, so nothing was proposed:\n{out}", 1)
     text = read_text(spec)
-    write_text(spec, text.rstrip("\n") + f"\n- meta: {para['meta']} pointers {branch}\n")
+    write_text(spec, text.rstrip("\n") + f"\n- meta: {repo_ref(para['meta'])} pointers {branch}\n")
     git("add", "--", str(spec), check=True)
     return [f"made {branch} in {para['meta']}: its pointers to {old} name {new}"
             + (", and its roadmap's touches naming the page re-pointed" if road is not None else "")
@@ -24958,8 +26500,8 @@ def job_ref(board: "Board", name: str) -> str:
 
 
 def scope_entries(board: "Board", name: str) -> list[dict]:
-    """Each entry the job's scope holds on trunk, in order: the spec that builds it (a staged
-    doc's is the spec on the branch carrying `(staged as <file>)`), whether a handoff note
+    """Each entry the job's scope holds on trunk, in order: the spec that builds it (its item
+    in the branch's specs folder, by id), whether a handoff note
     that isn't partial completes it there, and the hubnode's pause or done-elsewhere for it."""
     job = board.jobs[name]
     ref = job_ref(board, name)
@@ -24973,9 +26515,9 @@ def scope_entries(board: "Board", name: str) -> list[dict]:
     paused, elsewhere = job.get("paused") or {}, job.get("done_elsewhere") or {}
     out = []
     for e in scope_holds(board.trunk, job.get("scope", "")) or []:
-        kind, nm = ENTRY.fullmatch(e).groups()
-        spec = entry_path(e) if kind == "spec" else next(
-            (f for f, t in texts.items() if f"(staged as {nm})" in t), "")
+        # Its item on the branch, moved into the specs folder there once specced: its id.
+        spec = next((f for f, t in texts.items() if item_id_of(t) == e), "") \
+            or (f if is_spec(f := entry_path(e)) else "")
         out.append({"entry": e, "spec": spec, "done": bool(spec) and Path(spec).name in done,
                     "paused": paused.get(e, ""), "elsewhere": elsewhere.get(e, "")})
     return out
@@ -25006,9 +26548,13 @@ def take_lines(board: "Board", name: str) -> list[str]:
             out.append(f"skipped: {e['entry']} is done elsewhere, at {e['elsewhere'][:12]}")
     nxt = take_next(board, name)
     if nxt:
+        # A staged doc held after the branch was cut reaches it by a sync, as any trunk change does.
+        doc, ref = entry_path(nxt["entry"]), job_ref(board, name)
+        behind = bool(doc) and bool(ref) and not git("ls-tree", "--name-only", ref, "--", doc)  # jig-path: a scope's branch: update refuses open jobs
         out.append(f"next: {nxt['entry']} — {nxt['step']}, the {nxt['role']}"
                    + (f", spec {nxt['spec']}" if nxt["spec"] else
-                      f": its spec carries `Scope: {scope}` and `Source: … (staged as {nxt['entry'].split(':', 1)[1]})`"))
+                      (": `jig sync` to bring its staged doc onto this branch, then" if behind else ":")
+                      + f" `git mv` its staged doc into {SPECS} on this branch, its id kept, and fill its sections"))
     elif waiting := paused_entries(board, name):
         out.append(waiting)
     else:
@@ -25183,9 +26729,9 @@ def scope_paths(raw: str, scope: str, trunk_root: Path) -> list[str]:
     """What a scope's job may change: the Touches of the specs it holds, and its own touches."""
     out = []
     for e in roadmap_holders(raw).get(scope, []):
-        p = trunk_root / entry_path(e)
-        if e.startswith("spec:") and p.is_file():
-            out += touches_spans(read_text(p, errors="replace"))
+        f = entry_path(e)
+        if is_spec(f) and (trunk_root / f).is_file():
+            out += touches_spans(read_text(trunk_root / f, errors="replace"))
     for ph in roadmap_phases(raw):
         out += [str(t) for t in ph["touches_of"].get(scope) or []]
     return list(dict.fromkeys(x.split(" § ")[0].strip() for x in out if x.strip()))
@@ -25265,35 +26811,6 @@ def fetch_scope(board: "Board", name: str) -> None:
     if r.returncode:
         die(f"`git fetch {remote} {branch}` failed ({(r.stderr or r.stdout).strip()}): the gate reads "
             "the branch the stubnode pushed")
-
-
-def scope_merge_holds(job: dict) -> list[str]:
-    """In a scope's merge: each staged entry the scope holds whose spec the branch added becomes
-    that spec's entry, and its staged doc leaves, in the merge commit."""
-    path = main_root() / ROADMAP
-    data = roadmap_load(read_raw(path)) if path.is_file() else None
-    if not data:
-        return []
-    snap = Snapshot(where="index")
-    texts = snap.texts([f for f in snap.ls(SPECS) if is_spec(f)])
-    out = []
-    for p in data.get("phases") or []:
-        for s in p.get("scopes") or []:
-            if f"{phase_key(p)}/{s.get('id')}" != job["scope"]:
-                continue
-            for i, e in enumerate(s.get("holds") or []):
-                if not e.startswith("staged:"):
-                    continue
-                nm = e.split(":", 1)[1]
-                found = sorted(f for f, t in texts.items() if f"(staged as {nm})" in t)
-                if found:
-                    s["holds"][i] = spec_entry(found[0])
-                    git("rm", "-q", "--", f"{STAGING}/{nm}", check=True)
-                    out.append(f"{job['scope']}: {e} is {s['holds'][i]} now; its staged doc is removed")
-    if out:
-        write_raw(path, roadmap_dumps(data))
-        git("add", "--", ROADMAP, check=True)
-    return out
 
 
 def covers_problems(old: str, new: str) -> list[str]:
@@ -25643,6 +27160,242 @@ def cmd_send(root: Path, args) -> int:
     return 0
 
 
+# ------------------------------------------------------------------ ends across a family
+
+END_COPIED = "ends-copied"   # in .git/jig/: the end messages already copied into this clone's inbox
+
+
+def end_branch(repo: str) -> str:
+    """The branch in the metarepo a pararepo's end messages ride: its node-message branch's
+    form, under the pararepo's name."""
+    return f"{MESSAGES}{REFUSED_IN_BRANCH.sub('-', repo)}"
+
+
+def successors(snap: "Snapshot", old: str) -> tuple[str, list[str]]:
+    """How OLD, an item SNAP's history cancelled, ended: split or joined into the ids whose
+    headers name it (`split-from:`, `joined-from:`), else cancelled."""
+    paths = [f for f in snap.ls(STAGING) + snap.ls(SPECS) if is_item(f)]
+    heads = [item_header(t)[0] for t in snap.texts(paths).values()]
+    for key, end in (("split-from", "split"), ("joined-from", "joined")):
+        into = [h["id"] for h in heads if h.get("id")
+                and old in [x.strip() for x in str(h.get(key) or "").split(",")]]
+        if into:
+            return end, into
+    return "cancelled", []
+
+
+def sent_ends(loc: Path, branch: str) -> set[str]:
+    """Each id an end message on BRANCH in the checkout at LOC, or its remote's copy, names."""
+    out: set[str] = set()
+    refs = [f"refs/heads/{branch}"] + [r for r in git("for-each-ref", "--format=%(refname)",
+                                                      f"refs/remotes/*/{branch}", cwd=str(loc)).split()]
+    for ref in refs:
+        if not git("rev-parse", "-q", "--verify", ref, cwd=str(loc)):
+            continue
+        names = git("ls-tree", "--name-only", ref, cwd=str(loc)).splitlines()
+        for name in names:
+            text = git("show", f"{ref}:{name}", cwd=str(loc))  # jig-path: a message branch's own file, at its root, which no layout moves
+            if m := re.search(r"^item:[ \t]*(\S+)", text, re.M):
+                out.add(m.group(1))
+    return out
+
+
+def send_ends(root: Path, trunk: str) -> list[str]:
+    """In a pararepo's trunk checkout, on trunk: each end of an item the metarepo's roadmap holds
+    (on its trunk, or on this repo's open roadmap proposal) that no message carries yet,
+    committed as one message for the metarepo's hubnode on `jig/messages/<repo>` in its checkout
+    and pushed where it has a remote. Run after each trunk commit, so an end the metarepo
+    couldn't be told of then goes with the next. Returns what it printed."""
+    para = load_para(trunk)
+    if para is None or git("branch", "--show-current") != trunk or not is_main_worktree(root):
+        return []
+    loc = meta_checkout(root, para)
+    if loc is None:
+        return []
+    snap = Snapshot("HEAD")
+    ended = dict(ended_items(snap))
+    # A carried item ends when its carrier does: done, once the note closing that spec lands.
+    carried = carried_items(snap)
+    if carried:
+        state = entry_states(snap)
+        ended.update({i: "done" for i in carried if i not in ended and state(i) == "done"})
+    if not ended:
+        return []
+    held = {e for es in (plan_holders(root, trunk) or {}).values() for e in es}
+    repo, meta = own_name(root), para["meta"]
+    branch = end_branch(repo_ref(repo, loc))
+    me = repo_ref(repo, loc)
+    todo = [i for i in ended if i in held and i not in sent_ends(loc, branch)
+            and i not in recorded_ends(trunk_show(loc, ROADMAP) or "")]
+    said = []
+    notes = notes_in(snap)
+    for i in todo:
+        end, into = ("done", []) if ended[i] == "done" else successors(snap, i)
+        note = next((n.path for n in notes if i in n.items and n.landed and not n.partial), "")
+        if not note and i in carried:
+            # Carried: its end is the carrier's, shown by the note that closed it.
+            kind, c = carrier_at(snap, i)
+            note = c if kind == "note" else next((n.path for n in notes if c in n.items and n.landed and not n.partial), "")
+        why = (f"its note {note}" if note else "its resolving commit") if end == "done" else \
+            f"the commit that ended it: {git('log', '-1', '--format=%s', '--grep', re.escape(f'({i})'), 'HEAD') or git('log', '-1', '--format=%s')}"
+        stamp = time.strftime("%Y-%m-%d-%H%M%S")
+        head = {"inbox": "true", "to": meta, "from": me, "sent": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "item": i, "end": end, **({"into": ", ".join(into)} if into else {})}
+        body = f"{i} ended in {me}: {end}" + (f" into {', '.join(into)}" if into else "") + f", shown by {why}.\n" \
+            f"`jig roadmap record` in {meta}'s trunk checkout records it.\n"
+        name = f"{stamp}-{re.sub(r'[^A-Za-z0-9.-]+', '-', me)}-end-{i}.md"
+        why_not = plumb_commit(loc, branch, name, message_text(head, body), f"message {name}: {i} {end}", start=True)
+        if why_not:
+            said.append(f"jig: {i} ended ({end}), and {meta}'s {branch} wasn't written ({why_not}): "
+                        "the next trunk commit here sends it")
+            continue
+        said.append(f"jig: {i} ended ({end}): told {meta}'s hubnode on {branch}")
+    if todo and git("remote", cwd=str(loc)).split():
+        remote = git("remote", cwd=str(loc)).split()[0]
+        p = subprocess.run(["git", "push", "-q", remote, f"refs/heads/{branch}:refs/heads/{branch}"],
+                           cwd=str(loc), capture_output=True)
+        if p.returncode:
+            said.append(f"jig: the push of {branch} to {meta}'s {remote} failed: it waits in {loc}; "
+                        f"`git -C {shell_word(str(loc))} push {remote} {branch}` sends it")
+    for x in said:
+        print(x, file=sys.stderr)
+    return said
+
+
+def take_ends(root: Path) -> list[Path]:
+    """In a metarepo's trunk checkout: each pararepo's end message not copied yet, from the local
+    `jig/messages/` branches and the remote's (fetched first, quietly), copied into the inbox."""
+    remote = (git("remote").split() or [""])[0]
+    if remote:
+        subprocess.run(["git", "fetch", "-q", remote, f"+refs/heads/{MESSAGES}*:refs/remotes/{remote}/{MESSAGES}*"],
+                       cwd=main_root(), capture_output=True)
+    log = node_dir() / END_COPIED
+    copied = set(read_text(log).split()) if log.is_file() else set()
+    new = []
+    refs = git("for-each-ref", "--format=%(refname)", f"refs/heads/{MESSAGES}",
+               *( [f"refs/remotes/{remote}/{MESSAGES}"] if remote else [])).split()
+    for ref in refs:
+        names = [n for n in git("ls-tree", "--name-only", ref).splitlines() if n not in copied and "-end-" in n]
+        for name, text in texts_at(ref, names).items():
+            copied.add(name)
+            if not re.search(r"^item:[ \t]*\S", text, re.M):
+                continue
+            dest = free_name(inbox_dir(), inbox_dir() / name)
+            write_text(dest, text)
+            new.append(dest)
+    if new or names_differ(copied, log):
+        node_dir().mkdir(parents=True, exist_ok=True)
+        write_text(log, "".join(f"{x}\n" for x in sorted(copied)))
+    return new
+
+
+def end_messages(root: Path) -> list[dict]:
+    """Every end message in this clone's inbox, read or not, oldest first: {item, end, into, from, file}."""
+    out = []
+    d = jp(root, INBOX)
+    for sub in ("", "read"):
+        folder = d / sub
+        for f in sorted(folder.glob("*.md")) if folder.is_dir() else []:
+            head = read_inbox(f)[0]
+            if head.get("item") and head.get("end") in ENDS:
+                out.append({"item": head["item"], "end": head["end"], "from": head.get("from", ""),
+                            "into": [x.strip() for x in head.get("into", "").split(",") if x.strip()],
+                            "sent": head.get("sent", ""), "file": f})
+    return sorted(out, key=lambda m: (m["sent"], m["file"].name))
+
+
+def follow_ends(data: dict, old: str, new_ids: list[str], places: bool = True) -> list[str]:
+    """OLD's place in DATA's holds and No phase lists given to NEW_IDS, and each wait on it made a
+    wait on each of them (none, for a cancel: the wait goes). PLACES false keeps the holds: a
+    cancelled item stays where it was planned, read as cancelled, until the owner takes it out.
+    Returns what changed."""
+    said = []
+    for p in data.get("phases") or [] if places else []:
+        for sc in p.get("scopes") or [] if isinstance(p, dict) else []:
+            if isinstance(sc, dict) and old in (sc.get("holds") or []):
+                hs = []
+                for x in sc["holds"]:
+                    hs += [y for y in new_ids if y not in hs and y not in sc["holds"]] if x == old else [x]
+                if hs:
+                    sc["holds"] = hs
+                else:
+                    sc.pop("holds")
+                said.append(f"{phase_key(p)}/{sc.get('id')} holds {', '.join(new_ids) or 'nothing'} for {old}")
+    if places and isinstance(data.get("no_phase"), list):
+        rows = []
+        for r in data["no_phase"]:
+            if isinstance(r, dict) and r.get("entry") == old:
+                rows += [dict(r, entry=y) for y in new_ids
+                         if not any(isinstance(z, dict) and z.get("entry") == y for z in rows)]
+                said.append(f"{list_key(str(r.get('product') or ''))} holds {', '.join(new_ids) or 'nothing'} for {old}")
+            else:
+                rows.append(r)
+        data["no_phase"] = rows
+    for rec in [p for p in data.get("phases") or [] if isinstance(p, dict)] + \
+            [sc for p in data.get("phases") or [] if isinstance(p, dict) for sc in p.get("scopes") or [] if isinstance(sc, dict)]:
+        for k in ("after", "needed_by"):
+            if isinstance(rec.get(k), list) and any(r.split("/")[-1] == old for r in rec[k]):
+                out = []
+                for r in rec[k]:
+                    if r.split("/")[-1] == old:
+                        base = r.rsplit("/", 1)[0]
+                        out += [f"{base}/{y}" for y in new_ids if f"{base}/{y}" not in out]
+                    elif r not in out:
+                        out.append(r)
+                if out:
+                    rec[k] = out
+                else:
+                    rec.pop(k)
+                said.append(f"a wait on {old} now waits on {', '.join(new_ids)}" if new_ids else f"a wait on {old} went with it")
+    return said
+
+
+def roadmap_record(root: Path, fam: "Family", trunk: str) -> int:
+    """`jig roadmap record`: in a metarepo's trunk checkout, each end a pararepo's message brought
+    that the roadmap doesn't record yet, written into its `ended`, staged for the hubnode to commit
+    on trunk. No owner question: the end was the owner's word in that repo. A split or join puts
+    the new ids in the old one's place, its waits following; a cancel takes the waits on it away."""
+    if fam.kind != "meta":
+        die("`jig roadmap record` is a metarepo's: it records the ends its pararepos' messages bring")
+    here = Path(git("rev-parse", "--show-toplevel") or ".")
+    if git("branch", "--show-current") != trunk or not is_main_worktree(here):
+        die(f"record in the {trunk} checkout: R5 keeps {ROADMAP} on {trunk}")
+    if git("status", "--porcelain", "--untracked-files=no", "--", ROADMAP):
+        die(f"{ROADMAP} has uncommitted changes: commit or discard them first", 1)
+    take_ends(root)
+    raw = read_raw(root / ROADMAP) if (root / ROADMAP).is_file() else ""
+    data = roadmap_load(raw)
+    if data is None:
+        die(f"{ROADMAP} is not a JSON object: fix it first")
+    have = recorded_ends(raw)
+    said, lines = [], []
+    for m in end_messages(root):
+        i = m["item"]
+        if i in have:
+            continue
+        rec = {"item": i, "end": m["end"], **({"into": m["into"]} if m["into"] else {})}
+        data.setdefault(ROADMAP_ENDED, []).append(rec)
+        have[i] = rec
+        if m["end"] in ("split", "joined"):
+            said += follow_ends(data, i, m["into"])
+        elif m["end"] == "cancelled":
+            said += follow_ends(data, i, [], places=False)
+        lines.append(f"{i} {m['end']}" + (f" into {', '.join(m['into'])}" if m["into"] else "")
+                     + f" ({m['from']}, {m['file'].name})")
+    if not lines:
+        print(f"nothing to record: every end in {INBOX}/ is in {ROADMAP}")
+        return 0
+    write_text(root / ROADMAP, roadmap_dumps(data))
+    git("add", "--", ROADMAP, check=True)
+    for x in lines:
+        print(f"recorded {x}")
+    for x in said:
+        print(x)
+    print(f"staged {ROADMAP}: commit it on {trunk}, naming each end, e.g. "
+          f"\"ROADMAP: record ends: {'; '.join(l.split(' (')[0] for l in lines)}\"")
+    return 0
+
+
 def watcher_runs() -> bool:
     """A lock, not a heartbeat: the system frees it when the watcher ends, killed outright
     too, so a dead watcher never reads as running."""
@@ -25745,6 +27498,475 @@ def cmd_watch(root: Path, args) -> int:
         lock.close()
 
 
+# ---------------------------------------------------------------------- data (rules-data.md)
+
+# The dataset pair's columns as the database skill creates them, name and type in order (D14).
+# A dump writes `timestamp with time zone` in full, and pg_dump keeps the column order.
+PAIR_COLUMNS = {
+    "dataset_headers": [("dataset_header_id", "bigint"), ("primary_key", "text"), ("group_name", "text"),
+                        ("verbose_name", "text"), ("sql", "text")],
+    "dataset_rows": [("dataset_row_id", "bigint"), ("dataset_header_id", "bigint"), ("foreign_key", "bigint"),
+                     ("group_order", "integer"),
+                     *[(f"char{i}", "text") for i in range(1, 6)], *[(f"num{i}", "numeric") for i in range(1, 6)],
+                     *[(f"datetime{i}", "timestamp with time zone") for i in range(1, 6)],
+                     *[(f"bool{i}", "boolean") for i in range(1, 6)], ("notes", "text")],
+}
+# D15: the dataset's blank slots, which only a view may name.
+SLOT_RE = re.compile(r"\b(?:char|num|datetime|bool)[1-5]\b")
+# D18: what the app's role may hold on a table, a sequence and the schema.
+APP_GRANTS = {"TABLE": {"SELECT", "INSERT", "UPDATE", "DELETE"}, "SEQUENCE": {"USAGE", "SELECT"},
+              "SCHEMA": {"USAGE"}}
+# Tier 1 rules: no marker silences them.
+DATA_TIER1 = {14}
+D23_RE = re.compile(r"^\s*--\s*jig D23:\s*\S.*;\s*restore point\s+\S+", re.I)
+# D23's statements: those that drop a table or a column, or delete rows. A schema dropped with
+# CASCADE takes its tables with it; a constraint, a default or NOT NULL dropped removes no data.
+D23_DESTRUCTIVE = re.compile(
+    r"\bdrop\s+table\b|\bdrop\s+schema\b.*\bcascade\b|\btruncate\b|\bdelete\s+from\b"
+    r"|\balter\s+table\b.*\bdrop\s+(?:column\b|(?!(?:not|default|constraint|identity|expression)\b)[\w\"]+)",
+    re.I | re.S)
+# D15's marker on a line of code, in a comment: `jig D15: <reason>`.
+D15_LINE_MARK = re.compile(r"\bjig D15:\s*\S")
+# D19: the development database's schema carries this comment, a random mark after it, written by
+# `jig schema setup` and recorded in the clone; staging and production, built from the migrations,
+# never carry it. A PostgreSQL URL with a password in a tracked file is a credential every session reads.
+DEV_MARK = "jig development"
+DEV_MARK_RE = re.compile(r"\bjig development ([0-9a-f]{16})\b")
+DEV_DATABASE = "dev-database"   # in .git/jig/: the mark of the development database this clone set up
+# A password starting `$` is a variable's name (`${POSTGRES_PASSWORD}`), as compose and CI files write it: no credential.
+PG_PASSWORD_URL = re.compile(r"postgres(?:ql)?://[^\s:/@'\"`]+:[^\s@/'\"`$][^\s@/'\"`]*@", re.I)
+D19_LINE_MARK = re.compile(r"\bjig D19:\s*\S")
+
+
+def data_config_problems(conf: dict, root: Path | None = None) -> list[str]:
+    """Why the config's `data`, `hazards` or `exposure` can't be committed: an unknown key under
+    `data`, a value of another shape, a hazard or an exposure off its list, and in a pararepo a
+    schema other than its metarepo's."""
+    out: list[str] = []
+    if "data" in conf:
+        d = conf["data"]
+        if not isinstance(d, dict):
+            return [f"{CONFIG}: `data` must be an object of {', '.join(DATA_FIELDS)}"]
+        out += [f"{CONFIG}: `data.{k}` is not a key it holds; it holds only {', '.join(DATA_FIELDS)}"
+                for k in d if k not in DATA_FIELDS and k != DATA_UNREAD]
+        strs = lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v)
+        for k, v in d.items():
+            if k in ("library_tables", "migrations"):
+                if not strs(v):
+                    out.append(f"{CONFIG}: `data.{k}` must be a list of strings: {DATA_FIELDS[k]}")
+            elif k == "restored":
+                if not (isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v)):
+                    out.append(f"{CONFIG}: `data.restored` must be a date, YYYY-MM-DD: {DATA_FIELDS[k]}")
+            elif k in DATA_FIELDS and not (isinstance(v, str) and v):
+                out.append(f"{CONFIG}: `data.{k}` must be a string: {DATA_FIELDS[k]}")
+    if "hazards" in conf:
+        h = conf["hazards"]
+        if not (isinstance(h, list) and all(isinstance(x, str) for x in h)):
+            out.append(f"{CONFIG}: `hazards` must be a list, each one of: {', '.join(HAZARDS)}")
+        else:
+            out += [f"{CONFIG}: hazard {json.dumps(x)} is not on the list ({RULES_DIR}/{DATA_RULES}, Hazards and "
+                    f"exposure): {', '.join(HAZARDS)}" for x in h if x not in HAZARDS]
+    if "exposure" in conf and conf["exposure"] not in EXPOSURES:
+        out.append(f"{CONFIG}: `exposure` must be one of: {', '.join(EXPOSURES)}, not {json.dumps(conf['exposure'])}")
+    para = para_of(conf)
+    schema = (conf.get("data") or {}).get("schema") if isinstance(conf.get("data"), dict) else None
+    if para and schema and root is not None and (loc := meta_checkout(root, para)) is not None and para.get("pin"):
+        theirs = config_of(show_at(para["pin"], CONFIG, loc)).get("data")
+        want = theirs.get("schema") if isinstance(theirs, dict) else None
+        if want != schema:
+            out.append(f"{CONFIG}: `data.schema` is {json.dumps(schema)}, and {para['meta']}'s at {para['pin']} is "
+                       f"{json.dumps(want) if want else 'unset'}: a metarepo and its pararepos share one schema name (D1)")
+    return out
+
+
+def table_entry_problems(full: str, tables) -> list[str]:
+    """Why a system's `tables` can't be committed: not an object of {shape, spec} entries."""
+    if not isinstance(tables, dict):
+        return [f"{SYSTEMS}: system `{full}`: `tables` must be an object mapping each table or view to "
+                "{\"shape\": \"table\" | \"dataset\", \"spec\": \"<spec name>\" | \"adopted\"}"]
+    out = []
+    for t, e in tables.items():
+        if not (isinstance(e, dict) and set(e) == {"shape", "spec"} and e.get("shape") in TABLE_SHAPES
+                and isinstance(e.get("spec"), str) and e.get("spec")):
+            out.append(f"{SYSTEMS}: system `{full}`: table `{t}` must be {{\"shape\": \"table\" | \"dataset\", "
+                       f"\"spec\": \"<spec name>\" | \"adopted\"}}, not {json.dumps(e)}")
+    return out
+
+
+def d23_problems(path: str, text: str) -> list[str]:
+    """D23: each statement in a migration that drops or deletes needs the owner's word and a restore
+    point on a `-- jig D23:` line before it in the same file. Read per statement, split at each `;`
+    with comments blanked out in place, so an `ALTER TABLE` whose `DROP COLUMN` is on the next line
+    counts, and each is named by the line of its first character, whatever blank or comment lines
+    come before it."""
+    marks = [m.start() for m in re.finditer(r"(?m)^.*$", text) if D23_RE.match(m.group())]
+    code = re.sub(r"--[^\n]*", lambda m: " " * len(m.group()), text)
+    out, at = [], 0
+    for piece in code.split(";"):
+        first = len(piece) - len(piece.lstrip())
+        start, at = at + first, at + len(piece) + 1
+        stmt = " ".join(piece.split())
+        if stmt and D23_DESTRUCTIVE.search(stmt) and not any(m < start for m in marks):
+            out.append(f"D23 {path}:{text.count(chr(10), 0, start) + 1} drops or deletes ({stmt[:60]}) with no "
+                       "line `-- jig D23: <the owner's words, quoted and dated>; restore point <name>` before it: "
+                       f"ask the owner, make the restore point, then write the line ({RULES_DIR}/{DATA_RULES})")
+    return out
+
+
+def sql_name(s: str) -> str:
+    """An identifier as a dump writes it, its quotes taken off."""
+    return s.strip().strip('"')
+
+
+def split_qualified(name: str) -> tuple[str, str]:
+    """`schema.object` as (schema, object); a bare name is in `public`."""
+    parts = [sql_name(p) for p in re.findall(r'"[^"]*"|[^.]+', name.strip())]
+    return (parts[0], parts[1]) if len(parts) > 1 else ("public", parts[0])
+
+
+def split_top(body: str) -> list[str]:
+    """BODY split at each comma outside parentheses: a table's columns and constraints."""
+    out, depth, cur = [], 0, []
+    for ch in body:
+        if ch == "," and depth == 0:
+            out.append("".join(cur))
+            cur = []
+            continue
+        depth += (ch == "(") - (ch == ")")
+        cur.append(ch)
+    return out + ["".join(cur)]
+
+
+def parse_dump(text: str) -> dict:
+    """The parts of a `pg_dump --schema-only` the data rules read: tables with their columns in
+    order, views, constraints, indexes, comments, owners and grants."""
+    # Statements end at `;` at a line's end; a view's body or a function's may hold more, so
+    # dollar-quoted bodies are skipped whole.
+    text = re.sub(r"(?m)^--.*$", "", text)
+    stmts, buf, dollar = [], [], None
+    for line in text.splitlines():
+        buf.append(line)
+        for m in re.finditer(r"\$[A-Za-z_]*\$", line):
+            dollar = None if dollar == m.group() else (dollar or m.group())
+        if dollar is None and line.rstrip().endswith(";"):
+            stmts.append("\n".join(buf).strip())
+            buf = []
+    db = {"tables": {}, "views": set(), "pk": {}, "fks": [], "unique": [], "indexes": [], "comments": {},
+          "owners": [], "grants": [], "identity": set(), "schema_comments": {}}
+    ident = r'(?:"[^"]+"|[A-Za-z_][\w$]*)'
+    qual = rf"{ident}(?:\.{ident})?"
+    for st in stmts:
+        flat = " ".join(st.split())
+        if m := re.match(rf"CREATE (?:UNLOGGED )?TABLE ({qual}) \((.*)\);$", st, re.S | re.I):
+            cols = []
+            for raw in split_top(m.group(2)):
+                raw = " ".join(raw.split())
+                if not raw or re.match(r"(CONSTRAINT|PRIMARY KEY|FOREIGN KEY|UNIQUE|CHECK)\b", raw, re.I):
+                    if c := re.match(rf"CONSTRAINT ({ident}) (.*)", raw, re.I):
+                        flat_c = f"ALTER TABLE {m.group(1)} ADD CONSTRAINT {c.group(1)} {c.group(2)};"
+                        stmts.append(flat_c)
+                    continue
+                cm = re.match(rf"({ident}) (.*)", raw)
+                if not cm:
+                    continue
+                rest = cm.group(2)
+                typ = re.split(r"\s+(?:NOT NULL|NULL|DEFAULT|GENERATED|CONSTRAINT|COLLATE|REFERENCES|PRIMARY|UNIQUE|CHECK)\b",
+                               rest, maxsplit=1, flags=re.I)[0].strip().lower()
+                cols.append({"name": sql_name(cm.group(1)), "type": typ, "not_null": bool(re.search(r"\bNOT NULL\b", rest, re.I)),
+                             "auto": bool(re.search(r"\bGENERATED\b.*\bIDENTITY\b|nextval\(", rest, re.I)) or typ in ("serial", "bigserial")})
+            db["tables"][split_qualified(m.group(1))] = cols
+        elif m := re.match(rf"CREATE (?:OR REPLACE )?(?:MATERIALIZED )?VIEW ({qual})", flat, re.I):
+            db["views"].add(split_qualified(m.group(1)))
+        elif m := re.match(rf"ALTER TABLE (?:ONLY )?({qual}) ALTER COLUMN ({ident}) (?:ADD GENERATED .*IDENTITY|SET DEFAULT nextval)", flat, re.I):
+            db["identity"].add((split_qualified(m.group(1)), sql_name(m.group(2))))
+        elif m := re.match(rf"ALTER TABLE (?:ONLY )?({qual}) ADD CONSTRAINT ({ident}) (PRIMARY KEY|UNIQUE|FOREIGN KEY) \(([^)]*)\)(.*);$", flat, re.I):
+            t, kind = split_qualified(m.group(1)), m.group(3).upper()
+            cols = [sql_name(c) for c in m.group(4).split(",")]
+            if kind == "PRIMARY KEY":
+                db["pk"][t] = cols
+                db["unique"].append((t, cols))
+            elif kind == "UNIQUE":
+                db["unique"].append((t, cols))
+            elif r := re.match(rf"\s*REFERENCES ({qual})\s*\(([^)]*)\)", m.group(5), re.I):
+                db["fks"].append({"table": t, "cols": cols, "ref": split_qualified(r.group(1)),
+                                  "ref_cols": [sql_name(c) for c in r.group(2).split(",")], "name": sql_name(m.group(2))})
+        elif m := re.match(rf"CREATE (UNIQUE )?INDEX (?:CONCURRENTLY )?(?:{ident} )?ON (?:ONLY )?({qual})(?: USING \w+)? \(([^)]*)\)", flat, re.I):
+            cols = [sql_name(c.split()[0]) for c in m.group(3).split(",")]
+            db["indexes"].append((split_qualified(m.group(2)), cols))
+            if m.group(1):
+                db["unique"].append((split_qualified(m.group(2)), cols))
+        elif m := re.match(rf"COMMENT ON (TABLE|VIEW|MATERIALIZED VIEW|COLUMN) ({qual}(?:\.{ident})?) IS '((?:[^']|'')*)';$", flat, re.I):
+            parts = [sql_name(p) for p in re.findall(r'"[^"]*"|[^.]+', m.group(2))]
+            key = tuple(parts if m.group(1).upper() == "COLUMN" else split_qualified(m.group(2)))
+            if m.group(1).upper() == "COLUMN" and len(parts) == 2:
+                key = ("public", *parts)
+            db["comments"][key] = m.group(3).replace("''", "'")
+        elif m := re.match(rf"COMMENT ON SCHEMA ({ident}) IS '((?:[^']|'')*)';$", flat, re.I):
+            db["schema_comments"][sql_name(m.group(1))] = m.group(2).replace("''", "'")
+        elif m := re.match(rf"ALTER (TABLE|VIEW|SCHEMA|SEQUENCE|MATERIALIZED VIEW) ({qual}) OWNER TO ({ident});$", flat, re.I):
+            db["owners"].append((m.group(1).upper(), m.group(2), sql_name(m.group(3))))
+        elif m := re.match(rf"GRANT (.+?) ON (?:(TABLE|SEQUENCE|SCHEMA) )?({qual}) TO ({ident})", flat, re.I):
+            privs = {p.strip().upper() for p in m.group(1).split(",")}
+            db["grants"].append(((m.group(2) or "TABLE").upper(), m.group(3), sql_name(m.group(4)), privs))
+    return db
+
+
+def plural_of(obj: str, objects: str) -> bool:
+    """Whether OBJECTS names more than one OBJ, as English plurals the names use."""
+    return objects in (obj, obj + "s", obj + "es") or (obj.endswith("y") and objects == obj[:-1] + "ies")
+
+
+def schema_findings(db: dict, cfg: dict, systems: dict, files: dict[str, str] | None = None,
+                    mark: str | None = None, source: str = "") -> list[tuple[int, str, str]]:
+    """Each broken data rule as (rule, object, what), before markers: D1 to D8, D10, D13 to D15,
+    D18 and D19. FILES is the tracked code read for D15 and D19; MARK the development database's
+    mark this clone records, if any, and SOURCE what D19 names for the database read."""
+    data = cfg.get("data") if isinstance(cfg.get("data"), dict) else {}
+    schema, app = data.get("schema"), data.get("app_role")
+    library = set(data.get("library_tables") or [])
+    out: list[tuple[int, str, str]] = []
+    names = sorted({n.split("/")[-1] for n, _ in walk_systems(systems)}, key=len, reverse=True)
+    listed: dict[str, tuple[str, dict]] = {}
+    for full, e in walk_systems(systems):
+        for t, v in (e.get("tables") if isinstance(e.get("tables"), dict) else {}).items():
+            listed[t.split(".")[-1]] = (full.split("/")[-1], v if isinstance(v, dict) else {})
+    if not schema:
+        out.append((1, CONFIG, "`data.schema` is not set: name the schema every table lives in"))
+    lib = lambda t: f"{t[0]}.{t[1]}" in library or t[1] in library
+    # D8: an exemption naming no table the database holds is stale, and would pass a later table
+    # by that name unchecked.
+    held = {f"{s}.{n}" for s, n in (*db["tables"], *db["views"])} | {n for _, n in (*db["tables"], *db["views"])}
+    out += [(8, entry, "is listed in `data.library_tables` and the database holds no such table")
+            for entry in sorted(library) if entry not in held]
+    pair = lambda t: re.fullmatch(r"\w+?_(dataset_headers|dataset_rows)", t[1])
+    for (sch, name), cols in sorted(db["tables"].items()):
+        obj = f"{sch}.{name}"
+        if lib((sch, name)):
+            continue
+        if schema and sch != schema:
+            out.append((1, obj, f"lives in `{sch}`, not the config's schema `{schema}`"))
+        sys_ = next((s for s in names if name.startswith(s + "_")), None)
+        if sys_ is None:
+            out.append((2, obj, f"is not `<system>_<objects>` for a system in {SYSTEMS}"
+                                + (f" ({', '.join(names)})" if names else "")))
+        pk = db["pk"].get((sch, name))
+        first = cols[0] if cols else None
+        auto = first and (first["auto"] or ((sch, name), first["name"]) in db["identity"])
+        if not (first and pk == [first["name"]] and first["type"] in ("integer", "bigint", "int", "int4", "int8")
+                and first["not_null"] and auto):
+            out.append((3, obj, "its first column is not its primary key, an auto-incrementing integer of at least "
+                                "32 bits, not null"))
+        if pk and len(pk) == 1 and sys_:
+            objects = name[len(sys_) + 1:]
+            if not (pk[0].endswith("_id") and plural_of(pk[0][:-3], objects)):
+                out.append((4, f"{obj}.{pk[0]}", f"the primary key is not `<object>_id` for the objects `{objects}`"))
+        fks = [f for f in db["fks"] if f["table"] == (sch, name)]
+        fk_cols = [c for f in fks for c in f["cols"]]
+        if not pair((sch, name)):
+            for c in cols:
+                if c["name"].endswith("_id") and c["name"] not in (pk or []) and c["name"] not in fk_cols:
+                    out.append((5, f"{obj}.{c['name']}", "ends `_id` and is neither the primary key nor a foreign key"))
+            for f in fks:
+                if f["cols"] != f["ref_cols"]:
+                    out.append((6, f"{obj}.{','.join(f['cols'])}", f"points to {'.'.join(f['ref'])}."
+                                f"{','.join(f['ref_cols'])} and does not carry its name"))
+            after = [c["name"] for c in cols[1:1 + len(set(fk_cols))]]
+            if fk_cols and set(after) != set(fk_cols):
+                out.append((6, obj, f"its foreign keys ({', '.join(dict.fromkeys(fk_cols))}) do not sit right after "
+                                    "its primary key"))
+        indexed = {c[0] for t, c in db["indexes"] + db["unique"] if t == (sch, name) and c}
+        for c in cols:
+            if c["name"].endswith("_id") and c["name"] not in indexed:
+                out.append((7, f"{obj}.{c['name']}", "is not indexed"))
+        if pk and not any(t == (sch, name) and cs == pk for t, cs in db["unique"]):
+            out.append((7, obj, "its primary key's index is not unique"))
+        if name not in listed:
+            out.append((10, obj, f"no system in {SYSTEMS} lists it under `tables` with its shape and spec: put its "
+                                 "shape to the owner"))
+        if m := pair((sch, name)):
+            want = PAIR_COLUMNS[m.group(1)]
+            have = [(c["name"], c["type"]) for c in cols]
+            if have != want:
+                out.append((14, obj, "does not hold exactly the database skill's columns: "
+                                     + ", ".join(f"{n} {t}" for n, t in want)))
+    for (sch, name) in sorted(db["views"]):
+        obj = f"{sch}.{name}"
+        if lib((sch, name)):
+            continue
+        if schema and sch != schema:
+            out.append((1, obj, f"lives in `{sch}`, not the config's schema `{schema}`"))
+        if not any(name.startswith(s + "v_") for s in names):
+            out.append((2, obj, "is not `<system>v_<objects>` for a system in " + SYSTEMS))
+    for f in db["fks"]:
+        if re.fullmatch(r"\w+?_dataset_rows", f["ref"][1]):
+            out.append((13, f"{'.'.join(f['table'])}.{','.join(f['cols'])}",
+                        "points into the dataset rows: whatever another table points to is a table of its own"))
+    views = {n for _, n in db["views"]}
+    for t, (sys_, v) in sorted(listed.items()):
+        if v.get("shape") == "dataset":
+            view = t if t.startswith(sys_ + "v_") else re.sub(rf"^{re.escape(sys_)}_", f"{sys_}v_", t)
+            if view not in views:
+                out.append((15, t, f"is a dataset with no view `{view}`"))
+    for path, text in (files or {}).items():
+        for i, line in enumerate(text.splitlines(), 1):
+            if SLOT_RE.search(line) and not D15_LINE_MARK.search(line):
+                out.append((15, f"{path}:{i}", f"names {SLOT_RE.search(line).group()} outside a view"))
+                break
+    if not app:
+        out.append((18, CONFIG, "`data.app_role` is not set: name the role the running app connects as"))
+    else:
+        for kind, obj, owner in db["owners"]:
+            if owner == app:
+                out.append((18, f"{sql_name(obj)}", f"is owned by the app's role `{app}` ({kind.lower()})"))
+        for kind, obj, who, privs in db["grants"]:
+            extra = privs - APP_GRANTS.get(kind, set())
+            if who == app and extra:
+                out.append((18, f"{sql_name(obj)}", f"grants the app's role `{app}` {', '.join(sorted(extra))}"))
+    if "private data" in (cfg.get("hazards") or []):
+        if mark and f"{DEV_MARK} {mark}" not in db["schema_comments"].get(schema or "", ""):
+            out.append((19, source, "is not the development database this clone set up"))
+        for path, text in (files or {}).items():
+            for i, line in enumerate(text.splitlines(), 1):
+                if PG_PASSWORD_URL.search(line) and not D19_LINE_MARK.search(line):
+                    out.append((19, f"{path}:{i}", "holds a PostgreSQL URL with a password: keep it in the environment"))
+    return out
+
+
+def silenced(db: dict, rule: int, obj: str) -> bool:
+    """A tier 2 finding on OBJ is silenced by a `COMMENT ON` it, or on its table, reading `jig D<rule>:`."""
+    if rule in DATA_TIER1:
+        return False
+    parts = tuple(obj.split("."))
+    keys = [parts, parts[:2]] if len(parts) >= 2 else [parts]
+    return any(re.search(rf"\bjig D{rule}:\s*\S", db["comments"].get(k, "")) for k in keys)
+
+
+def run_psql(url: str, sql: str, schema: str) -> subprocess.CompletedProcess:
+    """SQL run on the database at URL, on standard input so `:'s'` and `:"s"` quote SCHEMA."""
+    return subprocess.run(["psql", "--no-password", "-X", "-q", "-A", "-t", "-F", "|", "-v", "ON_ERROR_STOP=1",
+                           "-v", f"s={schema}", url], input=sql, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+
+
+def schema_setup(root: Path, data: dict, existing: bool) -> int:
+    """`jig schema setup`: create the development database's schema and mark it, or take the mark it
+    already carries, and record the mark in the clone. Prints neither the URL nor its host."""
+    var = data.get("url_env") or "DATABASE_URL"
+    url, schema = os.environ.get(var, ""), data.get("schema")
+    lacks = [w for w, ok in (("`psql` on PATH: install PostgreSQL's client tools", shutil.which("psql")),
+                             (f"URL in `${var}`", url), (f"`data.schema` in {CONFIG}", schema)) if not ok]
+    if lacks:
+        print(f"jig schema setup: no {' and no '.join(lacks)}. Nothing was written")
+        return 1
+    host = urllib.parse.urlsplit(url).hostname or ""
+
+    def failed(r: subprocess.CompletedProcess) -> int:
+        why = (r.stderr or "").strip().splitlines()
+        why = why[-1].replace(url, f"${var}") if why else "it printed nothing"
+        # libpq echoes the host as written; urlsplit lowercases it.
+        print(f"jig schema setup: psql could not reach the database at `${var}`: "
+              f"{re.sub(re.escape(host), '<host>', why, flags=re.I) if host else why}")
+        return 1
+    r = run_psql(url, "select (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace "
+                      "where n.nspname = :'s' and c.relkind in ('r', 'p', 'v', 'm', 'f')), coalesce(obj_description("
+                      "(select oid from pg_namespace where nspname = :'s'), 'pg_namespace'), '');\n", schema)
+    if r.returncode != 0:
+        return failed(r)
+    count, _, comment = r.stdout.rstrip("\n").partition("|")
+    record = node_dir() / DEV_DATABASE
+    had = read_text(record).strip() if record.is_file() else ""
+    found = DEV_MARK_RE.search(comment)
+    if not found and (comment.strip() or count.strip() != "0") and not existing:
+        print(f"jig schema setup: the schema `{schema}` already holds tables, views or a comment, and jig marks "
+              "only a new development database. On the owner's word that this is the development database, "
+              "run it again with --existing")
+        return 1
+    mark = found.group(1) if found else secrets.token_hex(8)
+    if had and had != mark:
+        print(f"jig schema setup: this clone records another development database: delete {record} first, "
+              "if this one replaces it. Nothing was written")
+        return 1
+    if not found:
+        r = run_psql(url, f"create schema if not exists :\"s\";\ncomment on schema :\"s\" is '{DEV_MARK} {mark}';\n", schema)
+        if r.returncode != 0:
+            return failed(r)
+    record.parent.mkdir(parents=True, exist_ok=True)
+    write_text(record, mark + "\n")
+    print(f"jig schema setup: the schema `{schema}` {'carried' if found else 'now carries'} this clone's "
+          f"development mark, recorded in {record}")
+    return 0
+
+
+def cmd_schema(root: Path, args) -> int:
+    """`jig schema check`: read a schema-only dump and fail on each broken data rule.
+    `jig schema setup`: mark the development database (schema_setup)."""
+    cfg = config_here(root)
+    if not isinstance(cfg.get("data"), dict):
+        print(f"jig schema {args.action}: {CONFIG} sets no `data`: this repo has no database under {DATA_RULES}")
+        return 1
+    data = cfg["data"]
+    if args.action == "setup":
+        return schema_setup(root, data, args.existing)
+    if DATA_UNREAD in data:
+        print(f"jig schema check: `data.{DATA_UNREAD}` in {CONFIG} is no longer read: delete it")
+    var = data.get("url_env") or "DATABASE_URL"
+    url = os.environ.get(var, "")
+    if args.dump:
+        p = Path(args.dump)
+        if not p.is_file():
+            print(f"jig schema check: no dump at {args.dump}")
+            return 1
+        text = read_text(p, errors="replace")
+    else:
+        if not shutil.which("pg_dump"):
+            print("jig schema check: `pg_dump` is not on PATH: install PostgreSQL's client tools, or pass --dump <file>. "
+                  "Nothing was read, so nothing passes")
+            return 1
+        if not url:
+            print(f"jig schema check: `${var}` is not set: it holds the development database's URL ({CONFIG}, "
+                  "`data.url_env`). Nothing was read, so nothing passes")
+            return 1
+        r = subprocess.run(["pg_dump", "--schema-only", "--no-password", url], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+        if r.returncode != 0 or not r.stdout.strip():
+            why = (r.stderr or "").strip().splitlines()
+            print(f"jig schema check: pg_dump could not read the database at `${var}`: "
+                  f"{why[-1] if why else 'it printed nothing'}. Nothing was read, so nothing passes")
+            return 1
+        text = r.stdout
+    db = parse_dump(text)
+    if not db["tables"] and not db["views"] and not re.search(r"CREATE SCHEMA", text, re.I):
+        print("jig schema check: the dump holds no schema, table or view: nothing to check, so nothing passes")
+        return 1
+    systems = config_of(read_systems_text(root)).get("systems") or {}
+    migrations = data.get("migrations") or []
+    own = (f"{DIR}/", ".claude/skills/database/")
+    files = {}
+    for f in tracked(root):
+        if f.startswith(own) or matches(f, migrations):
+            continue
+        try:
+            files[f] = read_text(root / f)
+        except (OSError, UnicodeDecodeError, ValueError):
+            continue
+    record = node_dir() / DEV_DATABASE
+    mark = read_text(record).strip() if record.is_file() else None
+    if not mark and "private data" in (cfg.get("hazards") or []):
+        print("D19: no development database is recorded in this clone (jig schema setup), so the check of "
+              "which database this is did not run")
+    found = sorted(((r, o, w) for r, o, w in schema_findings(db, cfg, systems, files, mark,
+                                                             args.dump or f"${var}") if not silenced(db, r, o)),
+                   key=lambda f: f[0])
+    for r, o, w in found:
+        print(f"D{r} {o}: {w}")
+    if found:
+        print(f"jig schema check: {len(found)} broken ({RULES_DIR}/{DATA_RULES}). A tier 2 rule on an object is "
+              "silenced by `COMMENT ON` it reading `jig D<n>: <reason>`")
+        return 1
+    print(f"jig schema check: {len(db['tables'])} tables and {len(db['views'])} views hold the data rules")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     # The console's encoding, not the file's: on Windows a pipe or a console takes the code page,
     # which has no → or ⇢, and the first line holding one would crash. errors="replace" so a
@@ -25826,7 +28048,6 @@ def main(argv: list[str] | None = None) -> int:
     de.add_argument("entry")
     de.add_argument("--at", required=True, help="the commit that did it")
 
-    sub.add_parser("consolidate", help="hubnode: waiting specs whose Touches overlap, to answer before opening")
     sh = sub.add_parser("share", help="hubnode: add paths to an open job's shares")
     sh.add_argument("name")
     sh.add_argument("paths", nargs="+")
@@ -25894,10 +28115,11 @@ def main(argv: list[str] | None = None) -> int:
     h.add_argument("--partial", action="store_true",
                    help="this chunk doesn't finish its spec: the roadmap keeps it taken")
     rm = sub.add_parser("roadmap", help="the roadmap's phases and scopes, and their states on trunk")
-    rm.add_argument("show", nargs="?", choices=["show", "hold", "unhold"],
+    rm.add_argument("show", nargs="?", choices=["show", "hold", "unhold", "record"],
                     help="show: print what the filters choose as a chart, each scope in the column its "
                          "waits put it; hold/unhold <holder> <entry>…: put entries in a scope's or "
-                         "No phase's order, or take them out")
+                         "No phase's order, or take them out; record: in a metarepo, write each end "
+                         "a pararepo's message brought into the roadmap")
     rm.add_argument("words", nargs="*", metavar="holder-or-entry", help=argparse.SUPPRESS)
     rm.add_argument("--width", type=int, default=SHOW_WIDTH, metavar="N",
                     help=f"with show: past N columns (default {SHOW_WIDTH}), one band per phase")
@@ -25925,6 +28147,12 @@ def main(argv: list[str] | None = None) -> int:
                     help="the arguments are decision ids or glossary terms: list every tracked place naming each")
     g = sub.add_parser("gate", help="verify a job (or this branch) is mergeable")
     g.add_argument("name", nargs="?")
+    sc = sub.add_parser("schema", help="the data rules (rules-data.md): `jig schema check` reads the database's schema")
+    sc.add_argument("action", choices=["check", "setup"],
+                    help="setup: create and mark the development database's schema (D19)")
+    sc.add_argument("--existing", action="store_true",
+                    help="setup: mark a schema that already holds tables, on the owner's word that it is the development database")
+    sc.add_argument("--dump", help="a `pg_dump --schema-only` file to read, in place of the database at $<data.url_env>")
     sv = sub.add_parser("survey", help="inventory the repo against the jig shape")
     sv.add_argument("--json", action="store_true")
     sv.add_argument("--levels", action="store_true", help="each page's level with its evidence, imports included")
@@ -25958,6 +28186,11 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("action", nargs="?", choices=["resolve", "drop", "check"])
     st.add_argument("file", nargs="*")
     st.add_argument("--reason", default="", help="drop: the owner's words, which the commit removing a held file carries")
+    it = sub.add_parser("item", help="items (staged files and specs): give ids, show, split or join them")
+    it.add_argument("action", choices=["id", "show", "split", "join"])
+    it.add_argument("what", nargs="+", help="id: the item files to give ids; show: an id; split: the id; join: the ids")
+    it.add_argument("--into", nargs="+", default=[], metavar="FILE",
+                    help="split, join: the new items' files, written in the staging or specs folder")
     ib = sub.add_parser("inbox", help="hubnode: print unread messages and mark them read, or check headers")
     ib.add_argument("action", nargs="?", choices=["check"])
     ib.add_argument("file", nargs="*")
@@ -25971,10 +28204,11 @@ def main(argv: list[str] | None = None) -> int:
     sk.add_argument("--product", help="the product designer it sketches for (default: the repo's own designer)")
     sk.add_argument("--name", required=True, help="the sketcher's folder name under the designer's sketches/")
     rp = sub.add_parser("repos", help="list, add to or remove from where your repos live (user config)")
-    rp.add_argument("action", nargs="?", choices=["add", "rename", "alias", "word", "which", "remove"])
-    rp.add_argument("kind", nargs="?", help="add: the checkout, or its name before the checkout; rename: the new name; alias, which, remove: the repo; word: a name that is also an ordinary word")
-    rp.add_argument("path", nargs="?", help="add: the checkout, after its name; alias: the alias")
-    rp.add_argument("--remove", action="store_true", help="alias: drop it; word: unmark it")
+    rp.add_argument("action", nargs="?", choices=["add", "rename", "alias", "family", "which", "remove"])
+    rp.add_argument("kind", nargs="?", help="add: the checkout, or its name before the checkout; rename: the new name; alias, which, remove: the repo; family: the family name")
+    rp.add_argument("path", nargs="?", help="add: the checkout, after its name; alias: the alias; family: the first repo")
+    rp.add_argument("more", nargs="*", help="family: the other repos")
+    rp.add_argument("--remove", action="store_true", help="alias: drop it; family: take it off the repos named")
     rp.add_argument("--name", help="add: the name to call it by (default: its own)")
     up = sub.add_parser("update", help="bring this repo to the current jig layout (dry run)")
     up.add_argument("--apply", action="store_true", help="make the changes the dry run lists")
@@ -25987,16 +28221,21 @@ def main(argv: list[str] | None = None) -> int:
     rg.add_argument("--store-get", metavar="PATH", help="print an item's stored judgment, if it still holds")
     rg.add_argument("--store-put", metavar="PATH", help="store an item's judgment, a JSON object on stdin")
     rg.add_argument("--close", action="store_true", help="hubnode, on trunk: remove the finished specs, their scopes kept on their notes, in one commit")
-    pv = sub.add_parser("privacy", help="what a refused push holds, its rewrite, and the owner's permit for one push")
-    pv.add_argument("action", nargs="?", choices=["identity"], help="identity: the GitHub name and no-reply address every commit carries")
-    pv.add_argument("--apply", nargs="?", const="yes", metavar="CODE", help="on the owner's yes: make the changes shown with CODE (identity: no code)")
-    pv.add_argument("--replace", action="append", metavar="OLD=NEW", help="other wording for a text found")
+    pv = sub.add_parser("privacy", help="what a refused push holds and what to write instead, the owner's permit for one push, the history's finds")
+    pv.add_argument("action", nargs="?", choices=["identity", "history"], help="identity: the owner's details and the token key; "
+                    "history: every find in every branch and tag here, read-only")
+    pv.add_argument("--apply", action="store_true", help="identity, on the owner's yes: write it")
+    pv.add_argument("--home", action="append", help="identity: another machine's home folder")
+    pv.add_argument("--replacements", action="store_true", help="history: write the cleanup's replacements file and mailmap")
     pv.add_argument("--allow", metavar="CODE", help="on the owner's word: let the refused push through once")
     pv.add_argument("--why", help="with --allow: the owner's words")
     pv.add_argument("--github", help="identity: the GitHub account")
     pv.add_argument("--id", help="identity: its number")
     pv.add_argument("--name", action="append", help="identity: another name of the owner's")
     pv.add_argument("--email", action="append", help="identity: another address of the owner's")
+    pr = sub.add_parser("pair", help="a private half's public half: show the pair, export a release to it, or check one")
+    pr.add_argument("action", nargs="?", choices=["export", "check"], help="export: write the public half from a release tag; check: compare it")
+    pr.add_argument("tag", nargs="?", help="the release tag (default: the newest)")
     hk = sub.add_parser("hook")
     hk.add_argument("name")
     hk.add_argument("rest", nargs="*")
@@ -26023,14 +28262,15 @@ def main(argv: list[str] | None = None) -> int:
     load_genres(root)
     fn = {
         "init": cmd_init, "install-hooks": cmd_install_hooks, "status": cmd_status,
-        "open": cmd_open, "reserve": cmd_reserve, "consolidate": cmd_consolidate, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "check": cmd_rules, "checked": cmd_checked, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
+        "open": cmd_open, "reserve": cmd_reserve, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "check": cmd_rules, "checked": cmd_checked, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
         "job": cmd_job, "sync": cmd_sync, "reviewed": cmd_reviewed,
         "handoff": cmd_handoff, "gate": cmd_gate, "hook": cmd_hook,
         "workflow": cmd_workflow, "roles": cmd_roles, "flows": cmd_flows, "next": cmd_next,
         "survey": cmd_survey, "reading-list": cmd_reading_list, "systems": cmd_systems, "docmap": cmd_systems, "update": cmd_update, "repos": cmd_repos, "staging": cmd_staging,
-        "release": cmd_release, "propose": cmd_propose, "roadmap": cmd_roadmap, "family": cmd_family,
+        "item": cmd_item, "release": cmd_release, "propose": cmd_propose, "roadmap": cmd_roadmap, "family": cmd_family,
         "rig": cmd_rig, "inbox": cmd_inbox, "node": cmd_node, "take": cmd_take, "send": cmd_send, "watch": cmd_watch, "pause": cmd_pause,
-        "done-elsewhere": cmd_done_elsewhere, "move-in": cmd_move_in, "move": cmd_move, "privacy": cmd_privacy,
+        "done-elsewhere": cmd_done_elsewhere, "move-in": cmd_move_in, "move": cmd_move, "privacy": cmd_privacy, "pair": cmd_pair,
+        "schema": cmd_schema,
     }[args.cmd]
     return fn(root, args)
 

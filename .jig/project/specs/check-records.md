@@ -1,3 +1,11 @@
+---
+id: 01MA26XHVKCRXGWP2V3DKH2164
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/check-records.md
+source: the owner, jig hubnode session, 2026-11-30 (staged as check-records.md)
+---
 # check-records: a check records what ran, and a gate, a merge or a release asks only for what's owed
 
 Source: the owner, jig hubnode session, 2026-11-30 (staged as check-records.md)
@@ -17,7 +25,6 @@ Source: a repo on jig, 2026-11-25 (jig-?feedback-2026-11-25-handoff-churn), issu
 Source: a repo on jig / 2026-11-25 (staged as feedback-2026-11-25-handoff-churn.md)
 Source: the owner, 2026-11-24, on a staged request since resolved: "I definitely dont think we need the whole suite every time. What process could we use to narrow it down to a minimum?"
 Source: the owner, 2026-11-25 and 2026-11-28, on a staged request since resolved: "I'm pretty fucking pissed that you did full smokes before reviews when gate runs full suite anyway"; "go ahead and pull "no full suite mid-build" out and into group 1".
-Scope: 1.0.0/build
 
 ## Intent
 A check records what ran, at which commit, passed or failed. A job's gate runs the tests of the systems its change touches, on the merged checkout. The complete suite runs on trunk, once per batch of merges and before a release. A change that can't break a test spends no check, and the owner's word is a record of its own.

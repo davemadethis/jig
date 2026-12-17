@@ -1,8 +1,15 @@
+---
+id: 01MA26XHVJJ89S1QNNW02TRGCR
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/bug-foldin-unticked.md
+source: a repo on jig, 2026-12-14, issue 3: "The gate calls an answered fold-in line \"unanswered\" when only its box is unticked"
+---
 # bug-foldin-unticked: the gate names a fold-in line that is answered but not ticked as unticked, not "unanswered"
 
 Source: a repo on jig, 2026-12-14, issue 3: "The gate calls an answered fold-in line \"unanswered\" when only its box is unticked"
 Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-share-effort-foldin.md)
-Scope: 1.0.0/reported-fixes
 
 ## Why
 1. Why "unanswered"? `cmd_gate` counts every fold-in line starting `- [ ]` as open and prints them all under "the fold-in in <note> is unanswered".

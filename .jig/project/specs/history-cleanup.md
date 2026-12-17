@@ -1,9 +1,16 @@
+---
+id: 01MA26XHVS5BQ8PY76MX4X186T
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/history-cleanup.md
+source: the owner, 2026-12-15, in jig's hubnode session: "#3 Retroactive cleanup. Once the two above are taken care of, I want to retroactively clean up all the repos in my github folder." On the proposal: "Yes, draft both".
+---
 # history-cleanup: every repo in the owner's GitHub folder is cleaned to the privacy rules, history included
 
 Source: the owner, 2026-12-15, in jig's hubnode session: "#3 Retroactive cleanup. Once the two above are taken care of, I want to retroactively clean up all the repos in my github folder." On the proposal: "Yes, draft both".
 Source: the owner, 2026-12-02, in jig's hubnode session: "scrub my email, name and session IDs too", "scrub all my public repos", and on commits showing the GitHub user name and no-reply address: "yes, exclusively, anywhere".
 Source: jig hubnode session / 2026-12-02 / the owner (staged as scrub-public-history.md)
-Scope: 1.0.0/privacy
 
 ## Intent
 Each repo in the owner's GitHub folder, one at a time and on the owner's word for each, has its whole history (files in every commit, file names, commit and tag messages, authors and committers, releases and their files) rewritten to `privacy-tokens`' rules: a repo outside its family, the family's name and an id leaving the family as their tokens, names inside the family left plain, the owner's details as "the owner", `~` or `[id]`, every commit under the GitHub name and no-reply address.

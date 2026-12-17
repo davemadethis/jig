@@ -3,6 +3,7 @@
 Commit: 081d0fcb2cb62bbc7816ae4901580b76ca47834e
 Date: 2026-12-14
 Spec: .jig/project/specs/bug-production-host-hash.md
+Id: 01MA26XHYCCEGW50NT9MPDVHTP
 Scope: 1.0.0/release-0-21-1
 Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-production-host-stored-in-plain-text.md)
 Deferred: .jig/process/deferred/production-host-hash.md

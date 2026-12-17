@@ -3,6 +3,7 @@
 Commit: a494a5e1599582db58f20d64de8b8f994847b49f
 Date: 2026-12-14
 Spec: .jig/project/specs/superseded-records.md
+Id: 01MA26XHZ7V95VPSR2W5ZK1F96
 Deferred: .jig/process/deferred/superseded-records.md
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at medium (the host started it at the hubnode's effort)

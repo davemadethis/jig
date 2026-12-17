@@ -1,9 +1,16 @@
+---
+id: 01MA26XHVVXRJFCKPZ6P7NH5VM
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/meta-para-shape.md
+source: the owner, a family's coordinator session, 2026-12-03 (staged as meta-para-shape.md)
+---
 # meta-para-shape: jig defines what a metarepo holds and what a pararepo holds, and survey flags what breaks it
 
 Source: the owner, a family's coordinator session, 2026-12-03 (staged as meta-para-shape.md)
 
 Source: the owner, 2026-12-03, in a family's coordinator session: "What specs would you recommend staging to jig to get the updated meta/para relationship we want in the next jig version and to add a skill for the meta to use in managing the other hubnodes to align their roadmaps, etc." On the coordinator's first recommendation: "1. agree". Reported from a fork of that session: "I want products to fit a shape that jig defines, so this would be an update to jig that made the meta and para work in this way."
-Scope: 1.0.0/families
 
 What the owner agreed to, as the coordinator wrote it:
 - "The meta holds only what belongs to no single product: the split itself, rules binding several products with no artifact, the one roadmap and its cross-product waits, which versions work together, products with no repo, and the record of settlements."

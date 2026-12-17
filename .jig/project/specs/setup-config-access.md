@@ -1,3 +1,11 @@
+---
+id: 01MA26XHVXE525NMRH4C70X7T5
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/setup-config-access.md
+source: the owner, 2026-12-05, and two reports from a repo on jig, 2026-12-08, investigated 2026-12-10 (staged as setup-config-access.md)
+---
 # setup-config-access: a stored path is found where this host keeps it, never saved that way, and the designer's and sketcher's setup ask for jig's config
 
 Source: the owner, 2026-12-05, and two reports from a repo on jig, 2026-12-08, investigated 2026-12-10 (staged as setup-config-access.md)
@@ -7,7 +15,6 @@ Source: a repo on jig, 2026-12-08 (jig-?feedback-2026-12-08-designer-pointer-pat
 Source: a repo on jig / 2026-12-08 (staged as feedback-2026-12-08-designer-pointer-path-in-cowork.md)
 Source: a repo on jig, 2026-12-08 (jig-?feedback-2026-12-08-stored-paths-translate-at-use): "a stored `/Users/...` path is read as a path on whatever host runs the command"
 Source: a repo on jig / 2026-12-08 (staged as feedback-2026-12-08-stored-paths-translate-at-use.md)
-Scope: 1.0.0/families
 
 The owner, 2026-12-05, after a session said the `designer` command could not run in it: "Part of the designer command is that you're supposed to create that local folder and organize the files that according to the designer's definition in jig, is that not correct? This work should be completed already unless you can explain why its best that it wasn't. Perhaps we need to update that spec we staged to jig."
 

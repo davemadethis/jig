@@ -3,6 +3,7 @@
 Commit: d6794ad4dfacf5fb88fbd5ae3c90bc4773beeacf
 Date: 2026-12-14
 Spec: .jig/project/specs/retire-consolidate.md
+Id: 01MA26XHYRPEPYDM2ATG87NWYW
 Scope: 1.0.0/release-0-21-1
 Deferred: .jig/process/deferred/retire-consolidate.md
 Review: tier 2, effort 2

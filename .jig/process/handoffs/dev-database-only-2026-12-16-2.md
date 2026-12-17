@@ -3,6 +3,7 @@
 Commit: 6eca61ba3db2936d9a6b9a9824c7e7c526ab7cb8
 Date: 2026-12-16
 Spec: .jig/project/specs/dev-database-only.md
+Id: 01MA26XHYGCS8P8FH55XAZESFR
 Replaces: .jig/process/handoffs/dev-database-only-2026-12-16.md
 Deferred: .jig/process/deferred/dev-database-only.md
 Review: tier 2, effort 2

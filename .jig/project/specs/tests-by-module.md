@@ -1,3 +1,11 @@
+---
+id: 01MA26XHVY18VE22S2SJJ8FQCN
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/tests-by-module.md
+source: the owner, jig hubnode session, 2026-11-30 (staged as tests-by-module.md)
+---
 # tests-by-module: jig's tests split by module, run on stock setups
 
 Source: the owner, jig hubnode session, 2026-11-30 (staged as tests-by-module.md)
@@ -7,7 +15,6 @@ Source: the owner, 2026-11-28, in jig's hubnode session (jig-?feedback-jig-2026-
 Source: jig's hubnode session / 2026-11-28 (staged as feedback-jig-2026-11-28-touched-sections-miss-path-wide-change.md)
 Source: a repo on jig, 2026-11-26 (jig-?feedback-2026-11-26-proportional-checks), issue 3: "Builders don't run the tests that guard the whole schema and its tables"
 Source: a repo on jig / 2026-11-26 (staged as feedback-2026-11-26-proportional-checks.md)
-Scope: 1.0.0/build
 
 ## Intent
 jig's tests are one file per module. A change runs its modules' tests, and each test starts from a stock setup copied in, not rebuilt every time.

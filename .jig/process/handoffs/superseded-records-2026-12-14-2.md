@@ -3,6 +3,7 @@
 Commit: 267ca3da8494347e2cac95d0adda8c08a2ab82a5
 Date: 2026-12-14
 Spec: .jig/project/specs/superseded-records.md
+Id: 01MA26XHZ7V95VPSR2W5ZK1F96
 Replaces: .jig/process/handoffs/superseded-records-2026-12-14.md
 Deferred: .jig/process/deferred/superseded-records.md
 Review: tier 2, effort 2

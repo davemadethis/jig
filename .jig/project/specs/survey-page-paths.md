@@ -1,8 +1,15 @@
+---
+id: 01MA26XHVYJQ625RJK84VR3PVB
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/survey-page-paths.md
+source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-survey-never-reads-page-against-code): "`jig survey` never reads a page against the code it describes"
+---
 # survey-page-paths: survey lists each path a page names that no longer exists
 
 Source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-survey-never-reads-page-against-code): "`jig survey` never reads a page against the code it describes"
 Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-survey-never-reads-page-against-code.md)
-Scope: 1.0.0/reported-fixes
 
 ## Intent
 `jig survey` lists, per page, each backticked repo path the page names that doesn't exist on trunk, as a report, so a page that drifted from its code is found.

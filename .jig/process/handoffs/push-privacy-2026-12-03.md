@@ -3,6 +3,7 @@
 Commit: 23c3eb01e0a5ae7eaaa8175677877c121c72fe34
 Date: 2026-12-03
 Spec: .jig/project/specs/push-privacy.md
+Id: 01MA26XHYN5V8D1AP84FFNMVHY
 Scope: 1.0.0/privacy
 Source: jig hubnode session / 2026-12-02 / the owner (owner) (staged as push-privacy.md)
 Deferred: .jig/process/deferred/push-privacy.md

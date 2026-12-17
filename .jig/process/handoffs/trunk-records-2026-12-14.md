@@ -3,6 +3,7 @@
 Commit: df288517d25f22578113289c981a1a6c5e760e7f
 Date: 2026-12-14
 Spec: .jig/project/specs/bug-trunk-records.md
+Id: 01MA26XHYF0CTQVSMPKRF7DANH
 Deferred: .jig/process/deferred/trunk-records.md
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at medium (the host started it at the hubnode's effort)

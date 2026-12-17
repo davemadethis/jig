@@ -1,8 +1,15 @@
+---
+id: 01MA26XHVKJ1JN775WTEW2DART
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/bug-wrapped-invariants.md
+source: a repo on jig, 2026-12-14 (01MA26XHW35H986V4AC3JPFV8M), issue 3: "The page-contract check reads only an invariant's first line". The owner, 2026-12-14, there: "that's a problem"
+---
 # bug-wrapped-invariants: the page-contract check reads a whole list item, continuation lines included
 
-Source: a repo on jig, 2026-12-14 (jig-?feedback-2026-12-14-trunk-records-gated-board-wrapped-invariants), issue 3: "The page-contract check reads only an invariant's first line". The owner, 2026-12-14, there: "that's a problem"
+Source: a repo on jig, 2026-12-14 (01MA26XHW35H986V4AC3JPFV8M), issue 3: "The page-contract check reads only an invariant's first line". The owner, 2026-12-14, there: "that's a problem"
 Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-trunk-records-gated-board-wrapped-invariants.md)
-Scope: 1.0.0/reported-fixes
 
 ## Why
 1. Why is a correct invariant flagged "without a why or a holder"? The check tests `" — "` and `"held by"` in the item, and its "held by" is on the item's second line.

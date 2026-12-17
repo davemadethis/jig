@@ -105,9 +105,12 @@ current, is the skeleton):
    calls it and what passes between them, each linked to its seam page or contract where one
    exists. Calls inside the system stay in the body.
 4. **`## Invariants`**, optional: only the facts that are load-bearing. Each entry states,
-   inline, why it must hold and what holds it — a named test, or what is seen on screen (on a
-   board, on the board):
-   `- Rows are at least 44px — the touch-target minimum; held by test_touch_targets.` An
+   inline, why it must hold and what holds it — a named test, a check in the repo's check
+   script named by its step, what is seen on screen, or what is seen on a board:
+   `- Rows are at least 44px — the touch-target minimum; held by test_touch_targets.` A check
+   is named by its step, never its path (`held by the schema step of the check script`): the
+   script is how the repo is worked, which AGENTS.md's `check:` line names and a page never does
+   (Product and process). An
    entry without a why and a holder is description, and goes in the body or nowhere. Review is
    no holder: no step reads a page's Invariants, so what only review would hold goes in the body.
 
@@ -128,6 +131,13 @@ An invariant the code breaks is a finding the handoff surfaces for a person to r
 an instruction to bend the code. Cite a page by its heading (`docs/ui/ui.md § Invariants`),
 not by a number. A moved rule leaves no forwarding address behind — that is history, and
 git keeps it.
+
+**A leftover not** is text that denies something only a reader of the old mistake would think
+of: "X is not Y" left behind once Y was corrected. Its test: read the sentence as someone who
+never saw the old version, and if they would ask "okay, and?", cut it. A "not" stays when a
+reader with no history would really make the mistake, when it is a rule people must follow, or
+when it marks what is open. The history goes to a record's `## Context`, a spec's Alternatives
+considered, or git.
 
 A heading is its page's address, as a section number was, so a page holds each heading once,
 at any level: two `### Errors` under different sections are renamed apart (`### Sync errors`).
@@ -240,7 +250,7 @@ that name.
 Each kind of document has one home: rules in `AGENTS.md`, and the rules about documentation
 here; what the code is now and its invariants in `docs/`; a task in flight in
 `.jig/project/specs/`, removed once its job merges, its scopes kept on its handoff note; decisions that outlive their spec in
-`.jig/product/decisions/`, one record each, and what a release changed in `CHANGELOG.md`; open
+`.jig/product/decisions/`, one record each while in force (a replaced one is deleted, kept in git), and what a release changed in `CHANGELOG.md`; open
 questions in `.jig/product/ideas/`; the phases, scopes and parked work ahead in `.jig/project/roadmap.json`; patches in the code in `.jig/process/workarounds/`; review findings not taken
 in `.jig/process/deferred/`, until the release's retro, recorded in `.jig/process/retros/`, settles them; a procedure an agent runs in a skill, and the rest of how the
 repo is worked in `.jig/process/process.md`, never in `docs/`; what outsiders need in `README.md`;

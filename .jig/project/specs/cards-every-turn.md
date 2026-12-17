@@ -1,3 +1,11 @@
+---
+id: 01MA26XHVKQK2CNF34QY0XMZFX
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/cards-every-turn.md
+source: the owner, 2026-12-07, in jig's hubnode session: "When the model finishes a turn and proposes paths forward or asks questions, I want that to happen through a visual button-based UI via jig when jig is installed. It should show all options in one panel, and each item should have an "elaborate", "hold", and "other" option such that the next turn shows each "elaborate" item with more context and background and shows a list of "held" items. The "other" option should allow the user to input a response into their own text box for that item. Each turn should show all three options even on previously elaborated or held items. An item that selects an answer or "other" is answered and can be left out of the next turn and instead can be acted on right away."
+---
 # cards-every-turn: decision cards as `/jig:decide`, drawn when the owner calls it
 
 Source: the owner, 2026-12-07, in jig's hubnode session: "When the model finishes a turn and proposes paths forward or asks questions, I want that to happen through a visual button-based UI via jig when jig is installed. It should show all options in one panel, and each item should have an "elaborate", "hold", and "other" option such that the next turn shows each "elaborate" item with more context and background and shows a list of "held" items. The "other" option should allow the user to input a response into their own text box for that item. Each turn should show all three options even on previously elaborated or held items. An item that selects an answer or "other" is answered and can be left out of the next turn and instead can be acted on right away."
@@ -8,7 +16,6 @@ Source: the owner, 2026-12-09, in jig's hubnode session (jig-?feedback-2026-12-0
 Source: a repo on jig / 2026-12-09 (staged as feedback-2026-12-09-options-miss-named-choice.md)
 
 Source: the owner, 2026-12-10, in jig's hubnode session, on a card whose blocks each said What, Why it matters and Trade-offs, with the recommended option first and the realistic others beside it: "Great format on the review. I think there's a spec about updating decision cards, we should add this into it."
-Scope: 1.0.0/quality-of-life
 
 ## Intent
 A decision card is drawn only when the owner calls `/jig:decide`: it gathers every decision open for the owner, and the held ones, into one card. Between calls the hubnode asks as it does now. Each item on it carries Elaborate, Hold and Other. Items answered are acted on at once, and items elaborated or held come back on the next card until the owner answers them. Items are grouped by what they belong to and ordered by what could start first, and the skill is `/jig:decide`.

@@ -1,10 +1,17 @@
+---
+id: 01MA26XHW00PF09JAVG5FT39Y0
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/worker-chain.md
+source: the owner, jig hubnode session, 2026-11-30 (staged as worker-chain.md)
+---
 # worker-chain: a worker until its third strike, the investigator's one fix round, and every role a subnode
 
 Source: the owner, jig hubnode session, 2026-11-30 (staged as worker-chain.md)
 
 Source: the owner, 2026-11-30, in jig's hubnode session, on what makes a job's build time go up: "Perhaps subsequent fixes should use the remaining context to set up the next worker with what they need to fix in a fresh session?" Then, replacing the one-round-per-worker design first staged here: "I think our new shape is worker 1 goes until it hits a bug, which runs in a new session to find the problem, then instead of handing back to worker 1 it should either fix it itself since it has the context or set up worker 2 to fix it, who then runs 3 rounds before starting another bug session. I think the cycle of one review fix then pass probably leaves compaction on the table and slows down overall work because I'm required for a start." Asked whether the bug session should get one fix round before opening the next worker, the owner answered: "yes, rewrite worker-chain with this design". On subagents: "yes run those as subnodes from now on". Split from the staged `systems-and-modules` spec, 2026-11-30: "Go ahead and split into 5 jobs in that order." This was job 1 of 5, now second, after `systems-map`.
 Source: the owner, 2026-11-24, in a repo on jig, from the waiting spec `bug-tier-model-family`: "tiers refer to the ranking of model at any model version. opus 5 and 5.5 are both tier 2. We dont need to have a 5-5 or a 5 key to know that, that's overcomplicating it." Folded in here on the owner's word, 2026-11-30 ("Batch 2: agreed on all, settled"), since both rewrite the briefs' `running` line, and removed from trunk.
-Scope: 1.0.0/build
 
 ## Intent
 A worker keeps its job until its third strike. The investigator then runs in a new session, finds the cause, and takes one fix round itself. If that round is blocked, it briefs a fresh worker, who gets three strikes of its own. Every role runs as a subnode session, and a model's tier is read from its family at any version.

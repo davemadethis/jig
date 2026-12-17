@@ -3,6 +3,7 @@
 Commit: d04b58115f33e0e1b5805e3a0868389fd2bb69d0
 Date: 2026-12-14
 Spec: .jig/project/specs/bug-production-host-hash.md
+Id: 01MA26XHYCCEGW50NT9MPDVHTP
 Replaces: .jig/process/handoffs/production-host-hash-2026-12-14.md
 Deferred: .jig/process/deferred/production-host-hash.md
 Review: tier 2, effort 2

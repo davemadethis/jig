@@ -22,7 +22,7 @@ Y and Z work as above, and X stays 0. Releasing `1.0.0` is the owner's call that
 
 ## Release
 
-`jig release` runs the repo's own protocol. It waits on the release's retro first (Retro, below). On trunk, with a clean tree and nothing staged but what the roadmap holds, it
+`jig release` runs the repo's own protocol. It waits on a retro first when one is owed (Retro, below). On trunk, with a clean tree and nothing staged but what the roadmap holds, it
 runs `.jig/process/scripts/check.sh`, then `.jig/process/scripts/release.sh <version>`: the build and the version
 bump, which only the repo knows how to do. It commits the tracked files the script changed,
 checks that each glob in `release.artifacts` matched a file, turns `## Unreleased` in
@@ -52,19 +52,22 @@ sends out (a push, a hosted release, a store upload), with the files this run bu
 from the repo root. While the script still holds its `# TODO: publish steps.` line, the
 publish isn't decided yet: jig skips it and prints the push command. A repo that publishes
 nothing deletes the line. A publish that fails leaves the tag, which may already be pushed:
-jig prints the command to run it again and exits 1.
+jig prints the command to run it again and exits 1. In the private half of a pair, the release
+tags and stops before `publish.sh`, for the publisher's export (`rules-pairs.md`).
 
 ## Retro
 
-Every release has a retro, `.jig/process/retros/vX.Y.Z.md`, written by `/jig:retro` from
+A release has a retro, `.jig/process/retros/vX.Y.Z.md`, when there is something for it to settle:
+a file in `.jig/process/deferred/`, or on a milestone a workaround record. `/jig:retro` writes it from
 `.jig/process/templates/retro.md` before `jig release`: a record, never edited after. It names
 each deferred file it read in `.jig/process/deferred/` (one per job, written by `jig handoff`,
 `rules-handoff.md`), and each finding's outcome on the owner's word, let go with the owner's
-reason or staged as a file; in the same commit it deletes the deferred files it settled. The
+reason or staged, named by its item id; in the same commit it deletes the deferred files it settled. The
 retro asks the owner in batches, and before 1.0.0 it may group optionals by job.
 
-`jig release` refuses while no retro exists for the version, or while `.jig/process/deferred/`
-holds a file the retro doesn't name, naming `/jig:retro`. A milestone (`--milestone`, or
-`--version X.0.0`) also needs the retro's `## Workarounds` section: a line for every workaround
-record in `.jig/process/workarounds/`, with the owner's word on each, keep (with why) or stage a
-fix. Nothing has to be resolved.
+`jig release` refuses while `.jig/process/deferred/` holds a file and no retro exists for the
+version, or the retro doesn't name it, naming `/jig:retro`. A milestone (`--milestone`, or
+`--version X.0.0`) with a workaround record in `.jig/process/workarounds/` also needs the retro's
+`## Workarounds` section: a line for every record, with the owner's word on each, keep (with why)
+or stage a fix. With nothing deferred and, on a milestone, no workaround record, the release needs
+no retro; one written anyway is held to the same checks. Nothing has to be resolved.

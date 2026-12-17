@@ -3,6 +3,7 @@
 Commit: 3b27db6bc8c4eb40d0d571bbd95bec79f0c4c047
 Date: 2026-12-04
 Spec: .jig/project/specs/small-fixes.md
+Id: 01MA26XHYZM5YQYP4YMPJ2N8F1
 Scope: 1.0.0/jig-fixes-from-pc
 Source: jig's hubnode session on Windows / 2026-12-03 / the owner asked for it (staged as bug-stop-check-loop.md)
 Source: jig's hubnode session on Windows / 2026-12-03 / the owner asked for it (staged as bug-check-missing-tool.md)

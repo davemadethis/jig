@@ -3,6 +3,7 @@
 Commit: 4425a5ce4e023fd13e988148e53556a9f3bc6b31
 Date: 2026-12-15
 Spec: .jig/project/specs/bug-trunk-records.md
+Id: 01MA26XHYF0CTQVSMPKRF7DANH
 Scope: 1.0.0/release-0-21-1
 Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-trunk-records-gated-board-wrapped-invariants.md)
 Replaces: .jig/process/handoffs/trunk-records-2026-12-14.md

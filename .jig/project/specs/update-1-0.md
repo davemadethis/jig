@@ -1,3 +1,11 @@
+---
+id: 01MA26XHVZPC4BE09ARF73ANCN
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/update-1-0.md
+source: the owner, jig hubnode session, 2026-12-01 (staged as update-1-0.md)
+---
 # update-1-0: numbered hand migrations with a shape check, a template for every shape, and skills that travel with jig
 
 Source: the owner, jig hubnode session, 2026-12-01 (staged as update-1-0.md)
@@ -8,7 +16,6 @@ Source: the owner, 2026-12-02, from jig's hubnode session on Windows: "Three old
 Source: the owner, 2026-12-10, on item-ids' migration: "I literally said in the damn spec that we could do the migration by hand and only check after that the docs were in the right format rather than trying to write more migration code when half the goal of 1.0.0 is to lose the thousands of lines of old migration code that are costing us so many hours of rework."
 Source: a repo on jig, 2026-12-04 (jig-?feedback-2026-12-04-roadmap-edit-phase-rename), §2: "Recording findings and regenerating AGENTS.md's header can't be separate commits"
 Source: a repo on jig / 2026-12-04 (staged as feedback-2026-12-04-roadmap-edit-phase-rename.md)
-Scope: No phase
 
 ## Intent
 From 1.0.0 on, `jig update` refreshes jig's own files and checks the repo's own files against jig's templates. A layout change is a numbered migration of hand steps, confirmed by that check; `jig.py` converts nothing. Every shape jig writes has its template in `.jig`, and skills ship in jig, copied into a repo only to customize them.

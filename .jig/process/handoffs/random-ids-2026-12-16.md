@@ -3,6 +3,7 @@
 Commit: 06043cd4fb2c983aacebc6214688b80b1cc1c1ba
 Date: 2026-12-16
 Spec: .jig/project/specs/random-ids.md
+Id: 01MA26XHYNZTDR0J7H7S3EKAYB
 Scope: 1.0.0/release-0-21-1
 Source: the owner, jig review session, 2026-12-15 (staged as random-ids.md)
 Deferred: .jig/process/deferred/random-ids.md

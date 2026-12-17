@@ -1,12 +1,11 @@
 ---
-staged: true
+id: 01MA26XHW46JN2TS5XAX85GBNW
 target: jig
 kind: spec
 change: new
 destination: .jig/project/specs/one-way.md
 source: jig hubnode session / 2026-12-14 / the owner
 after: skills-point-only.md
-status: staged
 ---
 
 # one-way: each job jig does, done one way

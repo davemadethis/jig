@@ -3,6 +3,7 @@
 Commit: 5c91a8109ad146551820ecdc142a7c83a2f8aac5
 Date: 2026-12-16
 Spec: .jig/project/specs/privacy-tokens.md
+Id: 01MA26XHYM15FA2GNFPXFD1S9G
 Scope: 1.0.0/privacy
 Source: a repo on jig / 2026-12-08 (staged as feedback-2026-12-08-privacy-rewrite-misses-job-branches.md)
 Source: a repo on jig / 2026-12-09 (staged as feedback-2026-12-09-source-line-hides-provenance.md)

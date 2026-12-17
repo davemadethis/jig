@@ -1,11 +1,10 @@
 ---
-staged: true
+id: 01MA26XHW5T1HXE4G4W4HC8C3K
 target: jig
 kind: feature-request
 change: new
 destination: .jig/project/specs/worktree-lifecycle.md
 source: jig's hubnode session / 2026-12-14
-status: staged
 ---
 
 # Every worktree jig uses is made by a jig command, and the command that records its work removes it

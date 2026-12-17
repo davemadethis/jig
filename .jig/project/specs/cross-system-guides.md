@@ -1,3 +1,11 @@
+---
+id: 01MA26XHVP3P1AAD9625VV6G2E
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/cross-system-guides.md
+source: the owner, jig hubnode session, 2026-11-30 (staged as cross-system-guides.md)
+---
 # cross-system-guides: a walkthrough across systems, an ask that waits on the owner, and a report the owner rules from each have a home
 
 Source: the owner, jig hubnode session, 2026-11-30 (staged as cross-system-guides.md)
@@ -7,12 +15,11 @@ Source: a repo on jig / 2026-11-30 (staged as feedback-2026-11-30-cross-page-doc
 Source: the owner, 2026-11-30, in jig's hubnode session, on whether it should fold into `systems-map`: "agreed on both, a new spec and a fold in." Then: "Settled, finalize all specs."
 Source: the owner, 2026-12-09, in a repo on jig (jig-?feedback-2026-12-09-promises-home), on that repo's always-read page: "I think part of the issue for me is "core" doesn't mean much anymore", and "I dont think a lone doc called core is a very jig way of holding them".
 Source: a repo on jig / 2026-12-09 (staged as feedback-2026-12-09-promises-home.md)
-Source: a repo on jig, 2026-12-14 (jig-?feedback-2026-12-14-no-home-for-owner-notes): "A note the hubnode writes for the owner has no home, so it lands at the repo's root". The owner, 2026-12-14, there: "on the fact that there was nowhere to put OWNER-SETUP.md (a file I asked for) so it is in root"
+Source: a repo on jig, 2026-12-14 (01MA26XHW2GMDYRSQJF8XGAKKH): "A note the hubnode writes for the owner has no home, so it lands at the repo's root". The owner, 2026-12-14, there: "on the fact that there was nowhere to put OWNER-SETUP.md (a file I asked for) so it is in root"
 Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-no-home-for-owner-notes.md)
 Source: a repo on jig, 2026-12-14: "A report written for the owner has no home". The owner, 2026-12-14, there: "/jig:feedback on the fact that you created docs/research/ to hold this file I asked for, you had nowhere to put a doc that had standing for a staged file but was for the owner (me)"
 Source: a repo on jig / 2026-12-14 (staged as owner-report-has-no-home.md)
 Source: the owner, 2026-12-15, in jig's hubnode session, on `feedback-2026-12-14-no-home-for-owner-notes.md`: "that feedback belongs with cross-system-guides and should reference already done specs for reports and owner docs, they should get rolled into one, look for other feedbacks on that same recurring issue to bundle in"
-Scope: 1.0.0/quality-of-life
 
 ## Intent
 Three kinds of document jig gave no home each get one it names. A guide explains something across several systems, and is checked against the pages it draws on. An ask holds steps or choices a session leaves for the owner, and is deleted once done. A report is something the owner rules from, and later specs cite it. None of them lands at a repo's root, on the always-read page, or in a folder a session made up.

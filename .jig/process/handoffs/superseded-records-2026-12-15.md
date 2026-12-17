@@ -3,6 +3,7 @@
 Commit: d22b42a8e5ac2983de47799803a58476ccaa641a
 Date: 2026-12-15
 Spec: .jig/project/specs/superseded-records.md
+Id: 01MA26XHZ7V95VPSR2W5ZK1F96
 Scope: 1.0.0/release-0-21-1
 Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-update-still-lists-superseded-records.md)
 Source: a repo on jig / 2026-12-08 (staged as feedback-2026-12-08-superseded-records-removal.md)

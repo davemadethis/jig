@@ -1,11 +1,10 @@
 ---
-staged: true
+id: 01MA26XHW1EV4B596QMWEA7BJN
 target: jig
 kind: spec
 change: new
 destination: .jig/project/specs/families.md
 source: the owner, jig hubnode session, 2026-12-15 (and the links spec, folded in)
-status: staged
 ---
 
 # families: one design for every kind of family

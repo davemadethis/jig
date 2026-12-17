@@ -1,3 +1,11 @@
+---
+id: 01MA26XHVWVVKHNXBFHJNMYDNV
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/record-and-handoff.md
+source: the owner, 2026-12-08 and 2026-12-09 (staged as record-and-handoff.md)
+---
 # record-and-handoff: designers and sketchers each keep a record and a handoff, save them on `/checkpoint`, and a sketcher may stage
 
 Source: the owner, 2026-12-08 and 2026-12-09 (staged as record-and-handoff.md)
@@ -6,7 +14,6 @@ Source: the owner, 2026-12-09: "I want designers and sketchers to each keep a re
 Source: the owner, 2026-12-08 and 2026-12-09, in a sketcher session (jig-?checkpoint): "Maybe we could add a command like `/checkpoint` that tells a designer or sketcher to update their record with the current session's context. It could be used when I basically want to "save" a state either to record it before compaction or to possibly pivot direction in the conversation." On folding it in here: "you can split your spec up between yours and the other one, add to the other one, up to you."
 Source: the owner, 2026-12-09, in a sketcher session (jig-?feedback-2026-12-09-sketcher-may-stage-and-report): "that sketchers can stage but should report that to the designer so it knows"
 Source: a repo on jig / 2026-12-09 (staged as feedback-2026-12-09-sketcher-may-stage-and-report.md)
-Scope: 1.0.0/records
 
 ## Intent
 Every designer and sketcher keeps a record, the lasting account, and a handoff, what a session is in the middle of, so the next session picks up from the handoff. The owner can type `/checkpoint` to have either bring both up to date. A sketcher may stage its own ready sketch on the owner's word, and the designer learns what it staged the next time it starts.

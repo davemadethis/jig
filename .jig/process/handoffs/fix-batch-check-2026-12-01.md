@@ -3,6 +3,7 @@
 Commit: 9917ebeb1e3dfa57ba186748792bd8bb021cf4f6
 Date: 2026-12-01
 Spec: .jig/specs/fix-batch-check.md
+Id: 01MA26XHYHMZ9071SDTTDBRN2N
 Scope: 1.0.0/release-0-19
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at high

@@ -1,3 +1,11 @@
+---
+id: 01MA26XHVSWWP5F8H8ZNDSSZYW
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/handoff-review-flow.md
+source: the owner, jig hubnode session, 2026-11-30 (staged as handoff-review-flow.md)
+---
 # handoff-review-flow: a handoff files its note alone, paperwork costs no strike or re-review, and a review's whole result steers the next step
 
 Source: the owner, jig hubnode session, 2026-11-30 (staged as handoff-review-flow.md)
@@ -24,7 +32,6 @@ Source: a repo on jig, 2026-12-05 (jig-?feedback-2026-12-05-reviewed-no-at-rev):
 Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-reviewed-no-at-rev.md)
 Source: a repo on jig, 2026-12-14: "`jig handoff` refuses when only a text file changed since the review"
 Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-handoff-refuses-text-edit.md)
-Scope: 1.0.0/build
 
 ## Intent
 A handoff commit files its note, and the job's deferred file, and nothing else. Findings about evidence or paperwork block the handoff but cost no strike, and fixing one needs no new review or check. A change to records or docs alone needs no review-change. A review's whole result, not only its blocking count, decides what `jig next` names, and a review is recorded at the commit it read. A defect in the product's code outranks any finding about prose, and is never deferred to finish a step of jig's.

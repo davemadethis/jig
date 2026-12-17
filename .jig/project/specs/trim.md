@@ -1,10 +1,17 @@
+---
+id: 01MA26XHVZGQEW0MG61QPAT0CV
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/trim.md
+source: the owner, jig hubnode session, 2026-12-01 (staged as trim.md)
+---
 # trim: cut jig to what 1.0.0 keeps, and drop every pre-1.0 shape
 
 Source: the owner, jig hubnode session, 2026-12-01 (staged as trim.md)
 
 Source: the owner, 2026-12-01, in jig's hubnode session: "sometime soon we convert every repo, and stop supporting jig older than that version, and trim out aaaaalll the excess code. That'll be version 1.0.0." Then: "before we cut 1.0.0 I want an inventory of every command and flag and an audit aimed at reducing the total number of commands and flags we keep and clarifying when something should be a command vs when its a flag vs when it's a skill or something else", and "command-audit seems like it's part of trimming, and trim and update still feel different, like trim should go first and then update." On old shapes: "agreed, pre-1.0 cannot be skipped by any repo". On retro: "Why does the retro skill change per repo, should the retro's create some kind of update to that repo's agents or rules or docs or logs or something? the skill itself should be consistent. I'd rather the default be for skills to be in jig and not be copied in." From the roadmap's `trim` scope, which this spec takes over: "Remove every pre-1.0 migration path from jig.py and its smoke cases; keep update's refresh of jig's own files".
 Source: the owner, 2026-12-09, on item-ids: "we need to release another jig before 1.0.0". And 2026-12-10: "half the goal of 1.0.0 is to lose the thousands of lines of old migration code that are costing us so many hours of rework."
-Scope: 1.0.0/build
 
 ## Intent
 jig keeps only the commands, flags and skills it needs, with one rule for which is which, and no code or test for any shape older than the last pre-1.0 release (0.21.0), which every repo is on.

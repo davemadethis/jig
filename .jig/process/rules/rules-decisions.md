@@ -1,7 +1,8 @@
 # Decision records rules
 
-A repo keeps two kinds of file. A **record** is written once and never deleted, and changes
-only on its status line: a decision record, a handoff note, a retro. A **ledger** item lives
+A repo keeps two kinds of file. A **record** is written once and changes only on its status
+line: a decision record, a handoff note, a retro. A decision record is deleted once a later
+record replaces it, git keeping it, so the folder holds one record per decision in force. A **ledger** item lives
 only while it is open, and its file is deleted once it is settled, git keeping it: an idea, a
 workaround, a buffer claim, a job's deferred findings. This ruleset covers decisions, ideas, the
 changelog and moves between repos.
@@ -27,8 +28,9 @@ A decision is a file of its own, `.jig/product/decisions/NNNN-<slug>.md`, writte
 The title states the decision. The Status is `in force`, or `superseded by NNNN`. `## Context`
 says what made a choice necessary, `## Decision` what was chosen, `## Consequences` what it
 forbids, what it costs and what it makes easy, and `## Replaces` the earlier record it replaces
-(its number), an idea as `idea NN (<its last commit>)`, or `nothing`. A record `jig update`
-converted from the single log keeps who decided as `- **Decided by:**`. A record is about the
+(its number), an idea as `idea NN (<its last commit>)` (Ideas), or `nothing`. A record says what is
+true now, with no leftover not (`rules-docs.md`, Documentation): what was wrong goes in
+`## Context`. A record `jig update` converted from the single log keeps who decided as `- **Decided by:**`. A record is about the
 product (`rules-docs.md`, Documentation, Product and project): a priority order, a delivery
 queue or a phase is the roadmap's, never a record, and a record names no spec, handoff or scope.
 
@@ -39,18 +41,25 @@ and history stays in git.
 pages can cite it before the merge. `jig merge` gives it the next number, past the highest the
 folder has ever held in git's history, so a number is never reused, and rewrites every citation
 of it in the merge commit (its path, and `D-?<slug>`). A merge that stops on conflicts numbers
-them with `jig merge --number`, once they are resolved and added, before its commit. On trunk
+them with `jig merge --number`, once they are resolved and added, before its commit. A record
+or idea `jig staging resolve` writes on trunk is numbered there the same way (`rules-staging.md`,
+Staging); a metarepo's trunk takes records only by a merge, so there the resolve refuses, naming a job. On trunk
 every record is numbered: M2 refuses a `new-` record there, and `jig release` refuses to release
 one. A record's id is `D-` and its number (`D-0012`); `jig decision 12`, `D-12`, `0012` and its
 path name the same record.
 
-**Never edited, never deleted.** A committed record changes only on its status line. A change of
-mind is a new record whose `## Replaces` names the old one, and the old one's status line says
-`superseded by <the new one>`, in the same commit. A record whose Replaces names another
-without its status saying so amends it. `jig merge` writes `.jig/product/decisions/README.md`,
-one row per record with its number, title, date and status, and `amended by NNNN` where a later
-record amends it; no one edits it by hand. A record leaves its repo only by moving to another
-repo of its family, with a move line (Moves).
+**Never edited; deleted once replaced.** A committed record changes only on its status line. A
+change of mind is a new record whose `## Replaces` names the old one, and the old one is
+deleted in the same commit: git's history keeps its text, and the new record's Replaces says
+where it went. A record still on disk whose status says `superseded by <the new one>` (written
+when superseded records stayed) is deleted in any later commit; `jig update` lists each. A
+record whose Replaces names another that stays on disk with no such status amends it. Replaces
+may name a record the folder no longer holds, never a number it has never held. `jig merge`
+writes `.jig/product/decisions/README.md`, one row per record on disk with its number, title,
+date and status, and `amended by NNNN` where a later record amends it; no one edits it by hand.
+Otherwise a record leaves its repo only by moving to another repo of its family, with a move
+line (Moves). `jig decision <number>` reads a deleted record from git, with the record that
+superseded it.
 
 **Touches** names the pages the decision rules on, comma-separated, as pointers
 (`<repo>/<path>`, `<repo>:<path>`, or a path of this repo's own), each page in either form. A
@@ -88,11 +97,12 @@ picks the repo when the number is in more than one. In a metarepo, `jig survey` 
 its pages two pararepos' records touch while none of its own does: that ruling is probably the
 metarepo's.
 
-**Checked** by the hook (M2), on every commit that touches the folder: a record is never
-deleted but by a move, never edited but on its status line; a record added or changed has its
+**Checked** by the hook (M2), on every commit that touches the folder: a record is
+deleted only in the commit adding the record whose Replaces names it, in a later one once its
+status names that record, or by a move, and never edited but on its status line; a record added or changed has its
 template's fields and sections, and Touches whose every page and term is there, or
 `none — <reason>`; a superseded status names a later record whose Replaces names it back; a
-Replaces names a record that exists; on trunk, every record is numbered; and the README is
+Replaces names a record the folder holds or once held; on trunk, every record is numbered; and the README is
 jig's. On a branch the folder is judged from where the branch left trunk, so a later commit may
 correct an earlier one as their squash would.
 
@@ -114,7 +124,9 @@ it is answered. An idea changes in place while it is open.
 An idea leaves by deletion, one of three ways, each refused otherwise:
 
 - **decided**: the commit deleting it adds the record whose `## Replaces` names it as
-  `idea NN (<its last commit>)`;
+  `idea NN (<its last commit>)`, or, for an idea the same job opened (`new-<slug>.md`), as
+  `idea ?-<slug>`, which `jig merge` rewrites to `idea NN (<its last commit>)`, numbering it
+  past the ideas' highest;
 - **dropped**: the commit message says why, on a line `Dropped idea NN: <reason>` (the
   commit-msg hook reads it);
 - **moved**, in a repo of a family, with its move line (Moves).
@@ -124,7 +136,7 @@ name here, checked by the same rule and refused by field. Against the repo's own
 idea's labels are judged, so a glossary change that drops a term an idea names is refused.
 Against the metarepo's (a family planning from its roadmap), only the labels a commit adds or
 changes are judged, since the metarepo changes its glossary in commits of its own; with the
-metarepo out of reach they pass with a warning, as a roadmap's `Scope:` lines do.
+metarepo out of reach they pass with a warning.
 
 `jig ideas [--label <term>]` is the research list: each idea with its status, labels and
 touched pages, in a metarepo each registered pararepo's too, read on its trunk and named by repo.

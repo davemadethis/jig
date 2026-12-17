@@ -1,8 +1,15 @@
+---
+id: 01MA26XHVJ82H72A02RT234JSM
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/bug-share-owned-path.md
+source: a repo on jig, 2026-12-14, issue 1: "A path in one job's `owns` can never be shared with a second job"
+---
 # bug-share-owned-path: `jig share` on the job that owns a path moves it to that job's shares, so a second job can share it
 
 Source: a repo on jig, 2026-12-14, issue 1: "A path in one job's `owns` can never be shared with a second job"
 Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-share-effort-foldin.md)
-Scope: 1.0.0/reported-fixes
 
 ## Why
 1. Why can't job B share `x.ts`? `cmd_share` refuses any path that matches another open job's `owns`.

@@ -3,6 +3,7 @@
 Commit: f7a2c491e25addc720ba0cd7ca5be63b08a36b04
 Date: 2026-12-14
 Spec: .jig/project/specs/bug-retro-when-owed.md
+Id: 01MA26XHYDM3NYDMBQHZ14KVG4
 Scope: 1.0.0/release-0-21-1
 Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-release-asks-empty-retro.md)
 Deferred: none

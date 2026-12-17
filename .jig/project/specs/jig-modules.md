@@ -1,10 +1,17 @@
+---
+id: 01MA26XHVTS4F4PH0YPF5JGAK0
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/jig-modules.md
+source: the owner, jig hubnode session, 2026-11-30 (staged as jig-modules.md)
+---
 # jig-modules: jig's source as modules, one per system, built into one jig.py at release
 
 Source: the owner, jig hubnode session, 2026-11-30 (staged as jig-modules.md)
 
 Source: the owner, 2026-11-30, in jig's hubnode session, on whether `jig.py`'s length slows a job: "I agree splitting jig.py and compiling for install is a smart move", and "jig.py should be broken up, in fact our design system is supposed to match doc parts to product parts so they remain related. That means changing a component of jig.py narrows the docs that could be touched." Split from the staged `systems-and-modules` spec: job 3 of 5.
 Source: a session, 2026-12-02 (jig-?depends-holds), on the map the modules follow: "jig's `systems.json` gives `jobs` and `hooks` no `depends`. The code disagrees." The owner asked for it: "Why don't you stage a spec to jig now for incorporation into 1.0 or into any of it's staged or specced documents to help shape it how you want."
-Scope: 1.0.0/build
 
 ## Intent
 jig's source is a package of modules, one per system in jig's `systems.json`. Release joins them into one plain `jig.py`, so every repo keeps the single file the hooks run.

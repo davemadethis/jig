@@ -1,8 +1,15 @@
+---
+id: 01MA26XHVJDM356ZFFD7SB21ZM
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/bug-mark-gated-board.md
+source: a repo on jig, 2026-12-14 (01MA26XHW35H986V4AC3JPFV8M), issue 2: "`jig mark <job> gated` leaves the board uncommitted, and `jig merge` refuses it". The owner, 2026-12-14, there: "that's a problem"
+---
 # bug-mark-gated-board: `jig mark <job> gated` commits its board change, so `jig merge` runs next with no hand step
 
-Source: a repo on jig, 2026-12-14 (jig-?feedback-2026-12-14-trunk-records-gated-board-wrapped-invariants), issue 2: "`jig mark <job> gated` leaves the board uncommitted, and `jig merge` refuses it". The owner, 2026-12-14, there: "that's a problem"
+Source: a repo on jig, 2026-12-14 (01MA26XHW35H986V4AC3JPFV8M), issue 2: "`jig mark <job> gated` leaves the board uncommitted, and `jig merge` refuses it". The owner, 2026-12-14, there: "that's a problem"
 Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-trunk-records-gated-board-wrapped-invariants.md)
-Scope: 1.0.0/reported-fixes
 
 ## Why
 1. Why does `jig merge` refuse after `jig mark <job> gated`? `cmd_merge` dies on any tracked change: "commit or stash first". `mark` left `jobs.json` changed.

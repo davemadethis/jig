@@ -1,7 +1,14 @@
+---
+id: 01MA26XHVT4RMDE17RV4VB6RB4
+kind: spec
+target: this
+change: new
+destination: .jig/project/specs/hubnode-guardrails.md
+source: The owner (owner), 2026-11-25, in jig's hubnode session, after layout-and-formats part 2 took eleven review rounds and seven strikes in a day without him: "Seven failures without talking to me is unacceptable, jig has a 3 strike rule". Then: "Instead of canning your work and making memories so you dont make the mistake again, what would be more useful is making sure this can't happen again in any hubnode … figure out why jig allowed you to go off the rails and waste so much time and effort." The hubnode's analysis named six causes. The owner took five ("1. yes 2. yes 3. yes 4. drop 5. yes 6. yes") and amended two of them, as quoted under Decisions.
+---
 # hubnode-guardrails: no branch moves backwards, and no work is wiped, without the owner
 
 Source: The owner (owner), 2026-11-25, in jig's hubnode session, after layout-and-formats part 2 took eleven review rounds and seven strikes in a day without him: "Seven failures without talking to me is unacceptable, jig has a 3 strike rule". Then: "Instead of canning your work and making memories so you dont make the mistake again, what would be more useful is making sure this can't happen again in any hubnode … figure out why jig allowed you to go off the rails and waste so much time and effort." The hubnode's analysis named six causes. The owner took five ("1. yes 2. yes 3. yes 4. drop 5. yes 6. yes") and amended two of them, as quoted under Decisions.
-Scope: 1.0.0/build
 
 Moved out, 2026-11-28, on the owner's word ("pull \"no full suite mid-build\" out and into group 1"): "A build never runs the complete suite" is staged as `no-full-suite-mid-build.md`, with the work on what checks cost.
 Moved out, 2026-11-28, on the owner's word ("split out \"what checks and reviews cost\" as its own spec"): findings under a bug spec going to the owner, jig's review brief and the optional cap are `.jig/specs/review-cost.md`. This spec keeps the ref hook.

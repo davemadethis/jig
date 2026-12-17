@@ -3,6 +3,7 @@
 Commit: <the commit it hands off>
 Date: <YYYY-MM-DD>
 Spec: .jig/project/specs/<task>.md
+Id: <the spec's id>
 Replaces: <the job's earlier note, when it hands off again>
 Deferred: .jig/process/deferred/<job>.md, or none
 

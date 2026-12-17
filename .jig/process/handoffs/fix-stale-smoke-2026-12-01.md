@@ -3,6 +3,7 @@
 Commit: 2d7292c4b768b4cdcccd2711ba4841474973b76f
 Date: 2026-12-01
 Spec: .jig/specs/fix-stale-smoke.md
+Id: 01MA26XHYJK2CMDQDAN2V9WS32
 Scope: 1.0.0/release-0-19
 Review: tier 2, effort 2
 Ran: claude-opus-5-5 at high
