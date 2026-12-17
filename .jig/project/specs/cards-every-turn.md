@@ -5,7 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/cards-every-turn.md
 source: the owner, 2026-12-07, in jig's hubnode session: "When the model finishes a turn and proposes paths forward or asks questions, I want that to happen through a visual button-based UI via jig when jig is installed. It should show all options in one panel, and each item should have an "elaborate", "hold", and "other" option such that the next turn shows each "elaborate" item with more context and background and shows a list of "held" items. The "other" option should allow the user to input a response into their own text box for that item. Each turn should show all three options even on previously elaborated or held items. An item that selects an answer or "other" is answered and can be left out of the next turn and instead can be acted on right away."
-joined-from: 01MA2X4XJN7GF5X0JY1SX137JD
+joined-from: 01MA26XHW3EH00D6NQRG6NH69X
 ---
 # cards-every-turn: decision cards as `/jig:decide`, drawn when the owner calls it, and every question asked once and only when it is one
 
