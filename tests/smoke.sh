@@ -4221,9 +4221,15 @@ brow B3 'ids paged' 'scrolled' 'third try' Open | bclaim && printf 's=9\n' >> ap
   && printf '| D-012 | the agents file (`sb-para/AGENTS.md`) | accepted (owner) | 2026-11-02 |\n' >> docs/decisions.md \
   && ulog '- D-001: ids and names, sorted' && git add -A && git commit -qm "D-001: ids and names" && $J reviewed >/dev/null \
   && git switch -q main && git merge -q --no-ff --no-edit propose/sb-para-buffer-v1.0.0 && $JREL $(mf) >/dev/null)
+msg="buffer: a sync whose take commit is refused keeps the report's mark, so the next sync still reports"
+mkdir -p "$T/sb-nohook" && printf '#!/bin/sh\nexit 1\n' > "$T/sb-nohook/pre-commit" && chmod +x "$T/sb-nohook/pre-commit"
+old=$(head -1 .jig/process/meta-cache/AT)
+out=$(GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0="$T/sb-nohook" $J sync 2>&1); rc=$?
+git reset -q --hard HEAD
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'the commit was refused' && grep -qx 'reported $old' .jig/process/meta-cache/AT" "$out"
 msg="buffer: after the metarepo's trunk merges it, jig sync deletes B5 and B2 in one commit, moving no pin; B3 stays"
 before=$(git rev-parse HEAD); out=$($J sync 2>&1)
-expect_pass sh -c "test \"\$(git rev-list --count $before..HEAD)\" = 1 && git log -1 --format=%s | grep -qE '^meta: sbm: take B(5, B2|2, B5)$' && grep -q '\"pin\": null' .jig/process/config.json && test ! -e .jig/project/buffer/B-05-ids-shown.md && test ! -e .jig/project/buffer/B-02-ids-sorted.md && test -f .jig/project/buffer/B-03-ids-paged.md && test \"\$(git show --name-only --format= HEAD | sort | tr '\n' ' ')\" = '.jig/project/buffer/B-02-ids-sorted.md .jig/project/buffer/B-05-ids-shown.md ' && test -z \"\$(git status --porcelain)\" && head -1 .jig/process/meta-cache/AT | grep -qx \"\$(git -C '$SM' rev-parse main)\"" "$out"
+expect_pass sh -c "test \"\$(git rev-list --count $before..HEAD)\" = 1 && git log -1 --format=%s | grep -qE '^meta: sbm: take B(5, B2|2, B5)$' && grep -q '\"pin\": null' .jig/process/config.json && ! grep -q '^reported ' .jig/process/meta-cache/AT && test ! -e .jig/project/buffer/B-05-ids-shown.md && test ! -e .jig/project/buffer/B-02-ids-sorted.md && test -f .jig/project/buffer/B-03-ids-paged.md && test \"\$(git show --name-only --format= HEAD | sort | tr '\n' ' ')\" = '.jig/project/buffer/B-02-ids-sorted.md .jig/project/buffer/B-05-ids-shown.md ' && test -z \"\$(git status --porcelain)\" && head -1 .jig/process/meta-cache/AT | grep -qx \"\$(git -C '$SM' rev-parse main)\"" "$out"
 msg="buffer: jig sync reports a pararepo path a metarepo decision cites that contract_paths doesn't cover, and not one it covers or another repo's"
 expect_pass sh -c "echo \"\$0\" | grep -q 'docs/ui.md is not a contract path, and D-001, D-013 name it' && ! echo \"\$0\" | grep -q 'api/a.py is not' && ! echo \"\$0\" | grep -q 'docs/x.md is not'" "$out"
 msg="buffer: a decision may name this repo in any case, the path still exact"

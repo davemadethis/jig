@@ -12681,11 +12681,12 @@ def fill_cache(root: Path, loc: Path, reported: str = "") -> str:
 
 
 def refill_cache(root: Path, loc: Path, name: str, report: bool = False) -> list[str]:
-    """Refill the cache from the metarepo's trunk. Only `jig sync` reports (REPORT): what changed
-    there since it last reported, in what this repo cites. Any other refill keeps that mark, so a
-    change a release or an init read first is still the next sync's to report."""
+    """Refill the cache from the metarepo's trunk, keeping the mark of what `jig sync` last
+    reported, so a change a release or an init read first is still the next sync's to report.
+    With REPORT, the report since that mark, in what this repo cites; sync moves the mark
+    (mark_reported) only once it has printed it, so a sync that stops first loses nothing."""
     was = cache_reported(root)
-    now = fill_cache(root, loc, "" if report else was)
+    now = fill_cache(root, loc, was)
     if not report:
         return []
     # Only what this repo cites: a change it doesn't use asks nothing of it.
@@ -12699,6 +12700,13 @@ def cache_at(root: Path) -> str:
     """The metarepo commit the cache holds, or "" when there is none."""
     f = root / CACHE / CACHE_AT
     return read_text(f).split("\n")[0] if f.is_file() else ""
+
+
+def mark_reported(root: Path) -> None:
+    """`jig sync` has printed its report: the cache's own commit is now the mark."""
+    f = root / CACHE / CACHE_AT
+    if f.is_file():
+        write_text(f, "".join(l + "\n" for l in read_text(f).split("\n") if l and not l.startswith("reported ")))
 
 
 def cache_reported(root: Path) -> str:
@@ -13285,6 +13293,7 @@ def sync_meta(root: Path) -> int:
         print(line)
     if changed:
         print(*changed, sep="\n")
+    mark_reported(root)
     if pin and tags and version_key(tags[-1]) > version_key(pin):
         for line in newer_release(loc, para, tags[-1]):
             print(line)
