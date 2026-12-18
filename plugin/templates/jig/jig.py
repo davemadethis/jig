@@ -28201,7 +28201,7 @@ def grant_review(gid: str) -> int:
         ended = message_ends(git("log", "--format=%B", span, "--", cwd=at))
         print("Items ended:\n" + ("\n".join(f"  {i}: {how}" for i, how in ended.items()) or "  none"))
         print("Waiting on the owner:")
-        up = git("rev-parse", "-q", "--abbrev-ref", f"{trunk}@{{upstream}}", cwd=at)
+        up = git("for-each-ref", "--format=%(upstream:short)", f"refs/heads/{trunk}", cwd=at)
         ahead = git("rev-list", "--count", f"{up}..{trunk}", "--", cwd=at) if up else ""
         print(f"  push: {ahead} commit{'s' if ahead != '1' else ''} on {trunk} not pushed" if ahead and ahead != "0"
               else f"  push: nothing waits" if up else f"  push: {trunk} has no upstream")
