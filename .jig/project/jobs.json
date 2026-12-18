@@ -167,7 +167,8 @@
       "plugin/templates/jig/process/rules/rules-metarepo.md",
       "plugin/templates/jig/process/rules/rules-pararepo.md",
       "plugin/templates/jig/process/templates/glossary-product.md",
-      "docs/metarepos.md"
+      "docs/metarepos.md",
+      "plugin/skills/drafter/SKILL.md"
     ],
     "reserved": {}
   },
