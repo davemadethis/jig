@@ -26,7 +26,7 @@ network port, and deleting what cannot be restored; and `exposure`, one of the o
 people, the public. A rule marked with a hazard is on while the config lists it.
 
 The hook refuses a key under `data` it doesn't know, a value of the wrong shape, a hazard or an
-exposure off its list, and in a pararepo a schema name other than its metarepo's at the pin.
+exposure off its list, and in a pararepo a schema name other than its metarepo's on its trunk.
 
 ## Tables in the systems map
 

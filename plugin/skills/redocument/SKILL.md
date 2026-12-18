@@ -89,7 +89,7 @@ Otherwise:
 
    Those are the citations the release carrying the moves breaks: the release says so in a
    `**Breaking:**` line, a move with no change in meaning is Polish (`.jig/process/rules/rules-release.md`,
-   Versioning), and each pararepo citing them gets a pin-bump request. `jig sync` names each
+   Versioning). Each pararepo citing them hears of it at its next `jig sync`, which names each
    move and each stale citation there.
 2. **Propose it as a table** and iterate with the owner until approved:
 
@@ -195,7 +195,7 @@ Otherwise:
    - deletes every superseded old doc, the `drop` rows' files, `.jig/project/redocument.md`, and the
      per-job `.jig/project/specs/redocument-<page>.md` specs, and `.jig/project/specs/redocument-pointers.md`
      in a pararepo; git history keeps them, and the pointers branch is the live record until
-     the pin holds it;
+     the metarepo's trunk merges it;
    - removes every system whose page is an old path from `.jig/process/systems.json`, `drop` rows included, and
      every `findings` entry naming a path the remap moved or removed, its exceptions recorded
      again at the new page in step 2 (on trunk, by the hubnode, either route);

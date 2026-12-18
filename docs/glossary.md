@@ -86,7 +86,7 @@ It isn't a monorepo.
 
 ### Pararepo
 
-A code, firmware or hardware repo that cites a metarepo at a released tag. It changes the
+A code, firmware or hardware repo that cites a metarepo as its trunk has it, pinning a release only for an artifact it consumes. It changes the
 metarepo only through a proposal branch. It isn't a fork or a submodule.
 
 ## Pair
