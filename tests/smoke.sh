@@ -1369,6 +1369,12 @@ msg="merge --done: refused before the merge is committed"
 printf 'x=2\n' > c/x.py && git add c/x.py && $J merge --number >/dev/null 2>&1
 expect_refuse $J merge --done
 git commit -q --no-edit
+msg="merge --done: a branch tip the merge doesn't hold is refused, its worktree and branch kept"
+ctip=$(git rev-parse c)
+git update-ref refs/heads/c "$(git commit-tree -p $ctip -m late $ctip^{tree})"
+out=$($J merge --done 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"doesn't hold\" && test -d $W/c" "$out"
+git update-ref refs/heads/c $ctip
 msg="merge --done: after the hand-finished merge's commit it removes the job's worktree and branch"
 out=$($J merge --done 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && test ! -e $W/c && ! git rev-parse -q --verify refs/heads/c >/dev/null && echo \"\$0\" | grep -q \"removed c's worktree and branch c\"" "$out"

@@ -3147,7 +3147,8 @@ def cmd_merge(root: Path, args) -> int:
         sort_glossary(root)
         ok = setup_and_derive(root, board, "the job")
         if ok:
-            print("then `git commit`, then `jig merge --done`, which removes the job's worktree and branch")
+            print("then `git commit`, then `jig merge --done` right after it, before anything else, "
+                  "which removes the job's worktree and branch")
         return 0 if ok else 1
     if not name:
         die("usage: jig merge <job> [-m msg] [--subject ids], or jig merge --number", 2)
@@ -3290,7 +3291,7 @@ def cmd_merge(root: Path, args) -> int:
         print(f"conflicts merging {branch}; {name}'s entry is already deleted in the index. "
               f"Resolve these, `git add` each, `jig merge --number` (it numbers the job's "
               f"D-?<slug> ids and runs setup.sh and derive.sh), `git commit`, then `jig merge --done` "
-              f"(it removes {name}'s worktree and branch):",
+              f"right after it (it removes {name}'s worktree and branch):",
               file=sys.stderr)
         for f in conflicted:
             print(f"  {f}", file=sys.stderr)
@@ -3320,7 +3321,8 @@ def cmd_merge(root: Path, args) -> int:
         # on trunk, the fix would never be gated.
         print(f"the merge isn't committed. If the hook refused {name}'s own change, `git merge "
               f"--abort`, which puts {name}'s entry back, fix it on {branch}, and hand "
-              f"off and gate again; if it refused the merge alone, fix that, then `git commit`",
+              f"off and gate again; if it refused the merge alone, fix that, then `git commit`, "
+              f"then `jig merge --done` right after it",
               file=sys.stderr)
         return 1
     print(f"merged {name}; its entry is gone from {JOBS} in the same commit. Sync the clean jobs.")
@@ -3520,9 +3522,9 @@ def clean_up_merged_scopes(board_ref: str) -> None:
 
 def delete_merged_branches(remote: str, trunk: str, refs: list) -> None:
     """In the hubnode's push of trunk: the remote branch of each job merged in the commits it
-    carries goes as `jig merge` deletes it. A merge finished by hand (`jig merge --number`, then
-    `git commit`) ran no jig after its commit, and until that commit trunk's board held the job,
-    so its branch was still a stubnode's to push. A clean merge already deleted its own."""
+    carries goes as `jig merge` deletes it. Until a merge finished by hand was committed, trunk's
+    board held the job, so its branch was still a stubnode's to push, and `jig merge --done`
+    removes only the local worktree and branch. A clean merge already deleted its own."""
     merged = {}
     for _, sha, there, _ in refs:
         if there != f"refs/heads/{trunk}" or set(sha) == {"0"}:
