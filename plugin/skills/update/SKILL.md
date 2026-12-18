@@ -86,7 +86,7 @@ too: a note, a report or its data, or a guide somewhere else; a principle, hard 
 or dependency list outside `.jig/product/promises.md`; a promise held only by prose; a systems map
 still at `.jig/process/systems.json`. Question each one: propose its move, recommended, and ask for
 an exception only where the repo gives a reason for one. Put them all to the owner as one
-decision card (/jig:decision-cards). Move nothing yourself: each approved move is made by hand,
+decision, asked once as `/jig:decide` says. Move nothing yourself: each approved move is made by hand,
 the map's as `git mv .jig/process/systems.json .jig/product/systems.json` in one trunk commit.
 
 Some of them are survey's home findings. A **rules** file off root: sort it line
