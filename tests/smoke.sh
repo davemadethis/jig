@@ -4764,11 +4764,15 @@ expect_pass sh -c "test $live = 0 && test $GU != $GW && test $rc = 1 && python3 
 # A second registered repo: a grant covers it only when it names it.
 G2="$T/gr2"; pcnew "$G2" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 $J repos add "$G2" --name gr2 >/dev/null; cd "$GR"
+msg="grant: --wave on a scope whose wave has opened as jobs records the open jobs' specs the scope holds"
+$J open j1 --spec .jig/project/specs/c1.md --owns src/c1.txt >/dev/null && git add -A && git commit -qm "open j1" >/dev/null
+out=$($J grant --wave one/c 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && python3 '$T/gfield.py' \"assert g['bound'] == {'kind': 'wave', 'value': 'one/c', 'specs': ['.jig/project/specs/c1.md']}, g\"" "$out"
+$J grant --end >/dev/null 2>&1
 msg="grant: a --for grant over this repo alone is live here and not in an uncovered repo"
 $J grant --for 2h >/dev/null 2>&1; GF=$(gfield "print(g['id'])")
 expect_pass sh -c "$J grant --status | grep -q 'until .* (1h 59m left)' && ! (cd '$G2' && $J grant --status >/dev/null)"
 msg="grant: a job's worktree is covered: --status there shows it, and a commit carrying Grant: <id> passes"
-$J open j1 --spec .jig/project/specs/c1.md --owns src/c1.txt >/dev/null && git add -A && git commit -qm "open j1" >/dev/null
 cd .git/jig/worktrees/j1 && mkdir -p src && printf 'x\n' > src/c1.txt && git add -A
 expect_pass sh -c "$J grant --status >/dev/null && git commit -qm 'c1 on the grant' -m 'Grant: $GF'"
 msg="grant: the commit hook refuses a Grant: trailer naming no grant"

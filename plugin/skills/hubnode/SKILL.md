@@ -127,7 +127,8 @@ proposal card, or the brief to paste), and never run the step in this session.
 
 **A wave.** The host lets you start a session only on a turn the owner began, so a step whose
 session starts when it comes waits on the owner to click a card. A wave (`jig rig`'s `wave:`
-line, the Wave flow in `jig flows`) starts them all on the owner's yes, on that turn: the
+line, the Wave flow in `jig flows`) starts them all on the owner's yes, or a live grant's
+holder's (A grant, below), on that turn: the
 sessions its `sessions` names, each at its role's settings as above, with the holding prompt
 (only the `running` line, then wait) where its brief isn't due yet. Each job's worker gets its
 brief at once. After that each step is a message briefing one idle session of its role, never a
@@ -452,7 +453,9 @@ grant.
   Inside it you decide, rule, commit, open worktrees, start and stop nodes and merge (`jig merge
   <name> --grant <id>`), each in the grant's bound: a `--scope` or `--wave` grant covers that
   scope's work only. Never push, release or publish, and never say yes to a `roles` or config
-  change: those wait for the owner.
+  change: those wait for the owner. The host starts sessions only on a turn the owner began, so
+  while the owner is away you may be unable to start a wave's sessions: brief the idle sessions
+  you have, and leave a wave that needs new ones for the owner's return, in the summary.
 - **What you write on it.** A ruling lands where any ruling does, as `The holder <node>, <date>,
   under grant <id>: "<words>"`, never as the owner's words. Each commit made on it carries
   `Grant: <id>` on a line of its own; the commit hook refuses one once the grant has ended.
