@@ -107,7 +107,10 @@
       "plugin/skills/survey/SKILL.md",
       "plugin/templates/jig/process/rules/rules-docs.md",
       "plugin/templates/jig/process/rules/rules-systems.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md"
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md",
+      "plugin/templates/jig/process/templates/handoff.md",
+      "plugin/skills/update/SKILL.md"
     ],
     "reserved": {}
   },
