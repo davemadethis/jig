@@ -33,7 +33,7 @@ listed under Waiting on, and gets no judgment and no question):
 
 - **A staged file:** read it whole. Call it `ready` when a spec can be written from it as it
   is, with no answer from the owner; `open` when it can't. An open file gets only the questions
-  its owner's words leave open, checked as `/jig:decision-cards` (Is it open?) says: the quoted
+  its owner's words leave open, checked as `/jig:decide` (Is it open?) says: the quoted
   words settle what they say, over any note in the file that asks it again, and a fact about
   the repo is read, not asked. Each question has two to four options, one recommended, from
   what the file and the repo say, and a `because`: the context line its block draws, quoting
@@ -103,7 +103,7 @@ Draw both as the sixth part:
 
 ## 3. The decisions
 
-Load `/jig:decision-cards` and put every decision in one batch, drawn as it says. The blocks,
+Load `/jig:decide` and put every decision in one batch, drawn as it says. The blocks,
 in this order:
 
 1. Each open staged file's questions, from its stored judgment.
@@ -113,7 +113,7 @@ in this order:
    recommendation is the recommended option.
 4. Each wave in `waves`, one block: "start wave <scope>", naming its specs and its sessions as
    the `wave:` line does (recommended where the owner has no reason to hold one back), "start
-   only some of them" (each then asked as below), and "not now". Its specs get no block of
+   only some of them" (each then asked as below), and Hold. Its specs get no block of
    their own.
 5. Each other spec whose `opens` is `now`: start it as a job? One with the `released` label is asked
    first whether it was already built, the label shown, in whichever block offers it (the next
@@ -135,8 +135,8 @@ in this order:
     place it in the scope it plainly fits (recommended where one does; where none does, the
     option asks which), or leave it in No phase.
 
-Every block has "not now". It is an answer: the item stays as it is and comes back next run.
-Nothing is ever dropped for it.
+Every block has Hold, as every card does. It is an answer: the item stays as it is and comes
+back on the next card and the next run. Nothing is ever dropped for it.
 
 ## 4. Act on the answers
 
@@ -149,7 +149,7 @@ Nothing is ever dropped for it.
 - **An open file's answers:** append them to the staged file under `## Owner's answers`, dated,
   in the owner's words. The file changed, so the next run judges it again.
 - **Start on an open file with unanswered questions** (the owner says to write its spec
-  anyway): re-check each question as `/jig:decision-cards` (Is it open?) says. What the owner's
+  anyway): re-check each question as `/jig:decide` (Is it open?) says. What the owner's
   words answer goes under the spec's Decisions, in those words, quoted and dated. Each one still open is built as its recommended option,
   with an `Interpreted:` line under the spec's Decisions naming it unanswered. Show the spec
   before `resolve`, as `/jig:stage` says.
