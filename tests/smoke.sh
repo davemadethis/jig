@@ -4271,6 +4271,16 @@ expect_pass sh -c "! echo \"\$0\" | grep -qE 'is out|pins' && git tag | grep -qx
 msg="sync: a new decision this repo doesn't cite is not reported, nor any heading from the metarepo's .jig/ files"
 out=$($J sync 2>&1)
 expect_pass sh -c "! echo \"\$0\" | grep -q 'D-004' && ! echo \"\$0\" | grep -qE '(Built|Left|Done when|Touches):'" "$out"
+# A refill outside sync (a release here reads the metarepo's trunk too) leaves the report to sync.
+printf '# Links\n\nPer `sbm/docs/decisions.md § D-004`.\n' > docs/links.md && git add -A && git commit -qm "docs: links" >/dev/null 2>&1 && $J sync >/dev/null 2>&1
+(cd "$SM" && git switch -q -c d4b && sed -i.bak 's/| D-004 | ids are links |/| D-004 | ids are links, underlined |/' docs/decisions.md && rm docs/decisions.md.bak \
+  && ulog '- D-004: underlined' && git add -A && git commit -qm "D-004: underlined" && $J reviewed >/dev/null \
+  && git switch -q main && git merge -q --no-ff --no-edit d4b) >/dev/null 2>&1
+msg="sync: a cited decision reworded on the metarepo's trunk is still reported after a release here read that trunk first"
+rel=$($JREL --version 1.0.4 2>&1); out=$($J sync 2>&1)
+expect_pass sh -c "git tag | grep -qx v1.0.4 && echo \"\$0\" | grep -q \"Changed on sbm's trunk since the last sync\" && echo \"\$0\" | grep -q 'D-004.*: used in docs/links.md'" "$out"; [ "$fail" = 0 ] || echo "$rel ||| $out"
+msg="sync: reported once, the next sync is quiet"
+expect_pass sh -c "! $J sync 2>&1 | grep -q 'Changed on'"
 # Page pointers: a metarepo page points to files this repo owns, one of them already gone.
 mkdir -p docs/guide && printf '# B\n\n## Build (release)\n\n## The `run` step\n' > docs/b.md && printf '# Guide\n' > docs/guide/a.md && git add -A && git commit -qm "docs: b, guide"
 (cd "$SM" && git switch -q -c ptr && printf '\n### Screens\nThe list: `sb-para/docs/ui.md § UI`. See sb-para/docs/ui.md § UI for the list.\n\n### Help\nSee `sb-para/docs/z.md`, `sb-para/docs/gone.md` and sb-para:docs/x.md § Colors.\n\n### Build\n`sb-para/docs/b.md § Build (release)`, then sb-para/docs/b.md § The `run` step, in sb-para/docs/guide. Use this/that wording.\n' >> docs/glossary.md \
@@ -4285,8 +4295,8 @@ expect_pass sh -c "! echo \"\$0\" | grep -qE 'points to docs/(ui|z|b)\.md|points
 msg="pointers: this/that is not a pointer, a superseded row's pointer isn't checked, and a page pointer gets no contract_paths advice"
 expect_pass sh -c "! echo \"\$0\" | grep -qE 'points to that|docs/old.md|docs/x.md is cited'" "$out"
 msg="pointers: the pararepo's release warns of a stale pointer and still tags"
-out=$($JREL --version 1.0.4 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'points to docs/gone.md' && git tag | grep -qx v1.0.4" "$out"
+out=$($JREL --version 1.0.5 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'points to docs/gone.md' && git tag | grep -qx v1.0.5" "$out"
 msg="pointers P2: a commit deleting a file a page pointer names is refused, and the refusal names the pointer"
 git rm -q docs/z.md; out=$(git commit -qm "docs: drop z" 2>&1); rc=$?; undo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'glossary.md points to docs/z.md'" "$out"
@@ -4386,10 +4396,17 @@ $J propose --buffer b5 >/dev/null && git add -A && git commit -qm "specs: b5" &&
 out=$($J propose --withdraw propose/ba-para-b5 --reason late 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'trunk already holds propose/ba-para-b5: a merged proposal can.t be withdrawn' && grep -q 'meta: bam proposal propose/ba-para-b5' .jig/project/specs/b5.md" "$out"
 $J sync >/dev/null 2>&1
-msg="withdraw: a withdrawn proposal released anyway is reported, naming --answered for its open claim"
 brow B6 'six' 'not six' 'fourth' Open | bclaim && printf 'u=6\n' >> api/a.py && git add -A && git commit -qm "api: u"
 $J propose --buffer b6 >/dev/null && git add -A && git commit -qm "specs: b6"
-$J propose --withdraw propose/ba-para-b6 --reason moot >/dev/null && git add -A && git commit -qm "specs: withdraw b6" && sbland propose/ba-para-b6 Six
+$J propose --withdraw propose/ba-para-b6 --reason moot >/dev/null && git add -A && git commit -qm "specs: withdraw b6"
+(cd "$SM" && git switch -q propose/ba-para-b6 && printf '\n### Six\n' >> README.md && ulog "- Six" \
+  && git add -A && git commit -qm "GLOSSARY: Six" && $J reviewed >/dev/null && git switch -q main \
+  && git merge -q --no-ff --no-edit propose/ba-para-b6) >/dev/null 2>&1
+msg="withdraw: a withdrawn proposal merged anyway, not yet released, is reported, naming --answered for when a release holds it"
+out=$($J sync 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qF \"proposal propose/ba-para-b6 (.jig/project/specs/b6.md): withdrawn, but merged on bam's trunk: once a release of bam holds it, \\\`jig sync --answered B6 --in <that release>\"" "$out"
+(cd "$SM" && $JREL $(mf) >/dev/null 2>&1)
+msg="withdraw: a withdrawn proposal released anyway is reported, naming --answered for its open claim"
 out=$($J sync 2>&1)
 expect_pass sh -c "test ! -e .jig/project/buffer/B-05-five.md && echo \"\$0\" | grep -q 'proposal propose/ba-para-b6 (.jig/project/specs/b6.md): withdrawn, but released by v0.6.0: .*jig sync --answered B6 --in v0.6.0'" "$out"
 msg="withdraw: a job that hasn't synced since its proposal was withdrawn on trunk isn't told to wait for it"
@@ -15392,7 +15409,7 @@ cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git c
 git clone -q "$DM" dmclone && $J init --para dmeta --location dmclone >/dev/null && git add -A && git commit -qm para-init
 msg="data: in a pararepo the hook refuses a schema name other than its metarepo's, naming both"
 dset "c['data'] = {'schema': 'shop'}" "own schema"; out=$($J rules --staged 2>&1); undo
-expect_pass sh -c "echo \"\$0\" | grep -q '.data.schema. is \"shop\", and dmeta.s at v0.1.0 is \"acme\"'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '.data.schema. is \"shop\", and dmeta.s on its trunk is \"acme\"'" "$out"
 msg="data: in a pararepo its metarepo's schema name commits"
 expect_pass dset "c['data'] = {'schema': 'acme'}" "family schema"
 }

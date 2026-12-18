@@ -126,6 +126,25 @@ consumes changed). A request that can't be written doesn't undo the tag. jig com
 pararepo: a job there adapts to the changed files and moves the pin, the one config key a
 pararepo's branch may change (R5).
 
+**The family report.** `jig family`, in a metarepo or any of its pararepos, prints the same
+report from either, read through the metarepo's checkout and each pararepo `jig repos`
+reaches; one it can't reach is named and skipped. It writes nothing and exits 0. Four
+sections, each `nothing` when empty: **Staged**, every file in each member's `.jig/project/staging/`
+with its repo, `target`, `kind` and age in days (its file's modification time: staging is never
+committed), `stale` past 7 days; **Proposals**, every `propose/` branch in the metarepo not
+merged into its trunk, or with nothing written on it, with its age (its opening commit's date;
+for an older branch, its first commit past trunk), `empty`, `stale` past 7 days, and the
+pararepo specs citing it (`meta: <meta> proposal <branch>`) or `cited by no spec`; **Entries
+touching labelled work**, each idea in the metarepo's `.jig/product/ideas/` and each record not yet released
+whose Touches names `docs/glossary.md § <term>` for a term labelling a scope or item not done
+(`rules-roadmap.md`, Roadmap, Labels), with those scopes and their owning repos: a pending ruling each should read
+before its next `jig sync`; **Two names**, two glossary terms equal once folded as labels are, and two
+scope or item ids under different products (the metarepo's own sections count as one) equal
+once folded, or one the other with whole hyphen-words added at its start or end. Listed for the
+owner, never refused. `jig rig` points at it (`rules-workflow.md`, Workflow).
+
+Two rules for the metarepo's own pages:
+
 - **Newer wins.** A later decision, or a pararepo page a decision makes the authority, overrides
   older page text it contradicts, whether or not that text is marked Accepted. The update changes
   the claim where it lives (What the metarepo holds); when the home is a pararepo, it already

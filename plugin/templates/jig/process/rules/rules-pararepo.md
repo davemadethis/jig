@@ -158,7 +158,8 @@ is withdrawn: `jig propose --withdraw <branch> --reason <text>` rewrites its spe
 change, and the claims it carried that are still here go again in the next proposal, a move-in
 claim by `jig move-in`. Its branch in the metarepo is the metarepo's to delete. A proposal the
 metarepo's trunk already holds can't be withdrawn: sync deletes its claims. One withdrawn and
-released anyway, sync names, with the `--answered` that deletes its claims. Sync
+merged on the metarepo's trunk anyway, sync names, with the `--answered` that deletes its claims
+once a release holds it. Sync
 names a buffer proposal that carries no open claim as one to withdraw. `jig propose` opens its
 branch with a commit of its own, so the metarepo's list of unmerged branches shows it from the
 start; sync names a proposal with nothing written past that as empty, with the date it was

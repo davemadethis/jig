@@ -7368,7 +7368,7 @@ def cmd_survey(root: Path, args) -> int:
 # ------------------------------------------------------------------- metarepo
 
 # A metarepo holds a set of repos' shared definitions, decisions and conventions: docs only.
-# Pararepos cite it at a released tag. Everything here is off unless the config's kind is meta.
+# Pararepos cite it as its trunk has it. Everything here is off unless the config's kind is meta.
 # The files a pararepo cites and that M3 asks a change line for: jig's fixed set, never a setting.
 ENTRY_PAGES = "docs/**/*.md"
 DECISION_STATUSES = ("open", "proposed", "accepted", "superseded", "rejected")
@@ -9436,7 +9436,7 @@ def cmd_decision(root: Path, args) -> int:
             die(f"no record {args.id} in {DECISIONS}/, and no idea in {IDEAS}/ or its history", 1)
         commit, e, by = found
         print(git("show", f"{commit}:{e['file']}").rstrip("\n") if e["file"] != IDEAS else e["block"])  # jig-path: an idea's path as that commit's own listing named it
-        # The first release holding it says which version a reader of the pin saw it in.
+        # The first release holding it says which version first shipped it.
         tag = next((t for t in git("tag", "--contains", commit, "--sort=v:refname").splitlines()
                     if t.startswith("v") and VERSION.match(t[1:])), None)
         kind = "an idea" if want.startswith(IDEA) else "a record"
@@ -12637,7 +12637,7 @@ def para_problems(root: Path, para: dict, trunk: str) -> tuple[list[str], Path |
             return out + [f"the pin {pin} in {CONFIG} is not a release of {name} "
                           f"({', '.join(tags) or 'none yet'}): a pararepo pins a release, never a branch "
                           "or a hand-made tag"], loc
-    fill_cache(root, loc)
+    refill_cache(root, loc, name)
     uncovered_paths(root, loc, para)
     for line in [*(yanked_pin(loc, pin, name) if pin else []), *stale_pointers(root),
                  *meta_citations(root, para, DECISION_IDS, loc)]:
@@ -12658,8 +12658,9 @@ def meta_trunk(loc: Path) -> str:
     return t
 
 
-def fill_cache(root: Path, loc: Path) -> str:
-    """Refill the cache from the metarepo's trunk, and return the commit it now holds."""
+def fill_cache(root: Path, loc: Path, reported: str = "") -> str:
+    """Refill the cache from the metarepo's trunk, and return the commit it now holds. REPORTED,
+    when it isn't that commit, is the one `jig sync` last reported changes up to, kept in AT."""
     at = git("rev-parse", "-q", "--verify", f"{meta_trunk(loc)}^{{commit}}", cwd=str(loc))
     if not at:
         die(f"{loc} has no {Board.trunk_name(loc)} branch to read the metarepo from", 2)
@@ -12674,14 +12675,37 @@ def fill_cache(root: Path, loc: Path) -> str:
         if body:
             (cache / f).parent.mkdir(parents=True, exist_ok=True)
             write_text(cache / f, body + "\n")
-    write_text(cache / CACHE_AT, f"{at}\ncached {date.today().isoformat()}\n")
+    write_text(cache / CACHE_AT, f"{at}\ncached {date.today().isoformat()}\n"
+               + (f"reported {reported}\n" if reported and reported != at else ""))
     return at
+
+
+def refill_cache(root: Path, loc: Path, name: str, report: bool = False) -> list[str]:
+    """Refill the cache from the metarepo's trunk. Only `jig sync` reports (REPORT): what changed
+    there since it last reported, in what this repo cites. Any other refill keeps that mark, so a
+    change a release or an init read first is still the next sync's to report."""
+    was = cache_reported(root)
+    now = fill_cache(root, loc, "" if report else was)
+    if not report:
+        return []
+    # Only what this repo cites: a change it doesn't use asks nothing of it.
+    if not was or was == now or not git("rev-parse", "-q", "--verify", f"{was}^{{commit}}", cwd=str(loc)):
+        return []
+    cited = [l for l in changes_report(root, loc, was, now)[1:] if ": used in " in l]
+    return [f"Changed on {name}'s trunk since the last sync, in what this repo cites:", *cited] if cited else []
 
 
 def cache_at(root: Path) -> str:
     """The metarepo commit the cache holds, or "" when there is none."""
     f = root / CACHE / CACHE_AT
     return read_text(f).split("\n")[0] if f.is_file() else ""
+
+
+def cache_reported(root: Path) -> str:
+    """The metarepo commit `jig sync` last reported changes up to: AT's own unless it says otherwise."""
+    f = root / CACHE / CACHE_AT
+    lines = read_text(f).split("\n") if f.is_file() else [""]
+    return next((l.split(" ", 1)[1] for l in lines if l.startswith("reported ")), lines[0])
 
 
 def consumed(loc: Path, para: dict, rev: str) -> list[str]:
@@ -12912,7 +12936,7 @@ def cmd_para_init(root: Path, args) -> int:
         print(f"warning: can't reach {para['meta']} ({reach_fix(para['meta'], '`jig repos add` in its checkout')}): "
               f"{CACHE}/ was not refreshed.", file=sys.stderr)
     else:
-        fill_cache(root, loc)
+        refill_cache(root, loc, para["meta"])
     print(f"wrote {CONFIG}, the AGENTS.md header{'' if loc is None else f', and {CACHE}/ from its trunk'}"
           + (f"; pinned {para['pin']}, which this repo consumes" if para.get("pin") else "") + ".")
     print(f"Commit {CONFIG}, AGENTS.md and .gitignore on {Board.trunk_name(root)}.")
@@ -13179,8 +13203,7 @@ def sync_meta(root: Path) -> int:
               f"({cache_at(root)[:12] or 'empty'}). What changed there is unknown until it's reachable.")
         return 0
     git("fetch", "-q", "--tags", cwd=str(loc))
-    was = cache_at(root)
-    now = fill_cache(root, loc)
+    changed = refill_cache(root, loc, name, report=True)
     mtrunk = meta_trunk(loc)
     tags = released_tags(str(loc))
     buffered = []          # (spec, branch, the rows it carried that are still Open, unchanged)
@@ -13189,14 +13212,17 @@ def sync_meta(root: Path) -> int:
     open_ids = {r[0] for r in still}
     for spec in sorted((root / SPECS).glob("*.md")):
         text = read_text(spec)
-        # Withdrawn, then released anyway: its rows still Open are answered, by --answered.
+        # Withdrawn, then merged anyway: its rows still Open are answered, by --answered, which
+        # names the release that carries the answer.
         for w in WITHDRAWN.finditer(text):
             owed = [i for i in listed_rows(text) if i in open_ids]
-            if name_in(w.group("meta"), {name}) and owed:
-                first = next((t for t in tags if proposal_in(loc, w.group("branch"), t)), None)
-                if first:
-                    print(f"proposal {w.group('branch')} ({spec.relative_to(root).as_posix()}): withdrawn, but "
-                          f"released by {first}: `jig sync --answered {','.join(owed)} --in {first} --reason <text>`")
+            wb = w.group("branch")
+            if name_in(w.group("meta"), {name}) and owed and proposal_in(loc, wb, mtrunk):
+                first = next((t for t in tags if proposal_in(loc, wb, t)), None)
+                print(f"proposal {wb} ({spec.relative_to(root).as_posix()}): withdrawn, but "
+                      + (f"released by {first}: `jig sync --answered {','.join(owed)} --in {first} --reason <text>`"
+                         if first else f"merged on {name}'s trunk: once a release of {name} holds it, "
+                         f"`jig sync --answered {','.join(owed)} --in <that release> --reason <text>`"))
         for m in PROPOSAL.finditer(text):
             if m.group("branch") and name_in(m.group("meta"), {name}):
                 b = m.group("branch")
@@ -13257,11 +13283,8 @@ def sync_meta(root: Path) -> int:
     for line in [*(yanked_pin(loc, pin, name) if pin else []), *stale_pointers(root),
                  *meta_citations(root, para, DECISION_IDS, loc)]:
         print(line)
-    # Only what this repo cites: a change it doesn't use asks nothing of it.
-    if was and was != now and git("rev-parse", "-q", "--verify", f"{was}^{{commit}}", cwd=str(loc)):
-        cited = [l for l in changes_report(root, loc, was, now)[1:] if ": used in " in l]
-        if cited:
-            print(f"Changed on {name}'s trunk since the last sync, in what this repo cites:", *cited, sep="\n")
+    if changed:
+        print(*changed, sep="\n")
     if pin and tags and version_key(tags[-1]) > version_key(pin):
         for line in newer_release(loc, para, tags[-1]):
             print(line)
@@ -14016,15 +14039,15 @@ def pointer_cleanup(root: Path) -> list[str]:
         branches = [x.group("pbranch") or x.group("branch") for x in
                     trunk_answers(commit, Board.trunk_name(root), [f"{DIR}/project/specs/", *olds[f"{DIR}/project/specs/"]])
                     if (x.group("pbranch") or x.group("branch")) and name_in(x.group("pmeta") or x.group("meta"), {meta})]
-        pinned = [b for b in branches if loc is not None and proposal_in(loc, b, meta_trunk(loc))]
-        pending = [b for b in branches if b not in pinned]
+        merged = [b for b in branches if loc is not None and proposal_in(loc, b, meta_trunk(loc))]
+        pending = [b for b in branches if b not in merged]
         if pending:
             out.append(line + f"this repo {what}, and the metarepo's rewrite is pending on "
                        f"{pending[0]}: it resolves when the metarepo's trunk merges that branch")
             continue
         shown = shown_section(plain(section), code) if level == NO_HEADING else None
         where = f"{path} § {shown}" if shown else path
-        missed = f"the metarepo's rewrite in {pinned[0]} missed it; " if pinned else ""
+        missed = f"the metarepo's rewrite in {merged[0]} missed it; " if merged else ""
         out.append(line + f"this repo {what}; " + missed
                    + buffer_offer(root, f"{f}: the pointer to {where}", path, f"{now}, {commit}", shown) + moved)
     return out
@@ -15094,8 +15117,8 @@ def cmd_staging(root: Path, args) -> int:
         return bool(git("log", trunk, "--full-history", "-F", f"--grep={iid}", "--format=%h", "--", *flat_paths(rel)))
 
     if kind == "pin-bump":
-        # The pin is this repo's buffer: it moves in a reviewed job that rewrites the uses the
-        # request lists, never by resolving the request.
+        # The pin is this repo's buffer: it moves in a reviewed job that brings this repo up to
+        # the files the request lists, never by resolving the request.
         trunk = Board.load(root, working_tree=True).trunk
         pin = (load_para(trunk) or {}).get("pin") or ""
         if not pin or version_key(pin) < version_key(head["release"]):
@@ -17584,7 +17607,7 @@ def type_problems(phases: list[dict], owners: dict[str, str], terms: dict) -> li
 
 class Family:
     """A metarepo and its pararepos planning from one roadmap, the metarepo's, read live from
-    its checkout's trunk and never at the pin (R6: "read it live"). A pararepo that keeps a
+    its checkout's trunk and never at a release (R6: "read it live"). A pararepo that keeps a
     roadmap of its own, or a repo with no metarepo, is its own family of one. Built once per
     command; every roadmap reader takes it, so no site reads the roadmap its own way."""
 
@@ -21219,14 +21242,14 @@ def record_citations(root: Path, renames: dict[str, str], prefix: str) -> dict[s
 
 
 # A path of this repo's own: not the tail of another repo's pointer (`M/.jig/…`, `M:.jig/…`),
-# which the pin bump rewrites from that repo's side.
+# which that repo rewrites, as its `jig sync` names it.
 OWN_PATH = r"(?<![\w./:-])"
 
 
 def bare_old_id(prefix: str) -> re.Pattern:
     """A bare id of the single log's, its short form (`D-002`, 1 to 3 digits; a record's `D-0002`
     has 4): not a path's tail, nor the `§ <id>` of a pointer, which the `§` rewrite takes or
-    another repo's pin bump does."""
+    another repo's `jig sync` names."""
     return re.compile(rf"(?<![\w/.-])(?<!§ )({re.escape(prefix)})(\d{{1,3}})(?![\w-])")
 
 
@@ -24652,7 +24675,7 @@ def cmd_glossary(root: Path, apply: bool) -> int:
     meta = meta_repo(root)
     if meta:
         print(f"Pararepos' citations of `<meta>/README.md § <term>` are not this repo's: each is named, "
-              f"with its new home, at that pararepo's pin bump (`jig sync`).")
+              f"with its new home, at that pararepo's next `jig sync`.")
     on_trunk = git("branch", "--show-current") == trunk
     if not apply:
         print(f"\nDry run: nothing changed. On the owner's yes: jig update --apply --glossary"
@@ -27596,11 +27619,11 @@ def data_config_problems(conf: dict, root: Path | None = None) -> list[str]:
         out.append(f"{CONFIG}: `exposure` must be one of: {', '.join(EXPOSURES)}, not {json.dumps(conf['exposure'])}")
     para = para_of(conf)
     schema = (conf.get("data") or {}).get("schema") if isinstance(conf.get("data"), dict) else None
-    if para and schema and root is not None and (loc := meta_checkout(root, para)) is not None and para.get("pin"):
-        theirs = config_of(show_at(para["pin"], CONFIG, loc)).get("data")
+    if para and schema and root is not None and (loc := meta_checkout(root, para)) is not None:
+        theirs = config_of(show_at(meta_trunk(loc), CONFIG, loc)).get("data")
         want = theirs.get("schema") if isinstance(theirs, dict) else None
         if want != schema:
-            out.append(f"{CONFIG}: `data.schema` is {json.dumps(schema)}, and {para['meta']}'s at {para['pin']} is "
+            out.append(f"{CONFIG}: `data.schema` is {json.dumps(schema)}, and {para['meta']}'s on its trunk is "
                        f"{json.dumps(want) if want else 'unset'}: a metarepo and its pararepos share one schema name (D1)")
     return out
 
@@ -28019,7 +28042,7 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--genres", help="with --meta: the folders under docs/ its pages sit in, a,b,c, "
                    f"or a template: {', '.join(GENRE_TEMPLATES)}")
     i.add_argument("--para", metavar="METAREPO", nargs="?", const="",
-                   help="cite this metarepo at a released tag; alone, regenerate the header from the config")
+                   help="cite this metarepo as its trunk has it; alone, regenerate the header from the config")
     i.add_argument("--location", help="with --para: the metarepo's checkout, recorded in repos.json")
     i.add_argument("--pin", help="with --para: the release whose artifact it consumes (default: the latest, when --contract names a metarepo file)")
     i.add_argument("--contract", nargs="*", help="with --para: globs whose changes need a metarepo proposal")

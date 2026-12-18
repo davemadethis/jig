@@ -2,7 +2,7 @@
 
 Some products are several repos: an app, its firmware, the hardware it runs on. They have to agree
 on names, decisions and contracts. A [metarepo](glossary.md#metarepo) holds those shared things,
-as docs only. Each [pararepo](glossary.md#pararepo) cites it at a released tag. The metarepo
+as docs only. Each [pararepo](glossary.md#pararepo) cites it as its trunk has it. The metarepo
 points, and nothing copies it.
 
 ## Setup
