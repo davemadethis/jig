@@ -75,7 +75,18 @@
       "plugin/templates/jig/process/rules/rules-metarepo.md",
       "plugin/templates/jig/process/rules/rules-systems.md",
       "plugin/templates/jig/process/templates/guide.md",
-      "tests/**"
+      "tests/**",
+      "plugin/templates/jig/process/templates/page.md",
+      "plugin/templates/jig/process/templates/spec.md",
+      "docs/**",
+      "plugin/templates/AGENTS.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md",
+      "plugin/skills/hardware/SKILL.md",
+      "plugin/skills/adopt/SKILL.md",
+      "plugin/skills/retro/SKILL.md",
+      "plugin/skills/worker/SKILL.md",
+      "plugin/skills/survey/SKILL.md"
     ],
     "reserved": {}
   },
