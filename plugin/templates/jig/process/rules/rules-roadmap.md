@@ -64,7 +64,7 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   writes end an item, read with either id form, so an item ended under an old id still ends. `jig item
   show <id>…` prints the repo whose trunk knows the item (this one's index, ends, carried and forwarded
   items, or another family repo's), or that none reachable does, and its file, state and every scope or No phase list that
-  holds it; `jig status` names each open job's scope, by its spec's id. An item is read once, by id,
+  holds it; `jig status` finds each open job's scope by its spec's id. An item is read once, by id,
   for its state and its name: its file's stem while the file is here; once it has gone, the stem of
   the `Spec:` path on the newest note carrying its id, else of the file its end, carry or forward
   line names; another family repo's item from that repo's trunk. Every output a person reads (the

@@ -25006,8 +25006,7 @@ def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
     of.update({s["id"]: (lp, s) for s in items})
     named = {p["name"]: p for p in phases}
     # Each open blocked scope of the front that no rig item takes: blocked work in the picture.
-    labels = hold_labels(phases, items)
-    blocked = [dict(item(p, s), blocked=[ref_label(r, labels) for r in s["waits"]]) for p in front for s in p["scopes"]
+    blocked = [dict(item(p, s), blocked=s["waits"]) for p in front for s in p["scopes"]
                if s["state"] == "open" and s["waits"] and s["id"] not in taken]
     # Where each ref sits in the file, so each round is walked in file order.
     pos = {p["name"]: (n, -1) for n, p in enumerate(phases)}
@@ -25092,8 +25091,9 @@ def rig_state(root: Path, board: "Board") -> dict:
     # A spec or staged file taking a blocked scope waits on that scope's refs, as `Build after`
     # waits: starting it would be starting blocked work.
     phases, listed = roadmap_full(Snapshot(board.trunk), family(root, board.trunk)) or ([], [])
-    labels = hold_labels(phases, listed)
-    blocked_by = {s["id"]: [ref_label(r, labels) for r in s["waits"]] for s in [x for p in phases for x in p["scopes"]] + listed
+    # Waits stay refs, ids and all, for --json; rig_text names each entry by `names`.
+    names = hold_labels(phases, listed)
+    blocked_by = {s["id"]: s["waits"] for s in [x for p in phases for x in p["scopes"]] + listed
                   if s["state"] != "done" and s["waits"]}
     # A spec that opened as a job under another name is still the one an item builds after.
     job_of = {n: n for n in board.jobs}
@@ -25168,7 +25168,7 @@ def rig_state(root: Path, board: "Board") -> dict:
     # Every block that asks the owner something counts once: a ring is one question, not one per member.
     asks = [i for i in items if i["state"] in ("open", "unjudged", "concluded", "noted")]
     out_groups = [{"paths": [i["path"] for i in g]} for g in ordered]
-    return {"items": sorted(items, key=sort_key),
+    return {"items": sorted(items, key=sort_key), "names": names,
             "cycles": [list(c) for c in sorted(cycles)], "groups": out_groups,
             "waiting_on_you": len(asks) + len(cycles) + len(unconfirmed_waits(root, board)), "can_start": sum(i["opens"] == "now" for i in start),
             "feedback": sum(i["kind"] == "feedback" for i in items), "jobs": jobs,
@@ -25242,7 +25242,8 @@ def rig_text(state: dict) -> str:
     out.append("\nWaiting on:")
     waits = [i for i in items if i["waits_on"]]
     out += [(f"  next    {i.get('name') or i['id']}" if i["kind"] == "next-step" else f"  {i['kind']:<7} {i['path']}")
-            + f"  waits on {', '.join(i['waits_on'])}" + label(i) for i in waits] or ["  nothing"]
+            + f"  waits on {', '.join(ref_label(r, state.get('names') or {}) for r in i['waits_on'])}" + label(i)
+            for i in waits] or ["  nothing"]
     out.append("\nWaiting on you:")
     asks = [i for i in items if i["state"] in ("open", "unjudged", "concluded", "noted")]
     for i in asks:
@@ -26726,7 +26727,7 @@ def scope_step(board: "Board", name: str, step: tuple) -> tuple[str, str, str, s
     nxt = take_next(board, name)
     if nxt:
         return (nxt["step"], nxt["role"], "new session",
-                f"Scope {scope}; {nxt['entry']}: `jig take {name}`, then start the {nxt['role']} at "
+                f"Scope {scope}; {entry_called(nxt, trunk_names(board))}: `jig take {name}`, then start the {nxt['role']} at "
                 f"its settings (`jig roles`)")
     if waiting := paused_entries(board, name):
         return ("paused", "hubnode", "wait for its message", f"Scope {scope}; {waiting}")

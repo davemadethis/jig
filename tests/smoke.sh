@@ -10628,6 +10628,13 @@ expect_refuse $J staging drop gone.md
 out=$($J staging drop gone.md --reason "the owner: not wanted" 2>&1); rc=$?
 msg="holds drop: --reason removes it and its entry in one commit carrying the reason and the id"
 expect_pass sh -c "test $rc = 0 && git log -1 --format=%s | grep -qxF 'drop gone.md: the owner: not wanted ($GONE)' && python3 -c \"import json, re; d = json.load(open('.jig/project/roadmap.json')); assert d['phases'][0]['scopes'][2]['holds'] == ['$OLD'], d\"" "$out"
+msg="holds names: a held doc resolved into a page reads by its staged file's stem, done, and a dropped one, held again by hand, by its stem, cancelled"
+h0=$(git rev-parse HEAD)
+stage pg.md this doc new docs/pg.md '# Pg\n\nA page.\n' && $J roadmap hold alpha/c pg.md >/dev/null 2>&1 && git commit -qm "hold pg" >/dev/null 2>&1; PG=$(idof .jig/project/staging/pg.md)
+$J staging resolve pg.md >/dev/null 2>&1
+python3 -c "import json; p='.jig/project/roadmap.json'; d=json.load(open(p)); d['phases'][0]['scopes'].append({'id': 'gz', 'holds': ['$GONE']}); open(p,'w').write(json.dumps(d, indent=2)+'\n')" && git commit -qam "gz holds gone, ended" >/dev/null 2>&1
+expect_pass sh -c "test ! -e .jig/project/staging/pg.md && test -f docs/pg.md && $J roadmap | grep -qE '^    [0-9]+\. pg +done\$' && $J roadmap | grep -A1 -E '^  alpha/gz ' | grep -qE '^    1\. gone +cancelled\$' && ! $J roadmap | grep -qE '$PG|$GONE'"; [ "$fail" = 0 ] || $J roadmap
+git reset -q --hard "$h0"
 stage both.md this feature-request update .jig/project/specs/two.md 'both\n'
 $J roadmap hold alpha/c both.md >/dev/null 2>&1 && git commit -qm "hold both" >/dev/null 2>&1; BOTH=$(idof .jig/project/staging/both.md)
 printf 'Source: chat (%s)\n' "$BOTH" >> .jig/project/specs/two.md && git commit -qam "two takes both in"
@@ -11145,6 +11152,8 @@ assert s['panel']['holds'] == ['$OFF'] and s['w']['after'] == ['one/panel/$OFF']
 out=$($J rig 2>&1)
 msg="rig placement: the next rig asks no placement for it, lists it as one/panel's staged doc, and w waits on the entry"
 expect_pass sh -c "! echo \"\$0\" | grep -q 'No phase/offline' && echo \"\$0\" | grep -q 'staged  .jig/project/staging/offline.md' && $J roadmap | grep -E '^  one/w ' | grep -q 'after one/panel/offline'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="rig placement: rig's text names the entry w waits on, and --json keeps its id in waits_on"
+expect_pass sh -c "echo \"\$0\" | grep -qE '^  next    one/w  waits on one/panel/offline\$' && $J rig --json | python3 -c \"import json,sys; d=json.load(sys.stdin); w=[i for i in d['items'] if i['id'] == 'one/w'][0]; assert w['waits_on'] == ['one/panel/$OFF'] and d['names']['$OFF'] == 'offline', w\"" "$out"; [ "$fail" = 0 ] || echo "$out"
 out=$($J roadmap hold one/panel $NP 2>&1); git commit -qm "place np" >/dev/null 2>&1; rc=$?
 msg="rig placement: a spec No phase holds, placed the same way, is held once, in one/panel, and the commit passes"
 expect_pass sh -c "test $rc = 0 && python3 -c \"import json, re; d = json.load(open('.jig/project/roadmap.json'))
@@ -14593,8 +14602,8 @@ expect_pass sh -c "$J status | grep -q far-s && ! $J status | grep -q near-t && 
 
 # Entry 1 built and handed off on the stubnode; jig names entry 2's first step, never the gate.
 cd .git/jig/worktrees/far-s && echo a2 > src/a.py && git commit -qam "build one" && $J reviewed >/dev/null && $J handoff --spec .jig/project/specs/one.md >/dev/null 2>&1 && fold && git add -A && git commit -qm "hand off one" >/dev/null
-msg="stubnode: right after entry 1's handoff, next names entry 2's first step and role, and how to start it"
-expect_pass sh -c "$J next far-s | grep -q 'far-s: spec — drafter, new session (Scope alpha/s; $TWO: .jig take far-s., then start the drafter'"
+msg="stubnode: right after entry 1's handoff, next names entry 2 by its name, its first step and role, and how to start it"
+expect_pass sh -c "$J next far-s | grep -q 'far-s: spec — drafter, new session (Scope alpha/s; two: .jig take far-s., then start the drafter'"
 # A subnode's question for the owner wakes its own node, with no push and nobody typing.
 cd "$STB"; $J watch --every 1 > "$SN/w2.out" 2>&1 & w2=$!
 sleep 1; (cd "$STB/.git/jig/worktrees/far-s" && $J send far --job far-s --needs owner "which name for two?" >/dev/null)
@@ -14637,7 +14646,7 @@ expect_pass sh -c "cd '$STB' && $J take far-s | grep -q 'paused by the hubnode: 
 $J pause far-s --off >/dev/null && $J pause far-s $TWO --why "the owner is choosing a name" >/dev/null && git commit -qam "pause two" >/dev/null && git push -q origin main 2>/dev/null
 msg="stubnode: with only a paused entry left, take and next say to wait, naming it, and never the gate"
 out=$(cd "$STB" && $J take far-s)
-expect_pass sh -c "echo \"\$0\" | grep -q 'nothing to build now: 1 paused (two: the owner is choosing a name); wait for the hubnode' && ! echo \"\$0\" | grep -q 'send it for the gate' && (cd '$STB' && $J next far-s | grep -q 'far-s: paused — hubnode') && ! (cd '$STB' && $J next far-s | grep -q 'gate')" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qx 'skipped: two is paused: the owner is choosing a name' && echo \"\$0\" | grep -q 'nothing to build now: 1 paused (two: the owner is choosing a name); wait for the hubnode' && ! echo \"\$0\" | grep -q 'send it for the gate' && (cd '$STB' && $J next far-s | grep -q 'far-s: paused — hubnode') && ! (cd '$STB' && $J next far-s | grep -q 'gate')" "$out"
 $J pause far-s $TWO --off >/dev/null && git commit -qam "resume alpha/s" >/dev/null
 msg="stubnode: the gate fetches the scope's branch and refuses an entry with no handoff note, naming it"
 out=$($J gate far-s 2>&1); rc=$?
@@ -14650,7 +14659,7 @@ expect_pass $J node covers
 git push -q origin main 2>/dev/null
 msg="stubnode: after the push, take never prints the entry done elsewhere, and with nothing left says to send gate"
 out=$(cd "$STB" && $J take far-s)
-expect_pass sh -c "! echo \"\$0\" | grep -q 'next: two' && echo \"\$0\" | grep -q 'nothing left in alpha/s: send it for the gate' && (cd '$STB' && $J next far-s | grep -q 'far-s: gate')" "$out"
+expect_pass sh -c "! echo \"\$0\" | grep -q 'next: two' && echo \"\$0\" | grep -q '^skipped: two is done elsewhere, at ' && echo \"\$0\" | grep -q '^skipped: four is done elsewhere, at ' && echo \"\$0\" | grep -q 'nothing left in alpha/s: send it for the gate' && (cd '$STB' && $J next far-s | grep -q 'far-s: gate')" "$out"
 (cd "$STB" && $J send hubnode --job far-s --needs gate "alpha/s is ready" >/dev/null)
 
 # The gate reads the branch the stubnode pushed. The complete check fails there: rework goes in the scope.
@@ -15775,6 +15784,8 @@ msg="family items: a held idea the metarepo forwards keeps its id in the pararep
 expect_pass sh -c "test $rc = 0 && echo '$IDEA' | grep -qE '^[0-7][0-9A-Z]{25}\$' && grep -qx 'id: $IDEA' '$FA/.jig/project/staging/idea.md' && test ! -e .jig/project/staging/idea.md \
   && test -z \"\$(git status --porcelain)\" && git log -1 --format=%s | grep -qxF 'ROADMAP: forward idea.md to $(tok pa) ($IDEA)' \
   && git commit -q --allow-empty -m 'ROADMAP: a later change'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="family items: the forwarded item, gone from the metarepo's trunk, still reads by its staged file's stem there"
+expect_pass sh -c "$J roadmap | grep -qE '^    [0-9]+\. idea +' && ! $J roadmap | grep -q '$IDEA'"; [ "$fail" = 0 ] || $J roadmap
 msg="family items: with the pararepo out of reach, the forwarded item reads unknown, not cancelled, and the scope holding it alone isn't done"
 mv "$FA" "$T/pa-away"
 expect_pass sh -c "$J roadmap --json | python3 -c \"import json,sys; d=json.load(sys.stdin); s=d['phases'][1]['scopes'][0]; assert [(h['entry'], h['state']) for h in s['holds']] == [('$IDEA', 'unknown')] and s['state'] != 'done', s\""
