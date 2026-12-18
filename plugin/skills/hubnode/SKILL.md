@@ -189,7 +189,8 @@ starts the hubnode's clone with `jig node hubnode --why "<their words>"`.
 
 ## Reconfiguring
 
-Fixed, whatever the config says: the owner's word before a merge, a push and a publish; a
+Fixed, whatever the config says: the owner's word before a merge, a push, a publish and a
+release, which a live grant's holder may give for a merge only (A grant, below); a
 fresh session for every review; a complete check before a release. Everything else (a role's
 tier or effort) you may propose to change, with a reason (`/jig:decision-cards`), and apply only on the owner's yes:
 a `roles` entry in `.jig/process/config.json`, with that reason, on trunk. On a no, keep the defaults.
@@ -283,7 +284,8 @@ this machine through `jig queue`, with the last complete check's time from `jig 
 
 ## Merging (merge)
 
-On the owner's word (asked with `/jig:decision-cards`): `jig merge <name> -m "shared files: ..."`. It refuses a job not marked
+On the owner's word (asked with `/jig:decision-cards`), or a live grant's as its holder (`jig
+merge <name> --grant <id>`, A grant, below): `jig merge <name> -m "shared files: ..."`. It refuses a job not marked
 gated. It merges the job and deletes its entry in the same commit; the message records what
 it touched in shared files. In a repo whose subjects lead with ids, add `--subject "<ids>"`,
 e.g. `--subject "D-0001, D-0002"`: the subject becomes `<ids>: merge <name>`. `: merge <name>`
@@ -436,6 +438,33 @@ took it, until a roadmap change of the owner's removes it.
 
 Asked to show the roadmap, run `jig roadmap show` (with any filter): a chart, each scope in the
 column its waits put it in. Nothing writes a view file: states are read live.
+
+## A grant
+
+Only the owner starts a grant, by typing `/jig:grant` with its bound. When the owner asks for
+one in plain words, never run `jig grant` yourself (a plugin hook refuses it): put the exact
+`/jig:grant …` line to them on a card (`/jig:decision-cards`), and their send of it is the
+grant.
+
+- **Acting on it.** You act on the holder's word only when `jig grant --status` shows a live
+  grant that names you as holder and covers this repo; run it before each act, since the clock or
+  the board may have ended it. Your reply quotes the owner's grant line and the grant's id.
+  Inside it you decide, rule, commit, open worktrees, start and stop nodes and merge (`jig merge
+  <name> --grant <id>`), each in the grant's bound: a `--scope` or `--wave` grant covers that
+  scope's work only. Never push, release or publish, and never say yes to a `roles` or config
+  change: those wait for the owner.
+- **What you write on it.** A ruling lands where any ruling does, as `The holder <node>, <date>,
+  under grant <id>: "<words>"`, never as the owner's words. Each commit made on it carries
+  `Grant: <id>` on a line of its own; the commit hook refuses one once the grant has ended.
+  A ruling you were unsure of gets an `Interpreted:` line, which the review lists for the owner.
+- **When the owner returns** (their first message after the grant ends, or their asking): run
+  `jig grant --review` and give a short summary, shaped like a quick update: what was done under
+  the grant (commits, merges, records, items ended), then what waits on the owner (merged work
+  not pushed, a release owed, the `Interpreted:` lines and the decisions left unanswered). Close
+  with options to go deeper, one card each (`/jig:decision-cards`): the major decisions to
+  review, and the items not decided. Each can be reversed, so say how.
+- **Ending it.** `jig grant --end` ends it at once, anyone's to run. A grant you hold that the
+  owner's word ends is ended with it.
 
 ## Never
 

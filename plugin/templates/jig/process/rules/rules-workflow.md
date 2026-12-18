@@ -45,14 +45,14 @@ job's worker); `⇢` starts a new one.
 
 | Workflow | Steps | Trigger | Controls |
 |---|---|---|---|
-| Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `jig open` | merge only on the owner's word |
+| Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `jig open` | merge only on the owner's word or a live grant's |
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a job's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
 | Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
 | Feedback | group ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one bug + spec per root cause |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
-| Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave | one scope at most; its sessions start on that word; one batch check |
-| Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word |
+| Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
+| Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word, never a grant's |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:redocument` | the spec is the remap; the last job is the cleanup |
 
@@ -77,9 +77,26 @@ show them what `jig privacy` prints, and only on their word run the `--allow` it
 words, to let that one push through. In the private half of a pair, a push to a remote anyone can
 read is refused outright: the public half is written only by the export (`rules-pairs.md`).
 
-**Fixed, whatever the config says:** the owner's word before merge, push and publish; a fresh
-session for every review; a complete check before a release. The commit hook refuses any
-key that weakens a fixed rule. Everything else the hubnode may
+**Fixed, whatever the config says:** the owner's word before merge, push, publish and release;
+a live grant's holder may give it for merge, never for push, release or publish; no config key
+widens a grant; a fresh session for every review; a complete check before a release. The commit
+hook refuses any key that weakens a fixed rule.
+
+**Grant.** The owner lends their word to one node only by typing `/jig:grant` with one bound:
+`--for <n>m|h|d`, `--until <time>`, `--wave <phase>/<scope>` or `--scope <phase>/<scope>`, over
+the repos `--repos` names. `jig grant` commits `.jig/project/grant.json` on trunk in that one
+repo, with the owner's line as sent and each covered repo's trunk commit as the checkpoint, and
+the covered repos read it there through `jig repos`. It is live, from the clock and the board
+alone, until its time passes, each spec of its wave has ended, every entry of its scope is done,
+or anyone runs `jig grant --end`; the next `jig grant` then writes the end and its reason. One
+grant is live per repo. A `--scope` or `--wave` grant covers that work only, a time grant any
+work in the covered repos. Inside it the holder's word decides, rules, commits, opens
+worktrees, starts and stops nodes and merges, as the owner's does; a ruling under it lands as
+`The holder <node>, <date>, under grant <id>: "<words>"`, and each commit on it carries
+`Grant: <id>`, which the commit hook refuses once the grant has ended or where it doesn't cover.
+It never gives push, release, publish, or a yes to a `roles` or config change. A plugin hook
+refuses a model-run `jig grant` that starts one, and the commit hook refuses `grant.json` in any
+commit but `jig grant`'s. Everything else the hubnode may
 propose to reconfigure, with a reason, and apply only on the owner's yes; on a no it continues
 with the defaults.
 

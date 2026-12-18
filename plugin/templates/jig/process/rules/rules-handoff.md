@@ -103,7 +103,8 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    That means a merge runs the merged-in `setup.sh`: review a change to it like any other
    code, because the next merge executes it. The same goes for `derive.sh`, whose output the
    merge commits.
-3. **The hubnode merges** with `jig merge <job>`, on the owner's word. It refuses a job not
+3. **The hubnode merges** with `jig merge <job>`, on the owner's word or a live grant's
+   (`rules-workflow.md`, Grant): `--grant <id>` puts `Grant: <id>` in the merge commit. It refuses a job not
    marked gated. It deletes the job's entry and numbers its
    `new-<slug>.md` records and ideas (`rules-decisions.md`, Decision records) in the merge commit itself, then syncs the clean jobs. A job synced since its note still merges: only
    the job's own commits count as changes since the check, and what a sync's resolution
