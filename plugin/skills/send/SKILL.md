@@ -17,7 +17,7 @@ words. None: ask which repo the reply is for, found as `/jig:relay` finds one (`
 Draft the reply first. The owner's own words appear only as
 `The owner, <YYYY-MM-DD>: "<exact words>"`, the date the owner said them; everything else is
 plain text from you, with no headings about whose words they are. Quote only what the owner
-said in this conversation, word for word. Then show a decision card (`/jig:decision-cards`,
+said in this conversation, word for word. Then show a decision card (`/jig:decide`,
 "An editable-text block"):
 
 - the repo at the top: `To <repo>'s hubnode`;

@@ -36,7 +36,8 @@ version first (`rules-release.md`, Versioning), then:
 
 1. Read each deferred file: one per job, every finding its review rounds didn't take, with its round,
    rank, where and reason (`[seen]` or `[assumed]`). `before-records.md` is the old ledger, settled like any.
-2. Put the findings to the owner in batches (`/jig:decision-cards`), a batch per job or, before 1.0.0, the
+2. Put the findings to the owner in batches, each asked once as `/jig:decide` says (Is it open?,
+   Once asked), on a card only when the owner calls `/jig:decide`: a batch per job or, before 1.0.0, the
    optionals grouped by job. For each: **let go**, with the owner's reason, or **stage** it, a staged
    file the owner places on the roadmap (`/jig:stage`). An `[assumed]` reason you can convert now, convert
    before asking.
