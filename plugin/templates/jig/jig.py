@@ -6954,7 +6954,7 @@ def listing_ending(e: str, board: dict) -> str:
     alone would stop .ts and .py being code."""
     if isinstance(board.get("code_endings"), list):
         return f'add "{e}" to code_endings in {SYSTEMS}'
-    return (f'write "code_endings": {json.dumps([*SRC_EXT, e])} in {SYSTEMS} (it replaces jig\'s default '
+    return (f'write "code_endings": {json.dumps([*code_endings(board), e])} in {SYSTEMS} (it replaces jig\'s default '
             "list, so keep those endings that are code)")
 
 
