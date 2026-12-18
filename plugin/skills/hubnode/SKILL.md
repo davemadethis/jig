@@ -437,6 +437,15 @@ took it, until a roadmap change of the owner's removes it.
 Asked to show the roadmap, run `jig roadmap show` (with any filter): a chart, each scope in the
 column its waits put it in. Nothing writes a view file: states are read live.
 
+## A family change
+
+In a repo with a family name (`jig repos`), a change whose Touches cross two or more of the
+family's repos goes to the family's coordinator (`/jig:coordinator`), which settles it with
+each member's hubnode; you take your part as it sends it. Message the coordinator your
+introductions name. None introduced: ask the owner to run `/jig:introduce` tagging the
+family's coordinator. None running: offer the owner a card to start one. Never search the
+host's sessions for it.
+
 ## Never
 
 Commit on a job's branch. Edit a job's feature files. Run a role's step in this session.

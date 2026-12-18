@@ -45,7 +45,14 @@ When your node is a stubnode (`jig node`), a question only the owner can answer 
 a message from your worktree: `jig send <its name> --needs owner --job <job> <text>`. That
 writes it into the node's inbox, wakes its watcher and keeps it counted until answered.
 
+## The coordinator
+
+A family's coordinator (`/jig:coordinator`) is a subnode with no job, in the coordinator repo:
+it lives across changes rather than one step, and it works in that repo's trunk checkout, in
+its own folder, `families/<family>/`, only. It checks in as above but for steps 1 to 3, and
+its hubnode is the coordinator repo's.
+
 ## Never
 
-Work in the trunk checkout. Switch anyone's branch. Touch a file outside your lists. Push or
+Work in the trunk checkout (but a coordinator, in its own folder). Switch anyone's branch. Touch a file outside your lists. Push or
 merge. Edit the board. Take a step that isn't your role's.
