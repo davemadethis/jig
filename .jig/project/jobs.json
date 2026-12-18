@@ -73,7 +73,7 @@
   },
   "bug-declared-not-guessed": {
     "spec": ".jig/project/specs/bug-declared-not-guessed.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -89,7 +89,8 @@
       "plugin/templates/jig/process/templates/handoff.md",
       "plugin/skills/update/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "families": {
     "spec": ".jig/project/specs/families.md",
