@@ -5,6 +5,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Changed
+- `jig roadmap`, its chart and waits, `jig rig`, `jig take`, `jig next` and `jig item show` name each item by its name (its file's stem, even after the file has gone), not its id; an id follows a name only where two items in one output share it. `jig roadmap --json` gives each hold and No phase entry a `name` beside its id, and `jig rig --json` adds a `names` map. Read ids from `--json`, not from the text. `jig item split` and `join` now name the old file in their commit's body line.
+- `jig update`'s dry run offers one id for a closed spec on every note naming it, partial notes too.
+
 ## v0.22.0 - 2026-12-17
 
 ### Added
