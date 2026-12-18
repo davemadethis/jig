@@ -143,7 +143,11 @@
       "plugin/templates/jig/process/rules/rules-release.md",
       "plugin/templates/jig/process/rules/rules-repos.md",
       "plugin/templates/jig/process/rules/rules-workflow.md",
-      "plugin/skills/subnode/SKILL.md"
+      "plugin/skills/subnode/SKILL.md",
+      "plugin/skills/repos/SKILL.md",
+      "plugin/skills/redocument/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-decisions.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md"
     ],
     "reserved": {}
   },
