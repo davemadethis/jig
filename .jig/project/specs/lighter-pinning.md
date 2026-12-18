@@ -40,7 +40,7 @@ A pararepo reads its metarepo's decisions and docs at the metarepo's trunk, as i
 - Keep every pin and only add the works-together statement: rejected, since the pin on docs and decisions is what made a pararepo cite a decision "on trunk" to get round it. [seen: the request's evidence]
 
 ## Decisions
-- Interpreted, unanswered (the owner's): how much of the pin goes. (1, recommended) decisions and docs are read at trunk, and a pin stays only for a consumed artifact, so a metarepo holding none (the shape `meta-para-shape` gives it) has no pins; (2) pins stay on everything, and only the required move to each tag is replaced by the works-together line. Because 1 removes the most pin code and is what "not for decisions and docs" says.
+- Answered: how much of the pin goes. (1, recommended) decisions and docs are read at trunk, and a pin stays only for a consumed artifact, so a metarepo holding none (the shape `meta-para-shape` gives it) has no pins; (2) pins stay on everything, and only the required move to each tag is replaced by the works-together line. Because 1 removes the most pin code and is what "not for decisions and docs" says. The owner, 2026-12-17, taking (1): "pinning: decisions and docs read at trunk, a pin only for a consumed artifact".
 - Interpreted: the works-together statement is one `Works with:` line per release in the metarepo's `CHANGELOG.md`, a file every release already writes.
 
 ## Roles

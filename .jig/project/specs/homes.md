@@ -55,7 +55,7 @@ Documents:
 Promises:
 - [ ] `.jig/product/promises.md`, from `templates/promises.md`, has five sections: Users (who the product is for and not for), Principles (each with what it rules out), Hard rules, Invariants and Dependencies. Each entry is one line: an id (`U1`, `P1`, `H1`, `I1`, `K1`), the promise with `Why:`, what holds it, and when. Users are held by the owner's word (smoke: `jig init` writes the file from the template).
 - [ ] Invariants are grouped under a `### <system>` heading per system the systems map names. A page's `## Invariants` section holds only pointers to its system's entries (`promises.md` I3), and the hook refuses an invariant stated on a page (smoke).
-- [ ] A hard rule's or an invariant's holder is a named test, a named step of the repo's check script, or the hook; a principle's is review against what it rules out. `jig survey` lists each entry held only by prose, and each whose named test or check step isn't in the repo, reusing the holder read pages' Invariants have today (smoke: a hard rule naming a missing test is listed).
+- [ ] A hard rule's or an invariant's holder is a named test, a named step of the repo's check script, or the hook; a principle's is review against what it rules out. `jig survey` lists each entry held only by prose, and each whose named test or check step isn't in the repo, with a holder read of its own for a promises line, which a page's pointer section no longer needs (smoke: a hard rule naming a missing test is listed).
 - [ ] Dependencies is the list of approved dependencies that builds start from. A build adds none that isn't on it without the owner's word, which adds its line. Its holder is a step in the repo's own check that reads its lockfile, named in the section, so jig parses no lockfile.
 - [ ] In a metarepo, `promises.md` holds the family's principles, and each pararepo's lists only its own. The `principles` genre leaves init's product-ecosystem set.
 - [ ] The drafter's spec template has a `Rests on:` line for the promises a spec rests on; the reviewer skill ties each blocking finding to a promise or a spec line; a change to a promise is the owner's, on its card, before the change.
@@ -134,7 +134,7 @@ From the reports (each item stated above; none adds a line):
 - Interpreted: a metarepo's `principles` genre pages move into its `promises.md` at update, under Every update.
 - Interpreted: a dependency's line carries no date or approval of its own: "a simple list". The owner's word to add one is given as any ruling is, and the line is the record.
 - Interpreted: invariant ids are per repo (`I1`…), not per system, so a pointer from a page stays valid when the entry is regrouped.
-- Interpreted: this lands after `reported-fixes`, whose holder fix (a check step names a holder) it reuses.
+- No wait on `reported-fixes`: homes builds its own holder read for a promises line. The owner, 2026-12-17: "homes: drop the wait and build its own holder read for promises lines".
 
 ## Roles
 drafter: tier 2, effort 2
