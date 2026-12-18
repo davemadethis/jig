@@ -6778,10 +6778,10 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'holds \"work\": an e
 npstate() { $J roadmap | sed -n '/^No phase$/,$p' | grep -E " $1 " | awk '{print $3}'; }
 msg="no phase: a spec No phase holds commits, held in that commit, and reads specced"
 rspec s9 'No phase' && git add -A && expect_pass git commit -qm s9; S9=$(idof .jig/project/specs/s9.md)
-expect_pass sh -c "test '$(npstate $S9)' = specced && git show HEAD:.jig/project/roadmap.json | grep -q '$S9'"
+expect_pass sh -c "test '$(npstate s9)' = specced && git show HEAD:.jig/project/roadmap.json | grep -q '$S9'"
 rsolo s9
 msg="no phase: once the spec is complete, its entry reads done, and stays in the roadmap"
-expect_pass sh -c "test '$(npstate $S9)' = done && grep -q '$S9' .jig/project/roadmap.json"
+expect_pass sh -c "test '$(npstate s9)' = done && grep -q '$S9' .jig/project/roadmap.json"
 msg="no phase: holding an id no item on trunk carries, nor anything ended, is refused"
 nope="${S9%-*}-00999"; out=$($J roadmap hold 'No phase' "$nope" 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no item on main carries $nope'" "$out"
@@ -7156,7 +7156,7 @@ expect_pass sh -c "test ! -e .jig/project/specs/store-and-buy-pages.md && $J roa
 msg="names: jig item show leads with the closed item's name, then the id it was asked for"
 expect_pass sh -c "$J item show $SB | grep -qx 'store-and-buy-pages ($SB): this repo, done' && $J item show $SB | grep -qx '  held by alpha/store'"; [ "$fail" = 0 ] || $J item show $SB
 msg="names: two items one output names alike are each followed by their id; No phase entries carry their name in --json"
-stage dup.md this feature-request new .jig/project/specs/dup.md 'a dup\n' && printf '# dup\n\nSource: smoke\n\n## Intent\nx\n' > .jig/project/specs/dup.md && inum .jig/project/specs/dup.md
+stage dup.md this feature-request new .jig/project/specs/dup.md 'a dup\n' && mkdir -p .jig/project/specs && printf '# dup\n\nSource: smoke\n\n## Intent\nx\n' > .jig/project/specs/dup.md && inum .jig/project/specs/dup.md
 git add -A && $J roadmap hold 'No phase' .jig/project/staging/dup.md .jig/project/specs/dup.md >/dev/null 2>&1 && git commit -qm dups >/dev/null 2>&1
 D1=$(idof .jig/project/staging/dup.md); D2=$(idof .jig/project/specs/dup.md)
 expect_pass sh -c "$J roadmap | grep -qx '  [12]. dup ($D1)  staged' && $J roadmap | grep -qx '  [12]. dup ($D2)  specced' && ! $J roadmap | grep -q 'store-and-buy-pages (' \
@@ -10656,7 +10656,7 @@ stage zheld.md this feature-request new .jig/project/specs/zheld.md 'held work\n
 stage aloose.md this feature-request new .jig/project/specs/aloose.md 'loose work\n'
 out=$($J rig 2>&1)
 msg="holds rig: the staged docs come after the step, a scope's held doc before loose staging; No phase's entries last, each asked where it goes"
-expect_pass sh -c "w=\$(echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p'); a=\$(echo \"\$w\" | grep -n 'next    alpha/a' | cut -d: -f1); b=\$(echo \"\$w\" | grep -n 'zheld.md' | cut -d: -f1); c=\$(echo \"\$w\" | grep -n 'aloose.md' | cut -d: -f1); d=\$(echo \"\$w\" | grep -n 'No phase/$FB (No phase): start it now' | cut -d: -f1); test -n \"\$a\" -a -n \"\$b\" -a -n \"\$c\" -a -n \"\$d\" && test \$a -lt \$b && test \$b -lt \$c && test \$c -lt \$d" "$out"; [ "$fail" = 0 ] || echo "$out"
+expect_pass sh -c "w=\$(echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p'); a=\$(echo \"\$w\" | grep -n 'next    alpha/a' | cut -d: -f1); b=\$(echo \"\$w\" | grep -n 'zheld.md' | cut -d: -f1); c=\$(echo \"\$w\" | grep -n 'aloose.md' | cut -d: -f1); d=\$(echo \"\$w\" | grep -n 'No phase/fb (No phase): start it now' | cut -d: -f1); test -n \"\$a\" -a -n \"\$b\" -a -n \"\$c\" -a -n \"\$d\" && test \$a -lt \$b && test \$b -lt \$c && test \$c -lt \$d" "$out"; [ "$fail" = 0 ] || echo "$out"
 rm .jig/project/staging/aloose.md
 # A wait on an entry its own scope, or its phase's scope, comes to hold is that scope's own work.
 stage sw.md this feature-request new .jig/project/specs/sw.md 'sw\n' && stage bp.md this feature-request new .jig/project/specs/bp.md 'bp\n'
@@ -11010,7 +11010,7 @@ msg="rig: the ready spec can start, both staged files, the roadmap's next step a
 out=$($J rig 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | head -1 | grep -qx '4 things waiting on your answers; 1 can start now.' \
   && echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p' | grep -q \"next    No phase/offline (No phase): start it now: make it a spec (.jig staging resolve offline.md.); or place it on the roadmap to start later: .jig roadmap hold <phase>/<scope> $OFF., the scope it plainly fits\" \
-  && echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p' | tail -n +2 | grep -v '^\$' | tail -1 | grep -q \"No phase/$OFF\" \
+  && echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p' | tail -n +2 | grep -v '^\$' | tail -1 | grep -q \"No phase/offline\" \
   && ! echo \"\$0\" | grep -q 'staged  .jig/project/staging/offline.md' \
   && echo \"\$0\" | sed -n '/^Can start now:/,/^\$/p' | grep -q 'spec    .jig/project/specs/alpha.md' \
   && echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p' | grep -q 'staged  .jig/project/staging/s1.md  not judged yet' \
