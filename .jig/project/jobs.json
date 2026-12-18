@@ -162,7 +162,8 @@
       "tests/smoke.sh",
       "marketing/FEATURES.md",
       "plugin/templates/jig/process/rules/rules-metarepo.md",
-      "plugin/templates/jig/process/rules/rules-pararepo.md"
+      "plugin/templates/jig/process/rules/rules-pararepo.md",
+      "docs/metarepos.md"
     ],
     "reserved": {}
   },
