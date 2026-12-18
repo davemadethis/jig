@@ -1893,13 +1893,13 @@ Touches: docs/shared.md' && git add -A && git commit -qm "D-001: ids" && $J revi
 git switch -q main && git merge -q --no-ff --no-edit d1 2>/dev/null && $JREL $(mf) >/dev/null
 cd "$PR" && printf 'docs/.jig/product/decisions/0001-ids-are-numbers.md is how ids work\n' > api/ids.md && git add api/ids.md && git commit -qm "api: ids" >/dev/null 2>&1
 msg="sync on a pararepo trunk: a change on the metarepo's trunk this repo cites is reported in its terms, a record by its file; nothing asks for a pin"
-out=$($J sync 2>&1)
+pre=$(head -1 .jig/process/meta-cache/AT); out=$($J sync 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q \"Changed on docs's trunk since the last sync\" && echo \"\$0\" | grep -qF '.jig/product/decisions/0001-ids-are-numbers.md: used in api/ids.md' && ! echo \"\$0\" | grep -qE 'is out|pins' && grep -q '\"pin\": null' .jig/process/config.json" "$out"
 msg="sync on a pararepo trunk: a tracked file not in UTF-8, or with a form feed or a lone CR on the matching line, is named, not a crash"
 R1=.jig/product/decisions/0001-ids-are-numbers.md
 mkdir -p notes && printf 'caf\xe9 %s\n' $R1 > notes/latin1.txt && printf '%s is\x0chow\n' $R1 > notes/ff.txt && printf '%s is\rhow\n' $R1 > notes/cr.txt
 git add notes && git commit -qm "notes: encodings" >/dev/null 2>&1
-out=$($J sync 2>&1); rc=$?
+printf '%s\n' "$pre" > .jig/process/meta-cache/AT; out=$($J sync 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -F '0001-ids-are-numbers.md: used in' | grep -F notes/cr.txt | grep -F notes/ff.txt | grep -qF notes/latin1.txt" "$out"
 git rm -rq notes && git commit -qm "notes: gone" >/dev/null 2>&1
 
@@ -8398,10 +8398,11 @@ Touches: hub/docs/features/gestures.md, docs/identity.md
 
 When the identity lock is on, a gesture is not activity.'
 git add -A && git commit -qm "D-?id-lock: ignore gestures" && $J reviewed >/dev/null
-mv .jig/process/meta-cache/AT "$T/at" && $J handoff >/dev/null 2>&1
-msg="touches fold-in: no cache is a line to answer, saying to sync, and gives no pair"
+mainc="$(git rev-parse --path-format=absolute --git-common-dir)/../.jig/process/meta-cache"
+mv .jig/process/meta-cache/AT "$T/at" && mv "$mainc/AT" "$T/main-at" && $J handoff >/dev/null 2>&1
+msg="touches fold-in: no cache, here or in the main checkout, is a line to answer, saying to sync, and gives no pair"
 expect_pass sh -c "grep -qF -- '- [ ] not read for peers: hub'\''s log, which .jig/process/meta-cache/ doesn'\''t hold: run \`jig sync\`' .jig/process/handoffs/*.md && ! grep -q '§ D-0033' .jig/process/handoffs/*.md"
-rm -f .jig/process/handoffs/*.md .jig/process/deferred/lock.md && mv "$T/at" .jig/process/meta-cache/AT && $J handoff >/dev/null 2>&1
+rm -f .jig/process/handoffs/*.md .jig/process/deferred/lock.md && mv "$T/at" .jig/process/meta-cache/AT && mv "$T/main-at" "$mainc/AT" && $J handoff >/dev/null 2>&1
 note=$(ls .jig/process/handoffs/*.md)
 msg="touches fold-in: a pararepo entry touching the metarepo's page gets a pair line with the metarepo's entry"
 expect_pass grep -qxF -- '- [ ] D-?id-lock vs hub/.jig/product/decisions § D-0033 (hub/docs/features/gestures.md): ___' "$note"
@@ -13185,17 +13186,16 @@ msg="move (up, a contract page): in the job opened from the move's spec, step 2 
 GNOMERGE=1 GARGS="docs/v.md --to N"; gjob vj .jig/project/specs/move-docs-v-md.md "v up to N" docs/v.md CHANGELOG.md; GNOMERGE=
 expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test ! -e .git/jig/worktrees/vj/docs/v.md && grep -qx -- '- docs/v.md: moved to N/docs/v.md.' .git/jig/worktrees/vj/CHANGELOG.md \
   && test -z \"\$(git -C .git/jig/worktrees/vj diff main -- .jig/project/specs/move-docs-v-md.md)\"" "$gout $gcom"; [ "$fail" = 0 ] || echo "$gout $gcom"
-msg="move (up, a contract page): the gate refuses while the pin doesn't hold the proposal, naming it and the pin"
+msg="move (up, a contract page): with the proposal merged on N's trunk, the gate passes before any release of N"
 out=$($J gate vj 2>&1); rc=$?; git worktree remove --force .git/jig/worktrees/gate-vj 2>/dev/null
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'cites proposal propose/V-move-docs-v-md, which is not in N v0.1.0, the pin'" "$out"
-msg="move (up, a contract page): once a release of N holding the proposal is pinned, the gate passes and jig merge keeps the spec"
+expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q 'hasn.t merged'" "$out"
+msg="move (up, a contract page): after N releases, the gate passes with no pin and jig merge keeps the spec"
 rel=$(cd "$GN" && $JREL --feature 2>&1); ntag=$(git -C "$GN" describe --tags --abbrev=0)
-python3 -c "import json,sys; f='.jig/process/config.json'; d=json.load(open(f)); d['pin']=sys.argv[1]; json.dump(d, open(f,'w'), indent=2)" "$ntag" && $J init --para N >/dev/null 2>&1 && git add -A && git commit -qm "TOOL: pin N $ntag" >/dev/null 2>&1
 gate_ok vj; grc2=$?; gated vj; mout=$($J merge vj 2>&1); mrc=$?
 expect_pass sh -c "test '$ntag' != v0.1.0 && test $grc2 = 0 && test $mrc = 0 && echo \"\$0\" | grep -q 'kept .jig/project/specs/move-docs-v-md.md' && test ! -e docs/v.md" "$mout"; [ "$fail" = 0 ] || echo "$ntag $rel $out $mout"
 msg="move (up, a contract page): rig then doesn't list the spec, and jig sync says the proposal is released"
 expect_pass sh -c "test '$(rigquiet move-docs-v-md && echo quiet)' = quiet && echo \"\$0\" | grep -q 'proposal propose/V-move-docs-v-md (.jig/project/specs/move-docs-v-md.md): released by'" "$($J sync 2>&1)"
-msg="move (an idea up, a cached pointer): after N releases a record citing V's idea 01 and V pins it, V moves the idea up; V's jig sync reads that pointer as moved, not missing"
+msg="move (an idea up, a cached pointer): after N releases a record citing V's idea 01, V moves the idea up; V's jig sync reads that pointer as moved, not missing"
 ulog '### D-001 does v wake?
 Open (2026-11-05).
 Touches: none — a question for V.
@@ -13207,7 +13207,6 @@ Touches: none — cites V
 
 Per `V/.jig/product/ideas/01-does-v-wake.md`.' && git add -A && git commit -qm "D-0001: cites V's idea" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit cite && $JREL --feature ) >/dev/null 2>&1
 ntag=$(git -C "$GN" describe --tags --abbrev=0)
-python3 -c "import json,sys; f='.jig/process/config.json'; d=json.load(open(f)); d['pin']=sys.argv[1]; json.dump(d, open(f,'w'), indent=2)" "$ntag" && $J init --para N >/dev/null 2>&1 && git add -A && git commit -qm "TOOL: pin N $ntag" >/dev/null 2>&1
 $J move idea-01 --to N --apply >/dev/null 2>&1 && git commit -qm "specs: move idea-01" >/dev/null 2>&1
 ( cd "$GN" && git switch -q propose/V-move-idea-01 && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-commit propose/V-move-idea-01 && $J merge --number >/dev/null 2>&1; git commit -qm "merge V's idea-01" >/dev/null 2>&1 )
 GARGS="idea-01 --to N"; gjob v1 .jig/project/specs/move-idea-01.md "idea-01: up to N" $I/01-does-v-wake.md CHANGELOG.md
