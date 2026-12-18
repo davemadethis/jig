@@ -1328,7 +1328,7 @@ out=$($J open d --draft --owns .jig/project/specs/in.md 2>&1); git add -A && git
 expect_pass sh -c "python3 -c \"import json,sys; sys.exit(json.load(open('.jig/project/jobs.json'))['d'].get('draft') is not True)\" && echo \"\$0\" | grep -q '^Draft: commit the spec on d'" "$out"
 nxd() { msg="next: $1"; out=$($J next d 2>&1 | head -1); expect_pass test "$out" = "$2"; [ "$out" = "$2" ] || echo "      got: $out"; }
 nxd "a draft job with no commits is its spec, the drafter's" "d: spec — drafter, new session (Draft; the drafter (the investigator for a bug) commits the spec on the job's branch)"
-(cd $W/d && mkdir -p .jig/project/specs && printf '# d\n\n## Intent\nx\n' > .jig/project/specs/d.md && inum .jig/project/specs/d.md && git rm -q .jig/project/specs/in.md && git add -A && git commit -qm "d: spec")
+(cd $W/d && mkdir -p .jig/project/specs && printf '# merged\n\nSource: in\n\n## Intent\nOne spec from in, written out at more length than the input.\n\n## Done when\n- [ ] it lands\n' > .jig/project/specs/merged.md && inum .jig/project/specs/merged.md && git rm -q .jig/project/specs/in.md && git add -A && git commit -qm "d: spec")
 nxd "a draft committed is its read, a reviewer's in a new session" "d: read — reviewer, new session (Draft; a fresh reader checks the draft against its sources and edits nothing (\`jig checkout review d\`); the drafter fixes what it reports, the owner sees both, then \`jig reviewed\` in the job's worktree)"
 msg="merge: a draft with no read recorded at its tip is refused"
 out=$($J merge d 2>&1); rc=$?
@@ -1336,7 +1336,7 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no read of d.s tip i
 msg="handoff and gate: a draft job has neither"
 expect_pass sh -c "! (cd $W/d && $J handoff >/dev/null 2>&1) && ! $J gate d >/dev/null 2>&1"
 $J checkout review d >/dev/null 2>&1
-(cd $W/d && printf 'fixed\n' >> .jig/project/specs/d.md && git commit -qam "d: the read's fixes")
+(cd $W/d && printf 'fixed\n' >> .jig/project/specs/merged.md && git commit -qam "d: the read's fixes")
 msg="reviewed: a draft's read is recorded at the tip, after the drafter's fixes, and its review checkout removed"
 (cd $W/d && $J reviewed --tier 2 --effort 2 --blocking 0 >/dev/null 2>&1)
 expect_pass sh -c "tail -1 .git/jig/reviewed.log | grep -q '^$(git rev-parse d) ' && test ! -e $W/review-d"
@@ -1348,7 +1348,7 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'changes src/x.py, ou
 (cd $W/d && git rm -q src/x.py && git commit -qm "no stray" && $J reviewed >/dev/null 2>&1)
 msg="merge: a read draft lands with no note, gate or check, its entry gone, its worktree and branch removed"
 out=$($J merge d 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && test -f .jig/project/specs/d.md && test ! -e .jig/project/specs/in.md && ! grep -q '\"d\"' .jig/project/jobs.json && test ! -e $W/d && ! git rev-parse -q --verify refs/heads/d >/dev/null" "$out"
+expect_pass sh -c "test $rc = 0 && test -f .jig/project/specs/merged.md && test ! -e .jig/project/specs/in.md && ! grep -q '\"d\"' .jig/project/jobs.json && test ! -e $W/d && ! git rev-parse -q --verify refs/heads/d >/dev/null" "$out"
 }
 
 # ---------------------------------------------------------------- metarepo
