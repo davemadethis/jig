@@ -27,7 +27,9 @@
       "plugin/skills/stage/SKILL.md",
       "docs/jobs.md",
       "docs/workflows.md",
-      "docs/commands.md"
+      "docs/commands.md",
+      "assets/roles-and-flows-light.svg",
+      "assets/roles-and-flows-dark.svg"
     ],
     "reserved": {}
   },
