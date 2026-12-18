@@ -49,6 +49,8 @@ designed in it.
 - **Designing outside a repo:** `/jig:designer <repo> [--product <name>]`: makes a chat the
   designer for a repo of any kind, or for one product in it. To have a chat sketch for a
   designer, type no command: say "you're the sketcher for the widget in fw".
+- **Stepping away:** `/jig:grant --for 4h` (or `--until`, `--wave`, `--scope`): lends your
+  word to one node for that bound, never for push, release or publish.
 - **Releasing:** `/jig:release`: builds and tags a version, the way this repo ships.
 - **Once per repo:** `/jig:init` or `/jig:adopt` sets jig up; `/jig:repos` registers the repo
   by name, so other chats can find it.

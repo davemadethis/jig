@@ -63,6 +63,8 @@ The owner can hand one node their word for a bounded window, a duration, a wave 
 - Answered: one live grant per repo at a time, so a node never weighs two holders. The owner, 2026-12-18: "yes".
 - Interpreted: `--for` takes minutes, hours or days (`4h`), and `--until` takes an ISO time. jig reads no prose bound (simple lists over clever matching).
 - Interpreted: the summary is shaped like the quickupdate skill's, a separate plugin. jig takes no dependency on it.
+- Interpreted: a `--wave` grant records the wave's specs as `jig rig --json` lists them under `waves`; once the wave has opened as jobs, rig lists it no more, and the grant records the open jobs' specs the scope holds. Rejected: refusing `--wave` once its wave opened, which would leave an open wave no grant. The hubnode, 2026-12-18: "3 and 4 stand".
+- Interpreted: a merge is made on the grant only when its holder says so, `jig merge <job> --grant <id>`, which puts `Grant: <id>` in the merge commit and refuses when that grant isn't live here. Rejected: stamping every merge made while a grant is live, which would credit the owner's own merges to the grant. The hubnode, 2026-12-18: "3 and 4 stand".
 
 ## Roles
 drafter: tier 2, effort 2
