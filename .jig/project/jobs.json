@@ -239,7 +239,10 @@
       "plugin/skills/subnode/SKILL.md",
       "plugin/templates/jig/process/rules/rules-docs.md",
       "docs/workflows.md",
-      "docs/metarepos.md"
+      "docs/metarepos.md",
+      "plugin/skills/help/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
     "reserved": {}
   }
