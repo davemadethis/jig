@@ -111,7 +111,8 @@ moves.
 report from either: every file waiting in each repo's staging folder, with its age; every
 `propose/` branch the metarepo hasn't merged, with its age, whether anything is written on it,
 and the specs citing it; each open idea touching a term that labels work not done;
-and names that may be one thing under two. A file or a proposal older than a week is marked
+names that may be one thing under two; and what the metarepo holds that is one pararepo's (What
+a metarepo holds, below). A file or a proposal older than a week is marked
 stale. It writes nothing. `rig` prints one line pointing at it when there's something to see.
 
 ## Design sessions

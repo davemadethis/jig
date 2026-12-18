@@ -65,7 +65,7 @@ Setting up and checking:
 - `python3 .jig/jig.py init` writes the board (an orthorepo's: `kind: ortho`), the changelog, the glossary (`# Glossary`, `# Basic terms` and the repo's software product) and the roadmap's empty structure, and installs the hooks. A pararepo gets no roadmap: it plans from its metarepo's.
 - `python3 .jig/jig.py install-hooks` rewrites the hooks.
 - `python3 .jig/jig.py rules` runs the rules here, as the hook does.
-- `python3 .jig/jig.py survey` inventories the repo against the jig shape.
+- `python3 .jig/jig.py survey` inventories the repo against the jig shape; in a metarepo, it also lists what it holds that is one pararepo's.
 - `python3 .jig/jig.py update` lists what's needed to reach the current layout, a single decision log's conversion to records included. `--apply` does it.
 
 Jobs, for the hubnode:
@@ -108,7 +108,8 @@ Records:
   names the headings this repo may change. `--edit` checks the draft and writes it: on trunk's checkout, or in a
   [pararepo](glossary.md#pararepo), on its open roadmap proposal in the metarepo.
 - `python3 .jig/jig.py family` reports what a [metarepo](glossary.md#metarepo)'s family has let sit: staged files and
-  proposals with their ages, entries touching labelled work, and two names for one thing.
+  proposals with their ages, entries touching labelled work, two names for one thing, and what the metarepo holds
+  that is one pararepo's ([What a metarepo holds](metarepos.md#what-a-metarepo-holds)).
 - `python3 .jig/jig.py staging` lists staged files. `resolve` lands one and `drop` deletes one. A file the roadmap holds, in a [pararepo](glossary.md#pararepo) its metarepo's, leaves in one trunk commit naming its id, and its entry stays: `resolve` moves it into the specs folder as the same item, or ends it where it lands, and `drop` needs `--reason "<your words>"`, which the commit carries, and takes the entry out: in a pararepo, once the metarepo records the end. A file for another repo moves into that repo's staging, a held one by its own commit. A staged doc's folder of attachments (`x/` beside `x.md`) goes with it: beside the landed spec or page, its links rewritten, or gone with a drop; `staging` lists a folder with no doc of its name.
 - `python3 .jig/jig.py inbox` prints the hubnode's unread messages and marks them read.
 - `python3 .jig/jig.py schema check [--dump <file>]`, in a repo whose config sets `data`, reads a schema-only dump of the development database (`pg_dump --schema-only` of `$DATABASE_URL`, or the variable `data.url_env` names) and fails naming each [data rule](data.md) it breaks and the object; `--dump` reads a file instead. It never passes having read nothing. A config still holding `data.production_host` is told the key is no longer read and can be deleted.
