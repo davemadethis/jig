@@ -25,7 +25,9 @@ so a branch can't weaken the rules it's judged by.
   quoted words and a restore point, a migration holding `jig development`, the development database's mark (D19),
 - **commit-msg** searches the commit message for the same things, and checks a [metarepo](glossary.md#metarepo)'s commit subjects. On trunk, a commit that
   deletes an item the roadmap holds must say how it ended, in the subject `jig staging resolve|drop`
-  or `jig item split|join` writes.
+  or `jig item split|join` writes. A message carrying `Grant: <id>` is refused when that
+  [grant](workflows.md#grants) has ended or doesn't cover this repo, and a commit changing
+  `.jig/project/grant.json` is refused unless `jig grant` made it on trunk.
 - **pre-push** searches what the remote doesn't have yet, before anything is sent. For a remote
   anyone can read, it refuses a commit, message, tag, file name or branch name that holds the same
   things. For every remote, it refuses your own commits made under any name but your GitHub one. It also checks what a metarepo pushes to trunk. In a repo worked from
@@ -57,8 +59,11 @@ remote is public, it treats it as public.
 ## Plugin hooks
 
 The plugin's whole hook config is `plugin/hooks/hooks.json`, and it's short enough to read in a
-minute. It has four hooks:
+minute. It has five hooks:
 
+- **Before a shell command the agent runs**, it refuses one that starts a
+  [grant](workflows.md#grants) (`jig grant` with any form but `--status`, `--review` or `--end`),
+  naming `/jig:grant`: only the owner's typed `/jig:grant` starts one.
 - **After an edit**, it runs the repo's own `.jig/process/scripts/format.sh`.
 - **When the agent stops**, it runs the repo's own `.jig/process/scripts/check.sh`, the quick level.
   A failure there (exit 2) sends the agent back. If the agent was already sent back and no file
