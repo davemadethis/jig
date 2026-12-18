@@ -10121,7 +10121,8 @@ def shape_breaks(meta_loc: Path, meta_name: str) -> list[dict]:
         page, term = pointer_term(ptr)
         if page == GLOSSARY:
             e = by_name.get(label_fold(term))
-            return owners.get((e["product"] or e["name"]) if e else "", "")
+            # A term binding beyond its product is the metarepo's, as the term listing reads it.
+            return owners.get((e["product"] or e["name"]) if e and "Binds" not in e["fields"] else "", "")
         if (p := para(re.split(r"[/:]", page, 1)[0])) and re.match(r"[^/:]+[/:]", page):
             return p
         stem = label_fold(Path(page).stem)
@@ -14389,7 +14390,8 @@ def buffer_proposal(root: Path, para: dict, loc: Path, slug: str,
     write_spec(spec, f"# Buffer proposal: {slug}\n\n"
         f"Each row is a claim of {meta} at {para['pin']} that this repo has moved away from. "
         f"For each row, {meta} decides where the claim lives (rules-metarepo.md: What the metarepo holds). "
-        f"A contract gets the new text with its source; a claim this repo owns gets a pointer to "
+        f"A rule binding several products with no artifact gets the new text with its source; a contract "
+        f"with an artifact, led by the repo holding its files and tests, and a claim this repo owns get a pointer to "
         f"the \"This repo now\" source wherever {meta} states it, never a copy "
         f"(rules-metarepo.md: Newer wins, Every copy).\n\n"
         f"## Buffer rows\n{ids}\n{table}\n\n## Decisions\n- meta: {meta} proposal {branch}\n")

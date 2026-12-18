@@ -69,8 +69,10 @@ them at every commit.
 
 ## Metarepo
 
-A repo of docs only: the definitions, decisions and contracts that several product repos
-share. It holds no code and copies nothing from them.
+A repo of docs only: what belongs to no single product of several product repos, the split
+between them, rules binding several products with no artifact, the roadmap and the decisions
+settled between them. A contract with an artifact is led by the repo holding its files and tests,
+and the others cite it. It holds no code and copies nothing from them.
 
 ### Family
 

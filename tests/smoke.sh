@@ -6109,6 +6109,11 @@ Proposed (owner, 2026-11-23).
 Touches: docs/glossary.md § Teleport
 
 It keeps it.' && plant "idea-?tp"
+ulog '### D-?ho Handoff passes the session
+Proposed (owner, 2026-11-23).
+Touches: docs/glossary.md § Handoff
+
+It passes it.' && plant "idea-?ho"
 mkdir -p .jig/project/staging && printf -- '---\ntarget: pa\nkind: spec\nchange: new\ndestination: .jig/project/specs/w.md\nsource: chat\n---\nx\n' > .jig/project/staging/for-pa.md
 cd "$T/pa" && mkdir -p .jig/project/specs && printf '# pr\n\nSource: smoke\n\n## Intent\nx\n' > .jig/project/specs/pr.md && inum .jig/project/specs/pr.md && plant pr
 PR=$(sed -n 's/^id: //p' .jig/project/specs/pr.md)
@@ -6123,7 +6128,7 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | sed -n '/^One pararepo/,\$p' >
   && grep -qx \"  .jig/project/staging/for-pa.md: staged for pa; \\\`jig staging resolve .jig/project/staging/for-pa.md\\\` forwards it to pa's staging\" '$T/shape.out' \
   && grep -q \"^  Tamble alpha/pairing: holds only pa's items, with text of its own; \" '$T/shape.out' \
   && test \$(wc -l < '$T/shape.out') = 5" "$out"
-msg="meta shape: a term carrying Binds:, the product headings and a scope holding nothing aren't listed"
+msg="meta shape: a term carrying Binds:, an idea touching it, the product headings and a scope holding nothing aren't listed"
 expect_pass sh -c "! grep -q 'Handoff\\|§ Tamble:\\|§ Familiar App:\\|alpha/open' '$T/shape.out'"
 msg="meta shape: jig survey lists the same four, and refuses nothing"
 kinds=$(shape)

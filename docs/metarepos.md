@@ -1,8 +1,9 @@
 # Metarepos
 
 Some products are several repos: an app, its firmware, the hardware it runs on. They have to agree
-on names, decisions and contracts. A [metarepo](glossary.md#metarepo) holds those shared things,
-as docs only. Each [pararepo](glossary.md#pararepo) cites it at a released tag. The metarepo
+on names, decisions and contracts. A [metarepo](glossary.md#metarepo) holds, as docs only, what
+belongs to no single product (What a metarepo holds, below); a contract with an artifact is led by
+the repo holding its files and tests, and the others cite it. Each [pararepo](glossary.md#pararepo) cites it at a released tag. The metarepo
 points, and nothing copies it.
 
 ## Setup
@@ -125,8 +126,7 @@ owner. A [sketcher](glossary.md#sketcher) sketches for any of them.
 
 ## What a metarepo holds
 
-Every family has one shape, so none writes its own charter. The metarepo holds only what belongs
-to no single product: which repo builds which product, rules binding several products with no
+The metarepo holds only what belongs to no single product: which repo builds which product, rules binding several products with no
 artifact, the one roadmap and its cross-product waits, which versions work together, products
 with no repo, and the decisions settled between products. A contract with an artifact is led by
 the repo holding its files and tests, and the others cite it; a term lives where its code is; a

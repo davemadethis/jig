@@ -12,8 +12,7 @@ hardware) cites it at a released tag. The metarepo points; nothing copies it. Th
 2. The metarepo holds no code and no copied pararepo content (What the metarepo holds).
 3. Only `jig release` tags, so a pin never names something that failed validation.
 
-**What the metarepo holds.** Every family has this shape, so none writes its own charter. The
-metarepo holds only what belongs to no single product:
+**What the metarepo holds.** The metarepo holds only what belongs to no single product:
 - the split itself: which repo builds which product (the glossary's products, each with its `Repo:` and `Kind:`);
 - rules binding several products with no artifact;
 - the one roadmap and its cross-product waits;
@@ -31,11 +30,11 @@ the metarepo points to it (`<repo>/<path> § <section>`) instead of restating it
 home and is stated only there; everywhere else is a pointer. Inside the metarepo, a decision record and
 the pages that cite it as their source are one home.
 `jig survey` in a metarepo and `jig family` list what breaks the shape, each with its fix (`jig move`
-to the pararepo, or its home named), and refuse nothing: every family broke it before jig defined
-it, and the owner rules per family what moves. They list a glossary term or feature, not carrying `Binds:`, under a product whose
-`Repo:` is a pararepo; a record or idea whose Touches reach one
-pararepo's product alone; a staged item whose `target` is a pararepo; and a scope with text of its
-own whose items are all one pararepo's.
+to the pararepo, or its home named), and refuse nothing: the owner rules per family what moves.
+They list a glossary term or feature, not carrying `Binds:`, under a product whose `Repo:` is a
+pararepo; a record or idea whose Touches reach one pararepo's product alone (a term carrying
+`Binds:` is the metarepo's); a staged item whose `target` is a pararepo; and a scope with text
+of its own whose items are all one pararepo's.
 A pointer's form, and how a pararepo checks it, are in `rules-pararepo.md` (Citing the metarepo).
 
 **Its roadmap holds every repo's ids.** Work lives in the repo that builds it: a pararepo's staged
