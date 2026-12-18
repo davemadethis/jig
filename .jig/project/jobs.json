@@ -18,7 +18,18 @@
       "plugin/templates/jig/process/rules/rules-jobs.md",
       "plugin/templates/jig/process/rules/rules-metarepo.md",
       "plugin/templates/jig/process/rules/rules-pairs.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md"
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "plugin/skills/investigator/SKILL.md",
+      "plugin/skills/checker/SKILL.md",
+      "plugin/skills/fix/SKILL.md",
+      "plugin/skills/publisher/SKILL.md",
+      "plugin/skills/release/SKILL.md",
+      "plugin/skills/stage/SKILL.md",
+      "docs/jobs.md",
+      "docs/workflows.md",
+      "docs/commands.md",
+      "assets/roles-and-flows-light.svg",
+      "assets/roles-and-flows-dark.svg"
     ],
     "reserved": {}
   },
@@ -36,7 +47,12 @@
       "plugin/skills/drafter/SKILL.md",
       "plugin/skills/hubnode/SKILL.md",
       "plugin/skills/rig/SKILL.md",
-      "plugin/skills/subnode/SKILL.md"
+      "plugin/skills/subnode/SKILL.md",
+      "plugin/skills/release/SKILL.md",
+      "plugin/skills/retro/SKILL.md",
+      "plugin/skills/send/SKILL.md",
+      "plugin/skills/stage/SKILL.md",
+      "plugin/skills/stubnode/SKILL.md"
     ],
     "reserved": {}
   },
@@ -61,7 +77,19 @@
       "plugin/templates/jig/process/rules/rules-metarepo.md",
       "plugin/templates/jig/process/rules/rules-systems.md",
       "plugin/templates/jig/process/templates/guide.md",
-      "tests/**"
+      "tests/**",
+      "plugin/templates/jig/process/templates/page.md",
+      "plugin/templates/jig/process/templates/spec.md",
+      "docs/**",
+      "plugin/templates/AGENTS.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md",
+      "plugin/skills/hardware/SKILL.md",
+      "plugin/skills/adopt/SKILL.md",
+      "plugin/skills/retro/SKILL.md",
+      "plugin/skills/worker/SKILL.md",
+      "plugin/skills/survey/SKILL.md",
+      "plugin/templates/jig/process/templates/hardware.md"
     ],
     "reserved": {}
   },
@@ -77,7 +105,8 @@
       "plugin/skills/rig/SKILL.md",
       "plugin/skills/survey/SKILL.md",
       "plugin/templates/jig/process/rules/rules-docs.md",
-      "plugin/templates/jig/process/rules/rules-systems.md"
+      "plugin/templates/jig/process/rules/rules-systems.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
     "reserved": {}
   },
@@ -113,7 +142,13 @@
       "plugin/templates/jig/process/rules/rules-pararepo.md",
       "plugin/templates/jig/process/rules/rules-release.md",
       "plugin/templates/jig/process/rules/rules-repos.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md"
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "plugin/skills/subnode/SKILL.md",
+      "plugin/skills/repos/SKILL.md",
+      "plugin/skills/redocument/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-decisions.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/skills/init/SKILL.md"
     ],
     "reserved": {}
   },
@@ -131,7 +166,9 @@
       "plugin/skills/stage/SKILL.md",
       "plugin/templates/jig/process/rules/rules-metarepo.md",
       "plugin/templates/jig/process/rules/rules-pararepo.md",
-      "plugin/templates/jig/process/templates/glossary-product.md"
+      "plugin/templates/jig/process/templates/glossary-product.md",
+      "docs/metarepos.md",
+      "plugin/skills/drafter/SKILL.md"
     ],
     "reserved": {}
   },
@@ -147,7 +184,13 @@
       "tests/smoke.sh",
       "marketing/FEATURES.md",
       "plugin/templates/jig/process/rules/rules-metarepo.md",
-      "plugin/templates/jig/process/rules/rules-pararepo.md"
+      "plugin/templates/jig/process/rules/rules-pararepo.md",
+      "docs/metarepos.md",
+      "plugin/templates/jig/process/rules/rules-release.md",
+      "plugin/templates/jig/process/rules/rules-decisions.md",
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "plugin/skills/update/SKILL.md"
     ],
     "reserved": {}
   },
@@ -171,7 +214,12 @@
       "plugin/templates/jig/process/rules/rules-handoff.md",
       "plugin/templates/jig/process/rules/rules-inbox.md",
       "plugin/templates/jig/process/rules/rules-staging.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md"
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "plugin/skills/help/SKILL.md",
+      "docs/workflows.md",
+      "docs/commands.md",
+      "assets/roles-and-flows-light.svg",
+      "assets/roles-and-flows-dark.svg"
     ],
     "reserved": {}
   },
@@ -190,7 +238,12 @@
       "plugin/skills/hubnode/SKILL.md",
       "plugin/skills/introduce/SKILL.md",
       "plugin/skills/subnode/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-docs.md"
+      "plugin/templates/jig/process/rules/rules-docs.md",
+      "docs/workflows.md",
+      "docs/metarepos.md",
+      "plugin/skills/help/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
     "reserved": {}
   }
