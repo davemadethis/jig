@@ -68,7 +68,7 @@ Each family has a persistent coordinator, a jig role loaded by `/jig:coordinator
 - Answered: who commits a family's folder. (1, recommended) The family coordinator writes its snapshot in the coordinator repo's trunk checkout, in its own folder only. The coordinator repo's hubnode commits the family folders on trunk, and they sync across machines when the owner pushes. (2) Each family coordinator commits its folder on its own branch, `coordinator/<family>`, as node messages ride `jig/messages/<node>`. Recommended because the hubnode already owns trunk and the owner pushes, so (1) needs no new branch or merge. It does need the subnode rule's one exception: a family coordinator works in the trunk checkout, in its folder only. The owner, 2026-12-17, taking each recommended option (1): "Take all four".
 - Interpreted: a family coordinator is a subnode with no job, as a drafter from files is. It lives across changes rather than one step, which the subnode skill states as the coordinator's exception.
 - Interpreted: "a card for each" means one card for each session the coordinator needs started, since the host refuses to start a session on a turn another session's message began.
-- Interpreted: in a meso family the coordinator talks to the private head's hubnode alone, since by `rules-pairs.md` a public runs no session.
+- Interpreted: in a meso family the coordinator talks to the private head's hubnode alone, since by `rules-export.md` (from `families`) a public runs no session.
 - Interpreted: a coordinator repo whose remote anyone can read writes every repo outside a family as its token, by the privacy rule (`rules-workflow.md`, What a push may hold). It gets no exemption.
 
 ## Roles
