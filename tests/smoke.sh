@@ -3279,7 +3279,7 @@ expect_pass sh -c "$J survey | grep -qF 'docs/band/band.md -> docs/watch/datashe
 printf '# Band\n\nThe strap. [ds](../datasheets/qx-9.pdf)\n' > docs/band/band.md && git add -A && git commit -qm "band its own"
 
 msg="survey: a page-shaped file beside its system's page is a flat part page, at home; a note there is a linked file"
-printf '# Power\n\nThe rails.\n\n## Invariants\n- 3.3V — the parts are 3.3V; held by test_rails.\n' > docs/watch/power.md
+printf '# Power\n\nThe rails.\n\n## Invariants\n- `promises.md` I1\n' > docs/watch/power.md
 printf '# Bring-up\n' > docs/watch/bringup.md && printf '[bring-up](bringup.md)\n' >> docs/watch/watch.md
 git add -A && git commit -qm "candidate"
 expect_pass hrsurvey "assert r['homeless'] == [], r['homeless']
@@ -3289,12 +3289,13 @@ git add -A && git commit -qm "a note links an image"
 msg="datasheets: a file a note in the page's folder links is not unlinked"
 expect_pass hrsurvey "assert 'docs/watch/img/scope.png' not in r['datasheets_unlinked'], r['datasheets_unlinked']"
 msg="survey: the flat part page is read against the page contract"
-printf '\n## Invariants\n- Rails are 3.3V\n' > docs/watch/power.md && git add -A && git commit -qm "power bare invariant"
+# Planted: the hook refuses an invariant stated on a page; survey lists one from before the rule.
+printf '\n## Invariants\n- Rails are 3.3V\n' > docs/watch/power.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "power bare invariant"
 expect_pass hrsurvey "assert 'docs/watch/power.md' in [e['path'] for e in r['page_contract']], r['page_contract']"
 
 msg="page contract: a board page is read against it like any page"
 printf '\n## Invariants\n- Pins are 3.3V\n' >> docs/watch/watch.md
-git add -A && git commit -qm "bare invariant"
+git add -A && git -c core.hooksPath=/dev/null commit -qm "bare invariant"
 expect_pass hrsurvey "assert 'docs/watch/watch.md' in [e['path'] for e in r['page_contract']], r['page_contract']"
 msg="page contract: the board template, filled in nowhere, is on the contract"
 # Planted: alone in its folder, which the hook refuses; only its contract is asked here.
@@ -5138,7 +5139,7 @@ msg="form: the same removal with the page moved flat commits"
 git rm -q docs/a/d/wiring.pdf && git mv docs/a/d/d.md docs/a/d.md && expect_pass git commit -qm flatten
 msg="form: a lone page already on trunk commits when its text or src/ changes, and survey still lists it"
 ipage docs/a/e/e.md && git add -A && git -c core.hooksPath=/dev/null commit -qm planted
-printf -- '- one more\n' >> docs/a/e/e.md && git add -A && expect_pass git commit -qm edit
+printf 'one more\n' >> docs/a/e/e.md && git add -A && expect_pass git commit -qm edit
 printf 'y\n' > src/x.py && git add -A && expect_pass git commit -qm src
 expect_pass sh -c "$J survey | grep -q '^  docs/a/e/e.md: flat at docs/a/e.md'"
 msg="form: a lone unnamed folder page isn't refused; survey says name it in docmap"
@@ -5662,7 +5663,7 @@ import sys; f = sys.argv[1]; n = open(f).read()
 $2
 open(f, 'w').write(n)" "$1"; }
 PG="$T/page-contract"; pcnew "$PG" && mkdir -p src docs/ui .jig/project/specs && printf 'x = 1\n' > src/ui.py
-printf '# UI\n\nThe UI draws the list.\n\n## Renderer\n\nDraws rows.\n\n## Invariants\n\n- Rows are at least 44px — touch-target minimum; held by test_touch_targets.\n' > docs/ui/ui.md
+printf '# UI\n\nThe UI draws the list.\n\n## Renderer\n\nDraws rows.\n\n## Invariants\n\n- `promises.md` I1\n' > docs/ui/ui.md
 git add -A && git commit -qm init && $J init >/dev/null && board "b['docmap'] = {'docs/ui/ui.md': ['src/ui.py'], 'docs/ui/list.md': ['src/list.py']}" && git add -A && git commit -qm board
 mkdir -p docs/ui && printf '# Radio\n\nRadio links.\n' > docs/radio.md && printf '# Other\n\nOther is.\n' > docs/other.md && printf '# List\n\nThe list part.\n' > docs/ui/list.md && printf 'y = 1\n' > src/list.py
 printf '# Roadmap\n\n## alpha\nScopes:\n- `screen`: the panel (touches docs/ui/ui.md)\n- `radio`: the link (touches docs/radio.md)\n- `offline`: Offline mode; stops at the cache layer (touches docs/ui/ui.md)\n- `dark`: Dark theme (touches docs/ui.md, docs/other.md)\n- `export`: Export (touches docs/other.md)\n\n## No phase\n- `later`: Later work\n' > .jig/roadmap.md && rj

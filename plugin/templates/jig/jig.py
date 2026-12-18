@@ -4907,7 +4907,7 @@ INVARIANT_POINTER = re.compile(r"^`?(?:[\w./-]*/)?promises\.md`?(?:\s*§)?\s+I\d
 DRAWS_ON = re.compile(r"^Draws on:[ \t]*(.*)$", re.M)
 # Where a stray goes by its name: simple lists the owner approves, not a reader of its text. A
 # word in a file's name or folder names it a note or a report.
-NOTE_WORDS = ("setup", "notes", "note", "todo", "checklist", "owner", "asks")
+NOTE_WORDS = ("setup", "notes", "note", "checklist", "owner", "asks")
 REPORT_WORDS = ("report", "reports", "research", "findings", "analysis", "audit", "results")
 # The headings that hold promises; outside PROMISES, update proposes moving what is under them.
 PROMISE_HEADS = re.compile(r"^ {0,3}#{1,6}[ \t]+(Principles|Hard rules|Invariants|Dependencies|"
@@ -5176,11 +5176,18 @@ def stated_invariants(text: str) -> list[str]:
 def invariants_rules(trunk: str, staged: bool, paths: list[str], pages: set[str]) -> list[str]:
     """The hook's refusal of an invariant added to a page: it goes in PROMISES, and the page points."""
     out = []
+    # A moved page brings its entries: they are judged against the page at its old path.
+    moved = {}
+    for line in git("-c", "core.quotePath=false", "diff", "-M", "--name-status", "--diff-filter=R", base(trunk),
+                    *(["--cached"] if staged else [])).splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3:
+            moved[parts[2]] = parts[1]
     for f in (f for f in paths if f in pages or (f.startswith("docs/") and f.endswith(".md"))):
         now = in_index(f, staged)
         if "## Invariants" not in now:
             continue
-        was = set(stated_invariants(at_rev(trunk, f)))
+        was = set(stated_invariants(at_rev(trunk, moved.get(f, f))))
         out += [f"{f}: an invariant stated on a page goes in {PROMISES} under `### <system>`, and the page's "
                 f"Invariants points to it (`promises.md` I<n>): {clip(i)}"
                 for i in stated_invariants(now) if i not in was]
