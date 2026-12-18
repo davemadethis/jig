@@ -116,7 +116,7 @@
   },
   "bug-items-by-name": {
     "spec": ".jig/project/specs/bug-items-by-name.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -125,7 +125,8 @@
       "marketing/FEATURES.md",
       "plugin/templates/jig/process/rules/rules-roadmap.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "families": {
     "spec": ".jig/project/specs/families.md",
