@@ -38,6 +38,30 @@ it pauses until you speak. A subnode's question for you goes to its own node, wh
 the repo answers and asks you the rest. Your answers are written down once, in the repo, so the
 other machine never asks again.
 
+## Coordinators
+
+A change that crosses a family's repos is settled by the family's coordinator, a role
+(`/jig:coordinator`) run from a coordinator repo of its own that serves every family. Its
+hubnode coordinates the coordinators and takes a change that crosses families. Each of its
+subnodes is one family's coordinator, kept for that family across changes. A family coordinator
+finds its family through `jig repos` and `jig family`, reads each member's trunk, roadmap and
+board fresh at every start, and writes only its own folder, `families/<family>/`, which holds its
+last snapshot and nothing else. It never writes code or edits a member repo.
+
+How it settles follows the family's type. In a mono family its settlement is a staged
+`decisions` item in the metarepo, which that hubnode resolves on your word. In a poly family it
+works one-on-one with each member's hubnode, and each member's part lands there as its own
+staged item. In a meso family it works with the private repo's hubnode alone. Each settlement
+collects positions blind, settles the parts that trade against each other as one package in at
+most two rounds, has each hubnode rehearse a cross-repo update in a throwaway copy, and has each
+hubnode put you one decision card before anything lands.
+
+A hubnode sends a change whose Touches cross two or more of its family's repos to the
+coordinator. The two talk directly, by the sessions you introduce: `/jig:introduce` tags each
+session one should talk with, and each side keeps the other's session id on this machine,
+beside the repos list (`jig repos` prints where), never in a repo. A coordinator keeps no record
+of what was said, and its messages are never your word unless a live grant names it.
+
 ## Roles
 
 A subnode takes one of five roles, or in a [pair](#pairs) the publisher. Each runs at its own tier and effort. The worker builds and makes each

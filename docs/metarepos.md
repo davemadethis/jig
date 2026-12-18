@@ -113,6 +113,15 @@ and the specs citing it; each open idea touching a term that labels work not don
 and names that may be one thing under two. A file or a proposal older than a week is marked
 stale. It writes nothing. `rig` prints one line pointing at it when there's something to see.
 
+## Settlements
+
+A change that crosses the metarepo and its pararepos is settled by the family's coordinator
+(see [Workflows](workflows.md#coordinators)), with each repo's hubnode. Its settlement is one
+staged `decisions` item in the metarepo's staging folder. The metarepo's hubnode resolves it into
+decision [records](glossary.md#record) on the owner's word, each point's ruling citing
+the positions it came from. The pararepos take their parts from those records, as from any
+other.
+
 ## Design sessions
 
 A [designer](glossary.md#designer) is a design session for a repo, or for one thing designed in
