@@ -3453,7 +3453,7 @@ for f in ('docs/watch/datasheets/notes.md', 'docs/watch/schematic.pdf'):
 rm -r docs && git add -A && git commit -qm update
 msg="update: in commit mode the line is the repo's, and update leaves it"
 board "b['reference_files'] = 'commit'" && printf 'docs/hardware/*/**/*.[pP][dD][fF]\n' >> .gitignore && git add -A && git -c core.hooksPath=/dev/null commit -qm commit-mode
-expect_pass test "$($J update 2>&1)" = "up to date"
+out=$($J update 2>&1); expect_pass test "$out" = "up to date"; [ "$out" = "up to date" ] || echo "$out"
 msg="update: in ignore mode, a .gitignore line of the repo's own is left and listed for review"
 board "b['reference_files'] = 'ignore'; b['version'] = 8" && printf '*.log\ndocs/hardware/**/*.pdf\n' > .gitignore && git add -A && git -c core.hooksPath=/dev/null commit -qm own-line
 out=$($J update 2>&1)

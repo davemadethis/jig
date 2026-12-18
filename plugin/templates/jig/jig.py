@@ -5154,10 +5154,13 @@ def promises_findings(root: Path, files: list[str]) -> list[dict]:
 
     def test_text(name: str) -> bool:
         return bool(grep_hits("-I", "-F", "-e", name, "--", ".", f":!{PROMISES}", cwd=root))
+    # An entry still holding the template's `<…>` placeholders is unwritten: nothing to hold yet.
+    unwritten = re.compile(r"<[^<>\n]+>")
     out = [{"id": e["id"], "line": e["line"], "why": why}
-           for e in promise_entries(text) if (why := promise_holder(e, set(files), check_text, test_text))]
+           for e in promise_entries(text) if not unwritten.search(e["text"])
+           and (why := promise_holder(e, set(files), check_text, test_text))]
     deps = md_section(text, "Dependencies")
-    if deps is not None and any(PROMISE_ID.match(l) for l in deps.splitlines()):
+    if deps is not None and any(PROMISE_ID.match(l) and not unwritten.search(l) for l in deps.splitlines()):
         m = re.search(r"\bheld by:?.*?\bstep\s+`([^`]+)`", deps, re.I | re.S)
         if not m:
             out.append({"id": "Dependencies", "line": 0, "why": "held by a step of the repo's check that reads "
