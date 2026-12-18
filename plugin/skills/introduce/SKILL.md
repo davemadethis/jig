@@ -14,12 +14,15 @@ to talk to, never what was said.
    introduction needs one, and stop. Never look one up yourself.
 2. Message each tagged session, by the host's session messaging: who introduced it (this
    session: its repo, or the coordinator repo and its family, and its role), that the owner
-   made the introduction, and that it should wait for this session's messages. Ask it to add
-   this session to its own introductions, as in step 3.
+   made the introduction, and that it should wait for this session's messages. The message
+   carries what the tagged session writes, since it hasn't loaded this skill: the file
+   (`jig repos` prints its path, on the `introductions:` line), and the entry, under its own
+   place, `{"<this session's place>": "<this session's id>"}`.
 3. Keep each tagged session's id in the introductions file beside the repos list (`jig repos`
-   prints where), per machine, never in a repo: session ids are local and private. Key it by
-   this session's place (the repo's name in `jig repos`, or `coordinator/<family>`), each
-   entry the other side's place and its session id. An entry for the same place replaces the
+   prints where), per machine, never in a repo: session ids are local and private. The file
+   is one JSON object keyed by place, a place being the repo's name in `jig repos` or
+   `coordinator/<family>`: `{"<place>": {"<other side's place>": "<its session id>"}}`. Add
+   each tagged session under this session's place. An entry for the same place replaces the
    one before.
 4. Run in a coordinator, one command can tag every hubnode of its family: say which family
    member each tagged session is, from what it answers, and name any member left untagged.

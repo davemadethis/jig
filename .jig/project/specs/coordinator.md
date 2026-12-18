@@ -45,8 +45,11 @@ Each family has a persistent coordinator, a jig role loaded by `/jig:coordinator
 
 ## Touches
 - `plugin/skills/coordinator/SKILL.md` (new), `plugin/skills/introduce/SKILL.md` (new), `plugin/skills/hubnode/SKILL.md` (when to send a change to the coordinator), `plugin/skills/subnode/SKILL.md` (the coordinator as a subnode with no job)
+- `plugin/skills/help/SKILL.md` and `docs/commands.md` (`/jig:introduce` among the owner-only commands)
 - `docs/workflows.md`, `docs/metarepos.md` (a mono family's settlement), `marketing/FEATURES.md`
-- Process homes (`rules-docs.md`, Homes): this is a procedure, so it goes in the skills above, and nothing goes in `jig.py` or the rules.
+- `plugin/templates/jig/jig.py`: `cmd_repos` prints one line, `introductions: <dir>/introductions.json`, beside the repos list; `tests/smoke.sh` (`repos`: that line; `staging`, `help`: `introduce` among the owner-only skills).
+- `plugin/templates/jig/process/rules/rules-jobs.md` (Nodes) and `rules-workflow.md` (Workflow): one sentence each, a family's coordinator as a subnode with no job that works in the trunk checkout, in its family's folder only.
+- Process homes (`rules-docs.md`, Homes): the procedure goes in the skills above; the rules carry only the subnode exception, and `jig.py` only the path `jig repos` prints.
 
 ## Alternatives considered
 - A fresh subnode of the metarepo's hubnode per change (this spec's 2026-12-03 shape): reversed by the owner, 2026-12-17, "I am considering having it be more persistent now", and it was only for a meta and its paras. [seen]

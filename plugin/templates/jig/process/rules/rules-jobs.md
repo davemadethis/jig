@@ -18,7 +18,9 @@ The rulebook is the files in `.jig/process/rules/`, one ruleset each; this is `r
   its worktree, its files. It never works in the trunk checkout, never commits on trunk, never
   pushes trunk, never merges. A role with no job of its own (a check for a batch or a
   release, a spec from files, a merge of specs, a bug for a feedback group) works in a detached
-  worktree of trunk's tip and commits nothing: the hubnode commits what it wrote.
+  worktree of trunk's tip and commits nothing: the hubnode commits what it wrote. A family's
+  coordinator, in a coordinator repo, is a subnode with no job that lives across changes and
+  works in the trunk checkout, in its family's folder only; the hubnode commits that folder.
 - **A stubnode** is a hubnode on another machine, in that machine's clone, for the roadmap
   scopes the hubnode hands it: the scope is the unit handed over, one job each (`jig open <job>
   --scope <phase>/<scope> --node <name>`), never a single spec and never No phase. It runs each

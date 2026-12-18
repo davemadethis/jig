@@ -64,7 +64,7 @@ of what was said, and its messages are never your word unless a live grant names
 
 ## Roles
 
-A subnode takes one of five roles, or in a [pair](#pairs) the publisher. Each runs at its own tier and effort. The worker builds and makes each
+A subnode takes one of five roles, or in a [pair](#pairs) the publisher, or in a coordinator repo one family's [coordinator](#coordinators). Each runs at its own tier and effort. The worker builds and makes each
 [handoff](glossary.md#handoff). The checker runs the complete suite, once per gate or per
 [batch](glossary.md#batch).
 

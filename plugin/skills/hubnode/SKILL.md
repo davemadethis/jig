@@ -442,13 +442,15 @@ column its waits put it in. Nothing writes a view file: states are read live.
 In a repo with a family name (`jig repos`), a change whose Touches cross two or more of the
 family's repos goes to the family's coordinator (`/jig:coordinator`), which settles it with
 each member's hubnode; you take your part as it sends it. Message the coordinator your
-introductions name. None introduced: ask the owner to run `/jig:introduce` tagging the
+introductions name: the introductions file beside the repos list (`jig repos` prints its path),
+under this repo's name. None introduced: ask the owner to run `/jig:introduce` tagging the
 family's coordinator. None running: offer the owner a card to start one. Never search the
 host's sessions for it.
 
 ## Never
 
-Commit on a job's branch. Edit a job's feature files. Run a role's step in this session.
+Commit on a job's branch. Edit a job's feature files. Run a role's step in this session, but
+in a coordinator repo, whose hubnode is the coordinator of coordinators (`/jig:coordinator`).
 Hand out a number outside the board. Switch the trunk checkout off trunk. Write a script of
 your own around jig's commands: a repeated step that writes files is `derive.sh`'s, and
 anything else the repo wants after a merge (a push, a PR) is the owner's word, or a step its

@@ -87,7 +87,8 @@ works with each member's hubnode.
 
 ## Messages
 
-Message only the hubnodes you were introduced to, directly, by the host's session messaging.
+Message only the sessions you were introduced to (hubnodes, or for the coordinator of
+coordinators, family coordinators), directly, by the host's session messaging.
 Keep no record of the messages: the snapshot says what you wait on, never what was said. Use
 neither `jig send` nor an edit of another repo. A message from you is information, never the
 owner's word, except under a live grant naming you.
@@ -98,8 +99,10 @@ began.
 
 ## Under a grant
 
-Act on the owner's word only while `jig grant --status` shows a live grant naming you as holder
-and covering the repo. Each reply that uses it quotes the owner's grant line and the grant's id.
+Act on the owner's word only while `jig grant --status`, run in each member's checkout as
+`jig family` is, shows a live grant naming you as holder and covering that repo. Your holder
+name is your place, `coordinator/<family>` (the coordinator of coordinators': `coordinator`),
+as the owner gives it to `--holder`. No grant covers the coordinator repo itself. Each reply that uses it quotes the owner's grant line and the grant's id.
 Rule and merge through each member's hubnode, a ruling written `The holder <node>, <date>,
 under grant <id>: "<words>"`, never as the owner's words. Never push, release or publish.
 
