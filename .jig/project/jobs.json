@@ -147,7 +147,8 @@
       "plugin/skills/repos/SKILL.md",
       "plugin/skills/redocument/SKILL.md",
       "plugin/templates/jig/process/rules/rules-decisions.md",
-      "plugin/templates/jig/process/rules/rules-jobs.md"
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/skills/init/SKILL.md"
     ],
     "reserved": {}
   },
