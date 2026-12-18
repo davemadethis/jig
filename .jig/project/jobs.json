@@ -86,7 +86,8 @@
       "plugin/skills/adopt/SKILL.md",
       "plugin/skills/retro/SKILL.md",
       "plugin/skills/worker/SKILL.md",
-      "plugin/skills/survey/SKILL.md"
+      "plugin/skills/survey/SKILL.md",
+      "plugin/templates/jig/process/templates/hardware.md"
     ],
     "reserved": {}
   },
