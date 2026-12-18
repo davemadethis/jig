@@ -22,5 +22,9 @@
   "paras": null,
   "meta": null,
   "pin": null,
-  "contract_paths": null
+  "contract_paths": null,
+  "derived_files": [
+    "assets/roles-and-flows-light.svg",
+    "assets/roles-and-flows-dark.svg"
+  ]
 }

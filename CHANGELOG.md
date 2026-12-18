@@ -5,6 +5,15 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Changed
+
+- **Breaking:** `/jig:decision-cards` is renamed `/jig:decide`; call it by the new name. A card is drawn only when you call it: it holds every decision open for you and every held one, each block in What, Why and How, with Elaborate, Hold and Other (a text box) on every block, grouped and ordered by what could start first. Elaborated items lead the next card and held ones close it under Held.
+- A question is asked once and held open: the hubnode's report after each step carries only what changed, a reading with one realistic answer is ruled as `Interpreted:` and named, never asked, and the cheapest route the rules allow is taken without asking. `/jig:rig`'s "not now" is Hold.
+
+### Changed
+- `jig roadmap`, its chart and waits, `jig rig`, `jig take`, `jig next` and `jig item show` name each item by its name (its file's stem, even after the file has gone), not its id; an id follows a name only where two items in one output share it. `jig roadmap --json` gives each hold and No phase entry a `name` beside its id, and `jig rig --json` adds a `names` map. Read ids from `--json`, not from the text. `jig item split` and `join` now name the old file in their commit's body line.
+- `jig update`'s dry run offers one id for a closed spec on every note naming it, partial notes too.
+
 - Every kind of document gets one home (`rules-docs.md`, Homes). A guide that spans systems is `docs/<name>.md`, from `templates/guide.md`, listed under `guides` in the systems map, its `Draws on:` line naming the page § sections it explains: a change to one adds the guide's still-true line to the fold-in, and the hook refuses a guide restating a figure, a constant's name or a quoted limit its source holds, or linking an anchor that isn't there. A note for the owner is `.jig/project/notes/<slug>.md`, listed by `jig rig` under Waiting on you until deleted. A report the owner rules from is `.jig/project/documents/<slug>.md` (or a folder with its data), committed when it lands and deleted, once taken in, in the commit adding its entry to `.jig/project/documents/documents.json`, which the hook checks. `jig survey` lists a note, report or its data found anywhere else.
 - `.jig/product/promises.md`, from `templates/promises.md`, holds the product's promises in five sections: Users, Principles, Hard rules, Invariants and Dependencies, each entry one line with its id, `Why:`, `Held by:` and `Since:`. `jig init` writes it; `jig survey` lists an entry held only by prose and one naming a test or check step the repo doesn't have. A spec has a `Rests on:` line, and a blocking review finding names the promise or spec line it breaks.
 - **Breaking:** a page's `## Invariants` section holds only pointers to its system's entries in `promises.md` (``- `promises.md` I3``): the hook refuses an invariant added to a page, and `jig survey` and `jig update`'s dry run list each one already there. Move each, with its why and holder, under its system's `### <system>` heading in `promises.md`, and leave the pointer.
