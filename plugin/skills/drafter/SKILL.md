@@ -96,14 +96,15 @@ Before anything is built:
    on, the dataset pair (D12); never a dataset for a table another points to (D13). The `database`
    skill's Before adding a table says how. Put every table of the spec to the owner at once, never
    one by one, with the unanswered choices of step 9: a subnode sends them to the hubnode, a hubnode
-   drafting from its own conversation draws them as one decision card. Quote the answer under
+   drafting from its own conversation asks them once as `/jig:decide` says (Is it open?, Once
+   asked), on a card only when the owner calls `/jig:decide`. Quote the answer under
    Decisions, and list each table's `tables` line for the hubnode to write into
    `.jig/process/systems.json` (`"<table>": {"shape": "table" | "dataset", "spec": "<this spec>"}`,
    under the system that owns it).
 9. Show the spec, with its unanswered choices. A drafter in a subnode sends them to the
-   hubnode with the spec, and the hubnode puts them to the owner as decision cards
-   (`/jig:hubnode`, Rulings). A hubnode drafting from its own conversation draws the cards
-   itself (`/jig:decide`). The owner's answer replaces its `Interpreted:` line with the
+   hubnode with the spec, and the hubnode asks the owner (`/jig:hubnode`, Rulings). Either way
+   they are asked once as `/jig:decide` says (Is it open?, Once asked), on a card only when the
+   owner calls `/jig:decide`. The owner's answer replaces its `Interpreted:` line with the
    owner's words, quoted and dated. Proceed unless told otherwise.
 
 A file in `.jig/project/staging/` is context, not a decision: never cite it as decided. The owner's

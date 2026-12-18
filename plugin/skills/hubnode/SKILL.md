@@ -234,7 +234,8 @@ pararepo designer's word stands, and where both quote the owner and the quotes c
 owner, naming both (`rules-inbox.md`, Designers).
 
 A spec that adds a table (`.jig/process/rules/rules-data.md`, D10) puts every table's shape to the
-owner at once: send them as one decision card with the spec's other choices. On the owner's
+owner at once, with the spec's other choices: asked once as `/jig:decide` says (Is it open?,
+Once asked), on a card only when the owner calls `/jig:decide`. On the owner's
 answer, write each table's `tables` line, as the spec lists it, into `.jig/process/systems.json` on
 trunk, as you write a system's line, before the job's migration is built.
 

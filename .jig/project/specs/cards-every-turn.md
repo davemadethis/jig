@@ -118,6 +118,7 @@ A decision card is drawn only when the owner calls `/jig:decide`: it gathers eve
 - `plugin/skills/subnode/SKILL.md` (a one-answer reading is `Interpreted:`, not a question)
 - `plugin/skills/rig/SKILL.md` ("not now" becomes Hold)
 - `tests/smoke.sh`
+- `plugin/templates/jig/jig.py` (the kickoff `jig open` prints: a one-answer reading is `Interpreted:`, not a question)
 - `docs/commands.md`, `CHANGELOG.md`, `marketing/FEATURES.md`
 
 ## Alternatives considered

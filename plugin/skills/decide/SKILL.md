@@ -317,6 +317,7 @@ function block(d, i) {
   blocks.appendChild(el);
 }
 
+decisions.concat(held).forEach(d => { d.group = d.group || "Other"; });
 const grouped = new Set(decisions.map(d => d.group)).size > 1;
 let last = null;
 decisions.forEach((d, i) => {
