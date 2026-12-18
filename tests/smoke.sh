@@ -4736,7 +4736,9 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q \"grant $GS: hubnode h
 msg="grant: a second grant over the same repo is refused while one is live"
 expect_pass sh -c "! $J grant --for 1h 2>/dev/null && test \"\$(python3 '$T/gfield.py' \"print(g['id'])\")\" = $GS"
 msg="grant: a --scope grant ends once every entry of its scope is done, and the next jig grant writes the end, scope done, and commits it"
-rsolo b1 >/dev/null 2>&1
+# b1 done as a solo handoff lands it on trunk, as the roadmap section's rsolo does.
+printf 'b1\n' >> work.txt && git add -A && git commit -qm "work b1" && $J reviewed >/dev/null \
+  && $J handoff --spec .jig/project/specs/b1.md >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note b1" >/dev/null 2>&1
 out=$($J grant --status 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -qx 'no grant' && python3 '$T/gfield.py' \"assert g['id'] == '$GS' and g['end']['reason'] == 'scope done', g\" && git log -1 --format=%s | grep -q \"grant $GS: ended, scope done\"" "$out"
 
@@ -4748,11 +4750,14 @@ msg="grant: a --wave grant ends once each of its specs has ended"
 $J roadmap unhold one/a .jig/project/specs/a1.md >/dev/null 2>&1; git rm -q .jig/project/specs/a1.md && git commit -qm "a1 closed" >/dev/null 2>&1
 s1=$($J grant --status 2>&1); $J roadmap unhold one/a .jig/project/specs/a2.md >/dev/null 2>&1; git rm -q .jig/project/specs/a2.md && git commit -qm "a2 closed" >/dev/null 2>&1
 out=$($J grant --status 2>&1); rc=$?
-expect_pass sh -c "echo '$s1' | grep -q '1 of 2 specs left: a2' && test $rc = 1 && python3 '$T/gfield.py' \"assert g['id'] == '$GW' and g['end']['reason'] == 'wave done', g\"" "$out"
+half=$(echo "$s1" | grep -c '1 of 2 specs left: a2')
+expect_pass sh -c "test $half = 1 && test $rc = 1 && python3 '$T/gfield.py' \"assert g['id'] == '$GW' and g['end']['reason'] == 'wave done', g\"" "$out"
 
 msg="grant: an --until grant is live until its time, then ends with reason time"
-soon=$(python3 -c "import datetime; print((datetime.datetime.now() + datetime.timedelta(seconds=3)).isoformat(timespec='seconds'))")
-$J grant --until "$soon" >/dev/null 2>&1; GU=$(gfield "print(g['id'])"); live=$($J grant --status >/dev/null 2>&1; echo $?); sleep 4
+# Ten seconds ahead, so a slow start still finds it to come; then wait until it has passed.
+soon=$(python3 -c "import datetime; print((datetime.datetime.now() + datetime.timedelta(seconds=10)).isoformat(timespec='seconds'))")
+$J grant --until "$soon" >/dev/null 2>&1; GU=$(gfield "print(g['id'])"); live=$($J grant --status >/dev/null 2>&1; echo $?)
+sleep "$(python3 -c "import datetime, sys; print(max(0, (datetime.datetime.fromisoformat(sys.argv[1]) - datetime.datetime.now()).total_seconds() + 1))" "$soon")"
 out=$($J grant --status 2>&1); rc=$?
 expect_pass sh -c "test $live = 0 && test $GU != $GW && test $rc = 1 && python3 '$T/gfield.py' \"assert g['id'] == '$GU' and g['end']['reason'] == 'time' and g['bound']['kind'] == 'until', g\"" "$out"
 
@@ -4773,7 +4778,7 @@ msg="grant: the commit hook refuses grant.json in a job's commit, and jig grant 
 git reset -q; git checkout -q -- .; printf '{}\n' > .jig/project/grant.json && git add -A
 out=$(git commit -qm "forge a grant" 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'changes only in jig grant.s own commit' && ! $J grant --for 1h 2>/dev/null" "$out"
-undo; cd "$GR"
+undo; $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note j1" >/dev/null 2>&1; cd "$GR"
 msg="grant: the commit hook refuses grant.json edited by hand on trunk too"
 printf '{}\n' > .jig/project/grant.json && git add -A
 expect_refuse git commit -qm "hand edit"

@@ -28192,10 +28192,11 @@ def grant_review(gid: str) -> int:
         trunk, at = grant_trunk(p), str(p)
         span = f"{since}..{trunk}"
         print(f"\n{name}, since {since[:12]}:")
-        tagged = git("log", "--format=  %h %s", "--grep", f"^Grant: {g['id']}$", span, "--", cwd=at)
-        print("Commits under the grant:\n" + (tagged or "  none"))
-        merges = git("log", "--first-parent", "--merges", "--format=  %h %s", span, "--", cwd=at)
-        print("Merges:\n" + (merges or "  none"))
+        listed = lambda text: "\n".join(f"  {l}" for l in text.splitlines()) or "  none"
+        tagged = git("log", "--format=%h %s", "--grep", f"^Grant: {g['id']}$", span, "--", cwd=at)
+        print("Commits under the grant:\n" + listed(tagged))
+        merges = git("log", "--first-parent", "--merges", "--format=%h %s", span, "--", cwd=at)
+        print("Merges:\n" + listed(merges))
         recs = git("diff", "--name-status", since, trunk, "--", DECISIONS, cwd=at)  # jig-path: the decision records, in the covered repo
         print("Decision records added or replaced:\n" + ("\n".join(f"  {l}" for l in recs.splitlines()) or "  none"))
         ended = message_ends(git("log", "--format=%B", span, "--", cwd=at))
