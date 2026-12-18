@@ -6923,9 +6923,10 @@ def ending_of(f: str) -> str:
 
 def unanswered_ending(f: str, endings: tuple[str, ...], rec: dict) -> bool:
     """Whether F, a product file no system claims, has an ending the owner hasn't answered:
-    neither listed in code_endings nor recorded as no code. A page is the docs tree's, not this."""
+    neither listed in code_endings nor recorded as no code. A page, and any file in the docs tree
+    (a figure, a datasheet), is the docs' own, not this."""
     e = ending_of(f)
-    return (bool(e) and e != ".md" and not f.endswith(endings) and is_product_file(f)
+    return (bool(e) and e != ".md" and not f.startswith("docs/") and not f.endswith(endings) and is_product_file(f)
             and f"ending:{e}" not in rec)
 
 
