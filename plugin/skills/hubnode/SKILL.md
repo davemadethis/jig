@@ -325,9 +325,8 @@ diff and the records. If the job wrote its records, `jig staging drop <file>`, s
 didn't, `jig staging resolve <file>`; if only some, judge with the owner. Any other noted file:
 resolve or drop it by hand, saying why, but never a noted pin-bump request: it stays, and you
 spec a job that moves the pin (`/jig:drafter` from it); `jig rig --close` resolves it once trunk
-pins its release. A conflicted merge
-closes at `jig merge --number`. Then it prints `close the
-sessions that worked on <job>`: archive every session you started for that job (work, review,
+pins its release. A merge then prints `close the sessions that worked on <job>`; a conflicted
+merge prints it at `jig merge --done`, after its commit: archive every session you started for that job (work, review,
 check, bug), with the host's tool where it has one, unless one is still working; that one stays,
 and you say why. A session that served no job (a batch check, a merge of specs, a feedback
 group's bug or spec) is archived once its report is read and acted on. Name each archived
