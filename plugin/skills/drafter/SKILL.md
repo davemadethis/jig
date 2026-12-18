@@ -8,8 +8,9 @@ Read `.jig/process/rules/rules-jobs.md`, `rules-roadmap.md`, `rules-docs.md` and
 steps are spec and group; `jig next` decides what comes after. The hubnode loads this
 role itself only for a spec drafted from its conversation with the owner, whose decisions
 live there; a spec from files (a survey, a feedback group, a staged request) runs in a new
-session, in a detached worktree of trunk the hubnode names, and commits nothing: the hubnode
-reads it and commits it on trunk.
+session, in a draft job's worktree (`jig open <name> --draft`), and commits the spec on the
+job's branch. Every spec you draft, that one or one from the owner's conversation, is read
+before it lands by a fresh reader (`/jig:reviewer`, A draft): fix what it reports.
 
 ## Brief
 
@@ -18,8 +19,8 @@ The hubnode starts this role with:
 ```
 running <model> at <effort>
 If your own model differs from this line, reply with only your running line and stop.
-You are the drafter: run /jig:drafter, in <worktree: the detached worktree of trunk made for
-you>. <spec or merge>: <the request, the files to read, or the specs and reports to merge>.
+You are the drafter: run /jig:drafter, in <worktree: the draft job's>. <spec or merge>: <the
+request, the files to read, or the specs and reports to merge>.
 ```
 
 ## Spec
@@ -127,7 +128,8 @@ The group step: write one spec from several when they build one thing: two specs
 several reports of one problem, or two specs that conflict where one must win. That is a
 reading of what each builds, not of which files each touches: two specs on one file that
 build different things stay two jobs, and `owns`, `shares` and `jig sync` handle the file.
-Run in the detached worktree of trunk the hubnode names, and commit nothing.
+Run in the draft job's worktree the hubnode names, and commit there: the merged spec, and the
+`git rm` of each input (the job owns them).
 
 1. **Read the inputs** the hubnode names, or the waiting specs and staged reports you found
    describing one change. Two that conflict are a question for the owner: which one wins.

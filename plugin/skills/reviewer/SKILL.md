@@ -1,13 +1,15 @@
 ---
 name: reviewer
-description: The reviewer - an adversarial fresh-context review of a job's diff (review-work) or of what changed since its last review (review-change), recorded with its blocking findings. Use when `jig next` names review-work or review-change, or working alone after the checks pass, before the handoff note.
+description: The reviewer - an adversarial fresh-context review of a job's diff (review-work) or of what changed since its last review (review-change), recorded with its blocking findings; and the read of a drafted spec against its sources (A draft). Use when `jig next` names review-work, review-change or read, or working alone after the checks pass, before the handoff note.
 ---
 
 Read `.jig/process/rules/rules-handoff.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
 Your settings are the reviewer's (`jig roles`). Your steps are review-work, the job's whole
 diff once per handoff, and review-change, only what changed since the last recorded review
-after a fix or a hand-resolved sync. Always a fresh context: never the session that built it.
-`jig next` decides what comes after.
+after a fix or a hand-resolved sync; and read, a drafted spec against its sources (A draft).
+Always a fresh context: never the session that built it. You read in the review checkout `jig
+checkout review <job>` made, at the commit under review, which can't move while the worker goes
+on, and edit nothing there. `jig next` decides what comes after.
 
 ## Brief
 
@@ -16,7 +18,7 @@ The hubnode starts this role, as a subagent where there is one, with:
 ```
 running <model> at <effort>
 If your own model differs from this line, reply with only your running line and stop.
-Run /jig:reviewer (<review-work or review-change>) on job <name> in <worktree>: <the diff or
+Run /jig:reviewer (<review-work, review-change or read>) on job <name> in <the review checkout>: <the diff or
 delta, below>, with only the spec <spec> and AGENTS.md<, and the previous review's findings:
 <findings>>. Rerun no check the builder's report shows for the same commit: <report>.
 Run only the narrowest check a specific finding needs.
@@ -107,6 +109,27 @@ through the queue (`jig queue -- <command>`), and say which one and why.
 
 A reviewer that runs jig to test a finding does it in a throwaway repo. There, set both variables on every jig command, not by one `export`: an agent's shell may not keep it to the next command. Point them at a folder `<dir>` beside the repo, not inside its working tree, so jig's files never show as untracked there: `JIG_CONFIG=<dir>/repos.json XDG_CONFIG_HOME=<dir>/config python3 .jig/jig.py …`. That keeps the owner's own jig config untouched.
 
+## A draft
+
+The read step: a spec drafted in a draft job, or by the hubnode from the owner's conversation,
+read before it lands by a session that has not seen the drafting. You get the draft and its
+sources: the owner's messages verbatim and in order, with the drafter's proposals between them
+marked as the drafter's, or the staged files, specs or reports it came from. You cannot see the
+rest of the repo, so you judge no code fact. You report and edit nothing, answering five
+questions for each file:
+
+1. What do the sources raise that the draft leaves out or understates: a question the owner
+   held, a point left open?
+2. What does the draft call agreed, accepted or the owner's that the owner did not say,
+   including a quote that is not word for word?
+3. What does the draft add or overstate that the sources don't support, unmarked?
+4. What could a cold reader, building from the draft alone, not act on?
+5. Where does the draft contradict itself, or the other drafts beside it?
+
+The drafter fixes what you report, and the hubnode shows the owner your findings and the fixes.
+In a draft job, `jig reviewed` in the job's worktree records the read at its tip, after those
+fixes, and removes the review checkout; `jig merge` refuses the draft until then.
+
 ## Review-change
 
 The first review of a job is review-work. After it, a fix or a sync resolved by hand gets a
@@ -144,8 +167,9 @@ until the investigator's spec for the job, with `Bug-for: <job>`, is committed. 
 The session that dispatched the review records it, once: the hubnode, or the worker's session
 working alone. The reviewer never records its own review, and nobody records a second one on
 the same commit: the newest record of a commit is the one jig reads, so a second without
-`--blocking` would erase the findings. Record every review, blocking findings or none, on the
-commit it reviewed, in the job's worktree:
+`--blocking` would erase the findings. Record every review, blocking findings or none, in the
+job's worktree: there `jig reviewed` records the commit the review checkout holds, the one
+reviewed, and removes the checkout; with no review checkout (working alone) it records HEAD:
 
 ```sh
 python3 .jig/jig.py reviewed --tier N --effort N --ran "<model> at <effort>" --blocking N

@@ -136,12 +136,25 @@ keeps a fresh context; the spare reviewers take the reviews past a job's two, th
 a Bug, the checker the wave's one batch check. A pool used up before its wave ends is topped
 up on the owner's next message, never by waiting on a card.
 
-Every subnode runs outside the trunk checkout. A job's roles run in its worktree, a gate's
-check in the gate's checkout. A check for a batch or a release, a spec from files,
-a merge of specs, and bug for a feedback group run in a detached worktree of trunk's tip you make
-(`git worktree add --detach .git/jig/worktrees/<role>-<name> <trunk>`) and name in the brief.
-Those commit nothing: you read the result, copy what it wrote onto trunk and commit it there
-(for a merge, with the `git rm` of the inputs), then remove the worktree.
+Every subnode runs outside the trunk checkout, in a worktree a jig command made, named in its
+brief; the command that records its work removes it (`.jig/process/rules/rules-jobs.md`, Nodes).
+A job's worker runs in its worktree, a gate's check in the gate's checkout. A review runs in the
+checkout `jig checkout review <job>` makes, at the job's tip: it can't move while the worker goes
+on, and `jig reviewed`, run in the job's worktree, records what it holds and removes it. A check
+for a batch or a release runs in `jig checkout check`'s, a publish in `jig checkout publish
+<tag>`'s. A spec from files, a merge of specs, and a feedback group's grouping and bug are draft
+jobs: `jig open <name> --draft --owns <inputs>`, their session commits on the job's branch, and
+`jig merge` lands them once their read is recorded (A draft's read, below). A merge of specs
+still runs `jig item join` on trunk after `jig merge`. `jig status` lists every other folder
+under `.git/jig/worktrees/`, with what it holds: show the owner one that is nobody's.
+
+**A draft's read.** Every spec drafted, in a draft job or by you from the owner's conversation,
+is read before it lands by a fresh session that has not seen the drafting: a reviewer briefed
+for a draft (`/jig:reviewer`, A draft), given the draft and its sources (the owner's messages
+verbatim and in order, the staged files or reports it came from). It edits nothing. The drafter
+fixes what it reports, you show the owner its findings and the fixes, and `jig reviewed` in the
+draft job's worktree records the read at its tip. A spec from the conversation is committed on
+trunk only once its read is shown.
 
 **review** runs as a subagent (the Agent tool) where there is one: always a fresh context,
 given the inputs `/jig:reviewer` names and nothing of this conversation. Where there is none,
@@ -174,13 +187,12 @@ starts the hubnode's clone with `jig node hubnode --why "<their words>"`.
   word, or place one outside its scopes as they say. `--needs share`: `jig share`. A number:
   `jig reserve`, and answer with it. `--needs check --run "<command>" --at <commit>` asks the
   other machine for one of AGENTS.md's Commands; its answer is the result.
-- **A check asked of you.** A `--needs check` message: start the checker (`/jig:checker`) in a
-  detached worktree at its `--at`, to run its `--run` and nothing else, its output to a file.
-  You make that worktree, as for a batch check. A commit on a scope's branch is on the remote
-  only: `git fetch <remote> <branch>` first, then `git worktree add --detach
-  .git/jig/worktrees/check-<job> <commit>`, and remove it after the checker's report.
-  Then `jig send <from> --job <job> --needs nothing --answers <id> --exit <code> --output
-  <file>`: jig adds the command, the commit, the OS and the output's last lines.
+- **A check asked of you.** A `--needs check` message: `jig checkout check <job> --at <commit>`
+  (it fetches a commit only the remote has), and start the checker (`/jig:checker`) there, to run
+  its `--run` and nothing else, its output to a file outside the checkout. The checker answers
+  from the checkout, `jig send <from> --job <job> --needs nothing --answers <id> --exit <code>
+  --output <file>`: jig adds the command, the commit, the OS and the output's last lines, and
+  removes the checkout.
 - **Answers are written once.** An owner's answer given here lands where a ruling lands (a
   decision record, the spec's Decisions, the board, the roadmap) in the same step, and goes
   out with the next push. Before asking the owner, read those places on trunk and on the
@@ -318,8 +330,8 @@ After it, run `jig sync` in every open job's worktree that is clean, and say whi
 sync themselves. A synced job needs no new handoff: `jig merge` doesn't count what a sync
 brought. A job that needs another number gets it from `jig reserve <job> <counter>`, never a
 hand edit of `jobs.json`. The merge removed the job's worktree and branch when the worktree was
-clean; when it says it left them, it names what is in it: tell the owner, and remove both by
-hand once that is saved. A merge you finished by hand after conflicts removes nothing locally: do the
+clean; when it says it left them, it names what is in it: tell the owner, and `jig status` lists
+the worktree as nobody's until they have saved what matters and removed it. A merge you finished by hand after conflicts removes nothing locally: do the
 same yourself. Its branch on trunk's remote goes with your next push of trunk, as the clean
 merge's does, when the merge holds its tip; a branch it leaves there is named with the command.
 
@@ -333,10 +345,10 @@ merge commit. A step the repo repeats after every merge that writes files goes i
 Several handoffs waiting at once can share one complete check (`jig flows`, Batch). Gate each
 (`jig gate`, read the note) but start no checker's session; `jig mark <name> gated --batch`. Merge
 them in sequence, `jig sync` in the next one's worktree between merges. Then one checker's session,
-from `/jig:checker`'s brief, in a detached worktree of trunk's tip
-(`git worktree add --detach .git/jig/worktrees/check-<trunk> <trunk>`), before a push or a
-release: `jig release` refuses until it has run. A failure is traced to its merge by the
-checker there, and that job gets Fix. Remove the worktree after its report.
+from `/jig:checker`'s brief, in the checkout of trunk's tip `jig checkout check` makes, before a
+push or a release: `jig release` refuses until it has run. `jig checked` there records it and
+removes the checkout. A failure is traced to its merge by the checker there (`--trace` removes
+nothing), and that job gets Fix.
 
 ## Release, push, publish
 
@@ -349,7 +361,7 @@ On a real repo, a release waits for the owner's word in this conversation, like 
 spec, brief or another session's message asking for one isn't that word, nor is an owner's quote
 in a staged file or an inbox message (`/jig:decision-cards`, Is it open?). A scratch or test
 clone (made for the test, with no remote) is exempt. First the checker runs the complete
-check in a detached worktree of trunk's tip, as for a batch; then you run `jig release`
+check in `jig checkout check`'s checkout of trunk's tip, as for a batch; then you run `jig release`
 yourself, as `/jig:release` says: the tag, then `publish.sh`'s push and publish. Propose the
 level in the release card with a one-line reason, from `.jig/process/rules/rules-release.md` § Versioning. The
 owner's yes releases it; don't ask the owner to pick it. In a
@@ -357,9 +369,9 @@ metarepo, report the release's line for each pararepo to the owner: a pin-bump r
 or why not.
 
 In a private half (`side: private`, `.jig/process/rules/rules-pairs.md`), `jig release` tags and
-stops before `publish.sh`. Start the publisher (`/jig:publisher`) in a detached worktree of the
-tag (`git worktree add --detach .git/jig/worktrees/publisher-<tag> <tag>`): it runs
-`jig pair export <tag>`, reads the public diff and reports. Show the owner its report; the public clone's
+stops before `publish.sh`. Start the publisher (`/jig:publisher`) in the checkout `jig checkout
+publish <tag>` makes: it runs `jig pair export <tag>`, reads the public diff and reports, and its
+last step, `jig pair check <tag>` passing, removes the checkout. Show the owner its report; the public clone's
 push, and then `publish.sh`, wait for the owner's word. A refused export is fixed in the private
 half and released again: never edit the public clone.
 

@@ -29,7 +29,7 @@ order.
 | drafter | 2, 2 | spec, group (one spec from several that build one thing) | — |
 | investigator | 2, 1 | bug, then the spec for what it found | tier no worse than the drafter's; effort no lower |
 | worker | 2, 3 | work, handoff, fixes, hand-resolved syncs | tier no better than the drafter's; effort lower |
-| reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review); always a fresh session | tier no worse than the worker's; any effort |
+| reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review), read (a draft against its sources); always a fresh session | tier no worse than the worker's; any effort |
 | checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey | nothing: fixed commands |
 
 The hubnode's own steps, which are no role's: assign, gate, merge, release, push, publish. jig itself
@@ -50,6 +50,7 @@ job's worker); `⇢` starts a new one.
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
 | Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
 | Feedback | group ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one bug + spec per root cause |
+| Draft | spec \| group \| bug ⇢ read → merge | `jig open --draft` | merge only on the owner's word, after `jig reviewed` records the read at the branch's tip |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
 | Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave | one scope at most; its sessions start on that word; one batch check |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word |
@@ -91,7 +92,12 @@ with the defaults.
    (the reviewer), different settings, or nothing but files (the checker).
 
 **Contracts.** Each is a refusal naming the missing step.
-- `jig merge <job>` refuses a job not marked gated.
+- `jig merge <job>` refuses a job not marked gated, but a draft job, which it refuses until its
+  read is recorded at its branch's tip.
+- A review reads a commit in its own checkout, `jig checkout review <job>`, which can't move
+  while the worker goes on. `jig reviewed`, run in the job's worktree, records the commit that
+  checkout holds and removes it; with no review checkout (working alone) it records HEAD. A
+  draft's read is recorded at the tip, once the drafter has fixed what it reported.
 - `jig reviewed --blocking N` records the blocking findings a review left; `jig handoff`
   refuses while the newest review of HEAD has any.
 - Strikes are counted per part of a job (a handoff note, `--partial` too, ends a part): each
@@ -231,7 +237,8 @@ reruns no check the builder's report shows for the same commit. Only the checker
 checker's numbers, the seconds and the date, in `.git/jig/checked.log` (never committed;
 shared by every worktree). It warns when the numbers differ from the checker's. In a
 job's gate checkout that no longer holds the commit the job's newest note names, it records
-nothing and names `jig gate <job>`. `jig
+nothing and names `jig gate <job>`. In a check's checkout (`jig checkout check`) it records
+HEAD, then removes the checkout; `--trace` records nothing and removes nothing. `jig
 status` prints the last one's seconds and date: what a complete check costs here.
 
 ### The queue
@@ -280,7 +287,8 @@ checked` there, then `jig mark <job> gated`, which refuses without that record.
 A batch of jobs gated together owes one complete check instead: each is marked `jig mark <job>
 gated --batch`, they merge in sequence with `jig sync` between them, and `jig merge` writes
 `Check: batch` into each one's merge commit. Then, before a push or a release, `check.sh
---full` runs once on trunk, and `jig checked` there. `jig release` refuses while a merge on
+--full` runs once on trunk's tip, in the checkout `jig checkout check` makes, and `jig checked`
+there. `jig release` refuses while a merge on
 trunk since its last recorded check carries `Check: batch`. When that check fails, `jig
 checked --trace [command]` on trunk lists the merges since the last checked commit and prints
 the `git bisect --first-parent` run that finds the one that broke it, running only the failing

@@ -762,21 +762,25 @@ out=$($UP 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'git worktree remove .*up-extra'" "$out"
 git worktree remove "$T/up-extra"
 
-# A gate's scratch checkout left behind is jig's own: update removes it rather than refusing.
-wt --detach .git/jig/worktrees/gate-J HEAD && mkdir -p .git/jig/worktrees/gate-J/venv && printf 'x\n' > .git/jig/worktrees/gate-J/venv/x
+# A gate's, review's, check's or publish's checkout left behind is jig's own: update removes it
+# by the one check rather than refusing. Ignored files (setup's venv) go with it.
+printf 'venv/\n' >> .git/info/exclude
+for k in gate-J review-J check-main publisher-v0.1.0; do
+  wt --detach .git/jig/worktrees/$k HEAD && mkdir -p .git/jig/worktrees/$k/venv && printf 'x\n' > .git/jig/worktrees/$k/venv/x
+done
 wt .git/jig/worktrees/J -b J
-msg="update: a leftover gate-J is listed as gate scratch and isn't refused; job J's own worktree still is"
+msg="update: leftover gate-, review-, check- and publisher- checkouts are listed as scratch and aren't refused; job J's own worktree still is"
 out=$($UP 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'remove .git/jig/worktrees/gate-J (gate scratch, removed on --apply)' && ! echo \"\$0\" | grep -q 'git worktree remove .git/jig/worktrees/gate-J' && echo \"\$0\" | grep -q 'git worktree remove .git/jig/worktrees/J'" "$out"
+expect_pass sh -c "test $rc = 2 && for k in gate-J review-J check-main publisher-v0.1.0; do echo \"\$0\" | grep -q \"remove .git/jig/worktrees/\$k (jig's scratch checkout, removed on --apply)\" && ! echo \"\$0\" | grep -q \"git worktree remove .git/jig/worktrees/\$k\" || exit 1; done && echo \"\$0\" | grep -q 'git worktree remove .git/jig/worktrees/J'" "$out"
 git worktree remove .git/jig/worktrees/J && git branch -q -D J
-msg="update: a gate checkout with a tracked edit stays a refusal, naming it"
-printf 'edit\n' >> .git/jig/worktrees/gate-J/AGENTS.md
+msg="update: a scratch checkout with a tracked edit or an untracked file that isn't ignored stays a refusal, naming it"
+printf 'edit\n' >> .git/jig/worktrees/gate-J/AGENTS.md && printf 'x\n' > .git/jig/worktrees/review-J/notes.txt
 out=$($UP 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'gate scratch .git/jig/worktrees/gate-J has tracked changes'" "$out"
-git -C .git/jig/worktrees/gate-J checkout -q -- AGENTS.md
-msg="update: --apply removes the leftover gate checkout, untracked files and all"
-$UP --apply >/dev/null 2>&1
-expect_pass sh -c "test ! -e .git/jig/worktrees/gate-J && ! git worktree list | grep -q gate-J"
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'scratch .git/jig/worktrees/gate-J holds what no commit carries (AGENTS.md)' && echo \"\$0\" | grep -q 'scratch .git/jig/worktrees/review-J holds what no commit carries (notes.txt)'" "$out"
+git -C .git/jig/worktrees/gate-J checkout -q -- AGENTS.md && rm .git/jig/worktrees/review-J/notes.txt
+msg="update: --apply removes the leftover scratch checkouts, their ignored files named"
+out=$($UP --apply 2>&1)
+expect_pass sh -c "for k in gate-J review-J check-main publisher-v0.1.0; do test ! -e .git/jig/worktrees/\$k && ! git worktree list | grep -q \$k || exit 1; done && echo \"\$0\" | grep -q 'removed .git/jig/worktrees/gate-J, and with it 1 ignored file(s) or folder(s): venv/'" "$out"
 git reset -q --hard
 
 msg="update: --apply refuses with tracked changes, and changes nothing"
@@ -1261,6 +1265,90 @@ git worktree add -q --detach "$T/setup-mk" HEAD 2>/dev/null
 before_none=$(cd "$T/setup-mk" && git rm -q .jig/process/scripts/setup.sh && git commit -qm "no setup" && git rev-parse HEAD)
 n=$(lines); err=$(git worktree add -q --detach "$T/setup-none" "$before_none" 2>&1)
 expect_pass sh -c "test -z \"\$0\" && test $n = \$(wc -l < '$LOG' | tr -d ' ') && test ! -e '$T/setup-none/.jig/process/scripts/setup.sh'" "$err"
+}
+
+# ---------------------------------------------------------------- worktrees jig makes and removes
+sec_worktrees() {
+WK="$T/wk"; pcnew "$WK" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+W=.git/jig/worktrees
+$J open k --owns 'k/**' >/dev/null && git add -A && git commit -qm "open k"
+(cd $W/k && mkdir k && printf 'x\n' > k/x.txt && git add -A && git commit -qm x)
+read1=$(git rev-parse k)
+
+msg="checkout: jig checkout review k makes review-k detached at k's tip, and prints the path for the brief"
+out=$($J checkout review k 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qx 'Worktree: $W/review-k' && test \"\$(git -C $W/review-k rev-parse HEAD)\" = $read1 && test -z \"\$(git -C $W/review-k symbolic-ref -q HEAD)\"" "$out"
+(cd $W/k && printf 'y\n' >> k/x.txt && git commit -qam "worker goes on")
+msg="reviewed: in the job's worktree it records the commit review-k holds, not HEAD, and removes review-k"
+out=$(cd $W/k && $J reviewed --tier 2 --effort 2 --blocking 0 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'recorded review of $(git rev-parse --short=12 $read1)' && tail -1 .git/jig/reviewed.log | grep -q '^$read1 ' && test ! -e $W/review-k && ! git worktree list | grep -q review-k" "$out"
+msg="reviewed: with no review checkout (working alone) it records HEAD"
+(cd $W/k && $J reviewed --change --tier 2 --effort 2 --blocking 0 >/dev/null 2>&1)
+expect_pass sh -c "tail -1 .git/jig/reviewed.log | grep -q '^$(git rev-parse k) '"
+msg="reviewed: refused, recording nothing, while review-k holds an untracked file that isn't ignored, naming it"
+$J checkout review k >/dev/null 2>&1 && printf 'n\n' > $W/review-k/notes.txt
+before=$(wc -l < .git/jig/reviewed.log)
+out=$(cd $W/k && $J reviewed --tier 2 --effort 2 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'review-k holds what no commit carries (notes.txt)' && test \$(wc -l < .git/jig/reviewed.log) = $before && test -f $W/review-k/notes.txt" "$out"
+msg="checkout: a second checkout of the same name is refused while the first isn't clean, and replaces it once it is"
+expect_refuse $J checkout review k
+rm $W/review-k/notes.txt
+expect_pass $J checkout review k
+msg="reviewed: run in the review checkout itself it is refused, naming the job's worktree"
+out=$(cd $W/review-k && $J reviewed 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"in the job's worktree\"" "$out"
+
+msg="checkout: jig checkout check makes check-main at trunk's tip; jig checked there records it and removes it"
+$J checkout check >/dev/null 2>&1
+out=$(cd $W/check-main && $J checked --tier 3 --effort 4 --seconds 1 2>&1)
+expect_pass sh -c "test \"\$(cut -f1 .git/jig/checked.log | tail -1)\" = $(git rev-parse main) && test ! -e $W/check-main && echo \"\$0\" | grep -q 'removed $W/check-main'" "$out"
+msg="checkout: check <name> --at <commit> checks that commit out; --trace there records and removes nothing"
+$J checkout check k1 --at k >/dev/null 2>&1
+out=$(cd $W/check-k1 && $J checked --trace 2>&1)
+expect_pass sh -c "test \"\$(git -C $W/check-k1 rev-parse HEAD)\" = $(git rev-parse k) && test -d $W/check-k1"
+msg="checked: a check checkout holding an untracked file that isn't ignored is recorded, then its removal refused, naming it"
+printf 'o\n' > $W/check-k1/out.txt
+out=$(cd $W/check-k1 && $J checked --tier 3 --effort 4 --seconds 1 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'check-k1 holds what no commit carries (out.txt)' && test -d $W/check-k1" "$out"
+rm $W/check-k1/out.txt
+
+msg="open: job names starting review-, check- or publisher- are refused, as gate- is"
+expect_pass sh -c "! $J open review-x >/dev/null 2>&1 && ! $J open check-x >/dev/null 2>&1 && ! $J open publisher-x >/dev/null 2>&1 && ! $J open gate-x >/dev/null 2>&1 && git diff --quiet"
+
+msg="status: lists each worktree that isn't an open job's own, what it is for or nobody's, with what git status shows"
+git worktree add -q --detach $W/stray HEAD 2>/dev/null && printf 's\n' > $W/stray/s.txt
+git tag v0.1.0 && $J checkout publish v0.1.0 >/dev/null 2>&1
+out=$($J status 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qx '  $W/review-k: a review of job k: clean' && echo \"\$0\" | grep -qx '  $W/check-k1: a check: clean' && echo \"\$0\" | grep -qx '  $W/publisher-v0.1.0: the publish of v0.1.0: clean' && echo \"\$0\" | grep -qx \"  $W/stray: nobody's: ?? s.txt\" && ! echo \"\$0\" | grep -q '$W/k:'" "$out"
+
+# A draft job (here a merge of specs): writes a spec, builds nothing, read and then merged with no note, gate or check.
+mkdir -p .jig/project/specs && printf '# in\n\n## Intent\nx\n' > .jig/project/specs/in.md && inum .jig/project/specs/in.md && git add -A && git commit -qm "spec in"
+msg="open --draft: the board marks it draft and the kickoff says how it lands"
+out=$($J open d --draft --owns .jig/project/specs/in.md 2>&1); git add -A && git commit -qm "open d"
+expect_pass sh -c "python3 -c \"import json,sys; sys.exit(json.load(open('.jig/project/jobs.json'))['d'].get('draft') is not True)\" && echo \"\$0\" | grep -q '^Draft: commit the spec on d'" "$out"
+nxd() { msg="next: $1"; out=$($J next d 2>&1 | head -1); expect_pass test "$out" = "$2"; [ "$out" = "$2" ] || echo "      got: $out"; }
+nxd "a draft job with no commits is its spec, the drafter's" "d: spec — drafter, new session (Draft; the drafter (the investigator for a bug) commits the spec on the job's branch)"
+(cd $W/d && mkdir -p .jig/project/specs && printf '# d\n\n## Intent\nx\n' > .jig/project/specs/d.md && inum .jig/project/specs/d.md && git rm -q .jig/project/specs/in.md && git add -A && git commit -qm "d: spec")
+nxd "a draft committed is its read, a reviewer's in a new session" "d: read — reviewer, new session (Draft; a fresh reader checks the draft against its sources and edits nothing (\`jig checkout review d\`); the drafter fixes what it reports, the owner sees both, then \`jig reviewed\` in the job's worktree)"
+msg="merge: a draft with no read recorded at its tip is refused"
+out=$($J merge d 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no read of d.s tip is recorded' && git diff --quiet HEAD" "$out"
+msg="handoff and gate: a draft job has neither"
+expect_pass sh -c "! (cd $W/d && $J handoff >/dev/null 2>&1) && ! $J gate d >/dev/null 2>&1"
+$J checkout review d >/dev/null 2>&1
+(cd $W/d && printf 'fixed\n' >> .jig/project/specs/d.md && git commit -qam "d: the read's fixes")
+msg="reviewed: a draft's read is recorded at the tip, after the drafter's fixes, and its review checkout removed"
+(cd $W/d && $J reviewed --tier 2 --effort 2 --blocking 0 >/dev/null 2>&1)
+expect_pass sh -c "tail -1 .git/jig/reviewed.log | grep -q '^$(git rev-parse d) ' && test ! -e $W/review-d"
+nxd "a draft read at its tip is the merge, the hubnode's" "d: merge — hubnode, continue the hubnode (Draft; on the owner's word)"
+msg="merge: a draft branch changing anything outside the specs, staging and its owns is refused, naming each path"
+(cd $W/d && mkdir -p src && printf 'x\n' > src/x.py && git add -A && git commit -qm stray && $J reviewed >/dev/null 2>&1)
+out=$($J merge d 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'changes src/x.py, outside' && git diff --quiet HEAD" "$out"
+(cd $W/d && git rm -q src/x.py && git commit -qm "no stray" && $J reviewed >/dev/null 2>&1)
+msg="merge: a read draft lands with no note, gate or check, its entry gone, its worktree and branch removed"
+out=$($J merge d 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && test -f .jig/project/specs/d.md && test ! -e .jig/project/specs/in.md && ! grep -q '\"d\"' .jig/project/jobs.json && test ! -e $W/d && ! git rev-parse -q --verify refs/heads/d >/dev/null" "$out"
 }
 
 # ---------------------------------------------------------------- metarepo
@@ -2417,10 +2505,15 @@ expect_pass sh -c "$J gate K >/dev/null 2>&1 && test -d $s"
 msg="mark: with a tracked edit in the gate checkout, jig mark K gated refuses, naming it"
 printf 'edit\n' >> $s/K.py
 out=$($J mark K gated 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '$s has tracked changes (K.py)' && test -d $s && grep -q '\"state\": \"claimed\"' .jig/project/jobs.json" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '$s holds what no commit carries (K.py)' && test -d $s && grep -q '\"state\": \"claimed\"' .jig/project/jobs.json" "$out"
 git -C $s checkout -q -- K.py
-msg="mark: jig mark K gated removes the gate checkout, untracked files and all"
-mkdir -p $s/venv && printf 'x\n' > $s/venv/x
+msg="mark: with an untracked file that isn't ignored in the gate checkout, jig mark K gated refuses, naming it"
+printf 'x\n' > $s/left.txt
+out=$($J mark K gated 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '$s holds what no commit carries (left.txt)' && test -f $s/left.txt" "$out"
+rm $s/left.txt
+msg="mark: jig mark K gated removes the gate checkout, ignored files and all"
+printf 'venv/\n' >> .git/info/exclude && mkdir -p $s/venv && printf 'x\n' > $s/venv/x
 ( cd $s && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null 2>&1 )
 expect_pass sh -c "$J mark K gated >/dev/null 2>&1 && test ! -e $s && ! git worktree list | grep -q gate-K"
 git commit -qam "K gated"
@@ -14688,7 +14781,10 @@ expect_pass sh -c "! $J send far --job far-s --needs check --run 'rm -rf x' --at
 $J send far --job far-s --needs check --run ".jig/process/scripts/check.sh" --at main "run it on Linux" >/dev/null
 cd "$STB" && $J inbox >/dev/null; cid=$(ls .jig/project/inbox/read/*-check.md | head -1 | xargs basename)
 printf 'line %s\n' $(seq 1 30) > "$SN/check.out"
-$J send hubnode --job far-s --needs nothing --answers "$cid" --exit 0 --output "$SN/check.out" "ran it" >/dev/null
+$J checkout check far-s --at main >/dev/null 2>&1
+(cd .git/jig/worktrees/check-far-s && $J send hubnode --job far-s --needs nothing --answers "$cid" --exit 0 --output "$SN/check.out" "ran it" >/dev/null)
+msg="stubnode: the check's answer, sent from the check-far-s checkout jig checkout made, removes that checkout"
+expect_pass sh -c "test ! -e .git/jig/worktrees/check-far-s && ! git worktree list | grep -q check-far-s"
 msg="stubnode: the check's answer carries the command, commit, OS, exit code and output tail, and the hubnode's inbox shows it"
 expect_pass sh -c "cd '$HUB' && $J inbox | grep -q 'Command: .jig/process/scripts/check.sh' && ls .jig/project/inbox/read | xargs -I{} cat .jig/project/inbox/read/{} | grep -q 'line 30' && ls .jig/project/inbox/read | xargs -I{} cat .jig/project/inbox/read/{} | grep -q '^OS: ' && ! (ls .jig/project/inbox/read | xargs -I{} cat .jig/project/inbox/read/{} | grep -q '^line 10\$')"
 
@@ -15237,6 +15333,10 @@ msg="pairs: exporting a tag the clone already has is refused"
 out=$($J pair export v0.1.0 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'already has v0.1.0'" "$out"
 msg="pairs: jig pair check exits 0 when the clone's tag is the export, file for file"
 expect_pass $J pair check v0.1.0
+msg="pairs: jig pair check passing in the publisher's checkout (jig checkout publish) removes it"
+$J checkout publish v0.1.0 >/dev/null 2>&1
+out=$(cd .git/jig/worktrees/publisher-v0.1.0 && $J pair check v0.1.0 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && test ! -e .git/jig/worktrees/publisher-v0.1.0 && ! git worktree list | grep -q publisher-v0.1.0 && echo \"\$0\" | grep -q 'removed .git/jig/worktrees/publisher-v0.1.0'" "$out"
 msg="pairs: with no tag the export takes the newest release tag, and check the newest export"
 printf 'More.\n' >> README.md; ptag v0.2.0
 expect_pass sh -c "$J pair export >/dev/null && git -C '$PR/ember-site' rev-parse -q --verify v0.2.0 >/dev/null && $J pair check"
@@ -15245,6 +15345,11 @@ printf 'Even more.\n' >> README.md; ptag v0.3.0
 (cd "$PR/ember-site" && printf 'by hand\n' >> README.md && git commit -qam hand && git tag -a v0.3.0 -m v0.3.0)
 out=$($J pair check v0.3.0 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'README.md: differs'" "$out"
+msg="pairs: jig pair check failing leaves the publisher's checkout"
+$J checkout publish v0.3.0 >/dev/null 2>&1
+rc=$(cd .git/jig/worktrees/publisher-v0.3.0 && code $J pair check v0.3.0)
+expect_pass sh -c "test $rc = 1 && test -d .git/jig/worktrees/publisher-v0.3.0"
+git worktree remove --force .git/jig/worktrees/publisher-v0.3.0
 
 msg="pairs: jig pair prints the side, the pair, the tags and the public remote, and nothing about intake"
 out=$($J pair 2>&1)
@@ -15839,7 +15944,7 @@ msg="git env: that repo's config and refs are unchanged afterwards"
 expect_pass test "$(cat .git/config; git for-each-ref)" = "$before"
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data pairs git_env"
+UNITS="rules merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data pairs git_env"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
