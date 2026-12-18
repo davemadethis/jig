@@ -2220,7 +2220,8 @@ def cmd_open(root: Path, args) -> int:
           f"rulesets your role's skill names, then `{python()} {DIR}/jig.py rules`.\n"
           f"When you write or change a Proposed idea in {IDEAS}/, or meet a question only the "
           "owner can answer, message the hubnode then, with the rule sentence and the "
-          "alternative you rejected, and keep building.")
+          "alternative you rejected, and keep building. A reading with one realistic answer "
+          "is no question: write it as an Interpreted: line and name it in your report.")
     return 0
 
 
