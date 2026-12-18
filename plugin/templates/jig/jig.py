@@ -7003,6 +7003,8 @@ def cmd_survey(root: Path, args) -> int:
     report["genres"] = None if GENRES is None else list(GENRES)
     report["not_docs_hiding"] = meta_hidden(root, files, not_docs, read)
     report["decision_placement"] = placement_hints(root, Board.trunk_name(root))
+    meta = load_meta(Board.trunk_name(root))
+    report["shape_breaks"] = shape_breaks(root, meta.get("name") or root.name) if meta is not None else []
     readme = root / "README.md"
     gloss = read(GLOSSARY) if GLOSSARY in files else ""
     report["glossary_terms"] = glossary_terms(gloss)
@@ -7095,6 +7097,10 @@ def cmd_survey(root: Path, args) -> int:
               "probably the metarepo's:")
         for line in report["decision_placement"]:
             print(f"  {line}")
+    if report["shape_breaks"]:
+        print(f"\nWhat the metarepo holds that is one pararepo's ({RULES_DIR}/rules-metarepo.md, What the "
+              "metarepo holds); none is refused:")
+        print("\n".join(shape_lines(report["shape_breaks"])))
     for e in report["not_docs_hiding"]:
         print(f"\n`not_docs` glob {e['glob']} hides {len(e['pages'])} page{'s' if len(e['pages']) > 1 else ''} "
               f"of this metarepo ({', '.join(e['pages'][:3])}{' …' if len(e['pages']) > 3 else ''}): "
@@ -10083,6 +10089,71 @@ def placement_hints(root: Path, trunk: str) -> list[str]:
     return [f"{page.replace('/§', '.md § ', 1)}: {', '.join(sorted(ws))} rule on it, and no entry here does"
             for page, ws in sorted(by_page.items())
             if len(ws) > 1 and not any(keys_meet((SELF, page), k) for k in ours)]
+
+
+def shape_breaks(meta_loc: Path, meta_name: str) -> list[dict]:
+    """What the metarepo at META_LOC holds that belongs to one pararepo (rules-metarepo.md, What
+    the metarepo holds), each {kind, what, repo, fix}: a glossary term under a product whose
+    `Repo:` is a pararepo, a record or idea whose Touches reach one pararepo's product alone, a
+    staged item targeting a pararepo, a scope with text of its own holding only one pararepo's
+    items. Listed, never refused: every family broke the shape before jig defined it, and the
+    owner rules per family what moves."""
+    try:
+        paras = list(paras_at(meta_loc))
+    except ValueError:
+        paras = []
+    para = lambda repo: next((p for p in paras if name_in(repo, {p})), "")
+    trunk = Board.trunk_name(meta_loc)
+    gloss = trunk_show(meta_loc, GLOSSARY) or ""
+    owners = {k: para(v) for k, v in term_owners(gloss, meta_names(meta_loc, meta_name)).items()}
+    entries = glossary_entries(gloss)
+    out: list[dict] = []
+    # The product heading itself stays: which repo builds which product is the split, the
+    # metarepo's. A term carrying `Binds:` applies beyond its product, so it is the metarepo's too.
+    for e in entries:
+        if e["level"] in (2, 3) and (p := owners.get(e["product"])) and "Binds" not in e["fields"]:
+            out.append({"kind": "term", "what": f"{GLOSSARY} § {e['name']}", "repo": p,
+                        "fix": f"`jig move '{GLOSSARY} § {e['name']}' --to {p}`"})
+    by_name = {label_fold(e["name"]): e for e in entries if not e["title"]}
+
+    def reaches(ptr: str) -> str:
+        """The pararepo a Touches pointer is about, or "" for the metarepo's own."""
+        page, term = pointer_term(ptr)
+        if page == GLOSSARY:
+            e = by_name.get(label_fold(term))
+            return owners.get((e["product"] or e["name"]) if e else "", "")
+        if (p := para(re.split(r"[/:]", page, 1)[0])) and re.match(r"[^/:]+[/:]", page):
+            return p
+        stem = label_fold(Path(page).stem)
+        return next((r for prod, r in owners.items() if label_fold(prod) == stem), "")
+    for e in live_entries(entries_at(trunk, meta_loc)):
+        ptrs = entry_touches(e["block"]) or []
+        if ptrs and len(rs := {reaches(x) for x in ptrs}) == 1 and (p := rs.pop()):
+            out.append({"kind": "entry", "what": f"{e['id']} {e['title']}", "repo": p,
+                        "fix": f"`jig move {e['id']} --to {p}`"})
+    for f in staged_files(meta_loc):
+        if p := para(read_staged(f)[0].get("target", "")):
+            out.append({"kind": "staged", "what": f"{STAGING}/{f.name}", "repo": p,
+                        "fix": f"`jig staging resolve {STAGING}/{f.name}` forwards it to {p}'s staging"})
+    # Each held item is found on the trunk that tracks it; an ended one, on none, says nothing.
+    homes = [("", item_index(Snapshot(trunk, cwd=meta_loc)))]
+    homes += [(p, item_index(Snapshot(Board.trunk_name(loc), cwd=loc))) for p in paras
+              if (loc := family_loc(p)) is not None]
+    for ph in roadmap_phases(trunk_show(meta_loc, ROADMAP) or ""):
+        for sid, _ in ph["scopes"]:
+            found = {r for i in ph["holds_of"][sid] for r, idx in homes if i in idx}
+            if ph["plain_of"][sid].strip() and len(found) == 1 and (p := found.pop()):
+                out.append({"kind": "scope", "what": sid, "repo": p,
+                            "fix": f"its text is {p}'s work: put it in the items it holds there, "
+                                   "and leave the scope their order (`jig roadmap --edit`)"})
+    return out
+
+
+def shape_lines(breaks: list[dict]) -> list[str]:
+    """`jig survey`'s and `jig family`'s lines for shape_breaks: one per break, with its fix."""
+    said = {"term": "a term of {}'s product", "entry": "about {}'s product alone", "staged": "staged for {}",
+            "scope": "holds only {}'s items, with text of its own"}
+    return [f"  {b['what']}: {said[b['kind']].format(b['repo'])}; {b['fix']}" for b in breaks]
 
 
 def untouched_entries(root: Path, trunk: str) -> list[tuple[str, str]]:
@@ -18916,7 +18987,7 @@ def family_report(root: Path, trunk: str) -> dict | None:
     if fam_of is None:
         return None
     meta_name, meta_loc, members, gone = fam_of
-    out = {"meta": meta_name, "unreachable": gone, "staged": [], "proposals": [], "entries": [], "pairs": []}
+    out = {"meta": meta_name, "meta_loc": meta_loc, "unreachable": gone, "staged": [], "proposals": [], "entries": [], "pairs": []}
     for name, loc in members:
         for f in staged_files(loc):
             head, _, _ = read_staged(f)
@@ -19001,6 +19072,8 @@ def cmd_family(root: Path, args) -> int:
                     + ", ".join(f"{sid} ({repo})" for sid, repo in x["work"]) for x in rep["entries"]) or "  nothing")
     print("Two names:")
     print("\n".join(f"  {a} and {b}" for a, b in rep["pairs"]) or "  nothing")
+    print("One pararepo's, in the metarepo:")
+    print("\n".join(shape_lines(shape_breaks(rep["meta_loc"], rep["meta"]) if rep["meta_loc"] else [])) or "  nothing")
     return 0
 
 

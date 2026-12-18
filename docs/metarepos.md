@@ -122,3 +122,19 @@ A metarepo has designers too, its own and one per product: each reads the metare
 sends only to the metarepo's inbox. On a product or repo ruling, a pararepo designer's word stands
 over a metarepo designer's; where both quote the owner and the quotes clash, the hubnode asks the
 owner. A [sketcher](glossary.md#sketcher) sketches for any of them.
+
+## What a metarepo holds
+
+Every family has one shape, so none writes its own charter. The metarepo holds only what belongs
+to no single product: which repo builds which product, rules binding several products with no
+artifact, the one roadmap and its cross-product waits, which versions work together, products
+with no repo, and the decisions settled between products. A contract with an artifact is led by
+the repo holding its files and tests, and the others cite it; a term lives where its code is; a
+decision, a page or queued work about one product is the repo's that builds it.
+
+In a metarepo, `python3 .jig/jig.py survey` and `jig family` list what breaks that shape, each
+with its fix: a glossary term or feature under a product a pararepo builds (one carrying `Binds:`
+is the metarepo's), a decision record or idea whose Touches reach that one product alone, a
+staged file whose `target` is a pararepo, and a roadmap scope with text of its own whose items are
+all one pararepo's. They refuse nothing: the owner decides, family by family, what moves, and
+`jig move` moves it.
