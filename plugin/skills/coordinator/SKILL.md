@@ -81,7 +81,7 @@ works with each member's hubnode.
 7. **Rehearse.** Before a cross-repo update lands, each hubnode rehearses it in a throwaway copy
    of its repo with hooks on, and reports what refused.
 8. **One card per hubnode.** Before anything lands, each hubnode puts one decision card of
-   everything it still needs from the owner (`/jig:decision-cards`) and reports the answers to you.
+   everything it still needs from the owner (`/jig:decide`) and reports the answers to you.
 9. **Land.** Each part lands where the family's type says, through its hubnode. Then rewrite
    your snapshot.
 
