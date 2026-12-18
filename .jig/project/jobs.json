@@ -18,7 +18,16 @@
       "plugin/templates/jig/process/rules/rules-jobs.md",
       "plugin/templates/jig/process/rules/rules-metarepo.md",
       "plugin/templates/jig/process/rules/rules-pairs.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md"
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "plugin/skills/investigator/SKILL.md",
+      "plugin/skills/checker/SKILL.md",
+      "plugin/skills/fix/SKILL.md",
+      "plugin/skills/publisher/SKILL.md",
+      "plugin/skills/release/SKILL.md",
+      "plugin/skills/stage/SKILL.md",
+      "docs/jobs.md",
+      "docs/workflows.md",
+      "docs/commands.md"
     ],
     "reserved": {}
   },
