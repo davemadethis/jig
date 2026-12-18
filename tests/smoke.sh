@@ -3117,7 +3117,7 @@ msg="kinds update: a pararepo's metarepo, pin and contract paths move into confi
 expect_pass sh -c "test \"\$0\" = '[\"para\", \"kinds-para\", null, \"kmeta\", \"v0.1.0\", [\"api/**\"]]' && test ! -e .jig/process/para.json && test -f .jig/process/rules/rules-pararepo.md && git commit -qm 'jig update'" "$fam"
 msg="kinds update: then init --para writes the header from config.json, and that commit passes P1"
 $J init --para >/dev/null 2>&1
-expect_pass sh -c "grep -q 'generated from .jig/process/config.json' AGENTS.md && grep -q 'metarepo .kmeta. at .v0.1.0.' AGENTS.md && git add -A && git commit -qm 'header'"
+expect_pass sh -c "grep -q 'generated from .jig/process/config.json' AGENTS.md && grep -q 'metarepo .kmeta., read on its trunk' AGENTS.md && grep -q 'release .v0.1.0. (the pin)' AGENTS.md && git add -A && git commit -qm 'header'"
 # R5's one exception (the owner, 2026-12-01): a pararepo's branch may move its pin, and no other key.
 git switch -q -c pinb
 msg="kinds R5: a pararepo's branch changing pin, with the header it generates, is accepted"
@@ -5479,12 +5479,10 @@ git switch -q -c mv >/dev/null 2>&1 && $J update --apply --glossary >/dev/null 2
 ulog '- GLOSSARY: moved to docs/glossary.md' && git add -A && git commit -qm "GLOSSARY: move to docs/" && $J reviewed >/dev/null \
   && git switch -q main >/dev/null 2>&1 && git merge -q --no-ff --no-edit mv && $JREL --feature >/dev/null
 cd "$GP" && out=$($J sync 2>&1)
-msg="glossary meta: a release across the move reports each term as moved, a bold-paragraph one too, not removed or added"
-expect_pass sh -c "echo \"\$0\" | grep -q '^  mote (moved: README.md § mote → docs/glossary.md § mote): used in api/notes.md' && echo \"\$0\" | grep -q '^  seam (moved: ' && echo \"\$0\" | grep -q '^  grain (moved: ' && ! echo \"\$0\" | grep -q '^  grain: ' && ! echo \"\$0\" | grep -q '^  mote: '" "$out"
-setjson .jig/process/config.json pin v0.2.0 && $J init --para >/dev/null 2>&1 && git add -A && git commit -qm "meta: go v0.1.0 → v0.2.0"
-msg="glossary meta: at the pin bump, the pararepo's go/README.md § mote is named with its new home"
-out=$($J sync 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qF 'api/notes.md:1 cites go/README.md § mote, which go v0.2.0 doesn'\''t have: now \`go/docs/glossary.md § mote\`'" "$out"
+msg="glossary meta: a sync across the move reports the term this repo cites as moved, not removed or added; terms it doesn't cite aren't reported"
+expect_pass sh -c "echo \"\$0\" | grep -q '^  mote (moved: README.md § mote → docs/glossary.md § mote): used in api/notes.md' && ! echo \"\$0\" | grep -qE '^  (seam|grain)' && ! echo \"\$0\" | grep -q '^  mote: '" "$out"
+msg="glossary meta: the same sync names the pararepo's go/README.md § mote with its new home"
+expect_pass sh -c "echo \"\$0\" | grep -F 'api/notes.md:1 cites go/README.md § mote, which go ' | grep -qF 'main doesn'\''t have: now \`go/docs/glossary.md § mote\`'" "$out"
 }
 
 SLOW="pararepo_commands entry_globs report_fixes sync_buffer"
@@ -8175,11 +8173,11 @@ git rm -q .jig/product/ideas/01-does-x-wake.md && ulog '### D-004 x wakes on a p
 Accepted (owner, 2026-11-05).
 Touches: docs/products/x.md' && sed -i.bak "s/^nothing\$/idea 1 ($last)/" .jig/product/decisions/0004-x-wakes-on-a-press.md && rm .jig/product/decisions/*.bak
 emerge acc "D-0004: decides idea 01" .jig
-msg="ideas meta: deciding idea 01 by a record releases, and L, citing the idea's file, is asked to move its pin with the record named"
-out=$($JREL 2>&1); rc=$?; req="$L/.jig/project/staging/pin-bump-M.md"
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^L: staged .jig/project/staging/pin-bump-M.md' && grep -q 'ideas/01-does-x-wake.md' '$req' && grep -q 'D-0004' '$req'" "$out"
+msg="ideas meta: deciding idea 01 by a record releases, asking L nothing (nothing it consumes changed); L's jig sync names its citation of the idea's file"
+out=$($JREL 2>&1); rc=$?; sout=$(cd "$L" && $J sync 2>&1)
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^L: skipped, nothing it consumes changed' && test ! -e '$L/.jig/project/staging/pin-bump-M.md' && echo \"\$1\" | grep -qF \"l.md:13 cites M/.jig/product/ideas/01-does-x-wake.md, which M main doesn't have\"" "$out" "$sout"
 # A pararepo's idea is a use like any other: a metarepo change to what it cites is named for it.
-cd "$L" && rm -f .jig/project/staging/pin-bump-M.md && ulog '### D-?follow does L follow x?
+cd "$L" && ulog '### D-?follow does L follow x?
 Open (2026-11-06).
 Touches: none — a question for L.
 
@@ -8193,11 +8191,10 @@ git add -A && git -c core.hooksPath=/dev/null commit -qm "L: idea 01" >/dev/null
 cd "$M" && ulog '### D-005 x runs, and wakes
 Accepted (owner, 2026-11-06). Supersedes D-002.
 Touches: docs/products/x.md' && emerge sup "D-0005: supersedes D-0002" .jig
-msg="ideas meta: a pararepo idea citing a record its metarepo superseded is named in the pin-bump request, the successor with it"
-out=$($JREL 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^L: staged .jig/project/staging/pin-bump-M.md' && grep -q '.jig/product/ideas/01-follow.md:[0-9]* cites M/.jig/product/decisions/0002-x-runs.md, which M v[0-9.]* supersedes: now M/.jig/product/decisions/0005-x-runs-and-wakes.md' '$req'" "$out"
+msg="ideas meta: a pararepo idea citing a record its metarepo superseded is named by L's jig sync, the successor with it"
+$JREL >/dev/null 2>&1; out=$(cd "$L" && $J sync 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '.jig/product/ideas/01-follow.md:[0-9]* cites M/.jig/product/decisions/0002-x-runs.md, which M .*main supersedes: now M/.jig/product/decisions/0005-x-runs-and-wakes.md'" "$out"
 msg="ideas meta: and L's jig sync names the record, used in its idea"
-out=$(cd "$L" && $J sync 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '0002-x-runs.md: used in .*\.jig/product/ideas/01-follow.md'" "$out"
 }
 
@@ -8256,16 +8253,14 @@ cd "$SM2" && git switch -q -c b && ulog '### D-002 ids are strings
 Accepted (owner, 2026-11-02). Supersedes D-001.
 Touches: docs/shared.md' && git add -A && git commit -qm "D-0002: strings" && $J reviewed >/dev/null
 git switch -q main && git merge -q --no-ff --no-edit b && $JREL $(mf) >/dev/null
-cd "$SP" && git -C smclone pull -q 2>/dev/null && setjson .jig/process/config.json pin v0.3.0 && $J init --para sm >/dev/null 2>&1 \
-  && git add -A && git commit -qm "meta: sm v0.2.0 → v0.3.0" >/dev/null 2>&1; out=$($J sync 2>&1)
-msg="supersede: a pararepo citing a record its metarepo superseded is told after the pin bump, with the successor named"
-expect_pass sh -c "echo \"\$0\" | grep -qF '.jig/project/specs/s.md:11 cites sm/.jig/product/decisions/0001-ids-are-numbers.md, which sm v0.3.0 supersedes: now sm/.jig/product/decisions/0002-ids-are-strings.md'" "$out"
+cd "$SP" && git -C smclone pull -q 2>/dev/null; out=$($J sync 2>&1)
+msg="supersede: a pararepo citing a record its metarepo superseded is told at its next sync, with the successor named"
+expect_pass sh -c "echo \"\$0\" | grep -qF '.jig/project/specs/s.md:11 cites sm/.jig/product/decisions/0001-ids-are-numbers.md, which sm main supersedes: now sm/.jig/product/decisions/0002-ids-are-strings.md'" "$out"
 cd "$SM2" && git switch -q -c c && git rm -q .jig/product/decisions/0001-ids-are-numbers.md && git commit -qm "D-0001: removed, superseded by D-0002" && $J reviewed >/dev/null
 git switch -q main && git merge -q --no-ff --no-edit c && $JREL $(mf) >/dev/null; smv=$(git describe --tags --abbrev=0)
-cd "$SP" && git -C smclone pull -q 2>/dev/null && setjson .jig/process/config.json pin "$smv" && $J init --para sm >/dev/null 2>&1 \
-  && git add -A && git commit -qm "meta: sm v0.3.0 → $smv" >/dev/null 2>&1; out=$($J sync 2>&1)
+cd "$SP" && git -C smclone pull -q 2>/dev/null; out=$($J sync 2>&1)
 msg="supersede: a pararepo citing a record its metarepo deleted, superseded, is told the successor, not that the file is gone"
-expect_pass sh -c "echo \"\$0\" | grep -qF '.jig/project/specs/s.md:11 cites sm/.jig/product/decisions/0001-ids-are-numbers.md, which sm $smv supersedes: now sm/.jig/product/decisions/0002-ids-are-strings.md' && ! echo \"\$0\" | grep -q \"0001-ids-are-numbers.md, which sm $smv doesn't have\"" "$out"; [ "$fail" = 0 ] || echo "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qF '.jig/project/specs/s.md:11 cites sm/.jig/product/decisions/0001-ids-are-numbers.md, which sm main supersedes: now sm/.jig/product/decisions/0002-ids-are-strings.md' && ! echo \"\$0\" | grep -q \"0001-ids-are-numbers.md, which sm main doesn't have\"" "$out"; [ "$fail" = 0 ] || echo "$out"
 
 # A branch can hold a release its local trunk lacks: made from origin's trunk, or pulled. That
 # release is trunk's, and frozen, though the merge base doesn't have it.
@@ -13962,13 +13957,11 @@ cd "$FR/N" && ulog '### D-003 three
 Accepted (owner, 2026-11-01). Supersedes D-002.
 Touches: none — smoke' \
   && sed -i.bak 's/| D-010 | ten | accepted |/| D-010 | ten | rejected |/' DECISIONS.md && rm DECISIONS.md.bak && fmerge e2 "TOOL: D-003 supersedes D-002; D-010 rejected"
-out=$($JREL --feature 2>&1); req="$FR/R/.jig/project/staging/pin-bump-N.md"
-msg="folders release: N's first release after its move reads R's citations at its 0.17 tag: R is asked to rewrite D-002 as its successor's path, record 0003"
-expect_pass sh -c "echo \"\$0\" | grep -q '^R: staged .jig/project/staging/pin-bump-N.md' && grep -qF -- '- docs/r.md:3 cites N/.jig/product/decisions.md § D-002, the log N converted to records: now \`N/.jig/product/decisions/0003-three.md\`' '$req'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$req"; }
-msg="folders release: a citation that already dangled at the 0.17 tag (N/docs/none.md) isn't in the request"
-expect_pass sh -c "! grep -q 'none.md' '$req'"
+out=$($JREL --feature 2>&1); sout=$(cd "$FR/R" && $J sync 2>&1)
+msg="folders release: N's first release after its move asks R nothing; R's sync, reading N across the 0.17 tag, names D-002 to rewrite as its successor's path, record 0003"
+expect_pass sh -c "echo \"\$0\" | grep -q '^R: skipped' && test ! -e '$FR/R/.jig/project/staging/pin-bump-N.md' && echo \"\$1\" | grep -qF 'docs/r.md:3 cites N/.jig/product/decisions.md § D-002, the log N converted to records: now \`N/.jig/product/decisions/0003-three.md\`'" "$out" "$sout"; [ "$fail" = 0 ] || echo "$out $sout"
 msg="folders release: across the 0.17 tag, R's sync reads N's register as a register: D-010's row change is news"
-out=$(cd "$FR/R" && $J sync 2>&1)
+out=$sout
 expect_pass sh -c "echo \"\$0\" | grep -qx '  D-010: used in docs/r.md'" "$out"
 
 # A handoff note landed before the folders names its spec at .jig/specs/: notes are history.
