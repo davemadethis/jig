@@ -31,6 +31,7 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 - `/jig:reviewer` gives the diff a fresh-context review, once per [handoff](glossary.md#handoff).
 - `/jig:checker` runs the complete suite for a gate, a [batch](glossary.md#batch) or a release.
 - `/jig:subnode` checks a session in as a [subnode](glossary.md#subnode): one [role](glossary.md#role) on one job.
+- `/jig:coordinator` settles a change that crosses a family's repos with each member's hubnode, from a coordinator repo: its hubnode coordinates the family coordinators, and each subnode is one family's coordinator.
 - `/jig:retro` settles a release's deferred findings (and, for a milestone, its workarounds) with you and writes the release's retro, which `jig release` waits for while any wait; at the end of a task it turns a repeated fix into a skill or a line of process.
 
 ## The hubnode's
@@ -119,7 +120,7 @@ Records:
 
 Across repos:
 
-- `python3 .jig/jig.py repos` lists, or adds to, where your repos live, with the kind each one's config says, its family name and its token. `repos family <name> <repo>…` gives those repos one family name, `--remove` takes it off: inside a family repos name each other plainly, and outside it each is its token (`rules-workflow.md`, What a push may hold). It warns when a repo's `meta`, `paras` or `pair` names a repo outside its family.
+- `python3 .jig/jig.py repos` lists, or adds to, where your repos live, with the kind each one's config says, its family name and its token, and where `/jig:introduce` keeps introductions. `repos family <name> <repo>…` gives those repos one family name, `--remove` takes it off: inside a family repos name each other plainly, and outside it each is its token (`rules-workflow.md`, What a push may hold). It warns when a repo's `meta`, `paras` or `pair` names a repo outside its family.
 - `python3 .jig/jig.py privacy` shows what a refused push holds and what to write instead of each find; it changes nothing. `--allow <code> --why "…"` lets that one push through, on the owner's word. `privacy identity` shows the GitHub name and no-reply address every commit would carry on this computer, and the names, emails, home folders and usernames every commit is searched for; its `--apply` sets them and writes the token key once, `--home <path>` adds another machine's home folder. `privacy history` lists every find in every branch and tag of this repo, and in its GitHub releases with `gh`, read-only; `--replacements` writes a history rewrite's replacements file and mailmap to `~/.config/jig/cleanup/<token>/`, never into a repo.
 - `python3 .jig/jig.py sketcher <repo> [--product <name>] --name <slug>` makes a sketcher's folder, `sketches/<slug>/`, in that designer's folder. It writes nothing to the repos list.
 - `python3 .jig/jig.py propose <spec> <slug>` opens a proposal branch on the [metarepo](glossary.md#metarepo).

@@ -52,7 +52,8 @@ one that another open job owns.
 
 Every job is built in its own worktree, at `.git/jig/worktrees/<branch>`. The trunk checkout
 stays on trunk. A [subnode](glossary.md#subnode) works only in its job's worktree and never
-touches trunk. When a new worktree is made, a hook runs `.jig/process/scripts/setup.sh` there, so
+touches trunk; a family's coordinator, in a coordinator repo, is the one subnode with no job,
+working in the trunk checkout in its family's folder only. When a new worktree is made, a hook runs `.jig/process/scripts/setup.sh` there, so
 every job starts with its dependencies installed.
 
 ## Rules from trunk
