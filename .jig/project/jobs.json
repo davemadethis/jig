@@ -165,7 +165,8 @@
       "plugin/skills/redocument/SKILL.md",
       "plugin/skills/stage/SKILL.md",
       "docs/data.md",
-      "docs/glossary.md"
+      "docs/glossary.md",
+      "plugin/skills/designer/SKILL.md"
     ],
     "reserved": {}
   },
