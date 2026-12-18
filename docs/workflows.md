@@ -123,8 +123,8 @@ You can lend your word to one node for a while, so merges and rulings don't stop
 (until every entry of that scope is done). `--holder <node>` names who holds it, the hubnode by
 default, and `--repos <repo>…` the repos it covers, this one by default. Only your typed line
 starts one: the skill runs `python3 .jig/jig.py grant` itself, before the model reads anything,
-and a plugin hook refuses the model's own try. Asked in plain words, the session puts the exact
-`/jig:grant` line to you on a card instead.
+and a plugin hook refuses the model's own try. Asked in plain words, the session gives you the exact
+`/jig:grant` line to type or send instead.
 
 jig commits `.jig/project/grant.json` on trunk with your line, the holder, the bound and each
 covered repo's trunk commit as the checkpoint. Whether it is live comes from the clock and the
@@ -133,8 +133,8 @@ it at once. Inside it, the holder decides, rules, commits, merges and starts and
 you would. Its rulings read `The holder <node>, <date>, under grant <id>`, and its commits carry
 `Grant: <id>`, which the commit hook refuses once the grant has ended. It never pushes, releases,
 publishes or changes the config. When you come back, the holder runs `python3 .jig/jig.py grant
---review` and gives you a short summary: what it did, what waits on you, and cards for the
-decisions to review and the items left open. The rules are `.jig/process/rules/rules-workflow.md`, Grant.
+--review` and gives you a short summary: what it did, what waits on you, and the decisions to
+review and the items left open, which your next `/jig:decide` draws. The rules are `.jig/process/rules/rules-workflow.md`, Grant.
 
 ## Next step
 

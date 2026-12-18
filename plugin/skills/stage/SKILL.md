@@ -7,7 +7,7 @@ A staged file is a Markdown file in `.jig/project/staging/` with this header, an
 (`.jig/process/rules/rules-staging.md`, Staging): the same file becomes its spec, keeping its id. Nothing in it is
 decided until it is resolved: read it for context, never cite it as decided. The owner's quoted
 words (Whose words) are the exception: they are the owner's ruling, as in an inbox message
-(`.jig/process/rules/rules-inbox.md`, Inbox), and settle what they say, within the limits `/jig:decision-cards`
+(`.jig/process/rules/rules-inbox.md`, Inbox), and settle what they say, within the limits `/jig:decide`
 (Is it open?) sets; the rest is context from the stager.
 
 ```yaml
@@ -132,7 +132,7 @@ you ask the second. Not this repo's: change `target` with
 the owner, and `resolve` forwards it. Not settled: back to `Proposed` or `Open`, with the owner,
 before `resolve`. The owner says; don't judge alone. A note in the file that asks what the
 owner's quoted words state is answered by them, and one that asks a fact about the repo is
-settled by reading the repo: neither goes to the owner (`/jig:decision-cards`, Is it open?).
+settled by reading the repo: neither goes to the owner (`/jig:decide`, Is it open?).
 A designer names itself in `source:` (`<repo>'s designer`, `<repo>'s designer for <product>`),
 its repo by its token where the target is outside its family (`the designer of repo-3f9a2c1b`).
 When a file a metarepo's designer staged and one a pararepo's designer staged clash on a product

@@ -195,7 +195,7 @@
         "plugin/skills/reviewer/**",
         "plugin/skills/checker/**",
         "plugin/skills/rig/**",
-        "plugin/skills/decision-cards/**"
+        "plugin/skills/decide/**"
       ],
       "depends": [
         "jobs"
@@ -214,7 +214,8 @@
         "close",
         "svg",
         "update_roles",
-        "help"
+        "help",
+        "decide"
       ]
     }
   }
