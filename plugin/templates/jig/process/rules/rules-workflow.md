@@ -159,8 +159,8 @@ naming each, but never refuses: the owner may say to gate a job as proposed.
 
 `jig rig` is the repo's picture, the hubnode's entry point: what can start now, what waits on
 what, what waits on the owner, and the open jobs with `jig next`'s step for each. It lists four
-kinds of item: a **ready spec** (a waiting spec, as The board defines it; one the newest release also holds says so where it is
-listed, since an old one may be built already: if it was, it is deleted), a **staged file**,
+kinds of item: a **ready spec** (a waiting spec, as The board defines it: a release says nothing of whether
+it was built, which a handoff note and the merge declare), a **staged file**,
 which a model reading it calls **ready** (it can become a spec as it is) or **open** (it needs
 the owner's answers first), and the roadmap's **next step** (`rules-roadmap.md`, Roadmap). Items are grouped only by
 dependency, never by Touches: an item

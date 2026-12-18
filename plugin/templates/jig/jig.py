@@ -21338,7 +21338,7 @@ def log_cites_rewritten(text: str, renames: dict[str, str], prefix: str, own: bo
                   lambda m: f"{DECISIONS if m.group(1) == OLD_LOG else IDEAS}/", new)
 
 
-def old_log_files(root: Path) -> list[str]:
+def log_citing_files(root: Path) -> list[str]:
     """The tracked .md files that may still cite the single log once it is gone: not history
     (handoffs, the changelog), the cache, jig's rulebook and templates (which name the old log in
     update's own terms), nor a record or idea, which is never edited (M2) and had its citations
@@ -21360,7 +21360,7 @@ def old_id_findings(root: Path) -> list[dict]:
         return []
     bare, out = bare_old_id(REC), []
     job = " in a job (M4: a metarepo's trunk takes no edit outside .jig/)" if meta_repo(root) else ""
-    for f in old_log_files(root):
+    for f in log_citing_files(root):
         lines = read_text(root / f, errors="replace").splitlines()
         for n, (line, prose) in enumerate(zip(lines, unfenced(lines)), 1):
             for m in bare.finditer(line) if prose else ():
@@ -21386,7 +21386,7 @@ def old_log_citations(root: Path, rec: dict) -> list[tuple[str, str]]:
     cite = re.compile(rf"{OWN_PATH}({re.escape(OLD_LOG)}|{re.escape(OLD_IDEAS)})(?: § [A-Za-z][\w]*-0*(\d+))?")
     job = " in a job (M4: a metarepo's trunk takes no edit outside .jig/)" if meta_repo(root) else ""
     out = []
-    for f in old_log_files(root):
+    for f in log_citing_files(root):
         for n, line in enumerate(read_text(root / f, errors="replace").splitlines(), 1):
             for m in cite.finditer(line):
                 folder = DECISIONS if m.group(1) == OLD_LOG else IDEAS
