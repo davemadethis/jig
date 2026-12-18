@@ -5,6 +5,11 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Changed
+
+- **Breaking:** `/jig:decision-cards` is renamed `/jig:decide`; call it by the new name. A card is drawn only when you call it: it holds every decision open for you and every held one, each block in What, Why and How, with Elaborate, Hold and Other (a text box) on every block, grouped and ordered by what could start first. Elaborated items lead the next card and held ones close it under Held.
+- A question is asked once and held open: the hubnode's report after each step carries only what changed, a reading with one realistic answer is ruled as `Interpreted:` and named, never asked, and the cheapest route the rules allow is taken without asking. `/jig:rig`'s "not now" is Hold.
+
 ## v0.22.0 - 2026-12-17
 
 ### Added

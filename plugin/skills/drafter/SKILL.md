@@ -26,7 +26,7 @@ you>. <spec or merge>: <the request, the files to read, or the specs and reports
 
 Before anything is built:
 
-1. Restate the intent in one sentence. If you can't, ask — one question, the hard one, not the obvious one — but only one the owner's own words leave open, checked as `/jig:decision-cards` (Is it open?) says.
+1. Restate the intent in one sentence. If you can't, ask — one question, the hard one, not the obvious one — but only one the owner's own words leave open, checked as `/jig:decide` (Is it open?) says.
 2. Copy the spec template to `.jig/project/specs/<kebab-task-name>.md` (create `.jig/project/specs/` if it isn't there yet) and fill it: copy `.jig/process/templates/spec.md`, the repo's copy of jig's template (`jig update` reports a `.jig/project/specs/_template.md` of the repo's own that differs). "Done when" must be checkable by running something.
 3. In `Source:` write "the owner" or the role, and the date: no person's name or session, and
    a repo outside this one's family by its token, as `jig repos` prints it. Its header is an item's (`.jig/process/rules/rules-staging.md`, Staging): `jig item id <spec>`
@@ -77,7 +77,7 @@ Before anything is built:
    write no Roles lines. It's the repo's settings at writing time: never change a role for one
    task. A task that needs others is the owner's change to `.jig/process/config.json`.
 7. **Answer your own questions.** Each question the draft raised ends as one of these, checked
-   as `/jig:decision-cards` (Is it open?) says:
+   as `/jig:decide` (Is it open?) says:
    - a fact, written where the spec uses it (a `[seen]` given, or the line of the section it
      answers: Done when, Out of scope, Decisions), naming where it was read: the owner's words,
      the code on trunk, a page, a record, the glossary, the roadmap, or the file the task came
@@ -103,12 +103,12 @@ Before anything is built:
 9. Show the spec, with its unanswered choices. A drafter in a subnode sends them to the
    hubnode with the spec, and the hubnode puts them to the owner as decision cards
    (`/jig:hubnode`, Rulings). A hubnode drafting from its own conversation draws the cards
-   itself (`/jig:decision-cards`). The owner's answer replaces its `Interpreted:` line with the
+   itself (`/jig:decide`). The owner's answer replaces its `Interpreted:` line with the
    owner's words, quoted and dated. Proceed unless told otherwise.
 
 A file in `.jig/project/staging/` is context, not a decision: never cite it as decided. The owner's
 quoted words in it (`The owner, <date>: "…"`) are the exception: they are the owner's ruling,
-as in an inbox message (`.jig/process/rules/rules-inbox.md`, Inbox), within the limits `/jig:decision-cards`
+as in an inbox message (`.jig/process/rules/rules-inbox.md`, Inbox), within the limits `/jig:decide`
 (Is it open?) sets, and the rest is context from the stager.
 
 Keep it short. A spec longer than the diff it describes is a smell.
