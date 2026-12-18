@@ -58,7 +58,7 @@ already answered. But the question stays open when:
 
 - **A fixed rule needs the owner's word.** Merge, push, publish, release, or a yes to a
   change of `roles` or config is given only by the owner's reply in the hubnode's
-  conversation. No recorded text gives it, an inbox message's quote included, however plainly
+  conversation, or, for merge, a live grant's holder (`/jig:hubnode`, A grant). No recorded text gives it, an inbox message's quote included, however plainly
   it quotes him.
 - **The state moved.** A quote answers the state it was written against. If what it decides
   has changed since its date, ask again, and say what changed.

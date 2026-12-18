@@ -40,7 +40,7 @@ The owner can hand one node their word for a bounded window, a duration, a wave 
 
 ## Touches
 - `plugin/templates/jig/jig.py` (`cmd_grant`, the commit hook's grant checks, `cmd_merge` naming the grant in its commit)
-- `plugin/skills/grant/SKILL.md` (new), `plugin/skills/hubnode/SKILL.md`, `plugin/skills/subnode/SKILL.md`
+- `plugin/skills/grant/SKILL.md` (new), `plugin/skills/hubnode/SKILL.md`, `plugin/skills/subnode/SKILL.md`, `plugin/skills/decide/SKILL.md` (Is it open?, the fixed rule's word)
 - `plugin/hooks/hooks.json`, `plugin/scripts/grant-guard.sh` (new)
 - The fixed rule, in the plugin's rules: `plugin/templates/jig/process/rules/rules-workflow.md` (Fixed, Workflows), `rules-staging.md` (Staging), `rules-inbox.md` (Inbox), `rules-handoff.md` (the merge step). This repo's `.jig/process/rules/` takes them only by `/jig:update`, never edited here.
 - `tests/smoke.sh` (`grant`, new), `docs/workflows.md`, `docs/commands.md`, `marketing/FEATURES.md`
