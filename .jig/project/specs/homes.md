@@ -5,7 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/homes.md
 source: the owner, jig hubnode session, 2026-11-30 (staged as cross-system-guides.md)
-joined-from: 01MA2X537R222GK3WRDCNNW97Q, 01MA26XHW2GMDYRSQJF8XGAKKH, 01MA2X53JP2MVYNYANCYGJ3F30
+joined-from: 01MA26XHVWM0R2Q15K1H1PGFBV
 ---
 # homes: every kind of document jig gave no home gets one, and the systems map moves into the product
 
