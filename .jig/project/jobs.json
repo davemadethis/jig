@@ -214,7 +214,9 @@
       "plugin/templates/jig/process/rules/rules-inbox.md",
       "plugin/templates/jig/process/rules/rules-staging.md",
       "plugin/templates/jig/process/rules/rules-workflow.md",
-      "plugin/skills/help/SKILL.md"
+      "plugin/skills/help/SKILL.md",
+      "docs/workflows.md",
+      "docs/commands.md"
     ],
     "reserved": {}
   },
