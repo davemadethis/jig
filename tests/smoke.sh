@@ -4816,7 +4816,8 @@ printf -- '- Our lint rules follow the Google style guide §3.2.\n- Keep the doc
 printf -- '- Do not change core without a review; see CONTRIBUTING §2.\n- The core loop runs its Rules and Checks in CI.\n' >> AGENTS.md
 git add -A && git commit -qm noise
 out=$($J survey 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q 'locales/\|deep.json\|reserve.adr' \
+# The endings block proposes .json for the unclaimed files (rules-systems.md): an ending, not a holder.
+expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | sed '/^Endings of files no system claims/,/^\$/d' | grep -q 'locales/\|deep.json\|reserve.adr' \
 && test \$(echo \"\$0\" | sed -n '/^Checks, counters and lines/,/^\$/p' | grep -c '^  AGENTS.md:') = 2" "$out"
 msg="structure: a § placeholder, a § after a page's name, and a system's Rules and Checks are holders"
 printf -- '- Cite a rule by its number, §N.M, in commits.\n- Follow core §2 for hard rules.\n- Keep each system%ss Rules and Checks current.\n' "'" >> AGENTS.md && git commit -qam "old lines"
