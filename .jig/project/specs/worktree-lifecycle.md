@@ -62,6 +62,10 @@ Shared in its wave (1.0.0/quality-of-life): `jig.py` and `tests/smoke.sh` with `
 - Interpreted: the publisher's checkout counts as a jig worktree under "one rule for every worktree", though the request's list doesn't name it, and `jig pair check` passing is the record that ends it.
 - Interpreted: a stubnode's `--needs check` checkout is ended by the answer, `jig send --answers`, which is that check's record.
 - Interpreted: a merge of specs still runs `jig item join` on trunk after `jig merge`, as the hubnode runs it after its copy today, since the roadmap is written on trunk only (R5).
+- Interpreted: the Draft flow is `spec | group | bug ⇢ read → merge`: the read is always a fresh session, and ⇢ is the rules' mark for a new one. The hubnode, 2026-12-18: the reading stands.
+- Interpreted: a draft's read is recorded at the branch's tip, once the drafter has fixed what it reported, not at the commit its review checkout holds, so `jig merge`'s read at the tip can pass after the fixes. The hubnode, 2026-12-18: the reading stands.
+- Interpreted: the `--needs check` answer's removal is proved in smoke `stubnode`, where that flow is already tested, not `inbox`. The hubnode, 2026-12-18: the reading stands.
+- Interpreted: `/jig:adopt`'s pruning of a predecessor tool's leftover worktrees stays a hand step: those worktrees aren't jig's, and adopt is outside Touches. The hubnode, 2026-12-18: the reading stands.
 
 ## Roles
 drafter: tier 2, effort 2
