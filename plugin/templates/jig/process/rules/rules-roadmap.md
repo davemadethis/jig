@@ -64,12 +64,19 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   writes end an item, read with either id form, so an item ended under an old id still ends. `jig item
   show <id>…` prints the repo whose trunk knows the item (this one's index, ends, carried and forwarded
   items, or another family repo's), or that none reachable does, and its file, state and every scope or No phase list that
-  holds it; `jig status` names each open job's scope, by its spec's id. `jig item split <id> --into
+  holds it; `jig status` names each open job's scope, by its spec's id. An item is read once, by id,
+  for its state and its name: its file's stem while the file is here; once it has gone, the stem of
+  the `Spec:` path on the newest note carrying its id, else of the file its end, carry or forward
+  line names; another family repo's item from that repo's trunk. Every output a person reads (the
+  roadmap, rig, take) names an item by that name, followed by its id only where two items in one
+  output share a name; the id goes only in commands, files and machine output (`--json` gives
+  both). `jig item split <id> --into
   <file>…` and `jig item join <id>… --into <file>` write the new items, each given a ULID unless it carries one, with `split-from:
   <id>` or `joined-from: <id>, <id>`, remove the old ones and, where the roadmap holds them, put the
   new ids in each list that held any old one, once (a staged one held in two places is refused: it has
   one), and turn each wait on an old id into a wait on each new one: one trunk
-  commit, on the owner's yes.
+  commit, on the owner's yes, whose body ends each old item by its file, `split|join <file> into
+  <ids> (<id>)`.
 - **Dependencies**: a scope's `after` names what it waits on; a phase's `after` applies to each
   of its scopes. A ref is `<phase>/<scope>`, `<phase>`, a No phase entry, `<list>/<id>`
   (`No phase/<id>`), or an entry a scope holds, `<phase>/<scope>/<id>`, in the same
