@@ -128,7 +128,8 @@
       "plugin/templates/jig/process/rules/rules-pararepo.md",
       "plugin/templates/jig/process/rules/rules-release.md",
       "plugin/templates/jig/process/rules/rules-repos.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md"
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "plugin/skills/subnode/SKILL.md"
     ],
     "reserved": {}
   },
