@@ -73,7 +73,7 @@
   },
   "bug-declared-not-guessed": {
     "spec": ".jig/project/specs/bug-declared-not-guessed.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -89,7 +89,8 @@
       "plugin/templates/jig/process/templates/handoff.md",
       "plugin/skills/update/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "families": {
     "spec": ".jig/project/specs/families.md",
@@ -159,7 +160,12 @@
       "plugin/templates/jig/process/rules/rules-decisions.md",
       "plugin/templates/jig/process/rules/rules-staging.md",
       "plugin/skills/hubnode/SKILL.md",
-      "plugin/skills/update/SKILL.md"
+      "plugin/skills/update/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-roadmap.md",
+      "plugin/skills/redocument/SKILL.md",
+      "plugin/skills/stage/SKILL.md",
+      "docs/data.md",
+      "docs/glossary.md"
     ],
     "reserved": {}
   },
