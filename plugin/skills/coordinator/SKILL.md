@@ -102,7 +102,9 @@ began.
 Act on the owner's word only while `jig grant --status`, run in each member's checkout as
 `jig family` is, shows a live grant naming you as holder and covering that repo. Your holder
 name is your place, `coordinator/<family>` (the coordinator of coordinators': `coordinator`),
-as the owner gives it to `--holder`. No grant covers the coordinator repo itself. Each reply that uses it quotes the owner's grant line and the grant's id.
+as the owner gives it to `--holder`. A grant counts only in the repos it covers, so the owner
+names the family's members with `--repos`; where it doesn't cover a member, you give no word
+there. Each reply that uses it quotes the owner's grant line and the grant's id.
 Rule and merge through each member's hubnode, a ruling written `The holder <node>, <date>,
 under grant <id>: "<words>"`, never as the owner's words. Never push, release or publish.
 
