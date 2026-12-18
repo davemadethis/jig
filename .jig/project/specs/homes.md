@@ -30,7 +30,7 @@ Source: the owner, 2026-12-15, in jig's hubnode session, on `feedback-2026-12-14
 Source: the owner, 2026-12-17, in jig's hubnode session: "I think promises should get done with guides, asks, reports - every doc that didn't have the right, if any home, before now. And I want to work through the spec to see where they all go in detail before its built."
 
 ## Intent
-Every kind of document jig gave no home gets one it names: a guide that spans systems, a note the owner leaves for themself, a report and the data it rests on, and the repo's promises (users, principles, hard rules, invariants and dependencies) in one organized file. The systems map moves from `.jig/process/` to `.jig/product/`, since it says what the product is. Nothing lands at a repo's root, on an always-read page, or in a folder a session made up, and every update checks each repo against these homes.
+Every kind of document jig gave no home gets one it names: a guide that spans systems, beside the pages; a note the owner leaves for themself, in `.jig/project/notes/`; a report and the data it rests on, in `.jig/project/documents/` until it is taken in, then in git alone, with a map of where each part went; and the repo's promises (users, principles, hard rules, invariants and dependencies) in one organized file in `.jig/product/`. The systems map moves from `.jig/process/` to `.jig/product/`, since it says what the product is. Notes and documents have no other home, nothing lands at a repo's root, on an always-read page, or in a folder a session made up, and every update checks each repo against these homes.
 
 ## Done when
 Guides:
@@ -41,15 +41,16 @@ Guides:
 - [ ] Guides are never always-loaded, and `jig reading-list` lists one only when a job touches a section it draws on.
 
 Notes:
-- [ ] A note is something a session leaves for the owner that doesn't belong in the repo: setup steps, choices, what to check. It is `~/.config/jig/notes/<repo>/<slug>.md` on the machine it was written on, `<repo>` the name `jig repos` lists, and is deleted when done. No repo holds one: `jig survey` lists a note-shaped root file (`OWNER-SETUP.md`) as a stray, with the notes folder as where it goes (smoke).
-- [ ] `jig rig` lists each note for this repo under Waiting on you, with its `waits on`, and counts it; with the file deleted it is gone from rig (smoke, with the notes folder under the test's own home, never the owner's).
+- [ ] A note is something a session leaves for the owner: setup steps, choices, what to check. It is `.jig/project/notes/<slug>.md`, tracked, and stays until the owner deletes it. `jig survey` lists a note anywhere else (`OWNER-SETUP.md` at a root, say) as a stray, with `.jig/project/notes/` as where it goes (smoke).
+- [ ] `jig rig` lists each note under Waiting on you, with its `waits on`, and counts it; with the file deleted it is gone from rig (smoke).
 - [ ] The hubnode skill says to write a note that outlasts a turn there and point to it in chat; `/jig:rig` names the folder.
 
-Reports and data:
-- [ ] A report is something the owner rules from, which later specs cite: `.jig/product/reports/<slug>.md`, tracked. A report with data is the folder `.jig/product/reports/<slug>/`, holding `<slug>.md` and the data it rests on. `jig survey` neither calls one a stray nor reads it as a page (smoke).
-- [ ] `rules-docs.md` (Homes) says a repo keeps its own data when it needs to keep it, and a development artifact is reasonable to keep. Data a tool in another repo produced (a gauge's run, say) may be committed in that repo only until it is copied to the repo it belongs to, and is then deleted there.
-- [ ] The drafter skill says a spec whose output is a report for the owner names `.jig/product/reports/<slug>.md` in Touches.
-- [ ] jig's own two staged formats reports (`formats-1.0.0-greenfield.md`, `formats-from-scratch.md`, held in quality-of-life) land as its first reports, in the job that builds this.
+Documents:
+- [ ] A document is a report the owner rules from, which specs take in: `.jig/project/documents/<slug>.md`, or the folder `.jig/project/documents/<slug>/` holding `<slug>.md` and the data it rests on. A document is committed when it lands, so its full text is always somewhere in git; `jig survey` lists one not yet committed. Survey neither calls a document a stray nor reads it as a page, and lists a report or its data anywhere else as a stray, with `.jig/project/documents/` as where it goes (smoke).
+- [ ] A document may be taken in at any time. It is deleted, data and all, in the commit that adds its entry to `.jig/project/documents/documents.json`: its slug, the last commit holding it, and each part with what took it (an item's id), `open`, or `let go` with the owner's words. The hook refuses an entry whose commit doesn't hold the file or whose id resolves to no item, and a commit that deletes a document without adding its entry (smoke). After that, the map is the light copy and git holds the rest.
+- [ ] `rules-docs.md` (Homes) says a repo keeps its own data when it needs to keep it, and a development artifact is reasonable to keep: beside its document, then in git once the document is taken in. Data a tool in another repo produced (a gauge's run, say) may be committed in that repo only until it is copied to the repo it belongs to, and is then deleted there.
+- [ ] The drafter skill says a spec whose output is a report for the owner names `.jig/project/documents/<slug>.md` in Touches.
+- [ ] jig's two staged formats reports (`formats-1.0.0-greenfield.md`, `formats-from-scratch.md`, held in quality-of-life) are already taken in: the job writes their `documents.json` entries from the 2026-12-17 row status (each row's spec or rule id, rows 6 and FM6 `open`), and they leave staging, their full text in git at their last commit.
 
 Promises:
 - [ ] `.jig/product/promises.md`, from `templates/promises.md`, has five sections: Users (who the product is for and not for), Principles (each with what it rules out), Hard rules, Invariants and Dependencies. Each entry is one line: an id (`U1`, `P1`, `H1`, `I1`, `K1`), the promise with `Why:`, what holds it, and when. Users are held by the owner's word (smoke: `jig init` writes the file from the template).
@@ -91,12 +92,15 @@ From the reports (each item stated above; none adds a line):
 - `plugin/templates/jig/process/rules/rules-docs.md` (Homes, Invariants), `rules-systems.md`, `rules-metarepo.md` (genres)
 - `plugin/templates/jig/process/templates/guide.md` (new), `promises.md` (new), `page.md` (Invariants as pointers), `spec.md` (`Rests on:`)
 - `plugin/skills/hubnode/SKILL.md`, `rig/SKILL.md`, `drafter/SKILL.md`, `reviewer/SKILL.md`, `update/SKILL.md`, `init/SKILL.md`, `redocument/SKILL.md`: procedures an agent runs, so skills by the test in `rules-docs.md` (Homes)
-- `.jig/product/reports/` (new): jig's two formats reports, held in quality-of-life, land there
+- `.jig/project/notes/`, `.jig/project/documents/` (new), with `documents.json` holding jig's two formats reports' entries
 - `tests/` (the modules' test files; `tests/smoke.sh` `homes`, `rig`, `init`, `survey`, `docs`)
 - `docs/` (the pages for homes, guides, promises and rig), `marketing/FEATURES.md`, `dist/` notes (the hand steps)
 
 ## Alternatives considered
 - `docs/guides/<name>.md` for every guide: set aside by the owner, 2026-12-17, "docs/guides/ might be overadapting to one case, a repo's readme is also kind of a guide". [seen]
+- Reports in `.jig/product/reports/`, and notes per machine in `~/.config/jig/notes/<repo>/`: set aside by the owner, 2026-12-17, for a split by lifetime, "notes that tend to persist and .jig/documents that exist until they're injested", then "maybe notes and documents go in project". [seen]
+- Staging folded into documents: rejected by the owner, 2026-12-17, "I'd say no, it stays in process." [seen]
+- Retained data kept beside its system's page: set aside by the owner, 2026-12-17, "the reports and data only exist in full in git". [seen]
 - Notes in an untracked folder in the repo (`.jig/project/owner/`): set aside by the owner, 2026-12-17, "something I wanna leave for myself but that doesn't belong in the repo". [seen]
 - A walkthrough on the always-read page: rejected by the owner in that repo. It restates other pages' claims, and drifts. [seen: the report]
 - One home for notes and reports: rejected because one is deleted when done and the other is kept and cited. [seen]
@@ -119,10 +123,14 @@ From the reports (each item stated above; none adds a line):
   - The systems map: "I think that belongs in product not process". Then: "systems map: move it to .jig/product/ in this spec".
   - Every update: "we can test it for compliance to the current standard every update. As long as we build in the proceess of quesitoning everything and being biased towards transitioning to the new style except where there was justification to merit a decision card."
   - Placement: "one spec named homes, in quality-of-life"; the formats reports: "formats docs: hold them now, and land them as reports when the home is built".
-  - The promises report: "promises survey: keep it in [repo] as its first report, and the homes spec points to it". It is staged in the reporting repo for its `.jig/product/reports/promises-survey.md`: the five kinds with examples across twelve repos, from which this spec takes its sections.
+  - Then, superseding the notes and reports homes above: "how about a split, then: .jig/notes that tend to persist and .jig/documents that exist until they're injested like reports, and the json file lives in documents. No other homes for that range of files should exist. The promise and all that still go to .jig/product". On notes being tracked: "Yep they have a home now". Then: "In fact, wait... maybe notes and documents go in project", and on `.jig/project/notes/` and `.jig/project/documents/`: "Thats perfect. I think we've found a way for it to keep a lighter copy. Docs should have a commit when they first land so they exist at least somewhere in git. But we could ingest them at any time. So data the reports and data only exist in full in git."
+  - The map: "That record is enough. Maybe it could be a json file with entries of records that were in the folder but were deleted (still in git) so all that remains is the map essentially, and the reference for checking".
+  - The promises report: "promises survey: keep it in [repo] as its first report, and the homes spec points to it". It is staged in the reporting repo for its `.jig/project/documents/promises-survey.md`: the five kinds with examples across twelve repos, from which this spec takes its sections.
 - These answers settle the promises shape the earlier spec left open: one file, `promises.md`, now with Invariants as a fifth section.
 - Builds on, merged: `doc-homes` (2026-11-05), the Homes list and survey's stray check; `project-product-boundary` (2026-11-11), product context under `.jig/product/`; `bug-process-in-pages` (2026-11-17), the test that places a kind by its reader; the inbox (2026-11-17), whose Waiting on you listing notes join; `systems-map` (2026-12-01), the systems a guide spans; `staged-attachments` (2026-12-14). [seen: the handoff notes on trunk]
-- `bug-owner-docs`, specced and never built, was rolled into cross-system-guides; its asks folder becomes Notes, outside the repo.
+- `bug-owner-docs`, specced and never built, was rolled into cross-system-guides; its asks folder becomes `.jig/project/notes/`.
+- Interpreted: "it stays in process" means staging stays where it is, `.jig/project/staging/`, apart from documents.
+- Interpreted: the formats reports' own Placement line above ("land them as reports") is met by their map entries, since the owner's "That record is enough" makes the row status their record.
 - Interpreted: a metarepo's `principles` genre pages move into its `promises.md` at update, under Every update.
 - Interpreted: a dependency's line carries no date or approval of its own: "a simple list". The owner's word to add one is given as any ruling is, and the line is the record.
 - Interpreted: invariant ids are per repo (`I1`…), not per system, so a pointer from a page stays valid when the entry is regrouped.
