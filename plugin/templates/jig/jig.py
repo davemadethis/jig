@@ -138,11 +138,12 @@ BOARD_DEFAULTS = {
     "reference_files": "",
 }
 # An orthorepo stands alone; a metarepo holds a family's shared definitions, docs only; a
-# pararepo cites its metarepo at a released tag.
+# pararepo cites its metarepo as its trunk has it.
 REPO_KINDS = ("ortho", "meta", "para")
 KIND_NAMES = {"ortho": "an orthorepo", "meta": "a metarepo", "para": "a pararepo"}
 # Each family key and the one kind that sets it: the pararepos a metarepo leads, and a
-# pararepo's metarepo, the release it builds on, and the paths whose change needs a proposal.
+# pararepo's metarepo, the release whose artifact it consumes (null when it consumes none), and
+# the paths whose change needs a proposal.
 FAMILY_KEYS = {"paras": "meta", "meta": "para", "pin": "para", "contract_paths": "para"}
 # A release tag, in every repo: vX.Y.Z, or an older vX.Y.
 TAG_PATTERN = r"^v\d+\.\d+(\.\d+)?$"
@@ -1842,17 +1843,11 @@ def run_setup(root: Path) -> None:
     trunk's: it judges nothing, and must match the files checked out. Its output goes to
     stderr so whoever made the checkout sees it. A failure is reported and fails nothing,
     because the checkout exists either way."""
-    # A pararepo's cache of the pinned metarepo docs is gitignored, so a new worktree has none,
-    # and a merge of trunk's pin bump leaves it at the old pin. The main checkout's is refilled
-    # before that bump is committed, so copying it needs no metarepo.
+    # A pararepo's cache of the metarepo's docs is gitignored, so a new worktree has none. The
+    # main checkout's is the one `jig sync` on trunk refreshes, so copying it needs no metarepo.
     cache, main_cache = root / CACHE, main_root() / CACHE
-    para = para_of(config_here(root))
-    if para and main_cache.exists() and cache != main_cache:
-        pin = para["pin"] or None
-        def at(c: Path) -> str | None:
-            return read_text(c / "PIN").split("\n")[0] if (c / "PIN").exists() else None
-        # Copying a cache at some other pin would only trade one stale cache for another.
-        if (not cache.exists() or at(cache) != pin) and at(main_cache) == pin:
+    if para_of(config_here(root)) and (main_cache / CACHE_AT).exists() and cache != main_cache:
+        if not (cache / CACHE_AT).exists() or read_text(cache / CACHE_AT) != read_text(main_cache / CACHE_AT):
             shutil.rmtree(cache, ignore_errors=True)
             shutil.copytree(main_cache, cache)
     script = root / SETUP
@@ -7436,8 +7431,8 @@ def meta_of(conf: dict) -> dict | None:
 
 
 def para_of(conf: dict) -> dict | None:
-    """A pararepo's family settings from its config: its name, its metarepo, the release it
-    builds on and its contract paths. None in another kind."""
+    """A pararepo's family settings from its config: its name, its metarepo, the release whose
+    artifact it consumes ("" when none) and its contract paths. None in another kind."""
     if kind_of(conf) != "para":
         return None
     return {"name": conf.get("name") or "", "meta": conf.get("meta") or "", "pin": conf.get("pin") or "",
@@ -7500,7 +7495,7 @@ def kind_problems(conf: dict) -> list[str]:
            for k, owner in FAMILY_KEYS.items() if conf.get(k) is not None and owner != kind]
     strs = lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v)
     shape = {"paras": (strs, "a list of repo names"), "meta": (lambda v: isinstance(v, str), "the metarepo's name"),
-             "pin": (lambda v: isinstance(v, str), "a release tag"), "contract_paths": (strs, "a list of globs")}
+             "pin": (lambda v: isinstance(v, str), "the release whose artifact it consumes"), "contract_paths": (strs, "a list of globs")}
     out += [f"{CONFIG}: `{k}` must be {why} or null" for k, (ok, why) in shape.items()
             if conf.get(k) is not None and FAMILY_KEYS[k] == kind and not ok(conf[k])]
     return out
@@ -7650,9 +7645,9 @@ ANSWERED_LINE = re.compile(r"(?m)^Answered (B\d+) in (\S+): *(\S.*)$")
 
 
 def claim_drop_problems(root: Path, para: dict, msg_file: str) -> list[str]:
-    """A deleted buffer claim left as `jig sync` deletes it, the pin holding a proposal that
-    carried it as it stands, or as `jig sync --answered` does: its message says `Answered B3 in
-    <release>: <reason>`, a release of the metarepo the pin holds. A new claim whose Replaces
+    """A deleted buffer claim left as `jig sync` deletes it, the metarepo's trunk holding a
+    proposal that carried it as it stands, or as `jig sync --answered` does: its message says
+    `Answered B3 in <release>: <reason>`, a release of the metarepo. A new claim whose Replaces
     names one is a change of mind. From the commit-msg hook, the one place the message is read."""
     if merging_commits() or os.environ.get("GIT_REFLOG_ACTION", "").startswith("merge"):
         return []
@@ -7663,10 +7658,6 @@ def claim_drop_problems(root: Path, para: dict, msg_file: str) -> list[str]:
         return []
     specs = [at_rev("HEAD", s) for s in git("ls-tree", "-r", "--name-only", "HEAD", "--", SPECS).splitlines()]  # jig-path: the specs at HEAD of the commit being judged, on the folders the hook runs on
     answered = {m.group(1): m.group(2) for m in ANSWERED_LINE.finditer(read_text(Path(msg_file), errors="replace"))}
-    try:
-        pin = (para_of(config_of(in_index(CONFIG, True))) or {}).get("pin") or para.get("pin", "")
-    except (ValueError, AttributeError):
-        pin = para.get("pin", "")
     loc = meta_checkout(root, para) if answered else None
     out = []
     for i in gone:
@@ -7674,14 +7665,14 @@ def claim_drop_problems(root: Path, para: dict, msg_file: str) -> list[str]:
         branches = [m.group("branch") for t in specs if tuple(was[i]) in proposed_rows([t])
                     for m in PROPOSAL.finditer(t) if m.group("branch") and name_in(m.group("meta"), {para.get("meta") or ""})]
         if branches and not tag:
-            # Only the metarepo knows whether a release holds the branch; sync fetched it first.
+            # Only the metarepo knows whether its trunk holds the branch.
             loc = loc or meta_checkout(root, para)
             if loc is None:
                 out.append(f"P2 {BUFFER_DIR}/ claim {i} is deleted, and {para.get('meta')} can't be reached "
-                           f"to check that the pin holds its proposal: {reach_fix(para.get('meta', ''), '`jig repos add` in its checkout')}")
-            elif not any(proposal_in(loc, b, pin) for b in branches):
-                out.append(f"P2 {BUFFER_DIR}/ claim {i} deleted by hand: {para.get('meta')} {pin} doesn't "
-                           f"hold {', '.join(branches)}: `jig sync` deletes it once the pin does; "
+                           f"to check that its trunk holds the proposal: {reach_fix(para.get('meta', ''), '`jig repos add` in its checkout')}")
+            elif not any(proposal_in(loc, b, meta_trunk(loc)) for b in branches):
+                out.append(f"P2 {BUFFER_DIR}/ claim {i} deleted by hand: {para.get('meta')}'s trunk doesn't "
+                           f"hold {', '.join(branches)}: `jig sync` deletes it once it does; "
                            f"`jig sync --answered {i} --in <release> --reason <text>` if a release answered it some other way")
             continue
         if not tag:
@@ -7691,8 +7682,6 @@ def claim_drop_problems(root: Path, para: dict, msg_file: str) -> list[str]:
         elif loc is not None and tag not in released_tags(str(loc)):
             out.append(f"P2 claim {i} is answered in {tag}, which is not a release of {para.get('meta')}: "
                        f"name the release that answered it")
-        elif version_key(tag) > version_key(pin):
-            out.append(f"P2 claim {i} is answered in {tag}, which the pin {pin} doesn't hold: take that release first")
     return out
 
 
@@ -8912,7 +8901,7 @@ def moved_to(moves: dict[str, str], path: str, section: str | None) -> str | Non
 
 def trunk_show(loc: Path, path: str) -> str | None:
     """PATH on the trunk of the repo checked out at LOC, None where it has no such file: the
-    one live read of another repo's text, for what no pin holds."""
+    one live read of another repo's text, for what the cache doesn't hold."""
     # This repo's own trunk may still be on 0.17's layout, in the window between update's runs:
     # its history keeps the fallback. Another repo is read only once its trunk is on the folders
     # (family_loc), so it keeps every path where it is now.
@@ -9663,21 +9652,16 @@ def touch_names(root: Path, trunk: str) -> dict[str, str]:
 
 
 def meta_cache(root: Path, para: dict) -> tuple[Path | None, str]:
-    """The metarepo's cache at the pin, or None and why it can't be read: a cache at another
-    pin rules on what the pararepo no longer cites."""
+    """The metarepo's cache, its trunk as `jig sync` last read it, or None and why it can't be read."""
     for cache in (jp(root, CACHE), jp(main_root(), CACHE)):
-        if (cache / "PIN").is_file():
-            at = read_text(cache / "PIN").split("\n")[0]
-            if at == para.get("pin"):
-                return cache, ""
-            return None, (f"{para['meta']}'s log: {CACHE}/ is at {at}, the pin is {para.get('pin')}: "
-                          "run `jig sync`")
-    return None, f"{para['meta']}'s log at the pin, which {CACHE}/ doesn't hold: run `jig sync`"
+        if (cache / CACHE_AT).is_file():
+            return cache, ""
+    return None, f"{para['meta']}'s log, which {CACHE}/ doesn't hold: run `jig sync`"
 
 
 def peer_logs(root: Path, trunk: str) -> tuple[list[tuple[str, str, str]], list[str]]:
     """Every other repo's log whose entries can be peers, as (key of the repo that wrote it, how
-    a line names it, its text): a pararepo's metarepo's at the pin, a metarepo's registered
+    a line names it, its text): a pararepo's metarepo's as its cache holds it, a metarepo's registered
     pararepos' on their trunks. And one line per log that could not be read."""
     logs, unread = [], []
     para, meta = load_para(trunk), load_meta(trunk)
@@ -9686,7 +9670,7 @@ def peer_logs(root: Path, trunk: str) -> tuple[list[tuple[str, str, str]], list[
         if cache and (text := cache_entries(cache)):
             logs.append((META_KEY, f"{para['meta']}/{DECISIONS}", text))
         else:
-            unread.append(why or f"{para['meta']}'s log, which its cache at the pin doesn't hold")
+            unread.append(why or f"{para['meta']}'s log, which its cache doesn't hold")
     for p in (meta or {}).get("paras", []):
         loc = family_loc(p)
         if loc is None:
@@ -9699,8 +9683,8 @@ def peer_logs(root: Path, trunk: str) -> tuple[list[tuple[str, str, str]], list[
 
 
 def cache_entries(cache: Path) -> str:
-    """The metarepo's log as the pararepo's cache at the pin holds it: its changelog, records and
-    ideas, or the single log a pin from before records kept."""
+    """The metarepo's log as the pararepo's cache holds it: its changelog, records and ideas, or
+    the single log a metarepo from before records kept."""
     if (cache / OLD_LOG).is_file():
         return read_text(cache / OLD_LOG, errors="replace")
     cl = cache / CHANGELOG
@@ -9919,7 +9903,7 @@ def touched_term(path: str, term: str, repo: str, cache: Path | None, staged: bo
         if cache is None:
             return ""
         text = read_text(cache / GLOSSARY, errors="replace") if (cache / GLOSSARY).is_file() else ""
-        where = "the metarepo's glossary at the pin"
+        where = "the metarepo's glossary"
     elif repo not in ("", SELF):
         return "is a pararepo's page: a metarepo names only its own"
     else:
@@ -9971,9 +9955,9 @@ def touches_problems(old: str, new: str, trunk: str, staged: bool) -> list[str]:
             elif repo.startswith("?"):
                 why = f"names {repo[1:]}, which is no repo jig knows here"
             elif repo == META_KEY:
-                # With no cache at the pin, only its shape: the gate's checkout reads the cache.
+                # With no cache, only its shape: the gate's checkout reads the cache.
                 why = ("" if docs and (cache is None or any((cache / f).is_file() for f in page_forms(path)))
-                       else "is no page in the metarepo at the pin")
+                       else "is no page in the metarepo")
             elif repo not in ("", SELF):
                 why = "is a pararepo's page: a metarepo names only its own"
             elif not (docs or any(same_page(k, path) for k in docmap)):
@@ -10171,16 +10155,31 @@ def next_version(last: str, args, meta: dict | None) -> str:
     return f"{x}.{y}.{z + 1}"
 
 
-def released_log(text: str, tag: str) -> str:
+def released_log(text: str, tag: str, works: str = "") -> str:
     """The log with ## Unreleased named for this release, and an empty one above it for what
-    comes next. A repo that never releases just grows Unreleased."""
-    heading = f"## {tag} - {date.today().isoformat()}"
+    comes next; WORKS, a metarepo's `Works with:` line, opens the release's section. A repo
+    that never releases just grows Unreleased."""
+    heading = f"## {tag} - {date.today().isoformat()}" + (f"\n\n{works}" if works else "")
     if re.search(r"^## Unreleased[ \t]*$", text, re.M):
         return re.sub(r"^## Unreleased[ \t]*$", f"## Unreleased\n\n{heading}", text, count=1, flags=re.M)
     first = re.search(r"^## v\d", text, re.M)
     if first:
         return text[:first.start()] + f"## Unreleased\n\n{heading}\n\n" + text[first.start():]
     return text.rstrip("\n") + f"\n\n## Unreleased\n\n{heading}\n"
+
+
+def works_with(meta: dict) -> str:
+    """A metarepo release's statement of which pararepo versions work with it: each pararepo's
+    latest release as its checkout here has it. It replaces asking every pararepo to move to
+    the new tag: one that pins nothing reads the metarepo's trunk anyway."""
+    def latest(p: str) -> str:
+        loc = family_loc(p)
+        if loc is None:
+            return f"{p} (not reached)"
+        tags = released_tags(str(loc))
+        return f"{p} {tags[-1]}" if tags else f"{p} (no release yet)"
+    paras = meta.get("paras") or []
+    return f"Works with: {', '.join(latest(p) for p in paras)}." if paras else ""
 
 
 def is_milestone(version: str) -> bool:
@@ -10361,7 +10360,8 @@ def cmd_release(root: Path, args) -> int:
     if empty:
         return undo(f"this release made no file matching {', '.join(empty)}")
     log = root / CHANGELOG
-    write_text(log, released_log(read_text(log) if log.exists() else LOG_SEED, tag))
+    write_text(log, released_log(read_text(log) if log.exists() else LOG_SEED, tag,
+                                 works_with(meta) if meta else ""))
     git("add", "--", CHANGELOG, check=True)
     git("add", "-u", check=True)
     msg = f"release {tag}"
@@ -11724,9 +11724,11 @@ def pair_show(root: Path) -> int:
 
 # ------------------------------------------------------------------- pararepo
 
-# A pararepo (code, firmware, hardware) cites a metarepo at a released tag. It reads a cache
-# of the pinned docs, never a copy committed here, and writes the metarepo only by branch.
+# A pararepo (code, firmware, hardware) cites a metarepo as its trunk has it. It reads a cache
+# of those docs, never a copy committed here, and writes the metarepo only by branch.
 CACHE = f"{DIR}/process/meta-cache"
+# The cache's own file: the metarepo commit it holds, which `jig sync` compares to say what changed.
+CACHE_AT = "AT"
 HEADER_BEGIN = f"<!-- jig:meta — generated from {CONFIG} by `jig init --para`; edit that, not this -->"
 HEADER_END = "<!-- jig:meta end -->"
 # How a spec says what its contract change means for the metarepo: a proposal branch it waits
@@ -11736,7 +11738,7 @@ PROPOSAL = re.compile(r"^\s*-?\s*meta: (?:none — \S.*|buffered (?P<row>\S+)|"
                       r"(?P<meta>\S+) proposal (?P<branch>\S+)|"
                       r"(?P<pmeta>\S+) pointers (?P<pbranch>\S+))\s*$", re.M)
 # The sync buffer: each metarepo claim this repo has moved away from, held until a release
-# proposes them all at once. Rows are Open until the release that settles them is pinned.
+# proposes them all at once. Rows are Open until the metarepo's trunk merges what settles them.
 BUFFER = f"{DIR}/process/ledgers/buffer.md"
 BUFFER_FILE = re.compile(rf"B-(\d+)-({SLUG})\.md")
 
@@ -11746,7 +11748,7 @@ def is_buffer_claim(path: str) -> bool:
     return d == BUFFER_DIR and bool(BUFFER_FILE.fullmatch(name))
 BUFFER_STATES = ("Open", "Closed")
 # A row the metarepo answered by some change other than the proposal that carried it: closed
-# by `jig sync --answered` on the owner's word, naming the release, which the pin must hold, and why.
+# by `jig sync --answered` on the owner's word, naming the release and why.
 ANSWERED = re.compile(r"^Closed \(answered in (?P<tag>\S+): (?P<reason>[^|]*\S)\)$")
 STATE_FORMS = "Open, Closed, or Closed (answered in <release>: <reason>)"
 # A proposal the owner says the metarepo will never release: no longer waited on or reported,
@@ -11756,7 +11758,7 @@ WITHDRAWN = re.compile(r"^\s*-?\s*meta: (?P<meta>\S+) withdrawn (?P<branch>\S+) 
 BUFFER_ROWS = re.compile(r"^## Buffer rows\s*\n((?:- \S+.*\n?)*)", re.M)
 
 
-BUFFER_HEAD = ("| Id | Metarepo claim (`<meta>/<path> § section`, at the pin) | This repo now (source, commit) "
+BUFFER_HEAD = ("| Id | Metarepo claim (`<meta>/<path> § section`, on its trunk) | This repo now (source, commit) "
                "| Decided (who, date) | State |\n|---|---|---|---|---|\n")
 
 
@@ -11875,8 +11877,9 @@ def para_header(para: dict) -> str:
     paths = ", ".join(f"`{p}`" for p in para.get("contract_paths", [])) or "none yet"
     return "\n".join([
         HEADER_BEGIN,
-        f"- Shared definitions: metarepo `{para['meta']}` at `{para['pin']}`, read from "
-        f"`{CACHE}/` (`jig sync` on trunk refreshes it and reports newer releases).",
+        f"- Shared definitions: metarepo `{para['meta']}`, read on its trunk from "
+        f"`{CACHE}/` (`jig sync` on trunk refreshes it and reports what changed that this repo cites).",
+        *([f"- Consumed from it: release `{para['pin']}` (the pin)."] if para.get("pin") else []),
         f"- Contract paths: {paths}. A change there needs a metarepo proposal "
         "(`jig propose`) or `meta: none — <reason>` in its spec.",
         "- The metarepo is written only by branch, via `jig propose`; nothing of it is copied here.",
@@ -12599,8 +12602,9 @@ def released_tags(cwd: str) -> list[str]:
 
 def para_problems(root: Path, para: dict, trunk: str) -> tuple[list[str], Path | None]:
     """What makes a pararepo unreleasable: its default release, the checks jig already has.
-    Warnings (a newer metarepo release, a cited path outside contract_paths) print as `jig
-    sync` prints them and refuse nothing. Returns the refusals and the metarepo's checkout."""
+    Warnings (a newer metarepo release changing what it consumes, a cited path outside
+    contract_paths) print as `jig sync` prints them and refuse nothing. Returns the refusals and
+    the metarepo's checkout."""
     out: list[str] = []
     name, pin = para["meta"], para.get("pin") or ""
     # Trunk's files, not the hooks' view of a commit: a commit made with --no-verify is checked too.
@@ -12609,7 +12613,7 @@ def para_problems(root: Path, para: dict, trunk: str) -> tuple[list[str], Path |
                    "`jig init --para` regenerates it")
     tracked = git("ls-files", "--", *flat_paths(f"{CACHE}/")).splitlines()
     if tracked:
-        out.append(f"P3 {', '.join(tracked)} is the metarepo's: pararepos cite it at a tag, never copy it")
+        out.append(f"P3 {', '.join(tracked)} is the metarepo's: pararepos cite it, never copy it")
     rows = buffer_rows(buffer_at(trunk))
     claims = [f for f in git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", trunk, "--",  # jig-path: a records or ledger folder, which no layout before the folders held
                              f"{BUFFER_DIR}/").splitlines() if is_buffer_claim(f)]
@@ -12619,41 +12623,76 @@ def para_problems(root: Path, para: dict, trunk: str) -> tuple[list[str], Path |
         out.append(f"P2 {BUFFER_DIR}/ has more than one claim {i}: each claim has a number of its own")
     loc = meta_checkout(root, para)
     if loc is None:
-        return out + [f"can't reach {name} to check the pin against: {reach_fix(name, 'run `jig repos add` in its checkout')}"], None
+        return out + [f"can't reach {name} to read its trunk: {reach_fix(name, 'run `jig repos add` in its checkout')}"], None
     # fill_cache below rewrites the cache: a tracked one would leave the tree dirty after a refusal.
     if tracked:
         return out, loc
     git("fetch", "-q", "--tags", cwd=str(loc))
-    tags = released_tags(str(loc))
-    # The cache can't vouch for the pin: fill_cache takes any commit-ish, `main` included.
-    if pin not in tags:
-        return out + [f"the pin {pin or '(none)'} in {CONFIG} is not a release of {name} "
-                      f"({', '.join(tags) or 'none yet'}): a pararepo pins a release, never a branch "
-                      "or a hand-made tag"], loc
-    fill_cache(root, loc, pin)
+    tags = []
+    if pin:
+        tags = released_tags(str(loc))
+        # A pin names what is consumed, so only a release the metarepo's own gates accepted.
+        if pin not in tags:
+            return out + [f"the pin {pin} in {CONFIG} is not a release of {name} "
+                          f"({', '.join(tags) or 'none yet'}): a pararepo pins a release, never a branch "
+                          "or a hand-made tag"], loc
+    fill_cache(root, loc)
     uncovered_paths(root, loc, para)
-    for line in [*yanked_pin(loc, pin, name), *stale_pointers(root), *meta_citations(root, para, DECISION_IDS, loc)]:
+    for line in [*(yanked_pin(loc, pin, name) if pin else []), *stale_pointers(root),
+                 *meta_citations(root, para, DECISION_IDS, loc)]:
         print(line)
-    if version_key(tags[-1]) > version_key(pin):
-        print("\n".join(newer_release(root, loc, name, pin, tags[-1])))
+    if pin and version_key(tags[-1]) > version_key(pin):
+        print("\n".join(newer_release(loc, para, tags[-1])))
     return out, loc
 
 
-def fill_cache(root: Path, loc: Path, pin: str) -> None:
-    if not git("rev-parse", "-q", "--verify", f"{pin}^{{commit}}", cwd=str(loc)):
-        die(f"the metarepo has no tag {pin}: check \"pin\" in {CONFIG}", 2)
+def meta_trunk(loc: Path) -> str:
+    """The metarepo's trunk as its checkout at LOC knows it: its own trunk branch, or, when that
+    checkout is a clone behind its origin, the origin's, which the last fetch brought."""
+    t = Board.trunk_name(loc)
+    up = f"refs/remotes/origin/{t}"
+    if git("rev-parse", "-q", "--verify", up, cwd=str(loc)) and subprocess.run(
+            ["git", "merge-base", "--is-ancestor", t, up], cwd=loc, capture_output=True).returncode == 0:
+        return up
+    return t
+
+
+def fill_cache(root: Path, loc: Path) -> str:
+    """Refill the cache from the metarepo's trunk, and return the commit it now holds."""
+    at = git("rev-parse", "-q", "--verify", f"{meta_trunk(loc)}^{{commit}}", cwd=str(loc))
+    if not at:
+        die(f"{loc} has no {Board.trunk_name(loc)} branch to read the metarepo from", 2)
     cache = root / CACHE
     if cache.exists():
         shutil.rmtree(cache)
     cache.mkdir(parents=True)
-    for f in dict.fromkeys([*entry_paths(pin, str(loc)), CHANGELOG]):
+    for f in dict.fromkeys([*entry_paths(at, str(loc)), CHANGELOG]):
         # A derived, gitignored copy for reading: a byte git() couldn't decode is U+FFFD here,
         # and the metarepo keeps the original.
-        body = show_at(pin, f, loc)
+        body = show_at(at, f, loc)
         if body:
             (cache / f).parent.mkdir(parents=True, exist_ok=True)
             write_text(cache / f, body + "\n")
-    write_text(cache / "PIN", f"{pin}\ncached {date.today().isoformat()}\n")
+    write_text(cache / CACHE_AT, f"{at}\ncached {date.today().isoformat()}\n")
+    return at
+
+
+def cache_at(root: Path) -> str:
+    """The metarepo commit the cache holds, or "" when there is none."""
+    f = root / CACHE / CACHE_AT
+    return read_text(f).split("\n")[0] if f.is_file() else ""
+
+
+def consumed(loc: Path, para: dict, rev: str) -> list[str]:
+    """The metarepo's files at REV that this pararepo's contract_paths name: the artifacts it
+    consumes (code, a schema, a fixture, test vectors). Its docs and decisions are read, not
+    consumed, so entry files and jig's own never count."""
+    globs = para.get("contract_paths") or []
+    if not globs:
+        return []
+    docs = {*entry_paths(rev, str(loc)), *ROOT_DOCS}
+    return [f for f in git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", rev, cwd=str(loc)).splitlines()
+            if f not in docs and not f.startswith(f"{DIR}/") and matches(f, globs)]
 
 
 def ignore_line(root: Path, line: str) -> None:
@@ -12737,15 +12776,15 @@ def para_rules(root: Path, board: "Board", para: dict, staged: bool) -> list[str
             out.append(f"P2 {BUFFER_DIR}/ has more than one claim {i}: each claim has a number of its own")
     # An open claim is drift still owed to the metarepo. It is never edited but on its status
     # line, and it leaves only as jig deletes it, in a commit that changes no contract path:
-    # `jig sync`, once the pin holds a proposal that carried it as it stands; `jig sync
-    # --answered`, naming a release the pin holds and why, which the commit-msg hook checks; or
+    # `jig sync`, once the metarepo's trunk holds a proposal that carried it as it stands; `jig
+    # sync --answered`, naming a release and why, which the commit-msg hook checks; or
     # a change of mind, a new claim whose `## Replaces` names it.
     now = {r[0]: r for r in rows}
     was = [r for r in buffer_rows(buffer_at(base(trunk))) if r[-1] == "Open"]
     claimed = buffer_replaces(staged)
-    how = ("`jig sync` deletes a claim once the pin holds the proposal that carried it as it "
+    how = ("`jig sync` deletes a claim once the metarepo's trunk holds the proposal that carried it as it "
            "stands; `jig sync --answered <id> --in <release> --reason <text>` deletes one a "
-           "release the pin holds answered some other way; a change of mind writes a new claim "
+           "release answered some other way; a change of mind writes a new claim "
            "whose `## Replaces` names it")
     for r in was:
         if r[0] in now and now[r[0]][:-1] != r[:-1] and BUFFER not in paths:
@@ -12753,7 +12792,7 @@ def para_rules(root: Path, board: "Board", para: dict, staged: bool) -> list[str
                        f"line; a change of mind deletes it and writes a new one whose `## Replaces` names it")
     gone = [r for r in was if r[0] not in now and r[0] not in claimed]
     if gone and BUFFER not in paths:
-        # Whether the pin holds a proposal that carried it, or a release answered it, the
+        # Whether the metarepo's trunk holds a proposal that carried it, or a release answered it, the
         # commit-msg hook reads: only there is the message, `jig sync --answered`'s answer, known.
         out += [f"P2 {BUFFER_DIR}/ claim {r[0]} is deleted beside a contract change: {how}" for r in gone if touched]
     claim_paths = [p for p in paths if is_buffer_claim(p)]
@@ -12848,36 +12887,33 @@ def cmd_para_init(root: Path, args) -> int:
             repos_alias(repos, argparse.Namespace(kind=have, path=para["meta"], remove=False))
     agents = root / "AGENTS.md"
     loc = meta_checkout(root, para)
-    # A first run needs the metarepo to check the pin against. A re-run's header comes from
-    # the config alone, so it is written first, and only the cache waits for the metarepo.
+    # A first run needs the metarepo, to read its trunk. A re-run's header comes from the
+    # config alone, so it is written first, and only the cache waits for the metarepo.
     if loc is None and not again:
         die(f"can't reach {para['meta']}: {reach_fix(para['meta'], 'run `jig repos add` in its checkout')}", 2)
-    if not para.get("pin"):
-        if loc is None:
-            die(f"can't reach {para['meta']} to pick a pin: {reach_fix(para['meta'], 'run `jig repos add` in its checkout')}", 2)
+    # A pin only for an artifact this repo consumes: its docs and decisions are read at trunk.
+    if not para.get("pin") and loc is not None and (uses := consumed(loc, para, meta_trunk(loc))):
         tags = released_tags(str(loc))
         if not tags:
-            die(f"{para['meta']} has no release yet: run `jig release` there first", 2)
+            die(f"{para['meta']} has no release yet, and this repo consumes {', '.join(uses)} from it: "
+                "run `jig release` there first", 2)
         para["pin"] = tags[-1]
     # Rewritten only when it changes: a rerun in a job's worktree leaves the board as trunk has it.
-    if with_kind(conf, "para", meta=para["meta"], pin=para["pin"], contract_paths=para["contract_paths"]) != conf:
-        save_kind(root, conf, "para", meta=para["meta"], pin=para["pin"], contract_paths=para["contract_paths"])
+    keys = {"meta": para["meta"], "pin": para["pin"] or None, "contract_paths": para["contract_paths"]}
+    if with_kind(conf, "para", **keys) != conf:
+        save_kind(root, conf, "para", **keys)
     write_text(agents, with_header(read_text(agents) if agents.exists() else "# AGENTS.md\n",
                                   para_header(para)))
     ignore_line(root, f"{CACHE}/")
     if loc is not None and loc.resolve().is_relative_to(root.resolve()):
         ignore_line(root, f"{loc.resolve().relative_to(root.resolve()).as_posix()}/")
-    pin = para["pin"]
     if loc is None:
-        why = f"can't reach {para['meta']} ({reach_fix(para['meta'], '`jig repos add` in its checkout')})"
-    elif not git("rev-parse", "-q", "--verify", f"{pin}^{{commit}}", cwd=str(loc)):
-        why = f"{para['meta']} has no tag {pin} here (`git -C {shell_word(loc)} fetch --tags`, or check \"pin\")"
+        print(f"warning: can't reach {para['meta']} ({reach_fix(para['meta'], '`jig repos add` in its checkout')}): "
+              f"{CACHE}/ was not refreshed.", file=sys.stderr)
     else:
-        why = ""
-        fill_cache(root, loc, pin)
-    if why:
-        print(f"warning: {why}: {CACHE}/ was not refreshed.", file=sys.stderr)
-    print(f"wrote {CONFIG}, the AGENTS.md header{'' if why else f', and {CACHE}/ at {pin}'}.")
+        fill_cache(root, loc)
+    print(f"wrote {CONFIG}, the AGENTS.md header{'' if loc is None else f', and {CACHE}/ from its trunk'}"
+          + (f"; pinned {para['pin']}, which this repo consumes" if para.get("pin") else "") + ".")
     print(f"Commit {CONFIG}, AGENTS.md and .gitignore on {Board.trunk_name(root)}.")
     return 0
 
@@ -13083,7 +13119,7 @@ def proposal_in(loc: Path, branch: str, tag: str) -> bool:
 
 def unreleased_proposals(root: Path, para: dict, trunk: str, commit: str, named: list[str]) -> list[str]:
     """Why the job at COMMIT can't merge yet: a spec it builds on cites a metarepo proposal that
-    isn't in trunk's pinned release, or a pointers branch the metarepo doesn't have. Its specs
+    the metarepo's trunk hasn't merged, or a pointers branch the metarepo doesn't have. Its specs
     are the ones it changed and the ones the board and its note name, which may sit on trunk
     already (`jig propose` there, then `jig open`); a one-line board spec is its own text. Read
     at the commit, because the hubnode gates from trunk."""
@@ -13099,7 +13135,7 @@ def unreleased_proposals(root: Path, para: dict, trunk: str, commit: str, named:
     ahead = [(s, m) for s, m in found if m.group("pbranch")]
     if not cited and not ahead:
         return []
-    name, pin = para.get("meta", ""), para.get("pin", "")
+    name = para.get("meta", "")
     loc = meta_checkout(root, para)
     out = []
     # A pointers branch is work ahead, not a dependency: it needn't be released, only real, or
@@ -13112,7 +13148,7 @@ def unreleased_proposals(root: Path, para: dict, trunk: str, commit: str, named:
             out.append(f"{what}, and {unreached(name)} can't be reached to check it (see `jig repos`)")
         # Merged and deleted is real too, released or not: the metarepo's trunk then holds it.
         elif not git("rev-parse", "-q", "--verify", f"refs/heads/{m.group('pbranch')}", cwd=str(loc)) \
-                and not proposal_in(loc, m.group("pbranch"), Board.trunk_name(loc)):
+                and not proposal_in(loc, m.group("pbranch"), meta_trunk(loc)):
             out.append(f"{what}, which {name} has no branch for and hasn't merged: open it "
                        "with `jig propose --pointers`")
     for spec, m in cited:
@@ -13121,19 +13157,15 @@ def unreleased_proposals(root: Path, para: dict, trunk: str, commit: str, named:
             out.append(f"{what} on {m.group('meta')}, but this repo's metarepo is {name}")
         elif loc is None:
             out.append(f"{what}, and {unreached(name)} can't be reached to check it (see `jig repos`)")
-        elif not proposal_in(loc, m.group("branch"), pin):
-            later = [t for t in released_tags(str(loc)) if version_key(t) > version_key(pin)
-                     and proposal_in(loc, m.group("branch"), t)]
-            out.append(f"{what}, released in {name} {later[0]} but this repo pins {pin}: bump the pin "
-                       "(`jig sync` on trunk says how), then `jig sync` the job" if later else
-                       f"{what}, which is not in {name} {pin}, the pin, nor in any release: "
-                       "it merges once it's released and pinned")
+        elif not proposal_in(loc, m.group("branch"), meta_trunk(loc)):
+            out.append(f"{what}, which {name}'s trunk hasn't merged: it merges once {name} merges it")
     return out
 
 
 def sync_meta(root: Path) -> int:
-    """`jig sync` on a pararepo's trunk: refresh the cache, report what moved upstream."""
-    os.chdir(root)        # its git paths, and the pin commit's, are the whole repo's
+    """`jig sync` on a pararepo's trunk: refresh the cache from the metarepo's trunk, and report
+    what changed there that this repo cites, and nothing else."""
+    os.chdir(root)        # its git paths are the whole repo's
     para = para_of(config_here(root))
     agents = root / "AGENTS.md"
     if para_header(para) not in (read_text(agents) if agents.exists() else ""):
@@ -13142,14 +13174,14 @@ def sync_meta(root: Path) -> int:
     loc = meta_checkout(root, para)
     name, pin = para["meta"], para["pin"]
     if loc is None:
-        cached = read_text(root / CACHE / "PIN").split("\n") if (root / CACHE / "PIN").exists() else []
         print(f"can't reach {unreached(name)} (see `jig repos`): reading the cache "
-              f"({' '.join(cached).strip() or 'empty'}). Newer releases are unknown until it's reachable.")
+              f"({cache_at(root)[:12] or 'empty'}). What changed there is unknown until it's reachable.")
         return 0
     git("fetch", "-q", "--tags", cwd=str(loc))
-    fill_cache(root, loc, pin)
+    was = cache_at(root)
+    now = fill_cache(root, loc)
+    mtrunk = meta_trunk(loc)
     tags = released_tags(str(loc))
-    latest = tags[-1] if tags else pin
     buffered = []          # (spec, branch, the rows it carried that are still Open, unchanged)
     still = {tuple(r) for r in buffer_rows(buffer_in(root))
              if r[-1] == "Open"}
@@ -13163,18 +13195,17 @@ def sync_meta(root: Path) -> int:
                 first = next((t for t in tags if proposal_in(loc, w.group("branch"), t)), None)
                 if first:
                     print(f"proposal {w.group('branch')} ({spec.relative_to(root).as_posix()}): withdrawn, but "
-                          f"released by {first}: once the pin holds it, `jig sync --answered "
-                          f"{','.join(owed)} --in {first} --reason <text>`")
+                          f"released by {first}: `jig sync --answered {','.join(owed)} --in {first} --reason <text>`")
         for m in PROPOSAL.finditer(text):
             if m.group("branch") and name_in(m.group("meta"), {name}):
-                first = next((t for t in sorted(set(tags) | {pin}, key=version_key)
-                              if proposal_in(loc, m.group("branch"), t)), None)
-                # A buffer proposal whose rows all left Open some other way waits on nothing.
-                idle = not first and listed_rows(text) and not set(listed_rows(text)) & open_ids
                 b = m.group("branch")
-                if first:
-                    state = f"released by {first}"
-                elif proposal_empty(loc, b, Board.trunk_name(loc)):
+                merged = proposal_in(loc, b, mtrunk)
+                # A buffer proposal whose rows all left Open some other way waits on nothing.
+                idle = not merged and listed_rows(text) and not set(listed_rows(text)) & open_ids
+                if merged:
+                    first = next((t for t in tags if proposal_in(loc, b, t)), None)
+                    state = f"released by {first}" if first else f"merged on {name}'s trunk"
+                elif proposal_empty(loc, b, mtrunk):
                     # The opening commit is the proposal's date; a branch from before it has
                     # only the spec here that cites it.
                     tip = f"refs/heads/{b}"
@@ -13186,67 +13217,53 @@ def sync_meta(root: Path) -> int:
                              + ("; it carries no open claim" if idle else ""))
                     idle = False
                 else:
-                    state = "not released"
+                    state = "not merged"
                 print(f"proposal {b} ({spec.relative_to(root).as_posix()}): {state}"
-                      + (f", and carries no open claim: {withdraw_line(m.group('branch'))} if it won't be"
+                      + (f", and carries no open claim: {withdraw_line(b)} if it won't be"
                          if idle else ""))
                 rows = [i for i, r in proposed_copy(text).items() if tuple(r) in still]
-                if rows:
-                    buffered.append((spec, m.group("branch"), rows))
+                if rows and merged:
+                    buffered.append((spec, b, rows))
             elif m.group("pbranch") and name_in(m.group("pmeta"), {name}):
                 b = m.group("pbranch")
-                first = next((t for t in sorted(set(tags) | {pin}, key=version_key)
-                              if proposal_in(loc, b, t)), None)
-                state = (f"released by {first}" if first else "merged, not released"
-                         if proposal_in(loc, b, Board.trunk_name(loc)) else "open"
+                state = ("merged" if proposal_in(loc, b, mtrunk) else "open"
                          if git("rev-parse", "-q", "--verify", f"refs/heads/{b}", cwd=str(loc))
                          else "missing")
                 print(f"pointers {b} ({spec.relative_to(root).as_posix()}): {state}")
     uncovered_paths(root, loc, para)
-    # The buffer settles when the metarepo releases its proposal: the pin moves to the first
-    # release that holds one, and its rows close in that same commit. A pin already holding it
-    # (bumped by hand) closes them where it stands.
-    held = [pin] + [t for t in tags if version_key(t) > version_key(pin)]
-    settles = next((t for t in held if any(proposal_in(loc, b, t) for _, b, _ in buffered)), None)
-    if settles:
-        closing = [(s, b, rows) for s, b, rows in buffered if proposal_in(loc, b, settles)]
+    # The buffer settles when the metarepo's trunk merges a proposal: its rows close in a
+    # commit of their own, which the commit-msg hook checks against that trunk.
+    if buffered:
+        branches = ", ".join(b for _, b, _ in buffered)
         if busy := in_progress(root):
-            print(f"{name} {settles} releases {', '.join(b for _, b, _ in closing)}: {busy} is in progress "
+            print(f"{name}'s trunk holds {branches}: {busy} is in progress "
                   f"here: finish it first, so jig sync can close its rows in a commit of their own")
-        elif git("status", "--porcelain", "--", CONFIG, "AGENTS.md", f"{BUFFER_DIR}/") or git("diff", "--cached", "--name-only"):
-            print(f"{name} {settles} releases {', '.join(b for _, b, _ in closing)}: commit or stash first, "
+        elif git("status", "--porcelain", "--", f"{BUFFER_DIR}/") or git("diff", "--cached", "--name-only"):
+            print(f"{name}'s trunk holds {branches}: commit or stash first, "
                   f"so jig sync can close its rows in a commit of their own")
         else:
-            moved = settles != pin
-            body = changes_report(root, loc, pin, settles) if moved else []
-            ids = [i for _, _, rows in closing for i in rows]
-            para["pin"] = settles
-            save_kind(root, config_here(root), "para", pin=settles)
-            write_text(agents, with_header(read_text(agents) if agents.exists() else "# AGENTS.md\n",
-                                          para_header(para)))
+            ids = [i for _, _, rows in buffered for i in rows]
             files = claim_files(root)
             for i in ids:
                 if i in files:
                     git("rm", "-q", "--", str(files[i].relative_to(root)), check=True)
-            fill_cache(root, loc, settles)
-            git("add", "--", CONFIG, "AGENTS.md", check=True)
-            ref = repo_ref(name)
-            subject = f"meta: {ref} {pin} → {settles}" if moved else f"meta: {ref} {pin}: take {', '.join(ids)}"
+            subject = f"meta: {repo_ref(name)}: take {', '.join(ids)}"
             done = subprocess.run(["git", "commit", "-q", "-m", subject, "-m",
-                                   "\n".join(body + ["", f"Took {', '.join(ids)}: "
-                                                      f"{', '.join(b for _, b, _ in closing)} released "
-                                                      f"in {settles}."]).strip()],
-                                  cwd=root)
+                                   f"Took {', '.join(ids)}: {branches} merged on {name}'s trunk."], cwd=root)
             if done.returncode:
-                die(f"the commit was refused: {CONFIG}, AGENTS.md and {BUFFER_DIR}/ are staged as jig wrote them", 1)
+                die(f"the commit was refused: {BUFFER_DIR}/ is staged as jig wrote it", 1)
             print(f"{subject}: committed, deleting the claims {', '.join(ids)}.")
-            pin = settles
-    for line in [*yanked_pin(loc, pin, name), *stale_pointers(root), *meta_citations(root, para, DECISION_IDS, loc)]:
+    for line in [*(yanked_pin(loc, pin, name) if pin else []), *stale_pointers(root),
+                 *meta_citations(root, para, DECISION_IDS, loc)]:
         print(line)
-    if version_key(latest) <= version_key(pin):
-        print(f"{name} {pin} is the latest release")
-        return 0
-    print("\n".join(newer_release(root, loc, name, pin, latest)))
+    # Only what this repo cites: a change it doesn't use asks nothing of it.
+    if was and was != now and git("rev-parse", "-q", "--verify", f"{was}^{{commit}}", cwd=str(loc)):
+        cited = [l for l in changes_report(root, loc, was, now)[1:] if ": used in " in l]
+        if cited:
+            print(f"Changed on {name}'s trunk since the last sync, in what this repo cites:", *cited, sep="\n")
+    if pin and tags and version_key(tags[-1]) > version_key(pin):
+        for line in newer_release(loc, para, tags[-1]):
+            print(line)
     return 0
 
 
@@ -13258,10 +13275,10 @@ def sync_answered(root: Path, ids: str, release: str | None, reason: str | None)
     """`jig sync --answered`: delete open claims the metarepo answered by a change other than the
     proposal that carried them, on the owner's word, in a commit of their own whose message
     records the release and the reason (`Answered B3 in <release>: <reason>`), which P2 checks
-    against the pin."""
+    is a release of the metarepo."""
     os.chdir(root)
     para = para_of(config_here(root))
-    name, pin = para["meta"], para["pin"]
+    name = para["meta"]
     reason = (reason or "").strip()
     if not release or not reason:
         die("usage: jig sync --answered <id>[,<id>…] --in <release> --reason <text>", 2)
@@ -13273,8 +13290,6 @@ def sync_answered(root: Path, ids: str, release: str | None, reason: str | None)
     git("fetch", "-q", "--tags", cwd=str(loc))
     if release not in released_tags(str(loc)):
         die(f"{release} is not a release of {name}", 2)
-    if version_key(release) > version_key(pin):
-        die(f"{name} {release} is above the pin, {pin}: take it first (`jig sync` says how)", 2)
     if git("status", "--porcelain"):
         die("commit or stash first: the answered rows close in a commit of their own", 2)
     if busy := in_progress(root):
@@ -13287,7 +13302,7 @@ def sync_answered(root: Path, ids: str, release: str | None, reason: str | None)
         die(f"not an open claim in {BUFFER_DIR}/: {', '.join(bad)}", 2)
     for i in want:
         git("rm", "-q", "--", str(files[i].relative_to(root)), check=True)
-    subject = f"meta: {repo_ref(name)} {pin}: {', '.join(want)} answered in {release}"
+    subject = f"meta: {repo_ref(name)}: {', '.join(want)} answered in {release}"
     lines = "\n".join(f"Answered {i} in {release}: {reason}" for i in want)
     if subprocess.run(["git", "commit", "-q", "-m", subject, "-m", lines], cwd=root).returncode:
         die(f"the commit was refused: {BUFFER_DIR}/ is staged as jig wrote it", 1)
@@ -13299,7 +13314,7 @@ def sync_answered(root: Path, ids: str, release: str | None, reason: str | None)
         listed = set(listed_rows(text))
         if listed & set(want) and not listed & still:
             for m in PROPOSAL.finditer(text):
-                if m.group("branch") and name_in(m.group("meta"), {name}) and not proposal_in(loc, m.group("branch"), pin):
+                if m.group("branch") and name_in(m.group("meta"), {name}) and not proposal_in(loc, m.group("branch"), meta_trunk(loc)):
                     print(f"{m.group('branch')} ({spec.relative_to(root).as_posix()}) carries no open claim now: "
                           f"{withdraw_line(m.group('branch'))} if {name} won't release it")
     return 0
@@ -13319,12 +13334,24 @@ def breaking_lines(loc: Path, pin: str, latest: str) -> list[str]:
     return out
 
 
-def newer_release(root: Path, loc: Path, name: str, pin: str, latest: str) -> list[str]:
+def artifact_changes(loc: Path, para: dict, pin: str, latest: str) -> list[str]:
+    """The files this pararepo consumes that changed from PIN to LATEST in the metarepo."""
+    uses = {*consumed(loc, para, pin), *consumed(loc, para, latest)}
+    return [f for f in git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", pin, latest,
+                           cwd=str(loc)).splitlines() if f in uses]
+
+
+def newer_release(loc: Path, para: dict, latest: str) -> list[str]:
+    """What a newer release changed in what this repo consumes, and how to take it: nothing when
+    it changed none of it, since only a consumed artifact is pinned."""
+    name, pin = para["meta"], para["pin"]
+    changed = artifact_changes(loc, para, pin, latest)
+    if not changed:
+        return []
     breaking = breaking_lines(loc, pin, latest)
-    return [f"{name} {latest} is out; this repo pins {pin}.",
-            *(["Breaking, to act on:", *breaking] if breaking else []), "",
-            *changes_report(root, loc, pin, latest),
-            f"\nTo take it: set \"pin\" to \"{latest}\" in {CONFIG}, run `jig init --para {shell_word(repo_ref(name))}`, "
+    return [f"{name} {latest} changes what this repo consumes; it pins {pin}:", *[f"  {f}" for f in changed],
+            *(["Breaking, to act on:", *breaking] if breaking else []),
+            f"To take it: set \"pin\" to \"{latest}\" in {CONFIG}, run `jig init --para {shell_word(repo_ref(name))}`, "
             f"and commit those alone as `meta: {repo_ref(name)} {pin} → {latest}` with this report as the body."]
 
 
@@ -13332,72 +13359,17 @@ PIN_BUMP_KIND = "pin-bump"
 
 
 def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
-    """A metarepo release asks each pararepo whose citations it broke to move its pin: a staged
-    request in that pararepo, carrying the releases' Breaking lines and what to rewrite, from its
-    pin to TAG. Broke means a citation that resolved at PREV and dangles at TAG, or a decision id
-    TAG removed or superseded, cited as `<meta>/<path> § <id>`: a bare id is the
-    pararepo's own, every repo's being D-####. A request still open from here (its release above the pin) is rewritten
-    when something from the pin to TAG breaks what it cites, and left as it is otherwise (a
-    Breaking line alone breaks nothing it cites); an answered one (the pin holds it) only when
-    this release breaks something; a same-named file that isn't this metarepo's request is never touched. A
-    pararepo on an older jig layout is skipped. A line per pararepo. Writes nothing but that file."""
+    """A metarepo release asks each pararepo that pins it, because it consumes an artifact here,
+    to move its pin when the releases from its pin to TAG changed that artifact: a staged request
+    in that pararepo, naming the changed files and the releases' Breaking lines. A pararepo with no
+    pin reads this repo's trunk and is asked nothing. An open request (its release above the pin)
+    is rewritten to cover the whole gap; a same-named file that isn't this metarepo's request is
+    never touched. A pararepo on an older jig layout is skipped. A line per pararepo. Writes
+    nothing but that file."""
     name = meta.get("name") or root.name
     out: list[str] = []
     if not prev:
         return out
-    now_log = entries_at(tag)
-    key = lambda line: line.split(", which ")[0]
-
-    def broken(there: Path, para: dict, trunk: str, since: str, here: set[str]) -> tuple[list[str], list[str]]:
-        """What the releases after SINCE up to TAG broke there: its citations that resolve at
-        SINCE and dangle at TAG, each with the new home a move gives it, and the decision ids
-        SINCE had and TAG doesn't, each with the files citing it."""
-        moved = {}
-        for l in git("-c", "core.quotePath=false", "diff", "-M", "--name-status", since, tag).splitlines():
-            parts = l.split("\t")
-            if parts[0].startswith("R") and len(parts) == 3:
-                moved[parts[1]] = parts[2]
-        # A row citation's loss is the id list's; this list is the paths and headings.
-        was = {key(l) for l in meta_citations(there, para, DECISION_IDS, root, (trunk, since), here)}
-        rewrites, rows = [], {}
-        for l in meta_citations(there, para, DECISION_IDS, root, (trunk, tag), here):
-            if key(l) in was or " bare: " in l:
-                continue
-            # A citation of a row the release took away: the ids' list, with where it is cited.
-            if " has no row for" in l and (m := re.match(r"(.+?:\d+) cites .*? § (\S+), which ", l)):
-                rows.setdefault(m.group(2), []).append(m.group(1))
-                continue
-            cited = re.search(r"cites (\S+?)/(\S+?)(?:[ ,]|$)", l)
-            cited = cited if cited and name_in(cited.group(1), {name}) else None
-            if cited and cited.group(2) in moved and ": now " not in l:
-                l += f": now `{repo_ref(name, there)}/{moved[cited.group(2)]}`"
-            rewrites.append(l)
-        then = log_entries(entries_at(since))
-        then_files = {e["id"]: e["file"] for e in then}
-        # A record superseded since is news to its citers, as a deleted idea is: it rules nothing now.
-        # Live against live: a record already superseded at SINCE is no news now.
-        gone = sorted({e["id"] for e in live_entries(entries_at(since))} - {e["id"] for e in live_entries(now_log)})
-        # An id a gone entry had superseded hopped to it; once that one moves down, the old id's
-        # new home is the move's too, so a bare citation of it is news.
-        hopped = {o for e in then if e["id"] in gone for o in replaced(e)
-                  if "/" in (holds_now(o, now_log, tag, str(root)) or "")}
-        ids = []
-        for i in sorted(set(gone) | hopped | set(rows)):
-            files = list(rows.get(i, []))
-            # A record is cited by its file's name, in any form of its path.
-            if (rec := then_files.get(i)) and "/" in rec:
-                cited = {f.split(":", 1)[0] for f in files}
-                # Its changelog's moved-from lines are history, not citations to rewrite.
-                files += [g for f in git("grep", "-l", "-F", rec.rpartition("/")[2], trunk, "--", ".", f":!{HANDOFFS}",  # jig-path: another family repo, read only once its trunk is on the folders (family_loc)
-                                         f":!{CHANGELOG}", cwd=str(there)).splitlines()
-                          if (g := f.split(":", 1)[1]) not in cited
-                          and (not g.startswith(f"{DIR}/") or g.startswith(REPO_TEXT_DIRS))]
-            if files:
-                by = holds_now(i, now_log, tag, str(root))
-                state = f" (moved: {shown_pointer(by, here, there)})" if by and "/" in by else f" (now {by})" if by else " (removed)"
-                ids.append(f"{i}{state}: cited in " + ", ".join(files))
-        return rewrites, ids
-
     for para_name in meta.get("paras", []):
         where = family_loc(para_name)
         if not where:
@@ -13414,46 +13386,37 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
             out.append(f"{para_name}: skipped, its {CONFIG} doesn't cite {name}")
             continue
         pin = para.get("pin") or ""
-        if pin and version_key(pin) >= version_key(tag):
+        if not pin:
+            out.append(f"{para_name}: skipped, it pins nothing: it reads {name}'s trunk")
+            continue
+        if version_key(pin) >= version_key(tag):
             out.append(f"{para_name}: skipped, it already pins {pin}")
             continue
         ref = repo_ref(name, there)
         dest = there / STAGING / f"pin-bump-{ref}.md"
         h = read_staged(dest)[0] if dest.exists() else {}
-        # Ours is this metarepo's request; open is ours with a release above the pin. An answered
-        # one (the pin holds it) is rewritten only when this release breaks something, as a new
-        # request would be; a file of that name that isn't ours is never touched.
         ours = h.get("kind") == PIN_BUMP_KIND and h.get("from") in (name, ref)
-        open_ = ours and bool(h.get("release")) and (not pin or version_key(h["release"]) > version_key(pin))
-        here = {para_name}
-        if not open_ and not any(broken(there, para, trunk, prev, here)):
-            out.append(f"{para_name}: skipped, it cites nothing {tag} broke")
-            continue
         if dest.exists() and not ours:
             out.append(f"{para_name}: not staged, {STAGING}/{dest.name} there isn't {ref}'s pin bump: "
                        "left as it is")
             continue
         # The request covers the whole gap from the pin, so one file serves every release since.
-        since = pin if pin and git("rev-parse", "-q", "--verify", f"{pin}^{{commit}}") else prev
-        rewrites, ids = broken(there, para, trunk, since, here)
-        breaking = breaking_lines(root, since, tag)
-        # Only what it broke (the owner, 2026-11-18): a gap from the pin that breaks nothing it
-        # cites asks for nothing, so an open request is left as it stands.
-        if not rewrites and not ids:
-            out.append(f"{para_name}: skipped, nothing from {since} to {tag} breaks what it cites"
+        since = pin if git("rev-parse", "-q", "--verify", f"{pin}^{{commit}}") else prev
+        changed = artifact_changes(root, para, since, tag)
+        if not changed:
+            out.append(f"{para_name}: skipped, nothing it consumes changed from {since} to {tag}"
                        + (f"; {STAGING}/{dest.name} left as it is" if dest.exists() else ""))
             continue
+        breaking = breaking_lines(root, since, tag)
         body = [f"# {ref}: move the pin from {pin} to {tag}", "",
-                f"{ref} {tag} broke what this repo cites. Take it in a job: rewrite the uses below, "
+                f"{ref} {tag} changed what this repo consumes. Take it in a job: adapt to the files below, "
                 f"set \"pin\" to \"{tag}\" in {CONFIG}, run `jig init --para {shell_word(ref)}`, and commit the pin "
-                f"as `meta: {ref} {pin} → {tag}` with this request as the body.", ""]
+                f"as `meta: {ref} {pin} → {tag}` with this request as the body.", "",
+                "## Changed", "", *[f"- {ref}/{f}" for f in changed], ""]
         if breaking:
             body += ["## Breaking", "", *[f"-{l[1:]}" for l in breaking], ""]
-        if rewrites:
-            body += ["## Rewrites", "", *[f"- {l}" for l in rewrites], ""]
-        if ids:
-            body += ["## Removed or superseded", "", *[f"- {l}" for l in ids], ""]
         # An open request rewritten is the same item: what carries it names its id.
+        open_ = ours and bool(h.get("release")) and version_key(h["release"]) > version_key(pin)
         head = {"id": (h.get("id") if open_ else "") or new_item_id(),
                 "target": para_name, "kind": PIN_BUMP_KIND,
                 "change": "update", "destination": CONFIG,
@@ -13465,16 +13428,7 @@ def stage_pin_bumps(root: Path, meta: dict, prev: str, tag: str) -> list[str]:
         except OSError as e:
             out.append(f"{para_name}: not staged, {e}")
             continue
-        plural = lambda n, what: f"{n} {what}{'s' if n != 1 else ''}"
-        sup = sum(" (now " in i for i in ids)
-        went = sum(" (moved: " in i for i in ids) + sum(" moved: now " in r for r in rewrites)
-        plain_rewrites = sum(" moved: now " not in r for r in rewrites)
-        gone_ids = len(ids) - sup - sum(" (moved: " in i for i in ids)
-        counts = ([plural(plain_rewrites, "rewrite")] if plain_rewrites else []) \
-            + ([plural(sup, "superseded id")] if sup else []) \
-            + ([f"{went} moved"] if went else []) \
-            + ([plural(gone_ids, "removed id")] if gone_ids else [])
-        out.append(f"{para_name}: staged {STAGING}/{dest.name} ({', '.join(counts) or 'nothing to rewrite'})")
+        out.append(f"{para_name}: staged {STAGING}/{dest.name} ({len(changed)} changed file{'s' if len(changed) != 1 else ''})")
     return out
 
 
@@ -13583,56 +13537,35 @@ def head_texts(paths: list[str], rev: str = "HEAD", cwd: str | None = None) -> l
     return out
 
 
-def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
-                   at: tuple[str, str] | None = None, ours: set[str] | None = None) -> list[str]:
-    """This repo's citations of the metarepo checked against the cache: the mirror of
-    stale_pointers. A citation is `<meta>/<path> § <section>`; a section that is a decision id
-    (IDS, D-####) names a row, any other a heading. A bare path that names an
-    entry file at the pin and nothing here is named too, since it can't be told from this repo's
-    own. Handoffs and a buffer proposal's copies of its claims cite the pin
-    they were written at, so they are left out. A cite of the metarepo's roadmap is read on its
-    trunk, not at the pin.
-    Reported, never refused. Read at HEAD against the cache, as stale_pointers reads it; with AT,
-    (this repo's revision, the metarepo's tag in LOC), read there instead: a metarepo's release
-    compares its pararepos' citations against two of its tags. A citation of what the metarepo
-    moved down ends with its new home, read as OURS (this repo's names) calls it."""
-    cache, name, pin = jp(root, CACHE), para["meta"], para["pin"]
-    # The metarepo's roadmap is project data, not a contract: no pin holds it, so a cite of it
-    # is read on the metarepo's trunk, and a pin bump never changes what it finds.
+def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None) -> list[str]:
+    """This repo's citations of the metarepo checked against the cache, the metarepo's trunk as
+    `jig sync` last read it: the mirror of stale_pointers. A citation is `<meta>/<path> §
+    <section>`; a section that is a decision id (IDS, D-####) names a row, any other a heading. A
+    bare path that names an entry file there and nothing here is named too, since it can't be
+    told from this repo's own. Handoffs and a buffer proposal's copies of its claims cite the
+    metarepo as it was when they were written, so they are left out. A cite of the metarepo's
+    roadmap is read on its trunk live. Reported, never refused. Read at HEAD. A citation of what
+    the metarepo moved down ends with its new home, read as this repo's names call it."""
+    cache, name = jp(root, CACHE), para["meta"]
     mtrunk = Board.trunk_name(loc) if loc else None
-    if ours is None:
-        ours = this_repo_names(root)
-    if at:
-        rev, pin = at
-        # Named where they are now: a 0.17 tag keeps jig's files at .jig/'s root.
-        mfiles = [flat_of(f, back=True) or f for f in
-                  git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", pin, cwd=str(loc)).splitlines()]
-        have = set(mfiles)
-        mdirs = {"/".join(f.split("/")[:k]) for f in mfiles for k in range(1, f.count("/") + 1)}
-        entries = [f for f in mfiles if f != CHANGELOG]
-        # The single log, converted at the pin: its entries are records, under their old ids.
-        conv = records_at(pin, loc) if OLD_LOG not in have else {}
+    # The commit the cache holds, which the metarepo's history reads old ids at.
+    held_at = cache_at(root) or None
+    ours = this_repo_names(root)
+    if not cache.is_dir():
+        return []
+    rev = "HEAD"
+    entries = [f.relative_to(cache).as_posix() for f in sorted(cache.rglob("*"))
+               if f.is_file() and f.name != CACHE_AT and f != cache / CHANGELOG]
 
-        def meta_text(path: str) -> str | None:
-            if path not in have and path in (OLD_LOG, OLD_IDEAS) and conv:
-                return old_log_view(conv, pin, loc)
-            return show_at(pin, path, loc) if path in have else "" if path.rstrip("/") in mdirs else None
-    else:
-        if not cache.is_dir():
-            return []
-        rev = "HEAD"
-        entries = [f.relative_to(cache).as_posix() for f in sorted(cache.rglob("*"))
-                   if f.is_file() and f.name != "PIN" and f != cache / CHANGELOG]
+    # The single log, converted: its entries are records, under their old ids, which the
+    # metarepo's history names (none when it can't be reached).
+    conv = record_files_in(cache) if not (cache / OLD_LOG).exists() else {}
 
-        # The single log, converted at the pin: its entries are records, under their old ids, which
-        # the metarepo's history names (none when it can't be reached).
-        conv = record_files_in(cache) if not (cache / OLD_LOG).exists() else {}
-
-        def meta_text(path: str) -> str | None:
-            target = cache / path
-            if not target.exists() and path in (OLD_LOG, OLD_IDEAS) and conv:
-                return old_log_view(conv, pin if loc else None, loc)
-            return read_text(target, errors="replace") if target.is_file() else "" if target.is_dir() else None
+    def meta_text(path: str) -> str | None:
+        target = cache / path
+        if not target.exists() and path in (OLD_LOG, OLD_IDEAS) and conv:
+            return old_log_view(conv, held_at if loc else None, loc)
+        return read_text(target, errors="replace") if target.is_file() else "" if target.is_dir() else None
     sized = [l.split("\t", 1) for l in git("-c", "core.quotePath=false", "ls-tree", "-r", "-l", rev,
                                            cwd=str(root)).splitlines()]
     here = [p for _, p in sized]
@@ -13650,15 +13583,15 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
     named = tuple(f"{n.casefold()}{c}" for n in with_tokens({name}) for c in "/:")
     ref = repo_ref(name, root)
     gloss = glossary_terms(meta_text(GLOSSARY) or "")
-    # Move lines are the changelog's; a pin from before records keeps them in its single log.
+    # Move lines are the changelog's; a metarepo from before records keeps them in its single log.
     moves = moves_in((meta_text(CHANGELOG) or "") + "\n" + (meta_text(OLD_LOG) or ""))
     old_ids: list[dict[int, str]] = []
 
     def old_held(recs: dict[str, str], num: int) -> str | None:
-        """Where old id NUM is held at the pin, as a pointer: its record or idea, followed along
+        """Where old id NUM is held now, as a pointer: its record or idea, followed along
         `superseded by` to the one in force, or the move that took that one down."""
         if not old_ids:
-            old_ids.append(old_records(recs, pin if loc else None, loc))
+            old_ids.append(old_records(recs, held_at if loc else None, loc))
         held = old_ids[0].get(num)
         by_id = {record_id(p): p for p in recs if is_record(p)}
         while held and is_record(held) and (by := superseded_by(read_record(held, recs[held]))):
@@ -13706,9 +13639,9 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
                     continue
                 body = trunk_show(loc, path) if roadmap else meta_text(path)
                 if path in (OLD_LOG, OLD_IDEAS) and body is not None:
-                    # One id names an entry or an idea, in a pin from before records: either file.
+                    # One id names an entry or an idea, in a metarepo from before records: either file.
                     body = (meta_text(OLD_LOG) or "") + "\n" + (meta_text(OLD_IDEAS) or "")
-                at_ = mtrunk if roadmap else pin
+                at_ = mtrunk or "trunk"
                 row = rows.match(plain(section)) if section and body else None
                 if row and conv and path in (OLD_LOG, OLD_IDEAS) and (not code or row.group(1) == plain(section)):
                     # An old id names, by number, the record or idea that holds that entry now; a
@@ -13717,17 +13650,17 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
                         out.append(f"{f}:{n} cites {cited_as}/{path} § {row.group(1)}, the log {ref} converted to "
                                    f"records: now `{shown_pointer(held, ours, root)}`")
                     else:
-                        out.append(f"{f}:{n} cites {cited_as}/{path} § {row.group(1)}, which {ref} {pin} has no row for")
+                        out.append(f"{f}:{n} cites {cited_as}/{path} § {row.group(1)}, which {ref} {at_} has no row for")
                     continue
                 if row and (not code or row.group(1) == plain(section)):
                     # A decision is a log entry's heading, or a row in a register from before the log.
                     if not re.search(rf"^(?:\s*\|\s*{re.escape(row.group(1))}\s*\||### {re.escape(row.group(1))}(?!\w))",
                                      body, re.M):
                         # A superseded entry is removed from the log: the citation moves to its successor.
-                        by = holds_now(row.group(1), body, pin if loc else None,
+                        by = holds_now(row.group(1), body, held_at if loc else None,
                                        str(loc) if loc else None)
                         now = shown_pointer(by, ours, root) if by and "/" in by else f"{ref}/{path} § {by}"
-                        out.append(f"{f}:{n} cites {cited_as}/{path} § {row.group(1)}, which {ref} {pin} has no row for"
+                        out.append(f"{f}:{n} cites {cited_as}/{path} § {row.group(1)}, which {ref} {at_} has no row for"
                                    + (f": now {now}" if by else ""))
                     continue
                 level, _ = pointer_gap(path, section or None, code, body)
@@ -13767,7 +13700,7 @@ def meta_citations(root: Path, para: dict, ids: str, loc: Path | None = None,
 
 
 def uncovered_paths(root: Path, loc: Path, para: dict) -> None:
-    """Report this repo's files that a metarepo decision at the pin cites but contract_paths
+    """Report this repo's files that a metarepo decision cites but contract_paths
     doesn't cover: the decision then describes behavior that can change with no P2 asking.
     A root file in ROOT_DOCS counts only after this repo's name. Only reported: the rule reads trunk's `contract_paths`, and adding a path is the owner's choice."""
     ids = DECISION_IDS
@@ -14060,7 +13993,7 @@ def pointer_cleanup(root: Path) -> list[str]:
         return [f"no metarepo cache ({CACHE}): run `jig sync`, then update again"]
     out = []
     para = para_of(config_here(root)) or {}
-    meta, pin = para.get("meta", ""), para.get("pin", "")
+    meta = para.get("meta", "")
     loc = meta_checkout(root, para) if para else None
     olds = dict(LAYOUT)
     for f, path, section, code, level, gap in dangling(root):
@@ -14076,17 +14009,17 @@ def pointer_cleanup(root: Path) -> list[str]:
         commit, now = found
         what = (f"renamed to {now} in {commit}" if level == NO_FILE and now != "deleted"
                 else f"removed in {commit}")
-        # A branch answer from this repo's metarepo: its rewrite is pending until the pin holds
-        # the branch. Once the pin holds it and the pointer still dangles, the rewrite missed it,
-        # and nothing else will fix it. A metarepo out of reach can't say, so it stays pending.
+        # A branch answer from this repo's metarepo: its rewrite is pending until the metarepo's
+        # trunk holds the branch. Once it does and the pointer still dangles, the rewrite missed
+        # it, and nothing else will fix it. A metarepo out of reach can't say, so it stays pending.
         branches = [x.group("pbranch") or x.group("branch") for x in
                     trunk_answers(commit, Board.trunk_name(root), [f"{DIR}/project/specs/", *olds[f"{DIR}/project/specs/"]])
                     if (x.group("pbranch") or x.group("branch")) and name_in(x.group("pmeta") or x.group("meta"), {meta})]
-        pinned = [b for b in branches if loc is not None and pin and proposal_in(loc, b, pin)]
+        pinned = [b for b in branches if loc is not None and proposal_in(loc, b, meta_trunk(loc))]
         pending = [b for b in branches if b not in pinned]
         if pending:
             out.append(line + f"this repo {what}, and the metarepo's rewrite is pending on "
-                       f"{pending[0]}: it resolves when the pin holds that branch")
+                       f"{pending[0]}: it resolves when the metarepo's trunk merges that branch")
             continue
         shown = shown_section(plain(section), code) if level == NO_HEADING else None
         where = f"{path} § {shown}" if shown else path
@@ -14135,10 +14068,9 @@ def contract_removals(root: Path, trunk: str) -> list[str]:
                                                          "--diff-filter=A", "--format=", commit).splitlines()):
             continue                    # a claim written with the commit answered it
         what = "; ".join(f"{o} → {n}" if n else f"{o} deleted" for o, n in gone)
-        pin = config_of(raw).get("pin") or "the pin"
         now = "; ".join(f"moved to {n}" if n else "deleted" for _, n in gone)
         text = (f"{short} {subject}: {what}: "
-                + row_offer(f"the contract at {pin}: {', '.join(o for o, _ in gone)}", f"{now}, {short}"))
+                + row_offer(f"the contract: {', '.join(o for o, _ in gone)}", f"{now}, {short}"))
         for n in [n for _, n in gone if n and not matches(n, today)]:
             text += f"; {n} isn't a contract path: add it to contract_paths if it still holds the contract"
         out.append(text)
@@ -14205,7 +14137,7 @@ def cmd_propose(root: Path, args) -> int:
     write_text(spec, text)
     print(f"made {branch} in {para['meta']} and recorded it in {args.spec}.")
     print(f"Write the change there on that branch (git -C {shell_word(loc)} worktree add "
-          f"<dir> {shell_word(branch)}); it lands by the metarepo's own review and release.")
+          f"<dir> {shell_word(branch)}); it lands by the metarepo's own review and merge.")
     return 0
 
 
@@ -14215,21 +14147,17 @@ def withdraw_proposal(root: Path, para: dict, loc: Path, branch: str, reason: st
     reason = (reason or "").strip()
     if not reason or "\n" in reason:
         die("usage: jig propose --withdraw <branch> --reason <text>", 2)
-    name, pin = para["meta"], para["pin"]
+    name = para["meta"]
     hits = [(spec, m) for spec in sorted((root / SPECS).glob("*.md"))
             for m in PROPOSAL.finditer(read_text(spec))
             if m.group("branch") == branch and name_in(m.group("meta"), {name})]
     if not hits:
         die(f"no spec here says `meta: {name} proposal {branch}`", 2)
+    # Merged, it isn't moot: sync closes its rows.
     git("fetch", "-q", "--tags", cwd=str(loc))
-    if proposal_in(loc, branch, pin):
-        die(f"{name} {pin}, the pin, already holds {branch}: a released proposal can't be withdrawn", 2)
-    # Released above the pin, it isn't moot: the pin moves, and sync closes its rows.
-    later = next((t for t in released_tags(str(loc)) if version_key(t) > version_key(pin)
-                  and proposal_in(loc, branch, t)), None)
-    if later:
-        die(f"{name} {later} released {branch}: bump the pin instead (`jig sync` on trunk says how), "
-            "and sync closes its rows", 2)
+    if proposal_in(loc, branch, meta_trunk(loc)):
+        die(f"{name}'s trunk already holds {branch}: a merged proposal can't be withdrawn; "
+            "`jig sync` on trunk closes its rows", 2)
     for spec, m in hits:
         text = read_text(spec)
         line = re.sub(r"meta: \S+ proposal \S+", lambda _: f"meta: {repo_ref(name)} withdrawn {branch} — {reason}",
@@ -25301,18 +25229,18 @@ def cmd_rig(root: Path, args) -> int:
 MOVE_IN = "move-in"
 # The buffer row step 1 writes, whose claim names the product: step 2 reads it back.
 MOVE_IN_NOW = "its phases and list, moving in"
-BUFFER_SEED = ("# Buffer\n\n| Id | Metarepo claim (`<meta>/<path> § section`, at the pin) | This repo now "
+BUFFER_SEED = ("# Buffer\n\n| Id | Metarepo claim (`<meta>/<path> § section`, on its trunk) | This repo now "
                "(source, commit) | Decided (who, date) | State |\n|---|---|---|---|---|\n")
 # The pararepo's buffer ledger as its template: written only in a pararepo.
 BUFFER_TEMPLATE = (
     "# B-NN. The claim this repo moved away from, in a line\n\n"
     "- **Date:** YYYY-MM-DD\n- **Status:** open\n\n"
-    "## Metarepo claim\n\n`<meta>/<path> § section`, at the pin, and what it says.\n\n"
+    "## Metarepo claim\n\n`<meta>/<path> § section`, on its trunk, and what it says.\n\n"
     "## This repo now\n\nWhat this repo does instead: the source, the commit.\n\n"
     "## Decided\n\nWho decided, and the date.\n\n"
     "<!-- The sync buffer, one claim a file: every metarepo claim this pararepo has moved away from, made in\n"
     "the commit that moves away (P2). `jig release` proposes every open claim at once (`proposed in <branch>`);\n"
-    "`jig sync` deletes each one the metarepo's release took, and `jig sync --answered` one it answered some\n"
+    "`jig sync` deletes each one the metarepo's trunk took, and `jig sync --answered` one it answered some\n"
     "other way. A claim is never edited but its status line: a change of mind deletes it and writes a new one\n"
     "with a `## Replaces` naming it. -->\n")
 
@@ -27995,7 +27923,7 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--para", metavar="METAREPO", nargs="?", const="",
                    help="cite this metarepo at a released tag; alone, regenerate the header from the config")
     i.add_argument("--location", help="with --para: the metarepo's checkout, recorded in repos.json")
-    i.add_argument("--pin", help="with --para: the release to cite (default: the latest)")
+    i.add_argument("--pin", help="with --para: the release whose artifact it consumes (default: the latest, when --contract names a metarepo file)")
     i.add_argument("--contract", nargs="*", help="with --para: globs whose changes need a metarepo proposal")
     ih = sub.add_parser("install-hooks", help="(re)write the git hooks")
     ih.add_argument("--replace", action="store_true",

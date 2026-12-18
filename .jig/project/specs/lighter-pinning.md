@@ -42,6 +42,9 @@ A pararepo reads its metarepo's decisions and docs at the metarepo's trunk, as i
 ## Decisions
 - Answered: how much of the pin goes. (1, recommended) decisions and docs are read at trunk, and a pin stays only for a consumed artifact, so a metarepo holding none (the shape `meta-para-shape` gives it) has no pins; (2) pins stay on everything, and only the required move to each tag is replaced by the works-together line. Because 1 removes the most pin code and is what "not for decisions and docs" says. The owner, 2026-12-17, taking (1): "pinning: decisions and docs read at trunk, a pin only for a consumed artifact".
 - Interpreted: the works-together statement is one `Works with:` line per release in the metarepo's `CHANGELOG.md`, a file every release already writes.
+- Interpreted: a consumed artifact is a file on the metarepo's trunk that the pararepo's `contract_paths` match, apart from its entry files, root docs and `.jig/`; `init --para` pins the latest release only when one exists. Rejected: a second list of artifact paths, since `contract_paths` already names what the pararepo builds against.
+- Interpreted: a pin-bump request stays, staged only in a pararepo that pins a release, and only when a newer release changes a file it consumes, listing those files and the Breaking lines. Rejected: dropping pin-bump requests, which leaves a pinned artifact's change unannounced.
+- Interpreted: the buffer settles when the metarepo's trunk merges a proposal (`meta: <name>: take B1`, no config change), and the gate waits for that merge, not a release. Rejected: settling at a release with a pin move, since docs and decisions no longer pin.
 
 ## Roles
 drafter: tier 2, effort 2
