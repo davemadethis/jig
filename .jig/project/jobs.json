@@ -165,7 +165,12 @@
       "marketing/FEATURES.md",
       "plugin/templates/jig/process/rules/rules-metarepo.md",
       "plugin/templates/jig/process/rules/rules-pararepo.md",
-      "docs/metarepos.md"
+      "docs/metarepos.md",
+      "plugin/templates/jig/process/rules/rules-release.md",
+      "plugin/templates/jig/process/rules/rules-decisions.md",
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "plugin/skills/update/SKILL.md"
     ],
     "reserved": {}
   },
