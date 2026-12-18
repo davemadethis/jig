@@ -135,6 +135,8 @@ While building:
 - Interpreted: answered findings stay shown with their outcome, as contract exceptions are today, and count as answered. Survey's last line no longer counts them as waiting.
 - Interpreted: an `old-id:` finding's id carries the id as written (`old-id:protocol/templates/hiring-mandate.md:D-1`), one per file and id, not per line.
 - Answered: dropping the conversion's bare-id rewrite is in scope. It is the same guess acting instead of proposing, and it would edit a legal template's section names in a repo that isn't a metarepo. The owner, 2026-12-18: "yes".
+- Interpreted: the conversion still writes a bare old id as its record's or idea's id inside the records and ideas it writes from the log's own text, where a bare id can only be the log's and the file is never edited afterwards (M2). Every other tracked file keeps its bare ids as written, listed as `old-id` findings. A page's bare id of an old non-`D-` prefix (a metarepo's `decision_prefix`) is left as written and not listed.
+- Interpreted: an `ending` finding skips files under `docs/` as well as pages: a figure or a datasheet is the docs tree's, as the findings smoke's page folder holds one.
 - The code-endings part changes what the hook refuses only in a repo whose owner lists an ending. In no repo does it change on update alone, so this spec does not need build placement beside rules-code.
 
 ## Roles
