@@ -35,7 +35,7 @@
   },
   "cards-every-turn": {
     "spec": ".jig/project/specs/cards-every-turn.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -54,7 +54,8 @@
       "plugin/skills/stage/SKILL.md",
       "plugin/skills/stubnode/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "homes": {
     "spec": ".jig/project/specs/homes.md",
