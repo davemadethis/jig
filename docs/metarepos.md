@@ -8,9 +8,14 @@ points, and nothing copies it.
 ## Setup
 
 A repo's `.jig/process/config.json` says what kind of repo it is: `kind` is `ortho` for a repo of
-its own (an orthorepo, what `python3 .jig/jig.py init` makes), `meta` or `para`. Beside it are the
-family's settings, each in every kind's config and `null` where the kind has none: a metarepo's
-`paras`, the pararepos it leads; a pararepo's `meta`, `pin` and `contract_paths`.
+its own (an orthorepo, what `python3 .jig/jig.py init` makes), `meta` or `para`. A metarepo and its
+pararepos are a mono [family](glossary.md#family), written the way every family is: each config
+holds the family's `type` (`mono`), its one `head` (the metarepo, `null` in its own config) and,
+in the head's, its `members` (the pararepos it leads), beside every repo's `visibility`. A
+pararepo also holds its `pin` and `contract_paths`. Every key is in every config, `null` where
+unused; `.jig/process/rules/rules-repos.md` defines them all, and the other types of family:
+`meso`, a private repo and its publics, and `poly`, two or more orthorepos.
+`python3 .jig/jig.py family` prints the family, read from each member's trunk.
 
 `python3 .jig/jig.py init --meta` makes a repo a metarepo. Its pages sit in genre folders under
 `docs/`, declared at init in `genres` in `.jig/process/systems.json`: products, features,

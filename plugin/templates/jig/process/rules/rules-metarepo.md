@@ -38,16 +38,12 @@ dropped. Records and ideas are entry files always, and each is recorded by itsel
 change line for one. A reversed decision is a new record that replaces the old, which is
 deleted in the same commit, git keeping it.
 
-A repo's kind is `kind` in `.jig/process/config.json`: `ortho` for an orthorepo, a repo of its
-own; `meta` for a metarepo; `para` for a pararepo. Each side's gates are on only when trunk's
-config says its kind. The config holds every family key in every kind, `null` where the kind
-takes none:
+A metarepo and its pararepos are a mono family: the metarepo its head, listing its pararepos as
+`members`, each pararepo naming it as its `head` (`rules-repos.md`, for kind, type, visibility and
+the config keys). A pararepo's config also holds what only a pararepo sets:
 
 | Key | `ortho` | `meta` | `para` |
 |---|---|---|---|
-| `name` | its name | its name | its name |
-| `paras` | `null` | the pararepos it leads | `null` |
-| `meta` | `null` | `null` | the metarepo it follows |
 | `pin` | `null` | `null` | the metarepo release it builds on |
 | `contract_paths` | `null` | `null` | its contract paths |
 
@@ -106,7 +102,7 @@ a chained `pre-push.local` hook gets the same pushed refs.
 In a metarepo the release needs no `release.sh` steps; its level is chosen as Versioning (`rules-release.md`) says.
 
 **A pin-bump request.** After its tag, a metarepo's `jig release` stages a request in each pararepo
-its config's `paras` lists, found through `jig repos`, whose trunk config names it as `meta`, when
+its config's `members` lists, found through `jig repos`, whose trunk config names it as `head`, when
 the release broke something that pararepo cites: a citation that resolved at the previous tag and
 dangles at the new one, or a decision id the release removed or superseded, cited as
 `<metarepo>/<path> § <id>`. Every repo's decision ids are `D-####`, so a bare id is the pararepo's own.

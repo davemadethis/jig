@@ -41,7 +41,9 @@ the process page, a hardware page, a skill, a decision record, an idea, a workar
 glossary term and product, and the roadmap's records as JSON examples): `/jig:drafter` copies the
 spec's, each record and ledger item starts from its template, and the first process placed there creates `.jig/process/process.md`.
 
-Then run `python3 .jig/jig.py init` — it writes the board, `CHANGELOG.md`, the roadmap's
+First ask the owner whether this repo is public (anyone may read it) or private: jig reads the
+answer, never guesses it, and init refuses without it (`.jig/process/rules/rules-repos.md`, Visibility).
+Then run `python3 .jig/jig.py init --visibility public` or `--visibility private` — it writes the board, `CHANGELOG.md`, the roadmap's
 empty structure (`.jig/project/roadmap.json`: every stand-alone repo and metarepo keeps one, and a
 pararepo plans from its metarepo's, so `init --para` writes none), and installs the git hooks
 that enforce the rules. A root `ROADMAP.md` of the repo's own holds the roadmap back: init says
@@ -56,7 +58,7 @@ metarepo's docs tree), so ask which genres it uses, offering two templates:
 - **product ecosystem**: `products`, `features`, `principles`, `concepts`;
 - **custom**: the folder names the owner gives.
 
-Then run `python3 .jig/jig.py init --meta --genres product-ecosystem`, or
+Then run `python3 .jig/jig.py init --visibility <answer> --meta --genres product-ecosystem`, or
 `--genres <a,b,c>`, in place of the plain `init`. It writes `kind: meta` in `.jig/process/config.json`, the
 genres in `.jig/process/systems.json`, and
 an `### <genre>` term for each under `# Basic terms` in `docs/glossary.md`, where each genre is defined

@@ -16,10 +16,14 @@ so a branch can't weaken the rules it's judged by.
   [token](glossary.md#token), and print the `jig repos family` line that would let it pass. A commit outside the
   [job](glossary.md#job)'s files, a scarce number the branch doesn't hold, a [workaround](glossary.md#workaround) with
   no workaround record, or a code file no [system](glossary.md#system) claims is refused, with the reason.
-  In the private half of a [pair](workflows.md#pairs), a commit that leaves a tracked file in
-  neither or both of `.jig/process/export.json`'s `public` and `private` lists is refused, naming
-  each file, and so is a `public` glob matching `.jig/`. A config naming a `pair` on any side but
-  `private`, or `side: private` with no `pair`, is refused too.
+  In a private repo that [exports](workflows.md#exports), a commit that leaves a tracked file in
+  neither or both of a public's `public` and `private` lists in `.jig/process/export.json` is
+  refused, naming each file, and so is a `public` glob matching `.jig/`, a public listed with no
+  classification, or a classification for a repo it doesn't list. A config whose
+  [family](glossary.md#family) keys don't fit (`.jig/process/rules/rules-repos.md`) is refused too:
+  an unknown `type`, `head` and `members` both set, a kind its type doesn't take, no `visibility`,
+  `publics` on a repo that isn't private, and the older keys meta, paras, pair and side,
+  each named with its new key, since they move by hand.
   In a repo with a [database under the data rules](data.md), so is a migration that drops a table
   or a column, drops a schema with `CASCADE`, truncates or deletes rows with no `-- jig D23:` line before it carrying the owner's
   quoted words and a restore point, a migration holding `jig development`, the development database's mark (D19),
@@ -34,9 +38,9 @@ so a branch can't weaken the rules it's judged by.
   branches and its message branch, and any tag, deletion or push that isn't a fast-forward. Once
   a job has merged it is on no board, so the hubnode's `jig merge` may delete its branch there.
   The hubnode's push of trunk also deletes the remote branch of each merge it carries that was
-  finished by hand, when the merge holds the branch's tip, and only that tip. In a private half
-  it refuses any push to a remote anyone can read, whatever the push holds: the public half is
-  written by `jig pair export`, never pushed from the private half.
+  finished by hand, when the merge holds the branch's tip, and only that tip. In a private repo
+  that exports it refuses any push to a remote anyone can read, whatever the push holds: its
+  publics are written by `jig export`, never pushed from it.
 - **post-checkout** runs `.jig/process/scripts/setup.sh` in a new worktree. It warns when the trunk
   checkout has moved off trunk.
 - **post-merge** runs the setup script again after a merge.
@@ -76,8 +80,8 @@ minute. It has four hooks:
   also gets what `jig watch --once` fetched from the other machine, and is told when no watcher
   runs. On a stubnode that run also removes the clean worktree and branch of a scope the
   hubnode merged, and names one that still holds a file. A stubnode's clone is named as one, with `/jig:stubnode`.
-  A public half's clone (`side: public`) is named as one, published from a private source, where
-  nothing runs, and nothing about jobs.
+  A public export's clone (`visibility: public` in a meso family, as the export writes it) is
+  named as one, published from a private source, where nothing runs, and nothing about jobs.
 
 ## Opting in
 

@@ -74,8 +74,8 @@ owner's made under any name but their GitHub one (`jig privacy identity`).
 
 A refusal prints what to write instead of each find. A refused push is the owner's to answer:
 show them what `jig privacy` prints, and only on their word run the `--allow` it names, with their
-words, to let that one push through. In the private half of a pair, a push to a remote anyone can
-read is refused outright: the public half is written only by the export (`rules-pairs.md`).
+words, to let that one push through. In a private repo that exports, a push to a remote anyone can
+read is refused outright: its publics are written only by the export (`rules-export.md`).
 
 **Fixed, whatever the config says:** the owner's word before merge, push and publish; a fresh
 session for every review; a complete check before a release. The commit hook refuses any

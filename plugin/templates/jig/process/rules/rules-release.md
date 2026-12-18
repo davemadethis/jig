@@ -52,8 +52,8 @@ sends out (a push, a hosted release, a store upload), with the files this run bu
 from the repo root. While the script still holds its `# TODO: publish steps.` line, the
 publish isn't decided yet: jig skips it and prints the push command. A repo that publishes
 nothing deletes the line. A publish that fails leaves the tag, which may already be pushed:
-jig prints the command to run it again and exits 1. In the private half of a pair, the release
-tags and stops before `publish.sh`, for the publisher's export (`rules-pairs.md`).
+jig prints the command to run it again and exits 1. In a private repo that exports, the release
+tags and stops before `publish.sh`, for the publisher's export (`rules-export.md`).
 
 ## Retro
 

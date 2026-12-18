@@ -74,9 +74,11 @@ share. It holds no code and copies nothing from them.
 
 ### Family
 
-The repos that share a family name in `jig repos` (`jig repos family <name> <repo>…`), most
-often a metarepo and its pararepos, or the two halves of a pair. Inside a family, text names each
-repo plainly; outside it, a repo is written as its [token](#token). A repo with no family name is a
+The repos that share a family name in `jig repos` (`jig repos family <name> <repo>…`). Each
+repo's config gives the family's type, its one head and the head's members: `mono`, a metarepo
+and its pararepos; `meso`, a private repo and its publics; `poly`, two or more orthorepos. A repo is
+in one family at most, whatever its relationships in it. Inside a family, text names each repo
+plainly; outside it, a repo is written as its [token](#token). A repo with no family name is a
 family of one.
 
 ### Orthorepo
@@ -89,28 +91,30 @@ It isn't a monorepo.
 A code, firmware or hardware repo that cites a metarepo at a released tag. It changes the
 metarepo only through a proposal branch. It isn't a fork or a submodule.
 
-## Pair
+## Meso relationship
 
-One link between two repos: one private half and the public half made from it. A repo has one
-pair at most, its config's `pair`. The private half is the source of truth, every
-file it tracks classified public or private; the public half holds only what the export writes,
-one commit per release. It isn't a fork or a mirror: nothing flows back but what a job ports.
+The link from one private repo to one or more publics made from it: a meso family's head and its
+members, or a private repo's `publics` in another family. The private repo is the source of truth,
+every file it tracks classified public or private for each public; a public holds only what the
+export writes, one commit per release. It isn't a fork or a mirror: nothing flows back but what a
+job ports.
 
 ### Export
 
-`jig pair export`: the public half's files built from a release tag of the private half, private
-spans cut, searched for anything private, built on its own and committed to the public clone. A
-find refuses it, and nothing is written. It never pushes.
+`jig export`: a public's files built from a release tag of the private repo, private spans cut,
+searched for anything private, built on its own and committed to the public's clone. A find
+refuses it, and nothing is written. It never pushes.
 
 ### Publisher
 
 The role that runs the export for a release, reads every changed line of the public diff and
 reports to the hubnode. It isn't the release: the hubnode still pushes, on the owner's word.
 
-### Side
+### Visibility
 
-Which half of a pair a repo is: `private`, `public`, or `none` for a repo in no pair. It is a key
-of the repo's config, and absent reads as `none`.
+Whether a repo is `public` or `private`, a key of every repo's config. Any repo may be private but
+a public export. A private repo that lists publics exports to them and never pushes where anyone
+can read.
 
 ### Token
 
