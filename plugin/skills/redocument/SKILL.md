@@ -76,7 +76,7 @@ Otherwise:
    hides pages (a code repo's reading of the tree, where they were content, not docs): on the
    owner's yes, on trunk, then survey again, so its rows seed the remap. Every page goes to
    `docs/<genre>/<name>.md`,
-   a genre being a folder `genres` in `.jig/process/systems.json` declares (any folder under
+   a genre being a folder `genres` in `.jig/product/systems.json` declares (any folder under
    `docs/` when it declares none): survey's `to` keeps a page's top folder as its genre, and a page at the root,
    or a genre nested in a genre, is placed by the remap. Give the table a Cited-by column: on
    each moved page's row, every pararepo file that cites its path or one of its headings, one
@@ -115,7 +115,7 @@ Otherwise:
    other files; one that does (subsystem pages, files it links, `datasheets/`) is
    `docs/<system>/<system>.md` or `docs/<system>/<subsystem>/<subsystem>.md`. A
    subsystem inside a subsystem is asked of the owner with its rationale, as `.jig/process/rules/rules-docs.md`
-   (Documentation) says, and lands as a `deep_subsystems` entry in `.jig/process/systems.json` on trunk
+   (Documentation) says, and lands as a `deep_subsystems` entry in `.jig/product/systems.json` on trunk
    on a yes. Name the cleanup route in
    the pointers branch (step 6).
 
@@ -180,7 +180,7 @@ Otherwise:
    `<this skill's absolute path>`", the expansion of
    `${CLAUDE_PLUGIN_ROOT}/skills/redocument/SKILL.md` in the hubnode's session. The
    worker cannot load this skill itself.
-5. **As each job merges,** write that page's system on trunk in `.jig/process/systems.json`
+5. **As each job merges,** write that page's system on trunk in `.jig/product/systems.json`
    (`.jig/process/rules/rules-systems.md`) from the System list in its handoff note's conversion
    report (R5: subnodes propose it, never write it). In a
    pararepo, also fill that page's lines in `.jig/project/specs/redocument-pointers.md` from the
@@ -196,7 +196,7 @@ Otherwise:
      per-job `.jig/project/specs/redocument-<page>.md` specs, and `.jig/project/specs/redocument-pointers.md`
      in a pararepo; git history keeps them, and the pointers branch is the live record until
      the pin holds it;
-   - removes every system whose page is an old path from `.jig/process/systems.json`, `drop` rows included, and
+   - removes every system whose page is an old path from `.jig/product/systems.json`, `drop` rows included, and
      every `findings` entry naming a path the remap moved or removed, its exceptions recorded
      again at the new page in step 2 (on trunk, by the hubnode, either route);
    - removes the old shape's acceptance from each holder's check, the counter over numbered
@@ -224,15 +224,16 @@ Your spec carries the job's remap rows and the Sources. You write only your page
    file a pointer names. A claim whose only record is the old page is kept as worded and
    flagged, never left off.
 2. **Write** the page from `.jig/process/templates/page.md`, to the contract: a lead paragraph, sections
-   named for what its code has, optional Talks to, optional Invariants. An old page's list of what it uses or serves goes under `## Talks to`, keeping only
+   named for what its code has, optional Talks to, optional Invariants (pointers to `.jig/product/promises.md`). An old page's list of what it uses or serves goes under `## Talks to`, keeping only
    what crosses the system's boundary; calls inside the system are the body's or nowhere.
    Every claim of the old page, a Rules entry or a house-format section's statement, gets
    exactly one fate:
    - **still true of the code** → described in the body;
    - **passes the admission test** (a why it must hold, and what holds it: a named test, a
-     check in the repo's check script named by its step, what is seen on screen, or what is
-     seen on a board; review is no holder) → `## Invariants`,
-     as `- <fact> — <why>; held by <holder>.`;
+     named step of the repo's check script, or the hook) → an entry in
+     `.jig/product/promises.md` under the system's `### <system>` heading,
+     `- I<n> <fact>. Why: <why>. Held by: <holder>. Since: <date>.`, and a pointer in the page's
+     `## Invariants`, ``- `promises.md` I<n>``;
    - **a parked intent, a status or a plan** (an `## Undefined`, `## Status` or `## Roadmap`
      section, "phase 3", a priority order) → a No phase candidate in the report, naming
      this page, added to `.jig/project/roadmap.json` on trunk only once the owner confirms it; never on

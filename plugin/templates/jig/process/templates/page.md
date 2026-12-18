@@ -26,9 +26,8 @@ page or contract where one exists. Calls inside the system stay in the body.>
 
 ## Invariants
 
-<Optional; delete the section if nothing qualifies. Only load-bearing facts, each with why it
-must hold and what holds it: a named test, a check in the repo's check script named by its
-step, what is seen on screen, or what is seen on a board. An entry nothing holds goes in the
-body.>
+<Optional; delete the section if the system has none. Only pointers: the invariants themselves
+are one list in .jig/product/promises.md, under this system's heading, each with its why and its
+holder.>
 
-- <Fact> — <why it must hold>; held by <test_name>.
+- `promises.md` I1

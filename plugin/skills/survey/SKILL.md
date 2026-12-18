@@ -25,7 +25,7 @@ Report the output, then say what it means in a few lines:
   `.jig/process/deferred/` review findings not in it,
   a skill a procedure agents run, `.jig/process/process.md` the rest of how the repo is worked, `README.md` outsiders, git for history. Zero inbound links plus
   a stale last-commit is a document written once and never read again; git keeps it either way.
-  If a directory ships markdown as code, list it under `not_docs` in `.jig/process/systems.json` as a glob
+  If a directory ships markdown as code, list it under `not_docs` in `.jig/product/systems.json` as a glob
   such as `dir/**`. Survey names any `not_docs` glob that matches no file.
 - **Rules files, copies, pages.** Survey checks every Markdown file against the homes
   `.jig/process/rules/rules-docs.md` (Documentation) lists, by shape. An `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` off
@@ -35,11 +35,16 @@ Report the output, then say what it means in a few lines:
   with everything they touch.
 - **Pages off the page contract.** A page describes what is built: a lead paragraph, sections
   named for what its code has, optional Talks to (what crosses the boundary), optional
-  Invariants. Survey names an
+  Invariants, pointers only into `.jig/product/promises.md`. Survey names an
   old Now/Rules/Checks page ("old contract — convert", a job of its own in this repo,
-  `/jig:redocument`: fold what it says into description, delete what no longer holds, keep as
-  Invariants only entries with a why and a holder), an invariant missing its why or holder,
-  and a page with no lead paragraph.
+  `/jig:redocument`: fold what it says into description, delete what no longer holds, move
+  each invariant with a why and a holder to `.jig/product/promises.md`), an invariant stated on
+  a page, and a page with no lead paragraph.
+- **Off their homes.** A note, a report or its data, or a guide outside its home; principles,
+  hard rules, invariants or dependency lists outside `.jig/product/promises.md`; a promise held
+  only by prose or by a test or check step the repo doesn't have; a document not yet committed;
+  and a systems map still at `.jig/process/systems.json` (`.jig/process/rules/rules-docs.md`, Homes).
+  Each line names where it goes; `/jig:update` proposes the moves as one decision card.
 - **Old-contract holders.** A check of the old Now / Rules / Checks headings, a `reserve`
   counter over numbered page headings, an always-loaded line that makes page rules bind or
   cites a page by number. Each converts with the pages: `/jig:redocument` makes them its first

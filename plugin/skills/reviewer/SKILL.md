@@ -122,6 +122,9 @@ runs instead, recorded without `--change`. A clean `jig sync` needs neither:
 ## What counts
 
 Rank findings: **blocking** (wrong, or misses the spec) / **should-fix** / **optional**.
+Tie each blocking finding to what it breaks: a promise in `.jig/product/promises.md` by its id
+(a principle by what it rules out), or a line of the spec. A finding that is neither is not
+blocking. A diff that changes a promise without the owner's word on its card is blocking.
 Style is not a finding. Neither is an abstraction that isn't there yet. A finding that touches
 the property the diff exists to hold is never optional, whether or not it predates the diff —
 "pre-existing" says when a hole appeared, not whether this change must close it.

@@ -81,13 +81,21 @@ dropped — and prints what is left to you for the same commit: the references i
 the list (an edit, a fold, a nest) you make by hand on its yes; jig acts on the record, never
 on an answer in chat.
 
+**Off their homes** (`.jig/process/rules/rules-docs.md`, Homes) is survey's list, in the dry run
+too: a note, a report or its data, or a guide somewhere else; a principle, hard rule, invariant
+or dependency list outside `.jig/product/promises.md`; a promise held only by prose; a systems map
+still at `.jig/process/systems.json`. Question each one: propose its move, recommended, and ask for
+an exception only where the repo gives a reason for one. Put them all to the owner as one
+decision card (/jig:decision-cards). Move nothing yourself: each approved move is made by hand,
+the map's as `git mv .jig/process/systems.json .jig/product/systems.json` in one trunk commit.
+
 Some of them are survey's home findings. A **rules** file off root: sort it line
 by line by the test in `.jig/process/rules/rules-docs.md` (Homes): a rule every task needs into `AGENTS.md`, the
 rest of how the repo is worked into `.jig/process/process.md` (from `.jig/process/templates/process.md`
-when absent, and add `AGENTS.md`'s pointer line naming its trigger ("Before a release, read `.jig/process/process.md` § Release")), and only a fact the product must keep into its page's Invariants; repoint the lines named, delete it — but a package's own rules
+when absent, and add `AGENTS.md`'s pointer line naming its trigger ("Before a release, read `.jig/process/process.md` § Release")), and only a fact the product must keep into `.jig/product/promises.md` (Invariants, under its system), its page pointing to it; repoint the lines named, delete it — but a package's own rules
 file in a monorepo may stay on the owner's word, so ask before proposing the delete. A **copy** of jig's rules:
-delete it and point what names it at the ruleset in `.jig/process/rules/` that holds it. A page at home but **off the page contract** (no lead paragraph, an invariant with
-no why or holder, the old Now / Rules / Checks shape) is fixed where it sits: show its problems and the
+delete it and point what names it at the ruleset in `.jig/process/rules/` that holds it. A page at home but **off the page contract** (no lead paragraph, an invariant stated
+on the page instead of in `.jig/product/promises.md`, the old Now / Rules / Checks shape) is fixed where it sits: show its problems and the
 edit that answers each, and make it on a yes. A folder of **pages**: before the moves,
 ask whether each page is a subsystem to nest under its system's folder rather than a system of
 its own. Nest only system/subsystem: a page **below a subsystem** (survey's `deep`) folds into
@@ -251,7 +259,7 @@ with nothing answering them. Each offers one buffer claim: add it only on a yes,
    phases and items added later on the owner's word. A hand-written root `ROADMAP.md` holds it
    back: it is listed under the files to review, its content to move into `.jig/project/roadmap.json`
    first. A pararepo gets none: it plans from its metarepo's.
-   If it converted `.jig/process/docmap.json` to `.jig/process/systems.json`, each page is a system
+   If it converted `.jig/process/docmap.json` to `.jig/product/systems.json`, each page is a system
    now, its globs its code, its tests empty. Propose the tree to the owner
    (`.jig/process/rules/rules-systems.md`): each system's tests (the test files, or the suite's
    sections, that guard it; a test asserting a whole system's facts, a schema or a route table,

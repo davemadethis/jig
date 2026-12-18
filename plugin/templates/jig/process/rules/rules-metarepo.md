@@ -64,18 +64,17 @@ job's worktree (M4).
 **A metarepo's docs tree.** A metarepo's pages are under `docs/`, each in a genre folder:
 `docs/<genre>/<name>.md`, or `docs/<genre>/<name>/<name>.md` once it holds more than itself,
 with its subsystems below it. A genre is a folder directly under `docs/`, a category of the
-ecosystem the metarepo defines (products, features, principles, concepts), so the opposite of a
+ecosystem the metarepo defines (products, features, concepts), so the opposite of a
 code repo holds: genre folders are required here, where a code repo's tree names one product's
 parts. A genre has no page of its own and adds no depth; its term is an `### <genre>` heading under
 `# Basic terms` in `docs/glossary.md`, the one file directly in `docs/`. The optional `genres` in
-`.jig/process/systems.json`, beside `deep_subsystems`, lists them (`jig init --meta --genres a,b,c`,
-or `--genres product-ecosystem` for those four); without it, any folder under `docs/` is one. jig
+`.jig/product/systems.json`, beside `deep_subsystems`, lists them (`jig init --meta --genres a,b,c`,
+or `--genres product-ecosystem` for those three); without it, any folder under `docs/` is one. jig
 reads it only in a metarepo, and the hook refuses it in another kind's map. `jig survey` names a page directly in `docs/`, one in a folder `genres` doesn't declare,
 and every other Markdown file outside `docs/` that isn't a root document or a decision register
 (a file named `DECISIONS.md`, or holding decision rows), with `docs/<its top folder>/<name>.md`
 as where it goes; `/jig:redocument` moves them.
-There, a claim's source is a decision record or the pararepo file a pointer names; an Invariant's
-holder is a decision record in force; an open question is an idea in its repo's `.jig/product/ideas/`. A dated state
+There, a claim's source is a decision record or the pararepo file a pointer names; an open question is an idea in its repo's `.jig/product/ideas/`. A dated state
 section is checked against the pararepo's trunk and folded into the body or dropped.
 
 A metarepo's entry files are what pararepos cite: what a release counts, what M3 asks a changelog
@@ -165,3 +164,7 @@ Two rules for the metarepo's own pages:
   the decision record (a superseded one hops to its successor) or the glossary term, its peer
   records by Touches, each marked `home`, `pointer` (a `§` reference or a link to the home)
   or `copy`. It finds names only; a copy in other words is the spec writer's to find.
+
+**A family's promises.** A metarepo's `.jig/product/promises.md` holds the family's principles,
+and each pararepo's lists only its own (`rules-docs.md`, Homes). A genre folder of principles is
+no genre: `jig survey` lists its pages for `/jig:update` to move into `promises.md`.

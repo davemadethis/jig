@@ -28,7 +28,12 @@ Before anything is built:
 
 1. Restate the intent in one sentence. If you can't, ask — one question, the hard one, not the obvious one — but only one the owner's own words leave open, checked as `/jig:decision-cards` (Is it open?) says.
 2. Copy the spec template to `.jig/project/specs/<kebab-task-name>.md` (create `.jig/project/specs/` if it isn't there yet) and fill it: copy `.jig/process/templates/spec.md`, the repo's copy of jig's template (`jig update` reports a `.jig/project/specs/_template.md` of the repo's own that differs). "Done when" must be checkable by running something.
-3. In `Source:` write "the owner" or the role, and the date: no person's name or session, and
+3. Fill `Rests on:` with the promises the spec rests on, by id from `.jig/product/promises.md`,
+   or `none`: they give the reasons to choose by where the owner's words leave a choice open. A
+   spec that would change a promise puts that change to the owner on its card before it is
+   written in. A spec whose output is a report for the owner names
+   `.jig/project/documents/<slug>.md` in Touches (`.jig/process/rules/rules-docs.md`, Homes).
+   In `Source:` write "the owner" or the role, and the date: no person's name or session, and
    a repo outside this one's family by its token, as `jig repos` prints it. Its header is an item's (`.jig/process/rules/rules-staging.md`, Staging): `jig item id <spec>`
    writes its `id`, a ULID, before its first commit, on any branch, or the hook refuses it. The
    spec names no scope: the scope that holds it says so. Hold it there
@@ -98,7 +103,7 @@ Before anything is built:
    one by one, with the unanswered choices of step 9: a subnode sends them to the hubnode, a hubnode
    drafting from its own conversation draws them as one decision card. Quote the answer under
    Decisions, and list each table's `tables` line for the hubnode to write into
-   `.jig/process/systems.json` (`"<table>": {"shape": "table" | "dataset", "spec": "<this spec>"}`,
+   `.jig/product/systems.json` (`"<table>": {"shape": "table" | "dataset", "spec": "<this spec>"}`,
    under the system that owns it).
 9. Show the spec, with its unanswered choices. A drafter in a subnode sends them to the
    hubnode with the spec, and the hubnode puts them to the owner as decision cards

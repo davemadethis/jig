@@ -25,7 +25,8 @@ Kind: software
 ### Page contract
 
 The shape every docs page keeps: a lead paragraph, sections named for what the system has,
-then optional Talks to and Invariants sections. It isn't a style guide for prose.
+then optional Talks to and Invariants sections, the Invariants only pointers into the promises.
+It isn't a style guide for prose.
 
 ### Spec
 
@@ -47,7 +48,7 @@ is traced to the merge that caused it. A batch isn't a release.
 
 The two files on trunk that say what's going on: `.jig/process/config.json` for the settings that
 rarely change, and `.jig/project/jobs.json` for the open jobs. Only the hubnode edits them, and
-`.jig/process/systems.json`, the map of the repo's [systems](#system), the same way. The board isn't a kanban view, and
+`.jig/product/systems.json`, the map of the repo's [systems](#system), the same way. The board isn't a kanban view, and
 nobody ticks anything on it.
 
 ### Gate
@@ -240,7 +241,7 @@ reports back to the hubnode. It never commits on trunk, pushes or merges.
 ### System
 
 A part of the product that works on its own, with its code, its tests and its page, mapped in
-`.jig/process/systems.json`. A subsystem is a system inside one. A system isn't a folder: its code
+`.jig/product/systems.json`. A subsystem is a system inside one. A system isn't a folder: its code
 globs may reach anywhere.
 
 ### Tier
