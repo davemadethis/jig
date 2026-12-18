@@ -147,7 +147,8 @@
       "plugin/skills/stage/SKILL.md",
       "plugin/templates/jig/process/rules/rules-metarepo.md",
       "plugin/templates/jig/process/rules/rules-pararepo.md",
-      "plugin/templates/jig/process/templates/glossary-product.md"
+      "plugin/templates/jig/process/templates/glossary-product.md",
+      "docs/metarepos.md"
     ],
     "reserved": {}
   },
