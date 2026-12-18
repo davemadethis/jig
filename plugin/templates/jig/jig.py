@@ -2224,7 +2224,8 @@ def cmd_open(root: Path, args) -> int:
           f"rulesets your role's skill names, then `{python()} {DIR}/jig.py rules`.\n"
           f"When you write or change a Proposed idea in {IDEAS}/, or meet a question only the "
           "owner can answer, message the hubnode then, with the rule sentence and the "
-          "alternative you rejected, and keep building.")
+          "alternative you rejected, and keep building. A reading with one realistic answer "
+          "is no question: write it as an Interpreted: line and name it in your report.")
     return 0
 
 
@@ -14655,12 +14656,13 @@ def cmd_item(root: Path, args) -> int:
 
 
 def item_show(root: Path, ids: list[str]) -> int:
-    """`jig item show <id>…`: each item's repo, file, state, and every scope or No phase list that
+    """`jig item show <id>…`: each item's name and id, its repo, file, state, and every scope or No phase list that
     holds it, in the roadmap this repo plans from (a pararepo's, its metarepo's trunk)."""
     board = Board.load(root)
     fam = family(main_root(), board.trunk)
     snap = Snapshot(board.trunk)
     state = family_states(snap, fam)
+    names = family_item_names(snap, fam)
     holding = scopes_holding(board)
     bad = 0
     def known(sn: Snapshot) -> set[str]:
@@ -14675,7 +14677,8 @@ def item_show(root: Path, ids: list[str]) -> int:
         where = "this repo" if i in here else next(
             (label for label, sn in (fam.others if fam is not None else []) if i in known(sn)), "")
         f = item_index(snap).get(i, "")
-        print(f"{i}: {where or 'found in no repo reachable here'}" + (f", {f}" if f else "") + f", {state(i)}")
+        print(f"{names[i]} ({i})" if i in names else i, end="")
+        print(f": {where or 'found in no repo reachable here'}" + (f", {f}" if f else "") + f", {state(i)}")
         for h in holding.get(i, []):
             print(f"  held by {h}")
         if not holding.get(i):
@@ -14774,7 +14777,7 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
     if not paths:
         print(f"{verb}: {came} → {', '.join(new_ids)}; nothing of it was tracked, so nothing is committed")
         return 0
-    body = "\n".join(f"{verb} into {', '.join(new_ids)} ({old})" for old, _ in olds)
+    body = "\n".join(f"{verb} {Path(f).name} into {', '.join(new_ids)} ({old})" for old, f in olds)
     msg = item_subject(root, f"{verb} {came}: into {', '.join(new_ids)}") + f"\n\n{body}"
     p = subprocess.run(["git", "commit", "-q", "-m", msg, "--", *paths], capture_output=True, text=True, encoding="utf-8")
     if p.returncode:
@@ -15707,10 +15710,15 @@ def drop_entry(data: dict, entry: str) -> list[str]:
 # The subjects jig writes for an item's end or its leaving, matched whole so a hand-written subject
 # that happens to start the same never ends anything: `resolve <file>: <how> (<id>)`, `drop <file>:
 # <the owner's words> (<id>)` (the last parenthesis is the id, whatever the words hold), a split's
-# or join's `split|join into <ids> (<id>)` body lines, a merge's `<id>: done elsewhere`; a carried
-# resolve, `resolve <file>: carried by <spec> (<id>)`; a forward, `forward <file> to <repo> (<id>)`.
-# In a metarepo each leads with `ROADMAP: `, as M6 asks a subject there to lead with what it touches.
-END_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?(?:(resolve|drop) [^\s:]+: .*|(split|join) into [^()\n]+) \(({ITEM_ID})\)$")
+# or join's `split|join <file> into <ids> (<id>)` body lines (a line from before the file was
+# written, `split|join into <ids> (<id>)`, ends its item all the same), a merge's `<id>: done
+# elsewhere`; a carried resolve, `resolve <file>: carried by <spec> (<id>)`; a forward, `forward
+# <file> to <repo> (<id>)`. In a metarepo each leads with `ROADMAP: `, as M6 asks a subject there
+# to lead with what it touches.
+END_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?(?:(resolve|drop) [^\s:]+: .*|(split|join) (?:[^\s:()]+ )?into [^()\n]+) \(({ITEM_ID})\)$")
+# The file each of those lines names, by the item's id: what an ended item is called.
+NAMED_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?(?:(?:resolve|drop) ([^\s:]+): .*|forward (\S+) to \S+"
+                           rf"|(?:split|join) ([^\s:()]+) into [^()\n]+) \(({ITEM_ID})\)$")
 CARRIED_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?resolve [^\s:]+: carried by (\S+) \(({ITEM_ID})\)$")
 FORWARD_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?forward [^\s:]+ to (\S+) \(({ITEM_ID})\)$")
 
@@ -15829,6 +15837,42 @@ def ended_items(snap: "Snapshot", board: "Board | None" = None) -> dict[str, str
     return out
 
 
+
+
+def item_names(snap: "Snapshot") -> dict[str, str]:
+    """Each item SNAP's trunk knows, its id to its name: its file's stem while the file is here;
+    once it has gone, the stem of the `Spec:` path on the newest note carrying its id, else of the
+    file its end, carry or forward line names. An id no record names has no entry here."""
+    return read_once(_item_names, snap)
+
+
+def _item_names(snap: "Snapshot") -> dict[str, str]:
+    out: dict[str, str] = {}
+    # The log is newest first: the first line naming an id names it.
+    for m in NAMED_SUBJECT.finditer(trunk_messages(snap)):
+        f = m.group(1) or m.group(2) or m.group(3)
+        out.setdefault(m.group(4), Path(f).stem)
+    for n in sorted((n for n in notes_in(snap) if n.spec), key=lambda n: (n.date, n.path)):
+        out.update(dict.fromkeys(n.items, Path(n.spec).stem))
+    out.update({i: Path(f).stem for i, f in item_index(snap).items()})
+    return out
+
+
+def name_labels(ids, names: dict[str, str]) -> dict[str, str]:
+    """Each of IDS, named for one output by NAMES (an id no record names is its own name): where
+    two of them share a name, each is followed by its id, so the two can be told apart."""
+    ids = list(dict.fromkeys(ids))
+    count: dict[str, int] = {}
+    for i in ids:
+        count[names.get(i, i)] = count.get(names.get(i, i), 0) + 1
+    return {i: names.get(i, i) if count[names.get(i, i)] == 1 or names.get(i, i) == i
+            else f"{names[i]} ({i})" for i in ids}
+
+
+def ref_label(ref: str, labels: dict[str, str]) -> str:
+    """A wait REF as a person reads it: a held entry's id, alone or after its scope, by its name."""
+    head, _, last = ref.rpartition("/")
+    return f"{head + '/' if head else ''}{labels.get(last, last)}" if ENTRY.fullmatch(last) else ref
 
 
 def resolve_register(root: Path, path: Path, dest: str, change: str, body: str, mark: str,
@@ -16974,8 +17018,8 @@ def show_columns(phases: list[dict], items: list[dict]) -> dict[str, int]:
 
 def show_cell(s: dict) -> str:
     # A No phase entry is an item, named as entry_cell names one.
-    path = (s.get("holds") or [{}])[0].get("path") if "entry" in s else ""
-    name = Path(path).stem if path else s["id"].rsplit("/", 1)[1]
+    h = (s.get("holds") or [{}])[0] if "entry" in s else {}
+    name = h.get("label") or h.get("name") or s["id"].rsplit("/", 1)[1]
     state = "blocked" if s["state"] == "open" and s.get("waits") else s["state"]
     room = SHOW_CELL - 3 - len(state)          # the brackets, and one space before the state
     name = name if len(name) <= room else name[:room - 1] + "…"
@@ -16983,9 +17027,9 @@ def show_cell(s: dict) -> str:
 
 
 def entry_cell(n: int, h: dict) -> str:
-    """An entry under its scope's cell: its place in the order, its item's name (its file's, the
-    id only where the file isn't here), and its state, one cell wide."""
-    name = Path(h["path"]).stem if h.get("path") else h["entry"]
+    """An entry under its scope's cell: its place in the order, its item's name (item_names, with
+    its id only where another entry in the chart shares it), and its state, one cell wide."""
+    name = h.get("label") or h.get("name") or h["entry"]
     head = f" {n}. "
     room = SHOW_CELL - len(head) - 2 - len(h["state"])
     name = name if len(name) <= room else name[:room - 1] + "…"
@@ -17022,6 +17066,10 @@ def render_show(phases: list[dict], items: list[dict], width: int = SHOW_WIDTH) 
     holds more than one; each product's No phase entries last. Wider than WIDTH, each phase is its
     own band, its first column at the left."""
     col = show_columns(phases, items)
+    labels = hold_labels(phases, items)
+    for h in [h for p in phases for s in p["scopes"] for h in s.get("holds") or []] + \
+            [h for s in items for h in s.get("holds") or []]:
+        h["label"] = labels[h["entry"]]
     groups: list[tuple[str, list[dict]]] = []
     for p in phases:
         if not groups or groups[-1][0] != p.get("product", ""):
@@ -17908,6 +17956,21 @@ def family_states(snap: Snapshot, fam: "Family | None") -> "Callable[[str], str]
     return state
 
 
+def family_item_names(snap: Snapshot, fam: "Family | None") -> dict[str, str]:
+    """Each item's name, as family_states gives its state: this repo's items read at SNAP, another
+    family repo's at its trunk (FAM's snapshots). An id names no repo, so this repo's name wins."""
+    out: dict[str, str] = {}
+    for _, sn in reversed(fam.others if fam is not None else []):
+        out.update(item_names(sn))
+    out.update(item_names(snap))
+    return out
+
+
+def trunk_names(board: "Board") -> dict[str, str]:
+    """family_names for the trunk this repo plans from: what a line for a person calls an item."""
+    return family_item_names(Snapshot(board.trunk), family(main_root(), board.trunk))
+
+
 _FULL: dict[tuple, object] = {}
 
 
@@ -17943,11 +18006,13 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
         p["type"] = phase_type(p["name"], p["product"], terms)
     state_of = family_states(snap, fam)
     own = item_index(snap)
+    names = family_item_names(snap, fam)
+    hold = lambda e: {"entry": e, "name": names.get(e, e), "state": state_of(e), "path": own.get(e, "")}
     for p in phases + [lp]:
         p["scopes"] = [{"id": sid, "what": what, "bare": p.get("plain_of", {}).get(sid, what),
                         "touches": p.get("touches_of", {}).get(sid, []),
                         "after": waits_of(p, sid), "labels": p.get("labels_of", {}).get(sid, ([], 0))[0],
-                        "holds": [{"entry": e, "state": state_of(e), "path": own.get(e, "")} for e in p.get("holds_of", {}).get(sid, [])]}
+                        "holds": [hold(e) for e in p.get("holds_of", {}).get(sid, [])]}
                        for sid, what in p["scopes"]]
         for s in p["scopes"]:
             s["product"] = p.get("product", "")
@@ -17960,7 +18025,7 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     # A No phase entry is its own work: its state is the entry's (waiting, under way or done).
     for s, i in zip(lp["scopes"], items):
         s.update(item=i["id"], plain=i["what"], touches=[], line=0, labels=[], entry=i["entry"],
-                 list=i["list"], state=state_of(i["entry"]), holds=[{"entry": i["entry"], "state": state_of(i["entry"]), "path": own.get(i["entry"], "")}],
+                 list=i["list"], state=state_of(i["entry"]), holds=[hold(i["entry"])],
                  product=product_of(i["list"].rsplit(" ", 2)[0] if i["list"] != NO_PHASE else "", owners))
     # Specs and notes are read from every repo reached; a product's owner out of reach may hold
     # the one that takes a scope, so its state is unknown rather than open.
@@ -18333,6 +18398,7 @@ def cmd_roadmap(root: Path, args) -> int:
     if args.json or args.id:
         print(json.dumps(roadmap_query(raw, shown, shown_items, args.id), indent=2, ensure_ascii=False))
         return 1 if problems else 0
+    called = hold_labels(phases, items)
     for p in shown:
         print(f"{p['name']}  {p['type']}, {p['state']}"
               + ("  (empty: no scopes and no exit boxes)" if p["empty"] else ""))
@@ -18341,20 +18407,24 @@ def cmd_roadmap(root: Path, args) -> int:
         for t, what in p["exit"]:
             print(f"  [{'x' if t else ' '}] {what}")
         for s in p["scopes"]:
-            after = f"after {', '.join(s['waits'])}" if s["state"] == "open" and s["waits"] else ""
+            after = f"after {', '.join(ref_label(r, called) for r in s['waits'])}" if s["state"] == "open" and s["waits"] else ""
             labels = f"labels {', '.join(s['labels'])}" if s["labels"] else ""
             on = next((f"on {j['node']}" for j in board.jobs.values() if j.get("scope") == s["id"] and j.get("node")), "")
             print(f"  {s['id']:<24} {s['state']:<6} {'  '.join(x for x in (whose(s), on, labels, after) if x)}".rstrip())
             for n, h in enumerate(s["holds"], 1):
-                name = f"  {Path(h['path']).name}" if h.get("path") else ""
-                print(f"    {n}. {h['entry']:<14} {h['state']:<10}{name}".rstrip())
+                print(f"    {n}. {called[h['entry']]}  {h['state']}")
     for at in dict.fromkeys(s["list"] for s in shown_items):
         print(at)
         for n, s in enumerate((s for s in shown_items if s["list"] == at), 1):
-            path = next((h.get("path") for h in s.get("holds") or [] if h.get("path")), "")
-            name = f"  {Path(path).name}" if path else ""
-            print(f"  {n}. {s['entry']:<14} {s['state']:<10}{name}  {whose(s)}".rstrip())
+            print(f"  {n}. {called[s['entry']]}  {s['state']}  {whose(s)}".rstrip())
     return 1 if problems else 0
+
+
+def hold_labels(phases: list[dict], items: list[dict]) -> dict[str, str]:
+    """Each entry the roadmap holds, by the name a person reads it by (name_labels), for one output."""
+    holds = [h for p in phases for s in p["scopes"] for h in s.get("holds") or []] + \
+        [h for s in items for h in s.get("holds") or []]
+    return name_labels([h["entry"] for h in holds], {h["entry"]: h.get("name", h["entry"]) for h in holds})
 
 
 def roadmap_query(raw: str, phases: list[dict], items: list[dict], ids: list[str]) -> dict:
@@ -18380,7 +18450,7 @@ def roadmap_query(raw: str, phases: list[dict], items: list[dict], ids: list[str
         if whole or scopes:
             out["phases"].append({"key": p["name"], "type": p["type"], "state": p["state"],
                                   "record": own.get(p["name"], {}), "scopes": scopes})
-    out["no_phase"] = [{"list": i["list"], "entry": i["entry"], "state": i["state"],
+    out["no_phase"] = [{"list": i["list"], "entry": i["entry"], "name": i["holds"][0]["name"], "state": i["state"],
                         "record": {k: v for k, v in (("entry", i["entry"]), ("product", i["product"])) if v}}
                        for i in items if not want or i["list"] in want]
     return out
@@ -20435,22 +20505,33 @@ def items_by_hand(root: Path, para: bool = False) -> list[tuple[str, str]]:
             if is_spec(f) and (sc := spec_scopes(body_top(body))):
                 out.append((f, f"a `Scope:` line ({', '.join(sc)}): delete it; the scope holds the spec's "
                                f"id (`jig roadmap hold <scope> {f}` once it has its ULID)"))
+    # A closed spec is one item however many notes name it: one id for all of them, the one a
+    # note already carries, else one new.
+    notes = [p for p in sorted((root / HANDOFFS).glob("*.md"))] if (root / HANDOFFS).is_dir() else []
+    naming: dict[str, list[tuple[str, str]]] = {}
+    for n in held_closed_specs(root):
+        for note in notes:
+            text = read_text(note, errors="replace")
+            m = re.search(r"^Spec: (\S+)", text, re.M)
+            if m and Path(note_spec(m.group(1))).name == f"{n}.md":
+                naming.setdefault(n, []).append((note.relative_to(root).as_posix(), text))
+    ids = {n: next((m.group(1) for _, t in ns if (m := re.search(r"^Id: (\S+)", t, re.M))), "") or new_item_id()
+           for n, ns in naming.items()}
     raw = read_raw(jp(root, ROADMAP)) if jp(root, ROADMAP).is_file() else ""
     for k, n in dict.fromkeys(OLD_ENTRY_IN_JSON.findall(raw)):
         f = f"{STAGING}/{n}" if k == "staged" else f"{SPECS}{n}.md"
         out.append((ROADMAP, f"`{k}:{n}` names a file: write its item's id in its place, entry and "
                              "`after` alike (`jig roadmap --draft`, then `--edit`)"
                     + ("" if (root / f).is_file() else
+                       f"; {f} has closed, so its id is {ids[n]}, the one its notes' `Id:` lines carry"
+                       if k == "spec" and n in ids else
                        f"; {f} has closed, so its id is the one its note's `Id:` line carries")))
-    notes = [p for p in sorted((root / HANDOFFS).glob("*.md"))] if (root / HANDOFFS).is_dir() else []
-    for n in held_closed_specs(root):
-        for note in notes:
-            text = read_text(note, errors="replace")
-            m = re.search(r"^Spec: (\S+)", text, re.M)
-            if m and Path(note_spec(m.group(1))).name == f"{n}.md" and not re.search(r"^Id: ", text, re.M):
-                out.append((note.relative_to(root).as_posix(),
-                            f"completes spec `{n}`, which {ROADMAP} holds: add `Id: {new_item_id()}` under "
-                            "its `Spec:` line, and hold that id"))
+    for n, ns in naming.items():
+        for note, text in ns:
+            if not re.search(r"^Id: ", text, re.M):
+                how = "names" if re.search(r"^Partial: yes", text, re.M) else "completes"
+                out.append((note, f"{how} spec `{n}`, which {ROADMAP} holds: add `Id: {ids[n]}` under "
+                                  "its `Spec:` line, and hold that id"))
     return out
 
 
@@ -24949,6 +25030,7 @@ def placements(board: "Board", listed: dict[str, dict], fixing: set[str] = froze
     item's): start it now, or place it on the roadmap to start later, in the scope it plainly
     fits, the hubnode holding it there (`jig roadmap hold`) on the owner's yes. Never both."""
     fam = family(main_root(), board.trunk)
+    called = hold_labels([], list(listed.values()))
     out = []
     for e, i in listed.items():
         if i["state"] not in ("staged", "specced") or e in fixing or not fam.ours(i.get("product", "")):
@@ -24956,7 +25038,7 @@ def placements(board: "Board", listed: dict[str, dict], fixing: set[str] = froze
         f = entry_path(e)
         start = (f"open it as a job (`jig open <job> --spec {shell_word(f)}`)" if i["state"] == "specced"
                  else f"make it a spec (`jig staging resolve {shell_word(Path(f).name or e)}`)")
-        out.append({"kind": "next-step", "id": i["id"], "path": f"{ROADMAP}#{i['id']}",
+        out.append({"kind": "next-step", "id": i["id"], "name": ref_label(i["id"], called), "path": f"{ROADMAP}#{i['id']}",
                     "content": f"{NO_PHASE}\0{i['id']}\0place\0{e}", "from": NO_PHASE,
                     "what": f"start it now: {start}; or place it on the roadmap to start later: "
                             f"`jig roadmap hold <phase>/<scope> {shell_word(e)}`, the scope it plainly fits",
@@ -24992,17 +25074,19 @@ def rig_next_step(board: "Board", taken: list[str]) -> list[dict]:
     return blocked + ([walked] if walked else [])
 
 
-def entry_need(entry: str) -> str:
+def entry_need(entry: str, name: str = "") -> str:
     """The step a waiting entry needs, as rig offers it: a staged doc resolved into its spec (a
-    report in the jig repo fixed first), a spec opened as a job."""
+    report in the jig repo fixed first), a spec opened as a job. NAME is what the owner reads it
+    by; the command keeps the file it needs."""
     f = entry_path(entry)
+    name = name or entry
     if is_spec(f):
-        return f"open {entry} as a job (`jig open <job> --spec {shell_word(f)}`)"
+        return f"open {name} as a job (`jig open <job> --spec {shell_word(f)}`)"
     staged = main_root() / f if f else None
     head = read_staged(staged)[0] if staged and staged.is_file() else {}
     if head.get("kind") == "feedback" and addressed_here("jig", main_root()):
-        return f"fix {entry} (`/jig:fix`), then resolve it"
-    return f"resolve {entry} into its spec (`jig staging resolve {shell_word(Path(f).name or entry)}`)"
+        return f"fix {name} (`/jig:fix`), then resolve it"
+    return f"resolve {name} into its spec (`jig staging resolve {shell_word(Path(f).name or entry)}`)"
 
 
 def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
@@ -25023,7 +25107,8 @@ def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
     def item(p: dict, s: dict, who: str = "", entry: str = "") -> dict:
         return {"kind": "next-step", "id": s["id"], "path": f"{ROADMAP}#{s['id']}",
                 "content": f"{p['name']}\0{s['id']}\0{s['what']}\0{entry}",
-                "what": entry_need(entry) if entry else s.get("plain", s["what"]),
+                "what": entry_need(entry, next((h["name"] for h in s.get("holds") or [] if h["entry"] == entry), ""))
+                if entry else s.get("plain", s["what"]),
                 "from": (NO_PHASE if p is lp else f"phase {p['name']}") + (f"; {who} waits on it" if who else ""),
                 "touches": s.get("touches", []), "after": [], "scopes": [],
                 **({"entry": entry} if entry else {})}
@@ -25124,6 +25209,8 @@ def rig_state(root: Path, board: "Board") -> dict:
     # A spec or staged file taking a blocked scope waits on that scope's refs, as `Build after`
     # waits: starting it would be starting blocked work.
     phases, listed = roadmap_full(Snapshot(board.trunk), family(root, board.trunk)) or ([], [])
+    # Waits stay refs, ids and all, for --json; rig_text names each entry by `names`.
+    names = hold_labels(phases, listed)
     blocked_by = {s["id"]: s["waits"] for s in [x for p in phases for x in p["scopes"]] + listed
                   if s["state"] != "done" and s["waits"]}
     # A spec that opened as a job under another name is still the one an item builds after.
@@ -25199,7 +25286,7 @@ def rig_state(root: Path, board: "Board") -> dict:
     # Every block that asks the owner something counts once: a ring is one question, not one per member.
     asks = [i for i in items if i["state"] in ("open", "unjudged", "concluded", "noted")]
     out_groups = [{"paths": [i["path"] for i in g]} for g in ordered]
-    return {"items": sorted(items, key=sort_key),
+    return {"items": sorted(items, key=sort_key), "names": names,
             "cycles": [list(c) for c in sorted(cycles)], "groups": out_groups,
             "waiting_on_you": len(asks) + len(cycles) + len(unconfirmed_waits(root, board)), "can_start": sum(i["opens"] == "now" for i in start),
             "feedback": sum(i["kind"] == "feedback" for i in items), "jobs": jobs,
@@ -25269,8 +25356,9 @@ def rig_text(state: dict) -> str:
     out += [f"  {wave_line(w)}" for w in state.get("waves", [])]
     out.append("\nWaiting on:")
     waits = [i for i in items if i["waits_on"]]
-    out += [(f"  next    {i['id']}" if i["kind"] == "next-step" else f"  {i['kind']:<7} {i['path']}")
-            + f"  waits on {', '.join(i['waits_on'])}" for i in waits] or ["  nothing"]
+    out += [(f"  next    {i.get('name') or i['id']}" if i["kind"] == "next-step" else f"  {i['kind']:<7} {i['path']}")
+            + f"  waits on {', '.join(ref_label(r, state.get('names') or {}) for r in i['waits_on'])}"
+            for i in waits] or ["  nothing"]
     out.append("\nWaiting on you:")
     asks = [i for i in items if i["state"] in ("open", "unjudged", "concluded", "noted")]
     for i in asks:
@@ -25279,7 +25367,7 @@ def rig_text(state: dict) -> str:
         elif i["state"] == "concluded":
             out.append(f"  feedback {i['path']}  /jig:fix concluded: {(i['judged'] or {}).get('about', '')}")
         elif i["kind"] == "next-step":
-            out.append(f"  next    {i['id']} ({i['from']}): {i['what']}")
+            out.append(f"  next    {i.get('name') or i['id']} ({i['from']}): {i['what']}")
         elif i.get("placement"):
             out.append(f"  {i['kind']} {i['path']}  {NO_PHASE}: fix it now (`/jig:fix`); or place it on the roadmap "
                        f"to start later: `jig roadmap hold <phase>/<scope> {shell_word(i['placement'])}`, the scope it plainly fits")
@@ -26655,17 +26743,19 @@ def take_lines(board: "Board", name: str) -> list[str]:
         return [f"scope {scope} is paused by the hubnode: {paused[WHOLE]}",
                 "Build nothing in it until the pause is lifted; `jig take` again after the hubnode's next message."]
     out = []
+    names = trunk_names(board)
+    called = lambda e: entry_called(e, names)
     for e in scope_entries(board, name):
         if e["paused"]:
-            out.append(f"skipped: {e['entry']} is paused: {e['paused']}")
+            out.append(f"skipped: {called(e)} is paused: {e['paused']}")
         elif e["elsewhere"]:
-            out.append(f"skipped: {e['entry']} is done elsewhere, at {e['elsewhere'][:12]}")
+            out.append(f"skipped: {called(e)} is done elsewhere, at {e['elsewhere'][:12]}")
     nxt = take_next(board, name)
     if nxt:
         # A staged doc held after the branch was cut reaches it by a sync, as any trunk change does.
         doc, ref = entry_path(nxt["entry"]), job_ref(board, name)
         behind = bool(doc) and bool(ref) and not git("ls-tree", "--name-only", ref, "--", doc)  # jig-path: a scope's branch: update refuses open jobs
-        out.append(f"next: {nxt['entry']} — {nxt['step']}, the {nxt['role']}"
+        out.append(f"next: {called(nxt)} — {nxt['step']}, the {nxt['role']}"
                    + (f", spec {nxt['spec']}" if nxt["spec"] else
                       (": `jig sync` to bring its staged doc onto this branch, then" if behind else ":")
                       + f" `git mv` its staged doc into {SPECS} on this branch, its id kept, and fill its sections"))
@@ -26752,7 +26842,7 @@ def scope_step(board: "Board", name: str, step: tuple) -> tuple[str, str, str, s
     nxt = take_next(board, name)
     if nxt:
         return (nxt["step"], nxt["role"], "new session",
-                f"Scope {scope}; {nxt['entry']}: `jig take {name}`, then start the {nxt['role']} at "
+                f"Scope {scope}; {entry_called(nxt, trunk_names(board))}: `jig take {name}`, then start the {nxt['role']} at "
                 f"its settings (`jig roles`)")
     if waiting := paused_entries(board, name):
         return ("paused", "hubnode", "wait for its message", f"Scope {scope}; {waiting}")
@@ -26772,8 +26862,15 @@ def paused_entries(board: "Board", name: str) -> str:
     held = [e for e in scope_entries(board, name) if e["paused"] and not (e["done"] or e["elsewhere"])]
     if not held:
         return ""
+    names = trunk_names(board)
     return (f"nothing to build now: {len(held)} paused ("
-            + "; ".join(f"{e['entry']}: {e['paused']}" for e in held) + "); wait for the hubnode")
+            + "; ".join(f"{entry_called(e, names)}: {e['paused']}" for e in held) + "); wait for the hubnode")
+
+
+def entry_called(e: dict, names: dict[str, str]) -> str:
+    """A scope_entries entry as a person reads it: its spec's name on the branch once specced
+    there, else its item's name on trunk (item_names)."""
+    return Path(e["spec"]).stem if e["spec"] else names.get(e["entry"], e["entry"])
 
 
 def hub_board_edit(root: Path, cmd: str, name: str) -> tuple["Board", dict]:
@@ -26900,7 +26997,8 @@ def scope_gate_refusals(board: "Board", name: str) -> list[str]:
     and a file the job's lists don't give it, by trunk's rules."""
     job, trunk = board.jobs[name], board.trunk
     branch = board.branch(name)
-    out = [f"{e['entry']} in {job['scope']} has no handoff note on {branch}: the stubnode builds "
+    names = trunk_names(board)
+    out = [f"{entry_called(e, names)} in {job['scope']} has no handoff note on {branch}: the stubnode builds "
            f"it, or `jig done-elsewhere {name} {e['entry']} --at <commit>`"
            for e in scope_entries(board, name) if not (e["done"] or e["elsewhere"])]
     others = {n: j for n, j in board.jobs.items() if n != name}
