@@ -34,30 +34,6 @@
     ],
     "reserved": {}
   },
-  "cards-every-turn": {
-    "spec": ".jig/project/specs/cards-every-turn.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "marketing/FEATURES.md",
-      "plugin/skills/decide/SKILL.md",
-      "plugin/skills/decision-cards/SKILL.md",
-      "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/hubnode/SKILL.md",
-      "plugin/skills/rig/SKILL.md",
-      "plugin/skills/subnode/SKILL.md",
-      "plugin/skills/release/SKILL.md",
-      "plugin/skills/retro/SKILL.md",
-      "plugin/skills/send/SKILL.md",
-      "plugin/skills/stage/SKILL.md",
-      "plugin/skills/stubnode/SKILL.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "homes": {
     "spec": ".jig/project/specs/homes.md",
     "state": "claimed",

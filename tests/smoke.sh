@@ -14840,9 +14840,9 @@ rm -f "$T/identity.json"
 msg="stubnode: the glossary, the rules, /jig:hubnode and /jig:stubnode say what each node may do"
 expect_pass sh -c "cd '$R' && grep -q '^### Stubnode' docs/glossary.md && grep -q 'A stubnode' plugin/templates/jig/process/rules/rules-jobs.md && grep -q 'scope.*node' plugin/templates/jig/process/rules/rules-jobs.md && grep -q 'handed out only by the hubnode' plugin/templates/jig/process/rules/rules-jobs.md && grep -q 'jig/messages/<node>' plugin/templates/jig/process/rules/rules-inbox.md && grep -q '^| stubnode |' plugin/templates/jig/process/rules/rules-workflow.md && grep -q 'stubnodes' plugin/skills/hubnode/SKILL.md"
 msg="stubnode: /jig:hubnode says to push trunk without asking only after node covers exits 0, to start the role next names without being told, and to report after each step"
-expect_pass sh -c "cd '$R' && grep -q 'push trunk without asking only after it' plugin/skills/hubnode/SKILL.md && grep -q 'without being told' plugin/skills/hubnode/SKILL.md && grep -q 'again after each step' plugin/skills/hubnode/SKILL.md"
-msg="stubnode: /jig:hubnode, /jig:stubnode and /jig:decision-cards say answers are written once and read on both machines; /jig:subnode sends an owner question to its stubnode"
-expect_pass sh -c "cd '$R' && grep -q 'Answers are written once' plugin/skills/hubnode/SKILL.md && grep -q 'decision-cards. (Is it open?)' plugin/skills/stubnode/SKILL.md && grep -q 'on trunk and on the scope.s branch' plugin/skills/decision-cards/SKILL.md && grep -q 'needs owner --job' plugin/skills/subnode/SKILL.md && grep -q 'never carried' plugin/skills/hubnode/SKILL.md"
+expect_pass sh -c "cd '$R' && grep -q 'push trunk without asking only after it' plugin/skills/hubnode/SKILL.md && grep -q 'without being told' plugin/skills/hubnode/SKILL.md && grep -q 'After each step (one you' plugin/skills/hubnode/SKILL.md"
+msg="stubnode: /jig:hubnode, /jig:stubnode and /jig:decide say answers are written once and read on both machines; /jig:subnode sends an owner question to its stubnode"
+expect_pass sh -c "cd '$R' && grep -q 'Answers are written once' plugin/skills/hubnode/SKILL.md && grep -q 'decide. (Is it open?)' plugin/skills/stubnode/SKILL.md && grep -q 'on trunk and on the scope.s branch' plugin/skills/decide/SKILL.md && grep -q 'needs owner --job' plugin/skills/subnode/SKILL.md && grep -q 'never carried' plugin/skills/hubnode/SKILL.md"
 msg="stubnode: /jig:stubnode points at /jig:hubnode, lists the delegated limits, and repeats no line of 60 or more characters of it"
 expect_pass python3 -c "
 import sys
@@ -15828,6 +15828,35 @@ msg="family items: a label meta's glossary lacks, staged in meta from outside it
 expect_pass sh -c "test -f '$FL' && grep -q '^source: $(tok pa)' '$FL' && grep -q '^$(tok pa) labels its roadmap work' '$FL' && ! grep -qw pa '$FL'" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$FL"; }
 }
 
+# ---------------------------------------------------------------- /jig:decide: cards on call, real choices, asked once
+sec_decide() {
+K="$ROOT/plugin/skills"; DC="$K/decide/SKILL.md"
+card=$(sed -n '/^## A working card/,/^## An editable-text block/p' "$DC")
+msg="decide: the skill is decide, drawn only when the owner calls it, and decision-cards is gone from plugin and docs"
+expect_pass sh -c "grep -qx 'name: decide' '$DC' && grep -q 'Use only when the owner calls /jig:decide' '$DC' && grep -q 'no skill draws one on its own' '$DC' && grep -q 'subnode.s questions go to the hubnode, never onto a card' '$DC' && test ! -e '$K/decision-cards' && ! grep -rq 'decision-cards' '$ROOT/plugin' '$ROOT/docs'"
+msg="decide: every block has What, Why and How, its options, and Elaborate, Hold and Other"
+expect_pass sh -c "grep -q 'What, Why and How' '$DC' && grep -q 'Three standing buttons on every block: Elaborate, Hold and Other' '$DC' && echo \"\$0\" | grep -q '\[\"What\", d.what\], \[\"Why\", d.why\], \[\"How\", d.how\]' && echo \"\$0\" | grep -q 'button(\"Other\", true)' && echo \"\$0\" | grep -q 'Elaborate: d =>' && echo \"\$0\" | grep -q 'Hold: d =>'" "$card"
+msg="decide: Other is a text input per block whose answer reads on <item>: <text>, and clicking it again clears it"
+expect_pass sh -c "echo \"\$0\" | grep -q 'text.type = \"text\"' && echo \"\$0\" | grep -q 'on \${items\[i\].name}: \${others\[i\].trim()}' && grep -q 'clicking Other' '$DC'" "$card"
+msg="decide: the card draws a heading per group, and a Held heading for held items"
+expect_pass sh -c "echo \"\$0\" | grep -q 'heading(d.group)' && echo \"\$0\" | grep -q 'heading(\"Held\")' && grep -q 'draws no headings' '$DC' && grep -q 'what could start first' '$DC' && grep -q 'keeps the order it is given' '$DC'" "$card"
+msg="decide: answered items are acted on and left off, elaborated lead, held come back under Held"
+expect_pass sh -c "grep -q 'act on it in that turn. It is left off the next card' '$DC' && grep -q 'first in its group, with more context' '$DC' && grep -q 'under a .Held. heading that closes the card' '$DC'"
+flat=$(cat "$DC" "$K/hubnode/SKILL.md" "$K/subnode/SKILL.md" | tr '\n' ' ' | tr -s ' ')
+msg="decide: every named choice is offered (before and after), no not-now or neither option, no question box after a card"
+expect_pass sh -c "echo \"\$0\" | grep -q 'Every named choice is offered' && grep -q '> Before:' '$DC' && grep -q '> After:' '$DC' && echo \"\$0\" | grep -q 'No \"not now\", no \"neither\"' && echo \"\$0\" | grep -q 'not asked again in the host.s own end-of-turn question box' && echo \"\$0\" | grep -q 'the decisions on it are not asked again in the host.s end-of-turn question box'" "$flat"
+msg="decide: the text form shows two groups, Held, and other as <n>: <your words>"
+expect_pass sh -c "test \"\$(sed -n '/^## Where the host can.t draw a card/,/^## A working card/p' '$DC' | grep -cE '^(Merges|Releases|Held)$|Or: elaborate, hold, other[.]')\" = 6 && grep -q '<n>: <your words>' '$DC'"
+msg="decide: Is it open? tries the sources first, weighs newer rulings, writes options first, rules one-answer readings, takes the cheapest route"
+expect_pass sh -c "echo \"\$0\" | grep -q 'try to answer it yourself' && echo \"\$0\" | grep -q 'the newer ruling or decision weighs more' && echo \"\$0\" | grep -q 'at least two realistic options build, check or cost different things' && echo \"\$0\" | grep -q 'ruled, never asked' && echo \"\$0\" | grep -q 'Not asked: the worker writes' && echo \"\$0\" | grep -q 'cheapest one the rules allow is the one realistic option'" "$flat"
+msg="decide: Once asked holds a question open; the hubnode reports what changed, rules one-answer readings; the subnode writes them as Interpreted:"
+expect_pass sh -c "grep -q '^## Once asked' '$DC' && echo \"\$0\" | grep -q 'never re-sent' && ! grep -rq 'same list again' '$K' && echo \"\$0\" | grep -q 'report only what changed' && echo \"\$0\" | grep -q 'ends with its summary alone, no question' && echo \"\$0\" | grep -q 'single realistic answer goes back to the subnode' && echo \"\$0\" | grep -q 'one realistic answer is no question: write it as an .Interpreted:. line'" "$flat"
+msg="decide: drafter, hubnode and retro ask once and draw no card on their own; the kickoff rules a one-answer reading as Interpreted:"
+expect_pass sh -c "! grep -qE 'draws them as one decision card|draws the cards|as one decision card|as decision cards' '$K/drafter/SKILL.md' '$K/hubnode/SKILL.md' '$K/retro/SKILL.md' && test \"\$(cat '$K/drafter/SKILL.md' '$K/hubnode/SKILL.md' '$K/retro/SKILL.md' | tr '\n' ' ' | tr -s ' ' | grep -o 'on a card only when the owner calls ./jig:decide.' | wc -l | tr -d ' ')\" = 4 && grep -q 'A reading with one realistic answer \"' '$ROOT/plugin/templates/jig/jig.py' && grep -q 'is no question: write it as an Interpreted: line and name it in your report' '$ROOT/plugin/templates/jig/jig.py'"
+msg="decide: rig offers Hold, never a not-now option"
+expect_pass sh -c "! grep -q 'not now' '$K/rig/SKILL.md' && grep -q 'Every block has Hold' '$K/rig/SKILL.md'"
+}
+
 # ---------------------------------------------------------------- a caller's git variables reach no repo
 sec_git_env() {
 GE="$T/ge"; git init -q "$GE" && cd "$GE"
@@ -15839,7 +15868,7 @@ msg="git env: that repo's config and refs are unchanged afterwards"
 expect_pass test "$(cat .git/config; git for-each-ref)" = "$before"
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data pairs git_env"
+UNITS="rules merge_derived update board_split systems worktree_setup metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data pairs git_env decide"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
