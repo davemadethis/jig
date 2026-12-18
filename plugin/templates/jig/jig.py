@@ -2572,7 +2572,8 @@ def cmd_checkout(root: Path, args) -> int:
                    stdout=subprocess.DEVNULL)
     if not full.exists():
         die(f"git worktree add {where} {commit[:12]} failed")
-    ends = {"review": "`jig reviewed` in the job's worktree", "check": "`jig checked` there",
+    ends = {"review": "`jig reviewed` in the job's worktree",
+            "check": "`jig checked` there, or for a `--needs check` the `jig send --answers` sent from there,",
             "publish": f"`jig pair check {args.name}` passing"}[args.kind]
     print(f"{where} holds {commit[:12]} ({ref}); {ends} removes it")
     print(f"Worktree: {where}")
@@ -3128,6 +3129,8 @@ def cmd_merge(root: Path, args) -> int:
     os.chdir(root)        # its git paths (the notes, the entry, derived files) are the whole repo's
     board = Board.load(root, working_tree=True)
     trunk, name = board.trunk, args.name
+    if args.done:
+        return merge_done(board, trunk)
     if not args.number:
         ensure_roadmap(root, trunk)
     if args.number:
@@ -3142,7 +3145,10 @@ def cmd_merge(root: Path, args) -> int:
         # a merge stopped after its close (derive.sh failed) has its close in the index already.
         close_merged(root, board, trunk)
         sort_glossary(root)
-        return 0 if setup_and_derive(root, board, "the job") else 1
+        ok = setup_and_derive(root, board, "the job")
+        if ok:
+            print("then `git commit`, then `jig merge --done`, which removes the job's worktree and branch")
+        return 0 if ok else 1
     if not name:
         die("usage: jig merge <job> [-m msg] [--subject ids], or jig merge --number", 2)
     stubnode_refuses("merge")
@@ -3175,9 +3181,13 @@ def cmd_merge(root: Path, args) -> int:
     if draft:
         # Its read is its only check, so it must be of what lands.
         tip = git("rev-parse", "-q", "--verify", f"refs/heads/{branch}")
-        if not tip or not draft_read(tip):
+        read = draft_read(tip) if tip else None
+        if read is None:
             die(f"no read of {branch}'s tip is recorded: a fresh reader checks the draft against its "
                 f"sources, the drafter fixes what it reports, then `jig reviewed` in {name}'s worktree")
+        if read_blocking(read):
+            die(f"the read of {branch}'s tip left {read_blocking(read)} blocking finding(s): the "
+                f"drafter fixes them, then the read is recorded again at the new tip")
         if strays := draft_strays(board, name):
             die(f"draft job {name} builds nothing, but {branch} changes {', '.join(strays)}, outside "
                 f"{SPECS}, {STAGING}/ and its owns: move that to a job of its own")
@@ -3279,7 +3289,8 @@ def cmd_merge(root: Path, args) -> int:
     if p.returncode:
         print(f"conflicts merging {branch}; {name}'s entry is already deleted in the index. "
               f"Resolve these, `git add` each, `jig merge --number` (it numbers the job's "
-              f"D-?<slug> ids and runs setup.sh and derive.sh), then `git commit`:",
+              f"D-?<slug> ids and runs setup.sh and derive.sh), `git commit`, then `jig merge --done` "
+              f"(it removes {name}'s worktree and branch):",
               file=sys.stderr)
         for f in conflicted:
             print(f"  {f}", file=sys.stderr)
@@ -3319,6 +3330,37 @@ def cmd_merge(root: Path, args) -> int:
     print(f"close the sessions that worked on {name}")
     for l in later:
         print(l)
+    return 0
+
+
+def merge_done(board: "Board", trunk: str) -> int:
+    """After a conflicted merge finished by hand (`jig merge --number`, `git commit`): remove the
+    merged job's worktree and branch as a clean `jig merge` does, so the hand-finished merge's
+    last jig step is the one that removes them."""
+    stubnode_refuses("merge")
+    if git("branch", "--show-current") != trunk:
+        die(f"`jig merge --done` runs on {trunk}, after the merge's `git commit`")
+    if git("rev-parse", "-q", "--verify", "MERGE_HEAD"):
+        die("the merge isn't committed yet: `git commit`, then `jig merge --done`")
+    m = re.search(r"(?:^|: )merge (\S+)$", git("log", "-1", "--format=%s", "HEAD"))
+    second = git("rev-parse", "-q", "--verify", "HEAD^2")
+    if not (m and second):
+        die(f"HEAD is no job's merge commit: `jig merge --done` follows the `git commit` of a "
+            f"conflicted `jig merge <job>`")
+    name = m.group(1)
+    try:
+        job = json.loads(show_at("HEAD^1", JOBS) or "{}").get(name)
+    except ValueError:
+        job = None
+    if not isinstance(job, dict) or name in json.loads(show_at("HEAD", JOBS) or "{}"):
+        die(f"HEAD's merge of {name} didn't delete an entry for it: it isn't `jig merge`'s")
+    branch = job.get("branch") or name
+    tip = git("rev-parse", "-q", "--verify", f"refs/heads/{branch}")
+    if tip and subprocess.run(["git", "merge-base", "--is-ancestor", tip, "HEAD"]).returncode:
+        die(f"{branch} has commits HEAD's merge doesn't hold: they would be lost. Merge them, or "
+            f"look at them, first")
+    clean_up_job(name, branch)
+    print(f"close the sessions that worked on {name}")
     return 0
 
 
@@ -4005,7 +4047,12 @@ def draft_step(board: "Board", name: str) -> tuple[str, str, str, str]:
     if not tip or not git("rev-list", "--first-parent", tip, f"^{board.trunk}", "--"):
         return ("spec", "drafter", "new session",
                 "Draft; the drafter (the investigator for a bug) commits the spec on the job's branch")
-    if not draft_read(tip):
+    read = draft_read(tip)
+    if read and read_blocking(read):
+        return ("spec", "drafter", "continue the drafter's session",
+                f"Draft; the read left {read_blocking(read)} blocking finding(s): the drafter fixes "
+                f"them, then the read is recorded again at the new tip")
+    if read is None:
         return ("read", "reviewer", "new session",
                 f"Draft; a fresh reader checks the draft against its sources and edits nothing "
                 f"(`jig checkout review {name}`); the drafter fixes what it reports, the owner sees "
@@ -4013,9 +4060,20 @@ def draft_step(board: "Board", name: str) -> tuple[str, str, str, str]:
     return "merge", "hubnode", "continue the hubnode", "Draft; on the owner's word"
 
 
-def draft_read(tip: str) -> bool:
-    """Whether `jig reviewed` recorded a draft's read at TIP, the commit its merge lands."""
-    return any(sha == tip for sha, _ in review_log())
+def draft_read(tip: str) -> dict | None:
+    """The newest read `jig reviewed` recorded at TIP, the commit a draft's merge lands, or None. A
+    record with no settings is {}, a read all the same."""
+    found = None
+    for sha, data in review_log():
+        if sha == tip:
+            found = data
+    return found
+
+
+def read_blocking(read: dict | None) -> int:
+    """The blocking findings a draft's read left: the drafter fixes them before the merge."""
+    b = (read or {}).get("blocking")
+    return b if isinstance(b, int) and b > 0 else 0
 
 
 def draft_strays(board: "Board", name: str) -> list[str]:
@@ -28314,6 +28372,7 @@ def main(argv: list[str] | None = None) -> int:
     mg = sub.add_parser("merge", help="hubnode: merge a job and delete its entry in that commit")
     mg.add_argument("name", nargs="?")
     mg.add_argument("--number", action="store_true", help="in a merge in progress, its conflicts resolved: number the D-?<slug> ids it brings in")
+    mg.add_argument("--done", action="store_true", help="after the `git commit` of a merge finished by hand: remove the job's worktree and branch")
     mg.add_argument("-m", "--message", help="appended to the merge commit: what shared files it touched")
     mg.add_argument("--subject", help="the ids the subject leads with, e.g. `D-001, D-002`; `: merge <job>` is added unless it's already there")
     c = sub.add_parser("rules", help="run the rules here")

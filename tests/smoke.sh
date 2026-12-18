@@ -1340,6 +1340,12 @@ $J checkout review d >/dev/null 2>&1
 msg="reviewed: a draft's read is recorded at the tip, after the drafter's fixes, and its review checkout removed"
 (cd $W/d && $J reviewed --tier 2 --effort 2 --blocking 0 >/dev/null 2>&1)
 expect_pass sh -c "tail -1 .git/jig/reviewed.log | grep -q '^$(git rev-parse d) ' && test ! -e $W/review-d"
+msg="merge: a draft whose newest read at its tip left blocking findings is refused, and goes back to the drafter"
+(cd $W/d && $J reviewed --tier 2 --effort 2 --blocking 1 >/dev/null 2>&1)
+out=$($J merge d 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'left 1 blocking finding' && git diff --quiet HEAD" "$out"
+nxd "a draft whose read left blocking findings is the drafter's fix" "d: spec — drafter, continue the drafter's session (Draft; the read left 1 blocking finding(s): the drafter fixes them, then the read is recorded again at the new tip)"
+(cd $W/d && $J reviewed --tier 2 --effort 2 --blocking 0 >/dev/null 2>&1)
 nxd "a draft read at its tip is the merge, the hubnode's" "d: merge — hubnode, continue the hubnode (Draft; on the owner's word)"
 msg="merge: a draft branch changing anything outside the specs, staging and its owns is refused, naming each path"
 (cd $W/d && mkdir -p src && printf 'x\n' > src/x.py && git add -A && git commit -qm stray && $J reviewed >/dev/null 2>&1)
@@ -1349,6 +1355,26 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'changes src/x.py, ou
 msg="merge: a read draft lands with no note, gate or check, its entry gone, its worktree and branch removed"
 out=$($J merge d 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && test -f .jig/project/specs/merged.md && test ! -e .jig/project/specs/in.md && ! grep -q '\"d\"' .jig/project/jobs.json && test ! -e $W/d && ! git rev-parse -q --verify refs/heads/d >/dev/null" "$out"
+
+# A merge finished by hand after conflicts ends with a jig step that removes the job's worktree too.
+mkdir -p c && printf 'x=1\n' > c/x.py && git add -A && git commit -qm "c/x.py"
+$J open c --owns 'c/**' >/dev/null && git add -A && git commit -qm "open c"
+( cd $W/c && printf 'x=2\n' > c/x.py && git commit -qam two && $J reviewed >/dev/null \
+  && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note c" )
+printf 'x=3\n' > c/x.py && git commit -qam three
+gated c; out=$($J merge c 2>&1)
+msg="merge: a conflicted merge's refusal names jig merge --done after the commit"
+expect_pass sh -c "echo \"\$0\" | grep -q 'then .jig merge --done.' && test -d $W/c" "$out"
+msg="merge --done: refused before the merge is committed"
+printf 'x=2\n' > c/x.py && git add c/x.py && $J merge --number >/dev/null 2>&1
+expect_refuse $J merge --done
+git commit -q --no-edit
+msg="merge --done: after the hand-finished merge's commit it removes the job's worktree and branch"
+out=$($J merge --done 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && test ! -e $W/c && ! git rev-parse -q --verify refs/heads/c >/dev/null && echo \"\$0\" | grep -q \"removed c's worktree and branch c\"" "$out"
+msg="merge --done: on a commit that is no job's merge it is refused"
+printf 'x=4\n' > c/x.py && git commit -qam four
+expect_refuse $J merge --done
 }
 
 # ---------------------------------------------------------------- metarepo

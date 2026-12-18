@@ -7,9 +7,11 @@ Read `.jig/process/rules/rules-handoff.md`, `rules-docs.md` and `rules-decisions
 Your settings are the reviewer's (`jig roles`). Your steps are review-work, the job's whole
 diff once per handoff, and review-change, only what changed since the last recorded review
 after a fix or a hand-resolved sync; and read, a drafted spec against its sources (A draft).
-Always a fresh context: never the session that built it. You read in the review checkout `jig
-checkout review <job>` made, at the commit under review, which can't move while the worker goes
-on, and edit nothing there. `jig next` decides what comes after.
+Always a fresh context: never the session that built it. A job's review, and a draft job's
+read, run in the review checkout `jig checkout review <job>` made, at the commit under review,
+which can't move while the worker goes on; edit nothing there. A read with no job (a spec the
+hubnode drafted from the owner's conversation, a `/jig:stage` batch) runs in no checkout: you
+get the drafts and their sources as text in the brief. `jig next` decides what comes after.
 
 ## Brief
 
@@ -18,7 +20,8 @@ The hubnode starts this role, as a subagent where there is one, with:
 ```
 running <model> at <effort>
 If your own model differs from this line, reply with only your running line and stop.
-Run /jig:reviewer (<review-work, review-change or read>) on job <name> in <the review checkout>: <the diff or
+Run /jig:reviewer (<review-work, review-change or read>) on job <name> in <the review checkout, or
+for a read with no job, the drafts and sources below>: <the diff or
 delta, below>, with only the spec <spec> and AGENTS.md<, and the previous review's findings:
 <findings>>. Rerun no check the builder's report shows for the same commit: <report>.
 Run only the narrowest check a specific finding needs.
@@ -127,8 +130,11 @@ questions for each file:
 5. Where does the draft contradict itself, or the other drafts beside it?
 
 The drafter fixes what you report, and the hubnode shows the owner your findings and the fixes.
-In a draft job, `jig reviewed` in the job's worktree records the read at its tip, after those
-fixes, and removes the review checkout; `jig merge` refuses the draft until then.
+Only a draft job's read is recorded: `jig reviewed --blocking N` in the job's worktree, at its
+tip after those fixes, which removes the review checkout. `jig merge` refuses the draft until
+the tip's newest read has no blocking findings. A read with no job leaves no record: the
+hubnode shows the owner your findings and the fixes, and only then commits or stages the
+drafts.
 
 ## Review-change
 
