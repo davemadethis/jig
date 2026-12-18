@@ -77,8 +77,10 @@ an app that runs a user's tests, a CI service, an app that reads a user's instru
 a tool whose product is jig. A board page's Toolchain and Flash / rollback belong to the board.
 Whoever writes the line judges it, and the spec and review ask. `jig survey` and `jig update`
 list a page line that names a path under `.jig/` other than a decision record, outside fenced
-code and HTML comments; the hook refuses nothing for it, since a product that reads jig's files
-names them too. It searches no words ("jig", "CI", a test runner's name): each may be the
+code and HTML comments, as a `process` finding, `process:<page>:<the path named>`, which the
+owner answers once with an exception when the product itself reads, writes, refuses or produces
+files for that folder (The findings record); the hook refuses nothing for it, since a product
+that reads jig's files names them too. It searches no words ("jig", "CI", a test runner's name): each may be the
 product's.
 
 **Docs point only at docs.** The root documents (`README.md`, `AGENTS.md`, `CLAUDE.md`,
@@ -384,7 +386,13 @@ product to the metarepo first (a glossary product with a `Repo:` line naming the
 Each file finding `jig survey` prints, and `jig update` lists under Repo files to review, has
 an id, `<kind>:<path>`, the kind as survey's `--json` gives it (`shape`, `page`, `deep`,
 `contract`, and a page's level when it isn't a subsystem: `section`, `shared`, `unmapped`):
-`shape:docs/a/b/b.md`. Two approved moves onto one path go one at a time: `--apply` makes the
+`shape:docs/a/b/b.md`. Three kinds are a guess jig only proposes, and their id names what the
+guess is about, so it survives an edit above the line: `process:<page>:<path>`, a page line
+naming a `.jig/` path (Product and process); `old-id:<file>:<id as written>`, a bare id of the
+single log once the records replaced it, which may be the file's own label (`## D-1. Sweat
+Terms`), so the conversion never rewrites it; and `ending:<ending>`, an ending of files no system
+claims (`rules-systems.md`, What the map leaves out). Each is answered only by an exception, or
+an ending by listing it in `code_endings`, and jig carries none of them out. Two approved moves onto one path go one at a time: `--apply` makes the
 first and keeps the other recorded, and says so. A stray, a metarepo page in no genre, an old board file
 and a page whose only problem is the old contract have no id: `/jig:redocument`'s remap answers
 them. The owner's answer to each is recorded on trunk in

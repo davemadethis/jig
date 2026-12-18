@@ -62,6 +62,11 @@ Report the output, then say what it means in a few lines:
   recorded answer from `findings` in `.jig/process/config.json`: not answered, approved and not done,
   deferred and where, or an exception with the owner's reason. An answer given in chat and not
   recorded there is not answered. The last line counts the unanswered and the approved-not-done.
+  Three kinds are jig's guesses, proposed for the owner to answer once by an exception: `process`
+  (a page line naming a `.jig/` path, `process:<page>:<path>`), `old-id` (a bare id of the
+  single log, `old-id:<file>:<id>`) and `ending` (an ending of product files no system claims,
+  `ending:.css`, also answered by listing it in `code_endings` in `.jig/process/systems.json`).
+  An answered one stays listed with its outcome and is not counted.
 - **Exceptions that answer no finding.** The page moved, by a job or a remap, or no longer
   breaks the rule. jig never drops an exception: the owner drops it on trunk, or records it
   again at the page's new path. Not listed while a redocument run's remap is on trunk.
@@ -70,7 +75,9 @@ Report the output, then say what it means in a few lines:
   approval left it, silently. The owner moves it in the remap or records the reason.
 - **No systems, or gaps in them.** Handoff can't tell which page a change touches, nor `jig next`
   which tests it runs, until systems are mapped (`.jig/process/rules/rules-systems.md`). Survey lists a
-  code file in no system, a system with no tests, and a system's page covering no code.
+  code file in no system, a system with no tests, and a system's page covering no code. A file
+  a system's `code` claims is code whatever its ending or folder; the rest is code by the map's
+  `code_endings`.
 - **Missing pieces.** What `/jig:init` would add.
 - **How parallel work is coordinated today.** What the repo already has, under its standard
   name (`CODEOWNERS`, PR template, husky, worktrees, unmerged branches, a homebrew board), and

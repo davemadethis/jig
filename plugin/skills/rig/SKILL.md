@@ -68,9 +68,7 @@ inline visual, it may; the sections and their contents stay these.
    dependency cycle, a ring once, and each unconfirmed
    cross-product wait), and how many can start now.
 2. **Can start now:** each `group`, items joined by what one builds after, in the order given,
-   each with what it comes after. A spec whose `released`
-   names a release is shown, here and wherever it is listed, with the label `jig rig` printed:
-   `in <release>, and no handoff note names it: if it was built, delete it`. Then each `wave:`
+   each with what it comes after. Then each `wave:`
    line, as printed: a roadmap scope's specs that can start now, and the sessions starting it
    would start (`waves` in the JSON).
 3. **Waiting on:** each item and what it waits for: a job, a spec or a staged file. A taken
@@ -115,9 +113,7 @@ in this order:
    the `wave:` line does (recommended where the owner has no reason to hold one back), "start
    only some of them" (each then asked as below), and "not now". Its specs get no block of
    their own.
-5. Each other spec whose `opens` is `now`: start it as a job? One with the `released` label is asked
-   first whether it was already built, the label shown, in whichever block offers it (the next
-   step or a placement too): built, it is deleted (§ 4). A staged file is never opened as a
+5. Each other spec whose `opens` is `now`: start it as a job? A staged file is never opened as a
    job: block 3 writes its spec, and the next run offers that spec. An item whose `opens` is
    `after` gets no block of its own: it builds after another item in its group, and once that
    opens as a job, it waits on that job.
@@ -170,8 +166,6 @@ Nothing is ever dropped for it.
   makes, merged in the metarepo at the next sync the owner calls. For the metarepo's own
   sections, or a product it owns as `this repo`, the hubnode makes it as its skill's "A roadmap
   change" says: the diff shown, applied on the owner's yes.
-- **A released spec that was built:** `git rm` it and commit on trunk (one a scope holds leaves it
-  first: `jig roadmap unhold`). Nothing else is written: git keeps its text.
 - **Start a job:** open it and start its subnode as `/jig:hubnode` says (Assigning a step).
 - **Start a wave:** on this same turn, the owner's, open each of its specs as a job, then start
   every session its `sessions` names, as `/jig:hubnode` says (Assigning a step, A wave). Each
@@ -194,8 +188,7 @@ show the new picture, so the owner sees items move from open to ready to running
 The same run, its feedback step and Finished included, without asking for what needs no
 answer. It takes no `noted` file's step: whether a job logged only some entries is the owner's
 to hear, so those stay listed for an interactive run. Then: write a spec from every ready staged file, then run `jig rig --json` again (judging what comes back null, as in step 1) and open and
-start every spec whose `opens` is `now` in that output, except one with the `released` label: whether
-it was built is the owner's answer. A wave's specs start as the wave (Start a wave, § 4): `/jig:rig
+start every spec whose `opens` is `now` in that output. A wave's specs start as the wave (Start a wave, § 4): `/jig:rig
 auto` is the owner's own word, so its sessions start on it. An item that comes `after` another waits for that job, so it doesn't start. Answer
 no open question, break no cycle and take no roadmap step: those are proposed, as blocks, for
 the owner. End with the picture and a short list of what you did.
