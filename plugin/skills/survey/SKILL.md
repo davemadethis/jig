@@ -65,7 +65,8 @@ Report the output, then say what it means in a few lines:
   Three kinds are jig's guesses, proposed for the owner to answer once by an exception: `process`
   (a page line naming a `.jig/` path, `process:<page>:<path>`), `old-id` (a bare id of the
   single log, `old-id:<file>:<id>`) and `ending` (an ending of product files no system claims,
-  `ending:.css`, also answered by listing it in `code_endings` in `.jig/process/systems.json`).
+  `ending:.css`, also answered by listing it in `code_endings` in `.jig/process/systems.json`,
+  which replaces jig's default list once written: write the full list survey prints).
   An answered one stays listed with its outcome and is not counted.
 - **Exceptions that answer no finding.** The page moved, by a job or a remap, or no longer
   breaks the rule. jig never drops an exception: the owner drops it on trunk, or records it

@@ -84,9 +84,12 @@ The hook refuses a key jig doesn't know, a value of another shape, a system with
 An ending of product files no system claims that `code_endings` doesn't list is proposed by
 `jig survey` as an `ending` finding (`ending:.css`), answered once (`rules-docs.md`, The findings
 record): list the ending in `code_endings`, and from then on the hook refuses a new file with it
-in no system; or record the owner's exception that it is not code. A page (`.md`), and any
+in no system. The key replaces the default list once written, so a map with none writes the
+default endings that are code beside the new one, as survey and fold-in print it: `[".css"]`
+alone would stop `.ts` and `.py` being code; or record the owner's exception that it is not code. A page (`.md`), and any
 file under `docs/`, is the docs tree's, never an ending. Fold-in asks about a changed file whose ending is unanswered, with an
 `ENDING` line, so the question comes while the file is written; the hook refuses nothing for it.
+The hubnode answers it on trunk, in `systems.json` or the findings, and the line says which.
 
 `jig survey` also lists a system's page covering no code: its `code` globs match no file. The
 hook doesn't refuse it, so a new system is named on trunk before its code exists: the hubnode

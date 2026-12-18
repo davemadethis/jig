@@ -3943,7 +3943,9 @@ Spec: {spec}
      counts), or none went stale and this says why. Each taken scope naming one of those
      pages has its own line: keep one answer, built, untouched or departed: <why>. A scope
      stays in the roadmap, read done once what it holds is. The gate refuses an unanswered line. An UNOWNED file has no page
-     covering it: add it to a system's code in .jig/process/systems.json, or say why it needs none. A pair line
+     covering it: add it to a system's code in .jig/process/systems.json, or say why it needs none. An ENDING
+     line asks whether an ending no one has answered is code: the hubnode answers it on trunk, in
+     systems.json or the findings, and the line says which. A pair line
      (`<id> vs <log> § <ids> (<page>): ___`) is answered after its colon, once for every id
      on it: agrees, narrows: <how>, or conflicts: <resolution>; on a line of several ids,
      narrows and conflicts name at least one of them. jig reads the rest of the line, so it
@@ -4083,9 +4085,9 @@ def foldin_lines(root: Path, board: Board, branch: str) -> str:
     out += [f"- [ ] UNOWNED {f} — add to a system in {SYSTEMS} (a new system's page starts from {PAGE_TEMPLATE}), "
             "or no page needed because ___"
             for f in sorted(unowned)]
-    out += [f"- [ ] ENDING {e} ({', '.join(fs[:3])}{' …' if len(fs) > 3 else ''}) — code: list it in {SYSTEMS} "
-            f'code_endings and give each file a system / not code: record "ending:{e}": "exception: ___" '
-            f"in {CONFIG} findings on trunk"
+    out += [f"- [ ] ENDING {e} ({', '.join(fs[:3])}{' …' if len(fs) > 3 else ''}) — code ({listing_ending(e, board.data)}, "
+            f'and give each file a system) or not code ("ending:{e}": "exception: <the owner\'s reason>" in {CONFIG} '
+            "findings), answered on trunk by the hubnode: ___"
             for e, fs in sorted(endings.items())]
     return "\n".join(out + pairs)
 
@@ -6073,7 +6075,8 @@ def entry_problem(i: str, v) -> str:
     if kind in GUESS_KINDS and not (v.startswith("exception:") and v[len("exception:"):].strip()):
         # Nothing is carried out for a guess: it is what the owner says the thing is, or the declaration.
         return ('answered only by "exception: <the owner\'s reason>"'
-                + (f", or by listing the ending in {SYSTEMS} code_endings" if kind == "ending" else ""))
+                + (f", or by listing the ending in {SYSTEMS} code_endings, which replaces jig's default "
+                   "list once written: keep those endings that are code" if kind == "ending" else ""))
     if v == "approved" or any(v.startswith(p) and v[len(p):].strip() for p in ("deferred:", "exception:")):
         return ""
     if any(v.startswith(p) for p in ("deferred:", "exception:")):
@@ -6945,6 +6948,16 @@ def ending_findings(files: list[str], board: dict) -> list[dict]:
     return [{"kind": "ending", "path": fs[0], "ref": e, "files": fs} for e, fs in sorted(by.items())]
 
 
+def listing_ending(e: str, board: dict) -> str:
+    """How to list ending E as code. A map with no code_endings reads jig's default list, which
+    the key replaces once written, so the line to write carries the default too: `[".css"]`
+    alone would stop .ts and .py being code."""
+    if isinstance(board.get("code_endings"), list):
+        return f'add "{e}" to code_endings in {SYSTEMS}'
+    return (f'write "code_endings": {json.dumps([*SRC_EXT, e])} in {SYSTEMS} (it replaces jig\'s default '
+            "list, so keep those endings that are code)")
+
+
 def maps_disagree(root: Path) -> list[str]:
     """Each page whose globs the docmap and the systems map give differently, in a repo holding
     both: one whose systems.json came before the update that converts its docmap."""
@@ -7339,10 +7352,12 @@ def cmd_survey(root: Path, args) -> int:
             print(f"  {e['path']}:{e['line']}: {e['what']}" + state_tag(e, rec))
     if report["endings"]:
         print(f"\nEndings of files no system claims, neither code nor answered ({RULES_DIR}/rules-systems.md, "
-              f"What the map leaves out):\nlist each that is product code in {SYSTEMS} code_endings, or record "
+              f"What the map leaves out):\nlist each that is product code, as its line says, or record "
               "the owner's exception that it isn't:")
         for e in report["endings"]:
             print(f"  {e['ref']}: {', '.join(e['files'][:3])}{' …' if len(e['files']) > 3 else ''}" + state_tag(e, rec))
+            if e["outcome"] is None:
+                print(f"    code: {listing_ending(e['ref'], board)}")
     if report["datasheets_unlinked"]:
         print(f"\nFiles in a page's folder, or in docs/{DATASHEETS}/, that no page links: link each"
               "\nfrom the page that leans on it (a datasheet from its Components table), or drop it:")
@@ -22923,6 +22938,10 @@ def cmd_update(root: Path, args) -> int:
                 f"as {RULES_DIR}/rules-docs.md (Homes) places each file") for f, l in flat_copy_lines(root)]
     review += overlapping_skills(root, files)
     review += project_review(root, files, [f for f, _ in review], findings_record(new_board))
+    review += [(f"ending:{e['ref']}", f"an ending of product files no system claims ({', '.join(e['files'][:3])}"
+                f"{' …' if len(e['files']) > 3 else ''}): code, as {listing_ending(e['ref'], new_board)}, or the owner's "
+                f"exception that it isn't" + state_tag(e, findings_record(new_board)))
+               for e in ending_findings(plan["after"], new_board)]
     if problems := glossary_out_of_form(root):
         review.append((GLOSSARY, f"isn't in the one form ({RULES_DIR}/rules-docs.md, Documentation), and update "
                        f"re-forms nothing: {'; '.join(problems)}. Rebuild it by hand: `# {GLOSSARY_TITLE}` "

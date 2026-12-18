@@ -390,9 +390,11 @@ an id, `<kind>:<path>`, the kind as survey's `--json` gives it (`shape`, `page`,
 guess is about, so it survives an edit above the line: `process:<page>:<path>`, a page line
 naming a `.jig/` path (Product and process); `old-id:<file>:<id as written>`, a bare id of the
 single log once the records replaced it, which may be the file's own label (`## D-1. Sweat
-Terms`), so the conversion never rewrites it; and `ending:<ending>`, an ending of files no system
+Terms`), so a file keeps its bare ids as written, and only the records and ideas the
+conversion writes from the log carry their new ids; and `ending:<ending>`, an ending of files no system
 claims (`rules-systems.md`, What the map leaves out). Each is answered only by an exception, or
-an ending by listing it in `code_endings`, and jig carries none of them out. Two approved moves onto one path go one at a time: `--apply` makes the
+an ending by listing it in `code_endings`, which replaces jig's default list once written, so it
+lists the default endings that are code too; jig carries none of them out. Two approved moves onto one path go one at a time: `--apply` makes the
 first and keeps the other recorded, and says so. A stray, a metarepo page in no genre, an old board file
 and a page whose only problem is the old contract have no id: `/jig:redocument`'s remap answers
 them. The owner's answer to each is recorded on trunk in
