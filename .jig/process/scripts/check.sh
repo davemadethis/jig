@@ -81,9 +81,8 @@ for line in bad:
     print(f"{path}:{line}: text read or written without UTF-8 named", file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
-# docs/workflows.md's pictures are drawn from jig.py's ROLES and FLOWS; a change to either
-# without a redraw would leave that page stating old tables.
-"${py[@]}" scripts/roles_svg.py --check || fail "docs/workflows.md's drawing is stale: python3 scripts/roles_svg.py, then commit assets/"
+# docs/workflows.md's pictures are derived: derive.sh redraws them at every merge, so a gate's
+# checkout, which holds trunk's copies beside the job's jig.py, isn't compared here.
 
 # --- complete --------------------------------------------------------------
 if [ "${1:-}" = "--full" ]; then

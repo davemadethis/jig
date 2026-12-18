@@ -35,7 +35,7 @@
   },
   "cards-every-turn": {
     "spec": ".jig/project/specs/cards-every-turn.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -54,7 +54,8 @@
       "plugin/skills/stage/SKILL.md",
       "plugin/skills/stubnode/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "homes": {
     "spec": ".jig/project/specs/homes.md",
@@ -106,7 +107,10 @@
       "plugin/skills/survey/SKILL.md",
       "plugin/templates/jig/process/rules/rules-docs.md",
       "plugin/templates/jig/process/rules/rules-systems.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md"
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md",
+      "plugin/templates/jig/process/templates/handoff.md",
+      "plugin/skills/update/SKILL.md"
     ],
     "reserved": {}
   },
@@ -167,7 +171,9 @@
       "plugin/templates/jig/process/rules/rules-metarepo.md",
       "plugin/templates/jig/process/rules/rules-pararepo.md",
       "plugin/templates/jig/process/templates/glossary-product.md",
-      "docs/metarepos.md"
+      "docs/metarepos.md",
+      "plugin/skills/drafter/SKILL.md",
+      "docs/glossary.md"
     ],
     "reserved": {}
   },
@@ -218,7 +224,9 @@
       "docs/workflows.md",
       "docs/commands.md",
       "assets/roles-and-flows-light.svg",
-      "assets/roles-and-flows-dark.svg"
+      "assets/roles-and-flows-dark.svg",
+      "docs/hooks.md",
+      "docs/jobs.md"
     ],
     "reserved": {}
   },
@@ -239,7 +247,10 @@
       "plugin/skills/subnode/SKILL.md",
       "plugin/templates/jig/process/rules/rules-docs.md",
       "docs/workflows.md",
-      "docs/metarepos.md"
+      "docs/metarepos.md",
+      "plugin/skills/help/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
     "reserved": {}
   }
