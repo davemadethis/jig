@@ -58,4 +58,4 @@ TODO: one paragraph, what this board is and why the product uses it. Defined fro
      its logic levels match the board's; every input's pull-up or pull-down is set explicitly; every
      output is driven to a known state right after it is configured; no two devices on a shared bus
      share an address; the power rail supplies the peak draw. -->
-- `promises.md` I1
+- `promises.md` <the id of each entry, as I1>

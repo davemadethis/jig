@@ -74,7 +74,9 @@ reads it only in a metarepo, and the hook refuses it in another kind's map. `jig
 and every other Markdown file outside `docs/` that isn't a root document or a decision register
 (a file named `DECISIONS.md`, or holding decision rows), with `docs/<its top folder>/<name>.md`
 as where it goes; `/jig:redocument` moves them.
-There, a claim's source is a decision record or the pararepo file a pointer names; an open question is an idea in its repo's `.jig/product/ideas/`. A dated state
+There, a claim's source is a decision record or the pararepo file a pointer names; an invariant's
+holder may be a decision record in force, named in its `promises.md` entry (`Held by: record 0012`),
+which `jig survey` reads as held while the record is in force; an open question is an idea in its repo's `.jig/product/ideas/`. A dated state
 section is checked against the pararepo's trunk and folded into the body or dropped.
 
 A metarepo's entry files are what pararepos cite: what a release counts, what M3 asks a changelog

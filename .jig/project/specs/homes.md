@@ -133,7 +133,8 @@ From the reports (each item stated above; none adds a line):
 - Interpreted: the formats reports' own Placement line above ("land them as reports") is met by their map entries, since the owner's "That record is enough" makes the row status their record.
 - Interpreted: a metarepo's `principles` genre pages move into its `promises.md` at update, under Every update.
 - Interpreted: a dependency's line carries no date or approval of its own: "a simple list". The owner's word to add one is given as any ruling is, and the line is the record.
-- Interpreted: a promise is one line, `- <id> <the fact>. Why: <why>. Held by: <test `x`, step `x`, the hook, review, or the owner's word>. Since: <date>.`, the spec's one line (id, why, what holds it, when) written as fields the survey reads.
+- Interpreted: in a metarepo an invariant in `promises.md` keeps the holder rules-metarepo gave it, a decision record in force (`Held by: record NNNN`), and survey reads it as held while that record is in force; the spec's Touches names rules-metarepo for the genres only, so nothing removes that holder.
+- Interpreted: a promise is one line, `- <id> <the fact>. Why: <why>. Held by: <test `x`, step `x`, the hook, review, or the owner's word>. Since: <date>.`, the spec's one line (id, why, what holds it, when) written as fields the survey reads; a dependency's line is the id, the dependency and `Why:` alone, its holder the section's check step, as the line above says.
 - Answered: invariant ids are per repo (`I1`…), not per system, so a pointer from a page stays valid when the entry is regrouped. The owner, 2026-12-18, asking "still mapped to systems or not at all?": the entries stay grouped under their system's heading; only the numbering is per repo.
 - No wait on `reported-fixes`: homes builds its own holder read for a promises line. The owner, 2026-12-17: "homes: drop the wait and build its own holder read for promises lines".
 

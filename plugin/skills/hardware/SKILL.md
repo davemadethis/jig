@@ -25,7 +25,10 @@ the code always matches it, and the check at the gate would catch nothing.
    lead paragraph says what the board is and where it was defined from, and the board's invariants are
    entries in `.jig/product/promises.md` under its system's `### <system>` heading, each with its
    why and its holder (a named test, a step of the check script, or the hook), the page's
-   Invariants pointing to them; one nothing holds yet waits in the page body as a TODO, or goes. A part not yet driven by code on this
+   Invariants pointing to them. Write the five every board starts with (the template's
+   Invariants comment lists them) into `.jig/product/promises.md` under the board's system
+   heading, the next free ids, each `Held by: TODO` until a test, a check step or the hook holds
+   it (survey lists each TODO until then), and replace the template's pointer with theirs. A part not yet driven by code on this
    board is `no` in the Components table's Verified column. The files the page leans on go in its
    folder. A page that holds none — the definition pasted or a URL, no datasheet saved — is
    flat instead, `docs/<board>.md` or `docs/<system>/<board>.md`, and wherever

@@ -203,6 +203,16 @@ DOCMAP_KEYS = (*DOCMAP_DEFAULTS, *DOCMAP_OPTIONAL)
 # the old path but survey and update's dry run, which name the move.
 SYSTEMS = f"{DIR}/product/systems.json"
 OLD_SYSTEMS = f"{DIR}/process/systems.json"
+MAP_UNMOVED = (f"the repo holds its map at {OLD_SYSTEMS}: `git mv {OLD_SYSTEMS} {SYSTEMS}`, in one trunk "
+               "commit, before jig writes it")
+
+
+def map_unmoved(root: Path) -> bool:
+    """The map still at OLD_SYSTEMS: any write to SYSTEMS now would stand an empty map in its
+    place, and the owner's `git mv` would then fail."""
+    return (root / OLD_SYSTEMS).is_file() and not (root / SYSTEMS).exists()
+
+
 SYSTEMS_DEFAULTS = {
     "systems": {},         # {"<name>": {"page", "code", "tests", "depends", "subsystems"}}
     "not_docs": [],
@@ -520,6 +530,8 @@ def save_docmap(root: Path, data: dict) -> None:
 def save_board(root: Path, data: dict) -> None:
     """Write and stage the board's config and the systems map DATA holds, each in its own file.
     A repo still on the docmap is converted here: the systems map replaces it, and it goes."""
+    if map_unmoved(root):
+        die(MAP_UNMOVED, 2)
     (root / CONFIG).parent.mkdir(parents=True, exist_ok=True)
     write_text(root / CONFIG, json.dumps(config_only(data), indent=2) + "\n")
     save_systems(root, data)
@@ -541,6 +553,8 @@ def board_systems(data: dict) -> dict:
 
 def save_systems(root: Path, data: dict) -> None:
     """Write systems.json from DATA, and remove the docmap it replaces."""
+    if map_unmoved(root):
+        die(MAP_UNMOVED, 2)
     (root / SYSTEMS).parent.mkdir(parents=True, exist_ok=True)
     write_text(root / SYSTEMS, systems_json(board_systems(data)))
     for old in {DOCMAP, OLD_FLAT[DOCMAP]}:
@@ -1711,7 +1725,7 @@ def cmd_init(root: Path, args) -> int:
     if not jp(root, JOBS).exists():
         write_text(root / JOBS, "{}\n")
         print(f"wrote {JOBS}")
-    if not jp(root, SYSTEMS).exists() and (root / OLD_SYSTEMS).is_file():
+    if map_unmoved(root):
         # The map moved to the product: the repo moves its own by hand, keeping its history.
         print(f"{SYSTEMS} not written: the repo holds its map at {OLD_SYSTEMS}; "
               f"`git mv {OLD_SYSTEMS} {SYSTEMS}`, in one trunk commit")
@@ -4902,7 +4916,8 @@ PROMISES = f"{DIR}/product/promises.md"
 PROMISE_KINDS = {"Users": "U", "Principles": "P", "Hard rules": "H", "Invariants": "I", "Dependencies": "K"}
 PROMISE_ID = re.compile(r"^[-*+][ \t]+\**([UPHIK]\d+)\b\**")
 # A page's `## Invariants` entry once the list moved: a pointer, `promises.md` and the ids.
-INVARIANT_POINTER = re.compile(r"^`?(?:[\w./-]*/)?promises\.md`?(?:\s*§)?\s+I\d+(?:\s*,\s*I\d+)*\.?$")
+# A template's pointer holds its id as a `<…>` placeholder, which points at nothing until filled.
+INVARIANT_POINTER = re.compile(r"^`?(?:[\w./-]*/)?promises\.md`?(?:\s*§)?\s+(?:I\d+(?:\s*,\s*I\d+)*|<[^<>\n]+>)\.?$")
 # A guide's header line: the page sections it explains, `docs/<page>.md § <section>`, comma-separated.
 DRAWS_ON = re.compile(r"^Draws on:[ \t]*(.*)$", re.M)
 # Where a stray goes by its name: simple lists the owner approves, not a reader of its text. A
@@ -4956,6 +4971,9 @@ def md_section(text: str, name: str) -> str | None:
     return None if out is None else "\n".join(out)
 
 
+GUIDE_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+
+
 def guide_problems(guide: str, read) -> list[str]:
     """What a guide does against its sources: a `Draws on:` section that isn't there, a figure, a
     constant's name or a quoted limit a source holds (restated, it drifts), and a link whose page
@@ -4977,16 +4995,18 @@ def guide_problems(guide: str, read) -> list[str]:
         if held is None:
             out.append(f"{guide}: draws on {page} § {sec}, a section {page} doesn't have")
             continue
-        # A quoted limit or a constant's name, in code quotes, and a figure of two digits or more:
-        # each the source's to state, which the guide links instead.
-        quoted = {q for q in re.findall(r"`([^`\n]+)`", held) if q.strip()}
-        figures = set(re.findall(r"(?<![\w.])\d[\d,.]*\d(?![\w.])", held))
+        # A quoted limit (a code span holding a number), a constant's name, and a figure of two
+        # digits or more: each the source's to state, which the guide links instead. A command, a
+        # path or a date the source names is the guide's to name too: none of them drifts.
+        quoted = {q for q in re.findall(r"`([^`\n]+)`", held)
+                  if re.search(r"\d", q) or re.fullmatch(r"[A-Z][A-Z0-9]*_[A-Z0-9_]*", q.strip())}
+        figures = set(re.findall(r"(?<![\w.])\d[\d,.]*\d(?![\w.])", GUIDE_DATE.sub(" ", held)))
         for q in sorted(quoted):
             if f"`{q}`" in body:
                 out.append(f"{guide}: states `{q}`, which {page}{f' § {sec}' if sec else ''} holds: "
                            "link the section instead of restating it")
         for n in sorted(figures):
-            if re.search(rf"(?<![\w.]){re.escape(n)}(?![\w.])", body):
+            if re.search(rf"(?<![\w.]){re.escape(n)}(?![\w.])", GUIDE_DATE.sub(" ", body)):
                 out.append(f"{guide}: states {n}, a figure {page}{f' § {sec}' if sec else ''} holds: "
                            "link the section instead of restating it")
     for raw in MD_INLINE.findall(text) + MD_REFDEF.findall(text):
@@ -5119,9 +5139,11 @@ def promise_entries(text: str) -> list[dict]:
     return out
 
 
-def promise_holder(entry: dict, files: set[str], check_text: str, test_text) -> str:
+def promise_holder(entry: dict, files: set[str], check_text: str, test_text, records: set[str] | None = None) -> str:
     """Why ENTRY's holder holds nothing, '' when it holds: a hard rule or an invariant names a
-    test, a step of the check script, or the hook, and the named one is in the repo; a principle
+    test, a step of the check script, or the hook, and the named one is in the repo; in a
+    metarepo (RECORDS, the numbers of its records in force) an invariant may name a decision
+    record in force instead, since the family's facts are what its records decide; a principle
     is held by review against what it rules out; a user by the owner's word. A dependency's holder
     is its section's, read apart. TEST_TEXT(name) says whether a tracked file holds NAME."""
     m = re.search(r"\bheld by:?\s*(.*)$", entry["text"], re.I)
@@ -5132,11 +5154,17 @@ def promise_holder(entry: dict, files: set[str], check_text: str, test_text) -> 
         return "" if "rules out" in entry["text"].lower() else "a principle names what it rules out, which review holds it to"
     if entry["kind"] not in ("Hard rules", "Invariants"):
         return ""
+    named = re.findall(r"\b(?:decision|record)\s+(\d{4})\b", held, re.I)
+    if records is not None and entry["kind"] == "Invariants" and named:
+        gone = [n for n in named if n not in records]
+        return f"names record {', '.join(gone)}, which isn't in force" if gone else ""
     tests = re.findall(r"\btests?\s+`([^`]+)`", held)
     steps = re.findall(r"\bstep\s+`([^`]+)`|`([^`]+)`\s+step\b", held)
     steps = [a or b for a, b in steps]
     if not tests and not steps and not re.search(r"\bthe hook\b", held, re.I):
-        return "held only by prose: name a test (test `name`), a step of the check script (step `name`), or the hook"
+        return ("held only by prose: name a test (test `name`), a step of the check script (step `name`), "
+                + ("a decision record in force (record `NNNN`), " if records is not None and entry["kind"] == "Invariants" else "")
+                + "or the hook")
     missing = [f"test `{t}`" for t in tests if not test_text(t)]
     missing += [f"step `{s}`" for s in steps if s not in check_text]
     return f"names {', '.join(missing)}, which isn't in the repo" if missing else ""
@@ -5154,11 +5182,15 @@ def promises_findings(root: Path, files: list[str]) -> list[dict]:
 
     def test_text(name: str) -> bool:
         return bool(grep_hits("-I", "-F", "-e", name, "--", ".", f":!{PROMISES}", cwd=root))
+    records = None
+    if kind_of(config_here(root)) == "meta":
+        records = {f.name[:4] for f in (root / DECISIONS).glob("[0-9][0-9][0-9][0-9]-*.md")
+                   if re.search(r"^- \*\*Status:\*\*\s*in force\s*$", read_text(f, errors="replace"), re.M)}
     # An entry still holding the template's `<…>` placeholders is unwritten: nothing to hold yet.
     unwritten = re.compile(r"<[^<>\n]+>")
     out = [{"id": e["id"], "line": e["line"], "why": why}
            for e in promise_entries(text) if not unwritten.search(e["text"])
-           and (why := promise_holder(e, set(files), check_text, test_text))]
+           and (why := promise_holder(e, set(files), check_text, test_text, records))]
     deps = md_section(text, "Dependencies")
     if deps is not None and any(PROMISE_ID.match(l) and not unwritten.search(l) for l in deps.splitlines()):
         m = re.search(r"\bheld by:?.*?\bstep\s+`([^`]+)`", deps, re.I | re.S)
@@ -5229,11 +5261,12 @@ def stray_home(path: str) -> str:
     return ""
 
 
-def homes_findings(root: Path, files: list[str], not_docs: list[str], read) -> list[tuple[str, str]]:
+def homes_findings(root: Path, files: list[str], data: dict, read) -> list[tuple[str, str]]:
     """Each file that breaks the homes, with where it goes: the map at its old path, a report's
-    data in a folder no page owns, promises held outside PROMISES, a promise held by nothing, and
+    data in a folder no system's code or tests claim, promises held outside PROMISES, a promise held by nothing, and
     a document not yet committed. Notes and reports outside their homes are survey's strays."""
     out: list[tuple[str, str]] = []
+    not_docs = data.get("not_docs") or []
     if OLD_SYSTEMS in files or (root / OLD_SYSTEMS).is_file():
         out.append((OLD_SYSTEMS, f"the systems map is the product's: `git mv {OLD_SYSTEMS} {SYSTEMS}`, "
                     "in one trunk commit; every command reads it there"))
@@ -5241,7 +5274,8 @@ def homes_findings(root: Path, files: list[str], not_docs: list[str], read) -> l
         if (f.endswith(".md") or f.startswith(TOOL_DIRS) or matches(f, not_docs) or "/" not in f):
             continue
         folders = set(re.split(r"[^a-z]+", os.path.dirname(f).lower()))
-        if folders & set(REPORT_WORDS):
+        # src/reports/ or tests/results/ is a system's code or tests, not a report's data.
+        if folders & set(REPORT_WORDS) and not systems_of(data, f):
             out.append((f, f"a report's data: with its report in {DOCUMENTS}/<slug>/ until specs take it in, "
                         "then in git alone"))
     pages = [f for f in files if f.endswith(".md") and not f.startswith(TOOL_DIRS) and not matches(f, not_docs)
@@ -7439,7 +7473,7 @@ def cmd_survey(root: Path, args) -> int:
     # An exception jig never drops, so one whose finding is gone waits for the owner. During a
     # redocument run the pages are mid-move and its step 6 settles them: not listed until then.
     # Every kind of document has one home (rules-docs.md, Homes): what breaks one, with where it goes.
-    report["homes"] = [{"path": f, "fix": fix} for f, fix in homes_findings(root, files, not_docs, read)]
+    report["homes"] = [{"path": f, "fix": fix} for f, fix in homes_findings(root, files, board, read)]
     report["exceptions_unused"] = [] if at_rev(Board.trunk_name(root), REMAP) else [
         {"id": k, "outcome": v} for k, v in rec.items()
         if v.startswith("exception:") and k.partition(":")[0] in FINDING_KINDS and k not in finds]
@@ -8200,6 +8234,8 @@ def cmd_meta_init(root: Path, args) -> int:
     # One generated block per AGENTS.md: a pararepo's header would be overwritten, and P1 refuses that later.
     if kind_of(conf) == "para":
         die(f"{CONFIG} says this is a pararepo, and a repo is a metarepo or a pararepo, not both", 2)
+    if getattr(args, "genres", None) and map_unmoved(root):
+        die(MAP_UNMOVED, 2)
     wrote = []
     if kind_of(conf) == "meta":
         print(f"{CONFIG} already says kind meta")
@@ -21758,8 +21794,8 @@ STEPS: list = [
      "system named for it (a subsystem by its folder), its globs as the system's code, its tests an "
      "empty list for the owner to fill; boards, deep_subsystems and not_docs unchanged; a "
      f"{SYSTEMS} already there is kept, and the docmap goes",
-     lambda root, after: (jp(root, CONFIG).is_file() and not jp(root, SYSTEMS).is_file())
-     or jp(root, DOCMAP).is_file() or bool(config_docmap_keys(root)), lambda root, here: None),
+     lambda root, after: not map_unmoved(root) and ((jp(root, CONFIG).is_file() and not jp(root, SYSTEMS).is_file())
+     or jp(root, DOCMAP).is_file() or bool(config_docmap_keys(root))), lambda root, here: None),
     (f"convert {OLD_ROADMAP} to {ROADMAP}: every phase, scope, item, suffix, note and exit check with "
      f"its text unchanged, each phase under its product, an old ## {UP_NEXT} folded into ## {NO_PHASE}; "
      f"{OLD_ROADMAP} goes, and so does a {OLD_ROADMAP_VIEW} jig generated (`jig roadmap show` charts it now)",
@@ -22884,7 +22920,7 @@ def home_findings(root: Path, plan: dict, board: dict, board_at: str,
                             + state_tag({"kind": "contract", "path": f, "problems": probs}, rec)))
     out += [(h["path"], f"no home: it goes to {h['to']}, {stray_fix(h['to'])}") for h in homes
             if h["kind"] == "stray" and h["to"] and h["to"] != GLOSSARY]
-    out += [(f, fix) for f, fix in homes_findings(root, after, board.get("not_docs") or [], read)
+    out += [(f, fix) for f, fix in homes_findings(root, after, board, read)
             if f not in reviewed]
     strays = len([h for h in homes if h["kind"] == "stray" and not (h["to"] and h["to"] != GLOSSARY)])
     if strays:
@@ -23042,6 +23078,8 @@ def cmd_update(root: Path, args) -> int:
     old_ignores = OLD_IGNORES if board_at not in (CONFIG, OLD_CONFIG) or version < STAMP else OLD_IGNORES[1:]
     worktrees, gate_left = worktree_refusals(root, old_ignores)
     refused += worktrees
+    if map_unmoved(root):
+        refused.append(MAP_UNMOVED)
     # A tracked change mid-move would leave jig half-moved; a re-run must still see the old layout.
     dirty = git("status", "--porcelain", "--untracked-files=no")
     if board_at == OLD_CONFIG and not knows_folders(root):

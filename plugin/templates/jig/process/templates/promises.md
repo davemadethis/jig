@@ -40,4 +40,4 @@ owner's word, which adds its line.>
 
 Held by: step `<check step>`, which reads the lockfile.
 
-- K1 <dependency>. Why: <why>. Since: <date>.
+- K1 <dependency>. Why: <why>.

@@ -5239,6 +5239,11 @@ msg="homes: the hook refuses a guide's link to an anchor its page doesn't have"
 git reset -q; git checkout -q -- docs/tour.md; printf 'See [it](b.md#drain).\n' >> docs/tour.md && git add -A; out=$($J rules --staged 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'docs/tour.md: links b.md#drain, and docs/b.md has no heading #drain'" "$out"
 git reset -q; git checkout -q -- docs/tour.md
+msg="homes: a guide naming a command, a path and a date its source names passes the hook"
+printf '\nRun `jig gate` on `src/a.py`; since 2026-12-18.\n' >> docs/a.md && git add -A && git -c core.hooksPath=/dev/null commit -qm names
+printf 'Run `jig gate` on `src/a.py`; since 2026-12-18.\n' >> docs/tour.md && git add -A; out=$($J rules --staged 2>&1)
+expect_pass sh -c "test \"\$0\" = ok" "$out"
+git reset -q; git checkout -q -- docs/tour.md
 msg="homes: a change to a page a guide draws on puts the guide's still-true line in the fold-in"
 git checkout -q -b work && printf 'y\n' >> src/a.py && git add -A && git commit -qm a >/dev/null
 fl=$(python3 -c "import sys; sys.path.insert(0, '.jig'); import jig; from pathlib import Path; print(jig.foldin_lines(Path('.'), jig.Board.load(Path('.')), 'work'))")
@@ -5248,10 +5253,14 @@ expect_pass sh -c "$J reading-list src/a.py | grep -q '^  docs/tour.md   (draws 
 rm -f src/c.py; git checkout -q main
 msg="homes: survey lists an owner's note at the root as a stray bound for .jig/project/notes/"
 printf '# Setup\n\nSteps.\n' > OWNER-SETUP.md && mkdir -p docs/research && printf '# Findings\n\nx\n' > docs/research/gauge-report.md && printf '1,2\n' > docs/research/run.csv
+mkdir -p src/reports tests/results && printf 'x\n' > src/reports/generator.py && printf '{}\n' > tests/results/expected.json
+hsys "d['systems']['a']['code'].append('src/reports/*'); d['systems']['a']['tests'].append('tests/results/*')"
 git add -A && git -c core.hooksPath=/dev/null commit -qm strays; out=$($J survey 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^OWNER-SETUP.md → .jig/project/notes/: a note for the owner'" "$out"
 msg="homes: survey lists a report and its data off their home as bound for .jig/project/documents/"
 expect_pass sh -c "echo \"\$0\" | grep -q '^docs/research/gauge-report.md → .jig/project/documents/: a report' && echo \"\$0\" | grep -q '^  docs/research/run.csv: a report.s data'" "$out"
+msg="homes: survey counts no system's code or tests under a report-named folder as a report's data"
+expect_pass sh -c "! echo \"\$0\" | grep -qE 'src/reports/generator.py|tests/results/expected.json'" "$out"
 msg="homes: update's dry run lists the note and the report with their homes"
 behind; out=$($UP 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'OWNER-SETUP.md: no home: it goes to .jig/project/notes/' && echo \"\$0\" | grep -q 'docs/research/gauge-report.md: no home: it goes to .jig/project/documents/'" "$out"
@@ -5302,6 +5311,19 @@ msg="homes: survey and update's dry run list a map still at .jig/process/systems
 git mv .jig/product/systems.json .jig/process/systems.json && git -c core.hooksPath=/dev/null commit -qm "the old map"
 out=$($J survey 2>&1); behind; out2=$($UP 2>&1)
 expect_pass sh -c "for o in \"\$0\" \"\$1\"; do echo \"\$o\" | grep -q '.jig/process/systems.json: the systems map is the product.s: .git mv .jig/process/systems.json .jig/product/systems.json.' || exit 1; done" "$out" "$out2"
+msg="homes: update --apply and init --meta --genres on a repo with the old map write no new one, and name the git mv"
+out=$($UP --apply 2>&1); rc=$?; out2=$($J init --meta --genres a,b 2>&1); rc2=$?
+expect_pass sh -c "test $rc = 2 && test $rc2 = 2 && test ! -e .jig/product/systems.json && test -f .jig/process/systems.json && for o in \"\$0\" \"\$1\"; do echo \"\$o\" | grep -q 'git mv .jig/process/systems.json .jig/product/systems.json' || exit 1; done" "$out" "$out2"
+HM="$T/homes-meta"; pcnew "$HM" && git add -A && git commit -qm init && $J init >/dev/null && $J init --meta --name fam >/dev/null && git add -A && git commit -qm board
+msg="homes: in a metarepo, an invariant held by a decision record in force is held; one naming a record not in force is listed"
+mkdir -p .jig/product/decisions && printf '# 0001 One store\n\n- **Status:** in force\n' > .jig/product/decisions/0001-one-store.md
+python3 - <<'PY'
+f = '.jig/product/promises.md'; s = open(f).read()
+s = s.replace('- I1 <the fact>. Why: <why>. Held by: step `<check step>`. Since: <date>.', '- I1 One store. Why: one truth. Held by: record 0001. Since: 2026-12-18.\n- I2 Two keys. Why: rotation. Held by: record 0009. Since: 2026-12-18.')
+open(f, 'w').write(s)
+PY
+git add -A && git -c core.hooksPath=/dev/null commit -qm promises; out=$($J survey 2>&1)
+expect_pass sh -c "! echo \"\$0\" | grep -q 'promises.md I1' && echo \"\$0\" | grep -q 'promises.md I2: names record 0009, which isn.t in force'" "$out"
 }
 
 # ---------------------------------------------------------------- update's AGENTS.md lines

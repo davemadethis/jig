@@ -336,7 +336,8 @@ there.
 *Promises.* `.jig/product/promises.md` has five sections: Users (who the product is for and not
 for), Principles (each with what it rules out), Hard rules, Invariants and Dependencies. Each
 entry is one line: its id (`U1`, `P1`, `H1`, `I1`, `K1`, numbered per repo), the promise,
-`Why:`, `Held by:` and `Since:`. Users are held by the owner's word; a principle by review
+`Why:`, `Held by:` and `Since:`; a dependency is the id, the dependency and `Why:` alone, a simple
+list whose holder its section names. Users are held by the owner's word; a principle by review
 against what it rules out; a hard rule or an invariant by a named test (``test `name` ``), a
 named step of the repo's check script (``step `name` ``) or the hook. Invariants sit under a
 `### <system>` heading per system the map names, and a page's Invariants section points to its
