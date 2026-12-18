@@ -69,7 +69,7 @@ Each family has a persistent coordinator, a jig role loaded by `/jig:coordinator
 - Interpreted: a family coordinator is a subnode with no job, as a drafter from files is. It lives across changes rather than one step, which the subnode skill states as the coordinator's exception.
 - Interpreted: "a card for each" means one card for each session the coordinator needs started, since the host refuses to start a session on a turn another session's message began.
 - Interpreted: in a meso family the coordinator talks to the private head's hubnode alone, since by `rules-export.md` (from `families`) a public runs no session.
-- Interpreted: a coordinator repo whose remote anyone can read writes every repo outside a family as its token, by the privacy rule (`rules-workflow.md`, What a push may hold). It gets no exemption.
+- Answered: a coordinator repo whose remote anyone can read writes every repo outside a family as its token, by the privacy rule (`rules-workflow.md`, What a push may hold). It gets no exemption. The owner, 2026-12-18: "yes".
 
 ## Roles
 drafter: tier 2, effort 2

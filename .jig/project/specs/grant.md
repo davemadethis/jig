@@ -60,7 +60,7 @@ The owner can hand one node their word for a bounded window, a duration, a wave 
 - Answered: the owner offered two ways to start one. (1, recommended) `/jig:grant` with exact arguments is the only start, and plain words get a card carrying the exact line, which is the owner's "run card I have to press". (2) `/jig:grant` takes the owner's plain words, and the model turns them into the command after the slash command. Recommended because in (1) the record holds exactly what the owner sent, with no model step between their line and the command. The owner, 2026-12-17, taking each recommended option (1): "Take all four".
 - Interpreted: what a bound covers. A `--scope` grant covers the owner's word on that scope's work only, and a `--wave` grant on that wave's jobs only. A `--for` or `--until` grant covers any work in the covered repos. The owner named the bounds and "I can hand it work to start", not what each bound covers.
 - Interpreted: the record lives in the one repo where `/jig:grant` ran (a coordinator's in its home repo), and every covered repo reads it there through `jig repos`. This keeps one copy, per the owner's "nothing should exist in two places or one can drift".
-- Interpreted: one live grant per repo at a time, so a node never weighs two holders.
+- Answered: one live grant per repo at a time, so a node never weighs two holders. The owner, 2026-12-18: "yes".
 - Interpreted: `--for` takes minutes, hours or days (`4h`), and `--until` takes an ISO time. jig reads no prose bound (simple lists over clever matching).
 - Interpreted: the summary is shaped like the quickupdate skill's, a separate plugin. jig takes no dependency on it.
 

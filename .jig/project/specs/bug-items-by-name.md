@@ -84,7 +84,7 @@ A person reads every item, open or ended, in this repo or another of its family,
 
 ## Decisions
 - Interpreted: "with the id only where it's needed to tell two items apart" (the report) means only within one output. Where two items there share a name, each is followed by its id. Ids are never added for any other reason.
-- Interpreted: `jig roadmap`'s text form is read by people, so it names items and drops the id. An agent that needs ids reads `jig roadmap --json` or `jig item show`, which keep them. Smoke cases that read ids from the text move to `--json`.
+- Answered: `jig roadmap`'s text form is read by people, so it names items and drops the id. An agent that needs ids reads `jig roadmap --json` or `jig item show`, which keep them. Smoke cases that read ids from the text move to `--json`. The owner, 2026-12-18: "yes".
 - Interpreted: a split or join line already on trunk without a file still ends its item. Its item reads by its id: no conversion, no history read. The 2026-12-10 ruling has migrations done by hand, and this one has nothing to migrate.
 - The update fix lives in migration code that 1.0.0 trims (`update-1-0`, `trim`). It is made anyway: repos still converting to item ids meet it now, and it is a few lines.
 

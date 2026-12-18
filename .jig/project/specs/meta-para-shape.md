@@ -47,7 +47,7 @@ Every family's repos fit one shape jig defines, so no family writes its own char
 - Refuse what breaks the shape at commit: rejected, since every existing family breaks it today and the owner rules per family what moves. [seen: the request's Open]
 
 ## Decisions
-- Interpreted: the others "cite" a contract with an artifact, the coordinator's word the owner agreed to; the fork's "pin" was not agreed. So no pin between siblings exists (`lighter-pinning` builds on this).
+- Answered: the others "cite" a contract with an artifact, the coordinator's word the owner agreed to; the fork's "pin" was not agreed. So no pin between siblings exists (`lighter-pinning` builds on this). The owner, 2026-12-18, on hearing this flagged: "no big changes to meta/para as far as I know". It moves nothing and refuses nothing (Out of scope); no pin between siblings exists today either.
 - Interpreted: a glossary term whose code lives in a pararepo has no entry in the metarepo's glossary; the pararepo's entry is its home, and `jig family` lists terms across the family.
 - Interpreted: under `item-ids` the metarepo's roadmap orders pararepo items by id, which is the "one roadmap" the shape keeps; a scope restating a pararepo's work is one with its own text beyond that order.
 

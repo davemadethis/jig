@@ -134,7 +134,7 @@ While building:
 - Answered: the owner's "html and css … should have tests" was said in one repo. Each repo's owner answers it once, through `ending:` findings; jig's default list stays at today's twelve endings, and the hook does not refuse a new file whose ending is unanswered. The owner, 2026-12-17, taking each recommended option: "Take all recommended".
 - Interpreted: answered findings stay shown with their outcome, as contract exceptions are today, and count as answered. Survey's last line no longer counts them as waiting.
 - Interpreted: an `old-id:` finding's id carries the id as written (`old-id:protocol/templates/hiring-mandate.md:D-1`), one per file and id, not per line.
-- Interpreted: dropping the conversion's bare-id rewrite is in scope. It is the same guess acting instead of proposing, and it would edit a legal template's section names in a repo that isn't a metarepo.
+- Answered: dropping the conversion's bare-id rewrite is in scope. It is the same guess acting instead of proposing, and it would edit a legal template's section names in a repo that isn't a metarepo. The owner, 2026-12-18: "yes".
 - The code-endings part changes what the hook refuses only in a repo whose owner lists an ending. In no repo does it change on update alone, so this spec does not need build placement beside rules-code.
 
 ## Roles
