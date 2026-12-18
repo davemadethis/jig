@@ -160,7 +160,12 @@
       "plugin/templates/jig/process/rules/rules-decisions.md",
       "plugin/templates/jig/process/rules/rules-staging.md",
       "plugin/skills/hubnode/SKILL.md",
-      "plugin/skills/update/SKILL.md"
+      "plugin/skills/update/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-roadmap.md",
+      "plugin/skills/redocument/SKILL.md",
+      "plugin/skills/stage/SKILL.md",
+      "docs/data.md",
+      "docs/glossary.md"
     ],
     "reserved": {}
   },
