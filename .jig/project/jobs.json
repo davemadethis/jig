@@ -29,7 +29,8 @@
       "docs/workflows.md",
       "docs/commands.md",
       "assets/roles-and-flows-light.svg",
-      "assets/roles-and-flows-dark.svg"
+      "assets/roles-and-flows-dark.svg",
+      "plugin/templates/jig/process/rules/rules-handoff.md"
     ],
     "reserved": {}
   },
