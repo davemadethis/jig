@@ -10,6 +10,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - **Breaking:** `/jig:decision-cards` is renamed `/jig:decide`; call it by the new name. A card is drawn only when you call it: it holds every decision open for you and every held one, each block in What, Why and How, with Elaborate, Hold and Other (a text box) on every block, grouped and ordered by what could start first. Elaborated items lead the next card and held ones close it under Held.
 - A question is asked once and held open: the hubnode's report after each step carries only what changed, a reading with one realistic answer is ruled as `Interpreted:` and named, never asked, and the cheapest route the rules allow is taken without asking. `/jig:rig`'s "not now" is Hold.
 
+### Changed
+- `jig roadmap`, its chart and waits, `jig rig`, `jig take`, `jig next` and `jig item show` name each item by its name (its file's stem, even after the file has gone), not its id; an id follows a name only where two items in one output share it. `jig roadmap --json` gives each hold and No phase entry a `name` beside its id, and `jig rig --json` adds a `names` map. Read ids from `--json`, not from the text. `jig item split` and `join` now name the old file in their commit's body line.
+- `jig update`'s dry run offers one id for a closed spec on every note naming it, partial notes too.
+
 ## v0.22.0 - 2026-12-17
 
 ### Added
