@@ -154,7 +154,9 @@ from merged work, and it isn't a task tracker anyone ticks.
 A staged file or a spec, with one id from the moment it is written to its end: a ULID, made where
 the item is written, naming no repo and never renumbered. Its folder is its state: staged in
 `.jig/project/staging/`, specced in the specs folder. The roadmap holds its id, so its file can be
-renamed or moved and the plan doesn't change. An item isn't a ticket, and its id isn't an address.
+renamed or moved and the plan doesn't change. What jig prints for a person names an item by its name, the
+file's stem, even after the file is gone; the id is for commands, files and `--json`. An item isn't a
+ticket, and its id isn't an address.
 
 ### Label
 

@@ -18,10 +18,7 @@
 set -eu
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 
-# --- regenerate a reference from the sources, for example:
-# python3 tools/gen_reference.py > docs/reference/index.md
-
-# --- an index of a folder, for example:
-# { echo "count: $(ls src | wc -l | tr -d ' ')"; ls src; } > INDEX.md
+# docs/workflows.md's pictures, drawn from jig.py's ROLES and FLOWS, which several jobs change.
+python3 scripts/roles_svg.py >/dev/null
 
 exit 0

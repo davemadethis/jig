@@ -1,6 +1,6 @@
 # Decision records
 
-One record per decision: written once, never deleted, changed only on its status line. `jig merge` writes this index; nobody edits it.
+One record per decision in force: written once, changed only on its status line, and deleted once a later record replaces it; git keeps its text. `jig merge` writes this index; nobody edits it.
 
 | Record | Title | Date | Status |
 |---|---|---|---|
