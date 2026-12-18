@@ -53,6 +53,12 @@ each, and under each page its open scopes, its ideas and its decision records in
 those of the systems that depend on them. `jig survey` lists a code file in no system, a system
 with no tests and a page covering no code. The hook refuses a commit that adds either of the
 first two; a new system's page covers no code until its job writes it, so survey alone lists that.
+What a code file is comes from the map, never from a guess: a file a system's code claims is
+code whatever its ending or folder, and any other is code when its ending is in the map's
+`code_endings` (jig's twelve source endings where the map has none). Survey and update propose
+each other ending of unclaimed product files as a finding the owner answers once. A system is
+new only when trunk's map held neither its name, its page nor any of its code globs, so moving
+one under another asks for no tests.
 
 ## Records and ledgers
 
