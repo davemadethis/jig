@@ -127,13 +127,15 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    and commits what the board's `derived_files` globs match in the merge commit, and nothing
    else it wrote: a tracked file left changed outside them is named and not committed. A failing
    derive stops the merge before its commit, as a conflict does: fix it, `jig merge --number`,
-   `git commit`.
+   `git commit`, then `jig merge --done`.
    After its commit, the merge removes the job's worktree when `git status` there is clean, then
    its branch (`git branch -d`); a worktree holding an uncommitted or untracked file is named,
    and nothing is removed. It also deletes the job's branch on trunk's remote when the merge
    holds its tip there; one it doesn't hold, or a deletion that fails, is named with the command,
-   and the merge stands. A merge finished by hand after conflicts removes nothing locally; the
-   hubnode's next push of trunk deletes its remote branch the same way. On a stubnode, the next
+   and the merge stands. A merge finished by hand after conflicts ends with `jig merge --done`,
+   right after its commit and before anything else (a later commit makes it refuse): it removes
+   the job's worktree and branch as a clean merge does, and the hubnode's next push of trunk
+   deletes its remote branch. On a stubnode, the next
    `jig take`, `jig watch --once` or session start removes a merged scope's clean worktree and
    branch, and names one holding a file or a commit the merge lacks.
    A merge also leaves nothing of the job in flight: in the merge commit it removes the job's
@@ -144,7 +146,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    file's id, which `resolve` then reads (`rules-staging.md`, Staging). In a
    pararepo a spec naming a metarepo proposal or pointers branch stays: `jig sync` follows the
    branch through it. A conflicted merge closes at `jig merge --number`, its last step before
-   the commit. A merge writes nothing in `.jig/project/staging/`. `jig rig --close` closes the rest
+   the commit, and `jig merge --done` after it. A merge writes nothing in `.jig/project/staging/`. `jig rig --close` closes the rest
    (`rules-workflow.md`, Workflow).
    `jig open` refuses a name whose earlier job's `Bug-for:` spec is still on trunk, which would
    be read as the new job's own (closed by its merge), naming `jig rig --close`. The job's sessions end at its merge: the merge

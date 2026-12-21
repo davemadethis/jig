@@ -70,17 +70,18 @@ Setting up and checking:
 
 Jobs, for the hubnode:
 
-- `python3 .jig/jig.py open <name> --spec <path> --owns <files>` opens a job.
+- `python3 .jig/jig.py open <name> --spec <path> --owns <files>` opens a job. With `--draft` it opens a draft job, for a spec from files, a merge of specs or a feedback group's bug: it lands, once its read is recorded, with no handoff note, gate or check.
+- `python3 .jig/jig.py checkout review <job>`, `checkout check [<name>] [--at <ref>]` and `checkout publish <tag>` make the checkout a review, a check or a publish runs in. `jig reviewed`, `jig checked` and `jig pair check` remove it once the step is recorded.
 - `python3 .jig/jig.py share <job> <path>` adds a path to an open job's shares.
 - `python3 .jig/jig.py reserve <job> <counter>` gives an open job another scarce number.
 - `python3 .jig/jig.py mark <job> <state>` sets a job's state.
 - `python3 .jig/jig.py gate <job>` checks a handoff can merge and sets up its scratch checkout.
-- `python3 .jig/jig.py merge <job>` merges a gated job, on the owner's word.
+- `python3 .jig/jig.py merge <job>` merges a gated job, or a draft job whose read is recorded, on the owner's word.
 - `python3 .jig/jig.py rig` prints the repo's picture. Each `wave:` line is a roadmap scope's specs that can start now, with the sessions starting them as one wave would start; `/jig:rig` offers it as one decision.
 
 Jobs, for anyone:
 
-- `python3 .jig/jig.py status` lists the jobs, their states, and how far behind trunk each is.
+- `python3 .jig/jig.py status` lists the jobs, their states, and how far behind trunk each is, then every other worktree in jig's folder: what it is for, or nobody's, and what it holds.
 - `python3 .jig/jig.py job` prints this branch's entry on the board.
 - `python3 .jig/jig.py next` names each job's next step and who takes it, and the tests its change runs: its systems' tests, then those of the systems that depend on them.
 - `python3 .jig/jig.py roles` prints each role's [tier](glossary.md#tier) and [effort](glossary.md#effort).

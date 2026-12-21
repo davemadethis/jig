@@ -243,7 +243,8 @@ ROLES = {
     # One session keeps the build through every fix and sync.
     "worker":       {"session": "one session per job", "tier": 2, "effort": 3, "steps": ["work", "handoff", "fix", "sync"]},
     # Always a fresh session: a reviewer who saw the build judges what it meant, not what it did.
-    "reviewer":     {"session": "fresh session", "tier": 2, "effort": 2, "steps": ["review-work", "review-change"], "fresh": True},
+    # A draft's read is a review too: a fresh session judging what was written against its sources.
+    "reviewer":     {"session": "fresh session", "tier": 2, "effort": 2, "steps": ["review-work", "review-change", "read"], "fresh": True},
     # Fixed commands: the complete suite (before a release too), its trace, a survey.
     "checker":      {"session": "new session", "tier": 3, "effort": 4, "steps": ["check", "trace", "survey"]},
     # A private half's export (rules-pairs.md): a fresh reader of the public diff, in a detached
@@ -263,7 +264,8 @@ HUBNODE_STEPS = ["assign", "gate", "merge", "release", "push", "publish"]
 HUBNODE_FLOOR = {"tier": 2, "effort": 1}
 # A workflow is its steps with the link before each: "→" goes to a session that already
 # exists (the same one, the hubnode, the job's worker); "⇢" starts a new one. A
-# capitalized step is a nested workflow; "a + b" is two steps one session takes in turn.
+# capitalized step is a nested workflow; "a + b" is two steps one session takes in turn;
+# "a | b" is whichever one the work needs.
 FLOWS = {
     "Job": {"steps": "spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge",
             "trigger": "`jig open`", "controls": "merge only on the owner's word"},
@@ -278,6 +280,10 @@ FLOWS = {
     "Feedback": {"steps": "group ⇢ bug + spec ⇢ Job",
                  "trigger": "staged feedback, in the jig repo",
                  "controls": "one bug + spec per root cause"},
+    # A job that writes a spec and builds nothing: no code for a review or a test to judge, so a
+    # fresh reader checks the draft against its sources, and it merges with no note, gate or check.
+    "Draft": {"steps": "spec | group | bug ⇢ read → merge", "trigger": "`jig open --draft`",
+              "controls": "merge only on the owner's word, after `jig reviewed` records the read at the branch's tip"},
     "Batch": {"steps": "gate → merge ⇢ check → trace", "trigger": "two or more gated jobs",
               "controls": "one check on trunk; a failure is traced to its merge, then Fix on that job"},
     # Every session the wave's Jobs need starts at assign, so each later step goes to one that exists.
@@ -1040,7 +1046,7 @@ def flow_lines(side: str = "none") -> str:
         return f"{step} ({step_owner(step)})" if step_owner(step) else step
     out = []
     for name, f in flows_for(side).items():
-        steps = " ".join(f"{link} {' + '.join(map(label, part.split(' + ')))}".strip()
+        steps = " ".join(f"{link} {''.join(label(w) if i % 2 == 0 else w for i, w in enumerate(re.split(r'( \+ | \| )', part)))}".strip()
                          for link, part in flow_steps(name, side))
         out.append(f"{name}: {steps}")
         out.append(f"  trigger: {f['trigger']}" + (f"; controls: {f['controls']}" if f["controls"] else ""))
@@ -2105,6 +2111,8 @@ def cmd_status(root: Path, args) -> int:
         print(f"  {name:<20} {l.get('state',''):<9} behind:{behind}{dirty}"
               f"  handoffs:{len(notes)}  after:{','.join(l.get('after',[])) or '-'}"
               + (f"  scope {l['scope']} on {l['node']}" if l.get("node") else job_scope_said(board, name, l)))
+    for line in other_worktrees(board):
+        print(line)
     for k, v in (board.data.get("reserve") or {}).items():
         if isinstance(v, dict) and v.get("pattern"):
             print(f"reserve {k}: next free {next_number(board, k, v)}")
@@ -2114,6 +2122,38 @@ def cmd_status(root: Path, args) -> int:
         print(f"last complete check: {recs[-1]['seconds']}s on {recs[-1]['date']} "
               f"({recs[-1]['commit'][:12]})" + (f" on CI: {recs[-1]['url']}" if recs[-1]["url"] else ""))
     return 0
+
+
+def other_worktrees(board: "Board") -> list[str]:
+    """One line per folder under worktrees_dir() that isn't an open job's own worktree: what it
+    is for (a gate or review of an open job, a check, a publish) or nobody's, and what `git
+    status` shows in it. A gate or review of a job no longer open is nobody's."""
+    base = main_root() / worktrees_dir()
+    if not base.is_dir():
+        return []
+    mine = {(main_root() / board.worktree(n)).resolve() for n in board.jobs}
+    stems = {file_safe(n): n for n in board.jobs}
+    out = []
+    for d in sorted(base.iterdir()):
+        if not d.is_dir() or d.resolve() in mine or any(d.resolve() in m.parents for m in mine):
+            continue
+        kind, _, of = d.name.partition("-")
+        detached = (d / ".git").exists() and not git("symbolic-ref", "-q", "HEAD", cwd=str(d))
+        if detached and kind in ("gate", "review") and of in stems:
+            what = f"{'the gate' if kind == 'gate' else 'a review'} of job {stems[of]}"
+        elif detached and kind == "check":
+            what = "a check"
+        elif detached and kind == "publisher":
+            what = f"the publish of {of}"
+        else:
+            what = "nobody's"
+        left = git_raw("-c", "core.quotePath=false", "status", "--porcelain", cwd=str(d)).splitlines() \
+            if (d / ".git").exists() else ["(not a checkout git knows)"]
+        out.append(f"  {worktrees_dir()}/{d.name}: {what}"
+                   + (": " + "; ".join(l.strip() for l in left if l.strip()) if any(l.strip() for l in left) else ": clean"))
+    if out:
+        out.insert(0, "other worktrees:")
+    return out
 
 
 def job_scope_said(board: "Board", name: str, job: dict) -> str:
@@ -2166,9 +2206,10 @@ def cmd_open(root: Path, args) -> int:
     if old := sorted(bug_specs_at(board.trunk, args.name)):
         die(f"{old[0]} on {board.trunk} is the bug spec of an earlier job {args.name}: `jig rig --close` "
             "removes it, then open the job")
-    if file_safe(args.name).startswith("gate-"):
-        die(f"a job name can't start with gate-: worktrees/{file_safe(args.name)} is where "
-            f"`jig gate {args.name[5:]}` checks out, and removes when that job is gated")
+    if file_safe(args.name).startswith(SCRATCH_PREFIXES):
+        kind = file_safe(args.name).split("-", 1)[0]
+        die(f"a job name can't start with {kind}-: worktrees/{file_safe(args.name)} is where "
+            f"{SCRATCH_MAKERS[kind]} checks out, and the command that records its work removes it")
     # Notes and gate scratch are named file_safe(job): two open jobs sharing that stem would
     # each commit the same note path the same day, an add/add conflict at the second merge.
     twin = [n for n in board.jobs if file_safe(n) == file_safe(args.name)]
@@ -2211,6 +2252,8 @@ def cmd_open(root: Path, args) -> int:
     if unknown:
         die(f"--after names no open job: {', '.join(unknown)}")
     if args.scope or args.node:
+        if args.draft:
+            die("--draft opens a job on this machine: a handed-over scope builds its entries as jobs do")
         return open_scope(root, board, args, owns, reserve)
 
     default = f"{worktrees_dir()}/{branch}"
@@ -2222,6 +2265,8 @@ def cmd_open(root: Path, args) -> int:
         record["branch"] = branch
     if worktree != default:
         record["worktree"] = worktree
+    if args.draft:
+        record["draft"] = True
     board.jobs[args.name] = record
     board.save()
 
@@ -2251,7 +2296,11 @@ def cmd_open(root: Path, args) -> int:
     print(f"\n--- kickoff ---\nJob: {args.name}\nBranch: {branch}\nWorktree: {worktree}\n"
           f"Spec: {args.spec or '(see board)'}\n"
           f"Owns: {', '.join(owns) or '-'}\nShares: {', '.join(args.shares or []) or '-'}\n"
-          f"{merges}Read {RULES_DIR}/rules-jobs.md, rules-handoff.md and rules-workflow.md, and the "
+          f"{merges}"
+          + (f"Draft: commit the spec on {branch}, and nothing outside {SPECS}, {STAGING}/ and owns. A "
+             f"fresh reader checks it against its sources, `jig reviewed` records that read at the "
+             f"tip, and `jig merge {args.name}` lands it with no note, gate or check.\n" if args.draft else "")
+          + f"Read {RULES_DIR}/rules-jobs.md, rules-handoff.md and rules-workflow.md, and the "
           f"rulesets your role's skill names, then `{python()} {DIR}/jig.py rules`.\n"
           f"When you write or change a Proposed idea in {IDEAS}/, or meet a question only the "
           "owner can answer, message the hubnode then, with the rule sentence and the "
@@ -2406,6 +2455,14 @@ def cmd_share(root: Path, args) -> int:
     return 0
 
 
+# The checkouts jig makes besides a job's worktree, by the prefix of their folder under
+# worktrees_dir(), and the command that makes each. Every one is detached, and the command that
+# records what was done in it removes it.
+SCRATCH_MAKERS = {"gate": "`jig gate <job>`", "review": "`jig checkout review <job>`",
+                  "check": "`jig checkout check [<name>]`", "publisher": "`jig checkout publish <tag>`"}
+SCRATCH_PREFIXES = tuple(f"{k}-" for k in SCRATCH_MAKERS)
+
+
 def gate_scratch(name: str) -> str:
     """Where `jig gate` checks a job out, relative to the primary checkout."""
     return f"{worktrees_dir()}/gate-{file_safe(name)}"
@@ -2432,34 +2489,127 @@ def gate_holds(board: "Board", name: str, where: Path) -> str | None:
             f"`jig gate {name}`")
 
 
-def gate_scratch_problem(where: Path, shown: str) -> str | None:
-    """Why the checkout at WHERE can't be removed as gate scratch, or None when it can. The
-    gate's checkout is detached; anything on a branch at that path is someone's work. Untracked
-    files are setup's (a venv, a build) and go with it."""
+def checkout_problem(where: Path, shown: str) -> str | None:
+    """Why the checkout at WHERE can't be removed as jig's own (a gate's, a review's, a check's,
+    a publish's), or None when it can. jig makes each detached, so a branch checked out there is
+    someone's work, and so is anything `git status` shows: a tracked change or an untracked file
+    that isn't ignored. Ignored files (a venv, a build) go with it."""
     top = git("rev-parse", "--show-toplevel", cwd=str(where))
     if not top or Path(top).resolve() != where.resolve():
-        return f"{shown} is not a checkout jig's gate made: look at it, then delete it"
+        return f"{shown} is not a checkout jig made: look at it, then delete it"
     branch = git("symbolic-ref", "-q", "--short", "HEAD", cwd=str(where))
     if branch:
-        return (f"{shown} has branch {branch} checked out, so it isn't a gate's scratch: "
-                "jig leaves it alone")
+        return f"{shown} has branch {branch} checked out, so it isn't jig's own checkout: jig leaves it alone"
     remove = f"`git worktree remove --force {shell_word(shown)}`"
     if git("rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=str(where)):
         return f"{shown} has a merge in progress: look at it, then {remove}"
-    edited = git("diff", "--name-only", "HEAD", cwd=str(where)).splitlines()
-    if edited:
-        # An install in setup.sh can rewrite a tracked lockfile after a passing check.
-        return (f"{shown} has tracked changes ({', '.join(edited[:5])}), from setup.sh or a hand "
-                f"edit: copy any edit to the job's branch, then {remove}")
+    left = [l[3:] for l in git_raw("-c", "core.quotePath=false", "status", "--porcelain",
+                                   cwd=str(where)).splitlines() if l.strip()]
+    if left:
+        # An install in setup.sh can rewrite a tracked lockfile, or leave a file it never ignored.
+        return (f"{shown} holds what no commit carries ({', '.join(left)}), from setup.sh, a run or a "
+                f"hand edit: copy what matters to a branch, ignore what setup.sh leaves, then {remove}")
     return None
 
 
-def remove_checkout(where: Path) -> bool:
-    ok = subprocess.run(["git", "worktree", "remove", "--force", str(where)],
+def remove_checkout(where: Path, shown: str) -> str | None:
+    """Remove jig's checkout at WHERE once checkout_problem passes, naming the ignored files that
+    go with it; the problem, or why git couldn't, when it stays."""
+    problem = checkout_problem(where, shown)
+    if problem:
+        return problem
+    ignored = git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory",
+                  cwd=str(where)).splitlines()
+    # Run from the primary checkout: WHERE may be the folder this command was started in.
+    ok = subprocess.run(["git", "worktree", "remove", "--force", str(where)], cwd=str(main_root()),
                         capture_output=True).returncode == 0
     # A folder deleted by hand leaves git's record; prune it so the next gate and update agree.
-    git("worktree", "prune")
-    return ok and not where.exists()
+    git("worktree", "prune", cwd=str(main_root()))
+    if not ok or where.exists():
+        return f"git couldn't remove {shown}: `git worktree remove --force {shell_word(shown)}`"
+    print(f"removed {shown}" + (f", and with it {len(ignored)} ignored file(s) or folder(s): "
+                                + ", ".join(ignored[:5]) + (", …" if len(ignored) > 5 else "") if ignored else ""))
+    return None
+
+
+def scratch_path(kind: str, name: str) -> str:
+    """Where jig's checkout of KIND (review, check, publisher) for NAME goes, relative to the
+    primary checkout."""
+    return f"{worktrees_dir()}/{kind}-{file_safe(name)}"
+
+
+def here_scratch(kind: str) -> tuple[Path, str] | None:
+    """(the folder, the name it was made for) when this command runs in jig's KIND checkout."""
+    top = git("rev-parse", "--show-toplevel")
+    if not top:
+        return None
+    here = Path(top).resolve()
+    if here.parent != (main_root() / worktrees_dir()).resolve() or not here.name.startswith(f"{kind}-"):
+        return None
+    return here, here.name[len(kind) + 1:]
+
+
+def end_scratch(where: Path, why: str) -> None:
+    """Remove jig's checkout at WHERE, the work in it recorded: the record that ends a step ends
+    its checkout, so finishing the step and keeping the checkout can't happen. The shell that ran
+    this is left in a folder that's gone, so it says where to go."""
+    shown = Path(os.path.relpath(where, main_root())).as_posix()
+    os.chdir(main_root())
+    problem = remove_checkout(where, shown)
+    if problem:
+        die(f"{why}, but {problem}")
+    print(f"  (it was this command's folder: cd {shell_word(main_root())})")
+
+
+def cmd_checkout(root: Path, args) -> int:
+    """Make the checkout a role works in that isn't a job's own: a review of a job's commit, a
+    check of trunk or another commit, a publish of a release tag. Each is detached under
+    worktrees_dir(), and the command that records its work removes it."""
+    board = Board.load(root)
+    trunk = board.trunk
+    if args.kind == "review":
+        if not args.name or args.name not in board.jobs:
+            die(f"`jig checkout review <job>`: {args.name or 'no job named'} is no open job")
+        ref, where = args.at or board.branch(args.name), scratch_path("review", args.name)
+    elif args.kind == "check":
+        ref, where = args.at or trunk, scratch_path("check", args.name or trunk)
+    else:
+        if not args.name:
+            die("`jig checkout publish <tag>`: name the release tag", 2)
+        if args.at:
+            die("--at goes with review and check: a publish checks out its tag")
+        ref, where = f"refs/tags/{args.name}", scratch_path("publisher", args.name)
+    commit = git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
+    if not commit and args.kind == "check" and args.at:
+        # A commit on a stubnode's scope branch is on the remote only until fetched.
+        git("fetch", "-q", node_remote(trunk))
+        commit = git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
+    if not commit:
+        die(f"{ref} names no commit here" + (": fetch it first" if args.kind != "publish" else ""))
+    full = main_root() / where
+    git("worktree", "prune", cwd=str(main_root()))
+    if full.exists():
+        problem = remove_checkout(full, where)
+        if problem:
+            die(f"{problem}, and `jig checkout {args.kind}` again")
+    # stderr passes through: the post-checkout hook sets the checkout up, as for a job.
+    subprocess.run(["git", "worktree", "add", "--detach", str(full), commit], cwd=str(main_root()),
+                   stdout=subprocess.DEVNULL)
+    if not full.exists():
+        die(f"git worktree add {where} {commit[:12]} failed")
+    ends = {"review": "`jig reviewed` in the job's worktree",
+            "check": "`jig checked` there, or for a `--needs check` the `jig send --answers` sent from there,",
+            "publish": f"`jig pair check {args.name}` passing"}[args.kind]
+    print(f"{where} holds {commit[:12]} ({ref}); {ends} removes it")
+    print(f"Worktree: {where}")
+    return 0
+
+
+def abandon_gate_merge(where: Path, shown: str) -> str | None:
+    """Abort the merge `jig gate` started in its checkout, then remove it by the one check."""
+    if git("rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=str(where)):
+        git("merge", "--abort", cwd=str(where))
+    return remove_checkout(where, shown)
 
 
 def remove_gate_scratch(name: str, why: str) -> None:
@@ -2470,12 +2620,9 @@ def remove_gate_scratch(name: str, why: str) -> None:
     git("worktree", "prune")
     if not where.exists():
         return
-    problem = gate_scratch_problem(where, scratch)
+    problem = remove_checkout(where, scratch)
     if problem:
         die(f"{problem}, and {why} again")
-    if not remove_checkout(where):
-        die(f"git couldn't remove {scratch}: `git worktree remove --force {shell_word(scratch)}`, and {why} again")
-    print(f"removed the gate's scratch checkout {scratch}")
 
 
 def cmd_mark(root: Path, args) -> int:
@@ -2502,7 +2649,7 @@ def cmd_mark(root: Path, args) -> int:
         if not where.exists():
             die(f"no gate checkout for {args.name}: `jig gate {args.name}`, run the complete "
                 f"check it prints there, then `jig checked` there")
-        problem = gate_scratch_problem(where, scratch)
+        problem = checkout_problem(where, scratch)
         if problem:
             die(f"{problem}, and `jig mark {args.name} gated` again")
         stale = gate_holds(board, args.name, where)
@@ -2641,6 +2788,9 @@ def cmd_checked(root: Path, args) -> int:
     if (args.tier, args.effort) != (step["tier"], step["effort"]):
         print(f"warning: recorded tier {args.tier}, effort {args.effort}; the check step is "
               f"tier {step['tier']}, effort {step['effort']}", file=sys.stderr)
+    # A check's checkout is spent once its run is recorded; a gate's waits for `jig mark gated`.
+    if co := here_scratch("check"):
+        end_scratch(co[0], f"checked {head[:12]}")
     return 0
 
 
@@ -3004,6 +3154,8 @@ def cmd_merge(root: Path, args) -> int:
     os.chdir(root)        # its git paths (the notes, the entry, derived files) are the whole repo's
     board = Board.load(root, working_tree=True)
     trunk, name = board.trunk, args.name
+    if args.done:
+        return merge_done(board, trunk)
     if not args.number:
         ensure_roadmap(root, trunk)
     if args.number:
@@ -3018,7 +3170,11 @@ def cmd_merge(root: Path, args) -> int:
         # a merge stopped after its close (derive.sh failed) has its close in the index already.
         close_merged(root, board, trunk)
         sort_glossary(root)
-        return 0 if setup_and_derive(root, board, "the job") else 1
+        ok = setup_and_derive(root, board, "the job")
+        if ok:
+            print("then `git commit`, then `jig merge --done` right after it, before anything else, "
+                  "which removes the job's worktree and branch")
+        return 0 if ok else 1
     if not name:
         die("usage: jig merge <job> [-m msg] [--subject ids], or jig merge --number", 2)
     stubnode_refuses("merge")
@@ -3026,9 +3182,10 @@ def cmd_merge(root: Path, args) -> int:
         die(f"merge from {trunk} (the hubnode's checkout)")
     if name not in board.jobs:
         die(f"no job {name}")
+    draft = bool(board.jobs[name].get("draft"))
     # Gated is the record that the complete check passed, or that a batch owes it: a job merged
-    # without it leaves `jig release` nothing to see.
-    if board.jobs[name].get("state") != "gated":
+    # without it leaves `jig release` nothing to see. A draft builds nothing for a check to judge.
+    if not draft and board.jobs[name].get("state") != "gated":
         die(f"job {name} is {board.jobs[name].get('state') or 'in no state'}, not gated: gate it "
             f"first. `jig gate {name}`, the check it prints, then `jig mark {name} gated` "
             f"(or `jig mark {name} gated --batch`, and one check on {trunk} after the batch)")
@@ -3047,12 +3204,25 @@ def cmd_merge(root: Path, args) -> int:
     if waiting:
         die(f"R8 job {name} builds after {', '.join(waiting)}, which has not merged")
     branch = board.branch(name)
+    if draft:
+        # Its read is its only check, so it must be of what lands.
+        tip = git("rev-parse", "-q", "--verify", f"refs/heads/{branch}")
+        read = draft_read(tip) if tip else None
+        if read is None:
+            die(f"no read of {branch}'s tip is recorded: a fresh reader checks the draft against its "
+                f"sources, the drafter fixes what it reports, then `jig reviewed` in {name}'s worktree")
+        if read_blocking(read):
+            die(f"the read of {branch}'s tip left {read_blocking(read)} blocking finding(s): the "
+                f"drafter fixes them, then the read is recorded again at the new tip")
+        if strays := draft_strays(board, name):
+            die(f"draft job {name} builds nothing, but {branch} changes {', '.join(strays)}, outside "
+                f"{SPECS}, {STAGING}/ and its owns: move that to a job of its own")
     # The gate checked the commit the latest note names; anything built since is unchecked.
-    notes = handoff_notes(branch, name)
-    if not notes:
+    notes = [] if draft else handoff_notes(branch, name)
+    if not notes and not draft:
         die(f"{name} has filed no handoff note on {branch}: hand off and gate it first")
-    m = re.search(r"^Commit: (\w+)", git("show", f"{branch}:{notes[-1]}"), re.M)  # jig-path: a job's branch or its merge: update refuses open jobs, so a job's history is on the folders
-    since = changed_since(m.group(1) if m else branch, branch, board)
+    m = re.search(r"^Commit: (\w+)", git("show", f"{branch}:{notes[-1]}"), re.M) if notes else None  # jig-path: a job's branch or its merge: update refuses open jobs, so a job's history is on the folders
+    since = [] if draft else changed_since(m.group(1) if m else branch, branch, board)
     if since:
         die(f"{branch} has changed since the commit {notes[-1]} names ({', '.join(since[:5])}): "
             "hand off again and gate that, or merge the gated commit by hand")
@@ -3145,7 +3315,8 @@ def cmd_merge(root: Path, args) -> int:
     if p.returncode:
         print(f"conflicts merging {branch}; {name}'s entry is already deleted in the index. "
               f"Resolve these, `git add` each, `jig merge --number` (it numbers the job's "
-              f"D-?<slug> ids and runs setup.sh and derive.sh), then `git commit`:",
+              f"D-?<slug> ids and runs setup.sh and derive.sh), `git commit`, then `jig merge --done` "
+              f"right after it (it removes {name}'s worktree and branch):",
               file=sys.stderr)
         for f in conflicted:
             print(f"  {f}", file=sys.stderr)
@@ -3175,7 +3346,8 @@ def cmd_merge(root: Path, args) -> int:
         # on trunk, the fix would never be gated.
         print(f"the merge isn't committed. If the hook refused {name}'s own change, `git merge "
               f"--abort`, which puts {name}'s entry back, fix it on {branch}, and hand "
-              f"off and gate again; if it refused the merge alone, fix that, then `git commit`",
+              f"off and gate again; if it refused the merge alone, fix that, then `git commit`, "
+              f"then `jig merge --done` right after it",
               file=sys.stderr)
         return 1
     print(f"merged {name}; its entry is gone from {JOBS} in the same commit. Sync the clean jobs.")
@@ -3185,6 +3357,37 @@ def cmd_merge(root: Path, args) -> int:
     print(f"close the sessions that worked on {name}")
     for l in later:
         print(l)
+    return 0
+
+
+def merge_done(board: "Board", trunk: str) -> int:
+    """After a conflicted merge finished by hand (`jig merge --number`, `git commit`): remove the
+    merged job's worktree and branch as a clean `jig merge` does, so the hand-finished merge's
+    last jig step is the one that removes them."""
+    stubnode_refuses("merge")
+    if git("branch", "--show-current") != trunk:
+        die(f"`jig merge --done` runs on {trunk}, after the merge's `git commit`")
+    if git("rev-parse", "-q", "--verify", "MERGE_HEAD"):
+        die("the merge isn't committed yet: `git commit`, then `jig merge --done`")
+    m = re.search(r"(?:^|: )merge (\S+)$", git("log", "-1", "--format=%s", "HEAD"))
+    second = git("rev-parse", "-q", "--verify", "HEAD^2")
+    if not (m and second):
+        die(f"HEAD is no job's merge commit: `jig merge --done` follows the `git commit` of a "
+            f"conflicted `jig merge <job>`")
+    name = m.group(1)
+    try:
+        job = json.loads(show_at("HEAD^1", JOBS) or "{}").get(name)
+    except ValueError:
+        job = None
+    if not isinstance(job, dict) or name in json.loads(show_at("HEAD", JOBS) or "{}"):
+        die(f"HEAD's merge of {name} didn't delete an entry for it: it isn't `jig merge`'s")
+    branch = job.get("branch") or name
+    tip = git("rev-parse", "-q", "--verify", f"refs/heads/{branch}")
+    if tip and subprocess.run(["git", "merge-base", "--is-ancestor", tip, "HEAD"]).returncode:
+        die(f"{branch} has commits HEAD's merge doesn't hold: they would be lost. Merge them, or "
+            f"look at them, first")
+    clean_up_job(name, branch)
+    print(f"close the sessions that worked on {name}")
     return 0
 
 
@@ -3344,9 +3547,9 @@ def clean_up_merged_scopes(board_ref: str) -> None:
 
 def delete_merged_branches(remote: str, trunk: str, refs: list) -> None:
     """In the hubnode's push of trunk: the remote branch of each job merged in the commits it
-    carries goes as `jig merge` deletes it. A merge finished by hand (`jig merge --number`, then
-    `git commit`) ran no jig after its commit, and until that commit trunk's board held the job,
-    so its branch was still a stubnode's to push. A clean merge already deleted its own."""
+    carries goes as `jig merge` deletes it. Until a merge finished by hand was committed, trunk's
+    board held the job, so its branch was still a stubnode's to push, and `jig merge --done`
+    removes only the local worktree and branch. A clean merge already deleted its own."""
     merged = {}
     for _, sha, there, _ in refs:
         if there != f"refs/heads/{trunk}" or set(sha) == {"0"}:
@@ -3772,6 +3975,25 @@ def cmd_reviewed(root: Path, args) -> int:
     change = args.change or args.recheck
     head = git("rev-parse", "HEAD")
     board = Board.load(root)
+    if here_scratch("review"):
+        die("record the review in the job's worktree: `jig reviewed` there records the commit this "
+            "checkout holds, and removes it")
+    job_name, job = board.job_for_branch(git("branch", "--show-current"))
+    review_co = main_root() / scratch_path("review", job_name) if job_name else None
+    if not (review_co and review_co.exists()):
+        review_co = None
+    if review_co:
+        # The reviewer read what the checkout holds, which can't move while the worker goes on.
+        # A draft's read is recorded once the drafter has fixed what it reported: at the tip.
+        problem = checkout_problem(review_co, scratch_path("review", job_name))
+        if problem:
+            die(f"nothing recorded: {problem}")
+        held = git("rev-parse", "HEAD", cwd=str(review_co))
+        if not (job or {}).get("draft"):
+            if subprocess.run(["git", "merge-base", "--is-ancestor", held, head]).returncode:
+                die(f"nothing recorded: {scratch_path('review', job_name)} holds {held[:12]}, which "
+                    f"{job_name}'s branch doesn't: `jig checkout review {job_name}` and review again")
+            head = held
     chain = job_chain(head, board)
     if change and not last_review(chain, "full"):
         die("no full review of this job on HEAD's first-parent chain: a review-change reviews "
@@ -3801,6 +4023,10 @@ def cmd_reviewed(root: Path, args) -> int:
         log.write(head + (" " + json.dumps(ran, separators=(",", ":")) if ran else "") + "\n")
     print(f"recorded {'review-change' if change else 'review'} of {head[:12]}"
           + (f", {args.blocking} blocking" if args.blocking else ""))
+    if review_co:
+        problem = remove_checkout(review_co, scratch_path("review", job_name))
+        if problem:
+            die(f"recorded, but {problem}")
     if args.blocking:
         # The log now holds this record, so it is counted.
         n = blocking_reviews(chain)
@@ -3822,6 +4048,8 @@ def next_step(root: Path, board: "Board", name: str) -> tuple[str, str, str, str
     state, the handoff notes, the review log, the gate's checkout and the check log."""
     trunk, branch, state = board.trunk, board.branch(name), board.jobs[name].get("state")
     hub = "continue the hubnode"
+    if board.jobs[name].get("draft"):
+        return draft_step(board, name)
     notes = handoff_notes(branch, name) if state == "gated" else []
     m = re.search(r"^Commit: (\w+)", git("show", f"{branch}:{notes[-1]}"), re.M) if notes else None  # jig-path: a job's branch or its merge: update refuses open jobs, so a job's history is on the folders
     if state == "gated":
@@ -3838,6 +4066,49 @@ def next_step(root: Path, board: "Board", name: str) -> tuple[str, str, str, str
     if board.jobs[name].get("node"):
         return scope_step(board, name, chain_step(board, name))
     return chain_step(board, name)
+
+
+def draft_step(board: "Board", name: str) -> tuple[str, str, str, str]:
+    """next_step for a draft job (Draft): the spec, its read, then the merge."""
+    tip = git("rev-parse", "-q", "--verify", f"refs/heads/{board.branch(name)}")
+    if not tip or not git("rev-list", "--first-parent", tip, f"^{board.trunk}", "--"):
+        return ("spec", "drafter", "new session",
+                "Draft; the drafter (the investigator for a bug) commits the spec on the job's branch")
+    read = draft_read(tip)
+    if read and read_blocking(read):
+        return ("spec", "drafter", "continue the drafter's session",
+                f"Draft; the read left {read_blocking(read)} blocking finding(s): the drafter fixes "
+                f"them, then the read is recorded again at the new tip")
+    if read is None:
+        return ("read", "reviewer", "new session",
+                f"Draft; a fresh reader checks the draft against its sources and edits nothing "
+                f"(`jig checkout review {name}`); the drafter fixes what it reports, the owner sees "
+                f"both, then `jig reviewed` in the job's worktree")
+    return "merge", "hubnode", "continue the hubnode", "Draft; on the owner's word"
+
+
+def draft_read(tip: str) -> dict | None:
+    """The newest read `jig reviewed` recorded at TIP, the commit a draft's merge lands, or None. A
+    record with no settings is {}, a read all the same."""
+    found = None
+    for sha, data in review_log():
+        if sha == tip:
+            found = data
+    return found
+
+
+def read_blocking(read: dict | None) -> int:
+    """The blocking findings a draft's read left: the drafter fixes them before the merge."""
+    b = (read or {}).get("blocking")
+    return b if isinstance(b, int) and b > 0 else 0
+
+
+def draft_strays(board: "Board", name: str) -> list[str]:
+    """What a draft job's branch changes outside the specs, staging and its owns."""
+    owns = board.jobs[name].get("owns") or []
+    changed = git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames",
+                  f"{board.trunk}...{board.branch(name)}").splitlines()
+    return [p for p in changed if not (p.startswith(SPECS) or p.startswith(f"{STAGING}/") or matches(p, owns))]
 
 
 def chain_step(board: "Board", name: str) -> tuple[str, str, str, str]:
@@ -4136,6 +4407,9 @@ def cmd_handoff(root: Path, args) -> int:
     name, job = board.job_for_branch(branch)
     if not name:
         name = branch or "work"          # solo: no job, the branch is the unit
+    if (job or {}).get("draft"):
+        die(f"{name} is a draft job: no handoff note. Its read is recorded with `jig reviewed`, then "
+            f"the hubnode merges it")
     # The trunk checkout's jobs too: `jig mark gated` writes them there before the hubnode
     # commits them, and a note filed in between would merge on the older note's check. A copy
     # that doesn't parse may hold just that mark, mid-write or hand-edited: wait for it.
@@ -4730,6 +5004,9 @@ def cmd_gate(root: Path, args) -> int:
     job = board.jobs.get(name)
     if args.name and job is None:
         die(f"no job {args.name}")
+    if (job or {}).get("draft"):
+        die(f"{name} is a draft job: no note, gate or check. Once its read is recorded at its tip, "
+            f"`jig merge {name}` on the owner's word")
     bad = []
     if (job or {}).get("scope"):
         # The stubnode's branch, as it pushed it; then what the gate can check without
@@ -4819,12 +5096,13 @@ def cmd_gate(root: Path, args) -> int:
         stuck = merge_trunk(board, where)
     except SystemExit:
         # The merge failed without conflicts; the checkout holds nothing of anyone's.
-        if not remove_checkout(where):
-            print(f"jig: remove the checkout: git worktree remove --force {shell_word(scratch)}", file=sys.stderr)
+        problem = abandon_gate_merge(where, scratch)
+        if problem:
+            print(f"jig: {problem}", file=sys.stderr)
         raise
     if stuck:
-        # Nothing in it is anyone's: the half-done merge is jig's own.
-        gone = remove_checkout(where)
+        # Nothing in it is anyone's: the half-done merge is jig's own, so jig aborts it first.
+        gone = not abandon_gate_merge(where, scratch)
         print(f"merging {trunk} into {scratch} needs a hand in {', '.join(stuck)}: the job resolves "
               f"that by `jig sync` and hands off again. "
               + ("The checkout is removed." if gone else
@@ -4835,7 +5113,7 @@ def cmd_gate(root: Path, args) -> int:
     base = git("merge-base", trunk, commit)
     left, new, other = gate_pairs(where, trunk, sec.group(1) if sec else "", base, commit)
     if left or new or other:
-        gone = remove_checkout(where)
+        gone = not remove_checkout(where, scratch)
         # The merge itself went through, so answering is all the job owes: no sync, no new
         # review, no new handoff. The note is bookkeeping a merge doesn't count as a change.
         print(f"the note doesn't answer these pairs: add each to the fold-in of {note} on {branch}, "
@@ -12219,7 +12497,19 @@ def pair_check(root: Path, args) -> int:
         print(f"  {p}: {why}")
     print(f"{loc} at {tag} " + (f"differs from the export of {tag} in {len(differ)} file{'s' if len(differ) > 1 else ''}"
                                 if differ else f"is the export of {tag}, file for file"))
-    return 1 if differ else 0
+    if differ:
+        return 1
+    # The publisher's last step passing is the record that ends its checkout.
+    where = main_root() / scratch_path("publisher", tag)
+    if where.exists():
+        here = Path(git("rev-parse", "--show-toplevel") or ".").resolve()
+        if here == where.resolve():
+            end_scratch(where, f"{tag} checked")
+        else:
+            problem = remove_checkout(where, scratch_path("publisher", tag))
+            if problem:
+                die(f"{tag} checked, but {problem}")
+    return 0
 
 
 def open_counts(url: str) -> str:
@@ -22874,7 +23164,7 @@ def step_names() -> dict[str, str]:
     for flow in FLOWS:
         names[flow.lower()] = f"the {flow} workflow (`jig flows`)"
         for _, part in flow_steps(flow):
-            for step in part.split(" + "):
+            for step in re.split(r" \+ | \| ", part):
                 if step_owner(step):
                     names[step] = owner_said(step_owner(step))
     for role, r in ROLES.items():
@@ -23136,12 +23426,12 @@ def home_findings(root: Path, plan: dict, board: dict, board_at: str,
 
 def worktree_refusals(root: Path, old_folders: tuple) -> tuple[list[str], list[Path]]:
     """One line per worktree git records and per folder in an old worktrees folder, each with
-    the command for its case, and the gate scratch checkouts update may remove itself. A repo
+    the command for its case, and jig's scratch checkouts update may remove itself. A repo
     folder renamed under its worktrees leaves records whose paths are gone and checkouts that
     moved with it: `remove` on such a record drops it and strands the checkout, so it gets
     `repair` first. update runs none of the refusals' commands: removal needs someone to look
-    at uncommitted work. A gate checkout is jig's scratch, so only a tracked edit there needs
-    that look."""
+    at uncommitted work. A gate's, review's, check's or publish's checkout is jig's scratch, removed
+    by the one check (checkout_problem) when nothing in it is anyone's."""
     def shown(p: Path) -> str:
         try:
             return p.relative_to(root).as_posix()
@@ -23190,15 +23480,15 @@ def worktree_refusals(root: Path, old_folders: tuple) -> tuple[list[str], list[P
     for rid, path in records.items():
         if path.exists():
             claimed.add(path.resolve())
-            # The gate's checkout is detached; a job named gate-x has a branch checked out.
+            # jig's own checkouts are detached; a job's worktree has its branch checked out.
             try:
                 detached = not read_text(store / rid / "HEAD").startswith("ref:")
             except OSError:
                 detached = False
-            if path.resolve().parent == gates and path.name.startswith("gate-") and detached:
-                problem = gate_scratch_problem(path, shown(path))
+            if path.resolve().parent == gates and path.name.startswith(SCRATCH_PREFIXES) and detached:
+                problem = checkout_problem(path, shown(path))
                 if problem:
-                    out.append(f"gate scratch {problem}")
+                    out.append(f"scratch {problem}")
                 else:
                     scratch.append(path)
                 continue
@@ -23611,7 +23901,7 @@ def cmd_update(root: Path, args) -> int:
     if ignore_lines or stale_hooks or aidev_state or untracked or cache_line or ref_line or gate_left:
         print("\nGit state:")
         for w in gate_left:
-            print(f"  remove {Path(os.path.relpath(w, root)).as_posix()} (gate scratch, removed on --apply)")
+            print(f"  remove {Path(os.path.relpath(w, root)).as_posix()} (jig's scratch checkout, removed on --apply)")
         for l in ignore_lines:
             print(f"  .gitignore: remove `{l.strip()}` (worktrees live in .git/jig/worktrees/ now)")
         for l in cache_line:
@@ -23707,9 +23997,9 @@ def cmd_update(root: Path, args) -> int:
     if aidev_state:
         shutil.rmtree(git_common() / "aidev")
     for w in gate_left:
-        if not remove_checkout(w):
-            warnings.append(f"git couldn't remove {Path(os.path.relpath(w, root)).as_posix()}: "
-                            f"`git worktree remove --force {shell_word(Path(os.path.relpath(w, root)))}`")
+        problem = remove_checkout(w, Path(os.path.relpath(w, root)).as_posix())
+        if problem:
+            warnings.append(problem)
     cmd_install_hooks(root, argparse.Namespace(replace=False))
     report()
     carried_report(True)
@@ -27793,6 +28083,7 @@ def cmd_send(root: Path, args) -> int:
         dest = free_name(inbox_dir(), inbox_dir() / name)
         write_text(dest, msg)
         print(f"wrote {INBOX}/{dest.name} for this node ({me}); nothing pushed")
+        end_answered_check(args)
         return 0
     remote = node_remote(board.trunk)
     ref = message_branch(me)
@@ -27824,7 +28115,14 @@ def cmd_send(root: Path, args) -> int:
             git("update-ref", "-d", ref, commit)
         die(f"the push to {remote} was refused, and nothing is sent: {name} is withdrawn")
     print(f"sent {name} to {to} on {MESSAGES}{me}")
+    end_answered_check(args)
     return 0
+
+
+def end_answered_check(args) -> None:
+    """A `--needs check` answer is that check's record: the checkout it ran in is spent."""
+    if args.answers and (args.exit is not None or args.output) and (co := here_scratch("check")):
+        end_scratch(co[0], f"answered {args.answers}")
 
 
 # ------------------------------------------------------------------ ends across a family
@@ -28682,6 +28980,12 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("--state", choices=STATES, help="adopting: its state (default building)")
     o.add_argument("--scope", help="hand a roadmap scope (<phase>/<scope>) to a stubnode, as one job")
     o.add_argument("--node", help="with --scope: the stubnode that builds it")
+    o.add_argument("--draft", action="store_true",
+                   help="a job that writes a spec and builds nothing: read, then merged with no note, gate or check")
+    co = sub.add_parser("checkout", help="hubnode: make a role's checkout (a review, a check, a publish); the command that records its work removes it")
+    co.add_argument("kind", choices=["review", "check", "publish"])
+    co.add_argument("name", nargs="?", help="review: the job; check: a name (default trunk's); publish: the tag")
+    co.add_argument("--at", help="review: a commit of the job's (default its tip); check: a ref (default trunk's tip)")
     nd = sub.add_parser("node", help="this clone's node (the hubnode, or a stubnode), the owner's start, and what that start covers")
     nd.add_argument("action", nargs="?", choices=["hubnode", "stubnode", "covers"])
     nd.add_argument("name", nargs="?", help="stubnode: its name, one config.json's stubnodes lists")
@@ -28737,6 +29041,7 @@ def main(argv: list[str] | None = None) -> int:
     mg = sub.add_parser("merge", help="hubnode: merge a job and delete its entry in that commit")
     mg.add_argument("name", nargs="?")
     mg.add_argument("--number", action="store_true", help="in a merge in progress, its conflicts resolved: number the D-?<slug> ids it brings in")
+    mg.add_argument("--done", action="store_true", help="after the `git commit` of a merge finished by hand: remove the job's worktree and branch")
     mg.add_argument("-m", "--message", help="appended to the merge commit: what shared files it touched")
     mg.add_argument("--subject", help="the ids the subject leads with, e.g. `D-001, D-002`; `: merge <job>` is added unless it's already there")
     c = sub.add_parser("rules", help="run the rules here")
@@ -28929,7 +29234,7 @@ def main(argv: list[str] | None = None) -> int:
     load_genres(root)
     fn = {
         "init": cmd_init, "install-hooks": cmd_install_hooks, "status": cmd_status,
-        "open": cmd_open, "reserve": cmd_reserve, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "check": cmd_rules, "checked": cmd_checked, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
+        "open": cmd_open, "checkout": cmd_checkout, "reserve": cmd_reserve, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "check": cmd_rules, "checked": cmd_checked, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
         "job": cmd_job, "sync": cmd_sync, "reviewed": cmd_reviewed,
         "handoff": cmd_handoff, "gate": cmd_gate, "hook": cmd_hook,
         "workflow": cmd_workflow, "roles": cmd_roles, "flows": cmd_flows, "next": cmd_next,
