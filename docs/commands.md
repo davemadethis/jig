@@ -65,7 +65,7 @@ Setting up and checking:
 - `python3 .jig/jig.py init --visibility public|private` writes the board (an orthorepo's: `kind: ortho`, with the visibility the owner names; with no `--visibility` it refuses and writes nothing), the changelog, the glossary (`# Glossary`, `# Basic terms` and the repo's software product) and the roadmap's empty structure, and installs the hooks. A pararepo gets no roadmap: it plans from its metarepo's.
 - `python3 .jig/jig.py install-hooks` rewrites the hooks.
 - `python3 .jig/jig.py rules` runs the rules here, as the hook does.
-- `python3 .jig/jig.py survey` inventories the repo against the jig shape.
+- `python3 .jig/jig.py survey` inventories the repo against the jig shape; in a metarepo, it also lists what it holds that is one pararepo's.
 - `python3 .jig/jig.py update` lists what's needed to reach the current layout, a single decision log's conversion to records included. `--apply` does it.
 
 Jobs, for the hubnode:
@@ -113,7 +113,8 @@ Records:
   state (whether each remote can be read by anyone and whether that fits its visibility, the newest export against the
   newest release, the open issues and pull requests on its remote, through `gh`, else "unknown"). In a mono family it
   then reports what the family has let sit: staged files and
-  proposals with their ages, entries touching labelled work, and two names for one thing. `status` and `rig` open
+  proposals with their ages, entries touching labelled work, two names for one thing, and what the metarepo holds
+  that is one pararepo's ([What a metarepo holds](metarepos.md#what-a-metarepo-holds)). `status` and `rig` open
   with its first line.
 - `python3 .jig/jig.py staging` lists staged files. `resolve` lands one and `drop` deletes one. A file the roadmap holds, in a [pararepo](glossary.md#pararepo) its metarepo's, leaves in one trunk commit naming its id, and its entry stays: `resolve` moves it into the specs folder as the same item, or ends it where it lands, and `drop` needs `--reason "<your words>"`, which the commit carries, and takes the entry out: in a pararepo, once the metarepo records the end. A file for another repo moves into that repo's staging, a held one by its own commit. A staged doc's folder of attachments (`x/` beside `x.md`) goes with it: beside the landed spec or page, its links rewritten, or gone with a drop; `staging` lists a folder with no doc of its name.
 - `python3 .jig/jig.py inbox` prints the hubnode's unread messages and marks them read.

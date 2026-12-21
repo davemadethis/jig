@@ -1,29 +1,4 @@
 {
-  "meta-para-shape": {
-    "spec": ".jig/project/specs/meta-para-shape.md",
-    "state": "gated",
-    "after": [
-      "families"
-    ],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "marketing/FEATURES.md",
-      "plugin/skills/stage/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-metarepo.md",
-      "plugin/templates/jig/process/rules/rules-pararepo.md",
-      "plugin/templates/jig/process/templates/glossary-product.md",
-      "docs/metarepos.md",
-      "plugin/skills/drafter/SKILL.md",
-      "docs/glossary.md",
-      "plugin/skills/adopt/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-roadmap.md",
-      "docs/records.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "lighter-pinning": {
     "spec": ".jig/project/specs/lighter-pinning.md",
     "state": "claimed",

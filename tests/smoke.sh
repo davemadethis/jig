@@ -6188,6 +6188,66 @@ cd "$T" && pcnew "$T/solo" && git add -A && git commit -qm init && $J init --vis
 expect_pass sh -c "$J family | grep -q 'no family'"
 }
 
+# ---------------------------------------------------------------- meta shape
+# rules-metarepo.md (What the metarepo holds): survey and family list what is one pararepo's.
+sec_meta_shape() {
+export JIG_CONFIG="$T/repos.json"
+snew() { mkdir -p "$T/$1" && cd "$T/$1" && git init -q -b main && git config user.email t@t && git config user.name t \
+  && cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
+plant() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
+SM="$T/meta"; snew meta && git add -A && git commit -qm init && $J init --visibility private --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
+printf '\n# Tamble\n\nRepo: pa\nKind: software\n\nThe wallet app.\n\n# Familiar App\n\nRepo: pb\nKind: software\n\nThe companion app.\n' >> docs/glossary.md
+python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['members']=['pa','pb']; json.dump(d, open(f,'w'), indent=2)"
+plant "glossary and pararepos"
+for r in pa pb; do
+  snew $r && mkdir -p docs && printf '# P\n\nP is.\n' > docs/p.md && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+  $J init --visibility private --para meta --location "$SM" >/dev/null 2>&1 && git add -A && git commit -qm para-init
+  python3 .jig/jig.py repos add "$T/$r" --name $r >/dev/null
+done
+famall shapefam
+shape() { $J survey --json | python3 -c "import json,sys; print(' '.join(sorted(b['kind'] for b in json.load(sys.stdin)['shape_breaks'])))"; }
+cd "$SM"
+msg="meta shape: a metarepo holding only its products lists nothing in jig survey or jig family, both exiting 0"
+kinds=$(shape)
+expect_pass sh -c "test -z '$kinds' && $J family | sed -n '/^One pararepo/,\$p' | grep -qx '  nothing'"
+msg="meta shape: the glossary check takes a product's Repo: and Kind: lines, and a term carrying Binds:"
+printf '\n### Teleport\n\nMoving a session.\n\n### Handoff\n\nBinds: Tamble\n\nPassing a session to the wallet.\n' >> docs/glossary.md
+git switch -qc gl && ulog '- Teleport and Handoff' && git add -A && out=$(git commit -qm "GLOSSARY: teleport, handoff" 2>&1); rc=$?
+expect_pass test $rc = 0; [ $rc = 0 ] || echo "$out"
+git switch -q main && git -c core.hooksPath=/dev/null merge -q --no-ff --no-edit gl
+ulog '### D-?tp Teleport keeps the session
+Proposed (owner, 2026-11-23).
+Touches: docs/glossary.md § Teleport
+
+It keeps it.' && plant "idea-?tp"
+ulog '### D-?ho Handoff passes the session
+Proposed (owner, 2026-11-23).
+Touches: docs/glossary.md § Handoff
+
+It passes it.' && plant "idea-?ho"
+mkdir -p .jig/project/staging && printf -- '---\ntarget: pa\nkind: spec\nchange: new\ndestination: .jig/project/specs/w.md\nsource: chat\n---\nx\n' > .jig/project/staging/for-pa.md
+cd "$T/pa" && mkdir -p .jig/project/specs && printf '# pr\n\nSource: smoke\n\n## Intent\nx\n' > .jig/project/specs/pr.md && inum .jig/project/specs/pr.md && plant pr
+PR=$(sed -n 's/^id: //p' .jig/project/specs/pr.md)
+cd "$SM" && printf '# Roadmap\n\n## Tamble alpha\nScopes:\n- `pairing`: the pairing work\n- `open`: nothing held yet\n' > .jig/roadmap.md && rj
+python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); [s.update(holds=['$PR']) for p in d['phases'] for s in p['scopes'] if s['id'] == 'pairing']; json.dump(d, open(f,'w'), indent=2)"
+plant "GLOSSARY: roadmap"
+out=$($J family); rc=$?
+msg="meta shape: jig family lists pb's term, the idea about it, the file staged for pa and the scope holding only pa's spec, each with its fix"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | sed -n '/^One pararepo/,\$p' > '$T/shape.out' \
+  && grep -qx \"  docs/glossary.md § Teleport: a term of pb's product; \\\`jig move 'docs/glossary.md § Teleport' --to pb\\\`\" '$T/shape.out' \
+  && grep -q \"Teleport keeps the session: about pb's product alone; \\\`jig move .* --to pb\\\`\" '$T/shape.out' \
+  && grep -qx \"  .jig/project/staging/for-pa.md: staged for pa; \\\`jig staging resolve .jig/project/staging/for-pa.md\\\` forwards it to pa's staging\" '$T/shape.out' \
+  && grep -q \"^  Tamble alpha/pairing: holds only pa's items, with text of its own; \" '$T/shape.out' \
+  && test \$(wc -l < '$T/shape.out') = 5" "$out"
+msg="meta shape: a term carrying Binds:, an idea touching it, the product headings and a scope holding nothing aren't listed"
+expect_pass sh -c "! grep -q 'Handoff\\|§ Tamble:\\|§ Familiar App:\\|alpha/open' '$T/shape.out'"
+msg="meta shape: jig survey lists the same four, and refuses nothing"
+kinds=$(shape)
+expect_pass sh -c "test '$kinds' = 'entry scope staged term' && $J survey | grep -q '^What the metarepo holds that is one pararepo'"
+msg="meta shape: jig family in pb prints the same lines"
+expect_pass sh -c "cd '$T/pb' && $J family | sed -n '/^One pararepo/,\$p' | cmp -s - '$T/shape.out'"
+}
+
 # ---------------------------------------------------------------- roadmap edit
 sec_roadmap_edit() {
 export JIG_CONFIG="$T/repos.json"
@@ -15948,7 +16008,7 @@ msg="git env: that repo's config and refs are unchanged afterwards"
 expect_pass test "$(cat .git/config; git for-each-ref)" = "$before"
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data families export git_env decide"
+UNITS="rules merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data families export git_env decide"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file

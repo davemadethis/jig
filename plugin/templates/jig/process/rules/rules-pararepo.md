@@ -10,6 +10,11 @@ A **pararepo** (code, firmware, hardware) cites its metarepo at a released tag. 
    on no job by design, so R2 lets it commit while the metarepo has jobs open; R1 still keeps
    the trunk checkout off it.
 
+What belongs to this product alone is this repo's, not the metarepo's (`rules-metarepo.md`, What
+the metarepo holds): its decisions, its terms (a term lives where its code is), its pages, its
+queued work, and each contract with an artifact whose files and tests are here, which this repo
+leads and the others cite.
+
 One thing is read live instead of at the pin: the roadmap (`rules-roadmap.md`, Roadmap, Products and One reader).
 It is the plan, not a claim, so no release carries it, and a pararepo planning from it reads
 the metarepo's trunk. The pararepo's own items stay here, held there by their ids: it holds one
