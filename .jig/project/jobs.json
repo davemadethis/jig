@@ -142,7 +142,10 @@
       "assets/roles-and-flows-dark.svg",
       "docs/hooks.md",
       "docs/jobs.md",
-      "plugin/skills/decide/SKILL.md"
+      "plugin/skills/decide/SKILL.md",
+      "plugin/skills/fix/SKILL.md",
+      "plugin/skills/reviewer/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-roadmap.md"
     ],
     "reserved": {}
   },
