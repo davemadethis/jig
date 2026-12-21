@@ -158,7 +158,7 @@ sync --answered B1,B2 --in <release> --reason <text>`, on trunk, naming a releas
 metarepo, deletes each claim and commits it alone,
 the message's `Answered <id> in <release>: <reason>` line recording why, refusing while a merge,
 cherry-pick, revert or rebase is in progress there. jig checks the release, not the claim: the
-reason is the owner's, as `meta: none — <reason>` is. A proposal the metarepo will never release
+reason is the owner's, as `meta: none — <reason>` is. A proposal the metarepo will never merge
 is withdrawn: `jig propose --withdraw <branch> --reason <text>` rewrites its spec's line to
 `meta: <name> withdrawn <branch> — <reason>`. Sync and gate stop waiting on it, it answers no
 change, and the claims it carried that are still here go again in the next proposal, a move-in

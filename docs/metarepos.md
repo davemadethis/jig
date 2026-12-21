@@ -63,7 +63,7 @@ A pararepo changes the metarepo by proposal, written up first as a [spec](glossa
 merges it and releases. A [job](glossary.md#job) whose spec waits on a proposal doesn't pass its [gate](glossary.md#gate) until the
 metarepo's trunk has merged it.
 
-`python3 .jig/jig.py propose --withdraw <branch>` takes back a proposal the metarepo will never release.
+`python3 .jig/jig.py propose --withdraw <branch>` takes back a proposal the metarepo will never merge.
 
 ## The buffer
 

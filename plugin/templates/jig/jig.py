@@ -11508,7 +11508,7 @@ def cmd_release(root: Path, args) -> int:
     if proposed:
         print(f"proposed {', '.join(listed_rows(read_text(proposed[0])))} to {para['metarepo']} as "
               f"{proposed[1]} ({proposed[0].relative_to(root).as_posix()}): write the change there; "
-              f"`jig sync` closes the rows once {para['metarepo']} releases it.")
+              f"`jig sync` closes the rows once {para['metarepo']}'s trunk merges it.")
     # Overlapping globs match one file twice; publish.sh gets each file once, in glob order.
     built = list(dict.fromkeys(f.relative_to(root).as_posix() for fs in made.values() for f in sorted(fs)))
     for f in built:
@@ -12892,7 +12892,7 @@ BUFFER_STATES = ("Open", "Closed")
 # by `jig sync --answered` on the owner's word, naming the release and why.
 ANSWERED = re.compile(r"^Closed \(answered in (?P<tag>\S+): (?P<reason>[^|]*\S)\)$")
 STATE_FORMS = "Open, Closed, or Closed (answered in <release>: <reason>)"
-# A proposal the owner says the metarepo will never release: no longer waited on or reported,
+# A proposal the owner says the metarepo will never merge: no longer waited on or reported,
 # and the rows it carried are owed again.
 WITHDRAWN = re.compile(r"^\s*-?\s*meta: (?P<meta>\S+) withdrawn (?P<branch>\S+) — \S.*$", re.M)
 # A buffer proposal's spec lists the rows it carries under this heading, one `- <id>` each.
@@ -14261,8 +14261,8 @@ def opening_commit(loc: Path, rev: str) -> bool:
 
 
 def proposal_in(loc: Path, branch: str, tag: str) -> bool:
-    """Whether a proposal is in a release: its branch is an ancestor of the tag, or, the branch
-    deleted after its merge, a merge reachable from the tag names it. M4 makes every change to
+    """Whether a proposal is in TAG, a release or the metarepo's trunk: its branch is an ancestor
+    of it, or, the branch deleted after its merge, a merge reachable from it names it. M4 makes every change to
     the metarepo's trunk a merge, and git's default subject names the branch."""
     tip = git("rev-parse", "-q", "--verify", f"refs/heads/{branch}^{{commit}}", cwd=str(loc))
     if tip:
@@ -15294,7 +15294,7 @@ def cmd_propose(root: Path, args) -> int:
               f"{spec.relative_to(root).as_posix()}. Commit that spec with the claims' status lines."
               + (f" {moving[0].upper()}{moving[1:]}." if moving else ""))
         print(f"Write the change there on that branch (git -C {shell_word(loc)} worktree add <dir> {shell_word(branch)}); "
-              f"`jig sync` deletes the claims when it takes the release that holds it.")
+              f"`jig sync` deletes the claims once {para['metarepo']}'s trunk merges it.")
         return 0
     if not (args.spec and args.slug):
         die("usage: jig propose <spec> <slug> [--pointers], or jig propose --buffer [slug]", 2)
@@ -15316,7 +15316,7 @@ def cmd_propose(root: Path, args) -> int:
 
 
 def withdraw_proposal(root: Path, para: dict, loc: Path, branch: str, reason: str | None) -> int:
-    """Mark a proposal the metarepo will never release as withdrawn, in the spec that names it.
+    """Mark a proposal the metarepo will never merge as withdrawn, in the spec that names it.
     The metarepo's branch is the metarepo's to delete: a pararepo writes there only by proposing."""
     reason = (reason or "").strip()
     if not reason or "\n" in reason:
@@ -29434,7 +29434,7 @@ def main(argv: list[str] | None = None) -> int:
     pp.add_argument("spec", nargs="?")
     pp.add_argument("slug", nargs="?")
     pp.add_argument("--buffer", action="store_true", help="every open claim of the sync buffer but a move-in claim, `jig move-in`'s, in one proposal")
-    pp.add_argument("--withdraw", metavar="BRANCH", help="mark a proposal the metarepo won't release as withdrawn")
+    pp.add_argument("--withdraw", metavar="BRANCH", help="mark a proposal the metarepo won't merge as withdrawn")
     pp.add_argument("--reason", help="why it is withdrawn, recorded in its spec")
     pp.add_argument("--pointers", action="store_true",
                     help="record it as pointer rewrites worked ahead of, not a proposal to wait for")
