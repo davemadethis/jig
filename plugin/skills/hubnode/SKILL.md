@@ -76,6 +76,13 @@ in commands and files.
 7. Work in this order: open the jobs asked for, gate the handoffs waiting, then each job's
    next step.
 
+Something you write for the owner that outlasts a turn (setup steps, choices to make, what
+to check) is a note: `.jig/project/notes/<slug>.md`, tracked, with a `Waits on:` line, committed
+on trunk; point to it in chat. It stays, and `jig rig` lists it under Waiting on you, until the
+owner deletes it. A report the owner asked for, which specs will take in, is a document instead:
+`.jig/project/documents/<slug>.md`, committed when it lands (`.jig/process/rules/rules-docs.md`, Homes).
+Never at a root or in a folder you made up.
+
 The repo's whole picture, and one batch of decisions for the owner, is `/jig:rig`, run when
 it is called by name: what can start, what waits on what and on the owner, and the roadmap's
 next step.
@@ -248,7 +255,7 @@ owner, naming both (`rules-inbox.md`, Designers).
 A spec that adds a table (`.jig/process/rules/rules-data.md`, D10) puts every table's shape to the
 owner at once, with the spec's other choices: asked once as `/jig:decide` says (Is it open?,
 Once asked), on a card only when the owner calls `/jig:decide`. On the owner's
-answer, write each table's `tables` line, as the spec lists it, into `.jig/process/systems.json` on
+answer, write each table's `tables` line, as the spec lists it, into `.jig/product/systems.json` on
 trunk, as you write a system's line, before the job's migration is built.
 
 New process (a rule, a procedure, a convention), from the owner or a subnode, is placed by the

@@ -22,8 +22,13 @@ the code always matches it, and the check at the gate would catch nothing.
    `<home><board>.md`. Never overwrite: if the page exists, you are updating it, so show the
    diff before changing it. Fill every section the definition covers and leave TODO where it
    says nothing. The template is on the page contract (`.jig/process/rules/rules-docs.md`, Documentation): the
-   lead paragraph says what the board is and where it was defined from, and each Invariants
-   entry keeps its why and gets its holder, or goes. A part not yet driven by code on this
+   lead paragraph says what the board is and where it was defined from, and the board's invariants are
+   entries in `.jig/product/promises.md` under its system's `### <system>` heading, each with its
+   why and its holder (a named test, a step of the check script, or the hook), the page's
+   Invariants pointing to them. Write the five every board starts with (the template's
+   Invariants comment lists them) into `.jig/product/promises.md` under the board's system
+   heading, the next free ids, each `Held by: TODO` until a test, a check step or the hook holds
+   it (survey lists each TODO until then), and replace the template's pointer with theirs. A part not yet driven by code on this
    board is `no` in the Components table's Verified column. The files the page leans on go in its
    folder. A page that holds none — the definition pasted or a URL, no datasheet saved — is
    flat instead, `docs/<board>.md` or `docs/<system>/<board>.md`, and wherever
@@ -75,7 +80,7 @@ the code always matches it, and the check at the gate would catch nothing.
 5. **Install.** Copy each listed skill that jig ships and `.claude/skills/` lacks to
    `.claude/skills/<name>/`. Never overwrite one that is there; once installed it is the
    repo's.
-6. **Register it and tie it to the code.** Add the page to `boards` in `.jig/process/systems.json`
+6. **Register it and tie it to the code.** Add the page to `boards` in `.jig/product/systems.json`
    (`"boards": ["<home><board>.md"]`, appending to the list when there is one): that is
    what makes it a board page. Then propose the board's system (`.jig/process/rules/rules-systems.md`),
    its page this one, its code the code that targets this board, its build files among it, and
@@ -95,7 +100,7 @@ system and `reference_files` lines.
 
 Asked to install hardware skills ("install the ESP-IDF skill"), no definition is needed.
 Install the named skill from `${CLAUDE_PLUGIN_ROOT}/templates/skills/`, or, with none named,
-every skill the board pages (the pages `boards` in `.jig/process/systems.json` lists) list that
+every skill the board pages (the pages `boards` in `.jig/product/systems.json` lists) list that
 `.claude/skills/` lacks. Never
 overwrite. If a skill fits a board whose page doesn't list it, offer to add it to that
 page's Skills.

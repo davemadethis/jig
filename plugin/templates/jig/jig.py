@@ -198,12 +198,28 @@ DOCMAP_KEYS = (*DOCMAP_DEFAULTS, *DOCMAP_OPTIONAL)
 # the page map every page rule reads is derived from it (a page covers its system's code), and
 # `boards`, `deep_subsystems` and `not_docs` keep their meaning beside it. DOCMAP stays only as
 # the file `jig update --apply` converts, and is read until it does.
-SYSTEMS = f"{DIR}/process/systems.json"
+# The map says what the product is, so it is the product's (homes): `.jig/product/`. A repo
+# still holding it at OLD_SYSTEMS moves it by hand, `git mv` in one trunk commit; nothing reads
+# the old path but survey and update's dry run, which name the move.
+SYSTEMS = f"{DIR}/product/systems.json"
+OLD_SYSTEMS = f"{DIR}/process/systems.json"
+MAP_UNMOVED = (f"the repo holds its map at {OLD_SYSTEMS}: `git mv {OLD_SYSTEMS} {SYSTEMS}`, in one trunk "
+               "commit, before jig writes it")
+
+
+def map_unmoved(root: Path) -> bool:
+    """The map still at OLD_SYSTEMS: any write to SYSTEMS now would stand an empty map in its
+    place, and the owner's `git mv` would then fail."""
+    return (root / OLD_SYSTEMS).is_file() and not (root / SYSTEMS).exists()
+
+
 SYSTEMS_DEFAULTS = {
     "systems": {},         # {"<name>": {"page", "code", "tests", "depends", "subsystems"}}
     "not_docs": [],
 }
-SYSTEMS_KEYS = ("systems", "not_docs", "deep_subsystems", "boards", "genres", "code_endings")
+# `guides` lists the guides that span systems, `docs/<name>.md` each: apart from `systems`,
+# since a guide covers no code and draws on pages' sections instead (its `Draws on:` line).
+SYSTEMS_KEYS = ("systems", "not_docs", "deep_subsystems", "boards", "genres", "guides", "code_endings")
 # A system's own keys. `depends` names the systems whose change can break this one, so a change
 # to them runs its tests too; `subsystems` nests the same shape one level down; `tables` lists the
 # database tables and views the system owns, each with its shape and spec (rules-data.md, D10).
@@ -520,6 +536,8 @@ def save_docmap(root: Path, data: dict) -> None:
 def save_board(root: Path, data: dict) -> None:
     """Write and stage the board's config and the systems map DATA holds, each in its own file.
     A repo still on the docmap is converted here: the systems map replaces it, and it goes."""
+    if map_unmoved(root):
+        die(MAP_UNMOVED, 2)
     (root / CONFIG).parent.mkdir(parents=True, exist_ok=True)
     write_text(root / CONFIG, json.dumps(config_only(data), indent=2) + "\n")
     save_systems(root, data)
@@ -534,7 +552,8 @@ def board_systems(data: dict) -> dict:
     else:
         out = docmap_to_systems({"docmap": data.get("docmap") if isinstance(data.get("docmap"), dict) else {}})
         out = {"systems": out["systems"]}
-    out.update({k: data[k] for k in ("not_docs", "deep_subsystems", "boards", "genres") if k in data})
+    # Every key the map takes: one left out here is lost the next time jig writes the map.
+    out.update({k: data[k] for k in SYSTEMS_KEYS if k != "systems" and k in data})
     out.setdefault("not_docs", [])
     return out
 
@@ -729,6 +748,8 @@ def systems_problems(raw: str) -> list[str]:
                             "an object mapping each folder to its rationale"),
         "boards": (strs, "a list of page paths"),
         "genres": (strs, "a list of the folder names under docs/ that are genres"),
+        "guides": (lambda v: strs(v) and all(re.fullmatch(r"docs/[^/]+\.md", g) for g in v),
+                   "a list of guide paths, each docs/<name>.md beside the pages"),
         "code_endings": (lambda v: isinstance(v, list) and all(isinstance(x, str) and re.fullmatch(r"\.[\w.+-]+", x) for x in v),
                          'a list of endings, each from its dot: [".ts", ".css"]'),
     }
@@ -1356,6 +1377,10 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
         if kind != "meta":
             out.append(f"{SYSTEMS}: `genres` names a metarepo's genre folders, and this is {KIND_NAMES[kind]}: remove it")
     out += coverage_rules(trunk, staged, paths)
+    # The homes (rules-docs.md, Homes): a document taken in leaves its map entry, a guide restates
+    # nothing its sources hold, and an invariant is stated in promises.md, never on a page.
+    out += documents_rules(trunk, staged, guarded)
+    out += homes_rules(trunk, staged, paths)
     # A remap that keeps a page where survey moves it overrides jig's rule: the owner's
     # exception must be on record first, or one line of prose approves it unseen.
     if REMAP in paths and (raw := in_index(REMAP, staged)):
@@ -1709,7 +1734,9 @@ def cmd_init(root: Path, args) -> int:
     if not jp(root, JOBS).exists():
         write_text(root / JOBS, "{}\n")
         print(f"wrote {JOBS}")
-    if not jp(root, SYSTEMS).exists() and (jp(root, DOCMAP).exists() or config_docmap_keys(root)):
+    if map_unmoved(root):
+        print(f"{SYSTEMS} not written: {MAP_UNMOVED}")
+    elif not jp(root, SYSTEMS).exists() and (jp(root, DOCMAP).exists() or config_docmap_keys(root)):
         # Written now, its empty map would stand over the docmap the repo still holds.
         print(f"{SYSTEMS} not written: the repo still holds a docmap; "
               "`jig update --apply` converts it")
@@ -1744,6 +1771,10 @@ def cmd_init(root: Path, args) -> int:
     ensure_roadmap(root, init=True)
     write_templates(root)
     write_rules(root)
+    # The product's promises, from their template: the owner fills each section in their own time.
+    if not (root / PROMISES).exists() and (root / TEMPLATES / "promises.md").is_file():
+        write_text(root / PROMISES, read_text(root / TEMPLATES / "promises.md"))
+        print(f"wrote {PROMISES}")
     return rc
 
 
@@ -4214,8 +4245,9 @@ Spec: {spec}
      code? Replace each ___ and tick the box: the stale sentences are edited (deleting
      counts), or none went stale and this says why. Each taken scope naming one of those
      pages has its own line: keep one answer, built, untouched or departed: <why>. A scope
-     stays in the roadmap, read done once what it holds is. The gate refuses an unanswered line. An UNOWNED file has no page
-     covering it: add it to a system's code in .jig/process/systems.json, or say why it needs none. An ENDING
+     stays in the roadmap, read done once what it holds is. A guide drawing on one of those pages
+     has its own line: is it still true? The gate refuses an unanswered line. An UNOWNED file has no page
+     covering it: add it to a system's code in .jig/product/systems.json, or say why it needs none. An ENDING
      line asks whether an ending no one has answered is code: the hubnode answers it on trunk, in
      systems.json or the findings, and the line says which. A pair line
      (`<id> vs <log> § <ids> (<page>): ___`) is answered after its colon, once for every id
@@ -4343,6 +4375,9 @@ def foldin_lines(root: Path, board: Board, branch: str) -> str:
         fs, ids = pages.get(page, []), cited.get(page, [])
         why = ([f"{len(fs)} file{'s' if len(fs) > 1 else ''}"] if fs else []) + ids
         out.append(f"- [ ] {page} — updated / no change because ___   ({', '.join(why)})")
+    # A guide drawing on a page the change reached asks whether it is still true, as a page's line.
+    for g, srcs in sorted(guides_drawing_on(root, sorted(pages)).items()):
+        out.append(f"- [ ] {g} — guide, still true? updated / no change because ___   (draws on {', '.join(srcs)})")
     # Project work that names a page this change reached asks whether the change built it.
     # A page asked only for a decision it cites changed no code, so built nothing.
     asked: dict[tuple[str, str, str], list[str]] = {}
@@ -4900,6 +4935,11 @@ def cmd_reading_list(root: Path, args) -> int:
             show(up, f"  {up}" if up in want else f"  {up}   (parent of {below})")
     if not want:
         print("  (no documentation page covers these files)")
+    # A guide is never always-loaded: listed only when the task reaches a page it draws on.
+    if drawing := guides_drawing_on(root, want):
+        print("\nGuides drawing on these pages (still true after the change?):")
+        for g, srcs in sorted(drawing.items()):
+            print(f"  {g}   (draws on {', '.join(srcs)})")
     if unowned:
         print("\nNot covered by any page — the work may be undocumented:")
         for f in sorted(set(unowned)):
@@ -5141,6 +5181,410 @@ def closes_with(spec: str) -> list[str]:
     return [f"out of scope  {l.strip()}" for l in prose.splitlines() if l.strip()]
 
 
+# ---------------------------------------------------------------------- homes
+
+# Every kind of document a session writes has one home (rules-docs.md, Homes). A note is what a
+# session leaves for the owner, kept until the owner deletes it. A document is a report the owner
+# rules from, with the data it rests on, kept until specs take it in: then it is deleted, its map
+# entry in DOCUMENTS_MAP is the light copy, and git holds the rest. The promises are the product's
+# fixed lists, PROMISES, one file in five sections.
+NOTES = f"{DIR}/project/notes"
+DOCUMENTS = f"{DIR}/project/documents"
+DOCUMENTS_MAP = f"{DOCUMENTS}/documents.json"
+PROMISES = f"{DIR}/product/promises.md"
+# Each section of PROMISES and the letter its ids take.
+PROMISE_KINDS = {"Users": "U", "Principles": "P", "Hard rules": "H", "Invariants": "I", "Dependencies": "K"}
+PROMISE_ID = re.compile(r"^[-*+][ \t]+\**([UPHIK]\d+)\b\**")
+# A page's `## Invariants` entry once the list moved: a pointer, `promises.md` and the ids.
+# A template's pointer holds its id as a `<…>` placeholder, which points at nothing until filled.
+INVARIANT_POINTER = re.compile(r"^`?(?:[\w./-]*/)?promises\.md`?(?:\s*§)?\s+(?:I\d+(?:\s*,\s*I\d+)*|<[^<>\n]+>)\.?$")
+# A guide's header line: the page sections it explains, `docs/<page>.md § <section>`, comma-separated.
+DRAWS_ON = re.compile(r"^Draws on:[ \t]*(.*)$", re.M)
+# Where a stray goes by its name: simple lists the owner approves, not a reader of its text. A
+# word in a file's name or folder names it a note or a report.
+NOTE_WORDS = ("setup", "notes", "note", "checklist", "owner", "asks")
+REPORT_WORDS = ("report", "reports", "research", "findings", "analysis", "audit", "results")
+# The headings that hold promises; outside PROMISES, update proposes moving what is under them.
+PROMISE_HEADS = re.compile(r"^ {0,3}#{1,6}[ \t]+(Principles|Hard rules|Invariants|Dependencies|"
+                           r"Approved dependencies)[ \t#]*$", re.M | re.I)
+
+
+def guide_paths(root: Path) -> list[str]:
+    """The guides the systems map lists."""
+    try:
+        sm = json.loads(read_systems_text(root) or "{}")
+    except ValueError:
+        return []
+    g = sm.get("guides") if isinstance(sm, dict) else None
+    return [x for x in g if isinstance(x, str)] if isinstance(g, list) else []
+
+
+def draws_on(text: str) -> list[tuple[str, str]]:
+    """A guide's `Draws on:` sources, each (page, section); section '' for a whole page."""
+    m = DRAWS_ON.search(text)
+    out = []
+    for part in (m.group(1).split(",") if m else []):
+        page, _, sec = part.strip().strip("`").partition("§")
+        page = page.strip().strip("`")
+        if page:
+            out.append((page, sec.strip().strip("`")))
+    return out
+
+
+def heading_slug(title: str) -> str:
+    """A heading's anchor, as the common Markdown hosts make it."""
+    t = re.sub(r"[^\w\- ]", "", title.strip().lower())
+    return t.replace(" ", "-")
+
+
+def md_section(text: str, name: str) -> str | None:
+    """The text under heading NAME (any level) up to the next heading of that level or above, or None."""
+    lines, out, level = text.splitlines(), None, 0
+    for line in lines:
+        m = re.match(r"^ {0,3}(#{1,6})[ \t]+(.*?)[ \t#]*$", line)
+        if m and out is not None and len(m.group(1)) <= level:
+            break
+        if out is not None:
+            out.append(line)
+        elif m and m.group(2).strip().lower() == name.lower():
+            out, level = [], len(m.group(1))
+    return None if out is None else "\n".join(out)
+
+
+GUIDE_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+
+
+def guide_problems(guide: str, read) -> list[str]:
+    """What a guide does against its sources: a `Draws on:` section that isn't there, a figure, a
+    constant's name or a quoted limit a source holds (restated, it drifts), and a link whose page
+    or anchor isn't there. READ gives a path's text, '' when absent. A diagram the guide links (an
+    SVG, a Mermaid file) is read with it, under the same check."""
+    text = read(guide)
+    srcs = draws_on(text)
+    out = [] if srcs else [f"{guide}: a guide's header line is `Draws on:`, the page § sections it explains"]
+    body = DRAWS_ON.sub("", text)
+    for t in link_targets(guide, text):
+        if t.endswith((".svg", ".mmd", ".mermaid")) and read(t):
+            body += "\n" + read(t)
+    for page, sec in srcs:
+        ptext = read(page)
+        if not ptext:
+            out.append(f"{guide}: draws on {page}, which isn't there")
+            continue
+        held = ptext if not sec else md_section(ptext, sec)
+        if held is None:
+            out.append(f"{guide}: draws on {page} § {sec}, a section {page} doesn't have")
+            continue
+        # A quoted limit (a code span that is a number and its unit, nothing else), a constant's
+        # name, and a figure of two digits or more: each the source's to state, which the guide
+        # links instead. A command, a path or a date is the guide's to name too: none drifts.
+        quoted = {q for q in re.findall(r"`([^`\n]+)`", held)
+                  if re.fullmatch(r"\d[\d.,]*\s?[^\s\d]*|[A-Z][A-Z0-9]*_[A-Z0-9_]*", q.strip())}
+        figures = set(re.findall(r"(?<![\w.])\d[\d,.]*\d(?![\w.])", GUIDE_DATE.sub(" ", held)))
+        for q in sorted(quoted):
+            if f"`{q}`" in body:
+                out.append(f"{guide}: states `{q}`, which {page}{f' § {sec}' if sec else ''} holds: "
+                           "link the section instead of restating it")
+        for n in sorted(figures):
+            if re.search(rf"(?<![\w.]){re.escape(n)}(?![\w.])", GUIDE_DATE.sub(" ", body)):
+                out.append(f"{guide}: states {n}, a figure {page}{f' § {sec}' if sec else ''} holds: "
+                           "link the section instead of restating it")
+    for raw in MD_INLINE.findall(text) + MD_REFDEF.findall(text):
+        target = raw.strip().strip("<>")
+        if "://" in target or target.startswith("mailto:") or "#" not in target:
+            continue
+        path, _, anchor = target.partition("#")
+        path = urllib.parse.unquote(path)
+        dest = guide if not path else posixpath.normpath(posixpath.join(
+            "" if path.startswith("/") else os.path.dirname(guide), path.lstrip("/")))
+        dtext = read(dest)
+        if not dtext:
+            out.append(f"{guide}: links {target}, and {dest} isn't there")
+        elif anchor and anchor not in {heading_slug(h) for h in
+                                       re.findall(r"^ {0,3}#{1,6}[ \t]+(.*?)[ \t#]*$", dtext, re.M)}:
+            out.append(f"{guide}: links {target}, and {dest} has no heading #{anchor}")
+    return out
+
+
+def guides_drawing_on(root: Path, pages: list[str]) -> dict[str, list[str]]:
+    """Each guide drawing on one of PAGES, to the `page § section` sources it takes from them."""
+    out: dict[str, list[str]] = {}
+    for g in guide_paths(root):
+        p = root / g
+        text = read_text(p, errors="replace") if p.is_file() else ""
+        for page, sec in draws_on(text):
+            if any(same_page(page, q) for q in pages):
+                out.setdefault(g, []).append(f"{page} § {sec}" if sec else page)
+    return out
+
+
+def note_rows(root: Path) -> list[dict]:
+    """The owner's notes: each file in NOTES, its title and what it waits on (`Waits on:`)."""
+    d = root / NOTES
+    out = []
+    for f in sorted(d.glob("*.md")) if d.is_dir() else []:
+        text = read_text(f, errors="replace")
+        title = next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), f.stem)
+        w = re.search(r"^Waits on:[ \t]*(.+)$", text, re.M | re.I)
+        out.append({"path": f"{NOTES}/{f.name}", "title": title, "waits_on": w.group(1).strip() if w else "you"})
+    return out
+
+
+def document_paths(slug: str) -> tuple[str, str]:
+    """Where document SLUG's report sits: alone, or in its folder with its data."""
+    return f"{DOCUMENTS}/{slug}.md", f"{DOCUMENTS}/{slug}/{slug}.md"
+
+
+def document_slug(path: str) -> str:
+    """The document a path under DOCUMENTS is part of, '' for the map or a path outside."""
+    if not path.startswith(f"{DOCUMENTS}/") or path == DOCUMENTS_MAP:
+        return ""
+    rest = path[len(DOCUMENTS) + 1:]
+    return rest.split("/", 1)[0] if "/" in rest else (rest[:-3] if rest.endswith(".md") else "")
+
+
+def documents_map(raw: str) -> tuple[list[dict], list[str]]:
+    """DOCUMENTS_MAP's entries and what is wrong with its shape: a list of {slug, commit, parts},
+    each part {part, to}, `to` an item's id, `open`, or `let go: <the owner's words>`."""
+    if not raw.strip():
+        return [], []
+    try:
+        data = json.loads(raw)
+    except ValueError as e:
+        return [], [f"{DOCUMENTS_MAP} is not JSON: {e}"]
+    if not isinstance(data, list):
+        return [], [f"{DOCUMENTS_MAP} is a list of entries, one per document taken in"]
+    out, entries = [], []
+    for n, e in enumerate(data, 1):
+        if not (isinstance(e, dict) and isinstance(e.get("slug"), str) and isinstance(e.get("commit"), str)
+                and isinstance(e.get("parts"), list) and e["parts"]
+                and all(isinstance(p, dict) and isinstance(p.get("part"), str) and isinstance(p.get("to"), str)
+                        for p in e["parts"])):
+            out.append(f"{DOCUMENTS_MAP}: entry {n} needs `slug`, `commit` and `parts`, each part "
+                       "{\"part\", \"to\"}")
+            continue
+        entries.append(e)
+        for p in e["parts"]:
+            to = p["to"].strip()
+            if to.lower().startswith("let go") and not to.partition(":")[2].strip():
+                out.append(f"{DOCUMENTS_MAP}: {e['slug']} part {p['part']!r} is let go with no words: "
+                           "`let go: <the owner's words>`")
+    return entries, out
+
+
+def documents_rules(trunk: str, staged: bool, guarded: list[str]) -> list[str]:
+    """The hook's check of a document taken in: its map entry's commit holds the document, each
+    part's id is an item, and a commit deleting a document adds its entry."""
+    out: list[str] = []
+    if DOCUMENTS_MAP not in guarded and not any(document_slug(p) for p in guarded):
+        return out
+    entries, out = documents_map(in_index(DOCUMENTS_MAP, staged))
+    had = {e["slug"] for e in documents_map(at_rev(trunk, DOCUMENTS_MAP))[0]}
+    known: set[str] | None = None
+    for e in (e for e in entries if e["slug"] not in had):
+        if not any(git("rev-parse", "-q", "--verify", f"{e['commit']}:{p}") for p in document_paths(e["slug"])):
+            out.append(f"{DOCUMENTS_MAP}: {e['slug']}'s commit {e['commit'][:12]} doesn't hold "
+                       f"{document_paths(e['slug'])[0]} or {document_paths(e['slug'])[1]}: name the last commit holding it")
+        for p in e["parts"]:
+            to = p["to"].strip()
+            if to == "open" or to.lower().startswith("let go"):
+                continue
+            if known is None:
+                snap = Snapshot(trunk)
+                known = set(item_index(snap)) | set(ended_items(snap)) | set(carried_items(snap))
+                known |= {item_id_of(in_index(f, staged)) for f in changed_paths(trunk, staged) if is_item(f)}
+            if to not in known:
+                out.append(f"{DOCUMENTS_MAP}: {e['slug']} part {p['part']!r} is taken by {to}, which "
+                           "resolves to no item: an item's id, `open`, or `let go: <the owner's words>`")
+    gone = {s for p in guarded if (s := document_slug(p)) and not in_index(p, staged)
+            and p in document_paths(s)}
+    have = {e["slug"] for e in entries}
+    out += [f"{document_paths(s)[0]}: deleting a document adds its entry to {DOCUMENTS_MAP} in the same "
+            "commit: its slug, the last commit holding it, and what took each part" for s in sorted(gone - have)]
+    return out
+
+
+def promise_entries(text: str) -> list[dict]:
+    """PROMISES' entries: {id, kind, system, line, text}. KIND is the section, SYSTEM the
+    `### <system>` an invariant sits under."""
+    out, kind, system = [], "", ""
+    for n, line in enumerate(text.splitlines(), 1):
+        if m := re.match(r"^ {0,3}##[ \t]+(.*?)[ \t#]*$", line):
+            kind = next((k for k in PROMISE_KINDS if k.lower() == m.group(1).strip().lower()), "")
+            system = ""
+        elif m := re.match(r"^ {0,3}###[ \t]+(.*?)[ \t#]*$", line):
+            system = m.group(1).strip()
+        elif kind and (m := PROMISE_ID.match(line)):
+            out.append({"id": m.group(1), "kind": kind, "system": system, "line": n, "text": line})
+    return out
+
+
+def promise_holder(entry: dict, check_text: str, test_text, records: set[str] | None = None) -> str:
+    """Why ENTRY's holder holds nothing, '' when it holds: a hard rule or an invariant names a
+    test, a step of the check script, or the hook, and the named one is in the repo; in a
+    metarepo (RECORDS, the numbers of its records in force) an invariant may name a decision
+    record in force instead, since the family's facts are what its records decide; a principle
+    is held by review against what it rules out; a user by the owner's word. A dependency's holder
+    is its section's, read apart. TEST_TEXT(name) says whether the repo has a test NAME."""
+    m = re.search(r"\bheld by:?\s*(.*)$", entry["text"], re.I)
+    held = m.group(1) if m else ""
+    if entry["kind"] == "Users":
+        return "" if "owner" in held.lower() else "held by the owner's word: say so"
+    if entry["kind"] == "Principles":
+        return "" if "rules out" in entry["text"].lower() else "a principle names what it rules out, which review holds it to"
+    if entry["kind"] not in ("Hard rules", "Invariants"):
+        return ""
+    named = re.findall(r"\b(?:decision|record)\s+(\d{4})\b", held, re.I)
+    if records is not None and entry["kind"] == "Invariants" and named:
+        gone = [n for n in named if n not in records]
+        return f"names record {', '.join(gone)}, which isn't in force" if gone else ""
+    tests = re.findall(r"\btests?\s+`([^`]+)`", held)
+    steps = re.findall(r"\bstep\s+`([^`]+)`|`([^`]+)`\s+step\b", held)
+    steps = [a or b for a, b in steps]
+    if not tests and not steps and not re.search(r"\bthe hook\b", held, re.I):
+        return ("held only by prose: name a test (test `name`), a step of the check script (step `name`), "
+                + ("a decision record in force (record `NNNN`), " if records is not None and entry["kind"] == "Invariants" else "")
+                + "or the hook")
+    missing = [f"test `{t}`" for t in tests if not test_text(t)]
+    missing += [f"step `{s}`" for s in steps if s not in check_text]
+    return f"names {', '.join(missing)}, which isn't in the repo" if missing else ""
+
+
+def promises_findings(root: Path, files: list[str], data: dict) -> list[dict]:
+    """Each promise whose holder holds nothing, as {id, line, why}; and Dependencies with no
+    check step named that reads the lockfile. DATA is the board, whose lists say what is code."""
+    p = root / PROMISES
+    if not p.is_file():
+        return []
+    text = read_text(p, errors="replace")
+    chk = root / DIR / "process" / "scripts" / "check.sh"
+    check_text = read_text(chk, errors="replace") if chk.is_file() else ""
+
+    systems = data.get("systems") if isinstance(data.get("systems"), dict) else {}
+    claimed, ends = system_files(systems), (*code_endings(data), *TOOL_EXT)
+
+    def test_text(name: str) -> bool:
+        # A test a system lists by name, a test file by its path, or a test written in a file the
+        # repo's lists call code or a test: a page naming it holds nothing.
+        return name in claimed or (name in files and not name.endswith(".md")) or any(
+            f != f"{DIR}/jig.py" and (f.endswith(ends) or matches(f, claimed))
+            for f, _, _ in grep_hits("-I", "-F", "-w", "-e", name, "--", ".", f":!{PROMISES}", cwd=root))
+    records = None
+    if kind_of(config_here(root)) == "meta":
+        records = {f.name[:4] for f in (root / DECISIONS).glob("[0-9][0-9][0-9][0-9]-*.md")
+                   if re.search(r"^- \*\*Status:\*\*\s*in force\s*$", read_text(f, errors="replace"), re.M)}
+    # An entry still holding the template's `<…>` placeholders is unwritten: nothing to hold yet.
+    unwritten = re.compile(r"<[^<>\n]+>")
+    out = [{"id": e["id"], "line": e["line"], "why": why}
+           for e in promise_entries(text) if not unwritten.search(e["text"])
+           and (why := promise_holder(e, check_text, test_text, records))]
+    deps = md_section(text, "Dependencies")
+    if deps is not None and any(PROMISE_ID.match(l) and not unwritten.search(l) for l in deps.splitlines()):
+        m = re.search(r"\bheld by:?.*?\bstep\s+`([^`]+)`", deps, re.I | re.S)
+        if not m:
+            out.append({"id": "Dependencies", "line": 0, "why": "held by a step of the repo's check that reads "
+                        "its lockfile: name it (`Held by: step `name``)"})
+        elif m.group(1) not in check_text:
+            out.append({"id": "Dependencies", "line": 0, "why": f"names step `{m.group(1)}`, which isn't in the check script"})
+    return out
+
+
+def stated_invariants(text: str) -> list[str]:
+    """A page's `## Invariants` items that state an invariant instead of pointing to one."""
+    return [i for name, lines in page_sections(text) if name == "Invariants"
+            for i in section_items(lines) if not INVARIANT_POINTER.match(i.strip())]
+
+
+def invariants_rules(trunk: str, staged: bool, paths: list[str], pages: set[str]) -> list[str]:
+    """The hook's refusal of an invariant added to a page: it goes in PROMISES, and the page points."""
+    out = []
+    # A moved page brings its entries: they are judged against the page at its old path.
+    moved = {}
+    for line in git("-c", "core.quotePath=false", "diff", "-M", "--name-status", "--diff-filter=R", base(trunk),
+                    *(["--cached"] if staged else [])).splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3:
+            moved[parts[2]] = parts[1]
+    for f in (f for f in paths if f in pages or (f.startswith("docs/") and f.endswith(".md"))):
+        now = in_index(f, staged)
+        if "## Invariants" not in now:
+            continue
+        was = set(stated_invariants(at_rev(trunk, moved.get(f, f))))
+        out += [f"{f}: an invariant stated on a page goes in {PROMISES} under `### <system>`, and the page's "
+                f"Invariants points to it (`promises.md` I<n>): {clip(i)}"
+                for i in stated_invariants(now) if i not in was]
+    return out
+
+
+def homes_rules(trunk: str, staged: bool, paths: list[str]) -> list[str]:
+    """The hook's guide and invariant checks on what the change writes."""
+    raw = in_index(SYSTEMS, staged) if SYSTEMS in paths else at_rev(trunk, SYSTEMS)
+    try:
+        sm = json.loads(raw) if raw.strip() else {}
+    except ValueError:
+        sm = {}
+    sm = sm if isinstance(sm, dict) else {}
+    guides = [g for g in sm.get("guides") or [] if isinstance(g, str)]
+    pages = set(systems_docmap(sm.get("systems")))
+
+    def read(f: str) -> str:
+        # What the commit would hold: a staged file as staged, any other as the checkout has it.
+        return in_index(f, staged) if f in paths else (read_text(Path(f), errors="replace") if Path(f).is_file() else "")
+    out = []
+    for g in guides:
+        srcs = {p for p, _ in draws_on(read(g))}
+        if g in paths or SYSTEMS in paths or any(any(same_page(p, f) for f in paths) for p in srcs):
+            out += guide_problems(g, read)
+    return out + invariants_rules(trunk, staged, paths, pages)
+
+
+def stray_home(path: str) -> str:
+    """Where a stray goes by its name: NOTES for a note, DOCUMENTS for a report or its data, '' else."""
+    words = set(re.split(r"[^a-z]+", path.lower()))
+    if words & set(REPORT_WORDS):
+        return f"{DOCUMENTS}/"
+    if words & set(NOTE_WORDS):
+        return f"{NOTES}/"
+    return ""
+
+
+def homes_findings(root: Path, files: list[str], data: dict, read) -> list[tuple[str, str]]:
+    """Each file that breaks the homes, with where it goes: the map at its old path, a report's
+    data (a file the repo's lists call neither code nor a test), promises held outside PROMISES, a
+    promise held by nothing, and a document not yet committed. Notes and reports outside their homes are survey's strays."""
+    out: list[tuple[str, str]] = []
+    not_docs, ends = data.get("not_docs") or [], (*code_endings(data), *TOOL_EXT)
+    if OLD_SYSTEMS in files or (root / OLD_SYSTEMS).is_file():
+        out.append((OLD_SYSTEMS, f"the systems map is the product's: `git mv {OLD_SYSTEMS} {SYSTEMS}`, "
+                    "in one trunk commit; every command reads it there"))
+    for f in files:
+        if (f.endswith(".md") or f.startswith(TOOL_DIRS) or matches(f, not_docs) or "/" not in f):
+            continue
+        folders = set(re.split(r"[^a-z]+", os.path.dirname(f).lower()))
+        # What the repo's own lists call code or a test is that, whatever its folder is named:
+        # src/reports/ or tests/results/ is no report's data.
+        if folders & set(REPORT_WORDS) and not f.endswith(ends) and not systems_of(data, f):
+            out.append((f, f"a report's data: with its report in {DOCUMENTS}/<slug>/ until specs take it in, "
+                        "then in git alone"))
+    pages = [f for f in files if f.endswith(".md") and not f.startswith(TOOL_DIRS) and not matches(f, not_docs)
+             and f not in ROOT_DOCS]
+    for f in pages:
+        text = read(f)
+        heads = sorted({h.title() for h in PROMISE_HEADS.findall(text)})
+        if f.startswith("docs/") and "/principles/" in f"/{f}":
+            heads = sorted(set(heads) | {"Principles"})
+        if "Invariants" in heads and not stated_invariants(text):
+            heads.remove("Invariants")
+        if heads:
+            out.append((f, f"holds {', '.join(heads).lower()}: the repo's promises are one file, {PROMISES} "
+                        f"({RULES_DIR}/rules-docs.md, Homes); move each entry there and leave a pointer"))
+    for e in promises_findings(root, files, data):
+        out.append((f"{PROMISES} {e['id']}", e["why"]))
+    loose = git("ls-files", "--others", "--exclude-standard", "--", DOCUMENTS, cwd=str(root)).splitlines()
+    out += [(f, "a document is committed when it lands, so its full text is always in git") for f in loose if f]
+    return out
+
+
 # --------------------------------------------------------------------- survey
 
 # The vendor documents a page leans on (datasheets, a dev board's spec sheet, app notes) sit in
@@ -5248,8 +5692,8 @@ def page_problems(text: str) -> list[str]:
     """What a page at home does against the page contract (rules-docs.md, Documentation)."""
     if old_contract(text):
         return ["old contract — convert: Now / Rules / Checks; fold what it says into "
-                "description, delete what no longer holds, keep as Invariants only what has a "
-                "why and a holder"]
+                f"description, delete what no longer holds, and move each invariant with a why and a "
+                f"holder to {PROMISES}"]
     out, secs = [], page_sections(text)
     lead = [l.strip() for l in secs[0][1] if l.strip() and not l.lstrip().startswith("<!--")]
     # The title is the page's one `# ` line; whatever follows it first is the lead, or isn't.
@@ -5257,38 +5701,18 @@ def page_problems(text: str) -> list[str]:
         lead = lead[1:]
     if not lead or lead[0].startswith("#"):
         out.append("no lead paragraph: open with what the system is and why it exists")
-    for name, lines in secs:
-        if name == "Invariants":
-            for item in section_items(lines):
-                if " — " not in item or "held by" not in item.lower():
-                    out.append(f'invariant without a why (" — ") or a holder ("held by"): {clip(item)}')
-                elif holder_names_review(item):
-                    out.append("invariant whose holder names review, which holds nothing on a page (no "
-                               "step reads a page's Invariants): for what review covers, name a test, a "
-                               "check in the repo's check script by its step, what is seen on screen, or "
-                               "what is seen on a board, or move it to the body; where a test "
-                               f"holds it all, drop review: {clip(item)}")
+    # The invariants are one list in promises.md, grouped by system (rules-docs.md, Homes): a
+    # page's Invariants section only points to its system's entries.
+    out += [f"invariant stated on a page: move it to {PROMISES} under `### <system>`, with its why and "
+            f"its holder, and point to it here (`promises.md` I<n>): {clip(i)}" for i in stated_invariants(text)]
     return out
-
-
-# Review reads a diff, its spec and AGENTS.md, never a page's Invariants, so it holds none of them.
-# Whether review is an entry's only holder is English no pattern reads ("test_x and review of
-# `Y` for the rest"), so an entry whose holder names review is listed and the writer judges it,
-# as the `.jig/` path listing beside it does. A word, never a path, file or compound name.
-REVIEW_NAMED = re.compile(r"(?<![\w/.-])review(?:s|ed|er|ers|ing)?\b(?![-/.]\w)", re.I)
-
-
-def holder_names_review(item: str) -> bool:
-    """Whether the holder clause, "held by" to the line's end with inline code removed, names review."""
-    m = re.search(r"\bheld by\b(.*)$", item, re.I)
-    return bool(m and REVIEW_NAMED.search(re.sub(r"`[^`]*`", "", m.group(1))))
 
 
 # A page names how the repository is worked when it names jig's own files: a `.jig/` path. The
 # decision records and ideas (and the single log and ideas file before them) are product, what a
 # page may cite, and the plan's paths are listed as the project.
 # Words ("jig", "CI", "pytest") may be the product's own, so nothing searches for them.
-PROCESS_PATH = re.compile(r"(?<![\w/.~-])(?:\.\.?/)*\.jig/(?!(?:product/)?(?:decisions|ideas)(?:\.md|/)|(?:project/)?specs/|(?:process/)?handoffs/|roadmap\.md)[\w./-]*")
+PROCESS_PATH = re.compile(r"(?<![\w/.~-])(?:\.\.?/)*\.jig/(?!(?:product/)?(?:decisions|ideas)(?:\.md|/)|product/promises\.md|(?:project/)?specs/|(?:process/)?handoffs/|roadmap\.md)[\w./-]*")
 PROCESS_HOMES = (f"AGENTS.md for a rule every task needs, {DIR}/process/scripts/ for a step a script runs, "
                  f"a skill for a procedure an agent runs, {DIR}/process/process.md for the rest ({RULES_DIR}/rules-docs.md, "
                  "Homes)")
@@ -5462,7 +5886,7 @@ def old_board_rows(files: list[str], read) -> list[dict]:
 # Set from the repo once, by doc_homes, so the tree helpers below read one layout throughout.
 GENRES: tuple[str, ...] | None = None
 # `jig init --meta --genres product-ecosystem`: the categories an ecosystem's definition takes.
-GENRE_TEMPLATES = {"product-ecosystem": ("products", "features", "principles", "concepts")}
+GENRE_TEMPLATES = {"product-ecosystem": ("products", "features", "concepts")}
 
 
 def load_genres(root: Path) -> None:
@@ -5767,9 +6191,11 @@ def doc_homes(root: Path, files: list[str], not_docs: list[str],
 
     def naming_of(f: str) -> dict[str, list[int]]:
         return naming(root, f, files) if names else {}
+    # A guide that spans systems is at home beside the pages, listed in the map: it is no page.
+    guides = set(guide_paths(root))
     for f in files:
         if (not f.endswith(".md") or f.startswith(TOOL_DIRS) or matches(f, not_docs)
-                or (only is not None and f not in only)):
+                or (only is not None and f not in only) or f in guides):
             continue
         # The glossary is a docs file but no system's page: it is at home, in a metarepo too.
         if f == GLOSSARY:
@@ -5830,10 +6256,10 @@ def doc_homes(root: Path, files: list[str], not_docs: list[str],
         elif rules and len([s for s in sentences(text) if s in rules]) >= 3:
             kind = "copy"
         else:
-            kind = "stray"
+            kind, to = "stray", stray_home(f) or None
         named = naming_of(f)
         out.append({"path": f, "kind": kind, "to": to,
-                    "fold": bool(to and (to in have or (root / to).exists())),
+                    "fold": bool(to and kind != "stray" and (to in have or (root / to).exists())),
                     "naming": sorted(named),
                     "named_at": [f"{n}:{i}" for n in sorted(named) for i in named[n]]})
     return out
@@ -6979,6 +7405,17 @@ def glossary_unheaded(text: str) -> list[str]:
     return [t for _, t in bold_terms(text.splitlines())]
 
 
+def stray_fix(to: str) -> str:
+    """Why a stray with a home goes there, shared by survey and update."""
+    if to == f"{NOTES}/":
+        return (f"a note for the owner: {NOTES}/<slug>.md, tracked, until the owner deletes it "
+                f"({RULES_DIR}/rules-docs.md, Homes)")
+    if to == f"{DOCUMENTS}/":
+        return (f"a report the owner rules from: {DOCUMENTS}/<slug>.md, or {DOCUMENTS}/<slug>/ with its "
+                f"data, until specs take it in ({RULES_DIR}/rules-docs.md, Homes)")
+    return f"a repo's terms are a section of its README, one ### heading per term ({RULES_DIR}/rules-docs.md, Documentation)"
+
+
 def home_fix(h: dict) -> str:
     """What to do with a rules file or a copy, shared by survey and update."""
     at = ", ".join(h["named_at"]) or "nothing"
@@ -7350,7 +7787,8 @@ def cmd_survey(root: Path, args) -> int:
 
     def read(f: str) -> str:
         return read_text(root / f, errors="replace") if (root / f).is_file() else ""
-    flats = {f for f in md if flat_page(f, have, docmap, read)}
+    guides = set(guide_paths(root))
+    flats = {f for f in md if flat_page(f, have, docmap, read) and f not in guides}
     pages = [f for f in md if (folder_page(f) or f in flats) and f not in homes and not matches(f, not_docs)]
     # The repo's own files that hold its docs structure are evidence too, not only its pages.
     report["contract_holders"] = contract_holders(root, files, board)
@@ -7411,6 +7849,8 @@ def cmd_survey(root: Path, args) -> int:
                                       if (w := entry_problem(k, v))]
     # An exception jig never drops, so one whose finding is gone waits for the owner. During a
     # redocument run the pages are mid-move and its step 6 settles them: not listed until then.
+    # Every kind of document has one home (rules-docs.md, Homes): what breaks one, with where it goes.
+    report["homes"] = [{"path": f, "fix": fix} for f, fix in homes_findings(root, files, board, read)]
     report["exceptions_unused"] = [] if at_rev(Board.trunk_name(root), REMAP) else [
         {"id": k, "outcome": v} for k, v in rec.items()
         if v.startswith("exception:") and k.partition(":")[0] in FINDING_KINDS and k not in finds]
@@ -7525,10 +7965,13 @@ def cmd_survey(root: Path, args) -> int:
         print("\nPage levels, from evidence (own files, structure maps, CODEOWNERS, manifests, imports):")
         for e in report["levels"]:
             print(f"  {e['path']}: {level_line(e)}")
+    if report["homes"]:
+        print(f"\nOff their homes ({RULES_DIR}/rules-docs.md, Homes): /jig:update proposes each move:")
+        for e in report["homes"]:
+            print(f"  {e['path']}: {e['fix']}")
     strays = [e for e in report["homeless"] if e["kind"] == "stray" and not e["to"]]
     for e in (e for e in report["homeless"] if e["kind"] == "stray" and e["to"]):
-        print(f"\n{e['path']} → {e['to']}: a repo's terms are a section of its README, one "
-              f"### heading per term ({RULES_DIR}/rules-docs.md, Documentation)")
+        print(f"\n{e['path']} → {e['to']}: {stray_fix(e['to'])}")
     if strays:
         linked = sorted((e for e in strays if e["inbound"] > 0),
                         key=lambda e: -e["inbound"])
@@ -8179,6 +8622,8 @@ def cmd_meta_init(root: Path, args) -> int:
     # One generated block per AGENTS.md: a pararepo's header would be overwritten, and P1 refuses that later.
     if kind_of(conf) == "para":
         die(f"{CONFIG} says this is a pararepo, and a repo is a metarepo or a pararepo, not both", 2)
+    if getattr(args, "genres", None) and map_unmoved(root):
+        die(MAP_UNMOVED, 2)
     wrote = []
     if kind_of(conf) == "meta":
         print(f"{CONFIG} already says kind meta")
@@ -21848,8 +22293,8 @@ STEPS: list = [
      "system named for it (a subsystem by its folder), its globs as the system's code, its tests an "
      "empty list for the owner to fill; boards, deep_subsystems and not_docs unchanged; a "
      f"{SYSTEMS} already there is kept, and the docmap goes",
-     lambda root, after: (jp(root, CONFIG).is_file() and not jp(root, SYSTEMS).is_file())
-     or jp(root, DOCMAP).is_file() or bool(config_docmap_keys(root)), lambda root, here: None),
+     lambda root, after: not map_unmoved(root) and ((jp(root, CONFIG).is_file() and not jp(root, SYSTEMS).is_file())
+     or jp(root, DOCMAP).is_file() or bool(config_docmap_keys(root))), lambda root, here: None),
     (f"convert {OLD_ROADMAP} to {ROADMAP}: every phase, scope, item, suffix, note and exit check with "
      f"its text unchanged, each phase under its product, an old ## {UP_NEXT} folded into ## {NO_PHASE}; "
      f"{OLD_ROADMAP} goes, and so does a {OLD_ROADMAP_VIEW} jig generated (`jig roadmap show` charts it now)",
@@ -22961,7 +23406,7 @@ def home_findings(root: Path, plan: dict, board: dict, board_at: str,
         out.append((e["path"], f"{shape_fix(e)} ({RULES_DIR}/rules-docs.md, Documentation). "
                     "On the owner's yes, in one commit:" + "".join(f"\n      {l}" for l in lines)))
     # A page at home but off the contract is fixed where it sits; redocument only converts.
-    flats = {f for f in after if flat_page(f, set(after), docmap, read)}
+    flats = {f for f in after if flat_page(f, set(after), docmap, read) and f not in guide_paths(root)}
     deep_at = {h["path"] for h in homeless if h["kind"] == "deep"}
     for f in after:
         # A deep page is still a page: survey reads it against the contract, so update asks too.
@@ -22972,7 +23417,11 @@ def home_findings(root: Path, plan: dict, board: dict, board_at: str,
                 out.append((f, f"off the page contract ({RULES_DIR}/rules-docs.md, Documentation): "
                             + "; ".join(probs) + ". On the owner's yes, edit it where it sits"
                             + state_tag({"kind": "contract", "path": f, "problems": probs}, rec)))
-    strays = len([h for h in homes if h["kind"] == "stray"])
+    out += [(h["path"], f"no home: it goes to {h['to']}, {stray_fix(h['to'])}") for h in homes
+            if h["kind"] == "stray" and h["to"] and h["to"] != GLOSSARY]
+    out += [(f, fix) for f, fix in homes_findings(root, after, board, read)
+            if f not in reviewed]
+    strays = len([h for h in homes if h["kind"] == "stray" and not (h["to"] and h["to"] != GLOSSARY)])
     if strays:
         out.append((f"{strays} document{'s have' if strays > 1 else ' has'} no home", "`/jig:survey`"))
     return out
@@ -23128,6 +23577,8 @@ def cmd_update(root: Path, args) -> int:
     old_ignores = OLD_IGNORES if board_at not in (CONFIG, OLD_CONFIG) or version < STAMP else OLD_IGNORES[1:]
     worktrees, gate_left = worktree_refusals(root, old_ignores)
     refused += worktrees
+    if map_unmoved(root):
+        refused.append(MAP_UNMOVED)
     # A tracked change mid-move would leave jig half-moved; a re-run must still see the old layout.
     dirty = git("status", "--porcelain", "--untracked-files=no")
     if board_at == OLD_CONFIG and not knows_folders(root):
@@ -25578,10 +26029,13 @@ def rig_state(root: Path, board: "Board") -> dict:
         jobs.append({"name": name, "step": step, "who": who, "session": session, "why": why})
     # Every block that asks the owner something counts once: a ring is one question, not one per member.
     asks = [i for i in items if i["state"] in ("open", "unjudged", "concluded", "noted")]
+    # A note the owner left waits on them until they delete it (rules-docs.md, Homes).
+    notes = note_rows(root)
     out_groups = [{"paths": [i["path"] for i in g]} for g in ordered]
     return {"items": sorted(items, key=sort_key), "names": names,
             "cycles": [list(c) for c in sorted(cycles)], "groups": out_groups,
-            "waiting_on_you": len(asks) + len(cycles) + len(unconfirmed_waits(root, board)), "can_start": sum(i["opens"] == "now" for i in start),
+            "notes": notes,
+            "waiting_on_you": len(asks) + len(cycles) + len(notes) + len(unconfirmed_waits(root, board)), "can_start": sum(i["opens"] == "now" for i in start),
             "feedback": sum(i["kind"] == "feedback" for i in items), "jobs": jobs,
             "waves": rig_waves(sorted(items, key=sort_key)),
             "unreachable": family(root, board.trunk).unreachable,
@@ -25666,10 +26120,11 @@ def rig_text(state: dict) -> str:
                        f"to start later: `jig roadmap hold <phase>/<scope> {shell_word(i['placement'])}`, the scope it plainly fits")
         else:
             out.append(f"  {i['kind']:<7} {i['path']}  {'not judged yet' if i['state'] == 'unjudged' else 'open'}")
+    out += [f"  note    {n['path']}  waits on {n['waits_on']}: {n['title']}" for n in state.get("notes", [])]
     out += [f"  cycle   {', '.join(c)}: which goes first" for c in state["cycles"]]
     out += [f"  unconfirmed {w} waits on {r}, whose section doesn't say (needed by {w}): rule on it"
             for w, r in state.get("unconfirmed", [])]
-    if not asks and not state["cycles"] and not state.get("unconfirmed"):
+    if not asks and not state["cycles"] and not state.get("unconfirmed") and not state.get("notes"):
         out.append("  nothing")
     if state.get("family"):
         a, b, c, d = state["family"]

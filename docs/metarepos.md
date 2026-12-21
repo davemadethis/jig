@@ -13,8 +13,8 @@ family's settings, each in every kind's config and `null` where the kind has non
 `paras`, the pararepos it leads; a pararepo's `meta`, `pin` and `contract_paths`.
 
 `python3 .jig/jig.py init --meta` makes a repo a metarepo. Its pages sit in genre folders under
-`docs/`, declared at init in `genres` in `.jig/process/systems.json`: products, features,
-principles and concepts, or your own. Its entry files, what pararepos cite and what a release
+`docs/`, declared at init in `genres` in `.jig/product/systems.json`: products, features
+and concepts, or your own; the family's principles are in its `.jig/product/promises.md`. Its entry files, what pararepos cite and what a release
 counts, are fixed: its decision records, its ideas, and every page under `docs/`.
 `python3 .jig/jig.py init --para <metarepo>` makes a repo a pararepo of it, pinned to a release.
 Its `--contract` globs name the files whose changes the metarepo has to hear about.

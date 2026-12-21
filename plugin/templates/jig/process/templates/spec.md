@@ -13,6 +13,7 @@ source: <where it came from, in a few words>
 # <task name>
 
 Source: <"the owner", or the role that reported it, and the date, never a person's name or a session; for a bug, the symptom in their words>
+Rests on: <the promises this spec rests on, by id from .jig/product/promises.md (P2, H1, I4), or none>
 
 ## Intent
 One or two sentences. What should be true when this is done that isn't true now.

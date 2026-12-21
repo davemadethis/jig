@@ -1,0 +1,86 @@
+[
+  {
+    "slug": "formats-1.0.0-greenfield",
+    "commit": "5d92c5596f3adf4712f10d243b8bd401ad1560fc",
+    "parts": [
+      {
+        "part": "row 1, parser decision",
+        "to": "01MA26XHVV337FE8E7NF1EKANA"
+      },
+      {
+        "part": "row 1, parser decision",
+        "to": "01MA29QP5A5BKBV4JNH0DF2Y2H"
+      },
+      {
+        "part": "row 2, rule shape",
+        "to": "01MA29QP5AA0BYG2AA45CXKRDA"
+      },
+      {
+        "part": "row 2, rule shape",
+        "to": "01MA29QP5BEEGZ9A4RYDTSBPVB"
+      },
+      {
+        "part": "row 3, rule manifest",
+        "to": "01MA29QP5A5BKBV4JNH0DF2Y2H"
+      },
+      {
+        "part": "row 4, budgets and ratchet",
+        "to": "01MA29QP5AA0BYG2AA45CXKRDA"
+      },
+      {
+        "part": "row 5, check-run log",
+        "to": "01MA26XHVKCRXGWP2V3DKH2164"
+      },
+      {
+        "part": "row 6, board Components and Wiring",
+        "to": "open"
+      },
+      {
+        "part": "row 7, platform skills",
+        "to": "let go: the report itself says no change; the owner: \"That record is enough\""
+      },
+      {
+        "part": "row 8, one header reader",
+        "to": "01MA26XHVV337FE8E7NF1EKANA"
+      },
+      {
+        "part": "row 8, one header reader",
+        "to": "01MA29QP5A5BKBV4JNH0DF2Y2H"
+      }
+    ]
+  },
+  {
+    "slug": "formats-from-scratch",
+    "commit": "5d92c5596f3adf4712f10d243b8bd401ad1560fc",
+    "parts": [
+      {
+        "part": "State code writes",
+        "to": "01MA29QP5A5BKBV4JNH0DF2Y2H"
+      },
+      {
+        "part": "Append-only logs",
+        "to": "01MA26XHVKCRXGWP2V3DKH2164"
+      },
+      {
+        "part": "Declarative maps",
+        "to": "01MA29QP5A5BKBV4JNH0DF2Y2H"
+      },
+      {
+        "part": "Records",
+        "to": "01MA29QP5A5BKBV4JNH0DF2Y2H"
+      },
+      {
+        "part": "Items a model answers and a gate verifies",
+        "to": "open"
+      },
+      {
+        "part": "Prose",
+        "to": "01MA29QP5A5BKBV4JNH0DF2Y2H"
+      },
+      {
+        "part": "Vendor files",
+        "to": "01MA29QP5A5BKBV4JNH0DF2Y2H"
+      }
+    ]
+  }
+]
