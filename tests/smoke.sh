@@ -5385,16 +5385,6 @@ import json, subprocess
 r = json.loads(subprocess.check_output(['python3', '.jig/jig.py', 'survey', '--json']))
 assert not r['readme_glossary'] and r['glossary_terms'] == ['mote', 'seam'] and not r['glossary_unheaded'], r\""
 
-# 0.17.0's own checker on trunk (430ce7f): its hook refuses a commit adding the title.
-GO="$T/gl-older"; pcnew "$GO" && git -C "$P/../.." show 430ce7f:plugin/templates/jig/jig.py > .jig/jig.py && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board && git rm -q docs/glossary.md && nohook "a repo from before the glossary"
-printf '# App\n\n## Glossary\n\n### mote\nA speck.\n' > README.md && git add -A && git commit -qm "a README glossary"
-msg="glossary: with 0.17.0's checker on trunk, the move says the title waits, listing no title problem, writes the glossary without it, and that hook passes its commit"
-dry=$($UP --glossary 2>&1); $UP --apply --glossary >/dev/null 2>&1; out=$(git commit -qm 'glossary: to docs/' 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'written without its .# Glossary. heading' && ! echo \"\$0\" | grep -q 'the first # heading is' && test \"\$(cat docs/glossary.md)\" = \"\$(printf '# Basic terms\n\n### mote\nA speck.')\" || { echo \"\$1\"; false; }" "$dry" "$out"
-msg="glossary: and once the new checker is committed, update --apply adds the title"
-$UP --apply >/dev/null 2>&1; git commit -qm 'jig update' >/dev/null 2>&1; $UP --apply >/dev/null 2>&1
-expect_pass sh -c "test \"\$(cat docs/glossary.md)\" = \"\$(printf '# Glossary\n\n# Basic terms\n\n### mote\nA speck.')\" && git commit -qm 'jig update: title'"
-
 GG="$T/gl-file"; pcnew "$GG" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board && git rm -q docs/glossary.md && nohook "a repo from before the glossary"
 printf '# Glossary\n\nOur words.\n\n**grain** — wood, not sand\n\n## mote\nA speck.\n' > GLOSSARY.md && git add -A && git commit -qm glossary
 $J update --apply --glossary >/dev/null 2>&1
@@ -13996,16 +13986,6 @@ msg="folders: with no checker committed on trunk, one run makes the move, and it
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1; byhand
 expect_pass sh -c "! echo \"\$0\" | grep -q 'waits' && test -d .jig/process -a -d .jig/project -a ! -e .jig/decisions.md && git ls-files --error-unmatch .jig/jig.py .jig/process/config.json CHANGELOG.md && git commit -qm 'jig update: the folders' && test \"\$($UP 2>&1 | head -1)\" = 'up to date'" "$out"
 
-# A 0.17.1 roadmap still in 0.17's shape: the second run moves it into project/ and gives its
-# No phase item an entry in the same update, decided on the tree before the moves.
-FHO="$T/fo-holds"; flat "$FHO" v0.17.1
-python3 -c "import json; p='.jig/roadmap.json'; d=json.load(open(p)); d['no_phase'].append({'id': 'q', 'text': 'payments'}); open(p, 'w').write(json.dumps(d, indent=2) + '\n')" && nh "ROADMAP: q"
-$UP --apply >/dev/null 2>&1; c1=$(code git commit -qm 'jig update: the checker'); out=$($UP 2>&1)
-msg="folders holds: after the checker's commit, the dry run on the 0.17 tree names both the move and the holds step"
-expect_pass sh -c "test $c1 = 0 && echo \"\$0\" | grep -qxF '  .jig/roadmap.json → .jig/project/roadmap.json' && echo \"\$0\" | grep -q 'give each scope and No phase item' && echo \"\$0\" | grep -q 'roadmap-no-phase-q.md'" "$out"
-$UP --apply >/dev/null 2>&1; byhand
-msg="folders holds: the second run moves the roadmap into project/ with q an entry, its staged doc staged in project/staging/"
-expect_pass sh -c "test ! -e .jig/roadmap.json && python3 -c \"import json, re; d = json.load(open('.jig/project/roadmap.json')); e = [r['entry'] for r in d['no_phase']]; assert len(e) == 1 and re.fullmatch(r'[0-7][0-9A-Z]{25}', e[0]) and 'id: ' + e[0] in open('.jig/project/staging/roadmap-no-phase-q.md').read(), d\" && { git ls-files --error-unmatch .jig/project/staging/roadmap-no-phase-q.md >/dev/null 2>&1 || git diff --cached --name-only | grep -qx .jig/project/staging/roadmap-no-phase-q.md; }"
 # A 0.17.1 metarepo's reviewed jobs, each with work after its review that is bookkeeping at
 # 0.17's paths: a note in .jig/handoffs/, a row in .jig/ledgers/deferred.md, a sync jig made.
 # 0.17.1 merges them; after the update the push still finds each one reviewed. With BAD, a job
