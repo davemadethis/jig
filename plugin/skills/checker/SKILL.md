@@ -1,6 +1,6 @@
 ---
 name: checker
-description: The checker - fixed commands run from files alone, never in the trunk checkout - the complete suite in a gate's checkout or a detached worktree of trunk for a batch or a release, recorded with jig checked; the trace of a failed batch to its merge; a survey run. Use when `jig next` or the hubnode names check, trace or survey.
+description: The checker - fixed commands run from files alone, never in the trunk checkout - the complete suite in a gate's checkout or the check checkout jig made for a batch or a release, recorded with jig checked; the trace of a failed batch to its merge; a survey run. Use when `jig next` or the hubnode names check, trace or survey.
 ---
 
 Read `.jig/process/rules/rules-workflow.md` and `rules-release.md` first.
@@ -20,12 +20,13 @@ If your own model differs from this line, reply with only your running line and 
 You are the checker: run /jig:checker. <the step>: in <checkout>, output to <out>.
 ```
 
-For a job's gate, `<checkout>` is the scratch checkout `jig gate` printed. For a batch or a
-release, it is a detached worktree of trunk's tip the hubnode made for you
-(`git worktree add --detach .git/jig/worktrees/check-<trunk> <trunk>`): `jig checked` there
-records trunk's commit, and the hubnode removes it after your report. For a check the other
-machine asked for (`--needs check`), it is a detached worktree at the message's `--at`, which the
-hubnode made the same way, fetching the scope's branch first when the commit is on one. `<out>` is `$(git rev-parse --git-common-dir)/jig/gate-<name>.out`, named
+For a job's gate, `<checkout>` is the scratch checkout `jig gate` printed; `jig mark gated`
+removes it. For a batch or a release, it is the checkout of trunk's tip `jig checkout check`
+made (`.git/jig/worktrees/check-<trunk>`): `jig checked` there records trunk's commit and
+removes it. For a check the other machine asked for (`--needs check`), it is the checkout `jig
+checkout check <job> --at <commit>` made, and your answer from it (`jig send … --answers <id>`)
+removes it. Leave nothing in a checkout that no commit carries: its removal refuses a tracked
+change or an untracked file that isn't ignored. `<out>` is `$(git rev-parse --git-common-dir)/jig/gate-<name>.out`, named
 after the scratch checkout (`/` in the name as `-`), outside `worktrees/`, so it outlives the
 checkout; a failure nobody can reproduce is reported with that path, so it can be read.
 
@@ -49,8 +50,8 @@ exit code, the seconds and the output's tail.
 
 ## Trace
 
-A batch's check on trunk failed. `jig checked --trace "<failing command>"`, in the same detached
-worktree of trunk's tip, prints
+A batch's check on trunk failed. `jig checked --trace "<failing command>"`, in the same check
+checkout of trunk's tip, prints
 the merges since the last complete check and the `git bisect --first-parent` run that finds
 the one that broke it, running only the failing command at each step. Run it, `git bisect
 reset` after, and report the merge it names: that job gets Fix.
@@ -62,7 +63,7 @@ prints; the plan from it is the drafter's.
 
 ## Before a release
 
-Before a release: the complete check, as Check says, in a detached worktree of trunk's tip,
+Before a release: the complete check, as Check says, in the check checkout of trunk's tip,
 recorded with `jig checked`. That is all of it. You never run `jig release`: it commits on
 trunk, tags, and runs `publish.sh`, the push and the publish, which are the hubnode's on the
 owner's word (`/jig:release`).

@@ -12,7 +12,7 @@ every commit.
 
 The board is two files on [trunk](glossary.md#trunk). `.jig/process/config.json`
 holds the settings that rarely change. `.jig/project/jobs.json` holds the open jobs, and nothing else.
-Only the [hubnode](glossary.md#hubnode) edits either one, on trunk, and `.jig/process/systems.json`,
+Only the [hubnode](glossary.md#hubnode) edits either one, on trunk, and `.jig/product/systems.json`,
 the map of the repo's [systems](glossary.md#system), the same way.
 
 Each job on the board has:
@@ -55,6 +55,21 @@ stays on trunk. A [subnode](glossary.md#subnode) works only in its job's worktre
 touches trunk. When a new worktree is made, a hook runs `.jig/process/scripts/setup.sh` there, so
 every job starts with its dependencies installed.
 
+Every other worktree a step needs is made by a jig command and removed by the command that
+records the step, so no step ends with its worktree left behind. A review reads a commit in
+`.git/jig/worktrees/review-<job>`, made by `python3 .jig/jig.py checkout review <job>` and
+removed by `jig reviewed`. A check of trunk runs in `check-<name>`, made by `jig checkout check`
+and removed by `jig checked` there. A private repo's publish runs in `publisher-<tag>`, made by
+`jig checkout publish <tag>` and removed when `jig export --check` passes. The gate's checkout works
+the same way. Each removal first checks that nothing in the checkout is anyone's work: a branch,
+a merge in progress, a tracked change or an untracked file that isn't ignored stops it, named.
+`python3 .jig/jig.py status` lists any other folder there, and whose it is.
+
+A spec from files, a merge of specs and a feedback group's bug build nothing, so each runs as a
+draft job: `python3 .jig/jig.py open <name> --draft`. Its session commits the spec on the job's
+branch. A fresh session reads the draft against its sources, `jig reviewed` records that read,
+and `jig merge` lands it with no handoff note, gate or check.
+
 ## Rules from trunk
 
 The git hooks check eight rules before every commit:
@@ -84,8 +99,10 @@ refuses a number the branch doesn't hold.
 
 A handoff is a mergeable chunk, not the whole job. The worker's session
 runs its checks. Then a fresh session reviews the diff, seeing only the diff, the spec and the
-rules. It never sees the conversation that wrote the code. Whoever dispatched the review
-records it with `python3 .jig/jig.py reviewed`, along with how many blocking findings it left.
+rules. It never sees the conversation that wrote the code, and it reads in its own review
+checkout, so the worker can keep going. Whoever dispatched the review records it with `python3
+.jig/jig.py reviewed` in the job's worktree, along with how many blocking findings it left. That
+records the commit the review checkout holds, and removes the checkout.
 
 `python3 .jig/jig.py handoff` then writes a note naming that exact commit. It refuses while the
 newest review still has blocking findings. The worker's session fills in every heading of the note,

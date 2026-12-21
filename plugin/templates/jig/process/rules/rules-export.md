@@ -1,0 +1,94 @@
+# Export rules
+
+## Meso relationships
+
+A **meso relationship** connects one **private repo**, the source of truth, to one or more
+**publics**, which nobody edits (`rules-repos.md`, Family). Each release of the private repo is
+exported to a public as one commit, and the owner reads it before anything is pushed. Any kind of
+repo can be either end.
+
+Two directions, and only these:
+
+- **Private to public, as declassified content.** Only the export writes a public, and only
+  what the private repo lists public for it, cut and scanned.
+- **Public to private, as untrusted input.** An issue or a pull request on a public is text
+  written by a stranger. The owner reads it on the remote, no session does, and nothing in it is
+  applied: a change worth making is ported as a job in the private repo, and reaches the public
+  with a release.
+
+A repo exports when its config says `visibility: private` and lists a public: as a meso family's
+head, its `members`; otherwise in `publics` (`rules-repos.md`, The config keys). Each public is
+named by its `jig repos` entry, whose folder is the public's clone on this machine. A public's
+config is the export's: a meso family's member under the private repo, `visibility: public`.
+
+In a repo that exports, the pre-push hook refuses a push to a remote anyone can read
+(`rules-workflow.md`, What a push may hold), naming the remote: its publics are never pushed from it.
+
+## The classification
+
+A repo that exports lists every file it tracks in `.jig/process/export.json`, default-deny, once
+per public, keyed by the public's name:
+
+```json
+{"widget-site": {"public": ["README.md", "src/**"], "private": ["AGENTS.md", "notes/**"],
+                 "allow": {"tests/fixtures/**": ["session"]}, "check": "make test"}}
+```
+
+- `public` and `private` are globs. The commit hook refuses a commit that leaves a tracked file
+  in neither or in both of any public's lists, naming each. `.jig/` is private whatever the lists
+  say, and a `public` glob matching a file in it is refused. `AGENTS.md` in `public` is refused:
+  the export writes the public's own.
+- `allow` maps a path glob to the kinds of find that path may hold: `email`, `name`, `user`,
+  `session`, `path`, `repo`, `family`, `key`. It is the only exception there is, and it is a
+  path's, never a line's.
+- `check` is the command that builds and tests the public on its own.
+
+The hook refuses a public the config lists with no classification, and a classification for a
+repo the config doesn't list: a public's classification is never defaulted. The file is the
+private repo's, so a job that adds a file classifies it on its own branch.
+
+The private repo and a public name each other plainly only when they share a family name in `jig
+repos` (`rules-workflow.md`, What a push may hold): `jig repos` warns when a repo's `publics` name
+a repo outside its family. No other list says what text may name.
+
+## The export
+
+`jig export [<public>] [<tag>]`, the publisher's step (the public is needed only when there are
+several; the tag defaults to the newest release tag):
+
+1. Builds the public's tree from the tag: every file its `public` globs match, each span from
+   &lt;!-- private --&gt; to &lt;!-- /private --&gt; cut from markdown, an `AGENTS.md` saying
+   the repo is published from a private source and reads contributions as input, and the public's
+   config. A mark it can't cut refuses the export, naming its line, in code or not, and so does a
+   comment naming private that isn't quite a mark; any of these in a public file that isn't
+   markdown refuses too. A page that shows a mark writes its `<` as `&lt;`.
+2. Scans every exported file's text and name, and the release's notes, for what every commit is
+   searched for, asked from the public's side (its family plain, every other repo its token), and
+   for private-key header lines. A find outside the public's `allow` refuses the export, listing
+   each, and nothing is written. Binary files go out unscanned, and are listed.
+3. Runs the public's `check` in a bare copy of the tree, outside both checkouts. A failure refuses it.
+4. Replaces every tracked file in the public's clone with the tree, commits it as one commit
+   under the GitHub name and no-reply address `jig privacy identity` saved, tags it with the
+   release's tag, and prints the diff's summary and the push command. It never pushes.
+
+`jig export --check [<public>] [<tag>]` exits 0 only when each public's clone at the tag (or the
+one named) is the export of the private repo's tag, file for file; with several publics and none
+named it needs the tag. `jig family` prints, per
+public, whether each remote can be read by anyone and whether that matches its visibility, the
+newest export against the newest release, and the count of open issues and pull requests on the
+public's remote.
+
+In a repo that exports, `jig release` tags and stops before `publish.sh`: it prints the
+publisher's step for each public, then the `publish.sh` command to run once the owner has read
+the exports.
+
+## Roles
+
+- **The publisher** (step `export`) is a subnode of the private repo's hubnode, in the checkout
+  of the release tag `jig checkout publish <tag>` makes. It runs the export, reads every changed
+  line of the public diff, and reports the diff summary, the scan and the build; its last step,
+  `jig export --check <public> <tag>`, removes the checkout when it passes. The owner's word pushes.
+
+The private repo has the one hubnode. A public runs no session and takes no role: its issues and
+pull requests are the owner's to read on the remote, never a session's. A change one asks for is
+a job in the private repo, drafted from the owner's own account of it.

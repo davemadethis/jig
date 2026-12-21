@@ -62,7 +62,7 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 
 Setting up and checking:
 
-- `python3 .jig/jig.py init` writes the board (an orthorepo's: `kind: ortho`), the changelog, the glossary (`# Glossary`, `# Basic terms` and the repo's software product) and the roadmap's empty structure, and installs the hooks. A pararepo gets no roadmap: it plans from its metarepo's.
+- `python3 .jig/jig.py init --visibility public|private` writes the board (an orthorepo's: `kind: ortho`, with the visibility the owner names; with no `--visibility` it refuses and writes nothing), the changelog, the glossary (`# Glossary`, `# Basic terms` and the repo's software product) and the roadmap's empty structure, and installs the hooks. A pararepo gets no roadmap: it plans from its metarepo's.
 - `python3 .jig/jig.py install-hooks` rewrites the hooks.
 - `python3 .jig/jig.py rules` runs the rules here, as the hook does.
 - `python3 .jig/jig.py survey` inventories the repo against the jig shape; in a metarepo, it also lists what it holds that is one pararepo's.
@@ -70,17 +70,18 @@ Setting up and checking:
 
 Jobs, for the hubnode:
 
-- `python3 .jig/jig.py open <name> --spec <path> --owns <files>` opens a job.
+- `python3 .jig/jig.py open <name> --spec <path> --owns <files>` opens a job. With `--draft` it opens a draft job, for a spec from files, a merge of specs or a feedback group's bug: it lands, once its read is recorded, with no handoff note, gate or check.
+- `python3 .jig/jig.py checkout review <job>`, `checkout check [<name>] [--at <ref>]` and `checkout publish <tag>` make the checkout a review, a check or a publish runs in. `jig reviewed`, `jig checked` and `jig export --check` remove it once the step is recorded.
 - `python3 .jig/jig.py share <job> <path>` adds a path to an open job's shares.
 - `python3 .jig/jig.py reserve <job> <counter>` gives an open job another scarce number.
 - `python3 .jig/jig.py mark <job> <state>` sets a job's state.
 - `python3 .jig/jig.py gate <job>` checks a handoff can merge and sets up its scratch checkout.
-- `python3 .jig/jig.py merge <job>` merges a gated job, on the owner's word.
+- `python3 .jig/jig.py merge <job>` merges a gated job, or a draft job whose read is recorded, on the owner's word.
 - `python3 .jig/jig.py rig` prints the repo's picture. Each `wave:` line is a roadmap scope's specs that can start now, with the sessions starting them as one wave would start; `/jig:rig` offers it as one decision.
 
 Jobs, for anyone:
 
-- `python3 .jig/jig.py status` lists the jobs, their states, and how far behind trunk each is.
+- `python3 .jig/jig.py status` lists the jobs, their states, and how far behind trunk each is, then every other worktree in jig's folder: what it is for, or nobody's, and what it holds.
 - `python3 .jig/jig.py job` prints this branch's entry on the board.
 - `python3 .jig/jig.py next` names each job's next step and who takes it, and the tests its change runs: its systems' tests, then those of the systems that depend on them.
 - `python3 .jig/jig.py roles` prints each role's [tier](glossary.md#tier) and [effort](glossary.md#effort).
@@ -91,7 +92,7 @@ Jobs, for anyone:
 - `python3 .jig/jig.py handoff` writes the handoff note.
 - `python3 .jig/jig.py queue -- <command>` runs a test or check in one of the machine's slots, shared by every repo on it, so parallel jobs don't fight for cores. Inside a run, `queue --token -- <command>` holds one of the machine's tokens while one section runs. With no command it prints the settings (`~/.config/jig/queue.json`) and every run.
 - `python3 .jig/jig.py reading-list <files>` lists the systems those files belong to, with their pages and tests, then the pages to read before touching them, the ideas still open on them, and the decision records in force on them.
-- `python3 .jig/jig.py systems [<system, page or path>]` queries `.jig/process/systems.json`: a system's page, code, tests, subsystems and neighbours, and whether its page is a board or a deep subsystem, or the systems claiming a file. `jig docmap` is its older name.
+- `python3 .jig/jig.py systems [<system, page or path>]` queries `.jig/product/systems.json`: a system's page, code, tests, subsystems and neighbours, and whether its page is a board or a deep subsystem, or the systems claiming a file. `jig docmap` is its older name.
 - `python3 .jig/jig.py ideas [--label <term>]` lists the ideas still to research, with their labels. In a metarepo it lists its pararepos' too.
 
 Records:
@@ -107,19 +108,24 @@ Records:
 - `python3 .jig/jig.py roadmap --draft` writes the roadmap this repo plans from to a draft outside the tree, and
   names the headings this repo may change. `--edit` checks the draft and writes it: on trunk's checkout, or in a
   [pararepo](glossary.md#pararepo), on its open roadmap proposal in the metarepo.
-- `python3 .jig/jig.py family` reports what a [metarepo](glossary.md#metarepo)'s family has let sit: staged files and
+- `python3 .jig/jig.py family` prints the repo's [family](glossary.md#family): its name, type, head and members, each with
+  its kind, visibility and publics, who couldn't be reached and who disagrees; for a repo that exports, each public's
+  state (whether each remote can be read by anyone and whether that fits its visibility, the newest export against the
+  newest release, the open issues and pull requests on its remote, through `gh`, else "unknown"). In a mono family it
+  then reports what the family has let sit: staged files and
   proposals with their ages, entries touching labelled work, two names for one thing, and what the metarepo holds
-  that is one pararepo's ([What a metarepo holds](metarepos.md#what-a-metarepo-holds)).
+  that is one pararepo's ([What a metarepo holds](metarepos.md#what-a-metarepo-holds)). `status` and `rig` open
+  with its first line.
 - `python3 .jig/jig.py staging` lists staged files. `resolve` lands one and `drop` deletes one. A file the roadmap holds, in a [pararepo](glossary.md#pararepo) its metarepo's, leaves in one trunk commit naming its id, and its entry stays: `resolve` moves it into the specs folder as the same item, or ends it where it lands, and `drop` needs `--reason "<your words>"`, which the commit carries, and takes the entry out: in a pararepo, once the metarepo records the end. A file for another repo moves into that repo's staging, a held one by its own commit. A staged doc's folder of attachments (`x/` beside `x.md`) goes with it: beside the landed spec or page, its links rewritten, or gone with a drop; `staging` lists a folder with no doc of its name.
 - `python3 .jig/jig.py inbox` prints the hubnode's unread messages and marks them read.
 - `python3 .jig/jig.py schema check [--dump <file>]`, in a repo whose config sets `data`, reads a schema-only dump of the development database (`pg_dump --schema-only` of `$DATABASE_URL`, or the variable `data.url_env` names) and fails naming each [data rule](data.md) it breaks and the object; `--dump` reads a file instead. It never passes having read nothing. A config still holding `data.production_host` is told the key is no longer read and can be deleted.
 - `python3 .jig/jig.py schema setup [--existing]` creates `data.schema` in the development database at `$<url_env>` and marks it `jig development <mark>`, or takes the mark a schema already carries, and records the mark in `.git/jig/dev-database`; D19 fails a database without it. A clone already recording another mark is refused until that file is deleted. `--existing` marks a schema that already holds tables, on the owner's word that it is the development database.
 - `python3 .jig/jig.py release` runs the repo's release and tags it, once the version's retro (`/jig:retro`) has settled the deferred findings, when any wait.
-- `python3 .jig/jig.py pair` shows a [pair](workflows.md#pairs): the side, the public half's name and folder, whether each remote can be read by anyone and whether that fits its side, the newest export against the newest release, the open issues and pull requests on the public remote (through `gh`, else "unknown"). `pair export [<tag>]` writes the public half from a release tag (default the newest): the public files, private spans cut, scanned and built on their own, committed and tagged in the public clone under your GitHub name and no-reply address, never pushed. `pair check [<tag>]` exits 0 only when the public clone's tag is that export, file for file. In a private half, `release` stops after the tag and names the export.
+- `python3 .jig/jig.py export [<public>] [<tag>]` [exports](workflows.md#exports) a release tag (default the newest) to a public (needed only when the repo exports to several): the public files, private spans cut, scanned and built on their own, committed and tagged in the public's clone under your GitHub name and no-reply address, never pushed. `export --check [<public>] [<tag>]` exits 0 only when each public's clone at the tag is that export, file for file; to check several at once, name the tag. In a private repo that exports, `release` stops after the tag and names the export.
 
 Across repos:
 
-- `python3 .jig/jig.py repos` lists, or adds to, where your repos live, with the kind each one's config says, its family name and its token. `repos family <name> <repo>…` gives those repos one family name, `--remove` takes it off: inside a family repos name each other plainly, and outside it each is its token (`rules-workflow.md`, What a push may hold). It warns when a repo's `meta`, `paras` or `pair` names a repo outside its family.
+- `python3 .jig/jig.py repos` lists, or adds to, where your repos live, with the kind each one's config says, its family name and its token. `repos family <name> <repo>…` gives those repos one family name, `--remove` takes it off: inside a family repos name each other plainly, and outside it each is its token (`rules-workflow.md`, What a push may hold). It warns when a repo's `head`, `members` or `publics` names a repo outside its family.
 - `python3 .jig/jig.py privacy` shows what a refused push holds and what to write instead of each find; it changes nothing. `--allow <code> --why "…"` lets that one push through, on the owner's word. `privacy identity` shows the GitHub name and no-reply address every commit would carry on this computer, and the names, emails, home folders and usernames every commit is searched for; its `--apply` sets them and writes the token key once, `--home <path>` adds another machine's home folder. `privacy history` lists every find in every branch and tag of this repo, and in its GitHub releases with `gh`, read-only; `--replacements` writes a history rewrite's replacements file and mailmap to `~/.config/jig/cleanup/<token>/`, never into a repo.
 - `python3 .jig/jig.py sketcher <repo> [--product <name>] --name <slug>` makes a sketcher's folder, `sketches/<slug>/`, in that designer's folder. It writes nothing to the repos list.
 - `python3 .jig/jig.py propose <spec> <slug>` opens a proposal branch on the [metarepo](glossary.md#metarepo).

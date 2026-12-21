@@ -9,15 +9,20 @@ points, and nothing copies it.
 ## Setup
 
 A repo's `.jig/process/config.json` says what kind of repo it is: `kind` is `ortho` for a repo of
-its own (an orthorepo, what `python3 .jig/jig.py init` makes), `meta` or `para`. Beside it are the
-family's settings, each in every kind's config and `null` where the kind has none: a metarepo's
-`paras`, the pararepos it leads; a pararepo's `meta`, `pin` and `contract_paths`.
+its own (an orthorepo, what `python3 .jig/jig.py init --visibility public|private` makes), `meta` or `para`. A metarepo and its
+pararepos are a mono [family](glossary.md#family), written the way every family is: each config
+holds the family's `type` (`mono`), its one `head` (the metarepo, `null` in its own config) and,
+in the head's, its `members` (the pararepos it leads), beside every repo's `visibility`. A
+pararepo also holds its `pin` and `contract_paths`. Every key is in every config, `null` where
+unused; `.jig/process/rules/rules-repos.md` defines them all, and the other types of family:
+`meso`, a private repo and its publics, and `poly`, two or more orthorepos.
+`python3 .jig/jig.py family` prints the family, read from each member's trunk.
 
-`python3 .jig/jig.py init --meta` makes a repo a metarepo. Its pages sit in genre folders under
-`docs/`, declared at init in `genres` in `.jig/process/systems.json`: products, features,
-principles and concepts, or your own. Its entry files, what pararepos cite and what a release
+`python3 .jig/jig.py init --visibility public|private --meta` makes a repo a metarepo. Its pages sit in genre folders under
+`docs/`, declared at init in `genres` in `.jig/product/systems.json`: products, features
+and concepts, or your own; the family's principles are in its `.jig/product/promises.md`. Its entry files, what pararepos cite and what a release
 counts, are fixed: its decision records, its ideas, and every page under `docs/`.
-`python3 .jig/jig.py init --para <metarepo>` makes a repo a pararepo of it, pinned to a release.
+`python3 .jig/jig.py init --visibility public|private --para <metarepo>` makes a repo a pararepo of it, pinned to a release.
 Its `--contract` globs name the files whose changes the metarepo has to hear about.
 `python3 .jig/jig.py repos` lists the repos on this machine with the kind each one's config says.
 
@@ -81,7 +86,7 @@ the spec. A moved page moves no roadmap scope: each stays in its phase and produ
 re-pointed at the page's new path. If the receiver drops what was sent, its owner says so, and deleting the move's spec lets
 step 1 send it again.
 
-A pararepo with a [roadmap](glossary.md#roadmap) of its own can move it into the metarepo's, once, on the owner's yes.
+A pararepo with a [roadmap](glossary.md#roadmap) of its own can move it into the metarepo's, once, on the owner's yes. A metarepo with one pararepo may leave the roadmap to it. When a second pararepo joins, the first moves its roadmap in with `jig move-in`, so one roadmap orders the work of them all.
 `python3 .jig/jig.py move-in --product <Name>` does it in two steps, one per `--apply`. First it proposes the
 pararepo's [phases](glossary.md#phase) under the product's name, with the product's glossary heading (`Repo:` and `Kind:`) when the
 metarepo has none yet, on one `propose/` branch. Its scopes keep what they hold, and its No phase

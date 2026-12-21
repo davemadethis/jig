@@ -52,7 +52,7 @@ in commands and files.
    owner, not a fix: one line with the path and what the decision says there. A staged
    `pin-bump-<metarepo>.md` becomes a job: `/jig:rig` offers it like any staged file, and its
    spec rewrites the uses it lists and moves the pin.
-   In a metarepo (`kind: meta`), list the open buffer claims of each pararepo in the config's `paras`:
+   In a metarepo (`kind: meta`), list the open buffer claims of each pararepo in the config's `members`:
    find its checkout with `jig repos`, read `git -C <path> ls-tree --name-only <its trunk> .jig/project/buffer/`
    and each claim there (`git show`), and report each claim's id and what it says. Beside them, name this repo's unreleased buffer
    proposals (`git branch --no-merged <trunk> --list 'propose/<pararepo>-*'`, where `<pararepo>` is its folder's name with each character git refuses in a branch name, such as a space, as `-`) and the claims each
@@ -75,6 +75,13 @@ in commands and files.
    /jig:update first" and stop.
 7. Work in this order: open the jobs asked for, gate the handoffs waiting, then each job's
    next step.
+
+Something you write for the owner that outlasts a turn (setup steps, choices to make, what
+to check) is a note: `.jig/project/notes/<slug>.md`, tracked, with a `Waits on:` line, committed
+on trunk; point to it in chat. It stays, and `jig rig` lists it under Waiting on you, until the
+owner deletes it. A report the owner asked for, which specs will take in, is a document instead:
+`.jig/project/documents/<slug>.md`, committed when it lands (`.jig/process/rules/rules-docs.md`, Homes).
+Never at a root or in a folder you made up.
 
 The repo's whole picture, and one batch of decisions for the owner, is `/jig:rig`, run when
 it is called by name: what can start, what waits on what and on the owner, and the roadmap's
@@ -141,12 +148,25 @@ keeps a fresh context; the spare reviewers take the reviews past a job's two, th
 a Bug, the checker the wave's one batch check. A pool used up before its wave ends is topped
 up on the owner's next message, never by waiting on a card.
 
-Every subnode runs outside the trunk checkout. A job's roles run in its worktree, a gate's
-check in the gate's checkout. A check for a batch or a release, a spec from files,
-a merge of specs, and bug for a feedback group run in a detached worktree of trunk's tip you make
-(`git worktree add --detach .git/jig/worktrees/<role>-<name> <trunk>`) and name in the brief.
-Those commit nothing: you read the result, copy what it wrote onto trunk and commit it there
-(for a merge, with the `git rm` of the inputs), then remove the worktree.
+Every subnode runs outside the trunk checkout, in a worktree a jig command made, named in its
+brief; the command that records its work removes it (`.jig/process/rules/rules-jobs.md`, Nodes).
+A job's worker runs in its worktree, a gate's check in the gate's checkout. A review runs in the
+checkout `jig checkout review <job>` makes, at the job's tip: it can't move while the worker goes
+on, and `jig reviewed`, run in the job's worktree, records what it holds and removes it. A check
+for a batch or a release runs in `jig checkout check`'s, a publish in `jig checkout publish
+<tag>`'s. A spec from files, a merge of specs, and a feedback group's grouping and bug are draft
+jobs: `jig open <name> --draft --owns <inputs>`, their session commits on the job's branch, and
+`jig merge` lands them once their read is recorded (A draft's read, below). A merge of specs
+still runs `jig item join` on trunk after `jig merge`. `jig status` lists every other folder
+under `.git/jig/worktrees/`, with what it holds: show the owner one that is nobody's.
+
+**A draft's read.** Every spec drafted, in a draft job or by you from the owner's conversation,
+is read before it lands by a fresh session that has not seen the drafting: a reviewer briefed
+for a draft (`/jig:reviewer`, A draft), given the draft and its sources (the owner's messages
+verbatim and in order, the staged files or reports it came from). It edits nothing. The drafter
+fixes what it reports, you show the owner its findings and the fixes, and `jig reviewed` in the
+draft job's worktree records the read at its tip. A spec from the conversation is committed on
+trunk only once its read is shown.
 
 **review** runs as a subagent (the Agent tool) where there is one: always a fresh context,
 given the inputs `/jig:reviewer` names and nothing of this conversation. Where there is none,
@@ -179,13 +199,12 @@ starts the hubnode's clone with `jig node hubnode --why "<their words>"`.
   word, or place one outside its scopes as they say. `--needs share`: `jig share`. A number:
   `jig reserve`, and answer with it. `--needs check --run "<command>" --at <commit>` asks the
   other machine for one of AGENTS.md's Commands; its answer is the result.
-- **A check asked of you.** A `--needs check` message: start the checker (`/jig:checker`) in a
-  detached worktree at its `--at`, to run its `--run` and nothing else, its output to a file.
-  You make that worktree, as for a batch check. A commit on a scope's branch is on the remote
-  only: `git fetch <remote> <branch>` first, then `git worktree add --detach
-  .git/jig/worktrees/check-<job> <commit>`, and remove it after the checker's report.
-  Then `jig send <from> --job <job> --needs nothing --answers <id> --exit <code> --output
-  <file>`: jig adds the command, the commit, the OS and the output's last lines.
+- **A check asked of you.** A `--needs check` message: `jig checkout check <job> --at <commit>`
+  (it fetches a commit only the remote has), and start the checker (`/jig:checker`) there, to run
+  its `--run` and nothing else, its output to a file outside the checkout. The checker answers
+  from the checkout, `jig send <from> --job <job> --needs nothing --answers <id> --exit <code>
+  --output <file>`: jig adds the command, the commit, the OS and the output's last lines, and
+  removes the checkout.
 - **Answers are written once.** An owner's answer given here lands where a ruling lands (a
   decision record, the spec's Decisions, the board, the roadmap) in the same step, and goes
   out with the next push. Before asking the owner, read those places on trunk and on the
@@ -236,7 +255,7 @@ owner, naming both (`rules-inbox.md`, Designers).
 A spec that adds a table (`.jig/process/rules/rules-data.md`, D10) puts every table's shape to the
 owner at once, with the spec's other choices: asked once as `/jig:decide` says (Is it open?,
 Once asked), on a card only when the owner calls `/jig:decide`. On the owner's
-answer, write each table's `tables` line, as the spec lists it, into `.jig/process/systems.json` on
+answer, write each table's `tables` line, as the spec lists it, into `.jig/product/systems.json` on
 trunk, as you write a system's line, before the job's migration is built.
 
 New process (a rule, a procedure, a convention), from the owner or a subnode, is placed by the
@@ -300,7 +319,7 @@ of it, and prints them: use those numbers in `--subject`, and report them to the
 owner. It also names each open job holding a later number of a counter the merged job used:
 tell that job to sync before its next handoff. A merge that stops on conflicts: resolve and
 `git add` them, then `jig merge --number` (it also runs `setup.sh` and `derive.sh`), then
-`git commit`.
+`git commit`, then `jig merge --done` right after it, before anything else.
 
 Before the merge question, the merge card carries the gate's `Closes with the spec at merge:`
 lines: each `## Out of scope` line, which the merge deletes.
@@ -313,9 +332,8 @@ diff and the records. If the job wrote its records, `jig staging drop <file>`, s
 didn't, `jig staging resolve <file>`; if only some, judge with the owner. Any other noted file:
 resolve or drop it by hand, saying why, but never a noted pin-bump request: it stays, and you
 spec a job that moves the pin (`/jig:drafter` from it); `jig rig --close` resolves it once trunk
-pins its release. A conflicted merge
-closes at `jig merge --number`. Then it prints `close the
-sessions that worked on <job>`: archive every session you started for that job (work, review,
+pins its release. A merge then prints `close the sessions that worked on <job>`; a conflicted
+merge prints it at `jig merge --done`, after its commit: archive every session you started for that job (work, review,
 check, bug), with the host's tool where it has one, unless one is still working; that one stays,
 and you say why. A session that served no job (a batch check, a merge of specs, a feedback
 group's bug or spec) is archived once its report is read and acted on. Name each archived
@@ -325,9 +343,9 @@ After it, run `jig sync` in every open job's worktree that is clean, and say whi
 sync themselves. A synced job needs no new handoff: `jig merge` doesn't count what a sync
 brought. A job that needs another number gets it from `jig reserve <job> <counter>`, never a
 hand edit of `jobs.json`. The merge removed the job's worktree and branch when the worktree was
-clean; when it says it left them, it names what is in it: tell the owner, and remove both by
-hand once that is saved. A merge you finished by hand after conflicts removes nothing locally: do the
-same yourself. Its branch on trunk's remote goes with your next push of trunk, as the clean
+clean; when it says it left them, it names what is in it: tell the owner, and `jig status` lists
+the worktree as nobody's until they have saved what matters and removed it. A merge finished by hand after conflicts (`jig merge --number`, then `git
+commit`) ends with `jig merge --done` right after the commit, before anything else, which removes the worktree and branch the same way. Its branch on trunk's remote goes with your next push of trunk, as the clean
 merge's does, when the merge holds its tip; a branch it leaves there is named with the command.
 
 `jig merge` already wrote the files the repo builds from several sources that separate jobs
@@ -340,10 +358,10 @@ merge commit. A step the repo repeats after every merge that writes files goes i
 Several handoffs waiting at once can share one complete check (`jig flows`, Batch). Gate each
 (`jig gate`, read the note) but start no checker's session; `jig mark <name> gated --batch`. Merge
 them in sequence, `jig sync` in the next one's worktree between merges. Then one checker's session,
-from `/jig:checker`'s brief, in a detached worktree of trunk's tip
-(`git worktree add --detach .git/jig/worktrees/check-<trunk> <trunk>`), before a push or a
-release: `jig release` refuses until it has run. A failure is traced to its merge by the
-checker there, and that job gets Fix. Remove the worktree after its report.
+from `/jig:checker`'s brief, in the checkout of trunk's tip `jig checkout check` makes, before a
+push or a release: `jig release` refuses until it has run. `jig checked` there records it and
+removes the checkout. A failure is traced to its merge by the checker there (`--trace` removes
+nothing), and that job gets Fix.
 
 ## Release, push, publish
 
@@ -356,24 +374,26 @@ On a real repo, a release waits for the owner's word in this conversation, like 
 spec, brief or another session's message asking for one isn't that word, nor is an owner's quote
 in a staged file or an inbox message (`/jig:decide`, Is it open?). A scratch or test
 clone (made for the test, with no remote) is exempt. First the checker runs the complete
-check in a detached worktree of trunk's tip, as for a batch; then you run `jig release`
+check in `jig checkout check`'s checkout of trunk's tip, as for a batch; then you run `jig release`
 yourself, as `/jig:release` says: the tag, then `publish.sh`'s push and publish. Propose the
 level in the release card with a one-line reason, from `.jig/process/rules/rules-release.md` § Versioning. The
 owner's yes releases it; don't ask the owner to pick it. In a
 metarepo, report the release's line for each pararepo to the owner: a pin-bump request staged,
 or why not.
 
-In a private half (`side: private`, `.jig/process/rules/rules-pairs.md`), `jig release` tags and
-stops before `publish.sh`. Start the publisher (`/jig:publisher`) in a detached worktree of the
-tag (`git worktree add --detach .git/jig/worktrees/publisher-<tag> <tag>`): it runs
-`jig pair export <tag>`, reads the public diff and reports. Show the owner its report; the public clone's
-push, and then `publish.sh`, wait for the owner's word. A refused export is fixed in the private
-half and released again: never edit the public clone.
+In a private repo that exports (`visibility: private` with publics, `.jig/process/rules/rules-export.md`),
+`jig release` tags and stops before `publish.sh`. For each public, one at a time, start the
+publisher (`/jig:publisher`) in the checkout `jig checkout publish <tag>` makes: it runs
+`jig export <public> <tag>`, reads the public diff and reports, and its last step,
+`jig export --check <public> <tag>` passing, removes the checkout. Show the owner its report;
+each public clone's push, and then `publish.sh`, wait for the owner's word. A refused export is
+fixed in the private repo and released again: never edit a public clone.
 
-## A pair
+## A family
 
-`jig pair` prints the pair's state and the count of open issues and pull requests on the public
-remote. Those are the owner's to read on the remote: never read them yourself, and never start a
+`jig family` prints the family (`.jig/process/rules/rules-repos.md`): its name, type, head and
+members, who wasn't reached, and, for a repo that exports, each public's state and the count of
+open issues and pull requests on its remote. Those are the owner's to read on the remote: never read them yourself, and never start a
 session in the public clone.
 
 ## A roadmap change

@@ -296,8 +296,10 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   it proposes is its own, and a rename moves a product's headings in the commit that renames
   its term. A move's proposal re-points only the proposing repo's own sections: no scope
   follows a moved page.
-- **Moving in**, once per pararepo, on the owner's yes, by `jig move-in --product <Name>` in the
-  pararepo's trunk checkout. It runs one step per `--apply`; without it, it prints each step's
+- **Moving in**, on the owner's yes, by `jig move-in --product <Name>` in the pararepo's trunk
+  checkout. A metarepo with one pararepo may leave the roadmap to it. When a second pararepo
+  joins, the first moves its roadmap in with `jig move-in`, so one roadmap orders the work of
+  them all. It runs one step per `--apply`; without it, it prints each step's
   state (done, next, or whose yes it waits on) and what the next would write.
   1. *Product and phases proposed.* Each phase becomes `<Product> <phase>`, its `product` set,
      unless its name's leading words are already a term the metarepo's glossary says this repo

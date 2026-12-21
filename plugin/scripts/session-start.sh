@@ -5,7 +5,7 @@
 # drifts. Prints nothing where there is no hubnode or subnode work: no .jig/, or, in the trunk
 # checkout, no open job, nothing staged and no unread message. Any other worktree holds a
 # subnode. In a repo with stubnodes, the trunk checkout's session also gets what `jig watch --once`
-# fetched and whether a watcher runs. A public half's session is told that nothing runs there.
+# fetched and whether a watcher runs. A public export's session is told that nothing runs there.
 # Always exits 0, so it can never stop a session from starting.
 set -u
 cat >/dev/null 2>&1   # the event's JSON: the role is the same for every source
@@ -38,14 +38,16 @@ try:
     trunk = json.load(open(cfg, encoding="utf-8")).get("trunk", "main")
 except Exception:
     trunk = "main"
-# A public half (rules-pairs.md) is written by its private half's export: no jobs, no hubnode, no
-# role. Its issues and pull requests are the owner's to read on the remote, never a session's.
+# A public export (rules-export.md), a meso family's member, is written by its private repo's
+# export: no jobs, no hubnode, no role. Its issues and pull requests are the owner's to read on the
+# remote, never a session's. visibility public alone is any public repo, where jig runs.
 try:
-    public = json.load(open(cfg, encoding="utf-8")).get("side") == "public"
+    conf = json.load(open(cfg, encoding="utf-8"))
+    public = conf.get("visibility") == "public" and conf.get("type") == "meso" and bool(conf.get("head"))
 except Exception:
     public = False
 if public:
-    print("jig: this is a public half, published from a private source by its export. Nothing runs here.")
+    print("jig: this is a public export, published from a private source. Nothing runs here.")
     sys.exit(0)
 # The board as trunk has it: that is the one every rule reads.
 try:
