@@ -1,7 +1,7 @@
 {
   "homes": {
     "spec": ".jig/project/specs/homes.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -34,7 +34,8 @@
       "plugin/skills/survey/SKILL.md",
       "plugin/templates/jig/process/templates/hardware.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "families": {
     "spec": ".jig/project/specs/families.md",
@@ -172,17 +173,6 @@
       "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
     "reserved": {}
-  },
-  "item-name-tests": {
-    "spec": "Trunk's batch check at fef44915 fails two smoke asserts that bug-items-by-name's merge (88d06e24) made stale: labels (--label Teleport, tests/smoke.sh ~6433) and filters (--state open, ~7242) expect an entry's id where jig roadmap now prints its name. Expect the name in both. Done when: smoke labels, filters and roadmap pass, and no other assert expects a roadmap entry to lead with its id.",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "tests/smoke.sh"
-    ],
-    "reserved": {},
-    "check": "batch"
   },
   "trim": {
     "spec": ".jig/project/specs/trim.md",
