@@ -24,7 +24,7 @@ The rulebook is the files in `.jig/process/rules/`, one ruleset each; this is `r
   (`review-<job>`) by `jig checkout review <job> [--at <commit>]` and `jig reviewed`; a check's
   (`check-<name>`) by `jig checkout check [<name>] [--at <ref>]` and `jig checked` there, or the
   `jig send … --answers` that answers a `--needs check`; a publish's (`publisher-<tag>`) by `jig
-  checkout publish <tag>` and `jig pair check <tag>` passing. Each but a job's is detached,
+  checkout publish <tag>` and `jig export --check <public> <tag>` passing. Each but a job's is detached,
   under `.git/jig/worktrees/`. Every removal goes through one check: it refuses a checkout with a
   branch checked out, a merge in progress, a tracked change or an untracked file that isn't
   ignored, naming each file, and names the ignored files that go with it. `jig open` refuses a
@@ -52,7 +52,7 @@ identical; only the coordination disappears.
 ## The board
 
 Two files on trunk, written only by the hubnode. `.jig/process/config.json` holds what rarely
-changes: `name`, `kind` and the family keys (`rules-metarepo.md`, Metarepo), `trunk`, `common`, `append_files`, `reserve`, `release`,
+changes: `name`, `kind` and the family keys (`rules-repos.md`), `trunk`, `common`, `append_files`, `reserve`, `release`,
 `reference_files`, `roles` (optional; see Workflow), `findings` (optional; see
 Documentation), `derived_files` (optional; globs naming every file `.jig/process/scripts/derive.sh`
 writes, which `jig merge` commits), `stubnodes` (optional; the names of the repo's stubnodes,

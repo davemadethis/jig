@@ -94,7 +94,7 @@ accepts it, a new record here supersedes it and points to the metarepo's id with
 
 ### Gates
 
-A pararepo's gates are on only when trunk's `.jig/process/config.json` says `kind: para`, with its `meta`, `pin` and `contract_paths` (`rules-metarepo.md`, Metarepo); `jig init --para <metarepo>` writes them and the pararepo's header in `AGENTS.md`, whose lines are jig's (P1).
+A pararepo's gates are on only when trunk's `.jig/process/config.json` says `kind: para`, with its `head`, `pin` and `contract_paths` (`rules-metarepo.md`, Metarepo; `rules-repos.md`); `jig init --para <metarepo>` writes them and the pararepo's header in `AGENTS.md`, whose lines are jig's (P1).
 
 | Gate | Refuses |
 |---|---|
