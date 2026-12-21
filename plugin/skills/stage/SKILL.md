@@ -33,8 +33,10 @@ repos list (`jig repos` prints where), which `jig staging` lists too.
 ## Staging a file
 
 **Target, kind, status.** The target is the repo that owns the subject: the one that builds it,
-or in a set, the metarepo for a product, definition or contract the set shares (`.jig/process/rules/rules-metarepo.md`,
-What the metarepo holds). Never the repo just because the chat runs there: when the owner isn't
+or in a set, the metarepo only for what belongs to no single product: the split, a rule binding
+several products with no artifact, the roadmap, a settlement between products (`.jig/process/rules/rules-metarepo.md`,
+What the metarepo holds). A contract with an artifact goes to the repo holding its files and
+tests, and a decision, term or page about one product to the repo that builds it. Never the repo just because the chat runs there: when the owner isn't
 this repo, ask the owner one question naming the candidate. Pick the kind by what the content is,
 not by what's nearest: a spec is a task the target will build; a doc is a page in the target's
 shape; a decision record says `in force` only for what the owner decided in this chat, else it is

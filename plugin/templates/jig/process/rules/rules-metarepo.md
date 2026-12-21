@@ -5,19 +5,36 @@ These are a metarepo's rules. Its pararepos keep theirs in `.jig/process/rules/r
 ## Metarepo
 
 A set of repos can share one **metarepo**: docs only — definitions, decisions, conventions, the
-contracts the pararepos share (What the metarepo holds). Each **pararepo** (code, firmware,
+rules the pararepos share with no artifact (What the metarepo holds). Each **pararepo** (code, firmware,
 hardware) cites it at a released tag. The metarepo points; nothing copies it. Three rules do the work:
 
 1. A pararepo writes the metarepo only by branch, via `jig propose` (the pararepo's `rules-pararepo.md`, rule 1).
 2. The metarepo holds no code and no copied pararepo content (What the metarepo holds).
 3. Only `jig release` tags, so a pin never names something that failed validation.
 
-**What the metarepo holds.** A claim lives in the metarepo when another repo must agree with it or
-build against it: a contract, unless a decision makes a pararepo page its authority; then the
-metarepo holds the decision and points to the page. Otherwise a claim lives with its one owner, and
+**What the metarepo holds.** The metarepo holds only what belongs to no single product:
+- the split itself: which repo builds which product (the glossary's products, each with its `Repo:` and `Kind:`);
+- rules binding several products with no artifact: the family's principles, in `.jig/product/promises.md` (A family's promises, below);
+- the one roadmap and its cross-product waits;
+- which versions work together;
+- products with no repo (`Repo: none`);
+- the record of settlements: the decisions between products.
+
+It never holds a contract with an artifact; a decision, term, promise or product description about one
+product; a scope restating a pararepo's work (text of its own beyond the order of the items it
+holds); a queue of another repo's work (a staged item whose `target` is a pararepo); or a parked
+feature of an existing product. A contract with an artifact is led by the repo holding its files
+and tests, and the others cite it. A term lives where its code is: one whose code is a pararepo's
+is that pararepo's glossary's, not the metarepo's. Any other claim lives with its one owner, and
 the metarepo points to it (`<repo>/<path> § <section>`) instead of restating it. Each claim has one
 home and is stated only there; everywhere else is a pointer. Inside the metarepo, a decision record and
 the pages that cite it as their source are one home.
+`jig survey` in a metarepo and `jig family` list what breaks the shape, each with its fix (`jig move`
+to the pararepo, or its home named), and refuse nothing: the owner rules per family what moves.
+They list a glossary term or feature, not carrying `Binds:`, under a product whose `Repo:` is a
+pararepo; a record or idea whose Touches reach one pararepo's product alone (a term carrying
+`Binds:` is the metarepo's); a staged item whose `target` is a pararepo; and a scope with text
+of its own whose items are all one pararepo's.
 A pointer's form, and how a pararepo checks it, are in `rules-pararepo.md` (Citing the metarepo).
 
 **Its roadmap holds every repo's ids.** Work lives in the repo that builds it: a pararepo's staged
@@ -127,7 +144,7 @@ a pararepo's branch may change (R5).
 
 **The family report.** `jig family`, in a metarepo or any of its pararepos, prints the same
 report from either, read through the metarepo's checkout and each pararepo `jig repos`
-reaches; one it can't reach is named and skipped. It writes nothing and exits 0. Four
+reaches; one it can't reach is named and skipped. It writes nothing and exits 0. Five
 sections, each `nothing` when empty: **Staged**, every file in each member's `.jig/project/staging/`
 with its repo, `target`, `kind` and age in days (its file's modification time: staging is never
 committed), `stale` past 7 days; **Proposals**, every `propose/` branch in the metarepo not
@@ -139,7 +156,8 @@ whose Touches names `docs/glossary.md § <term>` for a term labelling a scope or
 (`rules-roadmap.md`, Roadmap, Labels), with those scopes and their owning repos: a pending ruling each should read
 before its next pin; **Two names**, two glossary terms equal once folded as labels are, and two
 scope or item ids under different products (the metarepo's own sections count as one) equal
-once folded, or one the other with whole hyphen-words added at its start or end. Listed for the
+once folded, or one the other with whole hyphen-words added at its start or end; **One pararepo's,
+in the metarepo**, what breaks the shape (What the metarepo holds), each with its fix. Listed for the
 owner, never refused. `jig rig` points at it (`rules-workflow.md`, Workflow).
 
 Two rules for the metarepo's own pages:
