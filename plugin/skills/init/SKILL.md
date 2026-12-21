@@ -41,7 +41,9 @@ the process page, a hardware page, a skill, a decision record, an idea, a workar
 glossary term and product, and the roadmap's records as JSON examples): `/jig:drafter` copies the
 spec's, each record and ledger item starts from its template, and the first process placed there creates `.jig/process/process.md`.
 
-Then run `python3 .jig/jig.py init` — it writes the board, `CHANGELOG.md`, the roadmap's
+First ask the owner whether this repo is public (anyone may read it) or private: jig reads the
+answer, never guesses it, and init refuses without it (`.jig/process/rules/rules-repos.md`, Visibility).
+Then run `python3 .jig/jig.py init --visibility public` or `--visibility private` — it writes the board, `CHANGELOG.md`, the roadmap's
 empty structure (`.jig/project/roadmap.json`: every stand-alone repo and metarepo keeps one, and a
 pararepo plans from its metarepo's, so `init --para` writes none), and installs the git hooks
 that enforce the rules. A root `ROADMAP.md` of the repo's own holds the roadmap back: init says
@@ -53,12 +55,12 @@ no code. If the owner says this repo is one, or it has no code and other repos c
 first. Its pages sit in genre folders, `docs/<genre>/<name>.md` (`.jig/process/rules/rules-metarepo.md`, A
 metarepo's docs tree), so ask which genres it uses, offering two templates:
 
-- **product ecosystem**: `products`, `features`, `principles`, `concepts`;
+- **product ecosystem**: `products`, `features`, `concepts` (the family's principles are in `.jig/product/promises.md`);
 - **custom**: the folder names the owner gives.
 
-Then run `python3 .jig/jig.py init --meta --genres product-ecosystem`, or
+Then run `python3 .jig/jig.py init --visibility <answer> --meta --genres product-ecosystem`, or
 `--genres <a,b,c>`, in place of the plain `init`. It writes `kind: meta` in `.jig/process/config.json`, the
-genres in `.jig/process/systems.json`, and
+genres in `.jig/product/systems.json`, and
 an `### <genre>` term for each under `# Basic terms` in `docs/glossary.md`, where each genre is defined
 once: a genre gets no page of its own. Fill each heading's TODO with the owner, or name it as
 remaining. It also writes the metarepo block under `AGENTS.md`'s title: jig's lines for the rules
@@ -91,13 +93,17 @@ Then:
    each one's generator, judge it by that test, and show each with its verdict and reason.
    Propose `derive.sh` only for those that pass; if none does, ask nothing. The generator goes there, never in `setup.sh`, which must leave tracked files alone,
    and every file it writes is listed in `derived_files` in `.jig/process/config.json`.
-4. **Lay out the systems.** `init` wrote an empty `.jig/process/systems.json`. Propose the repo's
+4. **Lay out the systems.** `init` wrote an empty `.jig/product/systems.json`. Propose the repo's
    tree of systems (`.jig/process/rules/rules-systems.md`): each part of the product that works on
    its own, with its page (`docs/<system>.md`), its code globs and its tests (the test files, or
    the suite's sections, that guard it), a subsystem nested where one part of a system has files
    of its own, and `depends` where a change to one can break another. A repo with no code yet
    gets the systems the owner names, or none. Write it on the owner's word and commit it on
    trunk; survey lists what it leaves out.
+   `init` also wrote `.jig/product/promises.md` from its template, five sections: Users,
+   Principles, Hard rules, Invariants and Dependencies (`.jig/process/rules/rules-docs.md`, Homes). Fill
+   Users with the owner, in their words, and leave the rest for the specs that find them; in a
+   pararepo, Principles lists only its own, the family's being its metarepo's.
 5. **A database?** If the repo has a relational database (migrations, a `DATABASE_URL`, an ORM's
    schema) or the owner says it will, ask whether it takes jig's data rules
    (`${CLAUDE_PLUGIN_ROOT}/templates/jig/process/rules/rules-data.md`, PostgreSQL only). On a yes,

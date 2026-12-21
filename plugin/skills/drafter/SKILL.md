@@ -29,7 +29,12 @@ Before anything is built:
 
 1. Restate the intent in one sentence. If you can't, ask — one question, the hard one, not the obvious one — but only one the owner's own words leave open, checked as `/jig:decide` (Is it open?) says.
 2. Copy the spec template to `.jig/project/specs/<kebab-task-name>.md` (create `.jig/project/specs/` if it isn't there yet) and fill it: copy `.jig/process/templates/spec.md`, the repo's copy of jig's template (`jig update` reports a `.jig/project/specs/_template.md` of the repo's own that differs). "Done when" must be checkable by running something.
-3. In `Source:` write "the owner" or the role, and the date: no person's name or session, and
+3. Fill `Rests on:` with the promises the spec rests on, by id from `.jig/product/promises.md`,
+   or `none`: they give the reasons to choose by where the owner's words leave a choice open. A
+   spec that would change a promise puts that change to the owner on its card before it is
+   written in. A spec whose output is a report for the owner names
+   `.jig/project/documents/<slug>.md` in Touches (`.jig/process/rules/rules-docs.md`, Homes).
+   In `Source:` write "the owner" or the role, and the date: no person's name or session, and
    a repo outside this one's family by its token, as `jig repos` prints it. Its header is an item's (`.jig/process/rules/rules-staging.md`, Staging): `jig item id <spec>`
    writes its `id`, a ULID, before its first commit, on any branch, or the hook refuses it. The
    spec names no scope: the scope that holds it says so. Hold it there
@@ -48,7 +53,7 @@ Before anything is built:
    as a roadmap change (`/jig:stage`), never invented here.
    When the owner removes x, delete x: no "not x" stays behind (a leftover not,
    `.jig/process/rules/rules-docs.md`, Documentation).
-4. List the files you expect to touch. If the list is long or you're unsure, inspect first and revise. In a pararepo, say whether any is a contract path (`contract_paths` in `.jig/process/config.json`): then the change needs a claim in `.jig/project/buffer/` (or `meta: buffered <claim id>` here), a metarepo proposal (`jig propose`), `meta: <name> pointers <branch>` (`jig propose --pointers`) when it only moves what metarepo pointers point at, or `meta: none — <reason>`. Working ahead of the metarepo while behavior settles is the buffer's job. In a metarepo, a spec that changes a claim lists every place that states it, found by meaning and not only by its words, and its done-when covers each one (`.jig/process/rules/rules-metarepo.md`: Every copy). Each changed claim is stated only at its home, with a pointer everywhere else (`.jig/process/rules/rules-metarepo.md`: What the metarepo holds): a contract lives in the metarepo, where a decision record and the pages citing it as their source are one home; a claim one pararepo owns lives in that pararepo.
+4. List the files you expect to touch. If the list is long or you're unsure, inspect first and revise. In a pararepo, say whether any is a contract path (`contract_paths` in `.jig/process/config.json`): then the change needs a claim in `.jig/project/buffer/` (or `meta: buffered <claim id>` here), a metarepo proposal (`jig propose`), `meta: <name> pointers <branch>` (`jig propose --pointers`) when it only moves what metarepo pointers point at, or `meta: none — <reason>`. Working ahead of the metarepo while behavior settles is the buffer's job. In a metarepo, a spec that changes a claim lists every place that states it, found by meaning and not only by its words, and its done-when covers each one (`.jig/process/rules/rules-metarepo.md`: Every copy). Each changed claim is stated only at its home, with a pointer everywhere else (`.jig/process/rules/rules-metarepo.md`: What the metarepo holds): a rule binding several products with no artifact lives in the metarepo, where a decision record and the pages citing it as their source are one home; a contract with an artifact is led by the repo holding its files and tests, and the others cite it; a claim one pararepo owns lives in that pararepo.
    In a repo with decision records or a glossary, run `jig reading-list --claims <record or term>…`
    for each decision record and glossary term the spec changes. List each `copy` it prints in
    Touches, and give each a done-when item: updated with the home, or made a pointer to it.
@@ -100,7 +105,7 @@ Before anything is built:
    drafting from its own conversation asks them once as `/jig:decide` says (Is it open?, Once
    asked), on a card only when the owner calls `/jig:decide`. Quote the answer under
    Decisions, and list each table's `tables` line for the hubnode to write into
-   `.jig/process/systems.json` (`"<table>": {"shape": "table" | "dataset", "spec": "<this spec>"}`,
+   `.jig/product/systems.json` (`"<table>": {"shape": "table" | "dataset", "spec": "<this spec>"}`,
    under the system that owns it).
 9. Show the spec, with its unanswered choices. A drafter in a subnode sends them to the
    hubnode with the spec, and the hubnode asks the owner (`/jig:hubnode`, Rulings). Either way

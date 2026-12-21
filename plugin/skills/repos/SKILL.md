@@ -27,8 +27,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" repos <args>
 - **The board follows the list.** When `add` or `rename` leaves an entry's name different from
   its checkout's board `name`, jig writes the new name into `.jig/process/config.json` there
   and stages it, if that checkout is on its trunk: tell the owner to commit it on trunk. The old
-  name becomes an alias, unless it differs only in case, so text that cites it, a pararepo's
-  config `meta` included, keeps finding
+  name becomes an alias, unless it differs only in case, so text that cites it, a family member's
+  config `head` included, keeps finding
   the repo. Off trunk, jig writes nothing and says to run the same command again
   on trunk.
 - **`remove <name>`**: delete an entry, by its name or an alias. Nothing in the checkout

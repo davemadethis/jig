@@ -52,7 +52,7 @@ in commands and files.
    owner, not a fix: one line with the path and what the decision says there. A staged
    `pin-bump-<metarepo>.md` becomes a job: `/jig:rig` offers it like any staged file, and its
    spec brings this repo up to the files it lists and moves the pin.
-   In a metarepo (`kind: meta`), list the open buffer claims of each pararepo in the config's `paras`:
+   In a metarepo (`kind: meta`), list the open buffer claims of each pararepo in the config's `members`:
    find its checkout with `jig repos`, read `git -C <path> ls-tree --name-only <its trunk> .jig/project/buffer/`
    and each claim there (`git show`), and report each claim's id and what it says. Beside them, name this repo's unreleased buffer
    proposals (`git branch --no-merged <trunk> --list 'propose/<pararepo>-*'`, where `<pararepo>` is its folder's name with each character git refuses in a branch name, such as a space, as `-`) and the claims each
@@ -75,6 +75,13 @@ in commands and files.
    /jig:update first" and stop.
 7. Work in this order: open the jobs asked for, gate the handoffs waiting, then each job's
    next step.
+
+Something you write for the owner that outlasts a turn (setup steps, choices to make, what
+to check) is a note: `.jig/project/notes/<slug>.md`, tracked, with a `Waits on:` line, committed
+on trunk; point to it in chat. It stays, and `jig rig` lists it under Waiting on you, until the
+owner deletes it. A report the owner asked for, which specs will take in, is a document instead:
+`.jig/project/documents/<slug>.md`, committed when it lands (`.jig/process/rules/rules-docs.md`, Homes).
+Never at a root or in a folder you made up.
 
 The repo's whole picture, and one batch of decisions for the owner, is `/jig:rig`, run when
 it is called by name: what can start, what waits on what and on the owner, and the roadmap's
@@ -248,7 +255,7 @@ owner, naming both (`rules-inbox.md`, Designers).
 A spec that adds a table (`.jig/process/rules/rules-data.md`, D10) puts every table's shape to the
 owner at once, with the spec's other choices: asked once as `/jig:decide` says (Is it open?,
 Once asked), on a card only when the owner calls `/jig:decide`. On the owner's
-answer, write each table's `tables` line, as the spec lists it, into `.jig/process/systems.json` on
+answer, write each table's `tables` line, as the spec lists it, into `.jig/product/systems.json` on
 trunk, as you write a system's line, before the job's migration is built.
 
 New process (a rule, a procedure, a convention), from the owner or a subnode, is placed by the
@@ -374,17 +381,19 @@ owner's yes releases it; don't ask the owner to pick it. In a
 metarepo, report the release's `Works with:` line and its line for each pararepo to the owner: a pin-bump request staged,
 or why not.
 
-In a private half (`side: private`, `.jig/process/rules/rules-pairs.md`), `jig release` tags and
-stops before `publish.sh`. Start the publisher (`/jig:publisher`) in the checkout `jig checkout
-publish <tag>` makes: it runs `jig pair export <tag>`, reads the public diff and reports, and its
-last step, `jig pair check <tag>` passing, removes the checkout. Show the owner its report; the public clone's
-push, and then `publish.sh`, wait for the owner's word. A refused export is fixed in the private
-half and released again: never edit the public clone.
+In a private repo that exports (`visibility: private` with publics, `.jig/process/rules/rules-export.md`),
+`jig release` tags and stops before `publish.sh`. For each public, one at a time, start the
+publisher (`/jig:publisher`) in the checkout `jig checkout publish <tag>` makes: it runs
+`jig export <public> <tag>`, reads the public diff and reports, and its last step,
+`jig export --check <public> <tag>` passing, removes the checkout. Show the owner its report;
+each public clone's push, and then `publish.sh`, wait for the owner's word. A refused export is
+fixed in the private repo and released again: never edit a public clone.
 
-## A pair
+## A family
 
-`jig pair` prints the pair's state and the count of open issues and pull requests on the public
-remote. Those are the owner's to read on the remote: never read them yourself, and never start a
+`jig family` prints the family (`.jig/process/rules/rules-repos.md`): its name, type, head and
+members, who wasn't reached, and, for a repo that exports, each public's state and the count of
+open issues and pull requests on its remote. Those are the owner's to read on the remote: never read them yourself, and never start a
 session in the public clone.
 
 ## A roadmap change

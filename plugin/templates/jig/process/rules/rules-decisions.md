@@ -201,8 +201,8 @@ so readers see it moved, not removed.
 The hook checks a move line the commit adds: it is under `## Unreleased` `### Removed` (a move
 line anywhere else is refused, and nothing reads one there); it is the only move line for its
 record, idea, page or section, in the changelog or the commit (a line not yet released may be
-corrected in place); the repo is of this one's family (a metarepo's `paras`; for a
-pararepo, its metarepo and the `paras` its metarepo's trunk lists), and a repo with no
+corrected in place); the repo is of this one's family (a metarepo's `members`; for a
+pararepo, its `head` and the `members` its head's trunk lists), and a repo with no
 family is refused, saying so; the commit removes what moves, and a record that another in force
 supersedes doesn't move (its successor is what moves); and the target is on that repo's trunk,
 read through `jig repos`, whose changelog there has the **moved-from line** naming this repo's

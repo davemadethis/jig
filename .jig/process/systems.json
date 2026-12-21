@@ -51,7 +51,8 @@
       "page": "docs/hooks.md",
       "tests": [
         "worktree_setup",
-        "pairs"
+        "families",
+        "export"
       ]
     },
     "jobs": {

@@ -31,7 +31,7 @@ exposure off its list, and in a pararepo a schema name other than its metarepo's
 ## Tables in the systems map
 
 Every table belongs to a [system](glossary.md#system), and its name says which:
-`<system>_<objects>`, a view `<system>v_<objects>`. A system in `.jig/process/systems.json` lists
+`<system>_<objects>`, a view `<system>v_<objects>`. A system in `.jig/product/systems.json` lists
 its tables under `tables`, each with its shape and the spec that added it:
 
 ```json

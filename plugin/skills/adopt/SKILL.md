@@ -41,7 +41,7 @@ Each one gets exactly one job and one home:
 | `.jig/project/specs/` | a task in flight |
 | `.jig/process/workarounds/` | patches that are in the code, a record each |
 | `.jig/process/deferred/` | review findings that are not, a file per job until the release's retro |
-| `docs/<board>.md` | one per board, a system or a subsystem like any other, in its folder once it holds files (`docs/<board>/<board>.md` beside its `datasheets/`), listed in `boards` in `.jig/process/systems.json`: components, wiring, toolchain, flash |
+| `docs/<board>.md` | one per board, a system or a subsystem like any other, in its folder once it holds files (`docs/<board>/<board>.md` beside its `datasheets/`), listed in `boards` in `.jig/product/systems.json`: components, wiring, toolchain, flash |
 | `docs/…/datasheets/` | the vendor documents a page leans on, in that page's folder; one two pages use, in the nearest folder both share |
 | `docs/datasheets/` | a vendor document two systems use: reference files only, never a page |
 | `.claude/skills/` | reusable know-how, loaded on demand |
@@ -177,13 +177,14 @@ Where the diet moves lines to `.jig/process/process.md`, create it from
 Keep `.jig/process/scripts/check.sh` and `format.sh` to fast checks — the Stop hook has a time limit.
 Fill `.jig/process/scripts/setup.sh` the way `/jig:init` does. It replaces whatever the predecessor
 did to set up each new worktree, which goes with the predecessor in 6.5.
-Then:
+Then ask the owner whether this repo is public (anyone may read it) or private, as `/jig:init`
+does: jig reads the answer, never guesses it, and init refuses without it. Run init with it:
 
 ```sh
-python3 .jig/jig.py init --no-hooks
+python3 .jig/jig.py init --visibility <their answer> --no-hooks
 ```
 
-That writes an empty board (`.jig/process/config.json`, `.jig/project/jobs.json`) and systems map (`.jig/process/systems.json`), and leaves the
+That writes an empty board (`.jig/process/config.json`, `.jig/project/jobs.json`) and systems map (`.jig/product/systems.json`), and leaves the
 predecessor's hooks running. Now fill `config.json` by hand, from the predecessor's board:
 
 | `config.json` | from the predecessor |
@@ -193,7 +194,7 @@ predecessor's hooks running. Now fill `config.json` by hand, from the predecesso
 | `append_files` | files whose conflicts resolve by appending |
 | `reserve.<counter>` | each scarce number it allocates, as a `pattern` + `files` that find every number ever taken: jig hands out the next above those, and refuses a counter without them |
 
-And in `.jig/process/systems.json`, its systems (`.jig/process/rules/rules-systems.md`), proposed to the
+And in `.jig/product/systems.json`, its systems (`.jig/process/rules/rules-systems.md`), proposed to the
 owner and written on their word: each with its page, its code (from the predecessor's file →
 documentation map, if it has one, less the repo's own tooling: build, CI, release and dev
 scripts map to no page) and its tests, the test files or suite sections that guard it.

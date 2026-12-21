@@ -10,6 +10,11 @@ A **pararepo** (code, firmware, hardware) reads its metarepo's docs and decision
    on no job by design, so R2 lets it commit while the metarepo has jobs open; R1 still keeps
    the trunk checkout off it.
 
+What belongs to this product alone is this repo's, not the metarepo's (`rules-metarepo.md`, What
+the metarepo holds): its decisions, its terms (a term lives where its code is), its pages, its
+queued work, and each contract with an artifact whose files and tests are here, which this repo
+leads and the others cite.
+
 One thing is read live instead of from the cache: the roadmap (`rules-roadmap.md`, Roadmap, Products and One reader).
 It is the plan, not a claim, so a pararepo planning from it reads the metarepo's trunk as it is. The pararepo's own items stay here, held there by their ids: it holds one
 with `jig roadmap hold` in its trunk checkout, the hold going onto its open roadmap proposal, and
@@ -93,7 +98,7 @@ accepts it, a new record here supersedes it and points to the metarepo's id with
 
 ### Gates
 
-A pararepo's gates are on only when trunk's `.jig/process/config.json` says `kind: para`, with its `meta`, `contract_paths` and, when it consumes an artifact, `pin` (`rules-metarepo.md`, Metarepo); `jig init --para <metarepo>` writes them and the pararepo's header in `AGENTS.md`, whose lines are jig's (P1).
+A pararepo's gates are on only when trunk's `.jig/process/config.json` says `kind: para`, with its `head`, `contract_paths` and, when it consumes an artifact, `pin` (`rules-metarepo.md`, Metarepo; `rules-repos.md`); `jig init --para <metarepo>` writes them and the pararepo's header in `AGENTS.md`, whose lines are jig's (P1).
 
 | Gate | Refuses |
 |---|---|
@@ -110,7 +115,8 @@ nothing of it. A metarepo release asks nothing of it either: the release's `Work
 which pararepo versions work with it (`rules-metarepo.md`, Works with).
 
 A pararepo pins a metarepo release only for an artifact it consumes: a file its `contract_paths`
-name that the metarepo holds (code, a schema, a fixture, test vectors). `jig init --para` writes the
+name that the metarepo holds. The metarepo holds no contract with an artifact (`rules-metarepo.md`,
+What the metarepo holds), so such a file is one to move to the repo leading its contract, pinned until it moves. `jig init --para` writes the
 latest release as `pin` when one exists, and no pin otherwise; no rule asks for one. A pin names a
 release, never `main`, and moves in a commit of its own, `meta: <name> v0.3.0 → v0.4.0`, with the
 report `jig sync` prints on its trunk as the body: the files it consumes that changed and the

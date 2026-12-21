@@ -5,19 +5,36 @@ These are a metarepo's rules. Its pararepos keep theirs in `.jig/process/rules/r
 ## Metarepo
 
 A set of repos can share one **metarepo**: docs only — definitions, decisions, conventions, the
-contracts the pararepos share (What the metarepo holds). Each **pararepo** (code, firmware,
+rules the pararepos share with no artifact (What the metarepo holds). Each **pararepo** (code, firmware,
 hardware) cites it as its trunk has it, and pins a release only for an artifact it consumes. The metarepo points; nothing copies it. Three rules do the work:
 
 1. A pararepo writes the metarepo only by branch, via `jig propose` (the pararepo's `rules-pararepo.md`, rule 1).
 2. The metarepo holds no code and no copied pararepo content (What the metarepo holds).
 3. Only `jig release` tags, so a pin never names something that failed validation.
 
-**What the metarepo holds.** A claim lives in the metarepo when another repo must agree with it or
-build against it: a contract, unless a decision makes a pararepo page its authority; then the
-metarepo holds the decision and points to the page. Otherwise a claim lives with its one owner, and
+**What the metarepo holds.** The metarepo holds only what belongs to no single product:
+- the split itself: which repo builds which product (the glossary's products, each with its `Repo:` and `Kind:`);
+- rules binding several products with no artifact: the family's principles, in `.jig/product/promises.md` (A family's promises, below);
+- the one roadmap and its cross-product waits;
+- which versions work together;
+- products with no repo (`Repo: none`);
+- the record of settlements: the decisions between products.
+
+It never holds a contract with an artifact; a decision, term, promise or product description about one
+product; a scope restating a pararepo's work (text of its own beyond the order of the items it
+holds); a queue of another repo's work (a staged item whose `target` is a pararepo); or a parked
+feature of an existing product. A contract with an artifact is led by the repo holding its files
+and tests, and the others cite it. A term lives where its code is: one whose code is a pararepo's
+is that pararepo's glossary's, not the metarepo's. Any other claim lives with its one owner, and
 the metarepo points to it (`<repo>/<path> § <section>`) instead of restating it. Each claim has one
 home and is stated only there; everywhere else is a pointer. Inside the metarepo, a decision record and
 the pages that cite it as their source are one home.
+`jig survey` in a metarepo and `jig family` list what breaks the shape, each with its fix (`jig move`
+to the pararepo, or its home named), and refuse nothing: the owner rules per family what moves.
+They list a glossary term or feature, not carrying `Binds:`, under a product whose `Repo:` is a
+pararepo; a record or idea whose Touches reach one pararepo's product alone (a term carrying
+`Binds:` is the metarepo's); a staged item whose `target` is a pararepo; and a scope with text
+of its own whose items are all one pararepo's.
 A pointer's form, and how a pararepo checks it, are in `rules-pararepo.md` (Citing the metarepo).
 
 **Its roadmap holds every repo's ids.** Work lives in the repo that builds it: a pararepo's staged
@@ -38,16 +55,12 @@ dropped. Records and ideas are entry files always, and each is recorded by itsel
 change line for one. A reversed decision is a new record that replaces the old, which is
 deleted in the same commit, git keeping it.
 
-A repo's kind is `kind` in `.jig/process/config.json`: `ortho` for an orthorepo, a repo of its
-own; `meta` for a metarepo; `para` for a pararepo. Each side's gates are on only when trunk's
-config says its kind. The config holds every family key in every kind, `null` where the kind
-takes none:
+A metarepo and its pararepos are a mono family: the metarepo its head, listing its pararepos as
+`members`, each pararepo naming it as its `head` (`rules-repos.md`, for kind, type, visibility and
+the config keys). A pararepo's config also holds what only a pararepo sets:
 
 | Key | `ortho` | `meta` | `para` |
 |---|---|---|---|
-| `name` | its name | its name | its name |
-| `paras` | `null` | the pararepos it leads | `null` |
-| `meta` | `null` | `null` | the metarepo it follows |
 | `pin` | `null` | `null` | the metarepo release whose artifact it consumes, or `null` |
 | `contract_paths` | `null` | `null` | its contract paths |
 
@@ -64,18 +77,19 @@ job's worktree (M4).
 **A metarepo's docs tree.** A metarepo's pages are under `docs/`, each in a genre folder:
 `docs/<genre>/<name>.md`, or `docs/<genre>/<name>/<name>.md` once it holds more than itself,
 with its subsystems below it. A genre is a folder directly under `docs/`, a category of the
-ecosystem the metarepo defines (products, features, principles, concepts), so the opposite of a
+ecosystem the metarepo defines (products, features, concepts), so the opposite of a
 code repo holds: genre folders are required here, where a code repo's tree names one product's
 parts. A genre has no page of its own and adds no depth; its term is an `### <genre>` heading under
 `# Basic terms` in `docs/glossary.md`, the one file directly in `docs/`. The optional `genres` in
-`.jig/process/systems.json`, beside `deep_subsystems`, lists them (`jig init --meta --genres a,b,c`,
-or `--genres product-ecosystem` for those four); without it, any folder under `docs/` is one. jig
+`.jig/product/systems.json`, beside `deep_subsystems`, lists them (`jig init --meta --genres a,b,c`,
+or `--genres product-ecosystem` for those three); without it, any folder under `docs/` is one. jig
 reads it only in a metarepo, and the hook refuses it in another kind's map. `jig survey` names a page directly in `docs/`, one in a folder `genres` doesn't declare,
 and every other Markdown file outside `docs/` that isn't a root document or a decision register
 (a file named `DECISIONS.md`, or holding decision rows), with `docs/<its top folder>/<name>.md`
 as where it goes; `/jig:redocument` moves them.
-There, a claim's source is a decision record or the pararepo file a pointer names; an Invariant's
-holder is a decision record in force; an open question is an idea in its repo's `.jig/product/ideas/`. A dated state
+There, a claim's source is a decision record or the pararepo file a pointer names; an invariant's
+holder may be a decision record in force, named in its `promises.md` entry (`Held by: record 0012`),
+which `jig survey` reads as held while the record is in force; an open question is an idea in its repo's `.jig/product/ideas/`. A dated state
 section is checked against the pararepo's trunk and folded into the body or dropped.
 
 A metarepo's entry files are what pararepos cite: what a release counts, what M3 asks a changelog
@@ -106,15 +120,16 @@ a chained `pre-push.local` hook gets the same pushed refs.
 In a metarepo the release needs no `release.sh` steps; its level is chosen as Versioning (`rules-release.md`) says.
 
 **Works with.** A metarepo's `jig release` opens the release's section of `CHANGELOG.md` with
-one line, `Works with: <para> <release>, …`, naming each pararepo its config's `paras` lists and
+one line, `Works with: <para> <release>, …`, naming each pararepo its config's `members` lists and
 that pararepo's latest release as its checkout here, found through `jig repos`, has it (`(no
 release yet)`, or `(not reached)`). That line is what a release says about its pararepos: none is
 asked to move to it, since a pararepo reads the metarepo's docs and decisions on its trunk.
 
-**A pin-bump request.** A pararepo that consumes an artifact the metarepo holds (code, a schema, a
-fixture, test vectors), a file its `contract_paths` name, pins the release it consumes. After its
+**A pin-bump request.** A pararepo that consumes a file the metarepo holds, one its `contract_paths`
+name, pins the release it consumes: an artifact What the metarepo holds moves to the repo leading its
+contract, pinned until it moves. After its
 tag, a metarepo's `jig release` stages a request in each such pararepo, whose trunk config names it
-as `meta` and whose pin is below the tag, when the releases from its pin to the new tag changed a
+as `head` and whose pin is below the tag, when the releases from its pin to the new tag changed a
 file it consumes. The request is `.jig/project/staging/pin-bump-<metarepo>.md`, `kind: pin-bump`,
 `destination: .jig/process/config.json`, with `from`, `pin` and `release` in its header, the
 changed files and the `**Breaking:**` lines of that gap. A later release rewrites it in place,
@@ -128,7 +143,7 @@ pararepo's branch may change (R5).
 
 **The family report.** `jig family`, in a metarepo or any of its pararepos, prints the same
 report from either, read through the metarepo's checkout and each pararepo `jig repos`
-reaches; one it can't reach is named and skipped. It writes nothing and exits 0. Four
+reaches; one it can't reach is named and skipped. It writes nothing and exits 0. Five
 sections, each `nothing` when empty: **Staged**, every file in each member's `.jig/project/staging/`
 with its repo, `target`, `kind` and age in days (its file's modification time: staging is never
 committed), `stale` past 7 days; **Proposals**, every `propose/` branch in the metarepo not
@@ -140,7 +155,8 @@ whose Touches names `docs/glossary.md § <term>` for a term labelling a scope or
 (`rules-roadmap.md`, Roadmap, Labels), with those scopes and their owning repos: a pending ruling each should read
 before its next `jig sync`; **Two names**, two glossary terms equal once folded as labels are, and two
 scope or item ids under different products (the metarepo's own sections count as one) equal
-once folded, or one the other with whole hyphen-words added at its start or end. Listed for the
+once folded, or one the other with whole hyphen-words added at its start or end; **One pararepo's,
+in the metarepo**, what breaks the shape (What the metarepo holds), each with its fix. Listed for the
 owner, never refused. `jig rig` points at it (`rules-workflow.md`, Workflow).
 
 Two rules for the metarepo's own pages:
@@ -163,3 +179,7 @@ Two rules for the metarepo's own pages:
   the decision record (a superseded one hops to its successor) or the glossary term, its peer
   records by Touches, each marked `home`, `pointer` (a `§` reference or a link to the home)
   or `copy`. It finds names only; a copy in other words is the spec writer's to find.
+
+**A family's promises.** A metarepo's `.jig/product/promises.md` holds the family's principles,
+and each pararepo's lists only its own (`rules-docs.md`, Homes). A genre folder of principles is
+no genre: `jig survey` lists its pages for `/jig:update` to move into `promises.md`.

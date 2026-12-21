@@ -29,7 +29,7 @@ Every page keeps the [page contract](glossary.md#page-contract):
 1. A lead paragraph, with no heading, saying what the system is and why it exists.
 2. Sections named for what the code has (Schema, Renderer, Sync), never Overview or Notes.
 3. An optional Talks to section: what crosses the system's boundary.
-4. An optional Invariants section: only the facts that must hold, each saying why and what holds it: a test, a step of the check script, or what is seen on screen or on a board.
+4. An optional Invariants section: pointers only, to the system's entries in `.jig/product/promises.md`.
 
 A page stays a single file until it has something else to hold, like a datasheet or a subsystem's
 page. Only then does it get a folder. Your own words live in `docs/glossary.md`, one heading per
@@ -44,7 +44,7 @@ out. A page also never names a plan, a [phase](glossary.md#phase) or a [handoff]
 
 ## Docs move with code
 
-A repo is a tree of [systems](glossary.md#system) and subsystems. `.jig/process/systems.json` gives each
+A repo is a tree of [systems](glossary.md#system) and subsystems. `.jig/product/systems.json` gives each
 one its page, its code and its tests, and what it depends on. A handoff has to answer for every
 page whose system's code its change touched: still true, or updated.
 `python3 .jig/jig.py reading-list <files>` prints the systems those files belong to, with their
@@ -59,6 +59,32 @@ code whatever its ending or folder, and any other product file is code when its 
 each other ending of unclaimed product files as a finding the owner answers once. A system is
 new only when trunk's map held neither its name, its page nor any of its code globs, so moving
 one under another asks for no tests.
+
+## Homes
+
+Each kind of document a session writes has one home, and no other.
+
+- **Guides.** A guide exists when you want one. A guide to one system is part of its page, and
+  a guide to the whole repo is the README. One that spans systems is `docs/<name>.md`, listed
+  under `guides` in `.jig/product/systems.json`, with a `Draws on:` line naming the page sections
+  it explains. A change to one of those pages asks the handoff whether the guide is still true,
+  and the hook refuses a guide that restates a figure, a constant's name or a quoted limit its
+  sources hold. `jig reading-list` lists a guide only when a task touches a page it draws on.
+- **Notes.** What a session leaves for you, such as setup steps or what to check, is a note in
+  `.jig/project/notes/`, tracked. `jig rig` lists each under Waiting on you until you delete it.
+- **Documents.** A report you rule from, with the data it rests on, is a document in
+  `.jig/project/documents/`, committed when it lands. Once specs take it in, it's deleted in the
+  commit that adds its entry to `documents.json`: the last commit holding it, and what took each
+  part. That entry is the light copy, and git holds the rest.
+- **Promises.** `.jig/product/promises.md` holds what the product promises, in five sections:
+  Users, Principles, Hard rules, Invariants and Dependencies. Each entry is one line with an id,
+  why it holds, what holds it and since when; a dependency has only its id and why, and its
+  section names what holds the list. Invariants are grouped by system, and a page points
+  to its own. A spec names the promises it rests on, a blocking review finding names the one it
+  breaks, and only you change a promise. `jig survey` lists an entry nothing real holds.
+
+`jig survey`, and `jig update`'s dry run, list any of these found somewhere else, with where it
+goes. `/jig:update` asks you once about the moves, as `/jig:decide` says.
 
 ## Records and ledgers
 
@@ -102,7 +128,8 @@ settles each one with you and deletes the file. `jig release` waits for that ret
 
 Every stand-alone repo and metarepo keeps a roadmap, with its empty structure if nothing else.
 `jig init` writes it, `jig update` adds it where it's missing, and a command that finds none on
-trunk writes it then. A pararepo keeps none: it plans from its metarepo's. The roadmap lists
+trunk writes it then. A pararepo with no roadmap of its own plans from its metarepo's; a lone
+pararepo may keep its own (`rules-roadmap.md`, Moving in). The roadmap lists
 phases in order, and each phase lists its
 [scopes](glossary.md#scope). A scope's text says what it is for, and its `holds` lists the work it
 plans, in the order it starts, by [item](glossary.md#item) id (`01KCZ3Q8M2V7H4N6PXRB5TAD9E`): staged docs in
