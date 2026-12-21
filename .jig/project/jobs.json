@@ -1,7 +1,7 @@
 {
   "lighter-pinning": {
     "spec": ".jig/project/specs/lighter-pinning.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [
       "meta-para-shape"
     ],
@@ -27,7 +27,8 @@
       "plugin/templates/jig/process/rules/rules-repos.md",
       "plugin/skills/release/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "grant": {
     "spec": ".jig/project/specs/grant.md",
