@@ -14,8 +14,9 @@ writes none in a pararepo, which plans from its metarepo's (Products, below): `j
 removes the empty structure a plain init wrote, and the sweep there writes none.
 A repo is for one software product, and the hardware that runs it may be defined there, its
 pages segmented within `docs/` as the hardware skill's board pages are; so a stand-alone repo
-keeps one roadmap with no product level in it. A metarepo and its pararepos plan from one
-roadmap, the metarepo's (Products, below), so no scope exists in two copies to drift.
+keeps one roadmap with no product level in it. A pararepo with no roadmap of its own plans from
+its metarepo's (Products, below), so no scope exists in two copies to drift; a lone pararepo may
+keep its own (Moving in, below).
 
 - **The source**, `.jig/project/roadmap.json`, three lists. `phases`, in order (no dates: order is the
   list's): each `{"product", "name", "note", "exit", "after", "needed_by", "scopes"}`, where
@@ -164,7 +165,7 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   scope is a page of the product's owning repo, checked on that repo's trunk when it can be
   reached. `jig roadmap` reports a product whose `Repo:` names no repo jig knows.
 - **One reader.** A pararepo with no roadmap of its own reads the metarepo's live, from its
-  checkout's trunk, never at the pin: a roadmap change is never released (`rules-pararepo.md`,
+  checkout's trunk, never at a release: a roadmap change is never released (`rules-pararepo.md`,
   Pararepo). Every reader goes through it: `jig roadmap`, rig, reading-list, fold-in and the
   hooks. An entry's state is read from the repo whose item it is: this repo's from its own trunk,
   another's from that repo's trunk where `jig repos` reaches it; one it can't reach is named, and
@@ -296,8 +297,10 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   it proposes is its own, and a rename moves a product's headings in the commit that renames
   its term. A move's proposal re-points only the proposing repo's own sections: no scope
   follows a moved page.
-- **Moving in**, once per pararepo, on the owner's yes, by `jig move-in --product <Name>` in the
-  pararepo's trunk checkout. It runs one step per `--apply`; without it, it prints each step's
+- **Moving in**, on the owner's yes, by `jig move-in --product <Name>` in the pararepo's trunk
+  checkout. A metarepo with one pararepo may leave the roadmap to it. When a second pararepo
+  joins, each pararepo keeping its own moves it in with `jig move-in`, so one roadmap orders the
+  work of them all. It runs one step per `--apply`; without it, it prints each step's
   state (done, next, or whose yes it waits on) and what the next would write.
   1. *Product and phases proposed.* Each phase becomes `<Product> <phase>`, its `product` set,
      unless its name's leading words are already a term the metarepo's glossary says this repo

@@ -111,7 +111,7 @@ A pin-bump request (`kind: pin-bump`) is the one kind jig itself stages: a metar
 writes it in a pararepo (`rules-metarepo.md`, A pin-bump request). Its destination is `.jig/process/config.json` and its
 change `update`, and `check` accepts no other. `resolve` refuses it until trunk's config
 pins its release or a later one, naming how it lands: a job (`/jig:drafter` from it) whose pin
-commit carries the request as its body, with the uses it lists rewritten. Once that job has
+commit carries the request as its body, with this repo brought up to the files it lists. Once that job has
 merged and trunk pins the release, the request is built, and `jig rig --close` resolves it; a
 job that merged without moving the pin leaves it noted, the hubnode's step. `drop` works as for
 any staged file. It doesn't hold the

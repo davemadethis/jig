@@ -83,7 +83,7 @@ Before the build, the release puts every open claim in `.jig/project/buffer/`, b
 claim (`jig move-in`'s), into one metarepo proposal: a `propose/<repo>-buffer-vX.Y.Z` branch there, and a spec here listing the
 claims, each claim's status naming the branch, committed with the release. With no open claim it just releases. After the release,
 the change is written on that branch by the metarepo's own process; `jig sync` on trunk deletes the
-claims once the metarepo releases it.
+claims once the metarepo's trunk merges it.
 
 ## After
 

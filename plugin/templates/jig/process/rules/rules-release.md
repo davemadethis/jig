@@ -8,7 +8,7 @@ jig repos use `MILESTONE.FEATURE.PATCH`. A version says how much the product cha
 - **Y — Feature (`+0.1.0`).** A new capability, or a change in what the product offers or how it is used. *Code:* a new feature set, a redesigned workflow, a new integration. *Metarepo:* a decision accepted or superseded that changes what a product offers; a new product, feature or concept page; a glossary term for a new thing. Rule of thumb: it earns a highlight in the release notes.
 - **Z — Polish (`+0.0.1`).** Nothing the product offers changes. *Code:* fixes, small tweaks, copy, dependency bumps, performance, refactors. *Metarepo:* wording, pointers, file moves and renames with no change in meaning, a claim moved down to its pararepo with no change in meaning, a name's status, ideas, research marked proposed. *Pararepo:* a pin bump on its own.
 
-**What others must do doesn't count.** A change a reader has to act on still gets a `**Breaking:**` line saying what to change, but it doesn't raise the level. A metarepo release sends each pararepo whose citations the release broke a pin-bump request with its rewrite list, whatever the level.
+**What others must do doesn't count.** A change a reader has to act on still gets a `**Breaking:**` line saying what to change, but it doesn't raise the level. A metarepo release sends each pararepo that pins a release a pin-bump request when it changes a file that pararepo consumes, whatever the level.
 
 **Choosing the level.** A release takes the highest level of any change in it. The hubnode proposes the level with a one-line reason, and the owner's word releases it.
 
@@ -34,10 +34,10 @@ In a plain repo, until `release.sh` has steps and `config.json` names its artifa
 refuses and points to `/jig:release`, which asks what the repo builds and ships. A metarepo and
 a pararepo release with defaults: steps and artifacts are optional (any that are given still run
 and must match), and jig's own checks run before the tag. A metarepo's are its history checks
-(`rules-metarepo.md`). A pararepo's refuse when the metarepo can't be reached (`jig repos add` there), when the
-pin isn't one of its releases (`main`, a hand-made tag), when the `AGENTS.md` header isn't the
+(`rules-metarepo.md`). A pararepo's refuse when the metarepo can't be reached (`jig repos add` there), when a
+pin is set and isn't one of its releases (`main`, a hand-made tag), when the `AGENTS.md` header isn't the
 generated one (P1), when `.jig/process/meta-cache/` is tracked (P3), or when a buffer claim's status is neither
-`open` nor `proposed in <branch>`, or two claims share a number (P2); a newer metarepo release, a cited path outside
+`open` nor `proposed in <branch>`, or two claims share a number (P2); a newer metarepo release changing what it consumes, a cited path outside
 `contract_paths`, or a metarepo pointer to a file or heading this repo doesn't have, is reported as `jig sync` reports it and refuses nothing. So is a staged pin-bump request:
 the release names it, and isn't held by it. Then the release
 settles the sync buffer (`rules-pararepo.md`, The sync buffer).
@@ -52,8 +52,8 @@ sends out (a push, a hosted release, a store upload), with the files this run bu
 from the repo root. While the script still holds its `# TODO: publish steps.` line, the
 publish isn't decided yet: jig skips it and prints the push command. A repo that publishes
 nothing deletes the line. A publish that fails leaves the tag, which may already be pushed:
-jig prints the command to run it again and exits 1. In the private half of a pair, the release
-tags and stops before `publish.sh`, for the publisher's export (`rules-pairs.md`).
+jig prints the command to run it again and exits 1. In a private repo that exports, the release
+tags and stops before `publish.sh`, for the publisher's export (`rules-export.md`).
 
 ## Retro
 
