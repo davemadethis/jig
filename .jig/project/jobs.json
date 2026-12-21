@@ -24,7 +24,8 @@
       "docs/data.md",
       "docs/glossary.md",
       "plugin/skills/designer/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-repos.md"
+      "plugin/templates/jig/process/rules/rules-repos.md",
+      "plugin/skills/release/SKILL.md"
     ],
     "reserved": {}
   },
