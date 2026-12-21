@@ -1374,7 +1374,7 @@ expect_pass sh -c "python3 -c \"import json,sys; sys.exit(json.load(open('.jig/p
 nxd() { msg="next: $1"; out=$($J next d 2>&1 | head -1); expect_pass test "$out" = "$2"; [ "$out" = "$2" ] || echo "      got: $out"; }
 nxd "a draft job with no commits is its spec, the drafter's" "d: spec — drafter, new session (Draft; the drafter (the investigator for a bug) commits the spec on the job's branch)"
 (cd $W/d && mkdir -p .jig/project/specs && printf '# merged\n\nSource: in\n\n## Intent\nOne spec from in, written out at more length than the input.\n\n## Done when\n- [ ] it lands\n' > .jig/project/specs/merged.md && inum .jig/project/specs/merged.md && git rm -q .jig/project/specs/in.md && git add -A && git commit -qm "d: spec")
-nxd "a draft committed is its read, a reviewer's in a new session" "d: read — reviewer, new session (Draft; a fresh reader checks the draft against its sources and edits nothing (\`jig checkout review d\`); the drafter fixes what it reports, the owner sees both, then \`jig reviewed\` in the job's worktree)"
+nxd "a draft committed is its read, a reviewer's in a new session" "d: read — reviewer, new session (Draft; a fresh reader checks the draft against its sources and edits nothing (\`jig checkout review d\`); the drafter fixes what it reports, the owner or a live grant's holder sees both, then \`jig reviewed\` in the job's worktree)"
 msg="merge: a draft with no read recorded at its tip is refused"
 out=$($J merge d 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no read of d.s tip is recorded' && git diff --quiet HEAD" "$out"
@@ -1391,7 +1391,7 @@ out=$($J merge d 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'left 1 blocking finding' && git diff --quiet HEAD" "$out"
 nxd "a draft whose read left blocking findings is the drafter's fix" "d: spec — drafter, continue the drafter's session (Draft; the read left 1 blocking finding(s): the drafter fixes them, then the read is recorded again at the new tip)"
 (cd $W/d && $J reviewed --tier 2 --effort 2 --blocking 0 >/dev/null 2>&1)
-nxd "a draft read at its tip is the merge, the hubnode's" "d: merge — hubnode, continue the hubnode (Draft; on the owner's word)"
+nxd "a draft read at its tip is the merge, the hubnode's" "d: merge — hubnode, continue the hubnode (Draft; on the owner's word or a live grant's)"
 msg="merge: a draft branch changing anything outside the specs, staging and its owns is refused, naming each path"
 (cd $W/d && mkdir -p src && printf 'x\n' > src/x.py && git add -A && git commit -qm stray && $J reviewed >/dev/null 2>&1)
 out=$($J merge d 2>&1); rc=$?
@@ -3015,7 +3015,7 @@ nx "a gate's checkout with no check recorded is the check, in a new session" k "
 (cd .git/jig/worktrees/gate-k && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null)
 nx "a recorded check is the hubnode's mark" k "k: gate — hubnode, continue the hubnode (Job; checked: \`jig mark k gated\`)"
 $J mark k gated >/dev/null && git add -A && git commit -qm "k gated"
-nx "a gated job is the merge, on the owner's word" k "k: merge — hubnode, continue the hubnode (Job; on the owner's word)"
+nx "a gated job is the merge, on the owner's word" k "k: merge — hubnode, continue the hubnode (Job; on the owner's word or a live grant's)"
 msg="merge: a gated job merges, then its clean worktree and its branch are removed"
 out=$($J merge k 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q \"removed k's worktree and branch k\" && test ! -e .git/jig/worktrees/k && ! git rev-parse -q --verify refs/heads/k" "$out"
@@ -3117,7 +3117,7 @@ $J open k8 --owns 'k8/**' >/dev/null && git add -A && git commit -qm "open k8"
 (cd .git/jig/worktrees/k8 && mkdir k8 && printf 'x\n' > k8/x.txt && git add -A && git commit -qm x && $J reviewed >/dev/null \
   && $J handoff >/dev/null && foldin && git add -A && git commit -qm "note k8")
 gated k8
-nx "a gated job with nothing since its note is still the merge" k8 "k8: merge — hubnode, continue the hubnode (Job; on the owner's word)"
+nx "a gated job with nothing since its note is still the merge" k8 "k8: merge — hubnode, continue the hubnode (Job; on the owner's word or a live grant's)"
 noted=$(git rev-parse --short=12 k8~1)
 (cd .git/jig/worktrees/k8 && printf 'y\n' >> k8/x.txt && git commit -qam more)
 nx "a gated job changed since its note is the review-change, not the merge" k8 "k8: review-change — reviewer, new session (Job; gated at $noted, changed since: mark it back; review-change, handoff, gate again)"
@@ -16259,10 +16259,10 @@ expect_pass sh -c "grep -q '^## Once asked' '$DC' && echo \"\$0\" | grep -q 'nev
 msg="decide: drafter, hubnode and retro ask once and draw no card on their own; the kickoff rules a one-answer reading as Interpreted:"
 expect_pass sh -c "! grep -qE 'draws them as one decision card|draws the cards|as one decision card|as decision cards' '$K/drafter/SKILL.md' '$K/hubnode/SKILL.md' '$K/retro/SKILL.md' && test \"\$(cat '$K/drafter/SKILL.md' '$K/hubnode/SKILL.md' '$K/retro/SKILL.md' | tr '\n' ' ' | tr -s ' ' | grep -o 'on a card only when the owner calls ./jig:decide.' | wc -l | tr -d ' ')\" = 4 && grep -q 'A reading with one realistic answer \"' '$ROOT/plugin/templates/jig/jig.py' && grep -q 'is no question: write it as an Interpreted: line and name it in your report' '$ROOT/plugin/templates/jig/jig.py'"
 msg="decide: a plain-words grant request is the one exception, drawn at once as a run card"
-expect_pass sh -c "echo \"\$0\" | grep -q 'One exception, and only this one: when the owner asks for a grant in plain words, the session draws its run card at once' && echo \"\$0\" | grep -q 'but for a grant.s run card'" "$flat"
+expect_pass sh -c "echo \"\$0\" | grep -q 'One exception, and only this one: when the owner asks for a grant in plain words, or jig refused their line, the session draws its run card at once' && echo \"\$0\" | grep -q 'but for a grant.s run card'" "$flat"
 run=$(sed -n '/^## A run card/,$p' "$DC")
-msg="decide: the run card shows the line read-only and its one button fills exactly that line, once; no card, a code block"
-expect_pass sh -c "test \"\$(echo \"\$0\" | grep -c '<button')\" = 1 && ! echo \"\$0\" | grep -qE '<(textarea|input)' && echo \"\$0\" | grep -q '<code id=\"rc-line\">' && echo \"\$0\" | grep -q '^const line = \"/jig:grant ' && echo \"\$0\" | grep -qx '  sendPrompt(line);' && echo \"\$0\" | grep -q 'fill.disabled = filled' && echo \"\$0\" | grep -q 'Clear your reply box first: the line must start your message. Then press Enter to send' && echo \"\$0\" | grep -q 'as text in a code block of its own'" "$run"
+msg="decide: the run card shows the line read-only and its one button fills exactly that line, again after a moment; no card, a code block"
+expect_pass sh -c "test \"\$(echo \"\$0\" | grep -c '<button')\" = 1 && ! echo \"\$0\" | grep -qE '<(textarea|input)' && echo \"\$0\" | grep -q '<code id=\"rc-line\">' && echo \"\$0\" | grep -q '^const line = \"/jig:grant ' && echo \"\$0\" | grep -qx '  sendPrompt(line);' && echo \"\$0\" | grep -q 'setTimeout(() => { filled = false; render(); }' && echo \"\$0\" | grep -q 'Clear your reply box first: the line must start your message. Then press Enter to send' && echo \"\$0\" | grep -q 'as text in a code block of its own'" "$run"
 msg="decide: rig offers Hold, never a not-now option"
 expect_pass sh -c "! grep -q 'not now' '$K/rig/SKILL.md' && grep -q 'Every block has Hold' '$K/rig/SKILL.md'"
 }

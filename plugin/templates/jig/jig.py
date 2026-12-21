@@ -246,13 +246,15 @@ OLD_ROLES = {"spec": "drafter", "bug": "investigator", "work": "worker", "review
 # own settings, which it maps from the tiers map, rank lower; jig can't see a session's model.
 HUBNODE_STEPS = ["assign", "gate", "merge", "release", "push", "publish"]
 HUBNODE_FLOOR = {"tier": 2, "effort": 1}
+# Who gives the word for a merge (rules-workflow.md, Fixed); push, release and publish are the owner's alone.
+MERGE_WORD = "the owner's word or a live grant's"
 # A workflow is its steps with the link before each: "→" goes to a session that already
 # exists (the same one, the hubnode, the job's worker); "⇢" starts a new one. A
 # capitalized step is a nested workflow; "a + b" is two steps one session takes in turn;
 # "a | b" is whichever one the work needs.
 FLOWS = {
     "Job": {"steps": "spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge",
-            "trigger": "`jig open`", "controls": "merge only on the owner's word or a live grant's"},
+            "trigger": "`jig open`", "controls": f"merge only on {MERGE_WORD}"},
     "Fix": {"steps": "work ⇢ review-change → handoff",
             "trigger": "a review with blocking findings",
             "controls": "three strikes: a job's third blocking review starts Bug"},
@@ -267,7 +269,7 @@ FLOWS = {
     # A job that writes a spec and builds nothing: no code for a review or a test to judge, so a
     # fresh reader checks the draft against its sources, and it merges with no note, gate or check.
     "Draft": {"steps": "spec | group | bug ⇢ read → merge", "trigger": "`jig open --draft`",
-              "controls": "merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip"},
+              "controls": f"merge only on {MERGE_WORD}, after `jig reviewed` records the read at the branch's tip"},
     "Batch": {"steps": "gate → merge ⇢ check → trace", "trigger": "two or more gated jobs",
               "controls": "one check on trunk; a failure is traced to its merge, then Fix on that job"},
     # Every session the wave's Jobs need starts at assign, so each later step goes to one that exists.
@@ -289,7 +291,7 @@ WAVE_PER_JOB = {"workers": 1, "reviewers": 2}
 WAVE_SHARED = {"checker": 1, "investigator": 1, "spare reviewers": 2}
 # Whatever the config says. Everything else the hubnode may propose to change, with a reason,
 # and applies only on the owner's yes.
-FIXED_RULES = ["the owner's word before merge, push and publish",
+FIXED_RULES = [f"{MERGE_WORD} before merge, the owner's alone before push, release and publish",
                "a fresh session for every review",
                "a complete check before a release"]
 # A job's blocking reviews (strikes), its first review-work counted, before Bug runs and the
@@ -4032,9 +4034,9 @@ def next_step(root: Path, board: "Board", name: str) -> tuple[str, str, str, str
     if state == "gated":
         # `jig merge`'s own test: a branch moved past the commit its newest note names is refused.
         if not (m and changed_since(m.group(1), branch, board)):
-            why = "Job; on the owner's word"
+            why = f"Job; on {MERGE_WORD}"
             if board.jobs[name].get("check") == "batch":
-                why = "Batch; on the owner's word, then one check on " + trunk + " for the batch"
+                why = f"Batch; on {MERGE_WORD}, then one check on {trunk} for the batch"
             return "merge", "hubnode", hub, why
         # The board still says gated, so the gate's check would read as covering the new commits.
         step, who, session, _ = chain_step(board, name)
@@ -4059,9 +4061,9 @@ def draft_step(board: "Board", name: str) -> tuple[str, str, str, str]:
     if read is None:
         return ("read", "reviewer", "new session",
                 f"Draft; a fresh reader checks the draft against its sources and edits nothing "
-                f"(`jig checkout review {name}`); the drafter fixes what it reports, the owner sees "
-                f"both, then `jig reviewed` in the job's worktree")
-    return "merge", "hubnode", "continue the hubnode", "Draft; on the owner's word"
+                f"(`jig checkout review {name}`); the drafter fixes what it reports, the owner "
+                f"or a live grant's holder sees both, then `jig reviewed` in the job's worktree")
+    return "merge", "hubnode", "continue the hubnode", f"Draft; on {MERGE_WORD}"
 
 
 def draft_read(tip: str) -> dict | None:
@@ -4974,7 +4976,7 @@ def cmd_gate(root: Path, args) -> int:
         die(f"no job {args.name}")
     if (job or {}).get("draft"):
         die(f"{name} is a draft job: no note, gate or check. Once its read is recorded at its tip, "
-            f"`jig merge {name}` on the owner's word")
+            f"`jig merge {name}` on {MERGE_WORD}")
     bad = []
     if (job or {}).get("scope"):
         # The stubnode's branch, as it pushed it; then what the gate can check without
@@ -5130,7 +5132,7 @@ def cmd_gate(root: Path, args) -> int:
             print(f"  {l}")
         print()
     if job is not None:
-        print(f"Then: jig mark {name} gated, which removes {scratch}, and on the owner's word: "
+        print(f"Then: jig mark {name} gated, which removes {scratch}, and on {MERGE_WORD}: "
               f"jig merge {name}")
     else:
         # No job, no state change to hang the removal on.
@@ -20371,7 +20373,7 @@ def cmd_inbox(root: Path, args) -> int:
     print(f"{len(msgs)} message{'s' if len(msgs) != 1 else ''} read: quoted owner words with "
           "their date are the owner's ruling, except a fixed rule's word (merge, push, publish, "
           "release, a roles or config yes), which only his reply in the hubnode's conversation "
-          "gives; check the state each answers before acting on it")
+          "gives, or, for merge, a live grant's holder; check the state each answers before acting on it")
     return 0
 
 
@@ -27338,7 +27340,7 @@ def covers_problems(old: str, new: str) -> list[str]:
             continue
         j = now.get(n) or was.get(n) or {}
         if n not in now:
-            out.append(f"{JOBS}: job {n}'s entry leaves: a merge needs the owner's word")
+            out.append(f"{JOBS}: job {n}'s entry leaves: a merge needs {MERGE_WORD}")
         elif j.get("node") not in stubs or (n in was and was[n].get("node") != j.get("node")):
             out.append(f"{JOBS}: job {n}'s entry" + (", which no stubnode builds" if j.get("node") not in stubs else
                                                     ", moved to another node"))

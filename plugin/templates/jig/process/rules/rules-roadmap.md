@@ -315,8 +315,8 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
      adding a second. That spec: it lists that row alone, its
      copy of the row names the product, and its `meta:` line the branch. The row is `jig
      move-in`'s: a release or `jig propose --buffer` never carries it. The metarepo's hubnode merges the branch in a job
-     opened on it (`jig open <job> --branch propose/<repo>-move-in`), or on its trunk on the
-     owner's yes; a job merging it from another branch is refused (R5). On the metarepo's trunk
+     opened on it (`jig open <job> --branch propose/<repo>-move-in`), or on its trunk, on the
+     owner's word or a live grant's; a job merging it from another branch is refused (R5). On the metarepo's trunk
      the hook reads a heading's product by the commit's own glossary, as by its own roadmap, so
      the term and the phases it owns land in one merge; it refuses a commit or a merge that
      leaves a product's phases without the glossary product either side had. A refused

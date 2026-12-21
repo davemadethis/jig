@@ -26,7 +26,7 @@ for m in re.finditer(r"(?:^|[\s;&|(`])(?:\S*/)?jig(?:\.py)?\s+grant(?=[\s;&|)`]|
         why = "it starts a grant"
 if why:
     print(f"jig: refused: {why}. Only the owner starts a grant, by typing /jig:grant with its bound: "
-          "put the exact /jig:grant line on the run card (/jig:decide, A run card); the owner'"'"'s send of it is the grant. "
+          "if the owner asked for one, put the exact /jig:grant line on the run card (/jig:decide, A run card); the owner'"'"'s send of it is the grant. "
           "`jig grant --status`, `--review` and `--end` are anyone'"'"'s.", file=sys.stderr)
     sys.exit(2)
 '

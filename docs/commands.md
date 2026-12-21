@@ -37,7 +37,7 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 
 - `/jig:hubnode` starts your session as the hubnode: it owns [trunk](glossary.md#trunk), the [board](glossary.md#board) and merges.
 - `/jig:rig` shows what can start, what waits on what, and what waits on you, then asks one batch of decisions. `/jig:rig auto` acts without asking where it can.
-- `/jig:decide` draws one card of every decision open for you and every one you held, each block saying what it is, why it needs you and how the session recommends going, with Elaborate, Hold and Other (your own words) beside its options. It draws only when you call it, but for the run card a plain-words request for a grant gets; between calls a question is asked once.
+- `/jig:decide` draws one card of every decision open for you and every one you held, each block saying what it is, why it needs you and how the session recommends going, with Elaborate, Hold and Other (your own words) beside its options. It draws only when you call it, but for a grant's run card, on a plain-words request or a refused line; between calls a question is asked once.
 - `/jig:grant --for 4h` (or `--until <time>`, `--wave <phase>/<scope>`, `--scope <phase>/<scope>`) lends your word to one node for that bound, over the repos `--repos` names: decisions, rulings, commits and merges, never push, release or publish. jig records and commits it from your line. `python3 .jig/jig.py grant --status` shows the live grant, `--review` what was done under it and what waits on you, and `--end` ends it. See [Grants](workflows.md#grants). **Owner-only.**
 - `/jig:stubnode` starts a session on a second machine as a [stubnode](glossary.md#stubnode): it works the scopes the hubnode hands it.
 - `jig node hubnode --why "<your words>"` and `jig node stubnode <name> --why "<your words>"` say which node a clone is, and install the hooks if the clone has none. Your words are the start that lets the nodes message each other without asking you. `jig node covers` says whether trunk's unpushed commits only hand scopes over, pause them or add rework, which that start covers.
@@ -77,7 +77,7 @@ Jobs, for the hubnode:
 - `python3 .jig/jig.py reserve <job> <counter>` gives an open job another scarce number.
 - `python3 .jig/jig.py mark <job> <state>` sets a job's state.
 - `python3 .jig/jig.py gate <job>` checks a handoff can merge and sets up its scratch checkout.
-- `python3 .jig/jig.py merge <job>` merges a gated job, or a draft job whose read is recorded, on the owner's word.
+- `python3 .jig/jig.py merge <job>` merges a gated job, or a draft job whose read is recorded, on the owner's word or a live grant's.
 - `python3 .jig/jig.py rig` prints the repo's picture. Each `wave:` line is a roadmap scope's specs that can start now, with the sessions starting them as one wave would start; `/jig:rig` offers it as one decision.
 
 Jobs, for anyone:

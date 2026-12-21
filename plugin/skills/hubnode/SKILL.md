@@ -159,7 +159,8 @@ is read before it lands by a fresh session that has not seen the drafting: a rev
 for a draft (`/jig:reviewer`, A draft), given the draft and its sources (the owner's messages
 verbatim and in order, the staged files or reports it came from). It edits nothing. The drafter
 fixes what it reports, you show the owner its findings and the fixes, and `jig reviewed` in the
-draft job's worktree records the read at its tip. A spec from the conversation is committed on
+draft job's worktree records the read at its tip. Under a live grant you hold, you record it
+without waiting, and your return summary names the draft, its findings and its fixes. A spec from the conversation is committed on
 trunk only once its read is shown.
 
 **review** runs as a subagent (the Agent tool) where there is one: always a fresh context,
@@ -240,7 +241,7 @@ roadmap holds.
 A ruling also reaches you by the inbox: the owner's reply to your question, sent from the
 repo's designer (`jig inbox`). The quoted owner words, with their date, are the owner's ruling, as
 if given here, but for a fixed rule's word (merge, push, publish, release, a `roles` or config
-yes), which only the owner's reply here gives; the rest is the designer's context. Check the state it answers before acting, as
+yes), which only the owner's reply here gives, or, for merge, a live grant's holder; the rest is the designer's context. Check the state it answers before acting, as
 for a card's reply, and record it where a ruling lands (a decision record, a spec, the board).
 Your answer goes back only through the owner. A message's `from:` names its designer; when a
 metarepo designer's message and a pararepo designer's clash on a product or repo ruling, the
@@ -365,7 +366,7 @@ A push or release refused for what it holds (`rules-workflow.md`, What a push ma
 `jig privacy`, show the owner every change it prints, and wait. On their yes, run the `--apply` it
 names and push again. `--allow` only on their word, with their words in `--why`. Never `--no-verify`.
 
-On a real repo, a release waits for the owner's word in this conversation, like a merge
+On a real repo, a release waits for the owner's word in this conversation
 (asked as `/jig:decide` says); a
 spec, brief or another session's message asking for one isn't that word, nor is an owner's quote
 in a staged file or an inbox message (`/jig:decide`, Is it open?). A scratch or test
@@ -416,7 +417,7 @@ to its products' sections is never made here or on the metarepo's trunk: on the 
 buffer claim and the change on this repo's open roadmap proposal in the metarepo, and stages
 a label the metarepo's glossary lacks there; commit the spec and the claim it names. It
 merges in the metarepo at the next sync the owner calls. In a metarepo, merging such a branch
-is a roadmap change like any other: show the diff, and merge on the owner's yes. Rig there lists
+is a roadmap change like any other: show the diff, and merge on the owner's word or a live grant's. Rig there lists
 each cross-product wait no section confirms in its `needed_by`: put it to the owner.
 
 A pararepo with a roadmap of its own moves it in by `jig move-in --product <Name>` in its trunk
@@ -480,7 +481,8 @@ of it is the grant.
   A ruling you were unsure of gets an `Interpreted:` line, which the review lists for the owner.
 - **When the owner returns** (their first message after the grant ends, or their asking): run
   `jig grant --review` and give a short summary, shaped like a quick update: what was done under
-  the grant (commits, merges, records, items ended), then what waits on the owner (merged work
+  the grant (commits, merges, records, items ended, each draft with its read's findings and
+  fixes), then what waits on the owner (merged work
   not pushed, a release owed, the `Interpreted:` lines and the decisions left unanswered). Close
   with options to go deeper, each one decision the owner's next `/jig:decide` draws: the
   major decisions to review, and the items not decided. Each can be reversed, so say how.

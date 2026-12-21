@@ -66,7 +66,7 @@ skills (the drafter, investigator, worker, reviewer and checker) from what you s
 - "what's next?": the repo's picture and each job's next step.
 - "this is broken: …": an investigation of the cause before any fix.
 - "gate it": the gate's checkout and the complete check.
-- "merge it": merges a gated job, on your word.
+- "merge it": merges a gated job, on your word or a live grant's.
 - "push": pushes trunk, on your word.
 - "release": releases, on your word.
 - "show the roadmap": the roadmap as a chart.

@@ -129,7 +129,8 @@ questions for each file:
 4. What could a cold reader, building from the draft alone, not act on?
 5. Where does the draft contradict itself, or the other drafts beside it?
 
-The drafter fixes what you report, and the hubnode shows the owner your findings and the fixes.
+The drafter fixes what you report, and the hubnode shows the owner your findings and the fixes,
+or, holding a live grant, names them in its return summary.
 Only a draft job's read is recorded: `jig reviewed --blocking N` in the job's worktree, at its
 tip after those fixes, which removes the review checkout. `jig merge` refuses the draft until
 the tip's newest read has no blocking findings. A read with no job leaves no record: the
