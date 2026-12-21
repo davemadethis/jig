@@ -6613,7 +6613,7 @@ git reset -q --hard HEAD~1
 msg="labels: jig roadmap --label Teleport lists pairing, host and beta's q, with their states, and nothing else"
 lspec s1 alpha/host && git add -A && git commit -qm s1
 out=$($J roadmap --label Teleport)
-expect_pass sh -c "echo \"\$0\" | grep -qE '^  alpha/pairing +open' && echo \"\$0\" | grep -qE '^  alpha/host +taken' && echo \"\$0\" | grep -qE '^    1\. [0-7][0-9A-Z]{25} +specced +s1.md' && echo \"\$0\" | grep -qE '^  beta/q +open' && test \$(echo \"\$0\" | grep -c '^  [a-z]') = 3" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qE '^  alpha/pairing +open' && echo \"\$0\" | grep -qE '^  alpha/host +taken' && echo \"\$0\" | grep -qE '^    1\. s1 +specced\$' && echo \"\$0\" | grep -qE '^  beta/q +open' && test \$(echo \"\$0\" | grep -c '^  [a-z]') = 3" "$out"
 msg="labels: --label of a term no glossary holds is refused, naming the terms"
 out=$($J roadmap --label nope 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q -- '--label nope: no glossary term; known: Teleport, Tamble compatibility'" "$out"
@@ -7422,7 +7422,7 @@ out=$($J roadmap --type pilot 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'Familiar App Pilot A  Pilot, next' && test \$(echo \"\$0\" | grep -cE '^[A-Z].*  (Prototype|Pilot|Production), ') = 1 && ! echo \"\$0\" | grep -q 'No phase'" "$out"
 msg="filters: --state open drops every taken and done scope, and every phase left empty"
 out=$($J roadmap --state open 2>&1); all=$($J roadmap 2>&1)
-expect_pass sh -c "echo \"\$1\" | grep -qE '^  Familiar App alpha/f0 +done' && ! echo \"\$0\" | grep -q 'Familiar App alpha/f0 ' && echo \"\$0\" | grep -q '^  Familiar App alpha/f1 ' && ! echo \"\$0\" | grep -q 'Tamble alpha/w1 ' && ! echo \"\$0\" | grep -q 'Tamble Launch' && echo \"\$0\" | grep -q '^  Tamble alpha/w2 ' && echo \"\$0\" | grep -qx 'Familiar App No phase' && echo \"\$0\" | grep -qE '^  1\. [0-7][0-9A-Z]{25} +staged'" "$out" "$all"
+expect_pass sh -c "echo \"\$1\" | grep -qE '^  Familiar App alpha/f0 +done' && ! echo \"\$0\" | grep -q 'Familiar App alpha/f0 ' && echo \"\$0\" | grep -q '^  Familiar App alpha/f1 ' && ! echo \"\$0\" | grep -q 'Tamble alpha/w1 ' && ! echo \"\$0\" | grep -q 'Tamble Launch' && echo \"\$0\" | grep -q '^  Tamble alpha/w2 ' && echo \"\$0\" | grep -qx 'Familiar App No phase' && echo \"\$0\" | grep -qE '^  1\. roadmap-familiar-app-no-phase-idea +staged\$'" "$out" "$all"
 msg="filters: --state blocked prints only open scopes with an unmet after"
 out=$($J roadmap --state blocked 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^  Tamble alpha/w2 .*after Tamble alpha/w1' && test \$(echo \"\$0\" | grep -c '^  ') = 1 && ! echo \"\$0\" | grep -q 'Familiar App'" "$out"
