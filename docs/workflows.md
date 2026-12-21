@@ -47,18 +47,19 @@ subnodes is one family's coordinator, kept for that family across changes. A fam
 finds its family through `jig repos` and `jig family`, reads each member's trunk, roadmap and
 board fresh at every start, and writes only its own folder, `families/<family>/`, which holds its
 last snapshot and nothing else, so it picks up where it was after a break or a compaction. It
-never writes code, edits a member repo or owns a roadmap. Its hubnode shows you one list of what
-waits on you across the families.
+never writes code, edits a member repo or owns a roadmap. Its hubnode keeps the same kind of
+snapshot for a change that crosses families, commits them all, and shows you one list of what
+waits on you across the families when you ask what is open.
 
 How it settles follows the family's type. In a mono family its settlement is a staged
 `decisions` item in the metarepo, which that hubnode resolves on your word. In a poly family it
 works one-on-one with each member's hubnode, and each member's part lands there as its own
 staged item. In a meso family it works with the private repo's hubnode alone. Each settlement
 collects positions blind, settles the parts that trade against each other as one package in at
-most two rounds, has each hubnode rehearse a cross-repo update in a throwaway copy, and has each
-hubnode put you one decision card before anything lands. The coordinator then sees it carried
-out: it checks each member's proposal against what was agreed, keeps the order across repos, and
-closes the change with a report per member.
+most two rounds. The coordinator then sees it carried out: it rehearses its instructions, and
+each hubnode its own part, in throwaway copies; each hubnode asks you everything it still needs in
+one turn before anything lands; the coordinator checks each proposal against what was agreed,
+keeps the order across repos, and closes the change with a report to you per member.
 
 A hubnode sends a change whose Touches cross two or more of its family's repos to the
 coordinator. The two talk directly, by the sessions you introduce: `/jig:introduce` tags each

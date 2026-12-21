@@ -26,13 +26,20 @@ to talk to, never what was said.
    this session's place. An entry for the same place replaces the one before.
 4. Run in a coordinator, one command can tag every hubnode of its family: say which family
    member each tagged session is, from what it answers, and name any member left untagged.
-5. Run in the coordinator repo's hubnode with a member's hubnode tagged, introduce that hubnode
-   and its family's coordinator (`jig repos` names the family) to each other. Reach the tagged
-   session first: where the member has no live hubnode session, say so and start nothing. Where
-   no coordinator of the family runs, start one in this repo's trunk checkout, briefed to run
-   `/jig:subnode`, then `/jig:coordinator` for that family: the owner's command is the word to
-   start it, so offer no card. Then step 2's message goes to both, each carrying the other's
-   place and session id, and you keep the coordinator's id under your own place.
+5. Run in the coordinator repo's hubnode with a member's hubnode tagged, this replaces steps 2
+   and 3 for that tag: that hubnode is introduced to its family's coordinator (`jig repos` names
+   the family), not to you.
+   - Reach the tagged session first: where the member has no live hubnode session, say so and
+     start nothing.
+   - Does the family's coordinator run? Message the session under `coordinator/<family>` in your
+     own place's entries: an answer means it runs; a refused message or a gone session means none
+     does. With no entry, a family with no `families/<family>/` folder has never had one; where
+     the folder exists, ask the owner whether one runs before you start any.
+   - None runs: start one in this repo's trunk checkout, briefed to run `/jig:subnode`, then
+     `/jig:coordinator` for that family. The owner's command is the word to start it, so offer no
+     card. Keep its id under your own place.
+   - Send both step 2's message, each carrying the other's place and session id as the entry to
+     write.
 6. Report each introduction made, by place, never by session id.
 
 An archived or replaced session ends its introductions. The side that finds a message

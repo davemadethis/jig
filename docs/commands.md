@@ -50,7 +50,7 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 - `/jig:repos` lists, adds, renames, aliases or removes the repos jig knows by name. A listed name is the repo's own: on trunk, adding or renaming writes it into the repo's board, staged for the owner to commit. **Owner-only.**
 - `/jig:relay <repo> <text>` marks pasted text as that repo's hubnode talking, in another chat, and a reply is owed. **Owner-only.**
 - `/jig:send` shows the reply for you to edit and send, then drops it in the repo's [inbox](glossary.md#inbox). **Owner-only.**
-- `/jig:introduce` introduces this chat to the chats you tag in it, so a hubnode and its family's coordinator message each other directly. Run in the coordinator repo's hubnode on a member's hubnode, it also starts that family's coordinator where none runs. Each side keeps the other's session on this machine, beside the repos list (`jig repos` prints where), never in a repo. **Owner-only.**
+- `/jig:introduce` introduces this chat to the chats you tag in it, so a hubnode and its family's coordinator message each other directly ([Coordinators](workflows.md#coordinators)). **Owner-only.**
 - `/jig:designer <repo>` makes this chat the repo's [designer](glossary.md#designer), in a repo of any kind; `--product <name>` makes it the designer of one thing designed in the repo. Two designers pointing at one folder are refused, naming both, with the way out: one drops its pointer (`--drop`, which leaves its folder) and becomes the other's sketcher, or takes a folder of its own (`--folder`); `jig repos` flags such a pair. **Owner-only.**
 - `/jig:sketcher` makes this chat a [sketcher](glossary.md#sketcher) for a designer. You needn't type it: say "you're the sketcher for the widget in fw".
 

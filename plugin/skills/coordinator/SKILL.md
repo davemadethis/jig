@@ -1,6 +1,6 @@
 ---
 name: coordinator
-description: The coordinator - settle a change that crosses a family's repos with each member's hubnode, from the coordinator repo, as the family's type needs - blind positions, one package, two rounds, then one decision card per hubnode. Use in the coordinator repo's hubnode for a change that crosses families, in its subnode for one family, or when a hubnode sends a change whose Touches cross the family's repos.
+description: The coordinator - settle a change that crosses a family's repos with each member's hubnode, from the coordinator repo, as the family's type needs - blind positions, one package, two rounds, then carrying it out until every part lands. Use in the coordinator repo's hubnode for a change that crosses families, in its subnode for one family, or when a hubnode sends a change whose Touches cross the family's repos.
 ---
 
 `jig` below is `python3 .jig/jig.py`. Read `.jig/process/rules/rules-repos.md` (a family's
@@ -11,12 +11,13 @@ serves every family. The same role runs at two levels there:
 
 - **Its hubnode** is the coordinator of coordinators. It takes a change that crosses
   families, settles it with each family's coordinator as below, one family coordinator for each
-  family where a hubnode would be, and starts no family's work itself. It shows the owner one
-  list of what waits on them across the families, read from each family's snapshot; each is
-  still answered where it was asked, except as a live grant allows.
+  family where a hubnode would be, one-on-one, and starts no family's work itself. It keeps its own
+  snapshot for that change, `families/snapshot.md`, by the rules of Your folder. When the owner
+  asks what is open, it shows one list of what waits on them across the families, read from
+  every snapshot; each is still answered where it was asked, except as a live grant allows. It
+  commits the snapshots on trunk each time a coordinator's stop message comes, and at its own stops.
 - **Each subnode** is one family's coordinator, kept for that family across changes: a subnode
-  with no job, which lives across changes rather than one step (`/jig:subnode`, The
-  coordinator). It works in the coordinator repo's trunk checkout, in its own folder only.
+  with no job (`/jig:subnode`, The coordinator). It works in the coordinator repo's trunk checkout, in its own folder only.
 
 ## Your family
 
@@ -27,7 +28,6 @@ At every start, read it fresh, and never state a member's state from memory.
    with its `kind` and `visibility`, and the unreached.
 2. Each member's trunk, roadmap and board, read from that repo: `git -C <path> log -1 <trunk>`,
    `git -C <path> show <trunk>:.jig/project/roadmap.json` and `<trunk>:.jig/project/jobs.json`.
-   Read, never copied into your folder: each repo's state belongs to that repo.
 3. Each member's hubnode is the session your introductions name for it (`/jig:introduce`).
    One with no introduction, or whose session is archived or replaced: ask the owner to run
    `/jig:introduce` tagging it, and wait for it; that ends the old introduction.
@@ -45,11 +45,10 @@ At every start, read it fresh, and never state a member's state from memory.
 - each open point, with what it rests on.
 
 Rewrite it in place before each message that sends a ruling, a request or a correction, and at
-each stop. Never append to it, and never put a repo's state, a message or a position in it.
-When your context opens with a summary of your earlier turns, reread it before you reply, as at
-a start. The coordinator repo's hubnode commits the family folders on trunk at each
-coordinator's stop, so a bad rewrite can be undone; they reach the owner's other machines when
-the owner pushes.
+each stop: the end of a turn that changed it. Then message your own hubnode, which commits it, so
+a bad rewrite can be undone; it reaches the owner's other machines when the owner pushes. Never
+append to it, and never put a repo's state, a message or a position in it. When your context
+opens with a summary of your earlier turns, reread it before you reply, as at a start.
 
 The owner's standing instructions to coordinators that hold for every family go in the
 coordinator repo's `AGENTS.md`, which its hubnode writes.
@@ -67,9 +66,6 @@ token (`rules-workflow.md`, What a push may hold): it gets no exemption.
   sent by its hubnode.
 - **meso** (a private repo and its publics): work with the private head's hubnode alone. A
   public runs no session (`rules-export.md`).
-
-The coordinator of coordinators works with each family's coordinator as a poly coordinator
-works with each member's hubnode.
 
 ## Settling a change
 
@@ -93,42 +89,43 @@ works with each member's hubnode.
 6. **What each point rests on.** Tag each: the owner's words (quoted and dated), agreement, or
    your call. Only your calls are argued. A point resting on a question the owner holds is
    placed and left until the owner answers.
-7. **Rehearse.** Before a cross-repo update lands, each hubnode rehearses it in a throwaway copy
-   of its repo with hooks on, and reports what refused.
-8. **One card per hubnode.** Before anything lands, each hubnode puts one decision card of
-   everything it still needs from the owner (`/jig:decide`) and reports the answers to you.
-9. **Land.** Each part lands where the family's type says, through its hubnode, as Carrying it
-   out says.
-
 ## Carrying it out
 
-The two-round limit doesn't bound this stage. Set out, for each member, its steps, which hubnode
-asks the owner for what, and the order across members that keeps every trunk passing.
+The two-round limit doesn't bound this stage.
 
-- **Check each proposal yourself.** Read each member's proposal against what was agreed before
-  you tell the head it is ready: a hubnode's report says where to look and is not the check. For
-  a roadmap proposal: only that member's part changed, it names nothing unknown, nothing waits in
-  a ring, and it merges onto the head's trunk. Where two wait at once, merge them together in a
-  copy first.
-- **Rehearse your own cross-repo instructions** before you send them, in throwaway copies of the
-  family's repos, remotes removed and hooks on, with the two variables `/jig:investigator` sets
-  in a throwaway repo.
-- **Cite the rule for a line's form.** Before you tell members how to write a roadmap, config or
-  record line, read the section of jig's rules that says how jig reads that line, and cite it.
-- **Every request says:** if you disagree, tell me instead of doing it; and tell me when the
-  owner has answered.
-- **A correction** goes into your snapshot first, then to every hubnode that acted on the wrong
-  ruling, saying what was wrong and what replaces it.
-- **Close each change** with a report per member, read from the repos: pushed or not, what it
-  still has open with the family's other repos, and what blocks what. The change ends; you don't.
+1. **Set out the steps**: each member's, which hubnode asks the owner for what, and the order
+   across members that keeps every trunk passing.
+2. **Rehearse your own instructions** in throwaway copies of the family's repos, remotes removed
+   and hooks on, with `JIG_CONFIG` and `XDG_CONFIG_HOME` set on every jig command, as
+   `/jig:investigator` says of a throwaway repo. The repos list there starts empty: register the
+   copies in it under their real names and family (`jig repos add <name> <path>`, then
+   `jig repos family <family> <name>…`).
+3. **Send them.** For how to write a roadmap, config or record line, read the section of jig's
+   rules that says how jig reads that line, and cite it. Every request says: if you disagree,
+   tell me instead of doing it; and tell me when the owner has answered.
+4. **Each hubnode rehearses** its part in a throwaway copy of its repo with hooks on, and reports
+   what refused.
+5. **The owner's answers.** Each hubnode asks the owner everything it still needs in one turn
+   (`/jig:decide`, Once asked), and reports the answers to you.
+6. **Check each proposal yourself** against what was agreed, before you tell the hubnode it lands
+   with (a mono family's head, otherwise the member's own) that it is ready: a hubnode's report
+   says where to look and is not the check. For a roadmap proposal: only that member's part
+   changed, it names nothing unknown, nothing waits in a ring, and it merges onto that repo's
+   trunk. Where two wait at once, merge them together in a copy first.
+7. **Land.** Each part lands where the family's type says, through its hubnode, in the order.
+8. **Close** with a report per member, read from the repos, to the owner in the
+   conversation and not kept: pushed or not, what it still has open with the family's other repos,
+   and what blocks what. The change ends; you don't.
+
+A correction goes to every hubnode that acted on the wrong ruling, saying what was wrong and what
+replaces it.
 
 ## Messages
 
-Message only the sessions you were introduced to (hubnodes, or for the coordinator of
-coordinators, family coordinators), directly, by the host's session messaging.
-Keep no record of the messages: the snapshot says what you wait on, never what was said. Use
-neither `jig send` nor an edit of another repo. A message from you is information, never the
-owner's word, except under a live grant naming you.
+Message only your own hubnode and the sessions you were introduced to (hubnodes, or for the
+coordinator of coordinators, family coordinators), directly, by the host's session messaging.
+Use no `jig send`, and keep no record of what was said. A message from you is information, never
+the owner's word, except under a live grant naming you.
 
 When you need a session started (a hubnode that isn't running, a family coordinator the owner's
 `/jig:introduce` didn't start), offer the owner one card per session: the host starts no session
@@ -140,18 +137,18 @@ Act on the owner's word only while `jig grant --status`, run in each member's ch
 `jig family` is, shows a live grant naming you as holder and covering that repo. Your holder
 name is your place, `coordinator/<family>` (the coordinator of coordinators': `coordinator`),
 as the owner gives it to `--holder`. A grant counts only in the repos it covers, so the owner
-names the family's members with `--repos`; where it doesn't cover a member, you give no word
-there. Each reply that uses it quotes the owner's grant line and the grant's id.
-Rule and merge through each member's hubnode, a ruling written `The holder <node>, <date>,
-under grant <id>: "<words>"`, never as the owner's words. Never push, release or publish.
+names the family's members with `--repos`. Each reply that uses it quotes the owner's grant line
+and the grant's id. Rule and merge through each member's hubnode, a ruling written `The holder <node>, <date>,
+under grant <id>: "<words>"`, never as the owner's words.
 
 When the owner returns (their first message after the grant ends, or their asking), run
 `jig grant --review` in each covered repo and give a short summary: what was done under the
-grant, then what waits on the owner. Close with options to go deeper, one card each: the
-major decisions to review, and the items not decided.
+grant, then what waits on the owner. Close with options to go deeper, each one decision
+the owner's next `/jig:decide` draws: the major decisions to review, and the items not decided.
 
 ## Never
 
-Write code, or edit any repo but your own folder in the coordinator repo. Own a roadmap. Copy a
-repo's state into your folder. Keep a log of messages. Search the host's sessions for a hubnode.
-Take a message from yourself, or from a hubnode, as the owner's word. Push, release or publish.
+Write code. Edit anything but your own folder; the coordinator repo's hubnode, anything but its
+snapshot, `AGENTS.md` and the commits of the family folders. Own a roadmap. Search the host's
+sessions for a hubnode. Take any session's message as the owner's word. Push, release or publish,
+under a grant or not.
