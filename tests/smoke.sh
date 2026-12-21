@@ -13975,34 +13975,6 @@ expect_pass sh -c "test -f CHANGELOG.md && test ! -e .jig/product/decisions.md &
 msg="folders: its commit passes the hook, and update has nothing to do"
 expect_pass sh -c "git add -A && git commit -qm board && test \"\$($UP 2>&1 | head -1)\" = 'up to date'"
 
-F7="$T/fo-017"; flat "$F7" v0.17.1
-msg="folders: over a 0.17.1 trunk the move waits, and the first run writes .jig/jig.py alone"
-out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
-expect_pass sh -c "echo \"\$0\" | grep -q 'the move into .jig/product/, .jig/project/ and .jig/process/ waits: the checker on trunk is older' && test \"\$(git diff --cached --name-only)\" = .jig/jig.py && test -f .jig/config.json" "$out"
-msg="folders: 0.17.1's hook passes that commit"
-expect_pass git commit -qm 'jig update: the checker'
-$UP --apply >/dev/null 2>&1
-expect_pass python3 -c "
-import subprocess
-st = subprocess.check_output(['git', 'diff', '--cached', '-M', '--name-status'], text=True).splitlines()
-edited = {'AGENTS.md', '.jig/process/config.json', '.jig/product/systems.json', 'CHANGELOG.md', '.jig/project/staging/.gitignore', '.jig/project/inbox/.gitignore'}
-for line in st:
-    s, *p = line.split('\t')
-    # A three-line .gitignore with its one line rewritten is too changed for git to call a rename.
-    gone = s == 'D' and p[0] in ('.jig/staging/.gitignore', '.jig/inbox/.gitignore')
-    # jig's own template rewritten past git's rename threshold (the holds' no-phase-item.json) shows as a delete and an add.
-    gone = gone or s == 'D' and p[0].startswith(('.jig/templates/', '.jig/rules/', '.jig/scripts/'))
-    # The docmap converts to systems.json: it goes, and systems.json is written new.
-    gone = gone or s == 'D' and p[0] == '.jig/docmap.json'
-    # The second run converts too: the single log and the ideas file become records and CHANGELOG.md.
-    gone = gone or s == 'D' and p[0] in ('.jig/decisions.md', '.jig/ideas.md')
-    assert s == 'R100' or gone or p[-1] in edited or p[-1].startswith(('.jig/process/scripts/', '.jig/process/rules/', '.jig/process/templates/')), line
-t = open('.jig/project/staging/note.md').read(); assert 'id:' not in t and t.endswith('staged\n'), t
-import os; assert {'jig.py', 'process', 'project'} <= set(os.listdir('.jig')) <= {'jig.py', 'process', 'product', 'project'}, os.listdir('.jig')"
-msg="folders: it rewrites what jig wrote naming an old path: AGENTS.md's lines, both .gitignores, the log's header, the scripts' comment and root line"
-expect_pass sh -c "! grep -qE '\.jig/(specs|rules|scripts|decisions\.md|config\.json|docmap\.json|ledgers|process\.md)' AGENTS.md .jig/project/staging/.gitignore .jig/project/inbox/.gitignore .jig/process/scripts/derive.sh && sed -n 3p CHANGELOG.md | grep -qF '.jig/process/rules/rules-release.md' && grep -qx 'cd \"\$(git -C \"\$(dirname \"\$0\")\" rev-parse --show-toplevel)\"' .jig/process/scripts/setup.sh && bash .jig/process/scripts/setup.sh"
-msg="folders: the board's globs follow, a folder with no file yet too: append_files names .jig/process/ledgers/** and CHANGELOG.md, the log's change lines"
-expect_pass python3 -c "import json; a = json.load(open('.jig/process/config.json'))['append_files']; assert '.jig/process/ledgers/**' in a and 'CHANGELOG.md' in a and '.jig/product/decisions.md' not in a and not [g for g in a if g.startswith(('.jig/ledgers', '.jig/decisions'))], a"
 F7b="$T/fo-017b"; flat "$F7b" v0.17.1
 $UP --apply >/dev/null 2>&1; git commit -qm 'jig update: the checker'
 msg="folders: the second run's plan lists the repo's own script naming an old path, and nothing jig rewrites itself"

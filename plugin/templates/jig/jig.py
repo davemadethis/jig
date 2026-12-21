@@ -5411,7 +5411,7 @@ def documents_rules(trunk: str, staged: bool, guarded: list[str]) -> list[str]:
     had = {e["slug"] for e in documents_map(at_rev(trunk, DOCUMENTS_MAP))[0]}
     known: set[str] | None = None
     for e in (e for e in entries if e["slug"] not in had):
-        if not any(git("rev-parse", "-q", "--verify", f"{e['commit']}:{p}") for p in document_paths(e["slug"])):
+        if not any(exists_at(e["commit"], p) for p in document_paths(e["slug"])):
             out.append(f"{DOCUMENTS_MAP}: {e['slug']}'s commit {e['commit'][:12]} doesn't hold "
                        f"{document_paths(e['slug'])[0]} or {document_paths(e['slug'])[1]}: name the last commit holding it")
         for p in e["parts"]:
@@ -5497,7 +5497,7 @@ def promises_findings(root: Path, files: list[str], data: dict) -> list[dict]:
         # repo's lists call code or a test: a page naming it holds nothing.
         return name in claimed or (name in files and not name.endswith(".md")) or any(
             f != f"{DIR}/jig.py" and (f.endswith(ends) or matches(f, claimed))
-            for f, _, _ in grep_hits("-I", "-F", "-w", "-e", name, "--", ".", f":!{PROMISES}", cwd=root))
+            for f, _, _ in grep_hits("-I", "-F", "-w", "-e", name, "--", ".", f":!{PROMISES}", cwd=root))  # jig-path: the working tree but the promises, which no layout before the folders held
     records = None
     if kind_of(config_here(root)) == "meta":
         records = {f.name[:4] for f in (root / DECISIONS).glob("[0-9][0-9][0-9][0-9]-*.md")
