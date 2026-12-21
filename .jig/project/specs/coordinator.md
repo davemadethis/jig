@@ -92,6 +92,8 @@ Each family has a persistent coordinator, a jig role loaded by `/jig:coordinator
 - The one list of what waits on the owner. The owner, 2026-12-17: "The hubnode coordinates between those hubs and me."
 - `/jig:introduce` also starts a family's coordinator. The owner, 2026-12-18: "I will come here and type an `"/introduce` @reponame" which will initiate the connection and be the command to start a subnode". Interpreted: the tag is the repo's live hubnode session, as in "Why don't I tag them".
 - Interpreted: the coordinator repo's hubnode commits the family folders at each coordinator stop, so a bad rewrite can be undone.
+- Interpreted: the coordinator repo's hubnode writes that repo's `AGENTS.md`, since a coordinator writes only its own folder.
+- Interpreted: a coordinator `/jig:introduce` starts takes the starting session's model and effort, since no role setting covers it.
 - Not taken: a commit at each write of the snapshot, since a file on disk survives a compaction. Nor checking scripts kept in the family's folder: the owner, 2026-12-17, "I'd reduce that folder's responsibility as much as possible", and what was agreed is in the settlement, so a check is rebuilt from there.
 
 ## Roles
