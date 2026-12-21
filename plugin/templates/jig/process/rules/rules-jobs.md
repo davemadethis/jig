@@ -16,9 +16,21 @@ The rulebook is the files in `.jig/process/rules/`, one ruleset each; this is `r
   worktrees, and the merges. It opens jobs, gates handoffs, merges. It builds no feature.
 - **A subnode** is every other session. One job and one role each (`rules-workflow.md`, Workflow): its branch,
   its worktree, its files. It never works in the trunk checkout, never commits on trunk, never
-  pushes trunk, never merges. A role with no job of its own (a check for a batch or a
-  release, a spec from files, a merge of specs, a bug for a feedback group) works in a detached
-  worktree of trunk's tip and commits nothing: the hubnode commits what it wrote.
+  pushes trunk, never merges. A role that writes a spec and builds nothing (a spec from files,
+  a merge of specs, a feedback group's grouping and bug) runs in a draft job (Draft jobs, below).
+- **Every worktree a node works in is made by a jig command, and the command that records its
+  work removes it**, so a step can't end with its worktree left behind: a job's by `jig open`
+  and `jig merge`; a gate's (`gate-<job>`) by `jig gate` and `jig mark gated`; a review's
+  (`review-<job>`) by `jig checkout review <job> [--at <commit>]` and `jig reviewed`; a check's
+  (`check-<name>`) by `jig checkout check [<name>] [--at <ref>]` and `jig checked` there, or the
+  `jig send … --answers` that answers a `--needs check`; a publish's (`publisher-<tag>`) by `jig
+  checkout publish <tag>` and `jig pair check <tag>` passing. Each but a job's is detached,
+  under `.git/jig/worktrees/`. Every removal goes through one check: it refuses a checkout with a
+  branch checked out, a merge in progress, a tracked change or an untracked file that isn't
+  ignored, naming each file, and names the ignored files that go with it. `jig open` refuses a
+  job named `gate-…`, `review-…`, `check-…` or `publisher-…`, and `jig status` lists each
+  folder there that isn't an open job's own: what it is for, or nobody's, with what `git
+  status` shows in it.
 - **A stubnode** is a hubnode on another machine, in that machine's clone, for the roadmap
   scopes the hubnode hands it: the scope is the unit handed over, one job each (`jig open <job>
   --scope <phase>/<scope> --node <name>`), never a single spec and never No phase. It runs each
@@ -58,6 +70,7 @@ the owner's picks, never a computer's own name) and the layout's `version`.
 | `scope`, `node` | a handed-over scope's job, in place of `spec`: the scope it builds and the stubnode building it; no worktree on the hubnode's machine |
 | `paused` | a scope's job: `{"*" or <entry>: <words>}`, where `jig take` looks before every entry |
 | `done_elsewhere` | a scope's job: `{<entry>: <commit>}`, entries `jig take` skips |
+| `draft` | `true` for a draft job (`jig open --draft`) |
 
 A scope's job builds every entry its scope holds, in order, each a handoff of the job; `owns`
 and `shares` come from the held specs' Touches and the scope's `touches`. Rework, a pause and a
@@ -84,6 +97,15 @@ It also warns, naming each path, when a backticked path in the spec's Touches se
 `## Touches`, or a `### Touches` nested under another heading) is in
 neither `owns`, `shares` nor `common`; `jig share <job> <path>…` adds paths to an open job's
 shares, refusing one another open job owns.
+
+**Draft jobs.** `jig open <name> --draft [--spec <input>] [--owns <input>…]` opens a job for
+a role that writes a spec and builds nothing: a spec from files, a merge of specs, `/jig:fix`'s
+grouping, a feedback group's investigator. Its session commits on the job's branch, and its
+flow is Draft (`rules-workflow.md`, Workflow): the spec, then its read, then the merge, with no
+handoff note, gate or check (`jig handoff` and `jig gate` refuse one). `jig merge <name>`
+refuses a draft whose read `jig reviewed` hasn't recorded at its branch's tip, and one whose
+branch changes anything outside `.jig/project/specs/`, `.jig/project/staging/` and its `owns`,
+naming each path; it removes the job's worktree and branch as for any job.
 
 **Waiting specs.** A spec is *waiting* when no open job names
 it and no handoff note's `Spec:` line names it, by its path or its file name alone, until it is

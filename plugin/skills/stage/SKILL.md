@@ -77,16 +77,9 @@ names the request's id.
   worker that has not seen your reasoning, at tier 2, effort 2, as `${CLAUDE_PLUGIN_ROOT}/tiers.json`
   maps them. Hand it every draft of the batch and a record of the conversation: the owner's
   messages verbatim and in order, with your own proposals between them, marked as yours. The
-  record is not a summary of what was agreed. Tell the worker it cannot see the target repo, so
-  it judges no code fact, and that it reports and edits nothing. It answers five questions for
-  each file:
-  1. What did the chat raise that the files leave out: a question the owner held, a point left
-     open?
-  2. What do the files call agreed, accepted or the owner's that the owner did not say,
-     including a quote that is not verbatim?
-  3. What do the files add that the chat does not support, unmarked?
-  4. What could a cold reader in the target not act on?
-  5. Where do the files contradict themselves or each other?
+  record is not a summary of what was agreed. It is the reviewer's read of a draft, and answers
+  the five questions in `/jig:reviewer` (A draft) for each file: tell it it cannot see the target
+  repo, so it judges no code fact, and that it reports and edits nothing.
 
   Fix what it reports, then show the owner its findings and what you changed. Nothing you filled
   in stands unmarked: mark it in place or as an `Interpreted:` line, never under a heading about
