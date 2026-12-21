@@ -32,9 +32,11 @@ That is a dry run. It changes nothing, and its exit code says what you have:
   Each worktree line names its own command — `git worktree remove` for one that is there,
   `repair` then `remove` for one that moved with the repo folder, `prune` for one that is gone,
   look then delete for a folder git doesn't know. Before any `remove` or delete, show what is
-  uncommitted in it. Run each only on a yes; `update` runs none. A gate's scratch checkout
-  (`gate-<job>`, detached) isn't a refusal: the plan lists it as gate scratch and `--apply`
-  removes it, unless it holds tracked changes or a merge, which make it a refusal like the rest. A refusing dry run still prints
+  uncommitted in it. Run each only on a yes; `update` runs none. A checkout jig made for a step
+  (`gate-<job>`, `review-<job>`, `check-<name>`, `publisher-<tag>`, detached) isn't a refusal:
+  the plan lists it as jig's scratch checkout and `--apply` removes it, naming the ignored files
+  that go with it, unless it holds a tracked change, an untracked file that isn't ignored or a
+  merge, which make it a refusal like the rest, naming each file. A refusing dry run still prints
   the plan below the refusal: show it too, so the owner sees what follows the fix. A block means the layout is one
   jig doesn't recognize. Say why the update would fail, then show the owner the drafted
   problem: the change to jig that would recognize it — which `LAYOUT` row, board default or
@@ -73,7 +75,10 @@ A recommendation is not an answer, and no question covers some findings and leav
 "apply the update?" answers the layout only. Record the answers on trunk in one commit, as
 `findings` in `.jig/process/config.json` (`.jig/process/rules/rules-docs.md`, Documentation: The findings record):
 `"approved"`, `"deferred: <where>"`, `"exception: <reason>"`. A deep page's exception is not a
-`findings` entry: it is its folder in `deep_subsystems`, with the rationale. Then run `--apply`: it carries out
+`findings` entry: it is its folder in `deep_subsystems`, with the rationale. A `process`, `old-id`
+or `ending` finding is jig's guess, answered only by an exception (an ending also by listing it
+in `code_endings` in `.jig/process/systems.json`, as its line prints it): offer neither yes nor
+defer for those. Then run `--apply`: it carries out
 each approved move itself — the `git mv`, the system's `page`, the `boards` entry, the entry
 dropped — and prints what is left to you for the same commit: the references in other files,
 `contract_paths`, the buffer claims. In a metarepo it lists the approved moves as a job's
