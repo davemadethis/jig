@@ -169,7 +169,7 @@ open `buffer.md` row, and `deferred.md` moved whole to `.jig/process/deferred/be
 and rewrites every citation of the log to its record's path. Show what it lists: each part of an
 entry it couldn't place (left whole under `## Decision`), and each superseded entry it brought back
 from git. In a metarepo the conversion commit is jig's own on trunk (M4 keeps it); its pararepos
-read the old pin as records all the same, and their pin bump rewrites their citations.
+read the old log as records all the same, and `jig sync` names their citations to rewrite.
 
 A root **`CHANGELOG.md`** jig didn't write and a **decision register** (`DECISIONS.md`, or a metarepo's
 page of decision rows) merge into records (`.jig/process/rules/rules-decisions.md`, Before records). Run
@@ -222,7 +222,7 @@ Then repoint, with the owner, each pointer it left. In a metarepo the move runs 
 worktree (M4):
 `jig open glossary-move --shares README.md docs/glossary.md <the files it rewrites>`, the run
 there, and one changelog line (`GLOSSARY: moved to docs/glossary.md`). Pararepos' citations of `<meta>/README.md § <term>` are theirs: each is named, with its new
-home, at that pararepo's pin bump.
+home, at that pararepo's next `jig sync`.
 
 The **AGENTS.md** lines are the few the template still needs there: the Rulebook line, a
 Commands line for a `.jig/process/scripts/` file the repo has or this run adds, and a block jig retired
@@ -237,9 +237,9 @@ and there is no template diff to read.
 line. One that names the commit that removed what it points to offers a buffer claim
 in `.jig/project/buffer/`: ask, and add the claim as offered only on a yes (the next `jig release` proposes it). One the
 repo never had is the metarepo's to fix, by `jig propose`. One that says "pending on <branch>"
-was covered by a `pointers` or `proposal` answer whose branch the pin doesn't hold yet: offer
-nothing, since it resolves when the pin moves. One that says "the metarepo's rewrite in <branch>
-missed it" is pinned and still dangling: offer its claim like any other. Never edit the metarepo
+was covered by a `pointers` or `proposal` answer whose branch the metarepo's trunk hasn't merged yet: offer
+nothing, since it resolves when it merges. One that says "the metarepo's rewrite in <branch>
+missed it" is merged and still dangling: offer its claim like any other. Never edit the metarepo
 here.
 
 **Contract removals**, beside it, are trunk commits that deleted or moved away a contract path

@@ -172,8 +172,8 @@ For each file, with the owner:
   Show the spec to the owner before it opens as a job.
 - **pin-bump**: written by a metarepo's release, never by a chat. `destination:
   .jig/process/config.json`, `change: update`. It lands as a job: run `/jig:drafter` from it, naming its
-  id, for the rewrites it lists and the pin commit, whose body is the request. `resolve` refuses until trunk's config pins its release or a later one; once the job has merged and
-  the pin holds it, `jig rig --close` resolves it. A later release of the metarepo rewrites it in place, covering the gap from the pin, when something in that gap breaks what this repo cites; when nothing does, it leaves the file as it is.
+  id, for bringing this repo up to the files it lists and the pin commit, whose body is the request. `resolve` refuses until trunk's config pins its release or a later one; once the job has merged and
+  the pin holds it, `jig rig --close` resolves it. A later release of the metarepo rewrites it in place, covering the gap from the pin, when something in that gap changes a file this repo consumes; when nothing does, it leaves the file as it is.
 - **feedback**: work through it with `/jig:fix` in the jig repo. Elsewhere, `resolve` forwards it
   there.
 - **another repo's**: `resolve` forwards it into that repo's `.jig/project/staging/`; it is resolved
