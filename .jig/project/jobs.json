@@ -1,7 +1,7 @@
 {
   "meta-para-shape": {
     "spec": ".jig/project/specs/meta-para-shape.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [
       "families"
     ],
@@ -21,7 +21,8 @@
       "plugin/templates/jig/process/rules/rules-roadmap.md",
       "docs/records.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "lighter-pinning": {
     "spec": ".jig/project/specs/lighter-pinning.md",
