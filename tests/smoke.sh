@@ -202,14 +202,14 @@ sphold() { f=".jig/project/specs/$1.md"; sc=$(sed -n 's/^Scope:[ \t]*//p' "$f" |
   sed -i.bak '/^Scope:/d' "$f" && rm -f "$f.bak"; inum "$f"; [ -f .jig/project/roadmap.json ] || return 0
   echo "$sc" | tr ',' '\n' | sed 's/^ *//; s/ *$//' | while IFS= read -r h; do
   [ -n "$h" ] && $J roadmap hold "$h" "$f" >/dev/null 2>&1; done; true; }
-# The board as one dict, written back as two files: the map's keys go to .jig/process/systems.json
+# The board as one dict, written back as two files: the map's keys go to .jig/product/systems.json
 # where the repo has one, its systems shown as the page map `docmap` they give (each page its
 # system's code) and written back as systems, a new page's system with a placeholder test; set
 # b['systems'] to write the systems themselves. A repo still on docmap.json writes that, and an
 # old layout's fixture keeps the keys in config.json.
 board() { python3 -c "import json,sys,os,importlib.util
 sp = importlib.util.spec_from_file_location('jigmod', '$P/jig/jig.py'); j = importlib.util.module_from_spec(sp); sp.loader.exec_module(j)
-S, D = '.jig/process/systems.json', '.jig/process/docmap.json'
+S, D = '.jig/product/systems.json', '.jig/process/docmap.json'
 K=('docmap','not_docs','deep_subsystems','boards','systems'); sy=os.path.exists(S); dm=not sy and os.path.exists(D)
 b=json.load(open('.jig/process/config.json'))
 if sy:
@@ -451,8 +451,8 @@ expect_pass test "$(ls -A | grep -v '^\.git$' | LC_ALL=C sort | tr '\n' ' ')" = 
 msg="init: the glossary is seeded in the one form: # Glossary, then # Basic terms, then the repo's software product named for the board"
 expect_pass sh -c "test \"\$(ls docs)\" = glossary.md && head -1 docs/glossary.md | grep -qx '# Glossary' && grep '^# ' docs/glossary.md | sed -n 2p | grep -qx '# Basic terms' && grep -qx '# '\"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" docs/glossary.md && grep -qx 'Kind: software' docs/glossary.md && $J glossary \"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" | grep -qx 'Kind: software'"
 
-msg="init: .jig/ holds jig.py, the rulesets but the family two, config.json, systems.json, jobs.json, roadmap.json, the five scripts, staging/.gitignore, inbox/.gitignore and the templates, nothing else"
-expect_pass test "$(find .jig -type f | LC_ALL=C sort | tr '\n' ' ')" = ".jig/jig.py .jig/process/config.json .jig/process/rules/rules-decisions.md .jig/process/rules/rules-docs.md .jig/process/rules/rules-handoff.md .jig/process/rules/rules-inbox.md .jig/process/rules/rules-jobs.md .jig/process/rules/rules-pairs.md .jig/process/rules/rules-release.md .jig/process/rules/rules-roadmap.md .jig/process/rules/rules-staging.md .jig/process/rules/rules-systems.md .jig/process/rules/rules-workflow.md .jig/process/scripts/check.sh .jig/process/scripts/derive.sh .jig/process/scripts/format.sh .jig/process/scripts/publish.sh .jig/process/scripts/release.sh .jig/process/scripts/setup.sh .jig/process/systems.json .jig/process/templates/decision.md .jig/process/templates/deferred.md .jig/process/templates/glossary-product.md .jig/process/templates/glossary-term.md .jig/process/templates/handoff.md .jig/process/templates/hardware.md .jig/process/templates/idea.md .jig/process/templates/no-phase-item.json .jig/process/templates/page.md .jig/process/templates/phase.json .jig/process/templates/process.md .jig/process/templates/retro.md .jig/process/templates/scope.json .jig/process/templates/skill.md .jig/process/templates/spec.md .jig/process/templates/workaround.md .jig/project/inbox/.gitignore .jig/project/jobs.json .jig/project/roadmap.json .jig/project/staging/.gitignore "
+msg="init: .jig/ holds jig.py, the rulesets but the family two, config.json, systems.json, promises.md, jobs.json, roadmap.json, the five scripts, staging/.gitignore, inbox/.gitignore and the templates, nothing else"
+expect_pass test "$(find .jig -type f | LC_ALL=C sort | tr '\n' ' ')" = ".jig/jig.py .jig/process/config.json .jig/process/rules/rules-decisions.md .jig/process/rules/rules-docs.md .jig/process/rules/rules-handoff.md .jig/process/rules/rules-inbox.md .jig/process/rules/rules-jobs.md .jig/process/rules/rules-pairs.md .jig/process/rules/rules-release.md .jig/process/rules/rules-roadmap.md .jig/process/rules/rules-staging.md .jig/process/rules/rules-systems.md .jig/process/rules/rules-workflow.md .jig/process/scripts/check.sh .jig/process/scripts/derive.sh .jig/process/scripts/format.sh .jig/process/scripts/publish.sh .jig/process/scripts/release.sh .jig/process/scripts/setup.sh .jig/process/templates/decision.md .jig/process/templates/deferred.md .jig/process/templates/glossary-product.md .jig/process/templates/glossary-term.md .jig/process/templates/guide.md .jig/process/templates/handoff.md .jig/process/templates/hardware.md .jig/process/templates/idea.md .jig/process/templates/no-phase-item.json .jig/process/templates/page.md .jig/process/templates/phase.json .jig/process/templates/process.md .jig/process/templates/promises.md .jig/process/templates/retro.md .jig/process/templates/scope.json .jig/process/templates/skill.md .jig/process/templates/spec.md .jig/process/templates/workaround.md .jig/product/promises.md .jig/product/systems.json .jig/project/inbox/.gitignore .jig/project/jobs.json .jig/project/roadmap.json .jig/project/staging/.gitignore "
 
 msg="init: specs/ and ledgers/ wait for first use; each record's template is in .jig/process/templates/, the JSON records' from jig.py's one example, and no pararepo buffer template"
 expect_pass sh -c "test ! -e .jig/project/specs -a ! -e .jig/process/ledgers -a ! -e .jig/process/templates/buffer.md && cmp -s .jig/process/templates/spec.md '$P/jig/process/templates/spec.md' && python3 -c \"import json, sys; sys.path.insert(0, '.jig'); import jig; assert json.load(open('.jig/process/templates/scope.json')) == jig.ROADMAP_RECORDS['scope']\""
@@ -556,7 +556,7 @@ printf '# W\n' > src/widgets/README.md && printf '# X\n' > plugin/skills/x/SKILL
 git add -A && git commit -qm init && $J init --no-hooks >/dev/null
 
 msg="init: a new config has an empty not_docs"
-expect_pass python3 -c "import json,sys; sys.exit(json.load(open('.jig/process/systems.json'))['not_docs'] != [])"
+expect_pass python3 -c "import json,sys; sys.exit(json.load(open('.jig/product/systems.json'))['not_docs'] != [])"
 
 msg="not_docs: survey skips declared globs, still flags the stray README"
 board "b['not_docs'] = ['plugin/**']"
@@ -589,7 +589,7 @@ GLOBS='
 import importlib.util, json, subprocess, sys
 spec = importlib.util.spec_from_file_location("j", sys.argv[1]); j = importlib.util.module_from_spec(spec); spec.loader.exec_module(j)
 old = json.loads(subprocess.check_output(["git", "show", "HEAD:" + sys.argv[2]]))
-new = {**json.load(open(".jig/process/config.json")), **j.systems_board(open(".jig/process/systems.json").read())}
+new = {**json.load(open(".jig/process/config.json")), **j.systems_board(open(".jig/product/systems.json").read())}
 before = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", "HEAD"], text=True).split()
 after = subprocess.check_output(["git", "ls-files"], text=True).split()
 def lists(b):
@@ -635,7 +635,7 @@ for layout in "1f85ff5 dot" "562717b dot" "5d7e6fa jig" "1f85ff5 aidev" "75d6b99
 import subprocess
 allowed = {'$board', '.jig/process/config.json', '.jig/project/jobs.json', '.aidev/aidev.py', 'jig/jig.py', '.jig/jig.py',
            '.aidev/RULES.md', 'jig/RULES.md', '.jig/RULES.md', '.jig/process/templates/page.md', '.gitignore', '.jig/process/scripts/setup.sh', '.jig/process/scripts/derive.sh', '.jig/process/scripts/release.sh', '.jig/process/scripts/publish.sh', '.jig/project/staging/.gitignore', '.jig/project/inbox/.gitignore', 'CHANGELOG.md',
-           '.jig/project/roadmap.json', 'ROADMAP.md', '.jig/process/docmap.json', '.jig/process/systems.json', '.jig/process/ledgers/deferred.md'}
+           '.jig/project/roadmap.json', 'ROADMAP.md', '.jig/process/docmap.json', '.jig/product/systems.json', '.jig/process/ledgers/deferred.md'}
 for line in subprocess.check_output(['git', 'diff', '--cached', '-M', '--name-status'], text=True).splitlines():
     status, *paths = line.split('\t')
     # A ledger's header cell, and a script's line finding the repo two levels up, are jig's own edits.
@@ -883,7 +883,7 @@ import subprocess, sys
 removed = set(sys.argv[1].split())
 jig = {'.jig/process/config.json', '.jig/project/jobs.json', '.jig/jig.py', '.jig/RULES.md', '.jig/process/templates/page.md', '.jig/process/scripts/setup.sh', '.jig/process/scripts/derive.sh', '.jig/process/scripts/release.sh', '.jig/process/scripts/publish.sh',
        '.jig/process/ledgers/deferred.md', '.jig/process/deferred/before-records.md', '.jig/project/staging/.gitignore', '.jig/project/inbox/.gitignore', '.gitignore', 'CHANGELOG.md',
-       '.jig/project/roadmap.json', 'ROADMAP.md', '.jig/process/docmap.json', '.jig/process/systems.json'}
+       '.jig/project/roadmap.json', 'ROADMAP.md', '.jig/process/docmap.json', '.jig/product/systems.json'}
 # The conversion's sources: the ledgers it turns into records leave, git keeping them.
 ledgers = ('workarounds.md', 'buffer.md', 'decisions.md', 'ideas.md')
 for line in subprocess.check_output(['git', 'diff', '--cached', '-M', '--name-status'], text=True).splitlines():
@@ -895,7 +895,7 @@ for line in subprocess.check_output(['git', 'diff', '--cached', '-M', '--name-st
       msg="update $gen: REVIEW_LEDGER.md's untaken rows are the deferred file before records; its taken rows are gone"
       expect_pass sh -c "grep -q L-001 .jig/process/deferred/before-records.md && grep -q L-003 .jig/process/deferred/before-records.md && grep -q L-005 .jig/process/deferred/before-records.md && ! grep -q 'L-00[24]' .jig/process/deferred/before-records.md && test ! -e docs/REVIEW_LEDGER.md"
       msg="update $gen: a root HARDWARE.md naming a board moves to docs/<board>.md, flat, byte for byte, and is registered in boards"
-      expect_pass sh -c "git diff --cached -M --name-status | grep -q '^R100.HARDWARE.md.docs/devkit-s3.md' && python3 -c \"import json; assert json.load(open('.jig/process/systems.json'))['boards'] == ['docs/devkit-s3.md']\"";;
+      expect_pass sh -c "git diff --cached -M --name-status | grep -q '^R100.HARDWARE.md.docs/devkit-s3.md' && python3 -c \"import json; assert json.load(open('.jig/product/systems.json'))['boards'] == ['docs/devkit-s3.md']\"";;
     claude-lane)
       msg="update $gen: board.json is the board, merged entries and claude-lane's own keys gone; the folder is gone"
       expect_pass sh -c "python3 -c \"import json; b = json.load(open('.jig/process/config.json')); assert b['trunk'] == 'main' and 'lanes' not in b and 'seen' not in b and 'main' not in b and 'next' not in b['reserve']['section'], b\" && test ! -e .claude/claude-lane && git diff --cached -M --name-status | grep -q '^R100.*old-2026-01-01.md'";;
@@ -918,7 +918,7 @@ assert r['homeless'] == [], r['homeless']\""
   expect_pass test "$($UP 2>&1 | head -1)" = "up to date"
   git ls-files .jig > "$T/fx-$gen.paths"
   # boards is the repo's content, not jig's layout: only ai-dev's fixture has a board.
-  python3 -c "import json; print(sorted(json.load(open('.jig/process/config.json'))), sorted(set(json.load(open('.jig/process/systems.json'))) - {'boards'}), json.load(open('.jig/project/jobs.json')))" > "$T/fx-$gen.keys"
+  python3 -c "import json; print(sorted(json.load(open('.jig/process/config.json'))), sorted(set(json.load(open('.jig/product/systems.json'))) - {'boards'}), json.load(open('.jig/project/jobs.json')))" > "$T/fx-$gen.keys"
 done
 msg="update: every generation ends with the same jig paths and board keys"
 expect_pass sh -c "cd '$T' && for n in ai-dev jig-0.2 dot-jig-v7; do cmp -s fx-claude-lane.paths fx-\$n.paths && cmp -s fx-claude-lane.keys fx-\$n.keys || exit 1; done"
@@ -1036,21 +1036,21 @@ expect_pass sh -c "! grep -q '\"log\"' .jig/process/config.json .jig/project/job
 
 # ---------------------------------------------------------------- systems.json
 # The repo as a tree of systems (rules-systems.md): each with its page, code and tests in
-# .jig/process/systems.json, which replaces docmap.json.
+# .jig/product/systems.json, which replaces docmap.json.
 sec_systems() {
 SY="$T/systems"; mkdir -p "$SY" && cd "$SY" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/net docs/watch src/net main
 printf '# Net\n\nNet is.\n' > docs/net/net.md && printf '# Watch\n\nThe board.\n' > docs/watch/watch.md
 printf 'x=1\n' > src/net/a.py && printf 'int x;\n' > main/app.c
 git add -A && git commit -qm init && $J init >/dev/null
-sj() { python3 -c "import json; d = json.load(open('.jig/process/systems.json')); $1; open('.jig/process/systems.json', 'w').write(json.dumps(d, indent=2))"; }
+sj() { python3 -c "import json; d = json.load(open('.jig/product/systems.json')); $1; open('.jig/product/systems.json', 'w').write(json.dumps(d, indent=2))"; }
 sbad() {  # sbad <msg> <python edit of d> <what the refusal says>
   msg="systems: $1"; sj "$2"; git add -A; out=$(git commit -qm bad 2>&1); rc=$?; undo
   expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF \"\$1\"" "$out" "$3"; [ $rc != 0 ] || echo "      accepted"; }
 
-msg="systems: init writes .jig/process/systems.json with no systems and empty not_docs, no docmap.json, and config.json holds none of the map's keys"
+msg="systems: init writes .jig/product/systems.json with no systems and empty not_docs, no docmap.json, and config.json holds none of the map's keys"
 expect_pass python3 -c "
-import json, os; d = json.load(open('.jig/process/systems.json')); c = json.load(open('.jig/process/config.json'))
+import json, os; d = json.load(open('.jig/product/systems.json')); c = json.load(open('.jig/process/config.json'))
 assert d == {'not_docs': [], 'systems': {}}, d
 assert not os.path.exists('.jig/process/docmap.json')
 assert not {'docmap', 'systems', 'not_docs', 'boards', 'deep_subsystems'} & set(c), c"
@@ -1070,7 +1070,7 @@ sbad "a new system with no tests is refused" "d['systems'] = {'net': {'page': 'd
 msg="systems: a config.json commit adding a map key is refused, saying where it lives now"
 python3 -c "import json; c = json.load(open('.jig/process/config.json')); c['not_docs'] = []; json.dump(c, open('.jig/process/config.json', 'w'), indent=2)"
 git add -A; out=$(git commit -qm bad 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'not_docs. lives in .jig/process/systems.json now'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'not_docs. lives in .jig/product/systems.json now'" "$out"
 
 sj "d['systems'] = {'net': {'page': 'docs/net/net.md', 'code': ['src/net/**'], 'tests': ['tests/test_net.py'], 'subsystems': {'y': {'page': 'docs/net/x/y.md', 'code': ['docs/net/x/y/**'], 'tests': ['y']}}}, 'watch': {'page': 'docs/watch/watch.md', 'code': ['main/**', 'src/net/a.py'], 'tests': ['watch'], 'depends': ['net']}}; d['boards'] = ['docs/watch/watch.md', 'docs/pi/pi.md']; d['deep_subsystems'] = {'docs/net/x/y': 'own rig'}"
 mkdir -p docs/net/x/y && printf 'fig\n' > docs/net/x/y/fig.png
@@ -1099,9 +1099,9 @@ expect_pass test "$out" = "src/net/a.py: in
 msg="systems: jig docmap answers as jig systems' older name"
 expect_pass test "$($J docmap src/net/a.py 2>&1)" = "$out"
 msg="systems: a path no system claims says so"
-expect_pass test "$($J systems README.md 2>&1)" = "README.md: in no system in .jig/process/systems.json"
+expect_pass test "$($J systems README.md 2>&1)" = "README.md: in no system in .jig/product/systems.json"
 msg="systems: a board page no system names is still named a board page"
-expect_pass test "$($J systems docs/pi/pi.md 2>&1)" = "docs/pi/pi.md: a board page no system in .jig/process/systems.json names"
+expect_pass test "$($J systems docs/pi/pi.md 2>&1)" = "docs/pi/pi.md: a board page no system in .jig/product/systems.json names"
 msg="systems: a subsystem's page in an approved deep folder is named a deep subsystem"
 out=$($J systems net/y 2>&1); expect_pass sh -c "echo \"\$0\" | head -1 | grep -qx 'net/y: system (deep subsystem)'" "$out"
 msg="systems: a file in a deep folder is a path its subsystem claims, not a page"
@@ -1130,7 +1130,7 @@ mkdir -p src/ui && printf 'a{}\n' > src/ui/look.css && git add -A; expect_pass g
 sfind() { $J survey --json | python3 -c "import json,sys; r=json.load(sys.stdin); e={x['id']: x for x in r['endings']}; $1"; }
 msg="systems: survey proposes ending:.css for the unclaimed stylesheet, with its files, not answered"
 expect_pass sfind "assert e['ending:.css']['outcome'] is None and e['ending:.css']['files'] == ['src/ui/look.css'], e"
-full='write "code_endings": [".c", ".h", ".cpp", ".ino", ".rs", ".ts", ".tsx", ".js", ".jsx", ".py", ".go", ".swift", ".css"] in .jig/process/systems.json'
+full='write "code_endings": [".c", ".h", ".cpp", ".ino", ".rs", ".ts", ".tsx", ".js", ".jsx", ".py", ".go", ".swift", ".css"] in .jig/product/systems.json'
 msg="systems: with no code_endings, survey's line for it prints the full list to write, jig's default endings and .css, since the key replaces the default"
 expect_pass sh -c "$J survey 2>&1 | grep -A1 -F '  .css: src/ui/look.css  [ending:.css: not answered]' | grep -qF \"    code: \$0\"" "$full"
 msg="systems: update lists the ending too, as ending:.css with its file and the same full list, not answered"
@@ -1147,7 +1147,7 @@ git add -A && git -c core.hooksPath=/dev/null commit -qm "css is code" >/dev/nul
 expect_pass sfind "assert not e, e"
 msg="systems: with code_endings written, another unanswered ending's line says to add it to the list"
 printf 'x\n' > src/ui/page.html && git add -A && git -c core.hooksPath=/dev/null commit -qm html >/dev/null
-expect_pass sh -c "$J survey 2>&1 | grep -qF '    code: add \".html\" to code_endings in .jig/process/systems.json' && $UP 2>&1 | grep 'ending:.html' | grep -qF 'add \".html\" to code_endings'"
+expect_pass sh -c "$J survey 2>&1 | grep -qF '    code: add \".html\" to code_endings in .jig/product/systems.json' && $UP 2>&1 | grep 'ending:.html' | grep -qF 'add \".html\" to code_endings'"
 git rm -q src/ui/page.html && git -c core.hooksPath=/dev/null commit -qm "no html" >/dev/null
 printf 'b{}\n' > src/ui/more.css && git add -A; out=$(git commit -qm css2 2>&1); rc=$?; undo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'src/ui/more.css is a code file in no system'" "$out"
@@ -1211,17 +1211,17 @@ msg="systems: init in a repo still on docmap.json writes no systems.json, saying
 DO="$T/systems-old"; mkdir -p "$DO" && cd "$DO" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && mkdir -p docs/net/x src/net main && printf '# Net\n\nNet is.\n' > docs/net/net.md && printf '# X\n\nX is.\n' > docs/net/x.md
 printf 'x=1\n' > src/net/a.py && printf 'int x;\n' > main/app.c && git add -A && git commit -qm init && $J init >/dev/null
-rm .jig/process/systems.json
+rm .jig/product/systems.json
 printf '{"boards": ["docs/net/net.md"], "docmap": {"docs/net/net.md": ["src/net/**", "main/**"], "docs/net/x.md": ["src/net/x/**"]}, "not_docs": ["vendor/**"]}\n' > .jig/process/docmap.json
 git add -A && git -c core.hooksPath=/dev/null commit -qm "on the docmap"
-out=$($J init 2>&1); expect_pass sh -c "test ! -e .jig/process/systems.json && echo \"\$0\" | grep -q 'systems.json not written: the repo still holds a docmap'" "$out"
+out=$($J init 2>&1); expect_pass sh -c "test ! -e .jig/product/systems.json && echo \"\$0\" | grep -q 'systems.json not written: the repo still holds a docmap'" "$out"
 msg="systems: the docmap is read until update converts it"
-expect_pass test "$($J systems src/net/a.py 2>&1)" = "src/net/a.py: in no system in .jig/process/systems.json"
+expect_pass test "$($J systems src/net/a.py 2>&1)" = "src/net/a.py: in no system in .jig/product/systems.json"
 expect_pass sh -c "$J reading-list src/net/a.py | grep -qx '  docs/net/net.md'"
 msg="systems: update --apply converts docmap.json: each page a system, a subsystem by its folder, its globs as code, its tests empty; boards and not_docs kept; docmap.json gone"
 dry=$($UP 2>&1); $UP --apply >/dev/null 2>&1
 expect_pass sh -c "echo \"\$0\" | grep -q 'convert the docmap (.jig/process/docmap.json' && test ! -e .jig/process/docmap.json && python3 -c \"
-import json; d = json.load(open('.jig/process/systems.json'))
+import json; d = json.load(open('.jig/product/systems.json'))
 assert d == {'boards': ['docs/net/net.md'], 'not_docs': ['vendor/**'], 'systems': {'net': {'page': 'docs/net/net.md', 'code': ['src/net/**', 'main/**'], 'tests': [], 'subsystems': {'x': {'page': 'docs/net/x.md', 'code': ['src/net/x/**'], 'tests': []}}}}}, d\" && git diff --cached --name-status | grep -qx 'D	.jig/process/docmap.json'" "$dry"
 msg="systems: update's own commit passes the hook: a converted system isn't new, so its empty tests are survey's"
 expect_pass git commit -qm update
@@ -1232,9 +1232,9 @@ expect_pass test "$($UP 2>&1 | head -1)" = "up to date"
 
 msg="systems: with both maps here, survey names each page whose globs differ, and update keeps systems.json and removes docmap.json"
 printf '{"docmap": {"docs/net/net.md": ["src/net/**"]}, "not_docs": ["vendor/**"]}\n' > .jig/process/docmap.json && git add -A && git -c core.hooksPath=/dev/null commit -qm "both maps"
-out=$($J survey 2>&1); before=$(cat .jig/process/systems.json)
+out=$($J survey 2>&1); before=$(cat .jig/product/systems.json)
 $UP --apply >/dev/null 2>&1
-expect_pass sh -c "echo \"\$0\" | grep -q 'docs/net/net.md: only its system.s code has main/\*\*' && echo \"\$0\" | grep -q 'docs/net/x.md: a system.s page, not in the docmap' && test ! -e .jig/process/docmap.json && python3 -c \"import json,sys; assert json.load(open('.jig/process/systems.json'))['systems'] == json.loads(sys.argv[1])['systems']\" \"\$1\"" "$out" "$before"
+expect_pass sh -c "echo \"\$0\" | grep -q 'docs/net/net.md: only its system.s code has main/\*\*' && echo \"\$0\" | grep -q 'docs/net/x.md: a system.s page, not in the docmap' && test ! -e .jig/process/docmap.json && python3 -c \"import json,sys; assert json.load(open('.jig/product/systems.json'))['systems'] == json.loads(sys.argv[1])['systems']\" \"\$1\"" "$out" "$before"
 undo
 
 msg="systems: update --apply converts the map keys an old config.json still holds"
@@ -1244,10 +1244,10 @@ c = json.load(open('.jig/process/config.json'))
 c.update({'docmap': {'docs/net/net.md': ['src/net/**']}, 'not_docs': [], 'version': 12})
 json.dump(c, open('.jig/process/config.json', 'w'), indent=2)
 PY
-git rm -q .jig/process/systems.json .jig/process/docmap.json && git add -A && git -c core.hooksPath=/dev/null commit -qm "the old layout"
+git rm -q .jig/product/systems.json .jig/process/docmap.json && git add -A && git -c core.hooksPath=/dev/null commit -qm "the old layout"
 $UP --apply >/dev/null 2>&1
 expect_pass python3 -c "
-import json; c = json.load(open('.jig/process/config.json')); d = json.load(open('.jig/process/systems.json'))
+import json; c = json.load(open('.jig/process/config.json')); d = json.load(open('.jig/product/systems.json'))
 assert d['systems'] == {'net': {'page': 'docs/net/net.md', 'code': ['src/net/**'], 'tests': []}}, d
 assert not {'docmap', 'not_docs'} & set(c), c"
 }
@@ -3250,7 +3250,7 @@ msg="kinds: the hook refuses a family key set in a kind that takes it null"
 cfgset pin '"v1.0.0"' && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.pin. is set, but only a pararepo sets it: in an orthorepo it is null'" "$out"
 msg="kinds: the hook refuses genres in an orthorepo's systems.json"
-python3 -c "import json; f='.jig/process/systems.json'; d=json.load(open(f)); d['genres']=['a']; json.dump(d, open(f,'w'), indent=2)" && git add -A
+python3 -c "import json; f='.jig/product/systems.json'; d=json.load(open(f)); d['genres']=['a']; json.dump(d, open(f,'w'), indent=2)" && git add -A
 out=$(git commit -qm x 2>&1); rc=$?; undo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'genres. names a metarepo.s genre folders, and this is an orthorepo'" "$out"
 msg="kinds: jig.py names no meta.json or para.json but the two files update converts"
@@ -3267,17 +3267,17 @@ out=$($UP --apply 2>&1)
 msg="kinds update: an orthorepo's config gains kind ortho and every family key null, and the commit passes"
 expect_pass sh -c "test \"\$(python3 -c \"import json; c = json.load(open('.jig/process/config.json')); print([c[k] for k in ('kind', 'paras', 'meta', 'pin', 'contract_paths')])\")\" = \"['ortho', None, None, None, None]\" && git commit -qm 'jig update'"
 KM="$T/kinds-meta"; pcnew "$KM" && git add -A && git commit -qm init && $J init --meta --name km --genres a,b >/dev/null && git add -A && git commit -qm "TOOL: meta-init"
-oldcfg && python3 -c "import json; f='.jig/process/systems.json'; d=json.load(open(f)); del d['genres']; json.dump(d, open(f,'w'), indent=2)"
+oldcfg && python3 -c "import json; f='.jig/product/systems.json'; d=json.load(open(f)); del d['genres']; json.dump(d, open(f,'w'), indent=2)"
 printf '{"name": "kmeta", "pararepos": ["kp"], "genres": ["a", "b"], "entry_files": ["docs/glossary.md"], "tag_pattern": "^v\\\\d+\\\\.\\\\d+$", "decision_prefix": "D-"}\n' > .jig/process/meta.json
 sed -i.bak 's|generated from .jig/process/config.json|generated from .jig/process/meta.json|' AGENTS.md && rm AGENTS.md.bak && nh "TOOL: an older metarepo"
 out=$($UP 2>&1)
 msg="kinds update: a metarepo's dry run lists under Removed each dropped key with its value, and meta.json"
-expect_pass sh -c "echo \"\$0\" | sed -n '/^Removed/,/^\$/p' | grep -q '.jig/process/meta.json: entry_files \[\"docs/glossary.md\"\] (the files a pararepo cites' && echo \"\$0\" | grep -q '.jig/process/meta.json: tag_pattern \"' && echo \"\$0\" | grep -q '.jig/process/meta.json: decision_prefix \"D-\"' && echo \"\$0\" | grep -q '^  .jig/process/meta.json (what jig reads of it moves to .jig/process/config.json and .jig/process/systems.json)'" "$out"
+expect_pass sh -c "echo \"\$0\" | sed -n '/^Removed/,/^\$/p' | grep -q '.jig/process/meta.json: entry_files \[\"docs/glossary.md\"\] (the files a pararepo cites' && echo \"\$0\" | grep -q '.jig/process/meta.json: tag_pattern \"' && echo \"\$0\" | grep -q '.jig/process/meta.json: decision_prefix \"D-\"' && echo \"\$0\" | grep -q '^  .jig/process/meta.json (what jig reads of it moves to .jig/process/config.json and .jig/product/systems.json)'" "$out"
 msg="kinds update: and says the AGENTS.md block is a job's (M4)"
 expect_pass sh -c "echo \"\$0\" | grep -q '^  AGENTS.md: has no metarepo block, or one older.*(M4)'" "$out"
 $UP --apply >/dev/null 2>&1; fam=$(family)
 msg="kinds update: a metarepo's name and pararepos move into config.json, its genres into systems.json, meta.json goes, and the commit passes"
-expect_pass sh -c "test \"\$0\" = '[\"meta\", \"kmeta\", [\"kp\"], null, null, null]' && python3 -c \"import json; assert json.load(open('.jig/process/systems.json'))['genres'] == ['a', 'b']\" && test ! -e .jig/process/meta.json && test -f .jig/process/rules/rules-metarepo.md && git commit -qm 'TOOL: jig update'" "$fam"
+expect_pass sh -c "test \"\$0\" = '[\"meta\", \"kmeta\", [\"kp\"], null, null, null]' && python3 -c \"import json; assert json.load(open('.jig/product/systems.json'))['genres'] == ['a', 'b']\" && test ! -e .jig/process/meta.json && test -f .jig/process/rules/rules-metarepo.md && git commit -qm 'TOOL: jig update'" "$fam"
 KP="$T/kinds-para"; pcnew "$KP" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 oldcfg && printf '{"meta": "kmeta", "pin": "v0.1.0", "contract_paths": ["api/**"], "defer_until": "2999-01-01"}\n' > .jig/process/para.json && nh "an older pararepo"
 out=$($UP 2>&1)
@@ -3449,7 +3449,7 @@ expect_pass sh -c "$J survey | grep -qF 'docs/band/band.md -> docs/watch/datashe
 printf '# Band\n\nThe strap. [ds](../datasheets/qx-9.pdf)\n' > docs/band/band.md && git add -A && git commit -qm "band its own"
 
 msg="survey: a page-shaped file beside its system's page is a flat part page, at home; a note there is a linked file"
-printf '# Power\n\nThe rails.\n\n## Invariants\n- 3.3V — the parts are 3.3V; held by test_rails.\n' > docs/watch/power.md
+printf '# Power\n\nThe rails.\n\n## Invariants\n- `promises.md` I1\n' > docs/watch/power.md
 printf '# Bring-up\n' > docs/watch/bringup.md && printf '[bring-up](bringup.md)\n' >> docs/watch/watch.md
 git add -A && git commit -qm "candidate"
 expect_pass hrsurvey "assert r['homeless'] == [], r['homeless']
@@ -3459,12 +3459,13 @@ git add -A && git commit -qm "a note links an image"
 msg="datasheets: a file a note in the page's folder links is not unlinked"
 expect_pass hrsurvey "assert 'docs/watch/img/scope.png' not in r['datasheets_unlinked'], r['datasheets_unlinked']"
 msg="survey: the flat part page is read against the page contract"
-printf '\n## Invariants\n- Rails are 3.3V\n' > docs/watch/power.md && git add -A && git commit -qm "power bare invariant"
+# Planted: the hook refuses an invariant stated on a page; survey lists one from before the rule.
+printf '\n## Invariants\n- Rails are 3.3V\n' > docs/watch/power.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "power bare invariant"
 expect_pass hrsurvey "assert 'docs/watch/power.md' in [e['path'] for e in r['page_contract']], r['page_contract']"
 
 msg="page contract: a board page is read against it like any page"
 printf '\n## Invariants\n- Pins are 3.3V\n' >> docs/watch/watch.md
-git add -A && git commit -qm "bare invariant"
+git add -A && git -c core.hooksPath=/dev/null commit -qm "bare invariant"
 expect_pass hrsurvey "assert 'docs/watch/watch.md' in [e['path'] for e in r['page_contract']], r['page_contract']"
 msg="page contract: the board template, filled in nowhere, is on the contract"
 # Planted: alone in its folder, which the hook refuses; only its contract is asked here.
@@ -3536,7 +3537,7 @@ board "b['docmap'] = {'docs/prod/devkit/devkit.md': ['platformio.ini']}"
 git add -A && git -c core.hooksPath=/dev/null commit -qm "map the devkit"
 msg="board gate: a page docmap maps but boards doesn't list is named, to add to boards"
 gate_ok G1; rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '^platformio.ini builds for a board no page covers: .jig/process/systems.json gives platformio.ini to the system whose page is docs/prod/devkit/devkit.md, which its boards doesn.t list: add it to boards'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '^platformio.ini builds for a board no page covers: .jig/product/systems.json gives platformio.ini to the system whose page is docs/prod/devkit/devkit.md, which its boards doesn.t list: add it to boards'" "$out"
 board "b['boards'] = ['docs/prod/devkit/devkit.md']"
 git add -A && git -c core.hooksPath=/dev/null commit -qm "register the devkit"
 msg="board gate: passes once a registered board page at subsystem depth covers platformio.ini"
@@ -3579,7 +3580,7 @@ expect_pass sh -c "echo \"\$0\" | grep -qF 'docs/hardware/watch.md → docs/watc
 board "b['version'] = 8" && git add -A && git -c core.hooksPath=/dev/null commit -qm older
 out=$($J update 2>&1)
 msg="old layout: update lists the moves for review with the docmap key, the stale reference and the boards lines"
-expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/hardware/: board files in the old layout' && echo \"\$0\" | grep -qF 'git mv docs/hardware/watch.md docs/watch/watch.md' && echo \"\$0\" | grep -qF 'git mv docs/hardware/components/rtc/r.pdf docs/datasheets/r.pdf' && echo \"\$0\" | grep -qF '.jig/process/systems.json page: docs/hardware/watch.md' && echo \"\$0\" | grep -qF 'README.md:1: See docs/hardware/watch.md' && echo \"\$0\" | grep -qF '.jig/process/systems.json boards: + docs/watch/watch.md' && echo \"\$0\" | grep -q 'repoint it'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/hardware/: board files in the old layout' && echo \"\$0\" | grep -qF 'git mv docs/hardware/watch.md docs/watch/watch.md' && echo \"\$0\" | grep -qF 'git mv docs/hardware/components/rtc/r.pdf docs/datasheets/r.pdf' && echo \"\$0\" | grep -qF '.jig/product/systems.json page: docs/hardware/watch.md' && echo \"\$0\" | grep -qF 'README.md:1: See docs/hardware/watch.md' && echo \"\$0\" | grep -qF '.jig/product/systems.json boards: + docs/watch/watch.md' && echo \"\$0\" | grep -q 'repoint it'" "$out"
 
 # The reserved name, an orphan datasheets/ folder, and not_docs.
 HN="$T/hwname"; pcnew "$HN" && mkdir -p docs/x/datasheets docs/datasheets docs/stuff/datasheets docs/site
@@ -3622,7 +3623,7 @@ for f in ('docs/watch/datasheets/notes.md', 'docs/watch/schematic.pdf'):
 rm -r docs && git add -A && git commit -qm update
 msg="update: in commit mode the line is the repo's, and update leaves it"
 board "b['reference_files'] = 'commit'" && printf 'docs/hardware/*/**/*.[pP][dD][fF]\n' >> .gitignore && git add -A && git -c core.hooksPath=/dev/null commit -qm commit-mode
-expect_pass test "$($J update 2>&1)" = "up to date"
+out=$($J update 2>&1); expect_pass test "$out" = "up to date"; [ "$out" = "up to date" ] || echo "$out"
 msg="update: in ignore mode, a .gitignore line of the repo's own is left and listed for review"
 board "b['reference_files'] = 'ignore'; b['version'] = 8" && printf '*.log\ndocs/hardware/**/*.pdf\n' > .gitignore && git add -A && git -c core.hooksPath=/dev/null commit -qm own-line
 out=$($J update 2>&1)
@@ -4913,10 +4914,10 @@ echo \"\$h\" | grep -q '^  docs/a/b.md: section: covers no file: a section of do
 msg="structure: --levels gives c its own file, the file it shares with f, and the file the rest of a reaches it through"
 expect_pass sh -c "$J survey --levels | grep -qF '  docs/a/c.md: subsystem: 1 own file, 1 shared with docs/a/f.md; reached through src/a/c/index.py, from 1 file'"
 msg="structure: survey lists docs/owners.json as declaring a, b and c with the docmap's files, named by scripts/gen.py"
-expect_pass sh -c "echo \"\$0\" | grep -qF '  docs/owners.json: declares docs/a/a.md, docs/a/b.md, docs/a/c.md; the same files as .jig/process/systems.json; named by scripts/gen.py'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qF '  docs/owners.json: declares docs/a/a.md, docs/a/b.md, docs/a/c.md; the same files as .jig/product/systems.json; named by scripts/gen.py'" "$out"
 msg="structure: with c's docmap globs changed, the map's line says it differs for c"
 board "b['docmap']['docs/a/c.md'] = ['src/a/c/index.py']" && git -c core.hooksPath=/dev/null commit -qam "c narrower"
-expect_pass sh -c "$J survey | grep -qF '  docs/owners.json: declares docs/a/a.md, docs/a/b.md, docs/a/c.md; differs from .jig/process/systems.json for docs/a/c.md'"
+expect_pass sh -c "$J survey | grep -qF '  docs/owners.json: declares docs/a/a.md, docs/a/b.md, docs/a/c.md; differs from .jig/product/systems.json for docs/a/c.md'"
 msg="structure: docs/a/c/d.md, covering no file, gets only the fold into docs/a/c.md, no deep_subsystems choice"
 mkdir -p docs/a/c && printf '# D\n\nThe d page.\n\n## X\n\nx\n' > docs/a/c/d.md
 # Planted: d is c's company while c stays flat, which the hook refuses.
@@ -4929,12 +4930,12 @@ printf '# G\n\nThe g page.\n\n## Invariants\n- g is g — it is; held by test_g.
 printf '# E\n\nThe e page.\n\n## Invariants\n- e is e — it is; held by test_e.\n' > docs/a/c/e.md && git add -A && git commit -qm "g, and e below c"
 printf '# behind\n' >> .jig/jig.py && git commit -qam behind
 out=$($J survey 2>&1); up=$($UP 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '  docs/a/g.md: unmapped: no system names it: make it a system.s page in .jig/process/systems.json, or fold it into docs/a/a.md' \
-&& echo \"\$1\" | grep -q '  docs/a/g.md: unmapped: no system names it: make it a system.s page in .jig/process/systems.json, or fold it into docs/a/a.md' \
+expect_pass sh -c "echo \"\$0\" | grep -q '  docs/a/g.md: unmapped: no system names it: make it a system.s page in .jig/product/systems.json, or fold it into docs/a/a.md' \
+&& echo \"\$1\" | grep -q '  docs/a/g.md: unmapped: no system names it: make it a system.s page in .jig/product/systems.json, or fold it into docs/a/a.md' \
 && ! echo \"\$1\" | grep -q 'fold docs/a/g.md'" "$out" "$up"
 msg="structure: a deep page with no docmap key gets the one unmapped answer, with no deep_subsystems choice"
 expect_pass sh -c "l=\$(echo \"\$0\" | sed -n '/^Pages below a subsystem/,/^\$/p' | grep '^  docs/a/c/e.md: ')
-echo \"\$l\" | grep -q 'unmapped: no system names it: make it a system.s page in .jig/process/systems.json, or fold it into docs/a/c.md' && ! echo \"\$l\" | grep -q deep_subsystems \
+echo \"\$l\" | grep -q 'unmapped: no system names it: make it a system.s page in .jig/product/systems.json, or fold it into docs/a/c.md' && ! echo \"\$l\" | grep -q deep_subsystems \
 && ! echo \"\$1\" | grep -q 'fold docs/a/c/e.md'" "$out" "$up"
 git checkout -q HEAD~1 -- .jig/jig.py && git commit -qam back
 msg="structure: locale files keyed by page names, a JSON file nested 2000 deep, a register's counter and the repo's own words hold nothing"
@@ -4997,7 +4998,7 @@ assert 'docs/c/c.md' not in h and 'docs/c/d.md' not in h, h"
 behind
 msg="homes: the dry run lists the two moves, the docmap key and the AGENTS.md line naming the folder"
 out=$($UP 2>&1)
-expect_pass sh -c "for w in 'git mv docs/systems/a.md docs/a.md' 'git mv docs/systems/b.md docs/b.md' '.jig/process/systems.json page: docs/systems/a.md' 'AGENTS.md:[0-9]*: - Pages live in .docs/systems/.'; do echo \"\$0\" | grep -q \"^      \$w\" || { echo \"missing \$w\"; exit 1; }; done" "$out"
+expect_pass sh -c "for w in 'git mv docs/systems/a.md docs/a.md' 'git mv docs/systems/b.md docs/b.md' '.jig/product/systems.json page: docs/systems/a.md' 'AGENTS.md:[0-9]*: - Pages live in .docs/systems/.'; do echo \"\$0\" | grep -q \"^      \$w\" || { echo \"missing \$w\"; exit 1; }; done" "$out"
 $UP --apply >/dev/null 2>&1 && git commit -qm update
 git mv docs/systems/a.md docs/a.md && git mv docs/systems/b.md docs/b.md
 sed -i.bak 's|`docs/systems/`|`docs/`|' AGENTS.md && rm AGENTS.md.bak
@@ -5026,7 +5027,7 @@ expect_pass sh -c "echo \"\$0\" | grep -A2 '^Pages below a subsystem' | tail -1 
 behind
 msg="homes: the dry run lists the deep page to review; --apply writes no deep_subsystems key"
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
-expect_pass sh -c "echo \"\$0\" | sed -n '/^Repo files to review/,/^\$/p' | grep -q '^  docs/a/b/c/c.md: below a subsystem' && ! grep -q deep_subsystems .jig/process/systems.json" "$out"
+expect_pass sh -c "echo \"\$0\" | sed -n '/^Repo files to review/,/^\$/p' | grep -q '^  docs/a/b/c/c.md: below a subsystem' && ! grep -q deep_subsystems .jig/product/systems.json" "$out"
 git add -A && git commit -qm update
 board "b['deep_subsystems'] = {'docs/a/b/c': 'own module; independent of b'}" && git add -A && git commit -qm approve
 msg="homes: with docs/a/b/c approved, survey doesn't list docs/a/b/c/c.md"
@@ -5034,7 +5035,7 @@ expect_pass homes "assert 'docs/a/b/c/c.md' not in h, h"
 behind
 msg="homes: update keeps the deep_subsystems entry and calls no key unknown"
 out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
-expect_pass sh -c "! echo \"\$0\" | grep -q 'not one jig knows' && python3 -c \"import json; assert json.load(open('.jig/process/systems.json'))['deep_subsystems'] == {'docs/a/b/c': 'own module; independent of b'}\"" "$out"
+expect_pass sh -c "! echo \"\$0\" | grep -q 'not one jig knows' && python3 -c \"import json; assert json.load(open('.jig/product/systems.json'))['deep_subsystems'] == {'docs/a/b/c': 'own module; independent of b'}\"" "$out"
 git add -A && git commit -qm update
 board "b['deep_subsystems'] = {'docs/a/b/c': ''}" && git add -A && git commit -qm unreason
 msg="homes: an empty rationale approves nothing"
@@ -5057,7 +5058,7 @@ expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/e/f/g/h/h.md: move it to docs
 behind
 msg="homes: update's deep row names the docmap key a fold touches"
 out=$($UP 2>&1)
-expect_pass sh -c "echo \"\$0\" | sed -n '/^  docs\/e\/f\/g\/g.md: below a subsystem/,/^  [^ ]/p' | grep -q '^      .jig/process/systems.json page: docs/e/f/g/g.md'" "$out"
+expect_pass sh -c "echo \"\$0\" | sed -n '/^  docs\/e\/f\/g\/g.md: below a subsystem/,/^  [^ ]/p' | grep -q '^      .jig/product/systems.json page: docs/e/f/g/g.md'" "$out"
 
 # What a citation is not: bytes in a binary, a longer name, the same path under another repo.
 HB="$T/homes-bytes"; pcnew "$HB" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
@@ -5240,7 +5241,7 @@ expect_pass sh -c "echo \"\$0\" | sed -n '/^Pages outside the docs tree/,/^\$/p'
 behind
 msg="house: update proposes moving both, with their docmap keys"
 out=$($UP 2>&1)
-expect_pass sh -c "for w in 'git mv docs/crates/s/store.md docs/store.md' 'git mv docs/crates/s/lib.md docs/lib.md' '.jig/process/systems.json page: docs/crates/s/store.md' '.jig/process/systems.json page: docs/crates/s/lib.md'; do echo \"\$0\" | grep -q \"^      \$w\" || { echo \"missing \$w\"; exit 1; }; done" "$out"
+expect_pass sh -c "for w in 'git mv docs/crates/s/store.md docs/store.md' 'git mv docs/crates/s/lib.md docs/lib.md' '.jig/product/systems.json page: docs/crates/s/store.md' '.jig/product/systems.json page: docs/crates/s/lib.md'; do echo \"\$0\" | grep -q \"^      \$w\" || { echo \"missing \$w\"; exit 1; }; done" "$out"
 
 HL="$T/homes-nolead"; pcnew "$HL" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 mkdir -p docs/s && printf '# S\n\n## Part\n\nText.\n' > docs/s/s.md && git add -A && git commit -qm page
@@ -5276,7 +5277,7 @@ mkdir -p docs && printf 'Ideas.\n' > docs/ideas.md && git add -A && git commit -
 expect_pass sh -c "! $J survey | grep -q '/jig:adopt'"
 
 # A page's form is refused when a change puts it wrong; one already wrong is survey's.
-ipage() { mkdir -p "$(dirname "$1")" && printf '# P\n\nP keeps rows.\n\n## Invariants\n- rows stay sorted\n' > "$1"; }
+ipage() { mkdir -p "$(dirname "$1")" && printf '# P\n\nP keeps rows.\n\n## Invariants\n- `promises.md` I1\n' > "$1"; }
 frefused() { out=$(git commit -qm "$1" 2>&1); rc=$?; git reset -q --hard; git clean -fdq; }
 HF="$T/homes-form"; pcnew "$HF" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
 ipage docs/a/a.md && ipage docs/a/c.md && ipage docs/a/d/d.md && mkf docs/a/d/wiring.pdf src/x.py
@@ -5309,12 +5310,12 @@ msg="form: the same removal with the page moved flat commits"
 git rm -q docs/a/d/wiring.pdf && git mv docs/a/d/d.md docs/a/d.md && expect_pass git commit -qm flatten
 msg="form: a lone page already on trunk commits when its text or src/ changes, and survey still lists it"
 ipage docs/a/e/e.md && git add -A && git -c core.hooksPath=/dev/null commit -qm planted
-printf -- '- one more\n' >> docs/a/e/e.md && git add -A && expect_pass git commit -qm edit
+printf 'one more\n' >> docs/a/e/e.md && git add -A && expect_pass git commit -qm edit
 printf 'y\n' > src/x.py && git add -A && expect_pass git commit -qm src
 expect_pass sh -c "$J survey | grep -q '^  docs/a/e/e.md: flat at docs/a/e.md'"
 msg="form: a lone unnamed folder page isn't refused; survey says name it in docmap"
 mkdir -p docs/g && printf '# G\n\nNotes.\n' > docs/g/g.md && git add -A && expect_pass git commit -qm unnamed
-expect_pass sh -c "$J survey | grep -q '^  docs/g/g.md: flat at docs/g.md: .*make it a system.s page in .jig/process/systems.json'"
+expect_pass sh -c "$J survey | grep -q '^  docs/g/g.md: flat at docs/g.md: .*make it a system.s page in .jig/product/systems.json'"
 msg="form: an exception the owner recorded for a page's shape lets a change put it back"
 ipage docs/n/n.md && board "b['docmap']['docs/n/n.md'] = ['src/n/**']; b['findings'] = {'shape:docs/n/n.md': 'exception: schematics land next month'}"
 git add -A && git -c core.hooksPath=/dev/null commit -qm "n, excepted" && git mv docs/n/n.md docs/n.md && git commit -qm "n flat"
@@ -5334,7 +5335,7 @@ msg="form: update's fold of a deep page drafts the move flat of the page it leav
 sed '1,/^## Invariants/d' docs/q/r/s/s.md >> docs/q/r/r.md && git rm -q docs/q/r/s/s.md && git add -A && git mv docs/q/r/r.md docs/q/r.md
 expect_pass git commit -qm "fold s"
 msg="form: the joined fold holds one ## Invariants with both pages' entries"
-expect_pass sh -c "test \"\$(grep -c '^## Invariants' docs/q/r.md)\" = 1 && test \"\$(grep -c '^- rows stay sorted' docs/q/r.md)\" = 2"
+expect_pass sh -c "test \"\$(grep -c '^## Invariants' docs/q/r.md)\" = 1 && test \"\$(grep -c '^- .promises.md. I1' docs/q/r.md)\" = 2"
 msg="form: an approved move of a lone folder page lands flat, and its commit passes"
 ipage docs/w/k/k.md && board "b['docmap']['docs/w/k/k.md'] = []" && git add -A && git -c core.hooksPath=/dev/null commit -qm "lone k"
 board "b['findings']['page:docs/w/k/k.md'] = 'approved'" && git -c core.hooksPath=/dev/null commit -qam "k approved" && behind
@@ -5358,7 +5359,7 @@ msg="form: a one-page edit in a tree of hundreds of pages is judged in seconds, 
 # 30 systems of 10 pages, each mapped to code of its own with a README beside it: a stray .md apiece.
 python3 -c "
 import json, os
-b = json.load(open('.jig/process/systems.json'))
+b = json.load(open('.jig/product/systems.json'))
 for i in range(30):
     os.makedirs(f'docs/t{i}', exist_ok=True)
     for j in range(10):
@@ -5368,8 +5369,8 @@ for i in range(30):
         open(f'src/t{i}/p{j}/a.py', 'w').write('x\\n')
         open(f'src/t{i}/p{j}/README.md', 'w').write('readme\\n')
         b['systems'][f't{i}-p{j}'] = {'page': page, 'code': [f'src/t{i}/p{j}/**'], 'tests': ['t']}
-json.dump(b, open('.jig/process/systems.json', 'w'), indent=2)"
-git add -A && git -c core.hooksPath=/dev/null commit -qm many && printf -- '- e\n' >> docs/t1/p1.md && git add -A
+json.dump(b, open('.jig/product/systems.json', 'w'), indent=2)"
+git add -A && git -c core.hooksPath=/dev/null commit -qm many && printf 'e\n' >> docs/t1/p1.md && git add -A
 start=$(date +%s); out=$($J rules --staged 2>&1); took=$(( $(date +%s) - start ))
 expect_pass sh -c "test $took -lt 20 && test \"\$0\" = ok" "$out"
 git reset -q --hard
@@ -5382,6 +5383,119 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'docs/h/h.md: flat at
 git merge --abort 2>/dev/null
 msg="form: the merge's hint says to abort and fix it on the job's branch"
 expect_pass sh -c "echo \"\$0\" | grep -q 'git merge --abort., which puts pf.s entry back, fix it on b-pf'" "$out"
+
+# ---- the homes each kind of document has (rules-docs.md, Homes): the map, guides, notes,
+# documents and promises.
+HK="$T/homes-kinds"; pcnew "$HK" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+msg="homes: a write of the map keeps every key it takes, guides and code_endings among them"
+expect_pass python3 -c "import sys; sys.path.insert(0, '.jig'); import jig; d={k: ['x'] for k in jig.SYSTEMS_KEYS}; d['systems']={}; assert jig.board_systems(d) == d"
+msg="homes: init writes the systems map and the promises into .jig/product/, and nothing at the map's old path"
+expect_pass sh -c "test -f .jig/product/systems.json && test ! -e .jig/process/systems.json && grep -qx '## Invariants' .jig/product/promises.md && grep -qx '## Dependencies' .jig/product/promises.md"
+hsys() { python3 -c "import json; f='.jig/product/systems.json'; d=json.load(open(f)); $1; open(f, 'w').write(json.dumps(d, indent=2))"; }
+mkdir -p docs src && printf '# A\n\nThe a system.\n\n## Limits\n\nRetries stop at `MAX_RETRIES`, 30 of them.\n' > docs/a.md
+printf '# B\n\nThe b system.\n\n## Queue\n\nIt drains.\n' > docs/b.md && printf 'x\n' > src/a.py && printf 'x\n' > src/b.py
+hsys "d['systems'] = {'a': {'page': 'docs/a.md', 'code': ['src/a.py'], 'tests': ['t']}, 'b': {'page': 'docs/b.md', 'code': ['src/b.py'], 'tests': ['t']}}"
+git add -A && git commit -qm systems
+printf '# Tour\n\nDraws on: docs/a.md § Limits, docs/b.md § Queue\n\nHow a retry reaches the queue: see [the limits](a.md#limits).\n' > docs/tour.md
+hsys "d['guides'] = ['docs/tour.md']"
+msg="homes: a guide listed under guides passes the hook, and survey calls it neither a stray nor a page"
+git add -A; out=$($J rules --staged 2>&1)
+expect_pass sh -c "test \"\$0\" = ok && ! $J survey 2>&1 | grep -q 'docs/tour.md'" "$out"
+git commit -qm guide
+msg="homes: the hook refuses a guide stating a constant's name its source holds, naming the source"
+printf 'It retries `MAX_RETRIES` times.\n' >> docs/tour.md && git add -A; out=$($J rules --staged 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'docs/tour.md: states .MAX_RETRIES., which docs/a.md § Limits holds'" "$out"
+msg="homes: the hook refuses a guide stating a figure its source holds"
+git checkout -q -- docs/tour.md 2>/dev/null; git reset -q; git checkout -q -- docs/tour.md; printf 'Up to 30 tries.\n' >> docs/tour.md && git add -A; out=$($J rules --staged 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'docs/tour.md: states 30, a figure docs/a.md § Limits holds'" "$out"
+msg="homes: the hook refuses a guide's link to an anchor its page doesn't have"
+git reset -q; git checkout -q -- docs/tour.md; printf 'See [it](b.md#drain).\n' >> docs/tour.md && git add -A; out=$($J rules --staged 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'docs/tour.md: links b.md#drain, and docs/b.md has no heading #drain'" "$out"
+git reset -q; git checkout -q -- docs/tour.md
+msg="homes: a guide naming a command, a path and a date its source names passes the hook"
+printf '\nRun `python3 app.py` for `/api/v1/users`; since `2026-12-18`.\n' >> docs/a.md && git add -A && git commit -qm names
+printf 'Run `python3 app.py` for `/api/v1/users`; since `2026-12-18`.\n' >> docs/tour.md && git add -A; out=$($J rules --staged 2>&1)
+expect_pass sh -c "test \"\$0\" = ok" "$out"
+git reset -q; git checkout -q -- docs/tour.md
+msg="homes: a change to a page a guide draws on puts the guide's still-true line in the fold-in"
+git checkout -q -b work && printf 'y\n' >> src/a.py && git add -A && git commit -qm a >/dev/null
+fl=$(python3 -c "import sys; sys.path.insert(0, '.jig'); import jig; from pathlib import Path; print(jig.foldin_lines(Path('.'), jig.Board.load(Path('.')), 'work'))")
+expect_pass sh -c "echo \"\$0\" | grep -qF -- '- [ ] docs/tour.md — guide, still true? updated / no change because ___   (draws on docs/a.md § Limits)'" "$fl"
+msg="homes: reading-list names the guide only for a file whose page it draws on"
+expect_pass sh -c "$J reading-list src/a.py | grep -q '^  docs/tour.md   (draws on docs/a.md § Limits)' && printf 'x\n' > src/c.py && ! $J reading-list src/c.py | grep -q tour.md"
+rm -f src/c.py; git checkout -q main
+msg="homes: survey lists an owner's note at the root as a stray bound for .jig/project/notes/"
+printf '# Setup\n\nSteps.\n' > OWNER-SETUP.md && mkdir -p docs/research && printf '# Findings\n\nx\n' > docs/research/gauge-report.md && printf '1,2\n' > docs/research/run.csv
+mkdir -p src/reports tests/results && printf 'x\n' > src/reports/generator.py && printf '{}\n' > tests/results/expected.json
+mkdir -p scripts/reports && printf 'x\n' > scripts/reports/gen.sh
+hsys "d['systems']['a']['code'].append('src/reports/*'); d['systems']['a']['tests'].append('tests/results/*')"
+git add -A && git commit -qm strays; out=$($J survey 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '^OWNER-SETUP.md → .jig/project/notes/: a note for the owner'" "$out"
+msg="homes: survey lists a report and its data off their home as bound for .jig/project/documents/"
+expect_pass sh -c "echo \"\$0\" | grep -q '^docs/research/gauge-report.md → .jig/project/documents/: a report' && echo \"\$0\" | grep -q '^  docs/research/run.csv: a report.s data'" "$out"
+msg="homes: survey counts no system's code or tests, and no script by its ending, as a report's data"
+expect_pass sh -c "! echo \"\$0\" | grep -qE '(src/reports/generator.py|tests/results/expected.json|scripts/reports/gen.sh): a report.s data'" "$out"
+msg="homes: update's dry run lists the note and the report with their homes"
+behind; out=$($UP 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'OWNER-SETUP.md: no home: it goes to .jig/project/notes/' && echo \"\$0\" | grep -q 'docs/research/gauge-report.md: no home: it goes to .jig/project/documents/'" "$out"
+git reset -q --hard HEAD~1 >/dev/null
+msg="homes: rig lists a note under Waiting on you with what it waits on, and counts it"
+mkdir -p .jig/project/notes && printf '# Flash the board\n\nWaits on: the owner, with the board\n\n1. Plug it in.\n' > .jig/project/notes/flash.md
+out=$($J rig 2>&1)
+expect_pass sh -c "echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p' | grep -q '  note    .jig/project/notes/flash.md  waits on the owner, with the board: Flash the board' && echo \"\$0\" | head -1 | grep -q '^1 thing waiting'" "$out"
+msg="homes: with the note deleted it is gone from rig"
+rm .jig/project/notes/flash.md; expect_pass sh -c "! $J rig 2>&1 | grep -q flash.md"
+msg="homes: survey lists a document not yet committed"
+mkdir -p .jig/project/documents && printf '# Gauge\n\nrows\n' > .jig/project/documents/gauge.md
+expect_pass sh -c "$J survey 2>&1 | grep -q '^  .jig/project/documents/gauge.md: a document is committed when it lands'"
+git add -A && git commit -qm "document lands" && land=$(git rev-parse HEAD)
+msg="homes: the hook refuses a commit deleting a document without its map entry"
+git rm -q .jig/project/documents/gauge.md; out=$($J rules --staged 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'deleting a document adds its entry to .jig/project/documents/documents.json'" "$out"
+msg="homes: the hook refuses an entry whose commit doesn't hold the document"
+mkdir -p .jig/project/documents && printf '[{"slug": "gauge", "commit": "%s", "parts": [{"part": "row 1", "to": "open"}]}]\n' "$(git rev-parse HEAD~1)" > .jig/project/documents/documents.json
+git add -A; out=$($J rules --staged 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'gauge.s commit .* doesn.t hold'" "$out"
+msg="homes: the hook refuses an entry whose id resolves to no item"
+printf '[{"slug": "gauge", "commit": "%s", "parts": [{"part": "row 1", "to": "01ZZZZZZZZZZZZZZZZZZZZZZZZ"}]}]\n' "$land" > .jig/project/documents/documents.json
+git add -A; out=$($J rules --staged 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'resolves to no item'" "$out"
+msg="homes: a document taken in, deleted with its entry, passes"
+printf '[{"slug": "gauge", "commit": "%s", "parts": [{"part": "row 1", "to": "open"}, {"part": "row 2", "to": "let go: the owner, not now"}]}]\n' "$land" > .jig/project/documents/documents.json
+git add -A; out=$($J rules --staged 2>&1); expect_pass test "$out" = ok
+git commit -qm "gauge taken in"
+msg="homes: the hook refuses an invariant added to a page, and takes a pointer"
+printf '\n## Invariants\n\n- Retries stop — a loop; held by test_retry.\n' >> docs/b.md && git add -A; out=$($J rules --staged 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'docs/b.md: an invariant stated on a page goes in .jig/product/promises.md'" "$out"
+git reset -q; git checkout -q -- docs/b.md
+msg="homes: a page's Invariants pointing to promises.md passes"
+printf '\n## Invariants\n\n- `promises.md` I1\n' >> docs/b.md && git add -A; out=$($J rules --staged 2>&1); expect_pass test "$out" = ok
+git commit -qm pointer
+msg="homes: survey lists a hard rule naming a test only a page names (not one a test file holds), an invariant held by prose, and a page holding principles"
+python3 - <<'PY'
+f = '.jig/product/promises.md'; s = open(f).read()
+s = s.replace('- H1 <the rule>. Why: <why>. Held by: test `<test_name>`. Since: <date>.', '- H1 No secrets in logs. Why: leaks. Held by: test `test_no_secrets`. Since: 2026-12-18.\n- H2 Ids stay. Why: links. Held by: test `test_ids`, test `tests/test_ids.py`. Since: 2026-12-18.')
+s = s.replace('- I1 <the fact>. Why: <why>. Held by: step `<check step>`. Since: <date>.', '- I1 Retries stop. Why: a loop. Held by: care. Since: 2026-12-18.')
+open(f, 'w').write(s)
+PY
+printf '# C\n\nThe c system.\n\n## Principles\n\n- Fast first.\n\n## Notes\n\nSee test_no_secrets.\n' > docs/c.md
+mkdir -p tests && printf 'def test_ids(): pass\n' > tests/test_ids.py
+git add -A && git -c core.hooksPath=/dev/null commit -qm promises; out=$($J survey 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '^  .jig/product/promises.md H1: names test .test_no_secrets., which isn.t in the repo' && ! echo \"\$0\" | grep -q 'promises.md H2' && echo \"\$0\" | grep -q '^  .jig/product/promises.md I1: held only by prose' && echo \"\$0\" | grep -q '^  docs/c.md: holds principles: the repo.s promises are one file'" "$out"
+msg="homes: with the map still at .jig/process/systems.json, survey and update's dry run list its git mv, and update --apply and init --meta --genres refuse, writing no new one"
+git mv .jig/product/systems.json .jig/process/systems.json && git -c core.hooksPath=/dev/null commit -qm "the old map"
+out=$($J survey 2>&1); behind; out2=$($UP 2>&1); out3=$($UP --apply 2>&1); rc=$?; out4=$($J init --meta --genres a,b 2>&1); rc2=$?
+expect_pass sh -c "test $rc = 2 && test $rc2 = 2 && test ! -e .jig/product/systems.json && for o in \"\$@\"; do echo \"\$o\" | grep -q 'git mv .jig/process/systems.json .jig/product/systems.json' || exit 1; done" sh "$out" "$out2" "$out3" "$out4"
+HM="$T/homes-meta"; pcnew "$HM" && git add -A && git commit -qm init && $J init >/dev/null && $J init --meta --name fam >/dev/null && git add -A && git commit -qm board
+msg="homes: in a metarepo, an invariant held by a decision record in force is held; one naming a record not in force is listed"
+mkdir -p .jig/product/decisions && printf '# 0001 One store\n\n- **Status:** in force\n' > .jig/product/decisions/0001-one-store.md
+python3 - <<'PY'
+f = '.jig/product/promises.md'; s = open(f).read()
+s = s.replace('- I1 <the fact>. Why: <why>. Held by: step `<check step>`. Since: <date>.', '- I1 One store. Why: one truth. Held by: record 0001. Since: 2026-12-18.\n- I2 Two keys. Why: rotation. Held by: record 0009. Since: 2026-12-18.')
+open(f, 'w').write(s)
+PY
+git add -A && git commit -qm promises; out=$($J survey 2>&1)
+expect_pass sh -c "! echo \"\$0\" | grep -q 'promises.md I1' && echo \"\$0\" | grep -q 'promises.md I2: names record 0009, which isn.t in force'" "$out"
 }
 
 # ---------------------------------------------------------------- update's AGENTS.md lines
@@ -5469,13 +5583,13 @@ out=$($J survey 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'glob features/
 board "b['not_docs'] = []"
 git commit -qm docs --no-verify
 msg="meta docs: update proposes genres from the folders under docs/, in systems.json"
-out=$($UP 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^  .jig/process/systems.json: declare its genres.*\"genres\": \[\"products\"\]'" "$out"
+out=$($UP 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^  .jig/product/systems.json: declare its genres.*\"genres\": \[\"products\"\]'" "$out"
 
 MG="$T/meta-genres"; mkdir -p "$MG" && cd "$MG" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
 $J init --meta --no-hooks --genres product-ecosystem >/dev/null
 msg="meta docs: --genres product-ecosystem writes the four genres to systems.json, none to config.json"
-expect_pass python3 -c "import json; assert json.load(open('.jig/process/systems.json'))['genres'] == ['products', 'features', 'principles', 'concepts'] and 'genres' not in json.load(open('.jig/process/config.json'))"
+expect_pass python3 -c "import json; assert json.load(open('.jig/product/systems.json'))['genres'] == ['products', 'features', 'principles', 'concepts'] and 'genres' not in json.load(open('.jig/process/config.json'))"
 msg="meta docs: and a ### term per genre under # Basic terms in docs/glossary.md, in sorted order"
 expect_pass sh -c "grep '^### ' docs/glossary.md | tr '\n' ' ' | grep -qx '### concepts ### features ### principles ### products '"
 mkdir -p docs/misc && printf '# z\n\nZ is.\n' > docs/misc/z.md && git add -A
@@ -5484,7 +5598,7 @@ out=$($J survey 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/misc/z
 MC="$T/meta-custom"; mkdir -p "$MC" && cd "$MC" && git init -q -b main && git config user.email t@t && git config user.name t
 cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init --meta --no-hooks --genres a,b >/dev/null
 msg="meta docs: --genres a,b writes those two, each a ### term"
-expect_pass sh -c "python3 -c \"import json; assert json.load(open('.jig/process/systems.json'))['genres'] == ['a', 'b']\" && grep -qx '### a' docs/glossary.md && grep -qx '### b' docs/glossary.md"
+expect_pass sh -c "python3 -c \"import json; assert json.load(open('.jig/product/systems.json'))['genres'] == ['a', 'b']\" && grep -qx '### a' docs/glossary.md && grep -qx '### b' docs/glossary.md"
 
 CR="$T/meta-docs-code"; pcnew "$CR" && git add -A && git commit -qm init && $J init >/dev/null
 mkdir -p docs/products && printf '# products\n\nProducts is a system.\n\n## Undefined\n' > docs/products.md
@@ -5743,7 +5857,7 @@ import sys; f = sys.argv[1]; n = open(f).read()
 $2
 open(f, 'w').write(n)" "$1"; }
 PG="$T/page-contract"; pcnew "$PG" && mkdir -p src docs/ui .jig/project/specs && printf 'x = 1\n' > src/ui.py
-printf '# UI\n\nThe UI draws the list.\n\n## Renderer\n\nDraws rows.\n\n## Invariants\n\n- Rows are at least 44px — touch-target minimum; held by test_touch_targets.\n' > docs/ui/ui.md
+printf '# UI\n\nThe UI draws the list.\n\n## Renderer\n\nDraws rows.\n\n## Invariants\n\n- `promises.md` I1\n' > docs/ui/ui.md
 git add -A && git commit -qm init && $J init >/dev/null && board "b['docmap'] = {'docs/ui/ui.md': ['src/ui.py'], 'docs/ui/list.md': ['src/list.py']}" && git add -A && git commit -qm board
 mkdir -p docs/ui && printf '# Radio\n\nRadio links.\n' > docs/radio.md && printf '# Other\n\nOther is.\n' > docs/other.md && printf '# List\n\nThe list part.\n' > docs/ui/list.md && printf 'y = 1\n' > src/list.py
 printf '# Roadmap\n\n## alpha\nScopes:\n- `screen`: the panel (touches docs/ui/ui.md)\n- `radio`: the link (touches docs/radio.md)\n- `offline`: Offline mode; stops at the cache layer (touches docs/ui/ui.md)\n- `dark`: Dark theme (touches docs/ui.md, docs/other.md)\n- `export`: Export (touches docs/other.md)\n\n## No phase\n- `later`: Later work\n' > .jig/roadmap.md && rj
@@ -5802,7 +5916,7 @@ expect_pass sh -c "$J roadmap show | grep -q '\[offline' && $J roadmap show | gr
 
 mkdir -p docs/old docs/inv docs/after docs/nolead docs/misc
 printf '# Old\n\n## Now\nx\n\n## Rules\n### 1.1 y\n\n## Checks\n- 1.1 review\n' > docs/old/old.md
-printf '# Inv\n\nInv holds keys.\n\n## Invariants\n\n- Keys are sorted — lookups bisect; held by test_sorted.\n- Keys are short.\n- Keys are ASCII — the wire format.\n' > docs/inv/inv.md
+printf '# Inv\n\nInv holds keys.\n\n## Invariants\n\n- `promises.md` I1, I2\n- Keys are short.\n- Keys are ASCII — the wire format.\n' > docs/inv/inv.md
 printf '# After\n\nAfter does things.\n\n## Undefined\n\n- Sync — parked 2026-11-01.\n\n## Notes\n\nmore\n' > docs/after/after.md
 printf '# Nolead\n\n## Part\n\nText.\n' > docs/nolead/nolead.md
 printf '# Misc\n\nMisc is a part.\n\n## Invariants\n\n- A — b; held by test_a.\n' > docs/misc/x.md
@@ -5810,42 +5924,10 @@ printf '# Misc\n\nMisc is a part.\n\n## Invariants\n\n- A — b; held by test_a.
 git add -A && git -c core.hooksPath=/dev/null commit -qm pages
 msg="page contract: survey flags an old-format page as old contract — convert"
 expect_pass pc "assert len(c['docs/old/old.md']) == 1 and c['docs/old/old.md'][0].startswith('old contract — convert'), c"
-msg="page contract: survey flags invariants missing a holder or a why, and passes the one with both"
-expect_pass pc "p = c['docs/inv/inv.md']; assert len(p) == 2 and any('Keys are short.' in x for x in p) and any('Keys are ASCII' in x for x in p), p"
-msg="page contract: each invariant whose holder names review is listed as such, never as no holder; a test, a path or a compound naming review is not; no holder is still listed"
-mkdir -p docs/held && cat > docs/held/held.md <<'PAGE'
-# Held
-
-Held keeps sums.
-
-## Invariants
-
-- R1 — w; held by review.
-- R2 — w; held by review of the log calls in `chain_tests.py`.
-- R3 — w; held by peer review only.
-- R4 — w; held by test_p and review.
-- R5 — w; held by TestSumWraps and review.
-- R6 — w; held by review of the calls in `log.py` and `chain.py`.
-- R7 — w; held by the reviewer.
-- R8 — w; held by reviewing each diff.
-- N1 — w; held by test_x.
-- N2 — w; held by review.py.
-- N3 — w; held by `tests/review/test_flow.py`.
-- N4 — w; held by test_review_mode.
-- N5 — w; held by preview_test.py.
-- Z — W.
-PAGE
-git add -A && git -c core.hooksPath=/dev/null commit -qm held
-expect_pass pc "p = c['docs/held/held.md']
-named = [x for x in p if 'whose holder names review' in x]
-assert len(p) == 9 and len(named) == 8, p
-assert all(any(f'R{i} —' in x for x in named) for i in range(1, 9)), named
-assert not any('N' + str(i) + ' —' in x for x in p for i in range(1, 6)), p
-assert not any('no holder' in x for x in p), p
-assert any('Z — W' in x and 'a holder' in x for x in p), p"
-msg="page contract: update lists the same eight entries under Repo files to review"
-expect_pass sh -c "$J update 2>&1 | grep '^  docs/held/held.md: off the page contract' | python3 -c 'import sys; t = sys.stdin.read(); assert t.count(\"whose holder names review\") == 8, t'"
-git rm -rq docs/held && git commit -qm "no held"
+msg="page contract: survey flags each invariant stated on a page, for promises.md, and passes the pointer"
+expect_pass pc "p = c['docs/inv/inv.md']; assert len(p) == 2 and all('invariant stated on a page' in x for x in p) and any('Keys are short.' in x for x in p) and any('Keys are ASCII' in x for x in p), p"
+msg="page contract: update lists the same two under Repo files to review"
+expect_pass sh -c "$J update 2>&1 | grep '^  docs/inv/inv.md: off the page contract' | python3 -c 'import sys; t = sys.stdin.read(); assert t.count(\"invariant stated on a page\") == 2, t'"
 msg="page contract: survey flags a page with no lead paragraph; a page still carrying ## Undefined is in the contract otherwise"
 expect_pass pc "assert any('no lead paragraph' in x for x in c['docs/nolead/nolead.md']), c
 assert 'docs/after/after.md' not in c, c"
@@ -5878,16 +5960,19 @@ pcfold && sed -i.bak 's/ — built \/ untouched \/ departed: smoke/ — built: s
 out=$($J gate 2>&1)
 expect_pass sh -c "! echo \"\$0\" | grep -q 'answers built for\\|still under'" "$out"
 
-msg="page contract: the review-holder finding names all four holders: a test, a check script's step, the screen, a board"
+msg="promises: a hard rule held by review alone is held only by prose; one held by a check step the script has is not listed"
 PK="$T/page-check-holder"; pcnew "$PK" && mkdir -p src tools docs && printf 'x = 1\n' > src/store.py && printf 'print("ok")\n' > tools/schema_lint.py
-git add -A && git commit -qm init && $J init >/dev/null && board "b['docmap'] = {'docs/store.md': ['src/**', 'tools/**']}" && git add -A && git commit -qm board
-printf '# Store\n\nThe store keeps rows.\n\n## Invariants\n\n- Rows have ids — readers key on them; held by review.\n' > docs/store.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "review holder"
-out=$($J update 2>&1); expect_pass sh -c "echo \"\$0\" | grep 'whose holder names review' | grep -q 'name a test, a check in the repo.s check script by its step, what is seen on screen, or what is seen on a board'" "$out"; [ "$fail" = 0 ] || echo "$out"
-msg="page contract: an invariant held by a check script's step, named by the step, gets no contract or process line, and its commit passes the hook"
-sed -i.bak 's|^# --- full|python3 tools/schema_lint.py >/dev/null 2>\&1 \|\| fail "the schema lint failed"   # the schema step\n\n# --- full|' .jig/process/scripts/check.sh && rm .jig/process/scripts/check.sh.bak && git add -A && git commit -qm "check: the schema step" >/dev/null 2>&1
-printf '# Store\n\nThe store keeps rows.\n\n## Invariants\n\n- Rows have ids — readers key on them; held by the schema step of the check script.\n' > docs/store.md && git add -A
-cm=$(git commit -qm "docs: held by the schema step" 2>&1; echo "rc=$?"); out=$($J update 2>&1)
-expect_pass sh -c "echo \"\$1\" | grep -qx 'rc=0' && grep -q 'schema_lint' .jig/process/scripts/check.sh && ! echo \"\$0\" | grep -q 'docs/store.md: off the page contract' && ! echo \"\$0\" | grep 'docs/store.md' | grep -q 'names how the repository is worked'" "$out" "$cm"; [ "$fail" = 0 ] || echo "$out" "$cm"
+git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+sed -i.bak 's|^# --- full|python3 tools/schema_lint.py >/dev/null 2>\&1 \|\| fail "the schema lint failed"   # the schema step\n\n# --- full|' .jig/process/scripts/check.sh && rm .jig/process/scripts/check.sh.bak
+python3 - <<'PY'
+f = '.jig/product/promises.md'; s = open(f).read()
+s = s.replace('- H1 <the rule>. Why: <why>. Held by: test `<test_name>`. Since: <date>.',
+              '- H1 Rows have ids. Why: readers key on them. Held by: review. Since: 2026-12-18.\n'
+              '- H2 Rows are linted. Why: the schema. Held by: step `schema_lint`. Since: 2026-12-18.')
+open(f, 'w').write(s)
+PY
+git add -A && git commit -qm "check: the schema step; promises" >/dev/null 2>&1; out=$($J survey 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '^  .jig/product/promises.md H1: held only by prose' && ! echo \"\$0\" | grep -q 'promises.md H2'" "$out"; [ "$fail" = 0 ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- one roadmap across a family
@@ -9479,7 +9564,7 @@ renamed docs/a/b/b.md docs/a/b.md; mv_rc=$?
 expect_pass sh -c "test $mv_rc = 0 && test -f docs/a/c/c.md && python3 -c \"
 import json; b = json.load(open('.jig/process/config.json'))
 assert b['findings'] == {'contract:docs/a/b.md': 'exception: the lead is the table', 'shape:docs/a/c/c.md': 'deferred: redocument'}, b['findings']
-d = json.load(open('.jig/process/systems.json')); pages = [e['page'] for e in d['systems'].values()] + [e['page'] for v in d['systems'].values() for e in (v.get('subsystems') or {}).values()]
+d = json.load(open('.jig/product/systems.json')); pages = [e['page'] for e in d['systems'].values()] + [e['page'] for v in d['systems'].values() for e in (v.get('subsystems') or {}).values()]
 assert 'docs/a/b.md' in pages and 'docs/a/b/b.md' not in pages, pages\"" "$out"
 msg="findings: what the move leaves for the session is printed: README.md names the old path"
 expect_pass sh -c "echo \"\$0\" | sed -n '/^Left for the session/,/^\$/p' | grep -q '^  README.md:3: '" "$out"
@@ -14076,7 +14161,7 @@ FI="$T/fo-init"; pcnew "$FI" && git add -A && git commit -qm init && $J init >/d
 msg="folders: a fresh init's .jig/ holds exactly jig.py, product, project and process"
 expect_pass test "$(ls -A .jig | tr '\n' ' ')" = "jig.py process product project "
 msg="folders: CHANGELOG.md is at the root, project/ holds the plan and its talk, process/ the rest"
-expect_pass sh -c "test -f CHANGELOG.md && test ! -e .jig/product/decisions.md && test ! -e .jig/product/ideas.md && test -f .jig/project/roadmap.json && test -f .jig/project/jobs.json && test -f .jig/project/staging/.gitignore && test -f .jig/project/inbox/.gitignore && test -f .jig/process/config.json && test -f .jig/process/systems.json && test -f .jig/process/rules/rules-jobs.md && test -f .jig/process/templates/spec.md && test -x .jig/process/scripts/setup.sh"
+expect_pass sh -c "test -f CHANGELOG.md && test ! -e .jig/product/decisions.md && test ! -e .jig/product/ideas.md && test -f .jig/project/roadmap.json && test -f .jig/project/jobs.json && test -f .jig/project/staging/.gitignore && test -f .jig/project/inbox/.gitignore && test -f .jig/process/config.json && test -f .jig/product/systems.json && test -f .jig/process/rules/rules-jobs.md && test -f .jig/process/templates/spec.md && test -x .jig/process/scripts/setup.sh"
 msg="folders: its commit passes the hook, and update has nothing to do"
 expect_pass sh -c "git add -A && git commit -qm board && test \"\$($UP 2>&1 | head -1)\" = 'up to date'"
 
@@ -14091,7 +14176,7 @@ $UP --apply >/dev/null 2>&1
 expect_pass python3 -c "
 import subprocess
 st = subprocess.check_output(['git', 'diff', '--cached', '-M', '--name-status'], text=True).splitlines()
-edited = {'AGENTS.md', '.jig/process/config.json', '.jig/process/systems.json', 'CHANGELOG.md', '.jig/project/staging/.gitignore', '.jig/project/inbox/.gitignore'}
+edited = {'AGENTS.md', '.jig/process/config.json', '.jig/product/systems.json', 'CHANGELOG.md', '.jig/project/staging/.gitignore', '.jig/project/inbox/.gitignore'}
 for line in st:
     s, *p = line.split('\t')
     # A three-line .gitignore with its one line rewritten is too changed for git to call a rename.
@@ -14447,7 +14532,7 @@ assert b.startswith(b'---\\n') and b.endswith(b'\\n---\\n' + a), b
 " "$T/u.before" .jig/project/specs/u.md
 # A page whose name holds the dash covers u.py, so the note's fold-in line names it.
 mkdir -p docs && printf '# U\n' > "docs/u${D}page.md"
-python3 -c "import json, sys; f = '.jig/process/systems.json'; d = json.load(open(f, encoding='utf-8')); d['systems'] = {'u': {'page': sys.argv[1], 'code': ['u.py'], 'tests': ['utf8']}}; open(f, 'w', encoding='utf-8').write(json.dumps(d, indent=2, ensure_ascii=False) + '\n')" "docs/u${D}page.md"
+python3 -c "import json, sys; f = '.jig/product/systems.json'; d = json.load(open(f, encoding='utf-8')); d['systems'] = {'u': {'page': sys.argv[1], 'code': ['u.py'], 'tests': ['utf8']}}; open(f, 'w', encoding='utf-8').write(json.dumps(d, indent=2, ensure_ascii=False) + '\n')" "docs/u${D}page.md"
 git add -A && git commit -qm "spec u"
 $UJ roadmap hold a/s "$(idof .jig/project/specs/u.md)" >/dev/null 2>&1
 git add -A && git commit -qm "hold u"
@@ -15559,11 +15644,11 @@ msg="data: hazards and exposure from their lists commit"
 expect_pass dset "c['hazards'] = ['private data']; c['exposure'] = 'the owner'" "hazards"
 msg="data: the hook refuses a system's table of another shape"
 mkdir -p docs && printf '# Orders\n\nThe orders.\n' > docs/orders.md && git add -A && git commit -qm page >/dev/null 2>&1
-python3 -c "import json; f='.jig/process/systems.json'; d=json.load(open(f)); d['systems']['orders'] = {'page': 'docs/orders.md', 'code': ['app.py', 'db/**', 'src/**'], 'tests': ['t'], 'tables': {'orders_x': {'shape': 'view', 'spec': 's'}}}; json.dump(d, open(f,'w'), indent=2)"
+python3 -c "import json; f='.jig/product/systems.json'; d=json.load(open(f)); d['systems']['orders'] = {'page': 'docs/orders.md', 'code': ['app.py', 'db/**', 'src/**'], 'tests': ['t'], 'tables': {'orders_x': {'shape': 'view', 'spec': 's'}}}; json.dump(d, open(f,'w'), indent=2)"
 git add -A; out=$($J rules --staged 2>&1); undo
 expect_pass sh -c "echo \"\$0\" | grep -q 'table .orders_x. must be'" "$out"
 msg="data: a system's tables in the clean fixture's shapes commit"
-python3 -c "import json; f='.jig/process/systems.json'; d=json.load(open(f)); d['systems']['orders'] = {'page': 'docs/orders.md', 'code': ['app.py', 'db/**', 'src/**'], 'tests': ['t'], 'tables': json.load(open('$DF/tables.json'))}; json.dump(d, open(f,'w'), indent=2)"
+python3 -c "import json; f='.jig/product/systems.json'; d=json.load(open(f)); d['systems']['orders'] = {'page': 'docs/orders.md', 'code': ['app.py', 'db/**', 'src/**'], 'tests': ['t'], 'tables': json.load(open('$DF/tables.json'))}; json.dump(d, open(f,'w'), indent=2)"
 expect_pass sh -c "git add -A && git commit -qm tables"
 
 msg="schema check: the clean fixture passes, a migration naming char1 included"
@@ -15641,7 +15726,7 @@ dset "c['data']['production_host'] = 'prod.db.example.test'" "old key"; out=$($J
 dset "c['data'].pop('production_host')" "old key gone"
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'data.production_host. in .jig/process/config.json is no longer read: delete it'" "$out"
 msg="schema check: the faults fixture fails, naming each rule it holds and its object"
-python3 -c "import json; f='.jig/process/systems.json'; d=json.load(open(f)); d['systems']['orders']['tables'] = json.load(open('$DF/faults-tables.json')); json.dump(d, open(f,'w'), indent=2)"
+python3 -c "import json; f='.jig/product/systems.json'; d=json.load(open(f)); d['systems']['orders']['tables'] = json.load(open('$DF/faults-tables.json')); json.dump(d, open(f,'w'), indent=2)"
 mkdir -p src && printf 'label = row.char3\n' > src/app.py
 printf 'SLOTS = ("char1", "char2")  # jig D15: the admin page lists the slots by name\n' > src/admin.py
 python3 -c "import json; f='.jig/process/config.json'; c=json.load(open(f)); c['data']['library_tables'].append('public.sessions'); json.dump(c, open(f,'w'), indent=2)"

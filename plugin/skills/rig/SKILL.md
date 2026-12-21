@@ -80,7 +80,9 @@ inline visual, it may; the sections and their contents stay these.
    (the hubnode's step), each `concluded` feedback report with what
    `/jig:fix` found, the next step whose `state` is `open`, each
    dependency cycle (`cycles`), and in a metarepo each cross-product wait no section confirms
-   (`unconfirmed`): the owner rules on it, and it blocks nothing. In a family, then the
+   (`unconfirmed`): the owner rules on it, and it blocks nothing; then each note a session left
+   for the owner in `.jig/project/notes/` (`notes`), with what it waits on, which counts until the
+   owner deletes it. In a family, then the
    `Family:` line when rig printed one (`family`): stale staged files, stale or empty
    proposals, entries touching labelled work and pairs of names, for `jig family`. It is a
    report, not a question, so it counts in neither number.
