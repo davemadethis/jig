@@ -1,7 +1,7 @@
 {
   "families": {
     "spec": ".jig/project/specs/families.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -26,7 +26,8 @@
       "plugin/templates/jig/process/rules/rules-jobs.md",
       "plugin/skills/init/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "meta-para-shape": {
     "spec": ".jig/project/specs/meta-para-shape.md",
