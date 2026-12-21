@@ -59,8 +59,8 @@ Every other worktree a step needs is made by a jig command and removed by the co
 records the step, so no step ends with its worktree left behind. A review reads a commit in
 `.git/jig/worktrees/review-<job>`, made by `python3 .jig/jig.py checkout review <job>` and
 removed by `jig reviewed`. A check of trunk runs in `check-<name>`, made by `jig checkout check`
-and removed by `jig checked` there. A private half's publish runs in `publisher-<tag>`, made by
-`jig checkout publish <tag>` and removed when `jig pair check` passes. The gate's checkout works
+and removed by `jig checked` there. A private repo's publish runs in `publisher-<tag>`, made by
+`jig checkout publish <tag>` and removed when `jig export --check` passes. The gate's checkout works
 the same way. Each removal first checks that nothing in the checkout is anyone's work: a branch,
 a merge in progress, a tracked change or an untracked file that isn't ignored stops it, named.
 `python3 .jig/jig.py status` lists any other folder there, and whose it is.

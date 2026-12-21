@@ -80,7 +80,7 @@ Otherwise:
    `docs/` when it declares none): survey's `to` keeps a page's top folder as its genre, and a page at the root,
    or a genre nested in a genre, is placed by the remap. Give the table a Cited-by column: on
    each moved page's row, every pararepo file that cites its path or one of its headings, one
-   `git grep` per pararepo in the config's `paras`, on its trunk, at the checkout
+   `git grep` per pararepo in the config's `members`, on its trunk, at the checkout
    `jig repos` lists:
 
    ```sh
