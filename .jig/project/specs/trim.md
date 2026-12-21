@@ -72,6 +72,19 @@ jig keeps only the commands, flags and skills it needs, with one rule for which 
 - The owner, 2026-12-11: "we can go ahead and cut 0.20.1, actually its probably 0.21.0". Item-ids' format is migrated by hand in 0.21.0.
 - The floor is 0.22.0. The owner, 2026-12-21: "All our repos are updated to 0.22.0 at least. So there's no need to have extra tests or hooks for old style repos. The workers should focus on updating jig in the present, not getting bogged down by backwards compatibility and bloated code and tests. Be lean." What a 0.22.0 repo needs to move to a later format, one check with its hand step, stays.
 
+- The owner, 2026-12-21, on the audit's rule for what is a command, a flag or a skill: "beutiful, yes. a founationally important distinction." The rule: a command is something jig does or refuses with no judgment, one job each; a second job on the same thing is an action word after the command, never a flag; a flag changes how a command does its one job (an input, a filter, an output form, the go-ahead for a dry run) or names a second step of that job; a skill needs a model's judgment or the owner's words; a hook must happen whether or not anyone remembers; a config key is a standing choice of the repo; a rule is what a session must know and nothing can run. No second name for anything.
+- The owner, 2026-12-21, on the audit's verdicts: "All the rest as recommended." Those verdicts:
+  - cut the old names `jig check`, `jig workflow`, `jig docmap`, `reviewed --recheck`, `release --major` and `--minor`;
+  - cut the conversions `update --merge-log`, `--sweep` and `--glossary`, so `/jig:adopt` moves a never-jig repo's decision folder and changelog by hand;
+  - `jig job` merges into `jig status`; `jig ideas` and `jig systems` stay;
+  - `/jig:redocument` merges into `/jig:adopt`, which loses its parts for jig's predecessors; `/jig:repos` and the other skills stay;
+  - `roadmap --draft` and `--edit` become action words; the other flags naming a second step of their command's job stay;
+  - the guards refusing an old form (`Later:` and `Scope:` lines, the `queue` config key) go;
+  - update's steps that add a missing file, and its mechanism for retired `AGENTS.md` lines, go.
+- The owner, 2026-12-21, on `jig move-in`: "I think we should update the rule: where a meta has one para, the para may hold it's own roadmap. The roadmap move-in is only necessary when there are multiple paras to coordinate, hence one roadmap makes that easier."
+  Interpreted: `jig move-in` is the step a family takes when a second pararepo joins, not a conversion, so it stays with its smoke section. Accepted by the hubnode, 2026-12-21.
+- From the audit, 2026-12-21: the by-hand checks for items without ids and for superseded records kept are 0.22.0's own. They go once every repo's `jig update` dry run lists nothing under them. The readers of a metarepo's one-file decision log at a pinned release go once every pararepo's pin names a release holding records.
+
 ## Roles
 drafter: tier 2, effort 2
 investigator: tier 2, effort 1
