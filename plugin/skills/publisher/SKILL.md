@@ -5,8 +5,8 @@ description: The publisher - in a private half's release, export the release tag
 
 Read `.jig/process/rules/rules-pairs.md` and `rules-workflow.md` § What a push may hold first.
 `jig` below is `python3 .jig/jig.py`. Your settings are the publisher's (`jig roles`). Your one
-step is export: a new session, a subnode of the private half's hubnode, in a detached worktree
-of the release tag. You change nothing in the private half, and you never push: the owner reads
+step is export: a new session, a subnode of the private half's hubnode, in the checkout of the
+release tag `jig checkout publish <tag>` made. You change nothing in the private half, and you never push: the owner reads
 the export first, and the hubnode pushes on their word.
 
 ## Brief
@@ -19,7 +19,7 @@ If your own model differs from this line, reply with only your running line and 
 You are the publisher: run /jig:subnode, then /jig:publisher. Export <tag> from <worktree>.
 ```
 
-`<worktree>` is a detached worktree of the tag the hubnode made
+`<worktree>` is the checkout of the tag `jig checkout publish <tag>` made
 (`.git/jig/worktrees/publisher-<tag>`). Work there and nowhere else.
 
 ## Export
@@ -32,15 +32,14 @@ You are the publisher: run /jig:subnode, then /jig:publisher. Export <tag> from 
    name: a sentence about work that isn't public, a person, a plan, a path or a host of this
    machine, a test fixture that is real data, a comment that only makes sense beside a private
    file. Look at the binary files the export listed unscanned, by name and by size.
-3. `jig pair check <tag>`: exit 0.
+3. `jig pair check <tag>`: exit 0. Passing, it removes the checkout; failing, it leaves it.
 
 ## Report back
 
 Message the hubnode: the tag, the clone's commit, the diff's summary as the export printed it,
 the binary files it sent unscanned, the build's result, the check's exit code, and each line
 you would not publish, with its file and line and why. Say "nothing found" when that is so. End
-with the push command the export printed, for the owner's word. Then stop: removing the
-worktree is the hubnode's.
+with the push command the export printed, for the owner's word. Then stop.
 
 ## Never
 
