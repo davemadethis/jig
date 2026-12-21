@@ -227,7 +227,7 @@ It isn't a machine or a process.
 ### Role
 
 Who a subnode is for its steps: the drafter (spec), investigator (bug), worker (work), reviewer
-(review-work, review-change) or checker (check), and in a pair the publisher (export). A role is named for who takes it, a step for what is done. Each role runs at its own
+(review-work, review-change) or checker (check), and in a private repo that exports the publisher (export). A role is named for who takes it, a step for what is done. Each role runs at its own
 tier and effort. A role isn't a person or a permission,
 and the hubnode's own steps (gate, merge, release) belong to no role.
 

@@ -40,7 +40,7 @@ other machine never asks again.
 
 ## Roles
 
-A subnode takes one of five roles, or in a [pair](#pairs) the publisher. Each runs at its own tier and effort. The worker builds and makes each
+A subnode takes one of five roles, or, in a private repo that exports, the publisher ([Exports](#exports)). Each runs at its own tier and effort. The worker builds and makes each
 [handoff](glossary.md#handoff). The checker runs the complete suite, once per gate or per
 [batch](glossary.md#batch).
 
