@@ -149,7 +149,8 @@ deferred findings. A settled item's file is deleted, and git keeps it. It isn't 
 
 The owner's plan for a repo: its phases in order, each phase's scopes, and work named but not
 yet placed. It is a JSON file in jig's folder, and `jig roadmap show` draws it. Every stand-alone repo
-and metarepo keeps one, and a pararepo plans from its metarepo's. Progress on it is worked out
+and metarepo keeps one. A pararepo with none of its own plans from its metarepo's, and a lone
+pararepo may keep its own (`rules-roadmap.md`, Moving in). Progress on it is worked out
 from merged work, and it isn't a task tracker anyone ticks.
 
 ### Item

@@ -14,8 +14,9 @@ writes none in a pararepo, which plans from its metarepo's (Products, below): `j
 removes the empty structure a plain init wrote, and the sweep there writes none.
 A repo is for one software product, and the hardware that runs it may be defined there, its
 pages segmented within `docs/` as the hardware skill's board pages are; so a stand-alone repo
-keeps one roadmap with no product level in it. A metarepo and its pararepos plan from one
-roadmap, the metarepo's (Products, below), so no scope exists in two copies to drift.
+keeps one roadmap with no product level in it. A pararepo with no roadmap of its own plans from
+its metarepo's (Products, below), so no scope exists in two copies to drift; a lone pararepo may
+keep its own (Moving in, below).
 
 - **The source**, `.jig/project/roadmap.json`, three lists. `phases`, in order (no dates: order is the
   list's): each `{"product", "name", "note", "exit", "after", "needed_by", "scopes"}`, where
@@ -298,8 +299,8 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   follows a moved page.
 - **Moving in**, on the owner's yes, by `jig move-in --product <Name>` in the pararepo's trunk
   checkout. A metarepo with one pararepo may leave the roadmap to it. When a second pararepo
-  joins, the first moves its roadmap in with `jig move-in`, so one roadmap orders the work of
-  them all. It runs one step per `--apply`; without it, it prints each step's
+  joins, each pararepo keeping its own moves it in with `jig move-in`, so one roadmap orders the
+  work of them all. It runs one step per `--apply`; without it, it prints each step's
   state (done, next, or whose yes it waits on) and what the next would write.
   1. *Product and phases proposed.* Each phase becomes `<Product> <phase>`, its `product` set,
      unless its name's leading words are already a term the metarepo's glossary says this repo

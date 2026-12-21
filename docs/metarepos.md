@@ -86,7 +86,7 @@ the spec. A moved page moves no roadmap scope: each stays in its phase and produ
 re-pointed at the page's new path. If the receiver drops what was sent, its owner says so, and deleting the move's spec lets
 step 1 send it again.
 
-A pararepo with a [roadmap](glossary.md#roadmap) of its own can move it into the metarepo's, once, on the owner's yes. A metarepo with one pararepo may leave the roadmap to it. When a second pararepo joins, the first moves its roadmap in with `jig move-in`, so one roadmap orders the work of them all.
+A pararepo with a [roadmap](glossary.md#roadmap) of its own can move it into the metarepo's on the owner's yes. A metarepo with one pararepo may leave the roadmap to it. When a second pararepo joins, each pararepo keeping its own moves it in with `jig move-in`, so one roadmap orders the work of them all.
 `python3 .jig/jig.py move-in --product <Name>` does it in two steps, one per `--apply`. First it proposes the
 pararepo's [phases](glossary.md#phase) under the product's name, with the product's glossary heading (`Repo:` and `Kind:`) when the
 metarepo has none yet, on one `propose/` branch. Its scopes keep what they hold, and its No phase
