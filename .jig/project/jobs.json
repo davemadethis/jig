@@ -71,26 +71,6 @@
     ],
     "reserved": {}
   },
-  "bug-declared-not-guessed": {
-    "spec": ".jig/project/specs/bug-declared-not-guessed.md",
-    "state": "claimed",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "marketing/FEATURES.md",
-      "plugin/skills/rig/SKILL.md",
-      "plugin/skills/survey/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-docs.md",
-      "plugin/templates/jig/process/rules/rules-systems.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
-      "plugin/templates/jig/process/rules/rules-handoff.md",
-      "plugin/templates/jig/process/templates/handoff.md",
-      "plugin/skills/update/SKILL.md"
-    ],
-    "reserved": {}
-  },
   "families": {
     "spec": ".jig/project/specs/families.md",
     "state": "claimed",
@@ -159,7 +139,13 @@
       "plugin/templates/jig/process/rules/rules-decisions.md",
       "plugin/templates/jig/process/rules/rules-staging.md",
       "plugin/skills/hubnode/SKILL.md",
-      "plugin/skills/update/SKILL.md"
+      "plugin/skills/update/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-roadmap.md",
+      "plugin/skills/redocument/SKILL.md",
+      "plugin/skills/stage/SKILL.md",
+      "docs/data.md",
+      "docs/glossary.md",
+      "plugin/skills/designer/SKILL.md"
     ],
     "reserved": {}
   },
@@ -190,7 +176,8 @@
       "assets/roles-and-flows-light.svg",
       "assets/roles-and-flows-dark.svg",
       "docs/hooks.md",
-      "docs/jobs.md"
+      "docs/jobs.md",
+      "plugin/skills/decide/SKILL.md"
     ],
     "reserved": {}
   },
@@ -215,6 +202,16 @@
       "plugin/skills/help/SKILL.md",
       "plugin/templates/jig/process/rules/rules-jobs.md",
       "plugin/templates/jig/process/rules/rules-workflow.md"
+    ],
+    "reserved": {}
+  },
+  "item-name-tests": {
+    "spec": "Trunk's batch check at fef44915 fails two smoke asserts that bug-items-by-name's merge (88d06e24) made stale: labels (--label Teleport, tests/smoke.sh ~6433) and filters (--state open, ~7242) expect an entry's id where jig roadmap now prints its name. Expect the name in both. Done when: smoke labels, filters and roadmap pass, and no other assert expects a roadmap entry to lead with its id.",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh"
     ],
     "reserved": {}
   }
