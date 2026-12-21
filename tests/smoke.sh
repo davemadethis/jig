@@ -15047,7 +15047,7 @@ expect_pass sh -c "echo \"\$0\" | grep -q '^Family famfam: meso, head fp, member
 msg="families: jig status and jig rig open with the family line"
 expect_pass sh -c "$J status | head -1 | grep -q '^Family famfam: mono, head fm, members fp' && $J rig | head -1 | grep -q '^Family famfam: mono, head fm, members fp'"
 msg="families: one reader: outside links_of and family_record, jig.py reads no family key from a config"
-expect_pass sh -c "! awk '/^def (links_of|family_problems|family_record)\\(/{f=1} /^def /&&!/^def (links_of|family_problems|family_record)\\(/{f=0} !f' '$P/jig/jig.py' | grep -nE 'get\\(\"(head|members|visibility|publics)\"|\\[\"(head|members|visibility|publics)\"\\]'"
+expect_pass sh -c "! awk '/^def (links_of|family_problems|family_hand_steps|family_record)\\(/{f=1} /^def /&&!/^def (links_of|family_problems|family_hand_steps|family_record)\\(/{f=0} !f' '$P/jig/jig.py' | grep -nE 'get\\(\"(head|members|visibility|publics)\"|\\[\"(head|members|visibility|publics)\"\\]'"
 }
 
 # ---------------------------------------------------------------- export
