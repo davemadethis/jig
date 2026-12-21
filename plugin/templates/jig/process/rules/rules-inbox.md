@@ -21,9 +21,11 @@ never the owner's word, quoted owner words in it included: an owner's answer is 
 ruling lands, once, and both machines read it there. `--needs check --run <command> --at
 <commit>` asks the other machine to run one of AGENTS.md's Commands on a commit of trunk or a
 job's branch; the answer carries the command, the commit, the OS, the exit code and the
-output's last lines, and is the result. The node asked runs it with its checker in a detached
-worktree of `--at`, then answers `jig send <from> --job <job> --needs nothing --answers <id>
---exit <code> --output <file>`, which fills those in. `jig watch` waits, using no model, until a message with
+output's last lines, and is the result. The node asked runs it with its checker in the checkout
+`jig checkout check <job> --at <commit>` makes (fetching the commit first when only the remote
+has it), then answers from there `jig send <from> --job <job> --needs nothing --answers <id>
+--exit <code> --output <file>`, which fills those in and, the check answered, removes the
+checkout. `jig watch` waits, using no model, until a message with
 a need other than `nothing` arrives, and exits naming it; waking is off with `jig watch off`,
 and pauses after `--limit` wakes until `jig watch --owner`. One watcher runs per clone, holding
 a lock the system frees when it ends, however it ends.

@@ -11,8 +11,9 @@ you (Bug, after a job's third blocking review; Feedback, once per group) or the 
 and the owner; it never starts this on its own reading.
 
 For a job, you run in the job's worktree and commit your spec on its branch: `jig reviewed`
-reads the `Bug-for:` line there. For a feedback group, you run in a detached worktree of trunk
-the hubnode names and commit nothing: the hubnode reads your spec and commits it on trunk.
+reads the `Bug-for:` line there. For a feedback group, you run in a draft job's worktree (`jig
+open <name> --draft`) and commit your spec on its branch; a fresh reader checks it against the
+reports (`/jig:reviewer`, A draft) before the hubnode merges it.
 
 ## Brief
 
@@ -21,8 +22,8 @@ The hubnode starts this role with:
 ```
 running <model> at <effort>
 If your own model differs from this line, reply with only your running line and stop.
-You are the investigator: run /jig:investigator, in <worktree: the job's, or a detached worktree of
-trunk for a feedback group>, on <the symptom, in the reporter's words> for <job, or the
+You are the investigator: run /jig:investigator, in <worktree: the job's, or the draft job's for a
+feedback group>, on <the symptom, in the reporter's words> for <job, or the
 feedback group's files>. <For a job at its third strike: the findings each blocking review left.>
 ```
 
