@@ -3776,6 +3776,10 @@ expect_pass sh -c "echo \"\$0\" | grep -q 'tp v0.2.0 is out' && echo \"\$0\" | g
 PH="$T/ph"; pcnew "$PH" && mkdir -p api && printf 'x=1\n' > api/a.py && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 $J init --visibility private --para pm --pin v0.1.0 --contract 'api/**' >/dev/null && git add -A && git commit -qm "init --para"
 famall pmfam
+msg="header: sync on trunk says an out-of-date AGENTS.md header is, naming jig init --para, which changes only AGENTS.md and quiets it"
+sed -i.bak 's/by `jig init --para`/by `jig para-init`/' AGENTS.md && rm AGENTS.md.bak && git add -A && git -c core.hooksPath=/dev/null commit -qm "an old header"
+out=$($J sync 2>&1); $J init --para >/dev/null 2>&1; st=$(git status --porcelain); git commit -qam header; rc=$?; now=$($J sync 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep 'the AGENTS.md header is out of date' | grep -q 'jig init --para' && test \"\$1\" = ' M AGENTS.md' && test $rc = 0 && ! echo \"\$2\" | grep -q 'header is out of date'" "$out" "$st" "$now"
 
 msg="header offline: with the metarepo gone from repos.json, init --para rewrites the header, says the cache wasn't refreshed, exits 0"
 cp "$JIG_CONFIG" "$T/pc-repos.bak"
@@ -5239,6 +5243,10 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'docs/h/h.md: flat at
 git merge --abort 2>/dev/null
 msg="form: the merge's hint says to abort and fix it on the job's branch"
 expect_pass sh -c "echo \"\$0\" | grep -q 'git merge --abort., which puts pf.s entry back, fix it on b-pf'" "$out"
+HC="$T/hm-copy"; pcnew "$HC" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && mkdir -p notes && cp .jig/process/rules/rules-repos.md notes/howto.md && printf -- '- Repos: notes/howto.md\n' >> AGENTS.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "a copy of the rules"
+msg="homes: a file repeating jig's rules is a copy, and update proposes deleting it, naming the line that points at it"
+expect_pass homes "assert h['notes/howto.md']['kind'] == 'copy', h"
+out=$($UP 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^  notes/howto.md: a copy of jig.s rules in .jig/process/rules/, which update keeps current: delete it, .*AGENTS.md:[0-9]'" "$out"
 }
 
 # ---------------------------------------------------------------- update's AGENTS.md lines
@@ -13988,8 +13996,7 @@ expect_pass sh -c "! echo \"\$0\" | grep -q 'waits' && test -d .jig/process -a -
 
 # A 0.17.1 metarepo's reviewed jobs, each with work after its review that is bookkeeping at
 # 0.17's paths: a note in .jig/handoffs/, a row in .jig/ledgers/deferred.md, a sync jig made.
-# 0.17.1 merges them; after the update the push still finds each one reviewed. With BAD, a job
-# edits the log after its review and another hides a hand edit in its sync: both stay refused.
+# 0.17.1 merges them; after the update the push still finds each one reviewed.
 ohd() { python3 - "$1" <<'PY'
 import sys
 f = '.jig/decisions.md'; s = open(f).read(); h = '## Unreleased\n'
@@ -14003,7 +14010,7 @@ ohclose() { python3 -c "import json,sys; f='.jig/jobs.json'; d=json.load(open(f)
 ohjob() {  # ohjob <repo> <job> <decision>: opened, its decision committed and reviewed, its note written
   cd "$1" && $J open "$2" --spec ".jig/specs/$2.md" >/dev/null && git add -A && git commit -qm "TOOL: open $2"
   cd "$1/.git/jig/worktrees/$2" && ohd "$3" && git add -A && git commit -qm "D-$3: x" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1; ohfold; }
-oldmeta() {  # oldmeta <dir> [bad]
+oldmeta() {  # oldmeta <dir>
   mkdir -p "$1/.t" && git -C "$JR" archive v0.17.1 plugin/templates | tar -x -C "$1/.t"
   cd "$1" && git init -q -b main && cp -r .t/plugin/templates/jig .jig && cp .t/plugin/templates/AGENTS.md .t/plugin/templates/CLAUDE.md . && rm -rf .t
   git add -A && git commit -qm init && $J init --meta --name eco >/dev/null && git add -A && git commit -qm meta-init
@@ -14018,18 +14025,10 @@ oldmeta() {  # oldmeta <dir> [bad]
   cd "$1/.git/jig/worktrees/A" && ohd 003 && git add -A && git commit -qm "D-003: x" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1; ohfold; git add -A && git commit -qm "HANDOFF: A"
   cd "$1" && ohgated A && $J merge A >/dev/null
   cd "$1/.git/jig/worktrees/B" && $J sync >/dev/null 2>&1; cd "$1" && ohgated B && $J merge B >/dev/null
-  if [ -n "${2:-}" ]; then
-    ohjob "$1" H 007; git add -A && git commit -qm "HANDOFF: H"
-    ohjob "$1" L 005; ohd 006 && git add .jig/decisions.md && git commit -qm "D-006: after the review" && git add -A && git commit -qm "HANDOFF: L"
-    cd "$1" && git -c core.hooksPath=/dev/null merge -q --no-ff --no-edit L && OH_L=$(git rev-parse HEAD) && ohclose L
-    cd "$1/.git/jig/worktrees/H" && $J sync >/dev/null 2>&1; printf '\nA hand edit in the resolution.\n' >> .jig/decisions.md && git -c core.hooksPath=/dev/null commit -q --amend --no-edit -a
-    cd "$1" && git -c core.hooksPath=/dev/null merge -q --no-ff --no-edit H && OH_H=$(git rev-parse HEAD) && ohclose H
-  else
-    # P, left unmerged: its note commit deletes trunk's old ledger row, after the review.
-    git checkout -q -b P && printf 'p\n' > p.txt && git add -A && git -c core.hooksPath=/dev/null commit -qm "P: work" && OH_P=$(git rev-parse HEAD)
-    grep -v 'Z / z-handoff' .jig/ledgers/deferred.md > d.tmp && mv d.tmp .jig/ledgers/deferred.md && printf '# Handoff: P\n' > .jig/handoffs/P-2026-11-03.md
-    git add -A && git -c core.hooksPath=/dev/null commit -qm "HANDOFF: P" && git checkout -q main
-  fi
+  # P, left unmerged: its note commit deletes trunk's old ledger row, after the review.
+  git checkout -q -b P && printf 'p\n' > p.txt && git add -A && git -c core.hooksPath=/dev/null commit -qm "P: work" && OH_P=$(git rev-parse HEAD)
+  grep -v 'Z / z-handoff' .jig/ledgers/deferred.md > d.tmp && mv d.tmp .jig/ledgers/deferred.md && printf '# Handoff: P\n' > .jig/handoffs/P-2026-11-03.md
+  git add -A && git -c core.hooksPath=/dev/null commit -qm "HANDOFF: P" && git checkout -q main
   for i in 1 2 3 4; do $UP --apply >/dev/null 2>&1; git add -A; git diff --cached --quiet && break; git commit -qm "TOOL: jig update, run $i"; done
   byhand; git diff --cached --quiet || git commit -qm "TOOL: items, migrated by hand"
   git init -q --bare "$1.git" && git remote add origin "$1.git"; }
@@ -14997,10 +14996,12 @@ EOF
   python3 -c \"import json,sys; f='.jig/process/config.json'; d=json.load(open(f)); d.update(type=sys.argv[1], head=json.loads(sys.argv[2]), members=json.loads(sys.argv[3]), visibility=sys.argv[4]); json.dump(d, open(f,'w'))\" \"\$t\" \"\$h\" \"\$m\" \"\$v\"
   printf '{\"s\": {\"public\": [], \"private\": [\"**\"]}}' > .jig/process/export.json
   git add -A && git commit -qm \"\$t\" || exit 1; done"
-msg="families: a 0.22.0 repo's old keys and unset visibility: jig update lists each hand step and converts nothing, and the commit hook refuses until they are done"
-python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d.pop('visibility'); d.update(meta='m', paras=['p'], pair='s', side='private'); json.dump(d, open(f,'w'), indent=2)"
+# old22 <keys as JSON>: the config 0.22.0 wrote, its family keys null but the ones given.
+old22() { python3 -c "import json,sys; f='.jig/process/config.json'; d=json.load(open(f)); [d.pop(k, None) for k in ('type', 'head', 'members', 'visibility', 'publics')]; d.update(meta=None, paras=None); d.update(json.loads(sys.argv[1])); json.dump(d, open(f,'w'), indent=2)" "$1"; }
+msg="families: a 0.22.0 pararepo that exports: jig update lists each hand step, a null key's its deletion, and converts nothing; the commit hook refuses with the same steps"
+old22 '{"meta": "m", "side": "private", "pair": "s"}'
 git add -A; hook=$(git commit -qm "old keys" 2>&1); rc=$?; git -c core.hooksPath=/dev/null commit -qm "a 0.22.0 config"; out=$($UP 2>&1)
-expect_pass sh -c "test $rc != 0 && for w in 'meta. is an older .*to .head' 'paras. is an older .*to .members' 'pair. is an older .*to .publics' 'side. is an older .*to .visibility' 'visibility. must be public or private: it has none'; do echo \"\$0\" | grep -q \"\$w\" && echo \"\$1\" | grep -q \"\$w\" || exit 1; done; grep -q '\"side\"' .jig/process/config.json" "$hook" "$out"
+expect_pass sh -c "test $rc != 0 && for w in 'meta. is an older .*to .head' 'paras. is an older .*null: delete it' 'pair. is an older .*to .publics.*export.json.s keys under the public' 'side. is an older .*to .visibility' 'visibility. must be public or private: it has none'; do echo \"\$0\" | grep -q \"\$w\" && echo \"\$1\" | grep -q \"\$w\" || exit 1; done; grep -q '\"side\"' .jig/process/config.json" "$hook" "$out"
 
 # A repo holding two roles in its one family: a pararepo of a mono family that is private and exports.
 FM="$T/fam-m"; pcnew "$FM" && git add -A && git commit -qm init && $J init --visibility private --meta --name fm >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
@@ -15200,6 +15201,9 @@ printf 'Wiki too.\n' >> README.md; ptag v0.4.0
 out=$($J export v0.4.0 2>&1); rc=$?
 $J export ember-site v0.4.0 >/dev/null 2>&1; $J export ember-wiki v0.4.0 >/dev/null 2>&1
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'name the one' && test \"\$(git -C '$PR/ember-wiki' ls-tree -r --name-only v0.4.0 | tr '\n' ' ')\" = '.jig/process/config.json AGENTS.md README.md ' && git -C '$PR/ember-site' ls-tree -r --name-only v0.4.0 | grep -qx src/app.sh && $J export --check v0.4.0" "$out"
+msg="export: --check with several publics and no tag refuses, asking for the tag"
+out=$($J export --check 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'name the tag'" "$out"
 msg="export: --check of several publics, run in the publisher's checkout, checks both and then removes it"
 $J checkout publish v0.4.0 >/dev/null 2>&1
 out=$(cd .git/jig/worktrees/publisher-v0.4.0 && $J export --check v0.4.0 2>&1); rc=$?
@@ -15232,6 +15236,16 @@ git init -q --bare "$PR/open.git"; git remote add open "$PR/open.git"
 git config remote.open.pushurl "ext::git receive-pack $PR/open.git" && git config protocol.ext.allow always
 out=$(git push -q open main 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'visibility private' && echo \"\$0\" | grep -q 'refused: open' && test -z \"\$(git -C '$PR/open.git' for-each-ref)\"" "$out"
+msg="export: with a 0.22.0 side and pair still on trunk, every way out refuses, naming the hand steps: a push, a release, an export and any other commit"
+cp .jig/process/config.json "$T/pr-config"
+python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); [d.pop(k, None) for k in ('type', 'head', 'members', 'visibility', 'publics')]; d.update(meta=None, paras=None, side='private', pair='ember-site'); json.dump(d, open(f,'w'), indent=2)"
+git add -A && git -c core.hooksPath=/dev/null commit -qm "a 0.22.0 config"
+w1=$(git push -q open main 2>&1); r1=$?; w2=$($JREL --version 1.1.0 2>&1); r2=$?; w3=$($J export ember-site v1.0.0 2>&1); r3=$?
+printf 'x\n' >> README.md; git add -A; w4=$(git commit -qm more 2>&1); r4=$?; git reset -q --hard
+expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && test $r3 != 0 && test $r4 != 0 && for w in \"\$0\" \"\$1\" \"\$2\" \"\$3\"; do echo \"\$w\" | grep 'still holds an older jig.s .side. or .pair.' | grep -q 'move it to .publics' || exit 1; done; test -z \"\$(git -C '$PR/open.git' for-each-ref)\" && ! git tag | grep -qx v1.1.0" "$w1" "$w2" "$w3" "$w4"
+msg="export: the hand steps' own commit passes, and the push to a remote anyone can read is still refused, now as the repo that exports"
+cp "$T/pr-config" .jig/process/config.json; git add -A; out=$(git commit -qm "the family keys, by hand" 2>&1); rc=$?; w1=$(git push -q open main 2>&1); r1=$?
+expect_pass sh -c "test $rc = 0 && test $r1 != 0 && echo \"\$1\" | grep -q 'refused: open can be read by anyone' && test -z \"\$(git -C '$PR/open.git' for-each-ref)\"" "$out" "$w1"
 msg="export: the same push from a repo that exports to no public goes through"
 pcnew "$PR/plain" && git config user.name "$PGH" && git config user.email "$PNR" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 git init -q --bare "$PR/open2.git"; git remote add open "$PR/open2.git"

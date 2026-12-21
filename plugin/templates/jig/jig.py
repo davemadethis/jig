@@ -1359,7 +1359,10 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
             out.append(f"{CONFIG} is not JSON: {e}")
     # A private repo that exports classifies every file it tracks, judged by the config this
     # commit leaves, so the commit that names its first public is judged too (rules-export.md).
-    if publics := links_of(config_of(in_index(CONFIG, staged)) if CONFIG in paths else board.data).exports:
+    cfg = config_of(in_index(CONFIG, staged)) if CONFIG in paths else board.data
+    if CONFIG not in paths and (unmoved := unmoved_export(cfg)):
+        out.append(unmoved)    # a commit of the config itself is family_problems' to refuse
+    if publics := links_of(cfg).exports:
         out += classify_rules(staged, publics)
     if DOCMAP in paths and (raw := in_index(DOCMAP, staged)):
         out += docmap_problems(raw)
@@ -2021,7 +2024,11 @@ def cmd_hook(root: Path, args) -> int:
         refs = [[git("symbolic-ref", "-q", "HEAD") or l, *rest] if l == "HEAD" else [l, *rest] for l, *rest in refs]
     # A private repo that exports never pushes where anyone can read: its publics are the
     # export's (rules-export.md). First, since that refusal holds whatever the commits hold.
-    if name == "pre-push" and links_of(config_at(Board.trunk_name(main_root()))).exports:
+    conf = config_at(Board.trunk_name(main_root())) if name == "pre-push" else {}
+    if unmoved := unmoved_export(conf):
+        print(f"jig: refused: {unmoved}", file=sys.stderr)
+        return 1
+    if links_of(conf).exports:
         remote, url = (list(args.rest) + ["", ""])[:2]
         if remote_is_public(url or remote):
             print(f"jig: refused: {remote or url} can be read by anyone, and this repo is private and exports "
@@ -7868,12 +7875,27 @@ def links_of(conf: dict) -> Links:
 def family_hand_steps(conf: dict) -> list[str]:
     """What a 0.22.0 repo's config needs by hand to hold the family keys: the commit hook refuses
     it until then, and `jig update` lists it."""
-    out = [f"`{k}` is an older jig's key: move it to {new} by hand, by the release notes' steps "
-           "(rules-repos.md); jig update converts nothing" for k, new in OLD_FAMILY_KEYS.items() if k in conf]
+    out = []
+    for k in [k for k in OLD_FAMILY_KEYS if k in conf]:
+        what = f"`{k}` is an older jig's key"
+        if conf[k] is None:
+            out.append(f"{what}, and null: delete it by hand (rules-repos.md)")
+            continue
+        out.append(f"{what}: move it to {OLD_FAMILY_KEYS[k]} by hand, by the release notes' steps (rules-repos.md)"
+                   + (f", and put {EXPORT}'s keys under the public's name" if k == "pair" else ""))
     if conf.get("visibility") is None:
         out.append("`visibility` must be public or private: it has none; set it by hand, the owner's word "
                    "(rules-repos.md); any repo may be private but a public export")
     return out
+
+
+def unmoved_export(conf: dict) -> str:
+    """Why nothing may leave a repo whose config holds a 0.22.0 `side` or `pair`, else "": jig
+    reads neither, so a private repo that exports would look like any other until they are moved."""
+    if not {"side", "pair"} & set(conf):
+        return ""
+    return (f"{CONFIG} still holds an older jig's `side` or `pair`, so jig can't tell what may leave this repo. "
+            "By hand first: " + "; ".join(family_hand_steps(conf)))
 
 
 def family_problems(conf: dict) -> list[str]:
@@ -10848,6 +10870,8 @@ def cmd_release(root: Path, args) -> int:
     para = None if meta else load_para(trunk)
     kind = "metarepo" if meta else "pararepo" if para else "repo"
     print(f"jig release: {board.data.get('name') or root.name} ({kind})")
+    if unmoved := unmoved_export(board.data):
+        die(f"refused: {unmoved}", 2)
     if git("branch", "--show-current") != trunk:
         die(f"release from {trunk}", 2)
     if git("status", "--porcelain", "--untracked-files=no"):
@@ -10981,7 +11005,7 @@ def cmd_release(root: Path, args) -> int:
     if publics := links_of(board.data).exports:
         # The owner reads the export between the tag and any push (rules-export.md).
         again = [Path(c).as_posix() for c in script_cmd(publish)[:-1]] + [PUBLISH, version, *built]
-        print(f"Next, the publisher (a new session, `/jig:publisher`, in a detached worktree of {tag}): "
+        print(f"Next, the publisher (a new session, `/jig:publisher`, in the checkout `jig checkout publish {tag}` makes): "
               + "; ".join(f"{python()} {DIR}/jig.py export " + (f"{p} " if len(publics) > 1 else "") + tag
                           for p in publics) + ", then it reads the public diff and reports.\n"
               "Once the owner has read the export: "
@@ -12126,6 +12150,8 @@ def export_setup(root: Path, public: str | None) -> tuple["Board", str, str, Pat
     """A private repo's board, the public it exports to (PUBLIC, or the only one), its `jig repos`
     name, and the public clone's folder; dies otherwise."""
     board = Board.load(root)
+    if unmoved := unmoved_export(board.data):
+        die(f"refused: {unmoved}", 2)
     publics = links_of(board.data).exports
     if not publics:
         die(f"this repo exports to no public: {CONFIG} on {board.trunk} says visibility "
@@ -12180,6 +12206,8 @@ def cmd_export(root: Path, args) -> int:
         if public is not None or len(publics) < 2:
             worst, at = export_check(root, public, tag)
             tags.add(at)
+        elif not tag:
+            die(f"this repo exports to {', '.join(publics)}: name the tag, `jig export --check <tag>`", 2)
         else:
             # Every public is checked and reported, one stopping short (no folder, no tag) included.
             for p in publics:
@@ -12893,9 +12921,11 @@ def warn_outside_family(repos: dict) -> None:
     """A repo's `head`, `members` and `publics` name repos it works with, and its text names them
     plainly only inside its family: each one outside it is named, so the owner sets a family."""
     for n, e in sorted(repos.items()):
-        lk = links_of(config_here(Path(e["path"])) if Path(e["path"]).is_dir() else {})
-        named = [("head", lk.head)] + [("members", p) for p in lk.members] + [("publics", p) for p in lk.publics]
-        for key, other in named:
+        at = Path(e["path"])
+        if not at.is_dir():
+            continue
+        lk = next(r.links for r in family_record(at).repos.values() if r.loc.resolve() == at.resolve())
+        for key, other in [("head", lk.head), *(("members", p) for p in lk.members), *(("publics", p) for p in lk.publics)]:
             o = entry_of(other) if isinstance(other, str) else None
             if o and o != n and not same_family(n, o):
                 print(f"warning: {n}'s `{key}` names {o}, outside its family: `jig repos family <name> "
@@ -13411,9 +13441,9 @@ def para_rules(root: Path, board: "Board", para: dict, staged: bool) -> list[str
     # A nested checkout can only be staged as a gitlink, and it says whose it is itself.
     for p in paths:
         nested = root / p / CONFIG
-        theirs = meta_of(config_of(read_text(nested, errors="replace"))) if nested.is_file() else None
-        nested_meta = (git("ls-files", "-s", "--", p).startswith("160000") and theirs is not None
-                       and name_in(theirs["name"], {para.get("metarepo", "")}))
+        theirs = config_of(read_text(nested, errors="replace")) if nested.is_file() else {}
+        nested_meta = (git("ls-files", "-s", "--", p).startswith("160000") and kind_of(theirs) == "meta"
+                       and name_in(theirs.get("name") or "", {para.get("metarepo", "")}))
         if p.startswith(f"{CACHE}/") or nested_meta:
             out.append(f"P3 {p} is the metarepo's: pararepos cite it at a tag, never copy it")
     return out
@@ -26544,8 +26574,7 @@ def write_held(root: Path, docs: dict[str, str]) -> None:
 def touch_home(fam: "Family", product: str, road_loc: Path | None) -> Path | None:
     """The repo whose files a `touches` under PRODUCT's heading names: the product's controlling
     pararepo, or the roadmap's own (ROAD_LOC) for its own sections and a product it controls."""
-    owner = fam.owners.get(product, "") if product else ""
-    return repo_path(owner) if owner else road_loc
+    return fam.owner_loc(product) if product and fam.owners.get(product) else road_loc
 
 
 def repoint_moved(road: str, page: str, repo: str, to_page: str, fam: "Family", road_loc: Path | None,

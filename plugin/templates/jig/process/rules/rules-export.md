@@ -72,7 +72,8 @@ several; the tag defaults to the newest release tag):
    release's tag, and prints the diff's summary and the push command. It never pushes.
 
 `jig export --check [<public>] [<tag>]` exits 0 only when each public's clone at the tag (or the
-one named) is the export of the private repo's tag, file for file. `jig family` prints, per
+one named) is the export of the private repo's tag, file for file; with several publics and none
+named it needs the tag. `jig family` prints, per
 public, whether each remote can be read by anyone and whether that matches its visibility, the
 newest export against the newest release, and the count of open issues and pull requests on the
 public's remote.
