@@ -202,7 +202,7 @@ no unmet `after`, no release holds them) is a **wave**, printed under Can start 
 `wave: <phase>/<scope>: <N> jobs, <S> sessions (…)` and in `--json` as `waves`: per job a
 worker and two reviewers, per wave a checker, an investigator and two spare reviewers. A spec
 belongs to the first scope holding it, so a wave never spans two scopes, and a spec no scope
-holds is in none. The owner's yes on it is the Wave workflow. In a family, after Waiting on you, rig prints one line when the family
+holds is in none. The owner's yes on it, or a live grant's holder's, is the Wave workflow. In a family, after Waiting on you, rig prints one line when the family
 report (`rules-metarepo.md`, The family report) holds a stale staged file, a stale or empty proposal, a record
 or a pair: `Family: <n> stale staged, <m> stale or empty proposals, <k> entries touch labelled
 work, <j> pairs of names: jig family`. It counts in neither number: a report, not a question. A staged decisions file's Touches are its records' Touches, less a

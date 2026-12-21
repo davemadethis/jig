@@ -160,7 +160,9 @@ for a draft (`/jig:reviewer`, A draft), given the draft and its sources (the own
 verbatim and in order, the staged files or reports it came from). It edits nothing. The drafter
 fixes what it reports, you show the owner its findings and the fixes, and `jig reviewed` in the
 draft job's worktree records the read at its tip. Under a live grant you hold, you record it
-without waiting, and your return summary names the draft, its findings and its fixes. A spec from the conversation is committed on
+without waiting, and your return summary names the draft, its findings and its fixes. Put those
+in its merge message (`jig merge <name> --grant <id> -m "…"`), which keeps them past a compaction,
+and read them back from there for the summary. A spec from the conversation is committed on
 trunk only once its read is shown.
 
 **review** runs as a subagent (the Agent tool) where there is one: always a fresh context,
@@ -417,7 +419,7 @@ to its products' sections is never made here or on the metarepo's trunk: on the 
 buffer claim and the change on this repo's open roadmap proposal in the metarepo, and stages
 a label the metarepo's glossary lacks there; commit the spec and the claim it names. It
 merges in the metarepo at the next sync the owner calls. In a metarepo, merging such a branch
-is a roadmap change like any other: show the diff, and merge on the owner's word or a live grant's. Rig there lists
+is a roadmap change: show the diff, and merge on the owner's word or a live grant's. Rig there lists
 each cross-product wait no section confirms in its `needed_by`: put it to the owner.
 
 A pararepo with a roadmap of its own moves it in by `jig move-in --product <Name>` in its trunk

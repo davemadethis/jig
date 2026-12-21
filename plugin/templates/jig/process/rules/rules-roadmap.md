@@ -250,7 +250,7 @@ roadmap, the metarepo's (Products, below), so no scope exists in two copies to d
   not work, so they change on trunk only. A roadmap change asks for no decision record and no
   change line: git keeps its history. One other branch may carry `.jig/project/roadmap.json`: a metarepo's
   `propose/` branch `jig propose` opened, a pararepo's buffered edit (Edits, below), whose merge
-  is a trunk commit on the metarepo owner's yes, where the hook checks it as any trunk change.
+  is a trunk commit on the owner's word or a live grant's, where the hook checks it as any trunk change.
   A job opened on that branch is gated in a detached scratch checkout of its note's commit with
   trunk merged in; that merge is judged as the job's branch, the job P2 reads the scratch as (the
   one whose branch tip it is, else the one whose branch line holds it), so it passes where `jig sync` of the same merge passes. Any other
