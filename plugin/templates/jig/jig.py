@@ -14030,7 +14030,7 @@ def para_rules(root: Path, board: "Board", para: dict, staged: bool) -> list[str
         nested_meta = (git("ls-files", "-s", "--", p).startswith("160000") and kind_of(theirs) == "meta"
                        and name_in(theirs.get("name") or "", {para.get("metarepo", "")}))
         if p.startswith(f"{CACHE}/") or nested_meta:
-            out.append(f"P3 {p} is the metarepo's: pararepos cite it at a tag, never copy it")
+            out.append(f"P3 {p} is the metarepo's: pararepos cite it, never copy it")
     return out
 
 

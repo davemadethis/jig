@@ -116,7 +116,7 @@ which pararepo versions work with it (`rules-metarepo.md`, Works with).
 
 A pararepo pins a metarepo release only for an artifact it consumes: a file its `contract_paths`
 name that the metarepo holds. The metarepo holds no contract with an artifact (`rules-metarepo.md`,
-What the metarepo holds), so such a file is one to move to the repo leading its contract, pinned until it moves. `jig init --para` writes the
+What the metarepo holds), so such a file is one to move to the pararepo that will lead its contract, pinned until it moves. `jig init --para` writes the
 latest release as `pin` when one exists, and no pin otherwise; no rule asks for one. A pin names a
 release, never `main`, and moves in a commit of its own, `meta: <name> v0.3.0 → v0.4.0`, with the
 report `jig sync` prints on its trunk as the body: the files it consumes that changed and the

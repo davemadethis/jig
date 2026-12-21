@@ -24,7 +24,7 @@ and concepts, or your own; the family's principles are in its `.jig/product/prom
 counts, are fixed: its decision records, its ideas, and every page under `docs/`.
 `python3 .jig/jig.py init --visibility public|private --para <metarepo>` makes a repo a pararepo of it, reading it on its trunk.
 Its `--contract` globs name the files whose changes the metarepo has to hear about; when one names a file the
-metarepo still holds, an artifact that belongs with the repo leading its contract, init pins the release it takes it from until it moves.
+metarepo still holds, an artifact that belongs with the pararepo that will lead its contract, init pins the release it takes it from until it moves.
 `python3 .jig/jig.py repos` lists the repos on this machine with the kind each one's config says.
 
 Three rules do the work:
