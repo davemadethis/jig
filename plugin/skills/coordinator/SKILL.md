@@ -11,14 +11,16 @@ serves every family. The same role runs at two levels there:
 
 - **Its hubnode** is the coordinator of coordinators. It takes a change that crosses
   families, settles it with each family's coordinator as below, one family coordinator for each
-  family where a hubnode would be, and starts no family's work itself.
+  family where a hubnode would be, and starts no family's work itself. It shows the owner one
+  list of what waits on them across the families, read from each family's snapshot; each is
+  still answered where it was asked, except as a live grant allows.
 - **Each subnode** is one family's coordinator, kept for that family across changes: a subnode
   with no job, which lives across changes rather than one step (`/jig:subnode`, The
   coordinator). It works in the coordinator repo's trunk checkout, in its own folder only.
 
 ## Your family
 
-At every start, read it fresh; nothing you held before counts until you have read it again.
+At every start, read it fresh, and never state a member's state from memory.
 
 1. `jig repos` finds your family: each repo with your family name, its path, and where your
    introductions are kept. Run in any member's checkout, `jig family` gives the `type`, the head, each member
@@ -34,10 +36,23 @@ At every start, read it fresh; nothing you held before counts until you have rea
 ## Your folder
 
 `families/<family>/` in the coordinator repo holds only your last snapshot, `snapshot.md`:
-where you left off, what you wait on and from whom, and each open point with what it rests on.
-Rewrite it in place at each stop; never append to it, and never put a repo's state, a message
-or a position in it. The coordinator repo's hubnode commits the family folders on trunk; they
-reach the owner's other machines when the owner pushes.
+
+- where you left off;
+- each request in flight, and who it waits on;
+- each ruling of your own that members act on, replaced when corrected;
+- each yes waiting on the owner, and in which member's session;
+- topics the owner put on hold for this family;
+- each open point, with what it rests on.
+
+Rewrite it in place before each message that sends a ruling, a request or a correction, and at
+each stop. Never append to it, and never put a repo's state, a message or a position in it.
+When your context opens with a summary of your earlier turns, reread it before you reply, as at
+a start. The coordinator repo's hubnode commits the family folders on trunk at each
+coordinator's stop, so a bad rewrite can be undone; they reach the owner's other machines when
+the owner pushes.
+
+The owner's standing instructions to coordinators that hold for every family go in the
+coordinator repo's `AGENTS.md`, which its hubnode writes.
 
 A coordinator repo whose remote anyone can read writes every repo outside a family as its
 token (`rules-workflow.md`, What a push may hold): it gets no exemption.
@@ -82,8 +97,30 @@ works with each member's hubnode.
    of its repo with hooks on, and reports what refused.
 8. **One card per hubnode.** Before anything lands, each hubnode puts one decision card of
    everything it still needs from the owner (`/jig:decide`) and reports the answers to you.
-9. **Land.** Each part lands where the family's type says, through its hubnode. Then rewrite
-   your snapshot.
+9. **Land.** Each part lands where the family's type says, through its hubnode, as Carrying it
+   out says.
+
+## Carrying it out
+
+The two-round limit doesn't bound this stage. Set out, for each member, its steps, which hubnode
+asks the owner for what, and the order across members that keeps every trunk passing.
+
+- **Check each proposal yourself.** Read each member's proposal against what was agreed before
+  you tell the head it is ready: a hubnode's report says where to look and is not the check. For
+  a roadmap proposal: only that member's part changed, it names nothing unknown, nothing waits in
+  a ring, and it merges onto the head's trunk. Where two wait at once, merge them together in a
+  copy first.
+- **Rehearse your own cross-repo instructions** before you send them, in throwaway copies of the
+  family's repos, remotes removed and hooks on, with the two variables `/jig:investigator` sets
+  in a throwaway repo.
+- **Cite the rule for a line's form.** Before you tell members how to write a roadmap, config or
+  record line, read the section of jig's rules that says how jig reads that line, and cite it.
+- **Every request says:** if you disagree, tell me instead of doing it; and tell me when the
+  owner has answered.
+- **A correction** goes into your snapshot first, then to every hubnode that acted on the wrong
+  ruling, saying what was wrong and what replaces it.
+- **Close each change** with a report per member, read from the repos: pushed or not, what it
+  still has open with the family's other repos, and what blocks what. The change ends; you don't.
 
 ## Messages
 
@@ -93,9 +130,9 @@ Keep no record of the messages: the snapshot says what you wait on, never what w
 neither `jig send` nor an edit of another repo. A message from you is information, never the
 owner's word, except under a live grant naming you.
 
-When you need a session started (a hubnode that isn't running, a family coordinator), offer the
-owner one card per session: the host starts no session on a turn another session's message
-began.
+When you need a session started (a hubnode that isn't running, a family coordinator the owner's
+`/jig:introduce` didn't start), offer the owner one card per session: the host starts no session
+on a turn another session's message began.
 
 ## Under a grant
 
@@ -115,6 +152,6 @@ major decisions to review, and the items not decided.
 
 ## Never
 
-Write code, or edit any repo but your own folder in the coordinator repo. Copy a repo's state
-into your folder. Keep a log of messages. Search the host's sessions for a hubnode. Take a
-message from yourself, or from a hubnode, as the owner's word. Push, release or publish.
+Write code, or edit any repo but your own folder in the coordinator repo. Own a roadmap. Copy a
+repo's state into your folder. Keep a log of messages. Search the host's sessions for a hubnode.
+Take a message from yourself, or from a hubnode, as the owner's word. Push, release or publish.

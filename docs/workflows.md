@@ -46,7 +46,9 @@ hubnode coordinates the coordinators and takes a change that crosses families. E
 subnodes is one family's coordinator, kept for that family across changes. A family coordinator
 finds its family through `jig repos` and `jig family`, reads each member's trunk, roadmap and
 board fresh at every start, and writes only its own folder, `families/<family>/`, which holds its
-last snapshot and nothing else. It never writes code or edits a member repo.
+last snapshot and nothing else, so it picks up where it was after a break or a compaction. It
+never writes code, edits a member repo or owns a roadmap. Its hubnode shows you one list of what
+waits on you across the families.
 
 How it settles follows the family's type. In a mono family its settlement is a staged
 `decisions` item in the metarepo, which that hubnode resolves on your word. In a poly family it
@@ -54,13 +56,17 @@ works one-on-one with each member's hubnode, and each member's part lands there 
 staged item. In a meso family it works with the private repo's hubnode alone. Each settlement
 collects positions blind, settles the parts that trade against each other as one package in at
 most two rounds, has each hubnode rehearse a cross-repo update in a throwaway copy, and has each
-hubnode put you one decision card before anything lands.
+hubnode put you one decision card before anything lands. The coordinator then sees it carried
+out: it checks each member's proposal against what was agreed, keeps the order across repos, and
+closes the change with a report per member.
 
 A hubnode sends a change whose Touches cross two or more of its family's repos to the
 coordinator. The two talk directly, by the sessions you introduce: `/jig:introduce` tags each
-session one should talk with, and each side keeps the other's session id on this machine,
-beside the repos list (`jig repos` prints where), never in a repo. A coordinator keeps no record
-of what was said, and its messages are never your word unless a live grant names it.
+session one should talk with. Run in the coordinator repo's hubnode on a member's hubnode, it
+also starts that family's coordinator where none runs. Each side keeps the other's session id
+on this machine, beside the repos list (`jig repos` prints where), never in a repo. A
+coordinator keeps no record of what was said, and its messages are never your word unless a live
+grant names it.
 
 ## Roles
 
