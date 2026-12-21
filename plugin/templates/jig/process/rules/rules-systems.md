@@ -71,11 +71,27 @@ The hook refuses a key jig doesn't know, a value of another shape, a system with
 
 `jig survey` lists, and the hook refuses where a commit adds one:
 
-- a code file in no system: a product source file no system's `code` or `tests` claims. The
-  repository's own tooling, its build, CI, release and dev scripts, lives in `scripts/`,
-  `tools/` or `ci/` at the repo's root, where it is no product code and needs no system; so do
-  tests, vendored and built files, at any depth. Fold-in asks about none of them;
-- a system with no tests.
+- a code file in no system: a product source file no system's `code` or `tests` claims. What is
+  code is declared, never guessed from a file's shape: a file a system's `code` claims is code,
+  whatever its ending or folder; any other file is code when its ending is in the map's
+  `code_endings` (`[".ts", ".css"]`), or, where the map has none, in jig's default list (`.c .h
+  .cpp .ino .rs .ts .tsx .js .jsx .py .go .swift`). The repository's own tooling, its build, CI,
+  release and dev scripts, lives in `scripts/`, `tools/` or `ci/` at the repo's root, where it is
+  no product code and needs no system; so do tests, vendored and built files, at any depth.
+  Fold-in asks about none of them;
+- a system with no tests. A system is the code it claims: one whose name, page or any of whose
+  `code` globs trunk's map holds is not new, so moving it under a parent, or moving its page,
+  asks for no tests. A move that renames it and changes its globs in one commit reads as new.
+
+An ending of product files no system claims that `code_endings` doesn't list is proposed by
+`jig survey` as an `ending` finding (`ending:.css`), answered once (`rules-docs.md`, The findings
+record): list the ending in `code_endings`, and from then on the hook refuses a new file with it
+in no system; or record the owner's exception that it is not code. The key replaces the default
+list once written, so a map with none writes the default endings that are code beside the new
+one, as survey and fold-in print it: `[".css"]` alone would stop `.ts` and `.py` being code. A
+page (`.md`), and any file under `docs/`, is the docs tree's, never an ending. Fold-in asks about a changed file whose ending is unanswered, with an
+`ENDING` line, so the question comes while the file is written; the hook refuses nothing for it.
+The hubnode answers it on trunk, in `systems.json` or the findings, and the line says which.
 
 `jig survey` also lists a system's page covering no code: its `code` globs match no file. The
 hook doesn't refuse it, so a new system is named on trunk before its code exists: the hubnode

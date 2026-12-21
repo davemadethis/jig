@@ -219,7 +219,7 @@ SYSTEMS_DEFAULTS = {
 }
 # `guides` lists the guides that span systems, `docs/<name>.md` each: apart from `systems`,
 # since a guide covers no code and draws on pages' sections instead (its `Draws on:` line).
-SYSTEMS_KEYS = ("systems", "not_docs", "deep_subsystems", "boards", "genres", "guides")
+SYSTEMS_KEYS = ("systems", "not_docs", "deep_subsystems", "boards", "genres", "guides", "code_endings")
 # A system's own keys. `depends` names the systems whose change can break this one, so a change
 # to them runs its tests too; `subsystems` nests the same shape one level down; `tables` lists the
 # database tables and views the system owns, each with its shape and spec (rules-data.md, D10).
@@ -546,7 +546,8 @@ def board_systems(data: dict) -> dict:
     else:
         out = docmap_to_systems({"docmap": data.get("docmap") if isinstance(data.get("docmap"), dict) else {}})
         out = {"systems": out["systems"]}
-    out.update({k: data[k] for k in ("not_docs", "deep_subsystems", "boards", "genres") if k in data})
+    # Every key the map takes: one left out here is lost the next time jig writes the map.
+    out.update({k: data[k] for k in SYSTEMS_KEYS if k != "systems" and k in data})
     out.setdefault("not_docs", [])
     return out
 
@@ -745,6 +746,8 @@ def systems_problems(raw: str) -> list[str]:
         "genres": (strs, "a list of the folder names under docs/ that are genres"),
         "guides": (lambda v: strs(v) and all(re.fullmatch(r"docs/[^/]+\.md", g) for g in v),
                    "a list of guide paths, each docs/<name>.md beside the pages"),
+        "code_endings": (lambda v: isinstance(v, list) and all(isinstance(x, str) and re.fullmatch(r"\.[\w.+-]+", x) for x in v),
+                         'a list of endings, each from its dot: [".ts", ".css"]'),
     }
     out += [f"{SYSTEMS}: `{k}` must be {why}" for k, (ok, why) in shape.items()
             if k in sm and not ok(sm[k])]
@@ -799,6 +802,13 @@ def system_files(systems) -> list[str]:
             for g in (e.get(k) if isinstance(e.get(k), list) else []) if isinstance(g, str)]
 
 
+def system_code(board: dict) -> list[str]:
+    """Every system's `code` globs in BOARD (the map, or a board carrying its keys)."""
+    systems = board.get("systems") if isinstance(board.get("systems"), dict) else {}
+    return [g for _, e in walk_systems(systems) for g in (e.get("code") if isinstance(e.get("code"), list) else [])
+            if isinstance(g, str)]
+
+
 def coverage_rules(trunk: str, staged: bool, paths: list[str]) -> list[str]:
     """What a change adds that the systems map doesn't hold: a code file in no system, and,
     where it adds a system, one with no tests. Only what it adds: a repo converting its docmap
@@ -819,7 +829,7 @@ def coverage_rules(trunk: str, staged: bool, paths: list[str]) -> list[str]:
     added = git("diff", "--name-only", "--diff-filter=AR", base(trunk), *(["--cached"] if staged else [])).splitlines()
     out += [f"{f} is a code file in no system: add it to a system's code or tests in {SYSTEMS} "
             f"({RULES_DIR}/rules-systems.md)"
-            for f in added if is_code(f) and not matches(f, claimed)]
+            for f in added if is_code(f, code_endings(sm)) and not matches(f, claimed)]
     if SYSTEMS in paths:
         try:
             had = json.loads(at_rev(trunk, SYSTEMS) or "{}")
@@ -827,15 +837,18 @@ def coverage_rules(trunk: str, staged: bool, paths: list[str]) -> list[str]:
             had = {}
         # A system converted from the docmap was there already: its page names it on trunk.
         old_pages = set(systems_docmap(had.get("systems") if isinstance(had, dict) else {}))
-        # A system whose page moved is the same system: its name says so.
+        # A system is the code it claims: one whose page moved, or that moved under a parent, is
+        # the same system while its name, its page or any of its code globs is trunk's.
         old_names = {n for n, _ in walk_systems(had.get("systems") if isinstance(had, dict) else {})}
+        old_globs = set(system_code(had if isinstance(had, dict) else {}))
         try:
             dm = json.loads(at_rev(trunk, DOCMAP) or "{}")
             old_pages |= set(dm.get("docmap") or {}) if isinstance(dm, dict) else set()
         except ValueError:
             pass
         for full, e in walk_systems(systems):
-            if e.get("page") in old_pages or full in old_names:
+            code = e.get("code") if isinstance(e.get("code"), list) else []
+            if e.get("page") in old_pages or full in old_names or old_globs.intersection(g for g in code if isinstance(g, str)):
                 continue
             if isinstance(e.get("tests"), list) and not e["tests"]:
                 out.append(f"{SYSTEMS}: new system `{full}` has no tests: list its test files or "
@@ -1176,15 +1189,6 @@ def exists_at(rev: str, path: str, cwd: "str | Path | None" = None) -> str:
     kw = {"cwd": str(cwd)} if cwd else {}
     return (git("cat-file", "-t", f"{rev}:{path}", **kw)  # jig-path: the reader itself: the new path, then 0.17's
             or (git("cat-file", "-t", f"{rev}:{old}", **kw) if (old := flat_of(path)) else ""))  # jig-path: the reader itself: the new path, then 0.17's
-
-
-def held_at(rev: str, paths: list[str]) -> set[str]:
-    """Those of PATHS exists_at finds at REV, in one git call; none when there is no REV."""
-    if not rev:
-        return set()
-    at = {p: [f"{rev}:{x}" for x in (p, flat_of(p)) if x] for p in paths}
-    found = objects_at([n for names in at.values() for n in names])
-    return {p for p, names in at.items() if any(n in found for n in names)}
 
 
 def flat_layout(loc: Path) -> str:
@@ -1546,7 +1550,8 @@ def workaround_rules(trunk: str, staged: bool, guarded: list[str]) -> list[str]:
         since = "HEAD" if staged else since_trunk(trunk)
         changed = git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", since,
                       *(["--cached"] if staged else [])).splitlines()
-    code = [p for p in changed if (p.endswith(CODE_EXT) or Path(p).name == "Kconfig") and p != f"{DIR}/jig.py"]
+    ends = (*trunk_endings(trunk), *TOOL_EXT) if changed else ()
+    code = [p for p in changed if (p.endswith(ends) or Path(p).name == "Kconfig") and p != f"{DIR}/jig.py"]
     recs = [p for p in changed if is_workaround(p)]
     if not code and not recs:
         return []
@@ -2330,12 +2335,6 @@ def spec_name(spec: str) -> str:
     return Path(spec).name.removesuffix(".md")
 
 
-def release_tag(trunk: str) -> str:
-    """The newest release on trunk: a vX.Y.Z tag `jig release` made."""
-    tags = [t for t in git("tag", "--merged", trunk).splitlines() if re.fullmatch(r"v\d+(\.\d+)*", t)]
-    return latest_tag(tags)
-
-
 def bug_for(text: str) -> str:
     """The job a spec names itself the bug spec for, or "": `Bug-for: <job>` on a line of its
     own, outside fenced code. The one reader of the line, so a spec quoting it in an example,
@@ -2370,11 +2369,6 @@ def waiting_specs(root: Path, board: "Board") -> dict[str, str]:
             continue
         out[rel] = text
     return out
-
-
-def released_label(tag: str | None) -> str:
-    """What a listed spec the newest release, TAG, holds says, so an old built one isn't built again."""
-    return f"in {tag}, and no handoff note names it: if it was built, delete it" if tag else ""
 
 
 def uncovered_touches(board: "Board", spec_text: str, owns: list[str], shares: list[str]) -> list[str]:
@@ -3986,7 +3980,9 @@ Spec: {spec}
      pages has its own line: keep one answer, built, untouched or departed: <why>. A scope
      stays in the roadmap, read done once what it holds is. A guide drawing on one of those pages
      has its own line: is it still true? The gate refuses an unanswered line. An UNOWNED file has no page
-     covering it: add it to a system's code in .jig/product/systems.json, or say why it needs none. A pair line
+     covering it: add it to a system's code in .jig/product/systems.json, or say why it needs none. An ENDING
+     line asks whether an ending no one has answered is code: the hubnode answers it on trunk, in
+     systems.json or the findings, and the line says which. A pair line
      (`<id> vs <log> § <ids> (<page>): ___`) is answered after its colon, once for every id
      on it: agrees, narrows: <how>, or conflicts: <resolution>; on a line of several ids,
      narrows and conflicts name at least one of them. jig reads the rest of the line, so it
@@ -4091,16 +4087,21 @@ def foldin_lines(root: Path, board: Board, branch: str) -> str:
     at_head = set(git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", "HEAD").splitlines())
     # A file a system's code names is asked about whatever its type (sdkconfig, a devicetree
     # overlay); only product code is flagged when no page covers it.
-    pages, unowned = {}, []
+    pages, unowned, endings = {}, [], {}
+    ends, rec = code_endings(board.data), findings_record(board.data)
+    mapped = bool(board.data.get("systems"))
     for f in changed:
         owners = [page_in(p, at_head) for p in doc_owners(board, f)]
         for page in owners:
             pages.setdefault(page, []).append(f)
-        if not owners and is_code(f) and f in at_head:
+        if not owners and is_code(f, ends) and f in at_head:
             unowned.append(f)
+        # An ending no one has called code or not is asked while its file is written.
+        elif not owners and mapped and f in at_head and unanswered_ending(f, ends, rec):
+            endings.setdefault(ending_of(f), []).append(f)
     cited = decision_citers(root, trunk, rng)
     pairs = pair_lines(root, trunk, rng)
-    if not pages and not unowned and not cited and not pairs:
+    if not pages and not unowned and not endings and not cited and not pairs:
         return "- [ ] no code changed — nothing to fold in"
     out = []
     for page in sorted(set(pages) | set(cited)):
@@ -4124,6 +4125,10 @@ def foldin_lines(root: Path, board: Board, branch: str) -> str:
     out += [f"- [ ] UNOWNED {f} — add to a system in {SYSTEMS} (a new system's page starts from {PAGE_TEMPLATE}), "
             "or no page needed because ___"
             for f in sorted(unowned)]
+    out += [f"- [ ] ENDING {e} ({', '.join(fs[:3])}{' …' if len(fs) > 3 else ''}) — code ({listing_ending(e, board.data)}, "
+            f'and give each file a system) or not code ("ending:{e}": "exception: <the owner\'s reason>" in {CONFIG} '
+            "findings), answered on trunk by the hubnode: ___"
+            for e, fs in sorted(endings.items())]
     return "\n".join(out + pairs)
 
 
@@ -4600,7 +4605,7 @@ def cmd_reading_list(root: Path, args) -> int:
                       if (q := next((g for g in page_forms(p) if (root / g).exists()), ""))]
             want += [p for p in owners if p not in want]
             touched += [n for n in systems_of(board.data, f) if n not in touched]
-            if not owners and f.endswith(SRC_EXT):
+            if not owners and f.endswith(code_endings(board.data)):
                 unowned.append(f)
     if touched:
         # The systems first: a change is described, tested and documented by the systems it touches.
@@ -5146,7 +5151,7 @@ def promise_holder(entry: dict, files: set[str], check_text: str, test_text, rec
     metarepo (RECORDS, the numbers of its records in force) an invariant may name a decision
     record in force instead, since the family's facts are what its records decide; a principle
     is held by review against what it rules out; a user by the owner's word. A dependency's holder
-    is its section's, read apart. TEST_TEXT(name) says whether a tracked file holds NAME."""
+    is its section's, read apart. TEST_TEXT(name) says whether the repo has a test NAME."""
     m = re.search(r"\bheld by:?\s*(.*)$", entry["text"], re.I)
     held = m.group(1) if m else ""
     if entry["kind"] == "Users":
@@ -5171,9 +5176,9 @@ def promise_holder(entry: dict, files: set[str], check_text: str, test_text, rec
     return f"names {', '.join(missing)}, which isn't in the repo" if missing else ""
 
 
-def promises_findings(root: Path, files: list[str]) -> list[dict]:
+def promises_findings(root: Path, files: list[str], data: dict) -> list[dict]:
     """Each promise whose holder holds nothing, as {id, line, why}; and Dependencies with no
-    check step named that reads the lockfile."""
+    check step named that reads the lockfile. DATA is the board, whose lists say what is code."""
     p = root / PROMISES
     if not p.is_file():
         return []
@@ -5181,8 +5186,15 @@ def promises_findings(root: Path, files: list[str]) -> list[dict]:
     chk = root / DIR / "process" / "scripts" / "check.sh"
     check_text = read_text(chk, errors="replace") if chk.is_file() else ""
 
+    systems = data.get("systems") if isinstance(data.get("systems"), dict) else {}
+    claimed, ends = system_files(systems), (*code_endings(data), *TOOL_EXT)
+
     def test_text(name: str) -> bool:
-        return bool(grep_hits("-I", "-F", "-e", name, "--", ".", f":!{PROMISES}", cwd=root))
+        # A test a system lists by name, or one written in a file the repo's lists call code or a
+        # test: a page naming it holds nothing.
+        return name in claimed or any(
+            f != f"{DIR}/jig.py" and (f.endswith(ends) or matches(f, claimed))
+            for f, _, _ in grep_hits("-I", "-F", "-e", name, "--", ".", f":!{PROMISES}", cwd=root))
     records = None
     if kind_of(config_here(root)) == "meta":
         records = {f.name[:4] for f in (root / DECISIONS).glob("[0-9][0-9][0-9][0-9]-*.md")
@@ -5264,8 +5276,8 @@ def stray_home(path: str) -> str:
 
 def homes_findings(root: Path, files: list[str], data: dict, read) -> list[tuple[str, str]]:
     """Each file that breaks the homes, with where it goes: the map at its old path, a report's
-    data in a folder no system's code or tests claim, promises held outside PROMISES, a promise held by nothing, and
-    a document not yet committed. Notes and reports outside their homes are survey's strays."""
+    data (a file the repo's lists call neither code nor a test), promises held outside PROMISES, a
+    promise held by nothing, and a document not yet committed. Notes and reports outside their homes are survey's strays."""
     out: list[tuple[str, str]] = []
     not_docs = data.get("not_docs") or []
     if OLD_SYSTEMS in files or (root / OLD_SYSTEMS).is_file():
@@ -5275,8 +5287,9 @@ def homes_findings(root: Path, files: list[str], data: dict, read) -> list[tuple
         if (f.endswith(".md") or f.startswith(TOOL_DIRS) or matches(f, not_docs) or "/" not in f):
             continue
         folders = set(re.split(r"[^a-z]+", os.path.dirname(f).lower()))
-        # src/reports/ or tests/results/ is a system's code or tests, not a report's data.
-        if folders & set(REPORT_WORDS) and not systems_of(data, f):
+        # What the repo's own lists call code or a test is that, whatever its folder is named:
+        # src/reports/ or tests/results/ is no report's data.
+        if folders & set(REPORT_WORDS) and not systems_of(data, f) and not is_code(f, code_endings(data)):
             out.append((f, f"a report's data: with its report in {DOCUMENTS}/<slug>/ until specs take it in, "
                         "then in git alone"))
     pages = [f for f in files if f.endswith(".md") and not f.startswith(TOOL_DIRS) and not matches(f, not_docs)
@@ -5291,7 +5304,7 @@ def homes_findings(root: Path, files: list[str], data: dict, read) -> list[tuple
         if heads:
             out.append((f, f"holds {', '.join(heads).lower()}: the repo's promises are one file, {PROMISES} "
                         f"({RULES_DIR}/rules-docs.md, Homes); move each entry there and leave a pointer"))
-    for e in promises_findings(root, files):
+    for e in promises_findings(root, files, data):
         out.append((f"{PROMISES} {e['id']}", e["why"]))
     loose = git("ls-files", "--others", "--exclude-standard", "--", DOCUMENTS, cwd=str(root)).splitlines()
     out += [(f, "a document is committed when it lands, so its full text is always in git") for f in loose if f]
@@ -5335,8 +5348,27 @@ DOC_HOMES = {
 # Tooling directories, jig's own among them. Their contents are a tool's own records, not
 # documents looking for a home, so the stray check skips them entirely.
 TOOL_DIRS = (f"{DIR}/", ".claude/", ".github/", ".gitlab/", ".vscode/", ".devcontainer/")
+# What a file no system claims is, by its ending, until the systems map's `code_endings` says
+# (rules-systems.md, What the map leaves out). Read only through code_endings.
 SRC_EXT = (".c", ".h", ".cpp", ".ino", ".rs", ".ts", ".tsx", ".js", ".jsx", ".py", ".go", ".swift")
-CODE_EXT = SRC_EXT + (".sh", ".cmake", ".kconfig")
+# Build and tooling files the workaround scan reads beside the product's code.
+TOOL_EXT = (".sh", ".cmake", ".kconfig")
+
+
+def code_endings(sm: "dict | None") -> tuple[str, ...]:
+    """The endings of product code in the systems map SM (or a board carrying its keys): its
+    `code_endings`, the owner's list, or jig's default where it has none."""
+    v = sm.get("code_endings") if isinstance(sm, dict) else None
+    return tuple(x for x in v if isinstance(x, str)) if isinstance(v, list) else SRC_EXT
+
+
+def trunk_endings(trunk: str) -> tuple[str, ...]:
+    """code_endings of the map trunk holds."""
+    try:
+        sm = json.loads(at_rev(trunk, SYSTEMS) or "{}")
+    except ValueError:
+        sm = {}
+    return code_endings(sm)
 
 
 def tracked(root: Path) -> list[str]:
@@ -5444,10 +5476,18 @@ def process_prose(text: str) -> list[tuple[int, str]]:
     return out
 
 
-def process_lines(root: Path, files: list[str]) -> list[tuple[str, int, str]]:
-    """(page, line number, path) for each `.jig/` path in a page under docs/."""
-    return [(f, n, path) for f in product_pages(root, files) if f.startswith("docs/") and (root / f).is_file()
+def process_lines(root: Path, files: list[str]) -> list[dict]:
+    """A `process` finding for each `.jig/` path a page under docs/ names, one entry per line;
+    the id is the page and the path, so every line naming that path shares one answer."""
+    return [{"kind": "process", "path": f, "line": n, "names": path, "ref": f"{f}:{path}"}
+            for f in product_pages(root, files) if f.startswith("docs/") and (root / f).is_file()
             for n, path in process_prose(read_text(root / f, errors="replace"))]
+
+
+# rules-docs.md (Documentation, Product and process), said where each process line is listed.
+PROCESS_WHY = ("names how the repository is worked: a page describes the product, and this goes to "
+               f"{PROCESS_HOMES}; what the product itself does with that folder (reads, writes, refuses, "
+               "or produces files for it) is the product's, and the owner's exception says so")
 
 
 # The one project heading survey and update list: jig's own retired `## Undefined`, which no
@@ -6370,7 +6410,7 @@ def page_levels(root: Path, files: list[str], board: dict, read, imports: bool =
                     + (f" (and {len(reached) - 5} more)" if len(reached) > 5 else ""))
             elif code:
                 ev.append(f"reached through none of its {len(code)} code files")
-            unread = sorted({Path(f).suffix for f in own if f.endswith(SRC_EXT)
+            unread = sorted({Path(f).suffix for f in own if f.endswith(code_endings(board))
                              and not f.endswith((*PY_EXT, *JS_EXT, *C_EXT))})
             ev += [f"no import evidence for {e}" for e in unread]
         ev += [f"declared in {m['path']}" for m in maps if p in m["declares"]]
@@ -6421,13 +6461,19 @@ REMAP = f"{DIR}/project/redocument.md"
 # A page's level is a finding too when it isn't a subsystem: a section to fold, a page sharing
 # another's files, a page docmap doesn't map.
 LEVEL_KINDS = ("section", "shared", "unmapped")
-FINDING_KINDS = ("rules", "copy", "reserved", "page", "deep", "shape", "contract", *LEVEL_KINDS)
+# A guess jig makes about what a thing is, which only proposes: a page line naming a jig path,
+# a bare id of the single log, an ending of files no system claims. The owner answers each once,
+# by an exception, or for an ending by listing it in code_endings; jig carries none of them out.
+GUESS_KINDS = ("process", "old-id", "ending")
+FINDING_KINDS = ("rules", "copy", "reserved", "page", "deep", "shape", "contract", *LEVEL_KINDS, *GUESS_KINDS)
 # The findings jig carries out itself on a recorded yes: a rename, never an edit.
 MOVE_KINDS = ("shape", "page")
 
 
 def finding_id(e: dict) -> str:
-    return f"{e['kind']}:{e['path']}"
+    """`<kind>:<path>`; a guess's id names what it is about, its `ref` (`process:<page>:<path
+    named>`, `old-id:<file>:<id>`, `ending:.css`), so it outlives an edit above the line."""
+    return f"{e['kind']}:{e.get('ref', e['path'])}"
 
 
 def is_finding(e: dict) -> bool:
@@ -6457,6 +6503,11 @@ def entry_problem(i: str, v) -> str:
     if i.startswith("deep:") and v.startswith("exception:"):
         # One exception record per finding: the homes check reads deep_subsystems.
         return f"a deep page's exception is its folder in {SYSTEMS} deep_subsystems, with its rationale"
+    if kind in GUESS_KINDS and not (v.startswith("exception:") and v[len("exception:"):].strip()):
+        # Nothing is carried out for a guess: it is what the owner says the thing is, or the declaration.
+        return ('answered only by "exception: <the owner\'s reason>"'
+                + (f", or by listing the ending in {SYSTEMS} code_endings, which replaces jig's default "
+                   "list once written: keep those endings that are code" if kind == "ending" else ""))
     if v == "approved" or any(v.startswith(p) and v[len(p):].strip() for p in ("deferred:", "exception:")):
         return ""
     if any(v.startswith(p) for p in ("deferred:", "exception:")):
@@ -7292,15 +7343,61 @@ NOT_PRODUCT = ("tests", "test", "__tests__", "node_modules", "vendor", "build", 
 TOOLING = ("scripts", "tools", "ci")
 
 
-def is_code(f: str) -> bool:
-    """A product source file: survey counts it, a system claims it, and fold-in asks about it.
-    Tests, vendored and built files are not, nor the repo's own tooling (scripts/, tools/ and ci/
-    at its root), nor anything hidden."""
-    return (f.endswith(SRC_EXT) and not f.startswith((".", f"{DIR}/"))
+def is_product_file(f: str) -> bool:
+    """A file of the product's own, by its path: not a test, a vendored or built file, the
+    repo's own tooling (scripts/, tools/ and ci/ at its root), nor anything hidden."""
+    return (not f.startswith((".", f"{DIR}/"))
             and not re.search(r"(^|/)\.", f)
             and not re.search(r"(^|/)(" + "|".join(map(re.escape, NOT_PRODUCT)) + r")/", f)
             and not re.match(r"(" + "|".join(map(re.escape, TOOLING)) + r")/", f)
             and not re.search(r"\.(test|spec)\.", f))
+
+
+def is_code(f: str, endings: tuple[str, ...]) -> bool:
+    """A product source file no system need claim to be code: survey counts it, the hook refuses
+    it in no system, and fold-in asks about it. A file a system's code claims is code whatever
+    its ending or folder; ENDINGS (code_endings) decide the rest."""
+    return f.endswith(endings) and is_product_file(f)
+
+
+def ending_of(f: str) -> str:
+    """A file's ending as code_endings lists it, from its last dot; "" for none, or a dotfile."""
+    suffix = Path(f).suffix
+    return suffix if suffix and suffix != Path(f).name else ""
+
+
+def unanswered_ending(f: str, endings: tuple[str, ...], rec: dict) -> bool:
+    """Whether F, a product file no system claims, has an ending the owner hasn't answered:
+    neither listed in code_endings nor recorded as no code. A page, and any file in the docs tree
+    (a figure, a datasheet), is the docs' own, not this."""
+    e = ending_of(f)
+    return (bool(e) and e != ".md" and not f.startswith("docs/") and not f.endswith(endings) and is_product_file(f)
+            and f"ending:{e}" not in rec)
+
+
+def ending_findings(files: list[str], board: dict) -> list[dict]:
+    """An `ending` finding for each ending of product files no system claims that code_endings
+    doesn't list (rules-systems.md, What the map leaves out), with the files carrying it. A repo
+    with no systems has none: its finding is that it has no map."""
+    systems = board.get("systems") if isinstance(board.get("systems"), dict) else {}
+    if not systems:
+        return []
+    claimed, endings = system_files(systems), code_endings(board)
+    by: dict[str, list[str]] = {}
+    for f in files:
+        if unanswered_ending(f, endings, {}) and not matches(f, claimed):
+            by.setdefault(ending_of(f), []).append(f)
+    return [{"kind": "ending", "path": fs[0], "ref": e, "files": fs} for e, fs in sorted(by.items())]
+
+
+def listing_ending(e: str, board: dict) -> str:
+    """How to list ending E as code. A map with no code_endings reads jig's default list, which
+    the key replaces once written, so the line to write carries the default too: `[".css"]`
+    alone would stop .ts and .py being code."""
+    if isinstance(board.get("code_endings"), list):
+        return f'add "{e}" to code_endings in {SYSTEMS}'
+    return (f'write "code_endings": {json.dumps([*code_endings(board), e])} in {SYSTEMS} (it replaces jig\'s default '
+            "list, so keep those endings that are code)")
 
 
 def maps_disagree(root: Path) -> list[str]:
@@ -7348,12 +7445,13 @@ def systems_findings(board: dict, files: list[str], src: list[str]) -> dict:
 def cmd_survey(root: Path, args) -> int:
     files = tracked(root)
     md = [f for f in files if f.endswith(".md")]
-    src = [f for f in files if is_code(f)]
     # Survey runs on repos that have no board yet; then nothing is declared.
     try:
         board = Board.load(root).data
     except SystemExit:
         board = {}
+    # A file a system's code claims is code whatever its ending or folder.
+    src = [f for f in files if is_code(f, code_endings(board)) or matches(f, system_code(board))]
     if board:
         ensure_roadmap(root)
     not_docs = board.get("not_docs") or []
@@ -7454,7 +7552,7 @@ def cmd_survey(root: Path, args) -> int:
     report["project_in_product"] = [
         {"path": f, "problems": probs} for f in product
         if (probs := (project_sections(read(f)) if f != LOG else []) + project_prose(read(f), sids))]
-    report["process_in_pages"] = [{"path": f, "line": n, "names": p} for f, n, p in process_lines(root, product)]
+    report["process_in_pages"] = process_lines(root, product)
     report["root_docs_named"] = [
         {"path": f, "lines": hits} for f in product if f == LOG or f.startswith("docs/") or is_record(f)
         if (hits := root_doc_mentions(f, read(f), released_lines(read(f)) if f == LOG else set()))]
@@ -7464,8 +7562,12 @@ def cmd_survey(root: Path, args) -> int:
     report["page_contract"] = [tagged({**e, "kind": "contract"}, rec) for e in report["page_contract"]]
     report["level_findings"] = [tagged(e, rec) for e in level_findings(
         report["levels"], set(homes), {e["path"] for e in report["seams_misfiled"]})]
+    report["process_in_pages"] = [tagged(e, rec) for e in report["process_in_pages"]]
+    report["old_ids"] = [tagged(e, rec) for e in old_id_findings(root)]
+    report["endings"] = [tagged(e, rec) for e in ending_findings(files, board)]
     finds = {e["id"]: e for e in report["homeless"] + report["page_shapes"] + report["page_contract"]
-             + report["level_findings"] if "id" in e}
+             + report["level_findings"] + report["process_in_pages"] + report["old_ids"]
+             + report["endings"] if "id" in e}
     report["remap_contradictions"] = remap_contradictions(
         root, files, board, at_rev(Board.trunk_name(root), REMAP))
     raw_rec = board.get("findings") if isinstance(board.get("findings"), dict) else {}
@@ -7689,10 +7791,21 @@ def cmd_survey(root: Path, args) -> int:
                 print(f"  {e['path']}: {p}")
     if report["process_in_pages"]:
         print(f"\nHow the repository is worked, in the product's pages ({RULES_DIR}/rules-docs.md, Documentation: "
-              f"Product and process):\na page describes the product; this goes to {PROCESS_HOMES}, "
-              "unless the product itself reads it:")
+              f"Product and process):\neach line {PROCESS_WHY}:")
         for e in report["process_in_pages"]:
-            print(f'  {e["path"]}:{e["line"]}: "{e["names"]}"')
+            print(f'  {e["path"]}:{e["line"]}: "{e["names"]}"' + state_tag(e, rec))
+    if report["old_ids"]:
+        print(f"\nBare ids of the single log, which the records replaced ({RULES_DIR}/rules-docs.md, The findings record):")
+        for e in report["old_ids"]:
+            print(f"  {e['path']}:{e['line']}: {e['what']}" + state_tag(e, rec))
+    if report["endings"]:
+        print(f"\nEndings of files no system claims, neither code nor answered ({RULES_DIR}/rules-systems.md, "
+              f"What the map leaves out):\nlist each that is product code, as its line says, or record "
+              "the owner's exception that it isn't:")
+        for e in report["endings"]:
+            print(f"  {e['ref']}: {', '.join(e['files'][:3])}{' …' if len(e['files']) > 3 else ''}" + state_tag(e, rec))
+            if e["outcome"] is None:
+                print(f"    code: {listing_ending(e['ref'], board)}")
     if report["datasheets_unlinked"]:
         print(f"\nFiles in a page's folder, or in docs/{DATASHEETS}/, that no page links: link each"
               "\nfrom the page that leans on it (a datasheet from its Components table), or drop it:")
@@ -8005,7 +8118,7 @@ def meta_rules(root: Path, board: "Board", meta: dict, staged: bool) -> list[str
     trunk_side = on_trunk(trunk, branch)
     # M1 docs only: the checker and its scripts live in .jig/, like any jig repo's
     for p in paths:
-        if p.endswith(SRC_EXT) and not p.startswith(f"{DIR}/"):
+        if p.endswith(code_endings(board.data)) and not p.startswith(f"{DIR}/"):
             out.append(f"M1 a metarepo holds no code: {p}")
     if merging:
         # M5 main takes only merges of reviewed branches. A job's sync of trunk, and the
@@ -21414,18 +21527,14 @@ def knows_records(root: Path) -> bool:
 
 def prefix_removed(root: Path) -> list[str]:
     """Update's Removed line for each id of a single log numbered with another prefix than D-,
-    which the conversion writes as its record's or idea's id in this repo's own text. A
-    metarepo's pages outside .jig/ take that rewrite in a job (M4): named here, never edited.
+    which the conversion writes as its record's or idea's id in the records and ideas it writes.
+    A bare id in any other file stays as written: it may be that file's own label.
     (A metarepo's `decision_prefix` setting leaves with the family's files, fold_family.)"""
     out = []
-    data = meta_repo(root)
     if (p := old_prefix(root)) and p != REC and records_pending(root):
         c = converted(root)
         ids = [f"{k} → {record_id(v)}" for k, v in c["renames"].items() if " § " not in k]
-        pages = [f for f in tracked(root) if data and f.endswith(".md") and not f.startswith(f"{DIR}/")
-                 and (t := read_text(root / f, errors="replace")) and bare_ids_rewritten(t, c["renames"], p) != t]
-        out.append(f"the {p} ids, rewritten as {REC}#### in this repo's own text: {', '.join(ids)}"
-                   + (f"; {', '.join(pages)} take{'s' if len(pages) == 1 else ''} the rewrite in a job (M4)" if pages else ""))
+        out.append(f"the {p} ids, rewritten as {REC}#### in the records and ideas: {', '.join(ids)}")
     return out
 
 
@@ -21670,7 +21779,7 @@ def converted(root: Path, texts: "dict[str, str | None] | None" = None) -> dict:
                 f"# B-{int(r[0][1:]):02d}. {r[1][:80]}\n\n- **Date:** {day}\n- **Status:** open\n\n"
                 f"## Metarepo claim\n\n{r[1]}\n\n## This repo now\n\n{r[2]}\n\n## Decided\n\n{r[3]}\n")
     # A record is never edited once written: its citations of the log are rewritten now.
-    write = {f: log_cites_rewritten(t, renames, prefix) if is_record(f) or is_idea(f) else t for f, t in write.items()}
+    write = {f: log_cites_rewritten(t, renames, prefix, own=True) if is_record(f) or is_idea(f) else t for f, t in write.items()}
     moves = {DEFERRED: BEFORE_RECORDS} if jp(root, DEFERRED).is_file() and not jp(root, BEFORE_RECORDS).exists() else {}
     if jp(root, DEFERRED).is_file() and not moves:
         # The file it moves to is there already: the old ledger joins it, every row kept.
@@ -21680,9 +21789,8 @@ def converted(root: Path, texts: "dict[str, str | None] | None" = None) -> dict:
     own_cite = re.compile(rf"{OWN_PATH}(?:{re.escape(OLD_LOG)}|{re.escape(OLD_IDEAS)})")
     if meta_repo(root) and (pages := [f for f in tracked(root) if f.endswith(".md") and not f.startswith(f"{DIR}/")
                                                and jp(root, f).is_file()
-                                               and (own_cite.search(t := read_text(jp(root, f), errors="replace"))
-                                                    or bare_ids_rewritten(t, renames, prefix) != t)]):
-        notes.append(f"{len(pages)} page{'s' if len(pages) != 1 else ''} outside {DIR}/ cite{'s' if len(pages) == 1 else ''} the log or its ids "
+                                               and own_cite.search(read_text(jp(root, f), errors="replace"))]):
+        notes.append(f"{len(pages)} page{'s' if len(pages) != 1 else ''} outside {DIR}/ cite{'s' if len(pages) == 1 else ''} the log "
                      f"({', '.join(pages[:5])}{', …' if len(pages) > 5 else ''}): a metarepo's trunk takes no edit "
                      "there (M4), so a job rewrites them, and `jig update` lists each line until it does")
     return {"write": write, "remove": [f for f in records_pending(root) if f not in moves],
@@ -21759,11 +21867,14 @@ def bare_ids_rewritten(text: str, renames: dict[str, str], prefix: str) -> str:
                      for l, prose in zip(lines, unfenced(lines)))
 
 
-def log_cites_rewritten(text: str, renames: dict[str, str], prefix: str) -> str:
-    """TEXT with each `<log> § <id>` citation of a converted entry as the entry's file, the log or
-    ideas file named whole as its folder, and each bare old id as what holds it now; an id no
-    record took stays, for update to list."""
-    text = bare_ids_rewritten(text, renames, prefix)
+def log_cites_rewritten(text: str, renames: dict[str, str], prefix: str, own: bool = False) -> str:
+    """TEXT with each `<log> § <id>` citation of a converted entry as the entry's file, and the log
+    or ideas file named whole as its folder; an id no record took stays, for update to list. OWN
+    is text the conversion writes from the log itself, a record or an idea, where a bare old id
+    can only be the log's: it is written as what holds it now. In any other file a bare id may be
+    the file's own label (`## D-1. Sweat Terms`), so it stays as written and update lists it."""
+    if own:
+        text = bare_ids_rewritten(text, renames, prefix)
     if OLD_LOG not in text and OLD_IDEAS not in text:
         return text
     cite = re.compile(rf"`?{OWN_PATH}({re.escape(OLD_LOG)}|{re.escape(OLD_IDEAS)}) § ({re.escape(prefix)}\d+)`?")
@@ -21773,28 +21884,56 @@ def log_cites_rewritten(text: str, renames: dict[str, str], prefix: str) -> str:
                   lambda m: f"{DECISIONS if m.group(1) == OLD_LOG else IDEAS}/", new)
 
 
-def old_log_citations(root: Path) -> list[tuple[str, str]]:
-    """Each line still citing the single log once it is gone: a metarepo's pages, which its trunk
-    takes only by merge (M4), or an id no record took. Each with the record it names now, where
-    one has that number. Handoffs and the changelog are history; the cache is the metarepo's."""
+def log_citing_files(root: Path) -> list[str]:
+    """The tracked .md files that may still cite the single log once it is gone: not history
+    (handoffs, the changelog), the cache, jig's rulebook and templates (which name the old log in
+    update's own terms), nor a record or idea, which is never edited (M2) and had its citations
+    rewritten when the conversion wrote it."""
+    return [f for f in tracked(root) if f.endswith(".md") and f != CHANGELOG and not f.startswith((
+            f"{DIR}/process/handoffs/", f"{CACHE}/", f"{RULES_DIR}/", f"{TEMPLATES}/"))
+            and (root / f).is_file() and not is_record(f) and not is_idea(f)]
+
+
+def old_id_findings(root: Path) -> list[dict]:
+    """An `old-id` finding for each bare id of the single log a page still writes, once the log is
+    gone, one entry per line. A bare `D-1` may be the page's own label (a section, a form), so it
+    is never rewritten: the owner answers each file's id once, by an exception or by citing what
+    holds it now. Its id is the file and the id as written, so every line of it shares one answer."""
     if jp(root, OLD_LOG).exists():
         return []
-    recs = record_files_in(root)
-    old = old_records(recs)
-    cite = re.compile(rf"{OWN_PATH}({re.escape(OLD_LOG)}|{re.escape(OLD_IDEAS)})(?: § [A-Za-z][\w]*-0*(\d+))?")
-    bare = bare_old_id(REC) if old else None
+    old = old_records(record_files_in(root))
+    if not old:
+        return []
+    bare, out = bare_old_id(REC), []
     job = " in a job (M4: a metarepo's trunk takes no edit outside .jig/)" if meta_repo(root) else ""
-    out = []
-    for f in tracked(root):
-        # jig's rulebook and templates name the old log in update's own terms: not a citation.
-        if not f.endswith(".md") or f == CHANGELOG or f.startswith((
-                f"{DIR}/process/handoffs/", f"{CACHE}/", f"{RULES_DIR}/", f"{TEMPLATES}/")) or not (root / f).is_file():
-            continue
-        # A record or idea is never edited (M2): the conversion rewrote its citations when it wrote it.
-        if is_record(f) or is_idea(f):
-            continue
+    for f in log_citing_files(root):
         lines = read_text(root / f, errors="replace").splitlines()
         for n, (line, prose) in enumerate(zip(lines, unfenced(lines)), 1):
+            for m in bare.finditer(line) if prose else ():
+                held = old.get(int(m.group(2)))
+                # The short form of the id its own record holds names that record already.
+                if held is not None and record_id(held) == norm_id(m.group(0)):
+                    continue
+                out.append({"kind": "old-id", "path": f, "line": n, "ref": f"{f}:{m.group(0)}",
+                            "what": f"names `{m.group(0)}`, "
+                            + (f"the single log's id: rewrite it as `{record_id(held)}`{job}, " if held else
+                               "an id of the single log that no record or idea holds: cite what holds it now, ")
+                            + "or record the owner's exception that it is this file's own"})
+    return out
+
+
+def old_log_citations(root: Path, rec: dict) -> list[tuple[str, str]]:
+    """Each line still citing the single log once it is gone: a metarepo's pages, which its trunk
+    takes only by merge (M4), with the record it names now, where one has that number; and each
+    bare old id, as a finding with its outcome in REC."""
+    if jp(root, OLD_LOG).exists():
+        return []
+    old = old_records(record_files_in(root))
+    cite = re.compile(rf"{OWN_PATH}({re.escape(OLD_LOG)}|{re.escape(OLD_IDEAS)})(?: § [A-Za-z][\w]*-0*(\d+))?")
+    job = " in a job (M4: a metarepo's trunk takes no edit outside .jig/)" if meta_repo(root) else ""
+    out = []
+    for f in log_citing_files(root):
+        for n, line in enumerate(read_text(root / f, errors="replace").splitlines(), 1):
             for m in cite.finditer(line):
                 folder = DECISIONS if m.group(1) == OLD_LOG else IDEAS
                 # The log's id names its record or idea through old_records, whichever file it names.
@@ -21802,17 +21941,7 @@ def old_log_citations(root: Path) -> list[tuple[str, str]]:
                 out.append((f"{f}:{n}", f"cites `{m.group(0)}`, the single log, which the records replaced: "
                             + (f"rewrite it as `{now}`" if now else "no record took its number: cite the record that holds it")
                             + job))
-            if not prose or not bare:
-                continue
-            for m in bare.finditer(line):
-                held = old.get(int(m.group(2)))
-                if held is None:
-                    out.append((f"{f}:{n}", f"names `{m.group(0)}`, an id of the single log that no record or "
-                                "idea holds: cite what holds it now"))
-                elif record_id(held) != norm_id(m.group(0)):
-                    out.append((f"{f}:{n}", f"names `{m.group(0)}`, the single log's id: rewrite it as "
-                                f"`{record_id(held)}`" + job))
-    return out
+    return out + [(f"{e['path']}:{e['line']}", e["what"] + state_tag(e, rec)) for e in old_id_findings(root)]
 
 
 def converted_board(data: dict, emptied: bool, files: list[str]) -> bool:
@@ -23307,7 +23436,7 @@ def cmd_update(root: Path, args) -> int:
     review += [(f, f"{e} has no Touches line: add one under its status line, naming the pages "
                 f"it touches, a term as `{GLOSSARY} § <term>`, or {NONE_FORM} ({RULES_DIR}/rules-decisions.md, Decision records)") for f, e in untouched_entries(root, trunk)]
     review += superseded_kept(root)
-    review += old_log_citations(root)
+    review += old_log_citations(root, findings_record(new_board))
     review += check_levels_review(root)
     # Items convert by hand: the dry run's list is the migration's check.
     by_hand = items_by_hand(root, load_para(trunk, root) is not None)
@@ -23344,7 +23473,11 @@ def cmd_update(root: Path, args) -> int:
     review += [(f, f"names a 0.17 path in a line jig didn't write: `{l}`. Rewrite it for the folders, "
                 f"as {RULES_DIR}/rules-docs.md (Homes) places each file") for f, l in flat_copy_lines(root)]
     review += overlapping_skills(root, files)
-    review += project_review(root, files, [f for f, _ in review])
+    review += project_review(root, files, [f for f, _ in review], findings_record(new_board))
+    review += [(f"ending:{e['ref']}", f"an ending of product files no system claims ({', '.join(e['files'][:3])}"
+                f"{' …' if len(e['files']) > 3 else ''}): code, as {listing_ending(e['ref'], new_board)}, or the owner's "
+                f"exception that it isn't" + state_tag(e, findings_record(new_board)))
+               for e in ending_findings(plan["after"], new_board)]
     if problems := glossary_out_of_form(root):
         review.append((GLOSSARY, f"isn't in the one form ({RULES_DIR}/rules-docs.md, Documentation), and update "
                        f"re-forms nothing: {'; '.join(problems)}. Rebuild it by hand: `# {GLOSSARY_TITLE}` "
@@ -24714,7 +24847,7 @@ def plan_files(root: Path, files: list[str], reviewed: list[str]) -> list[tuple[
     return out
 
 
-def project_review(root: Path, files: list[str], reviewed: list[str]) -> list[tuple[str, str]]:
+def project_review(root: Path, files: list[str], reviewed: list[str], rec: dict) -> list[tuple[str, str]]:
     """The project in the product, for update's Repo files to review: each page's Undefined
     entry as the held staged doc `--sweep` would write, the paths and quoted scope ids the hook
     refuses in old text, and the repo's plan and register files. Words that may be the
@@ -24738,9 +24871,8 @@ def project_review(root: Path, files: list[str], reviewed: list[str]) -> list[tu
             continue
         text = read_text(root / f, errors="replace")
         out += [(f, p) for p in project_prose(text, sids)]
-    out += [(f, f'line {n}: "{p}" names how the repository is worked: a page describes the product; '
-                f"this goes to {PROCESS_HOMES}, unless the product itself reads it")
-            for f, n, p in process_lines(root, files)]
+    out += [(e["path"], f'line {e["line"]}: "{e["names"]}" {PROCESS_WHY}' + state_tag(e, rec))
+            for e in process_lines(root, files)]
     return out + plan_files(root, files, reviewed)
 
 
@@ -25247,11 +25379,9 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
     at, listed = rig_order(board)
     holding = scopes_holding(board)
     specs = waiting_specs(root, board)
-    tag = release_tag(board.trunk)
-    released = held_at(tag, list(specs))
     for path, text in specs.items():
         iid = item_id_of(text)
-        items.append({"kind": "spec", "released": tag if path in released else "", "id": spec_name(path), "path": path, "content": text,
+        items.append({"kind": "spec", "id": spec_name(path), "path": path, "content": text,
                       "touches": touches_spans(text), "after": built_after(text), "item": iid,
                       "scopes": holding.get(iid, [])})
         if iid in listed:
@@ -25320,10 +25450,6 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
                       (1 if i["kind"] == "spec" else 3, len(at)))
     fixing = {i["placement"] for i in items if i.get("placement") and i["kind"] == "feedback"}
     items += [dict(x, order=(5, n)) for n, x in enumerate(placements(board, listed, fixing))]
-    for i in items:
-        # The step or placement that offers a spec, as the spec's own item says it.
-        if i["kind"] == "next-step" and i.get("entry"):
-            i["released"] = tag if entry_path(i["entry"]) in released else ""
     return items
 
 
@@ -25634,12 +25760,11 @@ def rig_state(root: Path, board: "Board") -> dict:
 def rig_waves(items: list[dict]) -> list[dict]:
     """Each roadmap scope's specs that can start now, as one wave when there are two or more,
     with the sessions it starts. A spec belongs to the first scope holding it, so no wave spans
-    two scopes, the limit the owner set. A spec no scope holds, one that builds after another, or
-    one a release holds is in none: whether that last was built already is the owner's answer,
-    asked on its own."""
+    two scopes, the limit the owner set. A spec no scope holds, or one that builds after another,
+    is in none."""
     by_scope: dict[str, list[str]] = {}
     for i in items:
-        if i["kind"] == "spec" and i["opens"] == "now" and i["scopes"] and not i.get("released"):
+        if i["kind"] == "spec" and i["opens"] == "now" and i["scopes"]:
             by_scope.setdefault(i["scopes"][0], []).append(i["path"])
     out = []
     for scope, specs in by_scope.items():
@@ -25670,7 +25795,6 @@ def unconfirmed_waits(root: Path, board: "Board") -> list[list[str]]:
 
 
 def rig_text(state: dict) -> str:
-    label = lambda i: f"  {released_label(i['released'])}" if i.get("released") else ""
     items = state["items"]
     n, m = state["waiting_on_you"], state["can_start"]
     out = [f"{n} thing{'s' if n != 1 else ''} waiting on your answers; {m} can start now."]
@@ -25684,15 +25808,14 @@ def rig_text(state: dict) -> str:
         for p in paths:
             i = next(x for x in items if x["path"] == p)
             after = [d for d in i["deps"] if d in paths]
-            out.append(f"    {i['kind']:<7} {p}" + (f"  (after {', '.join(after)})" if after else "")
-                       + label(i))
+            out.append(f"    {i['kind']:<7} {p}" + (f"  (after {', '.join(after)})" if after else ""))
     if not state["groups"]:
         out.append("  nothing")
     out += [f"  {wave_line(w)}" for w in state.get("waves", [])]
     out.append("\nWaiting on:")
     waits = [i for i in items if i["waits_on"]]
     out += [(f"  next    {i.get('name') or i['id']}" if i["kind"] == "next-step" else f"  {i['kind']:<7} {i['path']}")
-            + f"  waits on {', '.join(ref_label(r, state.get('names') or {}) for r in i['waits_on'])}" + label(i)
+            + f"  waits on {', '.join(ref_label(r, state.get('names') or {}) for r in i['waits_on'])}"
             for i in waits] or ["  nothing"]
     out.append("\nWaiting on you:")
     asks = [i for i in items if i["state"] in ("open", "unjudged", "concluded", "noted")]
@@ -25702,7 +25825,7 @@ def rig_text(state: dict) -> str:
         elif i["state"] == "concluded":
             out.append(f"  feedback {i['path']}  /jig:fix concluded: {(i['judged'] or {}).get('about', '')}")
         elif i["kind"] == "next-step":
-            out.append(f"  next    {i.get('name') or i['id']} ({i['from']}): {i['what']}" + label(i))
+            out.append(f"  next    {i.get('name') or i['id']} ({i['from']}): {i['what']}")
         elif i.get("placement"):
             out.append(f"  {i['kind']} {i['path']}  {NO_PHASE}: fix it now (`/jig:fix`); or place it on the roadmap "
                        f"to start later: `jig roadmap hold <phase>/<scope> {shell_word(i['placement'])}`, the scope it plainly fits")
