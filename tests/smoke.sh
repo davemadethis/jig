@@ -14787,8 +14787,8 @@ out=$(printf 'quartz-lamp-00042\n' >> doc.md; git add -A; git commit -qm k 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'quartz-lamp → $QT'" "$out"
 msg="privacy: jig repos warns when a pararepo's head names a repo outside its family"
 echo '{"name": "zorvil-app", "kind": "para", "type": "mono", "head": "zorvil"}' > "$PV/zorvil-app/.jig/process/config.json"
-zcommit() { git -C "$PV/zorvil-app" add -A && git -C "$PV/zorvil-app" -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null commit -qm "$1"; }
-zcommit "its head"; out=$($J repos 2>&1); echo '{"name": "zorvil-app"}' > "$PV/zorvil-app/.jig/process/config.json"; zcommit "no head"
+git init -q -b main "$PV/zorvil-app" && git -C "$PV/zorvil-app" add -A && git -C "$PV/zorvil-app" -c user.name=t -c user.email=t@t commit -qm "its head"
+out=$($J repos 2>&1); rm -rf "$PV/zorvil-app/.git"; echo '{"name": "zorvil-app"}' > "$PV/zorvil-app/.jig/process/config.json"
 expect_pass sh -c "echo \"\$0\" | grep -q 'head. names zorvil, outside its family'" "$out"
 msg="privacy: jig repos family --remove takes the family off"
 $J repos family --remove quartz-lamp >/dev/null; expect_pass sh -c "! $J repos | grep -q 'family: quarfam'"
