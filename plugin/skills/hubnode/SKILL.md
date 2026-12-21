@@ -44,14 +44,14 @@ in commands and files.
    repo: ask the owner where it belongs. In a metarepo, after `jig inbox` run `jig roadmap record`:
    it writes each end a pararepo's message brought into the roadmap, staged; commit it on trunk,
    naming each end. It asks the owner nothing: the end was the owner's word in that repo.
-5. In a pararepo (`kind: para` in `.jig/process/config.json`), `jig sync` on trunk; report a newer release, and a
-   header it says is out of date, in one line each; a pin it moved and the buffer claims it
+5. In a pararepo (`kind: para` in `.jig/process/config.json`), `jig sync` on trunk; report a change it names in what this repo cites or
+   consumes, and a header it says is out of date, in one line each; the buffer claims it
    deleted, in one line each. A proposal it says carries no open claim goes to the owner: withdraw
    it (`jig propose --withdraw`) only on a yes. One it names as empty goes to the owner too:
    write it (a job in the metarepo, or by hand there), or withdraw it on a yes. Each file it names as not a contract path is a question for the
    owner, not a fix: one line with the path and what the decision says there. A staged
    `pin-bump-<metarepo>.md` becomes a job: `/jig:rig` offers it like any staged file, and its
-   spec rewrites the uses it lists and moves the pin.
+   spec brings this repo up to the files it lists and moves the pin.
    In a metarepo (`kind: meta`), list the open buffer claims of each pararepo in the config's `members`:
    find its checkout with `jig repos`, read `git -C <path> ls-tree --name-only <its trunk> .jig/project/buffer/`
    and each claim there (`git show`), and report each claim's id and what it says. Beside them, name this repo's unreleased buffer
@@ -286,7 +286,7 @@ this machine through `jig queue`, with the last complete check's time from `jig 
 ## Gating a handoff (gate)
 
 1. `jig mark <name> ready`, then `jig gate <name>`. It refuses on R8 and on a missing note,
-   and in a pararepo on a spec citing a proposal that isn't in the pinned release.
+   and in a pararepo on a spec citing a proposal the metarepo's trunk hasn't merged.
 2. `jig gate` sets up a detached scratch checkout of the commit the note names, with trunk
    merged in as `jig sync` would, and prints the complete check to run there and the
    `jig checked` that records it. Start the checker there from `/jig:checker`'s brief; you
@@ -378,7 +378,7 @@ check in `jig checkout check`'s checkout of trunk's tip, as for a batch; then yo
 yourself, as `/jig:release` says: the tag, then `publish.sh`'s push and publish. Propose the
 level in the release card with a one-line reason, from `.jig/process/rules/rules-release.md` § Versioning. The
 owner's yes releases it; don't ask the owner to pick it. In a
-metarepo, report the release's line for each pararepo to the owner: a pin-bump request staged,
+metarepo, report the release's `Works with:` line and its line for each pararepo to the owner: a pin-bump request staged,
 or why not.
 
 In a private repo that exports (`visibility: private` with publics, `.jig/process/rules/rules-export.md`),

@@ -165,7 +165,7 @@ keep its own (Moving in, below).
   scope is a page of the product's owning repo, checked on that repo's trunk when it can be
   reached. `jig roadmap` reports a product whose `Repo:` names no repo jig knows.
 - **One reader.** A pararepo with no roadmap of its own reads the metarepo's live, from its
-  checkout's trunk, never at the pin: a roadmap change is never released (`rules-pararepo.md`,
+  checkout's trunk, never at a release: a roadmap change is never released (`rules-pararepo.md`,
   Pararepo). Every reader goes through it: `jig roadmap`, rig, reading-list, fold-in and the
   hooks. An entry's state is read from the repo whose item it is: this repo's from its own trunk,
   another's from that repo's trunk where `jig repos` reaches it; one it can't reach is named, and

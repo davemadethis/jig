@@ -6,7 +6,7 @@ These are a metarepo's rules. Its pararepos keep theirs in `.jig/process/rules/r
 
 A set of repos can share one **metarepo**: docs only — definitions, decisions, conventions, the
 rules the pararepos share with no artifact (What the metarepo holds). Each **pararepo** (code, firmware,
-hardware) cites it at a released tag. The metarepo points; nothing copies it. Three rules do the work:
+hardware) cites it as its trunk has it, and pins a release only for an artifact it consumes. The metarepo points; nothing copies it. Three rules do the work:
 
 1. A pararepo writes the metarepo only by branch, via `jig propose` (the pararepo's `rules-pararepo.md`, rule 1).
 2. The metarepo holds no code and no copied pararepo content (What the metarepo holds).
@@ -61,7 +61,7 @@ the config keys). A pararepo's config also holds what only a pararepo sets:
 
 | Key | `ortho` | `meta` | `para` |
 |---|---|---|---|
-| `pin` | `null` | `null` | the metarepo release it builds on |
+| `pin` | `null` | `null` | the metarepo release whose artifact it consumes, or `null` |
 | `contract_paths` | `null` | `null` | its contract paths |
 
 The commit hook refuses a config whose `kind` is missing or unknown, or that sets a key its kind
@@ -99,8 +99,8 @@ Nothing else counts, `.jig/` and the README among them: the README is for outsid
 changes without a changelog line. A release's term report reads the glossary's terms, its
 headings at the three levels, and names each term added, removed or reworded; across a release
 that moved a README's glossary to `docs/glossary.md` (`jig update --glossary`, in a metarepo a
-job's, M4), it names each term as moved, and a pararepo's `<meta>/README.md § <term>` is named at
-its pin bump with the term's new home, `<meta>/docs/glossary.md § <term>`.
+job's, M4), it names each term as moved, and a pararepo's `<meta>/README.md § <term>` is named by
+its next `jig sync` with the term's new home, `<meta>/docs/glossary.md § <term>`.
 
 | Gate | Refuses |
 |---|---|
@@ -119,28 +119,28 @@ Pre-push judges the commit pushed to the remote's trunk, which may not be the lo
 a chained `pre-push.local` hook gets the same pushed refs.
 In a metarepo the release needs no `release.sh` steps; its level is chosen as Versioning (`rules-release.md`) says.
 
-**A pin-bump request.** After its tag, a metarepo's `jig release` stages a request in each pararepo
-its config's `members` lists, found through `jig repos`, whose trunk config names it as `head`, when
-the release broke something that pararepo cites: a citation that resolved at the previous tag and
-dangles at the new one, or a decision id the release removed or superseded, cited as
-`<metarepo>/<path> § <id>`. Every repo's decision ids are `D-####`, so a bare id is the pararepo's own.
-A rewording, an idea accepted or a glossary term reworded doesn't select it: its own `jig sync`
-reports those. The request is `.jig/project/staging/pin-bump-<metarepo>.md`, `kind: pin-bump`, `destination:
-.jig/process/config.json`, with `from`, `pin` and `release` in its header and, from the pin to the new tag,
-the `**Breaking:**` lines, the citations to rewrite with each new home jig can name, and the removed
-or superseded ids with the files that cite them. What the metarepo moved down is listed as moved,
-with its new home: `D-0040 (moved: .jig/product/decisions/0016-<slug>.md, this repo)` in the repo that received
-it, and a page or heading cited ends `: now <home>`, never reading as removed or missing; the
-release's line counts them as `n moved`. A later release rewrites it in place, covering the whole
-gap from the pin, while it is open (its release above the pin) and something in that gap breaks what
-the pararepo cites; when nothing does, the release leaves it as it stands and prints a skip line.
-Once the pin holds it, it is answered, and a later release rewrites it only when that release breaks
-something. A file of that name that isn't this metarepo's request is left alone and named.
-The release prints a line per pararepo: staged, with counts, or skipped and why (not in `jig repos`,
-on an older jig layout, not citing it, already pinning the release, or citing nothing it broke).
-A request that can't be written doesn't undo the tag. jig commits nothing in a pararepo: the pin is
-its buffer: a job there rewrites the uses the request lists and moves the pin, the one config key
-a pararepo's branch may change (R5).
+**Works with.** A metarepo's `jig release` opens the release's section of `CHANGELOG.md` with
+one line, `Works with: <para> <release>, …`, naming each pararepo its config's `members` lists and
+that pararepo's latest release as its checkout here, found through `jig repos`, has it (`(no
+release yet)`, or `(not reached)`). That line is what a release says about its pararepos: none is
+asked to move to it, since a pararepo reads the metarepo's docs and decisions on its trunk.
+
+**A pin-bump request.** A pararepo whose `contract_paths` name an artifact it consumes, a file the
+metarepo holds (not its entry files, root docs or `.jig/`), pins the release it consumes. The metarepo holds no contract
+with an artifact (What the metarepo holds), so such a file is one to move to the pararepo that will
+lead its contract, pinned until it moves. After its
+tag, a metarepo's `jig release` stages a request in each such pararepo, whose trunk config names it
+as `head` and whose pin is below the tag, when the releases from its pin to the new tag changed a
+file it consumes. The request is `.jig/project/staging/pin-bump-<metarepo>.md`, `kind: pin-bump`,
+`destination: .jig/process/config.json`, with `from`, `pin` and `release` in its header, the
+changed files and the `**Breaking:**` lines of that gap. A later release rewrites it in place,
+covering the whole gap from the pin, while it is open (its release above the pin). A file of that
+name that isn't this metarepo's request is left alone and named. The release prints a line per
+pararepo: staged, with the count of changed files, or skipped and why (not in `jig repos`, on an
+older jig layout, not citing it, pinning nothing, already pinning the release, or nothing it
+consumes changed). A request that can't be written doesn't undo the tag. jig commits nothing in a
+pararepo: a job there adapts to the changed files and moves the pin, the one config key a
+pararepo's branch may change (R5).
 
 **The family report.** `jig family`, in a metarepo or any of its pararepos, prints the same
 report from either, read through the metarepo's checkout and each pararepo `jig repos`
@@ -154,7 +154,7 @@ pararepo specs citing it (`meta: <meta> proposal <branch>`) or `cited by no spec
 touching labelled work**, each idea in the metarepo's `.jig/product/ideas/` and each record not yet released
 whose Touches names `docs/glossary.md § <term>` for a term labelling a scope or item not done
 (`rules-roadmap.md`, Roadmap, Labels), with those scopes and their owning repos: a pending ruling each should read
-before its next pin; **Two names**, two glossary terms equal once folded as labels are, and two
+before its next `jig sync`; **Two names**, two glossary terms equal once folded as labels are, and two
 scope or item ids under different products (the metarepo's own sections count as one) equal
 once folded, or one the other with whole hyphen-words added at its start or end; **One pararepo's,
 in the metarepo**, what breaks the shape (What the metarepo holds), each with its fix. Listed for the
@@ -170,7 +170,7 @@ Two rules for the metarepo's own pages:
   pages that cite it as their source; it keeps an old "Accepted (who, date)" only on what it
   still covers. A decision changes only when the stale claim is one: a new record replaces it,
   and the old one is deleted (`rules-decisions.md`, Decision records). A
-  pararepo citing the old record hears of it at its next pin bump, with the successor named. A page update needs no new sign-off: the decision behind it is
+  pararepo citing the old record hears of it at its next `jig sync`, with the successor named. A page update needs no new sign-off: the decision behind it is
   already the owner's.
 - **Every copy.** A metarepo spec that changes a claim lists every place that states it, found
   by meaning, not only by its words, and its done-when covers each one: the claim's home is

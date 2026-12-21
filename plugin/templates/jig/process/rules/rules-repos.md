@@ -9,7 +9,7 @@ and what text may name another repo in `rules-workflow.md` (What a push may hold
 
 A repo's **kind** is `kind` in `.jig/process/config.json`: `ortho` for an **orthorepo**, a repo
 of its own; `meta` for a **metarepo**, a family's shared definitions, docs only; `para` for a
-**pararepo**, code, firmware or hardware citing its metarepo at a released tag. Each kind's gates
+**pararepo**, code, firmware or hardware citing its metarepo as its trunk has it, pinning a release only for an artifact it consumes. Each kind's gates
 are on only when trunk's config says it.
 
 ## Family

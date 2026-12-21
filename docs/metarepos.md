@@ -3,7 +3,7 @@
 Some products are several repos: an app, its firmware, the hardware it runs on. They have to agree
 on names, decisions and contracts. A [metarepo](glossary.md#metarepo) holds, as docs only, what
 belongs to no single product (What a metarepo holds, below); a contract with an artifact is led by
-the repo holding its files and tests, and the others cite it. Each [pararepo](glossary.md#pararepo) cites it at a released tag. The metarepo
+the repo holding its files and tests, and the others cite it. Each [pararepo](glossary.md#pararepo) cites it as its trunk has it. The metarepo
 points, and nothing copies it.
 
 ## Setup
@@ -22,8 +22,9 @@ unused; `.jig/process/rules/rules-repos.md` defines them all, and the other type
 `docs/`, declared at init in `genres` in `.jig/product/systems.json`: products, features
 and concepts, or your own; the family's principles are in its `.jig/product/promises.md`. Its entry files, what pararepos cite and what a release
 counts, are fixed: its decision records, its ideas, and every page under `docs/`.
-`python3 .jig/jig.py init --visibility public|private --para <metarepo>` makes a repo a pararepo of it, pinned to a release.
-Its `--contract` globs name the files whose changes the metarepo has to hear about.
+`python3 .jig/jig.py init --visibility public|private --para <metarepo>` makes a repo a pararepo of it, reading it on its trunk.
+Its `--contract` globs name the files whose changes the metarepo has to hear about; when one names a file the
+metarepo still holds, an artifact that belongs with the pararepo that will lead its contract, init pins the release it takes it from until it moves.
 `python3 .jig/jig.py repos` lists the repos on this machine with the kind each one's config says.
 
 Three rules do the work:
@@ -45,33 +46,35 @@ Otherwise it lives with its one owner, and the metarepo points there.
 
 ## Sync
 
-`python3 .jig/jig.py sync`, on a pararepo's [trunk](glossary.md#trunk), checks every citation against the pinned
-release. It names a page the metarepo moved, a heading it renamed, or a decision it dropped. A
-change to a decision asks every page that cites it whether it still holds.
+`python3 .jig/jig.py sync`, on a pararepo's [trunk](glossary.md#trunk), refreshes a cache of the metarepo's trunk and checks every
+citation against it. It names a page the metarepo moved, a heading it renamed, or a decision it dropped,
+and reports what changed since the last sync only where this repo cites it. A change to a decision asks
+every page that cites it whether it still holds.
 
-When the metarepo releases, it stages a pin-bump request in each pararepo whose citations the
-release broke, with the list of rewrites. A job rewrites them and moves the pin: the one config
-key a pararepo's branch may change.
+When the metarepo releases, its changelog gets a `Works with:` line naming each pararepo's release, and
+it stages a pin-bump request in each pararepo that pins a release whose consumed files the release
+changed, listing them. A job brings the pararepo up to them and moves the pin: the one config key a
+pararepo's branch may change.
 
 ## Proposals
 
 A pararepo changes the metarepo by proposal, written up first as a [spec](glossary.md#spec). `python3 .jig/jig.py propose <spec> <slug>` opens a
 `propose/<repo>-<slug>` branch on the metarepo with the change on it, the repo by its [token](glossary.md#token) outside the metarepo's family. The metarepo's owner
 merges it and releases. A [job](glossary.md#job) whose spec waits on a proposal doesn't pass its [gate](glossary.md#gate) until the
-pinned release holds it.
+metarepo's trunk has merged it.
 
-`python3 .jig/jig.py propose --withdraw <branch>` takes back a proposal the metarepo will never release.
+`python3 .jig/jig.py propose --withdraw <branch>` takes back a proposal the metarepo will never merge.
 
 ## The buffer
 
 A pararepo may work ahead of its metarepo while behavior settles. It can change what a metarepo
 claim describes, as often as testing needs. Every such difference is a claim of its own in
-`.jig/project/buffer/`: the claim at the pin, what the repo does now, and who decided. It lives
+`.jig/project/buffer/`: the claim on the metarepo's trunk, what the repo does now, and who decided. It lives
 only while it's open: a change of mind deletes it and writes a new one that replaces it.
 
 Before its build, the pararepo's release puts every open claim into one metarepo proposal, except
-the claim `jig move-in` keeps for itself. When the metarepo releases it, the pararepo's next sync
-moves the pin and deletes those claims in one commit.
+the claim `jig move-in` keeps for itself. When the metarepo's trunk merges it, the pararepo's next sync
+deletes those claims in one commit.
 
 ## Moving claims
 

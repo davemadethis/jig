@@ -65,10 +65,10 @@ superseded it.
 (`<repo>/<path>`, `<repo>:<path>`, or a path of this repo's own), each page in either form. A
 page is a docs page: under `docs/`, or a system's page; in a metarepo, a page under
 `docs/`. A pararepo names its metarepo's page for anything they share (a product, feature,
-principle or concept: `<meta>/docs/<genre>/<page>.md`, read from the cache at the pin) and its
+principle or concept: `<meta>/docs/<genre>/<page>.md`, read from the cache of its trunk) and its
 own pages for what is its alone; a metarepo names only its own pages; a repo with neither names
 its own docs pages. A bare `docs/…` is always this repo's page: a metarepo named `docs` is
-reached as `docs:<path>`. With no cache at the pin, a metarepo pointer is checked for its shape
+reached as `docs:<path>`. With no cache, a metarepo pointer is checked for its shape
 only, a docs page. Pages are the shared vocabulary, so two repos laying one feature out in
 different folders still meet on it.
 
@@ -89,9 +89,9 @@ No hook judges it; the review reads it.
 **Peers.** Two records in force are peers when their Touches name one page, in either form, or
 one names a page above the other's, or both name one glossary term. A pointer to the whole
 glossary meets every term, and a term never meets the pages of its genre. A record that touches
-none has no peers. Peers come from this repo's records; in a pararepo, from the metarepo's at the
-pin; in a metarepo, from each registered pararepo's on its trunk (`jig repos`). Records jig
-can't read (no cache, a cache at another pin than the pin, a pararepo not found) are named.
+none has no peers. Peers come from this repo's records; in a pararepo, from the metarepo's on its
+trunk; in a metarepo, from each registered pararepo's on its trunk (`jig repos`). Records jig
+can't read (no cache, a pararepo not found) are named.
 `jig decision <n> --peers` prints a record's peers with their rule sentences; `<repo>/<n>`
 picks the repo when the number is in more than one. In a metarepo, `jig survey` names each of
 its pages two pararepos' records touch while none of its own does: that ruling is probably the
@@ -230,7 +230,7 @@ that can't be reached passes with a warning.
 
 Released, the line is frozen like any change line, so the map from old path to new home needs
 no history: a supersedes chain that reaches a moved record ends at its pointer, and `jig
-decision`, `jig reading-list --claims`, `jig sync` and the pin-bump request name it, matched by
+decision`, `jig reading-list --claims`, `jig sync` names it, matched by
 number (`D-2` is `D-0002`). At the receiving end, `jig decision <n>` prints `moved from
 <pointer>`. For a moved record, `jig decision` reads it from git, with the commit and release it
 stood in.
@@ -249,7 +249,7 @@ next ones. A citation of `<log> § D-001` left unrewritten (a metarepo's page, a
 names, by number, the record or idea that holds that entry now, since the log and the ideas file
 ran one sequence and the counter still counts it; in a repo that renumbered, the old log's title,
 which git keeps, names the record. A pointer into another repo's log (`M/.jig/product/decisions.md
-§ D-001`) is that repo's pin bump's to rewrite, not this conversion's. Until trunk has the records, a pin of an older metarepo is read as records all the
+§ D-001`) is that repo's to rewrite, as `jig sync` names it, not this conversion's. Until trunk has the records, an older metarepo's trunk is read as records all the
 same.
 
 `jig update` lists a root `CHANGELOG.md` jig didn't write, a decision register, and a **folder
