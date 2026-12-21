@@ -20,7 +20,10 @@ Ownership comes from the systems in `.jig/process/systems.json` (`rules-systems.
 system's page covers its code, any file, config such as `sdkconfig` included, and is asked
 about whenever one of them changes. A changed source file no system covers is listed as
 `UNOWNED` — add it to a system's code, starting a new system's page from
-`.jig/process/templates/page.md`, or answer why it needs no page.
+`.jig/process/templates/page.md`, or answer why it needs no page. A changed file in no system
+whose ending `code_endings` neither lists nor the findings answer gets an `ENDING` line
+(`rules-systems.md`, What the map leaves out): code or not is the owner's answer, recorded on
+trunk by the hubnode in `systems.json` or the findings, and the line says which.
 
 A decision record and the pages citing it are one home, so a branch that adds a record or
 changes one's status also asks each page whose text cites it, even in passing, with the records
