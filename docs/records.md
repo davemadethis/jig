@@ -78,12 +78,13 @@ Each kind of document a session writes has one home, and no other.
   part. That entry is the light copy, and git holds the rest.
 - **Promises.** `.jig/product/promises.md` holds what the product promises, in five sections:
   Users, Principles, Hard rules, Invariants and Dependencies. Each entry is one line with an id,
-  why it holds, what holds it and since when. Invariants are grouped by system, and a page points
+  why it holds, what holds it and since when; a dependency has only its id and why, and its
+  section names what holds the list. Invariants are grouped by system, and a page points
   to its own. A spec names the promises it rests on, a blocking review finding names the one it
   breaks, and only you change a promise. `jig survey` lists an entry nothing real holds.
 
 `jig survey`, and `jig update`'s dry run, list any of these found somewhere else, with where it
-goes. `/jig:update` asks you about the moves as one decision card.
+goes. `/jig:update` asks you once about the moves, as `/jig:decide` says.
 
 ## Records and ledgers
 
