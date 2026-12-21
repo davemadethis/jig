@@ -18,7 +18,8 @@
       "plugin/skills/drafter/SKILL.md",
       "docs/glossary.md",
       "plugin/skills/adopt/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-roadmap.md"
+      "plugin/templates/jig/process/rules/rules-roadmap.md",
+      "docs/records.md"
     ],
     "reserved": {}
   },
