@@ -126,7 +126,7 @@ release yet)`, or `(not reached)`). That line is what a release says about its p
 asked to move to it, since a pararepo reads the metarepo's docs and decisions on its trunk.
 
 **A pin-bump request.** A pararepo whose `contract_paths` name an artifact it consumes, a file the
-metarepo holds (not its entry files), pins the release it consumes. The metarepo holds no contract
+metarepo holds (not its entry files, root docs or `.jig/`), pins the release it consumes. The metarepo holds no contract
 with an artifact (What the metarepo holds), so such a file is one to move to the pararepo that will
 lead its contract, pinned until it moves. After its
 tag, a metarepo's `jig release` stages a request in each such pararepo, whose trunk config names it
