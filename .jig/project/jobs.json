@@ -45,7 +45,8 @@
       "plugin/templates/jig/process/templates/glossary-product.md",
       "docs/metarepos.md",
       "plugin/skills/drafter/SKILL.md",
-      "docs/glossary.md"
+      "docs/glossary.md",
+      "plugin/skills/adopt/SKILL.md"
     ],
     "reserved": {}
   },
