@@ -106,15 +106,11 @@ current, is the skeleton):
 3. **`## Talks to`**, optional: what crosses the system's boundary, meaning what it calls, what
    calls it and what passes between them, each linked to its seam page or contract where one
    exists. Calls inside the system stay in the body.
-4. **`## Invariants`**, optional: only the facts that are load-bearing. Each entry states,
-   inline, why it must hold and what holds it — a named test, a check in the repo's check
-   script named by its step, what is seen on screen, or what is seen on a board:
-   `- Rows are at least 44px — the touch-target minimum; held by test_touch_targets.` A check
-   is named by its step, never its path (`held by the schema step of the check script`): the
-   script is how the repo is worked, which AGENTS.md's `check:` line names and a page never does
-   (Product and process). An
-   entry without a why and a holder is description, and goes in the body or nowhere. Review is
-   no holder: no step reads a page's Invariants, so what only review would hold goes in the body.
+4. **`## Invariants`**, optional: pointers only, ``- `promises.md` I3``. The invariants
+   themselves are one list in `.jig/product/promises.md`, under the system's `### <system>`
+   heading, each with why it must hold and what holds it (Homes, Promises). The hook refuses an
+   invariant stated on a page, and `jig survey` lists one from before the rule, for
+   `/jig:update` to move.
 
 A page has no `## Undefined` section, and no section that holds the project: build status
 (done, pending, not built yet), or when and in what order work will happen. What the section
@@ -130,7 +126,7 @@ before until it is moved.
 
 Trunk's code is reality. A page that disagrees with the code is a stale page, and gets fixed.
 An invariant the code breaks is a finding the handoff surfaces for a person to rule on, never
-an instruction to bend the code. Cite a page by its heading (`docs/ui/ui.md § Invariants`),
+an instruction to bend the code. Cite a page by its heading (`docs/ui/ui.md § Talks to`),
 not by a number. A moved rule leaves no forwarding address behind — that is history, and
 git keeps it.
 
@@ -250,7 +246,9 @@ file names a document by its path, or by its bare name only when no other tracke
 that name.
 
 Each kind of document has one home: rules in `AGENTS.md`, and the rules about documentation
-here; what the code is now and its invariants in `docs/`; a task in flight in
+here; what the code is now in `docs/`; a guide that spans systems beside the pages; the
+product's promises in `.jig/product/promises.md`; a note for the owner in `.jig/project/notes/`;
+a report the owner rules from in `.jig/project/documents/`; a task in flight in
 `.jig/project/specs/`, removed once its job merges, its scopes kept on its handoff note; decisions that outlive their spec in
 `.jig/product/decisions/`, one record each while in force (a replaced one is deleted, kept in git), and what a release changed in `CHANGELOG.md`; open
 questions in `.jig/product/ideas/`; the phases, scopes and parked work ahead in `.jig/project/roadmap.json`; patches in the code in `.jig/process/workarounds/`; review findings not taken
@@ -261,11 +259,13 @@ history in git.
 `.jig/` holds `jig.py` at its root and every other jig file in one of three folders, by what
 the file is for:
 
-- `.jig/product/` is what the product is and why: the decision records and the ideas.
+- `.jig/product/` is what the product is and why: the systems map, the promises, the decision
+  records and the ideas.
 - `.jig/project/` is what gets built and when, and the talk that decides it: the roadmap, the
-  jobs, the specs, staging, the inbox, and a redocument run's remap while it lasts.
+  jobs, the specs, staging, the inbox, the owner's notes, the documents, and a redocument run's
+  remap while it lasts.
 - `.jig/process/` is how the work is carried out and the records the workflow writes: the
-  config, the systems map, the rulesets, the templates, the scripts, the handoff notes, the ledgers,
+  config, the rulesets, the templates, the scripts, the handoff notes, the ledgers,
   `process.md`, and a pararepo's `meta-cache/`.
 
 `.jig/process/process.md` holds how the repository is worked wherever no other home takes it, one `##`
@@ -290,6 +290,67 @@ A line cut from `AGENTS.md` to keep it under its cap goes by the same test: a ru
 needs stays; the rest of how the repo is worked, code style included, to a section of
 `.jig/process/process.md`; a release step to `.jig/process/scripts/release.sh`; a fact about the product to its
 system's page; history to git. How the repo is worked never goes to a page.
+
+**Guides, notes, documents and promises.** Each has one home, a reader and a lifetime, and no
+other home: nothing of these lands at a repo's root, on an always-read page, or in a folder a
+session made up. `jig survey`, and so `jig update`'s dry run, lists each file off its home with
+where it goes; `/jig:update` proposes each move, recommended, and asks for an exception only
+with the repo's reason, as one decision card. It moves nothing itself.
+
+| Kind | Home | Reader | Lifetime |
+|---|---|---|---|
+| a guide that spans systems | `docs/<name>.md`, from `.jig/process/templates/guide.md`, listed under `guides` in `.jig/product/systems.json` | whoever the owner wants it for | while the owner wants it |
+| a note a session leaves for the owner (setup steps, choices, what to check) | `.jig/project/notes/<slug>.md`, tracked | the owner | until the owner deletes it |
+| a report the owner rules from, and the data it rests on | `.jig/project/documents/<slug>.md`, or `.jig/project/documents/<slug>/` holding `<slug>.md` and its data | the owner, and the specs that take it in | until it is taken in; then in git, its entry in `documents.json` the light copy |
+| the product's promises: users, principles, hard rules, invariants, dependencies | `.jig/product/promises.md`, from `.jig/process/templates/promises.md` | every spec and review | fixed lists that barely change, each change the owner's |
+
+*Guides.* A guide exists only when the owner wants one. A guide to one system is part of its
+page, and a guide to the whole repo is its README; only one that spans systems takes this
+home. Its header line `Draws on:` lists the page § sections it explains. A guide covers no
+code, so the map lists it apart from `systems`. When a change's pages include one a guide draws
+on, the handoff's fold-in gains a line for the guide, still true?, which the gate refuses
+unanswered as it does a page's. The hook refuses a guide that states a figure, a constant's
+name or a quoted limit one of its sources holds, naming the source, and a link whose page or
+anchor isn't there. A diagram in a guide is source in the repo, SVG or Mermaid, under the same
+check. A guide is never always-loaded: `jig reading-list` lists one only when a task touches a
+page it draws on.
+
+*Notes.* A note outlasts a turn: the hubnode writes it in `.jig/project/notes/` and points to it
+in chat. A `Waits on:` line says what it waits on (the owner, by default). `jig rig` lists each
+under Waiting on you, and counts it. `jig survey` lists a note anywhere else (an
+`OWNER-SETUP.md` at a root, say) as a stray, with `.jig/project/notes/` as where it goes.
+
+*Documents.* A document is committed when it lands, so its full text is always somewhere in
+git; `jig survey` lists one not yet committed. Survey neither calls a document a stray nor reads
+it as a page, and lists a report or its data anywhere else as a stray, with
+`.jig/project/documents/` as where it goes. A spec whose output is a report names its document
+in Touches. A document may be taken in at any time: it is deleted, data and all, in the commit
+that adds its entry to `.jig/project/documents/documents.json`, a list of
+`{"slug", "commit", "parts": [{"part", "to"}]}`: its slug, the last commit holding it, and each
+part with what took it, an item's id, `open`, or `let go: <the owner's words>`. The hook refuses
+an entry whose commit doesn't hold the document or whose id resolves to no item, and a commit
+that deletes a document without adding its entry. A repo keeps its own data when it needs to
+keep it, and a development artifact is reasonable to keep: beside its document, then in git once
+the document is taken in. Data a tool in another repo produced (a gauge's run, say) may be
+committed in that repo only until it is copied to the repo it belongs to, and is then deleted
+there.
+
+*Promises.* `.jig/product/promises.md` has five sections: Users (who the product is for and not
+for), Principles (each with what it rules out), Hard rules, Invariants and Dependencies. Each
+entry is one line: its id (`U1`, `P1`, `H1`, `I1`, `K1`, numbered per repo), the promise,
+`Why:`, `Held by:` and `Since:`; a dependency is the id, the dependency and `Why:` alone, a simple
+list whose holder its section names. Users are held by the owner's word; a principle by review
+against what it rules out; a hard rule or an invariant by a named test (``test `name` ``), a
+named step of the repo's check script (``step `name` ``) or the hook. Invariants sit under a
+`### <system>` heading per system the map names, and a page's Invariants section points to its
+system's entries. Dependencies is the list of approved dependencies builds start from: a build
+adds none that isn't on it without the owner's word, which adds its line, and its holder is a
+step of the repo's own check that reads its lockfile, named in the section, so jig parses no
+lockfile. `jig survey` lists each entry held only by prose, and each whose named test or check
+step isn't in the repo. In a metarepo, `promises.md` holds the family's principles, and each
+pararepo's lists only its own. A spec names the promises it rests on on its `Rests on:` line, a
+blocking review finding names the promise or the spec line it breaks, and a change to a promise
+is the owner's, on its card, before the change.
 
 A repo's terms are its glossary, `docs/glossary.md`, in one form:
 - `# Glossary` first, the title: it holds no term and carries no field line;
@@ -355,11 +416,10 @@ holding no term, only a link to `docs/glossary.md`, is no glossary.
 
 `jig survey` also reads each page at home under `docs/`, board pages included, against the
 contract above, and names a page in the old Now, Rules and Checks shape (convert it: fold
-what it says into description, delete what no longer holds, keep as Invariants only what
-passes the test), an Invariants entry with no why (` — `) or no holder (`held by`), or whose
-holder names review (listed: survey reads the word, never the other holders), and a
-page whose first line of text after its title is a heading rather than a lead paragraph. It
-lists, apart, a page line naming a `.jig/` path other than a decision record or an idea (Product and
+what it says into description, delete what no longer holds, and move each invariant with a
+why and a holder to `.jig/product/promises.md`), an Invariants entry that states an invariant
+instead of pointing to one in `promises.md`, and a page whose first line of text after its title is a heading rather than a lead paragraph. It
+lists, apart, a page line naming a `.jig/` path other than a decision record, an idea or the promises (Product and
 process), and the project in the product: an `## Undefined` heading on a page or a metarepo's
 entry file, and what the hook refuses on an added line (a `.jig/project/specs/`, `.jig/process/handoffs/` or
 `.jig/project/roadmap.json` path, a scope id in code quotes) in old text on a page or in the decision

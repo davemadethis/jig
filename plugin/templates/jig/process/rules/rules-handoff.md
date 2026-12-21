@@ -16,7 +16,7 @@ done once its entries are, until the owner's roadmap change removes it. A No pha
 no page, so it gets no line. `jig gate` refuses while a line is unanswered; untouched and
 departed are answers.
 
-Ownership comes from the systems in `.jig/process/systems.json` (`rules-systems.md`): a
+Ownership comes from the systems in `.jig/product/systems.json` (`rules-systems.md`): a
 system's page covers its code, any file, config such as `sdkconfig` included, and is asked
 about whenever one of them changes. A changed source file no system covers is listed as
 `UNOWNED` — add it to a system's code, starting a new system's page from
