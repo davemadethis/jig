@@ -52,10 +52,10 @@ TODO: one paragraph, what this board is and why the product uses it. Defined fro
 - TODO (e.g. `esp-idf` — the framework this board's firmware is built with)
 
 ## Invariants
-<!-- Check these before blaming firmware. Keep an entry only once something holds it: a named test, or what is
-     seen on the board. Until then it is a TODO, and an entry nothing holds is deleted. -->
-- Every module's logic level matches the board — a 5V signal on a 3.3V pin damages it; held by TODO (a named test, or what is seen on the board).
-- Every input has its pull-up or pull-down set explicitly — a floating input reads noise as data; held by TODO.
-- Every output is driven to a known state right after it is configured — a glitch at boot can fire a peripheral; held by TODO.
-- No two devices on a shared bus share an address — a collision corrupts both; held by TODO.
-- The power rail supplies the peak draw (radio, display backlight and camera together) — a brownout resets the board mid-write; held by TODO.
+<!-- Pointers only: the board's invariants are entries in .jig/product/promises.md, under this board's
+     system heading, each kept once something holds it (a named test, a step of the check script, or
+     the hook). The five every board starts with, as /jig:hardware writes them there:
+     its logic levels match the board's; every input's pull-up or pull-down is set explicitly; every
+     output is driven to a known state right after it is configured; no two devices on a shared bus
+     share an address; the power rail supplies the peak draw. -->
+- `promises.md` <the id of each entry, as I1>

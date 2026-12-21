@@ -85,7 +85,7 @@ job deletes its entry in the merge commit, so git log of `jobs.json` is the boar
 `common` and `append_files` are repo-wide. A file new to the repo belongs to whoever makes it.
 
 The repo's map of systems is not configuration, so it has its own file,
-`.jig/process/systems.json`, written like the board on trunk only (R5): each system's page, code
+`.jig/product/systems.json`, written like the board on trunk only (R5): each system's page, code
 and tests, with `boards`, `deep_subsystems` and `not_docs` beside them (`rules-systems.md`, The
 map). `not_docs` lists globs where markdown ships as code (skills, templates, fixtures);
 `survey` does not look for a home for those files.
