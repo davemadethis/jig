@@ -17,12 +17,15 @@ different model, say so and stop: the owner set it, and the hubnode raises a ses
 briefing it.
 
 1. Find your job on the board: `jig job`. If this branch is on no job and your brief names
-   no detached worktree, stop and ask the hubnode to open one. Never create a job branch
-   yourself.
-2. Work in the worktree your brief names, nowhere else: the job's worktree, a gate's scratch
-   checkout, a detached worktree of trunk for a check, a spec from files or a feedback
-   group's bug, or the publisher's detached worktree of a release tag. Never the trunk checkout. In a detached worktree you commit nothing: the
-   hubnode commits what you wrote.
+   none of jig's checkouts, stop and ask the hubnode to open one. Never create a job branch,
+   or a worktree, yourself.
+2. Work in the worktree your brief names, nowhere else: the job's worktree (a draft job's too:
+   a spec from files, a merge of specs, a feedback group's grouping or bug), or a checkout a jig
+   command made for your step: a gate's, a review's (`jig checkout review`), a check's (`jig
+   checkout check`) or a publish's (`jig checkout publish`). Never the trunk checkout. In a
+   checkout you commit nothing, and leave nothing that no commit carries: the command that
+   records your step removes it, and refuses while it holds a tracked change or an untracked
+   file that isn't ignored.
 3. `jig rules`. If you are behind trunk and your role builds (the worker), `jig sync` and run the
    checks before changing anything.
 4. Load the role your brief names: `/jig:drafter`, `/jig:investigator`, `/jig:worker`, `/jig:reviewer`,

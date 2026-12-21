@@ -14,11 +14,11 @@ Source: the owner, 2026-12-01, in jig's hubnode session: "sometime soon we conve
 Source: the owner, 2026-12-09, on item-ids: "we need to release another jig before 1.0.0". And 2026-12-10: "half the goal of 1.0.0 is to lose the thousands of lines of old migration code that are costing us so many hours of rework."
 
 ## Intent
-jig keeps only the commands, flags and skills it needs, with one rule for which is which, and no code or test for any shape older than the last pre-1.0 release (0.21.0), which every repo is on.
+jig keeps only the commands, flags and skills it needs, with one rule for which is which, and no code, hook or test for any shape older than 0.22.0, which every repo is on.
 
 ## Done when
 **Every repo first.**
-- [ ] The handoff note lists every registered repo with its layout stamp, each equal to 0.21.0's, as `jig repos` shows it. Removing a conversion strands any repo that hasn't run it.
+- [ ] The handoff note lists every registered repo with its layout stamp, each on 0.22.0 or later, as `jig repos` shows it. Removing a conversion strands any repo that hasn't run it.
 
 **The audit.**
 - [ ] An inventory of every command, every flag of each, and every skill: what it does, who runs it (the owner, a role, a hook), and the release it appeared in. It's committed as a table in `docs/commands.md`, with each entry's verdict: keep, merge into another, or cut.
@@ -26,12 +26,12 @@ jig keeps only the commands, flags and skills it needs, with one rule for which 
 - [ ] Every cut or merged command, flag and skill is gone, with its smoke cases. The note gives the count of each before and after.
 
 **Old shapes.**
-- [ ] Every path that reads, converts or tolerates a shape older than the last pre-1.0 release is gone. That covers:
+- [ ] Every path that reads, converts or tolerates a shape older than 0.22.0 is gone. That covers:
   - `LAYOUT`'s old paths;
   - the update `STEPS` and the retired lists for those shapes;
   - the conversion flags (`--merge-log`, `--sweep`, `--glossary`) and any command that only converts (`move-in`), unless the audit keeps one with a reason;
   - the readers that accept old forms (old `D-NNN` ids, the old log's headings, a docmap fallback, legacy board names);
-  - 0.21.0's check for items left in the old form (`staged:` and `spec:` roadmap entries, `Scope:` lines, `status:` headers, `(staged as …)` marks) and its hand-step text, once every repo passes it.
+  - the check 0.21.0 added for items left in the old form (`staged:` and `spec:` roadmap entries, `Scope:` lines, `status:` headers, `(staged as …)` marks) and its hand-step text, once every repo passes it.
 - [ ] `jig update` keeps its refresh of jig's own files from the plugin, unchanged.
 - [ ] The smoke fixtures for old generations (`tests/fixtures/ai-dev`, `jig-0.2`, `dot-jig-v7`, and any case building an older layout) are gone.
 - [ ] `/jig:redocument` and `/jig:adopt` are kept or cut by the audit, each with its reason. Adopting a repo that never ran jig isn't an old jig shape.
@@ -69,7 +69,8 @@ jig keeps only the commands, flags and skills it needs, with one rule for which 
 - The owner, 2026-12-03, on the two bugs a repo reported in update: "don't build the update bugs: I check for changed section names when each old repo updates".
 - The owner, 2026-12-01: corner cases that almost never happen rank optional at most.
 
-- The owner, 2026-12-11: "we can go ahead and cut 0.20.1, actually its probably 0.21.0". The last pre-1.0 release is 0.21.0, and its layout is trim's floor; item-ids' format is migrated by hand in it.
+- The owner, 2026-12-11: "we can go ahead and cut 0.20.1, actually its probably 0.21.0". Item-ids' format is migrated by hand in 0.21.0.
+- The floor is 0.22.0. The owner, 2026-12-21: "All our repos are updated to 0.22.0 at least. So there's no need to have extra tests or hooks for old style repos. The workers should focus on updating jig in the present, not getting bogged down by backwards compatibility and bloated code and tests. Be lean." What a 0.22.0 repo needs to move to a later format, one check with its hand step, stays.
 
 ## Roles
 drafter: tier 2, effort 2

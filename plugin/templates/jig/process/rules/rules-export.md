@@ -83,9 +83,10 @@ the exports.
 
 ## Roles
 
-- **The publisher** (step `export`) is a subnode of the private repo's hubnode, in a detached
-  worktree of the release tag. It runs the export, reads every changed line of the public diff,
-  and reports the diff summary, the scan and the build. The owner's word pushes.
+- **The publisher** (step `export`) is a subnode of the private repo's hubnode, in the checkout
+  of the release tag `jig checkout publish <tag>` makes. It runs the export, reads every changed
+  line of the public diff, and reports the diff summary, the scan and the build; its last step,
+  `jig export --check <public> <tag>`, removes the checkout when it passes. The owner's word pushes.
 
 The private repo has the one hubnode. A public runs no session and takes no role: its issues and
 pull requests are the owner's to read on the remote, never a session's. A change one asks for is
