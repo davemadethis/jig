@@ -123,8 +123,9 @@ You can lend your word to one node for a while, so merges and rulings don't stop
 (until every entry of that scope is done). `--holder <node>` names who holds it, the hubnode by
 default, and `--repos <repo>…` the repos it covers, this one by default. Only your typed line
 starts one: the skill runs `python3 .jig/jig.py grant` itself, before the model reads anything,
-and a plugin hook refuses the model's own try. Asked in plain words, the session gives you the exact
-`/jig:grant` line to type or send instead.
+and a plugin hook refuses the model's own try. Asked in plain words, the session puts
+the exact `/jig:grant` line on a run card: its play button fills your reply box, and your send of
+the line is the grant.
 
 jig commits `.jig/project/grant.json` on trunk with your line, the holder, the bound and each
 covered repo's trunk commit as the checkpoint. Whether it is live comes from the clock and the

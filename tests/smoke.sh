@@ -4811,10 +4811,13 @@ $J grant --end >/dev/null 2>&1
 
 msg="grant guard: a model-run command starting a grant is refused, naming /jig:grant"
 expect_pass sh -c "for c in 'python3 .jig/jig.py grant --for 4h' 'jig grant --scope one/b' 'git status && python3 .jig/jig.py grant --until 2026-12-19' 'python3 .jig/jig.py grant' 'JIG_GRANT_COMMIT=x git commit -m y'; do
-  out=\$(python3 -c 'import json,sys; print(json.dumps({\"tool_input\": {\"command\": sys.argv[1]}}))' \"\$c\" | $GG 2>&1); test \$? = 2 && echo \"\$out\" | grep -q '/jig:grant' || exit 1; done"
+  out=\$(python3 -c 'import json,sys; print(json.dumps({\"tool_input\": {\"command\": sys.argv[1]}}))' \"\$c\" | $GG 2>&1); test \$? = 2 && echo \"\$out\" | grep -q '/jig:grant line on the run card' || exit 1; done"
 msg="grant guard: --status, --review, --end and other commands pass with no output"
 expect_pass sh -c "for c in 'python3 .jig/jig.py grant --status' 'python3 .jig/jig.py grant --review 01X' 'jig grant --end' 'ls -la' 'grep grant notes.md'; do
   out=\$(python3 -c 'import json,sys; print(json.dumps({\"tool_input\": {\"command\": sys.argv[1]}}))' \"\$c\" | $GG 2>&1) && test -z \"\$out\" || exit 1; done"
+msg="grant: the hubnode, the grant skill and the docs put a plain-words request's line on the run card, and the owner's send is the grant"
+expect_pass sh -c "for f in '$P/../skills/hubnode/SKILL.md' '$P/../skills/grant/SKILL.md' '$ROOT/docs/workflows.md'; do
+  t=\$(tr '\n' ' ' < \"\$f\" | tr -s ' '); echo \"\$t\" | grep -qE 'line on (the|a) run card' && echo \"\$t\" | grep -qE 'send of (it|the line) is the grant' && ! echo \"\$t\" | grep -q 'to type or send' || exit 1; done"
 msg="grant: the skill is the owner's alone and runs jig grant from its own shell line, and the hook is registered on the shell tool"
 expect_pass sh -c "grep -qx 'disable-model-invocation: true' '$P/../skills/grant/SKILL.md' && grep -q '^!\`python3 .jig/jig.py grant \$ARGUMENTS' '$P/../skills/grant/SKILL.md' \
   && python3 -c \"import json; h = json.load(open('$P/../hooks/hooks.json'))['hooks']['PreToolUse']; assert any(x['matcher'] == 'Bash' and 'grant-guard.sh' in x['hooks'][0]['command'] for x in h)\""
@@ -16040,6 +16043,11 @@ msg="decide: Once asked holds a question open; the hubnode reports what changed,
 expect_pass sh -c "grep -q '^## Once asked' '$DC' && echo \"\$0\" | grep -q 'never re-sent' && ! grep -rq 'same list again' '$K' && echo \"\$0\" | grep -q 'report only what changed' && echo \"\$0\" | grep -q 'ends with its summary alone, no question' && echo \"\$0\" | grep -q 'single realistic answer goes back to the subnode' && echo \"\$0\" | grep -q 'one realistic answer is no question: write it as an .Interpreted:. line'" "$flat"
 msg="decide: drafter, hubnode and retro ask once and draw no card on their own; the kickoff rules a one-answer reading as Interpreted:"
 expect_pass sh -c "! grep -qE 'draws them as one decision card|draws the cards|as one decision card|as decision cards' '$K/drafter/SKILL.md' '$K/hubnode/SKILL.md' '$K/retro/SKILL.md' && test \"\$(cat '$K/drafter/SKILL.md' '$K/hubnode/SKILL.md' '$K/retro/SKILL.md' | tr '\n' ' ' | tr -s ' ' | grep -o 'on a card only when the owner calls ./jig:decide.' | wc -l | tr -d ' ')\" = 4 && grep -q 'A reading with one realistic answer \"' '$ROOT/plugin/templates/jig/jig.py' && grep -q 'is no question: write it as an Interpreted: line and name it in your report' '$ROOT/plugin/templates/jig/jig.py'"
+msg="decide: a plain-words grant request is the one exception, drawn at once as a run card"
+expect_pass sh -c "echo \"\$0\" | grep -q 'One exception, and only this one: when the owner asks for a grant in plain words, the session draws its run card at once' && echo \"\$0\" | grep -q 'but for a grant.s run card'" "$flat"
+run=$(sed -n '/^## A run card/,$p' "$DC")
+msg="decide: the run card shows the line read-only and its one button fills exactly that line, once; no card, a code block"
+expect_pass sh -c "test \"\$(echo \"\$0\" | grep -c '<button')\" = 1 && ! echo \"\$0\" | grep -qE '<(textarea|input)' && echo \"\$0\" | grep -q '<code id=\"rc-line\">' && echo \"\$0\" | grep -q '^const line = \"/jig:grant ' && echo \"\$0\" | grep -qx '  sendPrompt(line);' && echo \"\$0\" | grep -q 'fill.disabled = filled' && echo \"\$0\" | grep -q 'Clear your reply box first: the line must start your message. Then press Enter to send' && echo \"\$0\" | grep -q 'as text in a code block of its own'" "$run"
 msg="decide: rig offers Hold, never a not-now option"
 expect_pass sh -c "! grep -q 'not now' '$K/rig/SKILL.md' && grep -q 'Every block has Hold' '$K/rig/SKILL.md'"
 }

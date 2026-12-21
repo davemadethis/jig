@@ -19,8 +19,8 @@ bound, the repos it covers and each one's trunk commit as the checkpoint.
 - **It exited non-zero:** show the refusal as jig printed it. Never run `jig grant` yourself to
   try again, in any form that starts one: a plugin hook refuses it, and only the owner's typed
   `/jig:grant` starts a grant. If the owner's words need a different line, put the exact
-  `/jig:grant …` line to them once, to type or send (`/jig:decide`, Once asked); their send
-  of it is the grant.
+  `/jig:grant …` line on the run card (`/jig:decide`, A run card); the owner's send of it is
+  the grant.
 
 The four bounds, one per grant: `--for <n>m|h|d` (`--for 4h`), `--until <ISO time>`,
 `--wave <phase>/<scope>` (until each spec of the scope's wave has ended), `--scope

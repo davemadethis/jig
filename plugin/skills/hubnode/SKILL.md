@@ -17,7 +17,7 @@ conversation, whose decisions live here.
 
 Every decision you put to the owner (a merge, a release, a ruling, a reconfiguration) passes
 `/jig:decide` (Is it open?) and is asked once (Once asked); the card itself is drawn only when the
-owner calls `/jig:decide`. A turn that draws a card ends with it: the decisions on it are not
+owner calls `/jig:decide`, but for a grant's run card (A grant, below). A turn that draws a card ends with it: the decisions on it are not
 asked again in the host's end-of-turn question box. A turn with nothing new for the owner to
 decide ends with its summary alone, no question. In anything said to the owner (a message, a card, a report),
 an item is named by its name, a spec or a staged doc as its title or file says; its id goes only
@@ -451,8 +451,8 @@ column its waits put it in. Nothing writes a view file: states are read live.
 
 Only the owner starts a grant, by typing `/jig:grant` with its bound. When the owner asks for
 one in plain words, never run `jig grant` yourself (a plugin hook refuses it): put the exact
-`/jig:grant …` line to them once, in that turn, to type or send (`/jig:decide`, Once asked);
-their send of it is the grant.
+`/jig:grant …` line on the run card, in that turn (`/jig:decide`, A run card); the owner's send
+of it is the grant.
 
 - **Acting on it.** You act on the holder's word only when `jig grant --status` shows a live
   grant that names you as holder and covers this repo; run it before each act, since the clock or
