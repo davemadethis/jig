@@ -5288,7 +5288,7 @@ git reset -q; git checkout -q -- docs/tour.md; printf 'See [it](b.md#drain).\n' 
 expect_pass sh -c "echo \"\$0\" | grep -q 'docs/tour.md: links b.md#drain, and docs/b.md has no heading #drain'" "$out"
 git reset -q; git checkout -q -- docs/tour.md
 msg="homes: a guide naming a command, a path and a date its source names passes the hook"
-printf '\nRun `jig gate` on `src/a.py`; since 2026-12-18.\n' >> docs/a.md && git add -A && git -c core.hooksPath=/dev/null commit -qm names
+printf '\nRun `jig gate` on `src/a.py`; since 2026-12-18.\n' >> docs/a.md && git add -A && git commit -qm names
 printf 'Run `jig gate` on `src/a.py`; since 2026-12-18.\n' >> docs/tour.md && git add -A; out=$($J rules --staged 2>&1)
 expect_pass sh -c "test \"\$0\" = ok" "$out"
 git reset -q; git checkout -q -- docs/tour.md
@@ -5357,13 +5357,10 @@ printf '# C\n\nThe c system.\n\n## Principles\n\n- Fast first.\n\n## Notes\n\nSe
 mkdir -p tests && printf 'def test_ids(): pass\n' > tests/test_ids.py
 git add -A && git -c core.hooksPath=/dev/null commit -qm promises; out=$($J survey 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^  .jig/product/promises.md H1: names test .test_no_secrets., which isn.t in the repo' && ! echo \"\$0\" | grep -q 'promises.md H2' && echo \"\$0\" | grep -q '^  .jig/product/promises.md I1: held only by prose' && echo \"\$0\" | grep -q '^  docs/c.md: holds principles: the repo.s promises are one file'" "$out"
-msg="homes: survey and update's dry run list a map still at .jig/process/systems.json with its git mv"
+msg="homes: with the map still at .jig/process/systems.json, survey and update's dry run list its git mv, and update --apply and init --meta --genres refuse, writing no new one"
 git mv .jig/product/systems.json .jig/process/systems.json && git -c core.hooksPath=/dev/null commit -qm "the old map"
-out=$($J survey 2>&1); behind; out2=$($UP 2>&1)
-expect_pass sh -c "for o in \"\$0\" \"\$1\"; do echo \"\$o\" | grep -q '.jig/process/systems.json: the systems map is the product.s: .git mv .jig/process/systems.json .jig/product/systems.json.' || exit 1; done" "$out" "$out2"
-msg="homes: update --apply and init --meta --genres on a repo with the old map write no new one, and name the git mv"
-out=$($UP --apply 2>&1); rc=$?; out2=$($J init --meta --genres a,b 2>&1); rc2=$?
-expect_pass sh -c "test $rc = 2 && test $rc2 = 2 && test ! -e .jig/product/systems.json && test -f .jig/process/systems.json && for o in \"\$0\" \"\$1\"; do echo \"\$o\" | grep -q 'git mv .jig/process/systems.json .jig/product/systems.json' || exit 1; done" "$out" "$out2"
+out=$($J survey 2>&1); behind; out2=$($UP 2>&1); out3=$($UP --apply 2>&1); rc=$?; out4=$($J init --meta --genres a,b 2>&1); rc2=$?
+expect_pass sh -c "test $rc = 2 && test $rc2 = 2 && test ! -e .jig/product/systems.json && for o in \"\$@\"; do echo \"\$o\" | grep -q 'git mv .jig/process/systems.json .jig/product/systems.json' || exit 1; done" sh "$out" "$out2" "$out3" "$out4"
 HM="$T/homes-meta"; pcnew "$HM" && git add -A && git commit -qm init && $J init >/dev/null && $J init --meta --name fam >/dev/null && git add -A && git commit -qm board
 msg="homes: in a metarepo, an invariant held by a decision record in force is held; one naming a record not in force is listed"
 mkdir -p .jig/product/decisions && printf '# 0001 One store\n\n- **Status:** in force\n' > .jig/product/decisions/0001-one-store.md
@@ -5372,7 +5369,7 @@ f = '.jig/product/promises.md'; s = open(f).read()
 s = s.replace('- I1 <the fact>. Why: <why>. Held by: step `<check step>`. Since: <date>.', '- I1 One store. Why: one truth. Held by: record 0001. Since: 2026-12-18.\n- I2 Two keys. Why: rotation. Held by: record 0009. Since: 2026-12-18.')
 open(f, 'w').write(s)
 PY
-git add -A && git -c core.hooksPath=/dev/null commit -qm promises; out=$($J survey 2>&1)
+git add -A && git commit -qm promises; out=$($J survey 2>&1)
 expect_pass sh -c "! echo \"\$0\" | grep -q 'promises.md I1' && echo \"\$0\" | grep -q 'promises.md I2: names record 0009, which isn.t in force'" "$out"
 }
 

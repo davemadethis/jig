@@ -554,8 +554,6 @@ def board_systems(data: dict) -> dict:
 
 def save_systems(root: Path, data: dict) -> None:
     """Write systems.json from DATA, and remove the docmap it replaces."""
-    if map_unmoved(root):
-        die(MAP_UNMOVED, 2)
     (root / SYSTEMS).parent.mkdir(parents=True, exist_ok=True)
     write_text(root / SYSTEMS, systems_json(board_systems(data)))
     for old in {DOCMAP, OLD_FLAT[DOCMAP]}:
@@ -1731,9 +1729,7 @@ def cmd_init(root: Path, args) -> int:
         write_text(root / JOBS, "{}\n")
         print(f"wrote {JOBS}")
     if map_unmoved(root):
-        # The map moved to the product: the repo moves its own by hand, keeping its history.
-        print(f"{SYSTEMS} not written: the repo holds its map at {OLD_SYSTEMS}; "
-              f"`git mv {OLD_SYSTEMS} {SYSTEMS}`, in one trunk commit")
+        print(f"{SYSTEMS} not written: {MAP_UNMOVED}")
     elif not jp(root, SYSTEMS).exists() and (jp(root, DOCMAP).exists() or config_docmap_keys(root)):
         # Written now, its empty map would stand over the docmap the repo still holds.
         print(f"{SYSTEMS} not written: the repo still holds a docmap; "
