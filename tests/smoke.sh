@@ -4744,7 +4744,7 @@ expect_pass sh -c "$J repos | grep -q 'tool reports wait in .*/fb/feedback while
 
 # ---------------------------------------------------------------- grant
 sec_grant() {
-GR="$T/gr"; pcnew "$GR" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+GR="$T/gr"; pcnew "$GR" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 $J repos add "$GR" --name gr >/dev/null
 gspec() { printf '# %s\n\nSource: chat %s\n\n## Touches\n- `src/%s.txt`\n' "$1" "$1" "$1" > ".jig/project/specs/$1.md"; inum ".jig/project/specs/$1.md"; }
 mkdir -p .jig/project/specs && for s in a1 a2 b1 c1; do gspec $s; done
@@ -4808,7 +4808,7 @@ out=$($J grant --status 2>&1); rc=$?
 expect_pass sh -c "test $live = 0 && test $GU != $GW && test $rc = 1 && python3 '$T/gfield.py' \"assert g['id'] == '$GU' and g['end']['reason'] == 'time' and g['bound']['kind'] == 'until', g\"" "$out"
 
 # A second registered repo: a grant covers it only when it names it.
-G2="$T/gr2"; pcnew "$G2" && git add -A && git commit -qm init && $J init >/dev/null && git add -A && git commit -qm board
+G2="$T/gr2"; pcnew "$G2" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 $J repos add "$G2" --name gr2 >/dev/null; cd "$GR"
 msg="grant: --wave on a scope whose wave has opened as jobs records the open jobs' specs the scope holds"
 $J open j1 --spec .jig/project/specs/c1.md --owns src/c1.txt >/dev/null && git add -A && git commit -qm "open j1" >/dev/null
