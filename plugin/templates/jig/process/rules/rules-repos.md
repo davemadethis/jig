@@ -60,7 +60,7 @@ that isn't private, or that lists `publics` instead of its `members`. It also re
 older jig wrote, meta, paras, pair and side, naming each one's new key: the move is by
 hand, by the release notes' steps, and `jig update` converts nothing. Nor does it set `visibility`:
 where it is unset, update lists the config under Repo files to review, for the owner to name.
-While trunk's config holds `side` or `pair`, every other commit, every push, `jig release` and
+While trunk's config holds side or pair, every other commit, every push, `jig release` and
 `jig export` refuse, naming those steps: jig can't tell yet what may leave the repo.
 
 `jig init --visibility public|private` writes every key. The visibility is the owner's

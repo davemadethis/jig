@@ -15243,7 +15243,7 @@ python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); [d.
 git add -A && git -c core.hooksPath=/dev/null commit -qm "a 0.22.0 config"
 w1=$(git push -q open main 2>&1); r1=$?; w2=$($JREL --version 1.1.0 2>&1); r2=$?; w3=$($J export ember-site v1.0.0 2>&1); r3=$?
 printf 'x\n' >> README.md; git add -A; w4=$(git commit -qm more 2>&1); r4=$?; git reset -q --hard
-expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && test $r3 != 0 && test $r4 != 0 && for w in \"\$0\" \"\$1\" \"\$2\" \"\$3\"; do echo \"\$w\" | grep 'still holds an older jig.s .side. or .pair.' | grep -q 'move it to .publics' || exit 1; done; test -z \"\$(git -C '$PR/open.git' for-each-ref)\" && ! git tag | grep -qx v1.1.0" "$w1" "$w2" "$w3" "$w4"
+expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && test $r3 != 0 && test $r4 != 0 && for w in \"\$0\" \"\$1\" \"\$2\" \"\$3\"; do echo \"\$w\" | grep 'still holds an older jig.s side or pair,' | grep -q 'move it to .publics' || exit 1; done; test -z \"\$(git -C '$PR/open.git' for-each-ref)\" && ! git tag | grep -qx v1.1.0" "$w1" "$w2" "$w3" "$w4"
 msg="export: the hand steps' own commit passes, and the push to a remote anyone can read is still refused, now as the repo that exports"
 cp "$T/pr-config" .jig/process/config.json; git add -A; out=$(git commit -qm "the family keys, by hand" 2>&1); rc=$?; w1=$(git push -q open main 2>&1); r1=$?
 expect_pass sh -c "test $rc = 0 && test $r1 != 0 && echo \"\$1\" | grep -q 'refused: open can be read by anyone' && test -z \"\$(git -C '$PR/open.git' for-each-ref)\"" "$out" "$w1"

@@ -7890,11 +7890,11 @@ def family_hand_steps(conf: dict) -> list[str]:
 
 
 def unmoved_export(conf: dict) -> str:
-    """Why nothing may leave a repo whose config holds a 0.22.0 `side` or `pair`, else "": jig
+    """Why nothing may leave a repo whose config holds a 0.22.0 side or pair, else "": jig
     reads neither, so a private repo that exports would look like any other until they are moved."""
     if not {"side", "pair"} & set(conf):
         return ""
-    return (f"{CONFIG} still holds an older jig's `side` or `pair`, so jig can't tell what may leave this repo. "
+    return (f"{CONFIG} still holds an older jig's side or pair, so jig can't tell what may leave this repo. "
             "By hand first: " + "; ".join(family_hand_steps(conf)))
 
 
