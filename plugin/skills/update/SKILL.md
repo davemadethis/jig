@@ -78,7 +78,9 @@ A recommendation is not an answer, and no question covers some findings and leav
 `findings` entry: it is its folder in `deep_subsystems`, with the rationale. A `process`, `old-id`
 or `ending` finding is jig's guess, answered only by an exception (an ending also by listing it
 in `code_endings` in `.jig/product/systems.json`, as its line prints it): offer neither yes nor
-defer for those. Then run `--apply`: it carries out
+defer for those. A systems map still at `.jig/process/systems.json` moves first, on its yes: `git mv
+.jig/process/systems.json .jig/product/systems.json` in one trunk commit, since `--apply` refuses
+until it has. Then run `--apply`: it carries out
 each approved move itself — the `git mv`, the system's `page`, the `boards` entry, the entry
 dropped — and prints what is left to you for the same commit: the references in other files,
 `contract_paths`, the buffer claims. In a metarepo it lists the approved moves as a job's
@@ -91,8 +93,7 @@ too: a note, a report or its data, or a guide somewhere else; a principle, hard 
 or dependency list outside `.jig/product/promises.md`; a promise held only by prose; a systems map
 still at `.jig/process/systems.json`. Question each one: propose its move, recommended, and ask for
 an exception only where the repo gives a reason for one. Put them all to the owner as one
-decision, asked once as `/jig:decide` says. Move nothing yourself: each approved move is made by hand,
-the map's as `git mv .jig/process/systems.json .jig/product/systems.json` in one trunk commit.
+decision, asked once as `/jig:decide` says. Move nothing yourself: each approved move is made by hand.
 
 Some of them are survey's home findings. A **rules** file off root: sort it line
 by line by the test in `.jig/process/rules/rules-docs.md` (Homes): a rule every task needs into `AGENTS.md`, the

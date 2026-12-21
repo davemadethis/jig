@@ -1,8 +1,9 @@
 # Promises
 
 <What this product promises: to its users, and to its code. Each entry is one line: its id, the
-promise, `Why:`, `Held by:` and `Since:` (the day it was made). These lists barely change, and a
-change to one is the owner's, asked before it is made. A spec names the entries it rests on on its
+promise, `Why:`, `Held by:` and `Since:` (the day it was made); a dependency's is its id, the
+dependency and `Why:`, its section naming the holder. These lists barely change, and a change to
+one is the owner's, asked before it is made. A spec names the entries it rests on on its
 `Rests on:` line; a blocking review finding names the entry or the spec line it breaks.>
 
 ## Users

@@ -5413,8 +5413,8 @@ git reset -q; git checkout -q -- docs/tour.md; printf 'See [it](b.md#drain).\n' 
 expect_pass sh -c "echo \"\$0\" | grep -q 'docs/tour.md: links b.md#drain, and docs/b.md has no heading #drain'" "$out"
 git reset -q; git checkout -q -- docs/tour.md
 msg="homes: a guide naming a command, a path and a date its source names passes the hook"
-printf '\nRun `jig gate` on `src/a.py`; since 2026-12-18.\n' >> docs/a.md && git add -A && git commit -qm names
-printf 'Run `jig gate` on `src/a.py`; since 2026-12-18.\n' >> docs/tour.md && git add -A; out=$($J rules --staged 2>&1)
+printf '\nRun `python3 app.py` for `/api/v1/users`; since `2026-12-18`.\n' >> docs/a.md && git add -A && git commit -qm names
+printf 'Run `python3 app.py` for `/api/v1/users`; since `2026-12-18`.\n' >> docs/tour.md && git add -A; out=$($J rules --staged 2>&1)
 expect_pass sh -c "test \"\$0\" = ok" "$out"
 git reset -q; git checkout -q -- docs/tour.md
 msg="homes: a change to a page a guide draws on puts the guide's still-true line in the fold-in"
@@ -5427,14 +5427,14 @@ rm -f src/c.py; git checkout -q main
 msg="homes: survey lists an owner's note at the root as a stray bound for .jig/project/notes/"
 printf '# Setup\n\nSteps.\n' > OWNER-SETUP.md && mkdir -p docs/research && printf '# Findings\n\nx\n' > docs/research/gauge-report.md && printf '1,2\n' > docs/research/run.csv
 mkdir -p src/reports tests/results && printf 'x\n' > src/reports/generator.py && printf '{}\n' > tests/results/expected.json
-mkdir -p research && printf 'x\n' > research/plot.py
+mkdir -p scripts/reports && printf 'x\n' > scripts/reports/gen.sh
 hsys "d['systems']['a']['code'].append('src/reports/*'); d['systems']['a']['tests'].append('tests/results/*')"
-git add -A && git -c core.hooksPath=/dev/null commit -qm strays; out=$($J survey 2>&1)
+git add -A && git commit -qm strays; out=$($J survey 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^OWNER-SETUP.md → .jig/project/notes/: a note for the owner'" "$out"
 msg="homes: survey lists a report and its data off their home as bound for .jig/project/documents/"
 expect_pass sh -c "echo \"\$0\" | grep -q '^docs/research/gauge-report.md → .jig/project/documents/: a report' && echo \"\$0\" | grep -q '^  docs/research/run.csv: a report.s data'" "$out"
-msg="homes: survey counts no system's code or tests, and no file code_endings calls code, as a report's data"
-expect_pass sh -c "! echo \"\$0\" | grep -qE '(src/reports/generator.py|tests/results/expected.json|research/plot.py): a report.s data'" "$out"
+msg="homes: survey counts no system's code or tests, and no script by its ending, as a report's data"
+expect_pass sh -c "! echo \"\$0\" | grep -qE '(src/reports/generator.py|tests/results/expected.json|scripts/reports/gen.sh): a report.s data'" "$out"
 msg="homes: update's dry run lists the note and the report with their homes"
 behind; out=$($UP 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'OWNER-SETUP.md: no home: it goes to .jig/project/notes/' && echo \"\$0\" | grep -q 'docs/research/gauge-report.md: no home: it goes to .jig/project/documents/'" "$out"
@@ -5474,7 +5474,7 @@ git commit -qm pointer
 msg="homes: survey lists a hard rule naming a test only a page names (not one a test file holds), an invariant held by prose, and a page holding principles"
 python3 - <<'PY'
 f = '.jig/product/promises.md'; s = open(f).read()
-s = s.replace('- H1 <the rule>. Why: <why>. Held by: test `<test_name>`. Since: <date>.', '- H1 No secrets in logs. Why: leaks. Held by: test `test_no_secrets`. Since: 2026-12-18.\n- H2 Ids stay. Why: links. Held by: test `test_ids`. Since: 2026-12-18.')
+s = s.replace('- H1 <the rule>. Why: <why>. Held by: test `<test_name>`. Since: <date>.', '- H1 No secrets in logs. Why: leaks. Held by: test `test_no_secrets`. Since: 2026-12-18.\n- H2 Ids stay. Why: links. Held by: test `test_ids`, test `tests/test_ids.py`. Since: 2026-12-18.')
 s = s.replace('- I1 <the fact>. Why: <why>. Held by: step `<check step>`. Since: <date>.', '- I1 Retries stop. Why: a loop. Held by: care. Since: 2026-12-18.')
 open(f, 'w').write(s)
 PY

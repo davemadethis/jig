@@ -5275,11 +5275,11 @@ def guide_problems(guide: str, read) -> list[str]:
         if held is None:
             out.append(f"{guide}: draws on {page} § {sec}, a section {page} doesn't have")
             continue
-        # A quoted limit (a code span holding a number), a constant's name, and a figure of two
-        # digits or more: each the source's to state, which the guide links instead. A command, a
-        # path or a date the source names is the guide's to name too: none of them drifts.
+        # A quoted limit (a code span that is a number and its unit, nothing else), a constant's
+        # name, and a figure of two digits or more: each the source's to state, which the guide
+        # links instead. A command, a path or a date is the guide's to name too: none drifts.
         quoted = {q for q in re.findall(r"`([^`\n]+)`", held)
-                  if re.search(r"\d", q) or re.fullmatch(r"[A-Z][A-Z0-9]*_[A-Z0-9_]*", q.strip())}
+                  if re.fullmatch(r"\d[\d.,]*\s?[^\s\d]*|[A-Z][A-Z0-9]*_[A-Z0-9_]*", q.strip())}
         figures = set(re.findall(r"(?<![\w.])\d[\d,.]*\d(?![\w.])", GUIDE_DATE.sub(" ", held)))
         for q in sorted(quoted):
             if f"`{q}`" in body:
@@ -5419,7 +5419,7 @@ def promise_entries(text: str) -> list[dict]:
     return out
 
 
-def promise_holder(entry: dict, files: set[str], check_text: str, test_text, records: set[str] | None = None) -> str:
+def promise_holder(entry: dict, check_text: str, test_text, records: set[str] | None = None) -> str:
     """Why ENTRY's holder holds nothing, '' when it holds: a hard rule or an invariant names a
     test, a step of the check script, or the hook, and the named one is in the repo; in a
     metarepo (RECORDS, the numbers of its records in force) an invariant may name a decision
@@ -5464,11 +5464,11 @@ def promises_findings(root: Path, files: list[str], data: dict) -> list[dict]:
     claimed, ends = system_files(systems), (*code_endings(data), *TOOL_EXT)
 
     def test_text(name: str) -> bool:
-        # A test a system lists by name, or one written in a file the repo's lists call code or a
-        # test: a page naming it holds nothing.
-        return name in claimed or any(
+        # A test a system lists by name, a test file by its path, or a test written in a file the
+        # repo's lists call code or a test: a page naming it holds nothing.
+        return name in claimed or (name in files and not name.endswith(".md")) or any(
             f != f"{DIR}/jig.py" and (f.endswith(ends) or matches(f, claimed))
-            for f, _, _ in grep_hits("-I", "-F", "-e", name, "--", ".", f":!{PROMISES}", cwd=root))
+            for f, _, _ in grep_hits("-I", "-F", "-w", "-e", name, "--", ".", f":!{PROMISES}", cwd=root))
     records = None
     if kind_of(config_here(root)) == "meta":
         records = {f.name[:4] for f in (root / DECISIONS).glob("[0-9][0-9][0-9][0-9]-*.md")
@@ -5477,7 +5477,7 @@ def promises_findings(root: Path, files: list[str], data: dict) -> list[dict]:
     unwritten = re.compile(r"<[^<>\n]+>")
     out = [{"id": e["id"], "line": e["line"], "why": why}
            for e in promise_entries(text) if not unwritten.search(e["text"])
-           and (why := promise_holder(e, set(files), check_text, test_text, records))]
+           and (why := promise_holder(e, check_text, test_text, records))]
     deps = md_section(text, "Dependencies")
     if deps is not None and any(PROMISE_ID.match(l) and not unwritten.search(l) for l in deps.splitlines()):
         m = re.search(r"\bheld by:?.*?\bstep\s+`([^`]+)`", deps, re.I | re.S)
@@ -5553,7 +5553,7 @@ def homes_findings(root: Path, files: list[str], data: dict, read) -> list[tuple
     data (a file the repo's lists call neither code nor a test), promises held outside PROMISES, a
     promise held by nothing, and a document not yet committed. Notes and reports outside their homes are survey's strays."""
     out: list[tuple[str, str]] = []
-    not_docs = data.get("not_docs") or []
+    not_docs, ends = data.get("not_docs") or [], (*code_endings(data), *TOOL_EXT)
     if OLD_SYSTEMS in files or (root / OLD_SYSTEMS).is_file():
         out.append((OLD_SYSTEMS, f"the systems map is the product's: `git mv {OLD_SYSTEMS} {SYSTEMS}`, "
                     "in one trunk commit; every command reads it there"))
@@ -5563,7 +5563,7 @@ def homes_findings(root: Path, files: list[str], data: dict, read) -> list[tuple
         folders = set(re.split(r"[^a-z]+", os.path.dirname(f).lower()))
         # What the repo's own lists call code or a test is that, whatever its folder is named:
         # src/reports/ or tests/results/ is no report's data.
-        if folders & set(REPORT_WORDS) and not systems_of(data, f) and not is_code(f, code_endings(data)):
+        if folders & set(REPORT_WORDS) and not f.endswith(ends) and not systems_of(data, f):
             out.append((f, f"a report's data: with its report in {DOCUMENTS}/<slug>/ until specs take it in, "
                         "then in git alone"))
     pages = [f for f in files if f.endswith(".md") and not f.startswith(TOOL_DIRS) and not matches(f, not_docs)
