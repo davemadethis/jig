@@ -23,7 +23,8 @@
       "plugin/skills/stage/SKILL.md",
       "docs/data.md",
       "docs/glossary.md",
-      "plugin/skills/designer/SKILL.md"
+      "plugin/skills/designer/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-repos.md"
     ],
     "reserved": {}
   },
