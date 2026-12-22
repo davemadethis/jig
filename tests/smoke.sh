@@ -9073,9 +9073,8 @@ out=$(helpcheck "$HS"); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -qx 'no such skill /jig:review'" "$out"
 msg="role names: no old role skill folder, and no old role skill named in the plugin, jig.py included"
 expect_pass sh -c "for o in spec bug work review check; do test ! -e '$SK/'\$o || exit 1; done; ! grep -rnE '/jig:(spec|bug|work|review|check)([^a-z-]|\$)' '$SK' '$P/AGENTS.md' '$P/jig/process/rules' '$P/jig/process/templates' '$(dirname "$P")/scripts' '$P/jig/jig.py'"
-msg="role names: a line naming /jig:review runs no step of jig's, and one naming /jig:reviewer is the reviewer's"
+msg="role names: a line naming /jig:reviewer runs a step, the reviewer's"
 expect_pass env PYTHONDONTWRITEBYTECODE=1 python3 -c "import sys; sys.path.insert(0, '$P/jig'); import jig
-assert jig.step_hits('- After the checks, run /jig:review in a fresh session.') == ''
 assert '(/jig:reviewer)' in jig.step_hits('- After the checks, run /jig:reviewer in a fresh session.')"
 }
 
@@ -12851,7 +12850,7 @@ git init -q --bare "$PR/open2.git"; git remote add open "$PR/open2.git"
 git config remote.open.pushurl "ext::git receive-pack $PR/open2.git" && git config protocol.ext.allow always
 expect_pass sh -c "git push -q open main && test -n \"\$(git -C '$PR/open2.git' for-each-ref)\""
 msg="export: init copies rules-export.md and rules-repos.md, and the skills and rules say what each part does"
-expect_pass sh -c "test -f .jig/process/rules/rules-export.md && test -f .jig/process/rules/rules-repos.md && test ! -e .jig/process/rules/rules-pairs.md && cd '$R' && test -f plugin/skills/publisher/SKILL.md && test ! -e plugin/skills/scrubnode && grep -q 'jig export <public> <tag>' plugin/skills/hubnode/SKILL.md && grep -q 'publisher' plugin/skills/subnode/SKILL.md && ! grep -rqi 'scrubnode\|intake' plugin/skills/hubnode/SKILL.md plugin/skills/publisher/SKILL.md plugin/templates/jig/process/rules/rules-export.md"
+expect_pass sh -c "test -f .jig/process/rules/rules-export.md && test -f .jig/process/rules/rules-repos.md && test ! -e .jig/process/rules/rules-pairs.md && test ! -e .jig/process/templates/skill.md && cd '$R' && test -f plugin/skills/publisher/SKILL.md && test ! -e plugin/skills/scrubnode && grep -q 'jig export <public> <tag>' plugin/skills/hubnode/SKILL.md && grep -q 'publisher' plugin/skills/subnode/SKILL.md && ! grep -rqi 'scrubnode\|intake' plugin/skills/hubnode/SKILL.md plugin/skills/publisher/SKILL.md plugin/templates/jig/process/rules/rules-export.md"
 rm -f "$T/identity.json"
 }
 

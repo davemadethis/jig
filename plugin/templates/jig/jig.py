@@ -78,6 +78,8 @@ PAGE_TEMPLATE = f"{TEMPLATES}/page.md"
 TEMPLATE_FILES = ("page.md", "spec.md", "process.md", "hardware.md", "deferred.md",
                   "decision.md", "idea.md", "workaround.md", "retro.md", "glossary-term.md",
                   "glossary-product.md")
+# A template an older jig copied that none replaces by name: update takes it out of the tree.
+GONE_TEMPLATE_FILES = ("skill.md",)
 # The rulebook, one ruleset a file, copied from this copy's rules/ folder. Every repo gets each
 # one but the two a family's repos alone follow, kept only in the kind its config names, and the
 # data ruleset, kept only where the config sets `data`: a repo with no database loads no data rules.
@@ -18871,7 +18873,7 @@ def reviewed_log(path: str) -> bool:
 
 # Written from the running copy, never renamed: their content is jig's, not the repo's.
 TOOL_FILES = (f"{DIR}/jig.py", *(f"{RULES_DIR}/{n}" for n in (*RULE_FILES, *GONE_RULE_FILES)),
-              *(f"{TEMPLATES}/{n}" for n in (*TEMPLATE_FILES, "handoff.md", "buffer.md", *JSON_TEMPLATES)))
+              *(f"{TEMPLATES}/{n}" for n in (*TEMPLATE_FILES, *GONE_TEMPLATE_FILES, "handoff.md", "buffer.md", *JSON_TEMPLATES)))
 REFERENCE_IGNORES = ("docs/**/datasheets/**/*.[pP][dD][fF]",)
 # Coded changes that are neither a move nor a missing board key: (what it does,
 # needed(root, after) -> bool, apply(root, here) -> None), where `after` is the tracked paths
