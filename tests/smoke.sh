@@ -534,6 +534,10 @@ before=$(snap); rc=$(code $UP --apply); after=$(snap)
 expect_pass test "$rc" = 2 -a "$before" = "$after"
 git checkout -q -- AGENTS.md
 
+msg="update: a template jig no longer ships (skill.md) is listed, and --apply removes it"
+G="$T/up-gone"; pcnew "$G" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && echo old > .jig/process/templates/skill.md && git add -A && git commit -qm board
+out=$($UP 2>&1); $UP --apply >/dev/null 2>&1
+expect_pass sh -c "echo \"\$0\" | grep -q '.jig/process/templates/skill.md (nothing of jig.s replaces it)' && test ! -e .jig/process/templates/skill.md && test -f .jig/process/templates/spec.md" "$out"
 msg="update: a repo with no board refuses, naming jig init, and changes nothing"
 N="$T/up-none"; mkdir -p "$N" && cd "$N" && git init -q -b main && printf 'x\n' > a && git add -A && git -c user.email=t@t -c user.name=t commit -qm init
 before=$(snap); out=$($UP --apply 2>&1); rc=$?; after=$(snap)
