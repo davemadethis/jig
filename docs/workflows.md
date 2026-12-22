@@ -115,7 +115,7 @@ lower number is stronger. So when a new model ships, one file changes and the ru
 | Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word, never a grant's |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
-| Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:redocument` | the spec is the remap; the last job is the cleanup |
+| Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:adopt` | the spec is the remap; the last job is the cleanup |
 
 Some things are fixed, whatever the config says. Merge, push, publish and release wait for the
 owner's word, and a live [grant](#grants)'s holder may give it for merge, never for the rest. Every review runs in a fresh session. A release always gets a complete check first.

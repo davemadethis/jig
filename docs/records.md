@@ -158,8 +158,8 @@ repo's phases are one order, whatever product they name. Within a product the ty
 Prototype, then Pilot, then Production, and the hook refuses a roadmap on trunk that puts
 them out of order.
 
-The roadmap is a JSON file in jig's folder, records nobody reads by hand: `jig roadmap --draft` writes
-it as a draft to edit, and `--edit` checks it and writes it. `python3 .jig/jig.py roadmap show`
+The roadmap is a JSON file in jig's folder, records nobody reads by hand: `jig roadmap draft` writes
+it as a draft to edit, and `roadmap edit` checks it and writes it. `python3 .jig/jig.py roadmap show`
 draws it as a chart, each scope in the column one past what it waits on.
 `python3 .jig/jig.py roadmap` can show part of the roadmap: `--product Widget --phase alpha` is
 what's in Widget alpha, and `--type`, `--state` and `--owner` narrow it the same way, with or
