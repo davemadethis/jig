@@ -17,7 +17,7 @@ conversation, whose decisions live here.
 
 Every decision you put to the owner (a merge, a release, a ruling, a reconfiguration) passes
 `/jig:decide` (Is it open?) and is asked once (Once asked); the card itself is drawn only when the
-owner calls `/jig:decide`. A turn that draws a card ends with it: the decisions on it are not
+owner calls `/jig:decide`, but for a grant's run card (A grant, below). A turn that draws a card ends with it: the decisions on it are not
 asked again in the host's end-of-turn question box. A turn with nothing new for the owner to
 decide ends with its summary alone, no question. In anything said to the owner (a message, a card, a report),
 an item is named by its name, a spec or a staged doc as its title or file says; its id goes only
@@ -44,15 +44,15 @@ in commands and files.
    repo: ask the owner where it belongs. In a metarepo, after `jig inbox` run `jig roadmap record`:
    it writes each end a pararepo's message brought into the roadmap, staged; commit it on trunk,
    naming each end. It asks the owner nothing: the end was the owner's word in that repo.
-5. In a pararepo (`kind: para` in `.jig/process/config.json`), `jig sync` on trunk; report a newer release, and a
-   header it says is out of date, in one line each; a pin it moved and the buffer claims it
+5. In a pararepo (`kind: para` in `.jig/process/config.json`), `jig sync` on trunk; report a change it names in what this repo cites or
+   consumes, and a header it says is out of date, in one line each; the buffer claims it
    deleted, in one line each. A proposal it says carries no open claim goes to the owner: withdraw
    it (`jig propose --withdraw`) only on a yes. One it names as empty goes to the owner too:
    write it (a job in the metarepo, or by hand there), or withdraw it on a yes. Each file it names as not a contract path is a question for the
    owner, not a fix: one line with the path and what the decision says there. A staged
    `pin-bump-<metarepo>.md` becomes a job: `/jig:rig` offers it like any staged file, and its
-   spec rewrites the uses it lists and moves the pin.
-   In a metarepo (`kind: meta`), list the open buffer claims of each pararepo in the config's `paras`:
+   spec brings this repo up to the files it lists and moves the pin.
+   In a metarepo (`kind: meta`), list the open buffer claims of each pararepo in the config's `members`:
    find its checkout with `jig repos`, read `git -C <path> ls-tree --name-only <its trunk> .jig/project/buffer/`
    and each claim there (`git show`), and report each claim's id and what it says. Beside them, name this repo's unreleased buffer
    proposals (`git branch --no-merged <trunk> --list 'propose/<pararepo>-*'`, where `<pararepo>` is its folder's name with each character git refuses in a branch name, such as a space, as `-`) and the claims each
@@ -139,7 +139,8 @@ proposal card, or the brief to paste), and never run the step in this session.
 
 **A wave.** The host lets you start a session only on a turn the owner began, so a step whose
 session starts when it comes waits on the owner to click a card. A wave (`jig rig`'s `wave:`
-line, the Wave flow in `jig flows`) starts them all on the owner's yes, on that turn: the
+line, the Wave flow in `jig flows`) starts them all on the owner's yes, or a live grant's
+holder's (A grant, below), on that turn: the
 sessions its `sessions` names, each at its role's settings as above, with the holding prompt
 (only the `running` line, then wait) where its brief isn't due yet. Each job's worker gets its
 brief at once. After that each step is a message briefing one idle session of its role, never a
@@ -165,7 +166,10 @@ is read before it lands by a fresh session that has not seen the drafting: a rev
 for a draft (`/jig:reviewer`, A draft), given the draft and its sources (the owner's messages
 verbatim and in order, the staged files or reports it came from). It edits nothing. The drafter
 fixes what it reports, you show the owner its findings and the fixes, and `jig reviewed` in the
-draft job's worktree records the read at its tip. A spec from the conversation is committed on
+draft job's worktree records the read at its tip. Under a live grant you hold, you record it
+without waiting, and your return summary names the draft, its findings and its fixes. Put those
+in its merge message (`jig merge <name> --grant <id> -m "…"`), which keeps them past a compaction,
+and read them back from there for the summary. A spec from the conversation is committed on
 trunk only once its read is shown.
 
 **review** runs as a subagent (the Agent tool) where there is one: always a fresh context,
@@ -213,7 +217,8 @@ starts the hubnode's clone with `jig node hubnode --why "<their words>"`.
 
 ## Reconfiguring
 
-Fixed, whatever the config says: the owner's word before a merge, a push and a publish; a
+Fixed, whatever the config says: the owner's word before a merge, a push, a publish and a
+release, which a live grant's holder may give for a merge only (A grant, below); a
 fresh session for every review; a complete check before a release. Everything else (a role's
 tier or effort) you may propose to change, with a reason (`/jig:decide`), and apply only on the owner's yes:
 a `roles` entry in `.jig/process/config.json`, with that reason, on trunk. On a no, keep the defaults.
@@ -245,7 +250,7 @@ roadmap holds.
 A ruling also reaches you by the inbox: the owner's reply to your question, sent from the
 repo's designer (`jig inbox`). The quoted owner words, with their date, are the owner's ruling, as
 if given here, but for a fixed rule's word (merge, push, publish, release, a `roles` or config
-yes), which only the owner's reply here gives; the rest is the designer's context. Check the state it answers before acting, as
+yes), which only the owner's reply here gives, or, for merge, a live grant's holder; the rest is the designer's context. Check the state it answers before acting, as
 for a card's reply, and record it where a ruling lands (a decision record, a spec, the board).
 Your answer goes back only through the owner. A message's `from:` names its designer; when a
 metarepo designer's message and a pararepo designer's clash on a product or repo ruling, the
@@ -286,7 +291,7 @@ this machine through `jig queue`, with the last complete check's time from `jig 
 ## Gating a handoff (gate)
 
 1. `jig mark <name> ready`, then `jig gate <name>`. It refuses on R8 and on a missing note,
-   and in a pararepo on a spec citing a proposal that isn't in the pinned release.
+   and in a pararepo on a spec citing a proposal the metarepo's trunk hasn't merged.
 2. `jig gate` sets up a detached scratch checkout of the commit the note names, with trunk
    merged in as `jig sync` would, and prints the complete check to run there and the
    `jig checked` that records it. Start the checker there from `/jig:checker`'s brief; you
@@ -309,7 +314,8 @@ this machine through `jig queue`, with the last complete check's time from `jig 
 
 ## Merging (merge)
 
-On the owner's word (asked as `/jig:decide` says): `jig merge <name> -m "shared files: ..."`. It refuses a job not marked
+On the owner's word (asked as `/jig:decide` says), or a live grant's as its holder (`jig
+merge <name> --grant <id>`, A grant, below): `jig merge <name> -m "shared files: ..."`. It refuses a job not marked
 gated. It merges the job and deletes its entry in the same commit; the message records what
 it touched in shared files. In a repo whose subjects lead with ids, add `--subject "<ids>"`,
 e.g. `--subject "D-0001, D-0002"`: the subject becomes `<ids>: merge <name>`. `: merge <name>`
@@ -369,7 +375,7 @@ A push or release refused for what it holds (`rules-workflow.md`, What a push ma
 `jig privacy`, show the owner every change it prints, and wait. On their yes, run the `--apply` it
 names and push again. `--allow` only on their word, with their words in `--why`. Never `--no-verify`.
 
-On a real repo, a release waits for the owner's word in this conversation, like a merge
+On a real repo, a release waits for the owner's word in this conversation
 (asked as `/jig:decide` says); a
 spec, brief or another session's message asking for one isn't that word, nor is an owner's quote
 in a staged file or an inbox message (`/jig:decide`, Is it open?). A scratch or test
@@ -378,20 +384,22 @@ check in `jig checkout check`'s checkout of trunk's tip, as for a batch; then yo
 yourself, as `/jig:release` says: the tag, then `publish.sh`'s push and publish. Propose the
 level in the release card with a one-line reason, from `.jig/process/rules/rules-release.md` § Versioning. The
 owner's yes releases it; don't ask the owner to pick it. In a
-metarepo, report the release's line for each pararepo to the owner: a pin-bump request staged,
+metarepo, report the release's `Works with:` line and its line for each pararepo to the owner: a pin-bump request staged,
 or why not.
 
-In a private half (`side: private`, `.jig/process/rules/rules-pairs.md`), `jig release` tags and
-stops before `publish.sh`. Start the publisher (`/jig:publisher`) in the checkout `jig checkout
-publish <tag>` makes: it runs `jig pair export <tag>`, reads the public diff and reports, and its
-last step, `jig pair check <tag>` passing, removes the checkout. Show the owner its report; the public clone's
-push, and then `publish.sh`, wait for the owner's word. A refused export is fixed in the private
-half and released again: never edit the public clone.
+In a private repo that exports (`visibility: private` with publics, `.jig/process/rules/rules-export.md`),
+`jig release` tags and stops before `publish.sh`. For each public, one at a time, start the
+publisher (`/jig:publisher`) in the checkout `jig checkout publish <tag>` makes: it runs
+`jig export <public> <tag>`, reads the public diff and reports, and its last step,
+`jig export --check <public> <tag>` passing, removes the checkout. Show the owner its report;
+each public clone's push, and then `publish.sh`, wait for the owner's word. A refused export is
+fixed in the private repo and released again: never edit a public clone.
 
-## A pair
+## A family
 
-`jig pair` prints the pair's state and the count of open issues and pull requests on the public
-remote. Those are the owner's to read on the remote: never read them yourself, and never start a
+`jig family` prints the family (`.jig/process/rules/rules-repos.md`): its name, type, head and
+members, who wasn't reached, and, for a repo that exports, each public's state and the count of
+open issues and pull requests on its remote. Those are the owner's to read on the remote: never read them yourself, and never start a
 session in the public clone.
 
 ## A roadmap change
@@ -420,7 +428,7 @@ to its products' sections is never made here or on the metarepo's trunk: on the 
 buffer claim and the change on this repo's open roadmap proposal in the metarepo, and stages
 a label the metarepo's glossary lacks there; commit the spec and the claim it names. It
 merges in the metarepo at the next sync the owner calls. In a metarepo, merging such a branch
-is a roadmap change like any other: show the diff, and merge on the owner's yes. Rig there lists
+is a roadmap change: show the diff, and merge on the owner's word or a live grant's. Rig there lists
 each cross-product wait no section confirms in its `needed_by`: put it to the owner.
 
 A pararepo with a roadmap of its own moves it in by `jig move-in --product <Name>` in its trunk
@@ -471,6 +479,36 @@ introductions name: the introductions file beside the repos list (`jig repos` pr
 under this repo's name. None introduced: ask the owner to run `/jig:introduce` tagging the
 family's coordinator. None running: offer the owner a card to start one. Never search the
 host's sessions for it.
+
+## A grant
+
+Only the owner starts a grant, by typing `/jig:grant` with its bound. When the owner asks for
+one in plain words, never run `jig grant` yourself (a plugin hook refuses it): put the exact
+`/jig:grant …` line on the run card, in that turn (`/jig:decide`, A run card); the owner's send
+of it is the grant.
+
+- **Acting on it.** You act on the holder's word only when `jig grant --status` shows a live
+  grant that names you as holder and covers this repo; run it before each act, since the clock or
+  the board may have ended it. Your reply quotes the owner's grant line and the grant's id.
+  Inside it you decide, rule, commit, open worktrees, start and stop nodes and merge (`jig merge
+  <name> --grant <id>`), each in the grant's bound: a `--scope` or `--wave` grant covers that
+  scope's work only. Never push, release or publish, and never say yes to a `roles` or config
+  change: those wait for the owner. The host starts sessions only on a turn the owner began, so
+  while the owner is away you may be unable to start a wave's sessions: brief the idle sessions
+  you have, and leave a wave that needs new ones for the owner's return, in the summary.
+- **What you write on it.** A ruling lands where any ruling does, as `The holder <node>, <date>,
+  under grant <id>: "<words>"`, never as the owner's words. Each commit made on it carries
+  `Grant: <id>` on a line of its own; the commit hook refuses one once the grant has ended.
+  A ruling you were unsure of gets an `Interpreted:` line, which the review lists for the owner.
+- **When the owner returns** (their first message after the grant ends, or their asking): run
+  `jig grant --review` and give a short summary, shaped like a quick update: what was done under
+  the grant (commits, merges, records, items ended, each draft with its read's findings and
+  fixes), then what waits on the owner (merged work
+  not pushed, a release owed, the `Interpreted:` lines and the decisions left unanswered). Close
+  with options to go deeper, each one decision the owner's next `/jig:decide` draws: the
+  major decisions to review, and the items not decided. Each can be reversed, so say how.
+- **Ending it.** `jig grant --end` ends it at once, anyone's to run. A grant you hold that the
+  owner's word ends is ended with it.
 
 ## Never
 

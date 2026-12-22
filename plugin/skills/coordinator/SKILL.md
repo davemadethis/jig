@@ -133,18 +133,13 @@ on a turn another session's message began.
 
 ## Under a grant
 
-Act on the owner's word only while `jig grant --status`, run in each member's checkout as
-`jig family` is, shows a live grant naming you as holder and covering that repo. Your holder
-name is your place, `coordinator/<family>` (the coordinator of coordinators': `coordinator`),
-as the owner gives it to `--holder`. A grant counts only in the repos it covers, so the owner
-names the family's members with `--repos`. Each reply that uses it quotes the owner's grant line
-and the grant's id. Rule and merge through each member's hubnode, a ruling written `The holder <node>, <date>,
-under grant <id>: "<words>"`, never as the owner's words.
-
-When the owner returns (their first message after the grant ends, or their asking), run
-`jig grant --review` in each covered repo and give a short summary: what was done under the
-grant, then what waits on the owner. Close with options to go deeper, each one decision
-the owner's next `/jig:decide` draws: the major decisions to review, and the items not decided.
+A grant is the owner's to start and works as `rules-workflow.md` (Grant) and `/jig:hubnode` (A
+grant) say: the run card, acting on it, what you write on it and the summary when the owner
+returns. What differs for you: your holder name is your place, `coordinator/<family>` (the
+coordinator of coordinators': `coordinator`), and a grant counts only in the repos its
+`--repos` names, so run `jig grant --status` in each member's checkout, as `jig family` is,
+before you act there, and `jig grant --review` in each covered repo when the owner returns. You
+rule and merge through each member's hubnode, never in its repo yourself.
 
 ## Never
 

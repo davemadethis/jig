@@ -33,8 +33,10 @@ repos list (`jig repos` prints where), which `jig staging` lists too.
 ## Staging a file
 
 **Target, kind, status.** The target is the repo that owns the subject: the one that builds it,
-or in a set, the metarepo for a product, definition or contract the set shares (`.jig/process/rules/rules-metarepo.md`,
-What the metarepo holds). Never the repo just because the chat runs there: when the owner isn't
+or in a set, the metarepo only for what belongs to no single product: the split, a rule binding
+several products with no artifact, the roadmap, a settlement between products (`.jig/process/rules/rules-metarepo.md`,
+What the metarepo holds). A contract with an artifact goes to the repo holding its files and
+tests, and a decision, term or page about one product to the repo that builds it. Never the repo just because the chat runs there: when the owner isn't
 this repo, ask the owner one question naming the candidate. Pick the kind by what the content is,
 not by what's nearest: a spec is a task the target will build; a doc is a page in the target's
 shape; a decision record says `in force` only for what the owner decided in this chat, else it is
@@ -170,8 +172,8 @@ For each file, with the owner:
   Show the spec to the owner before it opens as a job.
 - **pin-bump**: written by a metarepo's release, never by a chat. `destination:
   .jig/process/config.json`, `change: update`. It lands as a job: run `/jig:drafter` from it, naming its
-  id, for the rewrites it lists and the pin commit, whose body is the request. `resolve` refuses until trunk's config pins its release or a later one; once the job has merged and
-  the pin holds it, `jig rig --close` resolves it. A later release of the metarepo rewrites it in place, covering the gap from the pin, when something in that gap breaks what this repo cites; when nothing does, it leaves the file as it is.
+  id, for bringing this repo up to the files it lists and the pin commit, whose body is the request. `resolve` refuses until trunk's config pins its release or a later one; once the job has merged and
+  the pin holds it, `jig rig --close` resolves it. A later release of the metarepo rewrites it in place, covering the gap from the pin, when something in that gap changes a file this repo consumes; when nothing does, it leaves the file as it is.
 - **feedback**: work through it with `/jig:fix` in the jig repo. Elsewhere, `resolve` forwards it
   there.
 - **another repo's**: `resolve` forwards it into that repo's `.jig/project/staging/`; it is resolved

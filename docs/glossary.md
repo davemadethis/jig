@@ -68,16 +68,53 @@ A job's two file lists. A file a job owns is one no other open job may change. A
 shares, others may change too. They aren't permissions on the file system: a git hook checks
 them at every commit.
 
+## Meso relationship
+
+The link from one private repo to one or more publics made from it: a meso family's head and its
+members, or a private repo's `publics` in another family. The private repo is the source of truth,
+every file it tracks classified public or private for each public; a public holds only what the
+export writes, one commit per release. It isn't a fork or a mirror: nothing flows back but what a
+job ports.
+
+### Export
+
+`jig export`: a public's files built from a release tag of the private repo, private spans cut,
+searched for anything private, built on its own and committed to the public's clone. A find
+refuses it, and nothing is written. It never pushes.
+
+### Publisher
+
+The role that runs the export for a release, reads every changed line of the public diff and
+reports to the hubnode. It isn't the release: the hubnode still pushes, on the owner's word.
+
+### Token
+
+How text outside a repo's [family](#family) writes that repo: `repo-` and 8 hex digits of a hash
+keyed by `~/.config/jig/token-key`, so only the owner's machines can make or read it. A path into
+the repo is `<token>/<path>`. `jig repos` prints each token, and
+`jig staging` and `jig rig` print the name beside it. It isn't encryption: it only keeps the name
+out of the text.
+
+### Visibility
+
+Whether a repo is `public` or `private`, a key of every repo's config. Any repo may be private but
+a public export. A private repo that lists publics exports to them and never pushes where anyone
+can read.
+
 ## Metarepo
 
-A repo of docs only: the definitions, decisions and contracts that several product repos
-share. It holds no code and copies nothing from them.
+A repo of docs only: what belongs to no single product of several product repos, the split
+between them, rules binding several products with no artifact, the roadmap and the decisions
+settled between them. A contract with an artifact is led by the repo holding its files and tests,
+and the others cite it. It holds no code and copies nothing from them.
 
 ### Family
 
-The repos that share a family name in `jig repos` (`jig repos family <name> <repo>…`), most
-often a metarepo and its pararepos, or the two halves of a pair. Inside a family, text names each
-repo plainly; outside it, a repo is written as its [token](#token). A repo with no family name is a
+The repos that share a family name in `jig repos` (`jig repos family <name> <repo>…`). Each
+repo's config gives the family's type, its one head and the head's members: `mono`, a metarepo
+and its pararepos; `meso`, a private repo and its publics; `poly`, two or more orthorepos. A repo is
+in one family at most, whatever its relationships in it. Inside a family, text names each repo
+plainly; outside it, a repo is written as its [token](#token). A repo with no family name is a
 family of one.
 
 ### Orthorepo
@@ -87,39 +124,8 @@ It isn't a monorepo.
 
 ### Pararepo
 
-A code, firmware or hardware repo that cites a metarepo at a released tag. It changes the
+A code, firmware or hardware repo that cites a metarepo as its trunk has it, pinning a release only for an artifact it consumes. It changes the
 metarepo only through a proposal branch. It isn't a fork or a submodule.
-
-## Pair
-
-One link between two repos: one private half and the public half made from it. A repo has one
-pair at most, its config's `pair`. The private half is the source of truth, every
-file it tracks classified public or private; the public half holds only what the export writes,
-one commit per release. It isn't a fork or a mirror: nothing flows back but what a job ports.
-
-### Export
-
-`jig pair export`: the public half's files built from a release tag of the private half, private
-spans cut, searched for anything private, built on its own and committed to the public clone. A
-find refuses it, and nothing is written. It never pushes.
-
-### Publisher
-
-The role that runs the export for a release, reads every changed line of the public diff and
-reports to the hubnode. It isn't the release: the hubnode still pushes, on the owner's word.
-
-### Side
-
-Which half of a pair a repo is: `private`, `public`, or `none` for a repo in no pair. It is a key
-of the repo's config, and absent reads as `none`.
-
-### Token
-
-How text outside a repo's [family](#family) writes that repo: `repo-` and 8 hex digits of a hash
-keyed by `~/.config/jig/token-key`, so only the owner's machines can make or read it. A path into
-the repo is `<token>/<path>`. `jig repos` prints each token, and
-`jig staging` and `jig rig` print the name beside it. It isn't encryption: it only keeps the name
-out of the text.
 
 ## Record
 
@@ -143,7 +149,8 @@ deferred findings. A settled item's file is deleted, and git keeps it. It isn't 
 
 The owner's plan for a repo: its phases in order, each phase's scopes, and work named but not
 yet placed. It is a JSON file in jig's folder, and `jig roadmap show` draws it. Every stand-alone repo
-and metarepo keeps one, and a pararepo plans from its metarepo's. Progress on it is worked out
+and metarepo keeps one. A pararepo with none of its own plans from its metarepo's, and a lone
+pararepo may keep its own (`rules-roadmap.md`, Moving in). Progress on it is worked out
 from merged work, and it isn't a task tracker anyone ticks.
 
 ### Item
@@ -224,7 +231,7 @@ It isn't a machine or a process.
 ### Role
 
 Who a subnode is for its steps: the drafter (spec), investigator (bug), worker (work), reviewer
-(review-work, review-change) or checker (check), and in a pair the publisher (export). A role is named for who takes it, a step for what is done. Each role runs at its own
+(review-work, review-change) or checker (check), and in a private repo that exports the publisher (export). A role is named for who takes it, a step for what is done. Each role runs at its own
 tier and effort. A role isn't a person or a permission,
 and the hubnode's own steps (gate, merge, release) belong to no role.
 

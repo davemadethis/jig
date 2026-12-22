@@ -60,8 +60,8 @@ Every other worktree a step needs is made by a jig command and removed by the co
 records the step, so no step ends with its worktree left behind. A review reads a commit in
 `.git/jig/worktrees/review-<job>`, made by `python3 .jig/jig.py checkout review <job>` and
 removed by `jig reviewed`. A check of trunk runs in `check-<name>`, made by `jig checkout check`
-and removed by `jig checked` there. A private half's publish runs in `publisher-<tag>`, made by
-`jig checkout publish <tag>` and removed when `jig pair check` passes. The gate's checkout works
+and removed by `jig checked` there. A private repo's publish runs in `publisher-<tag>`, made by
+`jig checkout publish <tag>` and removed when `jig export --check` passes. The gate's checkout works
 the same way. Each removal first checks that nothing in the checkout is anyone's work: a branch,
 a merge in progress, a tracked change or an untracked file that isn't ignored stops it, named.
 `python3 .jig/jig.py status` lists any other folder there, and whose it is.
@@ -124,7 +124,9 @@ checkout, and commits `.jig/project/jobs.json` on trunk. The mark refuses until 
 
 ## Merge
 
-`python3 .jig/jig.py merge <job>` happens only on the owner's word, and only for a gated job.
+`python3 .jig/jig.py merge <job>` happens only on the owner's word, or a live
+[grant](workflows.md#grants)'s holder's with `--grant <id>`, which names the grant in the merge
+commit, and only for a gated job.
 In one commit it merges the branch and deletes the job's entry. It also numbers any new
 decisions and removes the finished spec, naming its id on the handoff note (`Id:`). It then prints "Sync the clean jobs", and the hubnode
 runs `python3 .jig/jig.py sync` in each clean job's worktree. After the commit it removes the job's worktree and branch, if the worktree is clean.

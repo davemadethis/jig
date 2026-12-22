@@ -177,10 +177,11 @@ Where the diet moves lines to `.jig/process/process.md`, create it from
 Keep `.jig/process/scripts/check.sh` and `format.sh` to fast checks — the Stop hook has a time limit.
 Fill `.jig/process/scripts/setup.sh` the way `/jig:init` does. It replaces whatever the predecessor
 did to set up each new worktree, which goes with the predecessor in 6.5.
-Then:
+Then ask the owner whether this repo is public (anyone may read it) or private, as `/jig:init`
+does: jig reads the answer, never guesses it, and init refuses without it. Run init with it:
 
 ```sh
-python3 .jig/jig.py init --no-hooks
+python3 .jig/jig.py init --visibility <their answer> --no-hooks
 ```
 
 That writes an empty board (`.jig/process/config.json`, `.jig/project/jobs.json`) and systems map (`.jig/product/systems.json`), and leaves the

@@ -4,15 +4,19 @@ These are a pararepo's rules. What its metarepo is and holds is in the metarepo'
 
 ## Pararepo
 
-A **pararepo** (code, firmware, hardware) cites its metarepo at a released tag. One of the metarepo's three rules binds it:
+A **pararepo** (code, firmware, hardware) reads its metarepo's docs and decisions on the metarepo's trunk, through a gitignored cache (`.jig/process/meta-cache/`) that `jig sync` on its own trunk refreshes. One of the metarepo's three rules binds it:
 
 1. A pararepo writes the metarepo only by branch, via `jig propose`. That `propose/` branch is
    on no job by design, so R2 lets it commit while the metarepo has jobs open; R1 still keeps
    the trunk checkout off it.
 
-One thing is read live instead of at the pin: the roadmap (`rules-roadmap.md`, Roadmap, Products and One reader).
-It is the plan, not a claim, so no release carries it, and a pararepo planning from it reads
-the metarepo's trunk. The pararepo's own items stay here, held there by their ids: it holds one
+What belongs to this product alone is this repo's, not the metarepo's (`rules-metarepo.md`, What
+the metarepo holds): its decisions, its terms (a term lives where its code is), its pages, its
+queued work, and each contract with an artifact whose files and tests are here, which this repo
+leads and the others cite.
+
+One thing is read live instead of from the cache: the roadmap (`rules-roadmap.md`, Roadmap, Products and One reader).
+It is the plan, not a claim, so a pararepo planning from it reads the metarepo's trunk as it is. The pararepo's own items stay here, held there by their ids: it holds one
 with `jig roadmap hold` in its trunk checkout, the hold going onto its open roadmap proposal, and
 its hook tells the metarepo's hubnode of each end (`rules-roadmap.md`, Ends). In a family planned
 before ids, the migration is by hand, by the release notes' steps: each pararepo takes the staged
@@ -45,8 +49,8 @@ trunk has the moved-from line. Frozen citations of the old path keep
 resolving through the line, so nothing released is rewritten. A metarepo pointer to a page or
 section a pararepo moved away reads `(moved: <pointer>)` in `jig sync`, the release and P2,
 never as missing. The answer is a removal's: the metarepo's rewrite as a pointers proposal
-(`jig propose --pointers`), or a buffer claim. A pararepo bumping its pin past such a release
-reads the pointer's new home in the pin-bump request.
+(`jig propose --pointers`), or a buffer claim. `jig sync` names a citation of what moved with its
+new home.
 
 `jig move <what> --to <repo> [--as <path>]` does both ends, one step per `--apply`; without it,
 it prints each step's state and what the next would write, read from the repos each run. `<what>`
@@ -85,78 +89,88 @@ the job's merge commit, read from the move lines the merge adds, as it re-points
 ### Its own and the metarepo's decisions
 
 A superseded entry, and a released section's change lines, are history: their paths aren't pointers,
-and this repo's own released lines aren't checked as citations. `jig sync` and the release say when
+and this repo's own released lines aren't checked as citations. With a pin, `jig sync` and the release say when
 the pinned release has been yanked, with its line.
-A citation of an id reads it in either file at the pin, so an idea folded or decided keeps every
+A citation of an id reads it in either file in the cache, so an idea folded or decided keeps every
 citation; `jig sync` reads one decided `<id> (accepted)`.
 A pararepo's own record that touches a contract cites its buffer claim or proposal; once the metarepo
 accepts it, a new record here supersedes it and points to the metarepo's id without restating it.
 
 ### Gates
 
-A pararepo's gates are on only when trunk's `.jig/process/config.json` says `kind: para`, with its `meta`, `pin` and `contract_paths` (`rules-metarepo.md`, Metarepo); `jig init --para <metarepo>` writes them and the pararepo's header in `AGENTS.md`, whose lines are jig's (P1).
+A pararepo's gates are on only when trunk's `.jig/process/config.json` says `kind: para`, with its `head`, `contract_paths` and, when it consumes an artifact, `pin` (`rules-metarepo.md`, Metarepo; `rules-repos.md`); `jig init --para <metarepo>` writes them and the pararepo's header in `AGENTS.md`, whose lines are jig's (P1).
 
 | Gate | Refuses |
 |---|---|
 | P1 | an `AGENTS.md` header that differs from what the config generates |
-| P2 | a contract-path change (an edit, a delete, or a rename from one) with none of: a claim added in `.jig/project/buffer/` in the same commit, or a spec saying `meta: buffered <row id>`, `meta: <name> proposal <branch>`, `meta: <name> pointers <branch>` or `meta: none — <reason>` (a spec the change touches, or the job's own: the board's `spec`, read as trunk has it, a one-line spec being its own text; in a merge, the one job whose branch tip is what is merged in, or whose own first-parent line holds it, and none for an octopus); the same for a change that deletes or renames a file a cached metarepo pointer names, or the heading its `§` names; a lost file counts even when its heading was already missing. Also, in `.jig/project/buffer/`: a claim missing its template's fields or sections, a status other than `open` or `proposed in <branch>`, a repeated number, a claim edited anywhere but its status line, or one deleted in a commit that changes a contract path or by anything but `jig sync` or a change of mind: a deletion needs the pin to hold a proposal that carried it as it stands (checked against the metarepo's checkout), or an `Answered <id> in <release>: <reason>` line in the commit message naming a release at or below the pin, or a new claim whose `## Replaces` names it |
+| P2 | a contract-path change (an edit, a delete, or a rename from one) with none of: a claim added in `.jig/project/buffer/` in the same commit, or a spec saying `meta: buffered <row id>`, `meta: <name> proposal <branch>`, `meta: <name> pointers <branch>` or `meta: none — <reason>` (a spec the change touches, or the job's own: the board's `spec`, read as trunk has it, a one-line spec being its own text; in a merge, the one job whose branch tip is what is merged in, or whose own first-parent line holds it, and none for an octopus); the same for a change that deletes or renames a file a cached metarepo pointer names, or the heading its `§` names; a lost file counts even when its heading was already missing. Also, in `.jig/project/buffer/`: a claim missing its template's fields or sections, a status other than `open` or `proposed in <branch>`, a repeated number, a claim edited anywhere but its status line, or one deleted in a commit that changes a contract path or by anything but `jig sync` or a change of mind: a deletion needs the metarepo's trunk to hold a proposal that carried it as it stands (checked against the metarepo's checkout), or an `Answered <id> in <release>: <reason>` line in the commit message naming a release of the metarepo, or a new claim whose `## Replaces` names it |
 | P4 | a contract-path change while a file targeting the metarepo is staged |
 | P3 | the metarepo's cache (`.jig/process/meta-cache/`) or its checkout committed into the pararepo |
 
-A pararepo pins a release, never `main`, and bumps it in a commit of its own, `meta: <name> v0.3.0 →
-v0.4.0`, with the report `jig sync` prints on its trunk as the body: each decision id and glossary
-term that changed, and each entry file the new release moved (`<old> (now <new>)`) or removed
-(`<old> (removed)`), with every file here that uses it, specs and ledgers included. A two-part pin
-(`v0.3`), from before releases had three parts, keeps working: it sorts below `v0.3.0`. The pin
-is the one config key a pararepo's branch may change, with the header `jig init --para` generates
-from it (R5): a job that takes a release checks its rewrites against that release.
+**Reading and pinning.** A pararepo reads its metarepo's decisions and docs on the metarepo's
+trunk: `jig sync` on its trunk refills the cache from there and reports a change only when
+something this repo cites changed, each decision id, glossary term and entry file it uses that
+changed since the last sync, with every file here that uses it; a change it doesn't cite asks
+nothing of it. A metarepo release asks nothing of it either: the release's `Works with:` line says
+which pararepo versions work with it (`rules-metarepo.md`, Works with).
 
-A metarepo release that breaks what this repo cites stages a pin-bump request here (the metarepo's `rules-metarepo.md`, A pin-bump request). A noted request (its job merged without moving the pin) is never dropped: the hubnode specs a job
+A pararepo pins a metarepo release only for an artifact it consumes: a file its `contract_paths`
+name that the metarepo holds. The metarepo holds no contract with an artifact (`rules-metarepo.md`,
+What the metarepo holds), so such a file is one to move to the pararepo that will lead its contract, pinned until it moves. `jig init --para` writes the
+latest release as `pin` when one exists, and no pin otherwise; no rule asks for one. A pin names a
+release, never `main`, and moves in a commit of its own, `meta: <name> v0.3.0 → v0.4.0`, with the
+report `jig sync` prints on its trunk as the body: the files it consumes that changed and the
+`**Breaking:**` lines between. `jig sync` and the release print that report only when a newer
+release changed a file it consumes. A two-part pin (`v0.3`), from before releases had three parts,
+keeps working: it sorts below `v0.3.0`. The pin is the one config key a pararepo's branch may
+change, with the header `jig init --para` generates from it (R5).
+
+A metarepo release that changes what a pinned pararepo consumes stages a pin-bump request here (the metarepo's `rules-metarepo.md`, A pin-bump request). A noted request (its job merged without moving the pin) is never dropped: the hubnode specs a job
 that moves the pin.
 
-`jig gate` refuses a job whose spec cites a proposal that isn't in the pinned release, and one whose
-`pointers` branch isn't on the metarepo it names (one merged into its trunk counts, released or
-not), or names another metarepo; a metarepo it can't reach refuses too.
+`jig gate` refuses a job whose spec cites a proposal the metarepo's trunk hasn't merged, and one whose
+`pointers` branch isn't on the metarepo it names (one merged into its trunk counts), or names
+another metarepo; a metarepo it can't reach refuses too.
 
 **Pointers ahead of the metarepo.** `meta: <name> pointers <branch>` (`jig propose --pointers`)
 means the metarepo's pointers into this change are being rewritten on that metarepo branch, and
 no metarepo claim changes. A job answered that way merges without waiting for the release:
-cached pointers dangle against the pending branch until the pin moves, and `jig sync` and the
-release report them meanwhile. A claim change is a buffer claim; a dependency on a metarepo
-change is `proposal <branch>`, which the gate waits for. P2 can't tell a pointer move from a claim
+cached pointers dangle against the pending branch until the metarepo's trunk merges it, and
+`jig sync` and the release report them meanwhile. A claim change is a buffer claim; a dependency
+on a metarepo change is `proposal <branch>`, which the gate waits for. P2 can't tell a pointer move from a claim
 change, so review holds a `pointers` spec to this sentence.
 
 **The sync buffer.** A pararepo may work ahead of its metarepo: change what a metarepo claim
 describes, as often as testing needs, and commit and push each change. Every such difference
 is a claim, one file in `.jig/project/buffer/`, `B-NN-<slug>.md` from jig's claim template
-(`.jig/process/templates/buffer.md`): the claim at the pin, what this repo does now, who decided,
+(`.jig/process/templates/buffer.md`): the claim on the metarepo's trunk, what this repo does now, who decided,
 and a status, `open` or `proposed in <branch>`. A claim is never edited but on its status line. A
 change of mind deletes it and writes a new claim whose `## Replaces` names it. `jig release` in
 the pararepo, before its build, puts every claim no proposal carries yet, as it stands, but a
 move-in claim (`jig move-in`'s alone), into one metarepo proposal (`jig propose --buffer`, also
 run by hand): one branch, a spec here that lists and copies the claims under `## Buffer rows`,
 and each claim's status set to `proposed in <branch>`. A claim written after it was proposed goes
-again in the next one. When the metarepo releases a proposal, `jig sync` on the pararepo's trunk
-makes the pin commit itself: it moves the pin to that release and deletes the claims the proposal
-carried that are unchanged since, in one commit `meta: <name> v0.3.0 → v0.4.0` (or, when the pin
-already holds the release, `meta: <name> v0.4.0: take B1`). Claims written after the proposal stay
-for the next one. A claim the metarepo answered by some other change, its proposal never
-released, is deleted on the owner's word: `jig sync --answered B1,B2 --in <release> --reason
-<text>`, on trunk, with the pin at or above that release, deletes each claim and commits it alone,
+again in the next one. When the metarepo's trunk merges a proposal, `jig sync` on the pararepo's
+trunk deletes the claims the proposal carried that are unchanged since, in one commit `meta:
+<name>: take B1`. Claims written after the proposal stay for the next one. A claim the metarepo
+answered by some other change, its proposal never merged, is deleted on the owner's word: `jig
+sync --answered B1,B2 --in <release> --reason <text>`, on trunk, naming a release of the
+metarepo, deletes each claim and commits it alone,
 the message's `Answered <id> in <release>: <reason>` line recording why, refusing while a merge,
 cherry-pick, revert or rebase is in progress there. jig checks the release, not the claim: the
-reason is the owner's, as `meta: none — <reason>` is. A proposal the metarepo will never release
+reason is the owner's, as `meta: none — <reason>` is. A proposal the metarepo will never merge
 is withdrawn: `jig propose --withdraw <branch> --reason <text>` rewrites its spec's line to
 `meta: <name> withdrawn <branch> — <reason>`. Sync and gate stop waiting on it, it answers no
 change, and the claims it carried that are still here go again in the next proposal, a move-in
-claim by `jig move-in`. Its branch in the metarepo is the metarepo's to delete. A proposal a
-release already holds can't be withdrawn: the pin moves instead, and sync deletes its claims. One
-withdrawn and released anyway, sync names, with the `--answered` that deletes its claims. Sync
+claim by `jig move-in`. Its branch in the metarepo is the metarepo's to delete. A proposal the
+metarepo's trunk already holds can't be withdrawn: sync deletes its claims. One withdrawn and
+merged on the metarepo's trunk anyway, sync names, with the `--answered` that deletes its claims
+once a release holds it. Sync
 names a buffer proposal that carries no open claim as one to withdraw. `jig propose` opens its
 branch with a commit of its own, so the metarepo's list of unmerged branches shows it from the
 start; sync names a proposal with nothing written past that as empty, with the date it was
 proposed.
-`jig sync` also names each file here that a decision at the pin cites and `contract_paths`
+`jig sync` also names each file here that a metarepo decision cites and `contract_paths`
 doesn't cover. A path under a folder counts bare or after this repo's name; a root file every
 repo has (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `README.md`, `CHANGELOG.md`) counts only after
 this repo's name, since named bare it is about every repo. A decision may cite this repo by name in any case (`App/docs/ui.md`); the path
@@ -172,9 +186,8 @@ scopes freely.
 **Citing the metarepo.** A pararepo cites the metarepo the way the metarepo points to it:
 `<meta>/<path>` (or `<meta>:<path>`), with `§ <section>` for a heading, matched as above. On
 every run, `jig sync` and the release name each citation in this repo's tracked files, specs and
-ledgers included, whose file or heading the pin doesn't have, and each bare path that names an
-entry file at the pin and no file here, as `write it as <meta>/<path>`. A cite of the metarepo's
-roadmap (`<meta>/.jig/project/roadmap.json`) is read on the metarepo's trunk, not at
-the pin: it is project data no release holds, so a pin bump never changes it. Handoffs and a
-buffer proposal's copies of the claims it lists are left out: they cite the pin
-they were written at. Reported; nothing refuses.
+ledgers included, whose file or heading the metarepo's trunk doesn't have, and each bare path that
+names an entry file there and no file here, as `write it as <meta>/<path>`. A cite of the
+metarepo's roadmap (`<meta>/.jig/project/roadmap.json`) is read live, not from the cache.
+Handoffs and a buffer proposal's copies of the claims it lists are left out: they cite the
+metarepo as it was when they were written. Reported; nothing refuses.

@@ -9,7 +9,8 @@ for context, never cite it — but for the owner's own words, quoted as `The own
 as in an inbox message (`rules-inbox.md`, Inbox), those are the owner's ruling, and the rest is context from the
 stager. A question goes to the owner only when the owner's own words leave it open. A word a
 fixed rule requires (merge, push, publish, release, a yes to a `roles` or config change)
-is given only by the owner's reply in the hubnode's conversation. No recorded text gives it, an
+is given only by the owner's reply in the hubnode's conversation, or, for merge, by a live grant's
+holder (`rules-workflow.md`, Grant). No recorded text gives it, an
 inbox message's quote included, however plainly it quotes him. Each file's header names its `id`, `target` (a repo name, or `this`), `kind`, `change`
 (`new` or `update`), `destination` inside the target, and `source`. A destination is a bare
 path, with no space and no `:`, `,` or `;`: a spec, doc or decisions file whose destination
@@ -110,7 +111,7 @@ A pin-bump request (`kind: pin-bump`) is the one kind jig itself stages: a metar
 writes it in a pararepo (`rules-metarepo.md`, A pin-bump request). Its destination is `.jig/process/config.json` and its
 change `update`, and `check` accepts no other. `resolve` refuses it until trunk's config
 pins its release or a later one, naming how it lands: a job (`/jig:drafter` from it) whose pin
-commit carries the request as its body, with the uses it lists rewritten. Once that job has
+commit carries the request as its body, with this repo brought up to the files it lists. Once that job has
 merged and trunk pins the release, the request is built, and `jig rig --close` resolves it; a
 job that merged without moving the pin leaves it noted, the hubnode's step. `drop` works as for
 any staged file. It doesn't hold the

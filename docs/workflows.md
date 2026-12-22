@@ -19,7 +19,7 @@ other session. Each node runs at a model
 |---|---|---|---|
 | hubnode | the owner's session; tier 2, effort 1 or better | talks, decides, assigns, gates, merges, releases, pushes, publishes | drafter (only for specs drafted from the conversation) |
 | stubnode | the hubnode's | a hubnode on another machine for the scopes handed to it: assigns, reports, asks you; never trunk, the board, the roadmap, numbers, a merge or a release | as the hubnode |
-| subnode | the role's | takes one role on one job, works only in its worktree, reports back, never touches trunk | any of the five, and in a private half's release the publisher |
+| subnode | the role's | takes one role on one job, works only in its worktree, reports back, never touches trunk | any of the five, and in the release of a private repo that exports the publisher |
 
 ## Two machines
 
@@ -71,7 +71,7 @@ grant names it.
 
 ## Roles
 
-A subnode takes one of five roles, or in a [pair](#pairs) the publisher, or in a coordinator repo one family's [coordinator](#coordinators). Each runs at its own tier and effort. The worker builds and makes each
+A subnode takes one of five roles, or, in a private repo that exports, the publisher ([Exports](#exports)), or in a coordinator repo one family's [coordinator](#coordinators). Each runs at its own tier and effort. The worker builds and makes each
 [handoff](glossary.md#handoff). The checker runs the complete suite, once per gate or per
 [batch](glossary.md#batch).
 
@@ -82,7 +82,7 @@ A subnode takes one of five roles, or in a [pair](#pairs) the publisher, or in a
 | worker | 2, 3 | work, handoff, fixes, hand-resolved syncs |
 | reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review), read (a drafted spec against its sources); always a fresh session |
 | checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey |
-| publisher | 2, 2 | export: a private half's release to its public half, its diff read and reported |
+| publisher | 2, 2 | export: a private repo's release to one of its publics, its diff read and reported |
 
 The hubnode's own steps belong to no role: assign, gate, merge, release, push and publish. jig
 itself, with no model, refuses a step out of order. It also removes a merged job's clean
@@ -105,47 +105,70 @@ lower number is stronger. So when a new model ships, one file changes and the ru
 
 | Workflow | Steps | Starts on | Controls |
 |---|---|---|---|
-| Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `python3 .jig/jig.py open` | merge only on the owner's word |
+| Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `python3 .jig/jig.py open` | merge only on the owner's word or a live grant's |
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a job's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
 | Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
 | Feedback | group ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo | one bug + spec per root cause |
-| Draft | spec \| group \| bug ⇢ read → merge | `python3 .jig/jig.py open --draft` | merge only on the owner's word, after `jig reviewed` records the read at the branch's tip |
+| Draft | spec \| group \| bug ⇢ read → merge | `python3 .jig/jig.py open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
-| Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave | one scope at most; its sessions start on that word; one batch check |
-| Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word |
+| Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
+| Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word, never a grant's |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:redocument` | the spec is the remap; the last job is the cleanup |
 
-Some things are fixed, whatever the config says. Merge, push and publish wait for the owner's
-word. Every review runs in a fresh session. A release always gets a complete check first.
+Some things are fixed, whatever the config says. Merge, push, publish and release wait for the
+owner's word, and a live [grant](#grants)'s holder may give it for merge, never for the rest. Every review runs in a fresh session. A release always gets a complete check first.
 
-`python3 .jig/jig.py flows` prints the same table from the data. In a private half it prints
+`python3 .jig/jig.py flows` prints the same table from the data. In a private repo that exports it prints
 Release as `check → release ⇢ export → push → publish`: the publisher's export comes between the
 tag and any push.
 
-## Pairs
+## Exports
 
-A repo can keep its working material private and still publish. In a pair, the private half is
-the source of truth and the public half is generated from it: `side: private` and `pair: <the
-public half's repos name>` in `.jig/process/config.json` make a repo a private half. Its
-`.jig/process/export.json` lists every tracked file as public or private, and the commit hook
-refuses a file in neither list or in both. `.jig/` is always private. Its pushes go only to
+A repo can keep its working material private and still publish. In a meso relationship the
+private repo is the source of truth and each of its publics is generated from it:
+`visibility: private` in `.jig/process/config.json`, with its publics listed (as a meso family's
+head, its `members`; otherwise `publics`), makes a repo export. Its
+`.jig/process/export.json` lists every tracked file as public or private, once per public, and the
+commit hook refuses a file in neither list or in both. `.jig/` is always private. Its pushes go only to
 remotes nobody else can read.
 
-Each release, the publisher runs `python3 .jig/jig.py pair export <tag>`. The export takes the
-public files, cuts each span from &lt;!-- private --&gt; to its close from markdown, and writes the public half's own
-agent instructions. It scans the result for what every commit is searched for, asked from the public half's side
+Each release, the publisher runs `python3 .jig/jig.py export <public> <tag>` for each public. The export takes the
+public files, cuts each span from &lt;!-- private --&gt; to its close from markdown, and writes the public's own
+agent instructions. It scans the result for what every commit is searched for, asked from the public's side
 (its family plain, every other repo its token), and for private keys, and refuses on any find, or on a private mark it can't cut.
 Then it builds and tests the result on its own, with the `check` command `export.json` names.
 Only then does it commit it to the public clone as one commit, tagged with the release. It never
 pushes: you read the diff the publisher reports, and the push waits for your word.
-`python3 .jig/jig.py pair check` confirms the public tag is the export, file for file, and
-`python3 .jig/jig.py pair` shows the pair's state.
+`python3 .jig/jig.py export --check` confirms each public's tag is the export, file for file, and
+`python3 .jig/jig.py family` shows each public's state.
 
 What strangers send back, issues and pull requests, you read on the public remote: no session
-reads them. A change worth making becomes a job in the private half. The rules are
-`.jig/process/rules/rules-pairs.md`.
+reads them. A change worth making becomes a job in the private repo. The rules are
+`.jig/process/rules/rules-export.md`, and the terms `.jig/process/rules/rules-repos.md`.
+
+## Grants
+
+You can lend your word to one node for a while, so merges and rulings don't stop on you. Type
+`/jig:grant` with one bound: `--for 4h` (minutes, hours or days), `--until <ISO time>`,
+`--wave <phase>/<scope>` (until each spec of that wave has ended) or `--scope <phase>/<scope>`
+(until every entry of that scope is done). `--holder <node>` names who holds it, the hubnode by
+default, and `--repos <repo>…` the repos it covers, this one by default. Only your typed line
+starts one: the skill runs `python3 .jig/jig.py grant` itself, before the model reads anything,
+and a plugin hook refuses the model's own try. Asked in plain words, the session puts
+the exact `/jig:grant` line on a run card: its play button fills your reply box, and your send of
+the line is the grant.
+
+jig commits `.jig/project/grant.json` on trunk with your line, the holder, the bound and each
+covered repo's trunk commit as the checkpoint. Whether it is live comes from the clock and the
+board alone. `python3 .jig/jig.py grant --status` shows it from any covered repo, and `--end` ends
+it at once. Inside it, the holder decides, rules, commits, merges and starts and stops nodes as
+you would. Its rulings read `The holder <node>, <date>, under grant <id>`, and its commits carry
+`Grant: <id>`, which the commit hook refuses once the grant has ended. It never pushes, releases,
+publishes or changes the config. When you come back, the holder runs `python3 .jig/jig.py grant
+--review` and gives you a short summary: what it did, what waits on you, and the decisions to
+review and the items left open, which your next `/jig:decide` draws. The rules are `.jig/process/rules/rules-workflow.md`, Grant.
 
 ## Next step
 
@@ -176,5 +199,5 @@ The same nodes, roles and workflows, drawn from the data in `jig.py`.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/roles-and-flows-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="../assets/roles-and-flows-light.svg">
-  <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes specs, and merges several into one when they build one thing; bug (2,1) investigates and writes the spec for what it found; work (2,3, one session per job) builds, hands off, fixes and syncs; review (2,2, always a fresh session) runs review-work, review-change and a draft's read; check (3,4) runs the complete suite, before a release too, traces a failed batch and surveys; publisher (2,2) exports a private half's release and reads its diff; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, check, merge; Fix and Sync are work, review-change, handoff; Bug is bug, spec, then a Job; Feedback, Draft, Batch, Wave, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
+  <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes specs, and merges several into one when they build one thing; bug (2,1) investigates and writes the spec for what it found; work (2,3, one session per job) builds, hands off, fixes and syncs; review (2,2, always a fresh session) runs review-work, review-change and a draft's read; check (3,4) runs the complete suite, before a release too, traces a failed batch and surveys; publisher (2,2) exports a private repo's release and reads its diff; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, check, merge; Fix and Sync are work, review-change, handoff; Bug is bug, spec, then a Job; Feedback, Draft, Batch, Wave, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
 </picture>
