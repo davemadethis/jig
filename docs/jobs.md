@@ -123,7 +123,9 @@ checkout, and commits `.jig/project/jobs.json` on trunk. The mark refuses until 
 
 ## Merge
 
-`python3 .jig/jig.py merge <job>` happens only on the owner's word, and only for a gated job.
+`python3 .jig/jig.py merge <job>` happens only on the owner's word, or a live
+[grant](workflows.md#grants)'s holder's with `--grant <id>`, which names the grant in the merge
+commit, and only for a gated job.
 In one commit it merges the branch and deletes the job's entry. It also numbers any new
 decisions and removes the finished spec, naming its id on the handoff note (`Id:`). It then prints "Sync the clean jobs", and the hubnode
 runs `python3 .jig/jig.py sync` in each clean job's worktree. After the commit it removes the job's worktree and branch, if the worktree is clean.

@@ -11,7 +11,7 @@ investigator's, and the jobs that follow are Job's. The roles' settings are `jig
 hubnode starts each from its skill's brief, with the reports' paths. The grouping and each
 group's investigation build nothing, so each runs in a draft job (`jig open <name> --draft`):
 its session commits on the job's branch, a fresh reader checks what it wrote against the
-reports (`/jig:reviewer`, A draft), and `jig merge` lands it on the owner's word.
+reports (`/jig:reviewer`, A draft), and `jig merge` lands it on the owner's word or a live grant's.
 
 Run this in the jig repo only: its `.jig/jig.py`, rulesets and skills are the code under
 investigation. Elsewhere, stop and say where to run it. If `jig staging` refuses
