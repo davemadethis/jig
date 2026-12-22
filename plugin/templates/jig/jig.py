@@ -21403,6 +21403,8 @@ def move_state(root: Path, what: str, to: str) -> dict:
     up = para is not None and is_here_as(loc, meta_loc)
     me = meta.get("name") if meta is not None else name_in_family(meta_loc) if meta_loc else main_root().name
     path, section = thing_of(what)
+    if path == LOG:
+        return {"error": f"a line of {LOG} is no claim: a record, an idea, a page or a page's section moves"}
     meta_name = para["metarepo"] if up else ""
     recs = move_records(root, what, to, meta_name)
     rec, state = None, "new"
@@ -21420,7 +21422,7 @@ def move_state(root: Path, what: str, to: str) -> dict:
         rec, state = recs[0], "done"
     # The receiver's text names this repo as text there does (repo_ref).
     me_there = repo_ref(me, loc)
-    mine_ptr = f"{me_there}/{LOG} § {section}" if path == LOG else f"{me_there}/{path}" + (f" § {section}" if section else "")
+    mine_ptr = f"{me_there}/{path}" + (f" § {section}" if section else "")
     there_log = trunk_show(loc, LOG) or ""
     # The receiver's record of this thing: its moved-from line naming us, read on its trunk.
     landed = next((w for w, frm in moved_from_in(there_log).items()
@@ -21451,8 +21453,7 @@ def move_wait(root: Path, spec: str, text: str) -> str:
         return f"{to} being reached ({st['error']})"
     if st["rec"] is None or st["rec"]["spec"].resolve() != (root / spec).resolve():
         return ""
-    numbered = ", its id numbered" if st["path"] == LOG else ""
-    return f"{to}'s moved-from line for {what}{numbered}" if st["step2"] in ("waiting", "receiver") else ""
+    return f"{to}'s moved-from line for {what}" if st["step2"] in ("waiting", "receiver") else ""
 
 
 def cmd_move(root: Path, args) -> int:
@@ -21468,10 +21469,7 @@ def cmd_move(root: Path, args) -> int:
     trunk, meta, para, loc, meta_loc, up, me = (st[k] for k in ("trunk", "meta", "para", "loc", "meta_loc", "up", "me"))
     path, section, rec, state, spec, mine_ptr = (st[k] for k in ("path", "section", "rec", "state", "spec", "mine_ptr"))
     landed_as, step2, meta_name = st["landed_as"], st["step2"], st["meta_name"]
-    # An id names an entry in the log or an idea in the ideas file beside it.
-    entry = next((e for e in log_entries(in_index(LOG, True)) + idea_entries(in_index(IDEAS, True))
-                  if move_key(e["id"]) == move_key(section or "")), None) if path == LOG else None
-    as_ = (args.as_ or path) if path != LOG else LOG
+    as_ = args.as_ or path
     rel = spec.relative_to(root).as_posix()
     direction = "down" if meta is not None else "up" if up else "sideways"
     print(f"jig move: {what} from {me} to {to} ({direction})")
@@ -21494,7 +21492,7 @@ def cmd_move(root: Path, args) -> int:
         print(f"   would write: {rel} here, and "
               + (f"{proposal_branch(repo_ref(main_root().name, loc), spec.stem)} in {to}" if up else f"a staged file for {to}, forwarded")
               + f", with `moved-from: {mine_ptr}`")
-    lists = f"--shares {LOG}" + ("" if path == LOG else f" {shell_word(path)}" if section else f" --owns {shell_word(path)}")
+    lists = f"--shares {LOG}" + (f" {shell_word(path)}" if section else f" --owns {shell_word(path)}")
     job = f"`jig open move-{move_slug(what)} --spec {shell_word(rel)} {lists}`"
     if step2 == "done":
         print("2. remove it here: done (its move line is in the log)")
@@ -21512,7 +21510,7 @@ def cmd_move(root: Path, args) -> int:
                 and proposal_empty(meta_loc, rec["branch"], Board.trunk_name(meta_loc)):
             drop_proposal(meta_loc, rec["branch"])
         return move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
-                          entry, as_, spec, mine_ptr)
+                          as_, spec, mine_ptr)
     if step2 != "next":
         print("Nothing to apply: the next step waits on a yes.")
         return 0
@@ -21526,7 +21524,7 @@ def is_here_as(loc: Path, other: Path | None) -> bool:
     return other is not None and loc.resolve() == other.resolve()
 
 
-def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section, entry,
+def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
                as_, spec, mine_ptr) -> int:
     """Land the text in the receiver with its moved-from line: staged and forwarded down or
     sideways, a `propose/` branch up, whose commit also carries the page's roadmap items into the
@@ -21534,18 +21532,7 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
     # Text there names this repo, and text here the receiver, as each repo's text does (repo_ref).
     me_there, to_ref = repo_ref(me, loc), repo_ref(to)
     was = read_text(spec) if spec.exists() else None
-    if path == LOG:
-        if entry is None:
-            die(f"no entry {section} in {LOG}", 2)
-        lines = entry["block"].splitlines()
-        title = entry["title"]
-        their_id = f"{REC}?{move_slug(title)[:30].strip('-') or 'moved'}"
-        # Its supersedes chain stays in this log: the receiver's copy names none of its ids.
-        lines[0] = f"### {their_id} {title}"
-        body = [re.sub(r"\s*Supersedes [^.]*\.", "", l) if i == 1 else l for i, l in enumerate(lines)]
-        body = [f"Touches: none — moved from {me_there}" if l.startswith("Touches:") else l for l in body]
-        text, kind, dest, change, there = "\n".join(body) + "\n", "decisions", LOG, "new", their_id
-    elif is_record(path) or is_idea(path):
+    if is_record(path) or is_idea(path):
         text, there = moving_record(path, me_there)
         kind, dest, change = "decisions", there.rpartition("/")[0] + "/", "new"
     else:
@@ -21571,40 +21558,25 @@ def move_step1(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
             + "\n## Decisions\n" + f"- move: {what} → {to_ref}/{there}\n")
     if up:
         meta_name = para["metarepo"]
-        # An id is cited in the log or the ideas file beside it.
-        cites = [f"{m}/{p}" for m in dict.fromkeys((me, me_there))
-                 for p in ([f"{LOG} § {section}", f"{IDEAS} § {section}"] if path == LOG else [path])]
+        cites = [f"{m}/{path}" for m in dict.fromkeys((me, me_there))]
         citations = git("grep", "-n", "-F", *[a for c in cites for a in ("-e", c)], Board.trunk_name(loc), "--",
                         "*.md", cwd=str(loc)).splitlines()
         branch = open_proposal(para, loc, spec.stem)
         try:
             there_log = trunk_show(loc, LOG) or LOG_SEED
             files: dict[str, str | None] = {}
-            their_ideas = trunk_show(loc, IDEAS)
-            if path == LOG and not entry["status"].startswith("Accepted") and \
-                    (their_ideas is not None or not re.search(r"^## Open[ \t]*$", there_log, re.M)):
-                # An open question is an idea there, at the end of its ideas file.
-                files[IDEAS] = (their_ideas or IDEAS_SEED).rstrip("\n") + f"\n\n{text}"
-            elif path == LOG:
-                acc = entry["status"].startswith("Accepted")
-                # A log not folded yet keeps its ideas under ## Open.
-                sec_h = "## Unreleased" if acc else "## Open"
-                if not re.search(rf"^{sec_h}[ \t]*$", there_log, re.M):
-                    there_log = there_log.rstrip("\n") + f"\n\n{sec_h}\n"
-                there_log = re.sub(rf"^{sec_h}[ \t]*\n", lambda m: f"{m.group(0)}\n{text}\n", there_log, count=1, flags=re.M)
-            elif is_record(path) or is_idea(path):
+            if is_record(path) or is_idea(path):
                 files[there] = text     # numbered with its record by the metarepo's merge
             else:
                 files[as_] = text if not section else (trunk_show(loc, as_) or "").rstrip("\n") + "\n\n" + text
             files[LOG] = log_with_line(there_log, "Added", f"- {there}: moved from {mine_ptr}.")
-            if path != LOG and not section:
+            if not section:
                 # The metarepo's roadmap changes only by `propose/`: a touch of this repo's
                 # sections naming the page is re-pointed in this proposal. The scopes stay.
                 losing, road = moved_page_road(family(), meta_loc, path, to, as_)
                 if losing == "meta":
                     files[ROADMAP] = road
-            ok, out = proposal_commit(loc, branch, files, f"{there if path == LOG else 'MOVE'}: "
-                                      f"{what} moves up from {me_there}")
+            ok, out = proposal_commit(loc, branch, files, f"MOVE: {what} moves up from {me_there}")
         except BaseException:
             drop_proposal(loc, branch)
             raise
@@ -21663,25 +21635,10 @@ def move_step2(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
     is re-pointed by its roadmap's own route, every scope staying; sideways, propose the metarepo's pointer rewrites, or answer P2 with
     `meta: none` when there are none. `jig merge` closes the spec, or keeps it while it names a
     metarepo branch, as it does any job's."""
-    there = f"{repo_ref(to)}/{LOG} § {landed_as}" if path == LOG else f"{repo_ref(to)}/{landed_as}"
+    there = f"{repo_ref(to)}/{landed_as}"
     logf = root / LOG
     text = read_text(logf) if logf.exists() else LOG_SEED
-    if path == LOG:
-        e = next((x for x in log_entries(text) if move_key(x["id"]) == move_key(section)), None)
-        if e is not None:
-            lines = text.splitlines(keepends=True)
-            end = e["end"] if e["end"] is not None else len(lines)
-            text = "".join(lines[:e["start"]] + lines[end:])
-        else:
-            # An idea leaves the ideas file in the commit that writes its move line.
-            idf = root / IDEAS
-            ideas = read_text(idf) if idf.exists() else ""
-            e = next((x for x in log_entries(with_ideas("", ideas)) if move_key(x["id"]) == move_key(section)), None)
-            if e is None:
-                die(f"no entry {section} in {LOG} or {IDEAS}", 2)
-            write_text(idf, ideas.replace(e["block"], "", 1).rstrip("\n") + "\n")
-            git("add", "--", IDEAS, check=True)
-    elif section:
+    if section:
         page = read_text(root / path)
         span = heading_span(page, section)
         if span is None:
@@ -21694,8 +21651,7 @@ def move_step2(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
     write_text(logf, log_with_line(text, "Removed", f"- {what}: moved to {there}."))
     git("add", "--", LOG, check=True)
     notes = [f"staged: {what} removed, with `- {what}: moved to {there}.`"]
-    losing, road_after = moved_page_road(family(), meta_loc, path, to, as_) \
-        if path != LOG and not section else ("", "")
+    losing, road_after = moved_page_road(family(), meta_loc, path, to, as_) if not section else ("", "")
     if losing == "mine":
         notes.append(f"roadmap touches naming {path}: `jig merge` re-points them to its path in {to} "
                      "in this job's merge commit; every scope stays where it is")
@@ -21720,36 +21676,25 @@ def move_step2(root, me, to, loc, meta, para, meta_loc, up, what, path, section,
     return 0
 
 
-ENTRY_ID = re.compile(r"[A-Za-z][\w]*-(?:\d+|\?[a-z0-9-]+)")
-
-
 def pointers_moved(body: str, me: str, path: str, section: str | None, to: str, landed: str,
                    heads: list[str] = ()) -> str:
     """BODY with only its pointers to the moved thing naming where it landed (TO/LANDED, the
-    receiver's id or path): an entry's `<me>/<log> § <id>` by the landed id, a section's
-    `<me>/<path> § <s>` and a page's `<me>/<path>`, with its § part, by the landed path. Every
-    other pointer into that page or log stays. An id is cited in the log or the ideas file beside
-    it, and keeps the file it was cited by. In prose, where a section runs on with the line, the
+    receiver's path): a section's `<me>/<path> § <s>` and a page's or a record's `<me>/<path>`,
+    with its § part, by the landed path. Every other pointer into that page stays. In prose,
+    where a section runs on with the line, the
     cited heading is the longest of the page's HEADS that begins it, a whole word or more."""
-    new_path = LOG if path == LOG else pointer_parts(f"{to}/{landed}")[1]
-    cited_in = (LOG, IDEAS) if path == LOG else (path,)
+    new_path = pointer_parts(f"{to}/{landed}")[1]
     out = []
     for line in body.splitlines(keepends=True):
         edits = []
         for m in POINTER.finditer(line):
             name, p = m.group("name"), m.group("path").rstrip(".")
-            if p not in cited_in or not (name_in(name, {me}) or is_here(name)):
+            if p != path or not (name_in(name, {me}) or is_here(name)):
                 continue
             rest = m.group("rest")
             code = m.start() > 0 and line[m.start() - 1] == "`" and not m.group("shut")
             cited = (rest.split("`")[0].strip() if code else rest) if rest else None
-            if path == LOG:
-                ident = ENTRY_ID.match(cited or "")
-                if not ident or not same_thing((LOG, ident.group(0)), (LOG, section)):
-                    continue
-                at = m.start("rest")
-                edits.append((at, at + len(ident.group(0)), landed))
-            elif section:
+            if section:
                 if code or not cited:
                     hit = bool(cited) and same_thing((path, cited), (path, section))
                 else:
@@ -21757,7 +21702,7 @@ def pointers_moved(body: str, me: str, path: str, section: str | None, to: str, 
                     hit = bool(begins) and max(begins, key=len) == plain(section)
                 if not hit:
                     continue
-            edits.append((m.start("name"), m.start("path") + len(p), f"{to}/{p if path == LOG else new_path}"))
+            edits.append((m.start("name"), m.start("path") + len(p), f"{to}/{new_path}"))
         for a, b, rep in sorted(edits, reverse=True):
             line = line[:a] + rep + line[b:]
         out.append(line)
@@ -21772,11 +21717,11 @@ def move_pointers(root, me, to, para, meta_loc, path, section, landed, spec, roa
     # The metarepo's text names both repos as text there does (repo_ref).
     me_m, to_m = repo_ref(me, meta_loc), repo_ref(to, meta_loc)
     old = f"{me_m}/{path}" + (f" § {section}" if section else "")
-    new = f"{to_m}/{landed}" if path != LOG else f"{to_m}/{LOG} § {landed}"
+    new = f"{to_m}/{landed}"
     files: dict[str, str | None] = {}
     # The page as it was before this step removed the section: HEAD, in the job.
     heads = [plain(h) for h in HEADING.findall(at_rev("HEAD", path) or "")] if section else []
-    files_for = [f"{m}/{p}" for m in dict.fromkeys((me, me_m)) for p in ([LOG, IDEAS] if path == LOG else [path])]
+    files_for = [f"{m}/{path}" for m in dict.fromkeys((me, me_m))]
     for f in git("grep", "-l", "-F", *[a for c in files_for for a in ("-e", c)], mt, "--", "*.md",
                  cwd=str(meta_loc)).splitlines():
         f = f.split(":", 1)[1] if ":" in f else f

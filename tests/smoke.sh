@@ -3449,7 +3449,7 @@ git mv old/glossary.md docs/glossary.md && git rm -q docs/glossary.md
 msg="M3: docs/glossary.md deleted, with no log line, is refused"
 expect_refuse git commit -qm "GLOSSARY: drop"
 git reset -q --hard && git switch -q main
-FE="$T/fu-para"; pcnew "$FE" && mkdir -p api && printf 'x=1\n' > api/a.py && printf 'see fd/.jig/product/decisions/0002-y.md\n' > api/twelve.md && printf 'see fd/.jig/product/decisions/0001-x.md.\n' > api/one.md && printf 'two grains\n' > api/g.md \
+FE="$T/fu-para"; pcnew "$FE" && mkdir -p api && printf 'x=1\n' > api/a.py && printf 'see fd/.jig/product/decisions/0002-y.md\n' > api/twelve.md && printf 'see fd/.jig/product/decisions/0001-x.md.\n' > api/one.md && printf 'two grains in a vault\n' > api/g.md \
   && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 $J init --visibility private --para fd --location "$FD" >/dev/null 2>&1 && git add -A && git commit -qm "init --para"
 (cd "$FD" && git switch -q -c m4 && ulog '### D-002 y
@@ -3463,8 +3463,8 @@ msg="sync: the records a release changed are reported by file, 0001 used in api/
 expect_pass sh -c "echo \"\$0\" | grep -q '^  .jig/product/decisions/0001-x.md: used in api/one.md\$' && echo \"\$0\" | grep -q '^  .jig/product/decisions/0002-y.md: used in api/twelve.md\$'" "$out"
 msg="sync: a glossary heading still counts an inflected use (grain in 'grains')"
 expect_pass sh -c "echo \"\$0\" | grep -q 'grain: used in api/g.md'" "$out"
-msg="sync: a ## term in docs/glossary.md is in the term report"
-expect_pass sh -c "echo \"\$0\" | grep -q '^  vault: '" "$out"
+msg="sync: a ### term in docs/glossary.md this repo uses is in the term report"
+expect_pass sh -c "echo \"\$0\" | grep -q '^  vault: used in api/g.md'" "$out"
 msg="sync: a README.md heading is no term: the README is no entry file"
 expect_pass sh -c "! echo \"\$0\" | grep -q 'Install'" "$out"
 
@@ -11554,6 +11554,8 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \".products. adds or 
 git reset -q --hard && git switch -q main  # end of the propose/ branch tries
 msg="move: a repo outside the family is refused, naming the family"
 expect_pass sh -c "$J move D-0001 --to X 2>&1 | grep -q \"X isn't of this repo's family\""
+msg="move: a line of the changelog is no claim, and is refused"
+expect_pass sh -c "$J move 'CHANGELOG.md § Unreleased' --to L 2>&1 | grep -q 'a line of CHANGELOG.md is no claim'"
 }
 
 # ---------------------------------------------------------------- the glossary's one form
