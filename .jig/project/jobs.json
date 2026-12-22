@@ -1,7 +1,7 @@
 {
   "coordinator": {
     "spec": ".jig/project/specs/coordinator.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [
       "grant"
     ],
@@ -21,7 +21,8 @@
       "plugin/templates/jig/process/rules/rules-jobs.md",
       "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "trim": {
     "spec": ".jig/project/specs/trim.md",
