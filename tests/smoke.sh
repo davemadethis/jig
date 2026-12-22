@@ -1753,7 +1753,7 @@ msg="staging: and a job's commit of it passes M3 and R3, the idea being its own 
 cd "$M"
 
 msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner or report on jig are user-only; read-only ones stay listed"
-expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt designer feedback grant init redocument relay release repos send update "
+expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt designer feedback grant init introduce redocument relay release repos send update "
 
 msg="plugin: no skill description holds angle brackets (the desktop app reads them as XML tags)"
 expect_refuse grep -lE '^description:.*[<>]' "$P"/../skills/*/SKILL.md "$P"/skills/*/SKILL.md
@@ -2536,6 +2536,9 @@ import importlib.util, sys; s = importlib.util.spec_from_file_location('j', '.ji
 assert j.repo_path('rp') is not None and j.repo_path('tools') is not None"
 msg="repos: the list marks this folder"
 expect_pass sh -c "$J repos | grep -q 'tools .*← here'"
+msg="repos: the list says where introductions are kept, beside it"
+out=$($J repos 2>&1)
+expect_pass python3 -c "import pathlib, sys; assert 'introductions: ' + (pathlib.Path(sys.argv[2]).parent / 'introductions.json').as_posix() in sys.argv[1].splitlines(), sys.argv[1]" "$out" "$JIG_CONFIG"
 msg="repos: with no entry named jig, it says where tool reports wait"
 expect_pass sh -c "$J repos | grep -q 'tool reports wait'"
 msg="repos: rename to jig lists this folder as jig"
@@ -10813,8 +10816,8 @@ PY
 }
 msg="help: /jig:help names every skill a person types, and none that doesn't exist"
 expect_pass helpcheck "$SK"
-msg="help: the person-only list is the eleven skills the specs name"
-expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt designer feedback grant init redocument relay release repos send update '"
+msg="help: the person-only list is the twelve skills the specs name"
+expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt designer feedback grant init introduce redocument relay release repos send update '"
 msg="help: an agent may start it (no disable-model-invocation), and it names the commands it reads with"
 expect_pass sh -c "! grep -q '^disable-model-invocation' '$SK/help/SKILL.md' && grep -q 'jig.py status' '$SK/help/SKILL.md' && grep -q 'templates/jig/jig.py\" update' '$SK/help/SKILL.md' && grep -q 'jig.py staging' '$SK/help/SKILL.md'"
 HS="$T/help-skills"; mkdir -p "$HS" && cp -r "$SK"/. "$HS"/

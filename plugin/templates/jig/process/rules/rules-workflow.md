@@ -9,7 +9,7 @@ else stops with the files named, and a person resolves it.
 ## Workflow
 
 Every session is a node: the hubnode or a subnode (`rules-jobs.md`, Nodes). A subnode takes one of five roles,
-each with its own model tier and effort. Workflows are data in `jig.py`: `jig flows` prints
+each with its own model tier and effort, or in a coordinator repo coordinates one family (`rules-jobs.md`, Nodes). Workflows are data in `jig.py`: `jig flows` prints
 them, `jig next [<job>]` names a job's next step, the node or role that does it, and whether
 it continues a session or starts one, and each recording command refuses a step taken out of
 order.
