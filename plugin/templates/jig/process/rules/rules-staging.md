@@ -94,7 +94,7 @@ refuses a file while one it waits for is still staged, naming the cycle if there
 and fails on an unknown kind, a missing key, a destination outside the target (absolute, or
 climbing out with `..`, as `resolve` judges it), a target `jig repos` doesn't list (case ignored, as
 `resolve` matches it), an `after` naming no file in the batch or the target's staging, or a cycle.
-A spec resolved new, whose `## Roles` (or an older `## Workflow`) is empty or missing, gets
+A spec resolved new, whose `## Roles` is empty or missing, gets
 `jig roles`' lines, as `/jig:drafter` writes them; while `jig roles` refuses, so does `resolve`. `jig repos`, `repos add`
 and `repos rename` warn when two names are equal once case and punctuation are dropped, printing
 both paths, and `check` warns on a target that has such a twin: a file staged for one lands in the
@@ -128,7 +128,7 @@ A roadmap change is `kind: roadmap`, `change: update`, `destination: .jig/projec
 other change or destination is refused; one staged before the roadmap was JSON may name
 `.jig/roadmap.md`), whose body says what to add, rename, reorder or drop, and why. Like a story,
 nothing in it is decided: the hubnode shows the owner the diff, applies it on trunk on a yes
-with `jig roadmap --draft` and `--edit`, and commits with the staged file's id in the message.
+with `jig roadmap draft` and `jig roadmap edit`, and commits with the staged file's id in the message.
 `resolve` waits until a trunk commit that changed `.jig/project/roadmap.json` names it; the roadmap
 itself carries no provenance. A staged root rules file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`), new
 or an update, and an update to a page, resolve the same way: the id goes in the message of the

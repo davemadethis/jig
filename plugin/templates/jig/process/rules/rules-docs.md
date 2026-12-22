@@ -36,13 +36,8 @@ and manifests, and with `--levels` its imports. A page below a system whose syst
 is a section of the page above it; one whose every file another page covers is that page's
 subsystem, or a seam; each folds on the owner's yes. A fold joins sections of one name into one
 — the folded page's Invariants entries under the receiving page's Invariants, its Talks to
-under its Talks to — since a page holds each heading once. It also lists the repo's own files that
-still hold the old page shape — a check of the Now / Rules / Checks headings, a counter over
-numbered page headings, an always-loaded line that makes page rules bind or cites a page by
-number — and the files that declare the docs structure beside `systems.json`. Those convert with
-the pages; jig never edits them, except a counter that matches no line with no
-`/jig:redocument` run under way: it numbers nothing, and `jig update --apply` removes it from
-the board, which is jig's.
+under its Talks to — since a page holds each heading once. It also lists the files that
+declare the docs structure beside `systems.json`.
 
 A page describes what is built: what is true of its system on trunk today, in present-tense
 prose. It is not a rulebook; this file holds the rules about documentation, and no page
@@ -64,7 +59,7 @@ bare scope id ("the v1/api endpoint"), a phase name, prose like "phase 3" or "sp
 `## Status` heading. Nothing searches for those, at commit or after: words like these are often
 the product's own (a status call, a three-phase motor, a launch configuration), so whoever
 writes the line judges it, and the spec, fold-in and review ask. The hook also refuses a
-`roadmap.md` or `roadmap.json` under `docs/`: the roadmap is `.jig/project/roadmap.json`.
+`roadmap.json` under `docs/`: the roadmap is `.jig/project/roadmap.json`.
 
 **Product and process.** A page describes the product, never how the repository is worked: the
 order a builder reads in, the commands that build, test and check it, its code style, its review
@@ -223,13 +218,11 @@ URL and hash to fetch it again. Notes stay committed, and so does every file the
   approves the folder it stands for (`docs/a/b/c` for `docs/a/b/c.md` and `docs/a/b/c/c.md`
   alike) and each level above it past the subsystem;
 - any other file in a page's folder or below it, outside the folders of its subsystems;
-- nothing under `docs/hardware/`, the layout before boards were systems: survey and update
-  say where each of its files goes, and `/jig:redocument` moves them;
 - anything under a `datasheets/` folder, inside a page's folder or at `docs/datasheets/`;
 - in a metarepo, its decision registers, and its pages under a genre folder (`rules-metarepo.md`, A
   metarepo's docs tree), not the code repo's tree;
 - a decision register (a `DECISIONS.md` with rows) or a folder of decision records, and every
-  file in that folder, until `jig update --merge-log` merges it into records in `.jig/product/decisions/`.
+  file in that folder, until a job moves it into records in `.jig/product/decisions/` by hand (`rules-decisions.md`, Kept before jig).
 
 Any other file has no home, and survey says which kind: an `AGENTS.md`, `CLAUDE.md` or
 `GEMINI.md` off root is a second rulebook; three or more sentences of this file word for word
@@ -237,7 +230,7 @@ is a copy, which freezes while this file moves on; a page, flat or in its folder
 subsystem, with no `deep_subsystems` entry, is deep: fold it into its subsystem's page, joining
 sections of one name, or
 propose its folder to the owner with its rationale; a page outside the tree — one with an
-Invariants section or a retired Undefined one, the old Now, Rules and Checks headings, or any file a system names
+Invariants section or a retired Undefined one, or any file a system names
 as its page, whatever its format — goes flat beside
 the nearest page that has a folder, as a subsystem at most (into that page, where it would be
 deeper), or to `docs/<name>.md`, even when it quotes this file;
@@ -387,77 +380,46 @@ within each its own terms first, then its features, each set in alphabetical ord
 move, within their parent, and no word changes; one already in order stays byte for byte.
 `jig glossary "<term>"` prints a term's heading path, its definition, its `Binds:` (a product's
 `Repo:` and `Kind:`) and its controlling repo, and `jig glossary add` writes one in its sorted
-place, refusing a duplicate. `jig update --apply` adds `# Glossary` above `# Basic terms` in a
-glossary whose first heading that is, changing no other line, once trunk's committed checker takes
-the title: the run installing it says the heading waits, and the next adds it.
-`jig update --apply` also rewrites each `Owner: <repo>` line (`this repo` as the repo's own name)
-as `Repo: <repo>` and `Kind: software`; where two products name one repo, it writes `Repo:` on
-both, `Kind:` on neither, and says the owner marks one `software` and the other `hardware`. In a
-metarepo both changes are a job's (M4): update on trunk lists them, and `jig update --apply` in
-the job's worktree makes them and nothing else. It reports a glossary out of the form, and
+place, refusing a duplicate. `jig update` reports a glossary out of the form, andIt reports a glossary out of the form, and
 re-forms nothing: its rebuild is the owner's. The glossary is no system's page: no system names
 it, it covers no files, and the page contract doesn't apply to it. No other glossary is a home:
 survey and update list a `## Glossary` section of the root `README.md`, or a root `GLOSSARY.md`,
 with `docs/glossary.md` as where it goes, and survey names each term in the glossary written as a
 bold word opening a paragraph (`**term** — …`) rather than a heading.
-`jig update --apply --glossary`, on the owner's yes, moves it under `# Basic terms`, below the
-title (left out while trunk's committed checker is older than it, for a later `jig update --apply`
-to add): a README's `### <term>` stays `### <term>`, a GLOSSARY.md's `## <term>` becomes
-`### <term>`, a bold-paragraph term gets an `###` heading, and a table moves as the table, listed
-with what else the one form refuses, for the session to rebuild before committing; the old section
-or file removed, and in the same change every pointer to the old home rewritten
-(`README.md § <term>` to `docs/glossary.md § <term>`, a pointer to the section itself and
-`GLOSSARY.md` to `docs/glossary.md`). The dry run lists each line it rewrites; each pointer it
-can't (a section naming no term, prose naming the README), and each line the hook would refuse in
-the move's commit (a term's text naming a root document), which it leaves for the session to edit
-before committing; and each pointer in history, left as written: fenced code, a handoff, a
-released section of `CHANGELOG.md`. A README `## Glossary` section
+A job moves it there by hand, with every pointer to it. A README `## Glossary` section
+holding no termA README `## Glossary` section
 holding no term, only a link to `docs/glossary.md`, is no glossary.
 
 `jig survey` also reads each page at home under `docs/`, board pages included, against the
-contract above, and names a page in the old Now, Rules and Checks shape (convert it: fold
-what it says into description, delete what no longer holds, and move each invariant with a
-why and a holder to `.jig/product/promises.md`), an Invariants entry that states an invariant
+contract above, and names an Invariants entry that states an invariant
 instead of pointing to one in `promises.md`, and a page whose first line of text after its title is a heading rather than a lead paragraph. It
 lists, apart, a page line naming a `.jig/` path other than a decision record, an idea or the promises (Product and
 process), and the project in the product: an `## Undefined` heading on a page or a metarepo's
 entry file, and what the hook refuses on an added line (a `.jig/project/specs/`, `.jig/process/handoffs/` or
 `.jig/project/roadmap.json` path, a scope id in code quotes) in old text on a page or in the decision
-log, each with where it goes. It searches no words that may be the product's. `jig update --apply` brings this file; it
-changes a page only by `--sweep`, below, on the owner's yes, and reshaping a repo's pages is a job of its own there.
+log, each with where it goes. It searches no words that may be the product's. Each is moved by hand, on the owner's yes, in a job.
 
-`jig update` sweeps a repo onto the boundary, each move on the owner's yes. Under Repo files to
-review it lists each page's `## Undefined` entry as the held staged doc it would become, the
-project paths and quoted scope ids above, and the repo's plan and register files with where
-each one's content goes: `TODO.md`, `BACKLOG.md`, `STATUS.md`, `PLAN.md` and a hand-written
-`ROADMAP.md` to `.jig/project/roadmap.json`; `FEATURES.md` to its systems' pages and decision records;
-`RULES.md`, `CONVENTIONS.md` and `CONTRIBUTING.md` sorted line by line by the test under Homes.
-It lists, too, each page line naming a `.jig/` path (Product and process). It judges none of
-them. `jig update --apply --sweep` writes the items under No phase in `.jig/project/roadmap.json`, creating it when
-absent, on trunk (R5), and removes each emptied Undefined section where the pages may change:
-on trunk, or in a metarepo a job's worktree (M4), where it removes only the sections whose
-entries trunk's roadmap holds. In a pararepo with no roadmap of its own whose metarepo holds
-none of its products, or can't be reached, it writes nothing and refuses, saying to propose the
-product to the metarepo first (a glossary product with a `Repo:` line naming the repo), then
-`jig move-in`; the dry run says the same.
+`jig update` lists the same under Repo files to review: each page's `## Undefined` entry as the
+held staged doc it would become, the project paths and quoted scope ids above, and the repo's
+plan and register files with where each one's content goes: `TODO.md`, `BACKLOG.md`,
+`STATUS.md`, `PLAN.md` and a hand-written `ROADMAP.md` to `.jig/project/roadmap.json`;
+`FEATURES.md` to its systems' pages and decision records; `RULES.md`, `CONVENTIONS.md` and
+`CONTRIBUTING.md` sorted line by line by the test under Homes. It lists, too, each page line
+naming a `.jig/` path (Product and process). It judges none of them and moves none.
 
 ### The findings record
 
 Each file finding `jig survey` prints, and `jig update` lists under Repo files to review, has
 an id, `<kind>:<path>`, the kind as survey's `--json` gives it (`shape`, `page`, `deep`,
 `contract`, and a page's level when it isn't a subsystem: `section`, `shared`, `unmapped`):
-`shape:docs/a/b/b.md`. Three kinds are a guess jig only proposes, and their id names what the
+`shape:docs/a/b/b.md`. Two kinds are a guess jig only proposes, and their id names what the
 guess is about, so it survives an edit above the line: `process:<page>:<path>`, a page line
-naming a `.jig/` path (Product and process); `old-id:<file>:<id as written>`, a bare id of the
-single log once the records replaced it, which may be the file's own label (`## D-1. Sweat
-Terms`), so a file keeps its bare ids as written, and only the records and ideas the
-conversion writes from the log carry their new ids; and `ending:<ending>`, an ending of files no system
+naming a `.jig/` path (Product and process); and `ending:<ending>`, an ending of files no system
 claims (`rules-systems.md`, What the map leaves out). Each is answered only by an exception, or
 an ending by listing it in `code_endings`, which replaces jig's default list once written, so it
 lists the default endings that are code too; jig carries none of them out. Two approved moves onto one path go one at a time: `--apply` makes the
-first and keeps the other recorded, and says so. A stray, a metarepo page in no genre, an old board file
-and a page whose only problem is the old contract have no id: `/jig:redocument`'s remap answers
-them. The owner's answer to each is recorded on trunk in
+first and keeps the other recorded, and says so. A stray and a metarepo page in no genre have no id: the remap of `/jig:adopt`'s page
+conversion answers them. The owner's answer to each is recorded on trunk in
 `config.json`'s `findings`, one entry per id, no globs, trunk-only like the rest of the board
 (R5):
 
@@ -484,7 +446,7 @@ other means (a job, a remap), its exception is recorded again at the new path, o
 trunk. Survey lists each exception that answers no finding, except while `.jig/project/redocument.md`
 is on trunk.
 
-`jig update --apply` carries out each approved move, whether or not the layout is current: a
+`jig update --apply` carries out each approved move: a
 `shape` finding, or a `page` outside the tree that isn't a fold. It makes the `git mv`, renames
 the system's `page` and the `boards` entry naming the old path, drops the entry, and moves the page's
 other entries (an exception on its `contract` finding) to its new path. It drops an approval or
@@ -495,7 +457,7 @@ The usual refusals apply (open jobs, tracked changes), and it commits nothing. I
 page moves only in a job (M4): `--apply` lists the approved moves as the job's and makes none,
 and each approval drops on trunk's next `--apply` once its move has merged.
 
-`/jig:redocument`'s remap, `.jig/project/redocument.md`, is read by its table's `Old path(s)` and `New
+The remap of `/jig:adopt`'s page conversion, `.jig/project/redocument.md`, is read by its table's `Old path(s)` and `New
 path` columns, `same` keeping each old path. The hook refuses a commit that adds or changes it
 while a row keeps a page at a path survey moves it from (a `shape` or `page` finding), judged on
 the tree the remap leaves — a page alone in its folder today that another row gives company is

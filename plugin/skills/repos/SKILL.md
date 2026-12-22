@@ -18,8 +18,6 @@ python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" repos <args>
   choose another; `add <name> <path>` names a checkout outright. The kind is never given: the
   list reads it from each checkout's `.jig/process/config.json` (`kind`: `ortho`, `meta` or
   `para`). Adding the same checkout again replaces its entry, keeping its aliases.
-  - Beside an older jig's board (it names the file): offer `/jig:update` there first, then a
-    commit. `jig init` refuses until then, since it would write a second board.
   - To make a registered repo a metarepo or a pararepo, offer `jig init --meta`, or list the
     metarepos and offer `jig init --para <name> --contract <globs>`.
 - **`rename <name>`**: give this folder's entry a new name to call it by. **`rename <old>

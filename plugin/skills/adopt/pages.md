@@ -1,16 +1,18 @@
----
-name: redocument
-description: Convert a jig repo's pages - in the old Now/Rules/Checks shape, outside the docs tree in any format, or in the old board layout - to the current page contract in one supervised pass - a remap the owner approves, one job per surviving page, old docs removed at the end with every reference to them. An entry point for the Redocument workflow, run by the hubnode; each page job's worker follows its Worker section from the kickoff.
-disable-model-invocation: true
----
+# Converting the pages
+
+The part of `/jig:adopt` that brings a repo's documents onto the page contract: pages outside
+the docs tree, in whatever format, each rewritten as a page under `docs/` in one supervised
+pass. A remap the owner approves, one job per surviving page, the old docs removed at the end
+with every reference to them. The hubnode runs it; each page job's worker follows its Worker
+section from the kickoff.
 
 Read `.jig/process/rules/rules-docs.md` (Documentation) and `.jig/process/templates/page.md` first: they are the contract every
 page lands on. `jig` below is `python3 .jig/jig.py`.
 
-An entry point: it starts Redocument (`jig flows`: spec ⇢ Jobs ⇢ Batch ⇢ Job). The hubnode
+It is the Redocument workflow (`jig flows`: spec ⇢ Jobs ⇢ Batch ⇢ Job). The hubnode
 runs Before starting; the remap is the drafter's, written as The remap says; each page is a
 Job whose worker reads only Worker, from the path its kickoff gives, and never runs the
-refusals; the last job is the cleanup. The skill composes `update`, `survey`, `open`,
+refusals; the last job is the cleanup. It composes `survey`, `open`,
 `handoff`, `gate` and `merge`; it adds no command. The owner's time goes to the remap and to
 flagged pages, not to diffs.
 
@@ -25,40 +27,28 @@ half: open the pointers branch before any job. The run's own open jobs are not "
 
 Otherwise:
 
-1. **Bring the layout current.** Run `/jig:update` first and land what it proposes. Each page
-   move it lists that this run takes is recorded in `findings` as `"deferred: redocument"`,
-   one entry per id, in the commit before `--apply`, because the remap places every page it
-   takes (and in a pararepo `update` would add a BUFFER row per cached pointer, which this
-   run's pointers branch replaces). A move this run doesn't take gets its own answer, as
-   update asks. Starting from a current layout means the two never propose
-   different moves for the same files.
+1. **Have jig installed.** The repo has its board on trunk, as `/jig:adopt`'s step 6.1 leaves
+   it. A page move `jig survey` lists that this run takes is recorded in `findings` as
+   `"deferred: redocument"`, one entry per id, because the remap places every page it takes.
 2. **Refuse unless there is a page to convert.** Run `jig survey`. Go on only if its last
-   line names `/jig:redocument`: a page in the old Now / Rules / Checks shape, a page outside
-   the docs tree in any format, or a board file in the old layout. Otherwise say
-   `no page to convert: nothing to redocument` and stop. A page at home but off the contract
-   is not a conversion: `/jig:update` lists it with its problems and edits it where it sits.
+   line says there are pages outside the docs tree to convert. Otherwise say
+   `no page to convert` and stop. A page at home but off the contract
+   is not a conversion: `jig survey` lists it with its problems, and a job edits it where it sits.
 3. **Refuse unless the board is quiet.** Run `jig status`. Go on only if it says
-   `no jobs open`. Otherwise say `jobs open: <names>; redocument runs on a quiet board` and
+   `no jobs open`. Otherwise say `jobs open: <names>; the pages convert on a quiet board` and
    stop: fold-in would ask a page that is about to die about live code changes. Those jobs
    merge first.
 
 ## The remap (the drafter's)
 
-1. **Seed it from survey.** First, one row per old-contract holder survey lists (a check, a
-   counter, an always-loaded line), verb `convert`: they are the run's first job, before any
-   page job, so the checks pass on converted pages. The job makes each check accept both shapes;
-   the cleanup (step 6) removes the old one. Then every page to convert is a row: its old-contract pages, and
-   its pages outside the docs tree, in whatever format (with where survey says each goes).
-   Its strays under `docs/` are rows too. A page at home but off the contract is update's,
-   not the remap's. Every
-   tracked doc under `docs/` gets a row or an explicit `drop`, board pages included. A board
-   page in an older layout, `docs/hardware/<board>.md`, gets a row to `docs/<board>.md` with its
-   `boards` entry, or to `docs/<board>/<board>.md` when files go with it; `docs/hardware/<board>/`
-   moves into that folder, its vendor PDFs
-   into the folder's `datasheets/` (a PDF the repo wrote, a schematic, stays beside the page);
-   and each file of `docs/hardware/components/<part>/` moves into the `datasheets/` of the
-   page that links the part, or `docs/datasheets/` when two board pages link it. Survey's rows
-   say where each file goes.
+1. **Seed it from survey.** Every page to convert is a row: each page outside the docs
+   tree, in whatever format, with where survey says it goes. Its strays under `docs/` are rows
+   too. A page at home but off the contract is no row: a job edits it where it sits. Every
+   tracked doc under `docs/` gets a row or an explicit `drop`, board pages included. Survey's
+   rows say where each file goes. A check, a counter or an always-loaded line that holds the
+   repo's own older page format is a row too, verb `convert`: the run's first job, before any
+   page job, makes each accept the page contract, and the cleanup (step 6) removes what it
+   held before.
 
    **In a pararepo** (`kind: para` in trunk's `.jig/process/config.json`), also find every cached metarepo pointer into
    this repo's docs, `<repo>/<path> § <heading>`:
@@ -95,7 +85,7 @@ Otherwise:
 
    | Old path(s) | New path | Verb | Level | Notes | Cited |
    |---|---|---|---|---|---|
-   | `tests/test_docs.py:12` | `tests/test_docs.py` | convert | | checks the old headings: accept both shapes | |
+   | `tests/test_docs.py:12` | `tests/test_docs.py` | convert | | checks the repo's own headings: accept the contract too | |
    | `docs/store/store.md` | `docs/store/store.md` | rewrite | system | path kept: rewritten in place | § Rules |
    | `docs/notes/sync.md` | `docs/store/sync/sync.md` | move | subsystem | 3 own files | |
    | `docs/store/cache.md` | `docs/store/store.md` | merge | section | covers no file | |
@@ -177,9 +167,9 @@ Otherwise:
    ```
 
    The kickoff says: "Run /jig:subnode, as the worker. Follow the Worker section of
-   `<this skill's absolute path>`", the expansion of
-   `${CLAUDE_PLUGIN_ROOT}/skills/redocument/SKILL.md` in the hubnode's session. The
-   worker cannot load this skill itself.
+   `<this file's absolute path>`", the expansion of
+   `${CLAUDE_PLUGIN_ROOT}/skills/adopt/pages.md` in the hubnode's session. The
+   worker cannot load this file itself.
 5. **As each job merges,** write that page's system on trunk in `.jig/product/systems.json`
    (`.jig/process/rules/rules-systems.md`) from the System list in its handoff note's conversion
    report (R5: subnodes propose it, never write it). In a
@@ -199,16 +189,16 @@ Otherwise:
    - removes every system whose page is an old path from `.jig/product/systems.json`, `drop` rows included, and
      every `findings` entry naming a path the remap moved or removed, its exceptions recorded
      again at the new page in step 2 (on trunk, by the hubnode, either route);
-   - removes the old shape's acceptance from each holder's check, the counter over numbered
-     headings from `reserve` (on trunk, as the systems), and the always-loaded lines that held the old contract;
+   - removes the repo's older format from each `convert` row's check, a counter over numbered
+     headings from `reserve` (on trunk, as the systems), and the always-loaded lines that held that format;
    - repoints every tracked reference to an old path — README, `AGENTS.md`, other pages,
      comments — at its new path, or removes it for a `drop`. Find them with
      `git grep -n -F <old path>`, one old path at a time.
 
    Then check the end state. `jig survey` names no page off the contract and no page outside
-   the docs tree, no finding not answered or deferred to redocument, and no exception that
-   answers no finding (run `jig update --apply` on trunk first, and commit it: it drops each
-   approval and deferral whose finding the run answered); no system's page is a file that doesn't exist; `git grep -n -F <old path>`
+   the docs tree, no finding not answered or deferred, and no exception that
+   answers no finding (delete from `findings`, on trunk, each approval and deferral whose
+   finding the run answered); no system's page is a file that doesn't exist; `git grep -n -F <old path>`
    finds nothing for any old path. Anything left is fixed before the run is called done.
 
 ## Worker: three phases per page

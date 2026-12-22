@@ -24,10 +24,8 @@ in `CHANGELOG.md` to `## vX.Y.Z - <date>` and adds an empty one above it. Before
 one-line reason. A `**Breaking:**` line tells readers what to do and doesn't raise the level.
 The owner's yes releases it. In a
 metarepo, report the line the release prints for each pararepo: a pin-bump request staged
-there, or why not. A repo still on the single log,
-`.jig/product/decisions.md`, converts first (`/jig:update`); one whose `CHANGELOG.md` or decision
-register jig didn't write is offered the merge (`--merge-log`). In a metarepo that merge is a job
-of its own, opened, merged and followed by the board's rewrite on trunk before the release.
+there, or why not. A repo whose `CHANGELOG.md` jig didn't write moves it to the changelog's form first, by hand,
+in a job (`.jig/process/rules/rules-decisions.md`, Kept before jig).
 
 ## Before it runs
 

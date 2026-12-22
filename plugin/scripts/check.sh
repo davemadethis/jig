@@ -3,29 +3,17 @@
 # opted in. The marker lives in .git/, which is never cloned or committed, so a repo
 # you fetched from someone else cannot turn this on for itself and get its scripts run.
 # `jig init` / `jig install-hooks` writes it.
-# Repos set up by older jigs keep it at .jig/scripts/ (to 0.17), under `jig/` or in a root
-# `scripts/`; without the fallback that repo would lose its checks silently on a plugin update,
-# which reaches every repo before its own `/jig:update` does.
 # It runs the quick level only (no argument): the complete one is the check step's.
 set -u
 repo="${CLAUDE_PROJECT_DIR:-$PWD}"
 cd "$repo" 2>/dev/null || exit 0
 gitdir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
 [ -f "$gitdir/jig/enabled" ] || exit 0
-# jig's own copy runs as itself when executable, so a repo may write it in any language;
-# through bash when not, so a lost executable bit can't switch it off. The older paths must
-# still be executable: a root scripts/check.sh may be the repo's own, not jig's.
-run=()
+# It runs as itself when executable, so a repo may write it in any language; through bash
+# when not, so a lost executable bit can't switch it off.
 s="$repo/.jig/process/scripts/check.sh"
-[ -f "$s" ] || s="$repo/.jig/scripts/check.sh"
-if [ -f "$s" ]; then
-  if [ -x "$s" ]; then run=("$s"); else run=(bash "$s"); fi
-else
-  for s in "$repo/jig/scripts/check.sh" "$repo/scripts/check.sh"; do
-    [ -x "$s" ] && { run=("$s"); break; }
-  done
-fi
-[ ${#run[@]} -gt 0 ] || exit 0
+[ -f "$s" ] || exit 0
+if [ -x "$s" ]; then run=("$s"); else run=(bash "$s"); fi
 
 # A session ends a turn many times with nothing changed; rerunning the check then proves
 # nothing new. The key is the tree git would commit from this worktree, untracked files
@@ -49,7 +37,7 @@ if [ -n "$tree" ]; then
   [ "$(cat "$state/check-passed" 2>/dev/null)" = "$tree" ] && exit 0
   # The board and staged chat files are not code: a change to only those checks nothing.
   changed=$(git diff --name-only HEAD "$tree" 2>/dev/null) && [ -n "$changed" ] \
-    && ! printf '%s\n' "$changed" | grep -qvE '^(\.jig/(project/)?jobs\.json|\.jig/(project/)?staging/.*)$' && exit 0
+    && ! printf '%s\n' "$changed" | grep -qvE '^(\.jig/project/jobs\.json|\.jig/project/staging/.*)$' && exit 0
 fi
 
 # True when the agent is already going on because a Stop hook sent it back. The host writes its

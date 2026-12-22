@@ -1,12 +1,13 @@
 ---
 name: adopt
-description: Analyze an existing repo and propose how to bring it to the jig shape - trim the always-loaded file, give every stray document a home, fill the gaps, and move any existing jobs and hooks onto jig. Proposes a plan; applies nothing without approval.
+description: Analyze an existing repo and propose how to bring it to the jig shape - trim the always-loaded file, give every stray document a home, fill the gaps, move any existing jobs and hooks onto jig, and convert its pages to the page contract. Proposes a plan; applies nothing without approval.
 disable-model-invocation: true
 ---
 
 An entry point: it starts the Survey workflow (`jig flows`: survey ⇢ spec ⇢ Jobs). Steps 1–3
 are the survey and its reading; the plan (step 4) is the drafter's, written as that step
-says; step 6's stages are Jobs, each with its own worker.
+says; step 6's stages are Jobs, each with its own worker. Step 7 converts the pages, the
+Redocument workflow.
 
 Produce a migration plan. Steps 1–5 **change nothing**: the deliverable is
 `.jig/project/specs/adopt-<repo>.md`, which the owner reads and approves before step 6 carries out any
@@ -139,7 +140,8 @@ the plan and never assume it calls anything a job. What matters is whether it ha
 | branch protection, required reviews, a merge queue | the gate |
 | husky, pre-commit, lefthook, or hooks in `.git/hooks` | the hooks (to be replaced) |
 | `CLAUDE.md`, `.cursorrules`, copilot instructions | `AGENTS.md` |
-| ADRs, a folder of decision records | `.jig/product/decisions/`, through `jig update --merge-log` |
+| ADRs, a folder of decision records | `.jig/product/decisions/`, moved by hand (step 6.6) |
+| a release log, `CHANGES.md` or a `CHANGELOG.md` in its own form | `CHANGELOG.md` in jig's form, moved by hand (step 6.6) |
 | branches not merged into trunk | jobs to adopt |
 | a homebrew board with owners and states | the board |
 | a step that links or installs into each new worktree | `.jig/process/scripts/setup.sh` |
@@ -255,7 +257,7 @@ tools manage `.git/hooks` themselves, so uninstall them (`npx husky uninstall`,
 Confirm with `ls .git/hooks`.
 
 Worktrees share `.git`, so this one command switches every live session at once. Each subnode
-runs `python3 .jig/jig.py check` in its worktree; `ok` means its job came across clean.
+runs `python3 .jig/jig.py rules` in its worktree; `ok` means its job came across clean.
 
 ### 6.4 Switch the skills and the always-loaded file
 
@@ -271,6 +273,28 @@ One job completes a full cycle on the new system — build, review, `jig reviewe
 `jig handoff`, `jig gate`, merge — before anything is deleted. Then remove the
 predecessor's script, board, rendered list, rulebook, and installer in one commit. Its tests,
 if any, go with it.
+
+### 6.6 Decisions and the changelog, by hand
+
+jig converts neither: a job moves them, its diff the owner's to read.
+
+- **A folder of decision records** (ADRs, MADR, a register of decision rows). Each decision
+  in force becomes one record in `.jig/product/decisions/`, written from
+  `.jig/process/templates/decision.md` as `new-<slug>.md`, which the merge numbers
+  (`.jig/process/rules/rules-decisions.md`, Decision records): its context, its decision, its
+  consequences, who made it and when, from the old record. A superseded decision is no record:
+  git keeps it. A proposed one is an idea in `.jig/product/ideas/`. The old folder or register
+  is deleted in the job's last commit, and every reference to it repointed at the record.
+- **A release log.** `CHANGELOG.md` takes jig's form (`rules-decisions.md`, The changelog):
+  `## Unreleased`, then a heading per release, newest first, each change line under Keep a Changelog's groups, `### Added`,
+  `### Changed`, `### Fixed` and the rest. The old log's lines move under their releases as written.
+
+## 7. Convert the pages
+
+When `jig survey`'s last line says there are pages outside the docs tree, convert them: read
+`${CLAUDE_PLUGIN_ROOT}/skills/adopt/pages.md` and follow it. It is a run of its own, on a
+quiet board, after step 6: a remap the owner approves, one job per page, the old docs removed
+last. A jig repo whose pages have drifted outside the docs tree starts here.
 
 ### What does not migrate
 

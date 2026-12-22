@@ -32,9 +32,7 @@ def show(path):
     return p.stdout if p.returncode == 0 else ""
 
 try:
-    # At 0.17's path in a repo whose `/jig:update` hasn't moved it yet.
     cfg = os.path.join(main, ".jig", "process", "config.json")
-    cfg = cfg if os.path.exists(cfg) else os.path.join(main, ".jig", "config.json")
     trunk = json.load(open(cfg, encoding="utf-8")).get("trunk", "main")
 except Exception:
     trunk = "main"
@@ -51,7 +49,7 @@ if public:
     sys.exit(0)
 # The board as trunk has it: that is the one every rule reads.
 try:
-    jobs = json.loads(show(".jig/project/jobs.json") or show(".jig/jobs.json") or "{}")
+    jobs = json.loads(show(".jig/project/jobs.json") or "{}")
 except ValueError:
     jobs = {}
 if os.path.realpath(top) != os.path.realpath(main):
@@ -66,10 +64,8 @@ if os.path.realpath(top) != os.path.realpath(main):
         print(f"jig: this session is a subnode, outside the {trunk} checkout.{then}")
     sys.exit(0)
 staging = os.path.join(main, ".jig", "project", "staging")
-staging = staging if os.path.isdir(staging) else os.path.join(main, ".jig", "staging")
 staged = [f for f in (os.listdir(staging) if os.path.isdir(staging) else []) if not f.startswith(".")]
 inbox = os.path.join(main, ".jig", "project", "inbox")
-inbox = inbox if os.path.isdir(inbox) else os.path.join(main, ".jig", "inbox")
 # A repo worked from two machines: what other nodes sent while no session ran, and whether a
 # watcher will wake this one (rules-inbox.md, Inbox).
 nodes = []

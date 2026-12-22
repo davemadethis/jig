@@ -235,47 +235,13 @@ number (`D-2` is `D-0002`). At the receiving end, `jig decision <n>` prints `mov
 <pointer>`. For a moved record, `jig decision` reads it from git, with the commit and release it
 stood in.
 
-## Before records
+## Kept before jig
 
-A repo whose trunk still has the single log, `.jig/product/decisions.md` (and
-`.jig/product/ideas.md` beside it), is on an older layout: `jig update --apply` converts it, in
-two runs (`/jig:update`). Each entry becomes a record numbered as its `D-NNN`, its prose placed
-under Context, Decision and Consequences (a part it can't place stays whole under Decision, and
-the run names it); a superseded entry the log removed comes back from git as a superseded record;
-each idea becomes an idea file; the log's `## Unreleased` and release sections become
-`CHANGELOG.md`; and every citation `§ D-NNN` of the log becomes its record's path. A repo that
-also has a folder of decision records keeps the folder's numbers, its log entries taking the
-next ones. A citation of `<log> § D-001` left unrewritten (a metarepo's page, a pararepo's)
-names, by number, the record or idea that holds that entry now, since the log and the ideas file
-ran one sequence and the counter still counts it; in a repo that renumbered, the old log's title,
-which git keeps, names the record. A pointer into another repo's log (`M/.jig/product/decisions.md
-§ D-001`) is that repo's to rewrite, as `jig sync` names it, not this conversion's. Until trunk has the records, an older metarepo's trunk is read as records all the
-same.
-
-`jig update` lists a root `CHANGELOG.md` jig didn't write, a decision register, and a **folder
-of decision records** (the ADR layout, adr-tools or MADR: a folder that directly holds two or
-more files named `<n>-<slug>.md`, `adr-` before the number allowed, each with a status jig reads,
-one of them decided) as files to review, and changes none of them on its own. `jig update
---merge-log` shows the records they would make; on the owner's yes, `--apply --merge-log` writes
-them and removes the old files, in one write:
-
-- each release section keeps its lines as written in `CHANGELOG.md`, its heading in the
-  changelog's form;
-- an accepted row or record becomes a record, dated when it was accepted, its who kept as
-  `- **Decided by:**` (or `not recorded`), a row superseded by another becoming the one the
-  newer record replaces; an open or proposed one becomes an idea;
-- a rejected or deprecated one is left out, since git keeps it, its number still taken;
-- an ADR folder's records take the next numbers above every one the repo has named, never their
-  own; a relation naming a record by number names its new one, and the run lists what it can't
-  map; in the same change every tracked Markdown file's citation of a record (a path or link to
-  its file, `record N`, `ADR N`) becomes the new record's path, the rest listed to change by hand;
-- in the board, `append_files` and a `reserve` counter over the old files count the records
-  instead.
-
-Nothing the owner wrote is dropped. What has no place in a record (a preamble, a note naming
-several ids, a section of its own) stays in its old file, which keeps only that, and the run
-lists each piece to move by hand. A row the old checks refused is refused here too, before
-anything is written. In a metarepo the merge is a change to its files, so it is a job: run on
-trunk, `--apply --merge-log` refuses and names `jig open`; in the job's worktree it writes
-everything but the board, the job merges like any other, and `--apply --merge-log` on trunk then
-rewrites the board. Elsewhere it runs on trunk, board included.
+A root `CHANGELOG.md` jig didn't write, a decision register, and a **folder of decision
+records** (the ADR layout, adr-tools or MADR: a folder that directly holds two or more files
+named `<n>-<slug>.md`, `adr-` before the number allowed, each with a status jig reads, one of
+them decided) are at home where they are until the repo's adoption moves them: `jig survey` and
+`jig update` list each as a file to review, and jig changes none of them. A job moves them by
+hand (`/jig:adopt`): each decision in force becomes a record, a proposed one an idea, a
+superseded or rejected one is left to git, and the release log takes the changelog's form with
+its lines as written.
