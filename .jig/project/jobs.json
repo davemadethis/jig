@@ -1,7 +1,7 @@
 {
   "grant": {
     "spec": ".jig/project/specs/grant.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [
       "lighter-pinning"
     ],
@@ -32,7 +32,8 @@
       "plugin/skills/reviewer/SKILL.md",
       "plugin/templates/jig/process/rules/rules-roadmap.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "coordinator": {
     "spec": ".jig/project/specs/coordinator.md",
