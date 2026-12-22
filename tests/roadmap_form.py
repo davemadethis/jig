@@ -442,3 +442,16 @@ def fold_up_next(text: str) -> str:
         (moved if at is not None else keep).append(l)
     items = trimmed(moved)
     return md_with_list("\n".join(keep), items) if items else "\n".join(trimmed(keep)) + "\n"
+
+
+def work_said(r: dict) -> str:
+    """A fixture's No phase item as a staged feature request's prose: its text, then each field
+    that said more about it, as sentences."""
+    out = [str(r.get("text") or "").strip() or f"(the roadmap said nothing more of {r.get('id')})"]
+    said = [(f"Pages it touches: {', '.join(strs(r.get('touches')))}." if r.get("touches") else ""),
+            (f"It waited on {', '.join(strs(r.get('after')))}." if r.get("after") else ""),
+            (f"Needed by {', '.join(strs(r.get('needed_by')))}." if r.get("needed_by") else ""),
+            (f"Labels: {', '.join(strs(r.get('labels')))}." if r.get("labels") else ""),
+            (f"Stopped at: {r['stopped_at']}." if r.get("stopped_at") else ""),
+            (f"Parked {r['parked']}." if r.get("parked") else "")]
+    return "\n\n".join([out[0]] + [x for x in said if x]) + "\n"

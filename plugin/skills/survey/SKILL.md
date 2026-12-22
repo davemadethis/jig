@@ -30,7 +30,7 @@ Report the output, then say what it means in a few lines:
 - **Rules files, copies, pages.** Survey checks every Markdown file against the homes
   `.jig/process/rules/rules-docs.md` (Documentation) lists, by shape. An `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` off
   root is a second rulebook; a file with three of the rulesets' sentences is a copy that froze; a
-  page in the wrong folder (an Invariants section or a retired Undefined one, the old Now/Rules/Checks, or
+  page in the wrong folder (an Invariants section or a retired Undefined one, or
   any file a system names as its page, whatever its format) is printed with where it goes. Each line carries its fix; `/jig:update` proposes the same ones
   with everything they touch.
 - **Pages off the page contract.** A page describes what is built: a lead paragraph, sections

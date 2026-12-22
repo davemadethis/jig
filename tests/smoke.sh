@@ -343,7 +343,7 @@ msg="init: the glossary is seeded in the one form: # Glossary, then # Basic term
 expect_pass sh -c "test \"\$(ls docs)\" = glossary.md && head -1 docs/glossary.md | grep -qx '# Glossary' && grep '^# ' docs/glossary.md | sed -n 2p | grep -qx '# Basic terms' && grep -qx '# '\"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" docs/glossary.md && grep -qx 'Kind: software' docs/glossary.md && $J glossary \"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" | grep -qx 'Kind: software'"
 
 msg="init: .jig/ holds jig.py, the rulesets but the family two, config.json, systems.json, promises.md, jobs.json, roadmap.json, the five scripts, staging/.gitignore, inbox/.gitignore and the templates, nothing else"
-expect_pass test "$(find .jig -type f | LC_ALL=C sort | tr '\n' ' ')" = ".jig/jig.py .jig/process/config.json .jig/process/rules/rules-decisions.md .jig/process/rules/rules-docs.md .jig/process/rules/rules-export.md .jig/process/rules/rules-handoff.md .jig/process/rules/rules-inbox.md .jig/process/rules/rules-jobs.md .jig/process/rules/rules-release.md .jig/process/rules/rules-repos.md .jig/process/rules/rules-roadmap.md .jig/process/rules/rules-staging.md .jig/process/rules/rules-systems.md .jig/process/rules/rules-workflow.md .jig/process/scripts/check.sh .jig/process/scripts/derive.sh .jig/process/scripts/format.sh .jig/process/scripts/publish.sh .jig/process/scripts/release.sh .jig/process/scripts/setup.sh .jig/process/templates/decision.md .jig/process/templates/deferred.md .jig/process/templates/glossary-product.md .jig/process/templates/glossary-term.md .jig/process/templates/guide.md .jig/process/templates/handoff.md .jig/process/templates/hardware.md .jig/process/templates/idea.md .jig/process/templates/no-phase-item.json .jig/process/templates/page.md .jig/process/templates/phase.json .jig/process/templates/process.md .jig/process/templates/promises.md .jig/process/templates/retro.md .jig/process/templates/scope.json .jig/process/templates/skill.md .jig/process/templates/spec.md .jig/process/templates/workaround.md .jig/product/promises.md .jig/product/systems.json .jig/project/inbox/.gitignore .jig/project/jobs.json .jig/project/roadmap.json .jig/project/staging/.gitignore "
+expect_pass test "$(find .jig -type f | LC_ALL=C sort | tr '\n' ' ')" = ".jig/jig.py .jig/process/config.json .jig/process/rules/rules-decisions.md .jig/process/rules/rules-docs.md .jig/process/rules/rules-export.md .jig/process/rules/rules-handoff.md .jig/process/rules/rules-inbox.md .jig/process/rules/rules-jobs.md .jig/process/rules/rules-release.md .jig/process/rules/rules-repos.md .jig/process/rules/rules-roadmap.md .jig/process/rules/rules-staging.md .jig/process/rules/rules-systems.md .jig/process/rules/rules-workflow.md .jig/process/scripts/check.sh .jig/process/scripts/derive.sh .jig/process/scripts/format.sh .jig/process/scripts/publish.sh .jig/process/scripts/release.sh .jig/process/scripts/setup.sh .jig/process/templates/decision.md .jig/process/templates/deferred.md .jig/process/templates/glossary-product.md .jig/process/templates/glossary-term.md .jig/process/templates/guide.md .jig/process/templates/handoff.md .jig/process/templates/hardware.md .jig/process/templates/idea.md .jig/process/templates/no-phase-item.json .jig/process/templates/page.md .jig/process/templates/phase.json .jig/process/templates/process.md .jig/process/templates/promises.md .jig/process/templates/retro.md .jig/process/templates/scope.json .jig/process/templates/spec.md .jig/process/templates/workaround.md .jig/product/promises.md .jig/product/systems.json .jig/project/inbox/.gitignore .jig/project/jobs.json .jig/project/roadmap.json .jig/project/staging/.gitignore "
 
 msg="init: specs/ and ledgers/ wait for first use; each record's template is in .jig/process/templates/, the JSON records' from jig.py's one example, and no pararepo buffer template"
 expect_pass sh -c "test ! -e .jig/project/specs -a ! -e .jig/process/ledgers -a ! -e .jig/process/templates/buffer.md && cmp -s .jig/process/templates/spec.md '$P/jig/process/templates/spec.md' && python3 -c \"import json, sys; sys.path.insert(0, '.jig'); import jig; assert json.load(open('.jig/process/templates/scope.json')) == jig.ROADMAP_RECORDS['scope']\""
@@ -2696,7 +2696,7 @@ msg="next: jig.py reads the Bug-for: line only in bug_for and bug_specs_at"
 expect_pass onereader .jig/jig.py
 }
 
-# ---------------------------------------------------------------- init beside an old board
+# ---------------------------------------------------------------- a repo's kind
 sec_kinds() {
 export JIG_CONFIG="$T/kinds-repos.json"
 nh() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }   # what the repo's history holds
@@ -3823,7 +3823,7 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'points to docs/g.md,
 msg="pointers P2: an edit that leaves § Gone missing commits"
 printf '\n## More\n' >> docs/g.md && git add -A; expect_pass git commit -qm "docs: g more"
 msg="pointers P2: the x.md rename commits with meta: buffered <id>"
-mkdir -p .jig/process/ledgers .jig/project/specs && mkdir -p .jig/project/buffer \
+mkdir -p .jig/project/specs .jig/project/buffer \
   && printf '| B1 | %s: the pointer to docs/x.md | docs/y.md (rename) | owner, 2026-11-05 | Open |\n' "$G" | bclaim \
   && git add -A && git commit -qm "buffer: B1" >/dev/null
 printf '# y\n\n- meta: buffered B1\n' > .jig/project/specs/y.md && inum .jig/project/specs/y.md && git mv docs/x.md docs/y.md && git add -A; expect_pass git commit -qm "docs: x → y"
@@ -8396,44 +8396,6 @@ import json; b = json.load(open('.jig/process/config.json'))
 assert b['findings'] == {'shape:docs/g/p/p.md': 'approved', 'contract:docs/g/q/q.md': 'exception: table lead'}, b['findings']"
 }
 
-# ---------------------------------------------------------------- what --merge-log writes
-# A register with a heading above its table and notes below, superseded rows whose who and date
-# only history holds, and bare change lines: the run's output commits as written.
-mlreg() {  # mlreg <D-002's status cell> <its date>: the register, D-002 as given
-  printf '# Cross-product decisions\n\nWhat binds every product.\n\n| Id | Decision | Status | Date |\n|---|---|---|---|\n| D-001 | a | accepted (Ann) | 2026-01-01 |\n| D-002 | b | %s | %s |\n| D-003 | c | accepted (Cy) | 2026-02-01 |\n\nA note naming no row.\n\n## Glossary mapping\n\n| Term | Meaning |\n|---|---|\n| foo | bar |\n' "$1" "$2" > DECISIONS.md; }
-mlchangelog() {
-  printf '# Release notes\n\nFirst paragraph.\n\nEvery change to an entry file adds a line here; `jig release` turns Unreleased into the next version.\n\nSecond paragraph.\n\n## Unreleased\n- D-003 later\n\n## v1.0.0 — 2026-01-01\n- D-001, D-002 the first rules\n\n## v0.9.0 — 2025-12-01\n- an older line\n' > CHANGELOG.md; }
-nocl() { python3 -c "
-import sys, importlib.util as u
-s = u.spec_from_file_location('j', '.jig/jig.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
-bad = [e['id'] for e in m.log_entries(m.read_entries_text(m.Path('.'))) if any(l.startswith('- ') for l in e['block'].splitlines())]
-assert not bad, bad"; }
-# mlog: the records and CHANGELOG.md, read back into the single log's shape in $T/ml.view (each
-# record as `### D-NNN title`, `Accepted (who, date).`, its sections' prose), for the cases
-# written against the log --merge-log wrote before records.
-mlog() { python3 - "$P/jig" > "$T/ml.view" <<'PY'
-import re, sys
-sys.path.insert(0, sys.argv[1]); import jig
-from pathlib import Path
-out = [open('CHANGELOG.md').read().rstrip('\n'), ''] if Path('CHANGELOG.md').is_file() else []
-for path, text in sorted(jig.record_files_in(Path('.')).items()):
-    r = jig.read_record(path, text)
-    idea = path.startswith(jig.IDEAS + '/')
-    st = jig.status_of(r)
-    word = 'Proposed' if st == 'proposed' else 'Open' if idea else 'Accepted'
-    rep = r['sections'].get('Replaces', '').strip()
-    sup = '' if idea or rep in ('', 'nothing') else ' Supersedes ' + ', '.join('D-%03d' % int(x) for x in re.findall(r'\b\d+\b', rep)) + '.'
-    who = '' if idea else r['fields'].get('Decided by', 'not recorded') + ', '
-    out += ['### D-%03d %s' % (int(r['num']), r['title']), '%s (%s%s).%s' % (word, who, r['fields'].get('Date'), sup)]
-    if r['fields'].get('Touches') and not r['fields']['Touches'].startswith('none — the'):
-        out.append('Touches: ' + r['fields']['Touches'])
-    for sec, body in r['sections'].items():
-        if sec != 'Replaces' and body.strip() and 'Not recorded:' not in body:
-            out += ['', body.strip()]
-    out.append('')
-print('\n'.join(out))
-PY
-}
 sec_headings() {
 HC="$T/headings"; pcnew "$HC" && mkdir -p docs src && printf 'x=1\n' > src/a.py && printf 'y=1\n' > src/b.py
 printf '# Store\n\nThe store keeps rows.\n\n## Schema\n\nRows.\n\n## Invariants\n\n- Rows are unique — dedupe; held by test_rows.\n' > docs/store.md
@@ -9109,8 +9071,12 @@ cp "$SK/help/SKILL.md" "$HS/help/SKILL.md" && echo '- `/jig:review` reviews.' >>
 msg="help: a help naming a skill that doesn't exist (an old role skill) fails the check, naming it"
 out=$(helpcheck "$HS"); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -qx 'no such skill /jig:review'" "$out"
-msg="role names: no old role skill folder, and no old role skill named in the plugin outside update's rewrite table"
-expect_pass sh -c "for o in spec bug work review check; do test ! -e '$SK/'\$o || exit 1; done; ! grep -rnE '/jig:(spec|bug|work|review|check)([^a-z-]|\$)' '$SK' '$P/AGENTS.md' '$P/jig/process/rules' '$P/jig/process/templates' '$(dirname "$P")/scripts'"
+msg="role names: no old role skill folder, and no old role skill named in the plugin, jig.py included"
+expect_pass sh -c "for o in spec bug work review check; do test ! -e '$SK/'\$o || exit 1; done; ! grep -rnE '/jig:(spec|bug|work|review|check)([^a-z-]|\$)' '$SK' '$P/AGENTS.md' '$P/jig/process/rules' '$P/jig/process/templates' '$(dirname "$P")/scripts' '$P/jig/jig.py'"
+msg="role names: a line naming /jig:review runs no step of jig's, and one naming /jig:reviewer is the reviewer's"
+expect_pass env PYTHONDONTWRITEBYTECODE=1 python3 -c "import sys; sys.path.insert(0, '$P/jig'); import jig
+assert jig.step_hits('- After the checks, run /jig:review in a fresh session.') == ''
+assert '(/jig:reviewer)' in jig.step_hits('- After the checks, run /jig:reviewer in a fresh session.')"
 }
 
 sec_holds() {
@@ -9988,9 +9954,6 @@ for snap in (j.Snapshot("main"), j.Snapshot(where="index"), j.Snapshot(where="fi
     for n in j.notes_in(snap): assert n.body == snap.show(n.path), n
     assert j.specs_in(snap) == {f: snap.show(f) for f in snap.ls(S) if j.is_spec(f)}
     assert j.job_note(snap, "crlf") == H + "crlf.md" and j.job_note(snap, "partial") == j.job_note(snap, "off") == ""
-    takes, closed = j.scope_takers(snap)
-    assert sorted(takes["a/x"]) == sorted([(S + "bare.md", True), (S + "open.md", False), (S + "gone.md", True)]), takes
-    assert closed == {S + "gone.md": H + "gone.md"}, closed
 print("PASS kinds")
 # A note committed partway through is in the next answer.
 note("late", at); commit("late")
@@ -11670,8 +11633,7 @@ expect_pass sh -c "echo \"\$0\" | grep -q 'Pages' && ! echo \"\$0\" | grep -q 'O
 }
 
 # ---------------------------------------------------------------- the folders
-# .jig/ holds jig.py and three folders, product/, project/ and process/; update moves a 0.17
-# repo's files there, and a 0.16 repo's, in the runs the update skill already makes.
+# .jig/ holds jig.py and three folders, product/, project/ and process/.
 sec_folders() {
 
 FI="$T/fo-init"; pcnew "$FI" && git add -A && git commit -qm init && $J init --visibility private >/dev/null

@@ -380,14 +380,13 @@ within each its own terms first, then its features, each set in alphabetical ord
 move, within their parent, and no word changes; one already in order stays byte for byte.
 `jig glossary "<term>"` prints a term's heading path, its definition, its `Binds:` (a product's
 `Repo:` and `Kind:`) and its controlling repo, and `jig glossary add` writes one in its sorted
-place, refusing a duplicate. `jig update` reports a glossary out of the form, andIt reports a glossary out of the form, and
+place, refusing a duplicate. `jig update` reports a glossary out of the form, and
 re-forms nothing: its rebuild is the owner's. The glossary is no system's page: no system names
 it, it covers no files, and the page contract doesn't apply to it. No other glossary is a home:
 survey and update list a `## Glossary` section of the root `README.md`, or a root `GLOSSARY.md`,
 with `docs/glossary.md` as where it goes, and survey names each term in the glossary written as a
 bold word opening a paragraph (`**term** — …`) rather than a heading.
 A job moves it there by hand, with every pointer to it. A README `## Glossary` section
-holding no termA README `## Glossary` section
 holding no term, only a link to `docs/glossary.md`, is no glossary.
 
 `jig survey` also reads each page at home under `docs/`, board pages included, against the

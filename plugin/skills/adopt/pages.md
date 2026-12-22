@@ -149,8 +149,8 @@ Otherwise:
    It opens the branch on the metarepo and records `- meta: <name> pointers <branch>` in that
    spec: pointer rewrites pending on that branch, no metarepo claim changed. Commit both files
    on trunk. That line answers P2 for the whole run, and every job spec below carries it; the
-   gate checks the branch is real and does not wait for its release. Never a BUFFER row per
-   renamed page or heading: a rename is no claim change, and junk rows bury the real
+   gate checks the branch is real and does not wait for its release. Never a buffer claim per
+   renamed page or heading: a rename is no claim change, and junk claims bury the real
    divergences.
 4. **Open one job per surviving page** (every row but `drop`). Write each one a spec,
    `.jig/project/specs/redocument-<page>.md`: its remap rows, the `## Sources` section, and the
@@ -265,7 +265,7 @@ Your spec carries the job's remap rows and the Sources. You write only your page
    - Failed admission: <would-be invariant> — missing <why | holder>
    - Process: <claim> → <AGENTS.md | .jig/process/scripts/<file> | .jig/process/process.md § <section>> — <source>
    - Contradiction: <page claim> vs <code path> — which wins
-   - Divergence (a cited claim): <claim> vs <code path> — a BUFFER row on the owner's word
+   - Divergence (a cited claim): <claim> vs <code path> — a buffer claim on the owner's word
    ```
 
    **Clean** means every claim is verified against the code and nothing is flagged; the owner

@@ -30,7 +30,7 @@ says what made a choice necessary, `## Decision` what was chosen, `## Consequenc
 forbids, what it costs and what it makes easy, and `## Replaces` the earlier record it replaces
 (its number), an idea as `idea NN (<its last commit>)` (Ideas), or `nothing`. A record says what is
 true now, with no leftover not (`rules-docs.md`, Documentation): what was wrong goes in
-`## Context`. A record `jig update` converted from the single log keeps who decided as `- **Decided by:**`. A record is about the
+`## Context`. A record is about the
 product (`rules-docs.md`, Documentation, Product and project): a priority order, a delivery
 queue or a phase is the roadmap's, never a record, and a record names no spec, handoff or scope.
 

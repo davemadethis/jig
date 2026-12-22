@@ -125,8 +125,7 @@ request leaves things undefined, its spec quotes it on its `Source:` line
 replacing it), and lists under that spec's Decisions each thing it filled in that the request didn't say, starting `Interpreted:`, so the owner can correct the reading before the work starts.
 
 A roadmap change is `kind: roadmap`, `change: update`, `destination: .jig/project/roadmap.json` (any
-other change or destination is refused; one staged before the roadmap was JSON may name
-`.jig/roadmap.md`), whose body says what to add, rename, reorder or drop, and why. Like a story,
+other change or destination is refused), whose body says what to add, rename, reorder or drop, and why. Like a story,
 nothing in it is decided: the hubnode shows the owner the diff, applies it on trunk on a yes
 with `jig roadmap draft` and `jig roadmap edit`, and commits with the staged file's id in the message.
 `resolve` waits until a trunk commit that changed `.jig/project/roadmap.json` names it; the roadmap
