@@ -1247,7 +1247,7 @@ expect_pass sh -c "python3 -c \"import json,sys; sys.exit(json.load(open('.jig/p
 nxd() { msg="next: $1"; out=$($J next d 2>&1 | head -1); expect_pass test "$out" = "$2"; [ "$out" = "$2" ] || echo "      got: $out"; }
 nxd "a draft job with no commits is its spec, the drafter's" "d: spec — drafter, new session (Draft; the drafter (the investigator for a bug) commits the spec on the job's branch)"
 (cd $W/d && mkdir -p .jig/project/specs && printf '# merged\n\nSource: in\n\n## Intent\nOne spec from in, written out at more length than the input.\n\n## Done when\n- [ ] it lands\n' > .jig/project/specs/merged.md && inum .jig/project/specs/merged.md && git rm -q .jig/project/specs/in.md && git add -A && git commit -qm "d: spec")
-nxd "a draft committed is its read, a reviewer's in a new session" "d: read — reviewer, new session (Draft; a fresh reader checks the draft against its sources and edits nothing (\`jig checkout review d\`); the drafter fixes what it reports, the owner sees both, then \`jig reviewed\` in the job's worktree)"
+nxd "a draft committed is its read, a reviewer's in a new session" "d: read — reviewer, new session (Draft; a fresh reader checks the draft against its sources and edits nothing (\`jig checkout review d\`); the drafter fixes what it reports, the owner or a live grant's holder sees both, then \`jig reviewed\` in the job's worktree)"
 msg="merge: a draft with no read recorded at its tip is refused"
 out=$($J merge d 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no read of d.s tip is recorded' && git diff --quiet HEAD" "$out"
@@ -1264,7 +1264,7 @@ out=$($J merge d 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'left 1 blocking finding' && git diff --quiet HEAD" "$out"
 nxd "a draft whose read left blocking findings is the drafter's fix" "d: spec — drafter, continue the drafter's session (Draft; the read left 1 blocking finding(s): the drafter fixes them, then the read is recorded again at the new tip)"
 (cd $W/d && $J reviewed --tier 2 --effort 2 --blocking 0 >/dev/null 2>&1)
-nxd "a draft read at its tip is the merge, the hubnode's" "d: merge — hubnode, continue the hubnode (Draft; on the owner's word)"
+nxd "a draft read at its tip is the merge, the hubnode's" "d: merge — hubnode, continue the hubnode (Draft; on the owner's word or a live grant's)"
 msg="merge: a draft branch changing anything outside the specs, staging and its owns is refused, naming each path"
 (cd $W/d && mkdir -p src && printf 'x\n' > src/x.py && git add -A && git commit -qm stray && $J reviewed >/dev/null 2>&1)
 out=$($J merge d 2>&1); rc=$?
@@ -1753,7 +1753,7 @@ msg="staging: and a job's commit of it passes M3 and R3, the idea being its own 
 cd "$M"
 
 msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner or report on jig are user-only; read-only ones stay listed"
-expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt designer feedback init redocument relay release repos send update "
+expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt designer feedback grant init redocument relay release repos send update "
 
 msg="plugin: no skill description holds angle brackets (the desktop app reads them as XML tags)"
 expect_refuse grep -lE '^description:.*[<>]' "$P"/../skills/*/SKILL.md "$P"/skills/*/SKILL.md
@@ -2727,7 +2727,7 @@ expect_pass sh -c "! $J roles --from x >/dev/null 2>&1 && $J roles --from x 2>&1
 msg="flows: each workflow's steps, each with the role named for who takes it, and its session links"
 expect_pass sh -c "$J flows | grep -qx 'Job: spec (drafter) ⇢ work (worker) ⇢ review-work (reviewer) → handoff (worker) → gate (hubnode) ⇢ check (checker) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (worker) ⇢ review-change (reviewer) → handoff (worker)' && $J flows | grep -qx 'Bug: bug (investigator) → spec (drafter) ⇢ Job'"
 msg="flows: Wave starts every session at assign, then its Jobs and one Batch, one scope at most"
-expect_pass sh -c "$J flows | grep -qx 'Wave: assign (hubnode) ⇢ Jobs → Batch' && $J flows | grep -qx \"  trigger: the owner's yes on a rig wave; controls: one scope at most; its sessions start on that word; one batch check\""
+expect_pass sh -c "$J flows | grep -qx 'Wave: assign (hubnode) ⇢ Jobs → Batch' && $J flows | grep -qx \"  trigger: the owner's yes on a rig wave, or a live grant's holder's; controls: one scope at most; its sessions start on that word; one batch check\""
 msg="workflow: the old command prints the old step names (execute as work, recheck as review), then the flows"
 expect_pass sh -c "$J workflow | head -1 | grep -qx 'spec: tier 2, effort 2' && $J workflow | grep -qx 'execute: tier 2, effort 3' && $J workflow | grep -qx 'recheck: tier 2, effort 2' && $J workflow | grep -q '^Job: spec (drafter) ⇢'"
 msg="rules: prints ok on a clean repo, and the old name check prints the same"
@@ -2888,7 +2888,7 @@ nx "a gate's checkout with no check recorded is the check, in a new session" k "
 (cd .git/jig/worktrees/gate-k && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null)
 nx "a recorded check is the hubnode's mark" k "k: gate — hubnode, continue the hubnode (Job; checked: \`jig mark k gated\`)"
 $J mark k gated >/dev/null && git add -A && git commit -qm "k gated"
-nx "a gated job is the merge, on the owner's word" k "k: merge — hubnode, continue the hubnode (Job; on the owner's word)"
+nx "a gated job is the merge, on the owner's word" k "k: merge — hubnode, continue the hubnode (Job; on the owner's word or a live grant's)"
 msg="merge: a gated job merges, then its clean worktree and its branch are removed"
 out=$($J merge k 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q \"removed k's worktree and branch k\" && test ! -e .git/jig/worktrees/k && ! git rev-parse -q --verify refs/heads/k" "$out"
@@ -2990,7 +2990,7 @@ $J open k8 --owns 'k8/**' >/dev/null && git add -A && git commit -qm "open k8"
 (cd .git/jig/worktrees/k8 && mkdir k8 && printf 'x\n' > k8/x.txt && git add -A && git commit -qm x && $J reviewed >/dev/null \
   && $J handoff >/dev/null && foldin && git add -A && git commit -qm "note k8")
 gated k8
-nx "a gated job with nothing since its note is still the merge" k8 "k8: merge — hubnode, continue the hubnode (Job; on the owner's word)"
+nx "a gated job with nothing since its note is still the merge" k8 "k8: merge — hubnode, continue the hubnode (Job; on the owner's word or a live grant's)"
 noted=$(git rev-parse --short=12 k8~1)
 (cd .git/jig/worktrees/k8 && printf 'y\n' >> k8/x.txt && git commit -qam more)
 nx "a gated job changed since its note is the review-change, not the merge" k8 "k8: review-change — reviewer, new session (Job; gated at $noted, changed since: mark it back; review-change, handoff, gate again)"
@@ -4740,6 +4740,133 @@ expect_pass sh -c "$J staging drop upper.md >/dev/null && $JREL >/dev/null && gi
 rm "$T/fb/feedback/other.md"
 msg="feedback: jig repos prints where tool reports wait"
 expect_pass sh -c "$J repos | grep -q 'tool reports wait in .*/fb/feedback while'"
+}
+
+# ---------------------------------------------------------------- grant
+sec_grant() {
+GR="$T/gr"; pcnew "$GR" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+$J repos add "$GR" --name gr >/dev/null
+gspec() { printf '# %s\n\nSource: chat %s\n\n## Touches\n- `src/%s.txt`\n' "$1" "$1" "$1" > ".jig/project/specs/$1.md"; inum ".jig/project/specs/$1.md"; }
+mkdir -p .jig/project/specs && for s in a1 a2 b1 c1; do gspec $s; done
+printf '# Roadmap\n\n## one\nScopes:\n- `a`: a\n- `b`: b\n- `c`: c\n' > .jig/roadmap.md && rj
+for s in a1 a2; do $J roadmap hold one/a .jig/project/specs/$s.md >/dev/null 2>&1; done
+$J roadmap hold one/b .jig/project/specs/b1.md >/dev/null 2>&1; $J roadmap hold one/c .jig/project/specs/c1.md >/dev/null 2>&1
+git add -A && git commit -qm "specs held in scopes" >/dev/null 2>&1
+# gfield <python>: run it on HEAD's grant.json as g; a command, so sh -c can call it too.
+printf 'import json, subprocess, sys\ng = json.loads(subprocess.run(["git", "show", "HEAD:.jig/project/grant.json"], capture_output=True, text=True).stdout)\nexec(sys.argv[1])\n' > "$T/gfield.py"
+gfield() { python3 "$T/gfield.py" "$1"; }
+GG="bash $P/../scripts/grant-guard.sh"
+guard() { python3 -c 'import json,sys; print(json.dumps({"tool_name": "Bash", "tool_input": {"command": sys.argv[1]}}))' "$1" | $GG; }
+
+msg="grant: no bound is refused, printing the four forms"
+out=$($J grant 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q -- '--for <n>m|h|d, --until <ISO time>, --wave <phase>/<scope> or --scope <phase>/<scope>'" "$out"
+msg="grant: a bound in words is refused, printing the four forms, and nothing is committed"
+head0=$(git rev-parse HEAD); out=$($J grant for the next four hours 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'no bound in words' && test \"\$(git rev-parse HEAD)\" = $head0" "$out"
+msg="grant: --for in another unit, and an --until already past, are refused"
+expect_pass sh -c "! $J grant --for 4 2>/dev/null && ! $J grant --for 4w 2>/dev/null && ! $J grant --until 2000-01-01T00:00 2>/dev/null"
+msg="grant: --wave of a scope with no wave, and a scope the roadmap lacks, are refused"
+expect_pass sh -c "! $J grant --wave one/b 2>/dev/null && ! $J grant --scope one/zz 2>/dev/null"
+msg="grant: a covered repo jig repos can't name is refused"
+expect_pass sh -c "! $J grant --for 1h --repos nowhere 2>/dev/null && test \"\$(git rev-parse HEAD)\" = $head0"
+
+msg="grant: --scope commits grant.json on trunk: its id, holder, bound, repos, start, the owner's line and each repo's trunk commit"
+out=$($J grant --scope one/b 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && git log -1 --format=%s | grep -q '^grant .*: hubnode holds the owner.s word, --scope one/b' && test -z \"\$(git status --porcelain)\" \
+  && python3 '$T/gfield.py' \"assert len(g['id']) == 26 and g['holder'] == 'hubnode' and g['bound'] == {'kind': 'scope', 'value': 'one/b'} and g['repos'] == ['gr'] and g['line'] == '/jig:grant --scope one/b' and g['checkpoint'] == {'gr': '$head0'} and g['started'].endswith('Z') and 'end' not in g, g\"" "$out"
+GS=$(gfield "print(g['id'])")
+msg="grant: --status prints the holder, the bound, what is left, the id and the owner's line, and exits 0"
+out=$($J grant --status 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q \"grant $GS: hubnode holds the owner's word, --scope one/b, 1 entry of one/b left\" && echo \"\$0\" | grep -qF 'the owner: \"/jig:grant --scope one/b\"'" "$out"
+msg="grant: a second grant over the same repo is refused while one is live"
+expect_pass sh -c "! $J grant --for 1h 2>/dev/null && test \"\$(python3 '$T/gfield.py' \"print(g['id'])\")\" = $GS"
+msg="grant: a --scope grant ends once every entry of its scope is done, and the next jig grant writes the end, scope done, and commits it"
+# b1 done as a solo handoff lands it on trunk, as the roadmap section's rsolo does.
+printf 'b1\n' >> work.txt && git add -A && git commit -qm "work b1" && $J reviewed >/dev/null \
+  && $J handoff --spec .jig/project/specs/b1.md >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note b1" >/dev/null 2>&1
+out=$($J grant --status 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -qx 'no grant' && python3 '$T/gfield.py' \"assert g['id'] == '$GS' and g['end']['reason'] == 'scope done', g\" && git log -1 --format=%s | grep -q \"grant $GS: ended, scope done\"" "$out"
+
+msg="grant: --wave records the wave's specs as jig rig lists them, and is live while any is on trunk"
+out=$($J grant --wave one/a --holder coordinator 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && python3 '$T/gfield.py' \"assert g['bound'] == {'kind': 'wave', 'value': 'one/a', 'specs': ['.jig/project/specs/a1.md', '.jig/project/specs/a2.md']} and g['holder'] == 'coordinator', g\" && $J grant --status | grep -q '2 of 2 specs left: a1, a2'" "$out"
+GW=$(gfield "print(g['id'])")
+msg="grant: a --wave grant ends once each of its specs has ended"
+$J roadmap unhold one/a .jig/project/specs/a1.md >/dev/null 2>&1; git rm -q .jig/project/specs/a1.md && git commit -qm "a1 closed" >/dev/null 2>&1
+s1=$($J grant --status 2>&1); $J roadmap unhold one/a .jig/project/specs/a2.md >/dev/null 2>&1; git rm -q .jig/project/specs/a2.md && git commit -qm "a2 closed" >/dev/null 2>&1
+out=$($J grant --status 2>&1); rc=$?
+half=$(echo "$s1" | grep -c '1 of 2 specs left: a2')
+expect_pass sh -c "test $half = 1 && test $rc = 1 && python3 '$T/gfield.py' \"assert g['id'] == '$GW' and g['end']['reason'] == 'wave done', g\"" "$out"
+
+msg="grant: an --until grant is live until its time, then ends with reason time"
+# Ten seconds ahead, so a slow start still finds it to come; then wait until it has passed.
+soon=$(python3 -c "import datetime; print((datetime.datetime.now() + datetime.timedelta(seconds=10)).isoformat(timespec='seconds'))")
+$J grant --until "$soon" >/dev/null 2>&1; GU=$(gfield "print(g['id'])"); live=$($J grant --status >/dev/null 2>&1; echo $?)
+sleep "$(python3 -c "import datetime, sys; print(max(0, (datetime.datetime.fromisoformat(sys.argv[1]) - datetime.datetime.now()).total_seconds() + 1))" "$soon")"
+out=$($J grant --status 2>&1); rc=$?
+expect_pass sh -c "test $live = 0 && test $GU != $GW && test $rc = 1 && python3 '$T/gfield.py' \"assert g['id'] == '$GU' and g['end']['reason'] == 'time' and g['bound']['kind'] == 'until', g\"" "$out"
+
+# A second registered repo: a grant covers it only when it names it.
+G2="$T/gr2"; pcnew "$G2" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+$J repos add "$G2" --name gr2 >/dev/null; cd "$GR"
+msg="grant: --wave on a scope whose wave has opened as jobs records the open jobs' specs the scope holds"
+$J open j1 --spec .jig/project/specs/c1.md --owns src/c1.txt >/dev/null && git add -A && git commit -qm "open j1" >/dev/null
+out=$($J grant --wave one/c 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && python3 '$T/gfield.py' \"assert g['bound'] == {'kind': 'wave', 'value': 'one/c', 'specs': ['.jig/project/specs/c1.md']}, g\"" "$out"
+$J grant --end >/dev/null 2>&1
+msg="grant: a --for grant over this repo alone is live here and not in an uncovered repo"
+$J grant --for 2h >/dev/null 2>&1; GF=$(gfield "print(g['id'])")
+expect_pass sh -c "$J grant --status | grep -q 'until .* (1h 59m left)' && ! (cd '$G2' && $J grant --status >/dev/null)"
+msg="grant: a job's worktree is covered: --status there shows it, and a commit carrying Grant: <id> passes"
+cd .git/jig/worktrees/j1 && mkdir -p src && printf 'x\n' > src/c1.txt && git add -A
+expect_pass sh -c "$J grant --status >/dev/null && git commit -qm 'c1 on the grant' -m 'Grant: $GF'"
+msg="grant: the commit hook refuses a Grant: trailer naming no grant"
+printf 'y\n' >> src/c1.txt && git add -A
+expect_refuse git commit -qm "c1 again" -m "Grant: 01AAAAAAAAAAAAAAAAAAAAAAAA"
+msg="grant: the commit hook refuses grant.json in a job's commit, and jig grant won't start off the trunk checkout"
+git reset -q; git checkout -q -- .; printf '{}\n' > .jig/project/grant.json && git add -A
+out=$(git commit -qm "forge a grant" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'changes only in jig grant.s own commit' && ! $J grant --for 1h 2>/dev/null" "$out"
+undo; $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note j1" >/dev/null 2>&1; cd "$GR"
+msg="grant: the commit hook refuses grant.json edited by hand on trunk too"
+printf '{}\n' > .jig/project/grant.json && git add -A
+expect_refuse git commit -qm "hand edit"
+git checkout -q HEAD -- .jig/project/grant.json
+msg="grant: jig merge --grant names the live grant in the merge commit"
+gated j1; out=$($J merge j1 --grant "$GF" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && git log -1 --format=%B | grep -qx 'Grant: $GF'" "$out"
+msg="grant: --review lists the grant's commits and merges since the checkpoint, and what waits on the owner"
+out=$($J grant --review 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^grant $GF: hubnode, --for 2h' && echo \"\$0\" | sed -n '/^Commits under the grant:/,/^Merges:/p' | grep -q 'c1 on the grant' \
+  && echo \"\$0\" | sed -n '/^Commits under the grant:/,/^Merges:/p' | grep -q 'merge j1' && echo \"\$0\" | sed -n '/^Merges:/,/^Decision/p' | grep -q 'merge j1' \
+  && echo \"\$0\" | grep -q '^Waiting on the owner:' && echo \"\$0\" | grep -q 'push: main has no upstream' && echo \"\$0\" | grep -q 'decisions waiting on the owner'" "$out"
+msg="grant: --review <id> reads an ended grant from the file's history"
+expect_pass sh -c "$J grant --review $GS | grep -q '^grant $GS: hubnode, --scope one/b, .* ended (scope done)'"
+msg="grant: --end ends it at once with reason ended, and a Grant: trailer is refused after"
+out=$($J grant --end 2>&1); rc=$?
+printf 'z\n' > z.txt && git add z.txt
+expect_pass sh -c "test $rc = 0 && python3 '$T/gfield.py' \"assert g['id'] == '$GF' and g['end']['reason'] == 'ended', g\" && ! $J grant --status >/dev/null 2>&1 && ! git commit -qm z -m 'Grant: $GF' 2>/dev/null" "$out"
+undo
+msg="grant: --repos covers another registered repo, checkpointing its trunk; --status there sees it"
+out=$($J grant --for 1h --repos gr gr2 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && python3 '$T/gfield.py' \"assert g['repos'] == ['gr', 'gr2'] and g['checkpoint']['gr2'] == '$(git -C "$G2" rev-parse main)', g\" && (cd '$G2' && $J grant --status | grep -q 'recorded in gr')" "$out"
+msg="grant: a grant in gr2 is refused while gr's grant covers it, and --end there names where to run it"
+expect_pass sh -c "cd '$G2' && ! $J grant --for 1h 2>/dev/null && $J grant --end 2>&1 | grep -q 'run .jig grant --end. in its trunk checkout'"
+$J grant --end >/dev/null 2>&1
+
+msg="grant guard: a model-run command starting a grant is refused, naming /jig:grant"
+expect_pass sh -c "for c in 'python3 .jig/jig.py grant --for 4h' 'jig grant --scope one/b' 'git status && python3 .jig/jig.py grant --until 2026-12-19' 'python3 .jig/jig.py grant' 'JIG_GRANT_COMMIT=x git commit -m y'; do
+  out=\$(python3 -c 'import json,sys; print(json.dumps({\"tool_input\": {\"command\": sys.argv[1]}}))' \"\$c\" | $GG 2>&1); test \$? = 2 && echo \"\$out\" | grep -q '/jig:grant line on the run card' || exit 1; done"
+msg="grant guard: --status, --review, --end and other commands pass with no output"
+expect_pass sh -c "for c in 'python3 .jig/jig.py grant --status' 'python3 .jig/jig.py grant --review 01X' 'jig grant --end' 'ls -la' 'grep grant notes.md'; do
+  out=\$(python3 -c 'import json,sys; print(json.dumps({\"tool_input\": {\"command\": sys.argv[1]}}))' \"\$c\" | $GG 2>&1) && test -z \"\$out\" || exit 1; done"
+msg="grant: the hubnode, the grant skill and the docs put a plain-words request's line on the run card, and the owner's send is the grant"
+expect_pass sh -c "for f in '$P/../skills/hubnode/SKILL.md' '$P/../skills/grant/SKILL.md' '$ROOT/docs/workflows.md'; do
+  t=\$(tr '\n' ' ' < \"\$f\" | tr -s ' '); echo \"\$t\" | grep -qE 'line on (the|a) run card' && echo \"\$t\" | grep -qE 'send of (it|the line) is the grant' && ! echo \"\$t\" | grep -q 'to type or send' || exit 1; done"
+msg="grant: the skill is the owner's alone and runs jig grant from its own shell line, and the hook is registered on the shell tool"
+expect_pass sh -c "grep -qx 'disable-model-invocation: true' '$P/../skills/grant/SKILL.md' && grep -q '^!\`python3 .jig/jig.py grant \$ARGUMENTS' '$P/../skills/grant/SKILL.md' \
+  && python3 -c \"import json; h = json.load(open('$P/../hooks/hooks.json'))['hooks']['PreToolUse']; assert any(x['matcher'] == 'Bash' and 'grant-guard.sh' in x['hooks'][0]['command'] for x in h)\""
 }
 
 # Sections in file order. Ones joined by a comma share state and run in one process, in
@@ -10686,8 +10813,8 @@ PY
 }
 msg="help: /jig:help names every skill a person types, and none that doesn't exist"
 expect_pass helpcheck "$SK"
-msg="help: the person-only list is the ten skills the spec names"
-expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt designer feedback init redocument relay release repos send update '"
+msg="help: the person-only list is the eleven skills the specs name"
+expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt designer feedback grant init redocument relay release repos send update '"
 msg="help: an agent may start it (no disable-model-invocation), and it names the commands it reads with"
 expect_pass sh -c "! grep -q '^disable-model-invocation' '$SK/help/SKILL.md' && grep -q 'jig.py status' '$SK/help/SKILL.md' && grep -q 'templates/jig/jig.py\" update' '$SK/help/SKILL.md' && grep -q 'jig.py staging' '$SK/help/SKILL.md'"
 HS="$T/help-skills"; mkdir -p "$HS" && cp -r "$SK"/. "$HS"/
@@ -15895,6 +16022,11 @@ msg="decide: Once asked holds a question open; the hubnode reports what changed,
 expect_pass sh -c "grep -q '^## Once asked' '$DC' && echo \"\$0\" | grep -q 'never re-sent' && ! grep -rq 'same list again' '$K' && echo \"\$0\" | grep -q 'report only what changed' && echo \"\$0\" | grep -q 'ends with its summary alone, no question' && echo \"\$0\" | grep -q 'single realistic answer goes back to the subnode' && echo \"\$0\" | grep -q 'one realistic answer is no question: write it as an .Interpreted:. line'" "$flat"
 msg="decide: drafter, hubnode and retro ask once and draw no card on their own; the kickoff rules a one-answer reading as Interpreted:"
 expect_pass sh -c "! grep -qE 'draws them as one decision card|draws the cards|as one decision card|as decision cards' '$K/drafter/SKILL.md' '$K/hubnode/SKILL.md' '$K/retro/SKILL.md' && test \"\$(cat '$K/drafter/SKILL.md' '$K/hubnode/SKILL.md' '$K/retro/SKILL.md' | tr '\n' ' ' | tr -s ' ' | grep -o 'on a card only when the owner calls ./jig:decide.' | wc -l | tr -d ' ')\" = 4 && grep -q 'A reading with one realistic answer \"' '$ROOT/plugin/templates/jig/jig.py' && grep -q 'is no question: write it as an Interpreted: line and name it in your report' '$ROOT/plugin/templates/jig/jig.py'"
+msg="decide: a plain-words grant request is the one exception, drawn at once as a run card"
+expect_pass sh -c "echo \"\$0\" | grep -q 'One exception, and only this one: when the owner asks for a grant in plain words, or jig refused their line, the session draws its run card at once' && echo \"\$0\" | grep -q 'but for a grant.s run card'" "$flat"
+run=$(sed -n '/^## A run card/,$p' "$DC")
+msg="decide: the run card shows the line read-only and its one button fills exactly that line, again after a moment; no card, a code block"
+expect_pass sh -c "test \"\$(echo \"\$0\" | grep -c '<button')\" = 1 && ! echo \"\$0\" | grep -qE '<(textarea|input)' && echo \"\$0\" | grep -q '<code id=\"rc-line\">' && echo \"\$0\" | grep -q '^const line = \"/jig:grant ' && echo \"\$0\" | grep -qx '  sendPrompt(line);' && echo \"\$0\" | grep -q 'setTimeout(() => { filled = false; render(); }' && echo \"\$0\" | grep -q 'Clear your reply box first: the line must start your message. Then press Enter to send' && echo \"\$0\" | grep -q 'as text in a code block of its own'" "$run"
 msg="decide: rig offers Hold, never a not-now option"
 expect_pass sh -c "! grep -q 'not now' '$K/rig/SKILL.md' && grep -q 'Every block has Hold' '$K/rig/SKILL.md'"
 }
@@ -15910,7 +16042,7 @@ msg="git env: that repo's config and refs are unchanged afterwards"
 expect_pass test "$(cat .git/config; git for-each-ref)" = "$before"
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data families export git_env decide"
+UNITS="rules merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow init_old_board ledger_rows hardware update_per_file pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_fold log_cites ideas_meta ideas_labels supersede touches,touches_terms sweep staging_batches merge_log findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds update_roles holders rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data families export git_env decide"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file

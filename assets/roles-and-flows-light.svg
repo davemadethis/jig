@@ -77,7 +77,7 @@
 <rect x="618.7" y="436.0" width="59.0" height="20" rx="10" fill="#9a6700" fill-opacity="0.14" stroke="#9a6700" stroke-width="0.5"/>
 <text x="627.7" y="450.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">merge</text>
 <text x="662.5" y="452.0" font-size="11" font-weight="600" fill="#9a6700" text-anchor="start">H</text>
-<text x="120.0" y="475.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">jig open · merge only on the owner's word</text>
+<text x="120.0" y="475.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">jig open · merge only on the owner's word or a live grant's</text>
 <line x1="24" y1="487.0" x2="856" y2="487.0" stroke="#d1d9e0" stroke-width="0.5"/>
 <text x="24.0" y="513.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">Fix</text>
 <rect x="120.0" y="499.0" width="52.8" height="20" rx="10" fill="#1a7f37" fill-opacity="0.14" stroke="#1a7f37" stroke-width="0.5"/>
@@ -148,7 +148,7 @@
 <rect x="343.8" y="751.0" width="59.0" height="20" rx="10" fill="#9a6700" fill-opacity="0.14" stroke="#9a6700" stroke-width="0.5"/>
 <text x="352.8" y="765.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">merge</text>
 <text x="387.6" y="767.0" font-size="11" font-weight="600" fill="#9a6700" text-anchor="start">H</text>
-<text x="120.0" y="790.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">jig open --draft · merge only on the owner's word, after `jig reviewed` records the read at the branch's tip</text>
+<text x="120.0" y="790.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">jig open --draft · merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip</text>
 <line x1="24" y1="802.0" x2="856" y2="802.0" stroke="#d1d9e0" stroke-width="0.5"/>
 <text x="24.0" y="828.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">Batch</text>
 <rect x="120.0" y="814.0" width="52.8" height="20" rx="10" fill="#9a6700" fill-opacity="0.14" stroke="#9a6700" stroke-width="0.5"/>
@@ -178,7 +178,7 @@
 <text x="256.8" y="891.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle">→</text>
 <rect x="263.8" y="877.0" width="48.8" height="20" rx="10" fill="none" stroke="#1f2328" stroke-width="0.5"/>
 <text x="272.8" y="891.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">Batch</text>
-<text x="120.0" y="916.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">the owner's yes on a rig wave · one scope at most; its sessions start on that word; one batch check</text>
+<text x="120.0" y="916.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">the owner's yes on a rig wave, or a live grant's holder's · one scope at most; its sessions start on that word; one batch check</text>
 <line x1="24" y1="928.0" x2="856" y2="928.0" stroke="#d1d9e0" stroke-width="0.5"/>
 <text x="24.0" y="954.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">Release</text>
 <rect x="120.0" y="940.0" width="59.0" height="20" rx="10" fill="#0969da" fill-opacity="0.14" stroke="#0969da" stroke-width="0.5"/>
@@ -196,7 +196,7 @@
 <rect x="357.0" y="940.0" width="71.3" height="20" rx="10" fill="#9a6700" fill-opacity="0.14" stroke="#9a6700" stroke-width="0.5"/>
 <text x="366.0" y="954.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">publish</text>
 <text x="413.2" y="956.0" font-size="11" font-weight="600" fill="#9a6700" text-anchor="start">H</text>
-<text x="120.0" y="979.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">the owner's word · refused while a batch check is owed; push and publish only on the owner's word</text>
+<text x="120.0" y="979.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">the owner's word · refused while a batch check is owed; push and publish only on the owner's word, never a grant's</text>
 <line x1="24" y1="991.0" x2="856" y2="991.0" stroke="#d1d9e0" stroke-width="0.5"/>
 <text x="24.0" y="1017.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">Survey</text>
 <rect x="120.0" y="1003.0" width="65.1" height="20" rx="10" fill="#0969da" fill-opacity="0.14" stroke="#0969da" stroke-width="0.5"/>

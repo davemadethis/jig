@@ -251,7 +251,7 @@ keep its own (Moving in, below).
   not work, so they change on trunk only. A roadmap change asks for no decision record and no
   change line: git keeps its history. One other branch may carry `.jig/project/roadmap.json`: a metarepo's
   `propose/` branch `jig propose` opened, a pararepo's buffered edit (Edits, below), whose merge
-  is a trunk commit on the metarepo owner's yes, where the hook checks it as any trunk change.
+  is a trunk commit on the owner's word or a live grant's, where the hook checks it as any trunk change.
   A job opened on that branch is gated in a detached scratch checkout of its note's commit with
   trunk merged in; that merge is judged as the job's branch, the job P2 reads the scratch as (the
   one whose branch tip it is, else the one whose branch line holds it), so it passes where `jig sync` of the same merge passes. Any other
@@ -318,8 +318,8 @@ keep its own (Moving in, below).
      adding a second. That spec: it lists that row alone, its
      copy of the row names the product, and its `meta:` line the branch. The row is `jig
      move-in`'s: a release or `jig propose --buffer` never carries it. The metarepo's hubnode merges the branch in a job
-     opened on it (`jig open <job> --branch propose/<repo>-move-in`), or on its trunk on the
-     owner's yes; a job merging it from another branch is refused (R5). On the metarepo's trunk
+     opened on it (`jig open <job> --branch propose/<repo>-move-in`), or on its trunk, on the
+     owner's word or a live grant's; a job merging it from another branch is refused (R5). On the metarepo's trunk
      the hook reads a heading's product by the commit's own glossary, as by its own roadmap, so
      the term and the phases it owns land in one merge; it refuses a commit or a merge that
      leaves a product's phases without the glossary product either side had. A refused

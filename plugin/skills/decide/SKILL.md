@@ -1,14 +1,15 @@
 ---
 name: decide
-description: Draw one decision card of every decision open for the owner and every held one - each block What, Why and How, a recommended option, Elaborate, Hold and Other on each, one combined reply - or numbered text where the host can't draw a card. Use only when the owner calls /jig:decide (or /jig:rig draws its batch); no skill draws a card on its own. Also holds Is it open? and Once asked, which every question to the owner passes. Not for a subnode's questions (those go to the hubnode) or for anything that isn't a decision.
+description: Draw one decision card of every decision open for the owner and every held one - each block What, Why and How, a recommended option, Elaborate, Hold and Other on each, one combined reply - or numbered text where the host can't draw a card. Use only when the owner calls /jig:decide (or /jig:rig draws its batch); no skill draws a card on its own, but for a grant's run card, on a plain-words request or a refused line. Also holds Is it open? and Once asked, which every question to the owner passes. Not for a subnode's questions (those go to the hubnode) or for anything that isn't a decision.
 ---
 
 A decision card puts the owner's open decisions in one panel, the same way every time, and
 turns the owner's picks into one reply. It is drawn only when the owner calls `/jig:decide`
 (and as `/jig:rig`'s batch): no skill draws one on its own, at the end of a turn or anywhere
-else. Between calls a new question is asked once, in the turn that raises it (Once asked). A
-subnode's questions go to the hubnode, never onto a card. The card only fills the reply; the
-owner's sent reply is the answer.
+else. Between calls a new question is asked once, in the turn that raises it (Once asked). One
+exception, and only this one: when the owner asks for a grant in plain words, or jig refused their line, the session draws
+its run card at once (A run card, below). A subnode's questions go to the hubnode, never onto a card. The card only fills the
+reply; the owner's sent reply is the answer.
 
 ## Is it open?
 
@@ -58,7 +59,7 @@ already answered. But the question stays open when:
 
 - **A fixed rule needs the owner's word.** Merge, push, publish, release, or a yes to a
   change of `roles` or config is given only by the owner's reply in the hubnode's
-  conversation. No recorded text gives it, an inbox message's quote included, however plainly
+  conversation, or, for merge, a live grant's holder (`/jig:hubnode`, A grant). No recorded text gives it, an inbox message's quote included, however plainly
   it quotes him.
 - **The state moved.** A quote answers the state it was written against. If what it decides
   has changed since its date, ask again, and say what changed.
@@ -157,7 +158,7 @@ recommended one first and marked, and the three standing answers named on every 
 Merges
 1. Merge auth-retry
    What: auth-retry, gated; the check passed on 4f2c1a0.
-   Why: a merge needs the owner's word.
+   Why: a merge needs the owner's word or a live grant's.
    How: merge now; waiting for the cache job costs a second complete check.
    a. merge auth-retry now (recommended)
    b. wait for the cache job
@@ -206,7 +207,7 @@ everything else stays.
 const decisions = [
   { group: "Merges", name: "merge auth-retry",
     what: "auth-retry, gated; the check passed on 4f2c1a0.",
-    why: "A merge needs the owner's word.",
+    why: "A merge needs the owner's word or a live grant's.",
     how: "Merge now; waiting for the cache job costs a second complete check.",
     options: ["merge auth-retry now", "wait for the cache job"] },
   { group: "Releases", name: "release 0.14.0",
@@ -400,3 +401,39 @@ fill.addEventListener("click", () => {
 render();
 </script>
 ```
+
+## A run card
+
+For a grant, and nothing else. When the owner asks for one in plain words, or their line was refused and needs another, draw this card at once,
+in that turn. It shows the exact line as code, read-only, and one play button, which fills the
+owner's reply box with that line and nothing before or after it, and can be pressed again. It fills and never sends: the
+owner's Enter sends it, and their send of the line is the grant. The line must start the
+message to run as a slash command, and the host appends to what is in the box, so the hint says
+to clear the box first. Replace the one value.
+
+```html
+<div id="rc" style="display:flex; flex-direction:column; gap:10px; padding:0.5rem 0;">
+  <pre style="margin:0; border:0.5px solid var(--border); border-radius:8px; padding:8px 12px; font-size:13px; color:var(--text-primary); white-space:pre-wrap;"><code id="rc-line"></code></pre>
+  <div style="display:flex; align-items:center; gap:12px;">
+    <button type="button" id="rc-fill">▶ Fill reply</button>
+    <span style="font-size:12px; color:var(--text-muted);">Clear your reply box first: the line must start your message. Then press Enter to send.</span>
+  </div>
+</div>
+<script>
+const line = "/jig:grant --for 4h";
+document.getElementById("rc-line").textContent = line;
+const fill = document.getElementById("rc-fill");
+let filled = false;
+function render() { fill.disabled = filled; fill.textContent = filled ? "Filled" : "▶ Fill reply"; }
+fill.addEventListener("click", () => {
+  sendPrompt(line);
+  filled = true;
+  render();
+  setTimeout(() => { filled = false; render(); }, 2000);
+});
+render();
+</script>
+```
+
+Where the host can't draw a card, the line goes as text in a code block of its own, for the
+owner to copy and send.

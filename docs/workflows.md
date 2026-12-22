@@ -74,20 +74,20 @@ lower number is stronger. So when a new model ships, one file changes and the ru
 
 | Workflow | Steps | Starts on | Controls |
 |---|---|---|---|
-| Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `python3 .jig/jig.py open` | merge only on the owner's word |
+| Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `python3 .jig/jig.py open` | merge only on the owner's word or a live grant's |
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a job's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
 | Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
 | Feedback | group ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo | one bug + spec per root cause |
-| Draft | spec \| group \| bug ⇢ read → merge | `python3 .jig/jig.py open --draft` | merge only on the owner's word, after `jig reviewed` records the read at the branch's tip |
+| Draft | spec \| group \| bug ⇢ read → merge | `python3 .jig/jig.py open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
-| Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave | one scope at most; its sessions start on that word; one batch check |
-| Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word |
+| Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
+| Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word, never a grant's |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:redocument` | the spec is the remap; the last job is the cleanup |
 
-Some things are fixed, whatever the config says. Merge, push and publish wait for the owner's
-word. Every review runs in a fresh session. A release always gets a complete check first.
+Some things are fixed, whatever the config says. Merge, push, publish and release wait for the
+owner's word, and a live [grant](#grants)'s holder may give it for merge, never for the rest. Every review runs in a fresh session. A release always gets a complete check first.
 
 `python3 .jig/jig.py flows` prints the same table from the data. In a private repo that exports it prints
 Release as `check → release ⇢ export → push → publish`: the publisher's export comes between the
@@ -116,6 +116,28 @@ pushes: you read the diff the publisher reports, and the push waits for your wor
 What strangers send back, issues and pull requests, you read on the public remote: no session
 reads them. A change worth making becomes a job in the private repo. The rules are
 `.jig/process/rules/rules-export.md`, and the terms `.jig/process/rules/rules-repos.md`.
+
+## Grants
+
+You can lend your word to one node for a while, so merges and rulings don't stop on you. Type
+`/jig:grant` with one bound: `--for 4h` (minutes, hours or days), `--until <ISO time>`,
+`--wave <phase>/<scope>` (until each spec of that wave has ended) or `--scope <phase>/<scope>`
+(until every entry of that scope is done). `--holder <node>` names who holds it, the hubnode by
+default, and `--repos <repo>…` the repos it covers, this one by default. Only your typed line
+starts one: the skill runs `python3 .jig/jig.py grant` itself, before the model reads anything,
+and a plugin hook refuses the model's own try. Asked in plain words, the session puts
+the exact `/jig:grant` line on a run card: its play button fills your reply box, and your send of
+the line is the grant.
+
+jig commits `.jig/project/grant.json` on trunk with your line, the holder, the bound and each
+covered repo's trunk commit as the checkpoint. Whether it is live comes from the clock and the
+board alone. `python3 .jig/jig.py grant --status` shows it from any covered repo, and `--end` ends
+it at once. Inside it, the holder decides, rules, commits, merges and starts and stops nodes as
+you would. Its rulings read `The holder <node>, <date>, under grant <id>`, and its commits carry
+`Grant: <id>`, which the commit hook refuses once the grant has ended. It never pushes, releases,
+publishes or changes the config. When you come back, the holder runs `python3 .jig/jig.py grant
+--review` and gives you a short summary: what it did, what waits on you, and the decisions to
+review and the items left open, which your next `/jig:decide` draws. The rules are `.jig/process/rules/rules-workflow.md`, Grant.
 
 ## Next step
 

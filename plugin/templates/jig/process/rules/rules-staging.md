@@ -9,7 +9,8 @@ for context, never cite it — but for the owner's own words, quoted as `The own
 as in an inbox message (`rules-inbox.md`, Inbox), those are the owner's ruling, and the rest is context from the
 stager. A question goes to the owner only when the owner's own words leave it open. A word a
 fixed rule requires (merge, push, publish, release, a yes to a `roles` or config change)
-is given only by the owner's reply in the hubnode's conversation. No recorded text gives it, an
+is given only by the owner's reply in the hubnode's conversation, or, for merge, by a live grant's
+holder (`rules-workflow.md`, Grant). No recorded text gives it, an
 inbox message's quote included, however plainly it quotes him. Each file's header names its `id`, `target` (a repo name, or `this`), `kind`, `change`
 (`new` or `update`), `destination` inside the target, and `source`. A destination is a bare
 path, with no space and no `:`, `,` or `;`: a spec, doc or decisions file whose destination
