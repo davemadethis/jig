@@ -84,6 +84,7 @@ jig keeps only the commands, flags and skills it needs, with one rule for which 
 - The owner, 2026-12-21, on `jig move-in`: "I think we should update the rule: where a meta has one para, the para may hold it's own roadmap. The roadmap move-in is only necessary when there are multiple paras to coordinate, hence one roadmap makes that easier."
   Interpreted: `jig move-in` is the step a family takes when a second pararepo joins, not a conversion, so it stays with its smoke section. Accepted by the hubnode, 2026-12-21.
 - From the audit, 2026-12-21: the by-hand checks for items without ids and for superseded records kept are 0.22.0's own. They go once every repo's `jig update` dry run lists nothing under them. The readers of a metarepo's one-file decision log at a pinned release go once every pararepo's pin names a release holding records.
+- The owner, 2026-12-21, in the hubnode's session, on the readers of a metarepo's one-file decision log that a pararepo's sync still runs: "Cut now". This replaces the wait in the line above for those readers. A pararepo whose cache still holds the one-file log syncs once across the change: that sync finishes cleanly, updates the cache, refuses nothing, and prints one line saying the older side has no records, so the report of the metarepo's changes is skipped and the owner reads them by hand. One smoke case covers that sync, and the release notes carry the hand step.
 
 ## Roles
 drafter: tier 2, effort 2
