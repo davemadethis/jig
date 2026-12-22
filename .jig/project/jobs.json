@@ -25,7 +25,8 @@
       "plugin/scripts/format.sh",
       "plugin/scripts/inbox.sh",
       "plugin/scripts/session-start.sh",
-      "plugin/templates/AGENTS.md"
+      "plugin/templates/AGENTS.md",
+      "plugin/templates/jig/process/templates/skill.md"
     ],
     "reserved": {}
   }
