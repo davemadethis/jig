@@ -38,9 +38,40 @@ it pauses until you speak. A subnode's question for you goes to its own node, wh
 the repo answers and asks you the rest. Your answers are written down once, in the repo, so the
 other machine never asks again.
 
+## Coordinators
+
+A change that crosses a family's repos is settled by the family's coordinator, a role
+(`/jig:coordinator`) run from a coordinator repo of its own that serves every family. Its
+hubnode coordinates the coordinators and takes a change that crosses families. Each of its
+subnodes is one family's coordinator, kept for that family across changes. A family coordinator
+finds its family through `jig repos` and `jig family`, reads each member's trunk, roadmap and
+board fresh at every start, and writes only its own folder, `families/<family>/`, which holds its
+last snapshot and nothing else, so it picks up where it was after a break or a compaction. It
+never writes code, edits a member repo or owns a roadmap. Its hubnode keeps the same kind of
+snapshot for a change that crosses families, commits them all, and shows you one list of what
+waits on you across the families when you ask what is open.
+
+How it settles follows the family's type. In a mono family its settlement is a staged
+`decisions` item in the metarepo, which that hubnode resolves on your word. In a poly family it
+works one-on-one with each member's hubnode, and each member's part lands there as its own
+staged item. In a meso family it works with the private repo's hubnode alone. Each settlement
+collects positions blind, settles the parts that trade against each other as one package in at
+most two rounds. The coordinator then sees it carried out: it rehearses its instructions, and
+each hubnode its own part, in throwaway copies; each hubnode asks you everything it still needs in
+one turn before anything lands; the coordinator checks each proposal against what was agreed,
+keeps the order across repos, and closes the change with a report to you per member.
+
+A hubnode sends a change whose Touches cross two or more of its family's repos to the
+coordinator. The two talk directly, by the sessions you introduce: `/jig:introduce` tags each
+session one should talk with. Run in the coordinator repo's hubnode on a member's hubnode, it
+also starts that family's coordinator where none runs. Each side keeps the other's session id
+on this machine, beside the repos list (`jig repos` prints where), never in a repo. A
+coordinator keeps no record of what was said, and its messages are never your word unless a live
+grant names it.
+
 ## Roles
 
-A subnode takes one of five roles, or, in a private repo that exports, the publisher ([Exports](#exports)). Each runs at its own tier and effort. The worker builds and makes each
+A subnode takes one of five roles, or, in a private repo that exports, the publisher ([Exports](#exports)), or in a coordinator repo one family's [coordinator](#coordinators). Each runs at its own tier and effort. The worker builds and makes each
 [handoff](glossary.md#handoff). The checker runs the complete suite, once per gate or per
 [batch](glossary.md#batch).
 

@@ -1,29 +1,4 @@
 {
-  "coordinator": {
-    "spec": ".jig/project/specs/coordinator.md",
-    "state": "gated",
-    "after": [
-      "grant"
-    ],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "marketing/FEATURES.md",
-      "plugin/skills/coordinator/SKILL.md",
-      "plugin/skills/hubnode/SKILL.md",
-      "plugin/skills/introduce/SKILL.md",
-      "plugin/skills/subnode/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-docs.md",
-      "docs/workflows.md",
-      "docs/metarepos.md",
-      "plugin/skills/help/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-jobs.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "trim": {
     "spec": ".jig/project/specs/trim.md",
     "state": "claimed",

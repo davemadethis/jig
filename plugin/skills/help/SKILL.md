@@ -45,7 +45,9 @@ designed in it.
 - **When jig misbehaves:** `/jig:feedback`: reports a bug in jig itself, without patching your
   copy.
 - **Across repos:** `/jig:relay <repo> <text>` marks pasted text as that repo's hubnode
-  talking; `/jig:send` sends your reply into its inbox.
+  talking; `/jig:send` sends your reply into its inbox. `/jig:introduce`, tagging the sessions
+  this one should talk with: a hubnode and its family's coordinator then message each other
+  directly.
 - **Designing outside a repo:** `/jig:designer <repo> [--product <name>]`: makes a chat the
   designer for a repo of any kind, or for one product in it. To have a chat sketch for a
   designer, type no command: say "you're the sketcher for the widget in fw".
