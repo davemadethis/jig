@@ -24,7 +24,8 @@
       "plugin/scripts/check.sh",
       "plugin/scripts/format.sh",
       "plugin/scripts/inbox.sh",
-      "plugin/scripts/session-start.sh"
+      "plugin/scripts/session-start.sh",
+      "plugin/templates/AGENTS.md"
     ],
     "reserved": {}
   }
