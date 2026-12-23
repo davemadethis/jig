@@ -64,5 +64,6 @@ A repo that rewrites its history knows, from the rule its push refusal cites, th
 - The step only in history-cleanup's runbook — rejected because the push refusal sends any repo on jig to a rewrite, and that spec's steps close with it ("nothing outlives it") — reason is [seen]
 
 ## Decisions
+- The owner, 2026-12-23: "keep judging a note by its Commit: line; and point history-cleanup's line at rewrite-steps". A note counts as landed by its `Commit:` line, as today; the remap stays a hand step, as history-cleanup ruled.
 
 ## Roles

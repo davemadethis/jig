@@ -190,7 +190,7 @@ A path in the owner's repos list is always the owner's machine's. Every jig comm
 - Treat a missing checkout as an orthorepo, as now, and leave `jig repos`' `(missing)` to show it — rejected because the read marks and the designer's facts print no such thing — reason is [seen].
 
 ## Decisions
-- Interpreted (open, the owner's): a host where no shell that sees the owner's folders can run `jig.py` gets the by-hand setup with the sketcher guard above (recommended), or a stop naming what to grant or run, as the 2026-12-22 report asks.
+The owner, 2026-12-23: "keep the by-hand setup, with the sketcher folder guard". A host where no shell that sees the owner's folders can run `jig.py` gets the by-hand setup, and a new sketcher never writes into a `sketches/<name>/` that exists unless the owner named it; the 2026-12-22 report's stop is not taken.
 
 - Interpreted (the staged spec): "the designer and sketcher setup commands" are `/jig:designer`'s and `/jig:sketcher`'s Starting steps; "jig config" is `~/.config/jig/`. The sketcher skill exists on main; the staged spec, written on 0.19.0, didn't find it.
 - Interpreted: the owner's "That's a good fix" covers reading a stored path, finding it where this host keeps it each time, and never saving what was found. These are the session's, kept because they make the fix observable: use the stored path when it is here, print both paths, report an unreadable checkout. So is the refusal to make a folder at a stored path that isn't here, which is the investigator's.
