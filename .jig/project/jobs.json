@@ -1,7 +1,7 @@
 {
   "trim": {
     "spec": ".jig/project/specs/trim.md",
-    "state": "ready",
+    "state": "gated",
     "after": [
       "homes",
       "families",
