@@ -35,6 +35,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Added
 - The family shape: `rules-metarepo.md` (What the metarepo holds) says what a metarepo holds (the split, rules binding several products with no artifact, the one roadmap and its cross-product waits, which versions work together, products with no repo, the record of settlements) and what it never holds. A contract with an artifact is led by the repo holding its files and tests, and the others cite it; a term lives where its code is. In a metarepo, `jig survey` and `jig family` list what breaks the shape, each with its fix, and refuse nothing: a glossary term under a pararepo's product, a record or idea about one pararepo's product alone, a staged item targeting a pararepo, and a scope with text of its own holding only one pararepo's items. Nothing moves by itself: each family's owner rules what moves, with `jig move`.
+
 ### Fixed
 - A list item that wraps is read whole: a page's Invariants item and a `promises.md` entry take in their indented continuation lines, so a pointer or a `Held by:` written over two lines is read as one. A blank line, an unindented line, the next item or a fence ends an item.
 
