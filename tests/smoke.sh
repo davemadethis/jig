@@ -6,27 +6,44 @@
 #   bash tests/smoke.sh --list        the section names
 # Each section runs in its own process and temp folder, so sections, and whole runs started at
 # the same time, are independent. Output is printed section by section, in file order, and the
-# last case proves the user's real jig config was left alone.
+# last case proves no section wrote jig's user files outside its own folder.
 set -u
 # None of the caller's git variables: under `git bisect run` or a hook, a GIT_DIR left set sent the
 # sections' setup (git init, git config) into the caller's repo, which got core.bare=true.
 unset $(git rev-parse --local-env-vars)
-# Listing and hash of every file under a folder; empty when it doesn't exist.
-cfg_state() { python3 - "$1" <<'PY'
-import hashlib, os, sys
-for d, _, fs in sorted(os.walk(sys.argv[1])):
-    print(d)
-    for f in sorted(fs):
-        p = os.path.join(d, f); print(p, hashlib.sha256(open(p, 'rb').read()).hexdigest())
-PY
-}
-REAL_CFG="$HOME/.config/jig"
 # The checkout, in the form both bash and the Python snippets open: on Windows C:/..., as
 # Python reads no /c/ prefix.
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # Smoke's one test for Windows: Git for Windows' bash, which comes with cygpath.
 win=; command -v cygpath >/dev/null 2>&1 && win=1
 [ -z "$win" ] || ROOT=$(cygpath -m "$ROOT")
+# A run reads only the files it started with. bash reads a script as it runs it, and each unit
+# reads the checkout when its slot comes, so an edit made mid-run reached later units or garbled
+# this script. So before anything else the run copies what it reads, as the working tree holds it
+# (git's ignored files, a __pycache__ among them, left out), into its own folder, and runs again
+# from there. This is near the top so bash has read little of the checkout's file when it leaves.
+case "${1:-}" in --list|--unit|--from) ;; *)
+  # In the form the copy's own `pwd` gives it (no doubled slash from a TMPDIR ending in one).
+  RUN=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/jig-smoke.XXXXXX")" && pwd)
+  python3 - "$ROOT" "$RUN/src" <<'PY' || { rm -rf "$RUN"; exit 2; }
+import os, shutil, subprocess, sys
+root, dest = sys.argv[1], sys.argv[2]
+names = subprocess.run(["git", "-C", root, "ls-files", "-co", "--exclude-standard", "-z", "--",
+                        "plugin", "tests", "docs", "scripts", "assets"],
+                       check=True, capture_output=True).stdout.decode().split("\0")
+for n in filter(None, names):
+    src = os.path.join(root, n)
+    if os.path.isfile(src):   # a tracked file deleted in the working tree is no file of the run's
+        os.makedirs(os.path.dirname(os.path.join(dest, n)), exist_ok=True)
+        shutil.copy2(src, os.path.join(dest, n))
+PY
+  echo "smoke: runs from its copy in $RUN/src"
+  exec bash "$RUN/src/tests/smoke.sh" --from "$ROOT" "$RUN" "$@" ;;
+esac
+# --from <checkout> <run folder> <args>: this is the run's copy. The checkout stays named for the
+# one case that reads its git index (CHECKOUT); everything else reads the copy.
+if [ "${1:-}" = --from ]; then export SMOKE_CHECKOUT="$2"; RUN=$3; shift 3; fi
+CHECKOUT=${SMOKE_CHECKOUT:-$ROOT}
 P="$ROOT/plugin/templates"
 # bclaim: each buffer row on stdin (`| B1 | claim | now | decided | Open |`) written as a claim file (tests/claims.py)
 bclaim() { python3 "$TESTS/claims.py"; }
@@ -151,9 +168,12 @@ $1"; }
 mkf() { for f in "$@"; do mkdir -p "$(dirname "$f")" && printf 'x\n' > "$f"; done; }
 renamed() { git diff --cached -M --name-status | grep -q "^R100	$1	$2\$"; }
 wt() { git -c core.hooksPath=/dev/null worktree add -q "$@" 2>/dev/null; }
+# tjig: the template folder copied in as .jig/, as `jig init` would find it tracked: a bytecode
+# cache beside the template's jig.py (a worker's py_compile makes one, and git ignores it) stays out.
+tjig() { cp -r "$P/jig" .jig && rm -rf .jig/__pycache__; }
 pcnew() {  # pcnew <dir>: a git repo with the template copied in, nothing committed
   mkdir -p "$1" && cd "$1" && git init -q -b main && git config user.email t@t && git config user.name t
-  cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
+  tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
 pcfold() { sed -i.bak -e 's/^- \[ \]/- [x]/' -e '/ vs .* § /s/___/agrees/' -e 's/___/smoke/g' .jig/process/handoffs/*.md && rm .jig/process/handoffs/*.bak; }
 setjson() {  # setjson <file> <key> <value>
   python3 -c "import json,sys; f=sys.argv[1]; d=json.load(open(f)); d[sys.argv[2]]=sys.argv[3]; json.dump(d, open(f,'w'), indent=2)" "$@"; }
@@ -191,7 +211,7 @@ fbj() { fb "$@" && sed -i.bak 's/^target: this$/target: jig/' "$1/$2" && rm "$1/
 # ---------------------------------------------------------------- rules
 sec_rules() {
 cd "$T" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && chmod +x .jig/process/scripts/*.sh
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && chmod +x .jig/process/scripts/*.sh
 mkdir -p docs/alpha src
 printf 'x=1\n' > src/a.py
 printf '# A\n\n## 28 Alpha\ntext\n\n## 29 Beta\ntext\n' > docs/alpha/alpha.md
@@ -334,7 +354,7 @@ then ok "$msg"; else bad "$msg"; fi
 
 I="$T/init"
 mkdir -p "$I" && cd "$I" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 
 msg="init: root holds only AGENTS.md, CHANGELOG.md, CLAUDE.md, .jig/ and docs/: the roadmap is .jig/project/roadmap.json, with no view file"
@@ -358,7 +378,7 @@ o1=$(CLAUDE_PROJECT_DIR="$I" bash "$P/../scripts/check.sh"); rm .jig/process/scr
 expect_pass test "$o1" = dot -a -z "$(CLAUDE_PROJECT_DIR="$I" bash "$P/../scripts/check.sh")"
 cp "$T/check.keep" .jig/process/scripts/check.sh && rm -r scripts
 msg="plugin hook: every .sh in the plugin is tracked executable, and every hook command runs through bash"
-expect_pass sh -c "test -z \"\$(git -C '$P/..' ls-files -s -- '*.sh' | grep '^100644')\" && ! grep '\"command\"' '$P/../hooks/hooks.json' | grep -vq '\"command\": \"bash '"
+expect_pass sh -c "test -z \"\$(git -C '$CHECKOUT/plugin' ls-files -s -- '*.sh' | grep '^100644')\" && ! grep '\"command\"' '$P/../hooks/hooks.json' | grep -vq '\"command\": \"bash '"
 msg="plugin hook: a failing .jig/process/scripts/check.sh blocks the stop (exit 2), even with its executable bit lost"
 cp .jig/process/scripts/check.sh "$T/check.keep" && printf '#!/bin/sh\necho failed >&2; exit 2\n' > .jig/process/scripts/check.sh && chmod -x .jig/process/scripts/check.sh
 CLAUDE_PROJECT_DIR="$I" bash "$P/../scripts/check.sh" 2>/dev/null; rc=$?
@@ -396,7 +416,7 @@ assert r['homeless'] == [], r['homeless']"
 
 H="$T/hardware"
 mkdir -p "$H" && cd "$H" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/devkit docs/gpio main
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/devkit docs/gpio main
 printf '# Devkit\n' > docs/devkit/devkit.md && printf '# GPIO\n' > docs/gpio/gpio.md
 printf 'int led = 48;\n' > main/app.c && printf 'CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y\n' > sdkconfig
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && board "b['boards'] = ['docs/devkit/devkit.md']" && git add -A && git commit -qm board
@@ -548,7 +568,7 @@ expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'no board at .jig/proc
 # ---------------------------------------------------------------- the board, split
 sec_board_split() {
 B="$T/jobs"; mkdir -p "$B" && cd "$B" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs src
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs src
 printf '# D\n\n## 1 One\n' > docs/d.md && printf 'x=1\n' > src/a.py
 git add -A && git commit -qm init && $J init --visibility private >/dev/null
 
@@ -640,7 +660,7 @@ expect_pass sh -c "! grep -q '\"log\"' .jig/process/config.json .jig/project/job
 # .jig/product/systems.json, which replaces docmap.json.
 sec_systems() {
 SY="$T/systems"; mkdir -p "$SY" && cd "$SY" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/net docs/watch src/net main
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/net docs/watch src/net main
 printf '# Net\n\nNet is.\n' > docs/net/net.md && printf '# Watch\n\nThe board.\n' > docs/watch/watch.md
 printf 'x=1\n' > src/net/a.py && printf 'int x;\n' > main/app.c
 git add -A && git commit -qm init && $J init --visibility private >/dev/null
@@ -808,7 +828,7 @@ expect_pass sh -c "echo \"\$0\" | grep -qx '  tests: tests/test_net.py, y, watch
 sec_worktree_setup() {
 W="$T/setup"; LOG="$T/setup.log"
 mkdir -p "$W" && cd "$W" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p src && printf 'x=1\n' > src/a.py
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p src && printf 'x=1\n' > src/a.py
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 
 msg="setup: after init, .jig/process/scripts/setup.sh is executable, all TODOs, and exits 0"
@@ -982,7 +1002,7 @@ expect_refuse $J merge --done
 # ---------------------------------------------------------------- metarepo
 sec_metarepo() {
 M="$T/meta"; mkdir -p "$M" && cd "$M" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
 $J init --visibility private --meta --name docs >/dev/null
 msg="meta: init --meta writes docs/glossary.md, no GLOSSARY.md or README.md, and kind meta with every family key in config.json"
 expect_pass sh -c "test ! -e GLOSSARY.md && test ! -e README.md && test \"\$(grep '^#' docs/glossary.md | tr '\n' '|')\" = '# Glossary|# Basic terms|' && test ! -e .jig/process/meta.json && python3 -c \"import json; c = json.load(open('.jig/process/config.json')); assert (c['kind'], c['name'], c['type'], c['members'], c['head'], c['pin'], c['contract_paths']) == ('meta', 'docs', 'mono', [], None, None, None), c\""
@@ -1115,7 +1135,7 @@ cd "$M"
 
 # A decision entry and the pages citing it are one home: changing the entry asks those pages.
 MF="$T/meta-fold"; mkdir -p "$MF" && cd "$MF" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
 $J init --visibility private --meta --name docs >/dev/null
 mkdir -p docs/pages notes && ulog '### D-007 x
 Accepted (owner, 2026-11-01).
@@ -1160,7 +1180,7 @@ out=$($J decision D-007 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'D-0007
 # AGENTS.md's metarepo block: jig's words for the rules every task meets, written at setup,
 # refreshed only in a job (M4), and no line of it read as the repo's procedure.
 MB="$T/mab"; mkdir -p "$MB" && cd "$MB" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null
 msg="meta block: a plain jig init writes no metarepo block"
 expect_pass sh -c "! grep -q 'jig:meta' AGENTS.md"
 out=$($J init --visibility private --meta --name mab 2>&1)
@@ -1188,7 +1208,7 @@ git add -A && git commit -qm "TOOL: AGENTS.md block" && $J reviewed >/dev/null &
 msg="meta block: after the job merges, update's dry run lists no AGENTS.md line"
 out=$($UP 2>&1); expect_pass sh -c "grep -qx -- '- Only .jig release. tags.' AGENTS.md && ! echo \"\$0\" | grep -q '^  AGENTS.md'" "$out"
 MP="$T/mpa"; mkdir -p "$MP" && cd "$MP" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && cfgset kind '"para"' && cp .jig/process/config.json "$T/mpa.cfg" && cp AGENTS.md "$T/mpa.before"
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && cfgset kind '"para"' && cp .jig/process/config.json "$T/mpa.cfg" && cp AGENTS.md "$T/mpa.before"
 out=$($J init --visibility private --meta 2>&1); rc=$?
 msg="meta block: init --meta in a pararepo refuses, writing neither its config nor a block"
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'pararepo' && cmp -s .jig/process/config.json \"\$2\" && cmp -s AGENTS.md \"\$1\"" "$out" "$T/mpa.before" "$T/mpa.cfg"
@@ -1198,7 +1218,7 @@ cd "$M"
 # ---------------------------------------------------------------- staging
 sec_staging() {
 ST="$T/st"; mkdir -p "$ST" && cd "$ST" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 
 msg="staging: init leaves .jig/project/staging/ with only its .gitignore, and a dropped file is untracked"
 stage a.md this spec new a.md
@@ -1354,7 +1374,7 @@ rm .jig/project/staging/w.md
 
 # A staged doc's folder of attachments, x/ beside x.md, is held, landed and dropped with it.
 SA="$T/sta"; mkdir -p "$SA" && cd "$SA" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 printf '{"products": [], "phases": [], "no_phase": []}\n' > .jig/project/roadmap.json && git add -A && git commit -qm roadmap
 attach() { mkdir -p ".jig/project/staging/$1" && printf 'PNG' > ".jig/project/staging/$1/session-1.png" && printf '# Report\n\nwhat the screen showed\n' > ".jig/project/staging/$1/report.md"; }
 stage x.md this feature-request new .jig/project/specs/x.md '# X\n\nSee [the shot](x/session-1.png) and <.jig/project/staging/x/report.md>.\n'; attach x
@@ -1426,6 +1446,25 @@ git add -A
 msg="staging: and a job's commit of it passes M3 and R3, the idea being its own record"; expect_pass git commit -qm "idea-?which-wire-format: x"
 cd "$M"
 
+msg="staging: a report written exactly from the feedback skill's header template is listed in the jig repo with no id fault"
+SJ="$T/st-jig"; mkdir -p "$SJ" && cd "$SJ" && git init -q -b main && git config user.email t@t && git config user.name t
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null \
+  && cfgset name '"jig"' && git add -A && git commit -qm board
+mkdir -p "$T/kelvar" && $J repos add "$T/kelvar" --name kelvar >/dev/null
+# The template's lines as the skill writes them, each <placeholder> filled with a value of its kind.
+python3 - "$P/../skills/feedback/SKILL.md" "$(tok kelvar)" > .jig/project/staging/feedback-2026-12-21-x.md <<'PY'
+import re, sys
+text = open(sys.argv[1]).read()
+block = re.search(r"```yaml\n(.*?)\n *```", text, re.S).group(1)
+fill = {"source": "2026-12-21 / a repo on jig", "from": sys.argv[2], "jig_version": "0123456789ab"}
+out = [re.sub(r"<[^>]*>", fill.get(l.strip().partition(":")[0], ""), l.strip()) for l in block.splitlines()]
+print("\n".join(out) + "\n# R\n\n## The issue\n\nx")
+PY
+out=$($J staging 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q feedback-2026-12-21-x && ! echo \"\$0\" | grep -q 'is no id' && ! grep -q '^id:' .jig/project/staging/feedback-2026-12-21-x.md" "$out"
+[ "$rc" = 0 ] || echo "$out"
+$J repos remove kelvar >/dev/null; cd "$M"
+
 msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner or report on jig are user-only; read-only ones stay listed"
 expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt designer feedback grant init introduce relay release repos send update "
 
@@ -1437,10 +1476,10 @@ expect_refuse grep -lE '^description:.*[<>]' "$P"/../skills/*/SKILL.md "$P"/skil
 sec_pararepo() {
 export JIG_CONFIG="$T/repos.json"     # never the user's real list
 MR="$T/mr"; mkdir -p "$MR" && cd "$MR" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
 $J init --visibility private --meta --name docs >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 PR="$T/pr"; mkdir -p "$PR" && cd "$PR" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api && printf 'x=1\n' > api/a.py
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api && printf 'x=1\n' > api/a.py
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 git clone -q "$MR" mrclone
 
@@ -1573,7 +1612,7 @@ git -C mrclone worktree remove --force "$T/mrclone-fmt"
 expect_pass sh -c "$J sync 2>&1 | grep -qF 'proposal propose/pr-fmt (.jig/project/specs/x.md): not merged'"
 msg="R2: a propose/ branch in a repo that isn't a metarepo is on no job, as any other branch"
 NM="$T/nometa"; mkdir -p "$NM" && git -C "$NM" init -q -b main && git -C "$NM" config user.email t@t && git -C "$NM" config user.name t
-out=$(cd "$NM" && cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board \
+out=$(cd "$NM" && tjig && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board \
   && $J open other-job --owns docs/other.md >/dev/null 2>&1 && git add -A && git commit -qm "TOOL: open other-job" \
   && git -c core.hooksPath=/dev/null worktree add -q -b propose/x "$T/nometa-x" main >/dev/null \
   && cd "$T/nometa-x" && mkdir -p docs && printf 'x\n' > docs/x.md && git add docs/x.md && git commit -qm "docs: x" 2>&1); rc=$?
@@ -1733,13 +1772,13 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"pointers branch pro
 
 # A metarepo release that moves one page and deletes another, and a pararepo citing both.
 MM="$T/mm"; mkdir -p "$MM/docs/products/hardware" && cd "$MM" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .
 printf '# Tamble\n\nA board.\n\n## Two stages\n\nOne, then two.\n\n## Interaction (rev 2)\n\nPress, then hold.\n\n## Power\n\nUSB.\n' > docs/products/hardware/tamble.md
 printf '# Gone\n\nSoon.\n' > docs/products/gone.md && git add -A && git commit -qm init
 $J init --visibility private --meta --name mm >/dev/null
 git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 PP="$T/pp"; mkdir -p "$PP" && cd "$PP" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api docs .jig/project/specs .jig/process/ledgers .jig/process/handoffs && printf 'x=1\n' > api/a.py
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api docs .jig/project/specs .jig/process/ledgers .jig/process/handoffs && printf 'x=1\n' > api/a.py
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 git clone -q "$MM" mmclone && $J init --visibility private --para mm --location mmclone --contract 'api/**' >/dev/null && git add -A && git commit -qm para-init
 famall mmfam
@@ -1849,11 +1888,11 @@ expect_refuse grep -rnE '"E-' "$P/.."
 # for, as its own specs and Accepted decisions; then the batch staged where it belongs.
 export JIG_CONFIG="$T/rp-repos.json"
 RM="$T/rm"; mkdir -p "$RM/docs/products/widget" && cd "$RM" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && printf '# Widget\n\nA board.\n' > docs/products/widget/widget.md
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && printf '# Widget\n\nA board.\n' > docs/products/widget/widget.md
 git add -A && git commit -qm init && $J init --visibility private --meta --name hub >/dev/null
 python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['members']=['rp']; json.dump(d, open(f,'w'), indent=2)" && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 RP="$T/rp"; mkdir -p "$RP" && cd "$RP" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api && printf 'x=1\n' > api/a.py
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api && printf 'x=1\n' > api/a.py
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 git clone -q "$RM" hubclone && $J init --visibility private --para hub --location hubclone --contract 'api/**' >/dev/null && git add -A && git commit -qm para-init
 famall hubfam
@@ -1888,7 +1927,7 @@ expect_pass sh -c "test $rc -ne 0 && echo \"\$0\" | grep -q 'needs judgment' && 
 # ---------------------------------------------------------------- release
 sec_release() {
 RL="$T/rl"; mkdir -p "$RL" && cd "$RL" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && printf 'dist/\n' > .gitignore && printf '0.0.0\n' > VERSION && git add -A && git commit -qm init
+tjig && printf 'dist/\n' > .gitignore && printf '0.0.0\n' > VERSION && git add -A && git commit -qm init
 $J init --visibility private >/dev/null && git add -A && git commit -qm board
 msg="release: an undefined protocol refuses and points to /jig:release, naming the kind"
 out=$($JREL --version 1.0.0 2>&1)
@@ -1981,7 +2020,7 @@ git switch -q -c side && expect_refuse $JREL; git switch -q main
 # ---------------------------------------------------------------- R6 takes and unique numbers
 sec_r6_takes() {
 R="$T/r6"; mkdir -p "$R" && cd "$R" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs src
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs src
 printf '# D\n\n## 1 One\n\n### 1.1 First\n' > docs/d.md
 printf 'SCHEMA_VERSION = 17\n' > src/storage.py && printf 'SCHEMA_VERSION = 17\n' > src/plain.py
 git add -A && git commit -qm init && $J init --visibility private >/dev/null
@@ -2016,7 +2055,7 @@ printf '### 12.1 New\n' > docs/n.md; git add -A; expect_pass git commit -qm s12
 # ---------------------------------------------------------------- R6 as ints, M5 in a job's flow, a decisions destination
 sec_r6_ints() {
 MJ="$T/metajob"; mkdir -p "$MJ" && cd "$MJ" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
 $J init --visibility private --meta --name docs >/dev/null && git add -A && git commit -qm "meta-init"
 python3 - <<'EOF'
 import json; c = json.load(open('.jig/process/config.json'))
@@ -2083,7 +2122,7 @@ rm .jig/project/staging/de.md
 # ---------------------------------------------------------------- merge after a sync, the gate's own scratch merge, jig reserve
 sec_merge_after_sync() {
 MS="$T/msync"; mkdir -p "$MS" && cd "$MS" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs
 printf '# D\n\n## 1 One\n' > docs/d.md && printf '# Changelog\n' > CHANGELOG.md
 git add -A && git commit -qm init && $J init --visibility private >/dev/null
 python3 - <<'EOF'
@@ -2169,7 +2208,7 @@ expect_refuse git commit -qm four; git reset -q --hard && git switch -q main
 sec_repos() {
 export JIG_CONFIG="$T/repos-cmd.json"
 RP="$T/rp"; mkdir -p "$RP" && cd "$RP" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init --visibility private >/dev/null
+tjig && git add -A && git commit -qm init && $J init --visibility private >/dev/null
 msg="repos add: this folder, under its own name and path, and no kind stored"
 out=$($J repos add 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^rp (ortho) → ' && python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['rp']; assert 'kind' not in e and e['path'].endswith('/rp'), e\"" "$out"
@@ -2207,7 +2246,7 @@ expect_refuse sh -c "$J repos | grep -q 'tool reports wait'"
 # The board's name follows the listed name, on trunk, staged for the owner to commit.
 export JIG_CONFIG="$T/repos-board.json"
 BN="$T/bn/rp"; mkdir -p "$BN" && cd "$BN" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+tjig && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 bname() { python3 -c "import json; print(json.load(open('$BN/.jig/process/config.json'))['name'])"; }
 aliases() { python3 -c "import json; print(' '.join(json.load(open('$JIG_CONFIG'))['$1'].get('aliases', [])))"; }
 head=$(git rev-parse HEAD)
@@ -2239,7 +2278,7 @@ git switch -q main
 # The report: a renamed folder whose stale entry blocks the re-add.
 export JIG_CONFIG="$T/repos-moved.json"
 OL="$T/mv/old"; mkdir -p "$OL" && cd "$OL" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+tjig && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 $J repos add >/dev/null && cd "$T/mv" && mv old new && cd new
 msg="repos: re-adding a moved checkout under a new name is refused, naming jig repos remove"
 out=$($J repos add --name new 2>&1); rc=$?
@@ -2256,10 +2295,10 @@ expect_pass sh -c "grep -q '\"name\": \"new\"' .jig/process/config.json && git d
 export JIG_CONFIG="$T/repos-meta.json"
 MR="$T/mr/m"; PRP="$T/mr/p"; mkdir -p "$MR" "$PRP"
 cd "$PRP" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init --visibility private >/dev/null
+tjig && git add -A && git commit -qm init && $J init --visibility private >/dev/null
 cfgset kind '"para"' && cfgset type '"mono"' && cfgset head '"m"' && cfgset pin '"v9.9.9"' && cfgset contract_paths '[]' && git add -A && git -c core.hooksPath=/dev/null commit -qm para
 cd "$MR" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init --visibility private >/dev/null
+tjig && git add -A && git commit -qm init && $J init --visibility private >/dev/null
 cfgset kind '"meta"' && cfgset type '"mono"' && cfgset members '["p"]' && git add -A && git -c core.hooksPath=/dev/null commit -qm meta
 git tag v0.1.0 && git -c core.hooksPath=/dev/null commit -q --allow-empty -m next && git tag v0.1.1
 $J repos add >/dev/null && $J repos add p "$PRP" >/dev/null
@@ -2296,7 +2335,7 @@ $J repos rename m-new2 >/dev/null && git -c core.hooksPath=/dev/null commit -qm 
 expect_pass python3 -c "import json; r = json.load(open('$JIG_CONFIG')); assert r['p']['extra'] == 1 and r['m-new2']['aliases'] == ['m', 'm-new'], r"
 msg="init --para --location: a name the metarepo doesn't answer to becomes an alias of its entry, and nothing is written in it"
 QP="$T/mr/qp"; mkdir -p "$QP" && cd "$QP" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+tjig && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 $J init --visibility private --para FOO --location "$MR" --pin v0.1.0 >/dev/null 2>&1; rc=$?
 expect_pass sh -c "test $rc = 0 && test $(mname config.json) = m-new2 && test -z \"\$(git -C '$MR' status --porcelain)\" && test \"\$($J repos which FOO)\" = \"\$($J repos which m-new2)\" && python3 -c \"import json; r = json.load(open('$JIG_CONFIG')); assert 'm-new2' in r and 'FOO' in r['m-new2']['aliases'] and 'FOO' not in r, r\""
 cd "$MR"
@@ -2364,7 +2403,7 @@ expect_pass python3 -c "import json; r=json.load(open('$JIG_CONFIG')); assert r[
 # ---------------------------------------------------------------- workflow
 sec_workflow() {
 WF="$T/wf"; mkdir -p "$WF" && cd "$WF" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && chmod +x .jig/process/scripts/*.sh && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+tjig && chmod +x .jig/process/scripts/*.sh && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 msg="roles: prints jig's defaults, one role per line, in order"
 expect_pass sh -c "$J roles | grep -qx 'worker: tier 2, effort 3' && $J roles | grep -qx 'reviewer: tier 2, effort 2' && test \"\$($J roles | cut -d: -f1 | tr '\n' ' ')\" = 'drafter investigator worker reviewer checker publisher '"
 # fr <from> <role> <advice>: under the role's line, how a session at <from> starts it.
@@ -2787,7 +2826,7 @@ sec_hardware() {
 hwnote() { (cd ".git/jig/worktrees/$1" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note $1" >/dev/null 2>&1); }
 HR="$T/hwref"
 mkdir -p "$HR" && cd "$HR" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/watch/datasheets main
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/watch/datasheets main
 printf '# Watch\n\nA watch board. Defined from: [definition](definition.md).\n\n| PMIC | QX-100 | power | [ds](datasheets/qx-100.pdf) |\n' > docs/watch/watch.md
 printf '%%PDF-fake\n' > docs/watch/datasheets/qx-100.pdf
 # Shaped like a page, but datasheets/ is reserved: a note in it is a reference file.
@@ -4033,10 +4072,12 @@ half=$(echo "$s1" | grep -c '1 of 2 specs left: a2')
 expect_pass sh -c "test $half = 1 && test $rc = 1 && python3 '$T/gfield.py' \"assert g['id'] == '$GW' and g['end']['reason'] == 'wave done', g\"" "$out"
 
 msg="grant: an --until grant is live until its time, then ends with reason time"
-# Ten seconds ahead, so a slow start still finds it to come; then wait until it has passed.
-soon=$(python3 -c "import datetime; print((datetime.datetime.now() + datetime.timedelta(seconds=10)).isoformat(timespec='seconds'))")
-$J grant --until "$soon" >/dev/null 2>&1; GU=$(gfield "print(g['id'])"); live=$($J grant --status >/dev/null 2>&1; echo $?)
-sleep "$(python3 -c "import datetime, sys; print(max(0, (datetime.datetime.fromisoformat(sys.argv[1]) - datetime.datetime.now()).total_seconds() + 1))" "$soon")"
+# A day ahead, so no load on the machine brings its time before the status reads it. The ending reads
+# no clock either: the committed record is given a time already past, as grant.json holds one later.
+ahead=$(python3 -c "import datetime; print((datetime.datetime.now() + datetime.timedelta(days=1)).isoformat(timespec='seconds'))")
+$J grant --until "$ahead" >/dev/null 2>&1; GU=$(gfield "print(g['id'])"); live=$($J grant --status >/dev/null 2>&1; echo $?)
+python3 -c "import json; f = '.jig/project/grant.json'; g = json.load(open(f)); g['bound']['until'] = '2000-01-01T00:00:00Z'; open(f, 'w').write(json.dumps(g, indent=2) + '\\n')" \
+  && git -c core.hooksPath=/dev/null commit -qm "grant: its time passed" -- .jig/project/grant.json >/dev/null 2>&1
 out=$($J grant --status 2>&1); rc=$?
 expect_pass sh -c "test $live = 0 && test $GU != $GW && test $rc = 1 && python3 '$T/gfield.py' \"assert g['id'] == '$GU' and g['end']['reason'] == 'time' and g['bound']['kind'] == 'until', g\"" "$out"
 
@@ -4737,7 +4778,7 @@ r = json.loads(subprocess.check_output(['python3', '.jig/jig.py', 'survey', '--j
 h = {e['path']: e for e in r['homeless']}
 $1"; }
 MD="$T/meta-docs"; mkdir -p "$MD" && cd "$MD" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
 $J init --visibility private --meta --no-hooks >/dev/null
 mkdir -p products/hardware && printf '# x\n\nX is a part.\n' > products/hardware/x.md && git add -A
 msg="meta docs: a page outside docs/ is a page outside the docs tree, to docs/products/x.md"
@@ -4773,7 +4814,7 @@ msg="meta docs: update proposes genres from the folders under docs/, in systems.
 out=$($UP 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^  .jig/product/systems.json: declare its genres.*\"genres\": \[\"products\"\]'" "$out"
 
 MG="$T/meta-genres"; mkdir -p "$MG" && cd "$MG" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
 $J init --visibility private --meta --no-hooks --genres product-ecosystem >/dev/null
 msg="meta docs: --genres product-ecosystem writes the three genres to systems.json, none to config.json"
 expect_pass python3 -c "import json; assert json.load(open('.jig/product/systems.json'))['genres'] == ['products', 'features', 'concepts'] and 'genres' not in json.load(open('.jig/process/config.json'))"
@@ -4783,7 +4824,7 @@ mkdir -p docs/misc && printf '# z\n\nZ is.\n' > docs/misc/z.md && git add -A
 msg="meta docs: with genres set, docs/misc/z.md is in an undeclared genre"
 out=$($J survey 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/misc/z.md: misc/ is no genre'" "$out"
 MC="$T/meta-custom"; mkdir -p "$MC" && cd "$MC" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init --visibility private --meta --no-hooks --genres a,b >/dev/null
+tjig && git add -A && git commit -qm init && $J init --visibility private --meta --no-hooks --genres a,b >/dev/null
 msg="meta docs: --genres a,b writes those two, each a ### term"
 expect_pass sh -c "python3 -c \"import json; assert json.load(open('.jig/product/systems.json'))['genres'] == ['a', 'b']\" && grep -qx '### a' docs/glossary.md && grep -qx '### b' docs/glossary.md"
 
@@ -4895,7 +4936,7 @@ SLOW="pararepo_commands entry_globs report_fixes sync_buffer"
 sec_slash_names() {
 SL="$T/slash"; D=$(date +%F)
 mkdir -p "$SL" && cd "$SL" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p src && printf 'x=1\n' > src/a.py
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p src && printf 'x=1\n' > src/a.py
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 
 git checkout -q -b a/b-c
@@ -5063,7 +5104,7 @@ expect_pass sh -c "echo \"\$0\" | grep -q '^  .jig/product/promises.md H1: held 
 sec_family() {
 export JIG_CONFIG="$T/repos.json"
 fnew() { mkdir -p "$T/$1" && cd "$T/$1" && git init -q -b main && git config user.email t@t && git config user.name t \
-  && cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
+  && tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
 plant() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
 FM="$T/meta"; fnew meta && git add -A && git commit -qm init && $J init --visibility private --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 printf '\n# Tamble\n\nRepo: pa\nKind: software\n\nThe wallet app.\n\n# Familiar App\n\nRepo: pb\nKind: software\n\nThe companion app.\n' >> docs/glossary.md
@@ -5310,7 +5351,7 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'labels tamble-mesh, 
 sec_family_report() {
 export JIG_CONFIG="$T/repos.json"
 rnew() { mkdir -p "$T/$1" && cd "$T/$1" && git init -q -b main && git config user.email t@t && git config user.name t \
-  && cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
+  && tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
 RM="$T/meta"; rnew meta && git add -A && git commit -qm init && $J init --visibility private --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 printf '\n# Tamble\n\nRepo: pa\nKind: software\n\nThe wallet app.\n\n# Familiar App\n\nRepo: pb\nKind: software\n\nThe companion app.\n\n### Teleport\n\nMoving a session.\n' >> docs/glossary.md
 python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['members']=['pa','pb']; json.dump(d, open(f,'w'), indent=2)"
@@ -5393,7 +5434,7 @@ expect_pass sh -c "$J family | grep -q 'no family'"
 sec_meta_shape() {
 export JIG_CONFIG="$T/repos.json"
 snew() { mkdir -p "$T/$1" && cd "$T/$1" && git init -q -b main && git config user.email t@t && git config user.name t \
-  && cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
+  && tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
 plant() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
 SM="$T/meta"; snew meta && git add -A && git commit -qm init && $J init --visibility private --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 printf '\n# Tamble\n\nRepo: pa\nKind: software\n\nThe wallet app.\n\n# Familiar App\n\nRepo: pb\nKind: software\n\nThe companion app.\n' >> docs/glossary.md
@@ -5452,7 +5493,7 @@ expect_pass sh -c "cd '$T/pb' && $J family | sed -n '/^One pararepo/,\$p' | cmp 
 sec_roadmap_edit() {
 export JIG_CONFIG="$T/repos.json"
 enew() { mkdir -p "$T/$1" && cd "$T/$1" && git init -q -b main && git config user.email t@t && git config user.name t \
-  && cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
+  && tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
 EM="$T/meta"; enew meta && git add -A && git commit -qm init && $J init --visibility private --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 printf '\n# Tamble\n\nRepo: pa\nKind: software\n\nThe wallet app.\n\n# Familiar App\n\nRepo: pb\nKind: software\n\nThe companion app.\n\n### Teleport\n\nMoving a session.\n' >> docs/glossary.md
 python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['members']=['pa','pb']; json.dump(d, open(f,'w'), indent=2)"
@@ -6009,7 +6050,7 @@ msg="roadmap: on a conflicted merge, following jig's steps (resolve, add, --numb
 expect_pass sh -c "! echo \"\$0\" | grep -q 'roadmap --write' && test \"\$($J roadmap | grep -E '^  a/x ' | awk '{print \$2}')\" = done" "$out"
 
 RT="$T/rm-meta"; mkdir -p "$RT" && cd "$RT" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private --meta >/dev/null 2>&1 && git add -A && git commit -qm "GLOSSARY: board"
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private --meta >/dev/null 2>&1 && git add -A && git commit -qm "GLOSSARY: board"
 printf '## a\nScopes:\n- `x`: y\n' > .jig/roadmap.md && rj && git add -A && git commit -qm "GLOSSARY: roadmap"
 git init -q --bare "$T/rm-meta-remote.git" && git remote add origin "$T/rm-meta-remote.git"
 msg="roadmap: in a metarepo, pre-push passes the trunk roadmap commit as M4 bookkeeping"
@@ -6388,7 +6429,7 @@ expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'phase gamma (Prototyp
 
 # A metarepo planning two products: the order holds within each, never across them.
 fnew() { mkdir -p "$T/$1" && cd "$T/$1" && git init -q -b main && git config user.email t@t && git config user.name t \
-  && cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
+  && tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
 PM="$T/meta"; fnew meta && git add -A && git commit -qm init && $J init --visibility private --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 printf '\n# Tamble\n\nRepo: pa\nKind: software\n\nThe wallet.\n\n# Familiar App\n\nRepo: pb\nKind: software\n\nThe companion app.\n' >> docs/glossary.md
 python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['members']=['pa','pb']; json.dump(d, open(f,'w'), indent=2)"
@@ -6707,7 +6748,7 @@ Touches: docs/shared.md
 Built for `exits/capital-event` again.' && git add -A && refused new
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'decisions/0006-new.md line .* names .exits/capital-event., the project'" "$out"
 BM="$T/boundary-meta"; mkdir -p "$BM" && cd "$BM" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private --meta >/dev/null 2>&1 && git add -A && git commit -qm "GLOSSARY: board"
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private --meta >/dev/null 2>&1 && git add -A && git commit -qm "GLOSSARY: board"
 git rm -q .jig/project/roadmap.json && git -c core.hooksPath=/dev/null commit -qm "GLOSSARY: no roadmap, from before the rule"
 msg="boundary: in a metarepo, the hook refuses docs/products/roadmap.md, a page under docs/"
 mkdir -p docs/products && printf '# Plan\n' > docs/products/roadmap.md && git add -A && refused "GLOSSARY: plan"
@@ -7243,7 +7284,7 @@ sec_ideas_meta() {
 IMT="$T/im"; mkdir -p "$IMT"
 emerge() { b=$1 s=$2; shift 2; git switch -q -c "$b" && git add -A -- "$@" && git commit -qm "$s" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit "$b"; }
 M="$IMT/M"; mkdir -p "$M" && cd "$M" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/products && printf '# X\n\nThe x product.\n' > docs/products/x.md
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/products && printf '# X\n\nThe x product.\n' > docs/products/x.md
 git add -A && git commit -qm init && $J init --visibility private --meta --name M >/dev/null && git add -A && git commit -qm "TOOL: meta-init"
 cfgset members '["L"]' && git add -A && git commit -qm "TOOL: pararepos"
 ulog '### D-001 does x wake?
@@ -7253,7 +7294,7 @@ Accepted (owner, 2026-11-01).
 Touches: docs/products/x.md'
 emerge e1 "D-0002, idea-01: start" .jig docs && $JREL >/dev/null 2>&1
 L="$IMT/L"; mkdir -p "$L" && cd "$L" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 $J init --visibility private --para M --location "$M" --pin v0.1.0 >/dev/null && $J repos add "$L" --name L >/dev/null && fam mfam M L && git add -A && git commit -qm para
 mkdir -p .jig/project/specs && printf '# l\n\nSource: chat\n\nAsks `M/.jig/product/ideas/01-does-x-wake.md`.\n' > .jig/project/specs/l.md && inum .jig/project/specs/l.md && git add -A && git commit -qm "l cites idea 01"
 cd "$M"
@@ -7332,14 +7373,14 @@ expect_pass sh -c "grep -q 'docs/ids.md' .git/jig/worktrees/s2/.jig/process/hand
 
 # A metarepo superseding a record its pararepo cites: the pin bump's sync names the successor.
 SM2="$T/sm"; mkdir -p "$SM2" && cd "$SM2" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
 $J init --visibility private --meta --name sm >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 git switch -q -c a && ulog '### D-001 ids are numbers
 Accepted (owner, 2026-11-01).
 Touches: docs/shared.md' && git add -A && git commit -qm "D-0001: ids" && $J reviewed >/dev/null
 git switch -q main && git merge -q --no-ff --no-edit a && $JREL $(mf) >/dev/null
 SP="$T/sp"; mkdir -p "$SP" && cd "$SP" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api .jig/project/specs && printf 'x=1\n' > api/a.py
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api .jig/project/specs && printf 'x=1\n' > api/a.py
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 git clone -q "$SM2" smclone && $J init --visibility private --para sm --location smclone --contract 'api/**' >/dev/null && git add -A && git commit -qm para-init
 famall smfam
@@ -7862,7 +7903,7 @@ sbafter() { perl -pi -e "s/^(source: .*)\$/\$1\nafter: $2/" ".jig/project/stagin
 sec_staging_batches() {
 export JIG_CONFIG="$T/sb-repos.json" XDG_CONFIG_HOME="$T/sb-config"
 SB="$T/sb"; mkdir -p "$SB" && cd "$SB" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+tjig && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 # named so that name order and after: order disagree
 stage z.md this doc new docs/z.md; stage b.md this doc new docs/b.md; stage c.md this doc new docs/c.md
 sbafter b.md z.md; sbafter c.md b.md
@@ -8379,7 +8420,7 @@ expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/a/s/s.md: section: .*\[sectio
 
 # A metarepo's pages move in a job (M4): trunk records the yes, and makes no move.
 FM="$T/findings-meta"; mkdir -p "$FM" && cd "$FM" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
 $J init --visibility private --meta --no-hooks >/dev/null && git add -A && git commit -qm meta
 mkdir -p docs/g/p docs/g/q && printf '# P\n\nP is a thing.\n' > docs/g/p/p.md && printf '# Q\n\nQ is a thing.\n' > docs/g/q/q.md && git add -A && git commit -qm pages
 msg="findings: in a metarepo, update --apply lists an approved move as a job's and makes none"
@@ -9482,7 +9523,7 @@ PBT="$T/pb"; mkdir -p "$PBT"
 emerge() { b=$1 s=$2; shift 2; git switch -q -c "$b" && git add -A -- "$@" && git commit -qm "$s" && $J reviewed >/dev/null && git switch -q main && git merge -q --no-ff --no-edit "$b"; }
 # M holds a schema A builds against: an artifact. B reads M's docs and consumes nothing.
 M="$PBT/M"; mkdir -p "$M" && cd "$M" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/products schemas && printf '# W\n\nThe w product.\n' > docs/products/w.md && printf '{"v": 1}\n' > schemas/x.json
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/products schemas && printf '# W\n\nThe w product.\n' > docs/products/w.md && printf '{"v": 1}\n' > schemas/x.json
 git add -A && git commit -qm init && $J init --visibility private --meta --name M >/dev/null && git add -A && git commit -qm "TOOL: meta-init"
 cfgset members '["A", "B"]' && git add -A && git commit -qm "TOOL: pararepos"
 ulog '### D-001 one
@@ -9491,7 +9532,7 @@ Touches: docs/products/w.md'
 emerge e1 "D-0001: start" .jig/product/decisions; $JREL >/dev/null 2>&1
 for r in A B; do
   mkdir -p "$PBT/$r" && cd "$PBT/$r" && git init -q -b main && git config user.email t@t && git config user.name t
-  cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+  tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 done
 cd "$PBT/A" && $J init --visibility private --para M --location "$M" --contract 'schemas/**' >/dev/null && $J repos add "$PBT/A" --name A >/dev/null && git add -A && git commit -qm para
 cd "$PBT/B" && $J init --visibility private --para M --location "$M" --contract 'api/**' >/dev/null && $J repos add "$PBT/B" --name B >/dev/null && git add -A && git commit -qm para
@@ -9577,7 +9618,7 @@ mvlines() { ulog "### Removed
 - docs/products/tamble/tamble.md § Mods: moved to ${4:-L/docs/tamble.md § Mods}."; }
 
 M="$MV/M"; mkdir -p "$M" && cd "$M" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/products/tamble
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/products/tamble
 printf '# Battery\n\nThe battery.\n' > docs/products/tamble/battery.md
 printf '# Tamble\n\nThe tamble.\n\n## Mods\n\nMods snap on.\n\n## Body\n\nRound.\n' > docs/products/tamble/tamble.md
 printf '# Roadmap\n\n## alpha\nScopes:\n- `battery`: the battery (touches docs/products/tamble/battery.md)\n\n## No phase\n- `charge`: Charging; parked 2026-11-01 (touches docs/products/tamble/battery.md)\n' > .jig/roadmap.md.keep
@@ -9607,7 +9648,7 @@ $JREL >/dev/null 2>&1
 $J repos add "$M" --name M >/dev/null
 
 L="$MV/L"; mkdir -p "$L" && cd "$L" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 $J init --visibility private --para M --location "$M" --pin v0.1.0 >/dev/null && $J repos add "$L" --name L >/dev/null && fam mfam M L && git add -A && git commit -qm para
 mkdir -p docs && printf '# Dock\n\nPer `M/%s/0002-two.md`, and `M/%s/0001-one.md` before it, and `M/%s/04-four.md` open.\nSee `M/docs/products/tamble/battery.md` and `M/docs/products/tamble/tamble.md § Mods`.\n' $D $D $I > docs/dock.md && git add -A && git commit -qm "dock cites M"
 
@@ -9768,7 +9809,7 @@ expect_pass sh -c "echo \"\$0\" | grep -q '0002-two.md, which M main moved: now 
 # Moves in every direction, both ends recorded.
 setjson .jig/process/config.json pin v0.1.1 && $J init --visibility private --para >/dev/null 2>&1 && git add -A && git commit -qm "meta: M v0.1.0 → v0.1.1" >/dev/null 2>&1
 K="$MV/K"; mkdir -p "$K" && cd "$K" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 $J init --visibility private --para M --location "$M" --pin v0.1.1 >/dev/null && $J repos add "$K" --name K >/dev/null && git add -A && git commit -qm para
 ( cd "$M" && cfgset members '["L", "K"]' && git add -A && git -c core.hooksPath=/dev/null commit -qm "TOOL: K joins" )
 cd "$M"
@@ -9862,7 +9903,7 @@ msg="moves: L's citation of superseded 0001 names its successor's move"
 expect_pass sh -c "echo \"\$0\" | grep -q '0001-one.md, which M main supersedes by D-0002, which it moved: now $D/0001-two.md, this repo'" "$out"
 msg="moves B (no family): a move line in a stand-alone repo is refused, saying it has no family"
 S="$MV/S"; mkdir -p "$S" && cd "$S" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs && printf '# A\n\nA is.\n' > docs/a.md && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs && printf '# A\n\nA is.\n' > docs/a.md && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 git rm -q docs/a.md && ulog '### Removed
 
 - docs/a.md: moved to X/docs/a.md.' && git add -A; out=$(git commit -qm "a away" 2>&1); rc=$?
@@ -10832,7 +10873,7 @@ expect_pass sh -c "$Jq queue | grep -qx 'running: 0' && $Jq queue | grep -qx 'wa
 sec_movein() {
 export JIG_CONFIG="$T/repos.json"
 mnew() { mkdir -p "$T/$1" && cd "$T/$1" && git init -q -b main && git config user.email t@t && git config user.name t \
-  && cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
+  && tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
 mplant() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
 mspec() { mkdir -p .jig/project/specs && printf '# %s\n\nSource: smoke\nScope: %s\n\n## Intent\nx\n\n## Touches\n- `src/x.py`\n' "$1" "$2" > ".jig/project/specs/$1.md"; sphold "$1"; }
 mpara() {  # mpara <name> <roadmap>: a pararepo of M keeping a roadmap of its own
@@ -11047,7 +11088,7 @@ sec_move() {
 export JIG_CONFIG="$T/repos.json"
 D=.jig/product/decisions; I=.jig/product/ideas
 gnew() { mkdir -p "$T/$1" && cd "$T/$1" && git init -q -b main && git config user.email t@t && git config user.name t \
-  && cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
+  && tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
 gplant() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
 gland() {  # gland <file>: this repo resolves a staged file on a branch and merges it, numbering its entry
   git switch -q -c "land-$1" && $J staging resolve "$1" >/dev/null 2>&1 && git add -A && git commit -qm "D-?x: land $1" >/dev/null 2>&1 \
@@ -11646,6 +11687,15 @@ msg="folders: CHANGELOG.md is at the root, project/ holds the plan and its talk,
 expect_pass sh -c "test -f CHANGELOG.md && test ! -e .jig/product/decisions.md && test ! -e .jig/product/ideas.md && test -f .jig/project/roadmap.json && test -f .jig/project/jobs.json && test -f .jig/project/staging/.gitignore && test -f .jig/project/inbox/.gitignore && test -f .jig/process/config.json && test -f .jig/product/systems.json && test -f .jig/process/rules/rules-jobs.md && test -f .jig/process/templates/spec.md && test -x .jig/process/scripts/setup.sh"
 msg="folders: its commit passes the hook, and update has nothing to do"
 expect_pass sh -c "git add -A && git commit -qm board && test \"\$($UP 2>&1 | head -1)\" = 'up to date'"
+# A template folder with a bytecode cache beside its jig.py, made as py_compile makes it.
+PT="$T/fo-tpl"; mkdir -p "$PT" && cp -r "$P/jig" "$P/AGENTS.md" "$P/CLAUDE.md" "$PT/" && python3 -m py_compile "$PT/jig/jig.py"
+msg="folders: with a __pycache__ beside the template's jig.py, a fresh init's .jig/ still holds exactly jig.py, product, project and process"
+FC="$T/fo-cache"; (P="$PT"; pcnew "$FC" && git add -A && git commit -qm init && $J init --visibility private >/dev/null)
+expect_pass sh -c "test -d '$PT/jig/__pycache__' && test \"\$(ls -A '$FC/.jig' | tr '\n' ' ')\" = 'jig.py process product project '"
+msg="folders: the run reads its own copy: this unit's \$0, \$P, \$TESTS and \$SMOKE_ROOT are under the run's folder, and the copy holds no __pycache__"
+under() { local a=$1 b=$2; [ -z "$win" ] || { a=$(cygpath -m "$a"); b=$(cygpath -m "$b"); }; case "$a" in "$b"/*) ;; *) return 1 ;; esac; }
+if under "$0" "$RUN" && under "$P" "$RUN" && under "$TESTS" "$RUN" && under "$SMOKE_ROOT" "$RUN" \
+  && test -z "$(find "$ROOT" -name __pycache__)"; then ok "$msg"; else bad "$msg"; fi
 
 }
 
@@ -13051,11 +13101,11 @@ expect_pass sh -c "test $rc = 0 && git tag | grep -qx v0.2.0" "$out"
 
 # A pararepo shares its metarepo's schema name.
 DM="$T/dm"; mkdir -p "$DM" && cd "$DM" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
 $J init --visibility private --meta --name dmeta >/dev/null && git add -A && git commit -qm meta-init
 dset "c['data'] = {'schema': 'acme'}" "TOOL: family schema" && $JREL --feature >/dev/null 2>&1
 DP="$T/dp"; mkdir -p "$DP" && cd "$DP" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 git clone -q "$DM" dmclone && $J init --visibility private --para dmeta --location dmclone >/dev/null && git add -A && git commit -qm para-init
 msg="data: in a pararepo the hook refuses a schema name other than its metarepo's, naming both"
 dset "c['data'] = {'schema': 'shop'}" "own schema"; out=$($J rules --staged 2>&1); undo
@@ -13067,7 +13117,7 @@ expect_pass dset "c['data'] = {'schema': 'acme'}" "family schema"
 
 sec_items() {
 IT="$T/it"; mkdir -p "$IT" && cd "$IT" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 setjson .jig/process/config.json name app && git add -A && git commit -qm "TOOL: name app"
 # ispec <name>: a spec with no header, as a person writes one by hand.
 ispec() { mkdir -p .jig/project/specs && printf '# %s\n\nSource: smoke\n\n## Intent\nx\n' "$1" > ".jig/project/specs/$1.md"; }
@@ -13157,6 +13207,11 @@ JN=$(idof .jig/project/staging/jn.md)
 msg="items: jig item join of an unheld id and a held one holds the new item where the held one was, once, and the wait on it follows"
 expect_pass sh -c "test $rc = 0 && grep -qx 'joined-from: $J1, $H2' .jig/project/staging/jn.md && test ! -e .jig/project/staging/j1.md \
   && python3 -c \"import json; d=json.load(open('.jig/project/roadmap.json')); s={x['id']: x for x in d['phases'][0]['scopes']}; assert s['s']['holds'] == ['$H1', '$JN'] and s['v']['after'] == ['alpha/s/$JN'], s\"" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="items: a join into an item already joined into keeps its joined-from ids and adds the new one after them, once"
+stage j3.md this feature-request new .jig/project/specs/j3.md 'j three\n' && inum .jig/project/staging/j3.md; J3=$(idof .jig/project/staging/j3.md)
+git add -A && git commit -qm "j3" >/dev/null 2>&1
+out=$($J item join $J3 --into .jig/project/staging/jn.md 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && grep -qx 'joined-from: $J1, $H2, $J3' .jig/project/staging/jn.md && test \"\$(grep -c '^joined-from:' .jig/project/staging/jn.md)\" = 1 && test '$(idof .jig/project/staging/jn.md)' = '$JN' && test ! -e .jig/project/staging/j3.md" "$out"; [ "$fail" = 0 ] || echo "$out"
 stage k1.md this feature-request new .jig/project/specs/k1.md 'k one\n'; stage k2.md this feature-request new .jig/project/specs/k2.md 'k two\n'
 $J roadmap hold alpha/w .jig/project/staging/k1.md >/dev/null 2>&1; $J roadmap hold alpha/v .jig/project/staging/k2.md >/dev/null 2>&1
 git add -A && git commit -qm "hold k1, k2" >/dev/null 2>&1; K1=$(idof .jig/project/staging/k1.md); K2=$(idof .jig/project/staging/k2.md)
@@ -13176,7 +13231,7 @@ expect_pass sh -c "$J roadmap | grep -A1 -E '^  alpha/y ' | grep -qE '^    1\. h
 # A repo planned before ids, on this checker: the update converts none of it, and its dry run
 # lists each hand step until none is left.
 OL="$T/old"; mkdir -p "$OL" && cd "$OL" && git init -q -b main && git config user.email t@t && git config user.name t
-cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 setjson .jig/process/config.json name old && git add -A && git commit -qm "TOOL: name old"
 mkdir -p .jig/project/staging .jig/project/specs .jig/process/handoffs
 printf -- '---\nstaged: true\ntarget: this\nkind: feature-request\nchange: new\ndestination: .jig/project/specs/pay.md\nsource: chat\nstatus: staged\n---\nPay.\n' > .jig/project/staging/pay.md
@@ -13229,7 +13284,7 @@ expect_pass sh -c "test $rc = 0 && echo '$V' | grep -qE '$ULIDRE' && $UP 2>&1 | 
 sec_family_items() {
 export JIG_CONFIG="$T/repos.json"
 fnew() { mkdir -p "$T/$1" && cd "$T/$1" && git init -q -b main && git config user.email t@t && git config user.name t \
-  && cp -r "$P/jig" .jig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
+  && tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
 FM="$T/meta"; fnew meta && git add -A && git commit -qm init && $J init --visibility private --meta --name meta >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 printf '\n# Tamble\n\nRepo: pa\nKind: software\n\nThe wallet app.\n' >> docs/glossary.md
 python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d['members']=['pa']; json.dump(d, open(f,'w'), indent=2)"
@@ -13484,7 +13539,7 @@ UNITS="rules merge_derived update board_split systems worktree_setup worktrees m
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
-  T="$2/${3%%,*}"; mkdir -p "$T"
+  RUN=$2 T="$2/${3%%,*}"; mkdir -p "$T"
   # Python snippets open $T by name, so on Windows it is C:/...; TU keeps the /tmp/... form a
   # PATH entry needs, whose colons would split C:/. $T may come in either: the queue's Python
   # starts a section with C:/..., as Git for Windows rewrote the run folder for it.
@@ -13499,6 +13554,9 @@ if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, it
   # The queue's state too: a section's own `jig queue` runs never wait on the machine's queue,
   # or on the run and token this section itself holds there.
   export JIG_CONFIG="$T/repos.json" XDG_CONFIG_HOME="$T/config" XDG_STATE_HOME="$T/state"
+  # A home of its own too, the one default left that names the machine: a command that drops the
+  # variables above writes here, where the isolation case finds it, never in the owner's config.
+  mkdir -p "$T/home" && export HOME="$T/home" USERPROFILE="$T/home"
   unset JIG_QUEUE_RUN JIG_QUEUE_WIDTH
   # A machine set up as the owner's are: a token key beside the repos list.
   python3 -c "import os, sys; open(sys.argv[1], 'wb').write(os.urandom(32))" "$T/token-key"
@@ -13512,14 +13570,13 @@ fi
 
 pick=""
 for want in "$@"; do               # a section named on its own runs its whole unit
-  u=$(echo $UNITS | tr ' ' '\n' | grep -E "(^|,)$want(,|\$)") || { echo "no section $want: see --list" >&2; exit 2; }
+  u=$(echo $UNITS | tr ' ' '\n' | grep -E "(^|,)$want(,|\$)") || { echo "no section $want: see --list" >&2; rm -rf "$RUN"; exit 2; }
   case " $pick " in *" $u "*) ;; *) pick="$pick $u" ;; esac
 done
 [ -n "$pick" ] || pick=$UNITS
 for f in $(declare -F | awk '$3 ~ /^sec_/ {print substr($3, 5)}'); do   # a section UNITS forgot never runs
   case " $(echo $UNITS | tr , ' ') " in *" $f "*) ;; *) bad "section $f is not in UNITS" ;; esac
 done
-RUN=$(mktemp -d "${TMPDIR:-/tmp}/jig-smoke.XXXXXX")
 # Smoke says `python3` throughout, as macOS and Linux do. On Windows, where python3 may be the
 # Store's stub, a venv of the Python running jig (JIG_PYTHON, which `jig queue` sets) goes first on
 # PATH, its python.exe copied as python3.exe: an .exe, because Windows' CreateProcess (a Python
@@ -13530,7 +13587,6 @@ if [ -n "$win" ]; then
   cp "$RUN/py/Scripts/python.exe" "$RUN/py/Scripts/python3.exe"
   export PATH="$RUN/py/Scripts:$PATH"
 fi
-real_before=$(cfg_state "$REAL_CFG")
 echo "smoke: sections run in $RUN"
 # Smoke's own git and Python, not the machine's: a clone copies no local identity, so without
 # this its commits take ~/.gitconfig's, or fail on a runner that has none; and bytecode written
@@ -13586,11 +13642,15 @@ for u in $UNITS; do
 done
 
 
-msg="isolation: the user's real jig config folder is unchanged by the run"
-real_after=$(cfg_state "$REAL_CFG")
-expect_pass test "$real_after" = "$real_before"
-# Another session's real jig work can change it too; the diff shows which file did.
-[ "$real_after" = "$real_before" ] || diff <(echo "$real_before") <(echo "$real_after")
+# Proved from inside the run, so another session's jig work on the machine can't fail it: each
+# unit's own home holds nothing jig writes, its user files all in the unit's own folders.
+msg="isolation: no section wrote jig's user files outside its own folder"
+leaks=
+for u in $pick; do
+  h="$RUN/${u%%,*}/home"
+  for d in "$h/.config/jig" "$h/.local/state/jig"; do [ ! -e "$d" ] || leaks="$leaks $d"; done
+done
+if [ -z "$leaks" ]; then ok "$msg"; else bad "$msg: written in$leaks"; fi
 
 rm -rf "$RUN"
 exit $fail
