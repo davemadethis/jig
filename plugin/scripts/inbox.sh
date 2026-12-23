@@ -23,8 +23,7 @@ common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || e
 # Only in a repo that opted in, as check.sh: the marker is in .git/, which a fetched repo
 # can't bring with it.
 [ -f "$common/jig/enabled" ] || exit 0
-# .jig/inbox/ in a repo still on 0.17's layout, until its `/jig:update` moves it.
-inbox="$top/.jig/project/inbox"; [ -d "$inbox" ] || inbox="$top/.jig/inbox"
+inbox="$top/.jig/project/inbox"
 . "$(dirname "$0")/python.sh"
 # The owner spoke: a node's watcher may wake its session again (`jig watch --owner` resets the
 # count, and prints the node's questions for the owner that no message answers yet). Only where

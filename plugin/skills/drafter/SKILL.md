@@ -121,7 +121,7 @@ as in an inbox message (`.jig/process/rules/rules-inbox.md`, Inbox), within the 
 Keep it short. A spec longer than the diff it describes is a smell.
 
 **A survey's plan, a redocument's remap.** When the Survey workflow (`/jig:adopt`,
-`/jig:update`, `/jig:survey`) or Redocument (`/jig:redocument`) reaches its spec step, the
+`/jig:update`, `/jig:survey`) or Redocument (`/jig:adopt`'s page conversion) reaches its spec step, the
 spec is the plan or the remap: write it as that entry point's section on it says, in a spec
 file, with the same Done when, Roles and Touches.
 

@@ -10,6 +10,17 @@ Only the owner runs the owner-only skills. The model never starts one on its own
 yourself. Each one changes the repo, tags a release, writes your repo list, speaks for a
 [hubnode](glossary.md#hubnode), lends your word, or files a report on jig.
 
+## What is a command, a flag, a skill
+
+One rule decides what each thing is, and nothing has a second name: an old name is deleted, never kept as an alias.
+
+- A **command** is something jig does or refuses with no judgment: it reads or writes the repo's state the same way every time. One command, one job. A second job on the same thing is an **action word** after the command (`staging resolve`, `item split`, `roadmap edit`), never a new command.
+- A **flag** changes how a command does its one job: an input (`--spec`), a filter (`--label`), an output form (`--json`), the go-ahead for a dry run (`--apply`), or a second step of the same job (`merge --done`). A flag never starts a different job.
+- A **skill** needs a model's judgment or the owner's words: it reads, weighs, asks, and calls commands. Something that only runs one command and prints the result isn't a skill.
+- A **hook** is what must happen whether or not anyone remembers. A **config key** is a standing choice of the repo. A **rule** is something a session must know and nothing can run.
+
+The [inventory](#inventory) at the end lists every command, action word, flag and skill by this rule.
+
 ## Where to start
 
 - `/jig:help` names the commands you type yourself, grouped by when you need each, the phrases that do everything else, and the one command the repo needs now. It changes nothing.
@@ -18,9 +29,8 @@ yourself. Each one changes the repo, tags a release, writes your repo list, spea
 
 - `/jig:init` sets jig up in a new or small repo. It writes the `.jig/` folder and installs the git hooks. **Owner-only.**
 - `/jig:survey` takes a read-only inventory of a repo against the jig shape, in the repo's own terms.
-- `/jig:adopt` writes a staged plan for bringing an existing repo onto jig, for you to approve before anything moves. **Owner-only.**
+- `/jig:adopt` writes a staged plan for bringing an existing repo onto jig, for you to approve before anything moves, then converts its pages to the [page contract](glossary.md#page-contract) in one supervised pass. **Owner-only.**
 - `/jig:update` brings a repo already on jig up to a newer plugin. It's a dry run first, and it asks before touching your files. **Owner-only.**
-- `/jig:redocument` converts a repo's pages to the current [page contract](glossary.md#page-contract) in one supervised pass. **Owner-only.**
 - `/jig:hardware` writes a circuit's page from a hardware definition you supply, and installs the skills it needs.
 
 ## Day to day
@@ -69,7 +79,7 @@ Setting up and checking:
 - `python3 .jig/jig.py install-hooks` rewrites the hooks.
 - `python3 .jig/jig.py rules` runs the rules here, as the hook does.
 - `python3 .jig/jig.py survey` inventories the repo against the jig shape; in a metarepo, it also lists what it holds that is one pararepo's.
-- `python3 .jig/jig.py update` lists what's needed to reach the current layout, a single decision log's conversion to records included. `--apply` does it.
+- `python3 .jig/jig.py update` lists jig's own files that differ from the installed plugin's, and what the repo's files need by hand. `--apply` refreshes jig's files and reinstalls the hooks. It converts nothing of yours.
 
 Jobs, for the hubnode:
 
@@ -84,8 +94,7 @@ Jobs, for the hubnode:
 
 Jobs, for anyone:
 
-- `python3 .jig/jig.py status` lists the jobs, their states, and how far behind trunk each is, then every other worktree in jig's folder: what it is for, or nobody's, and what it holds.
-- `python3 .jig/jig.py job` prints this branch's entry on the board.
+- `python3 .jig/jig.py status`, on a job's branch, prints that job's entry on the board first. It lists the jobs, their states, and how far behind trunk each is, then every other worktree in jig's folder: what it is for, or nobody's, and what it holds.
 - `python3 .jig/jig.py next` names each job's next step and who takes it, and the tests its change runs: its systems' tests, then those of the systems that depend on them.
 - `python3 .jig/jig.py roles` prints each role's [tier](glossary.md#tier) and [effort](glossary.md#effort).
 - `python3 .jig/jig.py flows` prints each [workflow](glossary.md#workflow)'s steps.
@@ -108,8 +117,8 @@ Records:
 - `python3 .jig/jig.py roadmap hold <phase>/<scope> <entry>…` (or `"No phase"`) adds entries to the end of what a scope or No phase holds, each an item's id, given as the id or the item's file: a staged doc it gives an id if it has none and tracks with `git add -f`, with the folder of attachments beside it when it has one. Holding in a scope an entry No phase holds moves it there (placing it): the No phase record goes, and a wait on the entry follows it as `<phase>/<scope>/<id>`. `roadmap unhold` takes them off and untracks a staged doc, leaving the file. Both stage the change, in the trunk checkout, for you to commit on trunk. In a [pararepo](glossary.md#pararepo) planning from its metarepo, `hold` gives the item its id if it has none, commits it there, and puts the hold on its open roadmap proposal.
 - `python3 .jig/jig.py roadmap record`, in a metarepo's trunk checkout, writes each pararepo item's end that a message brought (`jig inbox`) into the roadmap's `ended` records, staged for you to commit on trunk. A split or join puts the new ids in place, and a cancel takes the waits on it away.
 - `python3 .jig/jig.py item id <file>…` gives each [item](glossary.md#item) with no id a ULID, in any checkout on any branch, and prints each item's id. `item show <id>…` prints each item's name and id, the repo whose trunk has the item, its file, state and every scope or No phase list holding it. `item split <id> --into <file>…` and `item join <id>… --into <file>` replace items with new ones naming where they came from (`split-from:`, `joined-from:`), the roadmap's holds and waits following, in one commit on trunk.
-- `python3 .jig/jig.py roadmap --draft` writes the roadmap this repo plans from to a draft outside the tree, and
-  names the headings this repo may change. `--edit` checks the draft and writes it: on trunk's checkout, or in a
+- `python3 .jig/jig.py roadmap draft` writes the roadmap this repo plans from to a draft outside the tree, and
+  names the headings this repo may change. `roadmap edit` checks the draft and writes it: on trunk's checkout, or in a
   [pararepo](glossary.md#pararepo), on its open roadmap proposal in the metarepo.
 - `python3 .jig/jig.py family` prints the repo's [family](glossary.md#family): its name, type, head and members, each with
   its kind, visibility and publics, who couldn't be reached and who disagrees; for a repo that exports, each public's
@@ -134,3 +143,269 @@ Across repos:
 - `python3 .jig/jig.py propose <spec> <slug>` opens a proposal branch on the [metarepo](glossary.md#metarepo).
 - `python3 .jig/jig.py move-in --product <Name>` moves a pararepo's [roadmap](glossary.md#roadmap) into its metarepo's. It shows each step and its state. `--apply` does the next one.
 - `python3 .jig/jig.py move <what> --to <repo>` moves a decision record, an idea, a page or a section to another repo of its family, both ends. It shows each step and its state. `--apply` does the next one.
+
+## Inventory
+
+Every command, action word, flag and skill jig has, with the release it first shipped in (`next` is the release in progress) and who runs it. `python3 .jig/jig.py <command> --help` prints the same flags.
+
+### Every command
+
+| Command | Since | Who runs it | What it does |
+|---|---|---|---|
+| `init` | 0.3.0 | owner (`/jig:init`) | Create the board and install hooks |
+| `install-hooks` | 0.3.0 | owner, `jig init`, `jig update` | (re)write the git hooks |
+| `status` | 0.3.0 | anyone | Jobs, states, how far behind trunk |
+| `open` | 0.3.0 | hubnode | Open a job |
+| `checkout` | next | hubnode | Make a role's checkout (a review, a check, a publish); the command that records its work removes it |
+| `node` | 0.20.0 | owner | This clone's node (the hubnode, or a stubnode), the owner's start, and what that start covers |
+| `send` | 0.20.0 | any node | Send a message to another node, through this node's message branch; to this node, into its inbox |
+| `watch` | 0.20.0 | a hook, a stubnode | Block until another node's message with a need arrives; exit naming it |
+| `take` | 0.20.0 | stubnode | Fetch trunk, check out a handed-over scope's job, and print the entry to build next |
+| `pause` | 0.20.0 | hubnode | Pause a handed-over scope, or one entry of it, where the stubnode looks |
+| `done-elsewhere` | 0.20.0 | hubnode | Mark an entry of a handed-over scope done by another commit |
+| `share` | 0.13.0 | hubnode | Add paths to an open job's shares |
+| `reserve` | 0.4.0 | hubnode | Give an open job another number of a counter |
+| `mark` | 0.3.0 | hubnode | Set a job's state |
+| `checked` | 0.13.0 | checker | Record that the complete check passed on HEAD |
+| `queue` | 0.15.0 | anyone | Run a command holding one of the machine's slots and its tokens; with none, the settings and every run |
+| `merge` | 0.3.0 | hubnode | Merge a job and delete its entry in that commit |
+| `rules` | 0.13.0 | anyone, the hooks | Run the rules here |
+| `decision` | 0.10.0 | anyone | Print a decision record (or an idea) and its supersedes chain |
+| `glossary` | 0.17.0 | anyone | A glossary term: its heading path, definition, fields and controlling repo; `glossary add` writes one in its sorted place |
+| `sync` | 0.3.0 | worker, hubnode | Bring in the upstream: trunk on a job; the metarepo on a pararepo's trunk |
+| `reviewed` | 0.3.0 | hubnode, reviewer | Record that HEAD has had its review |
+| `roles` | 0.13.0 | anyone | Each role's model tier and effort in effect |
+| `flows` | 0.13.0 | anyone | Each workflow's steps, who does each, and its session links |
+| `next` | 0.13.0 | anyone | A job's next step, who does it, and in which session |
+| `handoff` | 0.3.0 | worker | Write the handoff note for HEAD |
+| `roadmap` | 0.9.0 | owner, hubnode | The roadmap's phases and scopes, and their states on trunk |
+| `family` | 0.16.0 | hubnode | What a metarepo's family has let sit: staged files, proposals, entries touching labelled work, two names for one thing |
+| `ideas` | 0.16.0 | anyone | The research list: each idea in .jig/product/ideas, and in a metarepo its pararepos' |
+| `systems` | 0.19.0 | anyone | Query .jig/product/systems.json: a system's page, code, tests and neighbours, or the systems claiming a path |
+| `reading-list` | 0.3.0 | worker, drafter | What to read before touching these files |
+| `gate` | 0.3.0 | hubnode | Verify a job (or this branch) is mergeable |
+| `schema` | 0.21.0 | worker, `check.sh` | The data rules (rules-data.md): `jig schema check` reads the database's schema |
+| `survey` | 0.3.0 | checker | Inventory the repo against the jig shape |
+| `release` | 0.3.0 | hubnode, on the owner's word | Run this repo's release protocol, then tag vX.Y.Z |
+| `propose` | 0.4.0 | a pararepo's hubnode | Open a proposal branch on the metarepo for a spec |
+| `move` | 0.16.0 | hubnode | Move a claim (an entry, a page, a section) to another repo of the family, one step per --apply |
+| `move-in` | 0.16.0 | a pararepo's hubnode | Move its roadmap into the metarepo's, one step per --apply |
+| `staging` | 0.3.0 | hubnode | List staged files, resolve or drop one, or check headers |
+| `item` | 0.21.0 | hubnode, drafter | Items (staged files and specs): give ids, show, split or join them |
+| `inbox` | 0.15.0 | hubnode, a hook | Print unread messages and mark them read, or check headers |
+| `designer` | 0.17.0 | owner (`/jig:designer`) | Make this session the designer for a repo: its folder, the pointer, the facts |
+| `sketcher` | 0.20.0 | a sketcher (`/jig:sketcher`) | Make this session a sketcher for a designer: its own sub-folder of the designer's folder |
+| `repos` | 0.3.0 | owner (`/jig:repos`) | List, add to or remove from where your repos live (user config) |
+| `update` | 0.3.0 | owner (`/jig:update`) | Refresh jig's own files from the installed plugin and list what the repo's files need by hand (dry run) |
+| `rig` | 0.14.0 | hubnode (`/jig:rig`) | The repo's picture: what can start, what waits on what and on the owner |
+| `privacy` | 0.20.0 | owner, hubnode | What a refused push holds and what to write instead, the owner's permit for one push, the history's finds |
+| `export` | next | hubnode, publisher | A private repo's export: write a release to one of its publics, or check each |
+| `grant` | next | owner (`/jig:grant`) | The owner's word lent to one node for a bound, never for push, release or publish: started only by the owner's /jig:grant; --status, --review and --end are anyone's |
+| `hook` | 0.3.0 | the git hooks | What the git hooks call |
+
+### Every action word and flag
+
+| Command | Word or flag | Since | What it does |
+|---|---|---|---|
+| `init` | `--trunk` | 0.3.0 | The trunk branch's name |
+| `init` | `--visibility` | next | The repo's visibility, public or private: required when init writes a new config |
+| `init` | `--replace` | 0.3.0 | See install-hooks --replace |
+| `init` | `--no-hooks` | 0.3.0 | Write the board only; `jig install-hooks` cuts over later |
+| `init` | `--meta` | 0.3.0 | Make this repo a metarepo: docs only, released by tag |
+| `init` | `--name` | 0.3.0 | With --meta: the metarepo's name (default: the folder) |
+| `init` | `--genres` | 0.10.0 | With --meta: the folders under docs/ its pages sit in, a,b,c, or a template: product-ecosystem |
+| `init` | `--para` | 0.3.0 | Cite this metarepo as its trunk has it; alone, regenerate the header from the config |
+| `init` | `--location` | 0.3.0 | With --para: the metarepo's checkout, recorded in repos.json |
+| `init` | `--pin` | 0.3.0 | With --para: the release whose artifact it consumes (default: the latest, when --contract names a metarepo file) |
+| `init` | `--contract` | 0.3.0 | With --para: globs whose changes need a metarepo proposal |
+| `install-hooks` | `--replace` | 0.3.0 | Remove a predecessor's hooks instead of chaining them as .local |
+| `open` | `--spec` | 0.3.0 | The job's spec: a path, or a line |
+| `open` | `--branch` | 0.3.0 | Adopting: the branch the job is already on |
+| `open` | `--owns` | 0.3.0 | The files only this job may change |
+| `open` | `--shares` | 0.3.0 | The files it may change beside other jobs |
+| `open` | `--after` | 0.3.0 | The jobs it waits for |
+| `open` | `--reserve` | 0.3.0 | Counter names to allocate (schema), or name=value a branch already holds |
+| `open` | `--worktree` | 0.3.0 | Adopting: where the branch is already checked out |
+| `open` | `--state` | 0.3.0 | Adopting: its state (default building) |
+| `open` | `--scope` | 0.20.0 | Hand a roadmap scope (<phase>/<scope>) to a stubnode, as one job |
+| `open` | `--node` | 0.20.0 | With --scope: the stubnode that builds it |
+| `open` | `--draft` | 0.18.0 | A job that writes a spec and builds nothing: read, then merged with no note, gate or check |
+| `checkout` | `review` | next | A review's checkout of a job |
+| `checkout` | `check` | next | A complete check's checkout |
+| `checkout` | `publish` | next | A publisher's checkout of a release tag |
+| `checkout` | `--at` | next | Review: a commit of the job's (default its tip); check: a ref (default trunk's tip) |
+| `node` | `hubnode` | 0.20.0 | Make this clone the hubnode |
+| `node` | `stubnode` | 0.20.0 | Make it a stubnode |
+| `node` | `covers` | 0.20.0 | What the owner's start covers |
+| `node` | `--why` | 0.20.0 | The owner's words that start this clone as the node |
+| `send` | `--job` | 0.20.0 | The job the message is about |
+| `send` | `--needs` | 0.20.0 | What the message asks of its reader |
+| `send` | `--answers` | 0.20.0 | The id (file name) of the message this answers |
+| `send` | `--file` | 0.20.0 | A file the message carries, as a spec for --needs open |
+| `send` | `--run` | 0.20.0 | --needs check: one of the repo's listed commands, with its arguments |
+| `send` | `--at` | 0.20.0 | --needs check: the commit to run it on |
+| `send` | `--exit` | 0.20.0 | Answering a check: the command's exit code |
+| `send` | `--output` | 0.20.0 | Answering a check: a file holding the command's output |
+| `watch` | `on` | 0.20.0 | Turn waking on in this clone |
+| `watch` | `off` | 0.20.0 | Turn it off |
+| `watch` | `--every` | 0.20.0 | Seconds between looks at the remote (default 30) |
+| `watch` | `--limit` | 0.20.0 | Wakes before waiting for the owner (default 5) |
+| `watch` | `--once` | 0.20.0 | Fetch and copy without blocking, and print the count |
+| `watch` | `--owner` | 0.20.0 | The owner spoke: reset the wake count; wakes nothing |
+| `pause` | `--why` | 0.20.0 | The words the stubnode reads |
+| `pause` | `--off` | 0.20.0 | Lift the pause |
+| `done-elsewhere` | `--at` | 0.20.0 | The commit that did it |
+| `mark` | `--batch` | 0.13.0 | Gated, its complete check owed by one run on trunk after the batch merges |
+| `checked` | `--tier` | 0.13.0 | The tier the check ran at |
+| `checked` | `--effort` | 0.13.0 | The effort it ran at |
+| `checked` | `--seconds` | 0.13.0 | How long it took |
+| `checked` | `--trace` | 0.13.0 | On trunk: the merges since the last complete check, and the bisect that finds the one breaking COMMAND |
+| `queue` | `--full` | 0.15.0 | The complete check: marked so in the listing and the record |
+| `queue` | `--token` | 0.19.0 | Inside a run: hold one token while the command runs (one section) |
+| `merge` | `--number` | 0.10.0 | In a merge in progress, its conflicts resolved: number the D-?<slug> ids it brings in |
+| `merge` | `--done` | next | After the `git commit` of a merge finished by hand: remove the job's worktree and branch |
+| `merge` | `--message` | 0.3.0 | Appended to the merge commit: what shared files it touched |
+| `merge` | `--grant` | next | The merge is made on a live grant's word: its commit carries `Grant: <id>` |
+| `merge` | `--subject` | 0.5.0 | The ids the subject leads with, e.g. `D-001, D-002`; `: merge <job>` is added unless it's already there |
+| `rules` | `--staged` | 0.13.0 | Judge the staged change, as the commit hook does |
+| `decision` | `--page` | 0.17.0 | Each entry whose Touches: names this page, or a term on it |
+| `decision` | `--peers` | 0.11.0 | An entry's peers, from this log or one read for peers (`<repo>/<id>` picks the log) |
+| `glossary` | `--under` | 0.17.0 | Add: the term's parent, <product> or <product>/<feature> (default: Basic terms) |
+| `glossary` | `--text` | 0.17.0 | Add: its definition |
+| `glossary` | `--binds` | 0.17.0 | Add: the products or features it applies to beyond its own, a,b (a metarepo's) |
+| `glossary` | `--repo` | 0.17.0 | Add: a product, with the repo that builds it, or none |
+| `glossary` | `--kind` | 0.17.0 | Add: a product's kind |
+| `sync` | `--answered` | 0.12.2 | Pararepo trunk: delete these open buffer claims as answered |
+| `sync` | `--in` | 0.12.2 | The metarepo release that answered them |
+| `sync` | `--reason` | 0.12.2 | Why that release answers them, recorded in each row |
+| `reviewed` | `--tier` | 0.4.0 | The model tier the review ran at |
+| `reviewed` | `--effort` | 0.4.0 | The effort it ran at |
+| `reviewed` | `--ran` | 0.4.0 | What it ran on, in the tool's own words |
+| `reviewed` | `--change` | 0.13.0 | Review-change: what changed since the job's last recorded review |
+| `reviewed` | `--blocking` | 0.13.0 | How many blocking findings it left |
+| `roles` | `--from` | 0.16.0 | The starting session's own tier and effort: how to start each role |
+| `handoff` | `--spec` | 0.3.0 | Path to the spec this delivers |
+| `handoff` | `--partial` | 0.9.0 | This chunk doesn't finish its spec: the roadmap keeps it taken |
+| `roadmap` | `show` | 0.17.0 | Draw what the filters choose as a chart |
+| `roadmap` | `hold` | 0.18.0 | Put entries in a scope's or No phase's order |
+| `roadmap` | `unhold` | 0.18.0 | Take them out |
+| `roadmap` | `record` | 0.21.0 | In a metarepo, write each end a pararepo's message brought |
+| `roadmap` | `draft` | next | Write the roadmap this repo plans from to a draft outside the tree |
+| `roadmap` | `edit` | next | Check the draft and write it |
+| `roadmap` | `--width` | 0.17.0 | With show: past N columns (default 100), one band per phase |
+| `roadmap` | `--product` | 0.16.0 | Only a product's term, as its glossary section names it; repeatable |
+| `roadmap` | `--phase` | 0.16.0 | Only a phase's name, with or without its product (`alpha`, `Widget alpha`), or the list of work in no phase; repeatable |
+| `roadmap` | `--type` | 0.16.0 | Only prototype, pilot or production; repeatable |
+| `roadmap` | `--state` | 0.16.0 | Only open, taken, done, blocked (open and waiting) or unknown; repeatable |
+| `roadmap` | `--owner` | 0.16.0 | Only the repo that owns the work: a product's Repo:, or this repo for its own phases; repeatable |
+| `roadmap` | `--label` | 0.16.0 | Only a glossary term a scope or item carries as a label, any case and spacing; repeatable |
+| `roadmap` | `--json` | 0.17.0 | Print the records the filters choose as JSON, each with its key and state |
+| `roadmap` | `--id` | 0.17.0 | Print only this phase, scope or item's record (implies --json); repeatable |
+| `ideas` | `--label` | 0.16.0 | Only ideas carrying this label; repeatable |
+| `reading-list` | `--claims` | 0.14.0 | The arguments are decision ids or glossary terms: list every tracked place naming each |
+| `schema` | `check` | 0.21.0 | Read the database's schema against the data rules |
+| `schema` | `setup` | 0.22.0 | Create and mark the development database's schema |
+| `schema` | `--existing` | 0.22.0 | Setup: mark a schema that already holds tables, on the owner's word that it is the development database |
+| `schema` | `--dump` | 0.21.0 | A `pg_dump --schema-only` file to read, in place of the database at $<data.url_env> |
+| `survey` | `--json` | 0.3.0 | The inventory as JSON |
+| `survey` | `--levels` | 0.12.1 | Each page's level with its evidence, imports included |
+| `release` | `--milestone` | 0.16.0 | X: identity, architecture or core experience changes shape (rules-release.md, Versioning) |
+| `release` | `--feature` | 0.16.0 | Y: a new capability, or a change in what the product offers |
+| `release` | `--patch` | 0.3.0 | Z, the default: nothing the product offers changes |
+| `release` | `--version` | 0.3.0 | X.Y.Z: the first release, or a jump |
+| `release` | `--force` | 0.3.0 | Release though files are staged |
+| `propose` | `--buffer` | 0.5.0 | Every open claim of the sync buffer but a move-in claim, `jig move-in`'s, in one proposal |
+| `propose` | `--withdraw` | 0.12.2 | Mark a proposal the metarepo won't merge as withdrawn |
+| `propose` | `--reason` | 0.12.2 | Why it is withdrawn, recorded in its spec |
+| `propose` | `--pointers` | 0.7.0 | Record it as pointer rewrites worked ahead of, not a proposal to wait for |
+| `move` | `--to` | 0.16.0 | The repo of the family that will own it |
+| `move` | `--as` | 0.16.0 | The page's path there (default: the same path) |
+| `move` | `--apply` | 0.16.0 | Do the next step |
+| `move-in` | `--product` | 0.16.0 | The product its phases go under in the metarepo's roadmap |
+| `move-in` | `--definition` | 0.16.0 | The product's glossary sentence, when the metarepo has no such term yet |
+| `move-in` | `--apply` | 0.16.0 | Do the next step |
+| `staging` | `resolve` | 0.3.0 | Land a staged file in its target |
+| `staging` | `drop` | 0.3.0 | Delete one, with the owner's reason |
+| `staging` | `check` | 0.11.0 | Check headers |
+| `staging` | `--reason` | 0.18.0 | Drop: the owner's words, which the commit removing a held file carries |
+| `item` | `id` | 0.21.0 | Give each item with no id one |
+| `item` | `show` | 0.21.0 | Print an item's name and place |
+| `item` | `split` | 0.21.0 | Split one item into several |
+| `item` | `join` | 0.21.0 | Join several into one |
+| `item` | `--into` | 0.21.0 | Split, join: the new items' files, written in the staging or specs folder |
+| `inbox` | `check` | 0.15.0 | Check message headers |
+| `designer` | `--folder` | 0.17.0 | The designer's folder, outside every repo (default: the pointer, else beside the others) |
+| `designer` | `--product` | 0.20.0 | The designer of this one thing designed in the repo, beside the repo's own designer |
+| `designer` | `--drop` | 0.20.0 | Remove this designer's pointer; its folder and files stay |
+| `sketcher` | `--product` | 0.20.0 | The product designer it sketches for (default: the repo's own designer) |
+| `sketcher` | `--name` | 0.20.0 | The sketcher's folder name under the designer's sketches/ |
+| `repos` | `add` | 0.3.0 | Add a repo |
+| `repos` | `rename` | 0.3.0 | Rename one |
+| `repos` | `alias` | 0.15.0 | Give one another name |
+| `repos` | `family` | 0.22.0 | Put repos in a family |
+| `repos` | `which` | 0.15.0 | Print the repo a name or path is |
+| `repos` | `remove` | 0.19.0 | Take one off the list |
+| `repos` | `--remove` | 0.15.0 | Alias: drop it; family: take it off the repos named |
+| `repos` | `--name` | 0.3.0 | Add: the name to call it by (default: its own) |
+| `update` | `--apply` | 0.3.0 | Make the changes the dry run lists |
+| `rig` | `--json` | 0.14.0 | The picture as JSON |
+| `rig` | `--fresh` | 0.14.0 | Forget every stored judgment first |
+| `rig` | `--store-get` | 0.14.0 | Print an item's stored judgment, if it still holds |
+| `rig` | `--store-put` | 0.14.0 | Store an item's judgment, a JSON object on stdin |
+| `rig` | `--close` | 0.15.0 | Hubnode, on trunk: remove the finished specs, their scopes kept on their notes, in one commit |
+| `privacy` | `identity` | 0.20.0 | The owner's details and the token key |
+| `privacy` | `history` | 0.22.0 | Every find in every branch and tag here, read-only |
+| `privacy` | `--apply` | 0.20.0 | Identity, on the owner's yes: write it |
+| `privacy` | `--home` | 0.22.0 | Identity: another machine's home folder |
+| `privacy` | `--replacements` | 0.22.0 | History: write the cleanup's replacements file and mailmap |
+| `privacy` | `--allow` | 0.20.0 | On the owner's word: let the refused push through once |
+| `privacy` | `--why` | 0.20.0 | With --allow: the owner's words |
+| `privacy` | `--github` | 0.20.0 | Identity: the GitHub account |
+| `privacy` | `--id` | 0.20.0 | Identity: its number |
+| `privacy` | `--name` | 0.20.0 | Identity: another name of the owner's |
+| `privacy` | `--email` | 0.20.0 | Identity: another address of the owner's |
+| `export` | `--check` | next | Compare each public's clone at the tag with the export |
+| `grant` | `--for` | next | For a duration: 30m, 4h, 2d |
+| `grant` | `--until` | next | Until an ISO time, as 2026-12-18T17:00 |
+| `grant` | `--wave` | next | Until each spec of the scope's wave has ended |
+| `grant` | `--scope` | next | Until every entry of the scope is done |
+| `grant` | `--status` | next | The live grant covering this repo; exit 1 with none |
+| `grant` | `--review` | next | What was done under a grant (the newest by default) and what waits on the owner |
+| `grant` | `--end` | next | End this repo's grant now |
+| `grant` | `--holder` | next | The node that holds the word (default hubnode) |
+| `grant` | `--repos` | next | The repos covered, as `jig repos` names them (default this repo) |
+
+### Every skill
+
+| Skill | Since | Who runs it | What it does |
+|---|---|---|---|
+| `/jig:adopt` | 0.3.0 | owner only | Analyze an existing repo and propose how to bring it to the jig shape - trim the always-loaded file, give every stray document a home, fill the gaps, move any existing jobs and hooks onto jig, and convert its pages to the page contract |
+| `/jig:checker` | 0.18.0 | owner, or the model when the task calls for it | The checker - fixed commands run from files alone, never in the trunk checkout - the complete suite in a gate's checkout or the check checkout jig made for a batch or a release, recorded with jig checked; the trace of a failed batch to its merge; a survey run |
+| `/jig:coordinator` | next | owner, or the model when the task calls for it | The coordinator - settle a change that crosses a family's repos with each member's hubnode, from the coordinator repo, as the family's type needs - blind positions, one package, two rounds, then carrying it out until every part lands |
+| `/jig:decide` | next | owner, or the model when the task calls for it | Draw one decision card of every decision open for the owner and every held one - each block What, Why and How, a recommended option, Elaborate, Hold and Other on each, one combined reply - or numbered text where the host can't draw a card |
+| `/jig:designer` | 0.17.0 | owner only | Make this session a designer - the design session outside a repo, of any kind, that keeps the owner's record of the repo's product or of one thing designed in it, and reaches the repo only by staging and the inbox |
+| `/jig:drafter` | 0.18.0 | owner, or the model when the task calls for it | The drafter - turn a task request into a spec before anything is built, or merge several specs or reports that build one thing into one spec; also writes a survey's plan and a redocument's remap |
+| `/jig:feedback` | 0.3.0 | owner only | Report a bug in the jig tool itself (.jig/jig.py, its rulesets in .jig/process/rules/, its hooks, or a skill) for the plugin owner |
+| `/jig:fix` | 0.5.0 | owner, or the model when the task calls for it | In the jig repo, start the Feedback workflow on the reports other repos staged - group them by root cause, investigate each group with the investigator against jig's own code, and turn each into a spec, a drop with its reason shown, or a note of what's missing |
+| `/jig:grant` | next | owner only | The owner lends their word to one node for a bound - a duration, a time, a wave or a scope - over the repos named, never for push, release or publish |
+| `/jig:hardware` | 0.3.0 | owner, or the model when the task calls for it | Spec a board from a hardware definition the owner supplies, as its own page under docs/, in a folder named for the board once it holds files, check it against the code, and install the skills the page lists |
+| `/jig:help` | 0.18.0 | owner, or the model when the task calls for it | Guide a person through the jig commands they type themselves, grouped by when each is needed, the phrases that do everything else, and the one command this repo needs now |
+| `/jig:hubnode` | 0.3.0 | owner, or the model when the task calls for it | Run the hubnode session for a repo with parallel jobs - the owner's session, which owns trunk, the board, worktrees, gates and merges, and assigns each step to a role |
+| `/jig:init` | 0.3.0 | owner only | Set up the jig system in the current repo |
+| `/jig:introduce` | next | owner only | Introduce this session to the sessions the owner tags, so they message each other directly - a hubnode and its family's coordinator, or a coordinator and every hubnode of its family - starting that coordinator where none runs, from the coordinator repo's hubnode |
+| `/jig:investigator` | 0.18.0 | owner, or the model when the task calls for it | The investigator - investigate a cause before any diff exists (whys, givens tagged seen or assumed, one layer up, workaround or correction) and end with the spec for what it found |
+| `/jig:publisher` | 0.22.0 | owner, or the model when the task calls for it | The publisher - in the release of a private repo that exports, export the release tag to a public's clone with jig export, read every changed line of the public diff, and report the diff, the scan and the build to the hubnode; never push |
+| `/jig:relay` | 0.15.0 | owner only | Mark pasted text as a repo's hubnode's words, not the owner's, and open a thread that owes that hubnode a reply |
+| `/jig:release` | 0.3.0 | owner only | Release this repo with jig release - its own build and version bump from .jig/process/scripts/release.sh, then a vX.Y.Z tag, then what .jig/process/scripts/publish.sh sends out |
+| `/jig:repos` | 0.3.0 | owner only | List, register, rename, alias or remove the repos jig knows by name (~/.config/jig/repos.json), so staged files, inbox messages and pararepos can find them |
+| `/jig:retro` | 0.3.0 | owner, or the model when the task calls for it | Before a release, settle the deferred findings and (for a milestone) the workarounds with the owner and write the release's retro record; at the end of a task, turn a repeated fix or discovery into a section of .jig/process/process.md, a line on a page, a decision record or a feedback report to jig, and triage the roadmap's No phase entries |
+| `/jig:reviewer` | 0.18.0 | owner, or the model when the task calls for it | The reviewer - an adversarial fresh-context review of a job's diff (review-work) or of what changed since its last review (review-change), recorded with its blocking findings; and the read of a drafted spec against its sources (A draft) |
+| `/jig:rig` | 0.14.0 | owner, or the model when the task calls for it | Show the repo's picture - what can start now, what waits on what, what waits on the owner, the roadmap's next step - then put one batch of decisions to the owner, and act on the answers |
+| `/jig:send` | 0.15.0 | owner only | Show the reply to a relayed hubnode question in an approval window the owner edits and sends, then write it as one message into that repo's .jig/project/inbox/ |
+| `/jig:sketcher` | 0.20.0 | owner, or the model when the task calls for it | Make this session a sketcher - a session that comes up with design material for one designer, in its own sub-folder of that designer's folder, for the designer and the owner to take in or not |
+| `/jig:stage` | 0.3.0 | owner, or the model when the task calls for it | Stage a chat-born file (spec, doc, decisions, user story, feature request, roadmap change) for a jig repo, or resolve what sits in .jig/project/staging/ - land each in its target or drop it with a reason |
+| `/jig:stubnode` | 0.20.0 | owner, or the model when the task calls for it | Run a stubnode session - the hubnode on a second machine for the roadmap scopes the hubnode handed to this clone |
+| `/jig:subnode` | 0.3.0 | owner, or the model when the task calls for it | Check in as a subnode - a session that takes one role (drafter, investigator, worker, reviewer, checker or publisher) on one job and works only in its worktree, or coordinates one family from a coordinator repo, and reports back to the hubnode |
+| `/jig:survey` | 0.3.0 | owner, or the model when the task calls for it | Read-only inventory of this repo against the jig shape - stray documents, oversized always-loaded files, docs that drifted from the code, missing pieces |
+| `/jig:update` | 0.3.0 | owner only | Bring a repo already running jig to this release - replace jig's own files (the checker, the rulesets, the templates), reinstall the hooks, carry out the page moves the owner approved in the findings record, and list what the repo's own files need by hand |
+| `/jig:worker` | 0.18.0 | owner, or the model when the task calls for it | The worker - build a job's spec in its worktree, prove it with evidence, hand off, fix blocking findings and resolve syncs, all in one session |

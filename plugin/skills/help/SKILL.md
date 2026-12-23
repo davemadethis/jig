@@ -56,7 +56,6 @@ designed in it.
 - **Releasing:** `/jig:release`: builds and tags a version, the way this repo ships.
 - **Once per repo:** `/jig:init` or `/jig:adopt` sets jig up; `/jig:repos` registers the repo
   by name, so other chats can find it.
-- **Rarely:** `/jig:redocument`: converts the repo's pages to the current page contract.
 
 ## 3. Everything else, just say it
 

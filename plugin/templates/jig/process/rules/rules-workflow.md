@@ -55,7 +55,7 @@ job's worker); `⇢` starts a new one.
 | Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word, never a grant's |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
-| Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:redocument` | the spec is the remap; the last job is the cleanup |
+| Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:adopt` | the spec is the remap; the last job is the cleanup |
 
 **What a push may hold.** Two rules for a repo with a remote anyone can read, checked by the
 commit hook on the lines a commit adds, its file names and its message, and again by the pre-push
@@ -126,8 +126,8 @@ with the defaults.
   strikes needs its own, at a new path, as an earlier part's, edited or moved, counts for nothing.
 
 A review with no blocking findings ends the fixing: the job hands off, as `jig next` says.
-Should-fix and optional findings get one round per part; what is left after it gets DEFERRED
-rows. A finding that needs behavior the spec never names is a spec change before it is built
+Should-fix and optional findings get one round per part; what is left after it gets rows in
+the job's deferred file, `.jig/process/deferred/<job>.md`. A finding that needs behavior the spec never names is a spec change before it is built
 (an `Interpreted:` line the hubnode accepts, or the owner's answer), or a staged doc the
 roadmap holds.
 
@@ -146,9 +146,6 @@ in `config.json`, each entry with its reason:
 last column, has no reason, or weakens a fixed rule is refused by `jig roles` and by the
 commit hook. There is no per-task override: an instruction about settings for one run stays in
 that run's sessions, and `roles` changes only on the owner's word that a setting is standing.
-The key's older name, `workflow`, is not read: `jig update --apply` removes it, and jig's
-standard replaces what it held; the hook refuses a config holding it. `jig workflow`, the older
-command, prints the settings under the old step names (`execute` for work), then the flows.
 A role's name before 2026-11-27, its first step's (`spec`, `bug`, `work`, `review`, `check`), is
 still read as the role's name now, in `roles` and in a spec's `## Roles` lines; `jig update
 --apply` rewrites each `roles` key to the new name, its value and reason unchanged, and the hook
@@ -159,8 +156,7 @@ reviewer's configured settings (`jig reviewed --tier N --effort N --ran "..."`),
 handoff note carries them, and `jig gate` warns when they are a worse tier or a lower effort
 than the spec asks. So the warning catches a review recorded without them, or a config
 changed after the spec was written; it can't see a review that actually ran weaker than it
-was set to. A spec written before roles has `## Workflow` (with `execute:` and `recheck:`
-lines), read alike.
+was set to.
 
 The first review of a job is review-work. After it, a round costs what it changed: a fix, or
 a sync resolved by hand, takes a **review-change**, a fresh review of the delta against the
@@ -168,7 +164,7 @@ previous findings, at the reviewer's settings: `git diff <last recorded review>.
 a fix, and for a sync resolved by hand `git show --remerge-diff <merge>` and what follows it,
 never trunk's work. `jig reviewed --change --tier N --effort N` records it, refused unless a
 full review of the job is on HEAD's first-parent chain. The note carries a `Review-change:`
-line beside `Review:` (an older note's `Recheck:` reads alike), and `jig gate` warns when
+line beside `Review:`, and `jig gate` warns when
 either is below the spec's review line. A review-change widens to a review-work when the diff
 changes anything the findings didn't name. What needs no new review at all: a clean `jig sync`
 of a reviewed commit, and deferred-file rows whose net change deletes no line (`rules-handoff.md`, Handoff, gate,

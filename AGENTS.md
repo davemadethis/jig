@@ -27,6 +27,7 @@ Risk: R0 — one user, nothing shipped. Optimize for simplicity and clarity, not
 
 ## Code
 - `jig.py` is stdlib Python, one file, no AI-tool dependency. Enforcement lives there and in git hooks; skills are thin wrappers that call it.
+- What is a command, an action word, a flag or a skill is one rule, in the lead of `docs/commands.md`, with the inventory of each. A new one fits the rule and gets its row; nothing gets a second name.
 - Nothing Claude-specific in `plugin/templates/jig/`, templates, or the rules (`plugin/templates/jig/process/rules/`). Standard terms are mapped in the rules, not adopted.
 - Comments explain *why*. A comment restating the code is a naming failure.
 - Every feature has a row in `marketing/FEATURES.md`: what, where it came from, why, what it is not. A row with no why is a cut candidate. Add the row before the feature.

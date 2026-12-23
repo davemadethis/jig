@@ -6,10 +6,8 @@ disable-model-invocation: true
 
 ## Before copying anything
 
-First, an older jig: if any of `.jig/lanes.json`, `jig/lanes.json`, `.aidev/lanes.json` or
-`.claude/claude-lane/manifests/board.json` exists, stop and recommend `/jig:update`. Copy
-nothing: a `.jig/` copied beside an old board blocks the update's moves, and `jig init`
-refuses there anyway. Once the update is committed, `jig init --meta` or `--para` can run.
+First, a repo already on jig: if `.jig/process/config.json` exists, copy nothing and recommend
+`/jig:update`; `jig init --meta` or `--para` runs there as it is.
 
 `init` is for a repo with nothing to reconcile. Stop and recommend `/jig:adopt` instead
 when the repo already has a shape of its own — any of:
@@ -47,7 +45,7 @@ Then run `python3 .jig/jig.py init --visibility public` or `--visibility private
 empty structure (`.jig/project/roadmap.json`: every stand-alone repo and metarepo keeps one, and a
 pararepo plans from its metarepo's, so `init --para` writes none), and installs the git hooks
 that enforce the rules. A root `ROADMAP.md` of the repo's own holds the roadmap back: init says
-so, and its content moves into `.jig/project/roadmap.json` first, with `jig roadmap --draft` and `--edit`. Those hooks are the real enforcement and work with or without any AI tool.
+so, and its content moves into `.jig/project/roadmap.json` first, with `jig roadmap draft` and `jig roadmap edit`. Those hooks are the real enforcement and work with or without any AI tool.
 Jobs' worktrees go in `.git/jig/worktrees/`, so nothing needs gitignoring.
 
 **A metarepo** holds shared definitions, decisions and conventions for several other repos, and

@@ -55,8 +55,7 @@ The hook refuses a key jig doesn't know, a value of another shape, a system with
 ## What follows from it
 
 - `jig systems <system, page or path>` prints a system's page, code, tests, subsystems, what
-  it depends on and what depends on it, or the systems claiming a path. `jig docmap` is its
-  older name.
+  it depends on and what depends on it, or the systems claiming a path.
 - `jig reading-list <files>` prints the systems those files belong to, with their pages and
   tests, then the pages to read first.
 - `jig next` names the tests a job's change runs while it is built: the changed systems'
@@ -97,6 +96,5 @@ The hubnode answers it on trunk, in `systems.json` or the findings, and the line
 hook doesn't refuse it, so a new system is named on trunk before its code exists: the hubnode
 adds it to `systems.json`, survey lists it, and the job that writes its code commits.
 
-A repo converting its old docmap (`jig update --apply`) gets each system's tests as an empty
-list for the owner to fill: survey lists them until they are, and the hook refuses only a
-system the commit adds.
+Survey lists a system whose tests are an empty list until the owner fills it, and the hook
+refuses only a system the commit adds.

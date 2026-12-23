@@ -99,8 +99,8 @@ After that, the metarepo holds the one roadmap for every product it lists.
 
 ## Editing the roadmap
 
-`python3 .jig/jig.py roadmap --draft` writes the roadmap a repo plans from to a draft outside its
-tree, and `roadmap --edit` checks it and writes it. A pararepo may change only its own products'
+`python3 .jig/jig.py roadmap draft` writes the roadmap a repo plans from to a draft outside its
+tree, and `roadmap edit` checks it and writes it. A pararepo may change only its own products'
 sections. Its edit lands as a buffer claim and a commit on its open roadmap proposal in the
 metarepo, so nothing moves on the metarepo's trunk until it is merged there at the next sync. A
 label the metarepo's glossary lacks is left off and staged there as a new term.

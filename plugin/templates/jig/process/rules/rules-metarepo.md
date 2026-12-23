@@ -86,7 +86,7 @@ or `--genres product-ecosystem` for those three); without it, any folder under `
 reads it only in a metarepo, and the hook refuses it in another kind's map. `jig survey` names a page directly in `docs/`, one in a folder `genres` doesn't declare,
 and every other Markdown file outside `docs/` that isn't a root document or a decision register
 (a file named `DECISIONS.md`, or holding decision rows), with `docs/<its top folder>/<name>.md`
-as where it goes; `/jig:redocument` moves them.
+as where it goes; `/jig:adopt`'s page conversion moves them.
 There, a claim's source is a decision record or the pararepo file a pointer names; an invariant's
 holder may be a decision record in force, named in its `promises.md` entry (`Held by: record 0012`),
 which `jig survey` reads as held while the record is in force; an open question is an idea in its repo's `.jig/product/ideas/`. A dated state
@@ -97,10 +97,7 @@ line for, and what a pararepo caches. They are jig's fixed set, never a setting:
 ideas, and every page under `docs/`, the glossary (`rules-docs.md`, Documentation) included.
 Nothing else counts, `.jig/` and the README among them: the README is for outsiders, so its prose
 changes without a changelog line. A release's term report reads the glossary's terms, its
-headings at the three levels, and names each term added, removed or reworded; across a release
-that moved a README's glossary to `docs/glossary.md` (`jig update --glossary`, in a metarepo a
-job's, M4), it names each term as moved, and a pararepo's `<meta>/README.md § <term>` is named by
-its next `jig sync` with the term's new home, `<meta>/docs/glossary.md § <term>`.
+headings at the three levels, and names each term added, removed or reworded.
 
 | Gate | Refuses |
 |---|---|
@@ -113,8 +110,7 @@ its next `jig sync` with the term's new home, `<meta>/docs/glossary.md § <term>
 
 A fast-forward runs no hook, so a metarepo's release and its pre-push re-check every
 first-parent commit since the last release, and refuse any tag `jig release` didn't make: one
-whose `CHANGELOG.md` has no heading for it (or, for a tag made before the records, whose
-single log `.jig/product/decisions.md` had none).
+whose `CHANGELOG.md` has no heading for it.
 Pre-push judges the commit pushed to the remote's trunk, which may not be the local trunk's;
 a chained `pre-push.local` hook gets the same pushed refs.
 In a metarepo the release needs no `release.sh` steps; its level is chosen as Versioning (`rules-release.md`) says.
@@ -136,8 +132,7 @@ file it consumes. The request is `.jig/project/staging/pin-bump-<metarepo>.md`, 
 changed files and the `**Breaking:**` lines of that gap. A later release rewrites it in place,
 covering the whole gap from the pin, while it is open (its release above the pin). A file of that
 name that isn't this metarepo's request is left alone and named. The release prints a line per
-pararepo: staged, with the count of changed files, or skipped and why (not in `jig repos`, on an
-older jig layout, not citing it, pinning nothing, already pinning the release, or nothing it
+pararepo: staged, with the count of changed files, or skipped and why (not in `jig repos`, not citing it, pinning nothing, already pinning the release, or nothing it
 consumes changed). A request that can't be written doesn't undo the tag. jig commits nothing in a
 pararepo: a job there adapts to the changed files and moves the pin, the one config key a
 pararepo's branch may change (R5).

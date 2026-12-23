@@ -242,8 +242,8 @@ spec, with `Bug-for: <job>`, is committed: start it from `/jig:investigator`'s b
 when a workflow or the owner calls it.
 
 A review with no blocking findings ends the fixing: the job hands off, as `jig next` says.
-Should-fix and optional findings get one round per part; what is left after it gets DEFERRED
-rows. A finding that needs behavior the spec never names is a spec change before it is built
+Should-fix and optional findings get one round per part; what is left after it gets rows in
+the job's deferred file, `.jig/process/deferred/<job>.md`. A finding that needs behavior the spec never names is a spec change before it is built
 (an `Interpreted:` line the hubnode accepts, or the owner's answer), or a staged doc the
 roadmap holds.
 
@@ -406,8 +406,8 @@ session in the public clone.
 
 A staged `kind: roadmap` file proposes changes to `.jig/project/roadmap.json`: a phase, a scope or an
 exit box to add, rename, reorder or drop, and why. Nothing in it is decided. Show the owner
-the exact diff to `.jig/project/roadmap.json`; on a yes, apply it on trunk with `jig roadmap --draft`,
-the change made in the JSON draft it writes, then `jig roadmap --edit`, and commit it with the
+the exact diff to `.jig/project/roadmap.json`; on a yes, apply it on trunk with `jig roadmap draft`,
+the change made in the JSON draft it writes, then `jig roadmap edit`, and commit it with the
 staged file's id in the message. Then `jig staging resolve <file>`, which looks for that id in a
 trunk commit to the roadmap.
 
@@ -424,7 +424,7 @@ Placing a No phase entry, rig's question, is the same hold: `jig roadmap hold <p
 
 In a pararepo that plans from its metarepo's roadmap (no `.jig/project/roadmap.json` of its own), a change
 to its products' sections is never made here or on the metarepo's trunk: on the owner's yes,
-`jig roadmap --draft`, make the change in the draft, and `jig roadmap --edit`. It writes the
+`jig roadmap draft`, make the change in the draft, and `jig roadmap edit`. It writes the
 buffer claim and the change on this repo's open roadmap proposal in the metarepo, and stages
 a label the metarepo's glossary lacks there; commit the spec and the claim it names. It
 merges in the metarepo at the next sync the owner calls. In a metarepo, merging such a branch

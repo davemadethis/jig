@@ -16,7 +16,7 @@ from your own settings. No effort: the hubnode reads it from the host. If the ki
 different model, say so and stop: the owner set it, and the hubnode raises a session before
 briefing it.
 
-1. Find your job on the board: `jig job`. If this branch is on no job and your brief names
+1. Find your job on the board: `jig status` prints its manifest first. If this branch is on no job and your brief names
    none of jig's checkouts, stop and ask the hubnode to open one. Never create a job branch,
    or a worktree, yourself.
 2. Work in the worktree your brief names, nowhere else: the job's worktree (a draft job's too:

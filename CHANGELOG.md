@@ -5,8 +5,20 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Removed
+
+- **Breaking:** jig no longer reads, converts or tolerates anything a repo held before 0.22.0. `jig update` refreshes jig's own files and reinstalls the hooks, and lists what your files need by hand; it converts nothing. A repo below 0.22.0 updates to 0.22.0 first.
+- **Breaking:** a pararepo's sync no longer reads a metarepo's decisions from the one-file `decisions.md`. If your pararepo's cache still holds that file, its next `jig sync` finishes and updates the cache, and prints one line saying the older side has no records, so it lists none of the metarepo's decision changes. Read the metarepo's changelog and its decision records by hand that once; every later sync reports as before.
+- **Breaking:** a page pointing at `<metarepo>/.jig/decisions.md § <id>` names the record's file instead, `<metarepo>/.jig/product/decisions/<file>`. `jig sync` lists each pointer it can't resolve.
+- **Breaking:** second names are gone. Type `jig rules` for `jig check`, `jig roles` and `jig flows` for `jig workflow`, `jig systems` for `jig docmap`, `jig status` for `jig job` (on a job's branch it prints the job's entry first), `reviewed --change` for `--recheck`, `release --milestone` and `--feature` for `--major` and `--minor`.
+- **Breaking:** `jig roadmap --draft` and `--edit` are the action words `jig roadmap draft` and `jig roadmap edit [FILE]`.
+- **Breaking:** `jig update --merge-log`, `--sweep` and `--glossary` are gone, and `/jig:redocument` is part of `/jig:adopt`, which moves a repo's decisions and changelog into jig's form by hand and no longer reads another tool's layout.
+- `/jig:retro` writes no skill into a repo: a recurring fix becomes a section of `.jig/process/process.md`, a line on a page, a decision record, or a feedback report to jig.
+- The config keys `workflow` and `queue`, a roadmap written as `roadmap.md`, a spec's `Later:` line and a `## Workflow` section are no longer recognised, refused or converted.
+
 ### Changed
 
+- `docs/commands.md` opens with the one rule for what is a command, an action word, a flag or a skill, and ends with the inventory of each.
 - **Breaking:** `/jig:decision-cards` is renamed `/jig:decide`; call it by the new name. A card is drawn only when you call it: it holds every decision open for you and every held one, each block in What, Why and How, with Elaborate, Hold and Other (a text box) on every block, grouped and ordered by what could start first. Elaborated items lead the next card and held ones close it under Held.
 - A question is asked once and held open: the hubnode's report after each step carries only what changed, a reading with one realistic answer is ruled as `Interpreted:` and named, never asked, and the cheapest route the rules allow is taken without asking. `/jig:rig`'s "not now" is Hold.
 - **Breaking:** every family is written one way (`rules-repos.md`): a repo's config holds `type`, `head`, `members`, `visibility` and `publics`, and the keys meta, paras, pair and side are refused. Move them by hand, by the release notes' steps. `jig init` needs `--visibility public` or `private`. `jig pair export` and `jig pair check` are `jig export` and `jig export --check`, a private repo can export to several publics, and the pair's status is in `jig family`.

@@ -1,15 +1,16 @@
 ---
 name: retro
-description: Before a release, settle the deferred findings and (for a milestone) the workarounds with the owner and write the release's retro record; at the end of a task, turn a repeated fix or discovery into a reusable skill, a section of .jig/process/process.md or a line in a board's page, and triage the roadmap's No phase entries. Use before `jig release`, at the end of a task, or when you notice "I've done this before."
+description: Before a release, settle the deferred findings and (for a milestone) the workarounds with the owner and write the release's retro record; at the end of a task, turn a repeated fix or discovery into a section of .jig/process/process.md, a line on a page, a decision record or a feedback report to jig, and triage the roadmap's No phase entries. Use before `jig release`, at the end of a task, or when you notice "I've done this before."
 ---
 
 Ask: did anything in this task get solved that will need solving again?
 
 - Hardware quirk (init order, pull-up, timing, voltage) → one line in that board's page, `docs/<board>.md` (`docs/<board>/<board>.md` once it holds files) or a subsystem's in a larger system (the pages `boards` in `.jig/product/systems.json` lists) → Known failure modes.
-- Framework/peripheral knowledge (how to make X work on Y) → `.claude/skills/<platform>-<peripheral>/SKILL.md` from `.jig/process/templates/skill.md`. Mark `verified: false` until it has produced working code on the board, and list it under Skills in each board page it applies to.
-- A board page lists a skill under Skills that jig ships and `.claude/skills/` lacks → install it from `${CLAUDE_PLUGIN_ROOT}/templates/skills/<name>/`, never overwriting.
+- Framework or peripheral knowledge (how to make X work on Y) that any repo on that platform would need → a feedback report to jig (`/jig:feedback`), which ships know-how for every repo; what is this repo's alone → a section of `.jig/process/process.md`.
 - Process friction (the check was wrong, the spec template missed something) → edit the process file directly.
-- Repo know-how that isn't a board's or a framework's (a procedure, a convention, a debugging recipe, a situational rule) → its home by the test in `.jig/process/rules/rules-docs.md` (Homes): a procedure agents run becomes a skill; knowledge or a situational rule becomes a section of `.jig/process/process.md` (from `.jig/process/templates/process.md` when absent, and add `AGENTS.md`'s pointer line naming its trigger ("Before a release, read `.jig/process/process.md` § Release")). Never a page.
+- Repo know-how that isn't a board's or a framework's (a procedure, a convention, a debugging recipe, a situational rule) → a section of `.jig/process/process.md` (from `.jig/process/templates/process.md` when absent, and add `AGENTS.md`'s pointer line naming its trigger ("Before a release, read `.jig/process/process.md` § Release")). A fact about the product → a line on its page. A choice that outlives the task → a decision record (`.jig/process/rules/rules-decisions.md`).
+
+Retro writes no skill into the repo.
 
 Then read the workaround records, `.jig/process/workarounds/` (no folder means none yet):
 - Two in the same subsystem → propose a refactor task; the correction they both avoided is its intent.
@@ -35,7 +36,7 @@ until the version has its retro, `.jig/process/retros/vX.Y.Z.md`, naming every d
 version first (`rules-release.md`, Versioning), then:
 
 1. Read each deferred file: one per job, every finding its review rounds didn't take, with its round,
-   rank, where and reason (`[seen]` or `[assumed]`). `before-records.md` is the old ledger, settled like any.
+   rank, where and reason (`[seen]` or `[assumed]`).
 2. Put the findings to the owner in batches, each asked once as `/jig:decide` says (Is it open?,
    Once asked), on a card only when the owner calls `/jig:decide`: a batch per job or, before 1.0.0, the
    optionals grouped by job. For each: **let go**, with the owner's reason, or **stage** it, a staged
