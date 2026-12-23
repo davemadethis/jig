@@ -4980,7 +4980,7 @@ answer $note "n = n.replace('- [ ] docs/ui/ui.md — updated / no change because
 git add -A && git commit -qm "note"
 msg="up next: the gate refuses while an item line is blank"
 out=$(cd "$PG" && { gate_ok U1; rc=$?; echo "$out"; exit $rc; }); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'unanswered' && echo \"\$0\" | grep -q 'Scope .alpha/offline.' && ! echo \"\$0\" | grep -q 'no change because ___'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'has open lines' && echo \"\$0\" | grep -q 'Scope .alpha/offline.' && ! echo \"\$0\" | grep -q 'no change because ___'" "$out"
 answer $note "import re; n = re.sub(r'- \[ \] (Scope .alpha/offline.*) — built / untouched / departed: ___', r'- [x] \1 — Untouched (not this task)', n); n = re.sub(r'- \[ \] (Scope .alpha/dark.*) — built / untouched / departed: ___', r'- [x] \1 — departed: themes moved to the OS setting', n); n = re.sub(r'- \[ \] (Scope .*) — built / untouched / departed: ___', r'- [x] \1 — built', n)"
 git commit -qam "answer"
 msg="up next: the gate passes untouched, departed and built answers, with text after them, in any case"
@@ -7704,6 +7704,18 @@ python3 -c "import sys,re; f=sys.argv[1]; s=open(f).read(); s=re.sub(r'^- \[x\] 
   && git add -A && git commit -qm "TOOL: one-id lines" && cd "$TT"
 msg="touches gate: a note in the one-id-per-line shape, answered, still passes"
 expect_pass gate_ok x
+msg="touches gate: an answered pair line left unticked is refused as not ticked, never as unanswered"
+(cd .git/jig/worktrees/b-x && sed -i.bak 's/^- \[x\] \(D-?x vs .* § D-0001 (docs\/a.md): agrees\)$/- [ ] \1/' "$note" && rm "$note.bak" \
+  && git add -A && git -c core.hooksPath=/dev/null commit -qm "TOOL: unticked")
+out=$($J gate x 2>&1); rc=$?; git worktree remove --force .git/jig/worktrees/gate-x 2>/dev/null
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF -- '- [ ] D-?x vs .jig/product/decisions § D-0001 (docs/a.md): agrees   <- not ticked' && ! echo \"\$0\" | grep -q 'unanswered'" "$out"
+(cd .git/jig/worktrees/b-x && git reset -q --hard HEAD~1)
+msg="touches gate: a ticked pair line left blank is refused with its answer's reason"
+(cd .git/jig/worktrees/b-x && sed -i.bak 's/§ D-0001 (docs\/a.md): agrees$/§ D-0001 (docs\/a.md): ___/' "$note" && rm "$note.bak" \
+  && git add -A && git -c core.hooksPath=/dev/null commit -qm "TOOL: blank")
+out=$($J gate x 2>&1); rc=$?; git worktree remove --force .git/jig/worktrees/gate-x 2>/dev/null
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF -- '- [x] D-?x vs .jig/product/decisions § D-0001 (docs/a.md): ___   <- answer agrees, narrows' && ! echo \"\$0\" | grep -q 'not ticked'" "$out"
+(cd .git/jig/worktrees/b-x && git reset -q --hard HEAD~1)
 msg="touches gate: more than ten unanswered fold-in lines print ten and a count of the rest"
 (cd .git/jig/worktrees/b-x && sed -i.bak '/ vs /s/agrees$/___/' "$note" && rm "$note.bak" && python3 -c "import sys; f=sys.argv[1]; s=open(f).read(); open(f,'w').write(s.replace('## Fold-in\n', '## Fold-in\n- [ ] one more ___\n- [ ] two more ___\n', 1))" "$note" \
   && git add -A && git -c core.hooksPath=/dev/null commit -qm "TOOL: blanks")
