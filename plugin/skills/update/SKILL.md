@@ -24,13 +24,17 @@ That is a dry run. It changes nothing, and its exit code says what you have:
 - **1, warnings, or items left to migrate by hand.** Show each warning and what it means for
   the repo, and ask whether to go ahead. A warning is something `update` can leave as it is: a
   board key jig doesn't know, a hook jig didn't write.
-- **2, refused or blocked.** A refusal has a fix the owner knows: merge each open job
-  (`jig merge`) or delete its entry from `.jig/project/jobs.json` on trunk, give each counter a
+- **2, refused or blocked.** A refusal has a fix the owner knows: give each counter a
   `pattern` and `files`, commit tracked changes, or update the plugin when the repo is ahead of
-  it. Each worktree line names its own command: `git worktree remove` for one that is there,
-  `repair` then `remove` for one that moved with the repo folder, `prune` for one that is gone,
-  look then delete for a folder git doesn't know. Before any `remove` or delete, show what is
-  uncommitted in it. Run each only on a yes; `update` runs none. A checkout jig made for a step
+  it. Open jobs are no refusal: the plan lists each, meeting the new jig from its next commit,
+  and `jig sync` in its worktree brings it up to date; the moves approved in `findings` are held
+  until no job is open. A worktree that is no open job's is a refusal, and its line says what it
+  is: its branch or detached commit, whether that is on trunk, the commits trunk doesn't have and
+  its uncommitted files. It ends in one proposal: `git worktree remove` for one that is there and
+  holds nothing trunk lacks, keep it for one that holds such work (named on the line), `repair`
+  then `remove` for one that moved with the repo folder, `prune` for one that is gone. Put each
+  proposal to the owner with what the line says it holds, and run it only on their yes; `update`
+  runs none. A checkout jig made for a step
   (`gate-<job>`, `review-<job>`, `check-<name>`, `publisher-<tag>`, detached) isn't a refusal:
   the plan lists it as jig's scratch checkout and `--apply` removes it, naming the ignored files
   that go with it, unless it holds a tracked change, an untracked file that isn't ignored or a

@@ -19643,13 +19643,40 @@ def home_findings(root: Path, after: list[str], board: dict, reviewed: list[str]
     return out
 
 
-def worktree_refusals(root: Path) -> tuple[list[str], list[Path]]:
-    """One line per worktree git records and per folder in jig's worktrees folder, each with
-    the command for its case, and jig's scratch checkouts update may remove itself. A repo
-    folder renamed under its worktrees leaves records whose paths are gone and checkouts that
-    moved with it: `remove` on such a record drops it and strands the checkout, so it gets
-    `repair` first. update runs none of the refusals' commands: removal needs someone to look
-    at uncommitted work. A gate's, review's, check's or publish's checkout is jig's scratch, removed
+def stray_worktree(path: Path, shown: str, trunk: str) -> str:
+    """What the worktree at PATH, no open job's, is, and the one proposal for it: its branch or
+    detached commit, whether that is on TRUNK, the commits trunk lacks and the uncommitted
+    files. One holding work trunk lacks is kept, that work named; any other is removed. The
+    owner says yes to the proposal: update runs none of it."""
+    head = git("rev-parse", "--short", "HEAD", cwd=str(path))
+    branch = git("symbolic-ref", "-q", "--short", "HEAD", cwd=str(path))
+    on = subprocess.run(["git", "merge-base", "--is-ancestor", "HEAD", trunk], cwd=str(path),
+                        capture_output=True, env=cwd_env(str(path))).returncode == 0
+    ahead = [] if on else git("log", "--format=%h %s", f"{trunk}..HEAD", cwd=str(path)).splitlines()
+    left = [l[3:] for l in git_raw("-c", "core.quotePath=false", "status", "--porcelain",
+                                   cwd=str(path)).splitlines() if l.strip()]
+    what = (f"branch {branch} at {head}" if branch else f"detached at {head}") + \
+        (f", on {trunk}" if on else f", not on {trunk}: {len(ahead)} commit(s) {trunk} doesn't have")
+    what += (f"; uncommitted: {len(left)} file(s), {', '.join(left[:3])}{' …' if len(left) > 3 else ''}"
+             if left else "; uncommitted: none")
+    work = ([f"{len(ahead)} commit(s) not on {trunk} ({'; '.join(ahead[:3])}{' …' if len(ahead) > 3 else ''})"]
+            if ahead else []) + ([f"{len(left)} uncommitted file(s)"] if left else [])
+    if work:
+        return (f"worktree {shown}: no open job's; {what}. Keep it: it holds work {trunk} doesn't, "
+                f"{' and '.join(work)}. Merge or copy that work, then `git worktree remove {shell_word(shown)}`")
+    return f"worktree {shown}: no open job's; {what}. Propose: `git worktree remove {shell_word(shown)}`"
+
+
+def worktree_refusals(root: Path, trunk: str = "main",
+                      jobs: frozenset[str] = frozenset()) -> tuple[list[str], list[Path]]:
+    """One line per worktree git records and per folder in jig's worktrees folder that is no
+    open job's, each with the command for its case, and jig's scratch checkouts update may
+    remove itself. A worktree with an open job's branch (JOBS) checked out is that job's, and
+    meets the new jig at its next commit: it is no refusal. A repo folder renamed under its
+    worktrees leaves records whose paths are gone and checkouts that moved with it: `remove` on
+    such a record drops it and strands the checkout, so it gets `repair` first. update runs none
+    of the refusals' commands: removal needs the owner's yes, so each line says what the
+    worktree holds. A gate's, review's, check's or publish's checkout is jig's scratch, removed
     by the one check (checkout_problem) when nothing in it is anyone's."""
     def shown(p: Path) -> str:
         try:
@@ -19711,7 +19738,9 @@ def worktree_refusals(root: Path) -> tuple[list[str], list[Path]]:
                 else:
                     scratch.append(path)
                 continue
-            out.append(f"worktree {shown(path)}: `git worktree remove {shell_word(shown(path))}`")
+            if git("symbolic-ref", "-q", "--short", "HEAD", cwd=str(path)) in jobs:
+                continue
+            out.append(stray_worktree(path, shown(path), trunk))
             continue
         moved = [d for d, i in folders.items() if i == rid]
         if moved:
@@ -19738,7 +19767,9 @@ def cmd_update(root: Path, args) -> int:
         data = json.loads(read_text(root / CONFIG))
         if not isinstance(data, dict):
             raise ValueError("not a JSON object")
-        open_jobs = list(json.loads(read_text(root / JOBS)) if (root / JOBS).exists() else {})
+        open_jobs = json.loads(read_text(root / JOBS)) if (root / JOBS).exists() else {}
+        if not isinstance(open_jobs, dict):
+            raise ValueError(f"{JOBS} is not a JSON object")
     except ValueError as e:
         return update_blocked([f"{CONFIG} or {JOBS} is not valid JSON: {e}"])
     unknown = [key for key in data if key not in BOARD_DEFAULTS and key not in BOARD_OPTIONAL
@@ -19752,11 +19783,12 @@ def cmd_update(root: Path, args) -> int:
                              "update the repo with jig 0.22.0 first"), file=sys.stderr)
         return 2
     refused = []
-    if open_jobs:
-        refused.append(f"jobs are open: {', '.join(open_jobs)}. Merge each (`jig merge`), or close it "
-                       f"by deleting its entry from {JOBS} on trunk, first: update rewrites the "
-                       "checker and rulesets their worktrees run")
-    worktrees, gate_left = worktree_refusals(root)
+    # An open job meets this jig from its next commit, since every hook runs trunk's copy: its
+    # worktree is no refusal. Only the approved moves could reach its files, so they are held.
+    trunk = data.get("trunk", "main")
+    branches = frozenset((j.get("branch") if isinstance(j, dict) and j.get("branch") else n)
+                         for n, j in open_jobs.items())
+    worktrees, gate_left = worktree_refusals(root, trunk, branches)
     refused += worktrees
     if map_unmoved(root):
         refused.append(MAP_UNMOVED)
@@ -19785,7 +19817,6 @@ def cmd_update(root: Path, args) -> int:
     gone = [f for f in files if f.startswith((TEMPLATES + "/", RULES_DIR + "/"))
             and f in TOOL_FILES and f not in sources]
     hooks_dir = git_common() / "hooks"
-    trunk = data.get("trunk", "main")
     stale_hooks = [n for n in HOOKS if not (hooks_dir / n).exists()
                    or (h := read_text(hooks_dir / n, errors="replace")) != hook_text(trunk, n, live_python(h))]
     if not (git_common() / "jig" / "enabled").exists():
@@ -19828,6 +19859,11 @@ def cmd_update(root: Path, args) -> int:
     # is the job's, and its entry drops on trunk once the move has merged and the finding is gone.
     jobs_moves = carried if meta_repo(root) else []
     carried = [] if jobs_moves else carried
+    if open_jobs and carried:
+        held += [f"{finding_id(e)}: git mv {shell_word(e['path'])} {shell_word(e['to'])} waits until no job "
+                 f"is open ({', '.join(sorted(open_jobs))}); update again once each has merged or closed"
+                 for e in carried]
+        carried = []
     # What the moves touch beyond the rename, read before it: the session's to do.
     para, cached = para_pointers(root) if carried else ({}, [])
     left = [l for e in carried
@@ -19920,6 +19956,11 @@ def cmd_update(root: Path, args) -> int:
         print("\nRemoved:")
         for g in gone:
             print(f"  {g} (nothing of jig's replaces it)")
+    if open_jobs:
+        print("\nOpen jobs, each meeting this jig from its next commit, since the hooks run "
+              f"{trunk}'s copy; `jig sync` in its worktree brings its files up to date:")
+        for name in sorted(open_jobs):
+            print(f"  {name}")
     if stale_hooks or gate_left:
         print("\nGit state:")
         for w in gate_left:
