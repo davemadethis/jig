@@ -4100,8 +4100,8 @@ expect_pass sh -c "test $rc = 0 && python3 '$T/gfield.py' \"assert g['bound'] ==
 $J grant --end >/dev/null 2>&1
 msg="grant: a --for grant over this repo alone is live here and not in an uncovered repo"
 $J grant --for 2h >/dev/null 2>&1; GF=$(gfield "print(g['id'])")
-# Any minutes under the hour: a status read under load still finds the grant live and counting down.
-expect_pass sh -c "$J grant --status | grep -qE 'until .* \(1h [0-9]+m left\)' && ! (cd '$G2' && $J grant --status >/dev/null)"
+# 2h 0m read in the same second, any minutes under the hour after: under any load it is live and counting down.
+expect_pass sh -c "$J grant --status | grep -qE 'until .* \((1h [0-9]+|2h 0)m left\)' && ! (cd '$G2' && $J grant --status >/dev/null)"
 msg="grant: a job's worktree is covered: --status there shows it, and a commit carrying Grant: <id> passes"
 cd .git/jig/worktrees/j1 && mkdir -p src && printf 'x\n' > src/c1.txt && git add -A
 expect_pass sh -c "$J grant --status >/dev/null && git commit -qm 'c1 on the grant' -m 'Grant: $GF'"
