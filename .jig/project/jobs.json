@@ -118,7 +118,7 @@
   },
   "update-with-open-jobs": {
     "spec": ".jig/project/specs/update-with-open-jobs.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
