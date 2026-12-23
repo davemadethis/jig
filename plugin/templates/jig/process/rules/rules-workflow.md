@@ -26,7 +26,7 @@ order.
 
 | Role | Tier, effort | Steps it owns | An override must keep |
 |---|---|---|---|
-| drafter | 2, 2 | spec, group (one spec from several that build one thing) | — |
+| drafter | 2, 2 | spec, group (one spec from several that build one thing), sort | — |
 | investigator | 2, 1 | bug, then the spec for what it found | tier no worse than the drafter's; effort no lower |
 | worker | 2, 3 | work, handoff, fixes, hand-resolved syncs | tier no better than the drafter's; effort lower |
 | reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review), read (a draft against its sources); always a fresh session | tier no worse than the worker's; any effort |
