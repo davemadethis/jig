@@ -340,7 +340,7 @@ git add -A && git commit -qm init && $J init --visibility private >/dev/null && 
 msg="init: root holds only AGENTS.md, CHANGELOG.md, CLAUDE.md, .jig/ and docs/: the roadmap is .jig/project/roadmap.json, with no view file"
 expect_pass test "$(ls -A | grep -v '^\.git$' | LC_ALL=C sort | tr '\n' ' ')" = ".jig AGENTS.md CHANGELOG.md CLAUDE.md docs "
 msg="init: AGENTS.md has the hubnode's line: it starts each session jig next names without asking"
-expect_pass grep -qF -e '- The hubnode starts each session `jig next` names without asking; only merge, push, release and publish wait for the owner'"'"'s word.' AGENTS.md
+expect_pass grep -qF -e '- The hubnode starts each session `jig next` names without asking; only merge, push, release, publish, a wave'"'"'s start, a roadmap or scope edit, and a `roles` or config change wait for the owner'"'"'s word.' AGENTS.md
 msg="init: the glossary is seeded in the one form: # Glossary, then # Basic terms, then the repo's software product named for the board"
 expect_pass sh -c "test \"\$(ls docs)\" = glossary.md && head -1 docs/glossary.md | grep -qx '# Glossary' && grep '^# ' docs/glossary.md | sed -n 2p | grep -qx '# Basic terms' && grep -qx '# '\"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" docs/glossary.md && grep -qx 'Kind: software' docs/glossary.md && $J glossary \"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" | grep -qx 'Kind: software'"
 

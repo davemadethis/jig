@@ -95,7 +95,7 @@ read its report, then run `jig next` and start each session it names as soon as 
 due, at its role's settings, without being told and without asking: draft, build, review, check, fix, hand off, the
 next entry of a scope. Say in one line what started. Briefing an idle session of a wave's pool
 comes first; a new session only where no idle one of the role is left. Only these wait for the
-owner's word: merge, push, release and publish, a roadmap or scope edit, and a change to `roles`
+owner's word: merge, push, release and publish, a wave's start, a roadmap or scope edit, and a change to `roles`
 or the config. Nothing else waits on it. A new session starts only where the role needs a fresh context
 (the reviewer), different settings, or nothing but files (the checker); one session per role per job,
 and the worker's session keeps the build through every fix and sync. A session never changes

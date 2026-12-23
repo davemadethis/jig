@@ -23,7 +23,7 @@ Risk: R0 — one user, nothing shipped. Optimize for simplicity and clarity, not
 - A mergeable chunk is a handoff: checks pass → /jig:reviewer → `jig reviewed` → `jig handoff`. `jig next` names each job's next step and who takes it (`jig roles`, `jig flows`).
 - A diff that changes only skill text, docs or specs (no `jig.py`, hooks, templates or `tests/`) gets a lighter review: tier 2, effort 3. Anything else gets the reviewer's settings. This is the owner's setting, not a hubnode's pick; `jig gate` warns that it ran below the spec's review line, and that warning is expected.
 - A release, on the owner's word: write `dist/notes-X.Y.Z.md` (install line, then New / Changed / Fixed), bring `README.md` up to the release from those notes with `/davewriter:davewriter` and commit it, then `python3 .jig/jig.py release --feature` (or `--patch`). jig is at 0.y.z, so `--milestone` doesn't apply until the owner calls 1.0.0. After the tag, `.jig/process/scripts/publish.sh` pushes main and the tag (the marketplace serves `./plugin` from main) and publishes `dist/jig-X.Y.Z.plugin` as the GitHub release, failing unless the release lists it.
-- The hubnode starts each session `jig next` names without asking; only merge, push, release and publish wait for the owner's word.
+- The hubnode starts each session `jig next` names without asking; only merge, push, release, publish, a wave's start, a roadmap or scope edit, and a `roles` or config change wait for the owner's word.
 - Rulebook `.jig/process/rules/`, enforced by `python3 .jig/jig.py`. Nodes: /jig:hubnode, /jig:subnode. Roles: /jig:drafter, /jig:investigator, /jig:worker, /jig:reviewer, /jig:checker, each at its `jig roles` settings; `jig next` names the next step.
 
 ## Code
