@@ -19,7 +19,7 @@ The hubnode starts this role, as a subagent where there is one, with:
 
 ```
 running <model> at <effort>
-If your own model differs from this line, reply with only your running line and stop.
+If your own model is another family than this line's (the id with its version dropped), reply with only your running line and stop.
 Run /jig:reviewer (<review-work, review-change or read>) on job <name> in <the review checkout, or
 for a read with no job, the drafts and sources below>: <the diff or
 delta, below>, with only the spec <spec> and AGENTS.md<, and the previous review's findings:
@@ -36,8 +36,9 @@ entry there is refused: say so and stop. Its prompt starts with `running <model>
 model read from its own settings, and no effort: a self-read effort is too often wrong to act
 on. Check the effort with the host's readout of that session where the host has one (the Claude
 app shows each session's), and record the configured numbers either way. A self-read the host
-contradicts is never a mismatch. The prompt also says: "if your own model differs from this
-line, reply with only your `running` line and stop". At a mismatch in model, retry once, then
+contradicts is never a mismatch. The prompt also says: "if your own model is another family
+than this line's (the id with its version dropped), reply with only your `running` line and
+stop" (a model's family, in `/jig:hubnode`'s Model family). At a mismatch in model, retry once, then
 ask the owner; never use the mismatched run's output. A model it can't read, it reports as
 `unknown`: no retry, record it as `unknown` (`--ran "unknown at <effort>"`) and tell the owner
 once.

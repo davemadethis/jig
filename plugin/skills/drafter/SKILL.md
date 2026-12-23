@@ -18,7 +18,7 @@ The hubnode starts this role with:
 
 ```
 running <model> at <effort>
-If your own model differs from this line, reply with only your running line and stop.
+If your own model is another family than this line's (the id with its version dropped), reply with only your running line and stop.
 You are the drafter: run /jig:drafter, in <worktree: the draft job's>. <spec or merge>: <the
 request, the files to read, or the specs and reports to merge>.
 ```

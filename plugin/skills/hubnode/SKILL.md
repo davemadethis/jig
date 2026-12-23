@@ -64,11 +64,12 @@ in commands and files.
 6. `jig roles`, and read `${CLAUDE_PLUGIN_ROOT}/tiers.json`. Say what you run on:
    `running <model>`, from your own system prompt, and your effort from the host's readout of
    this session where it has one (the Claude app shows each session's), else `unknown`. Map
-   them to numbers with `tiers.json` and run `jig roles --from <tier>,<effort>`: under each
+   them to numbers with `tiers.json`, your model by its family (Model family, below), and run
+   `jig roles --from <tier>,<effort>`: under each
    role it says how you start it, and it says when you rank below the hubnode floor; then say
    so in one line — the owner chose your session, and jig can't change it. An `unknown`
    effort: pass the number for `low`, the highest effort number, and say the floor line
-   rests on that guess. A model `tiers.json` doesn't name: say so, `tiers.json` is stale,
+   rests on that guess. A model whose family `tiers.json` doesn't name: say so, `tiers.json` is stale,
    pass tier 3, say the floor line rests on that guess, and start nothing above tier 3's
    model (no model raise) until the owner answers.
    If `jig roles` isn't a command, the repo's `.jig/` is older than the plugin: say "run
@@ -101,6 +102,13 @@ Relay a subnode's report in its facts: what changed, in which file, how many. Le
 generalities like breaks, all, well beyond unless you checked them, and check a claim before you
 pass it on.
 
+**Model family.** A model's family is its id with the version dropped: the trailing number
+parts, and any bracketed or date suffix after them. A tier is a family at any version: the
+family of a `model` value in `tiers.json` is that tier's, so a newer version of a model goes on
+at its tier, and `tiers.json` needs no key per version. An exact id `tiers.json` names wins. A
+family two tiers share maps to the lesser tier (the higher number), and the floor line says it
+rests on that guess.
+
 `jig roles` gives each role a tier and an effort; `tiers.json` maps them: `model[tier]`
 and `effort[effort]`. A number with no entry there (tier 4 today) is refused: tell the owner
 to change the config or `tiers.json`, and start nothing. You never pick a setting for one
@@ -116,10 +124,11 @@ act on. You check the effort with the host's readout of that session when it has
 record a review you dispatched, once, with the configured numbers and its blocking findings
 (`jig reviewed --tier N --effort N --ran "..." --blocking N`, `--change` for a
 review-change), as `/jig:reviewer` says. A self-read the host
-contradicts is never a mismatch; only a model that differs is. A mismatch stops a raised
+contradicts is never a mismatch; only a model of another family is. A mismatch stops a raised
 session: tell the owner, don't brief it. A subagent, or a session `jig roles --from` says to
 start with its settings, gets its brief in the same prompt, so that prompt also says: "if your own model
-differs from this line, reply with only your `running` line and stop". At a mismatch, retry
+is another family than this line's (the id with its version dropped), reply with only your
+`running` line and stop". The `running` line still reports the exact id, and `--ran` records it. At a mismatch, retry
 once, then ask the owner; never use the mismatched run's output. A model it can't read, it
 reports as `unknown`: no retry, record it as `unknown` (`--ran "unknown at <effort>"`) and
 tell the owner once.
@@ -130,8 +139,8 @@ effort: a tier-1 hubnode at low still raises a tier-2 role at medium. Follow `ji
 --from`'s line under the role. "start with its settings" starts it with the brief. "start,
 then raise …" starts it with a holding prompt that only asks for the `running` line and to
 wait; raise what the line names with `set_session_model` and `set_session_effort`, ask for
-the line again, and send the brief once the session's line names the role's model and the
-host's readout shows the role's effort. With a model `tiers.json` doesn't name, raise no
+the line again, and send the brief once the session's line names a model of the role's model's
+family and the host's readout shows the role's effort. With a model whose family `tiers.json` doesn't name, raise no
 model until the owner answers (step 6). A host with no readout of that session: send it once
 the model line is right, and tell the owner once that its effort is unconfirmed.
 When the host refuses to start a session on this turn, offer it to the owner instead (a
