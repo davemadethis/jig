@@ -517,6 +517,7 @@ printf '{}\n' > .jig/project/jobs.json && git -c core.hooksPath=/dev/null commit
 git worktree add -q --detach "$T/up-extra" HEAD
 wt --detach "$T/up-dirty" HEAD && printf 'x\n' >> "$T/up-dirty/AGENTS.md"
 printf '.env\n' >> .git/info/exclude && wt --detach "$T/up-ign" HEAD && printf 'k=1\n' > "$T/up-ign/.env"
+wt --detach "$T/up-new" HEAD && printf 'x\n' > "$T/up-new/new.txt" && git config status.showUntrackedFiles no
 git branch -q up-side && wt "$T/up-side" up-side && (cd "$T/up-side" && printf 'x\n' > side.txt && git add side.txt && git -c core.hooksPath=/dev/null commit -qm "side work")
 out=$($UP 2>&1); rc=$?
 msg="update: a stray clean worktree is detached on main, uncommitted none, and proposes git worktree remove"
@@ -525,17 +526,26 @@ msg="update: a stray worktree with an uncommitted file names it and says to keep
 expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .*up-dirty: no open job.s; detached at [0-9a-f]*, on main; uncommitted: 1 file(s), AGENTS.md; ignored: none. Keep it: it holds work main doesn.t, 1 uncommitted file(s)'" "$out"
 msg="update: a stray worktree with an unmerged commit names its branch and the commit, and says to keep it"
 expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .*up-side: no open job.s; branch up-side at [0-9a-f]*, not on main: 1 commit(s) main doesn.t have; uncommitted: none; ignored: none. Keep it: it holds work main doesn.t, 1 commit(s) not on main ([0-9a-f]* side work)'" "$out"
+git config --unset status.showUntrackedFiles
+msg="update: with status.showUntrackedFiles no, a stray worktree's untracked file is still named, and it says to keep it"
+expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .*up-new: no open job.s; detached at [0-9a-f]*, on main; uncommitted: 1 file(s), new.txt; ignored: none. Keep it'" "$out"
 msg="update: a stray worktree holding only an ignored file names it and says to keep it, since remove would delete it"
 expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .*up-ign: no open job.s; detached at [0-9a-f]*, on main; uncommitted: none; ignored: 1 file(s) or folder(s), .env. Keep it: it holds work main doesn.t, 1 ignored file(s) or folder(s)'" "$out"
-git worktree remove "$T/up-extra" && git worktree remove --force "$T/up-dirty" && git worktree remove --force "$T/up-ign" && git worktree remove --force "$T/up-side" && git branch -q -D up-side
+git worktree remove "$T/up-extra" && git worktree remove --force "$T/up-dirty" && git worktree remove --force "$T/up-ign" && git worktree remove --force "$T/up-new" && git worktree remove --force "$T/up-side" && git branch -q -D up-side
 msg="update: an open job's worktree that moved with the repo folder, holding a commit main lacks, gets repair alone"
 wt .git/jig/worktrees/mv-job -b mv-job && (cd .git/jig/worktrees/mv-job && printf 'x\n' > mv.txt && git add mv.txt && git -c core.hooksPath=/dev/null commit -qm "mv work")
 printf '{"mv-job": {"state": "building", "branch": "mv-job"}}\n' > .jig/project/jobs.json && git -c core.hooksPath=/dev/null commit -qam "open mv-job"
+wt "$T/up-out" -b up-out && printf 'x\n' > "$T/up-out/dirty.txt" && wt "$UN/wt/inner" -b up-inner
 cd "$T" && mv "$UN" "$T/up-moved" && cd "$T/up-moved"
 out=$($UP 2>&1)
 cd "$T" && mv "$T/up-moved" "$UN" && cd "$UN"
 expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .git/jig/worktrees/mv-job moved with the repo .*: .git worktree repair .git/jig/worktrees/mv-job., then update again' && ! echo \"\$0\" | grep -q 'git worktree remove .git/jig/worktrees/mv-job'" "$out"
+msg="update: a worktree outside the repo that git can't read after the move gets repair alone, with no account of what it holds"
+expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .*up-out: git can.t read it, as when the repo folder moved: .git worktree repair .*up-out., then update again' && ! echo \"\$0\" | grep -q 'up-out: no open job'" "$out"
+msg="update: a worktree elsewhere in the working tree that moved with the repo gets repair, not prune"
+expect_pass sh -c "echo \"\$0\" | grep -q 'worktree wt/inner moved with the repo .*: .git worktree repair wt/inner., then update again' && ! echo \"\$0\" | grep -q 'git worktree prune'" "$out"
 git worktree remove --force .git/jig/worktrees/mv-job && git branch -q -D mv-job
+git worktree remove --force "$T/up-out" && git worktree remove --force wt/inner && rm -rf wt && git branch -q -D up-out up-inner
 printf '{}\n' > .jig/project/jobs.json && git -c core.hooksPath=/dev/null commit -qam "close mv-job"
 
 # A gate's, review's, check's or publish's checkout left behind is jig's own: update removes it

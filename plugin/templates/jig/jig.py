@@ -19647,14 +19647,20 @@ def stray_worktree(path: Path, shown: str, trunk: str) -> str:
     """What the worktree at PATH, no open job's, is, and the one proposal for it: its branch or
     detached commit, whether that is on TRUNK, the commits trunk lacks, the uncommitted files
     and the ignored ones. One holding work trunk lacks is kept, that work named; any other is removed. The
-    owner says yes to the proposal: update runs none of it."""
+    owner says yes to the proposal: update runs none of it. One git can't read (outside the repo,
+    whose folder then moved, so its .git file points at the old place) gets repair alone, and no
+    account: an empty one would read as holding nothing."""
+    top = git("rev-parse", "--show-toplevel", cwd=str(path))
+    if not top or Path(top).resolve() != path.resolve():
+        return (f"worktree {shown}: git can't read it, as when the repo folder moved: "
+                f"`git worktree repair {shell_word(shown)}`, then update again, which says whose it is and what it holds")
     head = git("rev-parse", "--short", "HEAD", cwd=str(path))
     branch = git("symbolic-ref", "-q", "--short", "HEAD", cwd=str(path))
     on = subprocess.run(["git", "merge-base", "--is-ancestor", "HEAD", trunk], cwd=str(path),
                         capture_output=True, env=cwd_env(str(path))).returncode == 0
     ahead = [] if on else git("log", "--format=%h %s", f"{trunk}..HEAD", cwd=str(path)).splitlines()
     left = [l[3:] for l in git_raw("-c", "core.quotePath=false", "status", "--porcelain",
-                                   cwd=str(path)).splitlines() if l.strip()]
+                                   "--untracked-files=all", cwd=str(path)).splitlines() if l.strip()]
     # `git worktree remove` deletes ignored files too (a .env, a build), so they are work to keep.
     ignored = git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory",
                   cwd=str(path)).splitlines()
@@ -19724,6 +19730,17 @@ def worktree_refusals(root: Path, trunk: str = "main",
     for d in sorted(base.iterdir()) if base.is_dir() else []:
         if d.is_dir() and not scan(d):
             folders[d] = None
+    def moved_within(path: Path, rid: str) -> list[Path]:
+        """A gone record's checkout elsewhere in the working tree (`./wt/x`), moved with the repo
+        folder: the same path below some old root, found at that path below this one."""
+        for a in path.parents:
+            here = root / path.relative_to(a)
+            if here != root and (here / ".git").is_file():
+                line = read_text(here / ".git", errors="replace").strip()
+                if line.startswith("gitdir:") and Path(line[len("gitdir:"):].strip()).name == rid:
+                    return [here]
+        return []
+
     out = []
     scratch: list[Path] = []
     gates = (git_common() / "jig" / "worktrees").resolve()
@@ -19745,7 +19762,7 @@ def worktree_refusals(root: Path, trunk: str = "main",
                 continue
             out.append(stray_worktree(path, shown(path), trunk))
             continue
-        moved = [d for d, i in folders.items() if i == rid]
+        moved = [d for d, i in folders.items() if i == rid] or moved_within(path, rid)
         if moved:
             # Repair alone: it may be an open job's, and what it holds is read only once git
             # finds it again, so the next update says whose it is and what to do with it.

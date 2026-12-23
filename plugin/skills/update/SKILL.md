@@ -32,8 +32,8 @@ That is a dry run. It changes nothing, and its exit code says what you have:
   is: its branch or detached commit, whether that is on trunk, the commits trunk doesn't have,
   its uncommitted files and its ignored ones. It ends in one proposal: `git worktree remove` for
   one that is there and holds nothing trunk lacks, keep it for one that holds such work (named on
-  the line), `repair` alone for one that moved with the repo folder (the next update says whose
-  it is and what it holds), `prune` for one that is gone. Put each
+  the line), `repair` alone for one that moved with the repo folder or that git can't read (the
+  next update says whose it is and what it holds), `prune` for one that is gone. Put each
   proposal to the owner with what the line says it holds, and run it only on their yes; `update`
   runs none. A checkout jig made for a step
   (`gate-<job>`, `review-<job>`, `check-<name>`, `publisher-<tag>`, detached) isn't a refusal:
