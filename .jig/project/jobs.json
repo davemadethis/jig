@@ -57,7 +57,8 @@
       "tests/smoke.sh",
       "docs/commands.md",
       "plugin/templates/jig/process/rules/rules-jobs.md",
-      "CHANGELOG.md"
+      "CHANGELOG.md",
+      "docs/jobs.md"
     ],
     "reserved": {}
   },
