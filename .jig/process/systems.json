@@ -134,7 +134,6 @@
         "plugin/templates/jig/process/templates/process.md",
         "plugin/templates/jig/process/templates/glossary-term.md",
         "plugin/templates/jig/process/templates/glossary-product.md",
-        "plugin/templates/jig/process/templates/skill.md",
         "plugin/templates/AGENTS.md",
         "plugin/templates/CLAUDE.md",
         "plugin/skills/stage/**",
