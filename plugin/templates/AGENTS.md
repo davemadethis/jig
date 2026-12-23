@@ -28,6 +28,7 @@ Risk: R0 — personal prototype, single user, nothing shipped. Optimize for spee
 - Same fix twice → write it down where the next session reads it: a section of `.jig/process/process.md`, a line on a page, or a decision record (see /jig:retro).
 - How this repo is worked beyond these lines is in `.jig/process/process.md`, one section per topic: before a release, read § Release; before changing code style, § Code style.
 - A choice that outlives its spec gets a record in `.jig/product/decisions/`, and a change a release's reader can act on a line under `## Unreleased` in `CHANGELOG.md`, as `.jig/process/rules/rules-decisions.md` says.
+- The hubnode starts each session `jig next` names without asking; only merge, push, release and publish wait for the owner's word.
 - Rulebook `.jig/process/rules/`, enforced by `python3 .jig/jig.py`. Nodes: /jig:hubnode, /jig:subnode. Roles: /jig:drafter, /jig:investigator, /jig:worker, /jig:reviewer, /jig:checker, each at its `jig roles` settings; `jig next` names the next step.
 
 ## Code

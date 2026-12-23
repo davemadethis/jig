@@ -115,7 +115,8 @@ Then:
 6. Write one sentence for the Project line in `AGENTS.md` from the README or the code. Mark it `(inferred)` so the owner corrects it.
 7. If the repo already has a `CLAUDE.md` with content, don't replace it; append `@AGENTS.md` and say so.
 8. Offer to register the repo with `/jig:repos add`, so a chat can find its `.jig/project/staging/`.
-9. Report: files created, TODOs remaining, the git hooks installed, and that jobs are available (`/jig:hubnode`, `/jig:subnode`) but need no setup until a second session starts.
+9. Tell the owner that `/jig:autostart` shows the command that lets their desktop app start the sessions `jig next` names without a permission prompt; it holds the command, this skill doesn't.
+10. Report: files created, TODOs remaining, the git hooks installed, and that jobs are available (`/jig:hubnode`, `/jig:subnode`) but need no setup until a second session starts.
 
 Keep `AGENTS.md` under 40 rule lines (blank lines, headings and table rows don't count), as
 `jig survey` counts them. If it's longer after filling, move lines out: a rule every task needs
