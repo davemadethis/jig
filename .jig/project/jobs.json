@@ -1,31 +1,7 @@
 {
-  "fix-2026-12-23": {
-    "spec": ".jig/project/specs/fix-2026-12-23.md",
-    "state": "ready",
-    "after": [],
-    "owns": [
-      "plugin/skills/feedback/SKILL.md",
-      "plugin/skills/subnode/SKILL.md",
-      "plugin/skills/worker/SKILL.md",
-      "plugin/skills/reviewer/SKILL.md",
-      "plugin/skills/checker/SKILL.md"
-    ],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "plugin/skills/hubnode/SKILL.md",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/skills/publisher/SKILL.md",
-      "plugin/skills/drafter/SKILL.md",
-      "docs/glossary.md",
-      "plugin/skills/investigator/SKILL.md",
-      "docs/workflows.md"
-    ],
-    "reserved": {}
-  },
   "start-unasked": {
     "spec": ".jig/project/specs/start-unasked.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [
       "plugin/skills/init/SKILL.md",
@@ -61,7 +37,7 @@
   },
   "bug-wrapped-invariants": {
     "spec": ".jig/project/specs/bug-wrapped-invariants.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
@@ -87,7 +63,7 @@
   },
   "bug-foldin-unticked": {
     "spec": ".jig/project/specs/bug-foldin-unticked.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
@@ -100,7 +76,7 @@
   },
   "fix-triage": {
     "spec": ".jig/project/specs/fix-triage.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
@@ -118,7 +94,7 @@
   },
   "update-with-open-jobs": {
     "spec": ".jig/project/specs/update-with-open-jobs.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
