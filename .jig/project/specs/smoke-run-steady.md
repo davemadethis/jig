@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/smoke-run-steady.md
 source: the 2026-12-23 /jig:fix round, group D (a repo on jig's report of 2026-12-22)
+joined-from: 01MAHHGT0NAVVW45S3XRR25292
 ---
 # smoke-run-steady: a smoke run's result depends only on the files it started with
 
