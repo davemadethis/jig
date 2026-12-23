@@ -8686,6 +8686,14 @@ git add -A && git commit -qm "open G H"
 printf 'y\n' >> .git/jig/worktrees/G/app/src/x.ts    # jig rules judges the change not yet committed
 msg="share: a path another open job owns is refused, the board unchanged"
 expect_refuse $J share G lib/a.py
+msg="share: the refusal names the glob that owns the path and the command that shares it whole"
+expect_pass sh -c "$J share G lib/a.py 2>&1 | grep -F 'H owns lib/**' | grep -qF \"jig share H 'lib/**'\""
+msg="share: on the job that owns a path, moves it from its owns to its shares, and says so"
+out=$($J share H 'lib/**')
+expect_pass sh -c "echo \"\$0\" | grep -qF 'shares lib/** instead of owning it' && python3 -c \"import json; h=json.load(open('.jig/project/jobs.json'))['H']; assert 'lib/**' not in h['owns'] and 'lib/**' in h['shares'], h\"" "$out"
+msg="share: a second job then shares the path"
+expect_pass $J share G lib/a.py
+git checkout -q .jig/project/jobs.json
 msg="share: adds the path to the job's shares, and jig rules in the job then passes"
 before=$(cd .git/jig/worktrees/G && $J rules >/dev/null 2>&1; echo $?)
 $J share G app/src/x.ts >/dev/null && git add -A && git commit -qm "share G" >/dev/null
