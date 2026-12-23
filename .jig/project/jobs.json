@@ -1,7 +1,7 @@
 {
   "fix-2026-12-23": {
     "spec": ".jig/project/specs/fix-2026-12-23.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [
       "plugin/skills/feedback/SKILL.md",
@@ -18,7 +18,8 @@
       "plugin/skills/publisher/SKILL.md",
       "plugin/skills/drafter/SKILL.md",
       "docs/glossary.md",
-      "plugin/skills/investigator/SKILL.md"
+      "plugin/skills/investigator/SKILL.md",
+      "docs/workflows.md"
     ],
     "reserved": {}
   },
