@@ -38,6 +38,13 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Fixed
 
+- `/jig:feedback`'s header template has no `id:` line, so a report written from it is no longer refused by `jig staging` in the jig repo: `jig item id` gives it its id there.
+- `jig item join` into an item that already has a `joined-from:` line adds the new ids after the old ones instead of replacing them.
+- A model's tier is read from its family, its id with the version dropped, so a session on a newer version of a model `tiers.json` names goes on at that tier, and a brief stops only a model of another family.
+- A smoke run reads only the files it started with: it copies `plugin/`, `tests/`, `docs/`, `scripts/` and `assets/` (git's ignored files left out) into its own folder and runs from there, so an edit to the checkout during a run no longer reaches it. Each unit runs with a home of its own, and the isolation case reads nothing outside the run. The grant case reads no clock, and a `__pycache__` beside the template's `jig.py` no longer reaches a test repo.
+
+### Fixed
+
 - `jig gate` names a fold-in line that is answered but left unticked as `not ticked`, under "has open lines", where it called the fold-in unanswered and gave that line no reason. Tick the box: answered lines read `- [x]`.
 
 ## v0.22.0 - 2026-12-17
