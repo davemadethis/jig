@@ -17,6 +17,7 @@ Source: a repo on jig / 2026-12-08 (staged as feedback-2026-12-08-designer-point
 Source: a repo on jig, 2026-12-08 (jig-?feedback-2026-12-08-stored-paths-translate-at-use): "a stored `/Users/...` path is read as a path on whatever host runs the command"
 Source: a repo on jig / 2026-12-08 (staged as feedback-2026-12-08-stored-paths-translate-at-use.md)
 Source: a repo on jig, 2026-12-21, issue 2: "`from: <this repo's token>` has no rule when the machine has no token key"; `jig repos` printed no tokens and no hint (staged as feedback-2026-12-21-report-header-template.md)
+Source: a repo on jig, 2026-12-22: "the sketcher skill says to run `jig.py sketcher`", which six sketcher sessions couldn't, "so each made its folder by hand. One of them overwrote another's `note.md`." (staged as feedback-2026-12-22-cloud-session-cannot-run-jig.md)
 
 The owner, 2026-12-05, after a session said the `designer` command could not run in it: "Part of the designer command is that you're supposed to create that local folder and organize the files that according to the designer's definition in jig, is that not correct? This work should be completed already unless you can explain why its best that it wasn't. Perhaps we need to update that spec we staged to jig."
 
@@ -37,6 +38,7 @@ Both reports came from a Cowork session: the Claude desktop app, a cloud session
 The root: jig has no step between the path the list stores (the owner's machine's) and the path on this host, and no state for "can't read it here".
 
 ## Givens
+- [seen] (a repo on jig, 2026-12-22) The shell on the owner's computer mounts each granted folder flat, at `$HOME/mnt/<its folder name>`, so granted folders share no prefix there. A1's other half, how a second folder with the same name is mounted, is still unknown. The map doesn't depend on it: each pair is a granted folder and the mount its request made.
 
 Reproduced on this computer at 00efc31 with the worktree's `plugin/templates/jig/jig.py`: a throwaway `HOME`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `JIG_CONFIG`; a repos list naming a metarepo, its pararepo and an orthorepo at `/Users/<x>/code/...`, with designer pointers at `/Users/<x>/Designers/...`, none of which exist here; the same checkouts and folders under a fake `$HOME/mnt/<name>`.
 
@@ -80,7 +82,7 @@ What only a Cowork session can settle, each with the one check that settles it:
 
 A correction: the one place a stored path becomes a path on this host changes, so every reader and writer goes through it.
 
-1. **One translation, never saved.** A new environment variable, `JIG_PATHS`, maps prefixes of the owner's paths to where this host keeps them: `<stored prefix>=<host prefix>`, pairs separated by `;`. A stored path that exists on this host is used as it is. Otherwise its longest mapped prefix, compared by whole folder names, is replaced. Every reader in Givens goes through this. A path given on this host (`--folder`, `repos add [<path>]`, the folder `repos add` runs in) is saved in its stored form: a mapped host prefix becomes its stored prefix. The list never holds a path the map produced. This is what the owner called "a good fix". It also covers what the first report's `--record-as` was for.
+1. **One translation, never saved.** A new environment variable, `JIG_PATHS`, maps prefixes of the owner's paths to where this host keeps them: `<stored prefix>=<host prefix>`, pairs separated by `;`. A stored path that exists on this host is used as it is. Otherwise its longest mapped prefix, compared by whole folder names, is replaced. Every reader in Givens goes through this. A path given on this host (`--folder`, `repos add [<path>]`, the folder `repos add` runs in) is saved in its stored form: its longest mapped host prefix, compared by whole folder names, becomes its stored prefix. The list never holds a path the map produced. This is what the owner called "a good fix". It also covers what the first report's `--record-as` was for.
 2. **Unreadable is a state, said once.** A checkout the translation can't find is printed as unreadable, with its stored path, by `jig repos` and the read marks, never as `ortho` or `on request`. The designer's facts say the repo's checkout couldn't be read, not "nothing staged" or "no staging folder". Printed paths show the stored path, and where it was found here when that differs.
 3. **Nothing made fresh at a stored path that isn't here.** `jig designer` makes a folder only where the folder's parent exists on this host. That covers a stored pointer, or the default beside the other designers' folders. A path typed with `--folder` keeps today's behavior. `jig sketcher` makes its folder only inside a designer folder that exists here. Otherwise each refuses, naming the stored path and `JIG_PATHS`, with no traceback and nothing written.
 4. **No second list.** With `JIG_PATHS` set and no list at the config path, `jig repos add` refuses, naming `JIG_CONFIG`, and writes nothing.
@@ -102,6 +104,7 @@ A path in the owner's repos list is always the owner's machine's. Every jig comm
 
 **The translation** (the owner, 2026-12-08: "That's a good fix"). Smoke, with a stored list naming paths that aren't on the test machine and a fake `$HOME/mnt/<name>` holding the checkouts and folders:
 - [ ] With `JIG_PATHS` mapping the stored prefixes to the mount, `jig repos` prints each entry's kind from its mounted checkout (`meta`, `para`), with the stored path and where it was found, and one line per mapping applied. `jig repos which` prints the stored path.
+- [ ] Flat mounts: with `$HOME/mnt/widget` and `$HOME/mnt/widget-x` mounting two stored folders that share no prefix, and one pair each in `JIG_PATHS`, every stored path under either resolves to its own mount, and `jig designer <repo> --folder $HOME/mnt/widget-x/<f>` saves the stored path under the second folder. With only `widget` paired, neither `$HOME/mnt/widget-x/<f>` nor its stored path is translated (smoke, `stored-paths`).
 - [ ] With the map, `jig designer <repo>` makes its folder under the mount and saves the pointer in its stored form. `jig designer <repo> --folder <a mounted path>` saves that path in its stored form. After each, `grep` finds no mounted path in the list.
 - [ ] With the map, `jig sketcher <repo> --name <slug>` makes its folder under the mounted designer folder, and the list is unchanged byte for byte (`cmp`).
 - [ ] With the map, the read marks show the pararepo as `reads: a pararepo of <metarepo>`, the same as with paths that match.
@@ -119,6 +122,7 @@ A path in the owner's repos list is always the owner's machine's. Every jig comm
 - [ ] With neither variable set and paths that match, the existing `repos`, `designer`, `inbox` and `staging` smoke sections pass unchanged.
 
 **The setup** (the owner, 2026-12-05).
+- [ ] `/jig:sketcher`, Starting: a new sketcher never writes into a `sketches/<name>/` that already exists unless the owner named that folder to resume. Run through the command, `created: nothing (all there already)` for a name the owner didn't give means another sketcher's folder: run it again with another name. By hand, the name is one no folder in `sketches/` has. The original symptom, a note overwritten by another sketcher, can't follow either path.
 - [ ] `/jig:designer` and `/jig:sketcher`, Starting step 1, say to request `~/.config/jig/` and that the owner will grant it (the owner's first quote).
 - [ ] Both Starting sections say what to do where the host refuses that request or has no folder-access tool: ask the owner to add the folder, or to name it in one line of their own words, and never stop at "no access" (the owner, 2026-12-10).
 - [ ] Both Starting sections say what to request before the command where the shell doesn't see the owner's folders at their stored paths. They say to run the designer's repo's own `.jig/jig.py` there, from its checkout granted read-only, with `JIG_CONFIG` and `JIG_PATHS`, naming each. They say that a copy printing no mapping line is too old, and the steps are then done by hand (the owner, 2026-12-10).
@@ -172,6 +176,8 @@ A path in the owner's repos list is always the owner's machine's. Every jig comm
 - `marketing/FEATURES.md`: a row for `JIG_PATHS`.
 
 ## Alternatives considered
+- A `.jig-id` file in every managed folder, found by scanning `$HOME/mnt/*` (the 2026-12-22 report) — rejected because one pair per granted folder resolves flat mounts and same-named folders without a new file in every folder, and a scan would guess from one host's layout — reason is [seen] (a simulation of the specced rule on flat mounts).
+- A runnable copy at `~/.config/jig/bin/jig.py` (the same report) — rejected because the owner settled the repo's own `.jig/jig.py` on 2026-12-10 and this spec already rejects a kept copy — reason is [seen] (Decisions).
 
 - `--record-as` on `jig designer` (the first report) — rejected because it fixes one writer, while `sketcher`, the read marks, `inbox` and `staging resolve` misread stored paths too — reason is [seen] (Givens).
 - Find a mount by the last folder of the stored path under `$HOME/mnt/` — rejected because it fits one host's layout, and two folders ending in the same name would collide — reason is [assumed] (A1).
@@ -184,6 +190,7 @@ A path in the owner's repos list is always the owner's machine's. Every jig comm
 - Treat a missing checkout as an orthorepo, as now, and leave `jig repos`' `(missing)` to show it — rejected because the read marks and the designer's facts print no such thing — reason is [seen].
 
 ## Decisions
+- Interpreted (open, the owner's): a host where no shell that sees the owner's folders can run `jig.py` gets the by-hand setup with the sketcher guard above (recommended), or a stop naming what to grant or run, as the 2026-12-22 report asks.
 
 - Interpreted (the staged spec): "the designer and sketcher setup commands" are `/jig:designer`'s and `/jig:sketcher`'s Starting steps; "jig config" is `~/.config/jig/`. The sketcher skill exists on main; the staged spec, written on 0.19.0, didn't find it.
 - Interpreted: the owner's "That's a good fix" covers reading a stored path, finding it where this host keeps it each time, and never saving what was found. These are the session's, kept because they make the fix observable: use the stored path when it is here, print both paths, report an unreadable checkout. So is the refusal to make a folder at a stored path that isn't here, which is the investigator's.
