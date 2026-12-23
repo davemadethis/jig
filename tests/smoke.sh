@@ -5008,10 +5008,13 @@ printf '# Inv\n\nInv holds keys.\n\n## Invariants\n\n- `promises.md` I1, I2\n- K
 printf '# After\n\nAfter does things.\n\n## Undefined\n\n- Sync — parked 2026-11-01.\n\n## Notes\n\nmore\n' > docs/after/after.md
 printf '# Nolead\n\n## Part\n\nText.\n' > docs/nolead/nolead.md
 printf '# Misc\n\nMisc is a part.\n\n## Invariants\n\n- A — b; held by test_a.\n' > docs/misc/x.md
+mkdir -p docs/wrap && printf '# Wrap\n\nWrap holds lines.\n\n## Invariants\n\n- `promises.md` I1,\n  I2\n- Keys wrap\n  over two lines.\n- `promises.md` I3\n  ```\n  Fenced.\n  ```\n- `promises.md` I4\n\n  After a blank.\n' > docs/wrap/wrap.md
 # Planted: each page alone in its folder, which the hook refuses; only the contract is asked here.
 git add -A && git -c core.hooksPath=/dev/null commit -qm pages
 msg="page contract: survey flags each invariant stated on a page, for promises.md, and passes the pointer"
 expect_pass pc "p = c['docs/inv/inv.md']; assert len(p) == 2 and all('invariant stated on a page' in x for x in p) and any('Keys are short.' in x for x in p) and any('Keys are ASCII' in x for x in p), p"
+msg="page contract: an item is read whole: a pointer that wraps passes, a stated invariant that wraps is one finding, and a blank line or a fence ends an item"
+expect_pass pc "p = c['docs/wrap/wrap.md']; assert len(p) == 1 and 'Keys wrap over two lines.' in p[0], p"
 msg="page contract: update lists the same two under Repo files to review"
 expect_pass sh -c "$J update 2>&1 | grep '^  docs/inv/inv.md: off the page contract' | python3 -c 'import sys; t = sys.stdin.read(); assert t.count(\"invariant stated on a page\") == 2, t'"
 msg="page contract: survey flags a page with no lead paragraph; a page still carrying ## Undefined is in the contract otherwise"
@@ -5052,11 +5055,19 @@ python3 - <<'PY'
 f = '.jig/product/promises.md'; s = open(f).read()
 s = s.replace('- H1 <the rule>. Why: <why>. Held by: test `<test_name>`. Since: <date>.',
               '- H1 Rows have ids. Why: readers key on them. Held by: review. Since: 2026-12-18.\n'
-              '- H2 Rows are linted. Why: the schema. Held by: step `schema_lint`. Since: 2026-12-18.')
+              '- H2 Rows are linted. Why: the schema. Held by: step `schema_lint`. Since: 2026-12-18.\n'
+              '- H3 Rows wrap. Why: readers. Held by:\n  review. Since: 2026-12-23.')
+s = s.replace('- I1 <the fact>. Why: <why>. Held by: step `<check step>`. Since: <date>.',
+              '- I1 Rows sort. Why: readers.\n  Held by: test `test_rows_sort`. Since: 2026-12-23.\n'
+              '- I2 Rows page. Why: readers. Held by:\n  test `test_rows_gone`. Since: 2026-12-23.\n'
+              '- I3 Rows wrap. Why: readers.\n  Since: 2026-12-23.')
 open(f, 'w').write(s)
 PY
+mkdir -p tests && printf 'def test_rows_sort():\n    pass\n' > tests/test_rows.py
 git add -A && git commit -qm "check: the schema step; promises" >/dev/null 2>&1; out=$($J survey 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^  .jig/product/promises.md H1: held only by prose' && ! echo \"\$0\" | grep -q 'promises.md H2'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="promises: an entry is read whole: a wrapped holder naming a test the repo has holds, one naming a test it lacks is named, and a wrapped entry held by review or by nothing is prose"
+expect_pass sh -c "echo \"\$0\" | grep -q '^  .jig/product/promises.md H3: held only by prose' && ! echo \"\$0\" | grep -q 'promises.md I1' && echo \"\$0\" | grep -q '^  .jig/product/promises.md I2: names test .test_rows_gone., which isn.t in the repo' && echo \"\$0\" | grep -q '^  .jig/product/promises.md I3: held only by prose'" "$out"; [ "$fail" = 0 ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- one roadmap across a family

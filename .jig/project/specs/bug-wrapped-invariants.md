@@ -57,6 +57,7 @@ An invariant written over several lines is read whole, so one with a why and a h
 
 ## Decisions
 - None beyond the correction.
+- Interpreted: the homes spec moved invariants to `promises.md`, so a page's Invariants section only points (`promises.md` I1), and the old " — " and "held by" page check and `holder_names_review` are gone. Done-when bullets 1 to 3 map to today's checks this way. (1) A pointer item that wraps (`- \`promises.md\` I1,`, then `I2` indented) has no page-contract finding. (2) A stated invariant, wrapped or not, is still flagged, once, as the whole item. (3) A wrapped `promises.md` entry held by review alone still raises "held only by prose". The hubnode accepted this reading, 2026-12-23.
 
 ## Roles
 drafter: tier 2, effort 2
