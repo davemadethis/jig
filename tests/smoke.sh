@@ -2899,6 +2899,12 @@ git add -A && git -c core.hooksPath=/dev/null commit -qm "board covers fw"
 out=$($J gate H3 2>&1)
 msg="board rule: the gate refuses 'no page needed' for a file a registered board page covers"
 expect_pass sh -c "echo \"\$0\" | grep -q 'UNOWNED fw/drv.c .*docs/watch/watch.md is a board page covering it'" "$out"
+(cd .git/jig/worktrees/H3 && sed -i.bak 's|^- \[x\] UNOWNED fw/drv.c|- [ ] UNOWNED fw/drv.c|' .jig/process/handoffs/H3-*.md \
+  && rm .jig/process/handoffs/*.bak && git add -A && git -c core.hooksPath=/dev/null commit -qm "TOOL: untick")
+out=$($J gate H3 2>&1); git worktree remove --force .git/jig/worktrees/gate-H3 2>/dev/null
+msg="board rule: an unticked 'no page needed' line under a board page names the board page and the tick, in one read"
+expect_pass sh -c "echo \"\$0\" | grep -q 'UNOWNED fw/drv.c .*docs/watch/watch.md is a board page covering it: .*, and tick the box' && ! echo \"\$0\" | grep -q 'not ticked'" "$out"
+(cd .git/jig/worktrees/H3 && git reset -q --hard HEAD~1)
 $J open H4 --spec t --owns 'docs/watch/watch.md' >/dev/null 2>&1 && git add -A && git commit -qm "open H4"
 (cd .git/jig/worktrees/H4 && git rm -q docs/watch/watch.md && git commit -qm "drop the page") && hwnote H4
 msg="board gate: a branch deleting a registered board page is refused"

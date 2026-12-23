@@ -4712,8 +4712,13 @@ def cmd_gate(root: Path, args) -> int:
     sec = re.search(r"^## Fold-in\n(.*?)(?=^## )", body, re.S | re.M)
     if sec:
         # Every open line says why it is open, so the fix is found on the first read: an answer's
-        # own problem first, then a blank, then a box left unticked on an answered line.
-        # Checklist items only — the instructions above them contain ___ by design.
+        # own problem first, then a blank, then a board page's claim on the answer, then a box
+        # left unticked on an answered line. Checklist items only — the instructions above them
+        # contain ___ by design.
+        # Code a registered board page covers runs on that board: "no page needed" is not an
+        # answer for it. The note's UNOWNED line predates the board's docmap entry (trunk's,
+        # read here), or was written by hand. An unregistered page has no such teeth.
+        docmap = board.data.get("docmap") or {}
         open_lines = []
         for l in sec.group(1).splitlines():
             t = l.strip()
@@ -4723,22 +4728,18 @@ def cmd_gate(root: Path, args) -> int:
             why = (item_answer(u.group(5)) if u else "") or pair_problem(l)
             if not why and "___" in t:
                 why = "blank: replace ___ with its answer"
-            if not why and t.startswith("- [ ]"):
+            if not why and (o := re.search(r"UNOWNED (.+?) — .*no page needed", t, re.I)):
+                page = next((p for p in board_pages(board.data)
+                             if matches(o.group(1), page_globs(docmap, p))), None)
+                if page:
+                    why = f"{page} is a board page covering it: code that runs on a board needs its page"
+            unticked = t.startswith("- [ ]")
+            if why and unticked:
+                why += ", and tick the box"
+            elif unticked:
                 why = 'not ticked: answered lines read "- [x]"'
             if why:
                 open_lines.append(f"{t}   <- {why}")
-        # Code a registered board page covers runs on that board: "no page needed" is not an
-        # answer for it. The note's UNOWNED line predates the board's docmap entry (trunk's,
-        # read here), or was written by hand. An unregistered page has no such teeth.
-        docmap = board.data.get("docmap") or {}
-        for l in sec.group(1).splitlines():
-            u = re.search(r"UNOWNED (.+?) — .*no page needed", l, re.I)
-            if not u or any(o.startswith(l.strip() + "   <- ") for o in open_lines):
-                continue
-            for page in board_pages(board.data):
-                if matches(u.group(1), page_globs(docmap, page)):
-                    open_lines.append(f"{l.strip()}   <- {page} is a board page covering it: "
-                                      "code that runs on a board needs its page")
         if open_lines:
             print(f"the fold-in in {note} has open lines:", file=sys.stderr)
             for l in open_lines[:10]:

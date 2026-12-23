@@ -42,12 +42,14 @@ A fold-in line refused only for its box says so, so the fix is the tick, found o
 ## Touches
 - `plugin/templates/jig/jig.py` (`cmd_gate`, the fold-in check)
 - `tests/smoke.sh` (the gate's fold-in cases)
+- `plugin/templates/jig/process/rules/rules-handoff.md` (Fold-in: every answered line is ticked)
 
 ## Alternatives considered
 - Treat a pair or item line with a valid answer as answered, ticked or not — rejected because plain lines have no answer but the tick, and two rules for one checklist invite the next miss — this reason is [seen].
 
 ## Decisions
-- None beyond the correction.
+- Interpreted: One layer up's one rule is stated in `rules-handoff.md` Fold-in, so a "no change because" line isn't read as needing no tick (the hubnode accepted it at review-work).
+- Interpreted: the gate's board-page refusal of "no page needed" joins the per-line reasons, before "not ticked", and a line open for its answer with an empty box adds "and tick the box", so every open line takes one read.
 
 ## Roles
 drafter: tier 2, effort 2
