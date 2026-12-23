@@ -1177,6 +1177,8 @@ out=$($J init --visibility private --meta 2>&1)
 msg="meta block: on a metarepo's trunk, init --meta leaves AGENTS.md alone and names a job's worktree (M4)"
 expect_pass sh -c "test -z \"\$(git status --porcelain)\" && echo \"\$0\" | grep -qi 'run .jig init --meta. in a job.s worktree' && echo \"\$0\" | grep -q '(M4)'" "$out"
 $J open blk --owns AGENTS.md >/dev/null && git add -A && git commit -qm "TOOL: open blk"
+msg="meta: jig mark commits the board with a subject led by BOARD: (M6)"
+expect_pass sh -c "$J mark blk parked >/dev/null 2>&1 && test \"\$(git log -1 --format=%s)\" = 'BOARD: board: blk parked' && git diff --quiet HEAD && $J mark blk claimed >/dev/null 2>&1"
 cd .git/jig/worktrees/blk && out=$($J init --visibility private --meta 2>&1)
 msg="meta block: in a job's worktree init --meta rewrites the old block and says to commit it on the job's branch"
 expect_pass sh -c "grep -qx -- '- Only .jig release. tags.' AGENTS.md && ! grep -q meta-release AGENTS.md && test \"\$(grep -c '^<!-- jig:meta — ' AGENTS.md)\" = 1 && echo \"\$0\" | tail -1 | grep -q \"job's branch\"" "$out"
@@ -2690,6 +2692,15 @@ out=$(cd .git/jig/worktrees/ks && $J handoff 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'jig mark ks ready' && test -z \"\$(git -C .git/jig/worktrees/ks status --porcelain)\"" "$out"
 msg="mark: jig mark ks ready commits the board as board: ks ready"
 expect_pass sh -c "$J mark ks ready >/dev/null && test \"\$(git log -1 --format=%s)\" = 'board: ks ready' && git diff --quiet HEAD"
+msg="mark: marking ks ready again says it is already ready and commits nothing"
+head=$(git rev-parse HEAD); out=$($J mark ks ready 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qF 'ks is already ready: nothing to commit' && test \$(git rev-parse HEAD) = $head" "$out"
+cp .jig/project/jobs.json "$T/jobs.keep"
+python3 -c "import json; p = '.jig/project/jobs.json'; b = json.load(open(p)); b['ks']['state'] = 'gated'; json.dump(b, open(p, 'w'), indent=2)"
+msg="handoff: refused while the trunk checkout has the job gated by a hand edit, uncommitted"
+out=$(cd .git/jig/worktrees/ks && $J handoff 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'jig mark ks ready' && test -z \"\$(git -C .git/jig/worktrees/ks status --porcelain)\"" "$out"
+cp "$T/jobs.keep" .jig/project/jobs.json
 cp .jig/project/jobs.json "$T/jobs.keep" && printf '{"ks": ' > .jig/project/jobs.json
 msg="handoff: a trunk checkout jobs.json that doesn't parse refuses the handoff in one line, no traceback, no note"
 out=$(cd .git/jig/worktrees/ks && $J handoff 2>&1); rc=$?

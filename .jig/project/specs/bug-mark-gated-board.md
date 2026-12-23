@@ -57,6 +57,7 @@ After `jig mark <job> <state>` on trunk the board change is committed, so `jig m
 - Print "commit jobs.json" after `mark`, as `share` does — rejected because it keeps a hand step that four merges in a row missed, and the skill already says it — this reason is [seen].
 
 ## Decisions
+- Interpreted: in a metarepo the subject is led by `BOARD: ` (`BOARD: board: <job> <state>`), through `item_subject` as jig's other trunk commits are, since M6 refuses `board: …` there. The hubnode accepted it at review.
 - Interpreted: `mark` commits only `jobs.json`, with `git commit -- <jobs.json>`, so the hubnode's other work in the tree is never swept in.
 
 ## Roles
