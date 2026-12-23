@@ -14,7 +14,7 @@ The hubnode starts this role with:
 
 ```
 running <model> at <effort>
-If your own model differs from this line, reply with only your running line and stop.
+If your own model is another family than this line's (the id with its version dropped), reply with only your running line and stop.
 You are the subnode for job <name>, as the worker. Run /jig:subnode, then /jig:worker.
 <the kickoff jig open printed: worktree, spec, owns, shares, reserved numbers>
 ```
