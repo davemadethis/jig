@@ -49,7 +49,7 @@
   },
   "bug-share-owned-path": {
     "spec": ".jig/project/specs/bug-share-owned-path.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
