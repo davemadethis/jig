@@ -64,7 +64,7 @@
   },
   "bug-foldin-unticked": {
     "spec": ".jig/project/specs/bug-foldin-unticked.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -73,7 +73,8 @@
       "CHANGELOG.md",
       "plugin/templates/jig/process/rules/rules-handoff.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "fix-triage": {
     "spec": ".jig/project/specs/fix-triage.md",
