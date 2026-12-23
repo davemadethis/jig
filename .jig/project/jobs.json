@@ -17,7 +17,8 @@
       "tests/smoke.sh",
       "CHANGELOG.md",
       "plugin/skills/publisher/SKILL.md",
-      "plugin/skills/drafter/SKILL.md"
+      "plugin/skills/drafter/SKILL.md",
+      "docs/glossary.md"
     ],
     "reserved": {}
   },
