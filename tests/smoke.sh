@@ -9055,14 +9055,14 @@ from pathlib import Path
 d = Path(sys.argv[1])
 skills = {f.parent.name: f.read_text() for f in d.glob("*/SKILL.md")}
 typed = {n for n, t in skills.items() if re.search(r"(?m)^disable-model-invocation: true$", t.split("\n---", 1)[0])}
-want = typed | {"hubnode", "rig"}
+want = set(skills)
 named = set(re.findall(r"/jig:([a-z][\w-]*)", skills.get("help", "")))
 bad = [f"missing /jig:{n}" for n in sorted(want - named)] + [f"no such skill /jig:{n}" for n in sorted(named - set(skills))]
 print("\n".join(bad))
 sys.exit(1 if bad or "help" not in skills else 0)
 PY
 }
-msg="help: /jig:help names every skill a person types, and none that doesn't exist"
+msg="help: /jig:help names every skill the plugin ships, and none that doesn't exist"
 expect_pass helpcheck "$SK"
 msg="help: the person-only list is the eleven skills the specs name"
 expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt designer feedback grant init introduce relay release repos send update '"
@@ -13498,6 +13498,10 @@ mkdir -p "$AS/without/.claude" && printf '{"model": "x", "permissions": {"allow"
 cp "$AS/without/.claude/settings.json" "$AS/without.orig"
 out=$(asrun without 2>&1)
 expect_pass sh -c "python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d == {\"model\": \"x\", \"permissions\": {\"allow\": [\"Bash(ls)\", \"$rule\"], \"deny\": [\"Edit\"]}}, d' '$AS/without/.claude/settings.json' && cmp -s '$AS/without.orig' '$AS/without/.claude/settings.json.bak'" "$out"
+msg="autostart: text outside ASCII comes back as written, with the rule added"
+mkdir -p "$AS/utf/.claude" && printf '{"note": "caf\303\251 \342\200\224 \346\227\245\346\234\254"}\n' > "$AS/utf/.claude/settings.json"
+out=$(asrun utf 2>&1)
+expect_pass sh -c "python3 -c 'import json,sys; t=open(sys.argv[1], encoding=\"utf-8\").read(); d=json.loads(t); assert d == {\"note\": \"caf\\u00e9 \\u2014 \\u65e5\\u672c\", \"permissions\": {\"allow\": [\"$rule\"]}}, d; assert \"caf\\u00e9 \\u2014 \\u65e5\\u672c\" in t and \"\\\\u\" not in t, t' '$AS/utf/.claude/settings.json'" "$out"
 msg="autostart: a file that already has the rule is left as it was, with no backup"
 mkdir -p "$AS/has/.claude" && printf '{"permissions": {"allow": ["%s"]}}\n' "$rule" > "$AS/has/.claude/settings.json"
 cp "$AS/has/.claude/settings.json" "$AS/has.orig"

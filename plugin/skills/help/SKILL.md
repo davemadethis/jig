@@ -53,14 +53,29 @@ designed in it.
   designer, type no command: say "you're the sketcher for the widget in fw".
 - **Stepping away:** `/jig:grant --for 4h` (or `--until`, `--wave`, `--scope`): lends your
   word to one node for that bound, never for push, release or publish.
+- **To stop the permission prompt at each session start:** `/jig:autostart` shows the one-line
+  command for your desktop app; you run it yourself.
 - **Releasing:** `/jig:release`: builds and tags a version, the way this repo ships.
 - **Once per repo:** `/jig:init` or `/jig:adopt` sets jig up; `/jig:repos` registers the repo
   by name, so other chats can find it.
 
 ## 3. Everything else, just say it
 
-Say it to the hubnode, in your own words. It runs every `jig` command and starts the role
-skills (the drafter, investigator, worker, reviewer and checker) from what you say:
+Say it to the hubnode, in your own words. It runs every `jig` command and starts the other
+skills from what you say:
+
+- the roles, each in a session of its own: `/jig:drafter` writes specs, `/jig:investigator`
+  finds a cause, `/jig:worker` builds, `/jig:reviewer` reviews, `/jig:checker` runs the
+  complete check, `/jig:publisher` exports a private repo's release; each session checks in
+  with `/jig:subnode`;
+- `/jig:decide` draws your open decisions as one card; `/jig:stage` lands a chat-born file in a
+  repo; `/jig:retro` settles deferred findings before a release; `/jig:survey` takes a read-only
+  inventory of the repo; `/jig:hardware` specs a board;
+- `/jig:stubnode` is the hubnode on a second machine, `/jig:coordinator` settles a change across
+  a family's repos, `/jig:sketcher` sketches for a designer, and in the jig repo `/jig:fix`
+  works through the feedback other repos sent.
+
+Or just say:
 
 - "spec X": writes the spec for X before anything is built.
 - "open a job for X": opens the job, its branch and worktree, and starts the worker.

@@ -54,6 +54,8 @@ When a step needs a new session, the hubnode starts it as soon as the step is du
 
 - Interpreted: the owner asked for "a command". It is a skill, `/jig:autostart`, not a `jig` command: `jig.py` lives in `plugin/templates/jig/`, where nothing is specific to one AI tool (AGENTS.md, Code), and every entry here names one app's settings. A skill is what the owner types to run a procedure (`docs/commands.md`).
 - Interpreted: the major desktop apps are Claude, Cursor, Codex, Windsurf and VS Code.
+- The owner, 2026-12-23, on autostart's command rewriting non-ASCII text as escapes: "fix that!". It writes with `ensure_ascii=False`, and a smoke case keeps such text as written.
+- The owner, 2026-12-23, on `/jig:help` not naming `/jig:autostart`: "always update help to mention all commands." Help names every skill in `plugin/skills/`, and the `help` smoke case requires each.
 
 ## Roles
 drafter: tier 2, effort 2

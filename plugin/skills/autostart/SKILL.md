@@ -20,11 +20,11 @@ owner's own settings lifts that prompt. This skill shows the command that adds i
 Adds `mcp__ccd_session__start_session`, the session-start tool, to `permissions.allow` in
 `~/.claude/settings.json`. An allow rule resolves before auto mode's check. The command creates
 the file or the section when either is missing, keeps every other setting, adds nothing twice,
-and copies the old file to `settings.json.bak` before it writes. A file that isn't valid JSON
-stops it with an error, and nothing is written.
+and copies the old file to `settings.json.bak` before it writes. Text outside ASCII stays as
+written. A file that isn't valid JSON stops it with an error, and nothing is written.
 
 ```bash
-python3 -c 'import json,os,shutil;p=os.path.expanduser("~/.claude/settings.json");r="mcp__ccd_session__start_session";e=os.path.exists(p);d=json.load(open(p)) if e else {};a=d.setdefault("permissions",{}).setdefault("allow",[]);n=r not in a;a+=[r]*n;e and n and shutil.copy(p,p+".bak");os.makedirs(os.path.dirname(p),exist_ok=True);n and open(p,"w").write(json.dumps(d,indent=2)+"\n");print("added "+r if n else r+" is already allowed")'
+python3 -c 'import json,os,shutil;p=os.path.expanduser("~/.claude/settings.json");r="mcp__ccd_session__start_session";e=os.path.exists(p);d=json.load(open(p,encoding="utf-8")) if e else {};a=d.setdefault("permissions",{}).setdefault("allow",[]);n=r not in a;a+=[r]*n;e and n and shutil.copy(p,p+".bak");os.makedirs(os.path.dirname(p),exist_ok=True);n and open(p,"w",encoding="utf-8").write(json.dumps(d,indent=2,ensure_ascii=False)+"\n");print("added "+r if n else r+" is already allowed")'
 ```
 
 ## Cursor
