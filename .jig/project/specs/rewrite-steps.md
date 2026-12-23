@@ -20,7 +20,7 @@ Rests on: none
 ## Givens
 - Notes' `Commit:` at trunk: read by `ended_items`, `completing_notes`, `finished_specs`, `carrier_at`, `note_carrying` and a pararepo's end messages. When it's gone, holds are refused, finished specs don't close, and ends aren't sent. [seen, reproduced]
 - An open job's newest note's `Commit:`: read by gate, merge and next. A rewrite with a job open breaks that job. [seen]
-- A record's `idea NN (<commit>)`: M2 judges it when the record changes, and then refuses it. [seen]
+- A record's `idea NN (<commit>)`: M2 judges it only when the record is added (`jig.py`, `record_rules`, `if p in old: continue`), so a rewrite leaves it harmless. A documents-map entry's `commit` is the same (`documents_rules` checks only entries new to trunk's map). [seen, reproduced]
 - `.git/jig/reviewed.log` and `checked.log` are untracked: a rewrite on a fresh copy starts without them. [seen]
 - After the rewrite, one trunk commit that rewrites the notes' hashes passes the hook without `--no-verify`. [seen, reproduced]
 
@@ -31,7 +31,7 @@ The push refusal and history-cleanup's runbook lead to the same rewrite. Only th
 The rule states the step, and `privacy history --replacements` names it. jig rewrites nothing.
 
 ## Intent
-A repo that rewrites its history knows, from the rule its push refusal cites, the one commit that keeps jig's notes and records naming live commits, and makes it without `--no-verify`.
+A repo that rewrites its history knows, from the rule its push refusal cites, the one commit that keeps jig's handoff notes naming live commits, and makes it without `--no-verify`.
 
 ## Done when
 - [ ] `rules-workflow.md`, What a push may hold, says in one paragraph:
