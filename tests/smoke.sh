@@ -28,9 +28,18 @@ case "${1:-}" in --list|--unit|--from) ;; *)
   python3 - "$ROOT" "$RUN/src" <<'PY' || { rm -rf "$RUN"; exit 2; }
 import os, shutil, subprocess, sys
 root, dest = sys.argv[1], sys.argv[2]
-names = subprocess.run(["git", "-C", root, "ls-files", "-co", "--exclude-standard", "-z", "--",
-                        "plugin", "tests", "docs", "scripts", "assets"],
-                       check=True, capture_output=True).stdout.decode().split("\0")
+dirs = ["plugin", "tests", "docs", "scripts", "assets"]
+ls = subprocess.run(["git", "-C", root, "ls-files", "-co", "--exclude-standard", "-z", "--", *dirs],
+                    capture_output=True)
+if ls.returncode == 0:
+    names = ls.stdout.decode().split("\0")
+else:
+    # A run started from another run's copy (git_env, spaces) has no git: every file, less caches.
+    names = []
+    for top in dirs:
+        for d, sub, fs in os.walk(os.path.join(root, top)):
+            sub[:] = [x for x in sub if x != "__pycache__"]
+            names += [os.path.relpath(os.path.join(d, f), root) for f in fs]
 for n in filter(None, names):
     src = os.path.join(root, n)
     if os.path.isfile(src):   # a tracked file deleted in the working tree is no file of the run's
