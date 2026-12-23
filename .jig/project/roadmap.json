@@ -153,12 +153,13 @@
             "01MA26XHVYJQ625RJK84VR3PVB",
             "01MA2XCK0DSSHM7DT7E35NWMEZ",
             "01MA2X73FVAE7BY7D9WY6HWK9K",
-            "01MAHGVD2QRR98FV8KT248FR0X"
+            "01MAHGVD2QRR98FV8KT248FR0X",
+            "01MAHJP7J5ZHRKKSBVDB7MF62A"
           ]
         },
         {
           "id": "privacy",
-          "text": "What the owner's public repos hold and push. Holds, in order: staged: push-privacy.md; then spec: scrub-public-history; then spec: pairs, then spec: pair-jig; then staged: several-pairs.md. The owner, 2026-12-12: \"push-privacy, scrub, and pairs should all allow specs to reference their source, where they came from. Not having those sources means we can't tell where specs came from which is problematic. Also, they can reference repos in their family, for example a jig repo can reference other jigs, [a repo in another family] can reference [the repos in its family], all we have to remove is for example [a repo outside both families] referencing jig and [that other family]\".",
+          "text": "What the owner's public repos hold and push. Holds, in order: staged: push-privacy.md; then spec: rewrite-steps; then spec: scrub-public-history; then spec: pairs, then spec: pair-jig; then staged: several-pairs.md. The owner, 2026-12-12: \"push-privacy, scrub, and pairs should all allow specs to reference their source, where they came from. Not having those sources means we can't tell where specs came from which is problematic. Also, they can reference repos in their family, for example a jig repo can reference other jigs, [a repo in another family] can reference [the repos in its family], all we have to remove is for example [a repo outside both families] referencing jig and [that other family]\".",
           "after": [
             "1.0.0/release-0-19",
             "1.0.0/release-0-21-1"
@@ -167,6 +168,7 @@
             "01MA26XHYN5V8D1AP84FFNMVHY",
             "01MA26XHYKN6BR0BZD2A6J9MAX",
             "01MA26XHYM15FA2GNFPXFD1S9G",
+            "01MAHJAEWT6ACCYQWPF2HB4VP6",
             "01MA26XHVS5BQ8PY76MX4X186T"
           ]
         },
