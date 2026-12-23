@@ -5,7 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/setup-config-access.md
 source: the owner, 2026-12-05, and two reports from a repo on jig, 2026-12-08, investigated 2026-12-10 (staged as setup-config-access.md)
-joined-from: 01MA2X6699GRMWX38GG6QX84F2, 01MA2X66MW22S903ZKYX5TXP5Y
+joined-from: 01MAHHGT0FFGD6KA1T2CSY5XZQ
 ---
 # setup-config-access: a stored path is found where this host keeps it, never saved that way, and the designer's and sketcher's setup ask for jig's config
 
