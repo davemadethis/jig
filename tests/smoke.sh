@@ -9249,8 +9249,18 @@ printf '# Handoff: rw\n\nCommit: %s\nDate: 2026-11-02\nSpec: .jig/project/specs/
 git add -A && git -c core.hooksPath=/dev/null commit -qm "note rw" >/dev/null && git rm -q .jig/project/specs/rw.md && git commit -qm "rw closes" >/dev/null 2>&1
 msg="rewrite: a held item ended by a note: its spec closes and the commit passes"
 expect_pass sh -c "test ! -e .jig/project/specs/rw.md && git log -1 --format=%s | grep -qx 'rw closes'"
+# A record citing an idea at its last commit, whose hash the rewrite kills too.
+uidea '### D-001 wired or not
+Open (2026-11-23).
+Touches: docs/shared.md' && git add -A && git commit -qm "idea-01: wired or not" >/dev/null 2>&1
+last=$(git log -1 --format=%h -- .jig/product/ideas/01-wired-or-not.md); git rm -q .jig/product/ideas/01-wired-or-not.md
+ulog '### D-001 wired
+Accepted (the owner, 2026-11-24).
+Touches: docs/shared.md' && sed -i.bak "s/^nothing\$/idea 1 ($last)/" .jig/product/decisions/0001-wired.md && rm .jig/product/decisions/*.bak && git add -A
+msg="rewrite: a record replacing an idea at its last commit passes"
+expect_pass git commit -qm "D-0001: wired, idea 01"
 FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch -f --env-filter 'GIT_COMMITTER_DATE="2026-11-03T00:00:00"; export GIT_COMMITTER_DATE' -- --all >/dev/null 2>&1
-git for-each-ref --format='%(refname)' refs/original | xargs -n1 git update-ref -d
+git for-each-ref --format='%(refname)' refs/original | xargs -n1 git update-ref -d && git reflog expire --expire=now --all && git gc -q --prune=now
 printf 'x\n' > rw.txt && git add rw.txt
 msg="rewrite: once every commit is rewritten, the next commit is refused, naming the held item"
 out=$(git commit -qm "after rewrite" 2>&1); rc=$?
@@ -9258,6 +9268,17 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'holds $RWI, which no
 NEW=$(git log --format=%h --grep='^rw built$'); sed -i.bak "s/^Commit: .*/Commit: $NEW/" .jig/process/handoffs/rw-2026-11-02.md && rm .jig/process/handoffs/rw-2026-11-02.md.bak && git add -A
 msg="rewrite: one commit rewriting the note's Commit: to its new hash passes the hook, no --no-verify"
 expect_pass git commit -qm "notes name the rewritten commits"
+ulog '### D-002 wireless
+Accepted (the owner, 2026-11-25). Supersedes D-001.
+Touches: docs/shared.md' && git add -A
+msg="rewrite: a record still naming its idea at the dead hash takes a Status change, no --no-verify"
+expect_pass sh -c "grep -q 'idea 1 ($last)' .jig/product/decisions/0001-wired.md && ! git cat-file -e '$last^{commit}' 2>/dev/null && grep -q 'superseded by 0002' .jig/product/decisions/0001-wired.md && git commit -qm 'D-0002: wireless, superseding D-0001'"
+ulog '### D-003 misnamed
+Accepted (the owner, 2026-11-26).
+Touches: docs/shared.md' && sed -i.bak "s/^nothing\$/idea 1 ($(git rev-list --max-parents=0 --abbrev-commit HEAD))/" .jig/product/decisions/0003-misnamed.md && rm .jig/product/decisions/*.bak && git add -A
+msg="rewrite: a new record naming an idea at a commit that doesn't hold it is still refused"
+out=$(git commit -qm "D-0003: misnamed" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"replaces idea 1 (.*), which that commit doesn't hold\"" "$out"
 }
 
 sec_rig() {

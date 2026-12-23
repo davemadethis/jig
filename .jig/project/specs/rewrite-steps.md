@@ -36,7 +36,7 @@ A repo that rewrites its history knows, from the rule its push refusal cites, th
 ## Done when
 - [ ] `rules-workflow.md`, What a push may hold, says in one paragraph:
   - a rewrite runs with no job open;
-  - right after it, one trunk commit rewrites each hash a handoff note's `Commit:` line and a record's `idea NN (<commit>)` name, full or short, from `git filter-repo`'s commit map;
+  - right after it, one trunk commit rewrites each hash a handoff note's `Commit:` line names, full or short, from `git filter-repo`'s commit map; a record's `idea NN (<commit>)` stays, since M2 checks it only when the record is added;
   - a complete check is recorded on the rewritten trunk before the next release.
 - [ ] `jig privacy history --replacements` ends by naming that paragraph. The `sec_privacy` smoke asserts the line.
 - [ ] A smoke case in a section trim keeps:
@@ -65,5 +65,6 @@ A repo that rewrites its history knows, from the rule its push refusal cites, th
 
 ## Decisions
 - The owner, 2026-12-23: "keep judging a note by its Commit: line; and point history-cleanup's line at rewrite-steps". A note counts as landed by its `Commit:` line, as today; the remap stays a hand step, as history-cleanup ruled.
+- The owner, 2026-12-23: "use (c)". M2 checks a record's idea commit only when the record is added; the rule rewrites handoff notes' Commit: lines only.
 
 ## Roles

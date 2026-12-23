@@ -54,8 +54,8 @@ A repo that already had hooks keeps them: jig chains each one as a `.local` hook
 
 A refused push lists each find with what it would read as, and names `jig privacy history`, which
 writes a replacements file and a mailmap for cleaning the history and changes nothing in the repo.
-It ends by naming the rule for the one trunk commit after the rewrite that rewrites the hashes notes
-and records name (`rules-workflow.md`, After a history rewrite).
+Its `--replacements` ends by naming the rule for the one trunk commit after the rewrite that
+rewrites the hash on each handoff note's `Commit:` line (`rules-workflow.md`, After a history rewrite).
 On the owner's word, `jig privacy --allow <code>` lets that one push through.
 
 Hooks can't stop everything. `git push --no-verify`, another `core.hooksPath`, a clone where
