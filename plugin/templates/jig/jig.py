@@ -2150,8 +2150,7 @@ def cmd_share(root: Path, args) -> int:
             + "\n  ".join(taken))
     owns = job.get("owns") or []
     # Adding a path its own glob covers would read as done while the job still owns it.
-    covered = [held(p, args.name, o) for p in args.paths if p not in owns
-               for o in owns if matches(p, [o])]
+    covered = [held(p, args.name, o) for p in args.paths for o in owns if o != p and matches(p, [o])]
     if covered:
         die("these stay owned through a glob; share the glob, or they wait:\n  " + "\n  ".join(covered))
     moved = [p for p in args.paths if p in owns]
