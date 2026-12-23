@@ -78,13 +78,15 @@
         },
         {
           "id": "build",
-          "text": "The 1.0 work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: spec: trim; spec: worker-chain; spec: jig-modules; spec: tests-by-module; spec: one-header-reader; spec: empty-check; spec: check-records; spec: handoff-review-flow; spec: hubnode-guardrails; spec: standards-rulesets; and last, staged: one-way.md, the sweep that does each job one way.",
+          "text": "The 1.0 work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: spec: trim; spec: fix-2026-12-23; spec: start-unasked; spec: worker-chain; spec: jig-modules; spec: tests-by-module; spec: one-header-reader; spec: empty-check; spec: check-records; spec: handoff-review-flow; spec: hubnode-guardrails; spec: standards-rulesets; and last, staged: one-way.md, the sweep that does each job one way.",
           "after": [
             "1.0.0/release-0-19",
             "1.0.0/release-0-21-1"
           ],
           "holds": [
             "01MA26XHVZGQEW0MG61QPAT0CV",
+            "01MAHHFPMY9V6HH3Y4DPZTHNVN",
+            "01MAHGMPAYEZ88X36QZQXGR4NA",
             "01MA26XHW00PF09JAVG5FT39Y0",
             "01MA26XHVTS4F4PH0YPF5JGAK0",
             "01MA26XHVY18VE22S2SJJ8FQCN",
@@ -150,7 +152,8 @@
             "01MA26XHVJJ89S1QNNW02TRGCR",
             "01MA26XHVYJQ625RJK84VR3PVB",
             "01MA2XCK0DSSHM7DT7E35NWMEZ",
-            "01MA2X73FVAE7BY7D9WY6HWK9K"
+            "01MA2X73FVAE7BY7D9WY6HWK9K",
+            "01MAHGVD2QRR98FV8KT248FR0X"
           ]
         },
         {
