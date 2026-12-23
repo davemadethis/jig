@@ -44,6 +44,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - A smoke run reads only the files it started with: it copies `plugin/`, `tests/`, `docs/`, `scripts/` and `assets/` (git's ignored files left out) into its own folder and runs from there, so an edit to the checkout during a run no longer reaches it. Each unit runs with a home of its own, and the isolation case reads nothing outside the run. The grant case reads no clock, and a `__pycache__` beside the template's `jig.py` no longer reaches a test repo.
 
 ### Fixed
+
+- `jig gate` names a fold-in line that is answered but left unticked as `not ticked`, under "has open lines", where it called the fold-in unanswered and gave that line no reason. Tick the box: answered lines read `- [x]`.
+
+### Fixed
 - A list item that wraps is read whole: a page's Invariants item and a `promises.md` entry take in their indented continuation lines, so a pointer or a `Held by:` written over two lines is read as one. A blank line, an unindented line, the next item or a fence ends an item.
 
 ## v0.22.0 - 2026-12-17
