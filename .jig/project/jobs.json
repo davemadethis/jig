@@ -1,13 +1,11 @@
 {
   "fix-2026-12-23": {
     "spec": ".jig/project/specs/fix-2026-12-23.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [
       "plugin/skills/feedback/SKILL.md",
       "plugin/skills/subnode/SKILL.md",
-      "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/investigator/SKILL.md",
       "plugin/skills/worker/SKILL.md",
       "plugin/skills/reviewer/SKILL.md",
       "plugin/skills/checker/SKILL.md"
@@ -17,7 +15,11 @@
       "plugin/skills/hubnode/SKILL.md",
       "tests/smoke.sh",
       "CHANGELOG.md",
-      "plugin/skills/publisher/SKILL.md"
+      "plugin/skills/publisher/SKILL.md",
+      "plugin/skills/drafter/SKILL.md",
+      "docs/glossary.md",
+      "plugin/skills/investigator/SKILL.md",
+      "docs/workflows.md"
     ],
     "reserved": {}
   },
@@ -27,11 +29,8 @@
     "after": [],
     "owns": [
       "plugin/skills/init/SKILL.md",
-      "plugin/skills/update/SKILL.md",
       "plugin/templates/AGENTS.md",
-      "AGENTS.md",
-      "docs/workflows.md",
-      "docs/commands.md"
+      "AGENTS.md"
     ],
     "shares": [
       "plugin/templates/jig/jig.py",
@@ -39,7 +38,109 @@
       "tests/smoke.sh",
       "CHANGELOG.md",
       "plugin/skills/autostart/SKILL.md",
-      "plugin/skills/help/SKILL.md"
+      "plugin/skills/help/SKILL.md",
+      "docs/commands.md",
+      "docs/workflows.md",
+      "plugin/skills/update/SKILL.md"
+    ],
+    "reserved": {}
+  },
+  "bug-mark-gated-board": {
+    "spec": ".jig/project/specs/bug-mark-gated-board.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "tests/smoke.sh",
+      "docs/commands.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "CHANGELOG.md"
+    ],
+    "reserved": {}
+  },
+  "bug-wrapped-invariants": {
+    "spec": ".jig/project/specs/bug-wrapped-invariants.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "tests/smoke.sh",
+      "CHANGELOG.md"
+    ],
+    "reserved": {}
+  },
+  "bug-share-owned-path": {
+    "spec": ".jig/project/specs/bug-share-owned-path.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "tests/smoke.sh",
+      "docs/commands.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "CHANGELOG.md"
+    ],
+    "reserved": {}
+  },
+  "bug-foldin-unticked": {
+    "spec": ".jig/project/specs/bug-foldin-unticked.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md"
+    ],
+    "reserved": {}
+  },
+  "fix-triage": {
+    "spec": ".jig/project/specs/fix-triage.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "docs/workflows.md",
+      "plugin/skills/drafter/SKILL.md",
+      "plugin/skills/fix/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "docs/commands.md",
+      "plugin/skills/investigator/SKILL.md"
+    ],
+    "reserved": {}
+  },
+  "update-with-open-jobs": {
+    "spec": ".jig/project/specs/update-with-open-jobs.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "plugin/skills/update/SKILL.md"
+    ],
+    "reserved": {}
+  },
+  "rewrite-steps": {
+    "spec": ".jig/project/specs/rewrite-steps.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "docs/commands.md",
+      "docs/hooks.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
     "reserved": {}
   }
