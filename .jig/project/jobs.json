@@ -6,7 +6,6 @@
     "owns": [
       "plugin/skills/feedback/SKILL.md",
       "plugin/skills/subnode/SKILL.md",
-      "plugin/skills/investigator/SKILL.md",
       "plugin/skills/worker/SKILL.md",
       "plugin/skills/reviewer/SKILL.md",
       "plugin/skills/checker/SKILL.md"
@@ -17,7 +16,9 @@
       "tests/smoke.sh",
       "CHANGELOG.md",
       "plugin/skills/publisher/SKILL.md",
-      "plugin/skills/drafter/SKILL.md"
+      "plugin/skills/drafter/SKILL.md",
+      "docs/glossary.md",
+      "plugin/skills/investigator/SKILL.md"
     ],
     "reserved": {}
   },
@@ -91,7 +92,8 @@
     "shares": [
       "plugin/templates/jig/jig.py",
       "tests/smoke.sh",
-      "CHANGELOG.md"
+      "CHANGELOG.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md"
     ],
     "reserved": {}
   },
@@ -107,7 +109,9 @@
       "docs/workflows.md",
       "plugin/skills/drafter/SKILL.md",
       "plugin/skills/fix/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md"
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "docs/commands.md",
+      "plugin/skills/investigator/SKILL.md"
     ],
     "reserved": {}
   },
