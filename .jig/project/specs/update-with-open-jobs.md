@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/update-with-open-jobs.md
 source: feedback, a repo on jig, 2026-12-21
+joined-from: 01MAHHGT0CDD40XCA4NDGQRD45
 ---
 
 # update-with-open-jobs: update refreshes jig's files while jobs are open
