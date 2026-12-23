@@ -13,8 +13,10 @@ edit the board. Your settings are your role's (`jig roles`); what comes after yo
 
 The first line of your first reply is `running <model>`: the model id your session runs on,
 from your own settings. No effort: the hubnode reads it from the host. If the kickoff named a
-different model, say so and stop: the owner set it, and the hubnode raises a session before
-briefing it.
+model of another family (`/jig:hubnode`'s Model family: the id with its version, and any
+bracketed or date suffix, dropped), say so and stop: the owner set it,
+and the hubnode raises a session before briefing it. A model that differs from the kickoff's by
+version alone goes on.
 
 1. Find your job on the board: `jig status` prints its manifest first. If this branch is on no job and your brief names
    none of jig's checkouts, stop and ask the hubnode to open one. Never create a job branch,
