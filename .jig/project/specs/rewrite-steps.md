@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/rewrite-steps.md
 source: a repo on jig, 2026-12-17 (feedback-2026-12-17-rewrite-leaves-dead-commits.md)
+joined-from: 01MA3H7KKZEBSEST4X8SHE73MG
 ---
 # rewrite-steps: after a history rewrite, the one commit that keeps jig's reads alive
 
