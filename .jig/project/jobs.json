@@ -38,7 +38,8 @@
       "plugin/skills/hubnode/SKILL.md",
       "tests/smoke.sh",
       "CHANGELOG.md",
-      "plugin/skills/autostart/SKILL.md"
+      "plugin/skills/autostart/SKILL.md",
+      "plugin/skills/help/SKILL.md"
     ],
     "reserved": {}
   }
