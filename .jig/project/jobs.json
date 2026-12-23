@@ -23,7 +23,7 @@
   },
   "bug-mark-gated-board": {
     "spec": ".jig/project/specs/bug-mark-gated-board.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
