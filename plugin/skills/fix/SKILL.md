@@ -34,15 +34,15 @@ investigation. Elsewhere, stop and say where to run it. If `jig staging` refuses
   Where each goes:
   - an obvious flaw goes into a spec no job has opened yet, when its Touches already cover the
     fix: add the report's `Source:` line (as below) and a Done when item. Otherwise it goes into
-    the round's one fix spec, `.jig/project/specs/fix-<date>.md`, with one Done when item and one `Source:` line
-    per flaw. An open job's spec takes nothing: it changes only by its own amendment. Once the
+    the round's one fix spec, `.jig/project/specs/fix-<date>.md`, or `fix-<date>-2.md` and up when a spec
+    already has that name, with one Done when item and one `Source:` line per flaw. An open job's spec takes nothing: it changes only by its own amendment. Once the
     spec is merged, `jig item join` each report into it, as for a correction below.
   - a group that needs an investigator goes to Investigating.
   - already fixed and too specific are dropped, as in Deciding.
 - **Investigating** (the investigator, `/jig:investigator`, one per group that needs one) against jig's own code
   (`plugin/`). The reporters' givens are inputs: tag one `[seen]` only once you've reproduced it here, else `[assumed]`.
   Note each report's `jig_version`: the bug may be in an older copy than this one.
-- **General?** (the investigator, before its spec) Picture another repo using the same feature the way its rulesets describe
+- **General?** (the drafter, sorting, and the investigator, before its spec) Picture another repo using the same feature the way its rulesets describe
   it, run by people and agents making ordinary mistakes. It could be a regular repo, a
   pararepo or a metarepo, whichever applies. Is solving this problem likely to lead to a
   general improvement for that repo, too? If so, it's worth keeping; if not, it might be

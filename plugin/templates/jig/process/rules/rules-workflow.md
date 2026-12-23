@@ -49,7 +49,7 @@ job's worker); `⇢` starts a new one.
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a job's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
 | Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
-| Feedback | group ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one bug + spec per root cause |
+| Feedback | group + sort ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one bug + spec per root cause; an obvious flaw skips bug, into an unopened spec or the round's fix spec |
 | Draft | spec \| group \| bug ⇢ read → merge | `jig open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
 | Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |

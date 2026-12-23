@@ -6,7 +6,7 @@ description: The investigator - investigate a cause before any diff exists (whys
 Read `.jig/process/rules/rules-jobs.md`, `rules-roadmap.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
 Your settings are the investigator's (`jig roles`). Your step is bug, and it ends with the spec
 for what you found; `jig next` decides what comes after. You run only when a workflow calls
-you (Bug, after a job's third blocking review; Feedback, once per group) or the owner types
+you (Bug, after a job's third blocking review; Feedback, once per group that needs one) or the owner types
 `/jig:investigator`. A session that only thinks it has seen something broken says so to the hubnode
 and the owner; it never starts this on its own reading.
 

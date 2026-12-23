@@ -46,6 +46,7 @@ After grouping, `/jig:fix` sorts each group. An obvious jig flaw goes straight i
 ## Decisions
 - Interpreted: "a clear jig flaw (jig not working as intended)" is behaviour that contradicts jig's own rules, docs, skills or a command's help, with its cause seen.
 - Interpreted: an existing spec takes a flaw only before a job opens on it. An open job takes new scope only by an amendment to its own spec (`/jig:drafter`, Consolidate), so the round's simple fix spec takes it instead.
+- Interpreted: the round's fix spec takes a name no spec has yet: `fix-<date>.md`, or `fix-<date>-2.md` and up when a spec already has that name, as a second round on one day would find while the first round's job is open.
 
 ## Roles
 drafter: tier 2, effort 2
