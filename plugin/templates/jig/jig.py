@@ -3968,9 +3968,12 @@ def page_sections(text: str) -> list[tuple[str, list[str]]]:
 
 
 def wraps(line: str) -> bool:
-    """Whether LINE carries on the list item above it: indented, not blank, and no fence. A
-    renderer reads an item's indented lines as the item, so a check reads them too."""
-    return line[:1] in (" ", "\t") and bool(line.strip()) and not line.lstrip().startswith(("```", "~~~"))
+    """Whether LINE carries on the list item above it: indented, not blank, no fence and no
+    nested item. A renderer reads an item's indented lines as the item, so a check reads them
+    too; a nested item is its own, so its holder is never the parent's."""
+    t = line.lstrip()
+    return line[:1] in (" ", "\t") and bool(t) and not t.startswith(("```", "~~~")) \
+        and not re.match(r"(?:[-*+]|\d+[.)])(?:[ \t]|$)", t)
 
 
 def section_items(lines: list[str]) -> list[str]:
@@ -5118,18 +5121,18 @@ def promise_entries(text: str) -> list[dict]:
             continue
         if fence:
             continue
-        if open_ and wraps(line):
-            out[-1]["text"] += " " + line.strip()
-            continue
-        open_ = False
         if m := re.match(r"^ {0,3}##[ \t]+(.*?)[ \t#]*$", line):
             kind = next((k for k in PROMISE_KINDS if k.lower() == m.group(1).strip().lower()), "")
-            system = ""
+            system, open_ = "", False
         elif m := re.match(r"^ {0,3}###[ \t]+(.*?)[ \t#]*$", line):
-            system = m.group(1).strip()
-        elif kind and (m := PROMISE_ID.match(line)):
-            out.append({"id": m.group(1), "kind": kind, "system": system, "line": n, "text": line.rstrip()})
-            open_ = True
+            system, open_ = m.group(1).strip(), False
+        elif open_ and wraps(line):
+            out[-1]["text"] += " " + line.strip()
+        else:
+            open_ = False
+            if kind and (m := PROMISE_ID.match(line)):
+                out.append({"id": m.group(1), "kind": kind, "system": system, "line": n, "text": line.rstrip()})
+                open_ = True
     return out
 
 
