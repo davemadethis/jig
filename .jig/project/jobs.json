@@ -108,7 +108,7 @@
   },
   "rewrite-steps": {
     "spec": ".jig/project/specs/rewrite-steps.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
