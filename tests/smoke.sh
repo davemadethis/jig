@@ -9054,7 +9054,6 @@ import re, sys
 from pathlib import Path
 d = Path(sys.argv[1])
 skills = {f.parent.name: f.read_text() for f in d.glob("*/SKILL.md")}
-typed = {n for n, t in skills.items() if re.search(r"(?m)^disable-model-invocation: true$", t.split("\n---", 1)[0])}
 want = set(skills)
 named = set(re.findall(r"/jig:([a-z][\w-]*)", skills.get("help", "")))
 bad = [f"missing /jig:{n}" for n in sorted(want - named)] + [f"no such skill /jig:{n}" for n in sorted(named - set(skills))]
