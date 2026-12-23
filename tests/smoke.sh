@@ -527,6 +527,14 @@ expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .*up-dirty: no open job.s; d
 msg="update: a stray worktree with an unmerged commit names its branch and the commit, and says to keep it"
 expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .*up-side: no open job.s; branch up-side at [0-9a-f]*, not on main: 1 commit(s) main doesn.t have; uncommitted: none; ignored: none. Keep it: it holds work main doesn.t, 1 commit(s) not on main ([0-9a-f]* side work)'" "$out"
 git config --unset status.showUntrackedFiles
+msg="update: a stray worktree whose on-trunk read fails says what it couldn't read and to keep it, never remove"
+out2=$(python3 -c "import sys; sys.path.insert(0, '.jig'); import jig; from pathlib import Path; print(jig.stray_worktree(Path('$T/up-extra'), 'up-extra', 'no-such-trunk'))")
+expect_pass sh -c "echo \"\$0\" | grep -q \"couldn't read whether it is on no-such-trunk. Keep it: what git couldn't read\" && ! echo \"\$0\" | grep -q 'Propose'" "$out2"
+# Windows has no file modes: chmod 000 leaves the record readable there.
+[ -n "$win" ] || { msg="update: a worktree record whose gitdir can't be read is named, with no prune"
+chmod 000 .git/worktrees/up-extra/gitdir
+out2=$($UP 2>&1); chmod 644 .git/worktrees/up-extra/gitdir
+expect_pass sh -c "echo \"\$0\" | grep -q 'worktree record .git/worktrees/up-extra: its gitdir file can.t be read' && ! echo \"\$0\" | grep -q 'up-extra.* is gone'" "$out2"; }
 msg="update: with status.showUntrackedFiles no, a stray worktree's untracked file is still named, and it says to keep it"
 expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .*up-new: no open job.s; detached at [0-9a-f]*, on main; uncommitted: 1 file(s), new.txt; ignored: none. Keep it'" "$out"
 msg="update: a stray worktree holding only an ignored file names it and says to keep it, since remove would delete it"

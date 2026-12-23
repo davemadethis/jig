@@ -19645,34 +19645,71 @@ def home_findings(root: Path, after: list[str], board: dict, reviewed: list[str]
 
 def stray_worktree(path: Path, shown: str, trunk: str) -> str:
     """What the worktree at PATH, no open job's, is, and the one proposal for it: its branch or
-    detached commit, whether that is on TRUNK, the commits trunk lacks, the uncommitted files
-    and the ignored ones. One holding work trunk lacks is kept, that work named; any other is removed. The
-    owner says yes to the proposal: update runs none of it. One git can't read (outside the repo,
-    whose folder then moved, so its .git file points at the old place) gets repair alone, and no
-    account: an empty one would read as holding nothing."""
-    top = git("rev-parse", "--show-toplevel", cwd=str(path))
-    if not top or Path(top).resolve() != path.resolve():
+    detached commit, whether that is on TRUNK, the commits trunk lacks, the uncommitted and
+    untracked files and the ignored ones. Remove is proposed only when every one of those reads
+    succeeded and found nothing trunk lacks: a read that fails never counts as none. One git
+    can't read at all (outside the repo, whose folder then moved) gets repair alone; one with
+    work, or with a read that failed, is kept, naming what it holds and what couldn't be read.
+    The owner says yes to the proposal: update runs none of it."""
+    def read(*args: str) -> tuple[bool, str]:
+        p = subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=str(path), capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", env=cwd_env(str(path)))
+        return p.returncode == 0, p.stdout
+
+    ok, top = read("rev-parse", "--show-toplevel")
+    if not ok or Path(top.strip()).resolve() != path.resolve():
         return (f"worktree {shown}: git can't read it, as when the repo folder moved: "
                 f"`git worktree repair {shell_word(shown)}`, then update again, which says whose it is and what it holds")
-    head = git("rev-parse", "--short", "HEAD", cwd=str(path))
-    branch = git("symbolic-ref", "-q", "--short", "HEAD", cwd=str(path))
-    on = subprocess.run(["git", "merge-base", "--is-ancestor", "HEAD", trunk], cwd=str(path),
-                        capture_output=True, env=cwd_env(str(path))).returncode == 0
-    ahead = [] if on else git("log", "--format=%h %s", f"{trunk}..HEAD", cwd=str(path)).splitlines()
-    left = [l[3:] for l in git_raw("-c", "core.quotePath=false", "status", "--porcelain",
-                                   "--untracked-files=all", cwd=str(path)).splitlines() if l.strip()]
+    unread: list[str] = []
+    ok, head = read("rev-parse", "--short", "HEAD")
+    head = head.strip() if ok else ""
+    if not head:
+        unread.append("its HEAD")
+    p = subprocess.run(["git", "symbolic-ref", "-q", "--short", "HEAD"], cwd=str(path), capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", env=cwd_env(str(path)))
+    branch = p.stdout.strip() if p.returncode == 0 else ""
+    if p.returncode not in (0, 1):            # 1 is detached; anything else is a failed read
+        unread.append("its branch")
+    on = None
+    if head:
+        rc = subprocess.run(["git", "merge-base", "--is-ancestor", "HEAD", trunk], cwd=str(path),
+                            capture_output=True, env=cwd_env(str(path))).returncode
+        on = True if rc == 0 else False if rc == 1 else None
+    ahead: list[str] = []
+    if on is None:
+        unread.append(f"whether it is on {trunk}")
+    elif not on:
+        ok, log = read("log", "--format=%h %s", f"{trunk}..HEAD")
+        ahead = log.splitlines() if ok else []
+        if not ok:
+            unread.append(f"the commits {trunk} doesn't have")
+    ok, status = read("status", "--porcelain", "--untracked-files=all")
+    left = [l[3:] for l in status.splitlines() if l.strip()] if ok else []
+    if not ok:
+        unread.append("its uncommitted and untracked files")
     # `git worktree remove` deletes ignored files too (a .env, a build), so they are work to keep.
-    ignored = git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory",
-                  cwd=str(path)).splitlines()
-    what = (f"branch {branch} at {head}" if branch else f"detached at {head}") + \
-        (f", on {trunk}" if on else f", not on {trunk}: {len(ahead)} commit(s) {trunk} doesn't have")
-    what += (f"; uncommitted: {len(left)} file(s), {', '.join(left[:3])}{' …' if len(left) > 3 else ''}"
-             if left else "; uncommitted: none")
-    what += (f"; ignored: {len(ignored)} file(s) or folder(s), {', '.join(ignored[:3])}{' …' if len(ignored) > 3 else ''}"
-             if ignored else "; ignored: none")
-    work = ([f"{len(ahead)} commit(s) not on {trunk} ({'; '.join(ahead[:3])}{' …' if len(ahead) > 3 else ''})"]
-            if ahead else []) + ([f"{len(left)} uncommitted file(s)"] if left else []) \
+    ok, ign = read("ls-files", "--others", "--ignored", "--exclude-standard", "--directory")
+    ignored = ign.splitlines() if ok else []
+    if not ok:
+        unread.append("its ignored files")
+
+    def some(items: list[str], sep: str = ", ") -> str:
+        return sep.join(items[:3]) + (" …" if len(items) > 3 else "")
+    what = (f"branch {branch} at {head or '?'}" if branch else f"detached at {head or '?'}")
+    what += ("" if on is None else f", on {trunk}" if on else f", not on {trunk}: {len(ahead)} commit(s) {trunk} doesn't have")
+    if "its uncommitted and untracked files" not in unread:
+        what += f"; uncommitted: {len(left)} file(s), {some(left)}" if left else "; uncommitted: none"
+    if "its ignored files" not in unread:
+        what += f"; ignored: {len(ignored)} file(s) or folder(s), {some(ignored)}" if ignored else "; ignored: none"
+    if unread:
+        what += f"; couldn't read {', '.join(unread)}"
+    work = ([f"{len(ahead)} commit(s) not on {trunk} ({some(ahead, '; ')})"] if ahead else []) \
+        + ([f"{len(left)} uncommitted file(s)"] if left else []) \
         + ([f"{len(ignored)} ignored file(s) or folder(s)"] if ignored else [])
+    if unread:
+        return (f"worktree {shown}: no open job's; {what}. Keep it: what git couldn't read may be work {trunk} "
+                f"doesn't have{', and it holds ' + ' and '.join(work) if work else ''}. Look at it, then "
+                f"`git worktree remove {shell_word(shown)}` once nothing in it is needed")
     if work:
         return (f"worktree {shown}: no open job's; {what}. Keep it: it holds work {trunk} doesn't, "
                 f"{' and '.join(work)}. Merge or copy that work, then `git worktree remove {shell_word(shown)}`")
@@ -19697,11 +19734,13 @@ def worktree_refusals(root: Path, trunk: str = "main",
 
     records: dict[str, Path] = {}
     store = git_common() / "worktrees"
+    unreadable: list[str] = []
     for rec in sorted(store.iterdir()) if store.is_dir() else []:
         try:
             records[rec.name] = Path(read_text(rec / "gitdir").strip()).parent
         except OSError:
-            records[rec.name] = rec / "missing"
+            # Where its checkout is can't be read, so it is never taken as gone: no prune.
+            unreadable.append(rec.name)
     # A checkout's .git file names its record: `gitdir: <common>/worktrees/<id>`. A branch
     # with `/` puts its checkout a level deeper (`feat/x`), so the search goes down until it
     # finds a checkout; reporting `feat` itself would lead someone to delete the checkout.
@@ -19741,7 +19780,8 @@ def worktree_refusals(root: Path, trunk: str = "main",
                     return [here]
         return []
 
-    out = []
+    out = [f"worktree record {shown(store / r)}: its gitdir file can't be read, so where its checkout is "
+           "isn't known: look at the record before any `git worktree prune`" for r in unreadable]
     scratch: list[Path] = []
     gates = (git_common() / "jig" / "worktrees").resolve()
     for rid, path in records.items():
