@@ -106,7 +106,8 @@
       "CHANGELOG.md",
       "docs/workflows.md",
       "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/fix/SKILL.md"
+      "plugin/skills/fix/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
     "reserved": {}
   },
