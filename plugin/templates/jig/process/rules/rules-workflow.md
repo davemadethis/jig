@@ -78,6 +78,13 @@ show them what `jig privacy` prints, and only on their word run the `--allow` it
 words, to let that one push through. In a private repo that exports, a push to a remote anyone can
 read is refused outright: its publics are written only by the export (`rules-export.md`).
 
+**After a history rewrite.** A rewrite gives every commit a new hash, and jig reads some of them:
+a handoff note's `Commit:` line says its items ended, and a record's `idea NN (<commit>)` names the
+commit an idea came from. So a rewrite runs with no job open. Right after it, one trunk commit
+rewrites each hash those lines name, full or short, to its new one, read from `git filter-repo`'s
+commit map (`.git/filter-repo/commit-map`). The hook passes it as it is. A complete check is recorded
+on the rewritten trunk before the next release.
+
 **Fixed, whatever the config says:** the owner's word before merge, push, publish and release;
 a live grant's holder may give it for merge, never for push, release or publish; no config key
 widens a grant; a fresh session for every review; a complete check before a release. The commit

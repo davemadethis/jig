@@ -35,6 +35,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Added
 - The family shape: `rules-metarepo.md` (What the metarepo holds) says what a metarepo holds (the split, rules binding several products with no artifact, the one roadmap and its cross-product waits, which versions work together, products with no repo, the record of settlements) and what it never holds. A contract with an artifact is led by the repo holding its files and tests, and the others cite it; a term lives where its code is. In a metarepo, `jig survey` and `jig family` list what breaks the shape, each with its fix, and refuse nothing: a glossary term under a pararepo's product, a record or idea about one pararepo's product alone, a staged item targeting a pararepo, and a scope with text of its own holding only one pararepo's items. Nothing moves by itself: each family's owner rules what moves, with `jig move`.
+- After a history rewrite, `rules-workflow.md` (After a history rewrite) names the step that keeps jig's reads alive: rewrite with no job open, then one trunk commit rewriting each hash a handoff note's `Commit:` line and a record's `idea NN (<commit>)` name, from `git filter-repo`'s commit map. `jig privacy history --replacements` ends by naming it.
 
 ## v0.22.0 - 2026-12-17
 
