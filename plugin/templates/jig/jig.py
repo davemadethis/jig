@@ -19645,8 +19645,8 @@ def home_findings(root: Path, after: list[str], board: dict, reviewed: list[str]
 
 def stray_worktree(path: Path, shown: str, trunk: str) -> str:
     """What the worktree at PATH, no open job's, is, and the one proposal for it: its branch or
-    detached commit, whether that is on TRUNK, the commits trunk lacks and the uncommitted
-    files. One holding work trunk lacks is kept, that work named; any other is removed. The
+    detached commit, whether that is on TRUNK, the commits trunk lacks, the uncommitted files
+    and the ignored ones. One holding work trunk lacks is kept, that work named; any other is removed. The
     owner says yes to the proposal: update runs none of it."""
     head = git("rev-parse", "--short", "HEAD", cwd=str(path))
     branch = git("symbolic-ref", "-q", "--short", "HEAD", cwd=str(path))
@@ -19655,12 +19655,18 @@ def stray_worktree(path: Path, shown: str, trunk: str) -> str:
     ahead = [] if on else git("log", "--format=%h %s", f"{trunk}..HEAD", cwd=str(path)).splitlines()
     left = [l[3:] for l in git_raw("-c", "core.quotePath=false", "status", "--porcelain",
                                    cwd=str(path)).splitlines() if l.strip()]
+    # `git worktree remove` deletes ignored files too (a .env, a build), so they are work to keep.
+    ignored = git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory",
+                  cwd=str(path)).splitlines()
     what = (f"branch {branch} at {head}" if branch else f"detached at {head}") + \
         (f", on {trunk}" if on else f", not on {trunk}: {len(ahead)} commit(s) {trunk} doesn't have")
     what += (f"; uncommitted: {len(left)} file(s), {', '.join(left[:3])}{' …' if len(left) > 3 else ''}"
              if left else "; uncommitted: none")
+    what += (f"; ignored: {len(ignored)} file(s) or folder(s), {', '.join(ignored[:3])}{' …' if len(ignored) > 3 else ''}"
+             if ignored else "; ignored: none")
     work = ([f"{len(ahead)} commit(s) not on {trunk} ({'; '.join(ahead[:3])}{' …' if len(ahead) > 3 else ''})"]
-            if ahead else []) + ([f"{len(left)} uncommitted file(s)"] if left else [])
+            if ahead else []) + ([f"{len(left)} uncommitted file(s)"] if left else []) \
+        + ([f"{len(ignored)} ignored file(s) or folder(s)"] if ignored else [])
     if work:
         return (f"worktree {shown}: no open job's; {what}. Keep it: it holds work {trunk} doesn't, "
                 f"{' and '.join(work)}. Merge or copy that work, then `git worktree remove {shell_word(shown)}`")
@@ -19669,12 +19675,11 @@ def stray_worktree(path: Path, shown: str, trunk: str) -> str:
 
 def worktree_refusals(root: Path, trunk: str = "main",
                       jobs: frozenset[str] = frozenset()) -> tuple[list[str], list[Path]]:
-    """One line per worktree git records and per folder in jig's worktrees folder that is no
-    open job's, each with the command for its case, and jig's scratch checkouts update may
-    remove itself. A worktree with an open job's branch (JOBS) checked out is that job's, and
+    """One line per worktree git records that is no open job's, each with the command for its
+    case, and jig's scratch checkouts update may remove itself. A worktree with an open job's branch (JOBS) checked out is that job's, and
     meets the new jig at its next commit: it is no refusal. A repo folder renamed under its
     worktrees leaves records whose paths are gone and checkouts that moved with it: `remove` on
-    such a record drops it and strands the checkout, so it gets `repair` first. update runs none
+    such a record drops it and strands the checkout, so it gets `repair` alone. update runs none
     of the refusals' commands: removal needs the owner's yes, so each line says what the
     worktree holds. A gate's, review's, check's or publish's checkout is jig's scratch, removed
     by the one check (checkout_problem) when nothing in it is anyone's."""
@@ -19721,11 +19726,9 @@ def worktree_refusals(root: Path, trunk: str = "main",
             folders[d] = None
     out = []
     scratch: list[Path] = []
-    claimed = set()
     gates = (git_common() / "jig" / "worktrees").resolve()
     for rid, path in records.items():
         if path.exists():
-            claimed.add(path.resolve())
             # jig's own checkouts are detached; a job's worktree has its branch checked out.
             try:
                 detached = not read_text(store / rid / "HEAD").startswith("ref:")
@@ -19744,9 +19747,11 @@ def worktree_refusals(root: Path, trunk: str = "main",
             continue
         moved = [d for d, i in folders.items() if i == rid]
         if moved:
-            claimed.add(moved[0].resolve())
+            # Repair alone: it may be an open job's, and what it holds is read only once git
+            # finds it again, so the next update says whose it is and what to do with it.
             out.append(f"worktree {shown(moved[0])} moved with the repo (git's record has {path}): "
-                       f"`git worktree repair {shell_word(shown(moved[0]))}`, then `git worktree remove {shell_word(shown(moved[0]))}`")
+                       f"`git worktree repair {shell_word(shown(moved[0]))}`, then update again, "
+                       "which says whose it is and what it holds")
         else:
             out.append(f"worktree {path} is gone, but git still records it: `git worktree prune`")
     return out, scratch

@@ -516,15 +516,27 @@ printf '{}\n' > .jig/project/jobs.json && git -c core.hooksPath=/dev/null commit
 # A worktree that is no open job's is refused, its line saying what it is and the one proposal.
 git worktree add -q --detach "$T/up-extra" HEAD
 wt --detach "$T/up-dirty" HEAD && printf 'x\n' >> "$T/up-dirty/AGENTS.md"
+printf '.env\n' >> .git/info/exclude && wt --detach "$T/up-ign" HEAD && printf 'k=1\n' > "$T/up-ign/.env"
 git branch -q up-side && wt "$T/up-side" up-side && (cd "$T/up-side" && printf 'x\n' > side.txt && git add side.txt && git -c core.hooksPath=/dev/null commit -qm "side work")
 out=$($UP 2>&1); rc=$?
 msg="update: a stray clean worktree is detached on main, uncommitted none, and proposes git worktree remove"
-expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'worktree .*up-extra: no open job.s; detached at [0-9a-f]*, on main; uncommitted: none. Propose: .git worktree remove .*up-extra.'" "$out"
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'worktree .*up-extra: no open job.s; detached at [0-9a-f]*, on main; uncommitted: none; ignored: none. Propose: .git worktree remove .*up-extra.'" "$out"
 msg="update: a stray worktree with an uncommitted file names it and says to keep it"
-expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .*up-dirty: no open job.s; detached at [0-9a-f]*, on main; uncommitted: 1 file(s), AGENTS.md. Keep it: it holds work main doesn.t, 1 uncommitted file(s)'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .*up-dirty: no open job.s; detached at [0-9a-f]*, on main; uncommitted: 1 file(s), AGENTS.md; ignored: none. Keep it: it holds work main doesn.t, 1 uncommitted file(s)'" "$out"
 msg="update: a stray worktree with an unmerged commit names its branch and the commit, and says to keep it"
-expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .*up-side: no open job.s; branch up-side at [0-9a-f]*, not on main: 1 commit(s) main doesn.t have; uncommitted: none. Keep it: it holds work main doesn.t, 1 commit(s) not on main ([0-9a-f]* side work)'" "$out"
-git worktree remove "$T/up-extra" && git worktree remove --force "$T/up-dirty" && git worktree remove --force "$T/up-side" && git branch -q -D up-side
+expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .*up-side: no open job.s; branch up-side at [0-9a-f]*, not on main: 1 commit(s) main doesn.t have; uncommitted: none; ignored: none. Keep it: it holds work main doesn.t, 1 commit(s) not on main ([0-9a-f]* side work)'" "$out"
+msg="update: a stray worktree holding only an ignored file names it and says to keep it, since remove would delete it"
+expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .*up-ign: no open job.s; detached at [0-9a-f]*, on main; uncommitted: none; ignored: 1 file(s) or folder(s), .env. Keep it: it holds work main doesn.t, 1 ignored file(s) or folder(s)'" "$out"
+git worktree remove "$T/up-extra" && git worktree remove --force "$T/up-dirty" && git worktree remove --force "$T/up-ign" && git worktree remove --force "$T/up-side" && git branch -q -D up-side
+msg="update: an open job's worktree that moved with the repo folder, holding a commit main lacks, gets repair alone"
+wt .git/jig/worktrees/mv-job -b mv-job && (cd .git/jig/worktrees/mv-job && printf 'x\n' > mv.txt && git add mv.txt && git -c core.hooksPath=/dev/null commit -qm "mv work")
+printf '{"mv-job": {"state": "building", "branch": "mv-job"}}\n' > .jig/project/jobs.json && git -c core.hooksPath=/dev/null commit -qam "open mv-job"
+cd "$T" && mv "$UN" "$T/up-moved" && cd "$T/up-moved"
+out=$($UP 2>&1)
+cd "$T" && mv "$T/up-moved" "$UN" && cd "$UN"
+expect_pass sh -c "echo \"\$0\" | grep -q 'worktree .git/jig/worktrees/mv-job moved with the repo .*: .git worktree repair .git/jig/worktrees/mv-job., then update again' && ! echo \"\$0\" | grep -q 'git worktree remove .git/jig/worktrees/mv-job'" "$out"
+git worktree remove --force .git/jig/worktrees/mv-job && git branch -q -D mv-job
+printf '{}\n' > .jig/project/jobs.json && git -c core.hooksPath=/dev/null commit -qam "close mv-job"
 
 # A gate's, review's, check's or publish's checkout left behind is jig's own: update removes it
 # by the one check rather than refusing. Ignored files (setup's venv) go with it.
@@ -11917,10 +11929,12 @@ wt "$T/out side" -b w1
 out=$(jigpy "print(*jig.worktree_refusals(Path.cwd().resolve())[0], sep='\n')")
 sh -c "$(printed "$out" 'git worktree remove')" >/dev/null 2>&1
 expect_pass sh -c "test ! -e \"\$1\" && echo \"\$0\" | grep -qF \"git worktree remove '\"" "$out" "$T/out side"
-msg="printed commands: worktrees moved with the repo: the refusal's repair, then its remove, work as pasted"
+msg="printed commands: worktrees moved with the repo: the refusal's repair, then the next one's remove, work as pasted"
 wt "$PR/.git/jig/worktrees/w 2" -b w2 && mv "$PR" "$T/repo 2" && PR="$T/repo 2" && cd "$PR"
 out=$(jigpy "print(*jig.worktree_refusals(Path.cwd().resolve())[0], sep='\n')")
-sh -c "$(printed "$out" 'git worktree repair')" >/dev/null 2>&1; sh -c "$(printed "$out" 'git worktree remove')" >/dev/null 2>&1
+sh -c "$(printed "$out" 'git worktree repair')" >/dev/null 2>&1
+out2=$(jigpy "print(*jig.worktree_refusals(Path.cwd().resolve())[0], sep='\n')")
+sh -c "$(printed "$out2" 'git worktree remove')" >/dev/null 2>&1
 expect_pass sh -c "test ! -e '.git/jig/worktrees/w 2' && echo \"\$0\" | grep -qF \"git worktree repair '.git/jig/worktrees/w 2'\"" "$out"
 msg="printed commands: a merge's left worktree: the remove works as pasted, once what it held is saved"
 wt "$T/left over" -b w3 && printf 'x\n' > "$T/left over/draft"
