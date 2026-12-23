@@ -2323,6 +2323,8 @@ def remove_gate_scratch(name: str, why: str) -> None:
 def cmd_mark(root: Path, args) -> int:
     stubnode_refuses("mark")
     board = Board.load(root, working_tree=True)
+    if git("branch", "--show-current") != board.trunk:
+        die(f"mark from {board.trunk} (the hubnode's checkout)")
     if args.name not in board.jobs:
         die(f"no job {args.name}")
     if args.state == "merged":
@@ -2359,7 +2361,14 @@ def cmd_mark(root: Path, args) -> int:
         board.jobs[args.name].pop("check", None)
     board.jobs[args.name]["state"] = args.state
     board.save()
-    print(f"{args.name}: {args.state}")
+    # The board alone, by path: a state left uncommitted stopped the next `jig merge`, and
+    # whatever else the hubnode has staged stays staged and out of this commit.
+    p = subprocess.run(["git", "commit", "-q", "-m", f"board: {args.name} {args.state}", "--", JOBS],
+                       capture_output=True, text=True, encoding="utf-8", cwd=root)
+    if p.returncode:
+        die(f"the board's commit was refused, and {JOBS} is left changed:\n"
+            f"{p.stderr.strip() or p.stdout.strip()}", 1)
+    print(f"{args.name}: {args.state}, committed as {git('rev-parse', '--short', 'HEAD')}")
     return 0
 
 

@@ -18,6 +18,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Changed
 
+- `jig mark <job> <state>` commits `jobs.json` alone on trunk as `board: <job> <state>`, so `jig merge` runs next with nothing between; other staged files stay staged. Off trunk's branch it refuses. Drop any `git commit` you ran after it.
 - `docs/commands.md` opens with the one rule for what is a command, an action word, a flag or a skill, and ends with the inventory of each.
 - **Breaking:** `/jig:decision-cards` is renamed `/jig:decide`; call it by the new name. A card is drawn only when you call it: it holds every decision open for you and every held one, each block in What, Why and How, with Elaborate, Hold and Other (a text box) on every block, grouped and ordered by what could start first. Elaborated items lead the next card and held ones close it under Held.
 - A question is asked once and held open: the hubnode's report after each step carries only what changed, a reading with one realistic answer is ruled as `Interpreted:` and named, never asked, and the cheapest route the rules allow is taken without asking. `/jig:rig`'s "not now" is Hold.

@@ -87,7 +87,7 @@ Jobs, for the hubnode:
 - `python3 .jig/jig.py checkout review <job>`, `checkout check [<name>] [--at <ref>]` and `checkout publish <tag>` make the checkout a review, a check or a publish runs in. `jig reviewed`, `jig checked` and `jig export --check` remove it once the step is recorded.
 - `python3 .jig/jig.py share <job> <path>` adds a path to an open job's shares.
 - `python3 .jig/jig.py reserve <job> <counter>` gives an open job another scarce number.
-- `python3 .jig/jig.py mark <job> <state>` sets a job's state.
+- `python3 .jig/jig.py mark <job> <state>` sets a job's state and commits `jobs.json` alone on trunk, as `board: <job> <state>`; off trunk's branch it refuses.
 - `python3 .jig/jig.py gate <job>` checks a handoff can merge and sets up its scratch checkout.
 - `python3 .jig/jig.py merge <job>` merges a gated job, or a draft job whose read is recorded, on the owner's word or a live grant's.
 - `python3 .jig/jig.py rig` prints the repo's picture. Each `wave:` line is a roadmap scope's specs that can start now, with the sessions starting them as one wave would start; `/jig:rig` offers it as one decision.

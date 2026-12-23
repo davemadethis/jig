@@ -2117,8 +2117,16 @@ rm $s/left.txt
 msg="mark: jig mark K gated removes the gate checkout, ignored files and all"
 printf 'venv/\n' >> .git/info/exclude && mkdir -p $s/venv && printf 'x\n' > $s/venv/x
 ( cd $s && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null 2>&1 )
+printf 'staged\n' > staged.txt && git add staged.txt
 expect_pass sh -c "$J mark K gated >/dev/null 2>&1 && test ! -e $s && ! git worktree list | grep -q gate-K"
-git commit -qam "K gated"
+msg="mark: jig mark K gated commits the board alone as board: K gated; a file staged before stays staged and out of it"
+expect_pass sh -c "test \"\$(git log -1 --format=%s)\" = 'board: K gated' && test \"\$(git show --name-only --format= HEAD)\" = .jig/project/jobs.json && git diff --quiet -- .jig/project/jobs.json && test \"\$(git diff --cached --name-only)\" = staged.txt"
+git commit -qm "staged"
+msg="mark: off trunk's branch jig mark refuses, naming trunk, and writes nothing"
+git checkout -q -b off-trunk && board=$(shasum < .jig/project/jobs.json)
+out=$($J mark L ready 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'mark from main' && test \"\$(shasum < .jig/project/jobs.json)\" = '$board' && git diff --quiet HEAD" "$out"
+git checkout -q main && git branch -q -D off-trunk
 msg="open: a job name starting with gate- is refused"
 expect_refuse $J open gate-K
 msg="mark: a branch checkout at L's gate path is someone's work: mark refuses and leaves it, untracked files and all"
@@ -2520,7 +2528,7 @@ $J gate k >/dev/null 2>&1
 nx "a gate's checkout with no check recorded is the check, in a new session" k "k: check — checker, new session (Job; the complete check in .git/jig/worktrees/gate-k)"
 (cd .git/jig/worktrees/gate-k && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null)
 nx "a recorded check is the hubnode's mark" k "k: gate — hubnode, continue the hubnode (Job; checked: \`jig mark k gated\`)"
-$J mark k gated >/dev/null && git add -A && git commit -qm "k gated"
+$J mark k gated >/dev/null
 nx "a gated job is the merge, on the owner's word" k "k: merge — hubnode, continue the hubnode (Job; on the owner's word or a live grant's)"
 msg="merge: a gated job merges, then its clean worktree and its branch are removed"
 out=$($J merge k 2>&1); rc=$?
@@ -2670,21 +2678,18 @@ out=$(cd .git/jig/worktrees/gate-kt && $J checked --tier 3 --effort 4 --seconds 
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'jig gate kt' && $J next kt | grep -q '^kt: gate — hubnode, continue the hubnode (Job; .git/jig/worktrees/gate-kt holds '" "$out"
 git -C .git/jig/worktrees/gate-kt reset -q --hard HEAD~1
 (cd .git/jig/worktrees/gate-kt && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null)
-msg="mark gated and merge: the rebuilt checkout's check gates the job, and it merges"
-expect_pass sh -c "$J mark kt gated >/dev/null && git add -A && git commit -qm 'kt gated' && $J merge kt >/dev/null 2>&1"
+msg="mark gated and merge: the rebuilt checkout's check gates the job, and jig merge runs next with nothing between"
+expect_pass sh -c "$J mark kt gated >/dev/null && $J merge kt >/dev/null 2>&1"
 # Repro B: a gated job can't hand off again until it is marked back.
 $J gate ks >/dev/null 2>&1
 (cd .git/jig/worktrees/gate-ks && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null)
 $J mark ks gated >/dev/null
 (cd .git/jig/worktrees/ks && printf 'z\n' >> ks/x.txt && git commit -qam fix2 && $J reviewed --change >/dev/null)
-msg="handoff: refused while the trunk checkout has the job marked gated, before the hubnode commits it"
-out=$(cd .git/jig/worktrees/ks && $J handoff 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'jig mark ks ready' && test -z \"\$(git -C .git/jig/worktrees/ks status --porcelain)\"" "$out"
-git add -A && git commit -qm "ks gated"
 msg="handoff: refused while trunk's board has the job gated, naming jig mark ready"
 out=$(cd .git/jig/worktrees/ks && $J handoff 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'jig mark ks ready' && test -z \"\$(git -C .git/jig/worktrees/ks status --porcelain)\"" "$out"
-$J mark ks ready >/dev/null && git add -A && git commit -qm "ks ready"
+msg="mark: jig mark ks ready commits the board as board: ks ready"
+expect_pass sh -c "$J mark ks ready >/dev/null && test \"\$(git log -1 --format=%s)\" = 'board: ks ready' && git diff --quiet HEAD"
 cp .jig/project/jobs.json "$T/jobs.keep" && printf '{"ks": ' > .jig/project/jobs.json
 msg="handoff: a trunk checkout jobs.json that doesn't parse refuses the handoff in one line, no traceback, no note"
 out=$(cd .git/jig/worktrees/ks && $J handoff 2>&1); rc=$?
@@ -8818,10 +8823,12 @@ for j in L M N; do
 done
 msg="mark: gated --batch passes with no record and writes check: batch to the job's entry"
 expect_pass sh -c "$J mark L gated --batch >/dev/null 2>&1 && python3 -c \"import json,sys; sys.exit(json.load(open('.jig/project/jobs.json'))['L'].get('check') != 'batch')\""
-git add -A && git commit -qm "L gated" && $J merge L >/dev/null 2>&1
+msg="mark: gated --batch commits the board as board: L gated"
+expect_pass sh -c "test \"\$(git log -1 --format=%s)\" = 'board: L gated' && git diff --quiet HEAD"
+$J merge L >/dev/null 2>&1
 msg="merge: a job gated --batch merges with a Check: batch trailer"
 expect_pass sh -c "git log -1 --format='%(trailers:key=Check,valueonly)' | grep -qx batch"
-for j in M N; do $J mark $j gated --batch >/dev/null && git add -A && git commit -qm "$j gated" && $J merge $j >/dev/null 2>&1; done
+for j in M N; do $J mark $j gated --batch >/dev/null && $J merge $j >/dev/null 2>&1; done
 msg="release: refuses while merges since the last checked trunk commit carry Check: batch, naming them"
 out=$($JREL --version 1.0.0 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"3 merges since the last complete check.*merge L.*merge M.*merge N.*check.sh --full\" && ! git tag | grep -q ." "$out"
@@ -8848,7 +8855,7 @@ msg="release: --force still overrides the batch's owed check"
 $J open O >/dev/null; git add -A && git commit -qm "open O"
 ( cd .git/jig/worktrees/O && printf 'x=1\n' > O.py && git add -A && git commit -qm O && $J reviewed >/dev/null \
   && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note O" )
-$J mark O gated --batch >/dev/null && git add -A && git commit -qm "O gated" && $J merge O >/dev/null 2>&1
+$J mark O gated --batch >/dev/null && $J merge O >/dev/null 2>&1
 expect_refuse $JREL --version 1.1.0
 expect_pass sh -c "$JREL --version 1.1.0 --force >/dev/null 2>&1 && git tag | grep -qx v1.1.0"
 
@@ -12159,7 +12166,7 @@ expect_pass sh -c "cd '$HUB' && $J inbox | grep -q 'Command: .jig/process/script
 # The hubnode gates and merges once; the staged rework becomes its spec in the merge commit.
 cd "$HUB"
 $J gate far-s >/dev/null 2>&1 && (cd .git/jig/worktrees/gate-far-s && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null)
-$J mark far-s gated >/dev/null && git commit -qam "gated far-s" >/dev/null 2>&1
+$J mark far-s gated >/dev/null
 # Done elsewhere in alpha/s, still in flight elsewhere: five held in alpha/u too, six an open job's spec.
 for n in five six; do printf '# %s\n\nSource: x\n\n## Intent\nx\n\n## Touches\n- `src/%s.py`\n' $n $n > .jig/project/specs/$n.md; done
 git add -A && $J roadmap hold alpha/s .jig/project/specs/five.md .jig/project/specs/six.md >/dev/null 2>&1 && $J roadmap hold alpha/u .jig/project/specs/five.md >/dev/null 2>&1
@@ -12193,7 +12200,7 @@ echo branch > src/five.py && git add -A && git commit -qm "rew2"
 $J reviewed && $J handoff --spec .jig/project/specs/rew2.md && fold && git add -A && git commit -qm "hand off rew2"
 cd "$STB" && git push -q origin far-u && $J send hubnode --job far-u --needs gate "rew2 done"
 cd "$HUB" && $J inbox >/dev/null && $J gate far-u && (cd .git/jig/worktrees/gate-far-u && $J checked --tier 3 --effort 4 --seconds 1)
-$J mark far-u gated && git commit -qam "gated far-u"
+$J mark far-u gated
 echo trunk > src/five.py && git add -A && git commit -qm "trunk's five"
 $J merge far-u; echo "merge rc $?"
 echo resolved > src/five.py && git add src/five.py && $J merge --number && git commit -q --no-edit; } > "$D" 2>&1
@@ -12234,7 +12241,7 @@ expect_pass sh -c "grep -q 'hand sync rc 1' '$D' && echo \"\$0\" | grep -q '^far
 { cd "$STB/.git/jig/worktrees/far-v" && $J reviewed --change && $J handoff --spec .jig/project/specs/seven.md && fold && git add -A && git commit -qm "hand off seven again"
 cd "$STB" && git push -q origin far-v && $J send hubnode --job far-v --needs gate "seven done"
 cd "$HUB" && $J inbox >/dev/null && $J gate far-v && (cd .git/jig/worktrees/gate-far-v && $J checked --tier 3 --effort 4 --seconds 1)
-$J mark far-v gated && git commit -qam "gated far-v" && git merge -q --no-ff --no-edit far-v; } >> "$D" 2>&1
+$J mark far-v gated && git merge -q --no-ff --no-edit far-v; } >> "$D" 2>&1
 out=$($J merge far-v 2>&1)
 msg="stubnode: a scope already in trunk merges with ': already in main, entry deleted' ending the subject, its done-elsewhere line as it was"
 expect_pass sh -c "test \"\$(git log -1 --format=%s)\" = 'merge far-v: already in main, entry deleted' && git log -1 --format=%B | grep -qE '^$EIGHT: done elsewhere, at [0-9a-f]{40}\$'" || { cat "$D"; echo "$out"; }
