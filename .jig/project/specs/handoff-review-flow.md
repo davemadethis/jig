@@ -34,6 +34,8 @@ Source: a repo on jig / 2026-12-05 (staged as feedback-2026-12-05-reviewed-no-at
 Source: a repo on jig, 2026-12-14: "`jig handoff` refuses when only a text file changed since the review"
 Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-handoff-refuses-text-edit.md)
 Source: a repo on jig, 2026-12-15: "A failing test made to pass by changing its setup hides the break it found". The test-only route's part; `requirement-sources` carries the rest.
+Source: a repo on jig, 2026-12-21: "`jig next` asked for a review-change after a commit that held only the note and the deferred file, while `jig gate` accepted it." (staged as feedback-2026-12-21-next-and-gate-disagree-on-deferred.md)
+Source: a repo on jig, 2026-12-22, issue 2: "A deferred row's rewording, or one sentence a review asked for, costs a whole review-change"; the refusal names "a fix or a hand-resolved sync", neither of which happened (staged as feedback-2026-12-22-model-version-stop-and-deferred-row-review.md)
 
 ## Intent
 A handoff commit files its note, and the job's deferred file, and nothing else. Findings about evidence or paperwork block the handoff but cost no strike, and fixing one needs no new review or check. A change to records or docs alone needs no review-change. A review's whole result, not only its blocking count, decides what `jig next` names, and a review is recorded at the commit it read. A defect in the product's code outranks any finding about prose, and is never deferred to finish a step of jig's.
@@ -78,6 +80,8 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 **From the 0.20.0 retro** (the owner, 2026-12-05: "take the triage's recommendations"):
 - [ ] A deferred file's change since a review passes only when it appends rows at the table's end: a row inserted mid-table counts as a change, as a deleted one does (smoke).
 - [ ] Code committed in the same commit as a `--partial` note counts toward the part that note closes, so the next part starts at the right round (smoke).
+- [ ] `jig gate` refuses a job whose branch changed after the commit its newest note names, by the test `jig merge` already applies (`changed_since` on the note's `Commit:`), naming what changed. A throwaway repo, with a deferred row reworded after a clean review, gets one answer from `jig next`, `jig handoff`, `jig gate` and `jig merge` (smoke).
+- [ ] When what changed since the review is only a deferred row reworded or removed, `jig handoff`'s refusal and `jig next`'s review-change line say so. They name the deferred file and the diff to review (`git diff <commit>..HEAD -- .jig/process/deferred/`), in place of "a fix or a hand-resolved sync". A change to code still gets today's message (smoke).
 
 ## Out of scope
 - Which checks run, and when: `check-records`.

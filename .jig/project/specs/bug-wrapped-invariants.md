@@ -10,6 +10,7 @@ source: a repo on jig, 2026-12-14 (01MA26XHW35H986V4AC3JPFV8M), issue 3: "The pa
 
 Source: a repo on jig, 2026-12-14 (01MA26XHW35H986V4AC3JPFV8M), issue 3: "The page-contract check reads only an invariant's first line". The owner, 2026-12-14, there: "that's a problem"
 Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-trunk-records-gated-board-wrapped-invariants.md)
+Source: a repo on jig, 2026-12-21: "The page check reads only an invariant's first line" (staged as feedback-2026-12-21-invariant-reads-first-line.md)
 
 ## Why
 1. Why is a correct invariant flagged "without a why or a holder"? The check tests `" — "` and `"held by"` in the item, and its "held by" is on the item's second line.
@@ -37,12 +38,16 @@ An invariant written over several lines is read whole, so one with a why and a h
 - [ ] An item whose wrapped holder clause names review is still flagged by the review-holder check (smoke).
 - [ ] A blank line or the next `- ` ends an item; a fenced block inside the section is not joined to it (smoke).
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and `bash tests/smoke.sh page_contract` pass while building.
+- [ ] An entry in `.jig/product/promises.md` is read whole, its indented continuation lines joined to its marker line (`promise_entries`), so `promise_holder` reads a "held by" that wraps (smoke, `page_contract`):
+  - a wrapped invariant whose holder names a test the repo has raises no "held only by prose";
+  - a wrapped invariant whose continuation line names a test the repo lacks raises "names test `…`, which isn't in the repo";
+  - a wrapped invariant with no holder still raises "held only by prose".
 
 ## Out of scope
 - Holders the contract accepts (a check in the check script): `reported-fixes`.
 
 ## Touches
-- `plugin/templates/jig/jig.py` (`section_items`)
+- `plugin/templates/jig/jig.py` (`section_items`, `promise_entries`)
 - `tests/smoke.sh` (`page_contract`)
 
 ## Alternatives considered

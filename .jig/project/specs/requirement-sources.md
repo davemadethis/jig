@@ -29,6 +29,7 @@ Source: a repo on jig, 2026-12-15 (feedback-2026-12-15-review-spec-design-fit): 
 Source: a repo on jig, 2026-12-15 (feedback-2026-12-15-relay-ambiguous-order): "A subnode relays an ambiguous owner instruction with its own guess". The owner, 2026-12-15, there, ranking it: "this one is pretty minor compared to the others"
 Source: a repo on jig, 2026-12-15: "A failing test made to pass by changing its setup hides the break it found". The owner, on it: "offer ways to prevent this or catch it".
 Source: a repo on jig / 2026-12-15 (staged as feedback-2026-12-15-test-setup-masks-failure.md)
+Source: the owner, 2026-12-22, in a session in a folder that is not a jig repo: "never reference numbered or lettered items like rule 11 and R-07 in decision cards, describe what the thing is so that a reader without memory or access to the subject items would be able to understand just from the provided context." (staged as feedback-2026-12-22-decision-cards-plain-words.md)
 
 ## Amendment, 2026-12-17: only the owner's word binds
 The investigator's run on the three 2026-12-15 reports. The owner, 2026-12-17, on the run: "think about the solutions in first principles, not patches".
@@ -40,15 +41,15 @@ The investigator's run on the three 2026-12-15 reports. The owner, 2026-12-17, o
 
 ### Givens
 - [seen] The owner, 2026-12-15: drafter's lines are suspect "especially when they cause blocking or should-fix". Holding or approving a spec doesn't make its drafter's lines the owner's.
-- [seen] `/jig:decision-cards` (Is it open?): a spec's "Intent is the drafter's wording, not the owner's". `/jig:drafter` step 7 marks only gaps nothing read answers as `Interpreted:`.
+- [seen] `/jig:decide` (Is it open?): a spec's "Intent is the drafter's wording, not the owner's". `/jig:drafter` step 7 marks only gaps nothing read answers as `Interpreted:`.
 - [seen] `/jig:reviewer` questions 1–10 check the diff against the spec. None asks whether the spec's design serves its `Source:` quotes.
 - [seen] This spec's reviewer line makes a scope question of a finding on an `[assumed]` or `Interpreted:` line or on no line, and its hubnode line traces findings only "at the second blocking review".
-- [seen] This spec's hubnode line says "A relay quotes the owner, and anything added is labelled". `/jig:decision-cards` (Is it open?) keeps a question open when "the words disagree", and has no case for words that read two ways.
+- [seen] This spec's hubnode line says "A relay quotes the owner, and anything added is labelled". `/jig:decide` (Is it open?) keeps a question open when "the words disagree", and has no case for words that read two ways.
 - [seen] `handoff-review-flow` counts scope questions (`jig reviewed --scope`), no strike, and `jig next` names the owner while one waits; it restates this spec's tag list as what a scope question is.
 - [assumed] The reporters' cases, not reproduced here: a "no hard-coded" tool-name line in Done when that no quote said; an id-prefix line extending a quote about repo names, where line, code and finding all went away on the owner's answer; a relayed reading, flagged, that the receiver acted on. The fix rests on the skill text above, not on these.
 
 ### One layer up
-- Sibling: the investigator asks "one layer up" of a bug; nothing asks it of a spec line under review. `/jig:decision-cards` (Is it open?) is the one place that tests whether the owner's words settle something: the relay case is its missing bullet, not a new rule.
+- Sibling: the investigator asks "one layer up" of a bug; nothing asks it of a spec line under review. `/jig:decide` (Is it open?) is the one place that tests whether the owner's words settle something: the relay case is its missing bullet, not a new rule.
 - Same shape at each hand-off: the drafter's line, the reviewer's finding, the hubnode's fix message and a relay each restate the step before. The test belongs at each, in one sentence: does an owner's quote or decision say this? This spec already holds every one of those sentences, so it is amended, not joined by a new spec.
 - The class, not three instances: a scope question is defined by what the line is (said by no owner quote or decision), not by its tag.
 
@@ -103,7 +104,7 @@ Every requirement in a spec says where it came from, so an `[assumed]` line, a r
 **The hubnode and the worker** (`plugin/skills/hubnode/SKILL.md`, `worker/SKILL.md`):
 - [ ] The hubnode's fix message gives the finding, its class and search, its failure scenario and the requirements, each requirement with its source, and labels any shape it gives "suggestion". A relay quotes the owner, and anything added is labelled. A review prompt's emphasis cites only spec lines and decisions.
 - [ ] At every review the hubnode checks each finding's spec line and source before the fix goes out, and sends each scope question to the owner as a decision card, never to the worker as a fix, with amending or dropping the line among its options. The answer lands in the spec's Decisions, quoted and dated: a dropped or amended line closes the finding, a kept line goes to the worker as a fix. Source: the owner, 2026-12-15, "yes, should be asked".
-- [ ] `/jig:decision-cards` (Is it open?) gains the case "They read two ways": owner's words whose readings would have the receiver do different things (whom they mean, which job, what order) leave it open, and are asked back in the session where the owner said them before anything is relayed or acted on; the relay then sends the quote with the owner's answer. `/jig:subnode` (Report back) and the hubnode's relay line point to it. Source: the `Interpreted:` line on relays, under Decisions.
+- [ ] `/jig:decide` (Is it open?) gains the case "They read two ways": owner's words whose readings would have the receiver do different things (whom they mean, which job, what order) leave it open, and are asked back in the session where the owner said them before anything is relayed or acted on; the relay then sends the quote with the owner's answer. `/jig:subnode` (Report back) and the hubnode's relay line point to it. Source: the `Interpreted:` line on relays, under Decisions.
 - [ ] The worker owns each fix's design, takes an unlabelled shape as a suggestion, and says why its fix holds each requirement, naming the test that fails without it.
 - [ ] The worker fixes a finding's class, not its site: its evidence reruns the finding's search and shows it finding nothing. Source: the owner, 2026-12-17, "keep change 5".
 - [ ] The worker skill says a failing existing test or check is evidence that the code or the spec is wrong. Its setup, steps or expected values change only when a spec line changes that behaviour, or a spec or page line shows the old test misread it. Otherwise the worker fixes the code, or asks the hubnode about the spec. The worker's report and the note's Done-when evidence list every existing test or check the branch changes, one line each: `<file> § <case or section>: <what changed> ← <source>`. A test the branch adds needs no line. Source: the 2026-12-15 report's correction 1.
@@ -117,8 +118,10 @@ Every requirement in a spec says where it came from, so an `[assumed]` line, a r
 - [ ] `claude plugin validate ./plugin` and `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` pass while building.
 - [ ] By hand, the owner's: a review of a spec with an `[assumed]` line and a finding resting on it comes out as a scope question, and the hubnode's fix message has a Requirements part with sources. A spec drafted for a change to how a repo name is written lists every place writing one by hand, with its search, and a review finding on a missed place names the class and every site.
 - [ ] By hand, the owner's, the symptoms gone: a review of a fixture spec whose Done-when line goes beyond its own `Source:` quote, with a diff that breaks that line, reports a scope question naming the line, with amend or drop offered, and no blocking finding on it; the hubnode puts it to the owner as a card, not to the worker. A subnode given an owner's instruction with a pronoun of two readings asks the owner which before it messages the hubnode.
-- [ ] `grep` finds, in `plugin/skills/reviewer/SKILL.md`, the design-fit question before the code questions and the amend-or-drop option; in `hubnode/SKILL.md`, scope questions sent at every review as cards; in `decision-cards/SKILL.md`, the "read two ways" case; in `subnode/SKILL.md`, its pointer.
+- [ ] `grep` finds, in `plugin/skills/reviewer/SKILL.md`, the design-fit question before the code questions and the amend-or-drop option; in `hubnode/SKILL.md`, scope questions sent at every review as cards; in `decide/SKILL.md`, the "read two ways" case; in `subnode/SKILL.md`, its pointer.
 - [ ] By hand, the owner's, on the reported case (`tests/smoke.sh` at 4b5a2a09, with privacy-tokens' spec): a review under the new reviewer text returns a blocking finding of the class "an existing test changed without a source" for the added `fam metafam meta pa` setup line. A worker under the new worker text, given that section failing 25 pass, 1 fail without the line, reports the failure against the code or the spec and adds no setup line. That is the fix firing, and the report's symptom gone.
+- [ ] `/jig:decide`, The card: a block's name, its What, Why and How, and its options say what the decision is about in plain words, so a reader with no memory of the conversation and no access to its files can answer from the card alone. Nothing is named by an id, code, number, letter, section, slug, hash or version label alone, and an id appears only in the command or file that acts on the reply. The text fallback carries the same line. The skill's examples hold no slug, hash or version standing alone: today "auth-retry, gated; the check passed on 4f2c1a0" and "since 0.13.0" (`grep`).
+- [ ] The hubnode skill's name-not-id sentence points to that line.
 
 ## Out of scope
 - `jig reviewed`'s `--scope` count, its strike rule in `rules-workflow.md`, the reviewer skill's line recording it, and `jig next` naming the owner: `handoff-review-flow`.
@@ -133,7 +136,7 @@ Every requirement in a spec says where it came from, so an `[assumed]` line, a r
 - Tests a branch adds: they make no earlier claim to hide.
 
 ## Touches
-- `plugin/skills/drafter/SKILL.md`, `reviewer/SKILL.md`, `hubnode/SKILL.md`, `worker/SKILL.md`, `subnode/SKILL.md`, `decision-cards/SKILL.md`
+- `plugin/skills/drafter/SKILL.md`, `reviewer/SKILL.md`, `hubnode/SKILL.md`, `worker/SKILL.md`, `subnode/SKILL.md`, `decide/SKILL.md`
 - `plugin/templates/jig/process/templates/spec.md`
 - `plugin/templates/jig/jig.py`: only the handoff note template's Done-when evidence comment (`NOTE`)
 - `plugin/templates/jig/process/rules/rules-systems.md` (Systems): a ruleset, by the test in `rules-docs.md` (Homes), since it states how every repo's systems are built.
@@ -149,7 +152,7 @@ Every requirement in a spec says where it came from, so an `[assumed]` line, a r
 - The owner approving each line at drafting instead of at the finding: rejected, since the owner's words put the suspicion where lines "cause blocking or should-fix". [seen: the 2026-12-15 quote]
 - Ranking a finding on a drafter's line lower (should-fix) instead of a scope question: rejected, since the code would still change to meet a line the owner never asked for; the question is whether the line stands. [assumed: the reporter's id-prefix case, not reproduced]
 - Relaying with the guess flagged, as this spec's "anything added is labelled" allows: rejected for words that read two ways, since the receiver acts on the reading before the flag is answered. [assumed: the reporter's case, not reproduced]
-- A new rule for relays: rejected, since `/jig:decision-cards` (Is it open?) is where every role tests whether the owner's words settle a question; two readings is one more case there. [seen]
+- A new rule for relays: rejected, since `/jig:decide` (Is it open?) is where every role tests whether the owner's words settle a question; two readings is one more case there. [seen]
 - For changed tests: the hook refuses any change to an existing test — rejected because tests change rightly when a spec changes behaviour — this reason is [seen] (the report's alternatives; the narrow-gate report in `handoff-review-flow`).
 - For changed tests: `jig handoff` lists each changed existing test case from the diff (the report's option 2) — rejected because a diff can't tell a line added inside an existing case from a new case, and the reported change was exactly that — this reason is [seen] (4b5a2a09's diff).
 - For changed tests: `handoff-review-flow`'s PASS-count catch as the holder — rejected because the reported change raised the count from 25 to 26 and removed nothing — this reason is [seen] (the report's givens).

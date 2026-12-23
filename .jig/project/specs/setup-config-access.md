@@ -16,6 +16,7 @@ Source: a repo on jig, 2026-12-08 (jig-?feedback-2026-12-08-designer-pointer-pat
 Source: a repo on jig / 2026-12-08 (staged as feedback-2026-12-08-designer-pointer-path-in-cowork.md)
 Source: a repo on jig, 2026-12-08 (jig-?feedback-2026-12-08-stored-paths-translate-at-use): "a stored `/Users/...` path is read as a path on whatever host runs the command"
 Source: a repo on jig / 2026-12-08 (staged as feedback-2026-12-08-stored-paths-translate-at-use.md)
+Source: a repo on jig, 2026-12-21, issue 2: "`from: <this repo's token>` has no rule when the machine has no token key"; `jig repos` printed no tokens and no hint (staged as feedback-2026-12-21-report-header-template.md)
 
 The owner, 2026-12-05, after a session said the `designer` command could not run in it: "Part of the designer command is that you're supposed to create that local folder and organize the files that according to the designer's definition in jig, is that not correct? This work should be completed already unless you can explain why its best that it wasn't. Perhaps we need to update that spec we staged to jig."
 
@@ -140,6 +141,7 @@ A path in the owner's repos list is always the owner's machine's. Every jig comm
 
 **While building.**
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched smoke sections pass: `repos`, `designer`, `inbox`, `staging` and the new `stored-paths`.
+- [ ] `jig repos` prints each entry's token (`repo-xxxxxxxx`, as `jig privacy` writes it) on a machine with a token key. On one with none, it prints `no_key_hint`'s line once, naming `jig privacy identity --apply` (smoke, `repos`).
 
 ## Out of scope
 
