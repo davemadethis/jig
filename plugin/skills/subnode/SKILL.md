@@ -13,7 +13,8 @@ edit the board. Your settings are your role's (`jig roles`); what comes after yo
 
 The first line of your first reply is `running <model>`: the model id your session runs on,
 from your own settings. No effort: the hubnode reads it from the host. If the kickoff named a
-model of another family (the id with its version dropped), say so and stop: the owner set it,
+model of another family (`/jig:hubnode`'s Model family: the id with its version, and any
+bracketed or date suffix, dropped), say so and stop: the owner set it,
 and the hubnode raises a session before briefing it. A model that differs from the kickoff's by
 version alone goes on.
 

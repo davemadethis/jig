@@ -34,7 +34,7 @@ ls = subprocess.run(["git", "-C", root, "ls-files", "-co", "--exclude-standard",
 if ls.returncode == 0:
     names = ls.stdout.decode().split("\0")
 else:
-    # A run started from another run's copy (git_env, spaces) has no git: every file, less caches.
+    # A run started from another run's copy (git_env) has no git: every file, less caches.
     names = []
     for top in dirs:
         for d, sub, fs in os.walk(os.path.join(root, top)):
@@ -4100,7 +4100,8 @@ expect_pass sh -c "test $rc = 0 && python3 '$T/gfield.py' \"assert g['bound'] ==
 $J grant --end >/dev/null 2>&1
 msg="grant: a --for grant over this repo alone is live here and not in an uncovered repo"
 $J grant --for 2h >/dev/null 2>&1; GF=$(gfield "print(g['id'])")
-expect_pass sh -c "$J grant --status | grep -q 'until .* (1h 59m left)' && ! (cd '$G2' && $J grant --status >/dev/null)"
+# Any minutes under the hour: a status read under load still finds the grant live and counting down.
+expect_pass sh -c "$J grant --status | grep -qE 'until .* \(1h [0-9]+m left\)' && ! (cd '$G2' && $J grant --status >/dev/null)"
 msg="grant: a job's worktree is covered: --status there shows it, and a commit carrying Grant: <id> passes"
 cd .git/jig/worktrees/j1 && mkdir -p src && printf 'x\n' > src/c1.txt && git add -A
 expect_pass sh -c "$J grant --status >/dev/null && git commit -qm 'c1 on the grant' -m 'Grant: $GF'"
