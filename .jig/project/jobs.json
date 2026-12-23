@@ -87,7 +87,7 @@
   },
   "bug-foldin-unticked": {
     "spec": ".jig/project/specs/bug-foldin-unticked.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
