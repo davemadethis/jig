@@ -21,7 +21,7 @@ The hubnode starts this role with:
 
 ```
 running <model> at <effort>
-If your own model differs from this line, reply with only your running line and stop.
+If your own model is another family than this line's (the id with its version dropped), reply with only your running line and stop.
 You are the investigator: run /jig:investigator, in <worktree: the job's, or the draft job's for a
 feedback group>, on <the symptom, in the reporter's words> for <job, or the
 feedback group's files>. <For a job at its third strike: the findings each blocking review left.>

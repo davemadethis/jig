@@ -93,8 +93,9 @@ gets a review-change, as a plain job's does.
 
 ## Tiers and efforts
 
-Tiers and efforts are numbers, and `plugin/tiers.json` maps them to models and effort levels. A
-lower number is stronger. So when a new model ships, one file changes and the rules don't.
+Tiers and efforts are numbers, and `plugin/tiers.json` maps them to model families, at any
+version, and effort levels. A lower number is stronger. So a new version of a model needs no
+change, and only a new family changes one file, never the rules.
 
 `python3 .jig/jig.py roles` prints each role's settings in effect. A repo can set its own in
 `roles` in `.jig/process/config.json`, each with its reason.
