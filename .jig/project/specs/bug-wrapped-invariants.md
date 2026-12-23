@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/bug-wrapped-invariants.md
 source: a repo on jig, 2026-12-14 (01MA26XHW35H986V4AC3JPFV8M), issue 3: "The page-contract check reads only an invariant's first line". The owner, 2026-12-14, there: "that's a problem"
+joined-from: 01MAHHGT0A4Y9K2J4WM6H64BV1
 ---
 # bug-wrapped-invariants: the page-contract check reads a whole list item, continuation lines included
 
