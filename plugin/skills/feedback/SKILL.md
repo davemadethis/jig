@@ -20,11 +20,11 @@ Then:
 1. Write the report as a staged file, `feedback-<date>-<slug>.md`, the slug a few words
    naming the issue, with no repo, person or session in it: a spec's `Source:` line quotes the file name. Never overwrite a staged file: if the name is taken, pick another slug.
    One section per issue, each with the five steps and a "done when" the plugin owner can
-   test. Its header:
+   test. Its header has no `id:` line: `jig item id` gives the report its id when it lands in
+   the jig repo. The header:
 
    ```yaml
    ---
-   id: jig-?<this file's name, less .md>
    target: jig
    kind: feedback
    change: new
