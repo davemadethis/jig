@@ -61,7 +61,7 @@
   },
   "bug-wrapped-invariants": {
     "spec": ".jig/project/specs/bug-wrapped-invariants.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
@@ -100,7 +100,7 @@
   },
   "fix-triage": {
     "spec": ".jig/project/specs/fix-triage.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
