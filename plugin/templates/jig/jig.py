@@ -230,7 +230,7 @@ TABLE_SHAPES = ("table", "dataset")
 # A role is named for who takes it, a step for what is done: the drafter takes spec, the
 # investigator bug, and so on.
 ROLES = {
-    "drafter":      {"session": "new session", "tier": 2, "effort": 2, "steps": ["spec", "group"]},
+    "drafter":      {"session": "new session", "tier": 2, "effort": 2, "steps": ["spec", "group", "sort"]},
     # Before any diff exists; it ends with the spec for what it found.
     "investigator": {"session": "new session", "tier": 2, "effort": 1, "steps": ["bug"],
                      "then": "the spec for what it found"},
@@ -268,9 +268,10 @@ FLOWS = {
     "Bug": {"steps": "bug → spec ⇢ Job",
             "trigger": "a job's third blocking review, a feedback group, or the owner's `/jig:investigator`",
             "controls": "never on a session's own reading that something is broken"},
-    "Feedback": {"steps": "group ⇢ bug + spec ⇢ Job",
+    # The drafter sorts each group as it groups: an obvious flaw, its cause seen, skips bug.
+    "Feedback": {"steps": "group + sort ⇢ bug + spec ⇢ Job",
                  "trigger": "staged feedback, in the jig repo",
-                 "controls": "one bug + spec per root cause"},
+                 "controls": "one bug + spec per root cause; an obvious flaw skips bug, into an unopened spec or the round's fix spec"},
     # A job that writes a spec and builds nothing: no code for a review or a test to judge, so a
     # fresh reader checks the draft against its sources, and it merges with no note, gate or check.
     "Draft": {"steps": "spec | group | bug ⇢ read → merge", "trigger": "`jig open --draft`",

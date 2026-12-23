@@ -160,5 +160,9 @@ Run in the draft job's worktree the hubnode names, and commit there: the merged 
 3. **Report** the merged spec's path and the inputs it replaces. The hubnode commits it on
    trunk with the `git rm` of the inputs, in one commit, and opens the job.
 
+In a Feedback round, the group step ends by sorting each group as an obvious flaw, needing an
+investigator, already fixed or too specific, and putting each obvious flaw into a spec, as
+`/jig:fix` says (Sorting).
+
 Never merge two specs one of which an open job already builds: that job takes new scope by an
 amendment to its own spec.
