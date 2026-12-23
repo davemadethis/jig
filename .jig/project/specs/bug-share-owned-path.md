@@ -51,7 +51,7 @@ The hubnode can turn a path one job owns into one it shares, so a second job may
 
 ## Alternatives considered
 - A separate `jig release <job> <path>` — rejected because `release` names a jig command already, and the refusal's own advice already points at `share` — this reason is [seen].
-- Splitting a glob in `owns` around the path — rejected because it rewrites the owner-approved claim into many paths nobody asked for — this reason is [assumed].
+- Splitting a glob in `owns` around the path — rejected because it rewrites the owner-approved claim into many paths nobody asked for: `glob_re` in `jig.py` has no negation, so a split lists every other file under the glob as it stands now, and a file added later falls out of the job's owns — this reason is [seen].
 
 ## Decisions
 - None beyond the correction.

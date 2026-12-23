@@ -2140,14 +2140,20 @@ def cmd_share(root: Path, args) -> int:
         die(f"no open job {args.name}")
     # The command names the owns entry itself: a glob is shared whole, never split around a
     # path, since splitting rewrites the claim the owner approved into paths nobody asked for.
-    taken = [f"{p}: open job {n} owns {o}; `jig share {n} {shell_word(o)}`"
-             + (" shares the whole glob" if o != p else "")
-             for p in args.paths for n, j in board.jobs.items() if n != args.name
+    def held(p: str, n: str, o: str) -> str:
+        return (f"{p}: open job {n} owns {o}; `jig share {n} {shell_word(o)}`"
+                + (" shares the whole glob" if any(c in o for c in "*?") else ""))
+    taken = [held(p, n, o) for p in args.paths for n, j in board.jobs.items() if n != args.name
              for o in j.get("owns") or [] if p == o or matches(p, [o]) or matches(o, [p])]
     if taken:
         die("these are another job's to change; that job shares them first, or they wait:\n  "
             + "\n  ".join(taken))
     owns = job.get("owns") or []
+    # Adding a path its own glob covers would read as done while the job still owns it.
+    covered = [held(p, args.name, o) for p in args.paths if p not in owns
+               for o in owns if matches(p, [o])]
+    if covered:
+        die("these stay owned through a glob; share the glob, or they wait:\n  " + "\n  ".join(covered))
     moved = [p for p in args.paths if p in owns]
     if moved:
         job["owns"] = [o for o in owns if o not in moved]
