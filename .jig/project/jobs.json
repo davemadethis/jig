@@ -16,7 +16,30 @@
       "plugin/templates/jig/jig.py",
       "plugin/skills/hubnode/SKILL.md",
       "tests/smoke.sh",
-      "CHANGELOG.md"
+      "CHANGELOG.md",
+      "plugin/skills/publisher/SKILL.md"
+    ],
+    "reserved": {}
+  },
+  "start-unasked": {
+    "spec": ".jig/project/specs/start-unasked.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      "plugin/skills/init/SKILL.md",
+      "plugin/skills/update/SKILL.md",
+      "plugin/templates/AGENTS.md",
+      "AGENTS.md",
+      "docs/workflows.md",
+      "docs/commands.md"
+    ],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/skills/hubnode/SKILL.md",
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "plugin/skills/autostart/SKILL.md",
+      "plugin/skills/help/SKILL.md"
     ],
     "reserved": {}
   }
