@@ -23,7 +23,7 @@
   },
   "bug-mark-gated-board": {
     "spec": ".jig/project/specs/bug-mark-gated-board.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
@@ -49,7 +49,7 @@
   },
   "bug-share-owned-path": {
     "spec": ".jig/project/specs/bug-share-owned-path.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
@@ -59,19 +59,6 @@
       "plugin/templates/jig/process/rules/rules-jobs.md",
       "CHANGELOG.md",
       "docs/jobs.md"
-    ],
-    "reserved": {}
-  },
-  "bug-foldin-unticked": {
-    "spec": ".jig/project/specs/bug-foldin-unticked.md",
-    "state": "ready",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/templates/jig/process/rules/rules-handoff.md"
     ],
     "reserved": {}
   },
@@ -108,7 +95,7 @@
   },
   "rewrite-steps": {
     "spec": ".jig/project/specs/rewrite-steps.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
