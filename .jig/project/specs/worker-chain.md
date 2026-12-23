@@ -34,13 +34,12 @@ A worker keeps its job until its third strike. The investigator then runs in a n
   - "fix, continue work <n>" otherwise (smoke on each).
 - [ ] **Every role runs as a subnode session,** reviewer and checker included, never a subagent. A start the host refuses becomes a proposal card or a question to the owner, never a subagent.
 - [ ] The hubnode, subnode, worker, investigator and reviewer skills and `rules-workflow.md` (the Fix and Bug rows, Contracts) say the above, each rule once.
-- [ ] **Smoke runs from its own copy.** bash reads a script as it runs it, so an edit to `tests/smoke.sh` during a run broke the run still reading it. Smoke now copies itself into its run folder at the start and runs every section from that copy. Smoke shows it: a run with `tests/smoke.sh` rewritten mid-run still finishes and reports the old copy's results.
 - [ ] `marketing/FEATURES.md` has a row for the worker chain, before the code.
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched smoke sections pass while building. The complete suite runs at this job's own gate.
 
 ## Out of scope
 - Handing off when a session's context is X% full: a session can't read its own percentage.
-- A rule against editing tests while a run of them is queued: smoke's copy makes it unneeded in jig. Another repo's own runner is that repo's.
+- A rule against editing tests while a run of them is queued: smoke's copy (`fix-2026-12-23`) makes it unneeded in jig. Another repo's own runner is that repo's.
 - The other four jobs: `systems-map`, `jig-modules`, `tests-by-module` and `skills-point-only`.
 
 ## Touches
@@ -58,13 +57,13 @@ A worker keeps its job until its third strike. The investigator then runs in a n
 
 ## Decisions
 - The owner, 2026-11-30: the investigator gets one fix round (one strike) before a new worker opens.
-- The owner, 2026-11-30, on smoke's copy: "I agree fix it in the smoke". Seen 2026-11-30: two of records-and-ledgers' `pointers` runs were void because the worker edited `tests/smoke.sh` while they read it.
 - The owner, 2026-11-30, on the host refusing starts on automated turns: "Noted". A new session in the chain may arrive as a card for the owner to start.
 - Seen: the investigator runs at tier 2, effort 1, and a worker at tier 2, effort 3 (`jig roles`). The bug fix round costs more per round, on the hardest problem in the job.
 - The owner, 2026-11-30, on the order: this job first, "Go ahead and split into 5 jobs in that order." Then, on 2026-11-30, the owner moved `systems-map` ahead of it ("Could systems-map go before worker-chain?", then "Let's start systems-map on my PC"): nothing in systems-map needs this job's code. This job runs second.
 - The owner: no release when records-and-ledgers merges. This job and the four after it ship together, in one later release.
 - The model-family item moved to `fix-2026-12-23` on the owner's word, 2026-12-23 ("move the model-family fix into fix-2026-12-23"), with its two `Source:` lines.
-- Seen on trunk at 301a064: the hubnode and reviewer skills still run reviews as subagents, `tests/smoke.sh` doesn't copy itself, so every item above is still to build.
+- Seen on trunk at 301a064: the hubnode and reviewer skills still run reviews as subagents, so every item above is still to build.
+- The "Smoke runs from its own copy" item and the owner's "I agree fix it in the smoke" moved to `fix-2026-12-23` on the owner's word, 2026-12-23 ("move worker-chain's smoke-copy item into smoke-run-steady; and fold smoke-run-steady into fix-2026-12-23's job"), folded into its run's-copy item.
 
 ## Roles
 drafter: tier 2, effort 2
