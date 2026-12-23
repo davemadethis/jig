@@ -14488,7 +14488,9 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
     for f in news:
         text = read_text(root / f)
         head = item_header(text)[0]
-        updates = {key: came}
+        # A spec joined into before keeps the ids it came from: the new ones follow, each once.
+        had = [i for i in re.split(r",\s*", head.get(key) or "") if i]
+        updates = {key: ", ".join(dict.fromkeys(had + [i for i, _ in olds]))}
         if not head:
             updates.update(spec_item_defaults(f, text) if is_spec(f) else
                            {"kind": "feature-request", "target": "this", "change": "new",

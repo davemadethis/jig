@@ -256,4 +256,4 @@ globs may reach anywhere.
 ### Tier
 
 A number standing for a model, from 1 (the strongest) down. `plugin/tiers.json` maps each
-number to a model, so the rules never name one. A tier isn't a price or a quality score.
+number to a model family, at any version, so the rules never name one. A tier isn't a price or a quality score.

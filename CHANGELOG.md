@@ -37,6 +37,13 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - The family shape: `rules-metarepo.md` (What the metarepo holds) says what a metarepo holds (the split, rules binding several products with no artifact, the one roadmap and its cross-product waits, which versions work together, products with no repo, the record of settlements) and what it never holds. A contract with an artifact is led by the repo holding its files and tests, and the others cite it; a term lives where its code is. In a metarepo, `jig survey` and `jig family` list what breaks the shape, each with its fix, and refuse nothing: a glossary term under a pararepo's product, a record or idea about one pararepo's product alone, a staged item targeting a pararepo, and a scope with text of its own holding only one pararepo's items. Nothing moves by itself: each family's owner rules what moves, with `jig move`.
 
 ### Fixed
+
+- `/jig:feedback`'s header template has no `id:` line, so a report written from it is no longer refused by `jig staging` in the jig repo: `jig item id` gives it its id there.
+- `jig item join` into an item that already has a `joined-from:` line adds the new ids after the old ones instead of replacing them.
+- A model's tier is read from its family, its id with the version dropped, so a session on a newer version of a model `tiers.json` names goes on at that tier, and a brief stops only a model of another family.
+- A smoke run reads only the files it started with: it copies `plugin/`, `tests/`, `docs/`, `scripts/` and `assets/` (git's ignored files left out) into its own folder and runs from there, so an edit to the checkout during a run no longer reaches it. Each unit runs with a home of its own, and the isolation case reads nothing outside the run. The grant case reads no clock, and a `__pycache__` beside the template's `jig.py` no longer reaches a test repo.
+
+### Fixed
 - `jig share <job> <path>` on the job that owns the path moves it from that job's owns to its shares, so a second job can share it; the refusal for another job's path names that command, and a glob it owns is shared whole.
 
 ## v0.22.0 - 2026-12-17
