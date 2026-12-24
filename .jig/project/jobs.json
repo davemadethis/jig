@@ -18,7 +18,18 @@
       "docs/commands.md",
       "marketing/FEATURES.md",
       "CHANGELOG.md",
-      "plugin/skills/stubnode/**"
+      "plugin/skills/stubnode/**",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md",
+      "plugin/skills/help/SKILL.md",
+      "plugin/skills/decide/SKILL.md",
+      "plugin/skills/checker/SKILL.md",
+      "plugin/scripts/inbox.sh",
+      "plugin/scripts/session-start.sh",
+      "docs/workflows.md",
+      "docs/glossary.md",
+      "docs/jobs.md",
+      "docs/hooks.md"
     ],
     "reserved": {}
   },
