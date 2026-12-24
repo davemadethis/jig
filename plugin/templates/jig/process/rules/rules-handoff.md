@@ -137,9 +137,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    and the merge stands. A merge finished by hand after conflicts ends with `jig merge --done`,
    right after its commit and before anything else (a later commit makes it refuse): it removes
    the job's worktree and branch as a clean merge does, and the hubnode's next push of trunk
-   deletes its remote branch. On a stubnode, the next
-   `jig take`, `jig watch --once` or session start removes a merged scope's clean worktree and
-   branch, and names one holding a file or a commit the merge lacks.
+   deletes its remote branch.
    A merge also leaves nothing of the job in flight: in the merge commit it removes the job's
    spec, once the notes this job filed complete it and no other open job names it, and each
    `Bug-for: <job>` spec, and names each removed spec's id on its completing note (a `Bug-for:`

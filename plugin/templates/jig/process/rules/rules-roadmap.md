@@ -194,10 +194,6 @@ keep its own (Moving in, below).
   whose place the same commit gives a new ULID: a pararepo writes its items' ULIDs, the
   metarepo's hubnode puts them in place of the old ids in one trunk commit, and then the pararepo
   commits them, since its hook refuses a tracked staged doc the metarepo's roadmap doesn't hold.
-- **A stubnode's spec.** A spec a stubnode drafts rides its scope's branch, held by its id like any
-  spec, which it has from birth. A staged doc held
-  in the scope after its branch was cut reaches the branch by `jig sync`, and `git mv` into the
-  specs folder keeps its id, so its entry stands.
 - **A spec takes only what it builds.** A spec builds what it builds; its scope's other entries,
   and its text, stay where they are, so the work the spec leaves is still held, in order, and the
   scope is done only once every entry is. Nothing in a commit shows whether a job built all of
