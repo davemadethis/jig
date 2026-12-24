@@ -15,7 +15,7 @@
   },
   "bug-share-owned-path": {
     "spec": ".jig/project/specs/bug-share-owned-path.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -50,7 +50,7 @@
   },
   "update-with-open-jobs": {
     "spec": ".jig/project/specs/update-with-open-jobs.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
