@@ -61,7 +61,7 @@
   },
   "rewrite-steps": {
     "spec": ".jig/project/specs/rewrite-steps.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
