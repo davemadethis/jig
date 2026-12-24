@@ -8771,6 +8771,27 @@ git add -A && git commit -qm "open G H"
 printf 'y\n' >> .git/jig/worktrees/G/app/src/x.ts    # jig rules judges the change not yet committed
 msg="share: a path another open job owns is refused, the board unchanged"
 expect_refuse $J share G lib/a.py
+msg="share: the refusal names the glob that owns the path and the command that shares it whole"
+expect_pass sh -c "$J share G lib/a.py 2>&1 | grep -F 'H owns lib/**' | grep -qF \"jig share H 'lib/**'\""
+msg="share: on its own job, a path only an owns glob covers is refused naming the glob, the board unchanged"
+expect_pass sh -c "! $J share H lib/a.py >/dev/null 2>&1 && $J share H lib/a.py 2>&1 | grep -qF \"jig share H 'lib/**'\" && git diff --quiet .jig/project/jobs.json"
+python3 -c "import json; p='.jig/project/jobs.json'; b=json.load(open(p)); b['H']['owns']=['lib/**', 'lib/a.py']; json.dump(b, open(p, 'w'))"
+cp .jig/project/jobs.json "$T/jobs-both.json"
+msg="share: on its own job, a path it owns and an owns glob also covers is refused naming the glob, the board unchanged"
+expect_pass sh -c "! $J share H lib/a.py >/dev/null 2>&1 && $J share H lib/a.py 2>&1 | grep -qF \"jig share H 'lib/**'\" && cmp -s .jig/project/jobs.json '$T/jobs-both.json'"
+git checkout -q .jig/project/jobs.json
+msg="share: on the job that owns a path, moves it from its owns to its shares, and says so"
+out=$($J share H 'lib/**')
+expect_pass sh -c "echo \"\$0\" | grep -qF 'shares lib/** instead of owning it' && python3 -c \"import json; h=json.load(open('.jig/project/jobs.json'))['H']; assert 'lib/**' not in h['owns'] and 'lib/**' in h['shares'], h\"" "$out"
+msg="share: a second job then shares the path"
+expect_pass $J share G lib/a.py
+git checkout -q .jig/project/jobs.json
+python3 -c "import json; p='.jig/project/jobs.json'; b=json.load(open(p)); b['G']['owns']=['app/src/x.ts']; json.dump(b, open(p, 'w'))"
+msg="share: a plain owned file is refused naming its owner's command, with no word of a glob"
+expect_pass sh -c "out=\$($J share H app/src/x.ts 2>&1); echo \"\$out\" | grep -qF 'G owns app/src/x.ts; \`jig share G app/src/x.ts\`' && ! echo \"\$out\" | grep -q glob"
+msg="share: a glob over another job's plain owned file names that file, with no word of a glob"
+expect_pass sh -c "out=\$($J share H 'app/**' 2>&1); echo \"\$out\" | grep -qF 'G owns app/src/x.ts' && ! echo \"\$out\" | grep -q 'whole glob'"
+git checkout -q .jig/project/jobs.json
 msg="share: adds the path to the job's shares, and jig rules in the job then passes"
 before=$(cd .git/jig/worktrees/G && $J rules >/dev/null 2>&1; echo $?)
 $J share G app/src/x.ts >/dev/null && git add -A && git commit -qm "share G" >/dev/null
