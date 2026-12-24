@@ -37,7 +37,7 @@
   },
   "bug-wrapped-invariants": {
     "spec": ".jig/project/specs/bug-wrapped-invariants.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
