@@ -30,6 +30,7 @@ The [inventory](#inventory) at the end lists every command, action word, flag an
 - `/jig:init` sets jig up in a new or small repo. It writes the `.jig/` folder and installs the git hooks. **Owner-only.**
 - `/jig:survey` takes a read-only inventory of a repo against the jig shape, in the repo's own terms.
 - `/jig:adopt` writes a staged plan for bringing an existing repo onto jig, for you to approve before anything moves, then converts its pages to the [page contract](glossary.md#page-contract) in one supervised pass. **Owner-only.**
+- `/jig:autostart` shows the command that lets your desktop app start the sessions `jig next` names without a permission prompt. You run it yourself; only Claude's is filled in so far.
 - `/jig:update` brings a repo already on jig up to a newer plugin. It's a dry run first, and it asks before touching your files. **Owner-only.**
 - `/jig:hardware` writes a circuit's page from a hardware definition you supply, and installs the skills it needs.
 
@@ -95,7 +96,7 @@ Jobs, for the hubnode:
 Jobs, for anyone:
 
 - `python3 .jig/jig.py status`, on a job's branch, prints that job's entry on the board first. It lists the jobs, their states, and how far behind trunk each is, then every other worktree in jig's folder: what it is for, or nobody's, and what it holds.
-- `python3 .jig/jig.py next` names each job's next step and who takes it, and the tests its change runs: its systems' tests, then those of the systems that depend on them.
+- `python3 .jig/jig.py next` names each job's next step and who takes it, and the tests its change runs: its systems' tests, then those of the systems that depend on them. A step in a new session says `start it now`: the hubnode starts it without asking.
 - `python3 .jig/jig.py roles` prints each role's [tier](glossary.md#tier) and [effort](glossary.md#effort).
 - `python3 .jig/jig.py flows` prints each [workflow](glossary.md#workflow)'s steps.
 - `python3 .jig/jig.py sync` brings trunk into a job.
@@ -380,6 +381,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | Skill | Since | Who runs it | What it does |
 |---|---|---|---|
 | `/jig:adopt` | 0.3.0 | owner only | Analyze an existing repo and propose how to bring it to the jig shape - trim the always-loaded file, give every stray document a home, fill the gaps, move any existing jobs and hooks onto jig, and convert its pages to the page contract |
+| `/jig:autostart` | next | owner, or the model when the task calls for it | Show the owner the run card - a one-line shell command they run themselves - that lets their desktop app start the sessions `jig next` names without a permission prompt, one entry per major desktop app |
 | `/jig:checker` | 0.18.0 | owner, or the model when the task calls for it | The checker - fixed commands run from files alone, never in the trunk checkout - the complete suite in a gate's checkout or the check checkout jig made for a batch or a release, recorded with jig checked; the trace of a failed batch to its merge; a survey run |
 | `/jig:coordinator` | next | owner, or the model when the task calls for it | The coordinator - settle a change that crosses a family's repos with each member's hubnode, from the coordinator repo, as the family's type needs - blind positions, one package, two rounds, then carrying it out until every part lands |
 | `/jig:decide` | next | owner, or the model when the task calls for it | Draw one decision card of every decision open for the owner and every held one - each block What, Why and How, a recommended option, Elaborate, Hold and Other on each, one combined reply - or numbered text where the host can't draw a card |
