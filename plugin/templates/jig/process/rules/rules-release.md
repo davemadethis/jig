@@ -42,6 +42,9 @@ generated one (P1), when `.jig/process/meta-cache/` is tracked (P3), or when a b
 the release names it, and isn't held by it. Then the release
 settles the sync buffer (`rules-pararepo.md`, The sync buffer).
 
+In every repo the release refuses while a row of `.jig/product/cites.json` is changed, missing,
+behind or not reached, naming each (`rules-docs.md`, Cites).
+
 Before the build, the release searches what its push would send (`rules-workflow.md`, What a push
 may hold), and its notes file: `release.notes` in `.jig/process/config.json`, a path with
 `{version}` in it, `dist/notes-{version}.md` where none is set. A find refuses the release, and

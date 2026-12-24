@@ -374,7 +374,7 @@ msg="init: the glossary is seeded in the one form: # Glossary, then # Basic term
 expect_pass sh -c "test \"\$(ls docs)\" = glossary.md && head -1 docs/glossary.md | grep -qx '# Glossary' && grep '^# ' docs/glossary.md | sed -n 2p | grep -qx '# Basic terms' && grep -qx '# '\"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" docs/glossary.md && grep -qx 'Kind: software' docs/glossary.md && $J glossary \"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" | grep -qx 'Kind: software'"
 
 msg="init: .jig/ holds jig.py, the rulesets but the family two, config.json, systems.json, promises.md, jobs.json, roadmap.json, the five scripts, staging/.gitignore, inbox/.gitignore and the templates, nothing else"
-expect_pass test "$(find .jig -type f | LC_ALL=C sort | tr '\n' ' ')" = ".jig/jig.py .jig/process/config.json .jig/process/rules/rules-decisions.md .jig/process/rules/rules-docs.md .jig/process/rules/rules-export.md .jig/process/rules/rules-handoff.md .jig/process/rules/rules-inbox.md .jig/process/rules/rules-jobs.md .jig/process/rules/rules-release.md .jig/process/rules/rules-repos.md .jig/process/rules/rules-roadmap.md .jig/process/rules/rules-staging.md .jig/process/rules/rules-systems.md .jig/process/rules/rules-workflow.md .jig/process/scripts/check.sh .jig/process/scripts/derive.sh .jig/process/scripts/format.sh .jig/process/scripts/publish.sh .jig/process/scripts/release.sh .jig/process/scripts/setup.sh .jig/process/templates/decision.md .jig/process/templates/deferred.md .jig/process/templates/glossary-product.md .jig/process/templates/glossary-term.md .jig/process/templates/guide.md .jig/process/templates/handoff.md .jig/process/templates/hardware.md .jig/process/templates/idea.md .jig/process/templates/no-phase-item.json .jig/process/templates/page.md .jig/process/templates/phase.json .jig/process/templates/process.md .jig/process/templates/promises.md .jig/process/templates/retro.md .jig/process/templates/scope.json .jig/process/templates/spec.md .jig/process/templates/workaround.md .jig/product/promises.md .jig/product/systems.json .jig/project/inbox/.gitignore .jig/project/jobs.json .jig/project/roadmap.json .jig/project/staging/.gitignore "
+expect_pass test "$(find .jig -type f | LC_ALL=C sort | tr '\n' ' ')" = ".jig/jig.py .jig/process/config.json .jig/process/rules/rules-decisions.md .jig/process/rules/rules-docs.md .jig/process/rules/rules-export.md .jig/process/rules/rules-handoff.md .jig/process/rules/rules-inbox.md .jig/process/rules/rules-jobs.md .jig/process/rules/rules-release.md .jig/process/rules/rules-repos.md .jig/process/rules/rules-roadmap.md .jig/process/rules/rules-staging.md .jig/process/rules/rules-systems.md .jig/process/rules/rules-workflow.md .jig/process/scripts/check.sh .jig/process/scripts/derive.sh .jig/process/scripts/format.sh .jig/process/scripts/publish.sh .jig/process/scripts/release.sh .jig/process/scripts/setup.sh .jig/process/templates/cites.json .jig/process/templates/decision.md .jig/process/templates/deferred.md .jig/process/templates/glossary-product.md .jig/process/templates/glossary-term.md .jig/process/templates/guide.md .jig/process/templates/handoff.md .jig/process/templates/hardware.md .jig/process/templates/idea.md .jig/process/templates/no-phase-item.json .jig/process/templates/page.md .jig/process/templates/phase.json .jig/process/templates/process.md .jig/process/templates/promises.md .jig/process/templates/retro.md .jig/process/templates/scope.json .jig/process/templates/spec.md .jig/process/templates/workaround.md .jig/product/promises.md .jig/product/systems.json .jig/project/inbox/.gitignore .jig/project/jobs.json .jig/project/roadmap.json .jig/project/staging/.gitignore "
 
 msg="init: specs/ and ledgers/ wait for first use; each record's template is in .jig/process/templates/, the JSON records' from jig.py's one example, and no pararepo buffer template"
 expect_pass sh -c "test ! -e .jig/project/specs -a ! -e .jig/process/ledgers -a ! -e .jig/process/templates/buffer.md && cmp -s .jig/process/templates/spec.md '$P/jig/process/templates/spec.md' && python3 -c \"import json, sys; sys.path.insert(0, '.jig'); import jig; assert json.load(open('.jig/process/templates/scope.json')) == jig.ROADMAP_RECORDS['scope']\""
@@ -1987,6 +1987,94 @@ expect_pass sh -c "test $rc -ne 0 && echo \"\$0\" | grep -q 'needs judgment' && 
 }
 
 # ---------------------------------------------------------------- release
+sec_cites() {
+# The cited repo is plain git, with code, in no family and no jig: any registered repo may be cited.
+D="$T/docs-a"; mkdir -p "$D/docs" "$D/src" && cd "$D" && git init -q -b main
+printf '# Proto\n\n## Alpha\na\n\n## Beta\nb\n' > docs/proto.md; printf 'held 1\n' > docs/held.md; printf 'x=1\n' > src/x.py
+git add -A && git commit -qm init && git tag v1.0.0
+C="$T/cit"; mkdir -p "$C" && cd "$C" && git init -q -b main
+tjig && printf 'dist/\n' > .gitignore && mkdir -p src && printf 'a=1\n' > src/a.py && git add -A && git commit -qm init
+$J init --visibility private >/dev/null && git add -A && git commit -qm board
+$J repos add "$D" --name docs-a >/dev/null
+cat > .jig/product/cites.json <<'EOF'
+[{"cite": "docs-a/docs/proto.md"}, {"cite": "docs-a/docs/proto.md#Alpha", "guards": ["src/**"]},
+ {"cite": "docs-a/docs/held.md", "hold": "v1.0.0"}]
+EOF
+for c in docs-a/docs/proto.md docs-a/docs/proto.md#Alpha docs-a/docs/held.md; do $J cites stamp "$c" >/dev/null; done
+git add -A && git commit -qm "cites"
+msg="cites: stamped rows list nothing"
+out=$($J cites 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '3 rows in .jig/product/cites.json, each read as stamped'" "$out"
+msg="cites: a change to another section changes the file's row and not the section's"
+(cd "$D" && printf '# Proto\n\n## Alpha\na\n\n## Beta\nb2\n' > docs/proto.md && git commit -qam beta)
+out=$($J cites 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '^docs-a/docs/proto.md is changed' && ! echo \"\$0\" | grep -q 'proto.md#Alpha'" "$out"
+msg="cites: a change to its own section changes the section's row"
+(cd "$D" && printf '# Proto\n\n## Alpha\na2\n\n## Beta\nb2\n' > docs/proto.md && git commit -qam alpha)
+out=$($J cites 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^docs-a/docs/proto.md#Alpha is changed'" "$out"
+msg="cites: a held row is not changed when the cited trunk moves and no newer tag exists"
+(cd "$D" && printf 'held 2\n' > docs/held.md && git commit -qam held)
+out=$($J cites 2>&1); expect_pass sh -c "! echo \"\$0\" | grep -q 'held.md'" "$out"
+msg="cites: release refuses a changed row, naming it"
+sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
+printf 'mkdir -p dist && printf x > "dist/c-$version.zip"\n' >> .jig/process/scripts/release.sh
+board "b['release'] = {'artifacts': ['dist/c-*.zip']}"; git add -A && git commit -qm "release protocol"
+out=$($JREL --version 1.0.0 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'refused: .jig/product/cites.json docs-a/docs/proto.md#Alpha is changed' && ! git tag | grep -q ." "$out"
+msg="cites: a guarded file changed without its row re-stamped is refused, naming the row"
+printf 'a=2\n' > src/a.py; git add -A
+out=$(git commit -qm "code" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'C1 src/a.py is under the guards of docs-a/docs/proto.md#Alpha'" "$out"
+msg="cites: with the row re-stamped in the same change it passes"
+$J cites stamp docs-a/docs/proto.md >/dev/null; $J cites stamp docs-a/docs/proto.md#Alpha >/dev/null; git add -A
+expect_pass git commit -qm "code, cites re-stamped"
+msg="cites: once walked, the list is empty and jig sync on the trunk reads no other repo and names no other command"
+out=$($J cites 2>&1); sy=$($J sync 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'each read as stamped' && ! echo \"\$1\" | grep -q 'jig \|docs-a'" "$out" "$sy"
+msg="cites: release passes with no row open"
+out=$($JREL --version 1.0.0 2>&1); expect_pass sh -c "git tag | grep -qx v1.0.0" "$out"
+msg="cites: a held row with a newer tag that reads otherwise is behind, and release refuses it"
+(cd "$D" && git tag v1.1.0)
+out=$($J cites 2>&1); rel=$($JREL 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '^docs-a/docs/held.md is behind: held at v1.0.0; docs-a v1.1.0 reads otherwise' && echo \"\$1\" | grep -q 'refused: .jig/product/cites.json docs-a/docs/held.md is behind' && ! git tag | grep -qx v1.0.1" "$out" "$rel"
+msg="cites: jig cites path prints the held text, byte for byte, and git status shows nothing new"
+p=$($J cites path docs-a/docs/held.md 2>&1)
+expect_pass sh -c "git -C '$D' show v1.0.0:docs/held.md | cmp -s - \"\$0\" && test -z \"\$(git status --porcelain)\"" "$p"
+msg="cites: stamp --hold moves a held row, and release passes"
+$J cites stamp docs-a/docs/held.md --hold v1.1.0 >/dev/null && git add -A && git commit -qm "cites: hold v1.1.0"
+out=$($JREL 2>&1); expect_pass sh -c "git tag | grep -qx v1.0.1 && test \"\$(cat \"\$($J cites path docs-a/docs/held.md)\")\" = 'held 2'" "$out"
+msg="cites: a row whose file or heading is gone is missing"
+python3 -c "import json; f='.jig/product/cites.json'; d=json.load(open(f)); d += [{'cite': 'docs-a/docs/gone.md', 'hash': 'x', 'at': 'x'}, {'cite': 'docs-a/docs/proto.md#Nope', 'hash': 'x', 'at': 'x'}]; json.dump(d, open(f, 'w'), indent=2)"
+out=$($J cites 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '^docs-a/docs/gone.md is missing' && echo \"\$0\" | grep -q '^docs-a/docs/proto.md#Nope is missing'" "$out"
+git checkout -q -- .jig/product/cites.json
+msg="cites: on a job, a commit that only re-stamps rows needs no review-change"
+$J open cj --owns 'lib/**' >/dev/null 2>&1 && git add -A && git commit -qm "open cj"
+(cd .git/jig/worktrees/cj && mkdir -p lib && printf 'a=3\n' > lib/b.py && git add -A && git commit -qm b && $J reviewed --tier 2 --effort 2 >/dev/null)
+(cd "$D" && printf '# Proto\n\n## Alpha\na3\n\n## Beta\nb2\n' > docs/proto.md && git commit -qam alpha3)
+(cd .git/jig/worktrees/cj && $J cites stamp docs-a/docs/proto.md >/dev/null && $J cites stamp docs-a/docs/proto.md#Alpha >/dev/null && git commit -qam "cites: re-stamped")
+out=$(cd .git/jig/worktrees/cj && $J next cj 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '^cj: handoff'" "$out"
+msg="cites: a commit that changes a row's guards is a change a review reads"
+(cd .git/jig/worktrees/cj && python3 -c "import json; f='.jig/product/cites.json'; d=json.load(open(f)); d[0]['guards'] = ['lib/b.py']; json.dump(d, open(f, 'w'), indent=2)" && git commit -qam "cites: guards")
+out=$(cd .git/jig/worktrees/cj && $J next cj 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '^cj: review-change'" "$out"
+msg="cites: with the cited repo off the machine, release refuses naming it and cites path fails naming it"
+$J repos remove docs-a >/dev/null
+out=$($JREL 2>&1); p=$($J cites path docs-a/docs/held.md 2>&1); rc=$?
+expect_pass sh -c "echo \"\$0\" | grep -q 'docs-a/docs/proto.md is not reached: docs-a' && test $rc != 0 && echo \"\$1\" | grep -q docs-a && ! git tag | grep -qx v1.0.2" "$out" "$p"
+msg="cites: a docs repo with held: true refuses a changed doc with no changelog line"
+H="$T/held"; mkdir -p "$H/docs" && cd "$H" && git init -q -b main
+tjig && printf '# A\n' > docs/a.md && git add -A && git commit -qm init
+$J init --visibility private >/dev/null && git add -A && git commit -qm board
+cfgset held true && git add -A && git commit -qm "held"
+printf '# A\n\nmore\n' > docs/a.md; git add -A
+out=$(git commit -qm "doc" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'C2 docs/a.md changed: add a line to CHANGELOG.md'" "$out"
+msg="cites: the same repo without the key takes the change"
+git reset -q; cfgset held false; git add .jig/process/config.json && git commit -qm "not held"; git add -A
+expect_pass git commit -qm "doc"
+}
+
 sec_release() {
 RL="$T/rl"; mkdir -p "$RL" && cd "$RL" && git init -q -b main && git config user.email t@t && git config user.name t
 tjig && printf 'dist/\n' > .gitignore && printf '0.0.0\n' > VERSION && git add -A && git commit -qm init
@@ -13748,7 +13836,7 @@ out=$(asrun bad 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && cmp -s '$AS/bad.orig' '$AS/bad/.claude/settings.json' && test ! -e '$AS/bad/.claude/settings.json.bak'" "$out"
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data families export git_env decide autostart"
+UNITS="rules merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release cites r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data families export git_env decide autostart"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
