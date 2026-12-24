@@ -86,7 +86,7 @@ Jobs, for the hubnode:
 
 - `python3 .jig/jig.py open <name> --spec <path> --owns <files>` opens a job. With `--draft` it opens a draft job, for a spec from files, a merge of specs or a feedback group's bug: it lands, once its read is recorded, with no handoff note, gate or check.
 - `python3 .jig/jig.py checkout review <job>`, `checkout check [<name>] [--at <ref>]` and `checkout publish <tag>` make the checkout a review, a check or a publish runs in. `jig reviewed`, `jig checked` and `jig export --check` remove it once the step is recorded.
-- `python3 .jig/jig.py share <job> <path>` adds a path to an open job's shares.
+- `python3 .jig/jig.py share <job> <path>` adds a path to an open job's shares. On the job that owns the path, it moves it from that job's `owns` to its `shares`, so a second job may share it.
 - `python3 .jig/jig.py reserve <job> <counter>` gives an open job another scarce number.
 - `python3 .jig/jig.py mark <job> <state>` sets a job's state and commits `jobs.json` alone on trunk, as `board: <job> <state>` (led by `BOARD: ` in a metarepo), with any board edit still uncommitted there, such as a `jig share`'s; other staged files stay out. A job already in that state commits nothing. Off trunk's branch it refuses.
 - `python3 .jig/jig.py gate <job>` checks a handoff can merge and sets up its scratch checkout.

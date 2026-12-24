@@ -98,7 +98,9 @@ go in `shares` from the start, or both jobs get blocked on every commit afterwar
 It also warns, naming each path, when a backticked path in the spec's Touches section (a
 `## Touches`, or a `### Touches` nested under another heading) is in
 neither `owns`, `shares` nor `common`; `jig share <job> <path>…` adds paths to an open job's
-shares, refusing one another open job owns.
+shares, refusing one another open job owns and naming the command that frees it: `share` on
+the job that owns a path moves it from that job's `owns` to its `shares`, so a second job may
+share it too. A glob in `owns` moves whole, never split around one path.
 
 **Draft jobs.** `jig open <name> --draft [--spec <input>] [--owns <input>…]` opens a job for
 a role that writes a spec and builds nothing: a spec from files, a merge of specs, `/jig:fix`'s

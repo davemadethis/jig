@@ -46,7 +46,9 @@ A file that's new to the repo belongs to whoever makes it. A few paths are commo
 listed in `common` in the config. Any job may add [decision records](glossary.md#record), ideas and changelog lines.
 
 `python3 .jig/jig.py share <job> <path>` adds a path to an open job's shares later. It refuses
-one that another open job owns.
+one that another open job owns, naming the command that frees it. On the job that owns a plain
+path, `share` moves it from that job's owns to its shares, so a second job may share it; a glob
+moves only whole.
 
 ## Worktrees
 

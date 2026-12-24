@@ -2129,7 +2129,8 @@ def proposal_branches(text: str) -> list[str]:
 
 
 def cmd_share(root: Path, args) -> int:
-    """Add paths to an open job's shares: what its Touches needed and its kickoff left out."""
+    """Add paths to an open job's shares: what its Touches needed and its kickoff left out. A
+    path the job owns moves from its owns to its shares, so a second job may share it too."""
     stubnode_refuses("share", "share", "\"<path>: why the scope needs it\"")
     board = Board.load(root, working_tree=True)
     if git("branch", "--show-current") != board.trunk:
@@ -2137,16 +2138,34 @@ def cmd_share(root: Path, args) -> int:
     job = board.jobs.get(args.name)
     if job is None:
         die(f"no open job {args.name}")
-    taken = [f"{p} (owned by open job {n})" for p in args.paths for n, j in board.jobs.items()
-             if n != args.name and any(p == o or matches(p, [o]) or matches(o, [p]) for o in j.get("owns") or [])]
+    # The command names the owns entry itself: a glob is shared whole, never split around a
+    # path, since splitting rewrites the claim the owner approved into paths nobody asked for.
+    def held(p: str, n: str, o: str) -> str:
+        return (f"{p}: open job {n} owns {o}; `jig share {n} {shell_word(o)}`"
+                + (" shares the whole glob" if any(c in o for c in "*?") else ""))
+    taken = [held(p, n, o) for p in args.paths for n, j in board.jobs.items() if n != args.name
+             for o in j.get("owns") or [] if p == o or matches(p, [o]) or matches(o, [p])]
     if taken:
         die("these are another job's to change; that job shares them first, or they wait:\n  "
             + "\n  ".join(taken))
+    owns = job.get("owns") or []
+    # Adding a path its own glob covers would read as done while the job still owns it.
+    covered = [held(p, args.name, o) for p in args.paths for o in owns if o != p and matches(p, [o])]
+    if covered:
+        die("these stay owned through a glob; share the glob, or they wait:\n  " + "\n  ".join(covered))
+    moved = [p for p in args.paths if p in owns]
+    if moved:
+        job["owns"] = [o for o in owns if o not in moved]
     shares = job.setdefault("shares", [])
     added = [p for p in args.paths if p not in shares]
     shares += added
     board.save()
-    print(f"job {args.name}: shares {', '.join(added) or 'unchanged'}. Commit {JOBS} on {board.trunk}.")
+    if moved:
+        print(f"job {args.name}: shares {', '.join(moved)} instead of owning {'them' if len(moved) > 1 else 'it'}.")
+    rest = [p for p in added if p not in moved]
+    if rest or not moved:
+        print(f"job {args.name}: shares {', '.join(rest) or 'unchanged'}.")
+    print(f"Commit {JOBS} on {board.trunk}.")
     return 0
 
 
@@ -19707,13 +19726,88 @@ def home_findings(root: Path, after: list[str], board: dict, reviewed: list[str]
     return out
 
 
-def worktree_refusals(root: Path) -> tuple[list[str], list[Path]]:
-    """One line per worktree git records and per folder in jig's worktrees folder, each with
-    the command for its case, and jig's scratch checkouts update may remove itself. A repo
-    folder renamed under its worktrees leaves records whose paths are gone and checkouts that
-    moved with it: `remove` on such a record drops it and strands the checkout, so it gets
-    `repair` first. update runs none of the refusals' commands: removal needs someone to look
-    at uncommitted work. A gate's, review's, check's or publish's checkout is jig's scratch, removed
+def stray_worktree(path: Path, shown: str, trunk: str) -> str:
+    """What the worktree at PATH, no open job's, is, and the one proposal for it: its branch or
+    detached commit, whether that is on TRUNK, the commits trunk lacks, the uncommitted and
+    untracked files and the ignored ones. Remove is proposed only when every one of those reads
+    succeeded and found nothing trunk lacks: a read that fails never counts as none. One git
+    can't read at all (outside the repo, whose folder then moved) gets repair alone; one with
+    work, or with a read that failed, is kept, naming what it holds and what couldn't be read.
+    The owner says yes to the proposal: update runs none of it."""
+    def read(*args: str) -> tuple[bool, str]:
+        p = subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=str(path), capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", env=cwd_env(str(path)))
+        return p.returncode == 0, p.stdout
+
+    ok, top = read("rev-parse", "--show-toplevel")
+    if not ok or Path(top.strip()).resolve() != path.resolve():
+        return (f"worktree {shown}: git can't read it, as when the repo folder moved: "
+                f"`git worktree repair {shell_word(shown)}`, then update again, which says whose it is and what it holds")
+    unread: list[str] = []
+    ok, head = read("rev-parse", "--short", "HEAD")
+    head = head.strip() if ok else ""
+    if not head:
+        unread.append("its HEAD")
+    p = subprocess.run(["git", "symbolic-ref", "-q", "--short", "HEAD"], cwd=str(path), capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", env=cwd_env(str(path)))
+    branch = p.stdout.strip() if p.returncode == 0 else ""
+    if p.returncode not in (0, 1):            # 1 is detached; anything else is a failed read
+        unread.append("its branch")
+    on = None
+    if head:
+        rc = subprocess.run(["git", "merge-base", "--is-ancestor", "HEAD", trunk], cwd=str(path),
+                            capture_output=True, env=cwd_env(str(path))).returncode
+        on = True if rc == 0 else False if rc == 1 else None
+    ahead: list[str] = []
+    if on is None:
+        unread.append(f"whether it is on {trunk}")
+    elif not on:
+        ok, log = read("log", "--format=%h %s", f"{trunk}..HEAD")
+        ahead = log.splitlines() if ok else []
+        if not ok:
+            unread.append(f"the commits {trunk} doesn't have")
+    ok, status = read("status", "--porcelain", "--untracked-files=all")
+    left = [l[3:] for l in status.splitlines() if l.strip()] if ok else []
+    if not ok:
+        unread.append("its uncommitted and untracked files")
+    # `git worktree remove` deletes ignored files too (a .env, a build), so they are work to keep.
+    ok, ign = read("ls-files", "--others", "--ignored", "--exclude-standard", "--directory")
+    ignored = ign.splitlines() if ok else []
+    if not ok:
+        unread.append("its ignored files")
+
+    def some(items: list[str], sep: str = ", ") -> str:
+        return sep.join(items[:3]) + (" …" if len(items) > 3 else "")
+    what = (f"branch {branch} at {head or '?'}" if branch else f"detached at {head or '?'}")
+    what += ("" if on is None else f", on {trunk}" if on else f", not on {trunk}: {len(ahead)} commit(s) {trunk} doesn't have")
+    if "its uncommitted and untracked files" not in unread:
+        what += f"; uncommitted: {len(left)} file(s), {some(left)}" if left else "; uncommitted: none"
+    if "its ignored files" not in unread:
+        what += f"; ignored: {len(ignored)} file(s) or folder(s), {some(ignored)}" if ignored else "; ignored: none"
+    if unread:
+        what += f"; couldn't read {', '.join(unread)}"
+    work = ([f"{len(ahead)} commit(s) not on {trunk} ({some(ahead, '; ')})"] if ahead else []) \
+        + ([f"{len(left)} uncommitted file(s)"] if left else []) \
+        + ([f"{len(ignored)} ignored file(s) or folder(s)"] if ignored else [])
+    if unread:
+        return (f"worktree {shown}: no open job's; {what}. Keep it: what git couldn't read may be work {trunk} "
+                f"doesn't have{', and it holds ' + ' and '.join(work) if work else ''}. Look at it, then "
+                f"`git worktree remove {shell_word(shown)}` once nothing in it is needed")
+    if work:
+        return (f"worktree {shown}: no open job's; {what}. Keep it: it holds work {trunk} doesn't, "
+                f"{' and '.join(work)}. Merge or copy that work, then `git worktree remove {shell_word(shown)}`")
+    return f"worktree {shown}: no open job's; {what}. Propose: `git worktree remove {shell_word(shown)}`"
+
+
+def worktree_refusals(root: Path, trunk: str = "main",
+                      jobs: frozenset[str] = frozenset()) -> tuple[list[str], list[Path]]:
+    """One line per worktree git records that is no open job's, each with the command for its
+    case, and jig's scratch checkouts update may remove itself. A worktree with an open job's branch (JOBS) checked out is that job's, and
+    meets the new jig at its next commit: it is no refusal. A repo folder renamed under its
+    worktrees leaves records whose paths are gone and checkouts that moved with it: `remove` on
+    such a record drops it and strands the checkout, so it gets `repair` alone. update runs none
+    of the refusals' commands: removal needs the owner's yes, so each line says what the
+    worktree holds. A gate's, review's, check's or publish's checkout is jig's scratch, removed
     by the one check (checkout_problem) when nothing in it is anyone's."""
     def shown(p: Path) -> str:
         try:
@@ -19723,11 +19817,13 @@ def worktree_refusals(root: Path) -> tuple[list[str], list[Path]]:
 
     records: dict[str, Path] = {}
     store = git_common() / "worktrees"
+    unreadable: list[str] = []
     for rec in sorted(store.iterdir()) if store.is_dir() else []:
         try:
             records[rec.name] = Path(read_text(rec / "gitdir").strip()).parent
         except OSError:
-            records[rec.name] = rec / "missing"
+            # Where its checkout is can't be read, so it is never taken as gone: no prune.
+            unreadable.append(rec.name)
     # A checkout's .git file names its record: `gitdir: <common>/worktrees/<id>`. A branch
     # with `/` puts its checkout a level deeper (`feat/x`), so the search goes down until it
     # finds a checkout; reporting `feat` itself would lead someone to delete the checkout.
@@ -19756,13 +19852,23 @@ def worktree_refusals(root: Path) -> tuple[list[str], list[Path]]:
     for d in sorted(base.iterdir()) if base.is_dir() else []:
         if d.is_dir() and not scan(d):
             folders[d] = None
-    out = []
+    def moved_within(path: Path, rid: str) -> list[Path]:
+        """A gone record's checkout elsewhere in the working tree (`./wt/x`), moved with the repo
+        folder: the same path below some old root, found at that path below this one."""
+        for a in path.parents:
+            here = root / path.relative_to(a)
+            if here != root and (here / ".git").is_file():
+                line = read_text(here / ".git", errors="replace").strip()
+                if line.startswith("gitdir:") and Path(line[len("gitdir:"):].strip()).name == rid:
+                    return [here]
+        return []
+
+    out = [f"worktree record {shown(store / r)}: its gitdir file can't be read, so where its checkout is "
+           "isn't known: look at the record before any `git worktree prune`" for r in unreadable]
     scratch: list[Path] = []
-    claimed = set()
     gates = (git_common() / "jig" / "worktrees").resolve()
     for rid, path in records.items():
         if path.exists():
-            claimed.add(path.resolve())
             # jig's own checkouts are detached; a job's worktree has its branch checked out.
             try:
                 detached = not read_text(store / rid / "HEAD").startswith("ref:")
@@ -19775,13 +19881,17 @@ def worktree_refusals(root: Path) -> tuple[list[str], list[Path]]:
                 else:
                     scratch.append(path)
                 continue
-            out.append(f"worktree {shown(path)}: `git worktree remove {shell_word(shown(path))}`")
+            if git("symbolic-ref", "-q", "--short", "HEAD", cwd=str(path)) in jobs:
+                continue
+            out.append(stray_worktree(path, shown(path), trunk))
             continue
-        moved = [d for d, i in folders.items() if i == rid]
+        moved = [d for d, i in folders.items() if i == rid] or moved_within(path, rid)
         if moved:
-            claimed.add(moved[0].resolve())
+            # Repair alone: it may be an open job's, and what it holds is read only once git
+            # finds it again, so the next update says whose it is and what to do with it.
             out.append(f"worktree {shown(moved[0])} moved with the repo (git's record has {path}): "
-                       f"`git worktree repair {shell_word(shown(moved[0]))}`, then `git worktree remove {shell_word(shown(moved[0]))}`")
+                       f"`git worktree repair {shell_word(shown(moved[0]))}`, then update again, "
+                       "which says whose it is and what it holds")
         else:
             out.append(f"worktree {path} is gone, but git still records it: `git worktree prune`")
     return out, scratch
@@ -19802,7 +19912,9 @@ def cmd_update(root: Path, args) -> int:
         data = json.loads(read_text(root / CONFIG))
         if not isinstance(data, dict):
             raise ValueError("not a JSON object")
-        open_jobs = list(json.loads(read_text(root / JOBS)) if (root / JOBS).exists() else {})
+        open_jobs = json.loads(read_text(root / JOBS)) if (root / JOBS).exists() else {}
+        if not isinstance(open_jobs, dict):
+            raise ValueError(f"{JOBS} is not a JSON object")
     except ValueError as e:
         return update_blocked([f"{CONFIG} or {JOBS} is not valid JSON: {e}"])
     unknown = [key for key in data if key not in BOARD_DEFAULTS and key not in BOARD_OPTIONAL
@@ -19816,11 +19928,12 @@ def cmd_update(root: Path, args) -> int:
                              "update the repo with jig 0.22.0 first"), file=sys.stderr)
         return 2
     refused = []
-    if open_jobs:
-        refused.append(f"jobs are open: {', '.join(open_jobs)}. Merge each (`jig merge`), or close it "
-                       f"by deleting its entry from {JOBS} on trunk, first: update rewrites the "
-                       "checker and rulesets their worktrees run")
-    worktrees, gate_left = worktree_refusals(root)
+    # An open job meets this jig from its next commit, since every hook runs trunk's copy: its
+    # worktree is no refusal. Only the approved moves could reach its files, so they are held.
+    trunk = data.get("trunk", "main")
+    branches = frozenset((j.get("branch") if isinstance(j, dict) and j.get("branch") else n)
+                         for n, j in open_jobs.items())
+    worktrees, gate_left = worktree_refusals(root, trunk, branches)
     refused += worktrees
     if map_unmoved(root):
         refused.append(MAP_UNMOVED)
@@ -19849,7 +19962,6 @@ def cmd_update(root: Path, args) -> int:
     gone = [f for f in files if f.startswith((TEMPLATES + "/", RULES_DIR + "/"))
             and f in TOOL_FILES and f not in sources]
     hooks_dir = git_common() / "hooks"
-    trunk = data.get("trunk", "main")
     stale_hooks = [n for n in HOOKS if not (hooks_dir / n).exists()
                    or (h := read_text(hooks_dir / n, errors="replace")) != hook_text(trunk, n, live_python(h))]
     if not (git_common() / "jig" / "enabled").exists():
@@ -19892,6 +20004,11 @@ def cmd_update(root: Path, args) -> int:
     # is the job's, and its entry drops on trunk once the move has merged and the finding is gone.
     jobs_moves = carried if meta_repo(root) else []
     carried = [] if jobs_moves else carried
+    if open_jobs and carried:
+        held += [f"{finding_id(e)}: git mv {shell_word(e['path'])} {shell_word(e['to'])} waits until no job "
+                 f"is open ({', '.join(sorted(open_jobs))}); update again once each has merged or closed"
+                 for e in carried]
+        carried = []
     # What the moves touch beyond the rename, read before it: the session's to do.
     para, cached = para_pointers(root) if carried else ({}, [])
     left = [l for e in carried
@@ -19984,6 +20101,11 @@ def cmd_update(root: Path, args) -> int:
         print("\nRemoved:")
         for g in gone:
             print(f"  {g} (nothing of jig's replaces it)")
+    if open_jobs:
+        print("\nOpen jobs, each meeting this jig from its next commit, since the hooks run "
+              f"{trunk}'s copy; `jig sync` in its worktree brings its files up to date:")
+        for name in sorted(open_jobs):
+            print(f"  {name}")
     if stale_hooks or gate_left:
         print("\nGit state:")
         for w in gate_left:
