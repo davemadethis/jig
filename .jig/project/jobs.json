@@ -42,7 +42,9 @@
       "plugin/skills/fix/SKILL.md",
       "plugin/templates/jig/process/rules/rules-workflow.md",
       "docs/commands.md",
-      "plugin/skills/investigator/SKILL.md"
+      "plugin/skills/investigator/SKILL.md",
+      "assets/roles-and-flows-light.svg",
+      "assets/roles-and-flows-dark.svg"
     ],
     "reserved": {}
   },
