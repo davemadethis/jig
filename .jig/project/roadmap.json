@@ -160,7 +160,7 @@
         },
         {
           "id": "privacy",
-          "text": "What the owner's public repos hold and push. Holds, in order: staged: push-privacy.md; then spec: rewrite-steps; then spec: scrub-public-history; then spec: pairs, then spec: pair-jig; then staged: several-pairs.md. The owner, 2026-12-12: \"push-privacy, scrub, and pairs should all allow specs to reference their source, where they came from. Not having those sources means we can't tell where specs came from which is problematic. Also, they can reference repos in their family, for example a jig repo can reference other jigs, [a repo in another family] can reference [the repos in its family], all we have to remove is for example [a repo outside both families] referencing jig and [that other family]\".",
+          "text": "What the owner's public repos hold and push. Holds, in order: staged: push-privacy.md; then spec: rewrite-steps; then spec: scrub-public-history; then spec: pairs, then spec: pair-jig. The owner, 2026-12-12: \"push-privacy, scrub, and pairs should all allow specs to reference their source, where they came from. Not having those sources means we can't tell where specs came from which is problematic. Also, they can reference repos in their family, for example a jig repo can reference other jigs, [a repo in another family] can reference [the repos in its family], all we have to remove is for example [a repo outside both families] referencing jig and [that other family]\".",
           "after": [
             "1.0.0/release-0-19",
             "1.0.0/release-0-21-1"
