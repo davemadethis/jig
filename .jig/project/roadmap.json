@@ -78,7 +78,7 @@
         },
         {
           "id": "build",
-          "text": "The 1.0 work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: spec: trim; spec: fix-2026-12-23; spec: start-unasked; then the second trim: spec: stubnodes-go; spec: cites-list; spec: family-machinery-goes; spec: family-declaration; spec: roadmap-waits; spec: roadmap-entries; spec: moves-by-hand; spec: links-report; spec: publics-from-one-repo; spec: coordinator-reads-heads; then spec: worker-chain; spec: jig-modules; spec: tests-by-module; spec: skills-point-only; spec: one-header-reader; spec: empty-check; spec: check-records; spec: handoff-review-flow; spec: hubnode-guardrails; spec: standards-rulesets; and last, staged: one-way.md, the sweep that does each job one way.",
+          "text": "The 1.0 work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: spec: trim; spec: fix-2026-12-23; spec: start-unasked; then the second trim: spec: stubnodes-go; spec: cites-list; spec: family-machinery-goes; spec: family-declaration; spec: roadmap-waits; spec: roadmap-entries; spec: moves-by-hand; spec: links-report; spec: publics-from-one-repo; spec: coordinator-reads-heads; then spec: worker-chain; spec: jig-modules; spec: tests-by-module; spec: skills-point-only; spec: one-header-reader; spec: empty-check; spec: check-records; spec: handoff-review-flow; spec: hubnode-guardrails; spec: standards-rulesets; staged: one-way.md, the sweep that does each job one way; and last, spec: review-to-cut, which traces what the second trim left and brings each cut to the owner.",
           "after": [
             "1.0.0/release-0-19",
             "1.0.0/release-0-21-1"
@@ -110,7 +110,8 @@
             "01MA29QP5AA0BYG2AA45CXKRDA",
             "01MA29QP5BEEGZ9A4RYDTSBPVB",
             "01MA29QP5A5BKBV4JNH0DF2Y2H",
-            "01MA26XHW46JN2TS5XAX85GBNW"
+            "01MA26XHW46JN2TS5XAX85GBNW",
+            "01MAMFJCMWQSR41Y6V6JHY1CQF"
           ]
         },
         {
