@@ -27,6 +27,7 @@ jig has no stubnode: no second-machine role, no `stubnodes` key, no handing a ro
 - `Interpreted:` What goes: the stubnode role and its skill, the `stubnodes` config key, scope hand-off (`jig open --scope --node`), `jig take`, `jig pause` and `jig done-elsewhere`, the push and board rules that exist only for a stubnode, and the lines in other skills and rules that tell a session what to do "when your node is a stubnode".
 - `Interpreted:` What stays: the inbox, `jig send`, `jig watch` and the message branch they use, wherever a caller other than a stubnode uses them.
 - `Interpreted:` `jig node` goes with the rest unless a caller that stays reads it. If one does, it keeps only what that caller reads and its help line stops naming a stubnode.
+- `Interpreted:` With no second node, every send is to this node's own inbox. So the push and fetch between nodes, the watcher's `ls-remote`, `jig watch --once`, and send's needs take, gate, share, open and check (with `--file`, `--run`, `--at`, `--exit` and `--output`) go, and so does `jig node`, which no caller that stays reads. The pararepo's end messages keep `jig/messages/<repo>`, and `jig checkout check --at` stays for batch checks. Rejected: keeping the second-machine needs and their flags, which would leave flags with nobody to answer them.
 - A repo whose config still has `stubnodes` is refused by the commit hook, naming the key, and `jig update`'s check lists it. The hand step is to delete the key. No code converts it.
 
 ## Done when
