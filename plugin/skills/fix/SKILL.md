@@ -1,12 +1,12 @@
 ---
 name: fix
-description: In the jig repo, start the Feedback workflow on the reports other repos staged - group them by root cause, investigate each group with the investigator against jig's own code, and turn each into a spec, a drop with its reason shown, or a note of what's missing. Use on "fix the feedback", or when jig staging lists feedback.
+description: In the jig repo, start the Feedback workflow on the reports other repos staged - group them by root cause, sort each group (an obvious flaw goes straight into a spec, the rest to the investigator against jig's own code), and turn each into a spec, a drop with its reason shown, or a note of what's missing. Use on "fix the feedback", or when jig staging lists feedback.
 ---
 
 An entry point: the hubnode runs it to start Feedback, by hand or from `/jig:rig`, which in the
 jig repo starts it on each staged report no fix is already working on. The order of its steps is `jig flows`'
-(Feedback), not this page's; what each step needs from the reports is below. The grouping is
-the drafter's, each group's investigation and its spec the
+(Feedback), not this page's; what each step needs from the reports is below. The grouping and
+the sort are the drafter's, each investigated group's investigation and its spec the
 investigator's, and the jobs that follow are Job's. The roles' settings are `jig roles`'s; the
 hubnode starts each from its skill's brief, with the reports' paths. The grouping and each
 group's investigation build nothing, so each runs in a draft job (`jig open <name> --draft`):
@@ -21,10 +21,28 @@ investigation. Elsewhere, stop and say where to run it. If `jig staging` refuses
   staged, and the `feedback/` folder beside your repos list too. Read every file whose kind
   is `feedback`. Group those that look like one root cause; a report with two unrelated
   issues joins two groups.
-- **Investigating** (the investigator, `/jig:investigator`, one per group) against jig's own code
+- **Sorting** (the drafter, once, right after grouping). Each group is one of four:
+  - **obvious flaw**: jig doesn't do what its own rules, docs, skills or a command's help say
+    it does. You reproduced it here, or read its cause in the code at trunk, tagged `[seen]`,
+    and one fix plainly follows from what jig promises. Nothing jig promises changes.
+  - **needs an investigator**: anything else. The cause isn't seen, more than one fix is
+    plausible, the fix would change what a rule promises, or the report asks for behaviour jig
+    never promised. Not sure a group is obvious? It needs an investigator.
+  - **already fixed**: a commit on trunk removed the cause. Name the commit.
+  - **too specific**: by General?, below.
+
+  Where each goes:
+  - an obvious flaw goes into a spec no job has opened yet, when its Touches already cover the
+    fix: add the report's `Source:` line (as below) and a Done when item. Otherwise it goes into
+    the round's one fix spec, `.jig/project/specs/fix-<date>.md`, or `fix-<date>-2.md` and up when a spec
+    already has that name, with one Done when item and one `Source:` line per flaw. An open job's spec takes nothing: it changes only by its own amendment. Once the
+    spec is merged, `jig item join` each report into it, as for a correction below.
+  - a group that needs an investigator goes to Investigating.
+  - already fixed and too specific are dropped, as in Deciding.
+- **Investigating** (the investigator, `/jig:investigator`, one per group that needs one) against jig's own code
   (`plugin/`). The reporters' givens are inputs: tag one `[seen]` only once you've reproduced it here, else `[assumed]`.
   Note each report's `jig_version`: the bug may be in an older copy than this one.
-- **General?** (the investigator, before its spec) Picture another repo using the same feature the way its rulesets describe
+- **General?** (the drafter, sorting, and the investigator, before its spec) Picture another repo using the same feature the way its rulesets describe
   it, run by people and agents making ordinary mistakes. It could be a regular repo, a
   pararepo or a metarepo, whichever applies. Is solving this problem likely to lead to a
   general improvement for that repo, too? If so, it's worth keeping; if not, it might be
@@ -50,9 +68,10 @@ investigation. Elsewhere, stop and say where to run it. If `jig staging` refuses
   - **can't reproduce**: leave it staged, and say what's missing to reproduce it. Store that
     as its end: `jig rig --store-put <path>` with `{"call": "concluded", "about": "<what's
     missing>"}`, so `/jig:rig` stops listing it as running and puts it to the owner.
-- **Showing** each decision as you make it: the group, the reports in it, the decision and its
-  one-line reason. Don't wait for the owner between reports. A drop records nothing, so its
-  reason lives only in what you show: the owner overrules it from there.
+- **Showing** each decision as you make it: the group, the reports in it, its sort or decision
+  and its one-line reason. Don't wait for the owner between reports. A drop records nothing, so its
+  reason lives only in what you show: the owner overrules it from there. An obvious flaw the
+  owner doubts goes to an investigator.
 
 Every drop gives its reason as you make it. Nothing here edits the reporting repo: it gets
 the fix through `/jig:update`.

@@ -2490,6 +2490,8 @@ msg="roles --from x and 0,1 are refused with the usage line; plain roles prints 
 expect_pass sh -c "! $J roles --from x >/dev/null 2>&1 && $J roles --from x 2>&1 | grep -q '^usage: jig roles' && ! $J roles --from 0,1 >/dev/null 2>&1 && $J roles --from 0,1 2>&1 | grep -q '^usage: jig roles' && test \"\$($J roles | wc -l | tr -d ' ')\" = 6"
 msg="flows: each workflow's steps, each with the role named for who takes it, and its session links"
 expect_pass sh -c "$J flows | grep -qx 'Job: spec (drafter) ⇢ work (worker) ⇢ review-work (reviewer) → handoff (worker) → gate (hubnode) ⇢ check (checker) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (worker) ⇢ review-change (reviewer) → handoff (worker)' && $J flows | grep -qx 'Bug: bug (investigator) → spec (drafter) ⇢ Job'"
+msg="flows: Feedback sorts each group right after grouping, by the drafter, and an obvious flaw skips bug"
+expect_pass sh -c "$J flows | grep -qx 'Feedback: group (drafter) + sort (drafter) ⇢ bug (investigator) + spec (drafter) ⇢ Job' && $J flows | grep -A1 '^Feedback:' | grep -q 'an obvious flaw skips bug'"
 msg="flows: Wave starts every session at assign, then its Jobs and one Batch, one scope at most"
 expect_pass sh -c "$J flows | grep -qx 'Wave: assign (hubnode) ⇢ Jobs → Batch' && $J flows | grep -qx \"  trigger: the owner's yes on a rig wave, or a live grant's holder's; controls: one scope at most; its sessions start on that word; one batch check\""
 msg="rules: prints ok on a clean repo"

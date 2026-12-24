@@ -77,7 +77,7 @@ A subnode takes one of five roles, or, in a private repo that exports, the publi
 
 | Role | Tier, effort | Steps it owns |
 |---|---|---|
-| drafter | 2, 2 | spec, group |
+| drafter | 2, 2 | spec, group, sort |
 | investigator | 2, 1 | bug, then the spec for what it found |
 | worker | 2, 3 | work, handoff, fixes, hand-resolved syncs |
 | reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review), read (a drafted spec against its sources); always a fresh session |
@@ -110,13 +110,15 @@ change, and only a new family changes one file, never the rules.
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a job's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
 | Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
-| Feedback | group ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo | one bug + spec per root cause |
+| Feedback | group + sort ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo | one bug + spec per root cause; an obvious flaw skips bug, into an unopened spec or the round's fix spec |
 | Draft | spec \| group \| bug ⇢ read → merge | `python3 .jig/jig.py open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
 | Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word, never a grant's |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:adopt` | the spec is the remap; the last job is the cleanup |
+
+In Feedback, the drafter sorts each group as soon as it has grouped them. An obvious flaw is jig not doing what its own rules, docs, skills or a command's help say it does, with the cause seen and one fix that plainly follows. It skips the investigator and goes into a spec no job has opened yet, if that spec's Touches already cover it, or else into the round's one fix spec. A group that is already fixed or too specific is dropped with its reason. Every other group gets an investigator, and so does any group the drafter isn't sure is obvious. `/jig:fix` shows you each group's sort with its reason, and you can send any obvious flaw to an investigator from there.
 
 Some things are fixed, whatever the config says. Merge, push, publish and release wait for the
 owner's word, and a live [grant](#grants)'s holder may give it for merge, never for the rest. Every review runs in a fresh session. A release always gets a complete check first.
