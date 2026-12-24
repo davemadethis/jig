@@ -48,6 +48,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - `jig gate` names a fold-in line that is answered but left unticked as `not ticked`, under "has open lines", where it called the fold-in unanswered and gave that line no reason. Tick the box: answered lines read `- [x]`.
 
 ### Fixed
+- A list item that wraps is read whole: a page's Invariants item and a `promises.md` entry take in their indented continuation lines, so a pointer or a `Held by:` written over two lines is read as one. A blank line, an unindented line, the next item or a fence ends an item.
+
+### Fixed
 - `jig share <job> <path>` on the job that owns the path moves it from that job's owns to its shares, so a second job can share it; the refusal for another job's path names that command, and a glob it owns is shared whole.
 
 ## v0.22.0 - 2026-12-17
