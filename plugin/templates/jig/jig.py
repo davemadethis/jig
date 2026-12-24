@@ -3980,9 +3980,33 @@ def page_sections(text: str) -> list[tuple[str, list[str]]]:
     return out
 
 
+def wraps(line: str) -> bool:
+    """Whether LINE carries on the list item above it: indented, not blank, no fence and no
+    nested item. A renderer reads an item's indented lines as the item, so a check reads them
+    too; a nested item is its own, so its holder is never the parent's."""
+    t = line.lstrip()
+    return line[:1] in (" ", "\t") and bool(t) and not t.startswith(("```", "~~~")) \
+        and not re.match(r"(?:[-*+]|\d+[.)])(?:[ \t]|$)", t)
+
+
 def section_items(lines: list[str]) -> list[str]:
-    """The top-level list items of a section, each as its first line without the marker."""
-    return [re.sub(r"^[-*+][ \t]+", "", l).strip() for l in lines if re.match(r"^[-*+][ \t]+\S", l)]
+    """The top-level list items of a section, each read whole: its marker line without the
+    marker, and its indented lines joined to it with one space. A blank line, an unindented line
+    or the next item ends one; a fenced block joins nothing."""
+    out, fence, open_ = [], False, False
+    for l in lines:
+        if l.lstrip().startswith(("```", "~~~")):
+            fence, open_ = not fence, False
+        elif fence:
+            continue
+        elif re.match(r"^[-*+][ \t]+\S", l):
+            out.append(re.sub(r"^[-*+][ \t]+", "", l).strip())
+            open_ = True
+        elif open_ and wraps(l):
+            out[-1] += " " + l.strip()
+        else:
+            open_ = False
+    return out
 
 
 # The fold-in line for one roadmap item a change reached. The gate and merge parse it back,
@@ -5107,15 +5131,26 @@ def documents_rules(trunk: str, staged: bool, guarded: list[str]) -> list[str]:
 def promise_entries(text: str) -> list[dict]:
     """PROMISES' entries: {id, kind, system, line, text}. KIND is the section, SYSTEM the
     `### <system>` an invariant sits under."""
-    out, kind, system = [], "", ""
+    out, kind, system, fence, open_ = [], "", "", False, False
     for n, line in enumerate(text.splitlines(), 1):
+        # An entry is read whole, its indented lines joined, so a "Held by" that wraps is read.
+        if line.lstrip().startswith(("```", "~~~")):
+            fence, open_ = not fence, False
+            continue
+        if fence:
+            continue
         if m := re.match(r"^ {0,3}##[ \t]+(.*?)[ \t#]*$", line):
             kind = next((k for k in PROMISE_KINDS if k.lower() == m.group(1).strip().lower()), "")
-            system = ""
+            system, open_ = "", False
         elif m := re.match(r"^ {0,3}###[ \t]+(.*?)[ \t#]*$", line):
-            system = m.group(1).strip()
-        elif kind and (m := PROMISE_ID.match(line)):
-            out.append({"id": m.group(1), "kind": kind, "system": system, "line": n, "text": line})
+            system, open_ = m.group(1).strip(), False
+        elif open_ and wraps(line):
+            out[-1]["text"] += " " + line.strip()
+        else:
+            open_ = False
+            if kind and (m := PROMISE_ID.match(line)):
+                out.append({"id": m.group(1), "kind": kind, "system": system, "line": n, "text": line.rstrip()})
+                open_ = True
     return out
 
 
