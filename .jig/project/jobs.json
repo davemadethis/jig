@@ -1,7 +1,7 @@
 {
   "start-unasked": {
     "spec": ".jig/project/specs/start-unasked.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/skills/init/SKILL.md",
