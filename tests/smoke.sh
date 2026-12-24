@@ -10728,13 +10728,13 @@ cd "$IN"
 # Node messages: a subnode's question for the owner reaches the hubnode's inbox and wakes its
 # watcher, with no push and nobody typing.
 waitx() { for i in $(seq 1 40); do kill -0 "$1" 2>/dev/null || return 0; sleep 0.5; done; return 1; }   # waitx <pid>: true once it exits, within 20s
-$J watch --every 1 > "$T/in-w1.out" 2>&1 & w1=$!
+h0=$(git rev-parse HEAD); $J watch --every 1 > "$T/in-w1.out" 2>&1 & w1=$!
 sleep 1; (cd .git/jig/worktrees/K && $J send hubnode --job K --needs nothing "fyi" >/dev/null); sleep 2
 msg="inbox: the watcher stays blocked through a message that needs nothing"
 expect_pass kill -0 $w1
 (cd .git/jig/worktrees/K && $J send hubnode --job K --needs owner "which name for two?" >/dev/null)
 msg="inbox: a subnode's --needs owner goes into the trunk checkout's inbox, wakes the watcher naming the job, and commits nothing"
-expect_pass sh -c "$(declare -f waitx); waitx $w1 && grep -q 'job K needs owner' '$T/in-w1.out' && ls .jig/project/inbox/*-K-owner.md >/dev/null && test -z \"\$(git for-each-ref refs/heads/jig/messages)\" && test -z \"\$(git status --porcelain)\""
+expect_pass sh -c "$(declare -f waitx); waitx $w1 && grep -q 'job K needs owner' '$T/in-w1.out' && ls .jig/project/inbox/*-K-owner.md >/dev/null && test -z \"\$(git for-each-ref refs/heads/jig/messages)\" && test \"\$(git rev-parse HEAD)\" = $h0"
 msg="inbox: send refuses a node that isn't the hubnode"
 expect_refuse $J send far --job K --needs owner x
 msg="inbox: inbox.sh counts the question as unanswered"
