@@ -3848,6 +3848,13 @@ def review_step(board: "Board", name: str, branch: str, chain: list[str]) -> tup
     return "handoff", "worker", "continue the worker's session", "Job"
 
 
+def next_line(name: str, step: str, who: str, session: str, why: str) -> str:
+    """One job's line of `jig next`. A new session's step carries "start it now": the hubnode
+    starts it when the step is due and asks no one; only the owner's words wait (FIXED_RULES)."""
+    now = ", start it now" if session == "new session" else ""
+    return f"{name}: {step} — {who}, {session}{now}" + (f" ({why})" if why else "")
+
+
 def cmd_next(root: Path, args) -> int:
     """The next step of a job (this branch's, or each open job's on trunk): the node or role
     that does it, and whether it continues a session or starts one."""
@@ -3865,8 +3872,7 @@ def cmd_next(root: Path, args) -> int:
         return 0
     here = git("branch", "--show-current")
     for name in names:
-        step, who, session, why = next_step(root, board, name)
-        print(f"{name}: {step} — {who}, {session}" + (f" ({why})" if why else ""))
+        print(next_line(name, *next_step(root, board, name)))
         branch = board.jobs[name].get("branch", name) if isinstance(board.jobs.get(name), dict) else name
         # What the branch committed, and in its own checkout what isn't committed yet.
         files = git("diff", "--name-only", "--no-renames", f"{board.trunk}...{branch}").splitlines()
@@ -20784,7 +20790,7 @@ def rig_text(state: dict) -> str:
         out.append(f"Family: {a} stale staged, {b} stale or empty proposals, {c} entries touch "
                    f"labelled work, {d} pairs of names: jig family")
     out.append("\nRunning:")
-    out += [f"  {j['name']}: {j['step']} — {j['who']}, {j['session']}" + (f" ({j['why']})" if j["why"] else "")
+    out += [f"  {next_line(j['name'], j['step'], j['who'], j['session'], j['why'])}"
             for j in state["jobs"]] or ["  no open jobs"]
     for i in items:
         if i["kind"] == "feedback" and i["state"] in ("new", "fixing"):

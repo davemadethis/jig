@@ -178,6 +178,14 @@ that step continues a session or starts a new one, and for a job with changes, t
 run: the changed [systems](glossary.md#system)' tests, then those of the systems that depend on
 them. The hubnode reads it before assigning anything.
 
+A new session's line ends `start it now`. The hubnode starts it as soon as the step is due, at
+its role's settings, without asking you, and tells you in one line what started; it briefs an
+idle session of a wave's pool first. Only merge, push, release and publish, a wave's start, a roadmap or
+scope edit, and a change to `roles` or the config wait for your word. When another session's report
+began the turn, the host won't start a session on it: the hubnode messages an existing session
+that fits, or starts the new one at the head of your next turn. `/jig:autostart` shows the
+command that lets your desktop app start these sessions without a permission prompt.
+
 ## The rig
 
 `/jig:rig` is the hubnode's front door. It shows one picture: what can start now, what waits on
