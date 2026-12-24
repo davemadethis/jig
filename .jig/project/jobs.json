@@ -1,26 +1,4 @@
 {
-  "start-unasked": {
-    "spec": ".jig/project/specs/start-unasked.md",
-    "state": "gated",
-    "after": [],
-    "owns": [
-      "plugin/skills/init/SKILL.md",
-      "plugin/templates/AGENTS.md",
-      "AGENTS.md"
-    ],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "plugin/skills/hubnode/SKILL.md",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/skills/autostart/SKILL.md",
-      "plugin/skills/help/SKILL.md",
-      "docs/commands.md",
-      "docs/workflows.md",
-      "plugin/skills/update/SKILL.md"
-    ],
-    "reserved": {}
-  },
   "bug-mark-gated-board": {
     "spec": ".jig/project/specs/bug-mark-gated-board.md",
     "state": "ready",
