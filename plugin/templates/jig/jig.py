@@ -2342,6 +2342,8 @@ def remove_gate_scratch(name: str, why: str) -> None:
 def cmd_mark(root: Path, args) -> int:
     stubnode_refuses("mark")
     board = Board.load(root, working_tree=True)
+    if git("branch", "--show-current") != board.trunk:
+        die(f"mark from {board.trunk} (the hubnode's checkout)")
     if args.name not in board.jobs:
         die(f"no job {args.name}")
     if args.state == "merged":
@@ -2378,7 +2380,18 @@ def cmd_mark(root: Path, args) -> int:
         board.jobs[args.name].pop("check", None)
     board.jobs[args.name]["state"] = args.state
     board.save()
-    print(f"{args.name}: {args.state}")
+    if not git("status", "--porcelain", "--", JOBS, cwd=str(root)):
+        print(f"{args.name} is already {args.state}: nothing to commit")
+        return 0
+    # The board alone, by path: a state left uncommitted stopped the next `jig merge`, and
+    # whatever else the hubnode has staged stays staged and out of this commit.
+    subject = item_subject(root, f"board: {args.name} {args.state}", "BOARD")
+    p = subprocess.run(["git", "commit", "-q", "-m", subject, "--", JOBS],
+                       capture_output=True, text=True, encoding="utf-8", cwd=root)
+    if p.returncode:
+        die(f"the board's commit was refused, and {JOBS} is left changed:\n"
+            f"{p.stderr.strip() or p.stdout.strip()}", 1)
+    print(f"{args.name}: {args.state}, committed as {git('rev-parse', '--short', 'HEAD')}")
     return 0
 
 
@@ -4144,9 +4157,9 @@ def cmd_handoff(root: Path, args) -> int:
     if (job or {}).get("draft"):
         die(f"{name} is a draft job: no handoff note. Its read is recorded with `jig reviewed`, then "
             f"the hubnode merges it")
-    # The trunk checkout's jobs too: `jig mark gated` writes them there before the hubnode
-    # commits them, and a note filed in between would merge on the older note's check. A copy
-    # that doesn't parse may hold just that mark, mid-write or hand-edited: wait for it.
+    # The trunk checkout's jobs too: a gated state there can be uncommitted (`jig mark`'s own
+    # commit refused, or a hand edit), and a note filed then would merge on the older note's
+    # check. A copy that doesn't parse may hold just that edit, mid-write: wait for it.
     marked = None
     if job is not None:
         try:
@@ -15514,9 +15527,10 @@ CARRIED_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?resolve [^\s:]+: carried by (
 FORWARD_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?forward [^\s:]+ to (\S+) \(({ITEM_ID})\)$")
 
 
-def item_subject(root: Path, subject: str) -> str:
-    """SUBJECT as jig writes an item's end or leaving on trunk: led by `ROADMAP: ` in a metarepo (M6)."""
-    return f"ROADMAP: {subject}" if is_meta(root) else subject
+def item_subject(root: Path, subject: str, lead: str = "ROADMAP") -> str:
+    """SUBJECT as jig writes its own commit on trunk (an item's end or leaving, a job's mark):
+    led by `<LEAD>: ` in a metarepo, where M6 wants every subject to name what it touches."""
+    return f"{lead}: {subject}" if is_meta(root) else subject
 
 
 def message_ends(text: str) -> dict[str, str]:
