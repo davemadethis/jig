@@ -11504,6 +11504,8 @@ def privacy_history(root: Path, args) -> int:
     mailmap = sorted({f"{ident.get('name')} <{ident.get('email')}> {x['what']}\n" for x in finds if x["kind"] == "author"})
     write_text(out / "mailmap", "".join(mailmap))
     print(f"wrote {(out / 'replacements.txt').as_posix()} and {(out / 'mailmap').as_posix()}")
+    print(f"after the rewrite, one trunk commit rewrites the hash on each handoff note's Commit: line: "
+          f"{RULES_DIR}/rules-workflow.md, After a history rewrite")
     return 0
 
 
