@@ -78,7 +78,7 @@
         },
         {
           "id": "build",
-          "text": "The 1.0 work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: spec: trim; spec: fix-2026-12-23; spec: start-unasked; spec: worker-chain; spec: jig-modules; spec: tests-by-module; spec: skills-point-only; spec: one-header-reader; spec: empty-check; spec: check-records; spec: handoff-review-flow; spec: hubnode-guardrails; spec: standards-rulesets; and last, staged: one-way.md, the sweep that does each job one way.",
+          "text": "The 1.0 work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: spec: trim; spec: fix-2026-12-23; spec: start-unasked; then the second trim: spec: stubnodes-go; spec: cites-list; spec: family-machinery-goes; spec: family-declaration; spec: roadmap-waits; spec: roadmap-entries; spec: moves-by-hand; spec: links-report; spec: publics-from-one-repo; spec: coordinator-reads-heads; then spec: worker-chain; spec: jig-modules; spec: tests-by-module; spec: skills-point-only; spec: one-header-reader; spec: empty-check; spec: check-records; spec: handoff-review-flow; spec: hubnode-guardrails; spec: standards-rulesets; and last, staged: one-way.md, the sweep that does each job one way.",
           "after": [
             "1.0.0/release-0-19",
             "1.0.0/release-0-21-1"
@@ -87,6 +87,16 @@
             "01MA26XHVZGQEW0MG61QPAT0CV",
             "01MAHHFPMY9V6HH3Y4DPZTHNVN",
             "01MAHGMPAYEZ88X36QZQXGR4NA",
+            "01MAK8DXS97CWG12PV08CV358C",
+            "01MAK8DYBRVBNT7CJ90YEPH2S2",
+            "01MAK8DZ5805E1XRSSFKEF4Y0M",
+            "01MAK8DZY8VHCBH73YASNBZA5X",
+            "01MA26XHVXC32RTW4RKFJ3ZGE4",
+            "01MAK8E0H3DVPZAH0B8RNR9D7V",
+            "01MAK8E19JQ4Z7RGPSXRGKSSC0",
+            "01MAK8E1Y5D029E81WESM3CTGW",
+            "01MAK94HG5M1W0Y5SD62249C00",
+            "01MAK94J72464ZXFS9RVWDACD5",
             "01MA26XHW00PF09JAVG5FT39Y0",
             "01MA26XHVTS4F4PH0YPF5JGAK0",
             "01MA26XHVY18VE22S2SJJ8FQCN",
@@ -128,15 +138,14 @@
         },
         {
           "id": "records",
-          "text": "Where requirements come from, the designer's records and handoffs, and what a roadmap item waits on. Holds, in any order: spec: requirement-sources, spec: record-and-handoff, spec: roadmap-waits.",
+          "text": "Where requirements come from, the designer's records and handoffs, and what a roadmap item waits on. Holds, in any order: spec: requirement-sources, spec: record-and-handoff.",
           "after": [
             "1.0.0/release-0-19",
             "1.0.0/release-0-21-1"
           ],
           "holds": [
             "01MA26XHVX74TY0XW624X8Q164",
-            "01MA26XHVWVVKHNXBFHJNMYDNV",
-            "01MA26XHVXC32RTW4RKFJ3ZGE4"
+            "01MA26XHVWVVKHNXBFHJNMYDNV"
           ]
         },
         {
