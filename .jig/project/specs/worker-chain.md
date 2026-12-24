@@ -12,8 +12,10 @@ Source: the owner, jig hubnode session, 2026-11-30 (staged as worker-chain.md)
 
 Source: the owner, 2026-11-30, in jig's hubnode session, on what makes a job's build time go up: "Perhaps subsequent fixes should use the remaining context to set up the next worker with what they need to fix in a fresh session?" Then, replacing the one-round-per-worker design first staged here: "I think our new shape is worker 1 goes until it hits a bug, which runs in a new session to find the problem, then instead of handing back to worker 1 it should either fix it itself since it has the context or set up worker 2 to fix it, who then runs 3 rounds before starting another bug session. I think the cycle of one review fix then pass probably leaves compaction on the table and slows down overall work because I'm required for a start." Asked whether the bug session should get one fix round before opening the next worker, the owner answered: "yes, rewrite worker-chain with this design". On subagents: "yes run those as subnodes from now on". Split from the staged `systems-and-modules` spec, 2026-11-30: "Go ahead and split into 5 jobs in that order." This was job 1 of 5, now second, after `systems-map`.
 
+Source: the owner, 2026-12-24: "amend worker-chain: a worker is a session, other roles may be subagents"; "the worker starts its reviewer as a subagent"; "the investigator stays a new session".
+
 ## Intent
-A worker keeps its job until its third strike. The investigator then runs in a new session, finds the cause, and takes one fix round itself. If that round is blocked, it briefs a fresh worker, who gets three strikes of its own. Every role runs as a subnode session.
+A worker keeps its job until its third strike. The investigator then runs in a new session, finds the cause, and takes one fix round itself. If that round is blocked, it briefs a fresh worker, who gets three strikes of its own. A worker is a session; the other roles may be subagents, and the worker starts its reviewer as a subagent, so one start can finish a job.
 
 ## Done when
 - [ ] **A worker's three strikes.** A worker keeps its job through its build and every fix round until its third strike, as today. Strikes stay as `rules-workflow.md` counts them, with should-fix, optional and evidence findings costing none. Nothing says a worker hands off after one round.
@@ -32,7 +34,7 @@ A worker keeps its job until its third strike. The investigator then runs in a n
   - "bug fix, continue <investigator>" after the owner's rulings;
   - "work <n>, new session, from <brief>" after a blocked bug round;
   - "fix, continue work <n>" otherwise (smoke on each).
-- [ ] **Every role runs as a subnode session,** reviewer and checker included, never a subagent. A start the host refuses becomes a proposal card or a question to the owner, never a subagent.
+- [ ] **A worker is a session; other roles may be subagents.** The worker starts its reviewer as a subagent. A start the host refuses becomes a proposal card or a question to the owner.
 - [ ] The hubnode, subnode, worker, investigator and reviewer skills and `rules-workflow.md` (the Fix and Bug rows, Contracts) say the above, each rule once.
 - [ ] `marketing/FEATURES.md` has a row for the worker chain, before the code.
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched smoke sections pass while building. The complete suite runs at this job's own gate.
@@ -53,9 +55,9 @@ A worker keeps its job until its third strike. The investigator then runs in a n
 - One build and one fix round per worker, then a fresh worker from a brief: the first design staged here, rejected by the owner. It "leaves compaction on the table and slows down overall work because I'm required for a start". [seen: of 38 merged jobs, 16 had two or more blocking reviews, so most fix rounds would have needed a new session and the owner's click]
 - The fix after a bug spec goes back to worker 1, as today: rejected. It hands the problem to the context that failed at it three times, and has compacted most. [seen: the 10 jobs with three or more blocking reviews ran 4 to 19 reviews each]
 - The investigator always hands the fix to a new worker: rejected. The investigator holds the freshest context on the cause, and a pass needs no new session. [seen: the owner chose "fix it itself since it has the context or set up worker 2"]
-- Reviews and checks as subagents: rejected by the owner: "yes run those as subnodes from now on". [seen]
 
 ## Decisions
+- The owner, 2026-12-24: "amend worker-chain: a worker is a session, other roles may be subagents", and "the worker starts its reviewer as a subagent". This replaces the 2026-11-30 "yes run those as subnodes from now on".
 - The owner, 2026-11-30: the investigator gets one fix round (one strike) before a new worker opens.
 - The owner, 2026-11-30, on the host refusing starts on automated turns: "Noted". A new session in the chain may arrive as a card for the owner to start.
 - Seen: the investigator runs at tier 2, effort 1, and a worker at tier 2, effort 3 (`jig roles`). The bug fix round costs more per round, on the hardest problem in the job.
