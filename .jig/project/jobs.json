@@ -1,7 +1,7 @@
 {
   "bug-mark-gated-board": {
     "spec": ".jig/project/specs/bug-mark-gated-board.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
