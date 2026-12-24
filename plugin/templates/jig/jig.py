@@ -2129,7 +2129,8 @@ def proposal_branches(text: str) -> list[str]:
 
 
 def cmd_share(root: Path, args) -> int:
-    """Add paths to an open job's shares: what its Touches needed and its kickoff left out."""
+    """Add paths to an open job's shares: what its Touches needed and its kickoff left out. A
+    path the job owns moves from its owns to its shares, so a second job may share it too."""
     stubnode_refuses("share", "share", "\"<path>: why the scope needs it\"")
     board = Board.load(root, working_tree=True)
     if git("branch", "--show-current") != board.trunk:
@@ -2137,16 +2138,34 @@ def cmd_share(root: Path, args) -> int:
     job = board.jobs.get(args.name)
     if job is None:
         die(f"no open job {args.name}")
-    taken = [f"{p} (owned by open job {n})" for p in args.paths for n, j in board.jobs.items()
-             if n != args.name and any(p == o or matches(p, [o]) or matches(o, [p]) for o in j.get("owns") or [])]
+    # The command names the owns entry itself: a glob is shared whole, never split around a
+    # path, since splitting rewrites the claim the owner approved into paths nobody asked for.
+    def held(p: str, n: str, o: str) -> str:
+        return (f"{p}: open job {n} owns {o}; `jig share {n} {shell_word(o)}`"
+                + (" shares the whole glob" if any(c in o for c in "*?") else ""))
+    taken = [held(p, n, o) for p in args.paths for n, j in board.jobs.items() if n != args.name
+             for o in j.get("owns") or [] if p == o or matches(p, [o]) or matches(o, [p])]
     if taken:
         die("these are another job's to change; that job shares them first, or they wait:\n  "
             + "\n  ".join(taken))
+    owns = job.get("owns") or []
+    # Adding a path its own glob covers would read as done while the job still owns it.
+    covered = [held(p, args.name, o) for p in args.paths for o in owns if o != p and matches(p, [o])]
+    if covered:
+        die("these stay owned through a glob; share the glob, or they wait:\n  " + "\n  ".join(covered))
+    moved = [p for p in args.paths if p in owns]
+    if moved:
+        job["owns"] = [o for o in owns if o not in moved]
     shares = job.setdefault("shares", [])
     added = [p for p in args.paths if p not in shares]
     shares += added
     board.save()
-    print(f"job {args.name}: shares {', '.join(added) or 'unchanged'}. Commit {JOBS} on {board.trunk}.")
+    if moved:
+        print(f"job {args.name}: shares {', '.join(moved)} instead of owning {'them' if len(moved) > 1 else 'it'}.")
+    rest = [p for p in added if p not in moved]
+    if rest or not moved:
+        print(f"job {args.name}: shares {', '.join(rest) or 'unchanged'}.")
+    print(f"Commit {JOBS} on {board.trunk}.")
     return 0
 
 
