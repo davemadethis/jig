@@ -91,9 +91,13 @@ next step.
 ## Assigning a step
 
 `jig next <job>` names the step, the role that does it, and whether it continues a session
-or starts a new one. When a subnode finishes or stops, read its report, then run `jig next` and start the role it
-names, at that role's settings, without being told: draft, build, review, fix, hand off, the
-next entry of a scope. A new session starts only where the role needs a fresh context
+or starts a new one; a new one's line ends `start it now`. When a subnode finishes or stops,
+read its report, then run `jig next` and start each session it names as soon as its step is
+due, at its role's settings, without being told and without asking: draft, build, review, check, fix, hand off, the
+next entry of a scope. Say in one line what started. Briefing an idle session of a wave's pool
+comes first; a new session only where no idle one of the role is left. Only these wait for the
+owner's word: merge, push, release and publish, a wave's start, a roadmap or scope edit, and a change to `roles`
+or the config. Nothing else waits on it. A new session starts only where the role needs a fresh context
 (the reviewer), different settings, or nothing but files (the checker); one session per role per job,
 and the worker's session keeps the build through every fix and sync. A session never changes
 model or effort once it holds context: the change discards its cache.
@@ -143,11 +147,13 @@ the line again, and send the brief once the session's line names a model of the 
 family and the host's readout shows the role's effort. With a model whose family `tiers.json` doesn't name, raise no
 model until the owner answers (step 6). A host with no readout of that session: send it once
 the model line is right, and tell the owner once that its effort is unconfirmed.
-When the host refuses to start a session on this turn, offer it to the owner instead (a
-proposal card, or the brief to paste), and never run the step in this session.
+When the host refuses a start because another session's report began the turn, message an
+existing session if one fits the step (an idle one of its role); else start it at the head of
+the owner's next turn, unasked. It never becomes a question, and the step never runs in this
+session.
 
 **A wave.** The host lets you start a session only on a turn the owner began, so a step whose
-session starts when it comes waits on the owner to click a card. A wave (`jig rig`'s `wave:`
+session is due on another session's turn waits for the owner's next turn. A wave (`jig rig`'s `wave:`
 line, the Wave flow in `jig flows`) starts them all on the owner's yes, or a live grant's
 holder's (A grant, below), on that turn: the
 sessions its `sessions` names, each at its role's settings as above, with the holding prompt
