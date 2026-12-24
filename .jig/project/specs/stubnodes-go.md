@@ -34,6 +34,7 @@ jig has no stubnode: no second-machine role, no `stubnodes` key, no handing a ro
 
 - [ ] `jig take`, `jig pause` and `jig done-elsewhere` are unknown commands, `jig open` takes no `--scope` or `--node`, and `docs/commands.md` has no row for them.
 - [ ] No line of `jig.py`, the rules or the skills contains "stubnode" (a plain search), and `plugin/skills/stubnode/` is gone.
+  - `Interpreted:` the only match left is `jig.py`'s refusal of the gone `stubnodes` key (`GONE_BOARD_KEYS`): a format change ships a check that refuses the old key and names the hand step, so the hook has to name the key.
 - [ ] A commit to a config holding `stubnodes` is refused, naming the key (smoke).
 - [ ] `jig send`, `jig watch` and `jig inbox` behave as before for a hubnode and a subnode: every assertion the `inbox` smoke section makes today still passes.
 - [ ] The `stubnode` smoke section is gone, and what it asserted about messaging that stays is added to `inbox`.
