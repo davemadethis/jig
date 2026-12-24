@@ -5,7 +5,7 @@ kind: doc
 change: new
 destination: plugin/templates/jig/process/rules/rules-tests.md
 source: another repo's designer / 2026-12-08
-after: build-scope-standards.md, rules-code.md
+after: rules-code.md
 ---
 
 # Test rules

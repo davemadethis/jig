@@ -17,22 +17,24 @@ Source: jig's hubnode session / 2026-11-28 (staged as feedback-jig-2026-11-28-to
 Source: a repo on jig, 2026-11-26 (jig-?feedback-2026-11-26-proportional-checks), issue 3: "Builders don't run the tests that guard the whole schema and its tables"
 Source: a repo on jig / 2026-11-26 (staged as feedback-2026-11-26-proportional-checks.md)
 Source: the owner, 2026-12-16, in jig's hubnode session, after privacy-tokens took five review rounds to route every repo name, written by hand in about fifty places, through one function: "how can we make sure jig doesn't allow us to build another piece of software like this". On hostile tests: "Keep change 4".
+Source: the owner, 2026-12-24 (staged as tests-by-module-after-second-trim.md, `01MAMFJC8HT1HZ223C24N1KYWK`), on `jig-modules` and this spec: "could we already update it for what we've done so far?" Then: "Sounds like we can stage those, get the hubnode to settle them, so that thread can settle".
 
 ## Intent
 jig's tests are one file per module. A change runs its modules' tests, and each test starts from a stock setup copied in, not rebuilt every time.
 
 ## Done when
-- [ ] `tests/smoke.sh` is split into one test file per module of `jig-modules`, each listed under its system's tests in jig's `systems.json`. They still run through `jig queue`, `--list` names them, and a module's test file runs alone.
+- [ ] `tests/smoke.sh` is split into one test file per module of `jig-modules`, `cites` and `links` included, each listed under its system's tests in jig's `systems.json`. They still run through `jig queue`, `--list` names them, and a module's test file runs alone. Each case moves to its module's file and onto a stock setup, and no case changes what it asserts.
 - [ ] `jig next` names the test files for a job's diff from the systems map: the changed modules' tests, then those of modules that import them.
 - [ ] The worker skill says: before handing off, run the test files `jig next` names, not a set picked by eye. One sentence, in the place `check-records` gives the worker's two levels of check.
 - [ ] Common setups are stock setups, kept under `.git/jig/setups/`:
   - an initialized repo;
-  - a metarepo and its pararepos;
-  - a repo with an open job.
+  - a docs-only head and two members that name it (`family-declaration`);
+  - a repo with an open job;
+  - two unrelated repos, one citing a file in the other (`cites-list`).
 
   A test copies a stock setup in. A setup with worktrees is rebuilt, or its paths rewritten, since worktrees store absolute paths.
-- [ ] Each stock setup's repos carry unique canary names (`canary-<random>`) and sit outside any family. A test that needs a family asks for one by name, and the handoff note lists each test that had to (`rules-tests.md`'s rule on testing the forbidden case, from standards-rulesets).
-- [ ] At the end of each test file's run, the harness scans every repo the file made, its commits, branch names and staged files, for a canary repo's plain name written in a repo outside its family, and fails the file naming the repo, the path and the line (smoke: a test that commits a plain canary name into an outside repo fails its file; one that writes its token passes).
+- [ ] Each stock setup's repos carry unique canary names (`canary-<random>`). A family is the repos naming the same head, and that head, whose config's `family` key is its name (`family-declaration`): outside the head-and-members setup, a stock setup's repos name no head and are no head. A test that needs a family copies in the head-and-members setup, and the handoff note lists each test that had to (`rules-tests.md`'s rule on testing the forbidden case, from standards-rulesets).
+- [ ] At the end of each test file's run, the harness scans every repo the file made, its commits, branch names and staged files, for a canary repo's plain name written in a repo outside its family (one that is not the canary's head, does not name the same head, and is not named as head by the canary), and fails the file naming the repo, the path and the line (smoke: a test that commits a plain canary name into an outside repo fails its file; one that writes its token passes).
 - [ ] A stock setup is rebuilt once per release, or after a job that changed the modules that build it.
 - [ ] The complete suite's time is reported before and after, from `jig checked`'s seconds. It drops.
 - [ ] A test never hard-codes a value `jig.py` defines (the layout stamp, a version, a counter's next number): it reads the value from the code. A check in `check.sh` refuses a test line that compares against a literal equal to one of `jig.py`'s named constants, naming the constant. Every test file passes it (smoke).
@@ -40,7 +42,8 @@ jig's tests are one file per module. A change runs its modules' tests, and each 
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched test files pass while building. The complete suite runs at this job's own gate.
 
 ## Out of scope
-- Another repo's tests: `rules-tests.md` will set their standard, staged as `rules-code-and-tests.md`.
+- Another repo's tests: `standards-rulesets`, a spec in this repo's specs folder, sets their standard in `rules-tests.md`.
+- Rewriting the tests: a separate job after this one, the staged `tests-rewrite.md`.
 - The skills' rewrite: job 5, `skills-point-only`, which may run in parallel with this one, since the two touch different systems.
 
 ## Touches
@@ -59,6 +62,9 @@ jig's tests are one file per module. A change runs its modules' tests, and each 
 - The owner, 2026-12-16: "Keep change 4", tests that start from the forbidden case and scan for a canary; jig's harness and stock setups hold it here.
 - The owner, 2026-12-01, on over-checking, "yes, write them all": this job takes the constants lint. Seen 2026-12-01: seven smoke cases hard-coded the layout stamp (16 or 17) and broke when records-and-ledgers raised it, surfacing only after three batch-gated merges.
 - The owner, 2026-11-30, on the order: after `jig-modules`, whose modules the tests follow.
+- The owner, 2026-12-24: "tests-by-module was supposed to split tests up by module not rewrite them, I thin it would be safer to split and organize them first, then rewrite them in a separate job". This job splits and moves; it rewrites no case.
+- Interpreted: a fourth stock setup, two unrelated repos where one cites a file in the other, since cites, waits and the links report all need two repos and would each rebuild one.
+- Interpreted: the staged `rules-code-and-tests.md` was one of three the owner dropped on 2026-12-24 ("drop all three"), as answered by `standards-rulesets`, which sets the standard for another repo's tests.
 - Interpreted: the proportional-checks report's issue 3 (tests that guard a whole schema) is answered by the import-following list: a module every other one imports puts every test file on the list. A repo's own schema tests are that repo's map, under `rules-tests.md`.
 
 ## Roles

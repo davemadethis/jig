@@ -5,10 +5,11 @@ kind: spec
 change: new
 destination: .jig/project/specs/one-way.md
 source: jig hubnode session / 2026-12-14 / the owner
-after: skills-point-only.md
 ---
 
 # one-way: each job jig does, done one way
+
+Build after `skills-point-only`
 
 Source: the owner, 2026-12-14, in jig's hubnode session: "Perhaps we should add a refactoring step as the final step before 1.0.0 release and use this as a prime example of how multiple systems were refactored to one better one." On where it goes: "Last step in build". Earlier, on links: "we can even use this as an example of how one small part of jig shrunk and got cleaner, a pattern to repeat for other functions".
 
