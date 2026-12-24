@@ -1,7 +1,7 @@
 {
   "fix-triage": {
     "spec": ".jig/project/specs/fix-triage.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -17,6 +17,7 @@
       "assets/roles-and-flows-light.svg",
       "assets/roles-and-flows-dark.svg"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
