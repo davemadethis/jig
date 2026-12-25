@@ -230,7 +230,8 @@
       "plugin/skills/reviewer/SKILL.md",
       "plugin/skills/rig/SKILL.md",
       "plugin/skills/stage/SKILL.md",
-      "plugin/skills/worker/SKILL.md"
+      "plugin/skills/worker/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md"
     ],
     "reserved": {}
   }
