@@ -75,7 +75,8 @@
       "plugin/templates/jig/process/rules/rules-decisions.md",
       "plugin/skills/drafter/SKILL.md",
       "plugin/skills/adopt/pages.md",
-      "plugin/skills/init/SKILL.md"
+      "plugin/skills/init/SKILL.md",
+      "plugin/skills/fix/SKILL.md"
     ],
     "reserved": {}
   },
