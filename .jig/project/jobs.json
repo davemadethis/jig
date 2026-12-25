@@ -1,26 +1,4 @@
 {
-  "firmware-domain-ruleset": {
-    "spec": ".jig/project/specs/firmware-domain-ruleset.md",
-    "state": "gated",
-    "after": [],
-    "owns": [
-      "plugin/templates/jig/process/rules/rules-firmware.md",
-      "plugin/templates/jig/process/scripts/elf_ksf_check.py"
-    ],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "docs/commands.md",
-      "marketing/FEATURES.md",
-      "plugin/skills/hardware/SKILL.md",
-      "plugin/templates/jig/process/scripts/check.sh",
-      "plugin/skills/worker/SKILL.md",
-      "plugin/skills/reviewer/SKILL.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "frozen-systems": {
     "spec": ".jig/project/specs/frozen-systems.md",
     "state": "gated",

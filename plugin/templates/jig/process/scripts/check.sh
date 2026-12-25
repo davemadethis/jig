@@ -27,6 +27,8 @@ echo "check: quick"
 # cargo test --lib      >/dev/null 2>&1 || fail "tests failed"
 # A database under jig's data rules (the config sets `data`): its schema, read at $DATABASE_URL.
 # python3 .jig/jig.py schema check >&2 || fail "the schema breaks the data rules (jig schema check)"
+# Firmware under jig's firmware rules (rules-firmware.md): the C files and the built image.
+# NM=arm-none-eabi-nm python3 .jig/process/scripts/elf_ksf_check.py --elf build/app.elf --budget budget.json main || fail "the firmware breaks its rules"
 
 # --- full ----------------------------------------------------------------
 if [ "$full" = 1 ]; then

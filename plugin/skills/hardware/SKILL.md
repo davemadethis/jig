@@ -91,6 +91,10 @@ the code always matches it, and the check at the gate would catch nothing.
    `idf_component.yml`, `west.yml`, `*.ino`, `*.overlay`) no registered board page's globs
    cover, and a branch that deletes or moves a page `boards` lists. The
    config is the hubnode's: in a job, hand it both lines; working solo on trunk, write them.
+   A repo's first board turns the firmware rules on: once it is listed on trunk, `/jig:update`
+   writes `.jig/process/rules/rules-firmware.md` (compiler, memory, interrupts, what counts as
+   verified) and its check, and the ruleset shows the step to add to `check.sh`. Read it before
+   changing firmware or marking a component verified.
 
 Report the page, the reference files saved and their hashes, each mismatch and how it was
 settled, the code to change, the skills listed and installed, and the `boards`,

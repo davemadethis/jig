@@ -78,18 +78,21 @@ TEMPLATE_FILES = ("page.md", "spec.md", "process.md", "hardware.md", "deferred.m
 # A template an older jig copied that none replaces by name: update takes it out of the tree.
 GONE_TEMPLATE_FILES = ("skill.md",)
 # The rulebook, one ruleset a file, copied from this copy's rules/ folder. Every repo gets each
-# one but the two a family's repos alone follow, kept only in the kind its config names, and the
-# data ruleset, kept only where the config sets `data`: a repo with no database loads no data rules.
+# one but the two a family's repos alone follow, kept only in the kind its config names, the data
+# ruleset, kept only where the config sets `data`, and the firmware ruleset with its check, kept
+# only in a firmware repo (firmware_repo): a repo with neither loads no rules for them.
 RULES_DIR = f"{DIR}/process/rules"
 RULE_FILES = tuple(f"rules-{n}.md" for n in ("jobs", "systems", "docs", "handoff", "workflow", "roadmap", "decisions",
                                               "staging", "inbox", "release", "repos", "export", "metarepo", "pararepo",
-                                              "data"))
+                                              "data", "firmware"))
 # Rulesets an older jig copied that none replaces by name: update takes them out of the tree.
 GONE_RULE_FILES = ("rules-pairs.md",)
 KIND_RULES = {"rules-metarepo.md": "meta", "rules-pararepo.md": "para"}
 DATA_RULES = "rules-data.md"
+FIRMWARE_RULES = "rules-firmware.md"
+FIRMWARE_CHECK = f"{DIR}/process/scripts/elf_ksf_check.py"
 # The rulesets some repos alone follow, each kept in the stash when the tree holds none.
-STASHED_RULES = (*KIND_RULES, DATA_RULES)
+STASHED_RULES = (*KIND_RULES, DATA_RULES, FIRMWARE_RULES)
 # A role loads each ruleset it reads whole, so survey names one past this many lines. Reported,
 # never refused: what makes a ruleset good is how it reads, not its size.
 RULES_CAP = 200
@@ -156,6 +159,7 @@ BOARD_OPTIONAL = (
     "roles",               # overrides ROLES' tiers and efforts, each with a reason
     "findings",            # {"<kind>:<path>": "approved" | "deferred: <where>" | "exception: <reason>"}: the owner's answer to each finding
     "data",                # the repo's database (rules-data.md): DATA_FIELDS
+    "firmware",            # true: the repo builds firmware, so it follows rules-firmware.md
     "hazards",             # what the product could harm once relied on: a list from HAZARDS
     "exposure",            # who relies on it today: one of EXPOSURES, raised only at a release
     "held",                # true in a docs repo whose text other repos hold a tag of (rules-docs.md, Cites)
@@ -1099,6 +1103,9 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
             out += kind_problems(new_cfg) if isinstance(new_cfg, dict) else []
             out += family_problems(new_cfg) if isinstance(new_cfg, dict) else []
             out += data_config_problems(new_cfg, root) if isinstance(new_cfg, dict) else []
+            if isinstance(new_cfg, dict) and new_cfg.get("firmware", True) is not True:
+                out.append(f"{CONFIG}: `firmware` must be true, or left out: listed `boards` turn "
+                           f"{FIRMWARE_RULES} on too, so false would turn nothing off")
         except ValueError as e:
             out.append(f"{CONFIG} is not JSON: {e}")
     # A private repo that exports classifies every file it tracks, judged by the config this
@@ -7205,6 +7212,10 @@ def cmd_survey(root: Path, args) -> int:
     report["schema_check_missing"] = isinstance(board.get("data"), dict) and not (
         chk.is_file() and any(re.search(r"\bschema check\b", l) and not l.lstrip().startswith("#")
                               for l in read_text(chk, errors="replace").splitlines()))
+    # rules-firmware.md: the same for its check, which holds nothing until check.sh runs it.
+    report["firmware_check_missing"] = firmware_repo(root) and not (
+        chk.is_file() and any(Path(FIRMWARE_CHECK).name in l and not l.lstrip().startswith("#")
+                              for l in read_text(chk, errors="replace").splitlines()))
     # The spec template and the ledgers are made on first use, so their absence is no gap.
     for name in ("AGENTS.md", "CLAUDE.md", f"{DIR}/process/scripts/check.sh", f"{DIR}/process/scripts/setup.sh",
                  f"{DIR}/jig.py", RULES_DIR, CONFIG, SYSTEMS, JOBS):
@@ -7313,6 +7324,9 @@ def cmd_survey(root: Path, args) -> int:
     if report["schema_check_missing"]:
         print(f"\nThe config sets `data`, and {DIR}/process/scripts/check.sh doesn't run `jig schema check`: "
               f"uncomment its step, so each stop holds the data rules ({RULES_DIR}/{DATA_RULES})")
+    if report["firmware_check_missing"]:
+        print(f"\nThis repo follows the firmware rules, and {DIR}/process/scripts/check.sh doesn't run "
+              f"{Path(FIRMWARE_CHECK).name}: add its step ({RULES_DIR}/{FIRMWARE_RULES}, How a rule is held)")
     if report["long_rules"]:
         print(f"\nRulesets over {RULES_CAP} lines, each loaded whole by the roles that read it: a refine "
               "pass may cut what no role needs. Reported, never refused:")
@@ -19296,7 +19310,7 @@ def reviewed_log(path: str) -> bool:
 
 
 # Written from the running copy, never renamed: their content is jig's, not the repo's.
-TOOL_FILES = (f"{DIR}/jig.py", *(f"{RULES_DIR}/{n}" for n in (*RULE_FILES, *GONE_RULE_FILES)),
+TOOL_FILES = (f"{DIR}/jig.py", FIRMWARE_CHECK, *(f"{RULES_DIR}/{n}" for n in (*RULE_FILES, *GONE_RULE_FILES)),
               *(f"{TEMPLATES}/{n}" for n in (*TEMPLATE_FILES, *GONE_TEMPLATE_FILES, "handoff.md", "buffer.md", *JSON_TEMPLATES)))
 REFERENCE_IGNORES = ("docs/**/datasheets/**/*.[pP][dD][fF]",)
 # Coded changes that are neither a move nor a missing board key: (what it does,
@@ -19601,29 +19615,34 @@ def rules_stash(root: Path) -> Path:
 
 def rules_sources(root: Path, here: Path) -> dict[str, Path]:
     """{path under RULES_DIR: its source} for every ruleset ROOT follows: all of them,
-    but a metarepo's only where the config says kind meta, a pararepo's where it says para, and the
-    data ruleset where it sets `data`. The source is HERE's rules/ folder, or for one of those it
+    but a metarepo's only where the config says kind meta, a pararepo's where it says para, the
+    data ruleset where it sets `data`, and the firmware ruleset, with its check beside the other
+    scripts, in a firmware repo. The source is HERE's rules/ folder, or for one of those it
     lacks, the clone's stash."""
     out = {}
     for n in RULE_FILES:
         if n in KIND_RULES and not (meta_repo(root) if KIND_RULES[n] == "meta" else para_repo(root)):
             continue
-        if n == DATA_RULES and not data_repo(root):
+        if n == DATA_RULES and not data_repo(root) or n == FIRMWARE_RULES and not firmware_repo(root):
             continue
         src = here / "process" / "rules" / n
         if n in STASHED_RULES and not src.is_file() and (rules_stash(root) / n).is_file():
             src = rules_stash(root) / n
         out[f"{RULES_DIR}/{n}"] = src
+    if firmware_repo(root):
+        src = here / "process" / "scripts" / Path(FIRMWARE_CHECK).name
+        out[FIRMWARE_CHECK] = src if src.is_file() else rules_stash(root) / src.name
     return out
 
 
 def stash_family_rules(root: Path, here: Path) -> None:
-    """Keep HERE's family rulesets, and the data ruleset, in the clone's stash, for a kind the repo
-    may become or a database it may get."""
-    for n in STASHED_RULES:
-        if (here / "process" / "rules" / n).is_file():
+    """Keep HERE's family rulesets, the data ruleset, and the firmware ruleset and check in the
+    clone's stash, for a kind the repo may become, a database it may get or a board it may run on."""
+    for src in (*(here / "process" / "rules" / n for n in STASHED_RULES),
+                here / "process" / "scripts" / Path(FIRMWARE_CHECK).name):
+        if src.is_file():
             rules_stash(root).mkdir(parents=True, exist_ok=True)
-            copy_text(here / "process" / "rules" / n, rules_stash(root) / n)
+            copy_text(src, rules_stash(root) / src.name)
 
 
 def write_rules(root: Path) -> None:
@@ -19648,6 +19667,9 @@ def write_rules(root: Path) -> None:
             ((root / RULES_DIR) / name).unlink(missing_ok=True)
     if not data_repo(root):
         ((root / RULES_DIR) / DATA_RULES).unlink(missing_ok=True)
+    if not firmware_repo(root):
+        ((root / RULES_DIR) / FIRMWARE_RULES).unlink(missing_ok=True)
+        (root / FIRMWARE_CHECK).unlink(missing_ok=True)
 
 
 def blob_of(src: "Path | bytes") -> bytes:
@@ -19682,6 +19704,12 @@ def para_repo(root: Path) -> bool:
 def data_repo(root: Path) -> bool:
     """A repo with a database under the data ruleset: its config sets `data`."""
     return isinstance(config_here(root).get("data"), dict)
+
+
+def firmware_repo(root: Path) -> bool:
+    """A repo under the firmware ruleset: its config sets `firmware`, or its systems map lists a
+    board, which almost certainly runs firmware."""
+    return config_here(root).get("firmware") is True or bool(systems_board(read_systems_text(root)).get("boards"))
 
 
 def superseded_kept(root: Path) -> list[tuple[str, str]]:
@@ -20292,7 +20320,7 @@ def cmd_update(root: Path, args) -> int:
         elif not (root / dest).exists() or lf_bytes((root / dest).read_bytes()) != blob_of(src):
             replace.append(dest)
     # A template or ruleset of a kind the repo no longer is (a pararepo's buffer, say) leaves.
-    gone = [f for f in files if f.startswith((TEMPLATES + "/", RULES_DIR + "/"))
+    gone = [f for f in files if f.startswith((TEMPLATES + "/", RULES_DIR + "/", FIRMWARE_CHECK))
             and f in TOOL_FILES and f not in sources]
     hooks_dir = git_common() / "hooks"
     stale_hooks = [n for n in HOOKS if not (hooks_dir / n).exists()

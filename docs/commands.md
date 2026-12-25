@@ -33,7 +33,7 @@ The [inventory](#inventory) at the end lists every command, action word, flag an
 - `/jig:adopt` writes a staged plan for bringing an existing repo onto jig, for you to approve before anything moves, then converts its pages to the [page contract](glossary.md#page-contract) in one supervised pass. **Owner-only.**
 - `/jig:autostart` shows the command that lets your desktop app start the sessions `jig next` names without a permission prompt. You run it yourself; only Claude's is filled in so far.
 - `/jig:update` brings a repo already on jig up to a newer plugin. It's a dry run first, and it asks before touching your files. **Owner-only.**
-- `/jig:hardware` writes a circuit's page from a hardware definition you supply, and installs the skills it needs.
+- `/jig:hardware` writes a circuit's page from a hardware definition you supply, and installs the skills it needs. A repo that lists a board, or sets `"firmware": true` in `.jig/process/config.json`, follows the firmware rules (`.jig/process/rules/rules-firmware.md`): `/jig:update` writes them, with `.jig/process/scripts/elf_ksf_check.py`, which `check.sh` runs on the C files and the built image once its step is uncommented.
 
 ## Day to day
 
