@@ -70,7 +70,11 @@
       "tests/smoke.sh",
       "CHANGELOG.md",
       "tests/roadmap.py",
-      "tests/roadmap_form.py"
+      "tests/roadmap_form.py",
+      "plugin/templates/jig/process/rules/rules-handoff.md",
+      "plugin/templates/jig/process/rules/rules-decisions.md",
+      "plugin/skills/drafter/SKILL.md",
+      "plugin/skills/adopt/pages.md"
     ],
     "reserved": {}
   },
