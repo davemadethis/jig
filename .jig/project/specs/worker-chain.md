@@ -30,7 +30,7 @@ A worker keeps its job until its third strike. The investigator then runs in a n
     - where to look.
 
     The hubnode starts worker `<n>` as a new subnode, `<job> work <n>`, from that brief.
-- [ ] **Counting.** After a bug spec, the investigator's review is its one strike, and the next worker gets three more. So `jig reviewed` refuses a fourth blocking review after a bug spec until a new bug spec is committed, and the cycle repeats. A bug spec still lifts the limit only for the part it was written in (smoke).
+- [ ] **Counting.** After a bug spec, the investigator's review is its one strike, and the next worker gets three more. So `jig reviewed` refuses a fifth blocking review after a bug spec until a new bug spec is committed, and the cycle repeats. A bug spec still lifts the limit only for the part it was written in (smoke).
 - [ ] **`jig next <job>` names the step and the session:**
   - "investigate, new session" at a worker's third strike;
   - "bug fix, continue <investigator>" after the owner's rulings;
@@ -93,7 +93,7 @@ A worker keeps its job until its third strike. The investigator then runs in a n
 - `[seen]` A start the host refuses is never a question: the merged `start-unasked` says so, from the owner's words of 2026-12-23 ("WHY DO YOU ASK"). This replaces this spec's older lines, that it becomes a proposal card or a question, which the owner had answered "Noted" on 2026-11-30.
 - `Interpreted:` the investigator starts its own fix round's reviewer, because it does a worker's work in that round and the owner allows the other roles to be subagents.
 - `Interpreted:` the hubnode still starts a draft's reader and the checker. The owner's words name only the worker's reviewer, and a draft or a gate has no worker waiting on it.
-- `Interpreted:` Counting's "a fourth blocking review" is the new worker's fourth. After a bug spec jig takes one blocking review from the investigator and three from the new worker, then refuses the next, as the owner said: worker 2 "runs 3 rounds before starting another bug session".
+- `Interpreted:` after a bug spec jig takes four blocking reviews, one from the investigator and three from the new worker, then refuses the fifth, as the owner said: worker 2 "runs 3 rounds before starting another bug session".
 - `Interpreted:` the words `jig next` prints for a review, above. Trunk's `start it now` would have the hubnode start a second reviewer.
 - The "Smoke runs from its own copy" item and the owner's "I agree fix it in the smoke" moved to `fix-2026-12-23` on the owner's word, 2026-12-23 ("move worker-chain's smoke-copy item into smoke-run-steady; and fold smoke-run-steady into fix-2026-12-23's job"), folded into its run's-copy item.
 

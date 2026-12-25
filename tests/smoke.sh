@@ -2726,11 +2726,11 @@ strike --change
 nx "the new worker's first strike is fixed in its own session" "" "k6: fix — worker, continue work 2 (Fix, strike 1; 1 blocking finding)"
 git mv .jig/project/specs/k6-bug.md .jig/project/specs/k6-bug-moved.md && git commit -qm "k6: bug spec moved"
 strike --change && strike --change
-msg="reviewed: the new worker has three strikes, and its bug spec moved meanwhile gives no more"
+msg="reviewed: the fourth blocking review after a bug spec is recorded, the new worker's strike 3, its bug spec moved meanwhile"
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3 of 3: Bug runs next'" "$out"
 nx "the new worker's third strike is the investigation again" "" "k6: investigate — investigator, new session, start it now (Bug; a worker's third blocking review: 3 strikes, and the next review is refused)"
-msg="reviewed: the review after it is refused, though the first bug spec is still there"
-expect_refuse $J reviewed --change --tier 2 --effort 2 --blocking 0
+msg="reviewed: the fifth blocking review after it is refused, though that bug spec is still there"
+expect_refuse $J reviewed --change --tier 2 --effort 2 --blocking 1
 printf '# k6 bug 2\n\nBug-for: k6\n' > .jig/project/specs/k6-bug-2.md && inum .jig/project/specs/k6-bug-2.md && git add -A && git commit -qm "k6: second bug spec"
 strike --change
 msg="next: a second bug spec repeats the cycle, and its blocked round names worker 3"
