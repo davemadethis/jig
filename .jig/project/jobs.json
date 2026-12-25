@@ -60,7 +60,11 @@
       "assets/roles-and-flows-light.svg",
       "plugin/skills/investigator/SKILL.md",
       "plugin/skills/subnode/SKILL.md",
-      "plugin/skills/help/SKILL.md"
+      "plugin/skills/help/SKILL.md",
+      "plugin/hooks/hooks.json",
+      "plugin/scripts/inbox.sh",
+      "plugin/scripts/wave-workers.sh",
+      "docs/hooks.md"
     ],
     "reserved": {}
   },
