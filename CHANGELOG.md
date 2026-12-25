@@ -23,19 +23,13 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Changed
 
 - **Breaking:** a sketcher keeps `record.md`, the lasting account, and `handoff.md`, what it is in the middle of, in place of `note.md`, and a designer moves in-progress material out of its record into its handoff. jig converts no file. By hand, in each `sketches/<slug>/` holding a `note.md`: run `jig sketcher <repo> [--product <name>] --name <slug>`, naming the designer whose folder it is in and the sketcher's own folder name, which makes the two files there; move each line of `note.md` that still holds once the work in hand is finished into `record.md`, under its heading, and each line about the work in hand into `handoff.md`; add a dated line under `## Change log`; check that every line of `note.md` is now in one of the two, then delete it. Until then `jig designer` lists `note.md` as an unmarked sketch.
+- **Breaking:** one reader reads every `---` header jig writes, an item's and an inbox message's alike. A header's list is one comma-separated line, `after: a, b`: names parted by spaces alone are one name, so `after: a b` names no staged file and no longer makes `jig staging resolve` wait. `jig staging` and its `check` and `resolve`, `jig inbox check` and the commit hook refuse a value not on one line (a block list, an open bracket, a key given twice), naming its key. Write the list on one line.
+- A worker starts its own reviewer as a subagent, in a fresh context, and records the review itself, so one start can take a job from build to handoff. After a worker's third blocking review the investigator makes one fix itself, once you have ruled on its bug spec; if that is blocked too, a new worker takes the job from its fix brief with three strikes of its own. `jig next` names each of these: `investigate`, `bug fix`, `work <n>`, and `fresh context, the worker starts it` for a review.
 
 ### Fixed
 
 - A failed `jig schema setup` or `jig schema check` prints no host or address: each name and number in the database's reason reads `<hidden>`, in any language.
 - The privacy check finds a name that one line break splits, at commit and at push, when at least one of the two lines is added. Indentation may stand between, a comment mark may not. `jig privacy history` finds it too, and its `--replacements` file matches it across the break.
-
-### Changed
-
-- **Breaking:** one reader reads every `---` header jig writes, an item's and an inbox message's alike. A header's list is one comma-separated line, `after: a, b`: names parted by spaces alone are one name, so `after: a b` names no staged file and no longer makes `jig staging resolve` wait. `jig staging` and its `check` and `resolve`, `jig inbox check` and the commit hook refuse a value not on one line (a block list, an open bracket, a key given twice), naming its key. Write the list on one line.
-
-### Changed
-
-- A worker starts its own reviewer as a subagent, in a fresh context, and records the review itself, so one start can take a job from build to handoff. After a worker's third blocking review the investigator makes one fix itself, once you have ruled on its bug spec; if that is blocked too, a new worker takes the job from its fix brief with three strikes of its own. `jig next` names each of these: `investigate`, `bug fix`, `work <n>`, and `fresh context, the worker starts it` for a review.
 
 ## v0.23.0 - 2026-12-24
 

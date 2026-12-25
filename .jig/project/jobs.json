@@ -1,7 +1,7 @@
 {
   "frozen-systems": {
     "spec": ".jig/project/specs/frozen-systems.md",
-    "state": "gated",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
