@@ -14,6 +14,11 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - `jig cites` and `.jig/product/cites.json`: a repo lists the files and sections it relies on in other registered repos, each row stamped with the text's hash and the cited commit, optionally guarding this repo's files that implement it and holding a tag of the cited repo. `jig cites` lists the rows whose text changed, is missing, sits behind a newer tag or is in a repo not on this machine; `jig cites stamp` re-stamps one; `jig cites path` prints where a held file is. `jig release` refuses while any row is open, and the commit hook refuses a change to a guarded file unless its row is re-stamped on the branch. A docs repo whose text others hold sets `"held": true` to keep a changelog line for each changed doc.
 - `jig survey` lists each backticked path a page under `docs/` names that trunk once held and no longer does, with the page and the line, so a page that drifted from its code is found. It refuses nothing.
 
+### Fixed
+
+- A failed `jig schema setup` or `jig schema check` prints no host or address: each name and number in the database's reason reads `<hidden>`, in any language.
+- The privacy check finds a name that one line break splits, at commit and at push, when at least one of the two lines is added. Indentation may stand between, a comment mark may not. `jig privacy history` finds it too, and its `--replacements` file matches it across the break.
+
 ## v0.23.0 - 2026-12-24
 
 ### Removed
