@@ -1225,7 +1225,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     out += roadmap_rules(board, branch, staged, paths, guarded)
     out += item_rules(trunk, branch, staged, guarded)
     if branch == trunk and staged:
-        out += holds_rules(board, paths, guarded)
+        out += entries_rules(board, paths, guarded)
         out += attachment_rules(staged)
     if CONFIG in paths:
         out += gone_key_rules(staged)
@@ -2158,7 +2158,7 @@ def spec_waits(board: "Board", text: str) -> list[str]:
     head = item_header(text)[0]
     snap, fam = Snapshot(board.trunk), family(main_root(), board.trunk)
     phases, items = roadmap_full(snap, fam) or ([], [])
-    called = hold_labels(phases, items)
+    called = entry_names(phases, items)
     out = {r: "its own `after:`" for r in waits_left(snap, fam, phases, items)(head, item_heads(snap))}
     # Another repo's item can't be read, and an unheld staged file is on no trunk: the folder says
     # it is still to do.
@@ -2168,7 +2168,7 @@ def spec_waits(board: "Board", text: str) -> list[str]:
                 if ":" in n or n not in tracked and (main_root() / STAGING / n).is_file()})
     for p in phases:
         for s in p["scopes"]:
-            if head.get("id") in [h["entry"] for h in s["holds"]]:
+            if head.get("id") in [h["entry"] for h in s["entries"]]:
                 for r in s["waits"]:
                     out.setdefault(r, f"phase {p['name']}'s `after`" if r in p["waits"] else f"scope {s['id']}'s `after`")
     return [f"{ref_label(r, called)}, by {whose}" for r, whose in out.items()]
@@ -13170,7 +13170,7 @@ def item_rules(trunk: str, branch: str, staged: bool, guarded: list[str]) -> lis
     # Only 0.17's No phase items say so: scopes holding nothing yet are a new roadmap's too.
     if OLD_ENTRY_IN_JSON.search(raw) or data and any(isinstance(i, dict) and "id" in i for i in data.get("no_phase") or []):
         return [f"{', '.join(p for p, t in now.items() if t)}: this repo's items have no ids yet, nor "
-                f"{ROADMAP} the holds that name them: migrate them by hand, by the release notes' steps, "
+                f"{ROADMAP} the entries that name them: migrate them by hand, by the release notes' steps, "
                 "in one commit with the roadmap; `jig update`'s dry run lists each left, under Repo files "
                 "to review"] \
             if any(now.values()) else []
@@ -13184,7 +13184,7 @@ def item_rules(trunk: str, branch: str, staged: bool, guarded: list[str]) -> lis
             out.append(f"{p}: its header says {', '.join(f'`{k}:`' for k in retired)}: an item's folder "
                        "is its state, so neither is written; delete the line")
         if is_spec(p) and re.search(r"^Scope:", body_top(body), re.M):
-            out.append(f"{p} has a `Scope:` line: the scope's holds are the one link from the roadmap "
+            out.append(f"{p} has a `Scope:` line: the scope's `entries` are the one link from the roadmap "
                        "to its work; delete the line, and hold the spec with `jig roadmap hold`")
     renames = item_renames(staged)
     has_head = bool(git("rev-parse", "-q", "--verify", "HEAD"))
@@ -13818,7 +13818,7 @@ def cmd_staging(root: Path, args) -> int:
     # follows it to its spec or goes with it.
     held = held_in_roadmap(root, path)
     if held:
-        holds_ready(root)
+        held_ready(root)
     iid = item_id_of(read_text(path, errors="replace"))
     if args.action == "drop":
         if held:
@@ -14116,19 +14116,19 @@ def staged_records(body: str) -> list[tuple[str, dict]]:
 STAGED_CITE = re.compile(rf"{re.escape(STAGING)}/[A-Za-z0-9][\w.-]*")
 
 
-def holds_roadmap(staged: bool = True) -> str:
-    """The roadmap the holds are judged in: the index's own, in a repo that keeps one."""
+def entries_roadmap(staged: bool = True) -> str:
+    """The roadmap the entries are judged in: the index's own, in a repo that keeps one."""
     raw = in_index(ROADMAP, staged)
     return raw if roadmap_records(raw) else ""
 
 
-def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[str]:
+def entries_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[str]:
     """On trunk, the roadmap's entries and the files they name say one thing: a tracked staged
     doc is held, a held one is tracked, a held spec is on trunk, merged or open, no entry sits
     twice in a list nor a staged doc in two, and no committed doc cites a staged path, which leaves when its entry follows its work.
     jig's own rulesets and templates name the staging folder's files by pattern, not a doc's work:
     an update that rewrites their paths adds those lines, and they cite nothing."""
-    raw = holds_roadmap()
+    raw = entries_roadmap()
     out: list[str] = []
     not_docs = board.data.get("not_docs") or []
     for f, n, line in added_lines(board.trunk, True, [x for x in paths if x.endswith(".md")
@@ -14219,7 +14219,7 @@ def held_in_roadmap(root: Path, path: Path) -> list[str]:
     return [h for h, es in hs.items() if i in es]
 
 
-def holds_ready(root: Path) -> None:
+def held_ready(root: Path) -> None:
     """A held file resolves or drops by a trunk commit: in the trunk checkout, on trunk, with
     its roadmap as trunk has it, so the commit carries this change alone."""
     trunk = Board.trunk_name(main_root())
@@ -14299,10 +14299,10 @@ def drop_entry(data: dict, entry: str) -> list[str]:
     said = []
     for p in data.get("phases") or []:
         for sc in p.get("scopes") or []:
-            if isinstance(sc, dict) and entry in (sc.get("holds") or []):
-                sc["holds"] = [x for x in sc["holds"] if x != entry]
-                if not sc["holds"]:
-                    sc.pop("holds")
+            if isinstance(sc, dict) and entry in (sc.get("entries") or []):
+                sc["entries"] = [x for x in sc["entries"] if x != entry]
+                if not sc["entries"]:
+                    sc.pop("entries")
                 said.append(f"{phase_key(p)}/{sc.get('id')}")
     if "no_phase" in data:
         data["no_phase"] = [r for r in data["no_phase"] if not (isinstance(r, dict) and r.get("entry") == entry)]
@@ -14399,7 +14399,7 @@ def leaving_held(board: "Board") -> dict[str, str]:
         return {}
     before, now = item_index(Snapshot("HEAD")), item_index(Snapshot(where="index"))
     if load_para(board.trunk) is None:
-        raw = holds_roadmap()
+        raw = entries_roadmap()
         held = {e for es in roadmap_holders(raw).values() for e in es} if raw else set()
     else:
         # A pararepo's items are held in its metarepo's roadmap; out of reach, a tracked staged
@@ -14701,7 +14701,7 @@ ROADMAP_RECORDS = {
               "after": ["Product beta/scope"], "needed_by": ["Other alpha/scope"], "scopes": []},
     "scope": {"id": "scope", "text": "What the scope is for",
               "after": ["alpha/other"], "needed_by": ["Other alpha/scope"],
-              "holds": ["01KCZ3Q8M2V7H4N6PXRB5TAD9C", "01KCZ3Q8M2V7H4N6PXRB5TAD9D"]},
+              "entries": ["01KCZ3Q8M2V7H4N6PXRB5TAD9C", "01KCZ3Q8M2V7H4N6PXRB5TAD9D"]},
     "no_phase": {"entry": "01KCZ3Q8M2V7H4N6PXRB5TAD9E", "product": "Product"},
 }
 ROADMAP_SEED_DATA = {"products": [], "phases": [], "no_phase": []}
@@ -14769,7 +14769,7 @@ def waits_left(snap: "Snapshot", fam: "Family | None", phases: list[dict], items
     names = {p["name"] for p in phases}
     done = {p["name"] for p in phases if p.get("done") or p.get("state") == "done"} \
         | {s["id"] for p in phases for s in p["scopes"] if s["state"] == "done"}
-    at = {h["entry"]: f"{s['id']}/{h['entry']}" for p in phases for s in p["scopes"] for h in s["holds"]}
+    at = {h["entry"]: f"{s['id']}/{h['entry']}" for p in phases for s in p["scopes"] for h in s["entries"]}
     at.update({i["entry"]: i["id"] for i in items})
     state_of = family_states(snap, fam)
 
@@ -14848,7 +14848,7 @@ def strs(v) -> list[str]:
 def roadmap_phases(raw: str, problems: list[str] | None = None) -> list[dict]:
     """The roadmap file RAW's phases, read from its records, in the shape every reader takes:
     {name (the phase's key), product, exit: [(ticked, text)], scopes: [(id, what)], note: [lines],
-    after, needed, after_of, needed_of, holds_of}. A scope's WHAT is its text.
+    after, needed, after_of, needed_of, entries_of}. A scope's WHAT is its text.
     Each duplicate or reserved name is added to PROBLEMS by the phase, scope or item it names."""
     problems = [] if problems is None else problems
     data = roadmap_records(raw) or {}
@@ -14869,7 +14869,7 @@ def roadmap_phases(raw: str, problems: list[str] | None = None) -> list[dict]:
                        if isinstance(e, dict)],
               "note": str(p.get("note") or "").split("\n") if p.get("note") else [],
               "after": after, "after_line": 1 if after else 0, "needed": needed,
-              "scopes": [], "after_of": {}, "needed_of": {}, "holds_of": {}}
+              "scopes": [], "after_of": {}, "needed_of": {}, "entries_of": {}}
         for s in p.get("scopes") or []:
             if not isinstance(s, dict) or not s.get("id"):
                 continue
@@ -14878,7 +14878,7 @@ def roadmap_phases(raw: str, problems: list[str] | None = None) -> list[dict]:
                 problems.append(f"scope {sid} appears twice")
             ids.add(sid)
             ph["scopes"].append((sid, str(s.get("text") or "").strip()))
-            ph["holds_of"][sid] = [e for e in strs(s.get("holds")) if ENTRY.fullmatch(e)]
+            ph["entries_of"][sid] = [e for e in strs(s.get("entries")) if ENTRY.fullmatch(e)]
             if s.get("after"):
                 ph["after_of"][sid] = (strs(s["after"]), 1)
             if s.get("needed_by"):
@@ -14910,7 +14910,7 @@ def roadmap_holders(raw: str) -> dict[str, list[str]]:
     """{holder: its entries, in order}: each scope's id, and each No phase list's key (`No phase`,
     `<Product> No phase`). Every list a product of `products` may have is a holder, held or not,
     so `jig roadmap hold` may put an item in it before its first entry."""
-    out = {sid: p["holds_of"].get(sid, []) for p in roadmap_phases(raw) for sid, _ in p["scopes"]}
+    out = {sid: p["entries_of"].get(sid, []) for p in roadmap_phases(raw) for sid, _ in p["scopes"]}
     data = roadmap_records(raw) or {}
     out.setdefault(NO_PHASE, [])
     for pr in data.get("products") or []:
@@ -14986,7 +14986,7 @@ def roadmap_shape(data, where: str = ROADMAP) -> list[str]:
         if kind != "phase" and isinstance(r.get("id"), str) and r["id"] and not SCOPE_ID.fullmatch(r["id"]):
             out.append(f"{where}: {at}'s `id` holds a space or a /: an id is one word")
         for e in ([r["entry"]] if kind == "no_phase" and isinstance(r.get("entry"), str) else
-                  r["holds"] if kind == "scope" and isinstance(r.get("holds"), list) else []):
+                  r["entries"] if kind == "scope" and isinstance(r.get("entries"), list) else []):
             if isinstance(e, str) and not ENTRY.fullmatch(e):
                 out.append(f"{where}: {at} holds {json.dumps(e, ensure_ascii=False)}: an entry is "
                            "an item's id, a ULID")
@@ -15095,7 +15095,7 @@ def shown_state(x: dict) -> str:
 
 def show_cell(s: dict) -> str:
     # A No phase entry is an item, named as entry_cell names one.
-    h = (s.get("holds") or [{}])[0] if "entry" in s else {}
+    h = (s.get("entries") or [{}])[0] if "entry" in s else {}
     name = h.get("label") or h.get("name") or s["id"].rsplit("/", 1)[1]
     state = shown_state(s)
     room = SHOW_CELL - 3 - len(state)          # the brackets, and one space before the state
@@ -15121,7 +15121,7 @@ def show_box(title: str, scopes: list[dict], col: dict[str, int], lo: int, hi: i
         cols.setdefault(col[s["id"]], []).append(s)
     # A scope's entries sit under it, in its column and in their order.
     drawn = {c: [x for s in ss for x in [show_cell(s)] + [entry_cell(n, h) for n, h in enumerate(
-        s.get("holds") or [] if "entry" not in s else [], 1)]] for c, ss in cols.items()}
+        s.get("entries") or [] if "entry" not in s else [], 1)]] for c, ss in cols.items()}
     inner = max((hi - lo + 1) * (SHOW_CELL + 1) - 1, len(title) + 2)
     out = ["+" + f"- {title} ".ljust(inner + 2, "-") + "+"]
     for row in range(max((len(v) for v in drawn.values()), default=0)):
@@ -15140,9 +15140,9 @@ def render_show(phases: list[dict], items: list[dict], width: int = SHOW_WIDTH) 
     holds more than one; each product's No phase entries last. Wider than WIDTH, each phase is its
     own band, its first column at the left."""
     col = show_columns(phases, items)
-    labels = hold_labels(phases, items)
-    for h in [h for p in phases for s in p["scopes"] for h in s.get("holds") or []] + \
-            [h for s in items for h in s.get("holds") or []]:
+    labels = entry_names(phases, items)
+    for h in [h for p in phases for s in p["scopes"] for h in s.get("entries") or []] + \
+            [h for s in items for h in s.get("entries") or []]:
         h["label"] = labels[h["entry"]]
     groups: list[tuple[str, list[dict]]] = []
     for p in phases:
@@ -15227,7 +15227,7 @@ def ref_problems(phases: list[dict], items: list[dict] = (), waits: dict[str, tu
     names = {p["name"] for p in phases}
     # An entry a scope holds is a ref too, `<phase>/<scope>/<entry>`: a wait kept on a No phase
     # entry when it was placed. It waits on the entry alone, inside its scope.
-    held = {f"{sid}/{e}": sid for p in phases for sid, es in p.get("holds_of", {}).items() for e in es}
+    held = {f"{sid}/{e}": sid for p in phases for sid, es in p.get("entries_of", {}).items() for e in es}
     phases = phases + [list_phase(list(items))]
     scopes = {sid: p for p in phases for sid, _ in p["scopes"]}
     out: list[str] = []
@@ -15249,10 +15249,10 @@ def ref_problems(phases: list[dict], items: list[dict] = (), waits: dict[str, tu
                     # waits on its own work: it never starts. The entry's order says it instead.
                     if held[r] == who:
                         out.append(f"line {n}: {who} waits on {r}, an entry it holds itself: "
-                                   "put the entry first in its holds instead")
+                                   "put the entry first in its `entries` instead")
                     elif scopes.get(held[r], {}).get("name") == who:
                         out.append(f"line {n}: phase {who} waits on {r}, which one of its own scopes "
-                                   "holds, so it waits on itself: put the entry first in that scope's holds")
+                                   "holds, so it waits on itself: put the entry first in that scope's `entries`")
                     else:
                         edges.setdefault(who, []).append(r.rsplit("/", 1)[1])
                     continue
@@ -15906,12 +15906,12 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     for p in phases + [lp]:
         p["scopes"] = [{"id": sid, "what": what,
                         "after": waits_of(p, sid),
-                        "holds": [hold(e) for e in p.get("holds_of", {}).get(sid, [])]}
+                        "entries": [hold(e) for e in p.get("entries_of", {}).get(sid, [])]}
                        for sid, what in p["scopes"]]
         for s in p["scopes"]:
             s["product"] = p.get("product", "")
             # A scope is taken only by what it holds: one holding nothing is open.
-            s["state"] = holds_state(s["holds"]) if s["holds"] else "open"
+            s["state"] = entries_state(s["entries"]) if s["entries"] else "open"
         # A phase with nothing in it has nothing to finish, so it is never done: it would
         # otherwise read as finished work.
         p["empty"] = not p["scopes"] and not p["exit"]
@@ -15930,14 +15930,14 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     # Blocked is derived from refs, as states are from specs: a qualifier, never a fourth state.
     done = {p["name"] for p in phases if p["done"]} | {s["id"] for p in phases + [lp] for s in p["scopes"]
                                                        if s["state"] == "done"} \
-        | {f"{s['id']}/{h['entry']}" for p in phases for s in p["scopes"] for h in s["holds"] if h["state"] == "done"}
+        | {f"{s['id']}/{h['entry']}" for p in phases for s in p["scopes"] for h in s["entries"] if h["state"] == "done"}
     left, heads = waits_left(snap, fam, phases, lp["scopes"]), family_item_heads(snap, fam)
-    for h in [h for p in phases + [lp] for s in p["scopes"] for h in s["holds"]
+    for h in [h for p in phases + [lp] for s in p["scopes"] for h in s["entries"]
               if h["entry"] in heads and h["state"] not in ("done", "cancelled")]:
         if waits := left(*heads[h["entry"]][1:]):
             h["waits"] = waits
     for s in lp["scopes"]:
-        s["after"] = s["waits"] = s["holds"][0].get("waits", [])
+        s["after"] = s["waits"] = s["entries"][0].get("waits", [])
     lp.pop("done", None)
     # Each product's phases are ordered among themselves in file order, and so are the repo's
     # own: nothing orders one product after another but an (after …).
@@ -15992,11 +15992,11 @@ def entry_states(snap: Snapshot):
     return state
 
 
-def holds_state(holds: list[dict]) -> str:
+def entries_state(entries: list[dict]) -> str:
     """A scope's state from what it holds: done when every entry has ended; open while it holds
     only staged items, none of its work specced yet; taken otherwise (the owner: a scope is a
     container, and its specs are its work)."""
-    states = [h["state"] for h in holds]
+    states = [h["state"] for h in entries]
     if all(x in ("done", "cancelled") for x in states):
         return "done"
     return "open" if all(x in ("staged", "cancelled") for x in states) else "taken"
@@ -16263,7 +16263,7 @@ def cmd_roadmap(root: Path, args) -> int:
         for who, ref in unconfirmed(text, fam.owners):
             say(f"unconfirmed: {who} waits on {ref}, whose section doesn't say (needed by {who}): "
                 "the owner rules on it; it blocks nothing")
-    called = hold_labels(phases, items)
+    called = entry_names(phases, items)
     for who, ref in list_waits(phases, items):
         say(f"{who} waits on {ref_label(ref, called)}, which is in no phase: it can't close until that "
             "entry is placed or done")
@@ -16286,7 +16286,7 @@ def cmd_roadmap(root: Path, args) -> int:
         for s in p["scopes"]:
             waits = after(s) if s["state"] == "open" else ""
             print(f"  {s['id']:<24} {s['state']:<6} {waits}".rstrip())
-            for n, h in enumerate(s["holds"], 1):
+            for n, h in enumerate(s["entries"], 1):
                 print(f"    {n}. {called[h['entry']]}  {h['state']}  {after(h)}".rstrip())
     for at in dict.fromkeys(s["list"] for s in shown_items):
         print(at)
@@ -16301,15 +16301,15 @@ def list_waits(phases: list[dict], items: list[dict]) -> list[tuple[str, str]]:
     listed = {i["id"] for i in items}
     out = [(p["name"], r) for p in phases for r in p["waits"]]
     out += [(s["id"], r) for p in phases for s in p["scopes"]
-            for r in [r for r in s["waits"] if r not in p["waits"]] + [r for h in s["holds"] for r in h.get("waits", [])]]
+            for r in [r for r in s["waits"] if r not in p["waits"]] + [r for h in s["entries"] for r in h.get("waits", [])]]
     return [(who, r) for who, r in dict.fromkeys(out) if r in listed]
 
 
-def hold_labels(phases: list[dict], items: list[dict]) -> dict[str, str]:
+def entry_names(phases: list[dict], items: list[dict]) -> dict[str, str]:
     """Each entry the roadmap holds, by the name a person reads it by (name_labels), for one output."""
-    holds = [h for p in phases for s in p["scopes"] for h in s.get("holds") or []] + \
-        [h for s in items for h in s.get("holds") or []]
-    return name_labels([h["entry"] for h in holds], {h["entry"]: h.get("name", h["entry"]) for h in holds})
+    held = [h for p in phases for s in p["scopes"] for h in s.get("entries") or []] + \
+        [h for s in items for h in s.get("entries") or []]
+    return name_labels([h["entry"] for h in held], {h["entry"]: h.get("name", h["entry"]) for h in held})
 
 
 def roadmap_query(raw: str, phases: list[dict], items: list[dict], ids: list[str]) -> dict:
@@ -16330,12 +16330,12 @@ def roadmap_query(raw: str, phases: list[dict], items: list[dict], ids: list[str
     out: dict = {"phases": [], "no_phase": []}
     for p in phases:
         whole = not want or p["name"] in want
-        scopes = [{"id": s["id"], "state": s["state"], "record": recs.get(s["id"], {}), "holds": s["holds"]}
+        scopes = [{"id": s["id"], "state": s["state"], "record": recs.get(s["id"], {}), "entries": s["entries"]}
                   for s in p["scopes"] if whole or s["id"] in want]
         if whole or scopes:
             out["phases"].append({"key": p["name"], "type": p["type"], "state": p["state"],
                                   "record": own.get(p["name"], {}), "scopes": scopes})
-    out["no_phase"] = [{"list": i["list"], "entry": i["entry"], "name": i["holds"][0]["name"], "state": i["state"],
+    out["no_phase"] = [{"list": i["list"], "entry": i["entry"], "name": i["entries"][0]["name"], "state": i["state"],
                         **({"waits": i["waits"]} if i["waits"] else {}),
                         "record": {k: v for k, v in (("entry", i["entry"]), ("product", i["product"])) if v}}
                        for i in items if not want or i["list"] in want]
@@ -16487,9 +16487,9 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
             for p in data["phases"]:
                 for sc in p.get("scopes") or []:
                     if f"{phase_key(p)}/{sc.get('id')}" == holder:
-                        hs = [x for x in sc.get("holds") or [] if x != e] + ([e] if take else [])
+                        hs = [x for x in sc.get("entries") or [] if x != e] + ([e] if take else [])
                         # A wait the scope, or its phase, had on the entry is now a wait on its
-                        # own work: the entry goes first in its holds instead, and the wait goes.
+                        # own work: the entry goes first in its `entries` instead, and the wait goes.
                         own = f"{holder}/{e}"
                         selfwait = [rec for rec in (sc, p) for k in ("after", "needed_by")
                                     if take and own in strs(rec.get(k))]
@@ -16504,9 +16504,9 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
                             said.append(f"{holder} waited on {e}, now its own: dropped that wait, "
                                         f"{e} first in {holder}'s holds")
                         if hs:
-                            sc["holds"] = hs
+                            sc["entries"] = hs
                         else:
-                            sc.pop("holds", None)
+                            sc.pop("entries", None)
         else:
             product = holder.removesuffix(NO_PHASE).strip()
             data.setdefault("no_phase", [])
@@ -18412,7 +18412,7 @@ def rig_order(board: "Board") -> tuple[dict[str, int], dict[str, dict]]:
     at: dict[str, int] = {}
     for p in phases:
         for sc in p["scopes"]:
-            for h in sc.get("holds") or []:
+            for h in sc.get("entries") or []:
                 at.setdefault(h["entry"], len(at))
     return at, {i["entry"]: i for i in items}
 
@@ -18431,7 +18431,7 @@ def placements(board: "Board", listed: dict[str, dict], fixing: set[str] = froze
     item's): start it now, or place it on the roadmap to start later, in the scope it plainly
     fits (place_step), on the owner's yes. Never both."""
     fam = family(main_root(), board.trunk)
-    called = hold_labels([], list(listed.values()))
+    called = entry_names([], list(listed.values()))
     out = []
     for e, i in listed.items():
         if i["state"] not in ("staged", "specced") or e in fixing or not fam.ours(i.get("product", "")):
@@ -18508,7 +18508,7 @@ def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
     def item(p: dict, s: dict, who: str = "", entry: str = "") -> dict:
         return {"kind": "next-step", "id": s["id"], "path": f"{ROADMAP}#{s['id']}",
                 "content": f"{p['name']}\0{s['id']}\0{s['what']}\0{entry}",
-                "what": entry_need(entry, next((h["name"] for h in s.get("holds") or [] if h["entry"] == entry), ""))
+                "what": entry_need(entry, next((h["name"] for h in s.get("entries") or [] if h["entry"] == entry), ""))
                 if entry else s["what"],
                 "from": (NO_PHASE if p is lp else f"phase {p['name']}") + (f"; {who} waits on it" if who else ""),
                 "touches": [], "after": [], "scopes": [],
@@ -18553,16 +18553,16 @@ def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
                     continue
                 # A scope holding entries offers its first waiting spec, in its order: what's
                 # ready gets going. Its staged docs are rig's staged files, lined up after.
-                first = next((h["entry"] for h in s.get("holds") or []
+                first = next((h["entry"] for h in s.get("entries") or []
                               if h["state"] == "specced" and not h.get("waits")), "")
-                if s.get("holds") and p is not lp:
+                if s.get("entries") and p is not lp:
                     if first and not s["waits"] and ours(s.get("product", "")):
                         return item(p, s, who, first), blocked
                 elif s["state"] == "open" and not s["waits"] and s["id"] not in taken \
                         and ours(s.get("product", "")):
                     return item(p, s, who), blocked
                 nxt = [(r, who or s["id"]) for r in s["waits"] + [
-                    r for h in s.get("holds") or [] for r in h.get("waits", [])]]
+                    r for h in s.get("entries") or [] for r in h.get("waits", [])]]
             else:
                 continue
             for r, w in nxt:
@@ -18614,7 +18614,7 @@ def rig_state(root: Path, board: "Board") -> dict:
     # waits: starting it would be starting blocked work.
     phases, listed = roadmap_full(Snapshot(board.trunk), family(root, board.trunk)) or ([], [])
     # Waits stay refs, ids and all, for --json; rig_text names each entry by `names`.
-    names = hold_labels(phases, listed)
+    names = entry_names(phases, listed)
     blocked_by = {s["id"]: s["waits"] for s in [x for p in phases for x in p["scopes"]] + listed
                   if s["state"] != "done" and s["waits"]}
     # An item's own `after:` holds it too, as `jig open` reads it; a staged file's names of staged
@@ -19585,7 +19585,7 @@ def node_dir() -> Path:
     return git_common() / "jig"
 
 
-def scope_holds(trunk: str, scope: str) -> list[str] | None:
+def scope_entries(trunk: str, scope: str) -> list[str] | None:
     """The entries SCOPE holds on TRUNK, in order; None for no such scope."""
     return roadmap_holders(show_at(trunk, ROADMAP)).get(scope)
 
@@ -19636,19 +19636,19 @@ def cmd_send(root: Path, args) -> int:
 
 
 def follow_ends(data: dict, old: str, new_ids: list[str]) -> list[str]:
-    """OLD's place in DATA's holds and No phase lists given to NEW_IDS, and each wait on it made a
+    """OLD's place in DATA's `entries` and No phase lists given to NEW_IDS, and each wait on it made a
     wait on each of them. Returns what changed."""
     said = []
     for p in data.get("phases") or []:
         for sc in p.get("scopes") or [] if isinstance(p, dict) else []:
-            if isinstance(sc, dict) and old in (sc.get("holds") or []):
+            if isinstance(sc, dict) and old in (sc.get("entries") or []):
                 hs = []
-                for x in sc["holds"]:
-                    hs += [y for y in new_ids if y not in hs and y not in sc["holds"]] if x == old else [x]
+                for x in sc["entries"]:
+                    hs += [y for y in new_ids if y not in hs and y not in sc["entries"]] if x == old else [x]
                 if hs:
-                    sc["holds"] = hs
+                    sc["entries"] = hs
                 else:
-                    sc.pop("holds")
+                    sc.pop("entries")
                 said.append(f"{phase_key(p)}/{sc.get('id')} holds {', '.join(new_ids) or 'nothing'} for {old}")
     if isinstance(data.get("no_phase"), list):
         rows = []
@@ -20256,7 +20256,7 @@ def grant_state(home: Path, g: dict) -> tuple[str, str]:
         sc = scopes.get(b.get("value", ""))
         if sc is None or sc["state"] == "done":
             return "ended", "scope done"
-        left = [h["entry"] for h in sc["holds"] if h["state"] not in ("done", "cancelled")]
+        left = [h["entry"] for h in sc["entries"] if h["state"] not in ("done", "cancelled")]
         return "live", f"{len(left)} entr{'y' if len(left) == 1 else 'ies'} of {b['value']} left"
     return "ended", "ended"
 
@@ -20381,7 +20381,7 @@ def grant_start(root: Path, args) -> int:
         bound = {"kind": "until", "value": args.until, "until": grant_iso(t)}
     else:
         scope = args.wave or args.scope
-        if "/" not in scope or scope_holds(trunk, scope) is None:
+        if "/" not in scope or scope_entries(trunk, scope) is None:
             die(f"no scope {scope} in {trunk}'s {ROADMAP}: name it <phase>/<scope>, as `jig roadmap` shows it")
         bound = {"kind": "wave" if args.wave else "scope", "value": scope}
         if args.wave:
@@ -20427,9 +20427,9 @@ def grant_wave_specs(root: Path, trunk: str, scope: str) -> list[str]:
     for w in rig_state(root, board).get("waves", []):
         if w["scope"] == scope:
             return list(w["specs"])
-    holds = set(scope_holds(trunk, scope) or [])
+    held = set(scope_entries(trunk, scope) or [])
     specs = sorted({posixpath.normpath(j["spec"]) for j in board.jobs.values()
-                    if is_spec(j.get("spec") or "") and item_id_of(show_at(trunk, j["spec"])) in holds})
+                    if is_spec(j.get("spec") or "") and item_id_of(show_at(trunk, j["spec"])) in held})
     if not specs:
         die(f"no wave of {scope}: `jig rig` lists none, and no open job builds one of its specs")
     return specs
