@@ -54,7 +54,7 @@
   },
   "small-fixes": {
     "spec": ".jig/project/specs/small-fixes.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -66,7 +66,8 @@
       "plugin/templates/jig/process/rules/rules-workflow.md",
       "marketing/FEATURES.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "worker-chain": {
     "spec": ".jig/project/specs/worker-chain.md",
