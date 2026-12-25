@@ -82,7 +82,11 @@ itself: the hubnode and the owner read it from the files' `source:` lines and th
 
 A **sketcher** is a session that sketches for one designer, in its own sub-folder of the
 designer's folder (`jig sketcher <repo> [--product <name>] --name <slug>`, `sketches/<slug>/`).
-It writes only there, reads what its designer may read, and never stages or sends: the designer
-stages a ready sketch when the owner asks. The designer marks each sketch taken, declined or parked
-in its `record/sketches.md`, and `jig designer` lists only sketch folders holding an unmarked
-sketch.
+It reads what its designer may read, writes only there but for staging, and never sends. It keeps
+a `record.md`, the lasting account of its session, and a `handoff.md`, what it is in the middle of.
+A ready sketch is staged on the owner's word, by the designer or by the sketcher that made it: a
+sketcher stages only its own sketch, by the stage skill, second reader included, and in the same
+turn updates its record, listing the file, its target and the date under `## Staged`. The designer
+marks each sketch taken, declined or parked in its `record/sketches.md`, and `jig designer` lists
+only sketch folders holding an unmarked sketch. It also prints each file a sketcher's record lists
+as staged until the designer marks it there `staged by the sketcher <date>`, the date listed.

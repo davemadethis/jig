@@ -9,6 +9,15 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 - **Breaking:** stubnodes are gone: no hubnode on a second machine, no scope handed over. `jig take`, `jig pause`, `jig done-elsewhere` and `jig node`, `jig open --scope --node`, `jig watch --once`, and `jig send`'s needs take, gate, share, open and check (with `--file`, `--run`, `--at`, `--exit` and `--output`) are gone. Reach the one hubnode session from another machine by remote control. `jig send hubnode` writes into the trunk checkout's inbox and pushes nothing. A config holding `stubnodes` is refused at commit, and `jig update` lists it: delete the key.
 
+### Added
+
+- `/jig:checkpoint`, typed in a designer's or a sketcher's chat, brings its record and its handoff up to date: before a compaction, or before you change direction.
+- A sketcher may stage its own ready sketch on your word, by `/jig:stage`. It lists the file under `## Staged` in its record, and `jig designer` prints it until the designer marks it `staged by the sketcher <date>`.
+
+### Changed
+
+- **Breaking:** a sketcher keeps `record.md`, the lasting account, and `handoff.md`, what it is in the middle of, in place of `note.md`, and a designer moves in-progress material out of its record into its handoff. jig converts no file. By hand, in each `sketches/<slug>/` holding a `note.md`: run `jig sketcher` with the same `--name`, which makes the two files; move each line of `note.md` that still holds once the work in hand is finished into `record.md`, under its heading, and each line about the work in hand into `handoff.md`; add a dated line under `## Change log`; check that every line of `note.md` is now in one of the two, then delete it. Until then `jig designer` lists `note.md` as an unmarked sketch.
+
 ## v0.23.0 - 2026-12-24
 
 ### Removed

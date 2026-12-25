@@ -53,7 +53,8 @@ designed in it.
 - **Designing outside a repo:** `/jig:designer <repo> [--product <name>]`: makes a chat the
   designer for a repo of any kind, or for one product in it. To have a chat sketch for a
   designer, say "you're the sketcher for the widget in fw" in a chat of its own, or type
-  `/jig:sketcher`.
+  `/jig:sketcher`. `/jig:checkpoint`, in either, saves where the chat stands: before a compaction,
+  or a change of direction.
 - **Stepping away:** `/jig:grant --for 4h` (or `--until`, `--wave`, `--scope`): lends your
   word to one node for that bound, never for push, release or publish.
 - **To stop the permission prompt at each session start:** `/jig:autostart` shows the one-line
