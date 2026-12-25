@@ -15390,8 +15390,7 @@ def drop_entry(data: dict, entry: str) -> list[str]:
 # that happens to start the same never ends anything: `resolve <file>: <how> (<id>)`, `drop <file>:
 # <the owner's words> (<id>)` (the last parenthesis is the id, whatever the words hold), a split's
 # or join's `split|join <file> into <ids> (<id>)` body lines (a line from before the file was
-# written, `split|join into <ids> (<id>)`, ends its item all the same), a merge's `<id>: done
-# elsewhere`; a carried resolve, `resolve <file>: carried by <spec> (<id>)`; a forward, `forward
+# written, `split|join into <ids> (<id>)`, ends its item all the same); a carried resolve, `resolve <file>: carried by <spec> (<id>)`; a forward, `forward
 # <file> to <repo> (<id>)`. In a metarepo each leads with `ROADMAP: `, as M6 asks a subject there
 # to lead with what it touches.
 END_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?(?:(resolve|drop) [^\s:]+: .*|(split|join) (?:[^\s:()]+ )?into [^()\n]+) \(({ITEM_ID})\)$")
@@ -15409,16 +15408,14 @@ def item_subject(root: Path, subject: str, lead: str = "ROADMAP") -> str:
 
 
 def message_ends(text: str) -> dict[str, str]:
-    """Each id commit messages TEXT end, to how: resolve done, drop, split or join cancelled, done
-    elsewhere done. A carried resolve is no end (its carrier's work is), nor is a forward (the
-    item lives on in another repo). The first to name an id says."""
+    """Each id commit messages TEXT end, to how: resolve done, drop, split or join cancelled. A
+    carried resolve is no end (its carrier's work is), nor is a forward (the item lives on in
+    another repo). The first to name an id says."""
     out: dict[str, str] = {}
     for m in END_SUBJECT.finditer(text):
         if m.group(1) == "resolve" and CARRIED_SUBJECT.match(m.group(0)):
             continue
         out.setdefault(m.group(3), "done" if m.group(1) == "resolve" else "cancelled")
-    for m in re.finditer(rf"(?m)^({ITEM_ID}): done elsewhere", text):
-        out.setdefault(m.group(1), "done")
     return out
 
 
@@ -15509,7 +15506,7 @@ def ended_items(snap: "Snapshot", board: "Board | None" = None) -> dict[str, str
     its id (`Id:`), or a trunk commit resolved it into a page, a record or the roadmap;
     `cancelled` once one dropped it, or split or joined it into new items."""
     out: dict[str, str] = {}
-    # Trunk's own line: each end is a commit there, or a merge's message (done elsewhere).
+    # Trunk's own line: each end is a commit there.
     out.update(message_ends(trunk_messages(snap)))
     for n in notes_in(snap):
         if n.landed and not n.partial:
