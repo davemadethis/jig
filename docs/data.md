@@ -13,7 +13,7 @@ A repo takes the standard by setting `data` in `.jig/process/config.json`:
 
 | Key | What it holds |
 |---|---|
-| `schema` | the schema every table and view lives in; a metarepo and its pararepos share one name |
+| `schema` | the schema every table and view lives in; a family shares one name, its head's, which the head gives even with no database of its own |
 | `app_role` | the role the running app connects as, which only reads and writes rows |
 | `library_tables` | the tables a library owns, which keep its names |
 | `migrations` | globs matching the migration files |
@@ -28,7 +28,7 @@ people, the public. A rule marked with a hazard is on while the config lists it.
 privacy search gates. That search knows no key or password by its look, so credentials take both.
 
 The hook refuses a key under `data` it doesn't know, a value of the wrong shape, a hazard or an
-exposure off its list, a sign-off that isn't a date, and in a pararepo a schema name other than its metarepo's on its trunk.
+exposure off its list, a sign-off that isn't a date, and in a family's member a schema name other than its head's on its trunk.
 
 ## Tables in the systems map
 

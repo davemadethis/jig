@@ -61,7 +61,7 @@ Otherwise:
    Cited column: on each old page's row, every member file that cites it, with the heading it
    names (or the bare path). Migration moves citations; it never changes a claim.
 
-   **In a metarepo** (`kind: meta` in trunk's config), first drop each `not_docs` glob survey says
+   **In a metarepo** (`docs_only: true` in trunk's config), first drop each `not_docs` glob survey says
    hides pages (a code repo's reading of the tree, where they were content, not docs): on the
    owner's yes, on trunk, then survey again, so its rows seed the remap. Every page goes to
    `docs/<genre>/<name>.md`,

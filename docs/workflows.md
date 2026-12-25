@@ -41,10 +41,10 @@ never writes code, edits a member repo or owns a roadmap. Its hubnode keeps the 
 snapshot for a change that crosses families, commits them all, and shows you one list of what
 waits on you across the families when you ask what is open.
 
-How it settles follows the family's type. In a mono family its settlement is a staged
-`decisions` item in the metarepo, which that hubnode resolves on your word. In a poly family it
+How it settles follows the family's head. Where that is a metarepo, its settlement is a staged
+`decisions` item in the metarepo, which that hubnode resolves on your word. Where it holds code, it
 works one-on-one with each member's hubnode, and each member's part lands there as its own
-staged item. In a meso family it works with the private repo's hubnode alone. Each settlement
+staged item. A public runs no session, so its private repo's hubnode answers for it. Each settlement
 collects positions blind, settles the parts that trade against each other as one package in at
 most two rounds. The coordinator then sees it carried out: it rehearses its instructions, and
 each hubnode its own part, in throwaway copies; each hubnode asks you everything it still needs in
@@ -74,7 +74,7 @@ A subnode takes one of five roles, or, in a private repo that exports, the publi
 | checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey |
 | publisher | 2, 2 | export: a private repo's release to one of its publics, its diff read and reported |
 
-The hubnode's own steps belong to no role: assign, gate, merge, release, push and publish. jig
+The hubnode's own steps belong to no role: plan, assign, gate, merge, release, push and publish. jig
 itself, with no model, refuses a step out of order. It also removes a merged job's clean
 worktree and branch, and deletes the branch on trunk's remote when the merge holds its tip.
 
@@ -82,7 +82,10 @@ worktree and branch, and deletes the branch on trunk's remote when the merge hol
 
 Tiers and efforts are numbers, and `plugin/tiers.json` maps them to model families, at any
 version, and effort levels. A lower number is stronger. So a new version of a model needs no
-change, and only a new family changes one file, never the rules.
+change, and only a new family changes one file, never the rules. Its `family` names the vendor of
+each tier's model. Where it names two or more, `jig wave plan` says whether a job's reviewer is in
+the worker's family, and `jig reviewed` warns when a review ran there, given the file with `--tiers`.
+The review still counts.
 
 `python3 .jig/jig.py roles` prints each role's settings in effect. A repo can set its own in
 `roles` in `.jig/process/config.json`, each with its reason.
@@ -96,11 +99,11 @@ change, and only a new family changes one file, never the rules.
 | Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `python3 .jig/jig.py open` | merge only on the owner's word or a live grant's |
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a worker's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing, nor one whose cites file matches both sides apart from stamps |
-| Bug | investigate → spec ⇢ Job | a worker's third blocking review, a feedback group, or the owner's `/jig:investigator` | in a job, the investigator's one fix round, then a new worker; never on a session's own reading that something is broken |
+| Bug | investigate → spec ⇢ Job | a worker's third blocking review, a feedback group, or the owner's `/jig:investigator` | in a job, at a third strike the worker starts the first and builds its fix, one round; a second only on the owner's go, the investigator's one fix round, then a new worker; never on a session's own reading that something is broken |
 | Feedback | group + sort ⇢ investigate + spec ⇢ Job | staged feedback, in the jig repo | one investigate + spec per root cause; an obvious flaw skips investigate, into an unopened spec or the round's fix spec |
 | Draft | spec \| group \| investigate ⇢ read → merge | `python3 .jig/jig.py open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
-| Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
+| Wave | plan → assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word, never a grant's |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:adopt` | the spec is the remap; the last job is the cleanup |
@@ -116,10 +119,10 @@ tag and any push.
 
 ## Exports
 
-A repo can keep its working material private and still publish. In a meso relationship the
+A repo can keep its working material private and still publish. The
 private repo is the source of truth and each of its publics is generated from it:
-`visibility: private` in `.jig/process/config.json`, with its publics listed (as a meso family's
-head, its `members`; otherwise `publics`), makes a repo export. Its
+`visibility: private` in `.jig/process/config.json`, with its publics listed in
+`publics`, makes a repo export. Its
 `.jig/process/export.json` lists every tracked file as public or private, once per public, and the
 commit hook refuses a file in neither list or in both. `.jig/` is always private. Its pushes go only to
 remotes nobody else can read.
@@ -166,7 +169,9 @@ review and the items left open, which your next `/jig:decide` draws. The rules a
 that step continues a session or starts a new one, and for a job with changes, the tests they
 run: the changed [systems](glossary.md#system)' tests, then those of the systems that depend on
 them. The hubnode reads it before assigning anything. A job's review says `fresh context, the worker
-starts it`: the worker starts its own reviewer, or the investigator does in its fix round.
+starts it`: the worker starts its own reviewer, or the investigator does in its fix round. A job's
+first `investigate` says the same. A job that has used its first Bug and is blocked again reads
+`stopped — the owner`: it waits for you to say whether a second one runs.
 
 A new session's line ends `start it now`, and so does a draft's read, which needs a fresh context. The hubnode starts it as soon as the step is due, at
 its role's settings, without asking you, and tells you in one line what started; it briefs an
@@ -182,13 +187,18 @@ command that lets your desktop app start these sessions without a permission pro
 what, what waits on you (the notes sessions left you among it), and the [roadmap](glossary.md#roadmap)'s next step. Then it asks you one batch of decisions
 and acts on your answers. `/jig:rig auto` writes the specs and starts the jobs it can without
 asking, and leaves your questions open for later. In a [family](glossary.md#family) it opens with the family's
-type, head and members, and who couldn't be reached.
+name, head and members, or the head it couldn't find.
 
-A roadmap scope with two or more specs that can start now is a wave. The rig prints one `wave:`
-line for it, with the sessions it needs: per job a worker and two reviewers, and per wave a
-checker, an investigator and two spare reviewers. It offers the wave as one decision. On your
-yes the hubnode opens every spec as a job and starts all of those sessions on that turn, idle
-until each is briefed, so no later step waits on you to start one. A wave is one scope at most.
+A roadmap scope with two or more specs that can start on one yes is a wave: at least one can start
+now, and the rest wait only on others in the wave or on open jobs. The rig prints one `wave:` line
+for it, `/jig:wave` plans it with you, and the rig offers it as one decision. On your yes the
+hubnode starts one worker for every spec on that turn, so no later step waits on you to start one. A
+spec that can start now opens as a job. A spec that waits has its worker read the spec and the code
+it waits for, send a short plan, and hold; when that job merges, the hubnode opens the spec's job
+and the same worker goes on. The wave's checker starts too. Each worker starts its
+own reviewers and its job's first investigator; where the host has no subagents, the wave starts
+those as well: two reviewers for each job, two spare, and one investigator. The hubnode records each worker it starts, and jig reminds it, on your prompts, of any it
+missed. A wave is one scope at most, and your yes on it covers no merge.
 
 ## The drawing
 
@@ -197,5 +207,5 @@ The same nodes, roles and workflows, drawn from the data in `jig.py`.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/roles-and-flows-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="../assets/roles-and-flows-light.svg">
-  <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes specs, and merges several into one when they build one thing; investigate (2,1) finds a cause and writes the spec for what it found; work (2,3, one session, to its third strike) builds, hands off, fixes and syncs; review (2,2, always a fresh context) runs review-work, review-change and a draft's read; check (3,4) runs the complete suite, before a release too, traces a failed batch and surveys; publisher (2,2) exports a private repo's release and reads its diff; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, check, merge; Fix and Sync are work, review-change, handoff; Bug is investigate, spec, then a Job; Feedback, Draft, Batch, Wave, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
+  <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes specs, and merges several into one when they build one thing; investigate (2,1) finds a cause and writes the spec for what it found; work (2,3, one session, to its handoff) builds, hands off, fixes and syncs; review (2,2, always a fresh context) runs review-work, review-change and a draft's read; check (3,4) runs the complete suite, before a release too, traces a failed batch and surveys; publisher (2,2) exports a private repo's release and reads its diff; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, check, merge; Fix and Sync are work, review-change, handoff; Bug is investigate, spec, then a Job; Feedback, Draft, Batch, Wave, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
 </picture>

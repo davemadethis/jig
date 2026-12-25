@@ -1,7 +1,7 @@
 {
   "roadmap-waits": {
     "spec": ".jig/project/specs/roadmap-waits.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
@@ -15,73 +15,7 @@
       "plugin/skills/rig/SKILL.md",
       "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
-    "reserved": {}
-  },
-  "wave-plan": {
-    "spec": ".jig/project/specs/wave-plan.md",
-    "state": "claimed",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/tiers.json",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
-      "plugin/templates/jig/process/rules/rules-jobs.md",
-      "plugin/templates/jig/process/rules/rules-handoff.md",
-      "plugin/skills/hubnode/SKILL.md",
-      "plugin/skills/rig/SKILL.md",
-      "plugin/skills/worker/SKILL.md",
-      "plugin/skills/reviewer/SKILL.md",
-      "docs/commands.md",
-      "docs/workflows.md",
-      "docs/jobs.md",
-      "assets/roles-and-flows-dark.svg",
-      "assets/roles-and-flows-light.svg",
-      "plugin/skills/investigator/SKILL.md",
-      "plugin/skills/subnode/SKILL.md",
-      "plugin/skills/help/SKILL.md",
-      "plugin/hooks/hooks.json",
-      "plugin/scripts/inbox.sh",
-      "plugin/scripts/wave-workers.sh",
-      "docs/hooks.md"
-    ],
-    "reserved": {}
-  },
-  "family-declaration": {
-    "spec": ".jig/project/specs/family-declaration.md",
-    "state": "claimed",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "docs/commands.md",
-      "docs/data.md",
-      "docs/metarepos.md",
-      "docs/hooks.md",
-      "docs/glossary.md",
-      "docs/workflows.md",
-      "README.md",
-      "plugin/scripts/session-start.sh",
-      "plugin/skills/init/SKILL.md",
-      "plugin/skills/repos/SKILL.md",
-      "plugin/skills/coordinator/SKILL.md",
-      "plugin/skills/hubnode/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-repos.md",
-      "plugin/templates/jig/process/rules/rules-export.md",
-      "plugin/templates/jig/process/rules/rules-docs.md",
-      "plugin/templates/jig/process/rules/rules-data.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
-      "plugin/templates/jig/process/rules/rules-jobs.md",
-      "plugin/templates/jig/process/rules/rules-decisions.md",
-      ".jig/product/decisions/0005-table-names-and-schema.md",
-      "plugin/skills/adopt/pages.md",
-      "plugin/skills/rig/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-roadmap.md"
-    ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }

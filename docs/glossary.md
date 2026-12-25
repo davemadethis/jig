@@ -68,13 +68,37 @@ A job's two file lists. A file a job owns is one no other open job may change. A
 shares, others may change too. They aren't permissions on the file system: a git hook checks
 them at every commit.
 
-## Meso relationship
+## Metarepo
 
-The link from one private repo to one or more publics made from it: a meso family's head and its
-members, or a private repo's `publics` in another family. The private repo is the source of truth,
-every file it tracks classified public or private for each public; a public holds only what the
-export writes, one commit per release. It isn't a fork or a mirror: nothing flows back but what a
-job ports.
+A repo of docs only: what belongs to no single product of several product repos, the split
+between them, rules binding several products with no artifact, the roadmap and the decisions
+settled between them. A contract with an artifact is led by the repo holding its files and tests,
+and the others cite it. It holds no code and copies nothing from them.
+
+### Family
+
+A head and the repos whose configs name it as their `head`. The head's config holds the family's
+name, and nothing lists the members. A repo is in one family at most. Inside a family, text names
+each repo plainly; outside it, a repo is written as its [token](#token). A repo with no head that
+no other repo names is a family of one.
+
+### Orthorepo
+
+A repo of its own, with no metarepo at its head: what `jig init` makes. Its family's head, if it
+has one, holds code too. It isn't a monorepo.
+
+### Pararepo
+
+A code, firmware or hardware repo whose family's head is a metarepo: it plans from that repo's
+roadmap and cites its docs. It asks
+the metarepo for a change by staging a file there. It isn't a fork or a submodule.
+
+## Public
+
+A repo made from one private repo by its [export](#export), and listed in that repo's `publics`.
+The private repo is the source of truth, every file it tracks classified public or private for each
+public; a public holds only what the export writes, one commit per release, and is in no
+[family](#family). It isn't a fork or a mirror: nothing flows back but what a job ports.
 
 ### Export
 
@@ -100,32 +124,6 @@ out of the text.
 Whether a repo is `public` or `private`, a key of every repo's config. Any repo may be private but
 a public export. A private repo that lists publics exports to them and never pushes where anyone
 can read.
-
-## Metarepo
-
-A repo of docs only: what belongs to no single product of several product repos, the split
-between them, rules binding several products with no artifact, the roadmap and the decisions
-settled between them. A contract with an artifact is led by the repo holding its files and tests,
-and the others cite it. It holds no code and copies nothing from them.
-
-### Family
-
-The repos that share a family name in `jig repos` (`jig repos family <name> <repo>…`). Each
-repo's config gives the family's type, its one head and the head's members: `mono`, a metarepo
-and its pararepos; `meso`, a private repo and its publics; `poly`, two or more orthorepos. A repo is
-in one family at most, whatever its relationships in it. Inside a family, text names each repo
-plainly; outside it, a repo is written as its [token](#token). A repo with no family name is a
-family of one.
-
-### Orthorepo
-
-A repo of its own, in no metarepo's family: `kind: ortho` in its config, what `jig init` makes.
-It isn't a monorepo.
-
-### Pararepo
-
-A code, firmware or hardware repo that plans from a metarepo's roadmap and cites its docs. It asks
-the metarepo for a change by staging a file there. It isn't a fork or a submodule.
 
 ## Record
 

@@ -87,6 +87,9 @@ different settings or nothing but files (the checker), or a new worker takes a j
 brief. A job's review is no start of yours (**review**, below). A session never changes
 model or effort once it holds context: the change discards its cache.
 
+A worker's question about its job's scope is yours to put to the owner (`/jig:decide`, Once asked);
+send the answer back in the owner's words. No worker or subagent asks the owner itself.
+
 Relay a subnode's report in its facts: what changed, in which file, how many. Leave out
 generalities like breaks, all, well beyond unless you checked them, and check a claim before you
 pass it on.
@@ -116,9 +119,9 @@ role skill's **Brief**: every brief opens with `running <model> at <effort>`, th
 configured settings. Its first reply starts with `running <model>`, the model read from its
 own settings, and no effort: a session's read of its own effort has been wrong too often to
 act on. You check the effort with the host's readout of that session when it has one, and
-record a review you started, once, with the configured numbers and its blocking findings
-(`jig reviewed --tier N --effort N --ran "..." --blocking N`, `--change` for a
-review-change), as `/jig:reviewer` says. A self-read the host
+record a draft's read, once, with the configured numbers and its blocking findings
+(`jig reviewed --tier N --effort N --ran "..." --blocking N`), as `/jig:reviewer` says: a job's
+reviewer records its own review. A self-read the host
 contradicts is never a mismatch; only a model of another family is. A mismatch stops a raised
 session: tell the owner, don't brief it. A subagent, or a session `jig roles --from` says to
 start with its settings, gets its brief in the same prompt, so that prompt also says: "if your own model
@@ -144,22 +147,36 @@ the owner's next turn, unasked. It never becomes a question, and the step never 
 session.
 
 **A wave.** The host lets you start a session only on a turn the owner began, so a step whose
-session is due on another session's turn waits for the owner's next turn. A wave (`jig rig`'s `wave:`
-line, the Wave flow in `jig flows`) starts them all on the owner's yes, or a live grant's
-holder's (A grant, below), on that turn: the
-sessions its `sessions` names, each at its role's settings as above, with the holding prompt
-(only the `running` line, then wait) where its brief isn't due yet. Each job's worker gets its
-brief at once. After that each step is a message briefing one idle session of its role, never a
-new session. A session briefed for one review is never briefed for another, so every review
-keeps a fresh context; the spare reviewers take the reviews past a job's two, the investigator
-a Bug, the checker the wave's one batch check. A pool used up before its wave ends is topped
-up on the owner's next message, never by waiting on a card.
+session is due on another session's turn waits for the owner's next turn. So a wave (`jig rig`'s
+`wave:` line, the Wave flow in `jig flows`) starts every session it needs on the turn the owner
+says yes to it, or a live grant's holder does (A grant, below), each at its role's settings as
+above. Plan it first (`/jig:wave`). On that turn:
+- **One worker for each of its specs**, in a session of its own, so the owner can talk to it. A
+  spec that can start now: open its job, and its worker gets the kickoff at once. A spec in the
+  wave's `reading` waits on another job: its worker gets the reading brief (`/jig:worker`, Reading
+  first) and has no job or worktree yet. Settle what its plan asks for while it holds. When the job
+  it waits on merges, open its job and message that worker the kickoff: no new session.
+- **One checker**, with the holding prompt (only the `running` line, then wait), for the wave's one
+  batch check.
+- **Reviewers and an investigator only where the host has no subagents:** then the wave starts the
+  whole pool its `sessions` names, these holding too: the investigator takes a job's first Bug. Each review briefs an idle one, never one briefed
+  for another review; the spares take the reviews past a job's two. A pool used up before its wave
+  ends is topped up on the owner's next message, never by waiting on a card.
+
+Record each worker as you start it, `jig wave started <spec>…`, or why one isn't started, `--not
+"<reason>"`: once the jobs are open, one command covers every spec the owner left out. Opening one
+of a wave's specs starts the wave. Opening or starting one that had a reason takes the owner's later yes, so it clears the
+wave's other reasons too: give again those that still hold. jig names each spec with no record on the owner's next prompt and refuses that turn's
+end once. The record is your word: never record a worker you haven't started.
+
+After that a step is a message to a session already started. The yes starts the wave and covers no
+merge: each job's merge waits for the owner's word, or a live grant's.
 
 Every subnode runs outside the trunk checkout, in a worktree a jig command made, named in its
 brief; the command that records its work removes it (`.jig/process/rules/rules-jobs.md`, Nodes).
 A job's worker runs in its worktree, a gate's check in the gate's checkout. A review runs in the
 checkout `jig checkout review <job>` makes, at the job's tip: it can't move while the worker goes
-on, and `jig reviewed`, run in the job's worktree, records what it holds and removes it. A check
+on, and `jig reviewed`, run there by the reviewer, records what it holds and removes it. A check
 for a batch or a release runs in `jig checkout check`'s, a publish in `jig checkout publish
 <tag>`'s. A spec from files, a merge of specs, and a feedback group's grouping and investigation are draft
 jobs: `jig open <name> --draft --owns <inputs>`, their session commits on the job's branch, and
@@ -179,9 +196,9 @@ and read them back from there for the summary. A spec from the conversation is c
 trunk only once its read is shown.
 
 **review** of a job is started by the session that holds its build, as a subagent in a fresh
-context (`/jig:worker`, Review), which records it; you hear from that session at its handoff or its
-last strike. Where the host has no subagents it reports to you, and you start a new session for the
-review and record it. **check**, like every role's test and check runs, goes
+context (`/jig:worker`, Review), and the reviewer records it; you hear from the building session at its
+handoff or its last strike. Where the host has no subagents it reports to you, and you start a new
+session for the review, with the packet `jig checkout review <job>` prints and the worker's report as its whole brief. **check**, like every role's test and check runs, goes
 through `jig queue`: the machine's queue, shared by every repo on it, runs a few at once and
 hands the cores to the earliest (`.jig/process/rules/rules-workflow.md`, The queue).
 
@@ -227,10 +244,13 @@ fix.
 A gap in jig itself, yours or a subnode's find, is told to the owner, for them to call
 `/jig:feedback` (`.jig/process/rules/rules-jobs.md`, The rules), and never goes into a session's memory.
 
-At a worker's third strike `jig next` names the investigator: start it from
-`/jig:investigator`'s brief, in the job's worktree. Put each finding of its bug spec to the owner
-and send the rulings back: it makes the fix itself, for one strike. When that is blocked, start
-the new worker `jig next` names, `<job> work <n>`, from `/jig:worker`'s brief with the fix brief's
+A job's first Bug, at a third strike, is its worker's (`/jig:worker`, Bug), or yours to start where the host has no
+subagents. When `jig next` says a job is stopped for the owner, start nothing: show the owner the
+bug spec and the findings left, and ask whether a second Bug runs (`/jig:decide`). On their go,
+start the investigator from `/jig:investigator`'s brief, in a new session in the job's worktree, with
+their words quoted and dated: its spec carries them, or `jig reviewed` refuses. Put each finding
+of that spec to the owner and send the rulings back: it makes the fix itself, for one strike. When
+that is blocked, start the new worker `jig next` names, `<job> work <n>`, from `/jig:worker`'s brief with the fix brief's
 path (`.jig/process/rules/rules-workflow.md`, Contracts). Bug runs only when a workflow or the owner calls it.
 
 A review with no blocking findings ends the fixing: the job hands off, as `jig next` says.
@@ -383,8 +403,8 @@ fixed in the private repo and released again: never edit a public clone.
 
 ## A family
 
-`jig status` opens with the family (`.jig/process/rules/rules-repos.md`): its name, type, head and
-members, and who wasn't reached. A public's issues and pull requests are the owner's to read on
+`jig status` opens with the family (`.jig/process/rules/rules-repos.md`): its name, head and
+members, or the head that isn't on this machine. A public's issues and pull requests are the owner's to read on
 the remote: never read them yourself, and never start a session in the public clone.
 
 What this repo asks of another is a file staged there (`/jig:stage`), and that repo's owner
@@ -449,7 +469,7 @@ column its waits put it in. Nothing writes a view file: states are read live.
 
 ## A family change
 
-In a repo with a family name (`jig repos`), a change whose Touches cross two or more of the
+In a repo of a family (`jig status` opens with its line), a change whose Touches cross two or more of the
 family's repos goes to the family's coordinator (`/jig:coordinator`), which settles it with
 each member's hubnode; you take your part as it sends it. Message the coordinator your
 introductions name: the introductions file beside the repos list (`jig repos` prints its path),

@@ -27,7 +27,7 @@ A rule marked with a hazard is on while the config lists it. Exposure rises only
 
 ## Names
 
-- **D1** [2] Every table and view lives in the schema named in the repo's config, never in `public`. A metarepo and its pararepos share one schema name. Why: a product family reads as one namespace wherever its tables sit. Held by the schema check; at stop.
+- **D1** [2] Every table and view lives in the schema named in the repo's config, never in `public`. A family shares one schema name, which its head's config gives, with a database of its own or not; a member with no database names none. Why: a product family reads as one namespace wherever its tables sit. Held by the schema check; at stop.
 - **D2** [2] A table is `<system>_<objects>`, for the system that owns it (`rules-systems.md`); a view is `<system>v_<objects>` (`acme.orders_line_items`, `acme.ordersv_open_orders`). Why: the name says whose page and tests go with it, and tells a view from a table. Held by the schema check; at stop.
 - **D3** [2] The first column of every table is its primary key: an auto-incrementing integer of at least 32 bits, not null. Why: a key with no meaning never changes when the data does, integers join cheaply, and every table reads the same way. Held by the schema check; at stop.
 - **D4** [2] The primary key is `<object>_id`, for the one object a row holds (`line_item_id`). Why: the key says what it identifies wherever it appears. Held by the schema check; at stop.

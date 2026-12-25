@@ -11,7 +11,7 @@ jig init writes`; anywhere else they write nothing and say where it is written. 
 `ROADMAP.md` that is the repo's own holds it back until its content is moved into
 `.jig/project/roadmap.json` (`jig update` lists it). On trunk the hook refuses a commit removing it. jig
 writes none in a pararepo, which plans from its metarepo's (Products, below): once its
-config says `kind: para`, `jig init` removes the empty structure a plain init wrote.
+config names a docs-only `head`, `jig init` removes the empty structure a plain init wrote.
 A repo is for one software product, and the hardware that runs it may be defined there, its
 pages segmented within `docs/` as the hardware skill's board pages are; so a stand-alone repo
 keeps one roadmap with no product level in it. A pararepo with no roadmap of its own plans from

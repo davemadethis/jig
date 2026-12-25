@@ -31,7 +31,7 @@ refuses a step taken out of order.
 | reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review), read (a draft against its sources); always a fresh context | tier no worse than the worker's; any effort |
 | checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey | nothing: fixed commands |
 
-The hubnode's own steps, which are no role's: assign, gate, merge, release, push, publish. jig itself
+The hubnode's own steps, which are no role's: plan, assign, gate, merge, release, push, publish. jig itself
 (no model) refuses a step out of order, and removes a merged job's clean worktree and branch.
 
 Tier 1 is the best model the tool has; a higher number is a lesser model. Effort 0 is the
@@ -44,19 +44,19 @@ job's worker); `⇢` starts a new one, or a reviewer's fresh context.
 
 A **fresh context** is a subagent or a session given only the inputs `/jig:reviewer` names, which
 has seen none of the conversation. Every review runs in one, a draft's read too. The session that
-holds a job's build starts its reviewer, a new one each time; the hubnode starts a draft's reader,
-and a job's reviewer where the host has no subagents. Whoever started it records the review.
+holds a job's build starts its reviewer, a new one each time, with the packet `jig checkout review`
+prints and only its own report under it; the hubnode starts a draft's reader, and a job's reviewer where the host has no subagents.
 
 | Workflow | Steps | Trigger | Controls |
 |---|---|---|---|
 | Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `jig open` | merge only on the owner's word or a live grant's |
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a worker's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
-| Bug | investigate → spec ⇢ Job | a worker's third blocking review, a feedback group, or the owner's `/jig:investigator` | in a job, the investigator's one fix round, then a new worker; never on a session's own reading that something is broken |
+| Bug | investigate → spec ⇢ Job | a worker's third blocking review, a feedback group, or the owner's `/jig:investigator` | in a job, at a third strike the worker starts the first and builds its fix, one round; a second only on the owner's go, the investigator's one fix round, then a new worker; never on a session's own reading that something is broken |
 | Feedback | group + sort ⇢ investigate + spec ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one investigate + spec per root cause; an obvious flaw skips investigate, into an unopened spec or the round's fix spec |
 | Draft | spec \| group \| investigate ⇢ read → merge | `jig open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
-| Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
+| Wave | plan → assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word, never a grant's |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:adopt` | the spec is the remap; the last job is the cleanup |
@@ -72,9 +72,8 @@ safe if it goes public later:
 2. A registered repo outside this repo's family is written only as its token, `repo-` and 8 hex
    digits of a keyed hash that only the owner's machines can make: its name, aliases, folder and
    own name, its family's name, and any path into its folder (`repo-3f9a2c1b/docs/x.md`). The one
-   question is whether two repos share a family name
-   in `jig repos` (`jig repos family <name> <repo>…`): inside the family, names and the family name
-   stay plain. A repo with no family name has only itself. `jig repos` prints each token.
+   question is whether two repos have the same head (`rules-repos.md`, Family): inside a family, its
+   repos' names and the family's name stay plain, and so do the publics a repo lists. A repo with no family has only itself. `jig repos` prints each token.
 
 In every repo, whatever its remote, the commit hook and pre-push also refuse a commit of the
 owner's made under any name but their GitHub one (`jig privacy identity`).
@@ -118,8 +117,8 @@ with the defaults.
 **Session rules.**
 1. A session never changes model or effort once it holds context: a model change discards its
    cache, and the next turn re-reads everything at full price.
-2. A worker is one session, which keeps the build through every fix and sync until its third
-   strike (Contracts). The other roles may be subagents.
+2. A worker is one session, which keeps the build through every fix, sync and first Bug, until the
+   job waits on the owner (Contracts). The other roles may be subagents.
 3. A new session starts only when the role changes and the new role needs different settings or
    nothing but files (the checker), or when a new worker takes a job from its fix brief. The
    reviewer's fresh context is a subagent, or a new session where the host has none.
@@ -127,23 +126,23 @@ with the defaults.
 **Contracts.** Each is a refusal naming the missing step.
 - `jig merge <job>` refuses a job not marked gated, but a draft job, which it refuses until its
   read is recorded at its branch's tip.
-- A review reads a commit in its own checkout, `jig checkout review <job>`, which can't move
-  while the worker goes on. `jig reviewed`, run in the job's worktree, records the commit that
-  checkout holds and removes it; with no review checkout (working alone) it records HEAD. A
-  draft's read is recorded at the tip, once the drafter has fixed what it reported.
-- `jig reviewed --blocking N` records the blocking findings a review left; `jig handoff`
-  refuses while the newest review of HEAD has any.
+- A review reads a commit in its own checkout, `jig checkout review <job>`, which can't move while
+  the worker goes on. The reviewer records it there with `jig reviewed`, which removes the checkout;
+  the job's worktree can neither record that review nor replace it. Working alone, it records HEAD. A
+  draft's read is recorded in the job's worktree, once the drafter has fixed what it reported.
+- `jig reviewed --blocking N` records the blocking findings a review left; `jig handoff` and `jig
+  gate` refuse while the newest review has any, and a commit with none recorded.
 - Strikes are counted per worker and per part of a job (a handoff note, `--partial` too, ends a
   part): each review that records blocking findings, full or `--change`, the first review-work
   included, is one, and a clean review between them resets nothing. The third strike starts Bug:
-  the next `jig reviewed` is refused, full or `--change`, until a spec for the job carrying
-  `Bug-for: <job>` on a line of its own, outside fenced code, is committed in that part.
-- The investigator runs in a new session in the job's worktree. The owner rules on each finding
-  in its bug spec, then the investigator makes the fix itself, and has one strike. A clean review
-  leaves the job with it, through the should-fix round and the handoff. A blocked one gives the
-  job to a new worker, `<job> work <n>`, from the fix brief `.git/jig/briefs/<job>-work-<n>.md`
-  (`/` in the job's name as `-`), with three strikes of its own before Bug starts again. Each Bug
-  needs its own spec at a new path: an earlier one, edited or moved, counts for nothing.
+  the next `jig reviewed` is refused, full or `--change`, until a spec carrying `Bug-for: <job>` on
+  a line of its own, outside fenced code, is committed: each Bug's own, at a new path.
+- A job's first Bug, at a third strike, is its worker's: it starts the investigator as a subagent, commits the spec,
+  builds the fix and has one strike. Blocked, or at a later third strike, the job waits on the owner.
+- Bugs count over the whole job. After the first, the spec also carries the owner's go,
+  `Bug-go: <date> "<their words>"`, on a line of its own. That investigator, as one the owner calls before a third strike, is a new session: the owner
+  rules on each finding, it makes the fix, and has one strike. Blocked, a new worker, `<job> work <n>`,
+  takes the job from `.git/jig/briefs/<job>-work-<n>.md` (`/` in its name as `-`) with three strikes.
 
 A review with no blocking findings ends the fixing: the job hands off, as `jig next` says.
 Should-fix and optional findings get one round per part; what is left after it gets rows in
@@ -216,12 +215,12 @@ scopes' order and then loose, then No phase; within each, kind, dependency, path
 waits on the owner's answers counts every question: each open or unjudged staged file, each
 `noted` file and `concluded` feedback report, the open next step, each No phase entry (one
 question: start it now, or place it on the roadmap to start later) and each dependency cycle, a ring once; `--json` prints it as
-data. Each roadmap scope holding two or more specs that can start now (no open job builds them,
-no unmet `after`, no release holds them) is a **wave**, printed under Can start now as
-`wave: <phase>/<scope>: <N> jobs, <S> sessions (…)` and in `--json` as `waves`: per job a
-worker and two reviewers, per wave a checker, an investigator and two spare reviewers. A spec
-belongs to the first scope holding it, so a wave never spans two scopes, and a spec no scope
-holds is in none. The owner's yes on it, or a live grant's holder's, is the Wave workflow. A staged decisions file's Touches are its records' Touches, less a
+data. Each roadmap scope holding two or more specs that can start on one yes is a **wave**: at least one
+can start now, and the rest wait only on others in it or on open jobs (`reading`, their workers
+reading until then). It prints under Can start now as `wave: <phase>/<scope>: <N> jobs, <S> sessions (…)`,
+in `--json` as `waves`: the pool for a host with no subagents. `jig wave plan <phase>/<scope>` plans it
+from its specs as they are, and changes nothing tracked; `jig wave started <spec>…` records its workers. A spec belongs to the first scope holding it;
+one no scope holds is in none. The owner's yes on it, or a live grant's holder's, is the Wave workflow. A staged decisions file's Touches are its records' Touches, less a
 path into another repo, plus `.jig/product/decisions/`. A staged file a spec in the tree or an open job's spec carries, by its exact
 mark, is **taken**: it waits on that spec or job, in no group, and counts nowhere. A spec in
 flight carries: a waiting spec, an open job's spec, or one whose only notes are partial. One a

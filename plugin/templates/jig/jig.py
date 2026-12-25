@@ -103,12 +103,8 @@ STAMP = 19
 BOARD_DEFAULTS = {
     "version": STAMP,
     "name": "",            # init and update fill it with the folder name; staging's targets match it
-    # What kind of repo this is (REPO_KINDS) and its family (rules-repos.md): every key is in
-    # every config, null where unused, so one file says what the repo is.
-    "kind": "ortho",
-    "type": None,
-    "head": None,
-    "members": None,
+    # Who may read the repo, and the publics a private one exports to (rules-repos.md): in every
+    # config. What ties it to other repos (docs_only, head, family) is written only where it holds.
     "visibility": None,
     "publics": None,
     "trunk": "main",
@@ -121,23 +117,22 @@ BOARD_DEFAULTS = {
     # not be allowed to redistribute vendor PDFs, so it's the repo's call.
     "reference_files": "",
 }
-# An orthorepo stands alone; a metarepo holds a family's shared definitions, docs only; a
-# pararepo has a metarepo, and reads its text on that repo's trunk.
-REPO_KINDS = ("ortho", "meta", "para")
 KIND_NAMES = {"ortho": "an orthorepo", "meta": "a metarepo", "para": "a pararepo"}
-# A family (rules-repos.md): its name in the registry, and in each repo's config the family's
-# `type`, its one `head`, the head's `members`, the repo's `visibility`, and the `publics` a
-# private repo exports to when it isn't a meso family's head. Read only by links_of and
-# family_record: every other question about other repos filters what they return.
-FAMILY_TYPES = ("mono", "meso", "poly")
 VISIBILITIES = ("public", "private")
-LINK_KEYS = ("type", "head", "members", "visibility", "publics")
-# The kinds a family's head and members are, by its type; a meso family's are any kind.
-TYPE_KINDS = {"mono": ("meta", "para"), "poly": ("ortho", "ortho")}
-# The keys an older jig wrote, each with the key it moved to. Moved by hand, by the release
-# notes' steps: jig update converts none of them.
-OLD_FAMILY_KEYS = {"meta": "`head`, with `type: mono`", "paras": "`members`, with `type: mono`",
-                   "pair": "`publics`, or a meso family's `members`", "side": "`visibility`"}
+# The config keys that said a repo's kind and family before docs_only, head and family did, each
+# with its hand step. While trunk's config holds one, jig can't tell what the repo may hold or
+# what may leave it, so nothing else is committed, pushed, released or exported.
+REMOVED_FAMILY_KEYS = {
+    "kind": "delete the key, and in a docs-only repo set `docs_only: true`",
+    "type": "a family has no type: delete the key",
+    "members": "each member names its `head`, and the head sets `family`, the family's name; a public a "
+               "private repo exports to goes in `publics`; then delete the key",
+    "meta": "name that repo in `head`, then delete the key",
+    "paras": "each of them names this repo in its own `head`; delete the key",
+    "pair": f"list the public in `publics`, its classification under its name in {DIR}/process/export.json, "
+            "then delete the key",
+    "side": "say `visibility`, public or private, then delete the key",
+}
 # A release tag, in every repo: vX.Y.Z, or an older vX.Y.
 TAG_PATTERN = r"^v\d+\.\d+(\.\d+)?$"
 # Board keys a jig feature used that is gone: the commit hook refuses a config holding one, and
@@ -145,10 +140,14 @@ TAG_PATTERN = r"^v\d+\.\d+(\.\d+)?$"
 GONE_BOARD_KEYS = {"stubnodes": "a hubnode on a second machine is gone (remote control reaches the one hubnode): delete the key",
                    "pin": "a citing repo records the text it holds in its cites list (rules-docs.md, Cites): delete the key",
                    "contract_paths": "a row of the cites list guards the files that follow another repo's text "
-                                     "(rules-docs.md, Cites): delete the key"}
+                                     "(rules-docs.md, Cites): delete the key",
+                   **REMOVED_FAMILY_KEYS}
 # Board keys jig reads but never writes: absent means jig's defaults, so update adds none of
 # them. Each new optional key goes here, or update calls it unknown.
 BOARD_OPTIONAL = (
+    "docs_only",           # true in a repo that holds docs and no code (rules-repos.md)
+    "head",                # the `jig repos` name of the repo that heads this one's family
+    "family",              # the family's name, in its head only
     "derived_files",       # globs derive.sh writes; jig merge commits what they match
     "roles",               # overrides ROLES' tiers and efforts, each with a reason
     "findings",            # {"<kind>:<path>": "approved" | "deferred: <where>" | "exception: <reason>"}: the owner's answer to each finding
@@ -159,7 +158,7 @@ BOARD_OPTIONAL = (
     "hazard_signoffs",     # {hazard: YYYY-MM-DD}: the day the owner signed off each of SIGNED_HAZARDS
     "held",                # true in a docs repo whose text other repos hold a tag of (rules-docs.md, Cites)
 )
-# A meso relationship (rules-export.md): a private repo, the source of truth, and the publics its
+# A private repo that exports (rules-export.md) is the source of truth of the publics its
 # export writes. The classification is a file under .jig/process/, so it lives only in the
 # private repo and a job may change it on its branch (R5 keeps the config trunk's).
 EXPORT = f"{DIR}/process/export.json"
@@ -238,8 +237,8 @@ ROLES = {
     # Before any diff exists; it ends with the spec for what it found.
     "investigator": {"session": "new session", "tier": 2, "effort": 1, "steps": ["investigate"],
                      "then": "the spec for what it found"},
-    # One session keeps the build through every fix and sync, to its third strike.
-    "worker":       {"session": "one session, to its third strike", "tier": 2, "effort": 3, "steps": ["work", "handoff", "fix", "sync"]},
+    # One session keeps the build through every fix, sync and the job's first Bug, to its handoff.
+    "worker":       {"session": "one session, to its handoff", "tier": 2, "effort": 3, "steps": ["work", "handoff", "fix", "sync"]},
     # Always a fresh context: a reviewer who saw the build judges what it meant, not what it did.
     # A draft's read is a review too: a fresh context judging what was written against its sources.
     "reviewer":     {"session": "fresh context", "tier": 2, "effort": 2, "steps": ["review-work", "review-change", "read"], "fresh": True},
@@ -253,7 +252,7 @@ ROLES = {
 # The hubnode's steps are no role's: it runs at the owner's settings, which should be at least
 # HUBNODE_FLOOR, ranked tier first, then effort. `jig roles --from` says so when the hubnode's
 # own settings, which it maps from the tiers map, rank lower; jig can't see a session's model.
-HUBNODE_STEPS = ["assign", "gate", "merge", "release", "push", "publish"]
+HUBNODE_STEPS = ["plan", "assign", "gate", "merge", "release", "push", "publish"]
 HUBNODE_FLOOR = {"tier": 2, "effort": 1}
 # Who gives the word for a merge (rules-workflow.md, Fixed); push, release and publish are the owner's alone.
 MERGE_WORD = "the owner's word or a live grant's"
@@ -271,7 +270,8 @@ FLOWS = {
              "trigger": "a sync with a hand-resolved conflict", "controls": "a clean sync needs nothing"},
     "Bug": {"steps": "investigate → spec ⇢ Job",
             "trigger": "a worker's third blocking review, a feedback group, or the owner's `/jig:investigator`",
-            "controls": "in a job, the investigator's one fix round, then a new worker; "
+            "controls": "in a job, at a third strike the worker starts the first and builds its fix, one round; a second only on "
+                        "the owner's go, the investigator's one fix round, then a new worker; "
                         "never on a session's own reading that something is broken"},
     # The drafter sorts each group as it groups: an obvious flaw, its cause seen, skips investigate.
     "Feedback": {"steps": "group + sort ⇢ investigate + spec ⇢ Job",
@@ -284,7 +284,7 @@ FLOWS = {
     "Batch": {"steps": "gate → merge ⇢ check → trace", "trigger": "two or more gated jobs",
               "controls": "one check on trunk; a failure is traced to its merge, then Fix on that job"},
     # Every session the wave's Jobs need starts at assign, so each later step goes to one that exists.
-    "Wave": {"steps": "assign ⇢ Jobs → Batch", "trigger": "the owner's yes on a rig wave, or a live grant's holder's",
+    "Wave": {"steps": "plan → assign ⇢ Jobs → Batch", "trigger": "the owner's yes on a rig wave, or a live grant's holder's",
              "controls": "one scope at most; its sessions start on that word; one batch check"},
     "Release": {"steps": "check → release → push → publish", "trigger": "the owner's word",
                 "controls": "refused while a batch check is owed; push and publish only on the owner's word, never a grant's"},
@@ -296,8 +296,9 @@ FLOWS = {
 # The sessions a wave starts on the owner's word. The host lets a session start others only on the
 # owner's own turn, so a step that waited for its session to start would wait on the owner. Each
 # job needs a worker and two reviewers (review-work, then a fresh one for review-change); the wave
-# shares a checker for its batch check, an investigator for a Bug, and two spare reviewers for
-# reviews past the second.
+# shares a checker for its batch check, an investigator for a job's first Bug, and two spare
+# reviewers for reviews past the second. This is the pool of a host with no subagents: with them,
+# a worker starts its own reviewers and first investigator.
 WAVE_PER_JOB = {"workers": 1, "reviewers": 2}
 WAVE_SHARED = {"checker": 1, "investigator": 1, "spare reviewers": 2}
 # Whatever the config says. Everything else the hubnode may propose to change, with a reason,
@@ -935,6 +936,64 @@ def settings_or_refuse(root: Path) -> dict:
     return roles
 
 
+def read_tiers(path: str | None) -> dict:
+    """The tool's tiers map (`--tiers FILE`): `model` and `effort` by number, and optionally
+    `family`, the vendor of each tier's model. {} with no file: what a number means is the tool's."""
+    if not path:
+        return {}
+    try:
+        data = json.loads(read_text(path))
+    except (OSError, ValueError) as e:
+        die(f"--tiers {path}: {e}", 2)
+    if not (isinstance(data, dict) and all(isinstance(data.get(k, {}), dict) for k in ("model", "effort", "family"))):
+        die(f"--tiers {path}: `model`, `effort` and `family` each map a number to a name", 2)
+    return data
+
+
+def ran_as(setting: dict, tiers: dict) -> tuple[str, str]:
+    """The (model, effort) names of a role's setting, or its numbers with no tiers map."""
+    if not tiers:
+        return f"tier {setting['tier']}", f"effort {setting['effort']}"
+    out = []
+    for key, n in (("model", setting["tier"]), ("effort", setting["effort"])):
+        if not (name := tiers.get(key, {}).get(str(n))):
+            die(f"the tiers map has no {key} {n}: change the config or the map")
+        out.append(name)
+    return out[0], out[1]
+
+
+def unversioned(model: str) -> str:
+    """A model's id with its version dropped: a newer version of a model is at its tier."""
+    return re.sub(r"(?:[-.@]\d+|\[[^\]]*\])+$", "", model.strip())
+
+
+def tier_family(tiers: dict, tier: int) -> str:
+    """The vendor family of TIER's model; "" unless the map names two or more, as with one there is
+    no other family a review could run in."""
+    fams = tiers.get("family", {})
+    return fams.get(str(tier), "") if len(set(fams.values())) > 1 else ""
+
+
+def model_family(tiers: dict, ran: str) -> str:
+    """The vendor family of the model a review RAN on (`<model> at <effort>`); "" when the map
+    doesn't name the model."""
+    model = ran.split(" at ")[0].strip()
+    models = tiers.get("model", {})
+    tier = next((t for t, m in models.items() if m == model), None) or \
+        next((t for t, m in models.items() if unversioned(m) == unversioned(model)), None)
+    return tier_family(tiers, int(tier)) if tier else ""
+
+
+def spec_settings(text: str, roles: dict) -> dict:
+    """ROLES with each line of the spec's `## Roles` section over it."""
+    sec = spec_section(text, "Roles") or ""
+    out = {k: dict(v) for k, v in roles.items()}
+    for k in out:
+        if m := re.search(rf"^{k}: tier (\d+), effort (\d+)", sec, re.M):
+            out[k] = {"tier": int(m.group(1)), "effort": int(m.group(2))}
+    return out
+
+
 def role_lines(roles: dict) -> str:
     return "\n".join(f"{k}: tier {v['tier']}, effort {v['effort']}" for k, v in roles.items())
 
@@ -1177,9 +1236,8 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
         try:
             new_cfg = json.loads(raw)
             out += role_settings(new_cfg)[1]
-            out += kind_problems(new_cfg) if isinstance(new_cfg, dict) else []
             out += family_problems(new_cfg) if isinstance(new_cfg, dict) else []
-            out += data_config_problems(new_cfg, root) if isinstance(new_cfg, dict) else []
+            out += data_config_problems(new_cfg) if isinstance(new_cfg, dict) else []
             if isinstance(new_cfg, dict) and new_cfg.get("firmware", True) is not True:
                 out.append(f"{CONFIG}: `firmware` must be true, or left out: listed `boards` turn "
                            f"{FIRMWARE_RULES} on too, so false would turn nothing off")
@@ -1188,17 +1246,17 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     # A private repo that exports classifies every file it tracks, judged by the config this
     # commit leaves, so the commit that names its first public is judged too (rules-export.md).
     cfg = config_of(in_index(CONFIG, staged)) if CONFIG in paths else board.data
-    if CONFIG not in paths and (unmoved := unmoved_export(cfg)):
-        out.append(unmoved)    # a commit of the config itself is family_problems' to refuse
+    if CONFIG not in paths and (unmoved := unmoved_family(cfg)):
+        out.append(unmoved)    # a commit of the config itself is gone_key_rules' to refuse
     if publics := links_of(cfg).exports:
         out += classify_rules(staged, publics)
     if SYSTEMS in paths and (raw := in_index(SYSTEMS, staged)):
         out += systems_problems(raw)
     # Genre folders are a metarepo's docs tree alone: judged by the config as this commit leaves it.
     if (SYSTEMS in paths or CONFIG in paths) and "genres" in config_of(in_index(SYSTEMS, staged)):
-        kind = kind_of(config_of(in_index(CONFIG, staged)) or board.data)
-        if kind != "meta":
-            out.append(f"{SYSTEMS}: `genres` names a metarepo's genre folders, and this is {KIND_NAMES[kind]}: remove it")
+        conf = config_of(in_index(CONFIG, staged)) or board.data
+        if not docs_only(conf):
+            out.append(f"{SYSTEMS}: `genres` names a metarepo's genre folders, and this is {KIND_NAMES[kind_of(conf)]}: remove it")
     out += coverage_rules(trunk, staged, paths)
     # The homes (rules-docs.md, Homes): a document taken in leaves its map entry, a guide restates
     # nothing its sources hold, and an invariant is stated in promises.md, never on a page.
@@ -1564,9 +1622,9 @@ HOOK = """#!/bin/sh
 if [ {name} = pre-push ]; then refs=$(cat); fi
 feed() {{ if [ {name} = pre-push ]; then printf '%s\n' "$refs" | "$@"; else "$@"; fi; }}
 [ -x "$0.local" ] && {{ feed "$0.local" "$@" || exit $?; }}
-# After a commit, only a pararepo has anything to do (its ends, for the metarepo): elsewhere
+# After a commit, only a repo with a head can have anything to do (its ends, for a metarepo): elsewhere
 # this hook stops here, so a commit costs no second run of jig.
-if [ {name} = post-commit ]; then git show {trunk}:{dir}/process/config.json 2>/dev/null | grep -q '"kind": *"para"' || exit 0; fi
+if [ {name} = post-commit ]; then git show {trunk}:{dir}/process/config.json 2>/dev/null | grep -q '"head": *"' || exit 0; fi
 copy=$(mktemp "${{TMPDIR:-/tmp}}/jig.XXXXXX") || exit 0
 git show {trunk}:{dir}/jig.py > "$copy" 2>/dev/null || {{ rm -f "$copy"; exit 0; }}
 # The Python that wrote this hook, or python3 where that path no longer runs: a Python moved
@@ -1791,7 +1849,7 @@ def cmd_hook(root: Path, args) -> int:
     # A private repo that exports never pushes where anyone can read: its publics are the
     # export's (rules-export.md). First, since that refusal holds whatever the commits hold.
     conf = config_at(Board.trunk_name(main_root())) if name == "pre-push" else {}
-    if unmoved := unmoved_export(conf):
+    if unmoved := unmoved_family(conf):
         print(f"jig: refused: {unmoved}", file=sys.stderr)
         return 1
     if links_of(conf).exports:
@@ -1953,8 +2011,20 @@ def opened(board: "Board", name: str) -> str:
     return days.splitlines()[0] if days else ""
 
 
+def open_changes(board: "Board") -> dict[str, list[str]]:
+    """What each open job's branch changed. A file a job moved away is as much its change as one
+    it edited."""
+    return {on: git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames",
+                    f"{board.trunk}...{board.branch(on)}").splitlines() for on in board.open_jobs()}
+
+
 def cmd_open(root: Path, args) -> int:
     board = Board.load(root, working_tree=True)
+    if args.dry_run:
+        return open_dry_run(root, board, args.name)
+    if len(args.name) > 1:
+        die("one job at a time: only --dry-run takes several, each a spec", 2)
+    args.name = args.name[0]
     if git("branch", "--show-current") != board.trunk:
         die(f"open a job from {board.trunk} (the hubnode's checkout)")
     if args.name in board.jobs:
@@ -1979,14 +2049,9 @@ def cmd_open(root: Path, args) -> int:
     spec_file = root / spec_key(root, args.spec) if args.spec and args.spec.endswith(".md") else None
     spec_text = read_text(spec_file, errors="replace") if spec_file and spec_file.is_file() else ""
     # R4 pre-check: a file another open job already changed is shared, never owned
-    conflicts = []
-    for p in owns:
-        for on in board.open_jobs():
-            # A file the job moved away is as much its change as one it edited.
-            changed = git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames",
-                          f"{board.trunk}...{board.branch(on)}").splitlines()
-            if any(matches(c, [p]) for c in changed):
-                conflicts.append(f"{p} (changed by open job {on})")
+    changes = open_changes(board) if owns else {}
+    conflicts = [f"{p} (changed by open job {on})" for p in owns for on, fs in changes.items()
+                 if any(matches(c, [p]) for c in fs)]
     allowed: dict[str, str] = {}
     for a in args.allow_frozen or []:
         system, _, words = (x.strip() for x in a.partition(":"))
@@ -2038,8 +2103,14 @@ def cmd_open(root: Path, args) -> int:
         record["draft"] = True
     if allowed:
         record["allow_frozen"] = allowed
+    if spec_file and not args.draft:
+        key = spec_key(root, args.spec)
+        waves = wave_workers()
+        enter_wave(root, board, key, waves, going=True)
     board.jobs[args.name] = record
     board.save()
+    if spec_file and not args.draft and waves:
+        save_wave_workers(root, board, waves)
 
     if not (root / worktree).exists():
         if existing:
@@ -2188,6 +2259,14 @@ def bug_for(text: str) -> str:
         if out and (b := re.fullmatch(r"Bug-for:[ \t]*([^<>\s]+)[ \t]*", line)):
             return b.group(1)
     return ""
+
+
+def bug_go(text: str) -> bool:
+    """Whether a bug spec quotes the owner's go for it: `Bug-go: <date> "<their words>"` on a line
+    of its own outside fenced code. A job's second Bug starts on it, so a stop is the owner's to end."""
+    lines = text.splitlines()
+    return any(out and re.fullmatch(r'Bug-go:[ \t]*\d{4}-\d{2}-\d{2}[ \t]+["“](?!<[^>]*>["”])[^"“”]*[^"“”\s][^"“”]*["”][ \t]*', line)
+               for line, out in zip(lines, unfenced(lines)))
 
 
 def waiting_specs(root: Path, board: "Board") -> dict[str, str]:
@@ -2391,6 +2470,9 @@ def cmd_checkout(root: Path, args) -> int:
     commit = git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
     if not commit:
         die(f"{ref} names no commit here" + (": fetch it first" if args.kind != "publish" else ""))
+    # Before the checkout: a setting the tiers map lacks is refused with nothing made.
+    packet = (review_packet(root, board, args.name, commit, where, args.tiers)
+              if args.kind == "review" and not board.jobs[args.name].get("draft") else "")
     full = main_root() / where
     git("worktree", "prune", cwd=str(main_root()))
     if full.exists():
@@ -2402,12 +2484,64 @@ def cmd_checkout(root: Path, args) -> int:
                    stdout=subprocess.DEVNULL)
     if not full.exists():
         die(f"git worktree add {where} {commit[:12]} failed")
-    ends = {"review": "`jig reviewed` in the job's worktree",
+    draft = args.kind == "review" and board.jobs[args.name].get("draft")
+    ends = {"review": "`jig reviewed` in the job's worktree" if draft else "`jig reviewed` there",
             "check": "`jig checked` there",
             "publish": f"`jig export --check <public> {args.name}` passing"}[args.kind]
     print(f"{where} holds {commit[:12]} ({ref}); {ends} removes it")
     print(f"Worktree: {where}")
+    # A draft's reader gets the draft's sources, which only the session that has them can give.
+    if args.kind == "review" and not draft:
+        print("\n--- review packet ---\n" + packet)
     return 0
+
+
+def findings_file(commit: str) -> Path:
+    """What the newest review of COMMIT found, in its reviewer's words, for the next packet."""
+    return git_common() / "jig" / "findings" / f"{commit}.md"
+
+
+def delta_commands(since: str, commit: str) -> list[str]:
+    """The commands showing what the job did from SINCE to COMMIT, never trunk's work a sync brought."""
+    out = []
+    for m in git("rev-list", "--reverse", "--first-parent", "--merges", f"{since}..{commit}").splitlines():
+        before = git("rev-parse", f"{m}^1")
+        if before != since:
+            out.append(f"git diff {since[:12]}..{before[:12]}")
+        out.append(f"git show --remerge-diff {m[:12]}")
+        since = m
+    return out + ([f"git diff {since[:12]}..{commit[:12]}"] if since != commit else [])
+
+
+def review_packet(root: Path, board: "Board", name: str, commit: str, where: str, tiers_file: str | None) -> str:
+    """What a reviewer of job NAME is given, made from records alone. The builder passes it on as it
+    is, with only its checks' output and its list of changed tests under it, so no account of the
+    session that built the work reaches the review."""
+    chain = git("rev-list", "--first-parent", commit, f"^{board.trunk}", "--").splitlines()
+    last = last_review(chain) if last_review(chain, "full") else None
+    setting = role_settings(board.data)[0]["reviewer"]
+    model, effort = ran_as(setting, read_tiers(tiers_file))
+    whole = f"git diff {board.trunk}...{commit[:12]}"
+    out = [f"running {model} at {effort}",
+           "If your own model is another family than this line's (the id with its version dropped), "
+           "reply with only your running line and stop.",
+           f"Run /jig:reviewer ({'review-change' if last else 'review-work'}) on job {name}.",
+           f"Checkout: {main_root() / where} (at {commit[:12]}; edit nothing there)",
+           f"Spec: {board.jobs[name].get('spec') or '(none)'}", "Rules: AGENTS.md", "Diff:"]
+    if last:
+        out += [f"  {c}" for c in delta_commands(last[0], commit)] or ["  (nothing since the last review)"]
+        out.append(f"The whole diff, only if the delta changes what the findings don't name: {whole}")
+        kept = findings_file(last[0])
+        said = read_text(kept).strip() if kept.is_file() else "(their text wasn't recorded)"
+        out += [f"Previous review, of {last[0][:12]}, {read_blocking(last[1])} blocking:",
+                *(f"  {l}".rstrip() for l in said.splitlines())]
+    else:
+        out.append(f"  {whole}")
+    tiers = f" --tiers {shell_word(Path(tiers_file).resolve())}" if tiers_file else ""
+    out += ["Record your verdict yourself, in the checkout, your findings on stdin:",
+            f"  {python()} {DIR}/jig.py reviewed{' --change' if last else ''} --tier {setting['tier']} "
+            f"--effort {setting['effort']} --ran \"<your model> at {effort}\" --blocking <N>{tiers} --findings"]
+    return "\n".join(out)
 
 
 def abandon_gate_merge(where: Path, shown: str) -> str | None:
@@ -3543,11 +3677,11 @@ def deferred_deleted(commit: str, branch: str, trunk: str) -> bool:
 
 # ---------------------------------------------------------- review + handoff
 
-def review_marker(root: Path) -> Path:
+def review_marker(root: Path, branch: str = "") -> Path:
     common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
     d = common / "jig" / "reviewed"
     d.mkdir(parents=True, exist_ok=True)
-    return d / (git("branch", "--show-current") or "detached").replace("/", "%")
+    return d / (branch or git("branch", "--show-current") or "detached").replace("/", "%")
 
 
 def review_log() -> list[tuple[str, dict]]:
@@ -3567,11 +3701,11 @@ def review_log() -> list[tuple[str, dict]]:
     return out
 
 
-def job_chain(head: str, board: "Board") -> list[str]:
+def job_chain(head: str, board: "Board", branch: str = "") -> list[str]:
     """HEAD's first-parent commits, newest first, that belong to this piece of work, so a
     review of other work is never taken for it: on a job, those trunk doesn't hold; working
     alone, those since the last commit that added a handoff note, which ended the last task."""
-    branch = git("branch", "--show-current")
+    branch = branch or git("branch", "--show-current")
     name, _ = board.job_for_branch(branch)
     if name and branch != board.trunk:
         # `--`: a trunk named like a folder (firmware's main/) is otherwise ambiguous to git.
@@ -3603,51 +3737,73 @@ def review_kind(data: dict) -> str:
 
 
 class Builder(NamedTuple):
-    """Who holds a job's build: worker N, or the investigator from its bug spec on."""
+    """Who holds a job's build: worker N, or the investigator from a bug spec the owner sent it on."""
     role: str
     n: int          # the newest worker's number, counted over the whole job
     strikes: int    # the blocking reviews this holder has had in the job's current part
     bug: str        # the commit of the bug spec whose one fix round is running, or ""
     handed: bool    # the newest strike is the investigator's: worker N takes over from its brief
+    bugs: int       # the job's bug rounds so far, over every part: only the first needs no word
 
 
 def builder(job: str, chain: list[str]) -> Builder:
     """The holder of JOB's build at the tip of CHAIN (newest first), replayed from its commits. A
     review that records blocking findings, full or change, is a strike, and a clean one resets
-    nothing. A bug spec gives the build to the investigator for one strike; that strike gives it
-    to a new worker, who starts at 0. A commit adding a handoff note, `--partial` too, ends the
-    part, so its strikes and its bug round end with it; a review of that commit is the next part's."""
+    nothing. The job's first bug spec, at the worker's last strike, gives that worker one strike
+    more. Any other gives the build to the investigator for one strike; that strike gives it to a
+    new worker, who starts at 0. After the first, a bug spec starts its round only once it quotes
+    the owner's go. A commit adding a handoff note, `--partial` too, ends the part, so its strikes
+    and its bug round end with it; a review of that commit is the next part's."""
     if not chain:
-        return Builder("worker", 1, 0, "", False)
+        return Builder("worker", 1, 0, "", False, 0)
     newest = dict(review_log())
     # --no-merges: a sync bringing trunk's notes in ended no part of this job.
     # -M with both paths: the update's move of the notes is a rename, no note added.
     noted = set(git("log", "--first-parent", "--no-merges", "-M", "--diff-filter=A", "--format=%H",
                     chain[0], "--", HANDOFFS).splitlines())
-    bugs = bug_rounds(job, chain, newest)
-    role, n, strikes, bug, handed = "worker", 1, 0, "", False
+    specs = bug_specs_of(job, chain, newest)
+    role, n, strikes, bug, handed, bugs = "worker", 1, 0, "", False, 0
+    sent = set()    # the commits where a spec after the first quotes the owner's go
     for c in reversed(chain):
         if c in noted:
             strikes, bug, handed = 0, "", False
-        if c in bugs:
-            role, strikes, bug, handed = "investigator", 0, c, False
+        for named, go in specs:
+            if named == c and not bugs:
+                bugs, bug, handed = 1, c, False
+                role, strikes = ("worker", STRIKES - 1) if strikes >= STRIKES else ("investigator", 0)
+            elif named == c:
+                sent.add(go)
+        if c in sent:
+            role, strikes, bug, handed, bugs = "investigator", 0, c, False, bugs + 1
         if read_blocking(newest.get(c)):
-            if bug:
+            if bug and role == "investigator":
                 role, n, strikes, bug, handed = "worker", n + 1, 0, "", True
             else:
                 strikes, handed = strikes + 1, False
-    return Builder(role, n, strikes, bug, handed)
+    return Builder(role, n, strikes, bug, handed, bugs)
 
 
-def bug_rounds(job: str, chain: list[str], reviews: dict[str, dict]) -> set[str]:
-    """The commits of CHAIN (newest first) where a spec first named JOB in a `Bug-for:` line, each
-    starting a bug round. Only a spec's first commit: one edited, or moved, is the same bug's, and
-    would otherwise reset the strikes again. One that stopped naming JOB before any review (a line
-    taken out of a draft) starts none; one a review used counts even once it is deleted."""
+def bug_stop(name: str, held: Builder) -> str:
+    """What a job at its last strike waits for, the one sentence every refusal and `jig next` give."""
+    if not held.bugs:
+        return (f"Bug runs next: the worker starts the investigator, and commits its spec, with "
+                f"`Bug-for: {name}` on a line of its own")
+    return (f"the job has had its Bug, so it waits on the owner. A second runs only on the owner's go, in a "
+            f"new session: its spec, at a new path, carries `Bug-for: {name}` and "
+            f"`Bug-go: <date> \"<the owner's words>\"`, each on a line of its own")
+
+
+def bug_specs_of(job: str, chain: list[str], reviews: dict[str, dict]) -> list[tuple[str, str]]:
+    """For each spec that named JOB in a `Bug-for:` line within CHAIN (newest first): the commit it
+    first did, and the one it first quoted the owner's go in too, or "". Only the first commits: a
+    spec edited, or moved, is the same bug's, and would otherwise reset the strikes again. One that
+    stopped naming JOB before any review (a line taken out of a draft) is left out; one a review
+    used counts even once it is deleted."""
     tip, at = chain[0], {c: i for i, c in enumerate(reversed(chain))}
     base = git("rev-parse", "-q", "--verify", f"{chain[-1]}^")
-    # Each spec's path: the commit it first named JOB in ("" before CHAIN), and the one it stopped in.
-    spans = {f: ["", ""] for f in bug_specs_at(base, job)} if base else {}
+    # Each spec's path: the commit it first named JOB in ("" before CHAIN), the one it stopped in,
+    # and the one it first quoted the go in.
+    spans = {f: ["", "", ""] for f in bug_specs_at(base, job)} if base else {}
     commit = ""
     for line in git("-c", "core.quotePath=false", "log", "--reverse", "--first-parent", "--no-merges", "-M",
                     "--diff-filter=AMRD", "--name-status", "--format=%x00%H",
@@ -3658,13 +3814,16 @@ def bug_rounds(job: str, chain: list[str], reviews: dict[str, dict]) -> set[str]
             status, *old, path = line.split("\t")
             if old and old[0] in spans:
                 spans[path] = spans.pop(old[0])
-            names = status != "D" and bug_for(git_raw("show", f"{commit}:{path}")) == job
+            text = git_raw("show", f"{commit}:{path}") if status != "D" else ""
+            names = bug_for(text) == job
             if path in spans:
                 spans[path][1] = "" if names else commit
             elif names:
-                spans[path] = [commit, ""]
-    return {start for start, end in spans.values() if start and (
-        not end or any(at[start] <= at[c] < at[end] for c in reviews if c in at))}
+                spans[path] = [commit, "", ""]
+            if names and not spans[path][2] and bug_go(text):
+                spans[path][2] = commit
+    return [(start, go) for start, end, go in spans.values() if start and (
+        not end or any(at[start] <= at[c] < at[end] for c in reviews if c in at))]
 
 
 def fix_brief(job: str, n: int) -> str:
@@ -3682,7 +3841,7 @@ def bug_specs_at(rev: str, job: str) -> set[str]:
 
 def cmd_reviewed(root: Path, args) -> int:
     """Record that HEAD has had its adversarial review, what it ran at, and how many blocking
-    findings it left. Called by whoever started the reviewer. A review-change reviews only what changed
+    findings it left. A job's reviewer calls it in the review checkout. A review-change reviews only what changed
     since the last recorded review, so it needs a full review of the job under it."""
     if (args.tier is None) != (args.effort is None):
         die("give --tier and --effort together")
@@ -3693,45 +3852,62 @@ def cmd_reviewed(root: Path, args) -> int:
     change = args.change
     head = git("rev-parse", "HEAD")
     board = Board.load(root)
-    if here_scratch("review"):
-        die("record the review in the job's worktree: `jig reviewed` there records the commit this "
-            "checkout holds, and removes it")
-    job_name, job = board.job_for_branch(git("branch", "--show-current"))
+    tiers = read_tiers(args.tiers)
+    here = here_scratch("review")
+    if here:
+        # The reviewer's own record. What it read is what the checkout holds, which can't move
+        # while the worker goes on.
+        branch = next((board.branch(n) for n in board.jobs if file_safe(n) == here[1]), "")
+        if not branch:
+            die(f"nothing recorded: no open job is reviewed in {here[0].name}")
+    else:
+        branch = git("branch", "--show-current")
+    job_name, job = board.job_for_branch(branch)
+    draft = bool((job or {}).get("draft"))
+    if here and draft:
+        die(f"a draft's read is recorded in {job_name}'s worktree, once the drafter has fixed what it reported")
     review_co = main_root() / scratch_path("review", job_name) if job_name else None
     if not (review_co and review_co.exists()):
         review_co = None
+    if review_co and not here and not draft:
+        die(f"nothing recorded: the review of {job_name} is its reviewer's to record, in "
+            f"{scratch_path('review', job_name)}. If that reviewer is gone, `jig checkout review {job_name}` "
+            "again and start a fresh one")
     if review_co:
-        # The reviewer read what the checkout holds, which can't move while the worker goes on.
-        # A draft's read is recorded once the drafter has fixed what it reported: at the tip.
         problem = checkout_problem(review_co, scratch_path("review", job_name))
         if problem:
             die(f"nothing recorded: {problem}")
-        held = git("rev-parse", "HEAD", cwd=str(review_co))
-        if not (job or {}).get("draft"):
-            if subprocess.run(["git", "merge-base", "--is-ancestor", held, head]).returncode:
-                die(f"nothing recorded: {scratch_path('review', job_name)} holds {held[:12]}, which "
-                    f"{job_name}'s branch doesn't: `jig checkout review {job_name}` and review again")
-            head = held
-    chain = job_chain(head, board)
+    if here:
+        if subprocess.run(["git", "merge-base", "--is-ancestor", head, f"refs/heads/{branch}"]).returncode:
+            die(f"nothing recorded: {here[0].name} holds {head[:12]}, which {job_name}'s branch doesn't: "
+                f"`jig checkout review {job_name}` and review again")
+        if args.blocking and not args.findings:
+            die("nothing recorded: give the findings on stdin with --findings, for whoever fixes them "
+                "and the next reviewer")
+    elif (dict(review_log()).get(head) or {}).get("by") == "reviewer" and not draft:
+        die(f"nothing recorded: {head[:12]} has its reviewer's verdict, which only another review changes "
+            f"(`jig checkout review {job_name or branch}`)")
+    chain = job_chain(head, board, branch)
     if change and not last_review(chain, "full"):
         die("no full review of this job on HEAD's first-parent chain: a review-change reviews "
             "what changed since one. Run review-work, then `jig reviewed` without --change")
-    name = board.job_for_branch(git("branch", "--show-current"))[0] or \
-        git("branch", "--show-current") or "work"
+    name = job_name or branch or "work"
     # Any review, full or change: a review past the last strike is refused whichever way it's recorded.
     held_by = builder(name, chain)
     if held_by.strikes >= STRIKES:
-        spent = sorted(bug_specs_at(chain[0], name))
-        die(f"{held_by.strikes} reviews of this job recorded blocking findings: strike {STRIKES} starts "
-            f"Bug, and the next review is refused. Commit the investigator's spec, with "
-            f"`Bug-for: {name}` on a line of its own, then review again"
-            + (f". {', '.join(spent)} named the job before these strikes, so editing or moving "
-               f"it counts for nothing: write this spec at a new path" if spent else ""))
+        die(f"strike {STRIKES} of {STRIKES} is on record: {bug_stop(name, held_by)}. Until then no review is "
+            "recorded; an earlier bug spec, edited or moved, counts for nothing")
     ran = {k: v for k, v in (("tier", args.tier), ("effort", args.effort), ("ran", args.ran),
                              ("blocking", args.blocking)) if v is not None}
     if change:
         ran["kind"] = "change"
-    write_text(review_marker(root), head + "\n" + (json.dumps(ran) + "\n" if ran else ""))
+    if here:
+        ran["by"] = "reviewer"
+    if args.findings:
+        kept = findings_file(head)
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        write_text(kept, sys.stdin.read())
+    write_text(review_marker(root, branch), head + "\n" + (json.dumps(ran) + "\n" if ran else ""))
     # Every review ever, for a metarepo's gate (a merge's second parent must be one of them),
     # for a review-change's handoff, which reads the full review's settings back from here,
     # and for the strikes, counted from the blocking findings recorded.
@@ -3739,7 +3915,15 @@ def cmd_reviewed(root: Path, args) -> int:
         log.write(head + (" " + json.dumps(ran, separators=(",", ":")) if ran else "") + "\n")
     print(f"recorded {'review-change' if change else 'review'} of {head[:12]}"
           + (f", {args.blocking} blocking" if args.blocking else ""))
-    if review_co:
+    if job:
+        spec = git("show", f"{board.trunk}:{job.get('spec') or ''}")
+        worker = tier_family(tiers, spec_settings(spec, role_settings(board.data)[0])["worker"]["tier"])
+        if worker and worker == model_family(tiers, args.ran or ""):
+            print(f"warning: the review ran in the worker's model family ({worker}): it may share the "
+                  "worker's blind spots", file=sys.stderr)
+    if here:
+        end_scratch(here[0], f"recorded {head[:12]}")
+    elif review_co:
         problem = remove_checkout(review_co, scratch_path("review", job_name))
         if problem:
             die(f"recorded, but {problem}")
@@ -3747,8 +3931,7 @@ def cmd_reviewed(root: Path, args) -> int:
         # The log now holds this record, so it is counted.
         now = builder(name, chain)
         if now.strikes >= STRIKES:
-            print(f"Strike {STRIKES} of {STRIKES}: Bug runs next; the next review is refused until "
-                  f"the investigator's spec, with `Bug-for: {name}`, is committed")
+            print(f"Strike {STRIKES} of {STRIKES}: {bug_stop(name, now)}. Until then the next review is refused")
         elif now.handed:
             print(f"The investigator's one strike: it writes {fix_brief(name, now.n)}, and a new "
                   f"session, `{name} work {now.n}`, fixes them from it")
@@ -3861,14 +4044,19 @@ def review_step(board: "Board", name: str, branch: str, chain: list[str]) -> tup
     # The owner's rulings may edit the spec, so only a change outside the specs is the fix.
     if held.bug and (not found or chain.index(found[0]) > chain.index(held.bug)) and not [
             f for f in changed_since(held.bug, branch, board) if not f.startswith(SPECS)]:
-        return ("bug fix", *build_goes_on(held), "Bug; once the owner has ruled on its findings")
+        return ("bug fix", *build_goes_on(held), "Bug; the worker builds the investigator's spec, one strike"
+                if held.role == "worker" else "Bug; once the owner has ruled on its findings")
     if not found:
         return ("review-work", *reviewer, "Job; once the work's checks pass")
     reviewed, ran = found
     blocking = read_blocking(ran)
-    if held.strikes >= STRIKES:
-        return "investigate", "investigator", "new session", (
+    if held.strikes >= STRIKES and not held.bugs:
+        return "investigate", "investigator", "fresh context, the worker starts it", (
             f"Bug; a worker's third blocking review: {held.strikes} strikes, and the next review is refused")
+    if held.strikes >= STRIKES:
+        # The owner's step and no role's: starting one here is what the stop is for.
+        return "stopped", "the owner", "says whether a second Bug runs", (
+            f"{blocking} blocking finding{'s' if blocking != 1 else ''} left; {bug_stop(name, held)}")
     strike = "the investigator's one strike" if held.handed else f"strike {held.strikes}"
     if changed_since(reviewed, branch, board, review=True):
         flow = f"Fix, {strike}" if blocking and not held.bug else "Bug" if held.bug else "Fix or Sync"
@@ -4189,25 +4377,27 @@ def cmd_handoff(root: Path, args) -> int:
     chain = job_chain(head, board)
     found = last_review(chain)
     since = changed_since(found[0], head, board, review=True) if found else []
+    # On a job the verdict is its reviewer's: the way on is a new reviewer, never a record made here.
+    review = (f"`{python()} {DIR}/jig.py checkout review {name}`, and give what it prints to a new reviewer, which records it"
+              if job is not None else "")
     if not found or since:
         if found:
             die(f"{', '.join(since[:5])} changed since the review of {found[0][:12]}: a fix or a "
                 f"hand-resolved sync gets a review-change. Review `git diff {found[0][:12]}..HEAD` "
                 f"(a sync: `git show --remerge-diff <merge>` and what follows it), then: "
-                f"{python()} {DIR}/jig.py reviewed --change --tier N --effort N (the reviewer's)")
+                + (review or f"{python()} {DIR}/jig.py reviewed --change --tier N --effort N (the reviewer's)"))
         die("no adversarial review on record for this commit.\n"
-            f"  Review {head[:12]}, then: {python()} {DIR}/jig.py reviewed")
+            + (f"  {review}" if review else f"  Review {head[:12]}, then: {python()} {DIR}/jig.py reviewed"))
     reviewed, ran = found
     if isinstance(ran.get("blocking"), int) and ran["blocking"] > 0:
         held = builder(name, chain)
         if held.strikes >= STRIKES:
-            die(f"the review of {reviewed[:12]} is strike {held.strikes}: Bug runs next, and the investigator, "
-                f"in a new session, finds the cause and makes the fix")
+            die(f"the review of {reviewed[:12]} is strike {held.strikes}: {bug_stop(name, held)}")
         fixer = f"A new session, `{name} work {held.n}`," if held.handed else f"The {held.role}'s session"
         die(f"the review of {reviewed[:12]} recorded {ran['blocking']} blocking finding"
             f"{'s' if ran['blocking'] != 1 else ''}: Fix first. {fixer} fixes them, then "
-            f"a review-change records what is left: {python()} {DIR}/jig.py reviewed --change "
-            "--blocking 0 --tier N --effort N")
+            "a review-change records what is left: "
+            + (review or f"{python()} {DIR}/jig.py reviewed --change --blocking <N> --tier N --effort N"))
     if not ran:
         # A record written before the log carried data: the marker holds what it ran at.
         marker = review_marker(root)
@@ -4831,6 +5021,15 @@ def cmd_gate(root: Path, args) -> int:
         for f in frozen:
             print(f, file=sys.stderr)
         return 1
+    if job is not None:
+        # `jig handoff` refused all this once; a note written by hand, or a review recorded since, went past it.
+        found = last_review(git("rev-list", "--first-parent", commit, f"^{trunk}", "--").splitlines())
+        if not found or changed_since(found[0], commit, board, review=True):
+            print(f"no review of {commit[:12]} is recorded: `jig checkout review {name}`, then a new handoff", file=sys.stderr)
+            return 1
+        if read_blocking(found[1]):
+            print(f"the review of {found[0][:12]} left {read_blocking(found[1])} blocking: Fix first", file=sys.stderr)
+            return 1
     label = f"job {name}" if job is not None else name
     print(f"{label}: gate {commit[:12]} from {note} on {branch}")
     weak = review_shortfall(root, branch, name, body)
@@ -5240,7 +5439,7 @@ def promises_findings(root: Path, files: list[str], data: dict) -> list[dict]:
             f != f"{DIR}/jig.py" and (f.endswith(ends) or matches(f, claimed))
             for f, _, _ in grep_hits("-I", "-F", "-w", "-e", name, "--", ".", f":!{PROMISES}", cwd=root))
     records = None
-    if kind_of(config_here(root)) == "meta":
+    if is_meta(root):
         records = {f.name[:4] for f in (root / DECISIONS).glob("[0-9][0-9][0-9][0-9]-*.md")
                    if re.search(r"^- \*\*Status:\*\*\s*in force\s*$", read_text(f, errors="replace"), re.M)}
     # An entry still holding the template's `<…>` placeholders is unwritten: nothing to hold yet.
@@ -5654,7 +5853,7 @@ GENRES: tuple[str, ...] | None = None
 def load_genres(root: Path) -> None:
     global GENRES
     GENRES = None
-    if meta_repo(root):
+    if is_meta(root):
         g = config_of(read_systems_text(root)).get("genres")
         GENRES = tuple(x for x in g if isinstance(x, str)) if isinstance(g, list) else ()
 
@@ -8093,7 +8292,7 @@ def cmd_cites(root: Path, args) -> int:
 # ------------------------------------------------------------------- metarepo
 
 # A metarepo holds a set of repos' shared definitions, decisions and conventions: docs only.
-# Everything here is off unless the config's kind is meta.
+# Everything here is off unless the config says docs_only.
 # The files C2 asks a change line for: jig's fixed set, never a setting.
 ENTRY_PAGES = "docs/**/*.md"
 DECISION_STATUSES = ("open", "proposed", "accepted", "superseded", "rejected")
@@ -8132,216 +8331,154 @@ def config_here(root: Path) -> dict:
     return config_of(read_text(p, errors="replace") if p.is_file() else "")
 
 
+def docs_only(conf: dict) -> bool:
+    """Whether a repo holds docs and no code, as its config says."""
+    return conf.get("docs_only") is True
+
+
+@functools.cache
+def listed_config(name: str) -> dict | None:
+    """The trunk config of the repo a family key names, None when it isn't on this machine."""
+    loc = family_loc(name)
+    return None if loc is None else config_of(trunk_show(loc, CONFIG) or "")
+
+
 def kind_of(conf: dict) -> str:
-    """The repo's kind its config says; a config without one is an orthorepo's."""
-    return conf.get("kind") if conf.get("kind") in REPO_KINDS else "ortho"
+    """meta, para or ortho, read off a config and its head's (rules-repos.md). A head not on this
+    machine reads as docs-only: a member taken for a pararepo is given no roadmap of its own."""
+    if docs_only(conf):
+        return "meta"
+    head = links_of(conf).head
+    if not head:
+        return "ortho"
+    theirs = listed_config(head)
+    return "para" if theirs is None or docs_only(theirs) else "ortho"
 
 
 class Links(NamedTuple):
-    """A config's family keys (rules-repos.md), each as jig reads it: a value outside its shape is
-    read as unset, and family_problems refuses it."""
-    type: str | None
+    """A config's keys on other repos (rules-repos.md), each as jig reads it: a value outside its
+    shape is read as unset, and family_problems refuses it."""
     head: str | None
-    members: tuple[str, ...]
+    family: str
     visibility: str | None
-    publics: tuple[str, ...]
-
-    @property
-    def is_head(self) -> bool:
-        return self.type is not None and self.head is None
-
-    @property
-    def exports(self) -> tuple[str, ...]:
-        """The publics this repo exports to: a meso head's members, else its `publics`; none unless private."""
-        if self.visibility != "private":
-            return ()
-        return self.members if self.type == "meso" and self.is_head else self.publics
+    exports: tuple[str, ...]    # the publics it exports to; none unless private
 
 
 def links_of(conf: dict) -> Links:
     """The one reader of a config's family keys: every other site asks it."""
     conf = conf if isinstance(conf, dict) else {}
-    names = lambda v: tuple(x.strip() for x in v if isinstance(x, str) and x.strip()) if isinstance(v, list) else ()
-    one = lambda v: v.strip() if isinstance(v, str) and v.strip() else None
-    return Links(conf.get("type") if conf.get("type") in FAMILY_TYPES else None, one(conf.get("head")),
-                 names(conf.get("members")),
-                 conf.get("visibility") if conf.get("visibility") in VISIBILITIES else None,
-                 names(conf.get("publics")))
+    one = lambda v: v.strip() if isinstance(v, str) else ""
+    vis = conf.get("visibility") if conf.get("visibility") in VISIBILITIES else None
+    publics = conf.get("publics") if vis == "private" and isinstance(conf.get("publics"), list) else []
+    return Links(one(conf.get("head")) or None, one(conf.get("family")), vis, tuple(filter(None, map(one, publics))))
 
 
-def family_hand_steps(conf: dict) -> list[str]:
-    """What a 0.22.0 repo's config needs by hand to hold the family keys: the commit hook refuses
-    it until then, and `jig update` lists it."""
-    out = []
-    for k in [k for k in OLD_FAMILY_KEYS if k in conf]:
-        what = f"`{k}` is an older jig's key"
-        if conf[k] is None:
-            out.append(f"{what}, and null: delete it by hand (rules-repos.md)")
-            continue
-        out.append(f"{what}: move it to {OLD_FAMILY_KEYS[k]} by hand, by the release notes' steps (rules-repos.md)"
-                   + (f", and put {EXPORT}'s keys under the public's name" if k == "pair" else ""))
-    if conf.get("visibility") is None:
-        out.append("`visibility` must be public or private: it has none; set it by hand, the owner's word "
-                   "(rules-repos.md); any repo may be private but a public export")
-    return out
-
-
-def unmoved_export(conf: dict) -> str:
-    """Why nothing may leave a repo whose config holds a 0.22.0 side or pair, else "": jig
-    reads neither, so a private repo that exports would look like any other until they are moved."""
-    if not {"side", "pair"} & set(conf):
+def unmoved_family(conf: dict) -> str:
+    """Why nothing else may be committed here, and nothing may leave, while CONF holds a key of
+    REMOVED_FAMILY_KEYS, else ""."""
+    held = [k for k in REMOVED_FAMILY_KEYS if k in conf]
+    if not held:
         return ""
-    return (f"{CONFIG} still holds an older jig's side or pair, so jig can't tell what may leave this repo. "
-            "By hand first: " + "; ".join(family_hand_steps(conf)))
+    return (f"{CONFIG} on trunk still holds {', '.join(f'`{k}`' for k in held)}, so jig can't tell what this repo may "
+            f"hold or what may leave it ({RULES_DIR}/rules-repos.md). By hand first, in a commit of its own: "
+            + "; ".join(f"`{k}`: {REMOVED_FAMILY_KEYS[k]}" for k in held))
+
+
+def visibility_step(conf: dict) -> list[str]:
+    """The hand step a config that names no visibility needs: the hook refuses it, and update lists it."""
+    return [] if conf.get("visibility") is not None else [
+        "`visibility` must be public or private: it has none; set it by hand, the owner's word (rules-repos.md)"]
 
 
 def family_problems(conf: dict) -> list[str]:
-    """Why a config's family keys can't be committed, judged from the config alone
-    (rules-repos.md)."""
-    out = [f"{CONFIG}: {step}" for step in family_hand_steps(conf)]
-    t, head, members, vis, publics = (conf.get(k) for k in LINK_KEYS)
-    strs = lambda v: isinstance(v, list) and all(isinstance(x, str) and x.strip() for x in v)
-    if t is not None and t not in FAMILY_TYPES:
-        out.append(f"{CONFIG}: `type` must be one of {', '.join(FAMILY_TYPES)}, or null: not {json.dumps(t)}")
-    if head is not None and not (isinstance(head, str) and head.strip()):
-        out.append(f"{CONFIG}: `head` must be the head's name in `jig repos`, or null")
-    for k, v in (("members", members), ("publics", publics)):
-        if v is not None and not strs(v):
-            out.append(f"{CONFIG}: `{k}` must be a list of names in `jig repos`, or null")
+    """Why a config's family keys can't be committed (rules-repos.md): judged from the config, and
+    from its head's where that is on this machine."""
+    out = visibility_step(conf)
+    head, family, vis, publics = (conf.get(k) for k in ("head", "family", "visibility", "publics"))
+    named = lambda v: isinstance(v, str) and bool(v.strip())
+    if conf.get("docs_only", True) is not True:
+        out.append("`docs_only` must be true, or left out")
+    if head is not None and not named(head):
+        out.append("`head` must be the head's name in `jig repos`, or left out")
+    if family is not None and not named(family):
+        out.append("`family` must be the family's name, or left out")
+    if publics is not None and not (isinstance(publics, list) and all(map(named, publics))):
+        out.append("`publics` must be a list of names in `jig repos`, or null")
     if vis is not None and vis not in VISIBILITIES:
-        out.append(f"{CONFIG}: `visibility` must be public or private, not {json.dumps(vis)}")
-    links, kind = links_of(conf), kind_of(conf)
-    if head is not None and members is not None:
-        out.append(f"{CONFIG}: `head` and `members` are both set: a head lists its members and has no head, "
-                   "a member names its head and lists none")
-    elif links.type and head is None and members is None:
-        out.append(f"{CONFIG}: `type` {links.type} says this repo is in a family: a head lists its `members`, "
-                   "a member names its `head`")
-    elif not links.type and (head is not None or members is not None):
-        out.append(f"{CONFIG}: `{'head' if head is not None else 'members'}` is set with no `type`: "
-                   f"name the family's type, {', '.join(FAMILY_TYPES)}")
-    if links.type in TYPE_KINDS and kind != (want := TYPE_KINDS[links.type][0 if links.is_head else 1]):
-        out.append(f"{CONFIG}: a {links.type} family's {'head' if links.is_head else 'members'} are "
-                   f"{KIND_NAMES[want].split(' ', 1)[1]}s, and this is {KIND_NAMES[kind]}")
-    if links.type == "meso" and links.head and vis != "public":
-        out.append(f"{CONFIG}: a meso family's member is a public export, and its `visibility` is public")
-    if links.publics and vis != "private":
-        out.append(f"{CONFIG}: `publics` is set, and only a private repo exports to publics")
-    elif links.publics and not links.type:
-        out.append(f"{CONFIG}: `publics` is set in a repo in no family: a private repo of its own that exports "
-                   "is a meso family's head, listing its publics as `members`")
-    if links.type == "meso" and links.is_head:
-        if vis != "private":
-            out.append(f"{CONFIG}: a meso family's head is the private repo its members are exported from: "
-                       "`visibility` private")
-        if links.publics:
-            out.append(f"{CONFIG}: a meso family's head lists its publics as `members`: `publics` stays null")
-    return out
-
-
-class FamilyRepo(NamedTuple):
-    """One repo of a family record: its kind, its visibility, the publics it exports to, its
-    trunk checkout, and its config's family keys."""
-    kind: str
-    visibility: str | None
-    publics: tuple[str, ...]
-    loc: Path
-    links: Links
-    config: dict
+        out.append(f"`visibility` must be public or private, not {json.dumps(vis)}")
+    if head and family:
+        out.append("`head` and `family` are both set: only a family's head names the family, and a head has no head")
+    if named(head) and name_in(head, {conf.get("name") or ""}):
+        out.append("`head` names this repo: a family's head has none, so leave the key out")
+    elif named(head) and (theirs := links_of(listed_config(head) or {}).head):
+        out.append(f"`head` is {head}, which names a head of its own, {theirs}: a head has no head, so name that one")
+    if head and docs_only(conf):
+        out.append("`head` and `docs_only` are both set: a docs-only repo is its family's head")
+    if publics and vis != "private":
+        out.append("`publics` is set, and only a private repo exports to publics")
+    return [f"{CONFIG}: {x}" for x in out]
 
 
 class FamilyRecord(NamedTuple):
-    """A repo's family (family_record): this repo's name, the family's name, its type, the head's
-    name ("" outside a family), each repo reached (the head first), the head's members, each name
-    not read as `unreached` names it, and each member whose own config doesn't name the head."""
+    """A repo's family (family_record): this repo's name, the family's name, the head's name (""
+    outside a family), the checkout of each repo here (the head first), the members' names, and
+    whether the head isn't on this machine."""
     me: str
     name: str = ""
-    type: str | None = None
     head: str = ""
-    repos: dict = {}
+    repos: dict[str, Path] = {}
     members: tuple[str, ...] = ()
-    unreached: tuple[str, ...] = ()
-    disagree: tuple[str, ...] = ()
+    headless: bool = False
 
     def loc_of(self, name: str) -> Path | None:
         """The checkout of the family's repo NAME names, by its listed name or any name `jig
         repos` gives its folder; None for one the record doesn't hold."""
         if name in self.repos:
-            return self.repos[name].loc
+            return self.repos[name]
         p = repo_path(name)
-        return next((r.loc for r in self.repos.values() if p is not None and r.loc.resolve() == p.resolve()), None)
+        return next((r for r in self.repos.values() if p is not None and r.resolve() == p.resolve()), None)
+
+
+def head_key(conf: dict, own: str) -> str:
+    """What names a repo's family on this machine: its head's `jig repos` name, or the name its
+    config gives a head not listed here; its OWN where it has no head."""
+    head = links_of(conf).head
+    return own if not head else entry_of(head) or head.casefold()
+
+
+@functools.cache
+def family_heads() -> dict[str, str]:
+    """{`jig repos` name: its family's head_key}, by each listed repo's trunk config: the one place
+    that says which repos are a family."""
+    return {n: head_key(listed_config(n) or {}, n) for n in load_repos()}
 
 
 def family_record(loc: Path | None = None, conf: dict | None = None) -> FamilyRecord:
-    """The family of the repo checked out at LOC (this one), built on each call and stored
-    nowhere: its name from the registry, and every member's keys from its trunk config, the
-    others reached through `jig repos`. Every question about other repos filters it. CONF,
-    where given, is this repo's config in place of its trunk's: a commit's, or one not yet
-    committed."""
+    """The family of the repo checked out at LOC (this one): the head, and each repo on this
+    machine whose config names it. Every question about other repos filters it. CONF, where given,
+    is this repo's config in place of its trunk's: a commit's, or one not yet committed."""
     loc = loc or main_root()
     conf = config_of(trunk_show(loc, CONFIG) or "") if conf is None else conf
     me = my_entry(loc) or conf.get("name") or loc.name
-    links = links_of(conf)
-    fam = families()
-    repos: dict[str, FamilyRepo] = {}
-    gone: list[str] = []
-    odd: list[str] = []
-
-    def add(name: str, at: Path, c: dict) -> None:
-        lk = links_of(c)
-        repos[name] = FamilyRepo(kind_of(c), lk.visibility, lk.exports, at, lk, c)
-    name = fam.get(entry_of(me) or me, "")
-    if not links.type:
-        add(me, loc, conf)
-        return FamilyRecord(me, name, repos=repos)
-    if links.is_head:
-        head, head_links, head_at = me, links, loc
-        add(me, loc, conf)
-    else:
-        head = links.head
-        at = head_at = family_loc(head)
-        if at is None:
-            add(me, loc, conf)
-            return FamilyRecord(me, name, links.type, head, repos, unreached=(head,))
-        hc = config_of(trunk_show(at, CONFIG) or "")
-        head_links = links_of(hc)
-        add(head, at, hc)
-    # The head answers to its aliases too: a member naming it by an old name still names it.
-    head_names = {head} | repo_identity(head_at) | {a for n, e in load_repos().items()
-                                                    if Path(e["path"]).resolve() == head_at.resolve()
-                                                    for a in {n} | repo_names(e)}
-    # A public names the private repo it is exported from as its head, meso, whatever family that
-    # repo heads or sits in: seen from the public, the family is that repo and its publics.
-    meso_view = links.type == "meso" and not links.is_head
-    fam_type = "meso" if meso_view else head_links.type or links.type
-    fam_members = head_links.exports if meso_view else head_links.members
-    for n in fam_members:
-        here = repo_path(n)
-        at = loc if here is not None and here.resolve() == loc.resolve() else family_loc(n)
-        if at is None:
-            gone.append(n)
-            continue
-        c = conf if at == loc else config_of(trunk_show(at, CONFIG) or "")
-        add(n, at, c)
-        if not name_in(links_of(c).head or "", head_names):
-            odd.append(n)
-    if me not in repos and not any(r.loc == loc for r in repos.values()):
-        add(me, loc, conf)
-        odd.append(me)
-    return FamilyRecord(me, name or fam.get(entry_of(head) or head, ""), fam_type, head,
-                        repos, fam_members, tuple(gone), tuple(odd))
+    links, key = links_of(conf), head_key(conf, me)
+    others = [n for n, k in family_heads().items() if k == key and n not in (key, me)]
+    if not (links.head or links.family or docs_only(conf) or others):
+        return FamilyRecord(me, repos={me: loc})
+    members = sorted({*others, *([me] if links.head else [])}, key=str.casefold)
+    at = family_loc(links.head) if links.head else loc
+    here = {} if at is None else {key: at}
+    here.update({n: loc if n == me else family_loc(n) for n in members})
+    name = links_of(listed_config(links.head) or {}).family if links.head else links.family
+    return FamilyRecord(me, name, links.head if at is None else key, here, tuple(members), at is None)
 
 
 def meta_of(conf: dict) -> dict | None:
-    """A metarepo's family settings, as links_of reads them: its name and its pararepos. None in another kind."""
-    if kind_of(conf) != "meta":
-        return None
-    return {"name": conf.get("name") or "", "pararepos": list(links_of(conf).members)}
+    """A metarepo's settings: its name. None in another kind."""
+    return {"name": conf.get("name") or ""} if docs_only(conf) else None
 
 
 def para_of(conf: dict) -> dict | None:
-    """A pararepo's family settings, as links_of reads them: its name and its metarepo. None in
-    another kind."""
+    """A pararepo's settings: its name and its metarepo's. None in another kind."""
     if kind_of(conf) != "para":
         return None
     return {"name": conf.get("name") or "", "metarepo": links_of(conf).head or ""}
@@ -8353,20 +8490,11 @@ def load_meta(trunk: str, cwd: "str | Path | None" = None) -> dict | None:
 
 
 def is_meta(root: Path) -> bool:
-    return kind_of(config_here(root)) == "meta"
+    return docs_only(config_here(root))
 
 
 def is_para(root: Path) -> bool:
     return kind_of(config_here(root)) == "para"
-
-
-def kind_problems(conf: dict) -> list[str]:
-    """Why a config can't be committed for its kind: no kind, or one jig doesn't know."""
-    kind = conf.get("kind")
-    if kind not in REPO_KINDS:
-        return [f"{CONFIG}: `kind` must be one of {', '.join(REPO_KINDS)}"
-                + (f", not {json.dumps(kind)}" if "kind" in conf else ": it has none")]
-    return []
 
 
 def merging_commits() -> list[str]:
@@ -8481,7 +8609,7 @@ def meta_problems(trunk: str, rev: str = "") -> list[str]:
         files = git("diff", "--name-only", parents[0], commit).splitlines()
         if all(f.startswith(f"{DIR}/") and not reviewed_log(f) for f in files):
             continue
-        if kind_of(config_at(parents[0])) != "meta":
+        if not docs_only(config_at(parents[0])):
             continue                      # the commit that made it a metarepo: nothing was gated yet
         out.append(f"{commit[:12]} is on {trunk} without a merge "
                    f"({git('log', '-1', '--format=%s', commit)}): a fast-forward, or a commit "
@@ -9421,6 +9549,9 @@ def move_rules(trunk: str, staged: bool, meta: dict | None) -> list[str]:
     Where the other repo can't be reached the line passes with a warning."""
     new, old = in_index(LOG, staged), at_rev(since_trunk(trunk), LOG)
     paras, unread = family_names(trunk, meta)
+    # Nothing lists a family's members, so in a repo of a family one that isn't on this machine
+    # may be a member: its line is warned about, not refused.
+    tied = meta is not None or bool(paras)
     out = []
     # A move line anywhere else is read by nothing and checked by nothing: only one place holds
     # them. Outside ### Removed, only a line naming a pararepo is taken for a misplaced move: a
@@ -9488,11 +9619,12 @@ def move_rules(trunk: str, staged: bool, meta: dict | None) -> list[str]:
         repo, path, section = repo_and_path(ptr)
         # The family unread, membership can't be judged; what this commit itself holds still is.
         unknown = bool(unread) and not in_family(repo, paras)
-        if not unknown and not paras:
-            out.append(f"{LOG}: `{line}` moves to {repo}, but this repo has no family (its {CONFIG} says "
-                       f"kind ortho): a claim moves only between a metarepo and its pararepos")
+        away = tied and family_loc(repo) is None
+        if not (unknown or away) and not paras:
+            out.append(f"{LOG}: `{line}` moves to {repo}, but this repo has no family (it isn't "
+                       f"docs-only, and its {CONFIG} names no docs-only `head`): a claim moves only between a metarepo and its pararepos")
             continue
-        if not unknown and not in_family(repo, paras):
+        if not (unknown or away) and not in_family(repo, paras):
             out.append(f"{LOG}: `{line}` moves to {repo}, which isn't of this repo's family "
                        f"({', '.join(sorted(paras))}): a claim moves within its family only")
             continue
@@ -9528,11 +9660,11 @@ def move_rules(trunk: str, staged: bool, meta: dict | None) -> list[str]:
                     not same_thing(repo_and_path(frm)[1:], thing_of(what)):
                 out.append(f"{LOG}: `{line}`: {repo}'s {LOG} on {t} has no moved-from line for {there} naming "
                            f"this repo's {what} (read {loc.as_posix()}/{LOG}): land it there first, with its moved-from line")
-    out += moved_from_rules(new, old, paras, unread)
+    out += moved_from_rules(new, old, paras, unread, tied)
     return out
 
 
-def moved_from_rules(new: str, old: str, paras: set[str], unread: str = "") -> list[str]:
+def moved_from_rules(new: str, old: str, paras: set[str], unread: str = "", tied: bool = False) -> list[str]:
     """Both ends of a move stay tied from the receiving side. A moved-from line the change adds
     goes under ## Unreleased ### Added, names a repo of the family whose trunk still has the thing
     (the move pending) or moves it here, and one that can't be reached passes with a warning.
@@ -9576,7 +9708,7 @@ def moved_from_rules(new: str, old: str, paras: set[str], unread: str = "") -> l
             print(f"jig: warning: `{line}`: {unread} isn't reachable here (`jig repos`), so this repo's "
                   f"family wasn't read and {repo} wasn't checked", file=sys.stderr)
             continue
-        if not in_family(repo, paras):
+        if not in_family(repo, paras) and not (tied and loc is None):
             out.append(f"{LOG}: `{line}` names {repo}, which isn't of this repo's family"
                        + (f" ({', '.join(sorted(paras))})" if paras else " (it has none)")
                        + ": a claim comes only from a repo of its family")
@@ -10126,11 +10258,13 @@ def touch_names(root: Path, trunk: str) -> dict[str, str]:
     metarepo, a metarepo's registered pararepos."""
     names = {n.casefold(): SELF for n in this_repo_names(root) - {"this"}}
     conf = config_at(trunk)
-    if kind_of(conf) not in ("meta", "para"):
+    kind = kind_of(conf)
+    if kind == "ortho":
         return names
     rec = family_record(main_root(), conf)
-    if kind_of(conf) == "para":
-        names[rec.head.casefold()] = META_KEY
+    if kind == "para":
+        # As its config spells it too: the config travels, and this machine's name for it may differ.
+        names.update({n.casefold(): META_KEY for n in (rec.head, links_of(conf).head)})
     for p in rec.members if rec.head == rec.me else ():
         names.setdefault(p.casefold(), p)
     return names
@@ -10150,10 +10284,7 @@ def peer_logs(root: Path, trunk: str) -> tuple[list[tuple[str, str, str]], list[
             unread.append(f"{para['metarepo']}, which " + ("has no log on its trunk" if loc else "can't be reached here (`jig repos`)"))
     rec = family_record(main_root(), config_at(trunk)) if meta else FamilyRecord("")
     for p in rec.members:
-        if (r := rec.repos.get(p)) is None:
-            unread.append(f"{p}, which can't be reached here (`jig repos`)")
-            continue
-        loc = r.loc
+        loc = rec.repos[p]
         text = entries_at(Board.trunk_name(loc), str(loc))
         if text:
             logs.append((p, f"{p}/{DECISIONS}", text))
@@ -10674,7 +10805,7 @@ def cmd_release(root: Path, args) -> int:
     para = None if meta else load_para(trunk)
     kind = "metarepo" if meta else "pararepo" if para else "repo"
     print(f"jig release: {board.data.get('name') or root.name} ({kind})")
-    if unmoved := unmoved_export(board.data):
+    if unmoved := unmoved_family(board.data):
         die(f"refused: {unmoved}", 2)
     if git("branch", "--show-current") != trunk:
         die(f"release from {trunk}", 2)
@@ -10891,14 +11022,13 @@ def with_names(text: str) -> str:
     if not key or not REPO_TOKEN.search(text):
         return text
     names = token_names()
-    names.update({repo_token(f, key): f"family {f}" for f in families().values() if f})
+    names.update({repo_token(f, key): f"family {f}" for f in family_names_here().values()})
     return REPO_TOKEN.sub(lambda m: f"{m.group()} ({names[m.group()]})" if m.group() in names else m.group(), text)
 
 
-def families() -> dict[str, str]:
-    """{`jig repos` name: its family name, or ""}: the registry's half of the family reader
-    (family_record), the one place a family's name is read."""
-    return {n: e["family"] if isinstance(e.get("family"), str) else "" for n, e in load_repos().items()}
+def family_names_here() -> dict[str, str]:
+    """{`jig repos` name of a family's head: the family's name}, as each head's trunk config says."""
+    return {n: f for n in load_repos() if (f := links_of(listed_config(n) or {}).family)}
 
 
 def my_entry(me: Path | None = None) -> str | None:
@@ -10924,13 +11054,11 @@ def entry_of(name: str | None) -> str | None:
 
 def same_family(a: str | None, b: str | None) -> bool:
     """The one question every privacy search and writer asks: whether repos A and B, by any name
-    or token, are one repo or share a family name in `jig repos`. A repo with no family name has
-    only itself."""
+    or token, are one repo or have one head. A repo with no family has only itself."""
     ea, eb = entry_of(a), entry_of(b)
     if ea is None or eb is None:
         return bool(a and b and name_in(a, {b}))
-    fam = families()
-    return ea == eb or bool(fam.get(ea) and fam[ea].casefold() == (fam.get(eb) or "").casefold())
+    return ea == eb or family_heads()[ea] == family_heads()[eb]
 
 
 def repo_ref(name: str, me: Path | None = None) -> str:
@@ -10999,18 +11127,23 @@ def whole(label: str) -> str:
     return r"(?<![^\W_])" + spelled(label) + r"(?![^\W_])"
 
 
-def privacy_terms(me: Path | None = None) -> dict:
+def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
     """What every commit and push is searched for (rules-workflow.md, What a push may hold): the
-    owner's details, and every registered repo outside ME's family by any of its labels, its
+    owner's details, and every registered repo but ME's family and publics by any of its labels, its
     family name or a path into its folder. ME is this repo, unless an export writes another's
-    text. Who may read the text is the hooks' question (public_remote), not this one's."""
+    text. CONF is ME's config in place of its trunk's. Who may read the text is the hooks'
+    question (public_remote), not this one's."""
     me = me or main_root()
-    ident, repos, key, fam = load_identity(), load_repos(), token_key(), families()
+    ident, repos, key, fam = load_identity(), load_repos(), token_key(), family_names_here()
+    conf = config_of(trunk_show(me, CONFIG) or "") if conf is None else conf
     mine_entry = my_entry(me)
-    my_family = fam.get(mine_entry or "", "").casefold()
+    head = head_key(conf, mine_entry or "")
+    my_family = (links_of(conf).family or fam.get(head, "")).casefold()
+    # Its publics are in no family, but anyone may read them, so their names give nothing away.
+    publics = {entry_of(p) for p in links_of(conf).exports}
     mine, others = {me.name} | repo_identity(me), []
     for n, e in repos.items():
-        if same_family(mine_entry, n):
+        if head in (n, family_heads()[n]) or n in publics:
             mine |= entry_labels(n, e)
         else:
             others.append((n, e))
@@ -11378,8 +11511,8 @@ def find_places(finds: list[dict]) -> list[str]:
 
 def family_hint(finds: list[dict]) -> str:
     """For a find that is another repo: the other answer, when it is of this repo's family."""
-    return (f"\nA repo of this one's family is named plainly once both have its family name, on the owner's yes: "
-            f"`{python()} {DIR}/jig.py repos family <name> <this repo> <that repo>`"
+    return ("\nA repo of this one's family is named plainly once a member's config names the `head` they share, on the "
+            f"owner's yes ({RULES_DIR}/rules-repos.md)"
             if any(x.get("kind") in ("repo", "family") for x in finds) else "")
 
 
@@ -11449,7 +11582,10 @@ def staged_lines() -> list[tuple[str, str, int, str, bool]]:
 def commit_finds(name: str, rest: list) -> list[dict]:
     """What a commit about to be made holds that no commit holds: in the lines and file names it
     adds (pre-commit) or in its message (commit-msg)."""
-    terms, finds = privacy_terms(), []
+    # The commit that joins a family names its head, so on trunk, where alone the config changes
+    # (R5), the config is read as the commit leaves it.
+    joins = git("branch", "--show-current") == Board.trunk_name(main_root())
+    terms, finds = privacy_terms(conf=config_of(in_index(CONFIG, True)) if joins else None), []
 
     def add(where: str, s: str, spans: list) -> None:
         for a, b, kind, new in spans:
@@ -11739,7 +11875,7 @@ def cmd_identity(args) -> int:
 
 # ------------------------------------------------------------------- pairs
 
-# A meso relationship (rules-export.md): the private repo is the source of truth, every file it
+# An export (rules-export.md): the private repo is the source of truth, every file it
 # tracks classified public or private per public; each public is what `jig export` writes from a release
 # tag, one squashed commit per release, read by the owner before anything is pushed.
 # Each pattern spells "<!-" "-" as <!-{2}, so jig's own source holds nothing that reads as a mark.
@@ -11860,17 +11996,17 @@ def public_entry(public: str) -> tuple[str, Path] | tuple[None, None]:
 def export_terms(root: Path, public: str) -> dict:
     """What an export is searched for: the two rules every commit is held to, asked from the
     public's side, since the text becomes the public's; and a private key's header besides.
-    Nothing else: the private repo is plain there only when the two share a family."""
+    Nothing else. A public is in no family, whatever a config an older export left there says, so
+    the private repo is another repo there."""
     _, path = public_entry(public)
-    terms = privacy_terms(path or root)
+    terms = privacy_terms(path or root, {})
     return {**terms, "find": [*terms["find"], ("key", "[key]", KEY_HEADER)]}
 
 
-def export_tree(tag: str, spec: dict, head: str, at: str = EXPORT) -> tuple[dict[str, tuple[str, bytes]], list[str]]:
+def export_tree(tag: str, spec: dict, at: str = EXPORT) -> tuple[dict[str, tuple[str, bytes]], list[str]]:
     """A public's files as TAG makes them, {path: (mode, bytes)}, and why they can't be: each
     public file but jig's own and AGENTS.md, its private spans cut from markdown, beside the
-    export's AGENTS.md and minimal config, which makes it a meso family's member under HEAD, the
-    private repo (rules-repos.md)."""
+    export's AGENTS.md and a config that says only that it is public."""
     rows = as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", tag)).split("\0")
     files, paths, problems = {}, [], []
     for row in filter(None, rows):
@@ -11894,8 +12030,7 @@ def export_tree(tag: str, spec: dict, head: str, at: str = EXPORT) -> tuple[dict
         files[path] = (mode, data)
     problems = classification(paths, spec, at) + problems
     files["AGENTS.md"] = ("100644", PUBLIC_AGENTS.encode())
-    public = {"type": "meso", "head": head, "members": None, "visibility": "public", "publics": None}
-    files[CONFIG] = ("100644", (json.dumps(public, indent=2) + "\n").encode())
+    files[CONFIG] = ("100644", (json.dumps({"visibility": "public"}, indent=2) + "\n").encode())
     return files, problems
 
 
@@ -11978,7 +12113,7 @@ def export_setup(root: Path, public: str | None) -> tuple["Board", str, str, Pat
     """A private repo's board, the public it exports to (PUBLIC, or the only one), its `jig repos`
     name, and the public clone's folder; dies otherwise."""
     board = Board.load(root)
-    if unmoved := unmoved_export(board.data):
+    if unmoved := unmoved_family(board.data):
         die(f"refused: {unmoved}", 2)
     publics = links_of(board.data).exports
     if not publics:
@@ -12013,8 +12148,7 @@ def export_of(root: Path, tag: str, public: str) -> tuple[dict, dict, list[str]]
     spec = spec_for(specs, public)
     if spec is None:
         return {}, {}, [f"{EXPORT} at {tag} has no classification for {public}"]
-    head = my_entry(root) or Board.load(root).data.get("name") or root.name
-    files, problems = export_tree(tag, spec, head, f"{EXPORT}: {public}")
+    files, problems = export_tree(tag, spec, f"{EXPORT}: {public}")
     return spec, files, problems
 
 
@@ -12173,9 +12307,8 @@ def repos_file() -> Path:
 
 
 def load_repos() -> dict:
-    """{name: {"path": ..., "kind": ortho|meta|para, ...}}. The kind is read from the checkout's
-    own config, never stored: the repo says what it is. An entry that is a bare path is the
-    first format. Every other key an entry holds (its `aliases`, its `designer` and
+    """{name: {"path": ..., ...}}. What a repo is, its own config says. An entry that is a bare
+    path is the first format. Every other key an entry holds (its `aliases`, its `designer` and
     `product_designers` folders) is kept, so a save never drops what another command wrote."""
     f = repos_file()
     try:
@@ -12192,7 +12325,7 @@ def load_repos() -> dict:
         if "rigger" in e:
             e.setdefault("designer", e.pop("rigger"))
         if isinstance(e.get("path"), str):
-            out[n] = {**e, "kind": kind_of(config_here(Path(e["path"])))}
+            out[n] = e
     return out
 
 
@@ -12239,8 +12372,7 @@ def unknown_repo(name: str) -> str:
 
 def save_repos(repos: dict) -> None:
     repos_file().parent.mkdir(parents=True, exist_ok=True)
-    write_text(repos_file(), json.dumps({n: {k: v for k, v in e.items() if k != "kind"} for n, e in repos.items()},
-                                        indent=2) + "\n")
+    write_text(repos_file(), json.dumps(repos, indent=2) + "\n")
 
 
 def repo_identity(path: Path) -> set[str]:
@@ -12308,9 +12440,9 @@ def cmd_repos(root: Path, args) -> int:
         # add <name> <path> names a checkout; add [<path>] [--name N] lets it name itself.
         if args.kind and args.path:
             name, path = args.kind, Path(args.path).expanduser().resolve()
-        elif args.kind in (*REPO_KINDS, "repo"):
-            die(f"usage: jig repos add [<path>] [--name N], or add <name> <path>: a repo's kind is "
-                f"its {CONFIG}'s, never given here", 2)
+        elif args.kind in (*KIND_NAMES, "repo"):
+            die(f"usage: jig repos add [<path>] [--name N], or add <name> <path>: what a repo is, "
+                f"its {CONFIG} says", 2)
         else:
             path = Path(args.kind).expanduser().resolve() if args.kind else here
             name = args.name or (sorted(repo_identity(path)) or [path.name])[0]
@@ -12329,9 +12461,7 @@ def cmd_repos(root: Path, args) -> int:
         # Written with "/" on every OS: the list is the person's, read and copied between machines.
         repos[name] = {**kept, **(own or {}), "path": path.as_posix()}
         save_repos(repos)
-        kind = kind_of(config_here(path))
-        repos[name]["kind"] = kind
-        print(f"{name} ({kind}) → {path}")
+        print(f"{name} ({kind_of(config_here(path))}) → {path}")
         if getattr(args, "follow", True):
             board_follows(repos, name)
         warn_near_duplicates(repos, name)
@@ -12366,17 +12496,13 @@ def cmd_repos(root: Path, args) -> int:
         return 0
     if args.action == "alias":
         return repos_alias(repos, args)
-    if args.action == "family":
-        return repos_family(repos, args)
     if args.action == "which":
         return repos_which(args.kind)
     for name, e in sorted(repos.items()):
         missing = "" if Path(e["path"]).is_dir() else "   (missing)"
-        print(f"  {name:<24} {e['kind']:<5} {e['path']}{missing}{'   ← here' if name in mine else ''}")
+        print(f"  {name:<24} {kind_of(config_here(Path(e['path']))):<5} {e['path']}{missing}{'   ← here' if name in mine else ''}")
         if repo_names(e):
             print(f"  {'':<24} aliases: {', '.join(sorted(repo_names(e)))}")
-        if e.get("family"):
-            print(f"  {'':<24} family: {e['family']}")
         if tok := repo_token(name):
             print(f"  {'':<24} token: {tok}")
         for _, p, f in designer_pointers({name: e}):
@@ -12384,6 +12510,14 @@ def cmd_repos(root: Path, args) -> int:
             print(f"  {'':<24} designer{f' for {p}' if p else ''}: {f}"
                   + (f"   ← shares its folder with {', '.join(designer_label(*o) for o in shared)}: "
                      + shared_folder_way_out(name, p, shared[0]) if shared else ""))
+    families: dict[str, list[str]] = {}
+    for name, head in sorted(family_heads().items()):
+        families.setdefault(head, []).append(name)
+    for head, names in sorted(families.items()):
+        fam = links_of(listed_config(head) or {}).family
+        if fam or names != [head]:
+            print(f"family {fam or '(no name)'}: head {head}{'' if head in repos else ' (not on this machine)'}, "
+                  f"members {', '.join(n for n in names if n != head) or 'none'}")
     if not repos:
         print(f"no repos in {repos_file().as_posix()}: jig repos add")
     elif not token_key():
@@ -12392,7 +12526,6 @@ def cmd_repos(root: Path, args) -> int:
     # private, so they sit beside the list, never in a repo, and the skill reads the path here.
     print(f"introductions: {(repos_file().parent / 'introductions.json').as_posix()}")
     warn_near_duplicates(repos)
-    warn_outside_family(repos)
     # The same lookup staging and forwarding use, so an alias for the jig repo counts too.
     if repo_path("jig") is None:
         print(f"tool reports wait in {feedback_dir().as_posix()} while the jig repo isn't registered")
@@ -12508,47 +12641,6 @@ def repos_alias(repos: dict, args) -> int:
     save_repos(repos)
     warn_near_duplicates(repos, name)
     return 0
-
-
-def repos_family(repos: dict, args) -> int:
-    """`repos family <name> <repo>…`: the family name those repos share, the one question every
-    privacy search asks (rules-workflow.md, What a push may hold). `--remove` takes it off them."""
-    targets = [t for t in [args.path, *(args.more or [])] if t] if not args.remove else \
-        [t for t in [args.kind, args.path, *(args.more or [])] if t]
-    fam = None if args.remove else args.kind
-    if not targets or (not args.remove and not (fam and re.search(r"\w", fam))):
-        die("usage: jig repos family <name> <repo>…, or family --remove <repo>…", 2)
-    names = []
-    for t in targets:
-        found = repo_matches(t)
-        if len(found) != 1:
-            die(unknown_repo(t), 2)
-        names.append(found[0])
-    for n in names:
-        if fam:
-            repos[n]["family"] = fam
-        else:
-            repos[n].pop("family", None)
-    save_repos(repos)
-    for n in names:
-        print(f"{n}: " + (f"family {fam}" if fam else "no family"))
-    warn_outside_family(repos)
-    return 0
-
-
-def warn_outside_family(repos: dict) -> None:
-    """A repo's `head`, `members` and `publics` name repos it works with, and its text names them
-    plainly only inside its family: each one outside it is named, so the owner sets a family."""
-    for n, e in sorted(repos.items()):
-        at = Path(e["path"])
-        if not at.is_dir():
-            continue
-        lk = next(r.links for r in family_record(at).repos.values() if r.loc.resolve() == at.resolve())
-        for key, other in [("head", lk.head), *(("members", p) for p in lk.members), *(("publics", p) for p in lk.publics)]:
-            o = entry_of(other) if isinstance(other, str) else None
-            if o and o != n and not same_family(n, o):
-                print(f"warning: {n}'s `{key}` names {o}, outside its family: `jig repos family <name> "
-                      f"{shell_word(n)} {shell_word(o)}`, or its text names {o} by its token")
 
 
 DESIGNER_PARTS = ("record", "drafts", "staged")
@@ -12696,14 +12788,12 @@ def print_sketcher_staged(folder: Path) -> None:
 
 def print_read_marks(repos: dict, name: str) -> None:
     """Which repos a designer, and its sketchers, may read: its own; with a metarepo, that
-    metarepo and its other pararepos; for a metarepo, its pararepos: a filter on the family
-    record of a mono family."""
+    metarepo and its other pararepos; for a metarepo, its pararepos."""
     here = Path(repos[name]["path"])
-    rec = family_record(here) if here.is_dir() else FamilyRecord(name)
-    mono = rec.type == "mono"
-    meta_name = rec.head if mono else None
+    rec = family_record(here) if kind_of(listed_config(name) or {}) != "ortho" else FamilyRecord(name)
+    meta_name = rec.head or None
     meta = entry_of(meta_name) if meta_name else None
-    paras = {entry_of(m) or m for m in rec.members} if mono else set()
+    paras = set(rec.members)
     print("repos:")
     for n, e in sorted(repos.items()):
         if n == name:
@@ -12857,13 +12947,11 @@ def cmd_sketcher(args) -> int:
 def meta_checkout(root: Path, para: dict) -> Path | None:
     """The metarepo's checkout, found by name in repos.json, or None when it isn't listed, can't
     be reached (offline, moved)."""
-    # The family PARA makes, read through the record: its config may not be committed yet.
-    rec = family_record(root, {"kind": "para", "type": "mono", "head": para.get("metarepo") or None})
-    if (r := rec.repos.get(rec.head)) is None or not rec.head:
+    p = family_loc(para["metarepo"])
+    if p is None:
         return None
-    p = r.loc
     # The clone's own top level: a plain folder inside this repo would answer with ours.
-    top = git("rev-parse", "--show-toplevel", cwd=str(p)) if p.is_dir() else ""
+    top = git("rev-parse", "--show-toplevel", cwd=str(p))
     return p if top and Path(top).resolve() == p.resolve() else None
 
 
@@ -14512,17 +14600,6 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
         die(gone, 2)
     if not (there / DIR).is_dir():
         die(gone, 2)
-    me = Board.load(root, working_tree=True).data.get("name") or main_root().name
-    para, meta = para_of(config_here(root)), meta_of(config_here(root))
-    # Both sides agree, read from the family record: the head lists the member, and the member
-    # names the head.
-    rec = family_record(root) if para or meta else FamilyRecord(me)
-    if para and target == para.get("metarepo") and rec.me in rec.disagree:
-        die(f"{target}'s {CONFIG} doesn't list {me} in `members`: add it there "
-            "first", 2)
-    if meta and target in meta.get("pararepos", []) and target in rec.disagree:
-        die(f"{target}'s {CONFIG} doesn't name {meta.get('name')} as its `head`: set it there "
-            "first", 2)
     dest = there / STAGING / path.name
     if dest.exists():
         die(f"{target} already has {STAGING}/{path.name}", 2)
@@ -14825,7 +14902,7 @@ def item_waits(head: dict, phases, heads: dict[str, tuple[str, dict]]) -> list[t
     return out
 
 
-def family_heads(snap: "Snapshot", fam: "Family | None") -> dict[str, tuple[str, dict, dict]]:
+def family_item_heads(snap: "Snapshot", fam: "Family | None") -> dict[str, tuple[str, dict, dict]]:
     """Every item the roadmap may hold, its id to its path, its header and its repo's items: this
     repo's read at SNAP, each other family repo's at its trunk."""
     out: dict[str, tuple[str, dict, dict]] = {}
@@ -15426,7 +15503,7 @@ def wait_problems(text: str, fam: "Family", snap: "Snapshot", trunk: str, writte
     names = {p["name"] for p in phases + roadmap_phases(old)}
     own = item_heads(snap)
     waits = {i: (f if i in own and (written is None or f in written) else "", item_waits(head, names, heads))
-             for i, (f, head, heads) in family_heads(snap, fam).items()}
+             for i, (f, head, heads) in family_item_heads(snap, fam).items()}
     known: set[str] = set()
     if any(k not in waits for _, refs in waits.values() for _, k in refs):
         # An item that ended is no wait, whatever became of its place in the roadmap; one this
@@ -15853,12 +15930,7 @@ class Family:
         else:
             return
         for name in rec.members:
-            if (here := repo_path(name)) is not None and here.is_dir() and here.resolve() == root.resolve():
-                continue
-            if (r := rec.repos.get(name)) is None:
-                self.unreachable.append(name)
-                continue
-            loc = r.loc
+            loc = rec.repos[name]
             if loc.resolve() == root.resolve():
                 continue
             # One that keeps a roadmap of its own is its own family of one: its ids are its
@@ -15866,6 +15938,8 @@ class Family:
             if roadmap_home(lambda p: trunk_show(loc, p)) != "meta":
                 continue
             self.others.append((name, Snapshot(Board.trunk_name(loc), cwd=loc)))
+        # No list of members is kept, so a repo missing here is known by the products it owns.
+        self.unreachable += sorted({gone for p in self.owners if (gone := self.owner_gone(p))})
 
     def phase_terms(self, glossary: str | None = None) -> dict:
         """The product names a phase's name may start with, for its type only: in a repo planning
@@ -16077,7 +16151,7 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     done = {p["name"] for p in phases if p["done"]} | {s["id"] for p in phases + [lp] for s in p["scopes"]
                                                        if s["state"] == "done"} \
         | {f"{s['id']}/{h['entry']}" for p in phases for s in p["scopes"] for h in s["holds"] if h["state"] == "done"}
-    left, heads = waits_left(snap, fam, phases, lp["scopes"]), family_heads(snap, fam)
+    left, heads = waits_left(snap, fam, phases, lp["scopes"]), family_item_heads(snap, fam)
     for h in [h for p in phases + [lp] for s in p["scopes"] for h in s["holds"]
               if h["entry"] in heads and h["state"] not in ("done", "cancelled")]:
         if waits := left(*heads[h["entry"]][1:]):
@@ -16182,7 +16256,7 @@ def ensure_roadmap(root: Path, trunk: str = "", *, init: bool = False, write: bo
     written. Lines go to stderr, so `--json` stays parseable."""
     if init:
         if is_para(root) and (root / ROADMAP).is_file() and empty_roadmap(read_raw(root / ROADMAP)):
-            # An init before the config said kind para wrote the seed: a pararepo plans from its
+            # An init before the config named a docs-only head wrote the seed: a pararepo plans from its
             # metarepo's, and an empty structure holds nothing.
             if git("ls-files", "--", ROADMAP, cwd=str(root)):
                 git("rm", "-q", "-f", "--", ROADMAP, check=True, cwd=str(root))
@@ -16796,13 +16870,15 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
 
 
 def family_line(rec: FamilyRecord) -> str:
-    """The line `jig status` and `jig rig` open with: the family's name, its type,
-    its head and members, and who couldn't be read; "" outside a family."""
-    if not rec.type:
+    """The line `jig status` and `jig rig` open with: the family's name, its head and its members
+    here, or what can't be read without the head; "" outside a family."""
+    if not rec.head:
         return ""
-    return (f"Family {rec.name or '(no family name in `jig repos`)'}: {rec.type}, head {rec.head}, "
-            f"members {', '.join(rec.members) or 'none'}"
-            + (f"; not reached: {', '.join(rec.unreached)}" if rec.unreached else ""))
+    if rec.headless:
+        return (f"Family: its head, {rec.head}, isn't on this machine (`jig repos add`), so jig can't read the family's "
+                "name, roadmap or schema, and takes this repo for a pararepo")
+    return (f"Family {rec.name or f'(no `family` in the config of {rec.head})'}: head {rec.head}, "
+            f"members {', '.join(rec.members) or 'none'}")
 
 
 # The project's files: a page or a decision entry that names one goes stale whenever the plan
@@ -17226,7 +17302,7 @@ def leaves_own_roadmap(para: dict) -> list[str]:
     """The pararepo's commit removing its own roadmap, once its phases and lists are the
     metarepo's, read on its trunk."""
     if empty_roadmap(at_rev(Board.trunk_name(main_root()), ROADMAP)):
-        # The empty structure an init wrote before the config said kind para: it holds nothing.
+        # The empty structure an init wrote before the config named a docs-only head: it holds nothing.
         return []
     loc = meta_checkout(main_root(), para)
     if loc is None:
@@ -17635,7 +17711,7 @@ def glossary_out_of_form(root: Path) -> list[str]:
     rebuild is the owner's."""
     if not (root / GLOSSARY).is_file():
         return []
-    return [p for _, p in glossary_problems(read_raw(root / GLOSSARY), meta_repo(root))]
+    return [p for _, p in glossary_problems(read_raw(root / GLOSSARY), is_meta(root))]
 
 
 def template_sources(root: Path, here: Path) -> dict[str, "Path | bytes"]:
@@ -17728,11 +17804,6 @@ def write_templates(root: Path) -> None:
 
 
 # ---------------------------------------------------------------- update: records and ledgers
-
-def meta_repo(root: Path) -> bool:
-    """A metarepo, as its config says."""
-    return is_meta(root)
-
 
 def data_repo(root: Path) -> bool:
     """A repo with a database under the data ruleset: its config sets `data`."""
@@ -18267,7 +18338,7 @@ def cmd_update(root: Path, args) -> int:
     except ValueError as e:
         return update_blocked([f"{CONFIG} or {JOBS} is not valid JSON: {e}"])
     unknown = [key for key in data if key not in BOARD_DEFAULTS and key not in BOARD_OPTIONAL
-               and key not in OLD_FAMILY_KEYS and key not in GONE_BOARD_KEYS]
+               and key not in GONE_BOARD_KEYS]
     data.update(systems_board(read_systems_text(root)))
     version = data.get("version") if isinstance(data.get("version"), int) else 0
     if version != STAMP:
@@ -18331,7 +18402,7 @@ def cmd_update(root: Path, args) -> int:
     # Items convert by hand: the dry run's list is the migration's check.
     by_hand = items_by_hand(root, load_para(trunk, root) is not None) + family_by_hand(root, trunk)
     review += by_hand
-    review += [(CONFIG, step) for step in family_hand_steps(data)]
+    review += [(CONFIG, step) for step in visibility_step(data)]
     review += procedure_lines(root, files, here.parent / "AGENTS.md")
     review += overlapping_skills(root, files)
     review += project_review(root, files, rec)
@@ -18352,7 +18423,7 @@ def cmd_update(root: Path, args) -> int:
 
     # A metarepo's pages change only in a job (M4), and trunk is where the record is: the move
     # is the job's, and its entry drops on trunk once the move has merged and the finding is gone.
-    jobs_moves = carried if meta_repo(root) else []
+    jobs_moves = carried if is_meta(root) else []
     carried = [] if jobs_moves else carried
     if open_jobs and carried:
         held += [f"{finding_id(e)}: git mv {shell_word(e['path'])} {shell_word(e['to'])} waits until no job "
@@ -19014,11 +19085,19 @@ def rig_state(root: Path, board: "Board") -> dict:
     for n, j in sorted(board.jobs.items()):
         if j.get("spec"):
             job_of.setdefault(spec_name(j["spec"]), n)
+    # An `after:` naming an item is a wait on that spec, staged file or job, as `Build after` is, so
+    # a wave takes both in; one naming a scope or a phase stays its ref, which no wave holds.
+    by_item = {i["item"]: i["path"] for i in reversed(items) if i.get("item") and i["kind"] != "next-step"}
+    job_item = {iid: n for n, j in sorted(board.open_jobs().items())
+                for iid, (f, _) in heads.items() if j.get("spec") and f == spec_key(root, j["spec"])}
     for i in items:
-        i["deps"] = sorted({by_name[n]["path"] for n in i["after"] if n in by_name and by_name[n] is not i})
+        mine = {w: w.rsplit("/", 1)[-1] for w in own.get(i["path"], [])}
+        i["deps"] = sorted({by_name[n]["path"] for n in i["after"] if n in by_name and by_name[n] is not i}
+                           | {by_item[k] for k in mine.values() if k in by_item and by_item[k] != i["path"]})
         i["waits_on"] = sorted({f"job {job_of[n]}" for n in i["after"] if n in job_of and n not in by_name}
                                | set(i.pop("covered", [])) | set(i.pop("blocked", []))
-                               | {r for sc in i["scopes"] for r in blocked_by.get(sc, [])} | set(own.get(i["path"], [])))
+                               | {r for sc in i["scopes"] for r in blocked_by.get(sc, [])}
+                               | {f"job {job_item[k]}" if k in job_item else w for w, k in mine.items() if k not in by_item})
     # A dependency cycle never opens on its own: it waits on the owner to break it.
     deps = {i["path"]: i["deps"] for i in items}
     cycles: set[tuple[str, ...]] = set()
@@ -19093,33 +19172,53 @@ def rig_state(root: Path, board: "Board") -> dict:
             "unreachable": family(root, board.trunk).unreachable,
             "unconfirmed": unconfirmed_waits(root, board),
             # A report, not a question: counted in neither number.
-            "family_line": family_line(family_record(root)),
+            "family_line": family_line(rec := family_record(root)),
+            "headless": rec.headless,
             # Closing needs no answer, so finished specs count in neither number.
             "finished": finished_specs(Snapshot(board.trunk), board)}
 
 
 def rig_waves(items: list[dict]) -> list[dict]:
-    """Each roadmap scope's specs that can start now, as one wave when there are two or more,
-    with the sessions it starts. A spec belongs to the first scope holding it, so no wave spans
-    two scopes, the limit the owner set. A spec no scope holds, or one that builds after another,
-    is in none."""
-    by_scope: dict[str, list[str]] = {}
+    """Each roadmap scope's specs that can start on one yes, as one wave when there are two or
+    more, with the sessions it starts. `reading` names those that wait only on others in the wave
+    or on open jobs: their workers start by reading, so no later merge waits on the owner to start
+    one. A wave holds at least one spec that can start now, or a started wave would be offered
+    again. A spec belongs to the first scope holding it, so no wave spans two scopes, the limit
+    the owner set. A spec no scope holds is in none."""
+    by_scope: dict[str, list[dict]] = {}
     for i in items:
-        if i["kind"] == "spec" and i["opens"] == "now" and i["scopes"]:
-            by_scope.setdefault(i["scopes"][0], []).append(i["path"])
+        if i["kind"] == "spec" and i["state"] == "ready" and i["scopes"]:
+            by_scope.setdefault(i["scopes"][0], []).append(i)
     out = []
-    for scope, specs in by_scope.items():
-        if len(specs) < 2:
+    for scope, held in by_scope.items():
+        while True:
+            inside = {i["path"] for i in held}
+            clear = [i for i in held if inside.issuperset(i["deps"])
+                     and all(w.startswith("job ") or w.removeprefix("spec ") in inside for w in i["waits_on"])]
+            if len(clear) == len(held):
+                break
+            held = clear
+        now = [i["path"] for i in held if i["opens"] == "now"]
+        # In build order: the shared files' merge order is read from it, and the roadmap's order
+        # may list a spec before the one it builds after.
+        left, reading = [i for i in held if i["opens"] != "now"], []
+        while left:
+            pick = next(i for i in left if not any(d == x["path"] for d in i["deps"] for x in left))
+            left.remove(pick)
+            reading.append(pick["path"])
+        if not now or len(held) < 2:
             continue
-        sessions = {k: v * len(specs) for k, v in WAVE_PER_JOB.items()} | WAVE_SHARED
-        out.append({"scope": scope, "specs": specs, "sessions": dict(sessions, total=sum(sessions.values()))})
+        sessions = {k: v * len(held) for k, v in WAVE_PER_JOB.items()} | WAVE_SHARED
+        out.append({"scope": scope, "specs": now + reading, "reading": reading,
+                    "sessions": dict(sessions, total=sum(sessions.values()))})
     return out
 
 
 def wave_line(w: dict) -> str:
     s = w["sessions"]
     return (f"wave: {w['scope']}: {len(w['specs'])} jobs, {s['total']} sessions ("
-            + ", ".join(f"{v} {k}" for k, v in s.items() if k != "total") + ")")
+            + ", ".join(f"{v} {k}" for k, v in s.items() if k != "total") + ")"
+            + (f"; reading first: {', '.join(spec_name(p) for p in w['reading'])}" if w["reading"] else ""))
 
 
 def unconfirmed_waits(root: Path, board: "Board") -> list[list[str]]:
@@ -19133,7 +19232,7 @@ def rig_text(state: dict) -> str:
     n, m = state["waiting_on_you"], state["can_start"]
     out = [state["family_line"]] if state.get("family_line") else []
     out.append(f"{n} thing{'s' if n != 1 else ''} waiting on your answers; {m} can start now.")
-    if state.get("unreachable"):
+    if state.get("unreachable") and not state.get("headless"):
         out.append(f"Not read: {', '.join(state['unreachable'])} can't be reached here (`jig repos`): "
                    "the roadmap steps its trunk holds or takes aren't shown.")
     out.append("\nCan start now:")
@@ -19146,7 +19245,8 @@ def rig_text(state: dict) -> str:
             out.append(f"    {i['kind']:<7} {p}" + (f"  (after {', '.join(after)})" if after else ""))
     if not state["groups"]:
         out.append("  nothing")
-    out += [f"  {wave_line(w)}" for w in state.get("waves", [])]
+    for w in state.get("waves", []):
+        out += [f"  {wave_line(w)}", f"    plan it: jig wave plan {shell_word(w['scope'])}"]
     if reach := [i for i in items if i["frozen"]]:
         out.append("\nReaches a frozen system, whose code changes only on your waiver (R9):")
         out += [f"  {i['kind']:<7} {i['path']}  {', '.join(i['frozen'])}" for i in reach]
@@ -19295,6 +19395,269 @@ def cmd_rig(root: Path, args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------- wave
+
+# The files a build rewrites whole when any dependency changes, by name: two jobs' versions of one
+# never merge by hand.
+LOCKFILES = {"package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb",
+             "uv.lock", "poetry.lock", "Pipfile.lock", "Cargo.lock", "go.sum", "Gemfile.lock", "composer.lock",
+             "flake.lock", "dependencies.lock"}
+
+
+def wave_touches(text: str) -> list[str]:
+    """The paths and globs of this repo a spec's Touches section names, each once."""
+    return list(dict.fromkeys(t.partition(" § ")[0] for t in touches_spans(text) if ":" not in t))
+
+
+def touches_meet(a: str, b: str, files: list[str]) -> list[str]:
+    """What two Touches both name: the narrower of them, or the FILES both globs match."""
+    if a == b or matches(a, [b]):
+        return [a]
+    if matches(b, [a]):
+        return [b]
+    return [f for f in files if matches(f, [a]) and matches(f, [b])] if "*" in a and "*" in b else []
+
+
+def shared_touches(specs: dict[str, str], files: list[str]) -> dict[str, list[str]]:
+    """{what two or more of SPECS (path to text) would both change: those specs, in order}."""
+    touches = {p: wave_touches(t) for p, t in specs.items()}
+    met = {x for n, p in enumerate(specs) for q in list(specs)[n + 1:]
+           for a in touches[p] for b in touches[q] for x in touches_meet(a, b, files)}
+    return {x: [p for p in specs if any(touches_meet(x, t, files) for t in touches[p])] for x in sorted(met)}
+
+
+def only_gains(text: str, path: str) -> bool:
+    """Whether the spec's Touches says it only adds to PATH: `append` or `only gains` on its line."""
+    return any(path in touches_spans(f"## Touches\n{l}\n") and re.search(r"\bappend|\bonly (?:gains|adds)\b", l, re.I)
+               for l in (spec_section(text, "Touches") or "").splitlines())
+
+
+def preflight(board: "Board", specs: dict[str, str], behind: dict[str, str], files: list[str]) -> list[str]:
+    """What would collide or wait if SPECS (path to text) opened as jobs now, a line each. BEHIND is
+    the scope's specs that wait on others."""
+    out, changes = [], open_changes(board)
+    claims = system_files(board.data.get("systems"))
+    free = [*(board.data.get("common") or []), *append_globs(board), f"{DIR}/**"]
+    for path, text in specs.items():
+        name, touches = spec_name(path), wave_touches(text)
+        if not touches:
+            out.append(f"{name}: its Touches names no path, so its owns and shares can't be worked out")
+        for t in touches:
+            # A repo whose map names no system claims nothing, so there is nothing to be outside of.
+            if claims and not matches(t, free) and not systems_of(board.data, t) and not any(
+                    systems_of(board.data, f) for f in files if matches(f, [t])):
+                out.append(f"{name}: no system in {SYSTEMS} claims `{t}`")
+            for job, j in board.open_jobs().items():
+                if any(touches_meet(t, o, files) for o in j.get("owns") or []):
+                    out.append(f"{name}: open job {job} owns `{t}`: `jig share {job} {shell_word(t)}` frees it")
+                elif any(matches(c, [t]) for c in changes[job]):
+                    out.append(f"{name}: open job {job} changed `{t}`: it goes in shares, never owns")
+        if reached := frozen_reached(board, touches, allow_frozen(text)):
+            out.append(f"{name} reaches the frozen {', '.join(reached)}: its code changes only on the owner's waiver (R9)")
+        for system in sorted(allow_frozen(text) - set(frozen_systems(board.data))):
+            out.append(f"{name}: its `Allow-Frozen: {system}` names no frozen system of {SYSTEMS}: it opens nothing")
+    named = {p: {t for t in wave_touches(text) if Path(t).name in LOCKFILES} for p, text in specs.items()}
+    for lock in sorted(set().union(*named.values()) if named else ()):
+        by = [spec_name(p) for p in specs if lock in named[p]]
+        if len(by) > 1:
+            out.append(f"{', '.join(by)} would each change the lockfile `{lock}`: give it to one job")
+    every = {**specs, **behind}
+    names = {spec_name(p): p for p in every}
+    heads = {head["id"]: (p, head) for p, t in every.items() if (head := item_header(t)[0]).get("id")}
+    phases = plan_phases(main_root())
+    for path, text in every.items():
+        on = [spec_name(heads[k][0]) for _, k in item_waits(item_header(text)[0], phases, heads) if k in heads]
+        for dep in dict.fromkeys([*built_after(text), *on]):
+            q = names.get(dep)
+            if q and q != path and all(wave_touches(every[x]) for x in (path, q)) \
+                    and not shared_touches({path: text, q: every[q]}, files):
+                out.append(f"{spec_name(path)} builds after {dep}, but their Touches don't meet: the wait only serializes them")
+    return out
+
+
+def open_dry_run(root: Path, board: "Board", names: list[str]) -> int:
+    """What `jig wave plan` finds, for the specs NAMES, and what `jig open` would refuse each for
+    waiting on, with nothing opened."""
+    specs = {}
+    for n in names:
+        key = spec_key(root, n)
+        if not (root / key).is_file():
+            die(f"--dry-run takes specs: {n} is no file")
+        specs[key] = read_text(root / key, errors="replace")
+    found = preflight(board, specs, {}, tracked(root))
+    found += [f"{spec_name(p)} waits, so `jig open` refuses it: {w}" for p, t in specs.items() for w in spec_waits(board, t)]
+    print("\n".join(found) if found else f"nothing would collide: {', '.join(specs)}")
+    return 0
+
+
+def wave_plan(root: Path, board: "Board", wave: dict, tiers: dict) -> dict:
+    """How WAVE, `jig rig`'s entry, should run, from the specs as they are now."""
+    waiting, files = waiting_specs(root, board), tracked(root)
+    specs = {p: waiting[p] for p in wave["specs"]}
+    holding = scopes_holding(board)
+    behind = {p: t for p, t in waiting.items() if p not in specs and wave["scope"] in holding.get(item_id_of(t), [])}
+    roles, _ = role_settings(board.data)
+    jobs = []
+    for slot, (path, text) in enumerate(specs.items()):
+        asked = {r: spec_settings(text, roles)[r] for r in ("worker", "reviewer", "checker")}
+        settings = {}
+        for role, s in asked.items():
+            model, effort = ran_as(s, tiers) if tiers else (None, None)
+            settings[role] = {**s, "model": model, "ran_effort": effort, "config": roles[role]}
+        fam = [tier_family(tiers, asked[r]["tier"]) for r in ("worker", "reviewer")]
+        jobs.append({"spec": path, "slot": slot, "settings": settings,
+                     "same_family": fam[0] == fam[1] if all(fam) else None})
+    shared = [{"path": x, "order": by,
+               "append_only": matches(x, append_globs(board)) or all(only_gains(specs[p], x) for p in by)}
+              for x, by in shared_touches(specs, files).items()]
+    sessions = {"workers": len(specs), "checker": 1}
+    return {"findings": preflight(board, specs, behind, files), "jobs": jobs, "shared": shared,
+            "machine_slots": queue_settings()["width"],
+            "sessions": {"subagents": dict(sessions, total=sum(sessions.values())), "pool": wave["sessions"]}}
+
+
+def plan_text(wave: dict) -> str:
+    plan = wave["plan"]
+    out = [wave_line(wave), "\nBefore any job opens:"]
+    out += [f"  {f}" for f in plan["findings"]] or ["  nothing would collide"]
+    out.append("\nJobs:")
+    for j in plan["jobs"]:
+        out.append(f"  {spec_name(j['spec'])}: slot {j['slot']}"
+                   + (", its worker starts by reading" if j["spec"] in wave["reading"] else ""))
+        for role, s in j["settings"].items():
+            ran = f", {s['model']} at {s['ran_effort']}" if s["model"] else ""
+            differs = {k: s[k] for k in ("tier", "effort")} != s["config"]
+            out.append(f"    {role}: tier {s['tier']}, effort {s['effort']}{ran}" + (
+                f" (the spec's; jig roles: tier {s['config']['tier']}, effort {s['config']['effort']})" if differs else ""))
+        if j["same_family"] is not None:
+            out.append(f"    review: {'in the worker' if j['same_family'] else 'outside the worker'}'s model family")
+    n, m = len(plan["jobs"]), plan["machine_slots"]
+    out.append(f"  {n} jobs share the machine's {m} queue slot{'s' if m != 1 else ''}; `jig queue` hands them out as runs arrive")
+    out.append("\nShared files, in the order their jobs should merge:")
+    out += [f"  {x['path']}: {', '.join(spec_name(p) for p in x['order'])}" + (" (append-only)" if x["append_only"] else "")
+            for x in plan["shared"]] or ["  none"]
+    s, p = plan["sessions"]["subagents"], plan["sessions"]["pool"]
+    out += ["\nSessions:",
+            f"  with subagents: {s['total']} ({s['workers']} workers, each starting its own reviews and checks, "
+            "1 checker)",
+            f"  with none: {p['total']}, the pool above"]
+    return "\n".join(out)
+
+
+def wave_workers() -> dict[str, dict]:
+    """Each started wave's specs, by scope: null with no worker recorded, else {"started": date} or
+    {"not": reason}. jig can't see sessions, so this is the hubnode's word. A list and not the
+    live wave, since a wave leaves the rig as its jobs open."""
+    try:
+        data = json.loads(read_text(git_common() / "jig" / "wave-workers.json"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def live_waves(root: Path, board: "Board", book: dict[str, dict]) -> dict[str, dict]:
+    """BOOK without the specs that have ended: neither waiting nor an open job's."""
+    live = set(waiting_specs(root, board)) | {spec_key(root, j["spec"]) for j in board.jobs.values() if j.get("spec")}
+    return {s: left for s, specs in book.items() if (left := {p: v for p, v in specs.items() if p in live})}
+
+
+def save_wave_workers(root: Path, board: "Board", book: dict[str, dict]) -> None:
+    """No wave left means no file, so the hooks that look for it run no Python."""
+    kept = live_waves(root, board, book)
+    path = git_common() / "jig" / "wave-workers.json"
+    if kept:
+        write_text(path, json.dumps(kept, indent=2, sort_keys=True) + "\n")
+    else:
+        path.unlink(missing_ok=True)
+
+
+def enter_wave(root: Path, board: "Board", spec: str, book: dict[str, dict], going: bool = False) -> None:
+    """Add to BOOK the wave SPEC is in, when it can start: its first job or first recorded worker
+    starts it. GOING says SPEC's job opens or its worker starts: where SPEC had a reason on record,
+    that takes a later yes, so the wave starts again and its other reasons go too, or they would
+    hide a worker missing from this start. A spec with none, or a worker already recorded, is still
+    the first yes at work, and the reasons stand. Called before SPEC's job is on BOARD, or its wave
+    is gone."""
+    known = {p for specs in book.values() for p in specs}
+    text, holding = waiting_specs(root, board), scopes_holding(board)
+    scopes = set(holding.get(item_id_of(text.get(spec, "")), []))
+    # The rig is slow to work out, and a spec alone in its scope is in no wave.
+    again = [specs for specs in book.values() if going and "not" in (specs.get(spec) or {})]
+    for specs in again:
+        # From the record and not the rig, which offers no wave once nothing left in it can start.
+        specs.update({p: None for p, v in specs.items() if "not" in (v or {})})
+    if not again and (spec in known or not any(p != spec and scopes & set(holding.get(item_id_of(t), [])) for p, t in text.items())):
+        return
+    offered = [(w["scope"], p) for w in rig_state(root, board)["waves"] if spec in w["specs"] for p in w["specs"]]
+    for scope, p in offered:
+        held = next((specs for specs in book.values() if p in specs), None)
+        if held is None:
+            held = book.setdefault(scope, {})
+        held.setdefault(p, None)
+
+
+def workers_missing(root: Path, board: "Board") -> list[str]:
+    """One line for each started wave with a spec whose worker nobody recorded. It opens with whom
+    it is for: a worker may run with the trunk checkout as its folder, and would start others."""
+    out = []
+    for scope, specs in live_waves(root, board, wave_workers()).items():
+        if left := [spec_name(p) for p, v in specs.items() if v is None]:
+            out.append("for the hubnode only (any other session starts nothing and just ends its turn): "
+                       f"wave {scope} has started with no worker recorded for {', '.join(left)}. Start each one's "
+                       f"worker, then `{python()} {DIR}/jig.py wave started <spec>…`; or say why not: "
+                       f"`{python()} {DIR}/jig.py wave started <spec>… --not \"<reason>\"`.")
+    return out
+
+
+def wave_started(root: Path, board: "Board", names: list[str], why_not: str | None) -> int:
+    """`jig wave started`: with specs, record that each one's worker is started, or why not; with
+    none, print what is missing, which the plugin's hooks read."""
+    if not names:
+        if missing := workers_missing(root, board):
+            print("\n".join(missing))
+        elif not live_waves(root, board, wave_workers()):
+            # The last wave has ended: with its file gone the hooks run no Python here.
+            save_wave_workers(root, board, {})
+        return 0
+    if why_not is not None and not why_not.strip():
+        die("--not takes the reason the worker isn't started", 2)
+    book = wave_workers()
+    paths = [spec_key(root, n) if "/" in n else f"{SPECS}{spec_name(n)}.md" for n in names]
+    for p in paths:
+        enter_wave(root, board, p, book, going=why_not is None)
+        scope = next((s for s, specs in book.items() if p in specs), None)
+        if scope is None:
+            die(f"nothing recorded: {p} is in no started wave, and in none that can start")
+        book[scope][p] = {"not": why_not.strip()} if why_not else {"started": date.today().isoformat()}
+    save_wave_workers(root, board, book)
+    for p in paths:
+        print(f"{spec_name(p)}: " + (f"no worker, because {why_not.strip()}" if why_not else "worker started"))
+    return 0
+
+
+def cmd_wave(root: Path, args) -> int:
+    """`jig wave plan <phase>/<scope>`: how the wave should run, before the owner's yes. It reads
+    the specs, the roadmap and the board, and writes one untracked file: a plan is advice, and
+    stale once a spec changes, so it is worked out again rather than kept. `jig wave started`
+    records its workers once it has."""
+    board = Board.load(root)
+    if args.action == "started":
+        return wave_started(root, board, args.names, args.why_not)
+    if len(args.names) != 1:
+        die("wave plan takes one <phase>/<scope>", 2)
+    args.scope = args.names[0]
+    waves = rig_state(root, board)["waves"]
+    wave = next((w for w in waves if w["scope"] == args.scope), None)
+    if not wave:
+        die(f"{args.scope} has no wave (two or more specs that can start on one yes); "
+            + (f"these do: {', '.join(w['scope'] for w in waves)}" if waves else "no scope has one"))
+    wave = {**wave, "plan": wave_plan(root, board, wave, read_tiers(args.tiers))}
+    text = json.dumps(wave, indent=2, sort_keys=True)
+    write_text(git_common() / "jig" / "wave-plan.json", text + "\n")
+    print(text if args.json else with_names(plan_text(wave)))
+    return 0
+
+
 # -------------------------------------------------------------------- moving
 
 
@@ -19339,14 +19702,6 @@ def log_with_line(text: str, group: str, line: str) -> str:
     head = text[:m.end()].rstrip("\n") + "\n\n"
     rest = text[m.end():].lstrip("\n")
     return head + f"### {group}\n\n{line}\n" + ("\n" + rest if rest else "")
-
-
-def name_in_family(loc: Path) -> str:
-    """This repo's name as the metarepo at LOC lists it in its config's `members`, which its glossary's
-    `Repo:` lines name; the checkout's folder name when it lists none that resolves here."""
-    here = main_root().resolve()
-    return next((n for n in family_record(loc).members if (p := repo_path(n)) is not None and p.resolve() == here),
-                main_root().name)
 
 
 def roadmap_headings(raw: str) -> list[str]:
@@ -19525,7 +19880,7 @@ def move_state(root: Path, what: str, to: str) -> dict:
         return {"error": f"can't reach {unread}: this repo's family can't be read until "
                          "`jig repos` finds it"}
     if not paras:
-        return {"error": f"this repo has no family (its {CONFIG} names no pararepos and no metarepo): a claim moves "
+        return {"error": f"this repo has no family (it isn't docs-only, and its {CONFIG} names no docs-only `head`): a claim moves "
                          "only between a metarepo and its pararepos"}
     if not in_family(to, paras):
         return {"error": f"{to} isn't of this repo's family ({', '.join(sorted(paras))})"}
@@ -19534,7 +19889,7 @@ def move_state(root: Path, what: str, to: str) -> dict:
         return {"error": f"can't reach {to}: run `jig repos add` in its checkout, then again"}
     meta_loc = root if meta is not None else meta_checkout(root, para) if para else None
     up = para is not None and is_here_as(loc, meta_loc)
-    me = meta.get("name") if meta is not None else name_in_family(meta_loc) if meta_loc else main_root().name
+    me = meta.get("name") if meta is not None else my_entry() or main_root().name
     path, section = thing_of(what)
     if path == LOG:
         return {"error": f"a line of {LOG} is no claim: a record, an idea, a page or a page's section moves"}
@@ -20153,10 +20508,10 @@ PG_PASSWORD_URL = re.compile(r"postgres(?:ql)?://[^\s:/@'\"`]+:[^\s@/'\"`$][^\s@
 D19_LINE_MARK = re.compile(r"\bjig D19:\s*\S")
 
 
-def data_config_problems(conf: dict, root: Path | None = None) -> list[str]:
+def data_config_problems(conf: dict) -> list[str]:
     """Why the config's `data`, `hazards`, `hazard_signoffs` or `exposure` can't be committed: an
-    unknown key under `data`, a value of another shape, a hazard or an exposure off its list, and in a pararepo a
-    schema other than its metarepo's."""
+    unknown key under `data`, a value of another shape, a hazard or an exposure off its list, and in a family's
+    member a schema other than its head's."""
     out: list[str] = []
     if "data" in conf:
         d = conf["data"]
@@ -20187,14 +20542,14 @@ def data_config_problems(conf: dict, root: Path | None = None) -> list[str]:
     if not (isinstance(signed, dict) and all(h in SIGNED_HAZARDS and isinstance(d, str)
                                              and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) for h, d in signed.items())):
         out.append(f"{CONFIG}: `hazard_signoffs` must give a date, YYYY-MM-DD, to any of: {', '.join(SIGNED_HAZARDS)}")
-    para = para_of(conf)
+    head = links_of(conf).head
     schema = (conf.get("data") or {}).get("schema") if isinstance(conf.get("data"), dict) else None
-    if para and schema and root is not None and (loc := meta_checkout(root, para)) is not None:
-        theirs = config_of(show_at(meta_trunk(loc), CONFIG, loc)).get("data")
+    if head and schema and (theirs := listed_config(head)) is not None:
+        theirs = theirs.get("data")
         want = theirs.get("schema") if isinstance(theirs, dict) else None
         if want != schema:
-            out.append(f"{CONFIG}: `data.schema` is {json.dumps(schema)}, and {para['metarepo']}'s on its trunk is "
-                       f"{json.dumps(want) if want else 'unset'}: a metarepo and its pararepos share one schema name (D1)")
+            out.append(f"{CONFIG}: `data.schema` is {json.dumps(schema)}, and {head}'s on its trunk is "
+                       f"{json.dumps(want) if want else 'unset'}: a family shares one schema name, its head's (D1)")
     return out
 
 
@@ -20970,7 +21325,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status", help="jobs, states, how far behind trunk")
 
     o = sub.add_parser("open", help="hubnode: open a job")
-    o.add_argument("name")
+    o.add_argument("name", nargs="+", help="the job's name; with --dry-run, one or more specs")
+    o.add_argument("--dry-run", action="store_true",
+                   help="print what would collide if each named spec opened as a job, and open nothing")
     o.add_argument("--spec", default="", help="the job's spec: a path, or a line")
     o.add_argument("--branch")
     o.add_argument("--owns", nargs="*")
@@ -20987,6 +21344,7 @@ def main(argv: list[str] | None = None) -> int:
     co = sub.add_parser("checkout", help="hubnode: make a role's checkout (a review, a check, a publish); the command that records its work removes it")
     co.add_argument("kind", choices=["review", "check", "publish"])
     co.add_argument("name", nargs="?", help="review: the job; check: a name (default trunk's); publish: the tag")
+    co.add_argument("--tiers", metavar="FILE", help="review: the tool's tiers map, so the packet names the reviewer's model")
     co.add_argument("--at", help="review: a commit of the job's (default its tip); check: a ref (default trunk's tip)")
     se = sub.add_parser("send", help="write a message for the hubnode into the trunk checkout's inbox")
     se.add_argument("node")
@@ -21052,6 +21410,8 @@ def main(argv: list[str] | None = None) -> int:
     rv.add_argument("--change", action="store_true",
                     help="review-change: what changed since the job's last recorded review")
     rv.add_argument("--blocking", type=int, help="how many blocking findings it left")
+    rv.add_argument("--findings", action="store_true", help="read what the review found from stdin, for the next review's packet")
+    rv.add_argument("--tiers", metavar="FILE", help="the tool's tiers map: warn when the review ran in the worker's model family")
     rl = sub.add_parser("roles", help="each role's model tier and effort in effect")
     rl.add_argument("--from", dest="from_", type=setting_pair, metavar="TIER,EFFORT",
                     help="the starting session's own tier and effort: how to start each role")
@@ -21135,11 +21495,10 @@ def main(argv: list[str] | None = None) -> int:
     sk.add_argument("--product", help="the product designer it sketches for (default: the repo's own designer)")
     sk.add_argument("--name", required=True, help="the sketcher's folder name under the designer's sketches/")
     rp = sub.add_parser("repos", help="list, add to or remove from where your repos live (user config)")
-    rp.add_argument("action", nargs="?", choices=["add", "rename", "alias", "family", "which", "remove"])
-    rp.add_argument("kind", nargs="?", help="add: the checkout, or its name before the checkout; rename: the new name; alias, which, remove: the repo; family: the family name")
-    rp.add_argument("path", nargs="?", help="add: the checkout, after its name; alias: the alias; family: the first repo")
-    rp.add_argument("more", nargs="*", help="family: the other repos")
-    rp.add_argument("--remove", action="store_true", help="alias: drop it; family: take it off the repos named")
+    rp.add_argument("action", nargs="?", choices=["add", "rename", "alias", "which", "remove"])
+    rp.add_argument("kind", nargs="?", help="add: the checkout, or its name before the checkout; rename: the new name; alias, which, remove: the repo")
+    rp.add_argument("path", nargs="?", help="add: the checkout, after its name; alias: the alias")
+    rp.add_argument("--remove", action="store_true", help="alias: drop it")
     rp.add_argument("--name", help="add: the name to call it by (default: its own)")
     up = sub.add_parser("update", help="refresh jig's own files from the installed plugin and list what the repo's files need by hand (dry run)")
     up.add_argument("--apply", action="store_true", help="make the changes the dry run lists")
@@ -21149,6 +21508,13 @@ def main(argv: list[str] | None = None) -> int:
     rg.add_argument("--store-get", metavar="PATH", help="print an item's stored judgment, if it still holds")
     rg.add_argument("--store-put", metavar="PATH", help="store an item's judgment, a JSON object on stdin")
     rg.add_argument("--close", action="store_true", help="hubnode, on trunk: remove the finished specs, their scopes kept on their notes, in one commit")
+    wv = sub.add_parser("wave", help="how a wave should run, worked out before its jobs open")
+    wv.add_argument("action", choices=["plan", "started"], help="plan: what would collide, each role's settings, the shared files and "
+                    "the sessions; started: hubnode, record that each spec's worker is started, or with no spec print those not recorded")
+    wv.add_argument("names", nargs="*", metavar="PHASE/SCOPE | SPEC", help="plan: the wave; started: its specs")
+    wv.add_argument("--not", dest="why_not", metavar="REASON", help="started: why these specs have no worker")
+    wv.add_argument("--json", action="store_true", help="the wave's entry in `jig rig --json`, with the plan under `plan`")
+    wv.add_argument("--tiers", metavar="FILE", help="the tool's tiers map, so the plan names each role's model")
     pv = sub.add_parser("privacy", help="what a refused push holds and what to write instead, the owner's permit for one push, the history's finds")
     pv.add_argument("action", nargs="?", choices=["identity", "history"], help="identity: the owner's details and the token key; "
                     "history: every find in every branch and tag here, read-only")
@@ -21210,7 +21576,7 @@ def main(argv: list[str] | None = None) -> int:
         "roles": cmd_roles, "flows": cmd_flows, "next": cmd_next,
         "survey": cmd_survey, "reading-list": cmd_reading_list, "systems": cmd_systems, "update": cmd_update, "repos": cmd_repos, "staging": cmd_staging,
         "item": cmd_item, "release": cmd_release, "roadmap": cmd_roadmap,
-        "rig": cmd_rig, "inbox": cmd_inbox, "send": cmd_send, "watch": cmd_watch,
+        "rig": cmd_rig, "wave": cmd_wave, "inbox": cmd_inbox, "send": cmd_send, "watch": cmd_watch,
         "move": cmd_move, "privacy": cmd_privacy, "export": cmd_export,
         "schema": cmd_schema, "grant": cmd_grant,
     }[args.cmd]

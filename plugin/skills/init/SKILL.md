@@ -40,10 +40,10 @@ glossary term and product, and the roadmap's records as JSON examples): `/jig:dr
 spec's, each record and ledger item starts from its template, and the first process placed there creates `.jig/process/process.md`.
 
 First ask the owner whether this repo is public (anyone may read it) or private: jig reads the
-answer, never guesses it, and init refuses without it (`.jig/process/rules/rules-repos.md`, Visibility).
+answer, never guesses it, and init refuses without it (`.jig/process/rules/rules-repos.md`, The config keys).
 Then run `python3 .jig/jig.py init --visibility public` or `--visibility private` — it writes the board, `CHANGELOG.md`, the roadmap's
 empty structure (`.jig/project/roadmap.json`: every stand-alone repo and metarepo keeps one, and a
-pararepo plans from its metarepo's, so a pararepo's goes once its config says `kind: para`), and installs the git hooks
+pararepo plans from its metarepo's, so a pararepo's goes once its config names its `head`), and installs the git hooks
 that enforce the rules. A root `ROADMAP.md` of the repo's own holds the roadmap back: init says
 so, and its content moves into `.jig/project/roadmap.json` first, with `jig roadmap draft` and `jig roadmap edit`. Those hooks are the real enforcement and work with or without any AI tool.
 Jobs' worktrees go in `.git/jig/worktrees/`, so nothing needs gitignoring.
@@ -56,16 +56,16 @@ Genre folders), so ask which genres it uses, offering two templates:
 - **product ecosystem**: `products`, `features`, `concepts` (the family's principles are in `.jig/product/promises.md`);
 - **custom**: the folder names the owner gives.
 
-Then run the plain `init`, and write by hand, in the same commit: `kind: meta` and the family's
-keys in `.jig/process/config.json` (`.jig/process/rules/rules-repos.md`, The config keys), the
+Then run the plain `init`, and write by hand, in the same commit: `docs_only: true` and `family`,
+the family's name from the owner, in `.jig/process/config.json` (`.jig/process/rules/rules-repos.md`, The config keys), the
 folder names in `genres` in `.jig/product/systems.json`, and an `### <genre>` term for each under
 `# Basic terms` in `docs/glossary.md`, where each genre is defined once: a genre gets no page of
 its own. Delete the `# <this repo>` product `init` seeded there: a docs-only repo builds none. Write each definition with the owner, or name it as remaining. When other repos hold a
 release of its text, also set `"held": true` (`.jig/process/rules/rules-docs.md`, Cites).
 
-**A pararepo** is a repo in a metarepo's family with code of its own: after the plain `init`,
-write `kind: para`, `type: mono` and `head` in its config by hand, and its name in the metarepo's
-`members`, each on its own trunk.
+**A member of a family** is any repo with another at its head: after the plain `init`, register the
+head (`jig repos add`), write `head`, its name there, in this repo's config by hand, and run the
+same `init` again. Where the head is a metarepo this repo is a pararepo, and that removes its empty roadmap.
 
 Then:
 

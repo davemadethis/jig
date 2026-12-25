@@ -519,7 +519,7 @@ decision record (C2), judged on the branch since it left trunk.
 
 ### A docs-only repo
 
-A **metarepo** (`kind: meta`) holds docs only: what belongs to no single product of its family. A
+A **metarepo** (`docs_only: true`) holds docs only: what belongs to no single product of its family. A
 claim about one product, a contract with an artifact, or a term whose code is in one repo lives in
 that repo, and everywhere else cites it as `<repo>/<path> § <section>` instead of restating it. A
 repo that wants another's text changed stages a file there (`rules-staging.md`). The hook holds
