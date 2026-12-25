@@ -207,7 +207,8 @@ as a fix (Fix in `jig flows`) to the session `jig next` names; one round of shou
 Workflow, and the hubnode skill say what follows). Every should-fix or optional finding the
 fixing session doesn't take gets a row in the job's `.jig/process/deferred/<job>.md` there, for the release's retro. A worker's third
 blocking review, counting its first review-work, starts Bug: `jig reviewed` refuses the next
-until the investigator's spec for the job, with `Bug-for: <job>`, is committed. Bug runs only then, or when the owner calls it.
+until the investigator's spec for the job, with `Bug-for: <job>`, is committed. After a job's first Bug,
+that spec quotes the owner's go too (`.jig/process/rules/rules-workflow.md`, Contracts). Bug runs only then, or when the owner calls it.
 
 ## Record it
 
