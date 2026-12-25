@@ -1,7 +1,7 @@
 {
   "roadmap-waits": {
     "spec": ".jig/project/specs/roadmap-waits.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -15,7 +15,8 @@
       "plugin/skills/rig/SKILL.md",
       "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "wave-plan": {
     "spec": ".jig/project/specs/wave-plan.md",
