@@ -18,6 +18,9 @@ so a branch can't weaken the rules it's judged by.
   [token](glossary.md#token), and print the `jig repos family` line that would let it pass. A commit outside the
   [job](glossary.md#job)'s files, a scarce number the branch doesn't hold, a [workaround](glossary.md#workaround) with
   no workaround record, or a code file no [system](glossary.md#system) claims is refused, with the reason.
+  So is a change to a file under a `.jig/product/cites.json` row's `guards` that the row's stamp
+  doesn't answer (C1), and, in a repo whose config sets `held`, a changed page with no line in the
+  changelog (C2).
   In a private repo that [exports](workflows.md#exports), a commit that leaves a tracked file in
   neither or both of a public's `public` and `private` lists in `.jig/process/export.json` is
   refused, naming each file, and so is a `public` glob matching `.jig/`, a public listed with no

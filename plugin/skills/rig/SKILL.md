@@ -86,7 +86,11 @@ inline visual, it may; the sections and their contents stay these.
    `Family:` line when rig printed one (`family`): stale staged files, stale or empty
    proposals, entries touching labelled work and pairs of names, for `jig family`. It is a
    report, not a question, so it counts in neither number.
-5. **Running:** each open job with its step, who takes it, and whether it continues a session
+5. **Cites:** each line of `cites` in the JSON, as printed: a row of `.jig/product/cites.json`
+   whose cited text changed, is missing, sits behind a newer tag or is in a repo not on this
+   machine, or what is wrong with the file. A report, not a question: the release refuses them,
+   and a session walks each with `jig cites`. Left out when there are none.
+6. **Running:** each open job with its step, who takes it, and whether it continues a session
    or starts one, as `jig rig` printed it from `jig next`; then each `fixing` feedback report
    with its group and its session.
 
@@ -94,9 +98,9 @@ Then close what merges left, which needs no answer: `jig rig --close` removes ev
 `finished` in one commit on trunk, each one's scopes and staged marks kept on its note, then
 resolves each `built` staged file (resolve writes nothing for those); archive the sessions you started for jobs no longer on the board, with the
 host's tool where it has one, unless one is still working (that one stays, and you say why).
-Draw both as the sixth part:
+Draw both as the seventh part:
 
-6. **Finished:** each spec `jig rig --close` closed or kept, each staged file it resolved,
+7. **Finished:** each spec `jig rig --close` closed or kept, each staged file it resolved,
    and each session archived or still working. A `noted` file (a carried file `resolve` would
    write, a decisions file most often) is never resolved here: it shows under Waiting on you as
    "noted: <note> carried it; the hubnode's step", and § 4 takes that step.
