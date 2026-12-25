@@ -177,7 +177,8 @@
       "docs/commands.md",
       "docs/data.md",
       "plugin/templates/jig/process/rules/rules-release.md",
-      "plugin/templates/jig/process/rules/rules-data.md"
+      "plugin/templates/jig/process/rules/rules-data.md",
+      "tests/jrel.sh"
     ],
     "reserved": {}
   },
