@@ -5,6 +5,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Added
+
+- `jig survey` lists each backticked path a page under `docs/` names that trunk once held and no longer does, with the page and the line, so a page that drifted from its code is found. It refuses nothing.
+
 ## v0.23.0 - 2026-12-24
 
 ### Removed
