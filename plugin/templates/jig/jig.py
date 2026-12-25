@@ -3238,20 +3238,6 @@ def cmd_merge(root: Path, args) -> int:
     # A branch writes D-?<slug>, so no job waits on the hubnode for a number: they are given
     # here, in the merge commit, where no two branches can take the same one.
     numbered = [] if p.returncode else number_placeholders(root, trunk)
-    # R5 keeps the roadmap on trunk, so a page the job moved is re-pointed in every
-    # (touches …) naming it here, in the merge commit, rather than on the branch. A list item
-    # the job built stays, read done from its spec: in a pararepo no merge writes the roadmap.
-    roadmap = main_root() / ROADMAP
-    if roadmap.is_file():
-        raw = read_raw(roadmap)
-        fam = family()
-        kept = retarget_touches(raw, page_moves("HEAD"),
-                                lambda h: fam.ours(product_of(h.removesuffix(" " + NO_PHASE), fam.owners)))
-        # A page the job moved to another repo is re-pointed at its new path in this same commit.
-        kept = touches_follow_moves(kept, fam)
-        if not same_roadmap(kept, raw):
-            write_raw(roadmap, kept)
-            git("add", "--", ROADMAP, check=True)
     if not p.returncode:
         sort_glossary(root)
     snap = Snapshot(where="index")
@@ -4164,9 +4150,7 @@ Spec: {spec}
 ## Fold-in
 <!-- Every documentation page that covers code this changed: does it still describe the
      code? Replace each ___ and tick the box: the stale sentences are edited (deleting
-     counts), or none went stale and this says why. Each taken scope naming one of those
-     pages has its own line: keep one answer, built, untouched or departed: <why>. A scope
-     stays in the roadmap, read done once what it holds is. A guide drawing on one of those pages
+     counts), or none went stale and this says why. A guide drawing on one of those pages
      has its own line: is it still true? The gate refuses an unanswered line. An UNOWNED file has no page
      covering it: add it to a system's code in .jig/product/systems.json, or say why it needs none. An ENDING
      line asks whether an ending no one has answered is code: the hubnode answers it on trunk, in
@@ -4235,56 +4219,8 @@ def section_items(lines: list[str]) -> list[str]:
 # The fold-in line for one roadmap item a change reached. The gate and merge parse it back,
 # so a change here changes ITEM_LINE too.
 CLIP = 60
-ITEM_LINE = re.compile(r'^- \[[ xX]\] (No phase|Up next|Scope) `([^`]+)` \(([^()]*)\): "(.*)" — '
-                       r'((?:(?!" — ).)*?)\s*$')
-
-
-def item_answer(answer: str) -> str:
-    """Why an item line's answer doesn't count yet, or "" when it does: built, untouched or
-    departed (with its why), in any case, and anything after it."""
-    a = answer.strip()
-    if not a or "___" in a:
-        return "blank: keep one of built, untouched, departed: <why>"
-    if re.match(r"\w+\s*/", a):
-        return "more than one answer kept: keep one"
-    word = re.match(r"[A-Za-z]+", a)
-    kind = word.group(0).lower() if word else ""
-    if kind not in ("built", "untouched", "departed"):
-        return "not built, untouched or departed"
-    if kind == "departed" and not re.search(r"\w", a[len(kind):]):
-        return "departed needs its why"
-    return ""
-
-
 def clip(text: str) -> str:
     return text if len(text) <= CLIP else text[:CLIP].rstrip() + "…"
-
-
-def unreachable_line() -> str:
-    """What a roadmap reader says when its family names a repo it couldn't read, "" if none."""
-    gone = family().unreachable
-    return (f"not read: {', '.join(gone)} can't be reached here (`jig repos`), so the roadmap "
-            "items its trunk holds or takes aren't shown") if gone else ""
-
-
-def roadmap_items(rev: str, states: tuple[str, ...] = ("taken",)) -> list[tuple[str, str, str, list[str]]]:
-    """(kind, id, what, pages) for every item of the one list not done, and every scope in
-    STATES, in REV's roadmap: the project work that names a page with `(touches …)`."""
-    fam = family()
-    full = roadmap_full(Snapshot(rev), fam)
-    if not full:
-        return []
-    # The pages a product section names are its owning repo's: this repo reads its own.
-    out = [(NO_PHASE, i["id"], i["plain"], i["touches"]) for i in full[1]
-           if i["touches"] and i["state"] != "done" and fam.ours(i["product"])]
-    for p in [p for p in full[0] if fam.ours(p["product"])]:
-        for sc in p["scopes"]:
-            # A scope holding a spec not yet done is work in flight, as a taken one is: a spec
-            # waits until a job opens it, and working alone none ever does.
-            building = any(h["state"] in ("specced", "under way") for h in sc["holds"])
-            if sc["state"] in states or ("taken" in states and building and sc["state"] != "done"):
-                out.append(("Scope", sc["id"], sc["bare"], sc["touches"]))
-    return out
 
 
 def foldin_lines(root: Path, board: Board, branch: str) -> str:
@@ -4323,17 +4259,6 @@ def foldin_lines(root: Path, board: Board, branch: str) -> str:
     # A guide drawing on a page the change reached asks whether it is still true, as a page's line.
     for g, srcs in sorted(guides_drawing_on(root, sorted(pages)).items()):
         out.append(f"- [ ] {g} — guide, still true? updated / no change because ___   (draws on {', '.join(srcs)})")
-    # Project work that names a page this change reached asks whether the change built it.
-    # A page asked only for a decision it cites changed no code, so built nothing.
-    asked: dict[tuple[str, str, str], list[str]] = {}
-    for kind, iid, what, touches in roadmap_items(trunk):
-        hit = [page for page in sorted(pages) if any(same_page(t, page) for t in touches)]
-        if hit:
-            asked[(kind, iid, what)] = hit
-    out += [f'- [ ] {kind} `{iid}` ({", ".join(hit)}): "{clip(what)}" — built / untouched / departed: ___'
-            for (kind, iid, what), hit in asked.items()]
-    if gone := unreachable_line():
-        out.append(gone)
     out += [f"- [ ] UNOWNED {f} — add to a system in {SYSTEMS} (a new system's page starts from {PAGE_TEMPLATE}), "
             "or no page needed because ___"
             for f in sorted(unowned)]
@@ -4853,11 +4778,7 @@ def cmd_reading_list(root: Path, args) -> int:
     named = named_pages(board.data)
     flat = frozenset(p for p in want if flat_page(
         p, have, named, lambda f: read_text(root / f, errors="replace")))
-    # The project work naming a page is the context a page itself never carries.
-    items = roadmap_items("HEAD", ("open", "taken"))
-    if gone := unreachable_line():
-        print(f"  ({gone})")
-    # And the research still open on it: a spec taking a page sees what is undecided there.
+    # The research still open on a page: a spec taking a page sees what is undecided there.
     log = read_entries_text(root)
     ideas = [(e, [pointer_term(t)[0] for t in entry_touches(e["block"]) or []])
              for e in idea_entries(log)]
@@ -4866,14 +4787,11 @@ def cmd_reading_list(root: Path, args) -> int:
                for e in live_entries(log) if e["section"] != IDEAS]
 
     def show(page: str, line: str) -> None:
-        """Print PAGE once, wherever it first appears, with the items that name it."""
+        """Print PAGE once, wherever it first appears, with the ideas and records that name it."""
         if page in shown:
             return
         print(line)
         shown.add(page)
-        for kind, iid, what, touches in items:
-            if any(same_page(t, page) for t in touches):
-                print(f"      {kind.lower()} `{iid}`: {what}   ({ROADMAP})")
         for e, touches in ideas:
             if any(same_page(t, page) for t in touches):
                 print(f"      idea {e['id']}: {e['title']}   ({e['file']})")
@@ -4985,8 +4903,7 @@ def cmd_gate(root: Path, args) -> int:
             t = l.strip()
             if not t.startswith("- ["):
                 continue
-            u = ITEM_LINE.match(t)
-            why = (item_answer(u.group(5)) if u else "") or pair_problem(l)
+            why = pair_problem(l)
             if not why and "___" in t:
                 why = "blank: replace ___ with its answer"
             if not why and (o := re.search(r"UNOWNED (.+?) — .*no page needed", t, re.I)):
@@ -14765,13 +14682,6 @@ def renames(rev: str, staged: bool = True) -> dict[str, str]:
     return out
 
 
-def page_moves(rev: str) -> dict[str, str]:
-    """The docs pages the index renames from REV, old path to new. A move between a page's two
-    forms is no move: both name the page."""
-    return {a: b for a, b in renames(rev).items()
-            if a.startswith("docs/") and b.startswith("docs/") and not same_page(a, b)}
-
-
 def records_in(data: dict, keep=lambda heading: True):
     """Each (heading key, record) of DATA's phases' scopes and its items, in sections KEEP accepts."""
     for p in data.get("phases") or []:
@@ -14784,34 +14694,6 @@ def records_in(data: dict, keep=lambda heading: True):
             yield list_key(str(i.get("product") or "")), i
 
 
-def retarget_touches(raw: str, moves: dict[str, str], keep=lambda heading: True) -> str:
-    """The roadmap file RAW with each `touches` page MOVES renames written at its new path: bare in
-    the sections whose key KEEP accepts (a section another repo owns names that repo's pages,
-    which this repo's move never renames), and as this repo's pointer in any section."""
-    data = roadmap_load(raw)
-    if not moves or data is None:
-        return raw
-    mine = this_repo_names(main_root())
-
-    def renamed(t: str, bare: bool) -> str:
-        # A page bare in the sections KEEP accepts, or as this repo's pointer in any section,
-        # as `touches_follow_moves` reads it at the same merge.
-        t = str(t).strip("`")
-        first, _, rest = t.partition("/")
-        for old, to in moves.items():
-            if bare and same_page(t, old):
-                return to
-            if rest and name_in(first, mine) and same_page(rest, old):
-                return f"{first}/{to}"
-        return t
-    for key, r in records_in(data):
-        if r.get("touches"):
-            new = [renamed(t, keep(key)) for t in r["touches"]]
-            if new != [str(t).strip("`") for t in r["touches"]]:
-                r["touches"] = new
-    return roadmap_dumps(data)
-
-
 # The one example of each roadmap record: its fields and their types, said once. `jig update`
 # writes each as the repo's template, and the commit check compares every record with it, so a
 # field the example lacks, or one of another type, is refused (the owner: "once in jig.py, the
@@ -14821,7 +14703,7 @@ ROADMAP_RECORDS = {
               "exit": [{"text": "What is true when the phase is done", "done": False}],
               "after": ["Product beta/scope"], "needed_by": ["Other alpha/scope"], "scopes": []},
     "scope": {"id": "scope", "text": "What the scope is for", "labels": ["feature"],
-              "touches": ["docs/page.md"], "after": ["alpha/other"], "needed_by": ["Other alpha/scope"],
+              "after": ["alpha/other"], "needed_by": ["Other alpha/scope"],
               "holds": ["01KCZ3Q8M2V7H4N6PXRB5TAD9C", "01KCZ3Q8M2V7H4N6PXRB5TAD9D"]},
     "no_phase": {"entry": "01KCZ3Q8M2V7H4N6PXRB5TAD9E", "product": "Product"},
 }
@@ -14962,10 +14844,6 @@ def list_key(product: str) -> str:
     return f"{product} {NO_PHASE}" if product else NO_PHASE
 
 
-def touches_said(pages: list[str]) -> str:
-    return f" (touches {', '.join(pages)})" if pages else ""
-
-
 def strs(v) -> list[str]:
     return [str(x) for x in v] if isinstance(v, list) else []
 
@@ -14973,8 +14851,7 @@ def strs(v) -> list[str]:
 def roadmap_phases(raw: str, problems: list[str] | None = None) -> list[dict]:
     """The roadmap file RAW's phases, read from its records, in the shape every reader takes:
     {name (the phase's key), product, exit: [(ticked, text)], scopes: [(id, what)], note: [lines],
-    after, needed, after_of, needed_of, labels_of, touches_of, plain_of}. A scope's WHAT is its
-    text with its touches said after it, for a person; PLAIN_OF and TOUCHES_OF hold each apart.
+    after, needed, after_of, needed_of, labels_of, holds_of}. A scope's WHAT is its text.
     Each duplicate or reserved name is added to PROBLEMS by the phase, scope or item it names."""
     problems = [] if problems is None else problems
     data = roadmap_records(raw) or {}
@@ -14995,8 +14872,7 @@ def roadmap_phases(raw: str, problems: list[str] | None = None) -> list[dict]:
                        if isinstance(e, dict)],
               "note": str(p.get("note") or "").split("\n") if p.get("note") else [],
               "after": after, "after_line": 1 if after else 0, "needed": needed,
-              "scopes": [], "after_of": {}, "needed_of": {}, "labels_of": {}, "touches_of": {}, "plain_of": {},
-              "holds_of": {}}
+              "scopes": [], "after_of": {}, "needed_of": {}, "labels_of": {}, "holds_of": {}}
         for s in p.get("scopes") or []:
             if not isinstance(s, dict) or not s.get("id"):
                 continue
@@ -15004,9 +14880,7 @@ def roadmap_phases(raw: str, problems: list[str] | None = None) -> list[dict]:
             if sid in ids:
                 problems.append(f"scope {sid} appears twice")
             ids.add(sid)
-            text, pages = str(s.get("text") or ""), strs(s.get("touches"))
-            ph["scopes"].append((sid, (text + touches_said(pages)).strip()))
-            ph["plain_of"][sid], ph["touches_of"][sid] = text, pages
+            ph["scopes"].append((sid, str(s.get("text") or "").strip()))
             ph["holds_of"][sid] = [e for e in strs(s.get("holds")) if ENTRY.fullmatch(e)]
             if s.get("after"):
                 ph["after_of"][sid] = (strs(s["after"]), 1)
@@ -15021,8 +14895,8 @@ def roadmap_phases(raw: str, problems: list[str] | None = None) -> list[dict]:
 def roadmap_list_items(raw: str, problems: list[str] | None = None) -> list[dict]:
     """The roadmap file RAW's No phase entries, read from its records, each {id (the entry),
     sid (`<list>/<entry>`, jig's own key), list (its list's key, the holder `jig roadmap hold`
-    names), entry, what, text, touches, after, needed, labels, line}.
-    An entry carries no text, pages, waits or labels: the work is the doc or spec it names. The
+    names), entry, what, text, after, needed, labels, line}.
+    An entry carries no text, waits or labels: the work is the doc or spec it names. The
     list's order is the order its work starts in."""
     problems = [] if problems is None else problems
     data = roadmap_records(raw) or {}
@@ -15033,7 +14907,7 @@ def roadmap_list_items(raw: str, problems: list[str] | None = None) -> list[dict
         at = list_key(str(i.get("product") or ""))
         sid = f"{at}/{i['entry']}"
         items.append({"id": i["entry"], "sid": sid, "list": at, "entry": i["entry"], "what": i["entry"],
-                      "text": i["entry"], "touches": [], "after": [], "needed": [], "labels": None, "line": 0})
+                      "text": i["entry"], "after": [], "needed": [], "labels": None, "line": 0})
     return items
 
 
@@ -15862,7 +15736,6 @@ class Family:
         self.owners: dict[str, str] = {}
         self.others: list[tuple[str, Snapshot]] = []   # the other reachable repos' trunks
         self.unreachable: list[str] = []
-        self._trees: dict[str, set[str]] = {}
         self.rec = FamilyRecord("")    # the family this roadmap is read in: every other repo is found there
         meta, para = load_meta(trunk), load_para(trunk)
         if meta is not None:
@@ -15936,39 +15809,6 @@ class Family:
             return not product or self.owners.get(product) == ""
         loc = self.owner_loc(product) if product else None
         return loc is not None and loc.resolve() == self.root.resolve()
-
-    def pages_of(self, product: str, here: set[str]) -> set[str] | None:
-        """The files a `(touches …)` under PRODUCT's heading is looked up in: the metarepo's for
-        its own sections and a product it controls, the controlling repo's for a
-        pararepo's, each on its trunk; HERE where that is this repo. None when it can't be
-        reached."""
-        loc = self.meta_loc if not product or self.owners.get(product) == "" else self.owner_loc(product)
-        if loc is None:
-            return None if product or self.kind == "para" else here
-        if loc.resolve() == self.root.resolve():
-            return here
-        key = str(loc.resolve())
-        if key not in self._trees:
-            self._trees[key] = set(git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only",
-                                       Board.trunk_name(loc), cwd=str(loc)).splitlines())
-        return self._trees[key]
-
-    def page_home(self, sid: str, trunk: str) -> str:
-        """Whose trunk a `(touches …)` of SID names a page of, as a refusal says it."""
-        product = product_of(sid.rsplit("/", 1)[0].removesuffix(" " + NO_PHASE), self.owners)
-        owner = self.owners.get(product, "")
-        if product and owner:
-            return f"{owner}'s trunk"
-        return f"{self.meta_name}'s trunk" if self.kind == "para" else trunk
-
-    def section_of(self, repo: str) -> str:
-        """The product a pararepo REPO owns in this metarepo's roadmap, when that repo plans
-        from it (has no roadmap of its own); "" otherwise."""
-        loc = self.rec.loc_of(repo)
-        if self.kind != "meta" or loc is None or roadmap_home(lambda p: trunk_show(loc, p)) != "meta":
-            return ""
-        return next((t for t in sorted(self.owners) if self.owner_loc(t) is not None
-                     and self.owner_loc(t).resolve() == loc.resolve()), "")
 
     def products_in(self) -> list[str]:
         """The products the roadmap's headings belong to."""
@@ -16084,8 +15924,7 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     names = family_item_names(snap, fam)
     hold = lambda e: {"entry": e, "name": names.get(e, e), "state": state_of(e), "path": own.get(e, "")}
     for p in phases + [lp]:
-        p["scopes"] = [{"id": sid, "what": what, "bare": p.get("plain_of", {}).get(sid, what),
-                        "touches": p.get("touches_of", {}).get(sid, []),
+        p["scopes"] = [{"id": sid, "what": what,
                         "after": waits_of(p, sid), "labels": p.get("labels_of", {}).get(sid, ([], 0))[0],
                         "holds": [hold(e) for e in p.get("holds_of", {}).get(sid, [])]}
                        for sid, what in p["scopes"]]
@@ -16099,7 +15938,7 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
         p["done"] = not p["empty"] and all(s["state"] == "done" for s in p["scopes"]) and all(t for t, _ in p["exit"])
     # A No phase entry is its own work: its state is the entry's (waiting, under way or done).
     for s, i in zip(lp["scopes"], items):
-        s.update(item=i["id"], plain=i["what"], touches=[], line=0, labels=[], entry=i["entry"],
+        s.update(item=i["id"], line=0, labels=[], entry=i["entry"],
                  list=i["list"], state=state_of(i["entry"]), holds=[hold(i["entry"])],
                  product=product_of(i["list"].rsplit(" ", 2)[0] if i["list"] != NO_PHASE else "", owners))
     # Specs and notes are read from every repo reached; a product's owner out of reach may hold
@@ -16447,7 +16286,7 @@ def cmd_roadmap(root: Path, args) -> int:
         say(f"{ROADMAP} is {fam.meta_name}'s, read from its trunk")
     raw = roadmap_raw(Board.trunk_name(fam.meta_loc), cwd=fam.meta_loc) if fam.reads_meta else roadmap_raw(trunk)
     problems = roadmap_file_problems(raw, fam.owners, fam.glossary_name) + roadmap_problems(
-        text, fam, set(snap.ls("docs/")), trunk)
+        text, fam, trunk)
     for x in problems:
         say(x if x.startswith(ROADMAP) else f"{ROADMAP} {x}")
     for name in fam.unreachable:
@@ -16540,9 +16379,9 @@ def roadmap_query(raw: str, phases: list[dict], items: list[dict], ids: list[str
     return out
 
 
-def roadmap_problems(text: str, fam: "Family", have: set[str], trunk: str, snap: "Snapshot | None" = None) -> list[str]:
+def roadmap_problems(text: str, fam: "Family", trunk: str, snap: "Snapshot | None" = None) -> list[str]:
     """Each thing in roadmap TEXT jig refuses or reports, by line: its shape, its refs, its
-    labels, a touched page HAVE (or the owning repo's trunk) lacks, an owner jig doesn't know.
+    labels, an owner jig doesn't know.
     `jig roadmap` prints them; `jig roadmap edit` refuses a draft holding any."""
     problems: list[str] = []
     parsed = roadmap_phases(text, problems)
@@ -16550,8 +16389,6 @@ def roadmap_problems(text: str, fam: "Family", have: set[str], trunk: str, snap:
     problems += wait_problems(text, fam, snap or Snapshot(trunk), trunk)
     problems += type_problems(parsed, fam.owners, fam.phase_terms())
     problems += roadmap_label_problems(text, fam.glossary, fam.glossary_name)
-    problems += [f"{iid} touches {page}, which {fam.page_home(iid, trunk)} has no page for: re-point it"
-                 for iid, page in sorted(dead_touches(text, have, fam))]
     problems += [f"product {pr}: its Repo: names {o}, which `jig repos` doesn't know"
                  for pr, o in fam.unknown_owners()]
     return [unline(x) for x in problems]
@@ -16915,112 +16752,6 @@ def net_added(diff: str, want: set[str]) -> list[tuple[str, int, str]]:
     return kept
 
 
-def dead_touches(text: str, have: set[str], fam: "Family | None" = None) -> set[tuple[str, str]]:
-    """(item or scope id, page) for each `(touches …)` page HAVE holds in neither form. Under a
-    product heading of a family FAM the page is the owning repo's, looked up on its trunk; one
-    whose owner can't be reached is not judged here."""
-    out = set()
-    for heading, sid, pages in touched(text):
-        files = have if fam is None else fam.pages_of(product_of(heading, fam.owners), have)
-        for t in pages:
-            path, where = touch_files(t, have, files)
-            if where is not None and page_in(path, where) not in where:
-                out.add((sid, t))
-    return out
-
-
-def touch_files(touch: str, have: set[str], files: set[str] | None) -> tuple[str, set[str] | None]:
-    """The path a touch names and the files it is looked up in. A page moved to another repo is
-    touched as the move's pointer, `<repo>/<path>`, read by the same rule as a section's pages:
-    this repo's in HAVE, the commit's own files; another's on its trunk; one out of reach not
-    judged (None). A plain path is looked up in FILES, its section's."""
-    pointer, loc, path = touch_repo(touch)
-    if not pointer:
-        return touch, files
-    return path, (files_at(loc, have) if loc is not None else None)
-
-
-# A log's move lines a commit adds: a page landing here, and the pointers re-pointed to a page
-# that moved between two other repos.
-MOVE_LANDS = re.compile(r"^- (?P<as>[^\s:]+?): moved from (?P<src>[\w.-]+)/(?P<path>[^\s§]+?)\.\s*$", re.M)
-MOVE_POINTERS = re.compile(r"^- Pointers to (?P<src>[\w.-]+)/(?P<path>[^\s§]+?) name (?P<to>[\w.-]+)/"
-                           r"(?P<as>[^\s§]+?), where it moved\.\s*$", re.M)
-
-
-def moved_page_touches(road: str, old_log: str, log: str, fam: "Family") -> list[str]:
-    """For each move line LOG adds to OLD_LOG (the changelog before this change), each `touches` in ROAD still naming the page's old
-    pointer, `<repo>/<path>`, with the touch it becomes: bare where the scope's pages are the
-    page's new repo's, else that repo's pointer."""
-    if not road:
-        return []
-    before = set(old_log.splitlines())
-    added = "\n".join(l for l in log.splitlines() if l not in before)
-    # (old pointer, the repo it went to, that repo's name, its path there)
-    here_name = next(iter(sorted(this_repo_names(main_root()) - {"this"})), main_root().name)
-    moves = [(f"{m['src']}/{m['path']}", main_root(), here_name, m["as"]) for m in MOVE_LANDS.finditer(added)]
-    moves += [(f"{m['src']}/{m['path']}", repo_path(m["to"]), m["to"], m["as"]) for m in MOVE_POINTERS.finditer(added)]
-    out = []
-    for heading, sid, pages in touched(road):
-        home = touch_home(fam, product_of(heading, fam.owners), main_root())
-        for old, dest, name, path in moves:
-            if any(same_page(t, old) for t in pages):
-                bare = home is not None and dest is not None and home.resolve() == dest.resolve()
-                out.append(f"{ROADMAP}: `{sid}` touches {old}, which this commit's log moves: re-point its "
-                           f"`touches` to {path if bare else f'{name}/{path}'} in this commit; the scope stays")
-    return out
-
-
-def touch_repo(touch: str) -> tuple[bool, Path | None, str]:
-    """A touch as (whether it is a pointer, its repo's checkout or None, the path). A pointer,
-    `<repo>/<path>`, names this repo or a member of its family; any other first folder (`docs`
-    always) is a folder of a plain path, whatever `jig repos` lists."""
-    repo, _, rest = touch.partition("/")
-    if not rest or repo.lower() == "docs" or not in_family(repo, pointer_names()):
-        return False, None, touch
-    return True, repo_path(repo), rest
-
-
-_MEMBERS: list[set[str]] = []
-
-
-def pointer_names() -> set[str]:
-    """This repo's names and its family's: the repos a pointer touch may name."""
-    if not _MEMBERS:
-        trunk = Board.trunk_name(main_root())
-        names, _ = family_names(trunk, load_meta(trunk))
-        _MEMBERS.append(set(names) | (this_repo_names(main_root()) - {"this"}))
-    return _MEMBERS[0]
-
-
-_TREES: dict[str, set[str]] = {}
-
-
-def files_at(loc: Path, here: set[str]) -> set[str] | None:
-    """The files a touch naming the repo at LOC is checked against, as Family.pages_of reads a
-    section's: HERE where that repo is this one; its trunk's otherwise; None, not judged, where
-    its checkout can't be read."""
-    if loc.resolve() == main_root().resolve():
-        return here
-    if not loc.is_dir():
-        return None
-    key = str(loc.resolve())
-    if key not in _TREES:
-        p = subprocess.run(["git", "-c", "core.quotePath=false", "ls-tree", "-r", "--name-only",
-                            Board.trunk_name(loc)], cwd=str(loc), capture_output=True, text=True, encoding="utf-8")
-        if p.returncode:
-            return None
-        _TREES[key] = set(p.stdout.splitlines())
-    return _TREES[key]
-
-
-def touched(text: str) -> list[tuple[str, str, list[str]]]:
-    """(heading, id, pages) for each list item and scope naming pages with `(touches …)`."""
-    out = [(i["list"].rsplit(" ", 2)[0] if i["list"] != NO_PHASE else "", i["sid"], i["touches"])
-           for i in roadmap_list_items(text)]
-    out += [(p["name"], sid, p["touches_of"].get(sid, [])) for p in roadmap_phases(text) for sid, _ in p["scopes"]]
-    return [x for x in out if x[2]]
-
-
 def root_doc_refusal(at: str, n: int, named: str, text: str) -> str:
     what = "the changelog" if at == LOG else "a decision record" if is_record(at) or is_idea(at) else "a page"
     return (f"{at} line {n} names {named}, a root document: {what} points only at docs, and the "
@@ -17032,52 +16763,14 @@ def root_doc_refusal(at: str, n: int, named: str, text: str) -> str:
 def boundary_rules(trunk: str, branch: str, staged: bool, paths: list[str],
                    meta: dict | None, not_docs: list[str] = ()) -> list[str]:
     """References run one way: a page or a decision record never names a spec, a handoff, the
-    roadmap, or a scope of it. A roadmap is .jig/project/roadmap.json's, never a page, and the pages it
-    names exist."""
+    roadmap, or a scope of it. A roadmap is .jig/project/roadmap.json's, never a page."""
     out = []
-    keeps = bool(at_rev(trunk, ROADMAP)) or (branch == trunk and bool(in_index(ROADMAP, staged)))
     for f in paths:
         if f == ROADMAP or Path(f).name.lower() not in ("roadmap.md", "roadmap.json"):
             continue
         if f.startswith("docs/"):
             out.append(f"{f} is a roadmap among the product's pages: phases, scopes and parked work "
                        f"are the project's, and live in {ROADMAP} only")
-    moved = ROADMAP in paths or LOG in paths or any(f.startswith("docs/") for f in changed_paths(trunk, staged, removed=True))
-    if branch == trunk and keeps and moved:
-        # A page an item names must still be there: renamed or gone, the item is re-pointed in
-        # the same commit. Only what this commit breaks is refused.
-        now = set(git("-c", "core.quotePath=false", "ls-files").splitlines())
-        before = set(git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", "HEAD").splitlines())
-        fam = family(main_root(), trunk)
-        # A pararepo's commit writing a roadmap of its own plans from it, not the metarepo's.
-        own = None if fam.reads_meta and in_index(ROADMAP, staged) else fam
-        broke = dead_touches(in_index(ROADMAP, staged), now, own) - dead_touches(at_rev("HEAD", ROADMAP), before, own)
-        # A page moved to another repo leaves every scope where it is: only its `touches` change,
-        # to the move's pointer (`jig merge` writes it for a job's move).
-        moves = moves_in(in_index(LOG, staged))
-        for iid, page in sorted(broke):
-            if ptr := moves.get(page):
-                out.append(f"{ROADMAP}: `{iid}` touches {page}, moved to {ptr}: re-point its `touches` "
-                           f"to {repo_and_path(ptr)[0]}/{repo_and_path(ptr)[1]} in this commit; the scope stays")
-            else:
-                out.append(f"{ROADMAP}: {iid} touches {page}, which this commit leaves with no page: "
-                           "re-point its `touches` in this commit")
-        # A page landing here, or whose pointers this log re-points, leaves its old pointer in a
-        # touch of this repo's own sections: the touch is re-pointed in this commit.
-        out += moved_page_touches(in_index(ROADMAP, staged), at_rev("HEAD", LOG), in_index(LOG, staged), fam)
-    fam = family(main_root(), trunk)
-    if branch == trunk and fam.reads_meta and fam.text and moved:
-        # The metarepo's roadmap names this repo's pages for the products it owns; its hook
-        # can't see this commit, so the page's loss is said here, never refused: the item is
-        # the metarepo's to re-point, from a file this repo stages there.
-        now = set(git("-c", "core.quotePath=false", "ls-files").splitlines())
-        for heading, iid, pages in touched(fam.text):
-            if fam.ours(product_of(heading, fam.owners)):
-                for t in pages:
-                    path, where = touch_files(t, now, now)
-                    if where is not None and page_in(path, where) not in where:
-                        print(f"jig: warning: {fam.meta_name}'s {ROADMAP}: `{iid}` touches {t}, which this "
-                              "commit leaves with no page: stage a request there to re-point it", file=sys.stderr)
     files = [f for f in paths if product_file(f, meta)]
     if not files:
         return out
@@ -18887,9 +18580,9 @@ def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
         return {"kind": "next-step", "id": s["id"], "path": f"{ROADMAP}#{s['id']}",
                 "content": f"{p['name']}\0{s['id']}\0{s['what']}\0{entry}",
                 "what": entry_need(entry, next((h["name"] for h in s.get("holds") or [] if h["entry"] == entry), ""))
-                if entry else s.get("plain", s["what"]),
+                if entry else s["what"],
                 "from": (NO_PHASE if p is lp else f"phase {p['name']}") + (f"; {who} waits on it" if who else ""),
-                "touches": s.get("touches", []), "after": [], "scopes": [],
+                "touches": [], "after": [], "scopes": [],
                 **({"entry": entry} if entry else {})}
     front = []
     for product in dict.fromkeys(p.get("product", "") for p in phases):
@@ -19660,66 +19353,6 @@ def heading_span(text: str, heading: str) -> tuple[int, int] | None:
     return (at[0], len(lines)) if at else None
 
 
-def touch_home(fam: "Family", product: str, road_loc: Path | None) -> Path | None:
-    """The repo whose files a `touches` under PRODUCT's heading names: the product's controlling
-    pararepo, or the roadmap's own (ROAD_LOC) for its own sections and a product it controls."""
-    return fam.owner_loc(product) if product and fam.owners.get(product) else road_loc
-
-
-def repoint_moved(road: str, page: str, repo: str, to_page: str, fam: "Family", road_loc: Path | None,
-                  keep=lambda heading: True, anywhere: bool = False) -> str:
-    """ROAD with each `touches` naming PAGE, moved to TO_PAGE in REPO, at its new path, PAGE
-    named bare or as this repo's pointer in the sections KEEP accepts (the pointer in any section
-    when ANYWHERE: the roadmap is this repo's own, at its merge): bare where the scope's pages are REPO's, else as the move's pointer,
-    `<repo>/<path>`. Every scope, entry and held doc stays where it is: the owner, "the page can
-    move without any scope or roadmap item being affected"."""
-    data = roadmap_load(road)
-    if data is None:
-        return road
-    dest = repo_path(repo)
-    mine = this_repo_names(main_root())
-
-    def names(t: str, bare: bool) -> bool:
-        # The page bare, in a section KEEP accepts (another's names its own repo's pages), or as
-        # this repo's pointer, in any section.
-        t = str(t).strip("`")
-        first, _, rest = t.partition("/")
-        return (bare and same_page(t, page)) or ((bare or anywhere) and bool(rest) and name_in(first, mine)
-                                                 and same_page(rest, page))
-    for key, r in records_in(data):
-        pages, bare = strs(r.get("touches")), keep(key)
-        if not any(names(t, bare) for t in pages):
-            continue
-        home = touch_home(fam, product_of(list_base(key), fam.owners), road_loc)
-        new = to_page if home is not None and dest is not None and home.resolve() == dest.resolve() \
-            else f"{repo_ref(repo, road_loc)}/{to_page}"
-        r["touches"] = [new if names(t, bare) else t for t in pages]
-    return roadmap_dumps(data)
-
-
-def touches_follow_moves(road: str, fam: "Family") -> str:
-    """`jig merge`: ROAD with each page the merge moves to another repo of the family (a move
-    line it adds, the page gone from the index) re-pointed in every `touches` naming it, in this
-    repo's own sections. The scopes stay."""
-    new, old = moves_in(in_index(LOG, True)), moves_in(at_rev("HEAD", LOG))
-    for key, ptr in new.items():
-        repo, to_page, to_section = repo_and_path(ptr)
-        if key in old or " § " in key or to_section or is_here(repo) or in_index(key, True) \
-                or not key.endswith(".md"):
-            continue
-        road = repoint_moved(road, key, repo, to_page, fam, main_root(),
-                             lambda h: fam.ours(product_of(list_base(h), fam.owners)), anywhere=True)
-    return road
-
-
-def own_touches_name(fam: "Family", path: str, to: str, as_: str) -> bool:
-    """Whether this repo's own roadmap has a `touches` naming a moved page, which `jig merge`
-    re-points in the job's merge commit."""
-    mine = in_index(ROADMAP, True)
-    return bool(mine) and not same_roadmap(repoint_moved(
-        mine, path, to, as_, fam, main_root(), lambda h: fam.ours(product_of(list_base(h), fam.owners))), mine)
-
-
 def named_there(loc: Path, names: set[str], path: str, page: str = "", section: str = "") -> list[str]:
     """Each line of the repo at LOC, its docs, its roadmap and its cites list on its trunk, citing
     what moves from PATH here, under one of this repo's NAMES (`<name>/<path>` or `<name>:<path>`):
@@ -19975,8 +19608,7 @@ def moving_record(path: str, me: str) -> tuple[str, str]:
 
 def move_step2(root, me, to, meta_loc, what, path, section, as_, spec, landed_as) -> int:
     """In the job opened from the move's spec, in any repo: remove the claim with its move line
-    naming the receiver's id or path, staged in this worktree. `jig merge` re-points this repo's
-    own `touches` naming a moved page, every scope staying, and closes the spec. From a pararepo,
+    naming the receiver's id or path, staged in this worktree. `jig merge` closes the spec. From a pararepo,
     each line of the metarepo at META_LOC still naming it here is printed: its hubnode's to fix."""
     there = f"{repo_ref(to)}/{landed_as}"
     logf = root / LOG
@@ -19994,9 +19626,6 @@ def move_step2(root, me, to, meta_loc, what, path, section, as_, spec, landed_as
     write_text(logf, log_with_line(text, "Removed", f"- {what}: moved to {there}."))
     git("add", "--", LOG, check=True)
     notes = [f"staged: {what} removed, with `- {what}: moved to {there}.`"]
-    if not section and own_touches_name(family(), path, to, as_):
-        notes.append(f"roadmap touches naming {path}: `jig merge` re-points them to its path in {to} "
-                     "in this job's merge commit; every scope stays where it is")
     still = named_there(meta_loc, {me, repo_ref(me, meta_loc)}, path, page, section) if meta_loc is not None else []
     if still:
         notes.append(f"the metarepo still names {me}/{path}{f' § {section}' if section else ''}; "
