@@ -142,6 +142,7 @@ Every requirement in a spec says where it came from, so an `[assumed]` line, a r
 - `plugin/templates/jig/process/templates/spec.md`
 - `plugin/templates/jig/jig.py`: only the handoff note template's Done-when evidence comment (`NOTE`)
 - `plugin/templates/jig/process/rules/rules-systems.md` (Systems): a ruleset, by the test in `rules-docs.md` (Homes), since it states how every repo's systems are built.
+- `plugin/templates/jig/process/rules/rules-workflow.md` (Contracts): the sentence on a finding the spec never names, which would otherwise contradict the skills.
 
 
 ## Alternatives considered
