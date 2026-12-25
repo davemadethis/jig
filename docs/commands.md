@@ -8,7 +8,8 @@ records straight.
 
 Only the owner runs the owner-only skills. The model never starts one on its own, so type it
 yourself. Each one changes the repo, tags a release, writes your repo list, speaks for a
-[hubnode](glossary.md#hubnode), lends your word, or files a report on jig.
+[hubnode](glossary.md#hubnode), lends your word, saves a designer's or a sketcher's record, or
+files a report on jig.
 
 ## What is a command, a flag, a skill
 
@@ -63,6 +64,7 @@ The [inventory](#inventory) at the end lists every command, action word, flag an
 - `/jig:introduce` introduces this chat to the chats you tag in it, so a hubnode and its family's coordinator message each other directly ([Coordinators](workflows.md#coordinators)). **Owner-only.**
 - `/jig:designer <repo>` makes this chat the repo's [designer](glossary.md#designer), in a repo of any kind; `--product <name>` makes it the designer of one thing designed in the repo. Two designers pointing at one folder are refused, naming both, with the way out: one drops its pointer (`--drop`, which leaves its folder) and becomes the other's sketcher, or takes a folder of its own (`--folder`); `jig repos` flags such a pair. **Owner-only.**
 - `/jig:sketcher` makes this chat a [sketcher](glossary.md#sketcher) for a designer. You needn't type it: say "you're the sketcher for the widget in fw".
+- `/jig:checkpoint` has a designer or a sketcher bring its record and its handoff up to date with the chat, asking you before it quotes you. Type it before a compaction, or before you change direction. **Owner-only.**
 
 ## Release and feedback
 
@@ -367,6 +369,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `/jig:adopt` | 0.3.0 | owner only | Analyze an existing repo and propose how to bring it to the jig shape - trim the always-loaded file, give every stray document a home, fill the gaps, move any existing jobs and hooks onto jig, and convert its pages to the page contract |
 | `/jig:autostart` | next | owner, or the model when the task calls for it | Show the owner the run card - a one-line shell command they run themselves - that lets their desktop app start the sessions `jig next` names without a permission prompt, one entry per major desktop app |
 | `/jig:checker` | 0.18.0 | owner, or the model when the task calls for it | The checker - fixed commands run from files alone, never in the trunk checkout - the complete suite in a gate's checkout or the check checkout jig made for a batch or a release, recorded with jig checked; the trace of a failed batch to its merge; a survey run |
+| `/jig:checkpoint` | next | owner only | Bring a designer's or a sketcher's record and handoff up to date with the current session, before a compaction or a change of direction |
 | `/jig:coordinator` | next | owner, or the model when the task calls for it | The coordinator - settle a change that crosses a family's repos with each member's hubnode, from the coordinator repo, as the family's type needs - blind positions, one package, two rounds, then carrying it out until every part lands |
 | `/jig:decide` | next | owner, or the model when the task calls for it | Draw one decision card of every decision open for the owner and every held one - each block What, Why and How, a recommended option, Elaborate, Hold and Other on each, one combined reply - or numbered text where the host can't draw a card |
 | `/jig:designer` | 0.17.0 | owner only | Make this session a designer - the design session outside a repo, of any kind, that keeps the owner's record of the repo's product or of one thing designed in it, and reaches the repo only by staging and the inbox |

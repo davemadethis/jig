@@ -12905,7 +12905,8 @@ def warn_outside_family(repos: dict) -> None:
 
 
 DESIGNER_PARTS = ("record", "drafts", "staged")
-SKETCH_MARKS = ("taken", "declined", "parked")
+SKETCH_MARKS = ("taken", "declined", "parked", "staged by the sketcher")
+SKETCHER_FILES = ("record.md", "handoff.md")   # the sketcher's own, in its folder: no sketch
 
 
 def read_json(f: Path) -> dict:
@@ -12978,28 +12979,33 @@ def find_repo_entry(typed: str, product: str | None, cmd: str) -> tuple[dict, st
     return repos, found[0]
 
 
+def sketch_marks(folder: Path) -> list[tuple[str, str, str]]:
+    """The designer's marks, each (path, mark, its date or ""). They live in `record/sketches.md`,
+    which only the designer writes, so a live sketcher never races the designer for one file."""
+    marks = folder / "record" / "sketches.md"
+    if not marks.is_file():
+        return []
+    line = re.compile(r"^\s*[-*]\s+`?(sketches/[^`]+?)`?\s*:\s*(" + "|".join(SKETCH_MARKS)
+                      + r")\b(?:\s+(\d{4}-\d{2}-\d{2})\b)?")
+    return [(m.group(1).strip(), m.group(2), m.group(3) or "")
+            for m in map(line.match, read_text(marks).splitlines()) if m]
+
+
+def sketch_folders(folder: Path) -> list[Path]:
+    base = folder / "sketches"
+    return [d for d in sorted(base.iterdir()) if d.is_dir() and not d.name.startswith(".")] if base.is_dir() else []
+
+
 def sketches(folder: Path) -> dict[str, list[str]]:
     """Each sketch folder's unmarked sketches, as paths relative to the designer's folder. A
-    sketch is any file under `sketches/<slug>/` but the sketcher's own `note.md` and hidden
-    names; it is marked by a line of `record/sketches.md`, which only the designer writes, so a
-    live sketcher never races the designer for one file."""
-    marked = set()
-    marks = folder / "record" / "sketches.md"
-    if marks.is_file():
-        line = re.compile(r"^\s*[-*]\s+`?(sketches/[^`:]+?)`?\s*:\s*(" + "|".join(SKETCH_MARKS) + r")\b")
-        for ln in read_text(marks).splitlines():
-            m = line.match(ln)
-            if m:
-                marked.add(m.group(1).strip())
+    sketch is any file under `sketches/<slug>/` but the sketcher's own files and hidden names."""
+    marked = {path for path, _, _ in sketch_marks(folder)}
     out: dict[str, list[str]] = {}
-    base = folder / "sketches"
-    for d in sorted(base.iterdir()) if base.is_dir() else []:
-        if not d.is_dir() or d.name.startswith("."):
-            continue
+    for d in sketch_folders(folder):
         out[d.name] = []
         for f in sorted(d.rglob("*")):
             rel = f.relative_to(d)
-            if not f.is_file() or rel.as_posix() == "note.md" or any(p.startswith(".") for p in rel.parts):
+            if not f.is_file() or rel.as_posix() in SKETCHER_FILES or any(p.startswith(".") for p in rel.parts):
                 continue
             path = f.relative_to(folder).as_posix()
             if path not in marked:
@@ -13012,6 +13018,33 @@ def print_sketch_folders(folder: Path, skip: str | None = None) -> None:
     print("sketch folders with an unmarked sketch: " + ("none" if not open_ else ""))
     for s, n in open_:
         print(f"  sketches/{s}/ ({n} unmarked)")
+
+
+def print_sketcher_staged(folder: Path) -> None:
+    """What the sketchers' records list under `## Staged` and the designer hasn't marked. A mark
+    answers one line, by its file and date: the same file staged again, or to a second repo the
+    same day, is news again. A line in another shape is printed as it is, since the designer has
+    no other word of it."""
+    seen = Counter((path, day) for path, mark, day in sketch_marks(folder) if mark == "staged by the sketcher")
+    lines = []
+    for d in sketch_folders(folder):
+        record, inside = d / "record.md", False
+        for ln in read_text(record).splitlines() if record.is_file() else []:
+            if ln.startswith("#"):
+                inside = ln.strip().lower() == "## staged"
+            elif inside and ln.strip():
+                m = re.match(r"^\s*[-*]\s+`?([^`]+?)`?\s*:\s*([^\s:][^:]*?)\s+(\d{4}-\d{2}-\d{2})\b", ln)
+                if not m:
+                    lines.append(f"  sketches/{d.name}/record.md: not `- <file>: <target> <date>`: {ln.strip()}")
+                    continue
+                path, day = f"sketches/{d.name}/{m.group(1)}", m.group(3)
+                if seen[path, day]:
+                    seen[path, day] -= 1
+                else:
+                    lines.append(f"  {path}: {m.group(2)} {day}")
+    print("staged by a sketcher, unmarked: " + ("none" if not lines else ""))
+    for ln in lines:
+        print(ln)
 
 
 def print_read_marks(repos: dict, name: str) -> None:
@@ -13101,6 +13134,7 @@ def cmd_designer(args) -> int:
     for p, f in others:
         print(f"  {designer_label(name, p):<32} {f}")
     print_sketch_folders(folder)
+    print_sketcher_staged(folder)
     print_read_marks(repos, name)
     here = Path(entry["path"]).resolve()
     staged = staged_files(here)
@@ -13158,11 +13192,14 @@ def cmd_sketcher(args) -> int:
     if not sketch.is_dir():
         sketch.mkdir(parents=True)
         made.append(f"sketches/{args.name}/")
-    if not (sketch / "note.md").exists():
-        write_text(sketch / "note.md", f"# Sketcher {args.name}, for {designer_label(name, product)}\n\n"
-                                       "## Made\n\n## The owner's words, confirmed\n\n## Open\n")
-        made.append(f"sketches/{args.name}/note.md")
-    print(f"sketcher {args.name} for {designer_label(name, product)}: {sketch.as_posix()}")
+    who = f"sketcher {args.name} for {designer_label(name, product)}"
+    for f, text in zip(SKETCHER_FILES, (
+            f"# Record: {who}\n\n## Made\n\n## The owner's words, confirmed\n\n## Open\n\n## Staged\n\n## Change log\n",
+            f"# Handoff: {who}\n")):
+        if not (sketch / f).exists():
+            write_text(sketch / f, text)
+            made.append(f"sketches/{args.name}/{f}")
+    print(f"{who}: {sketch.as_posix()}")
     print(f"  created: {', '.join(made) if made else 'nothing (all there already)'}")
     print(f"designer's folder: {folder.as_posix()} (read its record/; write only in your own folder)")
     print_sketch_folders(folder, skip=args.name)

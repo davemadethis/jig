@@ -102,29 +102,6 @@
     ],
     "reserved": {}
   },
-  "record-and-handoff": {
-    "spec": ".jig/project/specs/record-and-handoff.md",
-    "state": "gated",
-    "after": [],
-    "owns": [
-      "plugin/skills/checkpoint/SKILL.md",
-      "plugin/skills/sketcher/SKILL.md"
-    ],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "docs/commands.md",
-      "marketing/FEATURES.md",
-      "plugin/skills/stage/SKILL.md",
-      "plugin/skills/help/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-inbox.md",
-      "plugin/skills/designer/SKILL.md",
-      "docs/glossary.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "hazards-release-gate": {
     "spec": ".jig/project/specs/hazards-release-gate.md",
     "state": "claimed",

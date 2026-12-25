@@ -32,6 +32,9 @@ repos list (`jig repos` prints where), which `jig staging` lists too.
 
 ## Staging a file
 
+A sketcher may stage its own ready sketch on the owner's word, by everything below, the Second
+reader included, and updates its record in the same turn (`/jig:sketcher`, Staging).
+
 **Target, kind, status.** The target is the repo that owns the subject: the one that builds it,
 or in a set, the metarepo only for what belongs to no single product: the split, a rule binding
 several products with no artifact, the roadmap, a settlement between products (`.jig/process/rules/rules-metarepo.md`,
@@ -94,7 +97,7 @@ names the request's id.
   worker found is not in front of it. So too if you can't give the owner's messages verbatim (after
   compaction, say): hand the worker what you have, say so, and write every file with
   `; unreviewed`, since a reader working from a paraphrase can't catch a misquote copied into
-  both. A summary is not this record, and neither is a designer's `record/`. A file's `source:` is
+  both. A summary is not this record, and neither is a designer's `record/` or a sketcher's `record.md`. A file's `source:` is
   final once written: a spec, page or commit made from it carries that line exactly as its
   mark, so never add or remove `; unreviewed` afterwards.
 - **Check before you say it's staged.** Run the plugin's copy on every file of the batch at once:

@@ -18,6 +18,12 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 - A failed `jig schema setup` or `jig schema check` prints no host or address: each name and number in the database's reason reads `<hidden>`, in any language.
 - The privacy check finds a name that one line break splits, at commit and at push, when at least one of the two lines is added. Indentation may stand between, a comment mark may not. `jig privacy history` finds it too, and its `--replacements` file matches it across the break.
+- `/jig:checkpoint`, typed in a designer's or a sketcher's chat, brings its record and its handoff up to date: before a compaction, or before you change direction.
+- A sketcher may stage its own ready sketch on your word, by `/jig:stage`. It lists the file under `## Staged` in its record, and `jig designer` prints it until the designer marks it `staged by the sketcher <date>`.
+
+### Changed
+
+- **Breaking:** a sketcher keeps `record.md`, the lasting account, and `handoff.md`, what it is in the middle of, in place of `note.md`, and a designer moves in-progress material out of its record into its handoff. jig converts no file. By hand, in each `sketches/<slug>/` holding a `note.md`: run `jig sketcher <repo> [--product <name>] --name <slug>`, naming the designer whose folder it is in and the sketcher's own folder name, which makes the two files there; move each line of `note.md` that still holds once the work in hand is finished into `record.md`, under its heading, and each line about the work in hand into `handoff.md`; add a dated line under `## Change log`; check that every line of `note.md` is now in one of the two, then delete it. Until then `jig designer` lists `note.md` as an unmarked sketch.
 
 ## v0.23.0 - 2026-12-24
 

@@ -1557,8 +1557,8 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q feedback-2026-12-21-x 
 [ "$rc" = 0 ] || echo "$out"
 $J repos remove kelvar >/dev/null; cd "$M"
 
-msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner or report on jig are user-only; read-only ones stay listed"
-expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt designer feedback grant init introduce relay release repos send update "
+msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner, save a designer's record or report on jig are user-only; read-only ones stay listed"
+expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt checkpoint designer feedback grant init introduce relay release repos send update "
 
 msg="plugin: no skill description holds angle brackets (the desktop app reads them as XML tags)"
 expect_refuse grep -lE '^description:.*[<>]' "$P"/../skills/*/SKILL.md "$P"/skills/*/SKILL.md
@@ -9487,8 +9487,8 @@ PY
 }
 msg="help: /jig:help names every skill the plugin ships, and none that doesn't exist"
 expect_pass helpcheck "$SK"
-msg="help: the person-only list is the eleven skills the specs name"
-expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt designer feedback grant init introduce relay release repos send update '"
+msg="help: the person-only list is the skills the specs name"
+expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt checkpoint designer feedback grant init introduce relay release repos send update '"
 msg="help: an agent may start it (no disable-model-invocation), and it names the commands it reads with"
 expect_pass sh -c "! grep -q '^disable-model-invocation' '$SK/help/SKILL.md' && grep -q 'jig.py status' '$SK/help/SKILL.md' && grep -q 'templates/jig/jig.py\" update' '$SK/help/SKILL.md' && grep -q 'jig.py staging' '$SK/help/SKILL.md'"
 HS="$T/help-skills"; mkdir -p "$HS" && cp -r "$SK"/. "$HS"/
@@ -11157,16 +11157,16 @@ out=$($PJ sketcher fw-widget --name s 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'jig sketcher <repo> --product fw-widget' && ! echo \"\$0\" | grep -q 'jig designer'" "$out"
 msg="sketcher: a name that isn't one folder name is refused"
 expect_pass sh -c "! $PJ sketcher fw --product widget --name ../x >/dev/null 2>&1 && ! $PJ sketcher fw --product widget --name a/b >/dev/null 2>&1 && test ! -e '$WF/sketches'"
-msg="sketcher: --name ideas makes sketches/ideas/note.md in widget's folder, prints it, widget's folder and the read marks, and leaves the repos list as it was"
+msg="sketcher: --name ideas makes sketches/ideas/ with record.md, its Change log last, and handoff.md in widget's folder, prints it, widget's folder and the read marks, and leaves the repos list as it was"
 cp "$JIG_CONFIG" "$T/rg-before.json"
 out=$($PJ sketcher fw --product widget --name ideas 2>&1)
-expect_pass sh -c "test -f '$WF/sketches/ideas/note.md' && echo \"\$0\" | grep -q '$WF/sketches/ideas\$' && echo \"\$0\" | grep -q \"designer's folder: $WF \" && echo \"\$0\" | grep -qE '^  fw +yours\$' && echo \"\$0\" | grep -qE '^  app +on request\$' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
-msg="sketcher: --name more makes a second folder and leaves ideas/note.md as it was; --name ideas again creates nothing"
-echo "made: a.md" >> "$WF/sketches/ideas/note.md"; cp "$WF/sketches/ideas/note.md" "$T/rg-note"
+expect_pass sh -c "test -f '$WF/sketches/ideas/handoff.md' && test \"\$(tail -n 1 '$WF/sketches/ideas/record.md')\" = '## Change log' && grep -qx '## Staged' '$WF/sketches/ideas/record.md' && echo \"\$0\" | grep -q '$WF/sketches/ideas\$' && echo \"\$0\" | grep -q \"designer's folder: $WF \" && echo \"\$0\" | grep -qE '^  fw +yours\$' && echo \"\$0\" | grep -qE '^  app +on request\$' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
+msg="sketcher: --name more makes a second folder and leaves ideas' record and handoff as they were; --name ideas again creates nothing"
+for f in record handoff; do echo "made: a.md" >> "$WF/sketches/ideas/$f.md"; cp "$WF/sketches/ideas/$f.md" "$T/rg-$f"; done
 $PJ sketcher fw --product widget --name more >/dev/null
 out=$($PJ sketcher fw --product widget --name ideas)
-expect_pass sh -c "test -f '$WF/sketches/more/note.md' && cmp -s '$WF/sketches/ideas/note.md' '$T/rg-note' && echo \"\$0\" | grep -q 'created: nothing' && echo \"\$0\" | grep -q '$WF/sketches/ideas\$'" "$out"
-msg="sketcher: the folder rule: ideas (2) and more (1) listed; note.md and hidden files are no sketch"
+expect_pass sh -c "test -f '$WF/sketches/more/record.md' && cmp -s '$WF/sketches/ideas/record.md' '$T/rg-record' && cmp -s '$WF/sketches/ideas/handoff.md' '$T/rg-handoff' && echo \"\$0\" | grep -q 'created: nothing' && echo \"\$0\" | grep -q '$WF/sketches/ideas\$'" "$out"
+msg="sketcher: the folder rule: ideas (2) and more (1) listed; record.md, handoff.md and hidden files are no sketch"
 printf 'x\n' > "$WF/sketches/ideas/a.md"; printf 'x\n' > "$WF/sketches/ideas/b.md"; mkdir -p "$WF/sketches/more/sub"
 printf 'x\n' > "$WF/sketches/more/sub/c.md"; printf 'x\n' > "$WF/sketches/more/.DS_Store"
 out=$($PJ designer fw --product widget)
@@ -11184,12 +11184,34 @@ expect_pass sh -c "echo \"\$0\" | grep -qx '  sketches/ideas/ (1 unmarked)' && !
 msg="sketcher: with every sketch marked no sketch folder is listed, and the folders stay on disk"
 printf -- '- sketches/ideas/b.md: declined 2026-12-05\n- sketches/ideas/a.md: parked 2026-12-06, a later line adds to the record\n' >> "$WF/record/sketches.md"
 expect_pass sh -c "$PJ designer fw --product widget | grep -qx 'sketch folders with an unmarked sketch: none' && test -d '$WF/sketches/ideas' && test -d '$WF/sketches/more'"
+msg="sketcher: designer prints a file a sketcher's record lists under Staged, its target and date, though it is marked taken; the record's other lists aren't read"
+printf '# Record\n\n## Made\n\n- sub/c.md: the case 2026-12-07\n\n## Staged\n\n- a.md: fw 2026-12-08\n- `sub/c.md`: fw 2026-12-08\n\n## Change log\n\n- b.md: fw 2026-12-09\n' > "$WF/sketches/ideas/record.md"
+$PJ designer fw --product widget > "$T/rg-staged"
+expect_pass sh -c "grep -A 3 '^staged by a sketcher, unmarked: ' '$T/rg-staged' > '$T/rg-staged3' && grep -qx '  sketches/ideas/a.md: fw 2026-12-08' '$T/rg-staged3' && grep -qx '  sketches/ideas/sub/c.md: fw 2026-12-08' '$T/rg-staged3' && grep -qx 'repos:' '$T/rg-staged3'"
+msg="sketcher: the fourth mark, with the date listed, stops that line only; it marks the sketch too"
+printf 'x\n' > "$WF/sketches/ideas/d.md"
+printf -- '- sketches/ideas/a.md: staged by the sketcher 2026-12-08\n- sketches/ideas/d.md: staged by the sketcher 2026-12-08\n' >> "$WF/record/sketches.md"
+$PJ designer fw --product widget > "$T/rg-staged"
+expect_pass sh -c "! grep -q 'sketches/ideas/a.md' '$T/rg-staged' && grep -qx '  sketches/ideas/sub/c.md: fw 2026-12-08' '$T/rg-staged' && grep -qx 'sketch folders with an unmarked sketch: none' '$T/rg-staged'"
+msg="sketcher: a file staged again on a later date is printed again, and a Staged line in another shape is printed as it is"
+printf '## Staged\n\n- a.md: fw 2026-12-08\n- a.md: fw 2026-12-10\n- sent b to fw\n' > "$WF/sketches/ideas/record.md"
+$PJ designer fw --product widget > "$T/rg-staged"
+expect_pass sh -c "grep -qx '  sketches/ideas/a.md: fw 2026-12-10' '$T/rg-staged' && ! grep -q 'a.md: fw 2026-12-08' '$T/rg-staged' && grep -q 'sketches/ideas/record.md: not .*: - sent b to fw\$' '$T/rg-staged'"
+msg="sketcher: one mark answers one line: a second repo the same day is printed until a second mark; a file name may hold a colon"
+printf '## Staged\n\n- a.md: fw 2026-12-08\n- a.md: app 2026-12-08\n- a:b.md: fw 2026-12-08\n' > "$WF/sketches/ideas/record.md"
+$PJ designer fw --product widget > "$T/rg-staged"
+printf -- '- sketches/ideas/a.md: staged by the sketcher 2026-12-08, the second\n- sketches/ideas/a:b.md: staged by the sketcher 2026-12-08\n' >> "$WF/record/sketches.md"
+$PJ designer fw --product widget > "$T/rg-staged2"
+expect_pass sh -c "! grep -q 'a.md: fw 2026' '$T/rg-staged' && grep -qx '  sketches/ideas/a.md: app 2026-12-08' '$T/rg-staged' && grep -qx '  sketches/ideas/a:b.md: fw 2026-12-08' '$T/rg-staged' && grep -qx 'staged by a sketcher, unmarked: none' '$T/rg-staged2'"
+msg="sketcher: with every staging marked, designer prints none"
+printf '## Staged\n\n- a.md: fw 2026-12-08\n' > "$WF/sketches/ideas/record.md"
+expect_pass sh -c "$PJ designer fw --product widget | grep -qx 'staged by a sketcher, unmarked: none'"
 msg="designer: a metarepo's own designer and its product designer, each with its own folder and pointer; m yours, p1 and p2 pararepos of m, x on request"
 o1=$($PJ designer m 2>&1); r1=$?; o2=$($PJ designer m --product gadget 2>&1); r2=$?
 expect_pass sh -c "test $r1$r2 = 00 && for o in \"\$0\" \"\$1\"; do echo \"\$o\" | grep -qE '^  m +yours\$' && echo \"\$o\" | grep -qE '^  p1 +reads: a pararepo of m\$' && echo \"\$o\" | grep -qE '^  p2 +reads: a pararepo of m\$' && echo \"\$o\" | grep -qE '^  x +on request\$' || exit 1; done; python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['m']; assert e['designer'].endswith('/_designers/m') and e['product_designers']['gadget'].endswith('/_designers/m-gadget'), e\"" "$o1" "$o2"
-msg="sketcher: m --product gadget --name ideas makes sketches/ideas/note.md in gadget's folder"
+msg="sketcher: m --product gadget --name ideas makes sketches/ideas/record.md in gadget's folder"
 $PJ sketcher m --product gadget --name ideas >/dev/null
-expect_pass test -f "$T/_designers/m-gadget/sketches/ideas/note.md"
+expect_pass test -f "$T/_designers/m-gadget/sketches/ideas/record.md"
 }
 
 sec_queue() {
