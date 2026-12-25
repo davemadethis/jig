@@ -69,7 +69,7 @@
   },
   "requirement-sources": {
     "spec": ".jig/project/specs/requirement-sources.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
