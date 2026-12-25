@@ -174,7 +174,7 @@ full review of the job is on HEAD's first-parent chain. The note carries a `Revi
 line beside `Review:`, and `jig gate` warns when
 either is below the spec's review line. A review-change widens to a review-work when the diff
 changes anything the findings didn't name. What needs no new review at all: a clean `jig sync`
-of a reviewed commit, and deferred-file rows whose net change deletes no line (`rules-handoff.md`, Handoff, gate,
+of a reviewed commit, a commit that only re-stamps cites rows (`rules-docs.md`, Cites), and deferred-file rows whose net change deletes no line (`rules-handoff.md`, Handoff, gate,
 merge). Working alone, a review-change leans only on a full review made since the last
 handoff note: history can't tell a new task from a fix after a note, so either gets a full
 review.
