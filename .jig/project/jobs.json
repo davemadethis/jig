@@ -53,22 +53,6 @@
     "reserved": {},
     "check": "batch"
   },
-  "one-header-reader": {
-    "spec": ".jig/project/specs/one-header-reader.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "marketing/FEATURES.md",
-      "plugin/templates/jig/process/rules/rules-staging.md",
-      "plugin/templates/jig/process/rules/rules-inbox.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "frozen-systems": {
     "spec": ".jig/project/specs/frozen-systems.md",
     "state": "gated",
