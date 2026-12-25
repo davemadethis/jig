@@ -123,6 +123,9 @@ Before anything is built:
    owner calls `/jig:decide`. The owner's answer replaces its `Interpreted:` line with the
    owner's words, quoted and dated. Proceed unless told otherwise.
 
+A spec that changes a frozen system (`rules-systems.md`, The map) needs the owner's waiver: ask for
+it with the unanswered choices, quote the answer under Decisions, and write `Allow-Frozen: <system>`.
+
 A file in `.jig/project/staging/` is context, not a decision: never cite it as decided. The owner's
 quoted words in it (`The owner, <date>: "…"`) are the exception: they are the owner's ruling,
 as in an inbox message (`.jig/process/rules/rules-inbox.md`, Inbox), within the limits `/jig:decide`

@@ -113,7 +113,9 @@ Then its questions on the code:
 10. Does any text the diff adds deny something only a reader of the old version would think of,
     a leftover not (`.jig/process/rules/rules-docs.md`, Documentation)? Where the owner's ruling
     removed x and the change still names x, that is blocking.
-11. Is every line of an existing test or check the diff changes, removes, or adds inside an
+11. Does the job change a frozen system (R9)? A waiver whose owner's words are quoted nowhere,
+    in the spec's Decisions or the job's `allow_frozen`, or that they don't cover, is blocking.
+12. Is every line of an existing test or check the diff changes, removes, or adds inside an
     existing case or its setup on the builder's list of changed tests, with a source that wants
     that change? Read the diff of every test and check file, not the one case. One missing, or
     whose source doesn't want it, is blocking, of the class "an existing test changed without a
@@ -161,7 +163,7 @@ delta, the builder's report with its list of changed tests, the previous review'
 spec and `AGENTS.md`. The delta of a fix is `git diff <last recorded review>..HEAD` (the commit `jig
 handoff` named when it refused); of a sync resolved by hand, `git show --remerge-diff <merge>`
 and `git diff <merge>..HEAD`, never trunk's work the merge brought in. It asks: does the delta
-fix what the findings named, and does it break anything they didn't? Question 11 holds for the
+fix what the findings named, and does it break anything they didn't? Question 12 holds for the
 delta too. A site of a finding's class, and a line the owner's answer changed, count as named.
 When the delta changes anything the findings didn't name, the review-change stops and says so, and a review-work
 runs instead, recorded without `--change`. A clean `jig sync` needs neither,
