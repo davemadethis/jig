@@ -7771,9 +7771,12 @@ def cite_repo(cite: str) -> tuple[str, Path | None]:
 
 def repo_trunk(loc: Path) -> str:
     """Any registered repo's trunk as its checkout at LOC knows it: the branch its jig config
-    names, else the branch it has checked out; and, when that checkout is a clone behind its
-    origin, the origin's, which the last fetch brought."""
+    names, else its origin's default branch, else, with no origin to say, the branch it has
+    checked out; and, when that checkout is a clone behind its origin, the origin's, which the
+    last fetch brought. A feature branch checked out there is never read as its trunk."""
+    origin = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD", cwd=str(loc))
     t = (Board.trunk_name(loc) if (loc / CONFIG).is_file()
+         else origin.removeprefix("origin/") if origin
          else git("symbolic-ref", "--short", "-q", "HEAD", cwd=str(loc)) or "main")
     up = f"refs/remotes/origin/{t}"
     if git("rev-parse", "-q", "--verify", up, cwd=str(loc)) and subprocess.run(

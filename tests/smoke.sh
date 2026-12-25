@@ -2093,6 +2093,11 @@ $J cites stamp mm/docs/x.md >/dev/null; clean=$($J cites 2>&1)
 (cd "$U" && printf 'x2\n' > docs/x.md && git commit -qam x2) && git -C "$T/mm" fetch -q
 out=$($J cites 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'each read as stamped' && echo \"\$1\" | grep -q '^mm/docs/x.md is changed: its text at refs/remotes/origin/master'" "$clean" "$out"
+msg="cites: a cited clone with a feature branch checked out is still read at its trunk"
+git -C "$T/mm" merge -q --ff-only origin/master && $J cites stamp mm/docs/x.md >/dev/null
+git -C "$T/mm" checkout -q -b feature && printf 'feature\n' > "$T/mm/docs/x.md" && git -C "$T/mm" commit -qam feature
+out=$($J cites 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'each read as stamped'" "$out"
 git checkout -q -- .jig/product/cites.json
 msg="cites: on a job, a commit that only re-stamps rows needs no review-change"
 $J open cj --spec t --owns 'lib/**' >/dev/null 2>&1 && git add -A && git commit -qm "open cj"
