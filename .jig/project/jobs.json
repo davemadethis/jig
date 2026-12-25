@@ -11,27 +11,8 @@
       "docs/commands.md",
       "docs/jobs.md",
       "plugin/templates/jig/process/rules/rules-roadmap.md",
-      "plugin/templates/jig/process/rules/rules-staging.md"
-    ],
-    "reserved": {}
-  },
-  "requirement-sources": {
-    "spec": ".jig/project/specs/requirement-sources.md",
-    "state": "ready",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/reviewer/SKILL.md",
-      "plugin/skills/hubnode/SKILL.md",
-      "plugin/skills/worker/SKILL.md",
-      "plugin/skills/subnode/SKILL.md",
-      "plugin/skills/decide/SKILL.md",
-      "plugin/templates/jig/process/templates/spec.md",
-      "plugin/templates/jig/process/rules/rules-systems.md",
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "plugin/skills/rig/SKILL.md",
       "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
     "reserved": {}
@@ -60,7 +41,43 @@
       "assets/roles-and-flows-light.svg",
       "plugin/skills/investigator/SKILL.md",
       "plugin/skills/subnode/SKILL.md",
-      "plugin/skills/help/SKILL.md"
+      "plugin/skills/help/SKILL.md",
+      "plugin/hooks/hooks.json",
+      "plugin/scripts/inbox.sh",
+      "plugin/scripts/wave-workers.sh",
+      "docs/hooks.md"
+    ],
+    "reserved": {}
+  },
+  "family-declaration": {
+    "spec": ".jig/project/specs/family-declaration.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "docs/commands.md",
+      "docs/data.md",
+      "docs/metarepos.md",
+      "docs/hooks.md",
+      "docs/glossary.md",
+      "docs/workflows.md",
+      "README.md",
+      "plugin/scripts/session-start.sh",
+      "plugin/skills/init/SKILL.md",
+      "plugin/skills/repos/SKILL.md",
+      "plugin/skills/coordinator/SKILL.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-repos.md",
+      "plugin/templates/jig/process/rules/rules-export.md",
+      "plugin/templates/jig/process/rules/rules-docs.md",
+      "plugin/templates/jig/process/rules/rules-data.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/templates/jig/process/rules/rules-decisions.md",
+      ".jig/product/decisions/0005-table-names-and-schema.md"
     ],
     "reserved": {}
   }

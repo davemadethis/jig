@@ -63,6 +63,9 @@ already answered. But the question stays open when:
   say different things leave the question open: quote both, the newer first.
 - **They settle only part.** Words that answer part of a question settle that part. Act on it,
   and ask only the rest.
+- **They read two ways.** Words whose readings would have the receiver do different things (whom
+  they mean, which job, what order) are asked back in the session where the owner said them,
+  before anything is relayed or acted on. The relay then sends the quote with the owner's answer.
 
 ## Once asked
 
@@ -86,18 +89,22 @@ for the owner to decide ends with its summary alone, no question.
   decision: what the owner's words and the records leave open (quoted, or "the owner's words
   say nothing on this"), or the directions it could go. **How**: how you recommend proceeding,
   and what each option gains and costs.
+- **Plain words.** A block's name, its What, Why and How, and its options say what the decision is
+  about, so a reader with no memory of the conversation and no access to its files can answer from
+  the card alone. Nothing is named by an id, code, number, letter, section, slug, hash or version
+  label alone; an id appears only in the command or file that acts on the reply.
 - **Options as buttons**, the recommended one first and marked, the others the realistic
   alternatives. Each option's label is the reply text for that block, so it reads as an answer
-  on its own: "merge auth-retry now", not "Yes".
+  on its own: "merge the sign-in retry fix now", not "Yes".
 - **Every named choice is offered.** Every choice a block's name or context names gets an
   option of its own, and a block names no choice it doesn't offer.
 
-  > Before: "Item ids: keep numbered ids, or switch to random ids?", with the buttons "keep
-  > numbered ids" and "drop ids entirely". The context named random ids and offered none; it
-  > offered a choice it never named.
+  > Before: "Codes for planned work: keep numbered codes, or switch to random ones?", with the
+  > buttons "keep numbered codes" and "drop the codes". The context named random codes and
+  > offered none; it offered a choice it never named.
   >
-  > After: "Item ids: keep numbered ids, switch to random ids, or drop them?", with a button
-  > for each of the three.
+  > After: "Codes for planned work: keep numbered codes, switch to random ones, or drop them?",
+  > with a button for each of the three.
 - **Three standing buttons on every block: Elaborate, Hold and Other.** Elaborate fills
   `on <item>: show me these options with more context`; Hold fills
   `on <item>: hold until I can provide more context`. Other opens a text box on that block;
@@ -146,34 +153,35 @@ and ordered the same way. The card's script keeps the order it is given.
 
 ## Where the host can't draw a card
 
-In a terminal, or a host with no inline visual tool, send the same blocks as text: items
+In a terminal, or a host with no inline visual tool, send the same blocks as text, in the same plain words: items
 numbered across the whole card, in the same groups and order, lettered options with the
 recommended one first and marked, and the three standing answers named on every item.
 
 ```
 Merges
-1. Merge auth-retry
-   What: auth-retry, gated; the check passed on 4f2c1a0.
+1. Merge the sign-in retry fix
+   What: the fix that retries a failed sign-in is ready; its complete check passed.
    Why: a merge needs the owner's word or a live grant's.
-   How: merge now; waiting for the cache job costs a second complete check.
-   a. merge auth-retry now (recommended)
-   b. wait for the cache job
+   How: merge now; waiting for the faster image cache costs a second complete check.
+   a. merge the sign-in retry fix now (recommended)
+   b. wait for the faster image cache
    Or: elaborate, hold, other.
 Releases
-2. Release 0.14.0
-   What: three merges since 0.13.0.
+2. Release the next version
+   What: three finished changes since the last release: search, export and dark mode.
    Why: a release needs the owner's word.
-   How: release after the merge, so auth-retry ships in it.
-   a. release 0.14.0 after the merge (recommended)
-   b. skip 0.14.0 and wait for more merges
+   How: release after the merge, so the sign-in retry fix ships in it.
+   a. release after the sign-in fix merges (recommended)
+   b. wait for more changes before releasing
    Or: elaborate, hold, other.
 Held
-3. Item ids
-   What: "ids never name a repo".
-   Why: random ids or none both fit those words.
-   How: random ids, since staged files still need a name to point at.
-   a. switch to random ids (recommended)
-   b. drop ids entirely
+3. Codes for planned work
+   What: each planned piece of work has a code that other files point to. The owner: "a code
+     never says which project it is from".
+   Why: a random code and no code at all both fit those words.
+   How: random codes; with none, every pointer breaks when a piece of work is renamed.
+   a. give each piece of work a random code (recommended)
+   b. drop the codes and point by title
    Or: elaborate, hold, other.
 Reply like: 1a; and 2 hold; and 3: <your words>
 ```
@@ -201,23 +209,23 @@ everything else stays.
 </div>
 <script>
 const decisions = [
-  { group: "Merges", name: "merge auth-retry",
-    what: "auth-retry, gated; the check passed on 4f2c1a0.",
+  { group: "Merges", name: "merge the sign-in retry fix",
+    what: "The fix that retries a failed sign-in is ready; its complete check passed.",
     why: "A merge needs the owner's word or a live grant's.",
-    how: "Merge now; waiting for the cache job costs a second complete check.",
-    options: ["merge auth-retry now", "wait for the cache job"] },
-  { group: "Releases", name: "release 0.14.0",
-    what: "Three merges since 0.13.0.",
+    how: "Merge now; waiting for the faster image cache costs a second complete check.",
+    options: ["merge the sign-in retry fix now", "wait for the faster image cache"] },
+  { group: "Releases", name: "release the next version",
+    what: "Three finished changes since the last release: search, export and dark mode.",
     why: "A release needs the owner's word.",
-    how: "Release after the merge, so auth-retry ships in it.",
-    options: ["release 0.14.0 after the merge", "skip 0.14.0 and wait for more merges"] }
+    how: "Release after the merge, so the sign-in retry fix ships in it.",
+    options: ["release after the sign-in fix merges", "wait for more changes before releasing"] }
 ];
 const held = [
-  { group: "Ids", name: "item ids",
-    what: "The owner: \"ids never name a repo\".",
-    why: "Random ids or none both fit those words.",
-    how: "Random ids, since staged files still need a name to point at.",
-    options: ["switch to random ids", "drop ids entirely"] }
+  { group: "Naming", name: "codes for planned work",
+    what: "Each planned piece of work has a code that other files point to. The owner: \"a code never says which project it is from\".",
+    why: "A random code and no code at all both fit those words.",
+    how: "Random codes; with none, every pointer breaks when a piece of work is renamed.",
+    options: ["give each piece of work a random code", "drop the codes and point by title"] }
 ];
 const standing = {
   Elaborate: d => `on ${d}: show me these options with more context`,
