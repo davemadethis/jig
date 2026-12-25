@@ -63,7 +63,8 @@ designed in it.
   command for your desktop app; you run it yourself.
 - **Releasing:** `/jig:release`: builds and tags a version, the way this repo ships.
 - **Once per repo:** `/jig:init` or `/jig:adopt` sets jig up; `/jig:repos` registers the repo
-  by name, so other chats can find it.
+  by name, so other chats can find it. `/jig:usher` wires in optional modules (hosting, data,
+  telemetry, secrets) from a template repo of your own, showing each command before it runs.
 
 ## 3. Everything else, just say it
 

@@ -28,6 +28,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - A wave takes in the specs of its scope that wait only on others in it or on open jobs, named on its `wave:` line and under `reading` in `--json`. On your yes their workers start with the rest: each reads its spec and the code it waits for, sends the hubnode a short plan, and holds until its job opens.
 - jig holds the hubnode to starting every worker of a wave. `jig wave started <spec>…` records each one, or with `--not "<reason>"` why not. On your next prompt in the trunk checkout jig names each spec of a started wave with neither, and that turn is refused its end once.
 - `plugin/tiers.json` may name each tier's vendor under `family`. With two or more, `jig wave plan` and `jig reviewed` say when a review runs in the worker's model family.
+- `/jig:usher`, which only you can start, sets up a repo's optional modules (hosting, data, telemetry, licensing, capture, secrets) from a template repo of your own. Your template and your secrets command are kept in `usher.json`, beside your repos list. It shows every command before it runs and leaves its changes uncommitted.
 
 ### Changed
 
