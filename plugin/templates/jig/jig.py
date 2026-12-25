@@ -17,6 +17,7 @@ import functools
 import getpass
 import hashlib
 import hmac
+import io
 import json
 import os
 import posixpath
@@ -180,8 +181,8 @@ DATA_UNREAD = "production_host"
 HAZARDS = ("private data", "credentials", "money", "legal limits", "a physical device", "an open network port",
            "deleting what cannot be restored")
 EXPOSURES = ("the owner", "invited people", "the public")
-# The hazards the privacy search answers for when exposure rises. No check of jig's reads the others,
-# so each waits on the owner's dated word.
+# The hazards gated by the privacy search when exposure rises (it knows no key or password by its look);
+# each of the others waits on the owner's dated word.
 SEARCHED_HAZARDS = ("private data", "credentials")
 SIGNED_HAZARDS = tuple(h for h in HAZARDS if h not in SEARCHED_HAZARDS)
 DOCMAP_DEFAULTS = {
@@ -10785,16 +10786,16 @@ def privacy_gate(root: Path, notes: list[Path]) -> str:
     if unread:
         return (f"the privacy search can't look for everything: this machine has no {' or '.join(unread)} "
                 f"(`{python()} {DIR}/jig.py privacy identity --apply`, `{python()} {DIR}/jig.py repos add`)")
+    if git("rev-parse", "--is-shallow-repository") == "true":
+        return "the privacy search can't look at trunk's whole history in a shallow clone (`git fetch --unshallow`)"
     try:
-        ref = f"refs/heads/{git('branch', '--show-current')}"
-        finds = privacy_scan(root, [[ref, git("rev-parse", "HEAD"), ref, "0" * 40]], "", notes)
-        terms = privacy_terms()
-        # A find in a file's name is in its place too.
-        places = list(dict.fromkeys(f"{scrubbed(x['where'], privacy_spans(x['where'], terms))}: {x['kind']}"
-                                    for x in finds))
-    except Exception as e:
-        # The kind of error alone: its message may quote what was being read.
-        return f"the privacy search failed ({type(e).__name__})"
+        # die's line may quote what was being read, so it is dropped with the error's own.
+        with contextlib.redirect_stderr(io.StringIO()):
+            ref = f"refs/heads/{git('branch', '--show-current')}"
+            places = find_places(privacy_scan(root, [[ref, git("rev-parse", "HEAD"), ref, "0" * 40]], "", notes))
+    except (Exception, SystemExit) as e:
+        return (f"the privacy search failed ({type(e).__name__}; `{python()} {DIR}/jig.py privacy history` "
+                "shows why)")
     if not places:
         return ""
     more = [f"and {len(places) - 20} more"] if len(places) > 20 else []
@@ -10890,7 +10891,7 @@ def cmd_release(root: Path, args) -> int:
     if problems:
         for p in problems:
             print(f"refused: {p}", file=sys.stderr)
-        if gates:
+        if gates and not args.force:
             print(f"Of these, `--force` covers only the hazard refusals ({hazards}), staged files and a batch's "
                   "owed check, on the owner's word; the release commit names each hazard skipped.", file=sys.stderr)
         return 2
@@ -11545,6 +11546,12 @@ def find_line(x: dict) -> str:
                                             f" → {x['new']}" if x.get("new") else "")
 
 
+def find_places(finds: list[dict]) -> list[str]:
+    """Each find's place and kind, without the text found, even where a file's name holds it."""
+    terms = privacy_terms()
+    return list(dict.fromkeys(f"{scrubbed(x['where'], privacy_spans(x['where'], terms))}: {x['kind']}" for x in finds))
+
+
 def family_hint(finds: list[dict]) -> str:
     """For a find that is another repo: the other answer, when it is of this repo's family."""
     return (f"\nA repo of this one's family is named plainly once both have its family name, on the owner's yes: "
@@ -11575,9 +11582,11 @@ def refuse_push(what: str, refs: list, remote: str, url: str, finds: list[dict],
                               "files": [str(x) for x in files]}) + "\n")
     print(f"jig: {what} is refused, and nothing was sent. It holds what no commit holds "
           f"({RULES_DIR}/rules-workflow.md, What a push may hold):", file=sys.stderr)
-    for x in finds:
-        print(find_line(x), file=sys.stderr)
-    print(f"{no_key_hint(finds)}Write what each arrow gives in a new commit, or clean the history (`{python()} {DIR}/jig.py "
+    # A release's output is kept and passed on, so it names places alone.
+    for line in ([f"  {p}" for p in find_places(finds)] if release else map(find_line, finds)):
+        print(line, file=sys.stderr)
+    print(f"{no_key_hint(finds)}" + (f"See each and what to write instead with `{python()} {DIR}/jig.py privacy`: write that"
+                                     if release else "Write what each arrow gives") + f" in a new commit, or clean the history (`{python()} {DIR}/jig.py "
           f"privacy history`).\nTo let this one {what.split()[-1]} through, on the owner's word: {python()} {DIR}/jig.py "
           f"privacy --allow {code} --why \"<the owner's words>\"", file=sys.stderr)
     return True

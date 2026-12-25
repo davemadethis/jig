@@ -2309,9 +2309,27 @@ mkdir -p docs; printf 'x\n' > "docs/canary@example.test.md"; hz "b['hazards'] = 
 git rm -q n.md; hz "b['name'] = b['name']" "taken out"
 out=$($J release --version 0.1.0 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'credentials: exposure rises' && echo \"\$0\" | grep -q 'n.md:2: email' && ! echo \"\$0\" | grep -q 'canary@'" "$out"
+msg="hazards: with a remote, --force leaves the push search refusing, and it prints no find either"
+git init -q --bare "$T/hz/up.git"; git remote add origin "$T/hz/up.git"
+git -c core.hooksPath=/dev/null commit -q --allow-empty --author="Ann Example <canary@example.test>" -m old
+out=$($J release --version 0.1.0 --force 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'this release is refused' && echo \"\$0\" | grep -q 'author: author' && ! echo \"\$0\" | grep -q 'canary@'" "$out"
+git remote remove origin
+msg="hazards: a shallow clone, whose history can't all be searched, refuses"
+git clone -q --depth 1 "file://$T/hz/app" "$T/hz/shallow" 2>/dev/null
+out=$(cd "$T/hz/shallow" && $J release --version 0.1.0 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'credentials: .*shallow clone'" "$out"
+msg="hazards: a search that fails refuses in the same list, without its error's text"
+cp "$T/hz/identity.json" "$T/hz/identity.keep"; echo '{"names": "canary@example.test"' > "$T/hz/identity.json"
+out=$($J release --version 0.1.0 2>&1); rc=$?; mv "$T/hz/identity.keep" "$T/hz/identity.json"
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'refused: credentials: .*search failed' && echo \"\$0\" | grep -q 'refused: money' && ! echo \"\$0\" | grep -q 'canary@'" "$out"
 msg="hazards: --force releases, prints no find, and the release commit names each hazard skipped"
 out=$($J release --version 0.1.0 --force 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q 'canary@' && git log -1 --format=%B v0.1.0 | grep -qx 'Released with --force past the hazard gates: credentials, money.'" "$out"
+msg="hazards: a repo released before the assessment owes nothing until it records one key, then its exposure rises from the owner's"
+git tag -d v0.1.0 >/dev/null; git reset -q --hard "$h0"; hz "del b['hazards']"; git tag v0.1.0
+$J release >/dev/null 2>&1; a=$?; hz "b['hazards'] = ['money']"; out=$($J release 2>&1); hz "b['exposure'] = 'invited people'"
+expect_pass sh -c "test $a = 0 && echo \"\$0\" | grep -q '.exposure. isn.t recorded' && $J release 2>&1 | grep -q 'money: exposure rises from the owner to invited people'" "$out"
 }
 
 # ---------------------------------------------------------------- R6 takes and unique numbers
@@ -12662,12 +12680,12 @@ msg="privacy: a missing repos.json warns, and the rest still runs"
 rm "$JIG_CONFIG"; addc plain; out=$(hookrun); rc=$?; back; addc "$PML"; hook_ok; b=$?; cp "$T/repos.keep" "$JIG_CONFIG"
 expect_pass sh -c "test $rc$b = 01 && echo \"\$0\" | grep -q 'other repos. names'" "$out"; back
 
-msg="privacy: jig release refuses before it tags, for its notes file"
+msg="privacy: jig release refuses before it tags, for its notes file, by place and kind; jig privacy shows the find"
 git update-ref refs/remotes/origin/main "$BASE"
 printf '#!/bin/sh\nexit 0\n' > .jig/process/scripts/release.sh; printf 'dist/\n' >> .gitignore; mkdir -p dist
 board "b['release'] = {'artifacts': ['VERSION']}"; git add -A; git -c core.hooksPath=/dev/null commit -qm protocol
 printf 'New: quartz-lamp\n' > dist/notes-0.1.0.md; out=$($JREL --version 0.1.0 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && ! git tag | grep -q . && echo \"\$0\" | grep -q 'dist/notes-0.1.0.md:1: quartz-lamp → $QT'" "$out"
+expect_pass sh -c "test $rc = 2 && ! git tag | grep -q . && echo \"\$0\" | grep -q 'dist/notes-0.1.0.md:1: repo' && ! echo \"\$0\" | grep -q quartz-lamp && $J privacy | grep -q 'dist/notes-0.1.0.md:1: quartz-lamp → $QT'" "$out"
 msg="privacy: jig merge refuses a message with a find when trunk's remote is public, and not with a private one"
 mq() { python3 -c "
 import importlib.util

@@ -47,7 +47,7 @@ behind or not reached, naming each (`rules-docs.md`, Cites).
 
 ### Hazards and exposure
 
-A first release refuses until the owner and the model have assessed the repo's risk and recorded it in
+A first release, or any once either key is recorded, refuses until the owner and the model have assessed the repo's risk and recorded it in
 `.jig/process/config.json`. Nothing asks before then.
 
 - `hazards`: what the product could harm once someone relies on it, a list from private data, credentials, money, legal limits, a physical device, an open network port, deleting what cannot be restored; `[]` once assessed as none.
@@ -56,12 +56,13 @@ A first release refuses until the owner and the model have assessed the repo's r
 A release whose exposure is above the last release's (the owner's alone, before any) also refuses
 until each hazard's gate passes:
 
-- **Private data, credentials, and any release to the public:** the privacy search (`rules-workflow.md`, What a push may hold) finds nothing in trunk's whole history or the release's notes. It looks for the owner's details, session ids and other repos' names, not for keys or passwords. The refusal gives each find's place and kind, never its text; a search that fails, or has no `identity.json` or `repos.json` to go by, refuses too.
+- **Private data, credentials, and any release to the public:** the privacy search (`rules-workflow.md`, What a push may hold) finds nothing in trunk's whole history or the release's notes. It looks for the owner's details, session ids and other repos' names, not for keys or passwords. The refusal gives each find's place and kind, never its text; a search that fails, has no `identity.json` or `repos.json` to go by, or runs in a shallow clone refuses too.
 - **A database** (`data` is set), with any hazard or for the public: D24 (`rules-data.md`).
 - **Every other hazard:** the day the owner signed it off as handled, on or after the last release, in `hazard_signoffs`: `{"money": "2026-01-31"}`.
 
 `--force`, on the owner's word, gets past these hazard gates, never the missing assessment or a cites
-row, and the release commit names each hazard skipped.
+row, and the release commit names each hazard skipped. It doesn't cover the search of what the
+release's push would send (above): `jig privacy --allow` does.
 
 Before the build, the release searches what its push would send (`rules-workflow.md`, What a push
 may hold), and its notes file: `release.notes` in `.jig/process/config.json`, a path with
