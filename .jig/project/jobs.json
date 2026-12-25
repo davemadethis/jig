@@ -19,7 +19,7 @@
   },
   "wave-plan": {
     "spec": ".jig/project/specs/wave-plan.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
