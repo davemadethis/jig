@@ -33,7 +33,7 @@ so a branch can't weaken the rules it's judged by.
   In a repo with a [database under the data rules](data.md), so is a migration that drops a table
   or a column, drops a schema with `CASCADE`, truncates or deletes rows with no `-- jig D23:` line before it carrying the owner's
   quoted words and a restore point, a migration holding `jig development`, the development database's mark (D19),
-- **commit-msg** searches the commit message for the same things, and checks a [metarepo](glossary.md#metarepo)'s commit subjects. On trunk, a commit that
+- **commit-msg** searches the commit message for the same things. On trunk, a commit that
   deletes an item the roadmap holds must say how it ended, in the subject `jig staging resolve|drop`
   or `jig item split|join` writes. A message carrying `Grant: <id>` is refused when that
   [grant](workflows.md#grants) has ended or doesn't cover this repo, and a commit changing
