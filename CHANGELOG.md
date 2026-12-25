@@ -5,6 +5,12 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Added
+
+- `jig cites` and `.jig/product/cites.json`: a repo lists the files and sections it relies on in other registered repos, each row stamped with the text's hash and the cited commit, optionally guarding this repo's files that implement it and holding a tag of the cited repo. `jig cites` lists the rows whose text changed, is missing, sits behind a newer tag or is in a repo not on this machine; `jig cites stamp` re-stamps one; `jig cites path` prints where a held file is. `jig release` refuses while any row is open, and the commit hook refuses a change to a guarded file unless its row is re-stamped on the branch. A docs repo whose text others hold sets `"held": true` to keep a changelog line for each changed doc.
+
+## v0.23.0 - 2026-12-24
+
 ### Removed
 
 - **Breaking:** jig no longer reads, converts or tolerates anything a repo held before 0.22.0. `jig update` refreshes jig's own files and reinstalls the hooks, and lists what your files need by hand; it converts nothing. A repo below 0.22.0 updates to 0.22.0 first.
@@ -40,7 +46,6 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Added
 - The family shape: `rules-metarepo.md` (What the metarepo holds) says what a metarepo holds (the split, rules binding several products with no artifact, the one roadmap and its cross-product waits, which versions work together, products with no repo, the record of settlements) and what it never holds. A contract with an artifact is led by the repo holding its files and tests, and the others cite it; a term lives where its code is. In a metarepo, `jig survey` and `jig family` list what breaks the shape, each with its fix, and refuse nothing: a glossary term under a pararepo's product, a record or idea about one pararepo's product alone, a staged item targeting a pararepo, and a scope with text of its own holding only one pararepo's items. Nothing moves by itself: each family's owner rules what moves, with `jig move`.
 - After a history rewrite, `rules-workflow.md` (After a history rewrite) names the step that keeps jig's reads alive: rewrite with no job open, then one trunk commit rewriting the hash on each handoff note's `Commit:` line, from `git filter-repo`'s commit map. A record's `idea NN (<commit>)` and a documents-map entry's `commit` stay: jig checks each only when it is added. `jig privacy history --replacements` ends by naming it.
-- `jig cites` and `.jig/product/cites.json`: a repo lists the files and sections it relies on in other registered repos, each row stamped with the text's hash and the cited commit, optionally guarding this repo's files that implement it and holding a tag of the cited repo. `jig cites` lists the rows whose text changed, is missing, sits behind a newer tag or is in a repo not on this machine; `jig cites stamp` re-stamps one; `jig cites path` prints where a held file is. `jig release` refuses while any row is open, and the commit hook refuses a change to a guarded file unless its row is re-stamped on the branch. A docs repo whose text others hold sets `"held": true` to keep a changelog line for each changed doc.
 
 ### Fixed
 
