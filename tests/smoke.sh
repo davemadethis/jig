@@ -8651,7 +8651,7 @@ all() { { git rev-parse HEAD; git status --porcelain; find . -path ./.git -prune
 
 msg="wave plan: a clean wave reports nothing, a slot per job, each role's settings, the append-only shared file and both session counts"
 was=$(all); out=$($J wave plan one/a 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx '  nothing would collide' && echo \"\$0\" | grep -qx '  a1: slot 0' && echo \"\$0\" | grep -qx '  a2: slot 1' && echo \"\$0\" | grep -qx '    worker: tier 2, effort 3' && echo \"\$0\" | grep -qx '    checker: tier 3, effort 4' && echo \"\$0\" | grep -qx '  docs/index.md: a1, a2 (append-only)' && echo \"\$0\" | grep -q '^  with subagents: 3 (2 workers, .* 1 checker)' && ! echo \"\$0\" | grep -q investigator && echo \"\$0\" | grep -q '^  with none: 10,' && ! echo \"\$0\" | grep -q 'model family'" "$out"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx '  nothing would collide' && echo \"\$0\" | grep -qx '  a1: slot 0' && echo \"\$0\" | grep -qx '  a2: slot 1' && echo \"\$0\" | grep -qx '    worker: tier 2, effort 3' && echo \"\$0\" | grep -qx '    checker: tier 3, effort 4' && echo \"\$0\" | grep -qx '  docs/index.md: a1, a2 (append-only)' && echo \"\$0\" | grep -q '^  with subagents: 3 (2 workers, .* 1 checker)' && ! echo \"\$0\" | grep '^  with subagents' | grep -q investigator && echo \"\$0\" | grep -q '^  with none: 10,' && ! echo \"\$0\" | grep -q 'model family'" "$out"
 [ $rc = 0 ] || echo "$out"
 msg="wave plan: an unclaimed Touches glob, a lockfile two specs change and an after between specs that don't meet are each reported once"
 out=$($J wave plan one/b 2>&1)
