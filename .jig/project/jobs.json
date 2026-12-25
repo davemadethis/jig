@@ -48,7 +48,8 @@
       "plugin/skills/wave/SKILL.md",
       "plugin/templates/jig/process/rules/rules-workflow.md",
       "tests/smoke.sh",
-      "CHANGELOG.md"
+      "CHANGELOG.md",
+      "plugin/skills/decide/SKILL.md"
     ],
     "reserved": {}
   },
