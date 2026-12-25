@@ -74,16 +74,17 @@ Pick the cheapest check that is actually evidence:
 
 When the checks pass, commit and start your reviewer, with no message to the hubnode in between:
 
-1. `jig checkout review <job>`, and start a subagent there at the reviewer's settings, with
-   `/jig:reviewer`'s Brief (its Dispatch says how) and nothing of your own conversation: the
-   review needs a fresh context. Working alone, there is no checkout to make: the subagent reads HEAD.
-2. Record what it found, once, in the job's worktree: `jig reviewed`, as `/jig:reviewer` (Record
-   it) says. A second record of the same commit replaces the first, its blocking findings too.
+1. `jig checkout review <job> --tiers ${CLAUDE_PLUGIN_ROOT}/tiers.json`, and start a new subagent at
+   the reviewer's settings (`/jig:reviewer`, Dispatch) with the review packet it prints, word for
+   word. Add nothing: none of your conversation, no account of what you built or why. Working
+   alone, there is no checkout to make: `/jig:reviewer`'s Brief, and the subagent reads HEAD.
+2. The reviewer records its own verdict and replies with its findings. You never record, edit or
+   repeat it. A reviewer that stopped before recording leaves its checkout: start a new one.
 3. Take the step `jig next` names: a fix, or the handoff. At your third strike, report to the
    hubnode with the findings each blocking review left, and stop: the investigator takes the job.
 
 Where the host has no subagents, report the commit and the commands with their output to the
-hubnode instead: it starts a new session for the review and records it.
+hubnode instead: it starts a new session for the review, which records it.
 
 A finding that needs something outside the spec, or a question only the owner can answer, goes to
 the hubnode in a message, which puts it to the owner. Fix the rest meanwhile.
@@ -96,7 +97,7 @@ newest review recorded some.
 
 1. `jig handoff --spec .jig/project/specs/<task>.md`. A chunk that doesn't finish its spec hands off
    with `--partial`, so the roadmap doesn't count the spec complete. The review it needs is
-   the one you recorded (Review, above).
+   the one your reviewer recorded (Review, above).
 2. Fill every heading in the note. `jig handoff` also writes `.jig/process/deferred/<job>.md`: a row
    for each finding the review rounds didn't take, with its round, rank, where and reason. Commit
    both with the work: the note and that file after the review don't count as a change.

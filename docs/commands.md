@@ -84,14 +84,15 @@ Setting up and checking:
 
 Jobs, for the hubnode:
 
-- `python3 .jig/jig.py open <name> --spec <path> --owns <files>` opens a job. With `--draft` it opens a draft job, for a spec from files, a merge of specs or a feedback group's investigation: it lands, once its read is recorded, with no handoff note, gate or check.
-- `python3 .jig/jig.py checkout review <job>`, `checkout check [<name>] [--at <ref>]` and `checkout publish <tag>` make the checkout a review, a check or a publish runs in. `jig reviewed`, `jig checked` and `jig export --check` remove it once the step is recorded.
+- `python3 .jig/jig.py open <name> --spec <path> --owns <files>` opens a job. With `--draft` it opens a draft job, for a spec from files, a merge of specs or a feedback group's investigation: it lands, once its read is recorded, with no handoff note, gate or check. `open --dry-run <spec>…` opens nothing and prints what would collide if each spec opened now, as `wave plan` does.
+- `python3 .jig/jig.py checkout review <job>`, `checkout check [<name>] [--at <ref>]` and `checkout publish <tag>` make the checkout a review, a check or a publish runs in. `jig reviewed`, `jig checked` and `jig export --check`, run there, remove it once the step is recorded. `checkout review` also prints the review packet, all a reviewer is given: the kind of review, the checkout, the spec, the diff's commands, the last review's findings and the command that records the verdict.
 - `python3 .jig/jig.py share <job> <path>` adds a path to an open job's shares. On the job that owns the path, it moves it from that job's `owns` to its `shares`, so a second job may share it.
 - `python3 .jig/jig.py reserve <job> <counter>` gives an open job another scarce number.
 - `python3 .jig/jig.py mark <job> <state>` sets a job's state and commits `jobs.json` alone on trunk, as `board: <job> <state>` (led by `BOARD: ` in a metarepo), with any board edit still uncommitted there, such as a `jig share`'s; other staged files stay out. A job already in that state commits nothing. Off trunk's branch it refuses.
-- `python3 .jig/jig.py gate <job>` checks a handoff can merge and sets up its scratch checkout.
+- `python3 .jig/jig.py gate <job>` checks a handoff can merge and sets up its scratch checkout. It refuses a job whose handed-off commit has no recorded review, or one that left blocking findings.
 - `python3 .jig/jig.py merge <job>` merges a gated job, or a draft job whose read is recorded, on the owner's word or a live grant's.
 - `python3 .jig/jig.py rig` prints the repo's picture. Each `wave:` line is a roadmap scope's specs that can start now, with the sessions starting them as one wave would start; `/jig:rig` offers it as one decision.
+- `python3 .jig/jig.py wave plan <phase>/<scope>` works out how that wave should run, from its specs as they are now. It lists what would collide: a path no [system](glossary.md#system) claims, a lockfile two specs change, a wait between specs whose Touches don't meet, a file an open job owns or changed. Then it shows each job's queue slot number and its worker's, reviewer's and checker's settings, the files the jobs share in merge order (append-only where every spec's Touches line for it says `append`, `only gains` or `only adds`, or the config's `append_files` lists it), and how many sessions it takes. It writes only `.git/jig/wave-plan.json`, untracked, and decides nothing.
 
 Jobs, for anyone:
 
@@ -101,7 +102,7 @@ Jobs, for anyone:
 - `python3 .jig/jig.py flows` prints each [workflow](glossary.md#workflow)'s steps.
 - `python3 .jig/jig.py sync` brings trunk into a job.
 - `python3 .jig/jig.py cites` lists the rows of `.jig/product/cites.json` whose cited text changed, is missing, sits behind a newer tag of the cited repo, or is in a repo not on this machine. `cites stamp <cite>` re-stamps a row once someone has read the change (`--hold <tag>` moves a held row), and `cites path <cite>` prints where a held row's file is at its tag, filled under `.git/jig/` and never committed.
-- `python3 .jig/jig.py reviewed` records that a commit had its review.
+- `python3 .jig/jig.py reviewed` records that a commit had its review. A job's reviewer runs it in the review checkout, with its findings on stdin (`--findings`); the job's worktree can't record that review or replace it.
 - `python3 .jig/jig.py checked` records that the complete check passed.
 - `python3 .jig/jig.py handoff` writes the handoff note.
 - `python3 .jig/jig.py queue -- <command>` runs a test or check in one of the machine's slots, shared by every repo on it, so parallel jobs don't fight for cores. Inside a run, `queue --token -- <command>` holds one of the machine's tokens while one section runs. The command finds the slot its run holds in `JIG_QUEUE_SLOT`, for a build cache per slot. With no command it prints the settings (`~/.config/jig/queue.json`) and every run.
@@ -158,6 +159,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `install-hooks` | 0.3.0 | owner, `jig init`, `jig update` | (re)write the git hooks |
 | `status` | 0.3.0 | anyone | Jobs, states, how far behind trunk |
 | `open` | 0.3.0 | hubnode | Open a job |
+| `wave` | next | hubnode (`/jig:wave`) | How a wave should run, worked out before its jobs open |
 | `checkout` | next | hubnode; for a review, whoever starts the reviewer | Make a role's checkout (a review, a check, a publish); the command that records its work removes it |
 | `send` | 0.20.0 | any node | Write a message for the hubnode into the trunk checkout's inbox |
 | `watch` | 0.20.0 | a hook, the hubnode | Block until a message with a need reaches the inbox; exit naming it |
@@ -172,7 +174,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `glossary` | 0.17.0 | anyone | A glossary term: its heading path, definition, fields and controlling repo; `glossary add` writes one in its sorted place |
 | `sync` | 0.3.0 | worker, hubnode | Bring in the upstream: trunk on a job; the metarepo on a pararepo's trunk |
 | `cites` | next | anyone | The rows of `.jig/product/cites.json` whose cited text changed, is missing or a held tag is behind |
-| `reviewed` | 0.3.0 | whoever started the reviewer: the worker, the investigator or the hubnode | Record that HEAD has had its review |
+| `reviewed` | 0.3.0 | a job's reviewer; for a draft's read, whoever started the reader | Record that HEAD has had its review |
 | `roles` | 0.13.0 | anyone | Each role's model tier and effort in effect |
 | `flows` | 0.13.0 | anyone | Each workflow's steps, who does each, and its session links |
 | `next` | 0.13.0 | anyone | A job's next step, who does it, and in which session |
@@ -218,6 +220,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `init` | `--pin` | 0.3.0 | With --para: the release whose artifact it consumes (default: the latest, when --contract names a metarepo file) |
 | `init` | `--contract` | 0.3.0 | With --para: globs whose changes need a metarepo proposal |
 | `install-hooks` | `--replace` | 0.3.0 | Remove a predecessor's hooks instead of chaining them as .local |
+| `open` | `--dry-run` | next | Print what would collide if each named spec opened as a job, and open nothing |
 | `open` | `--spec` | 0.3.0 | The job's spec: a path, or a line |
 | `open` | `--branch` | 0.3.0 | Adopting: the branch the job is already on |
 | `open` | `--owns` | 0.3.0 | The files only this job may change |
@@ -230,6 +233,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `checkout` | `review` | next | A review's checkout of a job |
 | `checkout` | `check` | next | A complete check's checkout |
 | `checkout` | `publish` | next | A publisher's checkout of a release tag |
+| `checkout` | `--tiers` | next | Review: the tool's tiers map, so the packet names the reviewer's model |
 | `checkout` | `--at` | next | Review: a commit of the job's (default its tip); check: a ref (default trunk's tip) |
 | `send` | `--job` | 0.20.0 | The job the message is about |
 | `send` | `--needs` | 0.20.0 | What the message asks of its reader |
@@ -270,6 +274,8 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `reviewed` | `--ran` | 0.4.0 | What it ran on, in the tool's own words |
 | `reviewed` | `--change` | 0.13.0 | Review-change: what changed since the job's last recorded review |
 | `reviewed` | `--blocking` | 0.13.0 | How many blocking findings it left |
+| `reviewed` | `--findings` | next | Read what the review found from stdin, for the next review's packet |
+| `reviewed` | `--tiers` | next | The tool's tiers map: warn when the review ran in the worker's model family |
 | `roles` | `--from` | 0.16.0 | The starting session's own tier and effort: how to start each role |
 | `handoff` | `--spec` | 0.3.0 | Path to the spec this delivers |
 | `handoff` | `--partial` | 0.9.0 | This chunk doesn't finish its spec: the roadmap keeps it taken |
@@ -340,6 +346,9 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `rig` | `--store-get` | 0.14.0 | Print an item's stored judgment, if it still holds |
 | `rig` | `--store-put` | 0.14.0 | Store an item's judgment, a JSON object on stdin |
 | `rig` | `--close` | 0.15.0 | Hubnode, on trunk: remove the finished specs, their scopes kept on their notes, in one commit |
+| `wave` | `plan` | next | What would collide, each role's settings, the shared files and the sessions |
+| `wave` | `--json` | next | The wave's entry in `jig rig --json`, with the plan under `plan` |
+| `wave` | `--tiers` | next | The tool's tiers map, so the plan names each role's model |
 | `privacy` | `identity` | 0.20.0 | The owner's details and the token key |
 | `privacy` | `history` | 0.22.0 | Every find in every branch and tag here, read-only |
 | `privacy` | `--apply` | 0.20.0 | Identity, on the owner's yes: write it |

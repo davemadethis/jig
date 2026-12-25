@@ -31,7 +31,7 @@ refuses a step taken out of order.
 | reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review), read (a draft against its sources); always a fresh context | tier no worse than the worker's; any effort |
 | checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey | nothing: fixed commands |
 
-The hubnode's own steps, which are no role's: assign, gate, merge, release, push, publish. jig itself
+The hubnode's own steps, which are no role's: plan, assign, gate, merge, release, push, publish. jig itself
 (no model) refuses a step out of order, and removes a merged job's clean worktree and branch.
 
 Tier 1 is the best model the tool has; a higher number is a lesser model. Effort 0 is the
@@ -44,8 +44,8 @@ job's worker); `⇢` starts a new one, or a reviewer's fresh context.
 
 A **fresh context** is a subagent or a session given only the inputs `/jig:reviewer` names, which
 has seen none of the conversation. Every review runs in one, a draft's read too. The session that
-holds a job's build starts its reviewer, a new one each time; the hubnode starts a draft's reader,
-and a job's reviewer where the host has no subagents. Whoever started it records the review.
+holds a job's build starts its reviewer, a new one each time, with the packet `jig checkout review`
+prints and nothing added; the hubnode starts a draft's reader, and a job's reviewer where the host has no subagents.
 
 | Workflow | Steps | Trigger | Controls |
 |---|---|---|---|
@@ -56,7 +56,7 @@ and a job's reviewer where the host has no subagents. Whoever started it records
 | Feedback | group + sort ⇢ investigate + spec ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one investigate + spec per root cause; an obvious flaw skips investigate, into an unopened spec or the round's fix spec |
 | Draft | spec \| group \| investigate ⇢ read → merge | `jig open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
-| Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
+| Wave | plan → assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word, never a grant's |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:adopt` | the spec is the remap; the last job is the cleanup |
@@ -127,12 +127,12 @@ with the defaults.
 **Contracts.** Each is a refusal naming the missing step.
 - `jig merge <job>` refuses a job not marked gated, but a draft job, which it refuses until its
   read is recorded at its branch's tip.
-- A review reads a commit in its own checkout, `jig checkout review <job>`, which can't move
-  while the worker goes on. `jig reviewed`, run in the job's worktree, records the commit that
-  checkout holds and removes it; with no review checkout (working alone) it records HEAD. A
-  draft's read is recorded at the tip, once the drafter has fixed what it reported.
-- `jig reviewed --blocking N` records the blocking findings a review left; `jig handoff`
-  refuses while the newest review of HEAD has any.
+- A review reads a commit in its own checkout, `jig checkout review <job>`, which can't move while
+  the worker goes on. The reviewer records it there with `jig reviewed`, which removes the checkout;
+  the job's worktree can neither record that review nor replace it. Working alone, it records HEAD. A
+  draft's read is recorded in the job's worktree, once the drafter has fixed what it reported.
+- `jig reviewed --blocking N` records the blocking findings a review left; `jig handoff` and `jig
+  gate` refuse while the newest review has any, and a commit with none recorded.
 - Strikes are counted per worker and per part of a job (a handoff note, `--partial` too, ends a
   part): each review that records blocking findings, full or `--change`, the first review-work
   included, is one, and a clean review between them resets nothing. The third strike starts Bug:

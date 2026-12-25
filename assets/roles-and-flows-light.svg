@@ -5,8 +5,8 @@
 <circle cx="40.0" cy="67.5" r="4" fill="#9a6700"/>
 <text x="50.0" y="75.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">hubnode</text>
 <text x="36.0" y="97.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">the owner's · 2,1 or better</text>
-<text x="36.0" y="120.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">assign, gate, merge, release, push,</text>
-<text x="36.0" y="136.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">publish</text>
+<text x="36.0" y="120.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">plan, assign, gate, merge, release,</text>
+<text x="36.0" y="136.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">push, publish</text>
 <rect x="305.3" y="49.0" width="269.3" height="98.0" rx="8" fill="none" stroke="#59636e" stroke-width="0.5"/>
 <circle cx="321.3" cy="67.5" r="4" fill="#59636e"/>
 <text x="331.3" y="75.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">subnode</text>
@@ -174,15 +174,19 @@
 <text x="120.0" y="853.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">two or more gated jobs · one check on trunk; a failure is traced to its merge, then Fix on that job</text>
 <line x1="24" y1="865.0" x2="856" y2="865.0" stroke="#d1d9e0" stroke-width="0.5"/>
 <text x="24.0" y="891.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">Wave</text>
-<rect x="120.0" y="877.0" width="65.1" height="20" rx="10" fill="#9a6700" fill-opacity="0.14" stroke="#9a6700" stroke-width="0.5"/>
-<text x="129.0" y="891.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">assign</text>
-<text x="170.0" y="893.0" font-size="11" font-weight="600" fill="#9a6700" text-anchor="start">H</text>
-<text x="196.1" y="891.0" font-size="13" font-weight="400" fill="#cf222e" text-anchor="middle">⇢</text>
-<rect x="203.1" y="877.0" width="42.6" height="20" rx="10" fill="none" stroke="#1f2328" stroke-width="0.5"/>
-<text x="212.1" y="891.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">Jobs</text>
-<text x="256.8" y="891.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle">→</text>
-<rect x="263.8" y="877.0" width="48.8" height="20" rx="10" fill="none" stroke="#1f2328" stroke-width="0.5"/>
-<text x="272.8" y="891.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">Batch</text>
+<rect x="120.0" y="877.0" width="52.8" height="20" rx="10" fill="#9a6700" fill-opacity="0.14" stroke="#9a6700" stroke-width="0.5"/>
+<text x="129.0" y="891.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">plan</text>
+<text x="157.6" y="893.0" font-size="11" font-weight="600" fill="#9a6700" text-anchor="start">H</text>
+<text x="183.8" y="891.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle">→</text>
+<rect x="190.8" y="877.0" width="65.1" height="20" rx="10" fill="#9a6700" fill-opacity="0.14" stroke="#9a6700" stroke-width="0.5"/>
+<text x="199.8" y="891.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">assign</text>
+<text x="240.8" y="893.0" font-size="11" font-weight="600" fill="#9a6700" text-anchor="start">H</text>
+<text x="266.9" y="891.0" font-size="13" font-weight="400" fill="#cf222e" text-anchor="middle">⇢</text>
+<rect x="273.9" y="877.0" width="42.6" height="20" rx="10" fill="none" stroke="#1f2328" stroke-width="0.5"/>
+<text x="282.9" y="891.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">Jobs</text>
+<text x="327.6" y="891.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle">→</text>
+<rect x="334.6" y="877.0" width="48.8" height="20" rx="10" fill="none" stroke="#1f2328" stroke-width="0.5"/>
+<text x="343.6" y="891.0" font-size="11" font-weight="400" fill="#1f2328" text-anchor="start">Batch</text>
 <text x="120.0" y="916.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">the owner's yes on a rig wave, or a live grant's holder's · one scope at most; its sessions start on that word; one batch check</text>
 <line x1="24" y1="928.0" x2="856" y2="928.0" stroke="#d1d9e0" stroke-width="0.5"/>
 <text x="24.0" y="954.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">Release</text>

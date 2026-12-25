@@ -125,9 +125,9 @@ role skill's **Brief**: every brief opens with `running <model> at <effort>`, th
 configured settings. Its first reply starts with `running <model>`, the model read from its
 own settings, and no effort: a session's read of its own effort has been wrong too often to
 act on. You check the effort with the host's readout of that session when it has one, and
-record a review you started, once, with the configured numbers and its blocking findings
-(`jig reviewed --tier N --effort N --ran "..." --blocking N`, `--change` for a
-review-change), as `/jig:reviewer` says. A self-read the host
+record a draft's read, once, with the configured numbers and its blocking findings
+(`jig reviewed --tier N --effort N --ran "..." --blocking N`), as `/jig:reviewer` says: a job's
+reviewer records its own review. A self-read the host
 contradicts is never a mismatch; only a model of another family is. A mismatch stops a raised
 session: tell the owner, don't brief it. A subagent, or a session `jig roles --from` says to
 start with its settings, gets its brief in the same prompt, so that prompt also says: "if your own model
@@ -168,7 +168,7 @@ Every subnode runs outside the trunk checkout, in a worktree a jig command made,
 brief; the command that records its work removes it (`.jig/process/rules/rules-jobs.md`, Nodes).
 A job's worker runs in its worktree, a gate's check in the gate's checkout. A review runs in the
 checkout `jig checkout review <job>` makes, at the job's tip: it can't move while the worker goes
-on, and `jig reviewed`, run in the job's worktree, records what it holds and removes it. A check
+on, and `jig reviewed`, run there by the reviewer, records what it holds and removes it. A check
 for a batch or a release runs in `jig checkout check`'s, a publish in `jig checkout publish
 <tag>`'s. A spec from files, a merge of specs, and a feedback group's grouping and investigation are draft
 jobs: `jig open <name> --draft --owns <inputs>`, their session commits on the job's branch, and
@@ -188,9 +188,9 @@ and read them back from there for the summary. A spec from the conversation is c
 trunk only once its read is shown.
 
 **review** of a job is started by the session that holds its build, as a subagent in a fresh
-context (`/jig:worker`, Review), which records it; you hear from that session at its handoff or its
-last strike. Where the host has no subagents it reports to you, and you start a new session for the
-review and record it. **check**, like every role's test and check runs, goes
+context (`/jig:worker`, Review), and the reviewer records it; you hear from the building session at its
+handoff or its last strike. Where the host has no subagents it reports to you, and you start a new
+session for the review, with the packet `jig checkout review <job>` prints as its whole brief. **check**, like every role's test and check runs, goes
 through `jig queue`: the machine's queue, shared by every repo on it, runs a few at once and
 hands the cores to the earliest (`.jig/process/rules/rules-workflow.md`, The queue).
 

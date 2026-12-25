@@ -10,47 +10,46 @@ diff once per handoff, and review-change, only what changed since the last recor
 after a fix or a hand-resolved sync; and read, a drafted spec against its sources (A draft).
 Always a fresh context: never the session that built it. A job's review, and a draft job's
 read, run in the review checkout `jig checkout review <job>` made, at the commit under review,
-which can't move while the worker goes on; edit nothing there. A read with no job (a spec the
+which can't move while the worker goes on; edit nothing there. `jig` below is `python3 .jig/jig.py`. A read with no job (a spec the
 hubnode drafted from the owner's conversation, a `/jig:stage` batch) runs in no checkout: you
 get the drafts and their sources as text in the brief. `jig next` decides what comes after.
 
 ## Brief
 
 The session that holds the job's build, its worker or the investigator in its fix round, starts
-this role as a subagent. The hubnode starts it for a draft's read, and in a new session where the
-host has no subagents. Either way with:
+this role as a subagent; where the host has no subagents, the hubnode starts it in a new session.
+Either way the brief is the review packet, everything `jig checkout review <job> --tiers
+${CLAUDE_PLUGIN_ROOT}/tiers.json` prints under `--- review packet ---`, passed on word for word with
+nothing added: the kind of review, the checkout, the spec, the diff's commands, the last review's
+findings, and the command that records the verdict.
+
+A read, and a review working alone (no job, so no checkout: it reads HEAD), have no packet. Their brief is:
 
 ```
 running <model> at <effort>
 If your own model is another family than this line's (the id with its version dropped), reply with only your running line and stop.
-Run /jig:reviewer (<review-work, review-change or read>) on job <name> in <the review checkout, or
-for a read with no job, the drafts and sources below>: <the diff or
-delta, below>, with only the spec <spec> and AGENTS.md<, and the previous review's findings:
-<findings>>. Rerun no check the builder's report shows for the same commit: <report>.
-Run only the narrowest check a specific finding needs.
+Run /jig:reviewer (<review-work, review-change or read>) on <the draft job's review checkout, the
+drafts and sources below, or HEAD>: <the diff's commands>, with only the spec <spec> and AGENTS.md<,
+and the previous review's findings: <findings>>.
 ```
 
 ## Dispatch
 
 Run the subagent at the `review` role's settings: `jig roles` gives its tier and effort,
 `${CLAUDE_PLUGIN_ROOT}/tiers.json` maps them to a model and an effort level. A number with no
-entry there is refused: say so and stop. Its prompt starts with `running <model> at
+entry there is refused: say so and stop. Its brief starts with `running <model> at
 <effort>`, the configured settings. The first line of its reply is `running <model>`, the
 model read from its own settings, and no effort: a self-read effort is too often wrong to act
 on. Check the effort with the host's readout of that session where the host has one (the Claude
 app shows each session's), and record the configured numbers either way. A self-read the host
-contradicts is never a mismatch. The prompt also says: "if your own model is another family
-than this line's (the id with its version dropped), reply with only your `running` line and
-stop" (a model's family, in `/jig:hubnode`'s Model family). At a mismatch in model, retry once, then
+contradicts is never a mismatch. A reviewer of another family than that line's stops at its
+first line and records nothing (a model's family, in `/jig:hubnode`'s Model family). At a mismatch in model, retry once, then
 ask the owner, a worker or investigator through the hubnode; never use the mismatched run's output. A model it can't read, it reports as
-`unknown`: no retry, record it as `unknown` (`--ran "unknown at <effort>"`) and tell the owner
+`unknown`: no retry, it records `--ran "unknown at <effort>"`, and you tell the owner
 once, the same way.
 
-Give a subagent exactly this and nothing else: the diff since the last handoff
-(`git diff <last-handoff-commit>..HEAD`, or `git diff <trunk>...HEAD` for the first one; the
-last handoff is the `Commit:` of the note `jig gate` names, not the last note by name),
-the task's spec, and `AGENTS.md`. Not the conversation, not your reasoning. The reviewer
-evaluates the result on its own terms.
+Give it the brief and nothing else: not the conversation, not your reasoning, no account of what
+you built. The reviewer evaluates the result on its own terms.
 
 Its job is to find the reason this change is wrong. Its questions:
 
@@ -110,8 +109,8 @@ Its job is to find the reason this change is wrong. Its questions:
 
 A file in `.jig/project/staging/` is not decided; a finding that rests on one says so.
 
-Rerun no check the builder's report shows for the same commit: the author ran it and showed
-the output, and the checker runs the complete check. Run only the narrowest check a specific finding needs (one smoke section, one command),
+Rerun no suite: the builder ran its checks before it started you, and the checker runs the
+complete check. Run only the narrowest check a specific finding needs (one smoke section, one command),
 through the queue (`jig queue -- <command>`), and say which one and why.
 
 A reviewer that runs jig to test a finding does it in a throwaway repo. There, set both variables on every jig command, not by one `export`: an agent's shell may not keep it to the next command. Point them at a folder `<dir>` beside the repo, not inside its working tree, so jig's files never show as untracked there: `JIG_CONFIG=<dir>/repos.json XDG_CONFIG_HOME=<dir>/config python3 .jig/jig.py …`. That keeps the owner's own jig config untouched.
@@ -144,13 +143,13 @@ drafts.
 ## Review-change
 
 The first review of a job is review-work. After it, a fix or a sync resolved by hand gets a
-review-change: the subagent at the same reviewer's settings, as Dispatch says, given the
-delta, the previous review's findings, the spec and `AGENTS.md`. The delta of a fix is `git diff <last recorded review>..HEAD` (the commit `jig
-handoff` named when it refused); of a sync resolved by hand, `git show --remerge-diff <merge>`
-and `git diff <merge>..HEAD`, never trunk's work the merge brought in. It asks: does the delta
+review-change, a new reviewer each time, never the one that reviewed before, at the same
+settings. Its packet holds the delta's commands (a sync resolved by hand shows as `git show
+--remerge-diff <merge>`, never trunk's work the merge brought in) and the previous review's
+findings. It asks: does the delta
 fix what the findings named, and does it break anything they didn't? When the delta changes
-anything the findings didn't name, the review-change stops and says so, and a review-work
-runs instead, recorded without `--change`. A clean `jig sync` needs neither,
+anything the findings didn't name, it says so, reviews the whole diff instead, by the command the
+packet gives, and is recorded without `--change`. A clean `jig sync` needs neither,
 and nor does a commit that only re-stamps cites rows, a sync settled by one included:
 `jig handoff` accepts them as they are.
 
@@ -179,22 +178,24 @@ until the investigator's spec for the job, with `Bug-for: <job>`, is committed. 
 
 ## Record it
 
-Whoever started the reviewer records the review, once. The reviewer never records its own review, and nobody records a second one on the same
-commit: the newest record of a commit is the one jig reads, so a second without
-`--blocking` would erase the findings. Record every review, blocking findings or none, in the
-job's worktree: there `jig reviewed` records the commit the review checkout holds, the one
-reviewed, and removes the checkout; with no review checkout (working alone) it records HEAD:
+You record your own review of a job, once, blocking findings or none, in the review checkout, by
+the command the packet ends with. It records the commit the checkout holds and removes the
+checkout, so nobody else can record, edit or move your verdict. Your findings go in on stdin, ranked, each
+with its file and line: the next reviewer's packet prints them.
 
 ```sh
-python3 .jig/jig.py reviewed --tier N --effort N --ran "<model> at <effort>" --blocking N
+python3 .jig/jig.py reviewed --tier N --effort N --ran "<model> at <effort>" --blocking N --findings <<'END'
+<your findings>
+END
 ```
 
-`--change` for a review-change. The tier and effort are the reviewer's configured ones,
-from `jig roles`; `--ran` is the model its first line said it ran on, with the effort from
-the host's readout or the configured one. `--blocking` counts the blocking findings it left:
+Then reply with the same findings. Working alone, the same command records HEAD. A draft's read is
+recorded by whoever started it (A draft). `--change` is for a review-change. The tier and effort are the reviewer's configured ones,
+from `jig roles`; `--ran` is the model you run on, with the configured effort. `--tiers` has jig warn when that
+model is in the worker's `family`, where `tiers.json` names two or more: the review counts all the same. `--blocking` counts the blocking findings you left:
 `jig handoff` refuses while the newest review recorded any, and the strikes are counted from
 it. `jig gate` warns when the settings fall short of the spec's `## Roles`.
 
 `jig handoff` refuses without a record for that commit, or for one under it that only a
-clean sync or the note's bookkeeping follows. Only record a review you actually ran, and
-carry its findings into the note's Review heading.
+clean sync or the note's bookkeeping follows, and `jig gate` refuses the same. The builder
+carries the findings into the note's Review heading.

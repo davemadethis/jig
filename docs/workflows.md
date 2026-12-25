@@ -74,7 +74,7 @@ A subnode takes one of five roles, or, in a private repo that exports, the publi
 | checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey |
 | publisher | 2, 2 | export: a private repo's release to one of its publics, its diff read and reported |
 
-The hubnode's own steps belong to no role: assign, gate, merge, release, push and publish. jig
+The hubnode's own steps belong to no role: plan, assign, gate, merge, release, push and publish. jig
 itself, with no model, refuses a step out of order. It also removes a merged job's clean
 worktree and branch, and deletes the branch on trunk's remote when the merge holds its tip.
 
@@ -82,7 +82,10 @@ worktree and branch, and deletes the branch on trunk's remote when the merge hol
 
 Tiers and efforts are numbers, and `plugin/tiers.json` maps them to model families, at any
 version, and effort levels. A lower number is stronger. So a new version of a model needs no
-change, and only a new family changes one file, never the rules.
+change, and only a new family changes one file, never the rules. Its `family` names the vendor of
+each tier's model. Where it names two or more, `jig wave plan` says whether a job's reviewer is in
+the worker's family, and `jig reviewed` warns when a review ran there, given the file with `--tiers`.
+The review still counts.
 
 `python3 .jig/jig.py roles` prints each role's settings in effect. A repo can set its own in
 `roles` in `.jig/process/config.json`, each with its reason.
@@ -100,7 +103,7 @@ change, and only a new family changes one file, never the rules.
 | Feedback | group + sort ⇢ investigate + spec ⇢ Job | staged feedback, in the jig repo | one investigate + spec per root cause; an obvious flaw skips investigate, into an unopened spec or the round's fix spec |
 | Draft | spec \| group \| investigate ⇢ read → merge | `python3 .jig/jig.py open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
-| Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
+| Wave | plan → assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word, never a grant's |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:adopt` | the spec is the remap; the last job is the cleanup |

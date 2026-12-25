@@ -987,29 +987,48 @@ $J open k --owns 'k/**' >/dev/null && git add -A && git commit -qm "open k"
 (cd $W/k && mkdir k && printf 'x\n' > k/x.txt && git add -A && git commit -qm x)
 read1=$(git rev-parse k)
 
-msg="checkout: jig checkout review k makes review-k detached at k's tip, and prints the path for the brief"
+msg="checkout: jig checkout review k makes review-k detached at k's tip, and prints its path and the review packet"
 out=$($J checkout review k 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qx 'Worktree: $W/review-k' && test \"\$(git -C $W/review-k rev-parse HEAD)\" = $read1 && test -z \"\$(git -C $W/review-k symbolic-ref -q HEAD)\"" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qx 'Worktree: $W/review-k' && test \"\$(git -C $W/review-k rev-parse HEAD)\" = $read1 && test -z \"\$(git -C $W/review-k symbolic-ref -q HEAD)\" && echo \"\$0\" | grep -qx 'running tier 2 at effort 2' && echo \"\$0\" | grep -qx 'Run /jig:reviewer (review-work) on job k.' && echo \"\$0\" | grep -qx '  git diff main...$(git rev-parse --short=12 k)' && echo \"\$0\" | grep -qx 'Rules: AGENTS.md'" "$out"
 (cd $W/k && printf 'y\n' >> k/x.txt && git commit -qam "worker goes on")
-msg="reviewed: in the job's worktree it records the commit review-k holds, not HEAD, and removes review-k"
-out=$(cd $W/k && $J reviewed --tier 2 --effort 2 --blocking 0 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'recorded review of $(git rev-parse --short=12 $read1)' && tail -1 .git/jig/reviewed.log | grep -q '^$read1 ' && test ! -e $W/review-k && ! git worktree list | grep -q review-k" "$out"
+msg="reviewed: in the job's worktree it is refused while review-k exists: the verdict is its reviewer's"
+out=$(cd $W/k && $J reviewed --tier 2 --effort 2 --blocking 0 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"its reviewer's to record, in $W/review-k\" && test ! -e .git/jig/reviewed.log" "$out"
+msg="reviewed: blocking findings recorded in the review checkout without their text are refused"
+out=$(cd $W/review-k && $J reviewed --tier 2 --effort 2 --blocking 1 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'give the findings on stdin' && test -d $W/review-k" "$out"
+msg="reviewed: in the review checkout it records the commit held, not the tip the worker went on to, and removes the checkout"
+out=$(cd $W/review-k && printf 'blocking: x.txt says x\n' | $J reviewed --tier 2 --effort 2 --blocking 1 --findings 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'recorded review of $(git rev-parse --short=12 $read1)' && tail -1 .git/jig/reviewed.log | grep -q '^$read1 ' && test ! -e $W/review-k && ! git worktree list | grep -q review-k" "$out"
+msg="handoff: refused on the blocking finding recorded in the review checkout"
+(cd $W/k && git reset -q --hard $read1)
+out=$(cd $W/k && $J handoff 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'recorded 1 blocking finding'" "$out"
+msg="reviewed: the job's worktree can't replace a reviewer's verdict on its commit"
+out=$(cd $W/k && $J reviewed --blocking 0 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"has its reviewer's verdict\" && tail -1 .git/jig/reviewed.log | grep -q '\"blocking\":1'" "$out"
+(cd $W/k && printf 'y\n' >> k/x.txt && git commit -qam "worker goes on")
+msg="checkout: the second packet is a review-change: the delta, the previous findings and the tiers map's model, and nothing else"
+printf '{"model": {"2": "m-big-4"}, "effort": {"2": "high"}}' > "$T/tiers1.json"
+out=$($J checkout review k --tiers "$T/tiers1.json" 2>&1 | sed -n '/^--- review packet/,$p'); r12=$(git rev-parse --short=12 $read1); k12=$(git rev-parse --short=12 k)
+expect_pass sh -c "echo \"\$0\" | sed -n 2p | grep -qx 'running m-big-4 at high' && echo \"\$0\" | grep -qx 'Run /jig:reviewer (review-change) on job k.' && echo \"\$0\" | grep -qx '  git diff $r12..$k12' && echo \"\$0\" | grep -qx 'Previous review, of $r12, 1 blocking:' && echo \"\$0\" | grep -qx '  blocking: x.txt says x' && echo \"\$0\" | grep -q 'reviewed --change --tier 2 --effort 2 .*--findings' && test \$(echo \"\$0\" | wc -l) = 16" "$out"
+msg="checkout: a tier the map lacks is refused, and the checkout is left as it was"
+printf '{"model": {}, "effort": {}}' > "$T/tiers0.json"
+out=$($J checkout review k --tiers "$T/tiers0.json" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no model 2' && test -d $W/review-k" "$out"
+git worktree remove --force $W/review-k
 msg="reviewed: with no review checkout (working alone) it records HEAD"
 (cd $W/k && $J reviewed --change --tier 2 --effort 2 --blocking 0 >/dev/null 2>&1)
 expect_pass sh -c "tail -1 .git/jig/reviewed.log | grep -q '^$(git rev-parse k) '"
 msg="reviewed: refused, recording nothing, while review-k holds an untracked file that isn't ignored, naming it"
 $J checkout review k >/dev/null 2>&1 && printf 'n\n' > $W/review-k/notes.txt
 before=$(wc -l < .git/jig/reviewed.log)
-out=$(cd $W/k && $J reviewed --tier 2 --effort 2 2>&1); rc=$?
+out=$(cd $W/review-k && $J reviewed --tier 2 --effort 2 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'review-k holds what no commit carries (notes.txt)' && test \$(wc -l < .git/jig/reviewed.log) = $before && test -f $W/review-k/notes.txt" "$out"
 msg="checkout: a second checkout of the same name is refused while the first isn't clean, and replaces it once it is"
 expect_refuse $J checkout review k
 rm $W/review-k/notes.txt
 expect_pass $J checkout review k
-msg="reviewed: run in the review checkout itself it is refused, naming the job's worktree"
-out=$(cd $W/review-k && $J reviewed 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"in the job's worktree\"" "$out"
-
 msg="checkout: jig checkout check makes check-main at trunk's tip; jig checked there records it and removes it"
 $J checkout check >/dev/null 2>&1
 out=$(cd $W/check-main && $J checked --tier 3 --effort 4 --seconds 1 2>&1)
@@ -1049,6 +1068,8 @@ msg="handoff and gate: a draft job has neither"
 expect_pass sh -c "! (cd $W/d && $J handoff >/dev/null 2>&1) && ! $J gate d >/dev/null 2>&1"
 $J checkout review d >/dev/null 2>&1
 (cd $W/d && printf 'fixed\n' >> .jig/project/specs/merged.md && git commit -qam "d: the read's fixes")
+msg="reviewed: a draft's read is refused in the review checkout"
+expect_refuse sh -c "cd $W/review-d && $J reviewed --blocking 0"
 msg="reviewed: a draft's read is recorded at the tip, after the drafter's fixes, and its review checkout removed"
 (cd $W/d && $J reviewed --tier 2 --effort 2 --blocking 0 >/dev/null 2>&1)
 expect_pass sh -c "tail -1 .git/jig/reviewed.log | grep -q '^$(git rev-parse d) ' && test ! -e $W/review-d"
@@ -2814,8 +2835,8 @@ msg="flows: each workflow's steps, each with the role named for who takes it, an
 expect_pass sh -c "$J flows | grep -qx 'Job: spec (drafter) ⇢ work (worker) ⇢ review-work (reviewer) → handoff (worker) → gate (hubnode) ⇢ check (checker) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (worker) ⇢ review-change (reviewer) → handoff (worker)' && $J flows | grep -qx 'Bug: investigate (investigator) → spec (drafter) ⇢ Job'"
 msg="flows: Feedback sorts each group right after grouping, by the drafter, and an obvious flaw skips investigate"
 expect_pass sh -c "$J flows | grep -qx 'Feedback: group (drafter) + sort (drafter) ⇢ investigate (investigator) + spec (drafter) ⇢ Job' && $J flows | grep -A1 '^Feedback:' | grep -q 'an obvious flaw skips investigate'"
-msg="flows: Wave starts every session at assign, then its Jobs and one Batch, one scope at most"
-expect_pass sh -c "$J flows | grep -qx 'Wave: assign (hubnode) ⇢ Jobs → Batch' && $J flows | grep -qx \"  trigger: the owner's yes on a rig wave, or a live grant's holder's; controls: one scope at most; its sessions start on that word; one batch check\""
+msg="flows: Wave is planned, then starts every session at assign, then its Jobs and one Batch, one scope at most"
+expect_pass sh -c "$J flows | grep -qx 'Wave: plan (hubnode) → assign (hubnode) ⇢ Jobs → Batch' && $J flows | grep -qx \"  trigger: the owner's yes on a rig wave, or a live grant's holder's; controls: one scope at most; its sessions start on that word; one batch check\""
 msg="rules: prints ok on a clean repo"
 expect_pass sh -c "test \"\$($J rules)\" = ok"
 for rule in \
@@ -10105,7 +10126,7 @@ for s in c1 c2; do $J roadmap hold two/c .jig/project/specs/$s.md >/dev/null 2>&
 git add -A && git commit -qm "specs held in scopes" >/dev/null 2>&1
 msg="rig wave: a scope with three specs that can start is one wave line, its pool 3 workers, 6 reviewers, a checker, an investigator, 2 spares"
 out=$($J rig 2>&1)
-expect_pass sh -c "echo \"\$0\" | sed -n '/^Can start now:/,/^\$/p' | grep -qx '  wave: one/a: 3 jobs, 13 sessions (3 workers, 6 reviewers, 1 checker, 1 investigator, 2 spare reviewers)'" "$out"
+expect_pass sh -c "echo \"\$0\" | sed -n '/^Can start now:/,/^\$/p' | grep -qx '  wave: one/a: 3 jobs, 13 sessions (3 workers, 6 reviewers, 1 checker, 1 investigator, 2 spare reviewers)' && echo \"\$0\" | grep -qx '    plan it: jig wave plan one/a'" "$out"
 msg="rig wave: a scope whose other spec waits, or holding one spec, is no wave; a spec built after another stays out of its scope's wave"
 expect_pass sh -c "echo \"\$0\" | grep -qx '  wave: two/c: 2 jobs, 10 sessions (2 workers, 4 reviewers, 1 checker, 1 investigator, 2 spare reviewers)' && ! echo \"\$0\" | grep -q 'wave: one/b' && test \$(echo \"\$0\" | grep -c 'wave:') = 2" "$out"
 msg="rig wave: --json carries waves, each its scope, its specs in order and its sessions; a4 (after a1) and loose (no scope) in none"
@@ -10117,6 +10138,70 @@ msg="rig wave: after a release, the specs it holds stay in their scope's wave be
 git tag v0.1.0 && rspec a5 src/a5.txt && $J roadmap hold one/a .jig/project/specs/a5.md >/dev/null 2>&1 && git add -A && git commit -qm a5 >/dev/null 2>&1
 cw() { rstate "assert [(x['scope'], sorted(x['specs'])) for x in d['waves']] == [('one/a', ['.jig/project/specs/a1.md', '.jig/project/specs/a2.md', '.jig/project/specs/a3.md', '.jig/project/specs/a5.md'])] and 'released' not in i['.jig/project/specs/a1.md'], d['waves']"; }
 expect_pass cw
+}
+
+# ---------------------------------------------------------------- a wave's plan, worked out before its jobs open
+sec_wave() {
+WP="$T/wp"; pcnew "$WP" && mkdir -p src lib docs && for f in src/a.txt src/b.txt lib/l.txt package-lock.json; do printf 'x\n' > $f; done && printf '# I\n' > docs/index.md
+git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+board "b['systems'] = {'src': {'page': 'docs/index.md', 'code': ['src/**', 'package-lock.json'], 'tests': ['smoke'], 'depends': []}}"
+wspec() {  # wspec <name> <Touches lines> [extra line]
+  printf '# %s\n\nSource: chat %s\n%s\n\n## Touches\n%b' "$1" "$1" "${3:-}" "$2" > ".jig/project/specs/$1.md"; inum ".jig/project/specs/$1.md"; }
+mkdir -p .jig/project/specs && wspec a1 '- `src/a.txt`\n- `docs/index.md` only gains a line\n' && wspec a2 '- `src/b.txt`\n- `docs/index.md`: append a row\n'
+wspec b1 '- `lib/**`\n- `package-lock.json`\n- `src/a.txt`\n' && wspec b2 '- `src/**`\n- `package-lock.json`\n' && wspec b3 '- `src/c.txt`\n' && wspec b4 '- `docs/index.md`\n' 'Build after `b1`'
+wspec solo '- `src/s.txt`\n'
+printf '# Roadmap\n\n## one\nScopes:\n- `a`: a\n- `b`: b\n- `c`: c\n' > .jig/roadmap.md && rj
+for s in a1 a2; do $J roadmap hold one/a .jig/project/specs/$s.md >/dev/null 2>&1; done
+for s in b1 b2 b3 b4; do $J roadmap hold one/b .jig/project/specs/$s.md >/dev/null 2>&1; done
+$J roadmap hold one/c .jig/project/specs/solo.md >/dev/null 2>&1
+git add -A && git commit -qm specs >/dev/null 2>&1
+all() { { git rev-parse HEAD; git status --porcelain; find . -path ./.git -prune -o -type f -print | LC_ALL=C sort | xargs shasum; find .git/jig -type f ! -name wave-plan.json ! -name '*.pyc' | LC_ALL=C sort; } 2>/dev/null; }
+
+msg="wave plan: a clean wave reports nothing, a slot per job, each role's settings, the append-only shared file and both session counts"
+was=$(all); out=$($J wave plan one/a 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx '  nothing would collide' && echo \"\$0\" | grep -qx '  a1: slot 0' && echo \"\$0\" | grep -qx '  a2: slot 1' && echo \"\$0\" | grep -qx '    worker: tier 2, effort 3' && echo \"\$0\" | grep -qx '    checker: tier 3, effort 4' && echo \"\$0\" | grep -qx '  docs/index.md: a1, a2 (append-only)' && echo \"\$0\" | grep -q '^  with subagents: 4 (2 workers, .* 1 investigator, 1 checker)' && echo \"\$0\" | grep -q '^  with none: 10,' && ! echo \"\$0\" | grep -q 'model family'" "$out"
+[ $rc = 0 ] || echo "$out"
+msg="wave plan: an unclaimed Touches glob, a lockfile two specs change and an after between specs that don't meet are each reported once"
+out=$($J wave plan one/b 2>&1)
+expect_pass sh -c "test \"\$(echo \"\$0\" | sed -n '/^Before any/,/^\$/p' | sed 1d | grep -c .)\" = 3 && echo \"\$0\" | grep -q '^  b1: no system in .jig/product/systems.json claims .lib/\*\*.' && echo \"\$0\" | grep -q '^  b1, b2 would each change the lockfile .package-lock.json.' && echo \"\$0\" | grep -q '^  b4 builds after b1, but their Touches don.t meet' && echo \"\$0\" | grep -qx '  src/a.txt: b1, b2' && echo \"\$0\" | grep -qx '  src/c.txt: b2, b3'" "$out"
+msg="wave plan: --json is the wave's entry in jig rig --json, unchanged, plus plan"
+$J rig --json > "$T/wrig.json"; $J wave plan one/a --json > "$T/wplan.json"
+expect_pass python3 -c "import json; r=[w for w in json.load(open('$T/wrig.json'))['waves'] if w['scope']=='one/a'][0]; p=json.load(open('$T/wplan.json')); plan=p.pop('plan'); assert p == r and plan['sessions']['subagents']['total'] == 4 and plan['sessions']['pool'] == r['sessions'], p; assert json.load(open('.git/jig/wave-plan.json'))['plan'] == plan"
+msg="wave plan: a scope with no wave is refused, naming the scopes that have one"
+out=$($J wave plan one/c 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'one/c has no wave.*these do: one/a, one/b'" "$out"
+msg="open --dry-run: the same findings for the specs named, and nothing for a clean one"
+out=$($J open --dry-run .jig/project/specs/b1.md .jig/project/specs/b2.md .jig/project/specs/b4.md 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && test \$(echo \"\$0\" | wc -l) = 3 && $J open --dry-run .jig/project/specs/a1.md | grep -q '^nothing would collide'" "$out"
+msg="wave plan and open --dry-run: no spec, roadmap or board file, commit or worktree differs after them"
+expect_pass test "$was" = "$(all)"
+
+two='"family": {"2": "north", "3": "south"}'; models='"model": {"2": "big-4", "3": "mid-4"}, "effort": {"2": "high", "3": "medium", "4": "low"}'
+printf '{%s, %s}' "$models" "$two" > "$T/two.json"; printf '{%s, "family": {"2": "north", "3": "north"}}' "$models" > "$T/one.json"
+msg="wave plan: with two model families it names each role's model and says the reviewer is in the worker's family; with one it is silent"
+expect_pass sh -c "$J wave plan one/a --tiers '$T/two.json' | grep -qx \"    review: in the worker's model family\" && $J wave plan one/a --tiers '$T/two.json' | grep -qx '    worker: tier 2, effort 3, big-4 at medium' && ! $J wave plan one/a --tiers '$T/one.json' | grep -q 'model family'"
+msg="wave plan: a spec's Roles line sets its job's settings, with jig roles' beside it"
+printf '\n## Roles\nreviewer: tier 3, effort 2\n' >> .jig/project/specs/a1.md; git commit -qam "a1 roles"
+expect_pass sh -c "$J wave plan one/a --tiers '$T/two.json' | grep -qx '    reviewer: tier 3, effort 2, mid-4 at high (the spec.s; jig roles: tier 2, effort 2)' && $J wave plan one/a --tiers '$T/two.json' | grep -qx \"    review: outside the worker's model family\""
+
+$J open a1 --spec .jig/project/specs/a1.md --owns src/a.txt >/dev/null 2>&1; git add -A && git commit -qm "open a1"
+msg="open --dry-run: a path an open job owns is reported with the command that frees it"
+expect_pass sh -c "$J open --dry-run .jig/project/specs/b1.md | grep -q 'b1: open job a1 owns .src/a.txt.: .jig share a1 src/a.txt. frees it'"
+WA=.git/jig/worktrees; (cd $WA/a1 && printf 'y\n' >> src/a.txt && git commit -qam work)
+rva() {  # rva <tiers file> <model>: the reviewer's record of a1 in a fresh checkout
+  $J checkout review a1 --tiers "$1" >/dev/null 2>&1; (cd $WA/review-a1 && $J reviewed --tier 2 --effort 2 --ran "$2 at high" --blocking 0 --tiers "$1" 2>&1); }
+msg="reviewed: with two model families a review in the worker's warns and is still recorded, at any version of the model; outside it, or with one family, silent"
+o1=$(rva "$T/two.json" big-5); n1=$(wc -l < .git/jig/reviewed.log); o2=$(rva "$T/two.json" mid-4); o3=$(rva "$T/one.json" big-4)
+expect_pass sh -c "echo \"\$0\" | grep -q 'recorded review' && echo \"\$0\" | grep -q 'ran in the worker.s model family (north)' && test $n1 = 1 && ! echo \"\$1\$2\" | grep -q 'model family' && echo \"\$1\" | grep -q 'recorded review' && echo \"\$2\" | grep -q 'recorded review'" "$o1" "$o2" "$o3"
+
+msg="gate: a job whose handed-off commit has no recorded review is refused"
+(cd $WA/a1 && $J handoff --spec .jig/project/specs/a1.md >/dev/null 2>&1 && pcfold && git add -A && git commit -qm note)
+mv .git/jig/reviewed.log "$T/reviewed.log"
+out=$($J gate a1 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no review of .* is recorded' && test ! -e $WA/gate-a1" "$out"
+mv "$T/reviewed.log" .git/jig/reviewed.log
+msg="gate: with its review recorded, the same note gates"
+expect_pass gate_ok a1
 }
 
 # ---------------------------------------------------------------- versions measure the product
@@ -14124,7 +14209,7 @@ expect_pass test "$rcs" = 22222222
 unset NM
 }
 
-UNITS="rules survey merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release cites r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide autostart firmware"
+UNITS="rules survey merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release cites r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig wave rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide autostart firmware"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file

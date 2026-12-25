@@ -23,7 +23,7 @@ The rulebook is the files in `.jig/process/rules/`, one ruleset each; this is `r
 - **Every worktree a node works in is made by a jig command, and the command that records its
   work removes it**, so a step can't end with its worktree left behind: a job's by `jig open`
   and `jig merge`; a gate's (`gate-<job>`) by `jig gate` and `jig mark gated`; a review's
-  (`review-<job>`) by `jig checkout review <job> [--at <commit>]` and `jig reviewed`; a check's
+  (`review-<job>`) by `jig checkout review <job> [--at <commit>]` and `jig reviewed` there; a check's
   (`check-<name>`) by `jig checkout check [<name>] [--at <ref>]` and `jig checked` there; a publish's (`publisher-<tag>`) by `jig
   checkout publish <tag>` and `jig export --check <public> <tag>` passing. Each but a job's is detached,
   under `.git/jig/worktrees/`. Every removal goes through one check: it refuses a checkout with a
@@ -72,8 +72,8 @@ map). `not_docs` lists globs where markdown ships as code (skills, templates, fi
 `survey` does not look for a home for those files.
 
 **Owns is narrow on purpose.** Before opening a job, `jig open` diffs every open job's
-branch against trunk and refuses an `owns` entry another live branch already touched. Those
-go in `shares` from the start, or both jobs get blocked on every commit afterward.
+branch against trunk and refuses an `owns` entry another live branch already touched. Those go in
+`shares` from the start, or both jobs get blocked on every commit. `jig open --dry-run <spec>…` says so first.
 It also warns, naming each path, when a backticked path in the spec's Touches section (a
 `## Touches`, or a `### Touches` nested under another heading) is in
 neither `owns`, `shares` nor `common`; `jig share <job> <path>…` adds paths to an open job's

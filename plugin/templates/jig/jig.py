@@ -259,7 +259,7 @@ ROLES = {
 # The hubnode's steps are no role's: it runs at the owner's settings, which should be at least
 # HUBNODE_FLOOR, ranked tier first, then effort. `jig roles --from` says so when the hubnode's
 # own settings, which it maps from the tiers map, rank lower; jig can't see a session's model.
-HUBNODE_STEPS = ["assign", "gate", "merge", "release", "push", "publish"]
+HUBNODE_STEPS = ["plan", "assign", "gate", "merge", "release", "push", "publish"]
 HUBNODE_FLOOR = {"tier": 2, "effort": 1}
 # Who gives the word for a merge (rules-workflow.md, Fixed); push, release and publish are the owner's alone.
 MERGE_WORD = "the owner's word or a live grant's"
@@ -290,7 +290,7 @@ FLOWS = {
     "Batch": {"steps": "gate → merge ⇢ check → trace", "trigger": "two or more gated jobs",
               "controls": "one check on trunk; a failure is traced to its merge, then Fix on that job"},
     # Every session the wave's Jobs need starts at assign, so each later step goes to one that exists.
-    "Wave": {"steps": "assign ⇢ Jobs → Batch", "trigger": "the owner's yes on a rig wave, or a live grant's holder's",
+    "Wave": {"steps": "plan → assign ⇢ Jobs → Batch", "trigger": "the owner's yes on a rig wave, or a live grant's holder's",
              "controls": "one scope at most; its sessions start on that word; one batch check"},
     "Release": {"steps": "check → release → push → publish", "trigger": "the owner's word",
                 "controls": "refused while a batch check is owed; push and publish only on the owner's word, never a grant's"},
@@ -876,6 +876,64 @@ def settings_or_refuse(root: Path) -> dict:
     if bad:
         sys.exit(1)
     return roles
+
+
+def read_tiers(path: str | None) -> dict:
+    """The tool's tiers map (`--tiers FILE`): `model` and `effort` by number, and optionally
+    `family`, the vendor of each tier's model. {} with no file: what a number means is the tool's."""
+    if not path:
+        return {}
+    try:
+        data = json.loads(read_text(path))
+    except (OSError, ValueError) as e:
+        die(f"--tiers {path}: {e}", 2)
+    if not (isinstance(data, dict) and all(isinstance(data.get(k, {}), dict) for k in ("model", "effort", "family"))):
+        die(f"--tiers {path}: `model`, `effort` and `family` each map a number to a name", 2)
+    return data
+
+
+def ran_as(setting: dict, tiers: dict) -> tuple[str, str]:
+    """The (model, effort) names of a role's setting, or its numbers with no tiers map."""
+    if not tiers:
+        return f"tier {setting['tier']}", f"effort {setting['effort']}"
+    out = []
+    for key, n in (("model", setting["tier"]), ("effort", setting["effort"])):
+        if not (name := tiers.get(key, {}).get(str(n))):
+            die(f"the tiers map has no {key} {n}: change the config or the map")
+        out.append(name)
+    return out[0], out[1]
+
+
+def unversioned(model: str) -> str:
+    """A model's id with its version dropped: a newer version of a model is at its tier."""
+    return re.sub(r"(?:[-.@]\d+|\[[^\]]*\])+$", "", model.strip())
+
+
+def tier_family(tiers: dict, tier: int) -> str:
+    """The vendor family of TIER's model; "" unless the map names two or more, as with one there is
+    no other family a review could run in."""
+    fams = tiers.get("family", {})
+    return fams.get(str(tier), "") if len(set(fams.values())) > 1 else ""
+
+
+def model_family(tiers: dict, ran: str) -> str:
+    """The vendor family of the model a review RAN on (`<model> at <effort>`); "" when the map
+    doesn't name the model."""
+    model = ran.split(" at ")[0].strip()
+    models = tiers.get("model", {})
+    tier = next((t for t, m in models.items() if m == model), None) or \
+        next((t for t, m in models.items() if unversioned(m) == unversioned(model)), None)
+    return tier_family(tiers, int(tier)) if tier else ""
+
+
+def spec_settings(text: str, roles: dict) -> dict:
+    """ROLES with each line of the spec's `## Roles` section over it."""
+    sec = spec_section(text, "Roles") or ""
+    out = {k: dict(v) for k, v in roles.items()}
+    for k in out:
+        if m := re.search(rf"^{k}: tier (\d+), effort (\d+)", sec, re.M):
+            out[k] = {"tier": int(m.group(1)), "effort": int(m.group(2))}
+    return out
 
 
 def role_lines(roles: dict) -> str:
@@ -1911,8 +1969,20 @@ def opened(board: "Board", name: str) -> str:
     return days.splitlines()[0] if days else ""
 
 
+def open_changes(board: "Board") -> dict[str, list[str]]:
+    """What each open job's branch changed. A file a job moved away is as much its change as one
+    it edited."""
+    return {on: git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames",
+                    f"{board.trunk}...{board.branch(on)}").splitlines() for on in board.open_jobs()}
+
+
 def cmd_open(root: Path, args) -> int:
     board = Board.load(root, working_tree=True)
+    if args.dry_run:
+        return open_dry_run(root, board, args.name)
+    if len(args.name) > 1:
+        die("one job at a time: only --dry-run takes several, each a spec", 2)
+    args.name = args.name[0]
     if git("branch", "--show-current") != board.trunk:
         die(f"open a job from {board.trunk} (the hubnode's checkout)")
     if args.name in board.jobs:
@@ -1937,14 +2007,9 @@ def cmd_open(root: Path, args) -> int:
     spec_file = root / spec_key(root, args.spec) if args.spec and args.spec.endswith(".md") else None
     spec_text = read_text(spec_file, errors="replace") if spec_file and spec_file.is_file() else ""
     # R4 pre-check: a file another open job already changed is shared, never owned
-    conflicts = []
-    for p in owns:
-        for on in board.open_jobs():
-            # A file the job moved away is as much its change as one it edited.
-            changed = git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames",
-                          f"{board.trunk}...{board.branch(on)}").splitlines()
-            if any(matches(c, [p]) for c in changed):
-                conflicts.append(f"{p} (changed by open job {on})")
+    changes = open_changes(board) if owns else {}
+    conflicts = [f"{p} (changed by open job {on})" for p in owns for on, fs in changes.items()
+                 if any(matches(c, [p]) for c in fs)]
     if conflicts:
         die("these cannot be owns; put them in shares:\n  " + "\n  ".join(conflicts))
 
@@ -2317,6 +2382,9 @@ def cmd_checkout(root: Path, args) -> int:
     commit = git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
     if not commit:
         die(f"{ref} names no commit here" + (": fetch it first" if args.kind != "publish" else ""))
+    # Before the checkout: a setting the tiers map lacks is refused with nothing made.
+    packet = (review_packet(root, board, args.name, commit, where, args.tiers)
+              if args.kind == "review" and not board.jobs[args.name].get("draft") else "")
     full = main_root() / where
     git("worktree", "prune", cwd=str(main_root()))
     if full.exists():
@@ -2328,12 +2396,63 @@ def cmd_checkout(root: Path, args) -> int:
                    stdout=subprocess.DEVNULL)
     if not full.exists():
         die(f"git worktree add {where} {commit[:12]} failed")
-    ends = {"review": "`jig reviewed` in the job's worktree",
+    draft = args.kind == "review" and board.jobs[args.name].get("draft")
+    ends = {"review": "`jig reviewed` in the job's worktree" if draft else "`jig reviewed` there",
             "check": "`jig checked` there",
             "publish": f"`jig export --check <public> {args.name}` passing"}[args.kind]
     print(f"{where} holds {commit[:12]} ({ref}); {ends} removes it")
     print(f"Worktree: {where}")
+    # A draft's reader gets the draft's sources, which only the session that has them can give.
+    if args.kind == "review" and not draft:
+        print("\n--- review packet ---\n" + packet)
     return 0
+
+
+def findings_file(commit: str) -> Path:
+    """What the newest review of COMMIT found, in its reviewer's words, for the next packet."""
+    return git_common() / "jig" / "findings" / f"{commit}.md"
+
+
+def delta_commands(since: str, commit: str) -> list[str]:
+    """The commands showing what the job did from SINCE to COMMIT, never trunk's work a sync brought."""
+    out = []
+    for m in git("rev-list", "--reverse", "--first-parent", "--merges", f"{since}..{commit}").splitlines():
+        before = git("rev-parse", f"{m}^1")
+        if before != since:
+            out.append(f"git diff {since[:12]}..{before[:12]}")
+        out.append(f"git show --remerge-diff {m[:12]}")
+        since = m
+    return out + ([f"git diff {since[:12]}..{commit[:12]}"] if since != commit else [])
+
+
+def review_packet(root: Path, board: "Board", name: str, commit: str, where: str, tiers_file: str | None) -> str:
+    """All a reviewer of job NAME gets, made from records alone: the builder passes it on as it
+    is, so nothing of the session that built the work can reach the review."""
+    chain = git("rev-list", "--first-parent", commit, f"^{board.trunk}", "--").splitlines()
+    last = last_review(chain) if last_review(chain, "full") else None
+    setting = role_settings(board.data)[0]["reviewer"]
+    model, effort = ran_as(setting, read_tiers(tiers_file))
+    whole = f"git diff {board.trunk}...{commit[:12]}"
+    out = [f"running {model} at {effort}",
+           "If your own model is another family than this line's (the id with its version dropped), "
+           "reply with only your running line and stop.",
+           f"Run /jig:reviewer ({'review-change' if last else 'review-work'}) on job {name}.",
+           f"Checkout: {main_root() / where} (at {commit[:12]}; edit nothing there)",
+           f"Spec: {board.jobs[name].get('spec') or '(none)'}", "Rules: AGENTS.md", "Diff:"]
+    if last:
+        out += [f"  {c}" for c in delta_commands(last[0], commit)] or ["  (nothing since the last review)"]
+        out.append(f"The whole diff, only if the delta changes what the findings don't name: {whole}")
+        kept = findings_file(last[0])
+        said = read_text(kept).strip() if kept.is_file() else "(their text wasn't recorded)"
+        out += [f"Previous review, of {last[0][:12]}, {read_blocking(last[1])} blocking:",
+                *(f"  {l}".rstrip() for l in said.splitlines())]
+    else:
+        out.append(f"  {whole}")
+    tiers = f" --tiers {shell_word(Path(tiers_file).resolve())}" if tiers_file else ""
+    out += ["Record your verdict yourself, in the checkout, your findings on stdin:",
+            f"  {python()} {DIR}/jig.py reviewed{' --change' if last else ''} --tier {setting['tier']} "
+            f"--effort {setting['effort']} --ran \"<your model> at {effort}\" --blocking <N>{tiers} --findings"]
+    return "\n".join(out)
 
 
 def abandon_gate_merge(where: Path, shown: str) -> str | None:
@@ -3475,11 +3594,11 @@ def deferred_deleted(commit: str, branch: str, trunk: str) -> bool:
 
 # ---------------------------------------------------------- review + handoff
 
-def review_marker(root: Path) -> Path:
+def review_marker(root: Path, branch: str = "") -> Path:
     common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
     d = common / "jig" / "reviewed"
     d.mkdir(parents=True, exist_ok=True)
-    return d / (git("branch", "--show-current") or "detached").replace("/", "%")
+    return d / (branch or git("branch", "--show-current") or "detached").replace("/", "%")
 
 
 def review_log() -> list[tuple[str, dict]]:
@@ -3499,11 +3618,11 @@ def review_log() -> list[tuple[str, dict]]:
     return out
 
 
-def job_chain(head: str, board: "Board") -> list[str]:
+def job_chain(head: str, board: "Board", branch: str = "") -> list[str]:
     """HEAD's first-parent commits, newest first, that belong to this piece of work, so a
     review of other work is never taken for it: on a job, those trunk doesn't hold; working
     alone, those since the last commit that added a handoff note, which ended the last task."""
-    branch = git("branch", "--show-current")
+    branch = branch or git("branch", "--show-current")
     name, _ = board.job_for_branch(branch)
     if name and branch != board.trunk:
         # `--`: a trunk named like a folder (firmware's main/) is otherwise ambiguous to git.
@@ -3614,7 +3733,7 @@ def bug_specs_at(rev: str, job: str) -> set[str]:
 
 def cmd_reviewed(root: Path, args) -> int:
     """Record that HEAD has had its adversarial review, what it ran at, and how many blocking
-    findings it left. Called by whoever started the reviewer. A review-change reviews only what changed
+    findings it left. A job's reviewer calls it in the review checkout. A review-change reviews only what changed
     since the last recorded review, so it needs a full review of the job under it."""
     if (args.tier is None) != (args.effort is None):
         die("give --tier and --effort together")
@@ -3625,31 +3744,45 @@ def cmd_reviewed(root: Path, args) -> int:
     change = args.change
     head = git("rev-parse", "HEAD")
     board = Board.load(root)
-    if here_scratch("review"):
-        die("record the review in the job's worktree: `jig reviewed` there records the commit this "
-            "checkout holds, and removes it")
-    job_name, job = board.job_for_branch(git("branch", "--show-current"))
+    tiers = read_tiers(args.tiers)
+    here = here_scratch("review")
+    if here:
+        # The reviewer's own record. What it read is what the checkout holds, which can't move
+        # while the worker goes on.
+        branch = next((board.branch(n) for n in board.jobs if file_safe(n) == here[1]), "")
+        if not branch:
+            die(f"nothing recorded: no open job is reviewed in {here[0].name}")
+    else:
+        branch = git("branch", "--show-current")
+    job_name, job = board.job_for_branch(branch)
+    draft = bool((job or {}).get("draft"))
+    if here and draft:
+        die(f"a draft's read is recorded in {job_name}'s worktree, once the drafter has fixed what it reported")
     review_co = main_root() / scratch_path("review", job_name) if job_name else None
     if not (review_co and review_co.exists()):
         review_co = None
+    if review_co and not here and not draft:
+        die(f"nothing recorded: the review of {job_name} is its reviewer's to record, in "
+            f"{scratch_path('review', job_name)}")
     if review_co:
-        # The reviewer read what the checkout holds, which can't move while the worker goes on.
-        # A draft's read is recorded once the drafter has fixed what it reported: at the tip.
         problem = checkout_problem(review_co, scratch_path("review", job_name))
         if problem:
             die(f"nothing recorded: {problem}")
-        held = git("rev-parse", "HEAD", cwd=str(review_co))
-        if not (job or {}).get("draft"):
-            if subprocess.run(["git", "merge-base", "--is-ancestor", held, head]).returncode:
-                die(f"nothing recorded: {scratch_path('review', job_name)} holds {held[:12]}, which "
-                    f"{job_name}'s branch doesn't: `jig checkout review {job_name}` and review again")
-            head = held
-    chain = job_chain(head, board)
+    if here:
+        if subprocess.run(["git", "merge-base", "--is-ancestor", head, f"refs/heads/{branch}"]).returncode:
+            die(f"nothing recorded: {here[0].name} holds {head[:12]}, which {job_name}'s branch doesn't: "
+                f"`jig checkout review {job_name}` and review again")
+        if args.blocking and not args.findings:
+            die("nothing recorded: give the findings on stdin with --findings, for whoever fixes them "
+                "and the next reviewer")
+    elif (dict(review_log()).get(head) or {}).get("by") == "reviewer" and not draft:
+        die(f"nothing recorded: {head[:12]} has its reviewer's verdict, which only another review changes "
+            f"(`jig checkout review {job_name or branch}`)")
+    chain = job_chain(head, board, branch)
     if change and not last_review(chain, "full"):
         die("no full review of this job on HEAD's first-parent chain: a review-change reviews "
             "what changed since one. Run review-work, then `jig reviewed` without --change")
-    name = board.job_for_branch(git("branch", "--show-current"))[0] or \
-        git("branch", "--show-current") or "work"
+    name = job_name or branch or "work"
     # Any review, full or change: a review past the last strike is refused whichever way it's recorded.
     held_by = builder(name, chain)
     if held_by.strikes >= STRIKES:
@@ -3663,7 +3796,13 @@ def cmd_reviewed(root: Path, args) -> int:
                              ("blocking", args.blocking)) if v is not None}
     if change:
         ran["kind"] = "change"
-    write_text(review_marker(root), head + "\n" + (json.dumps(ran) + "\n" if ran else ""))
+    if here:
+        ran["by"] = "reviewer"
+    if args.findings:
+        kept = findings_file(head)
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        write_text(kept, sys.stdin.read())
+    write_text(review_marker(root, branch), head + "\n" + (json.dumps(ran) + "\n" if ran else ""))
     # Every review ever, for a metarepo's gate (a merge's second parent must be one of them),
     # for a review-change's handoff, which reads the full review's settings back from here,
     # and for the strikes, counted from the blocking findings recorded.
@@ -3671,7 +3810,15 @@ def cmd_reviewed(root: Path, args) -> int:
         log.write(head + (" " + json.dumps(ran, separators=(",", ":")) if ran else "") + "\n")
     print(f"recorded {'review-change' if change else 'review'} of {head[:12]}"
           + (f", {args.blocking} blocking" if args.blocking else ""))
-    if review_co:
+    if job:
+        spec = git("show", f"{board.trunk}:{job.get('spec') or ''}")
+        worker = tier_family(tiers, spec_settings(spec, role_settings(board.data)[0])["worker"]["tier"])
+        if worker and worker == model_family(tiers, args.ran or ""):
+            print(f"warning: the review ran in the worker's model family ({worker}): it may share the "
+                  "worker's blind spots", file=sys.stderr)
+    if here:
+        end_scratch(here[0], f"recorded {head[:12]}")
+    elif review_co:
         problem = remove_checkout(review_co, scratch_path("review", job_name))
         if problem:
             die(f"recorded, but {problem}")
@@ -4762,6 +4909,15 @@ def cmd_gate(root: Path, args) -> int:
         if unready:
             for u in unready:
                 print(u, file=sys.stderr)
+            return 1
+    if job is not None:
+        # `jig handoff` refused all this once; a note written by hand, or a review recorded since, went past it.
+        found = last_review(git("rev-list", "--first-parent", commit, f"^{trunk}", "--").splitlines())
+        if not found or changed_since(found[0], commit, board, review=True):
+            print(f"no review of {commit[:12]} is recorded: `jig checkout review {name}`, then a new handoff", file=sys.stderr)
+            return 1
+        if read_blocking(found[1]):
+            print(f"the review of {found[0][:12]} left {read_blocking(found[1])} blocking: Fix first", file=sys.stderr)
             return 1
     label = f"job {name}" if job is not None else name
     print(f"{label}: gate {commit[:12]} from {note} on {branch}")
@@ -21307,7 +21463,8 @@ def rig_text(state: dict) -> str:
             out.append(f"    {i['kind']:<7} {p}" + (f"  (after {', '.join(after)})" if after else ""))
     if not state["groups"]:
         out.append("  nothing")
-    out += [f"  {wave_line(w)}" for w in state.get("waves", [])]
+    for w in state.get("waves", []):
+        out += [f"  {wave_line(w)}", f"    plan it: jig wave plan {shell_word(w['scope'])}"]
     out.append("\nWaiting on:")
     waits = [i for i in items if i["waits_on"]]
     out += [(f"  next    {i.get('name') or i['id']}" if i["kind"] == "next-step" else f"  {i['kind']:<7} {i['path']}")
@@ -21454,6 +21611,162 @@ def cmd_rig(root: Path, args) -> int:
         print(f"\nCites: {len(open_)} to walk (`jig cites`; `jig release` refuses them)")
         for line in open_:
             print(f"  {line}")
+    return 0
+
+
+# ---------------------------------------------------------------------- wave
+
+# The files a build rewrites whole when any dependency changes, by name: two jobs' versions of one
+# never merge by hand.
+LOCKFILES = {"package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb",
+             "uv.lock", "poetry.lock", "Pipfile.lock", "Cargo.lock", "go.sum", "Gemfile.lock", "composer.lock",
+             "flake.lock", "dependencies.lock"}
+
+
+def wave_touches(text: str) -> list[str]:
+    """The paths and globs of this repo a spec's Touches section names, each once."""
+    return list(dict.fromkeys(t.partition(" § ")[0] for t in touches_spans(text) if ":" not in t))
+
+
+def touches_meet(a: str, b: str, files: list[str]) -> list[str]:
+    """What two Touches both name: the narrower of them, or the FILES both globs match."""
+    if a == b or matches(a, [b]):
+        return [a]
+    if matches(b, [a]):
+        return [b]
+    return [f for f in files if matches(f, [a]) and matches(f, [b])] if "*" in a and "*" in b else []
+
+
+def shared_touches(specs: dict[str, str], files: list[str]) -> dict[str, list[str]]:
+    """{what two or more of SPECS (path to text) would both change: those specs, in order}."""
+    touches = {p: wave_touches(t) for p, t in specs.items()}
+    met = {x for n, p in enumerate(specs) for q in list(specs)[n + 1:]
+           for a in touches[p] for b in touches[q] for x in touches_meet(a, b, files)}
+    return {x: [p for p in specs if any(touches_meet(x, t, files) for t in touches[p])] for x in sorted(met)}
+
+
+def only_gains(text: str, path: str) -> bool:
+    """Whether the spec's Touches says it only adds to PATH: `append` or `only gains` on its line."""
+    return any(path in touches_spans(f"## Touches\n{l}\n") and re.search(r"\bappend|\bonly (?:gains|adds)\b", l, re.I)
+               for l in (spec_section(text, "Touches") or "").splitlines())
+
+
+def preflight(board: "Board", specs: dict[str, str], behind: dict[str, str], files: list[str]) -> list[str]:
+    """What would collide or wait if SPECS (path to text) opened as jobs now, a line each. BEHIND is
+    the scope's specs that wait on others."""
+    out, changes = [], open_changes(board)
+    claims = system_files(board.data.get("systems"))
+    free = [*(board.data.get("common") or []), *append_globs(board), f"{DIR}/**"]
+    for path, text in specs.items():
+        name, touches = spec_name(path), wave_touches(text)
+        if not touches:
+            out.append(f"{name}: its Touches names no path, so its owns and shares can't be worked out")
+        for t in touches:
+            # A repo whose map names no system claims nothing, so there is nothing to be outside of.
+            if claims and not matches(t, free) and not systems_of(board.data, t) and not any(
+                    systems_of(board.data, f) for f in files if matches(f, [t])):
+                out.append(f"{name}: no system in {SYSTEMS} claims `{t}`")
+            for job, j in board.open_jobs().items():
+                if any(touches_meet(t, o, files) for o in j.get("owns") or []):
+                    out.append(f"{name}: open job {job} owns `{t}`: `jig share {job} {shell_word(t)}` frees it")
+                elif any(matches(c, [t]) for c in changes[job]):
+                    out.append(f"{name}: open job {job} changed `{t}`: it goes in shares, never owns")
+    named = {p: {t for t in wave_touches(text) if Path(t).name in LOCKFILES} for p, text in specs.items()}
+    for lock in sorted(set().union(*named.values()) if named else ()):
+        by = [spec_name(p) for p in specs if lock in named[p]]
+        if len(by) > 1:
+            out.append(f"{', '.join(by)} would each change the lockfile `{lock}`: give it to one job")
+    every = {**specs, **behind}
+    names = {spec_name(p): p for p in every}
+    for path, text in every.items():
+        for dep in built_after(text):
+            q = names.get(dep)
+            if q and q != path and all(wave_touches(every[x]) for x in (path, q)) \
+                    and not shared_touches({path: text, q: every[q]}, files):
+                out.append(f"{spec_name(path)} builds after {dep}, but their Touches don't meet: the wait only serializes them")
+    return out
+
+
+def open_dry_run(root: Path, board: "Board", names: list[str]) -> int:
+    """What `jig wave plan` finds, for the specs NAMES, with nothing opened."""
+    specs = {}
+    for n in names:
+        key = spec_key(root, n)
+        if not (root / key).is_file():
+            die(f"--dry-run takes specs: {n} is no file")
+        specs[key] = read_text(root / key, errors="replace")
+    found = preflight(board, specs, {}, tracked(root))
+    print("\n".join(found) if found else f"nothing would collide: {', '.join(specs)}")
+    return 0
+
+
+def wave_plan(root: Path, board: "Board", wave: dict, tiers: dict) -> dict:
+    """How WAVE, `jig rig`'s entry, should run, from the specs as they are now."""
+    waiting, files = waiting_specs(root, board), tracked(root)
+    specs = {p: waiting[p] for p in wave["specs"]}
+    holding = scopes_holding(board)
+    behind = {p: t for p, t in waiting.items() if p not in specs and wave["scope"] in holding.get(item_id_of(t), [])}
+    roles, _ = role_settings(board.data)
+    jobs = []
+    for slot, (path, text) in enumerate(specs.items()):
+        asked = {r: spec_settings(text, roles)[r] for r in ("worker", "reviewer", "checker")}
+        settings = {}
+        for role, s in asked.items():
+            model, effort = ran_as(s, tiers) if tiers else (None, None)
+            settings[role] = {**s, "model": model, "ran_effort": effort, "config": roles[role]}
+        fam = [tier_family(tiers, asked[r]["tier"]) for r in ("worker", "reviewer")]
+        jobs.append({"spec": path, "slot": slot, "settings": settings,
+                     "same_family": fam[0] == fam[1] if all(fam) else None})
+    shared = [{"path": x, "order": by,
+               "append_only": matches(x, append_globs(board)) or all(only_gains(specs[p], x) for p in by)}
+              for x, by in shared_touches(specs, files).items()]
+    sessions = {"workers": len(specs), "investigator": 1, "checker": 1}
+    return {"findings": preflight(board, specs, behind, files), "jobs": jobs, "shared": shared,
+            "machine_slots": queue_settings()["width"],
+            "sessions": {"subagents": dict(sessions, total=sum(sessions.values())), "pool": wave["sessions"]}}
+
+
+def plan_text(wave: dict) -> str:
+    plan = wave["plan"]
+    out = [wave_line(wave), "\nBefore any job opens:"]
+    out += [f"  {f}" for f in plan["findings"]] or ["  nothing would collide"]
+    out.append("\nJobs:")
+    for j in plan["jobs"]:
+        out.append(f"  {spec_name(j['spec'])}: slot {j['slot']}")
+        for role, s in j["settings"].items():
+            ran = f", {s['model']} at {s['ran_effort']}" if s["model"] else ""
+            differs = {k: s[k] for k in ("tier", "effort")} != s["config"]
+            out.append(f"    {role}: tier {s['tier']}, effort {s['effort']}{ran}" + (
+                f" (the spec's; jig roles: tier {s['config']['tier']}, effort {s['config']['effort']})" if differs else ""))
+        if j["same_family"] is not None:
+            out.append(f"    review: {'in the worker' if j['same_family'] else 'outside the worker'}'s model family")
+    n, m = len(plan["jobs"]), plan["machine_slots"]
+    out.append(f"  {n} jobs share the machine's {m} queue slot{'s' if m != 1 else ''}; `jig queue` hands them out as runs arrive")
+    out.append("\nShared files, in the order their jobs should merge:")
+    out += [f"  {x['path']}: {', '.join(spec_name(p) for p in x['order'])}" + (" (append-only)" if x["append_only"] else "")
+            for x in plan["shared"]] or ["  none"]
+    s, p = plan["sessions"]["subagents"], plan["sessions"]["pool"]
+    out += ["\nSessions:",
+            f"  with subagents: {s['total']} ({s['workers']} workers, each starting its own reviews and checks, "
+            "1 investigator, 1 checker)",
+            f"  with none: {p['total']}, the pool above"]
+    return "\n".join(out)
+
+
+def cmd_wave(root: Path, args) -> int:
+    """`jig wave plan <phase>/<scope>`: how the wave should run, before the owner's yes. It reads
+    the specs, the roadmap and the board, and writes one untracked file: a plan is advice, and
+    stale once a spec changes, so it is worked out again rather than kept."""
+    board = Board.load(root)
+    waves = rig_state(root, board)["waves"]
+    wave = next((w for w in waves if w["scope"] == args.scope), None)
+    if not wave:
+        die(f"{args.scope} has no wave (two or more specs that can start now); "
+            + (f"these do: {', '.join(w['scope'] for w in waves)}" if waves else "no scope has one"))
+    wave = {**wave, "plan": wave_plan(root, board, wave, read_tiers(args.tiers))}
+    text = json.dumps(wave, indent=2, sort_keys=True)
+    write_text(git_common() / "jig" / "wave-plan.json", text + "\n")
+    print(text if args.json else with_names(plan_text(wave)))
     return 0
 
 
@@ -23640,7 +23953,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status", help="jobs, states, how far behind trunk")
 
     o = sub.add_parser("open", help="hubnode: open a job")
-    o.add_argument("name")
+    o.add_argument("name", nargs="+", help="the job's name; with --dry-run, one or more specs")
+    o.add_argument("--dry-run", action="store_true",
+                   help="print what would collide if each named spec opened as a job, and open nothing")
     o.add_argument("--spec", default="", help="the job's spec: a path, or a line")
     o.add_argument("--branch")
     o.add_argument("--owns", nargs="*")
@@ -23655,6 +23970,7 @@ def main(argv: list[str] | None = None) -> int:
     co = sub.add_parser("checkout", help="hubnode: make a role's checkout (a review, a check, a publish); the command that records its work removes it")
     co.add_argument("kind", choices=["review", "check", "publish"])
     co.add_argument("name", nargs="?", help="review: the job; check: a name (default trunk's); publish: the tag")
+    co.add_argument("--tiers", metavar="FILE", help="review: the tool's tiers map, so the packet names the reviewer's model")
     co.add_argument("--at", help="review: a commit of the job's (default its tip); check: a ref (default trunk's tip)")
     se = sub.add_parser("send", help="write a message for the hubnode into the trunk checkout's inbox")
     se.add_argument("node")
@@ -23723,6 +24039,8 @@ def main(argv: list[str] | None = None) -> int:
     rv.add_argument("--change", action="store_true",
                     help="review-change: what changed since the job's last recorded review")
     rv.add_argument("--blocking", type=int, help="how many blocking findings it left")
+    rv.add_argument("--findings", action="store_true", help="read what the review found from stdin, for the next review's packet")
+    rv.add_argument("--tiers", metavar="FILE", help="the tool's tiers map: warn when the review ran in the worker's model family")
     rl = sub.add_parser("roles", help="each role's model tier and effort in effect")
     rl.add_argument("--from", dest="from_", type=setting_pair, metavar="TIER,EFFORT",
                     help="the starting session's own tier and effort: how to start each role")
@@ -23834,6 +24152,11 @@ def main(argv: list[str] | None = None) -> int:
     rg.add_argument("--store-get", metavar="PATH", help="print an item's stored judgment, if it still holds")
     rg.add_argument("--store-put", metavar="PATH", help="store an item's judgment, a JSON object on stdin")
     rg.add_argument("--close", action="store_true", help="hubnode, on trunk: remove the finished specs, their scopes kept on their notes, in one commit")
+    wv = sub.add_parser("wave", help="how a wave should run, worked out before its jobs open")
+    wv.add_argument("action", choices=["plan"], help="plan: what would collide, each role's settings, the shared files and the sessions")
+    wv.add_argument("scope", metavar="PHASE/SCOPE")
+    wv.add_argument("--json", action="store_true", help="the wave's entry in `jig rig --json`, with the plan under `plan`")
+    wv.add_argument("--tiers", metavar="FILE", help="the tool's tiers map, so the plan names each role's model")
     pv = sub.add_parser("privacy", help="what a refused push holds and what to write instead, the owner's permit for one push, the history's finds")
     pv.add_argument("action", nargs="?", choices=["identity", "history"], help="identity: the owner's details and the token key; "
                     "history: every find in every branch and tag here, read-only")
@@ -23895,7 +24218,7 @@ def main(argv: list[str] | None = None) -> int:
         "roles": cmd_roles, "flows": cmd_flows, "next": cmd_next,
         "survey": cmd_survey, "reading-list": cmd_reading_list, "systems": cmd_systems, "update": cmd_update, "repos": cmd_repos, "staging": cmd_staging,
         "item": cmd_item, "release": cmd_release, "propose": cmd_propose, "roadmap": cmd_roadmap, "family": cmd_family,
-        "rig": cmd_rig, "inbox": cmd_inbox, "send": cmd_send, "watch": cmd_watch,
+        "rig": cmd_rig, "wave": cmd_wave, "inbox": cmd_inbox, "send": cmd_send, "watch": cmd_watch,
         "move-in": cmd_move_in, "move": cmd_move, "privacy": cmd_privacy, "export": cmd_export,
         "schema": cmd_schema, "grant": cmd_grant,
     }[args.cmd]
