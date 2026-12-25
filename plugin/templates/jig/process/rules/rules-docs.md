@@ -463,3 +463,57 @@ the tree the remap leaves — a page alone in its folder today that another row 
 in the right form — unless
 `findings` records the owner's exception for that page; the refusal names the page, survey's
 destination and the entry to record. Survey names such rows in a remap already on trunk.
+
+## Cites
+
+A repo that relies on text in another repo says so in one file, `.jig/product/cites.json`: a
+list of rows, one per cited file or section. A row has `cite`, `<repo>/<path>` with an optional
+`#<heading>` for one section of a markdown file (the heading line through the line before the
+next heading of its level or higher), where `<repo>` is the cited repo's name in `jig repos`;
+`hash`, of that text as last read; `at`, the cited repo's commit it was read at; optional
+`guards`, globs of this repo's files that implement it, and `guarded`, the blob id of each of
+those files when the row was stamped; and optional `hold`, a release tag of the cited repo. A held row is that repo's pin, and it may name any registered repo. In a repo anyone can read,
+a repo outside its family is written as its token (`rules-workflow.md`, What a push may hold),
+and the row finds the repo by it. The list is
+written by a session and approved by the owner, a row at a time, and found again with a plain
+search: jig suggests no rows. No row records a difference. A repo working ahead of a cited text
+re-stamps the row and stages its request to that repo (`rules-staging.md`), and the staged
+request is the only record of the difference.
+
+A row with no `hold` is read at the cited repo's trunk (the branch its jig config names, else
+its origin's default branch, else a local `main`, else `master`, and the branch its checkout is
+on only when it has none of these; read at the origin's copy when the checkout has no local
+branch of that name or its local one is behind), a held row at its tag. A row is
+**changed** when that text's hash isn't the row's, **missing** when its file, heading or tag
+isn't there or its heading is there more than once, **behind** when it is held and the cited repo has a newer tag in which the text
+differs, and **not reached** when its repo isn't on this machine or its name finds more than one.
+
+`jig cites` lists each row that isn't read as stamped, or what is wrong with the file: every
+reader refuses to trust a file of the wrong shape, and release refuses it. A session walks each to one of two ends:
+nothing here needs to change, and `jig cites stamp <cite>` writes its `hash` and `at` (the commit
+that re-stamps it is the record that someone read the change); or a spec for the change here, the
+row staying changed until that spec's work re-stamps it. A stamp writes `guarded` afresh. `jig cites stamp <cite> --hold <tag>`
+moves a held row. `jig gate` and `jig rig` report the rows and refuse nothing; `jig release`
+refuses while any row is changed, missing, behind or not reached, naming each
+(`rules-release.md`).
+
+The commit hook refuses a change the branch makes to a file under a row's `guards` unless the
+file stands as that row's `guarded` says (C1): only a stamp made after the change answers it,
+and a row never stamped answers nothing. Two jobs changing different files under one row each
+answer for their own file. When their syncs meet in `cites.json`, the job keeps both sides' rows,
+guards and holds, then re-stamps: a result that matches both sides apart from stamps is a
+re-stamp like any other, and one that drops or changes either side's rows owes a review. The hook also refuses a cites file that isn't a list
+of rows of those keys, or cites one text twice.
+
+Cited text is an input to whatever reads it. A build or test that reads held text asks
+`jig cites path <cite>`, which prints a path where the cited file is at the held tag: jig fills
+it on demand from the cited repo's checkout on this machine, under `.git/jig/cites/`, with only
+the cited paths, checks it against the row's hash each time, and fails, naming the repo, when the
+repo isn't on the machine. Nothing is committed and nothing is fetched. A commit that changes
+`cites.json`, a re-stamp or a moved `hold` included, still spends a check; one that only re-stamps
+rows needs no review-change, as a handoff note needs none (`rules-workflow.md`, Workflow).
+
+A docs-only repo whose text others hold a tag of sets `"held": true` in
+`.jig/process/config.json`, since a repo can't see who cites it. There a change to a page under
+`docs/` comes with a line under `## Unreleased` in `CHANGELOG.md`, or a
+decision record (C2), judged on the branch since it left trunk.

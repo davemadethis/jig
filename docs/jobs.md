@@ -139,7 +139,8 @@ trunk afterward. A batch that fails is traced to the merge that broke it.
 
 `python3 .jig/jig.py sync` brings trunk into a job. In the append files (`append_files` in the
 config, plus the changelog), lines both sides only added resolve themselves. A clean sync
-needs no new review. Anything else stops with
+needs no new review, and nor does a commit that only re-stamps `.jig/product/cites.json` rows;
+a sync settled that way counts only when its cites file matches both sides apart from stamps. Anything else stops with
 the files named. A sync resolved by hand gets a review of what changed before the next handoff.
 
 ## Bugs
