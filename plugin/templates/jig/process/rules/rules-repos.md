@@ -23,7 +23,8 @@ declaration: with no `--visibility`, init refuses and writes nothing. The first 
 by hand, each in a commit on that repo's trunk.
 
 The commit hook refuses a value outside the table, a `visibility` that is missing, `publics` on a
-repo that isn't private, `head` beside `family` (a head has no head) and `head` beside `docs_only`
+repo that isn't private, `head` beside `family`, naming this repo or
+naming a repo with a head of its own (a head has no head), and `head` beside `docs_only`
 (a docs-only repo is its family's head). It refuses `kind`, `type`, `members`, `meta`, `paras`,
 `pair` and `side`, naming each one's hand step, and while trunk's config holds one, every other
 commit, every push, `jig release` and `jig export` refuse too: jig can't tell what the repo may

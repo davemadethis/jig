@@ -12,7 +12,7 @@ A family is now any repos naming one head, a docs-only repo or not, and some hol
 
 ## Decision
 
-Always, a repo's own table lives in the schema named in that repo's jig config and is named `<system>_<objects>` for the system that owns it; a member of a family with a database names the schema its head names. A repo with no database names none, and isn't asked for one.
+Always, a repo's own table lives in the schema named in that repo's jig config and is named `<system>_<objects>` for the system that owns it; a member of a family with a database names the schema its head names. A member with no database names none, and isn't asked for one.
 
 Interpreted: a view joins a `v` to the system prefix, `<system>v_<objects>`, after the administrator's `abcv`; the owner's own example put the `v` before the last underscore. A primary key is `<object>_id`, and the object's name goes in the key only, not in every column. The owner, 2026-12-09, of that last reading: "good fix".
 
@@ -22,7 +22,7 @@ Interpreted: these are the stager's.
 
 - A table's name says which system's page and tests go with it.
 - The repo's own tables never live in `public`, so each tool that makes tables must be pointed at the schema.
-- A member whose head names no schema is refused one until the head names it.
+- The head names the family's schema even where it has no database itself: until it does, a member is refused one.
 - A library's own tables keep the library's names and are exempt. The owner said yes to that exemption.
 
 ## Replaces

@@ -182,7 +182,7 @@ command that lets your desktop app start these sessions without a permission pro
 what, what waits on you (the notes sessions left you among it), and the [roadmap](glossary.md#roadmap)'s next step. Then it asks you one batch of decisions
 and acts on your answers. `/jig:rig auto` writes the specs and starts the jobs it can without
 asking, and leaves your questions open for later. In a [family](glossary.md#family) it opens with the family's
-type, head and members, and who couldn't be reached.
+name, head and members, or the head it couldn't find.
 
 A roadmap scope with two or more specs that can start now is a wave. The rig prints one `wave:`
 line for it, with the sessions it needs: per job a worker and two reviewers, and per wave a

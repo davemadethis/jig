@@ -13,7 +13,7 @@ A repo takes the standard by setting `data` in `.jig/process/config.json`:
 
 | Key | What it holds |
 |---|---|
-| `schema` | the schema every table and view lives in; a metarepo and its pararepos share one name |
+| `schema` | the schema every table and view lives in; a family shares one name, its head's, which the head gives even with no database of its own |
 | `app_role` | the role the running app connects as, which only reads and writes rows |
 | `library_tables` | the tables a library owns, which keep its names |
 | `migrations` | globs matching the migration files |

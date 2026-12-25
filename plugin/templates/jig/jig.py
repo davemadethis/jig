@@ -8062,7 +8062,7 @@ def cmd_cites(root: Path, args) -> int:
 # ------------------------------------------------------------------- metarepo
 
 # A metarepo holds a set of repos' shared definitions, decisions and conventions: docs only.
-# Everything here is off unless the config's kind is meta.
+# Everything here is off unless the config says docs_only.
 # The files C2 asks a change line for: jig's fixed set, never a setting.
 ENTRY_PAGES = "docs/**/*.md"
 DECISION_STATUSES = ("open", "proposed", "accepted", "superseded", "rejected")
@@ -8161,8 +8161,8 @@ def visibility_step(conf: dict) -> list[str]:
 
 
 def family_problems(conf: dict) -> list[str]:
-    """Why a config's family keys can't be committed, judged from the config alone
-    (rules-repos.md)."""
+    """Why a config's family keys can't be committed (rules-repos.md): judged from the config, and
+    from its head's where that is on this machine."""
     out = visibility_step(conf)
     head, family, vis, publics = (conf.get(k) for k in ("head", "family", "visibility", "publics"))
     named = lambda v: isinstance(v, str) and bool(v.strip())
@@ -8178,6 +8178,10 @@ def family_problems(conf: dict) -> list[str]:
         out.append(f"`visibility` must be public or private, not {json.dumps(vis)}")
     if head and family:
         out.append("`head` and `family` are both set: only a family's head names the family, and a head has no head")
+    if named(head) and name_in(head, {conf.get("name") or ""}):
+        out.append("`head` names this repo: a family's head has none, so leave the key out")
+    elif named(head) and (theirs := links_of(listed_config(head) or {}).head):
+        out.append(f"`head` is {head}, which names a head of its own, {theirs}: a head has no head, so name that one")
     if head and docs_only(conf):
         out.append("`head` and `docs_only` are both set: a docs-only repo is its family's head")
     if publics and vis != "private":
@@ -10029,7 +10033,8 @@ def touch_names(root: Path, trunk: str) -> dict[str, str]:
         return names
     rec = family_record(main_root(), conf)
     if kind == "para":
-        names[rec.head.casefold()] = META_KEY
+        # As its config spells it too: the config travels, and this machine's name for it may differ.
+        names.update({n.casefold(): META_KEY for n in (rec.head, links_of(conf).head)})
     for p in rec.members if rec.head == rec.me else ():
         names.setdefault(p.casefold(), p)
     return names
@@ -12206,8 +12211,8 @@ def cmd_repos(root: Path, args) -> int:
         if args.kind and args.path:
             name, path = args.kind, Path(args.path).expanduser().resolve()
         elif args.kind in (*KIND_NAMES, "repo"):
-            die(f"usage: jig repos add [<path>] [--name N], or add <name> <path>: a repo's kind is "
-                f"its {CONFIG}'s, never given here", 2)
+            die(f"usage: jig repos add [<path>] [--name N], or add <name> <path>: what a repo is, "
+                f"its {CONFIG} says", 2)
         else:
             path = Path(args.kind).expanduser().resolve() if args.kind else here
             name = args.name or (sorted(repo_identity(path)) or [path.name])[0]
@@ -15808,7 +15813,7 @@ def ensure_roadmap(root: Path, trunk: str = "", *, init: bool = False, write: bo
     written. Lines go to stderr, so `--json` stays parseable."""
     if init:
         if is_para(root) and (root / ROADMAP).is_file() and empty_roadmap(read_raw(root / ROADMAP)):
-            # An init before the config said kind para wrote the seed: a pararepo plans from its
+            # An init before the config named a docs-only head wrote the seed: a pararepo plans from its
             # metarepo's, and an empty structure holds nothing.
             if git("ls-files", "--", ROADMAP, cwd=str(root)):
                 git("rm", "-q", "-f", "--", ROADMAP, check=True, cwd=str(root))
@@ -16836,7 +16841,7 @@ def leaves_own_roadmap(para: dict) -> list[str]:
     """The pararepo's commit removing its own roadmap, once its phases and lists are the
     metarepo's, read on its trunk."""
     if empty_roadmap(at_rev(Board.trunk_name(main_root()), ROADMAP)):
-        # The empty structure an init wrote before the config said kind para: it holds nothing.
+        # The empty structure an init wrote before the config named a docs-only head: it holds nothing.
         return []
     loc = meta_checkout(main_root(), para)
     if loc is None:
@@ -19734,8 +19739,8 @@ D19_LINE_MARK = re.compile(r"\bjig D19:\s*\S")
 
 def data_config_problems(conf: dict) -> list[str]:
     """Why the config's `data`, `hazards`, `hazard_signoffs` or `exposure` can't be committed: an
-    unknown key under `data`, a value of another shape, a hazard or an exposure off its list, and in a pararepo a
-    schema other than its metarepo's."""
+    unknown key under `data`, a value of another shape, a hazard or an exposure off its list, and in a family's
+    member a schema other than its head's."""
     out: list[str] = []
     if "data" in conf:
         d = conf["data"]

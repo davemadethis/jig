@@ -2167,7 +2167,7 @@ out=$($J repos add 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^rp (ortho) → ' && python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['rp']; assert 'kind' not in e and e['path'].endswith('/rp'), e\"" "$out"
 msg="repos add: a kind given is refused, naming the config that says it"
 out=$($J repos add meta 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'kind is its .jig/process/config.json'" "$out"
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'what a repo is, its .jig/process/config.json says'" "$out"
 msg="repos: the list reads each repo's kind from its config"
 cfgset docs_only true; out=$($J repos 2>&1); git checkout -q -- .jig/process/config.json
 expect_pass sh -c "echo \"\$0\" | grep -qE '^  rp +meta '" "$out"
@@ -10952,6 +10952,7 @@ expect_pass python3 -c "import json; c = json.load(open('.jig/process/config.jso
 frefuse "a docs_only that isn't true" "docs_only. must be true, or left out" docs_only false
 frefuse "a head that names no repo" "head. must be the head's name in .jig repos., or left out" head '["b"]'
 frefuse "head beside family" "head. and .family. are both set: only a family's head names the family" head '"b"' family '"bfam"'
+frefuse "a head that is the repo itself" "head. names this repo" head '"fam-o"'
 frefuse "head beside docs_only" "head. and .docs_only. are both set: a docs-only repo is its family's head" head '"b"' docs_only true
 frefuse "a visibility jig doesn't know" 'visibility. must be public or private, not "secret"' visibility '"secret"'
 frefuse "publics on a repo that isn't private" "only a private repo exports to publics" publics '["s"]'
@@ -10965,6 +10966,9 @@ CH="$T/code-head"; pcnew "$CH" && git add -A && git commit -qm init && $J init -
 CM="$T/code-member"; pcnew "$CM" && git add -A && git commit -qm init && topara code-head >/dev/null && git add -A && git commit -qm board && $J repos add >/dev/null
 mkdir -p src && printf 'x = 1\n' > src/x.py && git add -A; out=$(git commit -qm code 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && test -f .jig/project/roadmap.json && $J repos | grep -qE '^  code-member +ortho ' && $J repos | grep -qx 'family codefam: head code-head, members code-member'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="families: a head that has a head of its own is refused, naming that one"
+pcnew "$T/third" && git add -A && git commit -qm init && topara code-member >/dev/null; git add -A; out=$(git commit -qm board 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'head. is code-member, which names a head of its own, code-head'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="families: a docs-only repo refuses a commit adding code"
 pcnew "$T/docs-head" && git add -A && git commit -qm init && tometa docs-head >/dev/null && git add -A && git commit -qm board
 mkdir -p src && printf 'x = 1\n' > src/x.py && git add -A; out=$(git commit -qm code 2>&1); rc=$?
@@ -10987,6 +10991,14 @@ expect_pass sh -c "test $rc = 0 && git -C '$T/fam-site' ls-tree -r --name-only v
 rm -f "$T/identity.json"
 msg="families: jig status and jig rig open with the family line"
 expect_pass sh -c "$J status | head -1 | grep -q '^Family fmfam: head fm, members fp' && $J rig | head -1 | grep -q '^Family fmfam: head fm, members fp'"
+msg="families: a member whose config names its head by an alias cites it by that alias, and by its listed name"
+$PJ repos alias fm fmx >/dev/null; cfgset head '"fmx"' && git add -A && git -c core.hooksPath=/dev/null commit -qm "head by alias"
+both() { local n; for n in fmx fm; do m2 "### D-0001 x
+Accepted (owner, 2026-11-03).
+Touches: $n/docs/glossary.md
+
+x" || return 1; done; }
+expect_pass both
 msg="families: one reader: outside links_of, and family_problems and visibility_step which judge them, jig.py reads no family key from a config"
 expect_pass sh -c "! awk '/^def (links_of|family_problems|visibility_step)\\(/{f=1} /^def /&&!/^def (links_of|family_problems|visibility_step)\\(/{f=0} !f' '$P/jig/jig.py' | grep -nE 'get\\(\"(head|family|visibility|publics)\"|\\[\"(head|family|visibility|publics)\"\\]'"
 }

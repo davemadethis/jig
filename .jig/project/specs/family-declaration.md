@@ -49,6 +49,7 @@ Filled in by the trim session:
 - `Interpreted:` While trunk's config holds a removed key (`kind`, `type`, `members`, or an older jig's `meta`, `paras`, `pair` or `side`), jig refuses every commit but the one that removes them, and every push, release and export, naming the hand steps. It is the refused keys' own test: no old value is read.
 - `Interpreted:` A repo whose head isn't on this machine reads as a para, since jig can't tell; the one line in `jig rig` and `jig status` says so.
 - `Interpreted:` A public is outside the private repo's family, so an export whose text names the private repo is refused.
+- `Interpreted:` A repo's own publics are written plainly in its text, though they are in no family: its config lists them, and anyone may read them.
 - `Interpreted:` The commit hook refuses `head` beside `family` or `docs_only`: a head has no head, and a docs-only repo is its family's head.
 - `Interpreted:` `jig update`'s check lists a config still holding `kind`, `type` or `members`. The hand steps: set `docs_only` in the docs repo, set `head` in each member, set `family` in the head, delete the three keys.
 
