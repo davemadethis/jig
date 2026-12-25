@@ -1,7 +1,7 @@
 {
   "firmware-domain-ruleset": {
     "spec": ".jig/project/specs/firmware-domain-ruleset.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/templates/jig/process/rules/rules-firmware.md",
@@ -18,7 +18,8 @@
       "plugin/skills/worker/SKILL.md",
       "plugin/skills/reviewer/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "worker-chain": {
     "spec": ".jig/project/specs/worker-chain.md",
