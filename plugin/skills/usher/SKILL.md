@@ -67,16 +67,21 @@ their own secrets manager. Never ask for a secret's value, and never open a file
 that would show one, a real `.env` included. If a value turns up anyway, don't repeat it, and tell
 the owner where it is.
 
-**Files.** Copy what `Files:` names. Refuse a path that leads out of the template or out of this
-repo, or into `.git/`. Where a file is already here, show the difference and ask.
+**Files.** List what `Files:` names, then copy it. Refuse a path that leads out of the template or
+out of this repo, or into `.git/`, and refuse `.jig/jig.py` and `.jig/process/config.json`. Where a
+file is already here, show the difference and ask. Show a new file that a tool runs by itself (a
+`package.json` with scripts, a CI workflow, a hook, an agent's settings) and wait for a yes.
 
 **Wiring.** Edit what the module needs: its configs, `.jig/process/scripts/publish.sh`, and the
 `package.json` scripts. Those scripts run later without a question, so show each edit to them and
-wait for a yes.
+wait for a yes. `publish.sh`'s own header says what its `TODO` line does: read it before you wire
+a step in.
 
 **Variables.** Before writing any env file, run `git check-ignore -q .env`. If it isn't ignored,
 add `.env` to `.gitignore`; if `git ls-files .env` shows it is tracked, stop and tell the owner.
-Then add the module's `Env:` fragment to this repo's `.env.tpl`, and no other module's:
+Run `git check-ignore -v .env.tpl` too: a pattern such as `.env*` hides it from the commit, so
+show the owner the `!.env.tpl` line that brings it back and add it on their yes. Then add the
+module's `Env:` fragment to this repo's `.env.tpl`, and no other module's:
 
 - with a `secrets_cli`, each variable with the reference the template gives for that command;
 - with none, or where the template gives no reference for it, the names alone (`NAME=`), and the
@@ -89,16 +94,20 @@ them to run themselves, with no value in them. Don't run them.
 
 **A data module.** Three more edits, each shown first:
 
-1. Ask for the schema's name and set `data.schema` in `.jig/process/config.json`, keeping every
-   other key. It is the only key this skill writes there.
-2. Uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`; add it if the script
-   has none.
-3. Add a `db:migrate` script to `package.json`, where the repo has one, running the module's own
+1. Set `data.schema` in `.jig/process/config.json`, keeping every other key. A value already there
+   stays. Otherwise ask for the schema's name, and in a member of a family offer its head's. It is
+   the only key this skill writes there.
+2. Add a `db:migrate` script to `package.json`, where the repo has one, running the module's own
    migration command.
+3. Uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`; add it if the script
+   has none. Make this the last edit of the whole run, after The pointer in `AGENTS.md`.
 
-Tell the owner three things: `jig survey` reads the committed config, so it can confirm the step
-only once they commit; every check fails until the variable holding the database's URL is set; and
-`/jig:init` step 5 lists the rest of the data rules' setup.
+From that edit on, the check fails until the variable holding the database's URL is set,
+PostgreSQL's client tools are installed and the database holds the schema, which `jig schema
+setup` creates. That failure is expected and the owner's to clear: never work around it, and tell
+them those three needs. Tell them too that `jig survey` reads the committed config, so it can
+confirm the step only once they commit, and that `/jig:init` step 5 lists the rest of the data
+rules' setup.
 
 ## 4. The pointer in `AGENTS.md`
 
