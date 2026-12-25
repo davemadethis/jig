@@ -271,7 +271,8 @@ FLOWS = {
              "trigger": "a sync with a hand-resolved conflict", "controls": "a clean sync needs nothing"},
     "Bug": {"steps": "investigate → spec ⇢ Job",
             "trigger": "a worker's third blocking review, a feedback group, or the owner's `/jig:investigator`",
-            "controls": "in a job, the investigator's one fix round, then a new worker; "
+            "controls": "in a job, the worker starts the first and builds its fix, one round; a second only on "
+                        "the owner's go, the investigator's one fix round, then a new worker; "
                         "never on a session's own reading that something is broken"},
     # The drafter sorts each group as it groups: an obvious flaw, its cause seen, skips investigate.
     "Feedback": {"steps": "group + sort ⇢ investigate + spec ⇢ Job",
@@ -296,10 +297,10 @@ FLOWS = {
 # The sessions a wave starts on the owner's word. The host lets a session start others only on the
 # owner's own turn, so a step that waited for its session to start would wait on the owner. Each
 # job needs a worker and two reviewers (review-work, then a fresh one for review-change); the wave
-# shares a checker for its batch check, an investigator for a Bug, and two spare reviewers for
-# reviews past the second.
+# shares a checker for its batch check and two spare reviewers for reviews past the second. No
+# investigator: a job's first is its worker's subagent, and a second waits on the owner anyway.
 WAVE_PER_JOB = {"workers": 1, "reviewers": 2}
-WAVE_SHARED = {"checker": 1, "investigator": 1, "spare reviewers": 2}
+WAVE_SHARED = {"checker": 1, "spare reviewers": 2}
 # Whatever the config says. Everything else the hubnode may propose to change, with a reason,
 # and applies only on the owner's yes.
 FIXED_RULES = [f"{MERGE_WORD} before merge, the owner's alone before push, release and publish",
@@ -2236,6 +2237,14 @@ def bug_for(text: str) -> str:
     return ""
 
 
+def bug_go(text: str) -> bool:
+    """Whether a bug spec quotes the owner's go for it: `Bug-go: <date> "<their words>"` on a line
+    of its own outside fenced code. A job's second Bug starts on it, so a stop is the owner's to end."""
+    lines = text.splitlines()
+    return any(out and re.fullmatch(r'Bug-go:[ \t]*\d{4}-\d{2}-\d{2}[ \t]+"[^<>]*[^<>\s"][^<>]*"[ \t]*', line)
+               for line, out in zip(lines, unfenced(lines)))
+
+
 def waiting_specs(root: Path, board: "Board") -> dict[str, str]:
     """Specs no job has taken yet, path → text: no open job names it, and no handoff note's
     `Spec:` line names it, by its path or its file name alone. A spec leaves when it is deleted."""
@@ -3704,51 +3713,73 @@ def review_kind(data: dict) -> str:
 
 
 class Builder(NamedTuple):
-    """Who holds a job's build: worker N, or the investigator from its bug spec on."""
+    """Who holds a job's build: worker N, or the investigator from a bug spec the owner sent it on."""
     role: str
     n: int          # the newest worker's number, counted over the whole job
     strikes: int    # the blocking reviews this holder has had in the job's current part
     bug: str        # the commit of the bug spec whose one fix round is running, or ""
     handed: bool    # the newest strike is the investigator's: worker N takes over from its brief
+    bugs: int       # the job's bug rounds so far, over every part: only the first needs no word
 
 
 def builder(job: str, chain: list[str]) -> Builder:
     """The holder of JOB's build at the tip of CHAIN (newest first), replayed from its commits. A
     review that records blocking findings, full or change, is a strike, and a clean one resets
-    nothing. A bug spec gives the build to the investigator for one strike; that strike gives it
-    to a new worker, who starts at 0. A commit adding a handoff note, `--partial` too, ends the
-    part, so its strikes and its bug round end with it; a review of that commit is the next part's."""
+    nothing. The job's first bug spec, at the worker's last strike, gives that worker one strike
+    more. Any other gives the build to the investigator for one strike; that strike gives it to a
+    new worker, who starts at 0. After the first, a bug spec starts its round only once it quotes
+    the owner's go. A commit adding a handoff note, `--partial` too, ends the part, so its strikes
+    and its bug round end with it; a review of that commit is the next part's."""
     if not chain:
-        return Builder("worker", 1, 0, "", False)
+        return Builder("worker", 1, 0, "", False, 0)
     newest = dict(review_log())
     # --no-merges: a sync bringing trunk's notes in ended no part of this job.
     # -M with both paths: the update's move of the notes is a rename, no note added.
     noted = set(git("log", "--first-parent", "--no-merges", "-M", "--diff-filter=A", "--format=%H",
                     chain[0], "--", HANDOFFS).splitlines())
-    bugs = bug_rounds(job, chain, newest)
-    role, n, strikes, bug, handed = "worker", 1, 0, "", False
+    specs = bug_specs_of(job, chain, newest)
+    role, n, strikes, bug, handed, bugs = "worker", 1, 0, "", False, 0
+    sent = set()    # the commits where a spec after the first quotes the owner's go
     for c in reversed(chain):
         if c in noted:
             strikes, bug, handed = 0, "", False
-        if c in bugs:
-            role, strikes, bug, handed = "investigator", 0, c, False
+        for named, go in specs:
+            if named == c and not bugs:
+                bugs, bug, handed = 1, c, False
+                role, strikes = ("worker", STRIKES - 1) if strikes >= STRIKES else ("investigator", 0)
+            elif named == c:
+                sent.add(go)
+        if c in sent:
+            role, strikes, bug, handed, bugs = "investigator", 0, c, False, bugs + 1
         if read_blocking(newest.get(c)):
-            if bug:
+            if bug and role == "investigator":
                 role, n, strikes, bug, handed = "worker", n + 1, 0, "", True
             else:
                 strikes, handed = strikes + 1, False
-    return Builder(role, n, strikes, bug, handed)
+    return Builder(role, n, strikes, bug, handed, bugs)
 
 
-def bug_rounds(job: str, chain: list[str], reviews: dict[str, dict]) -> set[str]:
-    """The commits of CHAIN (newest first) where a spec first named JOB in a `Bug-for:` line, each
-    starting a bug round. Only a spec's first commit: one edited, or moved, is the same bug's, and
-    would otherwise reset the strikes again. One that stopped naming JOB before any review (a line
-    taken out of a draft) starts none; one a review used counts even once it is deleted."""
+def bug_stop(name: str, held: Builder) -> str:
+    """What a job at its last strike waits for, the one sentence every refusal and `jig next` give."""
+    if not held.bugs:
+        return (f"Bug runs next: the worker starts the investigator, and commits its spec, with "
+                f"`Bug-for: {name}` on a line of its own")
+    return (f"the job has had its Bug, so it waits on the owner. A second runs only on the owner's go, in a "
+            f"new session: its spec, at a new path, carries `Bug-for: {name}` and "
+            f"`Bug-go: <date> \"<the owner's words>\"`, each on a line of its own")
+
+
+def bug_specs_of(job: str, chain: list[str], reviews: dict[str, dict]) -> list[tuple[str, str]]:
+    """For each spec that named JOB in a `Bug-for:` line within CHAIN (newest first): the commit it
+    first did, and the one it first quoted the owner's go in too, or "". Only the first commits: a
+    spec edited, or moved, is the same bug's, and would otherwise reset the strikes again. One that
+    stopped naming JOB before any review (a line taken out of a draft) is left out; one a review
+    used counts even once it is deleted."""
     tip, at = chain[0], {c: i for i, c in enumerate(reversed(chain))}
     base = git("rev-parse", "-q", "--verify", f"{chain[-1]}^")
-    # Each spec's path: the commit it first named JOB in ("" before CHAIN), and the one it stopped in.
-    spans = {f: ["", ""] for f in bug_specs_at(base, job)} if base else {}
+    # Each spec's path: the commit it first named JOB in ("" before CHAIN), the one it stopped in,
+    # and the one it first quoted the go in.
+    spans = {f: ["", "", ""] for f in bug_specs_at(base, job)} if base else {}
     commit = ""
     for line in git("-c", "core.quotePath=false", "log", "--reverse", "--first-parent", "--no-merges", "-M",
                     "--diff-filter=AMRD", "--name-status", "--format=%x00%H",
@@ -3759,13 +3790,16 @@ def bug_rounds(job: str, chain: list[str], reviews: dict[str, dict]) -> set[str]
             status, *old, path = line.split("\t")
             if old and old[0] in spans:
                 spans[path] = spans.pop(old[0])
-            names = status != "D" and bug_for(git_raw("show", f"{commit}:{path}")) == job
+            text = git_raw("show", f"{commit}:{path}") if status != "D" else ""
+            names = bug_for(text) == job
             if path in spans:
                 spans[path][1] = "" if names else commit
             elif names:
-                spans[path] = [commit, ""]
-    return {start for start, end in spans.values() if start and (
-        not end or any(at[start] <= at[c] < at[end] for c in reviews if c in at))}
+                spans[path] = [commit, "", ""]
+            if names and not spans[path][2] and bug_go(text):
+                spans[path][2] = commit
+    return [(start, go) for start, end, go in spans.values() if start and (
+        not end or any(at[start] <= at[c] < at[end] for c in reviews if c in at))]
 
 
 def fix_brief(job: str, n: int) -> str:
@@ -3837,12 +3871,8 @@ def cmd_reviewed(root: Path, args) -> int:
     # Any review, full or change: a review past the last strike is refused whichever way it's recorded.
     held_by = builder(name, chain)
     if held_by.strikes >= STRIKES:
-        spent = sorted(bug_specs_at(chain[0], name))
-        die(f"{held_by.strikes} reviews of this job recorded blocking findings: strike {STRIKES} starts "
-            f"Bug, and the next review is refused. Commit the investigator's spec, with "
-            f"`Bug-for: {name}` on a line of its own, then review again"
-            + (f". {', '.join(spent)} named the job before these strikes, so editing or moving "
-               f"it counts for nothing: write this spec at a new path" if spent else ""))
+        die(f"strike {STRIKES} of {STRIKES} is on record: {bug_stop(name, held_by)}. Until then no review is "
+            "recorded; an earlier bug spec, edited or moved, counts for nothing")
     ran = {k: v for k, v in (("tier", args.tier), ("effort", args.effort), ("ran", args.ran),
                              ("blocking", args.blocking)) if v is not None}
     if change:
@@ -3877,8 +3907,7 @@ def cmd_reviewed(root: Path, args) -> int:
         # The log now holds this record, so it is counted.
         now = builder(name, chain)
         if now.strikes >= STRIKES:
-            print(f"Strike {STRIKES} of {STRIKES}: Bug runs next; the next review is refused until "
-                  f"the investigator's spec, with `Bug-for: {name}`, is committed")
+            print(f"Strike {STRIKES} of {STRIKES}: {bug_stop(name, now)}. Until then the next review is refused")
         elif now.handed:
             print(f"The investigator's one strike: it writes {fix_brief(name, now.n)}, and a new "
                   f"session, `{name} work {now.n}`, fixes them from it")
@@ -3991,14 +4020,19 @@ def review_step(board: "Board", name: str, branch: str, chain: list[str]) -> tup
     # The owner's rulings may edit the spec, so only a change outside the specs is the fix.
     if held.bug and (not found or chain.index(found[0]) > chain.index(held.bug)) and not [
             f for f in changed_since(held.bug, branch, board) if not f.startswith(SPECS)]:
-        return ("bug fix", *build_goes_on(held), "Bug; once the owner has ruled on its findings")
+        return ("bug fix", *build_goes_on(held), "Bug; the worker builds the investigator's spec, one strike"
+                if held.role == "worker" else "Bug; once the owner has ruled on its findings")
     if not found:
         return ("review-work", *reviewer, "Job; once the work's checks pass")
     reviewed, ran = found
     blocking = read_blocking(ran)
-    if held.strikes >= STRIKES:
-        return "investigate", "investigator", "new session", (
+    if held.strikes >= STRIKES and not held.bugs:
+        return "investigate", "investigator", "fresh context, the worker starts it", (
             f"Bug; a worker's third blocking review: {held.strikes} strikes, and the next review is refused")
+    if held.strikes >= STRIKES:
+        # The owner's step and no role's: starting one here is what the stop is for.
+        return "stopped", "the owner", "says whether a second Bug runs", (
+            f"{blocking} blocking finding{'s' if blocking != 1 else ''} left; {bug_stop(name, held)}")
     strike = "the investigator's one strike" if held.handed else f"strike {held.strikes}"
     if changed_since(reviewed, branch, board, review=True):
         flow = f"Fix, {strike}" if blocking and not held.bug else "Bug" if held.bug else "Fix or Sync"
@@ -4334,8 +4368,7 @@ def cmd_handoff(root: Path, args) -> int:
     if isinstance(ran.get("blocking"), int) and ran["blocking"] > 0:
         held = builder(name, chain)
         if held.strikes >= STRIKES:
-            die(f"the review of {reviewed[:12]} is strike {held.strikes}: Bug runs next, and the investigator, "
-                f"in a new session, finds the cause and makes the fix")
+            die(f"the review of {reviewed[:12]} is strike {held.strikes}: {bug_stop(name, held)}")
         fixer = f"A new session, `{name} work {held.n}`," if held.handed else f"The {held.role}'s session"
         die(f"the review of {reviewed[:12]} recorded {ran['blocking']} blocking finding"
             f"{'s' if ran['blocking'] != 1 else ''}: Fix first. {fixer} fixes them, then "
@@ -19317,7 +19350,7 @@ def wave_plan(root: Path, board: "Board", wave: dict, tiers: dict) -> dict:
     shared = [{"path": x, "order": by,
                "append_only": matches(x, append_globs(board)) or all(only_gains(specs[p], x) for p in by)}
               for x, by in shared_touches(specs, files).items()]
-    sessions = {"workers": len(specs), "investigator": 1, "checker": 1}
+    sessions = {"workers": len(specs), "checker": 1}
     return {"findings": preflight(board, specs, behind, files), "jobs": jobs, "shared": shared,
             "machine_slots": queue_settings()["width"],
             "sessions": {"subagents": dict(sessions, total=sum(sessions.values())), "pool": wave["sessions"]}}
@@ -19346,7 +19379,7 @@ def plan_text(wave: dict) -> str:
     s, p = plan["sessions"]["subagents"], plan["sessions"]["pool"]
     out += ["\nSessions:",
             f"  with subagents: {s['total']} ({s['workers']} workers, each starting its own reviews and checks, "
-            "1 investigator, 1 checker)",
+            "1 checker)",
             f"  with none: {p['total']}, the pool above"]
     return "\n".join(out)
 

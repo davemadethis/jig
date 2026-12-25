@@ -99,7 +99,7 @@ The review still counts.
 | Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `python3 .jig/jig.py open` | merge only on the owner's word or a live grant's |
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a worker's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing, nor one whose cites file matches both sides apart from stamps |
-| Bug | investigate → spec ⇢ Job | a worker's third blocking review, a feedback group, or the owner's `/jig:investigator` | in a job, the investigator's one fix round, then a new worker; never on a session's own reading that something is broken |
+| Bug | investigate → spec ⇢ Job | a worker's third blocking review, a feedback group, or the owner's `/jig:investigator` | in a job, the worker starts the first and builds its fix, one round; a second only on the owner's go, the investigator's one fix round, then a new worker; never on a session's own reading that something is broken |
 | Feedback | group + sort ⇢ investigate + spec ⇢ Job | staged feedback, in the jig repo | one investigate + spec per root cause; an obvious flaw skips investigate, into an unopened spec or the round's fix spec |
 | Draft | spec \| group \| investigate ⇢ read → merge | `python3 .jig/jig.py open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
@@ -169,7 +169,9 @@ review and the items left open, which your next `/jig:decide` draws. The rules a
 that step continues a session or starts a new one, and for a job with changes, the tests they
 run: the changed [systems](glossary.md#system)' tests, then those of the systems that depend on
 them. The hubnode reads it before assigning anything. A job's review says `fresh context, the worker
-starts it`: the worker starts its own reviewer, or the investigator does in its fix round.
+starts it`: the worker starts its own reviewer, or the investigator does in its fix round. A job's
+first `investigate` says the same. A job that has used its first Bug and is blocked again reads
+`stopped — the owner`: it waits for you to say whether a second one runs.
 
 A new session's line ends `start it now`, and so does a draft's read, which needs a fresh context. The hubnode starts it as soon as the step is due, at
 its role's settings, without asking you, and tells you in one line what started; it briefs an
@@ -193,7 +195,7 @@ for it, `/jig:wave` plans it with you, and the rig offers it as one decision. On
 hubnode starts one worker for every spec on that turn, so no later step waits on you to start one. A
 spec that can start now opens as a job. A spec that waits has its worker read the spec and the code
 it waits for, send a short plan, and hold; when that job merges, the hubnode opens the spec's job
-and the same worker goes on. The wave's investigator and checker start too. Each worker starts its
+and the same worker goes on. The wave's checker starts too. Each worker starts its
 own reviewers; where the host has no subagents, the wave starts them as well: two for each job and
 two spare. The hubnode records each worker it starts, and jig reminds it, on your prompts, of any it
 missed. A wave is one scope at most, and your yes on it covers no merge.

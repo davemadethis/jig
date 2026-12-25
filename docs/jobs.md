@@ -112,9 +112,13 @@ checkout. The worker can't record that review, or change it.
 newest review still has blocking findings. The worker's session fills in every heading of the note,
 including which docs pages its change touched, and commits it with the work. A fix after a blocking review gets a review of only
 what changed. A worker's third blocking review stops the loop and starts the bug
-[workflow](glossary.md#workflow) instead. An investigator finds the cause in a new session, you rule on
-what it found, and it makes one fix itself. If the review blocks that fix too, a new worker takes
-the job from the investigator's brief, with three tries of its own.
+[workflow](glossary.md#workflow) instead. The worker starts an investigator in a fresh context, which finds the cause and writes a spec,
+and the worker builds that fix. It asks you only when the fix would change what the job's spec
+promises, or needs an answer your words don't give. If the review blocks that fix too, the job
+stops and waits for you: `python3 .jig/jig.py next` names you, not a role. A second investigation
+runs only on your go, quoted in its spec. It is a new session: you rule on what it found, and it
+makes one fix itself. If that is blocked, a new worker takes the job from the investigator's brief,
+with three tries of its own, and then the job waits for you again.
 
 ## Gate
 

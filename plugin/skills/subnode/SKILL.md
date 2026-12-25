@@ -43,7 +43,7 @@ version alone goes on.
 When your step is done, message the hubnode: the job, your role, the commit or the record
 you made, and the commands you ran with their output. Then `jig next` says what follows;
 continue only when it is yours and the hubnode says so, but a worker, or the investigator once it
-holds a job, goes on by itself from its build to its handoff or its last strike. The hubnode relays your report to the
+holds a job, goes on by itself from its build to its handoff, or until `jig next` names the owner. The hubnode relays your report to the
 owner, so in it an item (a spec, a staged doc) is named by its name; its id goes only in commands
 and files.
 

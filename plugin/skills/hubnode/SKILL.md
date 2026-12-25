@@ -156,8 +156,8 @@ above. Plan it first (`/jig:wave`). On that turn:
   wave's `reading` waits on another job: its worker gets the reading brief (`/jig:worker`, Reading
   first) and has no job or worktree yet. Settle what its plan asks for while it holds. When the job
   it waits on merges, open its job and message that worker the kickoff: no new session.
-- **One investigator and one checker**, with the holding prompt (only the `running` line, then
-  wait): the investigator takes a Bug, the checker the wave's one batch check.
+- **One checker**, with the holding prompt (only the `running` line, then wait), for the wave's one
+  batch check.
 - **Reviewers only where the host has no subagents:** then the wave starts the whole pool its
   `sessions` names, the reviewers holding too. Each review briefs an idle one, never one briefed
   for another review; the spares take the reviews past a job's two. A pool used up before its wave
@@ -197,7 +197,7 @@ trunk only once its read is shown.
 **review** of a job is started by the session that holds its build, as a subagent in a fresh
 context (`/jig:worker`, Review), and the reviewer records it; you hear from the building session at its
 handoff or its last strike. Where the host has no subagents it reports to you, and you start a new
-session for the review, with the packet `jig checkout review <job>` prints as its whole brief. **check**, like every role's test and check runs, goes
+session for the review, with the packet `jig checkout review <job>` prints and the worker's report as its whole brief. **check**, like every role's test and check runs, goes
 through `jig queue`: the machine's queue, shared by every repo on it, runs a few at once and
 hands the cores to the earliest (`.jig/process/rules/rules-workflow.md`, The queue).
 
@@ -243,10 +243,13 @@ fix.
 A gap in jig itself, yours or a subnode's find, is told to the owner, for them to call
 `/jig:feedback` (`.jig/process/rules/rules-jobs.md`, The rules), and never goes into a session's memory.
 
-At a worker's third strike `jig next` names the investigator: start it from
-`/jig:investigator`'s brief, in the job's worktree. Put each finding of its bug spec to the owner
-and send the rulings back: it makes the fix itself, for one strike. When that is blocked, start
-the new worker `jig next` names, `<job> work <n>`, from `/jig:worker`'s brief with the fix brief's
+A job's first Bug is its worker's (`/jig:worker`, Bug), or yours to start where the host has no
+subagents. When `jig next` says a job is stopped for the owner, start nothing: show the owner the
+bug spec and the findings left, and ask whether a second Bug runs (`/jig:decide`). On their go,
+start the investigator from `/jig:investigator`'s brief, in a new session in the job's worktree, with
+their words quoted and dated: its spec carries them, or `jig reviewed` refuses. Put each finding
+of that spec to the owner and send the rulings back: it makes the fix itself, for one strike. When
+that is blocked, start the new worker `jig next` names, `<job> work <n>`, from `/jig:worker`'s brief with the fix brief's
 path (`.jig/process/rules/rules-workflow.md`, Contracts). Bug runs only when a workflow or the owner calls it.
 
 A review with no blocking findings ends the fixing: the job hands off, as `jig next` says.
