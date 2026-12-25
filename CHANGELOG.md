@@ -5,6 +5,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Removed
+
+- **Breaking:** stubnodes are gone: no hubnode on a second machine, no scope handed over. `jig take`, `jig pause`, `jig done-elsewhere` and `jig node`, `jig open --scope --node`, `jig watch --once`, and `jig send`'s needs take, gate, share, open and check (with `--file`, `--run`, `--at`, `--exit` and `--output`) are gone. Reach the one hubnode session from another machine by remote control. `jig send hubnode` writes into the trunk checkout's inbox and pushes nothing. A config holding `stubnodes` is refused at commit, and `jig update` lists it: delete the key.
+
 ### Added
 
 - `jig queue` tells the command it runs which of the machine's slots it holds, in `JIG_QUEUE_SLOT` (from 0), so a repo's `check.sh` can keep one build cache per slot that no two runs at once share. The slots are the machine's: add the repo's own identity to the cache's name.
