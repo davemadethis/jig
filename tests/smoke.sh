@@ -10985,9 +10985,12 @@ expect_pass sh -c "$Jq queue --full -- touch '$T/F2' && test -e '$T/F2' && echo 
 touch "$T/endF"; wait $p1
 
 # The slot a run holds, told by JIG_QUEUE_SLOT: s1 and s2 overlap, s1t is a section of s1's run.
+# s2 starts once s1's section has run: it takes every token and gives none back, so an s1 still
+# waiting for its first would wait until s2 ends.
 $Jq queue -- sh -c "echo \$JIG_QUEUE_SLOT > '$T/s1'; $Jq queue --token -- sh -c 'echo \$JIG_QUEUE_SLOT' > '$T/s1t'; $(waitfor endS)" & p1=$!
+upto "test -s '$T/s1t'"
 $Jq queue -- sh -c "echo \$JIG_QUEUE_SLOT > '$T/s2'; $(waitfor endS)" & p2=$!
-upto "test -s '$T/s1t' && test -s '$T/s2'"
+upto "test -s '$T/s2'"
 msg="queue: two runs at once are told two different slots, each the number of the slot lock its run holds"
 expect_pass sh -c "test \"\$(cat '$T/s1' '$T/s2' | sort | tr -d '\n')\" = 01 && grep -q '/s1t' '$QD/slot-'\$(cat '$T/s1').lock && grep -q '/s2' '$QD/slot-'\$(cat '$T/s2').lock"
 msg="queue: a section under --token is told its run's slot"

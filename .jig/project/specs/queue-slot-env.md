@@ -26,7 +26,7 @@ Source:
 
 - `Interpreted:` Export `JIG_QUEUE_SLOT` as the decimal slot index, `0` to `width - 1`, the number in the `slot-<i>.lock` name the run holds. It is set in the same `dict(os.environ, …)` as the other two variables, so every section a run starts under `--token` sees it.
 - `Interpreted:` A slot is exclusive while held, so two runs that overlap never share a number. The same number is reused by later runs, which is what makes a per-slot cache worth having.
-- `Interpreted:` The number is machine-wide, so the contract tells a repo to include its own identity in any directory it derives (for example a short hash of its top-level path next to the slot number). `jig` derives no directory and knows no build tool.
+- `Interpreted:` The number is machine-wide, so the contract tells a repo to include its own identity in any directory it derives (for example a short hash of its shared git dir, `git rev-parse --path-format=absolute --git-common-dir`, the same in every worktree, next to the slot number). `jig` derives no directory and knows no build tool.
 - `Interpreted:` Trunk's own checks keep their own cache. A repo's script chooses what to do when `JIG_QUEUE_SLOT` is unset, which is always the case outside `jig queue`. The variable is advice for scripts that want it, never a requirement.
 - `Interpreted:` Nothing here changes how many runs may hold slots, the order they arrive in, or the tokens they take.
 

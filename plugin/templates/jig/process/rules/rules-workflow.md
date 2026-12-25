@@ -268,9 +268,8 @@ of the machine's slots, runs the command holding it, and returns the command's e
 holds slots and tokens; it never chooses what runs. The queue is the machine's, not a repo's:
 every run from every repo and worktree on it shares one line, in `~/.local/state/jig/queue/`
 (`XDG_STATE_HOME` honored). Slots and tokens are OS file locks, so a run that dies frees what it
-held with nothing to clean up. jig holds them, not the command, so a process the command leaves
-behind never keeps one. `jig queue` with no command prints the settings and every run, holding
-or waiting, with its repo and its tokens.
+held. jig holds them, not the command, so a process the command leaves behind never keeps one.
+`jig queue` with no command prints the settings and every run, with its repo and its tokens.
 
 The machine's settings are `~/.config/jig/queue.json`, `{"reserve": R, "width": W}`, both
 optional. The **budget** is the cores but the reserve, at least 1 (default reserve 0: every
@@ -282,12 +281,13 @@ guaranteed is the budget over the width, rounded down, at least 1.
 
 The command is told its run's name (`JIG_QUEUE_RUN`), tokens (`JIG_QUEUE_WIDTH`) and slot, from 0
 (`JIG_QUEUE_SLOT`). Overlapping runs never share a slot, so a script can name a build cache by
-it, adding the repo's own identity (a hash of its top-level path): slots are the machine's.
+it. Slots are the machine's: add a hash of `git rev-parse --path-format=absolute
+--git-common-dir`, the repo's own and the same in all its worktrees.
 
 **Tokens.** The runs share the budget as tokens, one per core. Inside a run, `jig queue
 --token -- <cmd>` holds one token while `<cmd>` runs, returning it however `<cmd>` ends: one
 section of a suite. A running section is never paused or killed. Each free token goes first to
-the earliest waiting run below its minimum, otherwise to the earliest waiting run.
+the earliest run below its minimum that waits for one, otherwise to the earliest that waits.
 
 A command that never asks for a token (`cargo`, `npm test`, `pytest -n`) still uses cores, so
 its run holds a block of tokens from its start to its end: every free one when no run waits
