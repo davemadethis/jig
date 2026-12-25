@@ -17,7 +17,6 @@ import functools
 import getpass
 import hashlib
 import hmac
-import io
 import json
 import os
 import posixpath
@@ -147,11 +146,11 @@ OLD_FAMILY_KEYS = {"meta": "`head`, with `type: mono`", "paras": "`members`, wit
                    "pair": "`publics`, or a meso family's `members`", "side": "`visibility`"}
 # A release tag, in every repo: vX.Y.Z, or an older vX.Y.
 TAG_PATTERN = r"^v\d+\.\d+(\.\d+)?$"
-# Board keys jig reads but never writes: absent means jig's defaults, so update adds none of
-# them. Each new optional key goes here, or update calls it unknown.
 # Board keys a jig feature used that is gone: the commit hook refuses a config holding one, and
 # update names it, with the hand step.
 GONE_BOARD_KEYS = {"stubnodes": "a hubnode on a second machine is gone (remote control reaches the one hubnode): delete the key"}
+# Board keys jig reads but never writes: absent means jig's defaults, so update adds none of
+# them. Each new optional key goes here, or update calls it unknown.
 BOARD_OPTIONAL = (
     "derived_files",       # globs derive.sh writes; jig merge commits what they match
     "roles",               # overrides ROLES' tiers and efforts, each with a reason
@@ -21757,10 +21756,9 @@ def node_dir() -> Path:
     return git_common() / "jig"
 
 
-def scope_holds(trunk: str, scope: str, raw: str | None = None) -> list[str] | None:
-    """The entries SCOPE holds on TRUNK (or in RAW), in order; None for no such scope."""
-    holders = roadmap_holders(show_at(trunk, ROADMAP) if raw is None else raw)
-    return holders.get(scope)
+def scope_holds(trunk: str, scope: str) -> list[str] | None:
+    """The entries SCOPE holds on TRUNK, in order; None for no such scope."""
+    return roadmap_holders(show_at(trunk, ROADMAP)).get(scope)
 
 
 def message_text(head: dict, body: str) -> str:

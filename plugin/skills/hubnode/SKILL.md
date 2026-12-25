@@ -195,11 +195,14 @@ hands the cores to the earliest (`.jig/process/rules/rules-workflow.md`, The que
 
 ## The watcher
 
-Keep one `jig watch` running as a background command: it exits when a subnode's message that
-needs something reaches the inbox (`.jig/process/rules/rules-inbox.md`, Inbox). Act on its exit
-notice as on any finished run, with no poll: `jig inbox`, the next step it asks for, then start
-the watcher again. Not after an exit saying waking is off, paused until the owner speaks, or that
-a watcher already runs: say that line to the owner, and wait.
+Where the host can't carry a subnode's message to this session, keep one `jig watch` running as a
+background command: it exits when a subnode's message that needs something reaches the inbox
+(`.jig/process/rules/rules-inbox.md`, Inbox). Act on its exit notice as on any finished run, with
+no poll: `jig inbox`, the next step it asks for, then start the watcher again. Not after an exit
+saying waking is off, paused until the owner speaks, or that a watcher already runs: say that
+line to the owner, and wait. Once the owner answers a question, `jig send hubnode --job <job>
+--needs nothing --answers <id> "<text>"`, its id the question's file name, so it is no longer
+counted as waiting.
 
 ## Reconfiguring
 

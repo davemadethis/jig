@@ -2272,6 +2272,35 @@ msg="R6: on a detached trunk, a number an open job holds is still refused (no fa
 ( cd "$MS/.git/jig/worktrees/R" && $J sync >/dev/null 2>&1 )
 git switch -q --detach main && printf '\n## 4 Four\n' >> docs/d.md && git add -A
 expect_refuse git commit -qm four; git reset -q --hard && git switch -q main
+# A merged job's branch on trunk's remote: a clean merge deletes it, a merge finished by hand
+# leaves it to the next push of trunk, and the deletion is leased to the tip it tested.
+MR="$T/mremote"; mkdir -p "$MR" && git init -q --bare "$MR/origin.git"
+cd "$MR" && git init -q -b main work && cd work && git config user.email t@t && git config user.name t
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && printf 'f\n' > f.py && git add -A && git commit -qm init && $J init --visibility private >/dev/null
+git add -A && git commit -qm board && git remote add origin "$MR/origin.git" && git push -q -u origin main 2>/dev/null
+mjob() {  # mjob <job> <file> <text>: open it, build, hand off, push its branch, mark it gated
+  $J open "$1" --shares "$2" >/dev/null && git add -A && git commit -qm "open $1" \
+    && ( cd ".git/jig/worktrees/$1" && printf '%s\n' "$3" > "$2" && git add -A && git commit -qm "$1" \
+         && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note $1" \
+         && git push -q origin "$1" 2>/dev/null ) && gated "$1"; }
+mjob R1 r1.py r1
+out=$($J merge R1 2>&1)
+msg="merge: a clean merge deletes the job's branch on trunk's remote, and says so"
+expect_pass sh -c "echo \"\$0\" | grep -q 'removed the branch R1 on origin' && test -z \"\$(git ls-remote origin refs/heads/R1)\"" "$out"
+mjob H1 f.py branch && printf 'trunk\n' > f.py && git commit -qam "trunk's f"
+{ $J merge H1; echo "merge rc $?"; printf 'both\n' > f.py && git add f.py && $J merge --number && git commit -q --no-edit && $J merge --done; } > "$MR/h1.out" 2>&1
+msg="merge: a merge finished by hand says the push of trunk deletes its branch, and leaves it on the remote until then"
+expect_pass sh -c "grep -q 'merge rc 1' '$MR/h1.out' && grep -q 'the push of main deletes H1 on' '$MR/h1.out' && test -n \"\$(git ls-remote origin refs/heads/H1)\""
+msg="merge: the push of trunk carrying that merge deletes its branch on the remote (pre-push)"
+expect_pass sh -c "git push -q origin main 2>'$MR/push.out' && grep -q 'removed the branch H1 on origin' '$MR/push.out' && test -z \"\$(git ls-remote origin refs/heads/H1)\""
+mjob A1 a1.py a1 && git merge -q --no-ff --no-edit A1
+out=$($J merge A1 2>&1)
+msg="merge: a job already in trunk merges with ': already in main, entry deleted' ending the subject, and its remote branch goes too"
+expect_pass sh -c "test \"\$(git log -1 --format=%s)\" = 'merge A1: already in main, entry deleted' && echo \"\$0\" | grep -q 'removed the branch A1 on origin' && test -z \"\$(git ls-remote origin refs/heads/A1)\"" "$out"
+msg="merge: the remote deletion is leased to the tip it tested: a branch moved since stays on the remote, named"
+( git push -q origin HEAD~1:refs/heads/lease-x 2>/dev/null && old=$(git rev-parse HEAD~1) && git push -q origin HEAD:refs/heads/lease-x 2>/dev/null \
+  && python3 -c "import importlib.util,sys; s = importlib.util.spec_from_file_location('j', '$P/jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j); j.delete_remote_branch('main', 'lease-x', remote='origin', tip=sys.argv[1])" "$old" ) > "$MR/lease.out" 2>&1
+expect_pass sh -c "grep -q 'left lease-x on origin: it moved past .* Fetch it and see what it holds' '$MR/lease.out' && ! grep -q 'git push origin --delete' '$MR/lease.out' && test -n \"\$(git ls-remote origin refs/heads/lease-x)\""
 }
 
 # ---------------------------------------------------------------- repos
@@ -10774,7 +10803,7 @@ printf -- '---\ninbox: true\nto: app\nnode: hubnode\nfrom: hubnode\nsent: 2026-1
 expect_pass sh -c "! python3 '$P/jig/jig.py' inbox check '$CK/m1.md' >/dev/null && ! python3 '$P/jig/jig.py' inbox check '$CK/m2.md' >/dev/null && ! python3 '$P/jig/jig.py' inbox check '$CK/m3.md' >/dev/null"
 # Stubnodes are gone: their commands and flags, and the config key, which a commit refuses.
 msg="inbox: take, pause, done-elsewhere and node are unknown commands, and open takes no --scope or --node"
-expect_pass sh -c "! $J take K 2>/dev/null && ! $J pause K --why x 2>/dev/null && ! $J done-elsewhere K e --at HEAD 2>/dev/null && ! $J node 2>/dev/null && ! $J open L --scope a/s --node far 2>/dev/null && ! $J watch --once 2>/dev/null"
+expect_pass sh -c "for c in 'take K' 'pause K --why x' 'done-elsewhere K e --at HEAD' 'node'; do $J \$c 2>&1 | grep -q 'invalid choice' || exit 1; done; $J open L --scope a/s --node far 2>&1 | grep -q 'unrecognized arguments' && $J watch --once 2>&1 | grep -q 'unrecognized arguments'"
 msg="inbox: a commit to a config holding stubnodes is refused, naming the key"
 cfgset stubnodes '["far"]'
 out=$(git commit -qam "stubnodes" 2>&1); rc=$?
