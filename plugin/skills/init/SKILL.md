@@ -60,7 +60,7 @@ Then run the plain `init`, and write by hand, in the same commit: `kind: meta` a
 keys in `.jig/process/config.json` (`.jig/process/rules/rules-repos.md`, The config keys), the
 folder names in `genres` in `.jig/product/systems.json`, and an `### <genre>` term for each under
 `# Basic terms` in `docs/glossary.md`, where each genre is defined once: a genre gets no page of
-its own. Write each definition with the owner, or name it as remaining. When other repos hold a
+its own. Delete the `# <this repo>` product `init` seeded there: a docs-only repo builds none. Write each definition with the owner, or name it as remaining. When other repos hold a
 release of its text, also set `"held": true` (`.jig/process/rules/rules-docs.md`, Cites).
 
 **A pararepo** is a repo in a metarepo's family with code of its own: after the plain `init`,

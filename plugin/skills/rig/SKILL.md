@@ -179,7 +179,8 @@ back on the next card and the next run. Nothing is ever dropped for it.
 - **A No phase entry placed:** rig changes no roadmap. The hubnode places it as its skill's "A
   roadmap change" says: `jig roadmap hold <phase>/<scope> <id>` moves it out of No phase into
   the scope (any wait on the entry follows it), the staged diff
-  shown, committed on trunk on the owner's yes.
+  shown, committed on trunk on the owner's yes. In a pararepo it is asked for by a `kind: roadmap`
+  file staged in the metarepo, as a change to a product's section is.
 - **The next step taken:** a spec for it, with the drafter. The roadmap itself is the
   owner's to edit: never change it here.
 

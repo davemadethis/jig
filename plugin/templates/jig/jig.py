@@ -16973,9 +16973,6 @@ def items_by_hand(root: Path, para: bool = False) -> list[tuple[str, str]]:
     return out
 
 
-# The forms before items had ids, read only by the update's steps and its hand list: a spec's `Scope:` line
-# (and a closed spec's, kept on its note), and the `staged:<file>` and `spec:<name>` entries.
-
 def family_by_hand(root: Path, trunk: str) -> list[tuple[str, str]]:
     """`jig update`'s list of what an older jig kept to tie one repo to another, each with its hand
     step: a folder of claims, a copy of another repo's docs, a branch opened to change its text, a
@@ -17009,6 +17006,8 @@ def family_by_hand(root: Path, trunk: str) -> list[tuple[str, str]]:
         + r")(?:[\w.-]+/)*[\w.-]*\.\w+", re.I)
     for f in git("ls-files", "--", "docs/*.md", f"{SPECS}*.md", cwd=str(root)).splitlines():
         text = read_text(root / f, errors="replace") if (root / f).is_file() else ""
+        if is_spec(f) and MOVE_RECORD.search(text):
+            continue   # `jig move` wrote it, naming the receiver, and its merge closes it
         found = dict.fromkeys(c for m in cite.finditer(text)
                               if (c := m.group(0).replace(":", "/", 1)).casefold() not in listed)
         if found:
@@ -17019,6 +17018,8 @@ def family_by_hand(root: Path, trunk: str) -> list[tuple[str, str]]:
     return out
 
 
+# The forms before items had ids, read only by the update's steps and its hand list: a spec's `Scope:` line
+# (and a closed spec's, kept on its note), and the `staged:<file>` and `spec:<name>` entries.
 def spec_scopes(text: str) -> list[str]:
     """The scopes a spec's `Scope:` line takes, in its order."""
     m = re.search(r"^Scope:[ \t]*(.*)$", text, re.M)
@@ -17794,7 +17795,7 @@ def cmd_update(root: Path, args) -> int:
 
     if not (replace or gone or stale_hooks or gate_left):
         print("up to date" if not by_hand else
-              f"the items' migration is by hand: {len(by_hand)} left, under Repo files to review, by the release notes' steps")
+              f"{len(by_hand)} left to do by hand, under Repo files to review, by the release notes' steps")
         report()
         if not (carried or gone_ids or jobs_moves or held):
             return 1 if by_hand else 0
@@ -18199,10 +18200,19 @@ def rig_order(board: "Board") -> tuple[dict[str, int], dict[str, dict]]:
     return at, {i["entry"]: i for i in items}
 
 
+def place_step(fam: "Family", entry: str) -> str:
+    """How ENTRY goes on the roadmap to start later: held where the roadmap is this repo's, asked
+    for in a pararepo, whose metarepo keeps it."""
+    if fam.reads_meta:
+        return (f"stage a `kind: roadmap` file in {fam.meta_name} (`/jig:stage`) asking it to hold {entry} in the "
+                "scope it plainly fits")
+    return f"`jig roadmap hold <phase>/<scope> {shell_word(entry)}`, the scope it plainly fits"
+
+
 def placements(board: "Board", listed: dict[str, dict], fixing: set[str] = frozenset()) -> list[dict]:
     """One question per No phase entry waiting, this repo's (a report FIXING holds is a feedback
     item's): start it now, or place it on the roadmap to start later, in the scope it plainly
-    fits, the hubnode holding it there (`jig roadmap hold`) on the owner's yes. Never both."""
+    fits (place_step), on the owner's yes. Never both."""
     fam = family(main_root(), board.trunk)
     called = hold_labels([], list(listed.values()))
     out = []
@@ -18214,8 +18224,7 @@ def placements(board: "Board", listed: dict[str, dict], fixing: set[str] = froze
                  else f"make it a spec (`jig staging resolve {shell_word(Path(f).name or e)}`)")
         out.append({"kind": "next-step", "id": i["id"], "name": ref_label(i["id"], called), "path": f"{ROADMAP}#{i['id']}",
                     "content": f"{NO_PHASE}\0{i['id']}\0place\0{e}", "from": NO_PHASE,
-                    "what": f"start it now: {start}; or place it on the roadmap to start later: "
-                            f"`jig roadmap hold <phase>/<scope> {shell_word(e)}`, the scope it plainly fits",
+                    "what": f"start it now: {start}; or place it on the roadmap to start later: {place_step(fam, e)}",
                     "start": start, "touches": [], "after": [], "scopes": [], "entry": e,
                     "placement": True})
     return out
@@ -18541,7 +18550,7 @@ def rig_text(state: dict) -> str:
             out.append(f"  next    {i.get('name') or i['id']} ({i['from']}): {i['what']}")
         elif i.get("placement"):
             out.append(f"  {i['kind']} {i['path']}  {NO_PHASE}: fix it now (`/jig:fix`); or place it on the roadmap "
-                       f"to start later: `jig roadmap hold <phase>/<scope> {shell_word(i['placement'])}`, the scope it plainly fits")
+                       f"to start later: {place_step(family(main_root(), Board.trunk_name(main_root())), i['placement'])}")
         else:
             out.append(f"  {i['kind']:<7} {i['path']}  {'not judged yet' if i['state'] == 'unjudged' else 'open'}")
     out += [f"  note    {n['path']}  waits on {n['waits_on']}: {n['title']}" for n in state.get("notes", [])]
@@ -18818,13 +18827,38 @@ def own_touches_name(fam: "Family", path: str, to: str, as_: str) -> bool:
         mine, path, to, as_, fam, main_root(), lambda h: fam.ours(product_of(list_base(h), fam.owners))), mine)
 
 
-def named_there(loc: Path, names: set[str], path: str) -> list[str]:
-    """Each line of the repo at LOC, its docs and its roadmap on its trunk, naming PATH after one
-    of this repo's NAMES: `<file>:<line>: <text>`. A log's lines are history."""
+def named_there(loc: Path, names: set[str], path: str, page: str = "", section: str = "") -> list[str]:
+    """Each line of the repo at LOC, its docs, its roadmap and its cites list on its trunk, citing
+    what moves from PATH here, under one of this repo's NAMES (`<name>/<path>` or `<name>:<path>`):
+    `<file>:<line>: <text>`. The whole page moves unless SECTION names one of PAGE, its text; then
+    only a citation of that section or one under it. A log's lines are history, and jig's own
+    rules cite no repo."""
     trunk = Board.trunk_name(loc)
-    found = git("grep", "-n", "-F", *[a for n in sorted(names) for a in ("-e", f"{n}/{path}")], trunk, "--",
-                "*.md", ROADMAP, cwd=str(loc)).splitlines()
-    return [l for l in (l.removeprefix(f"{trunk}:") for l in found) if not l.startswith(f"{LOG}:")]
+    found = git("grep", "-n", "-i", "-F", *[a for n in sorted(names) for s in "/:" for a in ("-e", f"{n}{s}{path}")], trunk,
+                "--", "*.md", ROADMAP, CITES, cwd=str(loc)).splitlines()
+    cite = re.compile(r"(?<![\w./:-])(?:" + "|".join(map(re.escape, sorted(names, key=len, reverse=True)))
+                      + ")[/:]" + re.escape(path) + r"(?![\w/-]|\.\w)`?(?:(?:\s*§\s*|#)(?P<rest>.*))?", re.I)
+    span = heading_span(page, section) if section else None
+    lines = page.splitlines()
+    heads = [(plain(m.group(2)).casefold(), span[0] <= n < span[1])
+             for n, (line, prose) in enumerate(zip(lines, unfenced(lines)))
+             if prose and (m := CITE_HEADING.match(line))] if span else []
+
+    def moves(m: re.Match) -> bool:
+        if not span:
+            return True
+        # The longest heading the citation opens with is the one it names: `Colors in print`
+        # stays though `Colors` goes.
+        rest = plain(m.group("rest") or "").casefold()
+        named = [h for h in heads if rest.startswith(h[0]) and not rest[len(h[0]):][:1].isalnum()]
+        return bool(named) and max(named, key=lambda h: len(h[0]))[1]
+
+    out = []
+    for l in (l.removeprefix(f"{trunk}:") for l in found):
+        file, _, text = l.partition(":")
+        if file != LOG and not file.startswith(f"{RULES_DIR}/") and any(moves(m) for m in cite.finditer(text)):
+            out.append(l)
+    return out
 
 
 # A move spec's record: what moves, to which repo, and as what there.
@@ -19029,8 +19063,8 @@ def move_step2(root, me, to, meta_loc, what, path, section, as_, spec, landed_as
     there = f"{repo_ref(to)}/{landed_as}"
     logf = root / LOG
     text = read_text(logf) if logf.exists() else LOG_SEED
+    page = read_text(root / path) if section else ""
     if section:
-        page = read_text(root / path)
         span = heading_span(page, section)
         if span is None:
             die(f"{path} has no heading {section}", 2)
@@ -19045,9 +19079,10 @@ def move_step2(root, me, to, meta_loc, what, path, section, as_, spec, landed_as
     if not section and own_touches_name(family(), path, to, as_):
         notes.append(f"roadmap touches naming {path}: `jig merge` re-points them to its path in {to} "
                      "in this job's merge commit; every scope stays where it is")
-    still = named_there(meta_loc, {me, repo_ref(me, meta_loc)}, path) if meta_loc is not None else []
+    still = named_there(meta_loc, {me, repo_ref(me, meta_loc)}, path, page, section) if meta_loc is not None else []
     if still:
-        notes.append(f"the metarepo still names {me}/{path}; stage a request there to name {there}:")
+        notes.append(f"the metarepo still names {me}/{path}{f' § {section}' if section else ''}; "
+                     f"stage a request there to name {there}:")
         notes += [f"  {l}" for l in still]
     print("\n".join(notes))
     print(f"Commit it in this job; the hook checks the move line against {to}'s moved-from line. "
@@ -19174,7 +19209,7 @@ def sent_ends(loc: Path, branch: str) -> set[str]:
 
 def send_ends(root: Path, trunk: str) -> list[str]:
     """In a pararepo's trunk checkout, on trunk: each end of an item the metarepo's roadmap holds
-    (on its trunk, or in the file this repo has staged there) that no message carries yet,
+    on its trunk that no message carries yet,
     committed as one message for the metarepo's hubnode on `jig/messages/<repo>` in its checkout
     and pushed where it has a remote. Run after each trunk commit, so an end the metarepo
     couldn't be told of then goes with the next. Returns what it printed."""
@@ -20383,8 +20418,8 @@ def main(argv: list[str] | None = None) -> int:
     rm = sub.add_parser("roadmap", help="the roadmap's phases and scopes, and their states on trunk")
     rm.add_argument("show", nargs="?", choices=["show", "hold", "unhold", "record", "draft", "edit"],
                     help="draft: write the roadmap this repo plans from to a draft outside the tree; "
-                         "edit [FILE]: check the draft (or FILE) and write it, to trunk's checkout or a "
-                         "pararepo as a file staged in its metarepo; show: print what the filters choose as a chart, each scope in the column its "
+                         "edit [FILE]: check the draft (or FILE) and write it to trunk's checkout; "
+                         "a pararepo planning from its metarepo stages a change there instead; show: print what the filters choose as a chart, each scope in the column its "
                          "waits put it; hold/unhold <holder> <entry>…: put entries in a scope's or "
                          "No phase's order, or take them out; record: in a metarepo, write each end "
                          "a pararepo's message brought into the roadmap")

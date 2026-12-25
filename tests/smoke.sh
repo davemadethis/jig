@@ -4538,6 +4538,8 @@ expect_pass sh -c "test $rc = 0 && grep -qx 'Later: No phase/v' .jig/process/han
 msg="family D: moved in, a spec in pd held in Delta No phase commits, and pd's reading-list shows Delta alpha/x, read from meta"
 fspec sv 'Delta No phase' && git add -A && git commit -qm sv
 expect_pass sh -c "git log -1 --format=%s | grep -qx sv && $J reading-list src/x.py | grep -q 'scope .Delta alpha/x.'"
+msg="family D: rig in pd says a No phase entry goes on the roadmap by a file staged in meta, not by a command that refuses there"
+expect_pass sh -c "$J rig | grep 'start it now' | grep -q 'stage a .kind: roadmap. file in meta' && ! $J rig | grep -q 'jig roadmap hold'"
 msg="family D: a new .jig/project/roadmap.json in pd is refused: its plan is meta's"
 printf '# Roadmap\n\n## beta\nScopes:\n- `b`: b\n' > .jig/roadmap.md && rj && git add -A; out=$(git commit -qm again 2>&1); rc=$?; git reset -q --hard
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'plans from meta.s roadmap, which holds its products (Delta)'" "$out"
@@ -9948,9 +9950,9 @@ wscope() {  # wscope <branch> <id>: the touches of Tamble alpha's scope <id> on 
 repoint() { medit "$GM" "s = s.replace('(touches $1)', '(touches $2)')"; }
 $J move docs/lu.md --to M --apply >/dev/null 2>&1 && git commit -qm "specs: move lu" >/dev/null 2>&1
 ( cd "$GM" && gland move-docs-lu-md.md )
-msg="move (up, planning from M): L's step 2 commit warns that M's Tamble alpha/lu1 touches the page, and M's roadmap edit re-points it to M/docs/lu.md, lu1 staying"
+msg="move (up, planning from M): L's merge warns that M's Tamble alpha/lu1 touches the page, and M's roadmap edit re-points it to M/docs/lu.md, lu1 staying"
 GARGS="docs/lu.md --to M"; gjob luj .jig/project/specs/move-docs-lu-md.md "lu up to M" docs/lu.md CHANGELOG.md; out=$(repoint docs/lu.md M/docs/lu.md 2>&1)
-expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$2\" | grep -q 'Tamble alpha/lu1. touches docs/lu.md' && test \"\$1\" = \"[['M/docs/lu.md']]\"" "$gout" "$(wscope main lu1)" "$gcom"; [ "$fail" = 0 ] || echo "$gout $gcom $mout $out"
+expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && echo \"\$2\" | grep -q 'Tamble alpha/lu1. touches docs/lu.md' && test \"\$1\" = \"[['M/docs/lu.md']]\"" "$gout" "$(wscope main lu1)" "$mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout $out"
 msg="move (sideways, planning from M): once K lands docs/ls.md and L removes it, M's roadmap edit re-points ls1 to K/docs/ls.md, ls1 staying in ## Tamble alpha"
 $J move docs/ls.md --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move ls" >/dev/null 2>&1
 ( cd "$GK" && gland move-docs-ls-md.md )
@@ -10048,6 +10050,18 @@ $J move docs/n.md --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move 
 ( cd "$GK" && gland move-docs-n-md.md )
 GARGS="docs/n.md --to K"; gjob nj .jig/project/specs/move-docs-n-md.md "n to K" docs/n.md CHANGELOG.md
 expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && ! echo \"\$0\" | grep -q 'still names' && git diff HEAD~1 HEAD --name-status | grep -q '^D.*move-docs-n-md.md' && test '$(rigquiet move-docs-n-md && echo quiet)' = quiet" "$gout $gcom $mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
+# M cites U's page by several of its sections, in each form a citation takes.
+printf '# Pal\n\nPal is.\n\n## Colors\n\nRed.\n\n### Shades\n\nDark.\n\n## Colors in print\n\nInk.\n\n## Fonts\n\nMono.\n' > docs/pal.md && gplant "U's pal"
+( cd "$GM" && printf '# C\n\nC1 `U/docs/pal.md` § Colors.\nC2 U:docs/pal.md § shades here.\nC3 `U/docs/pal.md § Fonts`.\nC4 U/docs/pal.md § Colors in print.\nC5 `U/docs/pal.md`.\nC6 U/docs/pal.md.bak § Colors\n' > docs/products/tamble/cc.md \
+  && printf '[\n  {\n    "cite": "U/docs/pal.md#Colors"\n  },\n  {\n    "cite": "U/docs/pal.md#Fonts"\n  }\n]\n' > .jig/product/cites.json && gplant "M cites pal" )
+$J move 'docs/pal.md § Colors' --to K --as docs/colors.md --apply >/dev/null 2>&1 && git commit -qm "specs: move Colors" >/dev/null 2>&1; sp=$(ls .jig/project/specs/move-docs-pal*.md)
+msg="move (its spec): jig update doesn't list the receiver that jig move's own spec names as a citation with no row"
+expect_pass sh -c "test -f '$sp' && ! $UP 2>&1 | grep -q '$sp: cites'"
+( cd "$GK" && gland "$(basename "$sp")" )
+msg="move (a section): step 2 lists M's citations of the moved section and of one under it, with a slash, a colon or in its cites list, and none of the page's other sections or of the page itself"
+GARGS="'docs/pal.md § Colors' --to K --as docs/colors.md"; gjob palj "$sp" "Colors to K" docs/pal.md CHANGELOG.md
+expect_pass sh -c "test $grc = 0 && echo \"\$0\" | grep -q 'the metarepo still names U/docs/pal.md § Colors;' && test \"\$(echo \"\$0\" | sed -n 's/^  [^ ]*cc.md:[0-9]*:\(C[0-9]\) .*/\1/p' | tr '\n' ' ')\" = 'C1 C2 ' && test \"\$(echo \"\$0\" | grep '^  .jig/product/cites.json:' | grep -o '#[A-Z][a-z]*' | tr '\n' ' ')\" = '#Colors '" "$gout"; [ "$fail" = 0 ] || echo "$gout"
+( cd "$GM" && git rm -q .jig/product/cites.json docs/products/tamble/cc.md && gplant "pal's citations out" )
 msg="move (sideways, a cited record): U moves D-0002 to K; step 2 names M's line citing it, and K's record for it"
 $J move D-0002 --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move D-0002" >/dev/null 2>&1
 ( cd "$GK" && gland move-d-0002.md ); kid=$(sed -n "s|^- \(.*\): moved from U/$D/0002-two.md.\$|\1|p" "$GK/CHANGELOG.md")
@@ -11506,7 +11520,7 @@ $J roadmap hold 'Demos/d' .jig/project/staging/idea.md >/dev/null 2>&1; git add 
 out=$($J staging resolve idea.md 2>&1); rc=$?
 msg="family items: a held idea the metarepo forwards keeps its id in the pararepo, leaves meta's trunk by one commit that ends nothing, and later trunk commits pass"
 expect_pass sh -c "test $rc = 0 && echo '$IDEA' | grep -qE '^[0-7][0-9A-Z]{25}\$' && grep -qx 'id: $IDEA' '$FA/.jig/project/staging/idea.md' && test ! -e .jig/project/staging/idea.md \
-  && test -z \"\$(git status --porcelain)\" && git log -1 --format=%s | grep -qxF 'ROADMAP: forward idea.md to $(tok pa) ($IDEA)' \
+  && test -z \"\$(git status --porcelain)\" && git log -1 --format=%s | grep -qxF 'forward idea.md to $(tok pa) ($IDEA)' \
   && git commit -q --allow-empty -m 'ROADMAP: a later change'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="family items: the forwarded item, gone from the metarepo's trunk, still reads by its staged file's stem there"
 expect_pass sh -c "$J roadmap | grep -qE '^    [0-9]+\. idea +' && ! $J roadmap | grep -q '$IDEA'"; [ "$fail" = 0 ] || $J roadmap

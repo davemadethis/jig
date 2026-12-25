@@ -53,7 +53,7 @@ Filled in by the trim session:
 ## Done when
 
 - [ ] `jig propose` and `jig family` are unknown commands, and `jig sync` on a trunk fills no cache and takes nothing in from another repo.
-- [ ] A plain search of `jig.py` finds none of: `proposal`, `buffer`, `meta_cache`, `pointer_parts`, `split_pointer`, `stale_pointer`, `pin_bump`, `contract_paths`. A designer's pointer, the path to its folder in the repos list, is a different thing and stays.
+- [ ] A plain search of `jig.py` finds none of: `proposal`, `buffer`, `meta_cache`, `pointer_parts`, `split_pointer`, `stale_pointer`, `pin_bump`, `contract_paths`. A designer's pointer, the path to its folder in the repos list, is a different thing and stays, and so do the names of what an older jig left, where jig refuses them or lists them to delete: `buffer.md` and the buffer folder, and the `contract_paths` key.
 - [ ] `rules-metarepo.md` and `rules-pararepo.md` are gone from the templates, and no rule, skill or doc names them.
 - [ ] A commit to a config holding `pin` or `contract_paths` is refused, naming the key (smoke).
 - [ ] In a throwaway repo holding a buffer folder, a cache folder and a page with a pointer, `jig update`'s check lists each, and lists nothing once they are removed by hand (smoke).

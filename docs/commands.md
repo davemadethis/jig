@@ -159,7 +159,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `rules` | 0.13.0 | anyone, the hooks | Run the rules here |
 | `decision` | 0.10.0 | anyone | Print a decision record (or an idea) and its supersedes chain |
 | `glossary` | 0.17.0 | anyone | A glossary term: its heading path, definition, fields and controlling repo; `glossary add` writes one in its sorted place |
-| `sync` | 0.3.0 | worker, hubnode | Bring in the upstream: trunk on a job; the metarepo on a pararepo's trunk |
+| `sync` | 0.3.0 | worker, hubnode | Bring trunk into a job |
 | `cites` | next | anyone | The rows of `.jig/product/cites.json` whose cited text changed, is missing or a held tag is behind |
 | `reviewed` | 0.3.0 | hubnode, reviewer | Record that HEAD has had its review |
 | `roles` | 0.13.0 | anyone | Each role's model tier and effort in effect |
@@ -238,8 +238,6 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `glossary` | `--binds` | 0.17.0 | Add: the products or features it applies to beyond its own, a,b (a metarepo's) |
 | `glossary` | `--repo` | 0.17.0 | Add: a product, with the repo that builds it, or none |
 | `glossary` | `--kind` | 0.17.0 | Add: a product's kind |
-| `sync` | `--in` | 0.12.2 | The metarepo release that answered them |
-| `sync` | `--reason` | 0.12.2 | Why that release answers them, recorded in each row |
 | `cites` | `stamp` | next | Write a row's hash and the cited commit, once someone has read the change |
 | `cites` | `path` | next | Print where a held row's file is at its tag, in an uncommitted folder under `.git/jig/` |
 | `cites` | `--hold` | next | Stamp: hold the row at this tag of the cited repo |
