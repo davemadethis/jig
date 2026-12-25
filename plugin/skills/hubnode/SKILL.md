@@ -20,8 +20,8 @@ Every decision you put to the owner (a merge, a release, a ruling, a reconfigura
 owner calls `/jig:decide`, but for a grant's run card (A grant, below). A turn that draws a card ends with it: the decisions on it are not
 asked again in the host's end-of-turn question box. A turn with nothing new for the owner to
 decide ends with its summary alone, no question. In anything said to the owner (a message, a card, a report),
-an item is named by its name, a spec or a staged doc as its title or file says; its id goes only
-in commands and files.
+an item is named by its name, a spec or a staged doc as its title or file says, in the plain words
+a card's blocks take (`/jig:decide`, The card); its id goes only in commands and files.
 
 ## Every session
 
@@ -90,6 +90,12 @@ model or effort once it holds context: the change discards its cache.
 Relay a subnode's report in its facts: what changed, in which file, how many. Leave out
 generalities like breaks, all, well beyond unless you checked them, and check a claim before you
 pass it on.
+
+What you send a subnode defines the problem and what bounds it; the subnode finds the solution. A fix
+message gives each finding, its class and search, its failure scenario, and a Requirements part, each
+requirement with its source; a shape you give is labelled "suggestion". A relay quotes the owner and
+labels anything added, and words that read two ways are asked back first (`/jig:decide`, Is it
+open?, They read two ways). A review brief's emphasis cites only spec lines and decisions.
 
 **Model family.** A model's family is its id with the version dropped: the trailing number
 parts, and any bracketed or date suffix after them. A tier is a family at any version: the
@@ -210,6 +216,17 @@ Ask the rest of the owner once, while the job builds (`/jig:decide`, Once asked)
 the job's review. Mark no job ready while its own `Proposed` entry has no ruling, unless the
 owner said to gate it as proposed; `jig gate` warns of each one.
 
+A scope question (`/jig:reviewer`, What binds) reaches you from the worker at any review, the first
+included. Check the line and source it rests on: unless the owner's own words settle it, it goes to
+the owner as a decision, with amending or dropping the line among its options, never back as a fix
+or an `Interpreted:` line you accept. A defect in what the diff itself does is no scope question: it
+goes back as a fix. Send the answer back quoted and dated: the worker writes it in
+the spec's Decisions, where a line dropped or amended closes the finding and a line kept makes it a
+fix.
+
+A gap in jig itself, yours or a subnode's find, is told to the owner, for them to call
+`/jig:feedback` (`.jig/process/rules/rules-jobs.md`, The rules), and never goes into a session's memory.
+
 At a worker's third strike `jig next` names the investigator: start it from
 `/jig:investigator`'s brief, in the job's worktree. Put each finding of its bug spec to the owner
 and send the rulings back: it makes the fix itself, for one strike. When that is blocked, start
@@ -218,9 +235,9 @@ path (`.jig/process/rules/rules-workflow.md`, Contracts). Bug runs only when a w
 
 A review with no blocking findings ends the fixing: the job hands off, as `jig next` says.
 Should-fix and optional findings get one round per part; what is left after it gets rows in
-the job's deferred file, `.jig/process/deferred/<job>.md`. A finding that needs behavior the spec never names is a spec change before it is built
-(an `Interpreted:` line the hubnode accepts, or the owner's answer), or a staged doc the
-roadmap holds.
+the job's deferred file, `.jig/process/deferred/<job>.md`. An optional finding that needs behavior the
+spec never names is a spec change before it is built (an `Interpreted:` line you accept, or the
+owner's answer), or a staged doc the roadmap holds.
 
 A ruling also reaches you by the inbox: the owner's reply to your question, sent from the
 repo's designer (`jig inbox`). The quoted owner words, with their date, are the owner's ruling, as

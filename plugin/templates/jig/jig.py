@@ -3962,7 +3962,9 @@ Spec: {spec}
 ## Done-when evidence
 <!-- one line per spec item: the command run and what it printed. One more line names the
      test sections run, or says the change's touched set can't be named (a move or rename
-     across the tree). -->
+     across the tree). Then one line for each existing test or check the branch changes, a line
+     added inside a case or its setup included; a test it adds needs none:
+     `<file> § <case or section>: <what changed> ← <source>`. A count names its command. -->
 
 ## Review
 <!-- findings from the adversarial review, and what you did about each. One line per round:
