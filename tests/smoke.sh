@@ -5451,7 +5451,7 @@ expect_pass sh -c "test $r1 != 0 && test $rc != 0 && echo \"\$0\" | grep -q \"a 
 msg="waits: a ring through a phase that waits on a held entry is refused"
 python3 -c "import json; p = '.jig/project/roadmap.json'; d = json.load(open(p)); d['phases'][1]['after'] = ['Widget alpha/host/$HI']; json.dump(d, open(p, 'w'), indent=2)"
 iafter $S/host.md 'Widget beta/b'; ibad ''
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'a ring: Widget alpha/host/$HI, Widget beta/b wait'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'a ring: Widget alpha/host/$HI, Widget beta, Widget beta/b wait'" "$out"
 msg="waits: two specs of one scope, one after the other by its id, are no ring"
 rspec host2 'Widget alpha/host' && iafter $S/host2.md "Widget alpha/host/$HI" && git add -A && expect_pass git commit -qm host2
 msg="waits: a No phase entry whose item says after: <Product> alpha/<scope> commits, and jig roadmap and its chart show it waiting"
@@ -5487,7 +5487,7 @@ PY
 git add -A && git commit -qm listed; out=$($J roadmap 2>&1); $J roadmap hold 'Widget alpha/ui' "$LI" >/dev/null 2>&1 && git commit -qm placed
 expect_pass sh -c "echo \"\$0\" | grep -q '^Widget alpha/k waits on No phase/loose, which is in no phase: it can.t close' && echo \"\$0\" | grep -q '^Widget beta waits on No phase/loose, which is in no phase' && ! $J roadmap | grep -q 'in no phase'" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
 msg="waits: staging resolve renaming a file carries each wait on its name"
-stage foo.md this feature-request new $S/bar.md && inum .jig/project/staging/foo.md && cp $S/b.md b.keep && iafter $S/b.md foo.md && $J staging resolve foo.md >/dev/null 2>&1
+stage foo.md this spec new $S/bar.md && inum .jig/project/staging/foo.md && cp $S/b.md b.keep && iafter $S/b.md foo.md && $J staging resolve foo.md >/dev/null 2>&1
 expect_pass grep -qx 'after: bar.md' $S/b.md; mv b.keep $S/b.md; rm -f $S/bar.md; git reset -q --hard
 msg="waits: a split carries an item's waits, and each wait on it, to the new items"
 iafter $S/ui.md "$HI" && iafter $S/host.md gone.md && git add -A && git commit -qm uiwaits && for n in h1 h3; do printf '# %s\n\nSource: smoke\n\n## Intent\nx\n' $n > $S/$n.md; done
