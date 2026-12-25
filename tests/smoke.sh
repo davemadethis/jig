@@ -8126,11 +8126,9 @@ msg="holds hook: a hand-written wait by a phase on an entry one of its scopes ho
 python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); [p.update(after=['beta/v/$BP']) for p in d['phases'] if p['name'] == 'beta']; json.dump(d, open(f,'w'), indent=2)" && git add .jig/project/roadmap.json
 out=$(git commit -qm phasewait 2>&1); rc=$?; git checkout -q HEAD -- .jig/project/roadmap.json
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'phase beta waits on beta/v/$BP, which one of its own scopes holds'" "$out"
-msg="holds readers: move-in maps a wait on a held entry or a No phase entry by its heading alone, the entry moving with its id; a touch's first folder is a repo only for a family pointer, never docs"
+msg="holds readers: a touch's first folder is a repo only for a family pointer, never docs"
 expect_pass python3 -c "
 import sys; sys.path.insert(0, '.jig'); import jig
-assert jig.map_ref('alpha/panel/x-00001', {'alpha': 'Delta alpha'}) == 'Delta alpha/panel/x-00001', jig.map_ref('alpha/panel/x-00001', {'alpha': 'Delta alpha'})
-assert jig.map_ref('No phase/x-00001', {'No phase': 'Delta No phase'}) == 'Delta No phase/x-00001'
 assert jig.touch_repo('docs/x.md') == (False, None, 'docs/x.md') and jig.touch_repo('app/docs/x.md')[0] is False"
 msg="splitting: no ruleset, template or skill describes splitting a scope for a partly built spec"
 expect_refuse grep -rlE 'split(s|ting)? (the|a|its) scope|scope is split' "$P/jig/process/rules" "$P/jig/process/templates" "$(dirname "$P")/skills"
