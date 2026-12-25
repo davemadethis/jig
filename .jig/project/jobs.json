@@ -1,7 +1,7 @@
 {
   "roadmap-waits": {
     "spec": ".jig/project/specs/roadmap-waits.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
