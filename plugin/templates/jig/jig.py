@@ -10938,16 +10938,18 @@ def text_rows(rows: list, parents) -> list[tuple[str, str, int, str, bool]]:
 
 
 def line_spans(rows: list, terms: dict):
-    """(commit, path, line number, text, finds, split) for each added line of ROWS, then for the line
-    and the next read as one, the break a space, where either is added: there only a find that
-    crosses the break counts, since the line alone answers for the rest."""
+    """(commit, path, line number, text, finds, break) for each added line of ROWS, then for the line
+    and the next read as one, where either is added: there only a find that crosses the break
+    counts, since the line alone answers for the rest. BREAK is the span the break takes in the
+    text: a space, or nothing where the name's own separator stands at it."""
     for (c, p, n, s, new), after in zip(rows, [*rows[1:], None]):
         if new:
-            yield c, p, n, s, privacy_spans(s, terms), False
+            yield c, p, n, s, privacy_spans(s, terms), None
         if after and after[:3] == (c, p, n + 1) and (new or after[4]):
             head, tail = s.rstrip(), after[3].lstrip()
-            both = f"{head} {tail}"
-            yield c, p, n, both, [x for x in privacy_spans(both, terms) if x[0] < len(head) and x[1] > len(head) + 1], True
+            gap = "" if head.endswith(("-", "_", ".")) or tail.startswith(("-", "_", ".")) else " "
+            both, a, b = head + gap + tail, len(head), len(head + gap)
+            yield c, p, n, both, [x for x in privacy_spans(both, terms) if x[0] < a and x[1] > b], (a, b)
 
 
 def show_blob(commit: str, path: str) -> bytes:
@@ -10982,8 +10984,10 @@ def privacy_scan(root: Path, refs: list, remote: str, files: list | tuple = (), 
     terms = privacy_terms()
     ident, finds = terms["identity"], []
 
-    def add(where: str, slot: tuple, s: str, spans: list, fix: str = "", split: bool = False) -> None:
+    def add(where: str, slot: tuple, s: str, spans: list, fix: str = "", brk: tuple | None = None) -> None:
         for a, b, kind, new in spans:
+            # A name split by a line break stands nowhere as printed, so the cleanup needs its pattern.
+            split = brk and re.escape(s[a:brk[0]]) + r"[^\S\n]*\n[^\S\n]*" + re.escape(s[brk[1]:b])
             finds.append({"where": where, "what": s[a:b], "kind": kind, "slot": slot, "before": s,
                           "after": scrubbed(s, spans), "new": new, "fix": fix, "split": split})
 
@@ -11010,9 +11014,9 @@ def privacy_scan(root: Path, refs: list, remote: str, files: list | tuple = (), 
             if (c, path) not in binary:
                 binary[c, path] = blob_text(show_blob(c, path))[1] is None
             return binary[c, path]
-        for c, path, n, s, spans, split in line_spans(sent_lines(commits), terms):
+        for c, path, n, s, spans, brk in line_spans(sent_lines(commits), terms):
             if spans and not is_binary(c, path):
-                add(f"commit {c[:12]}, {path}:{n}", ("file", path), s, spans, split=split)
+                add(f"commit {c[:12]}, {path}:{n}", ("file", path), s, spans, brk=brk)
         names = as_text(git_bytes("-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false",
                                   "log", "--no-walk=unsorted", "--stdin", "--format=%x01%H", "--name-only", "-c",
                                   "--diff-filter=A", "--no-renames", data="\n".join(commits).encode())) if commits else ""
@@ -11415,8 +11419,7 @@ def privacy_history(root: Path, args) -> int:
         die("a find has no token to write: make the key first", 2)
     out = identity_file().parent / "cleanup" / tok
     out.mkdir(parents=True, exist_ok=True)
-    # A name split by a line break stands nowhere as printed, so its line is a pattern.
-    texts = {"regex:" + r"\s+".join(map(re.escape, x["what"].split())) if x.get("split") else f"literal:{x['what']}":
+    texts = {f"regex:{x['split']}" if x.get("split") else f"literal:{x['what']}":
              (x["what"], x["new"]) for x in finds if x["kind"] != "author" and x.get("new")}
     # Longest first, so a path is replaced whole before a name inside it.
     write_text(out / "replacements.txt", "".join(f"{old}==>{new}\n" for old, (_, new) in
@@ -22479,6 +22482,23 @@ def silenced(db: dict, rule: int, obj: str) -> bool:
     return any(re.search(rf"\bjig D{rule}:\s*\S", db["comments"].get(k, "")) for k in keys)
 
 
+# What PostgreSQL's messages put in quotes, in any language, and any word holding a digit or an inner
+# dot or colon: a host or an address is one or the other, whatever the sentence around it says.
+PG_NAMED = re.compile(r'["“”„«»「『][^"“”„«»「」『』]*["“”«»」』]'
+                      r"|(?<![\w.:%/-])(?!pg_hba\.conf\b)[\w.:%/-]*(?:\d|\w[.:][\w:])[\w.:%/-]*", re.A)
+
+
+def pg_reason(stderr: str, url: str, var: str) -> str:
+    """The last line psql or pg_dump printed, holding neither the URL in `$VAR`, a host nor an address."""
+    lines = (stderr or "").strip().splitlines()
+    if not lines:
+        return "it printed nothing"
+    why = PG_NAMED.sub("<hidden>", lines[-1].replace(url, f"${var}"))
+    host = urllib.parse.urlsplit(url).hostname
+    # A host of one plain word, outside quotes.
+    return re.sub(rf"(?<!\w){re.escape(host)}(?!\w)", "<hidden>", why, flags=re.I) if host else why
+
+
 def run_psql(url: str, sql: str, schema: str) -> subprocess.CompletedProcess:
     """SQL run on the database at URL, on standard input so `:'s'` and `:"s"` quote SCHEMA."""
     return subprocess.run(["psql", "--no-password", "-X", "-q", "-A", "-t", "-F", "|", "-v", "ON_ERROR_STOP=1",
@@ -22497,16 +22517,9 @@ def schema_setup(root: Path, data: dict, existing: bool) -> int:
     if lacks:
         print(f"jig schema setup: no {' and no '.join(lacks)}. Nothing was written")
         return 1
-    host = urllib.parse.urlsplit(url).hostname or ""
 
     def failed(r: subprocess.CompletedProcess) -> int:
-        why = (r.stderr or "").strip().splitlines()
-        why = why[-1].replace(url, f"${var}") if why else "it printed nothing"
-        # libpq names the server as "host" (address), or as "address" where the URL gives hostaddr.
-        why = re.sub(r'server at "[^"]*"(?: \([^)]*\))?', "server at <host>", why)
-        # libpq echoes the host as written; urlsplit lowercases it.
-        print(f"jig schema setup: psql could not reach the database at `${var}`: "
-              f"{re.sub(re.escape(host), '<host>', why, flags=re.I) if host else why}")
+        print(f"jig schema setup: psql could not reach the database at `${var}`: {pg_reason(r.stderr, url, var)}")
         return 1
     r = run_psql(url, "select (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace "
                       "where n.nspname = :'s' and c.relkind in ('r', 'p', 'v', 'm', 'f')), coalesce(obj_description("
@@ -22913,9 +22926,8 @@ def cmd_schema(root: Path, args) -> int:
         r = subprocess.run(["pg_dump", "--schema-only", "--no-password", url], capture_output=True, text=True,
                            encoding="utf-8", errors="replace")
         if r.returncode != 0 or not r.stdout.strip():
-            why = (r.stderr or "").strip().splitlines()
             print(f"jig schema check: pg_dump could not read the database at `${var}`: "
-                  f"{why[-1] if why else 'it printed nothing'}. Nothing was read, so nothing passes")
+                  f"{pg_reason(r.stderr, os.environ.get(var, ''), var)}. Nothing was read, so nothing passes")
             return 1
         text = r.stdout
     db = parse_dump(text)

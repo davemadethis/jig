@@ -11,8 +11,8 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Fixed
 
-- A failed `jig schema setup` no longer prints the server's address: psql's reason names the server as `<host>`.
-- The privacy check finds a name that one line break splits, at commit and at push, when at least one of the two lines is added. `jig privacy history` finds it too, and its `--replacements` file matches it across the break.
+- A failed `jig schema setup` or `jig schema check` prints no host or address: each name and number in the database's reason reads `<hidden>`, in any language.
+- The privacy check finds a name that one line break splits, at commit and at push, when at least one of the two lines is added. Indentation may stand between, a comment mark may not. `jig privacy history` finds it too, and its `--replacements` file matches it across the break.
 
 ## v0.23.0 - 2026-12-24
 

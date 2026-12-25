@@ -12336,14 +12336,15 @@ splits() {
 commit $?"; git reset -q --hard "$p"
   printf "$2" > doc.md; git add -A; git -c core.hooksPath=/dev/null commit -qm after; o=$(hookrun "$PUB" "$p"); echo "$o
 push $?"; back; }
-while IFS='|' read -r what before after line; do
+while IFS='|' read -r what before after line name; do
   msg="privacy: a name one line break splits is refused by the commit and the push, at the line it starts on: $what"
   out=$(splits "$before" "$after")
-  expect_pass sh -c "echo \"\$0\" | grep -qx 'commit 1' && echo \"\$0\" | grep -qx 'push 1' && test \$(echo \"\$0\" | grep -c 'doc.md:$line: quartz lamp → $QT') = 2" "$out"
+  expect_pass sh -c "echo \"\$0\" | grep -qx 'commit 1' && echo \"\$0\" | grep -qx 'push 1' && test \$(echo \"\$0\" | grep -c 'doc.md:$line: $name → $QT') = 2" "$out"
 done <<'SPLITS'
-the added line above an unchanged one|one\n  lamp, lit\n|one\nsee quartz\n  lamp, lit\n|2
-the added line below an unchanged one|one\nsee quartz\n|one\nsee quartz\n  lamp, lit\n|2
-both lines added|one\n|one\n\nsee quartz\nlamp, lit\n|3
+the added line above an unchanged one|one\n  lamp, lit\n|one\nsee quartz\n  lamp, lit\n|2|quartz lamp
+the added line below an unchanged one|one\nsee quartz\n|one\nsee quartz\n  lamp, lit\n|2|quartz lamp
+both lines added|one\n|one\n\nsee quartz\nlamp, lit\n|3|quartz lamp
+broken at its own hyphen|one\n|one\nsee quartz-\n  lamp, lit\n|2|quartz-lamp
 SPLITS
 msg="privacy: a name split over two unchanged lines never blocks, nor one whole on the unchanged line beside an added one"
 a=$(splits 'see quartz\nlamp, lit\nend\n' 'new\nsee quartz\nlamp, lit\nend, new\n'; splits 'see quartz-lamp\n' 'see quartz-lamp\nnew\n')
@@ -12473,9 +12474,12 @@ expect_pass sh -c "grep -qx 'literal:quartz-lamp==>$QT' '$R/replacements.txt' &&
 msg="privacy history --replacements: its last line names the rule for the commit after the rewrite"
 expect_pass sh -c "echo \"\$0\" | tail -1 | grep -q 'rules-workflow.md, After a history rewrite'" "$out"
 git branch -qD side; git tag -d v1 >/dev/null
-msg="privacy history --replacements: a name a line break splits gets a pattern that matches across it"
+msg="privacy history --replacements: a name a line break splits gets a pattern that matches across that one break, and not a blank line"
 addc "see quartz"; addc "lamp, lit"; $J privacy history --replacements >/dev/null 2>&1
-expect_pass grep -qxF "regex:quartz\s+lamp==>$QT" "$R/replacements.txt"; back
+expect_pass python3 -c "
+import re, sys
+pats = [l[6:].partition('==>')[0] for l in open(sys.argv[1]) if l.startswith('regex:')]
+assert len(pats) == 1 and re.search(pats[0], 'see quartz \n  lamp') and not re.search(pats[0], 'quartz\n\nlamp'), pats" "$R/replacements.txt"; back
 
 # The identity command, on a throwaway global config.
 export GIT_CONFIG_GLOBAL="$T/pv-gitconfig"; printf '[user]\n\tname = %s\n\temail = %s\n' "$PNM" "$PML" > "$GIT_CONFIG_GLOBAL"
@@ -12881,7 +12885,19 @@ msg="schema setup: a failed connection prints psql's reason, and neither the URL
 why='port 5432 failed: FATAL:  password authentication failed for user "app"'
 out=$(for at in '"dev-17.db.example.test" (192.0.2.7)' '"dev-17.db.example.test" (2001:db8::7)'; do PGFAIL="psql: error: connection to server at $at, $why" psetup && echo passed; done
   DEVURL="$DEVURL?hostaddr=192.0.2.7"; PGFAIL="psql: error: connection to server at \"192.0.2.7\", $why" psetup && echo passed)
-expect_pass sh -c "test \$(echo \"\$0\" | grep -c 'server at <host>, port 5432 failed: FATAL:  password authentication failed') = 3 && ! echo \"\$0\" | grep -qE 'passed|postgres:|dev-17|192\.0\.2\.7|2001:db8' && test ! -e '$REC'" "$out"
+expect_pass sh -c "test \$(echo \"\$0\" | grep -c 'failed: FATAL:  password authentication failed') = 3 && ! echo \"\$0\" | grep -qE 'passed|postgres:|dev-17|192\.0\.2\.7|2001:db8' && test ! -e '$REC'" "$out"
+msg="schema setup: psql's reason in another language, or in other words, prints no host or address either"
+out=$(DEVURL="postgres://app:pw@/x?host=devhost"
+  while IFS= read -r why; do PGFAIL="psql: $why" psetup && echo passed; done <<'WHYS'
+Fehler: Verbindung zum Server auf »devhost« (192.0.2.7), Port 5432 fehlgeschlagen: reason one
+erreur : la connexion au serveur sur « devhost » (2001:db8::7), port 5432 a échoué : reason two
+error: FATAL:  no pg_hba.conf entry for host "192.0.2.7", user "app", reason three
+error: could not translate host name "devhost" to address: reason four
+error: could not parse network address "192.0.2.300": reason five
+error: some new wording, dev-17.db.example.test at 2001:db8::7: reason six
+WHYS
+)
+expect_pass sh -c "test \$(echo \"\$0\" | grep -cE 'reason (one|two|three|four|five|six)$') = 6 && echo \"\$0\" | grep -q 'no pg_hba.conf entry for host' && ! echo \"\$0\" | grep -qE 'passed|devhost|dev-17|192\.0\.2|2001:db8'" "$out"
 msg="schema setup: an unmarked schema holding tables is refused, and --existing marks it"
 printf '3|\n' > "$T/pgstate"; out=$(psetup); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q -- '--existing' && test ! -e '$T/pgstate.log' && test ! -e '$REC'" "$out"
@@ -12950,12 +12966,12 @@ mkdir -p "$T/nopg" && ln -s "$(command -v git)" "$T/nopg/git" && ln -s "$(comman
 out=$(PATH="$TU/nopg" python3 .jig/jig.py schema check 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'pg_dump. is not on PATH' && echo \"\$0\" | grep -q 'nothing passes'" "$out"
 msg="schema check: with the URL's variable unset it fails, naming the variable"
-mkdir -p "$T/pg" && printf '#!/bin/sh\necho "pg_dump: error: connection to server failed" >&2\nexit 1\n' > "$T/pg/pg_dump" && chmod +x "$T/pg/pg_dump"
+mkdir -p "$T/pg" && printf '#!/bin/sh\necho "pg_dump: error: connection to server at \\"dev.example.test\\" (192.0.2.7) failed: Connection refused" >&2\nexit 1\n' > "$T/pg/pg_dump" && chmod +x "$T/pg/pg_dump"
 out=$(env -u DATABASE_URL PATH="$TU/pg:$PATH" $J schema check 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'DATABASE_URL. is not set'" "$out"
-msg="schema check: with the database unreachable it fails, giving pg_dump's reason"
+msg="schema check: with the database unreachable it fails, giving pg_dump's reason and no host or address"
 out=$(DATABASE_URL=postgres://dev.example.test/x PATH="$TU/pg:$PATH" $J schema check 2>&1); rc=$?
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'connection to server failed' && echo \"\$0\" | grep -q 'nothing passes'" "$out"
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'failed: Connection refused' && echo \"\$0\" | grep -q 'nothing passes' && ! echo \"\$0\" | grep -qE 'dev\.example|192\.0'" "$out"
 
 msg="D23: the hook refuses a migration that drops with no marker line, naming the file and line"
 printf 'create table acme.orders_y (y_id bigint);\ndrop table acme.orders_old;\n' > db/migrations/002-drop.sql && git add -A
