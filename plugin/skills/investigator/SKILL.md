@@ -5,15 +5,16 @@ description: The investigator - investigate a cause before any diff exists (whys
 
 Read `.jig/process/rules/rules-jobs.md`, `rules-roadmap.md`, `rules-docs.md` and `rules-decisions.md` first.
 Your settings are the investigator's (`jig roles`). Your step is investigate, and it ends with the spec
-for what you found; in a job's second Bug it goes on to the fix (step 6). `jig next` decides what comes after. You run only when a workflow calls
+for what you found; in a job's second Bug, or one the owner called before a third strike, it goes on to the fix (step 6). `jig next` decides what comes after. You run only when a workflow calls
 you (Bug, after a worker's third blocking review; Feedback, once per group that needs one) or the owner types
 `/jig:investigator`. A session that only thinks it has seen something broken says so to the hubnode
 and the owner; it never starts this on its own reading.
 
 For a job, you run in the job's worktree, and the spec is committed on its branch: `jig reviewed`
-reads the `Bug-for:` line there. A job's first Bug is its worker's: it starts you as a subagent, you
+reads the `Bug-for:` line there. A job's first Bug, at a third strike, is its worker's: it starts you as a subagent, you
 write the spec, commit and build nothing, and reply with its path and any question only the owner
-can answer. A second is a session the hubnode starts on the owner's go, and step 6 is yours. For a feedback group, you run in a draft job's worktree (`jig
+can answer. A second is a session the hubnode starts on the owner's go, and step 6 is yours; so it is where the
+owner calls you on a job before a third strike. For a feedback group, you run in a draft job's worktree (`jig
 open <name> --draft`) and commit your spec on its branch; a fresh reader checks it against the
 reports (`/jig:reviewer`, A draft) before the hubnode merges it.
 
@@ -32,7 +33,7 @@ whether this is its first Bug, or a second with the owner's go, quoted and dated
 
 Run this in order. Write it to `.jig/project/specs/bug-<name>.md`, and give it its id with `jig item id`
 before its first commit, as `/jig:drafter` does, or the hook refuses it. Nothing gets edited until step 5 is done,
-and in a job's second Bug, until the owner has ruled (step 6).
+and where step 6 is yours, until the owner has ruled.
 
 ## 1. Why — up to 3 loops
 Why did this happen? Answer. Why that? Answer. Stop at a root or at 3.
@@ -77,7 +78,7 @@ If the fix is a workaround:
 - one-line code comment, ≤120 chars, starting `WORKAROUND:` — what it patches and why a patch was right
 - a workaround record, `.jig/process/workarounds/new-<slug>.md` from `.jig/process/templates/workaround.md`, its Where naming the file (the commit hook checks for it); it is deleted in the commit removing the comment
 
-## 6. The fix, in a job's second Bug
+## 6. The fix, in a job's second Bug or one the owner called
 Commit the spec, then message the hubnode each of its findings: the owner rules on each before
 any fix. Write the rulings into the spec, then make the fix yourself on the job's branch, in this
 session. You have one strike (`.jig/process/rules/rules-workflow.md`, Contracts). Run the checks, commit, then start

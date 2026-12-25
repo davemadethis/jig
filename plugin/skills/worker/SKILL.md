@@ -137,7 +137,7 @@ subagent of yours asks the owner. Fix the rest meanwhile.
 
 ## Bug
 
-A job's first Bug is yours. Start the investigator: a new subagent at its settings (`jig roles`, the
+A job's first Bug, at your third strike, is yours. Start the investigator: a new subagent at its settings (`jig roles`, the
 way `/jig:reviewer`'s Dispatch reads them), with `/jig:investigator`'s Brief and the findings each
 blocking review left. It writes the bug spec and builds nothing. Read the spec, commit it, build its
 fix, and start a new reviewer (a review-change): you have one strike.

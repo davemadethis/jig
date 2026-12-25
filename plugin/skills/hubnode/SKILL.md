@@ -158,14 +158,15 @@ above. Plan it first (`/jig:wave`). On that turn:
   it waits on merges, open its job and message that worker the kickoff: no new session.
 - **One checker**, with the holding prompt (only the `running` line, then wait), for the wave's one
   batch check.
-- **Reviewers only where the host has no subagents:** then the wave starts the whole pool its
-  `sessions` names, the reviewers holding too. Each review briefs an idle one, never one briefed
+- **Reviewers and an investigator only where the host has no subagents:** then the wave starts the
+  whole pool its `sessions` names, these holding too: the investigator takes a job's first Bug. Each review briefs an idle one, never one briefed
   for another review; the spares take the reviews past a job's two. A pool used up before its wave
   ends is topped up on the owner's next message, never by waiting on a card.
 
 Record each worker as you start it, `jig wave started <spec>…`, or why one isn't started, `--not
 "<reason>"`: once the jobs are open, one command covers every spec the owner left out. Opening one
-of a wave's specs starts the wave, clears the reasons an earlier start left on it, and jig names each spec with no record on the owner's next prompt and refuses that turn's
+of a wave's specs starts the wave. Opening or starting one that had a reason takes the owner's later yes, so it clears the
+wave's other reasons too: give again those that still hold. jig names each spec with no record on the owner's next prompt and refuses that turn's
 end once. The record is your word: never record a worker you haven't started.
 
 After that a step is a message to a session already started. The yes starts the wave and covers no
@@ -243,7 +244,7 @@ fix.
 A gap in jig itself, yours or a subnode's find, is told to the owner, for them to call
 `/jig:feedback` (`.jig/process/rules/rules-jobs.md`, The rules), and never goes into a session's memory.
 
-A job's first Bug is its worker's (`/jig:worker`, Bug), or yours to start where the host has no
+A job's first Bug, at a third strike, is its worker's (`/jig:worker`, Bug), or yours to start where the host has no
 subagents. When `jig next` says a job is stopped for the owner, start nothing: show the owner the
 bug spec and the findings left, and ask whether a second Bug runs (`/jig:decide`). On their go,
 start the investigator from `/jig:investigator`'s brief, in a new session in the job's worktree, with

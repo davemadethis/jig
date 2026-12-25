@@ -238,8 +238,8 @@ ROLES = {
     # Before any diff exists; it ends with the spec for what it found.
     "investigator": {"session": "new session", "tier": 2, "effort": 1, "steps": ["investigate"],
                      "then": "the spec for what it found"},
-    # One session keeps the build through every fix and sync, to its third strike.
-    "worker":       {"session": "one session, to its third strike", "tier": 2, "effort": 3, "steps": ["work", "handoff", "fix", "sync"]},
+    # One session keeps the build through every fix, sync and the job's first Bug, to its handoff.
+    "worker":       {"session": "one session, to its handoff", "tier": 2, "effort": 3, "steps": ["work", "handoff", "fix", "sync"]},
     # Always a fresh context: a reviewer who saw the build judges what it meant, not what it did.
     # A draft's read is a review too: a fresh context judging what was written against its sources.
     "reviewer":     {"session": "fresh context", "tier": 2, "effort": 2, "steps": ["review-work", "review-change", "read"], "fresh": True},
@@ -297,10 +297,11 @@ FLOWS = {
 # The sessions a wave starts on the owner's word. The host lets a session start others only on the
 # owner's own turn, so a step that waited for its session to start would wait on the owner. Each
 # job needs a worker and two reviewers (review-work, then a fresh one for review-change); the wave
-# shares a checker for its batch check and two spare reviewers for reviews past the second. No
-# investigator: a job's first is its worker's subagent, and a second waits on the owner anyway.
+# shares a checker for its batch check, an investigator for a job's first Bug, and two spare
+# reviewers for reviews past the second. This is the pool of a host with no subagents: with them,
+# a worker starts its own reviewers and first investigator.
 WAVE_PER_JOB = {"workers": 1, "reviewers": 2}
-WAVE_SHARED = {"checker": 1, "spare reviewers": 2}
+WAVE_SHARED = {"checker": 1, "investigator": 1, "spare reviewers": 2}
 # Whatever the config says. Everything else the hubnode may propose to change, with a reason,
 # and applies only on the owner's yes.
 FIXED_RULES = [f"{MERGE_WORD} before merge, the owner's alone before push, release and publish",
@@ -2100,7 +2101,7 @@ def cmd_open(root: Path, args) -> int:
     if spec_file and not args.draft:
         key = spec_key(root, args.spec)
         waves = wave_workers()
-        enter_wave(root, board, key, waves, opening=True)
+        enter_wave(root, board, key, waves, going=True)
         for specs in waves.values():
             # Its own reason goes even where it is in no wave now: it says nothing about an open job.
             if "not" in (specs.get(key) or {}):
@@ -2241,7 +2242,7 @@ def bug_go(text: str) -> bool:
     """Whether a bug spec quotes the owner's go for it: `Bug-go: <date> "<their words>"` on a line
     of its own outside fenced code. A job's second Bug starts on it, so a stop is the owner's to end."""
     lines = text.splitlines()
-    return any(out and re.fullmatch(r'Bug-go:[ \t]*\d{4}-\d{2}-\d{2}[ \t]+"[^<>]*[^<>\s"][^<>]*"[ \t]*', line)
+    return any(out and re.fullmatch(r'Bug-go:[ \t]*\d{4}-\d{2}-\d{2}[ \t]+["“](?!<[^>]*>["”])[^"“”]*[^"“”\s][^"“”]*["”][ \t]*', line)
                for line, out in zip(lines, unfenced(lines)))
 
 
@@ -19411,16 +19412,18 @@ def save_wave_workers(root: Path, board: "Board", book: dict[str, dict]) -> None
         path.unlink(missing_ok=True)
 
 
-def enter_wave(root: Path, board: "Board", spec: str, book: dict[str, dict], opening: bool = False) -> None:
+def enter_wave(root: Path, board: "Board", spec: str, book: dict[str, dict], going: bool = False) -> None:
     """Add to BOOK the wave SPEC is in, when it can start: its first job or first recorded worker
-    starts it. OPENING its job starts it again for a spec with a reason on record: the reason was
-    given for an earlier start, and would hide a worker missing from this one. Called before SPEC's
-    job is on BOARD, or its wave is gone."""
+    starts it. GOING says SPEC's job opens or its worker starts: where SPEC had a reason on record,
+    that takes a later yes, so the wave starts again and its other reasons go too, or they would
+    hide a worker missing from this start. A spec with none, or a worker already recorded, is still
+    the first yes at work, and the reasons stand. Called before SPEC's job is on BOARD, or its wave
+    is gone."""
     known = {p for specs in book.values() for p in specs}
     text, holding = waiting_specs(root, board), scopes_holding(board)
     scopes = set(holding.get(item_id_of(text.get(spec, "")), []))
     # The rig is slow to work out, and a spec alone in its scope is in no wave.
-    again = opening and any(spec in specs and any("not" in (v or {}) for v in specs.values()) for specs in book.values())
+    again = going and any("not" in (specs.get(spec) or {}) for specs in book.values())
     if not again and (spec in known or not any(p != spec and scopes & set(holding.get(item_id_of(t), [])) for p, t in text.items())):
         return
     offered = [(w["scope"], p) for w in rig_state(root, board)["waves"] if spec in w["specs"] for p in w["specs"]]
@@ -19428,7 +19431,7 @@ def enter_wave(root: Path, board: "Board", spec: str, book: dict[str, dict], ope
         held = next((specs for specs in book.values() if p in specs), None)
         if held is None:
             held = book.setdefault(scope, {})
-        if p not in held or opening and "not" in (held[p] or {}):
+        if p not in held or again and "not" in (held[p] or {}):
             held[p] = None
 
 
@@ -19460,7 +19463,7 @@ def wave_started(root: Path, board: "Board", names: list[str], why_not: str | No
     book = wave_workers()
     paths = [spec_key(root, n) if "/" in n else f"{SPECS}{spec_name(n)}.md" for n in names]
     for p in paths:
-        enter_wave(root, board, p, book)
+        enter_wave(root, board, p, book, going=why_not is None)
         scope = next((s for s, specs in book.items() if p in specs), None)
         if scope is None:
             die(f"nothing recorded: {p} is in no started wave, and in none that can start")

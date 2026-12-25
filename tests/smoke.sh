@@ -2621,7 +2621,7 @@ msg="next: the new worker's third strike waits on the owner again"
 expect_pass sh -c "$J next | grep -qF 'k6: $stopped'"
 msg="reviewed: the fifth blocking review after it is refused, though those bug specs are still there"
 expect_refuse $J reviewed --change --tier 2 --effort 2 --blocking 1
-printf '# k6 bug 3\n\nBug-for: k6\nBug-go: 2026-01-03 "once more"\n' > .jig/project/specs/k6-bug-3.md && inum .jig/project/specs/k6-bug-3.md && git add -A && git commit -qm "k6: third bug spec"
+printf '# k6 bug 3\n\nBug-for: k6\nBug-go: 2026-01-03 “yes -> once more”\n' > .jig/project/specs/k6-bug-3.md && inum .jig/project/specs/k6-bug-3.md && git add -A && git commit -qm "k6: third bug spec"
 strike --change
 msg="next: a third bug spec with the owner's go repeats the cycle, and its blocked round names worker 3"
 expect_pass sh -c "$J next | grep -q '^k6: work 3 — worker, new session, from .git/jig/briefs/k6-work-3.md, start it now'"
@@ -8610,13 +8610,13 @@ for s in a1 a2 a3 a4; do $J roadmap hold one/a .jig/project/specs/$s.md >/dev/nu
 $J roadmap hold one/b .jig/project/specs/b1.md >/dev/null 2>&1
 for s in c1 c2; do $J roadmap hold two/c .jig/project/specs/$s.md >/dev/null 2>&1; done
 git add -A && git commit -qm "specs held in scopes" >/dev/null 2>&1
-msg="rig wave: a scope with three specs that can start and one after another of them is one wave line, its pool 4 workers, 8 reviewers, a checker, 2 spares, naming the one that reads first"
+msg="rig wave: a scope with three specs that can start and one after another of them is one wave line, its pool 4 workers, 8 reviewers, a checker, an investigator, 2 spares, naming the one that reads first"
 out=$($J rig 2>&1)
-expect_pass sh -c "echo \"\$0\" | sed -n '/^Can start now:/,/^\$/p' | grep -qx '  wave: one/a: 4 jobs, 15 sessions (4 workers, 8 reviewers, 1 checker, 2 spare reviewers); reading first: a4' && echo \"\$0\" | grep -qx '    plan it: jig wave plan one/a'" "$out"
+expect_pass sh -c "echo \"\$0\" | sed -n '/^Can start now:/,/^\$/p' | grep -qx '  wave: one/a: 4 jobs, 16 sessions (4 workers, 8 reviewers, 1 checker, 1 investigator, 2 spare reviewers); reading first: a4' && echo \"\$0\" | grep -qx '    plan it: jig wave plan one/a'" "$out"
 msg="rig wave: a scope holding one spec is no wave, and a wave with none waiting names no reader"
-expect_pass sh -c "echo \"\$0\" | grep -qx '  wave: two/c: 2 jobs, 9 sessions (2 workers, 4 reviewers, 1 checker, 2 spare reviewers)' && ! echo \"\$0\" | grep -q 'wave: one/b' && test \$(echo \"\$0\" | grep -c 'wave:') = 2" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qx '  wave: two/c: 2 jobs, 10 sessions (2 workers, 4 reviewers, 1 checker, 1 investigator, 2 spare reviewers)' && ! echo \"\$0\" | grep -q 'wave: one/b' && test \$(echo \"\$0\" | grep -c 'wave:') = 2" "$out"
 msg="rig wave: --json carries waves, each its scope, its specs in order, a4 (after a1) last and under reading, and its sessions; loose (no scope) in none"
-expect_pass rstate "w = {x['scope']: x for x in d['waves']}; assert sorted(w) == ['one/a', 'two/c'] and w['one/a']['specs'] == ['.jig/project/specs/a1.md', '.jig/project/specs/a2.md', '.jig/project/specs/a3.md', '.jig/project/specs/a4.md'] and w['one/a']['reading'] == ['.jig/project/specs/a4.md'] and w['two/c']['reading'] == [] and w['one/a']['sessions'] == {'workers': 4, 'reviewers': 8, 'checker': 1, 'spare reviewers': 2, 'total': 15} and not any(s.endswith(('loose.md', 'b1.md')) for x in d['waves'] for s in x['specs']), d['waves']"
+expect_pass rstate "w = {x['scope']: x for x in d['waves']}; assert sorted(w) == ['one/a', 'two/c'] and w['one/a']['specs'] == ['.jig/project/specs/a1.md', '.jig/project/specs/a2.md', '.jig/project/specs/a3.md', '.jig/project/specs/a4.md'] and w['one/a']['reading'] == ['.jig/project/specs/a4.md'] and w['two/c']['reading'] == [] and w['one/a']['sessions'] == {'workers': 4, 'reviewers': 8, 'checker': 1, 'investigator': 1, 'spare reviewers': 2, 'total': 16} and not any(s.endswith(('loose.md', 'b1.md')) for x in d['waves'] for s in x['specs']), d['waves']"
 msg="rig wave: a spec opened as a job leaves its scope's wave, and a scope down to one startable spec is no wave"
 $J open c1 --spec .jig/project/specs/c1.md --owns 'src/c1.txt' >/dev/null 2>&1 && git add -A && git commit -qm "open c1" >/dev/null 2>&1
 expect_pass rstate "assert [x['scope'] for x in d['waves']] == ['one/a'], d['waves']"
@@ -8651,7 +8651,7 @@ all() { { git rev-parse HEAD; git status --porcelain; find . -path ./.git -prune
 
 msg="wave plan: a clean wave reports nothing, a slot per job, each role's settings, the append-only shared file and both session counts"
 was=$(all); out=$($J wave plan one/a 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx '  nothing would collide' && echo \"\$0\" | grep -qx '  a1: slot 0' && echo \"\$0\" | grep -qx '  a2: slot 1' && echo \"\$0\" | grep -qx '    worker: tier 2, effort 3' && echo \"\$0\" | grep -qx '    checker: tier 3, effort 4' && echo \"\$0\" | grep -qx '  docs/index.md: a1, a2 (append-only)' && echo \"\$0\" | grep -q '^  with subagents: 3 (2 workers, .* 1 checker)' && ! echo \"\$0\" | grep -q investigator && echo \"\$0\" | grep -q '^  with none: 9,' && ! echo \"\$0\" | grep -q 'model family'" "$out"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx '  nothing would collide' && echo \"\$0\" | grep -qx '  a1: slot 0' && echo \"\$0\" | grep -qx '  a2: slot 1' && echo \"\$0\" | grep -qx '    worker: tier 2, effort 3' && echo \"\$0\" | grep -qx '    checker: tier 3, effort 4' && echo \"\$0\" | grep -qx '  docs/index.md: a1, a2 (append-only)' && echo \"\$0\" | grep -q '^  with subagents: 3 (2 workers, .* 1 checker)' && ! echo \"\$0\" | grep -q investigator && echo \"\$0\" | grep -q '^  with none: 10,' && ! echo \"\$0\" | grep -q 'model family'" "$out"
 [ $rc = 0 ] || echo "$out"
 msg="wave plan: an unclaimed Touches glob, a lockfile two specs change and an after between specs that don't meet are each reported once"
 out=$($J wave plan one/b 2>&1)
@@ -8703,6 +8703,12 @@ $J wave started b2 b3 b4 --not "the owner started only some" >/dev/null; o1=$($J
 $J open b3 --spec .jig/project/specs/b3.md --owns src/c.txt >/dev/null 2>&1; git add -A; git commit -qm "open b3"
 expect_pass sh -c "test -z \"\$0\" && $J wave started | grep -q 'wave one/b .* recorded for b2, b3, b4\. '" "$o1"
 $J wave started b2 b3 b4 --not "not yet" >/dev/null
+msg="wave workers: a worker recorded for a spec that had a reason clears the wave's other reasons, as opening its job does"
+$J wave started b4 >/dev/null; expect_pass sh -c "$J wave started | grep -q 'wave one/b .* recorded for b2\. '"
+msg="wave workers: a waiting spec's job opened after its worker was recorded is no new yes: the reasons stand"
+$J wave started b2 --not "the owner: hold b2" >/dev/null
+$J open b4 --spec .jig/project/specs/b4.md --owns src/d.txt >/dev/null 2>&1; git add -A; git commit -qm "open b4"
+expect_pass sh -c "$J status | grep -q b4 && test -z \"\$($J wave started)\" && grep -q 'the owner: hold b2' .git/jig/wave-workers.json"
 msg="wave workers: with its last wave ended, the record's file goes, so the hooks run no Python"
 cp .git/jig/wave-workers.json "$T/ww.json"; printf '{"one/z": {".jig/project/specs/gone.md": null}}' > .git/jig/wave-workers.json
 expect_pass sh -c "test -z \"\$($J wave started)\" && test ! -e .git/jig/wave-workers.json"

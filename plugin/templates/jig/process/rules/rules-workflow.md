@@ -118,8 +118,8 @@ with the defaults.
 **Session rules.**
 1. A session never changes model or effort once it holds context: a model change discards its
    cache, and the next turn re-reads everything at full price.
-2. A worker is one session, which keeps the build through every fix and sync until its third
-   strike (Contracts). The other roles may be subagents.
+2. A worker is one session, which keeps the build through every fix, sync and first Bug, until the
+   job waits on the owner (Contracts). The other roles may be subagents.
 3. A new session starts only when the role changes and the new role needs different settings or
    nothing but files (the checker), or when a new worker takes a job from its fix brief. The
    reviewer's fresh context is a subagent, or a new session where the host has none.
@@ -138,10 +138,10 @@ with the defaults.
   included, is one, and a clean review between them resets nothing. The third strike starts Bug:
   the next `jig reviewed` is refused, full or `--change`, until a spec carrying `Bug-for: <job>` on
   a line of its own, outside fenced code, is committed: each Bug's own, at a new path.
-- A job's first Bug is its worker's: it starts the investigator as a subagent, commits the spec,
+- A job's first Bug, at a third strike, is its worker's: it starts the investigator as a subagent, commits the spec,
   builds the fix and has one strike. Blocked, or at a later third strike, the job waits on the owner.
 - Bugs count over the whole job. After the first, the spec also carries the owner's go,
-  `Bug-go: <date> "<their words>"`, on a line of its own. That investigator is a new session: the owner
+  `Bug-go: <date> "<their words>"`, on a line of its own. That investigator, as one the owner calls before a third strike, is a new session: the owner
   rules on each finding, it makes the fix, and has one strike. Blocked, a new worker, `<job> work <n>`,
   takes the job from `.git/jig/briefs/<job>-work-<n>.md` (`/` in its name as `-`) with three strikes.
 
