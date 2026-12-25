@@ -25,6 +25,26 @@ With a fix brief, read it first: its blocking findings are your first step, a fi
 
 A fix or a sync on the same job continues this session with a message, never a new one.
 
+## Reading first
+
+In a wave, a spec that waits on another job starts its worker anyway, with this brief in place of
+the kickoff:
+
+```
+running <model> at <effort>
+If your own model is another family than this line's (the id with its version dropped), reply with only your running line and stop.
+You will be the worker for <spec path>. It waits on <job>, so it has no job yet. Follow /jig:worker, Reading first.
+Read the code in <the worktree of the job it waits on>.
+```
+
+Reply with your `running` line, then read the spec, the rulesets above, and the code as it will be:
+that worktree, read only, which its own worker is still changing. Edit nothing, there or in the
+trunk checkout, and make no branch. Send the hubnode one message: your plan in a few lines, each
+shared file you need, and each question the spec leaves open, with its options. Then hold.
+
+Your kickoff comes as a message once the job you wait on has merged. Check in then
+(`/jig:subnode`), and read again what changed since you read it before you build your plan.
+
 ## Work
 
 While working, run `.jig/process/scripts/check.sh` and the tests `jig next` names for your change
@@ -51,6 +71,13 @@ parallel jobs don't fight for its cores.
 - Keep merges mechanical: append rather than edit shared prose; new routes in your own
   handler registered by one line; new tests in your own file; a new fixture as a new file.
 - Commit often. The hook runs the rules; when it refuses, fix the cause. Never `--no-verify`.
+
+**Slices.** You may hand mechanical parts of the job (scaffolding, renames, boilerplate) to
+subagents on a cheaper model, inside your worktree and your `owns` and `shares`. Keep the core
+logic yourself. Two slices never write one file. Read each slice's diff, run the checks on the
+whole, and commit it as your own work: a subagent's word that it passed is not evidence. Your own
+model never changes, and a slice is never a job or a spec. A subagent may run your quick checks
+too, through `jig queue`; only `jig checked` records a check.
 
 ## Evidence
 
@@ -87,7 +114,8 @@ Where the host has no subagents, report the commit and the commands with their o
 hubnode instead: it starts a new session for the review, which records it.
 
 A finding that needs something outside the spec, or a question only the owner can answer, goes to
-the hubnode in a message, which puts it to the owner. Fix the rest meanwhile.
+the hubnode in a message, which puts it to the owner: neither you nor a subagent of yours asks the
+owner. Fix the rest meanwhile.
 
 ## Handoff
 

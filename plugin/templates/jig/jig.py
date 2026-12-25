@@ -21527,27 +21527,40 @@ def rig_state(root: Path, board: "Board") -> dict:
 
 
 def rig_waves(items: list[dict]) -> list[dict]:
-    """Each roadmap scope's specs that can start now, as one wave when there are two or more,
-    with the sessions it starts. A spec belongs to the first scope holding it, so no wave spans
-    two scopes, the limit the owner set. A spec no scope holds, or one that builds after another,
-    is in none."""
-    by_scope: dict[str, list[str]] = {}
+    """Each roadmap scope's specs that can start on one yes, as one wave when there are two or
+    more, with the sessions it starts. `reading` names those that wait only on others in the wave
+    or on open jobs: their workers start by reading, so no later merge waits on the owner to start
+    one. A wave holds at least one spec that can start now, or a started wave would be offered
+    again. A spec belongs to the first scope holding it, so no wave spans two scopes, the limit
+    the owner set. A spec no scope holds is in none."""
+    by_scope: dict[str, list[dict]] = {}
     for i in items:
-        if i["kind"] == "spec" and i["opens"] == "now" and i["scopes"]:
-            by_scope.setdefault(i["scopes"][0], []).append(i["path"])
+        if i["kind"] == "spec" and i["state"] == "ready" and i["scopes"]:
+            by_scope.setdefault(i["scopes"][0], []).append(i)
     out = []
-    for scope, specs in by_scope.items():
-        if len(specs) < 2:
+    for scope, held in by_scope.items():
+        while True:
+            inside = {i["path"] for i in held}
+            clear = [i for i in held if inside.issuperset(i["deps"])
+                     and all(w.startswith("job ") or w.removeprefix("spec ") in inside for w in i["waits_on"])]
+            if len(clear) == len(held):
+                break
+            held = clear
+        now = [i["path"] for i in held if i["opens"] == "now"]
+        reading = [i["path"] for i in held if i["opens"] != "now"]
+        if not now or len(held) < 2:
             continue
-        sessions = {k: v * len(specs) for k, v in WAVE_PER_JOB.items()} | WAVE_SHARED
-        out.append({"scope": scope, "specs": specs, "sessions": dict(sessions, total=sum(sessions.values()))})
+        sessions = {k: v * len(held) for k, v in WAVE_PER_JOB.items()} | WAVE_SHARED
+        out.append({"scope": scope, "specs": now + reading, "reading": reading,
+                    "sessions": dict(sessions, total=sum(sessions.values()))})
     return out
 
 
 def wave_line(w: dict) -> str:
     s = w["sessions"]
     return (f"wave: {w['scope']}: {len(w['specs'])} jobs, {s['total']} sessions ("
-            + ", ".join(f"{v} {k}" for k, v in s.items() if k != "total") + ")")
+            + ", ".join(f"{v} {k}" for k, v in s.items() if k != "total") + ")"
+            + (f"; reading first: {', '.join(spec_name(p) for p in w['reading'])}" if w["reading"] else ""))
 
 
 def family_rig_counts(root: Path, board: "Board") -> list[int]:
@@ -21855,7 +21868,8 @@ def plan_text(wave: dict) -> str:
     out += [f"  {f}" for f in plan["findings"]] or ["  nothing would collide"]
     out.append("\nJobs:")
     for j in plan["jobs"]:
-        out.append(f"  {spec_name(j['spec'])}: slot {j['slot']}")
+        out.append(f"  {spec_name(j['spec'])}: slot {j['slot']}"
+                   + (", its worker starts by reading" if j["spec"] in wave["reading"] else ""))
         for role, s in j["settings"].items():
             ran = f", {s['model']} at {s['ran_effort']}" if s["model"] else ""
             differs = {k: s[k] for k in ("tier", "effort")} != s["config"]
@@ -21884,7 +21898,7 @@ def cmd_wave(root: Path, args) -> int:
     waves = rig_state(root, board)["waves"]
     wave = next((w for w in waves if w["scope"] == args.scope), None)
     if not wave:
-        die(f"{args.scope} has no wave (two or more specs that can start now); "
+        die(f"{args.scope} has no wave (two or more specs that can start on one yes); "
             + (f"these do: {', '.join(w['scope'] for w in waves)}" if waves else "no scope has one"))
     wave = {**wave, "plan": wave_plan(root, board, wave, read_tiers(args.tiers))}
     text = json.dumps(wave, indent=2, sort_keys=True)

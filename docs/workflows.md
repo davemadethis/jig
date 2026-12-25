@@ -188,11 +188,15 @@ asking, and leaves your questions open for later. In a [metarepo](glossary.md#me
 `python3 .jig/jig.py family` when a staged file or a proposal has sat past a week, a proposal is empty, a pending
 decision touches labelled work, or names may clash.
 
-A roadmap scope with two or more specs that can start now is a wave. The rig prints one `wave:`
-line for it, with the sessions it needs: per job a worker and two reviewers, and per wave a
-checker, an investigator and two spare reviewers. It offers the wave as one decision. On your
-yes the hubnode opens every spec as a job and starts all of those sessions on that turn, idle
-until each is briefed, so no later step waits on you to start one. A wave is one scope at most.
+A roadmap scope with two or more specs that can start on one yes is a wave: at least one can start
+now, and the rest wait only on others in the wave or on open jobs. The rig prints one `wave:` line
+for it, `/jig:wave` plans it with you, and the rig offers it as one decision. On your yes the
+hubnode starts one worker for every spec on that turn, so no later step waits on you to start one. A
+spec that can start now opens as a job. A spec that waits has its worker read the spec and the code
+it waits for, send a short plan, and hold; when that job merges, the hubnode opens the spec's job
+and the same worker goes on. The wave's investigator and checker start too. Each worker starts its
+own reviewers; where the host has no subagents, the wave starts them as well: two for each job and
+two spare. A wave is one scope at most, and your yes on it covers no merge.
 
 ## The drawing
 

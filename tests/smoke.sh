@@ -10124,20 +10124,26 @@ for s in a1 a2 a3 a4; do $J roadmap hold one/a .jig/project/specs/$s.md >/dev/nu
 $J roadmap hold one/b .jig/project/specs/b1.md >/dev/null 2>&1
 for s in c1 c2; do $J roadmap hold two/c .jig/project/specs/$s.md >/dev/null 2>&1; done
 git add -A && git commit -qm "specs held in scopes" >/dev/null 2>&1
-msg="rig wave: a scope with three specs that can start is one wave line, its pool 3 workers, 6 reviewers, a checker, an investigator, 2 spares"
+msg="rig wave: a scope with three specs that can start and one after another of them is one wave line, its pool 4 workers, 8 reviewers, a checker, an investigator, 2 spares, naming the one that reads first"
 out=$($J rig 2>&1)
-expect_pass sh -c "echo \"\$0\" | sed -n '/^Can start now:/,/^\$/p' | grep -qx '  wave: one/a: 3 jobs, 13 sessions (3 workers, 6 reviewers, 1 checker, 1 investigator, 2 spare reviewers)' && echo \"\$0\" | grep -qx '    plan it: jig wave plan one/a'" "$out"
-msg="rig wave: a scope whose other spec waits, or holding one spec, is no wave; a spec built after another stays out of its scope's wave"
+expect_pass sh -c "echo \"\$0\" | sed -n '/^Can start now:/,/^\$/p' | grep -qx '  wave: one/a: 4 jobs, 16 sessions (4 workers, 8 reviewers, 1 checker, 1 investigator, 2 spare reviewers); reading first: a4' && echo \"\$0\" | grep -qx '    plan it: jig wave plan one/a'" "$out"
+msg="rig wave: a scope holding one spec is no wave, and a wave with none waiting names no reader"
 expect_pass sh -c "echo \"\$0\" | grep -qx '  wave: two/c: 2 jobs, 10 sessions (2 workers, 4 reviewers, 1 checker, 1 investigator, 2 spare reviewers)' && ! echo \"\$0\" | grep -q 'wave: one/b' && test \$(echo \"\$0\" | grep -c 'wave:') = 2" "$out"
-msg="rig wave: --json carries waves, each its scope, its specs in order and its sessions; a4 (after a1) and loose (no scope) in none"
-expect_pass rstate "w = {x['scope']: x for x in d['waves']}; assert sorted(w) == ['one/a', 'two/c'] and w['one/a']['specs'] == ['.jig/project/specs/a1.md', '.jig/project/specs/a2.md', '.jig/project/specs/a3.md'] and w['one/a']['sessions'] == {'workers': 3, 'reviewers': 6, 'checker': 1, 'investigator': 1, 'spare reviewers': 2, 'total': 13} and not any(s.endswith(('a4.md', 'loose.md', 'b1.md')) for x in d['waves'] for s in x['specs']), d['waves']"
+msg="rig wave: --json carries waves, each its scope, its specs in order, a4 (after a1) last and under reading, and its sessions; loose (no scope) in none"
+expect_pass rstate "w = {x['scope']: x for x in d['waves']}; assert sorted(w) == ['one/a', 'two/c'] and w['one/a']['specs'] == ['.jig/project/specs/a1.md', '.jig/project/specs/a2.md', '.jig/project/specs/a3.md', '.jig/project/specs/a4.md'] and w['one/a']['reading'] == ['.jig/project/specs/a4.md'] and w['two/c']['reading'] == [] and w['one/a']['sessions'] == {'workers': 4, 'reviewers': 8, 'checker': 1, 'investigator': 1, 'spare reviewers': 2, 'total': 16} and not any(s.endswith(('loose.md', 'b1.md')) for x in d['waves'] for s in x['specs']), d['waves']"
 msg="rig wave: a spec opened as a job leaves its scope's wave, and a scope down to one startable spec is no wave"
 $J open c1 --spec .jig/project/specs/c1.md --owns 'src/c1.txt' >/dev/null 2>&1 && git add -A && git commit -qm "open c1" >/dev/null 2>&1
 expect_pass rstate "assert [x['scope'] for x in d['waves']] == ['one/a'], d['waves']"
 msg="rig wave: after a release, the specs it holds stay in their scope's wave beside new ones: a release declares nothing built"
 git tag v0.1.0 && rspec a5 src/a5.txt && $J roadmap hold one/a .jig/project/specs/a5.md >/dev/null 2>&1 && git add -A && git commit -qm a5 >/dev/null 2>&1
-cw() { rstate "assert [(x['scope'], sorted(x['specs'])) for x in d['waves']] == [('one/a', ['.jig/project/specs/a1.md', '.jig/project/specs/a2.md', '.jig/project/specs/a3.md', '.jig/project/specs/a5.md'])] and 'released' not in i['.jig/project/specs/a1.md'], d['waves']"; }
+cw() { rstate "assert [(x['scope'], sorted(x['specs'])) for x in d['waves']] == [('one/a', ['.jig/project/specs/a1.md', '.jig/project/specs/a2.md', '.jig/project/specs/a3.md', '.jig/project/specs/a4.md', '.jig/project/specs/a5.md'])] and 'released' not in i['.jig/project/specs/a1.md'], d['waves']"; }
 expect_pass cw
+msg="rig wave: a spec waiting on an open job reads first in its scope's wave; one waiting on a spec outside the wave is in none, and a scope with nothing to start now has none"
+rspec c3 src/c3.txt 'Build after `c1` merges.'; rspec c4 src/c4.txt 'Build after `loose` merges.'
+for s in c3 c4; do $J roadmap hold two/c .jig/project/specs/$s.md >/dev/null 2>&1; done; git add -A && git commit -qm "c3 c4" >/dev/null 2>&1
+cr() { rstate "assert [(x['specs'], x['reading']) for x in d['waves'] if x['scope'] == 'two/c'] == [(['.jig/project/specs/c2.md', '.jig/project/specs/c3.md'], ['.jig/project/specs/c3.md'])], d['waves']" \
+  && $J open c2 --spec .jig/project/specs/c2.md --owns 'src/c2.txt' >/dev/null 2>&1 && git add -A && git commit -qm "open c2" >/dev/null 2>&1 && rstate "assert 'two/c' not in [x['scope'] for x in d['waves']], d['waves']"; }
+expect_pass cr
 }
 
 # ---------------------------------------------------------------- a wave's plan, worked out before its jobs open
@@ -10163,7 +10169,7 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx '  nothing would coll
 [ $rc = 0 ] || echo "$out"
 msg="wave plan: an unclaimed Touches glob, a lockfile two specs change and an after between specs that don't meet are each reported once"
 out=$($J wave plan one/b 2>&1)
-expect_pass sh -c "test \"\$(echo \"\$0\" | sed -n '/^Before any/,/^\$/p' | sed 1d | grep -c .)\" = 3 && echo \"\$0\" | grep -q '^  b1: no system in .jig/product/systems.json claims .lib/\*\*.' && echo \"\$0\" | grep -q '^  b1, b2 would each change the lockfile .package-lock.json.' && echo \"\$0\" | grep -q '^  b4 builds after b1, but their Touches don.t meet' && echo \"\$0\" | grep -qx '  src/a.txt: b1, b2' && echo \"\$0\" | grep -qx '  src/c.txt: b2, b3'" "$out"
+expect_pass sh -c "test \"\$(echo \"\$0\" | sed -n '/^Before any/,/^\$/p' | sed 1d | grep -c .)\" = 3 && echo \"\$0\" | grep -q '^  b1: no system in .jig/product/systems.json claims .lib/\*\*.' && echo \"\$0\" | grep -q '^  b1, b2 would each change the lockfile .package-lock.json.' && echo \"\$0\" | grep -q '^  b4 builds after b1, but their Touches don.t meet' && echo \"\$0\" | grep -qx '  src/a.txt: b1, b2' && echo \"\$0\" | grep -qx '  src/c.txt: b2, b3' && echo \"\$0\" | grep -qx '  b4: slot 3, its worker starts by reading'" "$out"
 msg="wave plan: --json is the wave's entry in jig rig --json, unchanged, plus plan"
 $J rig --json > "$T/wrig.json"; $J wave plan one/a --json > "$T/wplan.json"
 expect_pass python3 -c "import json; r=[w for w in json.load(open('$T/wrig.json'))['waves'] if w['scope']=='one/a'][0]; p=json.load(open('$T/wplan.json')); plan=p.pop('plan'); assert p == r and plan['sessions']['subagents']['total'] == 4 and plan['sessions']['pool'] == r['sessions'], p; assert json.load(open('.git/jig/wave-plan.json'))['plan'] == plan"

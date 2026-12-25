@@ -102,6 +102,9 @@ different settings or nothing but files (the checker), or a new worker takes a j
 brief. A job's review is no start of yours (**review**, below). A session never changes
 model or effort once it holds context: the change discards its cache.
 
+A worker's question about its job's scope is yours to put to the owner (`/jig:decide`, Once asked);
+send the answer back in the owner's words. No worker or subagent asks the owner itself.
+
 Relay a subnode's report in its facts: what changed, in which file, how many. Leave out
 generalities like breaks, all, well beyond unless you checked them, and check a claim before you
 pass it on.
@@ -153,16 +156,24 @@ the owner's next turn, unasked. It never becomes a question, and the step never 
 session.
 
 **A wave.** The host lets you start a session only on a turn the owner began, so a step whose
-session is due on another session's turn waits for the owner's next turn. A wave (`jig rig`'s `wave:`
-line, the Wave flow in `jig flows`) starts them all on the owner's yes, or a live grant's
-holder's (A grant, below), on that turn: the
-sessions its `sessions` names, each at its role's settings as above, with the holding prompt
-(only the `running` line, then wait) where its brief isn't due yet. Each job's worker gets its
-brief at once. After that each step is a message briefing one idle session of its role, never a
-new session. A session briefed for one review is never briefed for another, so every review
-keeps a fresh context; the spare reviewers take the reviews past a job's two, the investigator
-a Bug, the checker the wave's one batch check. A pool used up before its wave ends is topped
-up on the owner's next message, never by waiting on a card.
+session is due on another session's turn waits for the owner's next turn. So a wave (`jig rig`'s
+`wave:` line, the Wave flow in `jig flows`) starts every session it needs on the turn the owner
+says yes to it, or a live grant's holder does (A grant, below), each at its role's settings as
+above. Plan it first (`/jig:wave`). On that turn:
+- **One worker for each of its specs**, in a session of its own, so the owner can talk to it. A
+  spec that can start now: open its job, and its worker gets the kickoff at once. A spec in the
+  wave's `reading` waits on another job: its worker gets the reading brief (`/jig:worker`, Reading
+  first) and has no job or worktree yet. Settle what its plan asks for while it holds. When the job
+  it waits on merges, open its job and message that worker the kickoff: no new session.
+- **One investigator and one checker**, with the holding prompt (only the `running` line, then
+  wait): the investigator takes a Bug, the checker the wave's one batch check.
+- **Reviewers only where the host has no subagents:** then the wave starts the whole pool its
+  `sessions` names, the reviewers holding too. Each review briefs an idle one, never one briefed
+  for another review; the spares take the reviews past a job's two. A pool used up before its wave
+  ends is topped up on the owner's next message, never by waiting on a card.
+
+After that a step is a message to a session already started. The yes starts the wave and covers no
+merge: each job's merge waits for the owner's word, or a live grant's.
 
 Every subnode runs outside the trunk checkout, in a worktree a jig command made, named in its
 brief; the command that records its work removes it (`.jig/process/rules/rules-jobs.md`, Nodes).
