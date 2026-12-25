@@ -1,7 +1,7 @@
 {
   "cites-list": {
     "spec": ".jig/project/specs/cites-list.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/templates/jig/process/rules/rules-docs.md",
@@ -25,7 +25,8 @@
       "docs/workflows.md",
       "docs/records.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "queue-slot-env": {
     "spec": ".jig/project/specs/queue-slot-env.md",
