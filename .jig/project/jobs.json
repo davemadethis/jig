@@ -163,7 +163,7 @@
   },
   "file-origin": {
     "spec": ".jig/project/specs/file-origin.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -173,6 +173,7 @@
       "docs/commands.md",
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
