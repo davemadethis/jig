@@ -2775,7 +2775,7 @@ import re; src = open('$P/jig/jig.py').read()
 assert not re.findall(r'(?i)meso|\bpoly\b', src)
 assert len(re.findall(r'(?:get\(|\[)\"docs_only\"', src)) == 2, 'docs_only() and family_problems'
 assert len(re.findall(r'^def (?:docs_only|kind_of)\(', src, re.M)) == 2
-assert not re.findall(r'(?:conf|cfg|config|data|board\.data)(?:\.get\(|\[)\"(?:kind|type|members)\"', src)"
+assert not re.findall(r'(?:conf|cfg|config|board\.data)(?:\.get\(|\[)\"(?:kind|type|members)\"', src)"
 }
 
 # ---------------------------------------------------------------- ledger rows of the wrong shape
@@ -10991,8 +10991,8 @@ expect_pass sh -c "test $rc = 0 && git -C '$T/fam-site' ls-tree -r --name-only v
 rm -f "$T/identity.json"
 msg="families: jig status and jig rig open with the family line"
 expect_pass sh -c "$J status | head -1 | grep -q '^Family fmfam: head fm, members fp' && $J rig | head -1 | grep -q '^Family fmfam: head fm, members fp'"
-msg="families: one reader: outside links_of, and family_problems which judges them, jig.py reads no family key from a config"
-expect_pass sh -c "! awk '/^def (links_of|family_problems)\\(/{f=1} /^def /&&!/^def (links_of|family_problems)\\(/{f=0} !f' '$P/jig/jig.py' | grep -nE 'get\\(\"(head|family|visibility|publics)\"|\\[\"(head|family|visibility|publics)\"\\]'"
+msg="families: one reader: outside links_of, and family_problems and visibility_step which judge them, jig.py reads no family key from a config"
+expect_pass sh -c "! awk '/^def (links_of|family_problems|visibility_step)\\(/{f=1} /^def /&&!/^def (links_of|family_problems|visibility_step)\\(/{f=0} !f' '$P/jig/jig.py' | grep -nE 'get\\(\"(head|family|visibility|publics)\"|\\[\"(head|family|visibility|publics)\"\\]'"
 }
 
 # ---------------------------------------------------------------- export

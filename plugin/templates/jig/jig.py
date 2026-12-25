@@ -123,7 +123,7 @@ VISIBILITIES = ("public", "private")
 # with its hand step. While trunk's config holds one, jig can't tell what the repo may hold or
 # what may leave it, so nothing else is committed, pushed, released or exported.
 REMOVED_FAMILY_KEYS = {
-    "kind": "a docs-only repo sets `docs_only: true` in its place; any other repo just deletes the key",
+    "kind": "delete the key, and in a docs-only repo set `docs_only: true`",
     "type": "a family has no type: delete the key",
     "members": "each member names its `head`, and the head sets `family`, the family's name; a public a "
                "private repo exports to goes in `publics`; then delete the key",
@@ -9381,8 +9381,8 @@ def move_rules(trunk: str, staged: bool, meta: dict | None) -> list[str]:
         # The family unread, membership can't be judged; what this commit itself holds still is.
         unknown = bool(unread) and not in_family(repo, paras)
         if not unknown and not paras:
-            out.append(f"{LOG}: `{line}` moves to {repo}, but this repo has no family (its {CONFIG} names "
-                       f"no metarepo and it is none): a claim moves only between a metarepo and its pararepos")
+            out.append(f"{LOG}: `{line}` moves to {repo}, but this repo has no family (it isn't "
+                       f"docs-only, and its {CONFIG} names no docs-only `head`): a claim moves only between a metarepo and its pararepos")
             continue
         if not unknown and not in_family(repo, paras):
             out.append(f"{LOG}: `{line}` moves to {repo}, which isn't of this repo's family "
@@ -10888,7 +10888,7 @@ def whole(label: str) -> str:
 
 def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
     """What every commit and push is searched for (rules-workflow.md, What a push may hold): the
-    owner's details, and every registered repo outside ME's family by any of its labels, its
+    owner's details, and every registered repo but ME's family and publics by any of its labels, its
     family name or a path into its folder. ME is this repo, unless an export writes another's
     text. CONF is ME's config in place of its trunk's. Who may read the text is the hooks'
     question (public_remote), not this one's."""
@@ -10898,9 +10898,11 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
     mine_entry = my_entry(me)
     head = head_key(conf, mine_entry or "")
     my_family = (links_of(conf).family or fam.get(head, "")).casefold()
+    # Its publics are in no family, but anyone may read them, so their names give nothing away.
+    publics = {entry_of(p) for p in links_of(conf).exports}
     mine, others = {me.name} | repo_identity(me), []
     for n, e in repos.items():
-        if head in (n, family_heads()[n]):
+        if head in (n, family_heads()[n]) or n in publics:
             mine |= entry_labels(n, e)
         else:
             others.append((n, e))
@@ -19096,7 +19098,7 @@ def move_state(root: Path, what: str, to: str) -> dict:
         return {"error": f"can't reach {unread}: this repo's family can't be read until "
                          "`jig repos` finds it"}
     if not paras:
-        return {"error": f"this repo has no family (its {CONFIG} names no pararepos and no metarepo): a claim moves "
+        return {"error": f"this repo has no family (it isn't docs-only, and its {CONFIG} names no docs-only `head`): a claim moves "
                          "only between a metarepo and its pararepos"}
     if not in_family(to, paras):
         return {"error": f"{to} isn't of this repo's family ({', '.join(sorted(paras))})"}

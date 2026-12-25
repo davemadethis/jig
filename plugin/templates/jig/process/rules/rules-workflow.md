@@ -73,7 +73,7 @@ safe if it goes public later:
    digits of a keyed hash that only the owner's machines can make: its name, aliases, folder and
    own name, its family's name, and any path into its folder (`repo-3f9a2c1b/docs/x.md`). The one
    question is whether two repos have the same head (`rules-repos.md`, Family): inside a family, its
-   repos' names and the family's name stay plain. A repo with no family has only itself. `jig repos` prints each token.
+   repos' names and the family's name stay plain, and so do the publics a repo lists. A repo with no family has only itself. `jig repos` prints each token.
 
 In every repo, whatever its remote, the commit hook and pre-push also refuse a commit of the
 owner's made under any name but their GitHub one (`jig privacy identity`).
