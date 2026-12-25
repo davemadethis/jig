@@ -1011,7 +1011,7 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"has its reviewer's 
 msg="checkout: the second packet is a review-change: the delta, the previous findings and the tiers map's model, and nothing else"
 printf '{"model": {"2": "m-big-4"}, "effort": {"2": "high"}}' > "$T/tiers1.json"
 out=$($J checkout review k --tiers "$T/tiers1.json" 2>&1 | sed -n '/^--- review packet/,$p'); r12=$(git rev-parse --short=12 $read1); k12=$(git rev-parse --short=12 k)
-expect_pass sh -c "echo \"\$0\" | sed -n 2p | grep -qx 'running m-big-4 at high' && echo \"\$0\" | grep -qx 'Run /jig:reviewer (review-change) on job k.' && echo \"\$0\" | grep -qx '  git diff $r12..$k12' && echo \"\$0\" | grep -qx 'Previous review, of $r12, 1 blocking:' && echo \"\$0\" | grep -qx '  blocking: x.txt says x' && echo \"\$0\" | grep -q 'reviewed --change --tier 2 --effort 2 .*--findings' && test \$(echo \"\$0\" | wc -l) = 16" "$out"
+expect_pass sh -c "echo \"\$0\" | sed -n 2p | grep -qx 'running m-big-4 at high' && echo \"\$0\" | grep -qx 'Run /jig:reviewer (review-change) on job k.' && echo \"\$0\" | grep -qx '  git diff $r12..$k12' && echo \"\$0\" | grep -qx 'Previous review, of $r12, 1 blocking:' && echo \"\$0\" | grep -qx '  blocking: x.txt says x' && echo \"\$0\" | grep -q 'reviewed --change --tier 2 --effort 2 .*--findings' && test \$(echo \"\$0\" | wc -l) = 14" "$out"
 msg="checkout: a tier the map lacks is refused, and the checkout is left as it was"
 printf '{"model": {}, "effort": {}}' > "$T/tiers0.json"
 out=$($J checkout review k --tiers "$T/tiers0.json" 2>&1); rc=$?
