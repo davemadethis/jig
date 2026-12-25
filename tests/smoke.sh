@@ -1991,19 +1991,20 @@ sec_cites() {
 # The cited repo is plain git, with code, in no family and no jig: any registered repo may be cited.
 D="$T/docs-a"; mkdir -p "$D/docs" "$D/src" && cd "$D" && git init -q -b main
 printf '# Proto\n\n## Alpha\na\n\n## Beta\nb\n' > docs/proto.md; printf 'held 1\n' > docs/held.md; printf 'x=1\n' > src/x.py
+printf '# F\n\n## Alpha\n````\n```\n## Fake\n```\n````\ntail 1\n\n## Beta\nb\n' > docs/fence.md
 git add -A && git commit -qm init && git tag v1.0.0
 C="$T/cit"; mkdir -p "$C" && cd "$C" && git init -q -b main
-tjig && printf 'dist/\n' > .gitignore && mkdir -p src && printf 'a=1\n' > src/a.py && git add -A && git commit -qm init
+tjig && printf 'dist/\n' > .gitignore && mkdir -p src && printf 'a=1\n' > src/a.py && printf 'c=1\n' > src/c.py && git add -A && git commit -qm init
 $J init --visibility private >/dev/null && git add -A && git commit -qm board
 $J repos add "$D" --name docs-a >/dev/null
 cat > .jig/product/cites.json <<'EOF'
-[{"cite": "docs-a/docs/proto.md"}, {"cite": "docs-a/docs/proto.md#Alpha", "guards": ["src/**"]},
- {"cite": "docs-a/docs/held.md", "hold": "v1.0.0"}]
+[{"cite": "docs-a/docs/proto.md"}, {"cite": "docs-a/docs/proto.md#Alpha", "guards": ["src/a.py", "src/b.py"]},
+ {"cite": "docs-a/docs/held.md", "hold": "v1.0.0", "guards": ["src/c.py"]}, {"cite": "docs-a/docs/fence.md#Alpha"}]
 EOF
-for c in docs-a/docs/proto.md docs-a/docs/proto.md#Alpha docs-a/docs/held.md; do $J cites stamp "$c" >/dev/null; done
+for c in docs-a/docs/proto.md docs-a/docs/proto.md#Alpha docs-a/docs/held.md docs-a/docs/fence.md#Alpha; do $J cites stamp "$c" >/dev/null; done
 git add -A && git commit -qm "cites"
 msg="cites: stamped rows list nothing"
-out=$($J cites 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '3 rows in .jig/product/cites.json, each read as stamped'" "$out"
+out=$($J cites 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '4 rows in .jig/product/cites.json, each read as stamped'" "$out"
 msg="cites: a change to another section changes the file's row and not the section's"
 (cd "$D" && printf '# Proto\n\n## Alpha\na\n\n## Beta\nb2\n' > docs/proto.md && git commit -qam beta)
 out=$($J cites 2>&1)
@@ -2011,6 +2012,10 @@ expect_pass sh -c "echo \"\$0\" | grep -q '^docs-a/docs/proto.md is changed' && 
 msg="cites: a change to its own section changes the section's row"
 (cd "$D" && printf '# Proto\n\n## Alpha\na2\n\n## Beta\nb2\n' > docs/proto.md && git commit -qam alpha)
 out=$($J cites 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^docs-a/docs/proto.md#Alpha is changed'" "$out"
+msg="cites: a heading inside nested fences doesn't end the section"
+(cd "$D" && sed -i.bak 's/tail 1/tail 2/' docs/fence.md && rm docs/fence.md.bak && git commit -qam fence)
+out=$($J cites 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^docs-a/docs/fence.md#Alpha is changed'" "$out"
+$J cites stamp docs-a/docs/fence.md#Alpha >/dev/null && git commit -qam "cites: fence"
 msg="cites: a held row is not changed when the cited trunk moves and no newer tag exists"
 (cd "$D" && printf 'held 2\n' > docs/held.md && git commit -qam held)
 out=$($J cites 2>&1); expect_pass sh -c "! echo \"\$0\" | grep -q 'held.md'" "$out"
@@ -2027,6 +2032,36 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'C1 src/a.py is under
 msg="cites: with the row re-stamped in the same change it passes"
 $J cites stamp docs-a/docs/proto.md >/dev/null; $J cites stamp docs-a/docs/proto.md#Alpha >/dev/null; git add -A
 expect_pass git commit -qm "code, cites re-stamped"
+msg="cites: with the cited text unmoved, a stamp after the change answers the hook"
+printf 'a=3\n' > src/a.py; git add -A
+out=$(git commit -qm "code" 2>&1); rc=$?
+$J cites stamp docs-a/docs/proto.md#Alpha >/dev/null; git add -A
+expect_pass sh -c "test $rc != 0 && git commit -qm 'code, stamped'" "$out"
+msg="cites: a held row whose cited trunk moved, with no newer tag, takes a stamp at its tag"
+printf 'c=2\n' > src/c.py; $J cites stamp docs-a/docs/held.md --hold v1.0.0 >/dev/null; git add -A
+expect_pass git commit -qm "c, stamped at v1.0.0"
+msg="cites: reordering a row's guards answers nothing"
+printf 'a=4\n' > src/a.py
+python3 -c "import json; f='.jig/product/cites.json'; d=json.load(open(f)); d[1]['guards'].reverse(); json.dump(d, open(f, 'w'), indent=2)"
+git add -A; expect_refuse git commit -qm "guards reordered"
+undo
+msg="cites: a row never stamped answers nothing for its guarded files"
+mkdir -p etc && printf 'e\n' > etc/e.txt
+python3 -c "import json; f='.jig/product/cites.json'; d=json.load(open(f)); d.append({'cite': 'docs-a/docs/proto.md#Beta', 'guards': ['etc/**']}); json.dump(d, open(f, 'w'), indent=2)"
+git add -A; out=$(git commit -qm "new row" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'C1 etc/e.txt is under the guards of docs-a/docs/proto.md#Beta'" "$out"
+undo
+msg="cites: a cites file that isn't valid JSON is reported, exits 2, and release refuses it"
+# Hook off: a release names one commit, and the hook refuses this file; the release still must.
+cp .jig/product/cites.json "$T/cites.keep"; printf '[{"cite": "docs-a/docs/proto.md"' > .jig/product/cites.json
+git -c core.hooksPath=/dev/null commit -qam "cites: broken"
+out=$($J cites 2>&1); rc=$?; rel=$($JREL --version 1.0.0 2>&1); git reset -q --hard HEAD~1
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"cites.json isn't valid JSON\" && echo \"\$1\" | grep -q \"refused: .jig/product/cites.json isn't valid JSON\"" "$out" "$rel"
+msg="cites: a malformed cite is named, with no traceback"
+printf '[{"cite": "nope"}]' > .jig/product/cites.json
+out=$($J cites 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'row 1: each row has .cite.' && ! echo \"\$0\" | grep -q Traceback" "$out"
+cp "$T/cites.keep" .jig/product/cites.json
 msg="cites: once walked, the list is empty and jig sync on the trunk reads no other repo and names no other command"
 out=$($J cites 2>&1); sy=$($J sync 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'each read as stamped' && ! echo \"\$1\" | grep -q 'jig \|docs-a'" "$out" "$sy"
@@ -2036,6 +2071,9 @@ msg="cites: a held row with a newer tag that reads otherwise is behind, and rele
 (cd "$D" && git tag v1.1.0)
 out=$($J cites 2>&1); rel=$($JREL 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^docs-a/docs/held.md is behind: held at v1.0.0; docs-a v1.1.0 reads otherwise' && echo \"\$1\" | grep -q 'refused: .jig/product/cites.json docs-a/docs/held.md is behind' && ! git tag | grep -qx v1.0.1" "$out" "$rel"
+msg="cites: rig reports the rows, in its text and in --json"
+out=$($J rig 2>&1); js=$($J rig --json 2>/dev/null)
+expect_pass sh -c "echo \"\$0\" | grep -q '^Cites: 1 to walk' && echo \"\$0\" | grep -q '  docs-a/docs/held.md is behind' && echo \"\$1\" | python3 -c 'import json,sys; c=json.load(sys.stdin)[\"cites\"]; assert len(c) == 1 and \"held.md is behind\" in c[0]'" "$out" "$js"
 msg="cites: jig cites path prints the held text, byte for byte, and git status shows nothing new"
 p=$($J cites path docs-a/docs/held.md 2>&1)
 expect_pass sh -c "git -C '$D' show v1.0.0:docs/held.md | cmp -s - \"\$0\" && test -z \"\$(git status --porcelain)\"" "$p"
@@ -2047,17 +2085,44 @@ python3 -c "import json; f='.jig/product/cites.json'; d=json.load(open(f)); d +=
 out=$($J cites 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^docs-a/docs/gone.md is missing' && echo \"\$0\" | grep -q '^docs-a/docs/proto.md#Nope is missing'" "$out"
 git checkout -q -- .jig/product/cites.json
+msg="cites: a cited repo on master is read at master, and a clone behind its origin at the origin's"
+U="$T/up"; mkdir -p "$U/docs" && git -C "$U" init -q -b master && printf 'x\n' > "$U/docs/x.md" && git -C "$U" add -A && git -C "$U" commit -qm i
+git clone -q "$U" "$T/mm" && $J repos add "$T/mm" --name mm >/dev/null
+python3 -c "import json; f='.jig/product/cites.json'; d=json.load(open(f)); d.append({'cite': 'mm/docs/x.md'}); json.dump(d, open(f, 'w'), indent=2)"
+$J cites stamp mm/docs/x.md >/dev/null; clean=$($J cites 2>&1)
+(cd "$U" && printf 'x2\n' > docs/x.md && git commit -qam x2) && git -C "$T/mm" fetch -q
+out=$($J cites 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'each read as stamped' && echo \"\$1\" | grep -q '^mm/docs/x.md is changed: its text at refs/remotes/origin/master'" "$clean" "$out"
+git checkout -q -- .jig/product/cites.json
 msg="cites: on a job, a commit that only re-stamps rows needs no review-change"
-$J open cj --owns 'lib/**' >/dev/null 2>&1 && git add -A && git commit -qm "open cj"
+$J open cj --spec t --owns 'lib/**' >/dev/null 2>&1 && git add -A && git commit -qm "open cj"
 (cd .git/jig/worktrees/cj && mkdir -p lib && printf 'a=3\n' > lib/b.py && git add -A && git commit -qm b && $J reviewed --tier 2 --effort 2 >/dev/null)
 (cd "$D" && printf '# Proto\n\n## Alpha\na3\n\n## Beta\nb2\n' > docs/proto.md && git commit -qam alpha3)
 (cd .git/jig/worktrees/cj && $J cites stamp docs-a/docs/proto.md >/dev/null && $J cites stamp docs-a/docs/proto.md#Alpha >/dev/null && git commit -qam "cites: re-stamped")
 out=$(cd .git/jig/worktrees/cj && $J next cj 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^cj: handoff'" "$out"
 msg="cites: a commit that changes a row's guards is a change a review reads"
-(cd .git/jig/worktrees/cj && python3 -c "import json; f='.jig/product/cites.json'; d=json.load(open(f)); d[0]['guards'] = ['lib/b.py']; json.dump(d, open(f, 'w'), indent=2)" && git commit -qam "cites: guards")
+(cd .git/jig/worktrees/cj && python3 -c "import json; f='.jig/product/cites.json'; d=json.load(open(f)); d[0]['guards'] = ['lib/b.py']; json.dump(d, open(f, 'w'), indent=2)" \
+  && $J cites stamp docs-a/docs/proto.md >/dev/null && git commit -qam "cites: guards")
 out=$(cd .git/jig/worktrees/cj && $J next cj 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^cj: review-change'" "$out"
+msg="cites: the gate warns of a row to walk at the note's commit, and refuses nothing for it"
+(cd .git/jig/worktrees/cj && $J reviewed --change --tier 2 --effort 2 >/dev/null && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note cj")
+(cd "$D" && printf '# Proto\n\n## Alpha\na4\n\n## Beta\nb2\n' > docs/proto.md && git commit -qam alpha4)
+out=$($J gate cj 2>&1); git worktree remove --force .git/jig/worktrees/gate-cj 2>/dev/null
+expect_pass sh -c "echo \"\$0\" | grep -q 'warning: .jig/product/cites.json docs-a/docs/proto.md#Alpha is changed.*jig release. refuses it' && echo \"\$0\" | grep -q 'job cj: gate'" "$out"
+$J cites stamp docs-a/docs/proto.md >/dev/null; $J cites stamp docs-a/docs/proto.md#Alpha >/dev/null; git commit -qam "cites: alpha4"
+msg="cites: two jobs changing different files under one row each merge, the second after a re-stamp at its sync"
+$J open ja --owns src/a.py >/dev/null 2>&1 && $J open jb --shares src/b.py >/dev/null 2>&1 && git add -A && git commit -qm "open ja jb"
+(cd .git/jig/worktrees/ja && printf 'a=9\n' > src/a.py && $J cites stamp docs-a/docs/proto.md#Alpha >/dev/null && git add -A && git commit -qm a)
+(cd .git/jig/worktrees/jb && printf 'b=9\n' > src/b.py && $J cites stamp docs-a/docs/proto.md#Alpha >/dev/null && git add -A && git commit -qm b \
+  && $J reviewed --tier 2 --effort 2 >/dev/null)
+git merge -q --no-ff -m "merge ja" ja; ra=$?
+(cd .git/jig/worktrees/jb && { $J sync >/dev/null 2>&1 || { git checkout -q --ours .jig/product/cites.json && $J cites stamp docs-a/docs/proto.md#Alpha >/dev/null \
+  && git add -A && git commit -q --no-edit; }; }); rs=$?
+nx=$(cd .git/jig/worktrees/jb && $J next jb 2>&1)
+git merge -q --no-ff -m "merge jb" jb; rb=$?
+expect_pass sh -c "test $ra = 0 && test $rs = 0 && test $rb = 0 && echo \"\$0\" | grep -q '^jb: handoff' && test \"\$(git show HEAD:src/a.py)\" = a=9 && test \"\$(git show HEAD:src/b.py)\" = b=9" "$nx"
 msg="cites: with the cited repo off the machine, release refuses naming it and cites path fails naming it"
 $J repos remove docs-a >/dev/null
 out=$($JREL 2>&1); p=$($J cites path docs-a/docs/held.md 2>&1); rc=$?

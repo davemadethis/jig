@@ -3503,12 +3503,14 @@ def changed_since(commit: str, branch: str, board: "Board", review: bool = False
     out: list[str] = []
     deferred = False
 
-    def job_changes(old: str, new: str) -> list[str]:
+    def job_changes(old: str, new: str, sides: list[str] | None = None) -> list[str]:
         nonlocal deferred
         files = git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", old, new).splitlines()
         mine = [f for f in files if is_deferred(f)]
         deferred |= bool(mine)
-        if review and CITES in files and restamp_only(show_at(old, CITES), show_at(new, CITES)):
+        # A sync whose cites conflict was settled by re-stamping keeps one side's rows as they were.
+        if review and CITES in files and any(restamp_only(show_at(x, CITES), show_at(new, CITES))
+                                             for x in (sides or [old])):
             mine.append(CITES)
         return [f for f in files if f not in mine]
 
@@ -3528,7 +3530,7 @@ def changed_since(commit: str, branch: str, board: "Board", review: bool = False
             # The sync took its append rule from the trunk it merged, which may predate the folders.
             then = [*appends, *(config_at(parents[1]).get("append_files") or [])]
             files = []
-            for f in job_changes(tree, c):
+            for f in job_changes(tree, c, parents):
                 if f in conflicted and matches(f, then):
                     text, ok = resolved_appends(blob(tree, f))
                     if ok and text == blob(c, f):
@@ -4841,8 +4843,9 @@ def cmd_gate(root: Path, args) -> int:
     if weak:
         print(f"warning: {weak}", file=sys.stderr)
     # Reported, never refused: the release refuses (rules-docs.md, Cites).
-    for r in cites_open(root, show_at(commit, CITES)):
-        print(f"warning: {CITES} {cite_line(r)}; `jig release` refuses it", file=sys.stderr)
+    for line in cites_report(root, show_at(commit, CITES))[0]:
+        print(f"warning: {line if line.startswith(CITES) else f'{CITES} {line}'}; `jig release` refuses it",
+              file=sys.stderr)
     for e in proposed_added(trunk, commit):
         print(f"warning: {e['file']} § {e['id']} {e['title']} is Proposed: it merges unruled unless "
               "the owner said to gate it as proposed", file=sys.stderr)
@@ -7674,7 +7677,11 @@ def cmd_survey(root: Path, args) -> int:
 # difference: a repo working ahead of a cited text re-stamps the row and stages its request
 # there, and the staged file is the only record of it.
 CITES = f"{PRODUCT_DIR}/cites.json"
-CITE_KEYS = ("cite", "hash", "at", "guards", "hold")
+# `guarded` is this repo's side of a stamp: the blob id of each file under `guards` when the row
+# was stamped. Per file, so two jobs changing different guarded files under one row each answer
+# for their own file, and a re-stamp at the sync settles a merge that needs one.
+CITE_KEYS = ("cite", "hash", "at", "guards", "hold", "guarded")
+STAMP_KEYS = ("hash", "at", "guarded")
 # `<repo>/<path>`, with `#<heading>` for one section of a markdown file.
 CITE = re.compile(r"^([^/#\s]+)/([^#]+?)(?:#(.+))?$")
 CITE_HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t#]*$")
@@ -7686,21 +7693,10 @@ class CiteRow(NamedTuple):
     detail: str
 
 
-def cites_of(raw: str) -> list[dict]:
-    """The rows of a cites file's text; [] for none or a file that doesn't parse (the hook
-    names that)."""
-    try:
-        rows = json.loads(raw) if raw and raw.strip() else []
-    except ValueError:
-        return []
-    return [r for r in rows if isinstance(r, dict) and isinstance(r.get("cite"), str)] \
-        if isinstance(rows, list) else []
-
-
 def cites_shape(raw: str) -> list[str]:
-    """What is wrong with a cites file's text, for the commit adding it."""
+    """What is wrong with a cites file's text: every reader judges it by this before trusting a row."""
     try:
-        rows = json.loads(raw)
+        rows = json.loads(raw) if raw.strip() else []
     except ValueError as e:
         return [f"{CITES} isn't valid JSON: {e}"]
     if not isinstance(rows, list):
@@ -7718,21 +7714,28 @@ def cites_shape(raw: str) -> list[str]:
         g = r.get("guards", [])
         if not (isinstance(g, list) and all(isinstance(x, str) for x in g)):
             out.append(f"{CITES} {r['cite']}: `guards` is a list of globs")
+        gd = r.get("guarded", {})
+        if not (isinstance(gd, dict) and all(isinstance(v, str) for v in gd.values())):
+            out.append(f"{CITES} {r['cite']}: `guarded` maps each guarded file to its blob id; `jig cites stamp` writes it")
         if r["cite"] in seen:
             out.append(f"{CITES} {r['cite']}: cited twice; one row a cite")
         seen.add(r["cite"])
     return out
 
 
+def cites_of(raw: str) -> list[dict]:
+    """The rows of a cites file's text that passes cites_shape; [] otherwise."""
+    return json.loads(raw) if raw and raw.strip() and not cites_shape(raw) else []
+
+
 def cite_section(text: str, heading: str) -> str | None:
     """The section HEADING opens in markdown TEXT, its heading line through the line before the
     next heading of its level or higher; None when no heading reads HEADING. Fenced code is
     never a heading."""
-    lines, start, level, fence = text.splitlines(keepends=True), None, 0, False
-    for i, line in enumerate(lines):
-        if line.lstrip().startswith(("```", "~~~")):
-            fence = not fence
-        m = None if fence else CITE_HEADING.match(line.rstrip("\r\n"))
+    lines = text.splitlines(keepends=True)
+    start, level = None, 0
+    for i, (line, prose) in enumerate(zip(lines, unfenced(lines))):
+        m = CITE_HEADING.match(line.rstrip("\r\n")) if prose else None
         if not m:
             continue
         if start is not None and len(m.group(1)) <= level:
@@ -7766,6 +7769,19 @@ def cite_repo(cite: str) -> tuple[str, Path | None]:
     return name, (loc if loc is not None and (loc / ".git").exists() else None)
 
 
+def repo_trunk(loc: Path) -> str:
+    """Any registered repo's trunk as its checkout at LOC knows it: the branch its jig config
+    names, else the branch it has checked out; and, when that checkout is a clone behind its
+    origin, the origin's, which the last fetch brought."""
+    t = (Board.trunk_name(loc) if (loc / CONFIG).is_file()
+         else git("symbolic-ref", "--short", "-q", "HEAD", cwd=str(loc)) or "main")
+    up = f"refs/remotes/origin/{t}"
+    if git("rev-parse", "-q", "--verify", up, cwd=str(loc)) and subprocess.run(
+            ["git", "merge-base", "--is-ancestor", t, up], cwd=loc, capture_output=True).returncode == 0:
+        return up
+    return t
+
+
 def cite_tags(loc: Path) -> list[str]:
     """The cited repo's release tags, oldest first."""
     pat = re.compile(TAG_PATTERN)
@@ -7774,7 +7790,7 @@ def cite_tags(loc: Path) -> list[str]:
 
 def cite_read_at(loc: Path, row: dict) -> str:
     """Where a row is read: its held tag, or the cited repo's trunk."""
-    return row.get("hold") or config_here(loc).get("trunk") or "main"
+    return row.get("hold") or repo_trunk(loc)
 
 
 def cite_state(row: dict) -> CiteRow:
@@ -7787,80 +7803,94 @@ def cite_state(row: dict) -> CiteRow:
         return CiteRow(row, "missing", f"{name} has no {rev}")
     now = cited_hash(loc, rev, cite)
     if now is None:
-        return CiteRow(row, "missing", f"{rev} of {name} has no {CITE.match(cite).group(2)}"
-                       + (f" § {CITE.match(cite).group(3)}" if CITE.match(cite).group(3) else ""))
+        _, path, heading = CITE.match(cite).groups()
+        return CiteRow(row, "missing", f"{rev} of {name} has no {path}" + (f" § {heading}" if heading else ""))
     if now != row.get("hash"):
         return CiteRow(row, "changed", f"its text at {rev} of {name} isn't what was stamped"
                        + (f" at {row['at'][:12]}" if row.get("at") else ""))
     if row.get("hold"):
-        tags = cite_tags(loc)
-        newer = [t for t in tags if version_key(t) > version_key(row["hold"])]
+        newer = [t for t in cite_tags(loc) if version_key(t) > version_key(row["hold"])]
         differs = [t for t in newer if cited_hash(loc, t, cite) != now]
         if differs:
             return CiteRow(row, "behind", f"held at {row['hold']}; {name} {differs[-1]} reads otherwise")
     return CiteRow(row, "unchanged", "")
 
 
-def cites_rows(root: Path, raw: str | None = None) -> list[CiteRow]:
-    """Every row of this repo's cites file (RAW, or the work tree's) with its state, in the
-    file's order."""
+def cites_raw(root: Path, raw: str | None = None) -> str:
     f = root / CITES
-    if raw is None:
-        raw = read_text(f, errors="replace") if f.is_file() else ""
-    return [cite_state(r) for r in cites_of(raw)]
+    return raw if raw is not None else read_text(f, errors="replace") if f.is_file() else ""
 
 
-def cites_open(root: Path, raw: str | None = None) -> list[CiteRow]:
-    """The rows a session has to walk to an end: changed, missing, behind or not reached."""
-    return [r for r in cites_rows(root, raw) if r.state != "unchanged"]
-
-
-def cite_line(r: CiteRow) -> str:
-    return f"{r.row['cite']} is {r.state}: {r.detail}"
+def cites_report(root: Path, raw: str | None = None) -> tuple[list[str], list[CiteRow]]:
+    """What a session has to walk, from the cites file (RAW, or the work tree's): its shape's
+    problems, or else each row not read as stamped (changed, missing, behind, not reached),
+    and every row's state."""
+    raw = cites_raw(root, raw)
+    if bad := cites_shape(raw):
+        return bad, []
+    rows = [cite_state(r) for r in cites_of(raw)]
+    return [f"{r.row['cite']} is {r.state}: {r.detail}" for r in rows if r.state != "unchanged"], rows
 
 
 def cites_problems(root: Path) -> list[str]:
-    """What `jig release` refuses on: every row not read as stamped."""
-    return [f"{CITES} {cite_line(r)}" for r in cites_open(root)]
+    """What `jig release` refuses on."""
+    return [p if p.startswith(CITES) else f"{CITES} {p}" for p in cites_report(root)[0]]
+
+
+def guard_ids(paths: list[str], staged: bool) -> dict[str, str]:
+    """Each path's blob id, in the index (STAGED) or the work tree; a path in neither is left out."""
+    if not paths:
+        return {}
+    if staged:
+        return {p: oid for line in git("ls-files", "-s", "-z", "--", *paths).split("\0") if line
+                for meta, p in [line.split("\t", 1)] for oid in [meta.split()[1]]}
+    here = [p for p in paths if Path(p).is_file()]
+    return dict(zip(here, git("hash-object", "--", *here).splitlines())) if here else {}
+
+
+def guarded_now(row: dict, staged: bool) -> dict[str, str]:
+    """The blob id of each file of this repo under ROW's guards, as it stands."""
+    files = git("-c", "core.quotePath=false", "ls-files", *([] if staged else ["-co", "--exclude-standard"])).splitlines()
+    return guard_ids([p for p in files if matches(p, row.get("guards") or [])], staged)
 
 
 def cites_rules(trunk: str, staged: bool) -> list[str]:
-    """The cites file's shape, and C1: a change to a file under a row's guards comes with that row
-    re-stamped on the branch, judged since the branch left trunk like M3."""
+    """The cites file's shape, and C1: each file the branch changed under a row's guards stands as
+    that row's stamp recorded it (`guarded`), so only a stamp made after the change answers it."""
     raw = in_index(CITES, staged)
     if not raw:
         return []
     since = git("merge-base", "HEAD", trunk) or "HEAD"
     paths = [p for p in git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", since,
                             *(["--cached"] if staged else [])).splitlines() if p]
-    out = cites_shape(raw) if CITES in paths else []
-    if out:
-        return out
-    was = {r["cite"]: r for r in cites_of(at_rev(since, CITES))}
+    if CITES in paths and (bad := cites_shape(raw)):
+        return bad
+    out = []
     for row in cites_of(raw):
         hit = [p for p in paths if p != CITES and matches(p, row.get("guards") or [])]
-        if hit and was.get(row["cite"]) == row:
-            out.append(f"C1 {', '.join(hit[:5])} {'is' if len(hit) == 1 else 'are'} under the guards of "
-                       f"{row['cite']}: read it, then re-stamp its row on this branch "
-                       f"(`jig cites stamp {row['cite']}`)")
+        now = guard_ids(hit, staged)
+        stale = [p for p in hit if (row.get("guarded") or {}).get(p) != now.get(p)]
+        if stale:
+            out.append(f"C1 {', '.join(stale[:5])} {'is' if len(stale) == 1 else 'are'} under the guards of "
+                       f"{row['cite']} and changed since its stamp: read it, then `jig cites stamp {row['cite']}`")
     return out
 
 
 def restamp_only(old: str, new: str) -> bool:
     """Whether a change of the cites file from OLD to NEW only re-stamps rows: the same rows, the
-    same guards and holds, new hashes and commits. Such a change needs no review; it still needs a
-    check, since cited text is an input to what reads it."""
+    same guards and holds, new stamps. Such a change needs no review; it still needs a check,
+    since cited text is an input to what reads it."""
     def bare(raw: str) -> list[dict]:
-        return [{k: v for k, v in r.items() if k not in ("hash", "at")} for r in cites_of(raw)]
-    return bool(old and new) and bare(old) == bare(new)
+        return [{k: v for k, v in r.items() if k not in STAMP_KEYS} for r in cites_of(raw)]
+    return not cites_shape(old) and not cites_shape(new) and bool(cites_of(new)) and bare(old) == bare(new)
 
 
 def cites_stamp(root: Path, cite: str, hold: str | None) -> int:
     f = root / CITES
     raw = read_text(f) if f.is_file() else ""
-    if raw and (bad := cites_shape(raw)):
+    if bad := cites_shape(raw):
         die("; ".join(bad), 2)
-    rows = json.loads(raw) if raw.strip() else []
+    rows = cites_of(raw)
     row = next((r for r in rows if r.get("cite") == cite), None)
     if row is None:
         die(f"{CITES} has no row {cite}: a session adds it, on the owner's yes, as "
@@ -7877,6 +7907,10 @@ def cites_stamp(root: Path, cite: str, hold: str | None) -> int:
     if h is None:
         die(f"{cite} isn't there at {rev} of {name}: fix the row's path or heading", 2)
     row["hash"], row["at"] = h, git("rev-parse", f"{rev}^{{commit}}", cwd=str(loc))
+    os.chdir(root)
+    row.pop("guarded", None)
+    if row.get("guards"):
+        row["guarded"] = guarded_now(row, staged=False)
     write_text(f, json.dumps(rows, indent=2) + "\n")
     print(f"stamped {cite} at {rev} of {name} ({row['at'][:12]})")
     return 0
@@ -7885,8 +7919,10 @@ def cites_stamp(root: Path, cite: str, hold: str | None) -> int:
 def cites_path(root: Path, cite: str) -> int:
     """Print where the held text of CITE is, filled from the cited repo's checkout into an
     uncommitted folder under .git/jig/ with only the cited file, checked against the row's hash."""
-    f = root / CITES
-    row = next((r for r in cites_of(read_text(f) if f.is_file() else "") if r["cite"] == cite), None)
+    raw = cites_raw(root)
+    if bad := cites_shape(raw):
+        die("; ".join(bad), 2)
+    row = next((r for r in cites_of(raw) if r["cite"] == cite), None)
     if row is None:
         die(f"{CITES} has no row {cite}", 2)
     if not row.get("hold"):
@@ -7913,11 +7949,12 @@ def cmd_cites(root: Path, args) -> int:
         return cites_path(root, args.cite)
     if args.cite or args.hold:
         die("`jig cites` lists; `jig cites stamp <cite> [--hold <tag>]` and `jig cites path <cite>` take a cite", 2)
-    rows = cites_rows(root)
-    open_ = [r for r in rows if r.state != "unchanged"]
-    for r in open_:
-        print(cite_line(r))
-    if open_:
+    lines, rows = cites_report(root)
+    for line in lines:
+        print(line)
+    if lines and not rows:
+        return 2
+    if lines:
         print("Walk each to an end: nothing here needs to change, `jig cites stamp <cite>`; or write a spec "
               "for the change here, the row staying until that work re-stamps it.")
     else:
@@ -13236,14 +13273,8 @@ def para_problems(root: Path, para: dict, trunk: str) -> tuple[list[str], Path |
 
 
 def meta_trunk(loc: Path) -> str:
-    """The metarepo's trunk as its checkout at LOC knows it: its own trunk branch, or, when that
-    checkout is a clone behind its origin, the origin's, which the last fetch brought."""
-    t = Board.trunk_name(loc)
-    up = f"refs/remotes/origin/{t}"
-    if git("rev-parse", "-q", "--verify", up, cwd=str(loc)) and subprocess.run(
-            ["git", "merge-base", "--is-ancestor", t, up], cwd=loc, capture_output=True).returncode == 0:
-        return up
-    return t
+    """The metarepo's trunk as its checkout at LOC knows it (repo_trunk)."""
+    return repo_trunk(loc)
 
 
 def fill_cache(root: Path, loc: Path, reported: str = "") -> str:
@@ -21209,6 +21240,8 @@ def cmd_rig(root: Path, args) -> int:
         print(f"stored the judgment of {path}")
         return 0
     state = rig_state(root, board)
+    # The cites rows to walk (rules-docs.md, Cites): reported, never refused here.
+    state["cites"] = cites_report(root)[0]
     # A token is read here with its repo beside it: this machine's reader only, never written. The
     # JSON keeps its values as they are, and names the tokens apart.
     names = token_names()
@@ -21216,10 +21249,10 @@ def cmd_rig(root: Path, args) -> int:
     if seen:
         state = {**state, "token_names": seen}
     print(json.dumps(state, indent=2, sort_keys=True) if args.json else with_names(rig_text(state)))
-    if not args.json and (open_ := cites_open(root)):
-        print(f"\nCites: {len(open_)} row{'s' if len(open_) != 1 else ''} to walk (`jig cites`; `jig release` refuses them)")
-        for r in open_:
-            print(f"  {cite_line(r)}")
+    if not args.json and (open_ := state["cites"]):
+        print(f"\nCites: {len(open_)} to walk (`jig cites`; `jig release` refuses them)")
+        for line in open_:
+            print(f"  {line}")
     return 0
 
 

@@ -471,29 +471,36 @@ list of rows, one per cited file or section. A row has `cite`, `<repo>/<path>` w
 `#<heading>` for one section of a markdown file (the heading line through the line before the
 next heading of its level or higher), where `<repo>` is the cited repo's name in `jig repos`;
 `hash`, of that text as last read; `at`, the cited repo's commit it was read at; optional
-`guards`, globs of this repo's files that implement it; and optional `hold`, a release tag of
-the cited repo. A held row is that repo's pin, and it may name any registered repo. The list is
+`guards`, globs of this repo's files that implement it, and `guarded`, the blob id of each of
+those files when the row was stamped; and optional `hold`, a release tag of the cited repo. A held row is that repo's pin, and it may name any registered repo. In a repo anyone can read,
+a repo outside its family is written as its token (`rules-workflow.md`, What a push may hold),
+and the row finds the repo by it. The list is
 written by a session and approved by the owner, a row at a time, and found again with a plain
 search: jig suggests no rows. No row records a difference. A repo working ahead of a cited text
 re-stamps the row and stages its request to that repo (`rules-staging.md`), and the staged
 request is the only record of the difference.
 
-A row with no `hold` is read at the cited repo's trunk, a held row at its tag. A row is
+A row with no `hold` is read at the cited repo's trunk (the branch its jig config names, else
+the branch its checkout is on, or the origin's when the checkout is behind it), a held row at its tag. A row is
 **changed** when that text's hash isn't the row's, **missing** when its file, heading or tag
 isn't there, **behind** when it is held and the cited repo has a newer tag in which the text
 differs, and **not reached** when its repo isn't on this machine.
 
-`jig cites` lists each row that isn't read as stamped. A session walks each to one of two ends:
+`jig cites` lists each row that isn't read as stamped, or what is wrong with the file: every
+reader refuses to trust a file of the wrong shape, and release refuses it. A session walks each to one of two ends:
 nothing here needs to change, and `jig cites stamp <cite>` writes its `hash` and `at` (the commit
 that re-stamps it is the record that someone read the change); or a spec for the change here, the
-row staying changed until that spec's work re-stamps it. `jig cites stamp <cite> --hold <tag>`
+row staying changed until that spec's work re-stamps it. A stamp writes `guarded` afresh. `jig cites stamp <cite> --hold <tag>`
 moves a held row. `jig gate` and `jig rig` report the rows and refuse nothing; `jig release`
 refuses while any row is changed, missing, behind or not reached, naming each
 (`rules-release.md`).
 
-The commit hook refuses a change to a file under a row's `guards` unless the branch also changes
-that row (C1): only a re-stamped row answers it. It refuses a cites file that isn't a list of rows
-of those keys, or cites one text twice.
+The commit hook refuses a change the branch makes to a file under a row's `guards` unless the
+file stands as that row's `guarded` says (C1): only a stamp made after the change answers it,
+and a row never stamped answers nothing. Two jobs changing different files under one row each
+answer for their own file. When their syncs meet in `cites.json`, the job takes its own side of
+the file and re-stamps the row, and that is a re-stamp like any other. The hook also refuses a cites file that isn't a list
+of rows of those keys, or cites one text twice.
 
 Cited text is an input to whatever reads it. A build or test that reads held text asks
 `jig cites path <cite>`, which prints a path where the cited file is at the held tag: jig fills
