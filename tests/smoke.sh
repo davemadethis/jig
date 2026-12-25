@@ -4623,10 +4623,16 @@ $J open Y --spec .jig/project/specs/yy.md --owns 'src/**' >/dev/null && git add 
 metahead=$(git -C "$FM" rev-parse HEAD); gated Y; $J merge Y >/dev/null 2>&1; mh=$(git -C "$FM" rev-parse main)
 msg="family: once pb merges the job taking it, meta's roadmap shows Familiar App alpha/y done, and pb wrote nothing to meta's trunk"
 cd "$FM"; expect_pass sh -c "$J roadmap | grep -qE '^  Familiar App alpha/y +done' && test '$mh' = '$metahead'"
-# A pararepo keeping its own roadmap is its own family: its ids never meet meta's.
+# A pararepo still holding its own roadmap plans from it until its owner moves it in.
 fnew pc && mkdir -p docs && printf '# P\n\nP is.\n' > docs/p.md && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 topara meta "$FM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/pc" --name pc >/dev/null
-printf '# Roadmap\n\n## Demos\nScopes:\n- `d`: its own d\n' > .jig/roadmap.md && rj && fspec s 'Demos/d' && git add -A && git commit -qm own
+printf '# Roadmap\n\n## Demos\nScopes:\n- `d`: its own d\n' > .jig/roadmap.md && rj && fspec s 'Demos/d' && plant own
+msg="family: with meta's roadmap the family's one, jig roadmap in pc names its own file as left over, with the hand step, and --json still parses"
+expect_pass sh -c "$J roadmap 2>&1 | grep -q 'roadmap.json is left over: meta.s roadmap is the whole family.s' && $J roadmap --json 2>/dev/null | python3 -c 'import json,sys; json.load(sys.stdin)'"
+msg="family: jig update lists it too"
+expect_pass sh -c "$UP 2>&1 | grep 'roadmap.json' | grep -q 'left over: meta.s roadmap'"
+msg="family: pa, holding none, is told nothing of the kind"
+cd "$FA"; expect_pass sh -c "! $J roadmap 2>&1 | grep -q 'left over'"
 cd "$FM"
 msg="family: pc keeps its own roadmap: its spec on its own Demos/d isn't read as taking meta's Demos/d"
 expect_pass sh -c "$J roadmap | grep -E '^  Demos/d ' | grep -qv 'pc:'"
@@ -4645,7 +4651,7 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R5 the roadmap is th
 fnew pd && mkdir -p docs src && printf '# P\n\nP is.\n' > docs/p.md && printf 'x = 1\n' > src/x.py
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && board "b['docmap'] = {'docs/p.md': ['src/**']}" && git add -A && git commit -qm board
 topara meta "$FM" >/dev/null 2>&1 && git add -A && git commit -qm para-init && python3 .jig/jig.py repos add "$T/pd" --name pd >/dev/null
-printf '# Roadmap\n\n## alpha\nScopes:\n- `x`: the x\n\n## No phase\n- `u`: parked u\n- `v`: later v\n' > .jig/roadmap.md && rj && fspec sx alpha/x && git add -A && git commit -qm own
+printf '# Roadmap\n\n## alpha\nScopes:\n- `x`: the x\n\n## No phase\n- `u`: parked u\n- `v`: later v\n' > .jig/roadmap.md && rj && fspec sx alpha/x && plant own
 mkdir -p .jig/process/handoffs && printf '# Handoff: old\n\nCommit: %s\nDate: 2026-11-01\nSpec: .jig/project/specs/old.md\nLater: No phase/v\n\n## Built\nx\n' "$(git rev-parse HEAD)" > .jig/process/handoffs/old-2026-11-01.md && plant "a landed note leaving No phase/v for later"
 FD="$T/pd"
 ( cd "$FM" && printf '\n# Delta\n\nRepo: pd\nKind: software\n\nThe delta app.\n' >> docs/glossary.md && plant "Delta" )
@@ -4675,9 +4681,9 @@ expect_pass sh -c "git log -1 --format=%s | grep -qx para-init && test ! -e .jig
 msg="family D: jig update and jig rig in that pararepo write no roadmap"
 $UP >/dev/null 2>&1; $J rig >/dev/null 2>&1
 expect_pass sh -c "test ! -e .jig/project/roadmap.json && test -z \"\$(git status --porcelain)\" && git log -1 --format=%s | grep -qx para-init"
-# A pararepo keeping a roadmap of its own keeps it.
-printf '# Roadmap\n\n## No phase\n- `own`: its own item\n' > .jig/roadmap.md && rj && git add -A && git commit -qm "own roadmap"
-msg="family D: a pararepo keeping a roadmap of its own: update --apply leaves it as it was"
+# jig update converts no leftover roadmap.
+printf '# Roadmap\n\n## No phase\n- `own`: its own item\n' > .jig/roadmap.md && rj && plant "own roadmap"
+msg="family D: a pararepo still holding a roadmap of its own: update --apply leaves it as it was"
 cp .jig/project/roadmap.json "$T/pe.roadmap"; $UP --apply >/dev/null 2>&1
 expect_pass cmp -s .jig/project/roadmap.json "$T/pe.roadmap"
 git reset -q --hard

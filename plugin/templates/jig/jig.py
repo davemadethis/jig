@@ -15220,6 +15220,17 @@ def planned_by(root: Path, trunk: str) -> dict | None:
     return para if para is not None and not trunk_show(root, ROADMAP) and head_plans(root, para) else None
 
 
+def leftover_roadmap(root: Path, trunk: str) -> str:
+    """The hand step for a pararepo still holding a roadmap file where its metarepo has the family's
+    one, or ""."""
+    para = load_para(trunk, root)
+    loc = meta_checkout(root, para) if para is not None and trunk_show(root, ROADMAP) else None
+    if loc is None or trunk_show(loc, ROADMAP) is None:
+        return ""
+    return (f"left over: {para['metarepo']}'s roadmap is the whole family's. Stage this repo's product and phases "
+            f"there, then remove this file on trunk ({RULES_DIR}/rules-roadmap.md, A roadmap moves by hand)")
+
+
 def roadmap_owners(fam: "Family", glossary: str | None = None) -> dict[str, str]:
     """The owners a roadmap file's products are placed and judged by: a metarepo's glossary
     (GLOSSARY's text where given, else Family's), and none in any other repo, a pararepo keeping
@@ -15729,9 +15740,9 @@ def type_problems(phases: list[dict], owners: dict[str, str], terms: dict) -> li
 
 class Family:
     """A metarepo and its pararepos planning from one roadmap, the metarepo's, read live from
-    its checkout's trunk and never at a release (R6: "read it live"). A pararepo that keeps a
-    roadmap of its own, or a repo with no metarepo, is its own family of one. Built once per
-    command; every roadmap reader takes it, so no site reads the roadmap its own way."""
+    its checkout's trunk and never at a release (R6: "read it live"). A repo with no metarepo, or
+    whose metarepo holds no roadmap, plans from its own, and so does a pararepo until its leftover
+    one is moved in (leftover_roadmap). Built once per command; every roadmap reader takes it, so no site reads the roadmap its own way."""
 
     def __init__(self, root: Path, trunk: str):
         self.root, self.trunk = root, trunk
@@ -15766,10 +15777,6 @@ class Family:
         for name in rec.members:
             loc = rec.repos[name]
             if loc.resolve() == root.resolve():
-                continue
-            # One that keeps a roadmap of its own is its own family of one: its ids are its
-            # roadmap's, and the same `alpha/x` here is another scope.
-            if trunk_show(loc, ROADMAP):
                 continue
             self.others.append((name, Snapshot(Board.trunk_name(loc), cwd=loc)))
         # No list of members is kept, so a repo missing here is known by the products it owns.
@@ -16228,6 +16235,9 @@ def cmd_roadmap(root: Path, args) -> int:
     trunk = board.trunk
     ensure_roadmap(root, trunk)
     fam = family(root, trunk)
+    if left := leftover_roadmap(main_root(), trunk):
+        # On stderr, so `--json` stays parseable.
+        print(f"jig: {ROADMAP} is {left}", file=sys.stderr)
     if fam.reads_meta and args.show in ("draft", "edit", "hold", "unhold"):
         die(f"the roadmap is {fam.meta_name}'s: stage a `kind: roadmap` file there ({RULES_DIR}/rules-staging.md) "
             "saying what to add, change, hold or let go, each item by its id (`jig item id`); its hubnode writes it "
@@ -17239,6 +17249,8 @@ def family_by_hand(root: Path, trunk: str) -> list[tuple[str, str]]:
     for b in git("for-each-ref", "--format=%(refname:short)", "refs/heads/propose/", cwd=str(root)).splitlines():
         out.append((f"branch {b}", f"another repo's change to this one's text: merge it in a job "
                     f"(`jig open <job> --branch {shell_word(b)}`), or delete it (`git branch -D {shell_word(b)}`)"))
+    if left := leftover_roadmap(root, trunk):
+        out.append((ROADMAP, left))
     agents = root / "AGENTS.md"
     if agents.is_file() and "<!-- jig:meta" in read_text(agents, errors="replace"):
         out.append(("AGENTS.md", "delete the block between the `<!-- jig:meta` lines, those lines too: jig writes none now"))

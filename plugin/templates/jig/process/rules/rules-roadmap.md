@@ -211,9 +211,10 @@ keeps one roadmap with no product level in it.
   refuse: its change is staged there.
 - **A roadmap moves by hand.** To give a family one roadmap, each pararepo keeping its own stages its
   product and phases in the metarepo; once the metarepo's trunk holds them, the pararepo removes its
-  `.jig/project/roadmap.json` in a commit on trunk. Until then it plans from its own. The hook refuses
-  that commit while the metarepo's roadmap holds none of its products. Its staged files and specs stay where they are, held
-  there by their ids.
+  `.jig/project/roadmap.json` in a commit on trunk. Until then it plans from that leftover file, which `jig
+  roadmap` there and `jig update` each name with this step. The hook refuses the removal while the
+  metarepo's roadmap holds none of its products. Its staged files and specs stay where they are,
+  held there by their ids.
 - **Unconfirmed waits.** A scope or phase may say what waits on it, `needed_by`, as it says
   what it waits on. A cross-product `after` the waited-on scope or phase doesn't
   confirm so is listed by `jig roadmap` in the metarepo and under rig's Waiting on you, for the
