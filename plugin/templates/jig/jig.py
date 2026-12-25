@@ -7105,7 +7105,7 @@ def gone_paths(trunk: str, pages: dict[str, str]) -> list[dict]:
         files = set(filter(None, names.splitlines()))
         return files | {p.as_posix() for f in files for p in Path(f).parents}
     quiet = ("-c", "core.quotePath=false")
-    here = with_folders(git(*quiet, "ls-tree", "-r", "--name-only", trunk))
+    here = with_folders(git(*quiet, "ls-tree", "-r", "--full-tree", "--name-only", trunk))
     # `src/pay.py:12` names the file; a folder's trailing slash goes with normpath.
     named = [(f, n, span, path) for f, n, span in named
              if (path := posixpath.normpath(re.sub(r":\d[\d-]*$", "", span.split("§")[0].strip()))) not in here]

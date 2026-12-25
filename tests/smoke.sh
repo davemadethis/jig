@@ -526,6 +526,9 @@ expect_pass hrsurvey "assert [(e['path'], e['line'], e['names']) for e in r['gon
 msg="survey: prints the gone path and exits 0, and the commit hook's rules refuse nothing for it"
 out=$($J survey 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qxF '  docs/pay/pay.md:3: src/gone.py' && $J rules >/dev/null" "$out"
+msg="survey: run from a subfolder, a path deleted and later added back is not listed"
+mkdir -p src && printf 'x\n' > src/gone.py && git add -A && git commit -qm back
+expect_pass sh -c "cd docs && python3 ../.jig/jig.py survey --json | python3 -c \"import json, sys; g = [e['names'] for e in json.load(sys.stdin)['gone_paths']]; assert g == ['src/old/'], g\""
 }
 
 # ---------------------------------------------------------------- update
