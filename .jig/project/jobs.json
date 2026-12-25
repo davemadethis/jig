@@ -85,7 +85,8 @@
       "CHANGELOG.md",
       "docs/commands.md",
       "marketing/FEATURES.md",
-      "plugin/skills/hardware/SKILL.md"
+      "plugin/skills/hardware/SKILL.md",
+      "plugin/templates/jig/process/scripts/check.sh"
     ],
     "reserved": {}
   },
