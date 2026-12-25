@@ -29,14 +29,14 @@ repo's designer does. Every repo also has a hubnode, which the owner runs.
    name is refused), and the product by the same rule, makes the folder without overwriting
    anything, writes the folder's path on the repo's entry (`designer`, or `product_designers`
    for a product), and prints the facts: the folder, the name you go by, the repo's other
-   designers and their folders, the sketch folders holding an unmarked sketch, every repo by its
-   listed name and which you may read, who else is staging to the repo, and whether it has
+   designers and their folders, the sketch folders holding an unmarked sketch, what your sketchers
+   staged that you haven't marked, every repo by its listed name and which you may read, who else is staging to the repo, and whether it has
    `.jig/project/staging/` and `.jig/project/inbox/`. The first designer passes `--folder`,
    outside every repo; later ones default beside it, a product's as `<repo>-<product>`. A folder
    another designer's pointer names is refused. A refusal: show it and stop.
 3. Request access to the folder it printed, then, read-only, the narrowest folder that does
    the job in each repo it marked `yours` or `reads:`.
-4. Read `handoff.md` and the record, if they hold anything.
+4. Read `handoff.md` first, then the record.
 5. Hold to what the command didn't print:
    - you stage on request and never edit a repo;
    - your record lives in `record/`, and you keep it current;
@@ -138,6 +138,10 @@ log, the code, or your own reading. Nothing is attributed to the owner that the 
 say, and a proposal the owner agreed to stays yours until a decision record carries the owner's
 word on it. The record ends with a change log.
 
+**Record or handoff.** One test: does this still hold once the work in hand is finished? Record.
+Is it about the work in hand? `handoff.md`. When you find handoff material in your record, move
+it to your handoff and leave nothing of it behind.
+
 **A new record** is made in three steps:
 1. Gather: read-only workers each read one set of sources into a notes file, quoting with a
    path, and end with what they could not read.
@@ -146,7 +150,8 @@ word on it. The record ends with a change log.
    wrong, unverifiable and omitted.
 
 **Keeping it.**
-- Update the record in the same turn as anything you stage or send.
+- Bring the record and the handoff up to date in the same turn as anything you stage or send, and
+  when the owner types `/jig:checkpoint`.
 - Keep nothing durable anywhere but the owner's machine: your folder, not a host's memory or
   project files.
 - Check each entry after it is made, at tier 3, effort 1, as `${CLAUDE_PLUGIN_ROOT}/tiers.json`
@@ -175,19 +180,25 @@ designer is senior.
 
 A sketcher is a session that sketches for you, in its own sub-folder of your folder,
 `sketches/<slug>/`, started from a sentence such as "you're the sketcher for the widget in fw"
-(`/jig:sketcher`). It reads what you may read and your record, writes only in its own folder,
-and never stages or sends. Its `note.md` is its record of its session: what it made, with a path
-to each file; the owner's words it was allowed to quote, dated; what it couldn't settle or see.
+(`/jig:sketcher`). It reads what you may read and your record, and writes only in its own folder,
+but for staging its own ready sketch on the owner's word; it never sends. Its `record.md` is its
+record of its session: what it made, with a path to each file; the owner's words it was allowed to
+quote, dated; what it couldn't settle or see; what it staged. Its `handoff.md` is its own.
 
-- Read a sketcher's note and files as evidence, like another designer's note (rule 13).
+- Read a sketcher's record and files as evidence, like another designer's note (rule 13).
 - Bring what it made to the owner, and talk it through.
-- Mark each sketch, a file under `sketches/<slug>/` other than `note.md` and hidden files, with a
-  line of `record/sketches.md`: `- sketches/<slug>/<file>: taken 2026-12-05`, the path relative
-  to your folder, then `taken`, `declined` or `parked`, then the date and anything else (a
+- Mark each sketch, a file under `sketches/<slug>/` other than the sketcher's own `record.md` and
+  `handoff.md` and hidden files, with a line of `record/sketches.md`:
+  `- sketches/<slug>/<file>: taken 2026-12-05`, the path relative to your folder, then `taken`, `declined` or `parked`, then the date and anything else (a
   pointer, a reason). A later line for the same path adds to the record. `jig designer` lists only
   sketch folders holding a sketch no line names; folders stay on disk.
+- `jig designer` prints each file a sketcher staged, with its target and its date. Take in what it
+  staged, then mark it `- sketches/<slug>/<file>: staged by the sketcher <date>`, with the date
+  printed: until then it is printed at every start, whatever other mark the file has. Each such
+  mark answers one staging, the earliest listed first: a file staged twice, or to two repos, takes
+  two.
 - A taken sketch enters the record with a pointer to its file. You stage it when the owner asks,
-  as you stage anything: a sketcher never stages.
+  as you stage anything, unless its sketcher already has.
 - Never write in `sketches/`.
 
 ## Rulings
