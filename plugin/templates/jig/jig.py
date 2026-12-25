@@ -17,16 +17,13 @@ import functools
 import getpass
 import hashlib
 import hmac
-import io
 import json
 import os
-import platform
 import posixpath
 import re
 import secrets
 import shlex
 import shutil
-import socket
 import subprocess
 import tempfile
 import sys
@@ -149,12 +146,14 @@ OLD_FAMILY_KEYS = {"meta": "`head`, with `type: mono`", "paras": "`members`, wit
                    "pair": "`publics`, or a meso family's `members`", "side": "`visibility`"}
 # A release tag, in every repo: vX.Y.Z, or an older vX.Y.
 TAG_PATTERN = r"^v\d+\.\d+(\.\d+)?$"
+# Board keys a jig feature used that is gone: the commit hook refuses a config holding one, and
+# update names it, with the hand step.
+GONE_BOARD_KEYS = {"stubnodes": "a hubnode on a second machine is gone (remote control reaches the one hubnode): delete the key"}
 # Board keys jig reads but never writes: absent means jig's defaults, so update adds none of
 # them. Each new optional key goes here, or update calls it unknown.
 BOARD_OPTIONAL = (
     "derived_files",       # globs derive.sh writes; jig merge commits what they match
     "roles",               # overrides ROLES' tiers and efforts, each with a reason
-    "stubnodes",           # the names of the repo's stubnodes, each another machine's session a scope is handed to
     "findings",            # {"<kind>:<path>": "approved" | "deferred: <where>" | "exception: <reason>"}: the owner's answer to each finding
     "data",                # the repo's database (rules-data.md): DATA_FIELDS
     "hazards",             # what the product could harm once relied on: a list from HAZARDS
@@ -751,6 +750,15 @@ class Board:
         return None, None
 
 
+def gone_key_rules(staged: bool) -> list[str]:
+    """The config's keys of features jig no longer has, each with its hand step."""
+    try:
+        cfg = json.loads(in_index(CONFIG, staged) or "{}")
+    except ValueError:
+        return []
+    return [f"{CONFIG}: `{k}`: {why}" for k, why in GONE_BOARD_KEYS.items() if isinstance(cfg, dict) and k in cfg]
+
+
 # ------------------------------------------------------------- roles and flows
 
 # A private repo's release when it exports: the publisher exports between the tag and any push,
@@ -1072,8 +1080,8 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     if branch == trunk and staged:
         out += holds_rules(board, paths, guarded)
         out += attachment_rules(staged)
-    if JOBS in paths or CONFIG in paths:
-        out += node_board_rules(staged)
+    if CONFIG in paths:
+        out += gone_key_rules(staged)
     out += boundary_rules(trunk, branch, staged, paths, meta, board.data.get("not_docs") or [])
     out += page_form_rules(root, board, trunk, staged, guarded)
     out += heading_rules(trunk, staged, paths, board.data.get("not_docs") or [])
@@ -1753,10 +1761,6 @@ def cmd_hook(root: Path, args) -> int:
         for r in refusals:
             print(f"jig: {r}", file=sys.stderr)
         return 1 if refusals else 0
-    if name == "pre-push" and (refused := node_push_refusals(board, refs)):
-        for r in refused:
-            print(f"jig: refused: {r}", file=sys.stderr)
-        return 1
     if name == "pre-push":
         # What goes to the remote's trunk is judged, not the local trunk: `git push origin
         # HEAD:main` from a detached checkout sends a commit the local ref never had.
@@ -1767,7 +1771,7 @@ def cmd_hook(root: Path, args) -> int:
             problems += [p for p in meta_problems(root, meta, board.trunk, rev) if p not in problems]
         for p in problems:
             print(f"jig: refused: {p}", file=sys.stderr)
-        if not problems and not on_stubnode() and args.rest:
+        if not problems and args.rest:
             delete_merged_branches(args.rest[0], board.trunk, refs)
         return 1 if problems else 0
     if name == "pre-merge-commit":
@@ -1793,11 +1797,7 @@ def cmd_status(root: Path, args) -> int:
         print("no jobs open")
     else:
         print(f"trunk: {trunk}")
-    # A stubnode works its own scopes and follows no other job (rules-jobs.md, Nodes).
-    me = this_node()
     for name, l in board.jobs.items():
-        if me != HUBNODE and l.get("node") != me:
-            continue
         br = board.branch(name)
         behind = git("rev-list", "--count", f"{br}..{trunk}") or "?"
         wt = main_root() / board.worktree(name)
@@ -1807,7 +1807,7 @@ def cmd_status(root: Path, args) -> int:
         notes = handoff_notes(br, name)
         print(f"  {name:<20} {l.get('state',''):<9} behind:{behind}{dirty}"
               f"  handoffs:{len(notes)}  after:{','.join(l.get('after',[])) or '-'}"
-              + (f"  scope {l['scope']} on {l['node']}" if l.get("node") else job_scope_said(board, name, l)))
+              + job_scope_said(board, name, l))
     for line in other_worktrees(board):
         print(line)
     for k, v in (board.data.get("reserve") or {}).items():
@@ -1895,7 +1895,6 @@ def cmd_open(root: Path, args) -> int:
     board = Board.load(root, working_tree=True)
     if git("branch", "--show-current") != board.trunk:
         die(f"open a job from {board.trunk} (the hubnode's checkout)")
-    stubnode_refuses("open", "open", "--file <spec> <text>")
     if args.name in board.jobs:
         die(f"job {args.name} already exists")
     # A merged job's bug spec names the job: left on trunk, it would be read as a new job's of
@@ -1948,10 +1947,6 @@ def cmd_open(root: Path, args) -> int:
     unknown = [a for a in args.after or [] if a not in board.jobs]
     if unknown:
         die(f"--after names no open job: {', '.join(unknown)}")
-    if args.scope or args.node:
-        if args.draft:
-            die("--draft opens a job on this machine: a handed-over scope builds its entries as jobs do")
-        return open_scope(root, board, args, owns, reserve)
 
     default = f"{worktrees_dir()}/{branch}"
     worktree = args.worktree or default
@@ -2009,7 +2004,6 @@ def cmd_open(root: Path, args) -> int:
 def cmd_reserve(root: Path, args) -> int:
     """Another number for an open job, by the rule `open --reserve` uses: a hand edit of the
     board is checked by nothing, so a number taken that way can collide."""
-    stubnode_refuses("reserve", "answer", "\"a <counter> number\"")
     board = Board.load(root, working_tree=True)
     if git("branch", "--show-current") != board.trunk:
         die(f"reserve from {board.trunk} (the hubnode's checkout)")
@@ -2132,7 +2126,6 @@ def proposal_branches(text: str) -> list[str]:
 def cmd_share(root: Path, args) -> int:
     """Add paths to an open job's shares: what its Touches needed and its kickoff left out. A
     path the job owns moves from its owns to its shares, so a second job may share it too."""
-    stubnode_refuses("share", "share", "\"<path>: why the scope needs it\"")
     board = Board.load(root, working_tree=True)
     if git("branch", "--show-current") != board.trunk:
         die(f"share from {board.trunk} (the hubnode's checkout)")
@@ -2295,10 +2288,6 @@ def cmd_checkout(root: Path, args) -> int:
             die("--at goes with review and check: a publish checks out its tag")
         ref, where = f"refs/tags/{args.name}", scratch_path("publisher", args.name)
     commit = git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
-    if not commit and args.kind == "check" and args.at:
-        # A commit on a stubnode's scope branch is on the remote only until fetched.
-        git("fetch", "-q", node_remote(trunk))
-        commit = git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
     if not commit:
         die(f"{ref} names no commit here" + (": fetch it first" if args.kind != "publish" else ""))
     full = main_root() / where
@@ -2313,7 +2302,7 @@ def cmd_checkout(root: Path, args) -> int:
     if not full.exists():
         die(f"git worktree add {where} {commit[:12]} failed")
     ends = {"review": "`jig reviewed` in the job's worktree",
-            "check": "`jig checked` there, or for a `--needs check` the `jig send --answers` sent from there,",
+            "check": "`jig checked` there",
             "publish": f"`jig export --check <public> {args.name}` passing"}[args.kind]
     print(f"{where} holds {commit[:12]} ({ref}); {ends} removes it")
     print(f"Worktree: {where}")
@@ -2341,7 +2330,6 @@ def remove_gate_scratch(name: str, why: str) -> None:
 
 
 def cmd_mark(root: Path, args) -> int:
-    stubnode_refuses("mark")
     board = Board.load(root, working_tree=True)
     if git("branch", "--show-current") != board.trunk:
         die(f"mark from {board.trunk} (the hubnode's checkout)")
@@ -2901,7 +2889,6 @@ def cmd_merge(root: Path, args) -> int:
         return 0 if ok else 1
     if not name:
         die("usage: jig merge <job> [-m msg] [--subject ids], or jig merge --number", 2)
-    stubnode_refuses("merge")
     if git("branch", "--show-current") != trunk:
         die(f"merge from {trunk} (the hubnode's checkout)")
     if name not in board.jobs:
@@ -3008,7 +2995,7 @@ def cmd_merge(root: Path, args) -> int:
                 later.append(f"job {on} holds {k} {', '.join(map(str, sorted(nums)))}, after "
                              f"{name}'s {', '.join(map(str, sorted(used[k])))}: it syncs before "
                              "its next handoff")
-    merged_entry = board.jobs.pop(name)
+    board.jobs.pop(name)
     board.save()
     git("add", "--", JOBS, check=True)
     # A branch writes D-?<slug>, so no job waits on the hubnode for a number: they are given
@@ -3030,14 +3017,6 @@ def cmd_merge(root: Path, args) -> int:
             git("add", "--", ROADMAP, check=True)
     if not p.returncode:
         sort_glossary(root)
-    # A handed-over scope closes as its entries do; a conflicted merge closes it at --number.
-    if merged_entry.get("scope") and not p.returncode:
-        said = close_scope(root, board, trunk, merged_entry)
-        if said and merging:
-            merge_msg = Path(git("rev-parse", "--path-format=absolute", "--git-path", "MERGE_MSG"))
-            write_text(merge_msg, read_text(merge_msg).rstrip("\n") + f"\n\n{said}\n")
-        elif said:
-            msg += f"\n\n{said}"
     snap = Snapshot(where="index")
     # A merged job leaves nothing in flight: its spec and bug specs leave in the merge commit,
     # their scopes kept on the note. A conflicted merge closes at `jig merge --number` instead.
@@ -3095,7 +3074,6 @@ def merge_done(board: "Board", trunk: str) -> int:
     """After a conflicted merge finished by hand (`jig merge --number`, `git commit`): remove the
     merged job's worktree and branch as a clean `jig merge` does, so the hand-finished merge's
     last jig step is the one that removes them."""
-    stubnode_refuses("merge")
     if git("branch", "--show-current") != trunk:
         die(f"`jig merge --done` runs on {trunk}, after the merge's `git commit`")
     if git("rev-parse", "-q", "--verify", "MERGE_HEAD"):
@@ -3129,38 +3107,6 @@ def job_specs(rev: str, name: str, trunk: str) -> set[str]:
             if (m := re.search(r"^Spec: (\S+)", git("show", f"{rev}:{n}"), re.M))}
 
 
-def close_scope(root: Path, board: "Board", trunk: str, job: dict) -> str:
-    """In a scope's merge, clean or finished at --number: its done-elsewhere entries are let go
-    of (an item its branch moved into the specs folder keeps its id, so its entry stands).
-    Returns the merge message's lines naming where each was done ("" for none)."""
-    # Done elsewhere is the board entry's, which the merge deletes: the hold goes with it, and
-    # the merge message keeps where it was done.
-    held = roadmap_holders(read_raw(main_root() / ROADMAP)).get(job["scope"], [])
-    gone = {e: c for e, c in (job.get("done_elsewhere") or {}).items() if e in held}
-    if not gone:
-        return ""
-    # Found before the hold goes: letting go untracks a staged doc, and the index is how it's found.
-    paths = {e: entry_path(e) for e in gone}
-    # Its closing line asks for a commit on the owner's yes; this merge commit is that.
-    with contextlib.redirect_stdout(io.StringIO()):
-        roadmap_hold(root, family(), trunk, [job["scope"], *gone], False)
-    # Finished, as a built spec and a rework's staged doc are: its file leaves too, or it reads
-    # as work still waiting (an unheld staged doc holds up the release). A spec another scope
-    # still holds, or an open job builds, is in flight: only its hold goes.
-    open_specs = {Path(j["spec"]).name for j in board.jobs.values() if is_spec(j.get("spec", ""))}
-    still = {e for es in roadmap_holders(read_raw(main_root() / ROADMAP)).values() for e in es}
-    for e in gone:
-        f = paths[e]
-        if not f or is_spec(f) and (Path(f).name in open_specs or e in still):
-            continue
-        if git("ls-files", "--", f):
-            git("rm", "-q", "-f", "--", f, check=True)
-        remove_file(root / f)
-    said = "\n".join(f"{e}: done elsewhere, at {c}" for e, c in gone.items())
-    print(f"{job['scope']}: let go, in the merge commit, of\n{said}")
-    return said
-
-
 def close_merged(root: Path, board: "Board", trunk: str) -> None:
     """In a merge being finished by hand, close what its job leaves, as a clean merge does:
     the job is named by the merge's subject, and its notes are on MERGE_HEAD."""
@@ -3176,22 +3122,16 @@ def close_merged(root: Path, board: "Board", trunk: str) -> None:
     if job and git("config", f"branch.{trunk}.remote"):
         print(f"after `git commit`, the push of {trunk} deletes {job.get('branch') or m.group(1)} on "
               f"{trunk}'s remote, if the merge holds its tip there")
-    if job.get("scope"):
-        said = close_scope(root, board, trunk, job)
-        if said:
-            merge_msg = Path(git("rev-parse", "--path-format=absolute", "--git-path", "MERGE_MSG"))
-            write_text(merge_msg, read_text(merge_msg).rstrip("\n") + f"\n\n{said}\n")
     snap = Snapshot(where="index")
     lines = close_specs(finished_specs(snap, board, m.group(1), job_specs("MERGE_HEAD", m.group(1), trunk)), snap)
     for line in lines:
         print(line)
 
 
-def clean_up_job(name: str, branch: str, merged: bool = False) -> None:
+def clean_up_job(name: str, branch: str) -> None:
     """After a job's merge commit: remove its worktree when nothing is left in it, then its
     branch, which the merge holds. Anything left (an uncommitted edit, an untracked file) is
-    named and nothing is removed: it may be work no commit carries. MERGED says the caller saw
-    the branch's tip in trunk as the remote has it, which a stubnode's own trunk may trail."""
+    named and nothing is removed: it may be work no commit carries."""
     where = None
     for block in git("worktree", "list", "--porcelain").split("\n\n"):
         lines = block.splitlines()
@@ -3212,10 +3152,9 @@ def clean_up_job(name: str, branch: str, merged: bool = False) -> None:
             print(f"left {where} and its branch {branch}: git worktree remove: "
                   f"{(p.stderr or p.stdout).strip()}")
             return
-    flag = "-D" if merged else "-d"
-    p = subprocess.run(["git", "branch", flag, branch], capture_output=True, text=True, encoding="utf-8")
+    p = subprocess.run(["git", "branch", "-d", branch], capture_output=True, text=True, encoding="utf-8")
     if p.returncode:
-        print(f"left the branch {branch}: git branch {flag}: {(p.stderr or p.stdout).strip()}")
+        print(f"left the branch {branch}: git branch -d: {(p.stderr or p.stdout).strip()}")
         return
     print(f"removed {name}'s " + ("worktree and " if where else "") + f"branch {branch}")
     if where and ignored:
@@ -3223,63 +3162,10 @@ def clean_up_job(name: str, branch: str, merged: bool = False) -> None:
               + ", ".join(ignored[:5]) + (", …" if len(ignored) > 5 else ""))
 
 
-def remote_trunk(remote: str, trunk: str, cwd: Path) -> str:
-    """Trunk as the remote has it when this clone fetched it, else the local one."""
-    ref = f"refs/remotes/{remote}/{trunk}"
-    return ref if git("rev-parse", "-q", "--verify", ref, cwd=str(cwd)) else trunk
-
-
-def clean_up_merged_scopes(board_ref: str) -> None:
-    """On a stubnode: the hubnode's merge removed a scope's job from the board and its branch
-    from the remote, and only this clone holds its worktree. Each job worktree whose branch is on
-    no open job of BOARD_REF's board and whose tip that trunk holds goes as `jig merge` cleans up
-    after itself. Not the worktree this command runs in: removing it would pull the folder from
-    under the session."""
-    if not on_stubnode():
-        return
-    # No board read is no board: an empty one would make every job worktree look merged.
-    raw = show_at(board_ref, JOBS, main_root())
-    try:
-        jobs = json.loads(raw) if raw else None
-    except ValueError:
-        return
-    if not isinstance(jobs, dict):
-        return
-    live = {(j or {}).get("branch") or n for n, j in jobs.items()}
-    mr = main_root()
-    here = Path.cwd().resolve()
-    base = (mr / worktrees_dir()).resolve()
-    found = []
-    for block in git("worktree", "list", "--porcelain", cwd=str(mr)).split("\n\n"):
-        lines = block.splitlines()
-        if not lines:
-            continue
-        where = Path(lines[0].removeprefix("worktree ")).resolve()
-        b = next((l.removeprefix("branch refs/heads/") for l in lines if l.startswith("branch refs/heads/")), "")
-        if not b or where.parent != base or b in live or here == where or where in here.parents:
-            continue
-        # refs/heads/: a tag of the branch's name is never what is tested.
-        if is_ancestor(f"refs/heads/{b}", board_ref, mr):
-            found.append(b)
-            continue
-        # Off the board, its remote branch gone with the merge, it can be pushed nowhere: say so.
-        extra = git("rev-list", "--count", f"refs/heads/{b}", f"^{board_ref}", cwd=str(mr))
-        print(f"left {where.as_posix()} and its branch {b}: its job is merged, and {extra} commit(s) on it "
-              f"aren't in {board_ref.removeprefix('refs/remotes/')}. See them with "
-              f"`git log {shell_word(board_ref.removeprefix('refs/remotes/'))}..{shell_word(b)}`")
-    back = os.getcwd()
-    try:
-        os.chdir(mr)
-        for b in found:
-            clean_up_job(b, b, merged=True)
-    finally:
-        os.chdir(back)
-
-
 def delete_merged_branches(remote: str, trunk: str, refs: list) -> None:
     """In the hubnode's push of trunk: the remote branch of each job merged in the commits it
     carries goes as `jig merge` deletes it. Until a merge finished by hand was committed, trunk's
-    board held the job, so its branch was still a stubnode's to push, and `jig merge --done`
+    board held the job, and `jig merge --done`
     removes only the local worktree and branch. A clean merge already deleted its own."""
     merged = {}
     for _, sha, there, _ in refs:
@@ -3306,8 +3192,8 @@ def delete_merged_branches(remote: str, trunk: str, refs: list) -> None:
 
 def delete_remote_branch(trunk: str, branch: str, remote: str = "", holder: str = "HEAD",
                          tip: str | None = None, out=None) -> None:
-    """After a job's merge commit HOLDER: delete its branch on trunk's remote, where a stubnode
-    pushed it or the owner did. The merge commit holds every commit of it, and nothing reads a
+    """After a job's merge commit HOLDER: delete its branch on trunk's remote, where the owner
+    pushed it. The merge commit holds every commit of it, and nothing reads a
     merged job's branch again. A tip the merge doesn't hold (pushed after the gate) is left,
     named: it may be work no commit on trunk carries. A failure leaves the merge as it is."""
     say = functools.partial(print, file=out or sys.stdout)
@@ -3329,7 +3215,7 @@ def delete_remote_branch(trunk: str, branch: str, remote: str = "", holder: str 
         say(f"left {branch} on {remote}: its tip {tip[:12]} isn't in {trunk}'s merge. Fetch it and "
             f"see what it holds, then {retry}")
         return
-    # Leased to the tip just tested: a stubnode's push since then is left on the remote.
+    # Leased to the tip just tested: a push since then is left on the remote.
     p = subprocess.run(["git", "push", "-q", f"--force-with-lease=refs/heads/{branch}:{tip}", remote, "--delete", branch],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if p.returncode and "stale info" in p.stderr + p.stdout:
@@ -3781,8 +3667,6 @@ def next_step(root: Path, board: "Board", name: str) -> tuple[str, str, str, str
         step, who, session, _ = chain_step(board, name)
         return step, who, session, (f"Job; gated at {m.group(1)[:12]}, changed since: mark it "
                                     f"back; review-change, handoff, gate again")
-    if board.jobs[name].get("node"):
-        return scope_step(board, name, chain_step(board, name))
     return chain_step(board, name)
 
 
@@ -3898,8 +3782,7 @@ def cmd_next(root: Path, args) -> int:
         names = [args.name]
     else:
         here = board.job_for_branch(git("branch", "--show-current"))[0]
-        me = this_node()
-        names = [here] if here else [n for n, j in board.jobs.items() if me == HUBNODE or j.get("node") == me]
+        names = [here] if here else list(board.jobs)
     if not names:
         print("no open jobs: the next job starts at `jig open`")
         return 0
@@ -4742,7 +4625,6 @@ def proposed_added(trunk: str, commit: str) -> list[dict]:
 
 def cmd_gate(root: Path, args) -> int:
     """Hubnode-side verification. Prints what to run; refuses what it can decide."""
-    stubnode_refuses("gate", "gate")
     board = Board.load(root, working_tree=True)
     trunk = board.trunk
     ensure_roadmap(root, trunk)
@@ -4754,11 +4636,6 @@ def cmd_gate(root: Path, args) -> int:
         die(f"{name} is a draft job: no note, gate or check. Once its read is recorded at its tip, "
             f"`jig merge {name}` on {MERGE_WORD}")
     bad = []
-    if (job or {}).get("scope"):
-        # The stubnode's branch, as it pushed it; then what the gate can check without
-        # following the work: every entry handed off, every file the job's.
-        fetch_scope(board, name)
-        bad += scope_gate_refusals(board, name)
     for dep in (job or {}).get("after", []):
         if dep in board.jobs:
             bad.append(f"R8 job {name} builds after {dep}, which has not merged")
@@ -10560,7 +10437,6 @@ def restore_problems(cfg: dict, last: str | None) -> list[str]:
 
 
 def cmd_release(root: Path, args) -> int:
-    stubnode_refuses("release")
     os.chdir(root)        # every git path below, `.` and `add -u` included, is the whole repo
     board = Board.load(root)
     trunk = board.trunk
@@ -14923,8 +14799,6 @@ def cmd_staging_check(args) -> int:
 
 
 def cmd_staging(root: Path, args) -> int:
-    if args.action in ("resolve", "drop"):
-        stubnode_refuses(f"staging {args.action}", "answer")
     ensure_roadmap(root)
     if args.action not in ("resolve", "drop"):
         # Staged files are never committed, so a detached worktree (a drafter's or investigator's)
@@ -15343,7 +15217,7 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
             continue
         # In a metarepo, an item not known here is another repo's, read on its own trunk.
         if e not in index and e not in ended and e not in carried and e not in leaving \
-                and not set(hs) & handed_scopes(board.jobs) and not meta:
+                and not meta:
             out.append(f"{ROADMAP}: {', '.join(hs)} holds {e}, which no item on {board.trunk} carries, "
                        "and no note or commit ended: commit it, or let it go (`jig roadmap unhold`)")
     if meta and git("rev-parse", "-q", "--verify", "HEAD"):
@@ -15516,8 +15390,7 @@ def drop_entry(data: dict, entry: str) -> list[str]:
 # that happens to start the same never ends anything: `resolve <file>: <how> (<id>)`, `drop <file>:
 # <the owner's words> (<id>)` (the last parenthesis is the id, whatever the words hold), a split's
 # or join's `split|join <file> into <ids> (<id>)` body lines (a line from before the file was
-# written, `split|join into <ids> (<id>)`, ends its item all the same), a merge's `<id>: done
-# elsewhere`; a carried resolve, `resolve <file>: carried by <spec> (<id>)`; a forward, `forward
+# written, `split|join into <ids> (<id>)`, ends its item all the same); a carried resolve, `resolve <file>: carried by <spec> (<id>)`; a forward, `forward
 # <file> to <repo> (<id>)`. In a metarepo each leads with `ROADMAP: `, as M6 asks a subject there
 # to lead with what it touches.
 END_SUBJECT = re.compile(rf"(?m)^(?:ROADMAP: )?(?:(resolve|drop) [^\s:]+: .*|(split|join) (?:[^\s:()]+ )?into [^()\n]+) \(({ITEM_ID})\)$")
@@ -15535,16 +15408,14 @@ def item_subject(root: Path, subject: str, lead: str = "ROADMAP") -> str:
 
 
 def message_ends(text: str) -> dict[str, str]:
-    """Each id commit messages TEXT end, to how: resolve done, drop, split or join cancelled, done
-    elsewhere done. A carried resolve is no end (its carrier's work is), nor is a forward (the
-    item lives on in another repo). The first to name an id says."""
+    """Each id commit messages TEXT end, to how: resolve done, drop, split or join cancelled. A
+    carried resolve is no end (its carrier's work is), nor is a forward (the item lives on in
+    another repo). The first to name an id says."""
     out: dict[str, str] = {}
     for m in END_SUBJECT.finditer(text):
         if m.group(1) == "resolve" and CARRIED_SUBJECT.match(m.group(0)):
             continue
         out.setdefault(m.group(3), "done" if m.group(1) == "resolve" else "cancelled")
-    for m in re.finditer(rf"(?m)^({ITEM_ID}): done elsewhere", text):
-        out.setdefault(m.group(1), "done")
     return out
 
 
@@ -15635,7 +15506,7 @@ def ended_items(snap: "Snapshot", board: "Board | None" = None) -> dict[str, str
     its id (`Id:`), or a trunk commit resolved it into a page, a record or the roadmap;
     `cancelled` once one dropped it, or split or joined it into new items."""
     out: dict[str, str] = {}
-    # Trunk's own line: each end is a commit there, or a merge's message (done elsewhere).
+    # Trunk's own line: each end is a commit there.
     out.update(message_ends(trunk_messages(snap)))
     for n in notes_in(snap):
         if n.landed and not n.partial:
@@ -17139,11 +17010,6 @@ def family_item_names(snap: Snapshot, fam: "Family | None") -> dict[str, str]:
     return out
 
 
-def trunk_names(board: "Board") -> dict[str, str]:
-    """family_names for the trunk this repo plans from: what a line for a person calls an item."""
-    return family_item_names(Snapshot(board.trunk), family(main_root(), board.trunk))
-
-
 _FULL: dict[tuple, object] = {}
 
 
@@ -17243,17 +17109,12 @@ def entry_states(snap: Snapshot):
     except ValueError:
         jobs = {}
     building = {posixpath.normpath(j["spec"]) for j in jobs.values() if isinstance(j, dict) and is_spec(j.get("spec") or "")}
-    # A handed-over scope's job builds every entry the scope holds.
-    handed = {e for sc in {j.get("scope") for j in jobs.values() if isinstance(j, dict) and j.get("scope")}
-              for e in roadmap_holders(snap.show(ROADMAP)).get(sc, [])}
 
     carried, forwarded = carried_items(snap), forwarded_items(snap)
 
     def state(entry: str, seen: frozenset = frozenset()) -> str:
         if ended.get(entry) == "done":
             return "done"
-        if entry in handed:
-            return "under way"
         f = index.get(entry)
         if f is None and entry in carried and entry not in seen:
             # Carried into a spec: its work is the carrier's, found by the id its `Source:` names,
@@ -17497,7 +17358,6 @@ def cmd_roadmap(root: Path, args) -> int:
     ensure_roadmap(root, trunk)
     fam = family(root, trunk)
     if args.show in ("hold", "unhold"):
-        stubnode_refuses(f"roadmap {args.show}", "open", "--file <spec> <text>")
         return roadmap_hold(main_root(), fam, trunk, args.words, args.show == "hold")
     if args.show == "record":
         if args.words:
@@ -17579,8 +17439,7 @@ def cmd_roadmap(root: Path, args) -> int:
         for s in p["scopes"]:
             after = f"after {', '.join(ref_label(r, called) for r in s['waits'])}" if s["state"] == "open" and s["waits"] else ""
             labels = f"labels {', '.join(s['labels'])}" if s["labels"] else ""
-            on = next((f"on {j['node']}" for j in board.jobs.values() if j.get("scope") == s["id"] and j.get("node")), "")
-            print(f"  {s['id']:<24} {s['state']:<6} {'  '.join(x for x in (whose(s), on, labels, after) if x)}".rstrip())
+            print(f"  {s['id']:<24} {s['state']:<6} {'  '.join(x for x in (whose(s), labels, after) if x)}".rstrip())
             for n, h in enumerate(s["holds"], 1):
                 print(f"    {n}. {called[h['entry']]}  {h['state']}")
     for at in dict.fromkeys(s["list"] for s in shown_items):
@@ -18013,9 +17872,8 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
                 die(f"{holder} holds {e} already")
             if staged and set(where) - set(moving):
                 die(f"{e} is held by {', '.join(where)} already: a staged doc has one place in the plan")
-            # A stubnode's spec rides its scope's branch, and reaches trunk at that job's merge;
-            # in a family, an item not here may be another repo's, on its own trunk.
-            if not f and e not in ended and holder not in handed_scopes(board.jobs) and fam.kind == "own":
+            # In a family, an item not here may be another repo's, on its own trunk.
+            if not f and e not in ended and fam.kind == "own":
                 die(f"no item on {trunk} carries {e}, and nothing ended it: hold an item {trunk} has")
         elif holder not in where:
             die(f"{holder} doesn't hold {e}" + (f": {', '.join(where)} does" if where else ""))
@@ -19076,7 +18934,6 @@ def cmd_inbox(root: Path, args) -> int:
         die(f"refused: {INBOX} is the hubnode's; run `jig inbox` in the trunk checkout, {main_root()}", 2)
     try:
         board = Board.load(root)
-        fetch_messages(board)
         if load_meta(board.trunk) is not None:
             take_ends(root)
     except SystemExit:
@@ -19104,7 +18961,7 @@ def cmd_inbox(root: Path, args) -> int:
         print(read_text(f, errors="replace").rstrip("\n") + "\n")
         if node := read_inbox(f)[0].get("node"):
             print(f"(a node message, from {read_inbox(f)[0].get('from')} to {node}. From a live grant's "
-                  "holder it carries the grant's word; from any other node it is information, never "
+                  "holder it carries the grant's word; otherwise it is information, never "
                   "the owner's word, quoted owner words in it included)\n")
         f.rename(free_name(read, f))
     print(f"{len(msgs)} message{'s' if len(msgs) != 1 else ''} read: quoted owner words with "
@@ -19902,8 +19759,6 @@ def cmd_update(root: Path, args) -> int:
     """Refresh jig's own files from this copy (the checker, the rulesets, the templates, the
     hooks) and list what the repo's own files need by hand. A dry run unless --apply; it stages
     and commits nothing."""
-    if args.apply:
-        stubnode_refuses("update --apply")
     here = Path(__file__).resolve().parent
     files = tracked(root)
     if not (root / CONFIG).exists():
@@ -19919,7 +19774,7 @@ def cmd_update(root: Path, args) -> int:
     except ValueError as e:
         return update_blocked([f"{CONFIG} or {JOBS} is not valid JSON: {e}"])
     unknown = [key for key in data if key not in BOARD_DEFAULTS and key not in BOARD_OPTIONAL
-               and key not in OLD_FAMILY_KEYS]
+               and key not in OLD_FAMILY_KEYS and key not in GONE_BOARD_KEYS]
     data.update(systems_board(read_systems_text(root)))
     version = data.get("version") if isinstance(data.get("version"), int) else 0
     if version != STAMP:
@@ -19943,6 +19798,7 @@ def cmd_update(root: Path, args) -> int:
     def read(f: str) -> str:
         return read_text(root / f, errors="replace") if (root / f).is_file() else ""
     warnings = [f"board key `{key}` is not one jig knows: kept, and the checker ignores it" for key in unknown]
+    warnings += [f"by hand: {CONFIG}'s `{key}`: {why}" for key, why in GONE_BOARD_KEYS.items() if key in data]
     # With no stored next number, a counter's pattern is the only way to know what is taken.
     blind = [k for k, v in (data.get("reserve") or {}).items()
              if not (isinstance(v, dict) and v.get("pattern") and v.get("files"))]
@@ -21879,644 +21735,27 @@ def move_pointers(root, me, to, para, meta_loc, path, section, landed, spec, roa
 
 # ----------------------------------------------------------------------- main
 
-# ---------------------------------------------------------------- nodes
+# ---------------------------------------------------------------- node messages
 
-# Which machine's session a clone serves (rules-jobs.md, Nodes): one hubnode per repo, and a
-# stubnode on another machine for each scope the hubnode hands it. Kept in .git/, as the opt-in
-# marker is: never cloned, so the owner sets each clone once.
-NODE_FILE = "node.json"
-NODE_LOG = "node.log"
+# A node message is an inbox file (rules-inbox.md, Inbox) with these keys too: a subnode's
+# question for the owner, and its answer, written into the trunk checkout's inbox, where the
+# hubnode's watcher finds it. What the watcher keeps lives in .git/, as the opt-in marker does.
 HUBNODE = "hubnode"
-MESSAGES = "jig/messages/"
-NEEDS = ("answer", "owner", "take", "gate", "share", "check", "open", "nothing")
-WHOLE = "*"     # the key `paused` gives a pause of the whole scope
+MESSAGES = "jig/messages/"      # the branches a pararepo's end messages ride (end_branch)
+NEEDS = ("answer", "owner", "nothing")
+NODE_KEYS = ("node", "from", "sent", "job", "needs")
+WAKES = "watch-wakes"           # in .git/jig/: wakes since the owner last spoke
+WATCH_OFF = "watch-off"         # in .git/jig/: waking is off in this clone
+BEAT = "watch.lock"             # in .git/jig/: held by the running watcher
 
 
 def node_dir() -> Path:
     return git_common() / "jig"
 
 
-def this_node() -> str:
-    """This clone's node: the name its node file gives, else the hubnode, as every clone was
-    before stubnodes."""
-    try:
-        return str(json.loads(read_text(node_dir() / NODE_FILE)).get("node") or HUBNODE)
-    except (OSError, ValueError):
-        return HUBNODE
-
-
-def on_stubnode() -> bool:
-    return this_node() != HUBNODE
-
-
-def node_start() -> str:
-    """The owner's words that started this clone as its node, or "": node.log's last line for it."""
-    p = node_dir() / NODE_LOG
-    lines = [l.split("\t", 2) for l in read_text(p).splitlines()] if p.is_file() else []
-    starts = [l for l in lines if len(l) == 3 and l[1] == this_node()]
-    return f"{starts[-1][0]}: {starts[-1][2]}" if starts else ""
-
-
-def send_line(to: str, job: str, needs: str, more: str = "<text>") -> str:
-    return f"`{python()} {DIR}/jig.py send {to} --job {job} --needs {needs} {more}`"
-
-
-def stubnode_refuses(cmd: str, needs: str = "", more: str = "<text>") -> None:
-    """A step the stubnode's limits remove (rules-jobs.md, Nodes): what its scope needs done is
-    sent to the hubnode as NEEDS; with none, the step is the hubnode's own and skipped."""
-    if on_stubnode():
-        die(f"`jig {cmd}` is the hubnode's, and this clone is stubnode {this_node()}: "
-            + (f"send what the scope needs to the hubnode, {send_line(HUBNODE, '<job>', needs, more)}"
-               if needs else "the step is the hubnode's own; skip it"))
-
-
-def machine_names() -> set[str]:
-    """This computer's own names, as the network and the OS give them: a node's name is pushed in
-    every message, and a computer's name says where the owner works."""
-    names = {socket.gethostname(), platform.node()}
-    return {x.casefold() for n in names if n for x in (n, n.split(".")[0])}
-
-
-def node_remote(trunk: str) -> str:
-    """The remote both machines meet at: the one trunk tracks, else the only one."""
-    if r := git("config", f"branch.{trunk}.remote"):
-        return r
-    remotes = git("remote").split()
-    if len(remotes) == 1:
-        return remotes[0]
-    die(f"no remote to meet at: {trunk} tracks none and there "
-        + (f"are {len(remotes)} remotes" if remotes else "is no remote")
-        + f": `git branch --set-upstream-to <remote>/{trunk} {trunk}` names it")
-
-
-def cmd_node(root: Path, args) -> int:
-    if args.action is None:
-        print(f"node: {this_node()}")
-        start = node_start()
-        print(f"started: {start}" if start else
-              f"started: no start recorded here (`jig node {'hubnode' if not on_stubnode() else 'stubnode <name>'} --why \"<the owner's words>\"`)")
-        return 0
-    if args.action == "covers":
-        return node_covers(root)
-    if not args.why:
-        die("--why \"<the owner's words>\": the start the owner gave this clone")
-    board = Board.load(root)
-    if args.action == "stubnode":
-        name = args.name or die("jig node stubnode <name> --why \"<the owner's words>\"", 2)
-        if not re.fullmatch(SLUG, name) or name == HUBNODE:
-            die(f"{name}: a node's name is lowercase words joined by -, and not {HUBNODE}")
-        if name.casefold() in machine_names():
-            die(f"{name} is this computer's own name, which every message would push: pick another")
-        listed = board.data.get("stubnodes") or []
-        if name not in listed:
-            die(f"{name} is not in {CONFIG}'s stubnodes on {board.trunk} ({', '.join(listed) or 'none'}): "
-                f"the hubnode adds it there, on the owner's yes")
-    elif args.name:
-        die("jig node hubnode --why \"<the owner's words>\": the hubnode takes no name", 2)
-    else:
-        name = HUBNODE
-    # A node's limits are its hooks' (pre-push above all), and a fresh clone has none.
-    hooks = git_common() / "hooks"
-    if not (git_common() / "jig" / "enabled").exists() or not all(
-            (hooks / h).is_file() and any(m in read_text(hooks / h, errors="replace") for m in HOOK_MARKERS)
-            for h in HOOKS):
-        cmd_install_hooks(root, argparse.Namespace(replace=False))
-    d = node_dir()
-    d.mkdir(parents=True, exist_ok=True)
-    write_text(d / NODE_FILE, json.dumps({"node": name}, indent=2) + "\n")
-    with open(d / NODE_LOG, "a", encoding="utf-8", newline="\n") as f:
-        f.write(f"{date.today().isoformat()}\t{name}\t{' '.join(args.why.split())}\n")
-    print(f"this clone is {'the hubnode' if name == HUBNODE else 'stubnode ' + name}, started by the "
-          f"owner's words, kept in .git/jig/{NODE_LOG}")
-    return 0
-
-
-def handed_scopes(jobs: dict) -> set[str]:
-    """The scopes an open job builds on a stubnode: their specs ride the job's branch."""
-    return {j["scope"] for j in jobs.values() if isinstance(j, dict) and j.get("scope")}
-
-
-def scope_holds(trunk: str, scope: str, raw: str | None = None) -> list[str] | None:
-    """The entries SCOPE holds on TRUNK (or in RAW), in order; None for no such scope."""
-    holders = roadmap_holders(show_at(trunk, ROADMAP) if raw is None else raw)
-    return holders.get(scope)
-
-
-def job_ref(board: "Board", name: str) -> str:
-    """Where a scope's branch is read: this clone's, else the remote's copy, else ""."""
-    branch = board.branch(name)
-    if git("rev-parse", "-q", "--verify", f"refs/heads/{branch}"):
-        return branch
-    for r in git("for-each-ref", "--format=%(refname:short)", f"refs/remotes/*/{branch}").splitlines():
-        return r
-    return ""
-
-
-def scope_entries(board: "Board", name: str) -> list[dict]:
-    """Each entry the job's scope holds on trunk, in order: the spec that builds it (its item
-    in the branch's specs folder, by id), whether a handoff note
-    that isn't partial completes it there, and the hubnode's pause or done-elsewhere for it."""
-    job = board.jobs[name]
-    ref = job_ref(board, name)
-    texts, done = {}, set()
-    if ref:
-        texts = texts_at(ref, [f for f in git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", ref, "--", SPECS).splitlines() if is_spec(f)])
-        for n in handoff_notes(ref, name):
-            body = git("show", f"{ref}:{n}")
-            if (m := re.search(r"^Spec: (\S+)", body, re.M)) and not re.search(r"^Partial: yes", body, re.M):
-                done.add(Path(note_spec(m.group(1))).name)
-    paused, elsewhere = job.get("paused") or {}, job.get("done_elsewhere") or {}
-    out = []
-    for e in scope_holds(board.trunk, job.get("scope", "")) or []:
-        # Its item on the branch, moved into the specs folder there once specced: its id.
-        spec = next((f for f, t in texts.items() if item_id_of(t) == e), "") \
-            or (f if is_spec(f := entry_path(e)) else "")
-        out.append({"entry": e, "spec": spec, "done": bool(spec) and Path(spec).name in done,
-                    "paused": paused.get(e, ""), "elsewhere": elsewhere.get(e, "")})
-    return out
-
-
-def take_next(board: "Board", name: str) -> dict | None:
-    """The entry `jig take` builds next: the first not done, paused, nor done elsewhere."""
-    for e in scope_entries(board, name):
-        if not (e["done"] or e["paused"] or e["elsewhere"]):
-            # A staged doc with no spec yet is specced first; a spec is built.
-            e["step"], e["role"] = ("work", "worker") if e["spec"] else ("spec", "drafter")
-            return e
-    return None
-
-
-def take_lines(board: "Board", name: str) -> list[str]:
-    job = board.jobs[name]
-    scope = job["scope"]
-    paused = job.get("paused") or {}
-    if WHOLE in paused:
-        return [f"scope {scope} is paused by the hubnode: {paused[WHOLE]}",
-                "Build nothing in it until the pause is lifted; `jig take` again after the hubnode's next message."]
-    out = []
-    names = trunk_names(board)
-    called = lambda e: entry_called(e, names)
-    for e in scope_entries(board, name):
-        if e["paused"]:
-            out.append(f"skipped: {called(e)} is paused: {e['paused']}")
-        elif e["elsewhere"]:
-            out.append(f"skipped: {called(e)} is done elsewhere, at {e['elsewhere'][:12]}")
-    nxt = take_next(board, name)
-    if nxt:
-        # A staged doc held after the branch was cut reaches it by a sync, as any trunk change does.
-        doc, ref = entry_path(nxt["entry"]), job_ref(board, name)
-        behind = bool(doc) and bool(ref) and not git("ls-tree", "--name-only", ref, "--", doc)
-        out.append(f"next: {called(nxt)} — {nxt['step']}, the {nxt['role']}"
-                   + (f", spec {nxt['spec']}" if nxt["spec"] else
-                      (": `jig sync` to bring its staged doc onto this branch, then" if behind else ":")
-                      + f" `git mv` its staged doc into {SPECS} on this branch, its id kept, and fill its sections"))
-    elif waiting := paused_entries(board, name):
-        out.append(waiting)
-    else:
-        out.append(f"nothing left in {scope}: send it for the gate, "
-                   f"{send_line(HUBNODE, name, 'gate')}")
-    return out
-
-
-def cmd_take(root: Path, args) -> int:
-    """On a stubnode: trunk fetched, the scope's job checked out, and the entry to build next."""
-    mr = main_root()
-    trunk = Board.trunk_name(mr)
-    remote = node_remote(trunk)
-    if subprocess.run(["git", "fetch", "-q", remote], cwd=mr).returncode:
-        die(f"`git fetch {remote}` failed: take reads the board as {remote}'s {trunk} has it")
-    if git("branch", "--show-current", cwd=str(mr)) == trunk and \
-            git("rev-parse", "-q", "--verify", f"refs/remotes/{remote}/{trunk}", cwd=str(mr)):
-        r = subprocess.run(["git", "merge", "--ff-only", "-q", f"{remote}/{trunk}"], cwd=mr,
-                           capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if r.returncode:
-            die(f"{trunk} here can't fast-forward to {remote}/{trunk} ({(r.stderr or r.stdout).strip()}): "
-                f"a stubnode commits nothing on {trunk}")
-    clean_up_merged_scopes(remote_trunk(remote, trunk, mr))
-    board = Board.load(root)
-    job = board.jobs.get(args.name)
-    if job is None:
-        die(f"no job {args.name} on {trunk}'s board")
-    if not job.get("scope") or job.get("node") != this_node():
-        die(f"{trunk}'s board gives job {args.name} to "
-            + (f"stubnode {job['node']}" if job.get("node") else "no stubnode")
-            + f", and this clone is {this_node()}: take only a scope handed to this node")
-    branch, wt = board.branch(args.name), mr / board.worktree(args.name)
-    if not wt.exists():
-        if git("rev-parse", "-q", "--verify", f"refs/heads/{branch}"):
-            add = ["worktree", "add", str(wt), branch]
-        elif git("rev-parse", "-q", "--verify", f"refs/remotes/{remote}/{branch}"):
-            add = ["worktree", "add", "-b", branch, str(wt), f"{remote}/{branch}"]
-        else:
-            add = ["worktree", "add", "-b", branch, str(wt), trunk]
-        subprocess.run(["git", *add], cwd=mr, stdout=subprocess.DEVNULL)
-        if not wt.exists():
-            die(f"git {' '.join(add)} failed")
-    print(f"job {args.name}: scope {job['scope']}, worktree {board.worktree(args.name)}")
-    for line in take_lines(board, args.name):
-        print(line)
-    return 0
-
-
-def scope_step(board: "Board", name: str, step: tuple) -> tuple[str, str, str, str]:
-    """`jig next` for a handed-over scope's job. On the hubnode, until the gate, the stubnode
-    builds it. On the stubnode, after a handoff and before the first, `jig take` decides: the
-    next entry's first step, and the gate only once nothing is left."""
-    job = board.jobs[name]
-    scope, node = job["scope"], job["node"]
-    if node != this_node():
-        if job.get("state") == "gated" or (main_root() / gate_scratch(name)).exists():
-            return step
-        return ("build", f"stubnode {node}", "the stubnode's session",
-                f"Scope {scope}; `jig gate {name}` when it sends gate")
-    if step[0] in ("bug", "merge"):
-        return step
-    if WHOLE in (job.get("paused") or {}):
-        return ("paused", "hubnode", "wait for its message", f"Scope {scope}; {job['paused'][WHOLE]}")
-    # The current entry's commits only: those since the last handoff note. A part that adds only
-    # specs is the drafter's, so the entry's build hasn't started and `take` names its step.
-    ref = job_ref(board, name)
-    part = this_part(git("rev-list", "--first-parent", ref, f"^{board.trunk}", "--").splitlines()) if ref else []
-    # Each commit read as `jig merge` reads it: a sync only for what its resolution carries
-    # beyond what `jig sync` makes of it, so one git resolved alone is no work and one
-    # resolved by hand is.
-    built = {c for c in part if any(f for f in changed_since(f"{c}^1", c, board)
-                                    if not f.startswith(SPECS))}
-    if built - set(merges(part)) or (built and last_review(part)):
-        return review_step(board, name, ref, part)
-    if built:
-        # Only a hand-resolved sync since the last handoff: its review is a review-change from
-        # where that part ended, the commit before this one's first.
-        base = git("rev-parse", f"{part[-1]}^1")
-        return ("review-change", "reviewer", "new session",
-                f"Sync; once the checks pass, of what changed since {base[:12]}")
-    nxt = take_next(board, name)
-    if nxt:
-        return (nxt["step"], nxt["role"], "new session",
-                f"Scope {scope}; {entry_called(nxt, trunk_names(board))}: `jig take {name}`, then start the {nxt['role']} at "
-                f"its settings (`jig roles`)")
-    if waiting := paused_entries(board, name):
-        return ("paused", "hubnode", "wait for its message", f"Scope {scope}; {waiting}")
-    return ("gate", "hubnode", "send it", f"Scope {scope}; nothing left: {send_line(HUBNODE, name, 'gate')}")
-
-
-def merges(commits: list[str]) -> list[str]:
-    """Those of COMMITS with more than one parent."""
-    if not commits:
-        return []
-    return git("rev-list", "--no-walk", "--merges", *commits).splitlines()
-
-
-def paused_entries(board: "Board", name: str) -> str:
-    """With nothing left to build, the entries the hubnode paused, which the gate would refuse
-    for having no note: "" when none is."""
-    held = [e for e in scope_entries(board, name) if e["paused"] and not (e["done"] or e["elsewhere"])]
-    if not held:
-        return ""
-    names = trunk_names(board)
-    return (f"nothing to build now: {len(held)} paused ("
-            + "; ".join(f"{entry_called(e, names)}: {e['paused']}" for e in held) + "); wait for the hubnode")
-
-
-def entry_called(e: dict, names: dict[str, str]) -> str:
-    """A scope_entries entry as a person reads it: its spec's name on the branch once specced
-    there, else its item's name on trunk (item_names)."""
-    return Path(e["spec"]).stem if e["spec"] else names.get(e["entry"], e["entry"])
-
-
-def hub_board_edit(root: Path, cmd: str, name: str) -> tuple["Board", dict]:
-    """A handed-over scope's job, for a board edit only the hubnode makes, on trunk."""
-    stubnode_refuses(cmd)
-    board = Board.load(root, working_tree=True)
-    if git("branch", "--show-current") != board.trunk or not is_main_worktree(root):
-        die(f"`jig {cmd}` writes the board: run it in the {board.trunk} checkout, on {board.trunk}")
-    job = board.jobs.get(name)
-    if job is None:
-        die(f"no open job {name}")
-    if not job.get("scope"):
-        die(f"job {name} builds no handed-over scope: `jig {cmd}` is for a stubnode's scope")
-    return board, job
-
-
-def held_in(board: "Board", job: dict, entry: str) -> None:
-    holds = roadmap_holders(read_raw(main_root() / ROADMAP)).get(job["scope"], [])
-    if entry not in holds:
-        die(f"{job['scope']} holds no {entry}: it holds {', '.join(holds) or 'nothing'}")
-
-
-def told(board: "Board", name: str, job: dict) -> None:
-    print(f"Commit {JOBS} on {board.trunk}; `jig node covers`, which passes it, and push {board.trunk}; "
-          f"then {send_line(job['node'], name, 'take')}")
-
-
-def cmd_pause(root: Path, args) -> int:
-    board, job = hub_board_edit(root, "pause", args.name)
-    key = args.entry or WHOLE
-    if args.entry:
-        held_in(board, job, args.entry)
-    paused = job.get("paused") or {}
-    what = args.entry or f"scope {job['scope']}"
-    if args.off:
-        if key not in paused:
-            die(f"{what} isn't paused")
-        del paused[key]
-    else:
-        if not args.why:
-            die("--why \"<words>\": the stubnode reads them where it looks before every entry")
-        paused[key] = " ".join(args.why.split())
-    if paused:
-        job["paused"] = paused
-    else:
-        job.pop("paused", None)
-    board.save()
-    print(f"job {args.name}: {what} {'resumed' if args.off else 'paused'}.")
-    told(board, args.name, job)
-    return 0
-
-
-def cmd_done_elsewhere(root: Path, args) -> int:
-    board, job = hub_board_edit(root, "done-elsewhere", args.name)
-    held_in(board, job, args.entry)
-    commit = git("rev-parse", "-q", "--verify", f"{args.at}^{{commit}}")
-    if not commit:
-        die(f"no commit {args.at}: --at names the commit that did it")
-    job.setdefault("done_elsewhere", {})[args.entry] = commit
-    board.save()
-    print(f"job {args.name}: {args.entry} done elsewhere, at {commit[:12]}.")
-    told(board, args.name, job)
-    return 0
-
-
-def scope_paths(raw: str, scope: str, trunk_root: Path) -> list[str]:
-    """What a scope's job may change: the Touches of the specs it holds, and its own touches."""
-    out = []
-    for e in roadmap_holders(raw).get(scope, []):
-        f = entry_path(e)
-        if is_spec(f) and (trunk_root / f).is_file():
-            out += touches_spans(read_text(trunk_root / f, errors="replace"))
-    for ph in roadmap_phases(raw):
-        out += [str(t) for t in ph["touches_of"].get(scope) or []]
-    return list(dict.fromkeys(x.split(" § ")[0].strip() for x in out if x.strip()))
-
-
-def open_scope(root: Path, board: "Board", args, owns: list[str], reserve: dict) -> int:
-    """`jig open --scope --node`: one job for a whole scope, built on another machine."""
-    if args.spec:
-        die("a scope's job builds what the scope holds: --spec goes with neither --scope nor --node")
-    if not (args.scope and args.node):
-        die("--scope <phase>/<scope> and --node <name> go together", 2)
-    listed = board.data.get("stubnodes") or []
-    if args.node not in listed:
-        die(f"{args.node} is no stubnode: {CONFIG}'s stubnodes lists {', '.join(listed) or 'none'}; "
-            f"the owner's yes adds one there, on {board.trunk}")
-    raw = read_raw(main_root() / ROADMAP) if (main_root() / ROADMAP).is_file() else ""
-    holders = roadmap_holders(raw)
-    if args.scope == NO_PHASE or is_list_heading(args.scope) or args.scope.endswith(" " + NO_PHASE):
-        die(f"{NO_PHASE} is never handed over: place the work in a phase's scope first")
-    if args.scope not in holders:
-        die(f"no scope {args.scope} on the roadmap")
-    if other := [n for n, j in board.jobs.items() if j.get("scope") == args.scope]:
-        j = board.jobs[other[0]]
-        die(f"scope {args.scope} is built by open job {other[0]}"
-            + (f" on stubnode {j['node']}" if j.get("node") else "") + ": one scope, one job")
-    shares = list(args.shares or [])
-    for p in scope_paths(raw, args.scope, main_root()):
-        if p in owns or p in shares:
-            continue
-        # Owned only where no open job holds or touched it: those are shared, as R4 would make them.
-        taken = any(matches(p, j.get("owns", [])) for j in board.jobs.values()) or any(
-            any(matches(c, [p]) for c in git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames",
-                                             f"{board.trunk}...{board.branch(on)}").splitlines())
-            for on in board.jobs if not board.jobs[on].get("node"))
-        (shares if taken else owns).append(p)
-    board.jobs[args.name] = {"scope": args.scope, "node": args.node, "state": "claimed",
-                             "after": args.after or [], "owns": owns, "shares": shares, "reserved": reserve}
-    if args.branch and args.branch != args.name:
-        board.jobs[args.name]["branch"] = args.branch
-    board.save()
-    print(f"job {args.name} opened for scope {args.scope}, on stubnode {args.node}: no worktree here; "
-          f"the stubnode builds it on {args.branch or args.name}.")
-    print(f"Owns: {', '.join(owns) or '-'}\nShares: {', '.join(shares) or '-'}")
-    if reserve:
-        print("reserved: " + ", ".join(f"{k}={v}" for k, v in reserve.items()))
-    told(board, args.name, board.jobs[args.name])
-    return 0
-
-
-def scope_gate_refusals(board: "Board", name: str) -> list[str]:
-    """What a scope's gate refuses without following the work: an entry with no handoff note,
-    and a file the job's lists don't give it, by trunk's rules."""
-    job, trunk = board.jobs[name], board.trunk
-    branch = board.branch(name)
-    names = trunk_names(board)
-    out = [f"{entry_called(e, names)} in {job['scope']} has no handoff note on {branch}: the stubnode builds "
-           f"it, or `jig done-elsewhere {name} {e['entry']} --at <commit>`"
-           for e in scope_entries(board, name) if not (e["done"] or e["elsewhere"])]
-    others = {n: j for n, j in board.jobs.items() if n != name}
-    common = board.data.get("common", [])
-    for p in git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", f"{trunk}...{branch}").splitlines():
-        if p.startswith(HANDOFFS) or is_record(p) or is_idea(p) or p == CHANGELOG:
-            continue
-        if owner := [n for n, j in others.items() if matches(p, j.get("owns", []))]:
-            out.append(f"R4 {p} is owned by job {owner[0]}")
-        elif not (matches(p, job.get("owns", [])) or matches(p, job.get("shares", [])) or matches(p, common)
-                  or not existed_on_trunk(trunk, p)):
-            out.append(f"R3 {p} is not job {name}'s: `jig share {name} {p}` before the gate, or the branch drops it")
-    return out
-
-
-def fetch_scope(board: "Board", name: str) -> None:
-    """The gate reads a scope's branch as the stubnode pushed it."""
-    branch = board.branch(name)
-    remote = node_remote(board.trunk)
-    r = subprocess.run(["git", "fetch", "-q", remote, f"refs/heads/{branch}:refs/heads/{branch}"],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if r.returncode:
-        die(f"`git fetch {remote} {branch}` failed ({(r.stderr or r.stdout).strip()}): the gate reads "
-            "the branch the stubnode pushed")
-
-
-def covers_problems(old: str, new: str) -> list[str]:
-    """What the trunk commits OLD..NEW change beyond the shape the owner's start covers: the
-    board entries of jobs a stubnode builds, and the holds of those jobs' scopes, with the staged
-    docs and specs the holds add."""
-    try:
-        stubs = set(json.loads(show_at(new, CONFIG) or "{}").get("stubnodes") or [])
-        was, now = json.loads(show_at(old, JOBS) or "{}"), json.loads(show_at(new, JOBS) or "{}")
-    except ValueError as e:
-        return [f"the board doesn't read: {e}"]
-    out = []
-    for n in sorted(set(was) | set(now)):
-        if was.get(n) == now.get(n):
-            continue
-        j = now.get(n) or was.get(n) or {}
-        if n not in now:
-            out.append(f"{JOBS}: job {n}'s entry leaves: a merge needs {MERGE_WORD}")
-        elif j.get("node") not in stubs or (n in was and was[n].get("node") != j.get("node")):
-            out.append(f"{JOBS}: job {n}'s entry" + (", which no stubnode builds" if j.get("node") not in stubs else
-                                                    ", moved to another node"))
-    scopes = {j["scope"] for j in now.values() if j.get("scope") and j.get("node") in stubs}
-    before, after = roadmap_load(show_at(old, ROADMAP)) or {}, roadmap_load(show_at(new, ROADMAP)) or {}
-    def take_holds(data: dict) -> dict:
-        out = {}
-        for p in data.get("phases") or []:
-            for s in p.get("scopes") or []:
-                if (sid := f"{phase_key(p)}/{s.get('id')}") in scopes:
-                    out[sid] = s.pop("holds", [])
-        return out
-    had, has = take_holds(before), take_holds(after)
-    added = {e for sid, h in has.items() for e in h if e not in had.get(sid, [])}
-    if before != after:
-        out.append(f"{ROADMAP}: a change beyond the holds of {', '.join(sorted(scopes)) or 'no handed-over scope'}")
-    allowed = {entry_path(e) for e in added}
-    for line in git("-c", "core.quotePath=false", "diff", "--name-status", "--no-renames", old, new).splitlines():
-        st, _, f = line.partition("\t")
-        if f in (JOBS, ROADMAP) or (f in allowed and st == "A"):
-            continue
-        out.append(f"{f}: no handed-over scope's hold adds it")
-    return out
-
-
-def node_covers(root: Path) -> int:
-    """Exit 0 only when the trunk commits not yet pushed are of the shape the owner's start
-    covers; the hubnode pushes those without asking, and every other trunk push needs the
-    owner's word."""
-    stubnode_refuses("node covers")
-    board = Board.load(root)
-    trunk = board.trunk
-    if not node_start():
-        print(f"jig: no start recorded here: every {trunk} push needs the owner's word "
-              f"(`jig node hubnode --why \"<the owner's words>\"` records the start)")
-        return 1
-    remote = node_remote(trunk)
-    subprocess.run(["git", "fetch", "-q", remote, trunk], cwd=main_root())
-    there = f"refs/remotes/{remote}/{trunk}"
-    if not git("rev-parse", "-q", "--verify", there):
-        print(f"jig: {remote} has no {trunk} known here: the first push of {trunk} needs the owner's word")
-        return 1
-    if not git("rev-list", f"{there}..{trunk}"):
-        print(f"nothing on {trunk} to push")
-        return 0
-    problems = covers_problems(there, trunk)
-    for p in problems:
-        print(f"not covered: {p}")
-    if problems:
-        print(f"jig: this {trunk} push needs the owner's word")
-        return 1
-    print(f"covered: the {trunk} commits not on {remote} change only handed-over scopes' entries; "
-          f"push {trunk} without asking")
-    return 0
-
-
-def node_push_refusals(board: "Board", refs: list) -> list[str]:
-    """The pre-push hook's node rules: each node pushes its own message branch only, a scope's
-    branch only from the node the board gives it, and a stubnode nothing else, never a tag, a
-    deletion or a push that isn't a fast-forward."""
-    me = this_node()
-    stub = me != HUBNODE
-    mine = MESSAGES + me
-    by_branch = {board.branch(n): (n, j) for n, j in board.jobs.items()}
-    out = []
-    for _, sha, there, there_sha in refs:
-        if there.startswith("refs/tags/"):
-            if stub:
-                out.append(f"{there}: a stubnode pushes no tag; tags are the hubnode's release")
-            continue
-        b = there.removeprefix("refs/heads/")
-        if b.startswith(MESSAGES) and b != mine:
-            out.append(f"{b} is node {b[len(MESSAGES):]}'s message branch: this clone pushes only {mine}")
-            continue
-        n, j = by_branch.get(b, (None, None))
-        if j and j.get("node") and j["node"] != me:
-            out.append(f"{b} is job {n}'s, which {board.trunk}'s board gives stubnode {j['node']}: only that clone pushes it")
-            continue
-        if not stub:
-            continue
-        if set(sha) == {"0"}:
-            out.append(f"{b}: a stubnode deletes no branch")
-        elif not (b == mine or (j and j.get("node") == me)):
-            out.append(f"{b}: a stubnode pushes only its scopes' branches and {mine}"
-                       + (f"; {board.trunk} is the hubnode's" if b == board.trunk else ""))
-        elif set(there_sha) != {"0"} and not is_ancestor(there_sha, sha):
-            out.append(f"{b}: not a fast-forward of what the remote has; a stubnode never force-pushes: fetch and merge first")
-    return out
-
-
-def node_board_rules(staged: bool) -> list[str]:
-    """The board's node keys, as a commit leaves them: each stubnode the config lists, each scope
-    on the roadmap and outside No phase, and one open job per scope."""
-    try:
-        cfg = json.loads(in_index(CONFIG, staged) or "{}")
-        jobs = json.loads(in_index(JOBS, staged) or "{}")
-    except ValueError:
-        return []
-    out = []
-    stubs = cfg.get("stubnodes")
-    if stubs is not None and not (isinstance(stubs, list) and all(isinstance(s, str) and re.fullmatch(SLUG, s) and s != HUBNODE for s in stubs)):
-        out.append(f"{CONFIG}: `stubnodes` is a list of node names, lowercase words joined by -, none {HUBNODE}")
-        stubs = []
-    holders = roadmap_holders(in_index(ROADMAP, staged))
-    seen: dict[str, str] = {}
-    for n, j in jobs.items():
-        if not isinstance(j, dict) or not (j.get("scope") or j.get("node")):
-            continue
-        sc, node = j.get("scope"), j.get("node")
-        if not (sc and node):
-            out.append(f"{JOBS}: job {n} needs both `scope` and `node`, or neither")
-            continue
-        if node not in (stubs or []):
-            out.append(f"{JOBS}: job {n} names node {node}, which {CONFIG}'s stubnodes doesn't list")
-        if sc == NO_PHASE or is_list_heading(sc) or sc.endswith(" " + NO_PHASE):
-            out.append(f"{JOBS}: job {n} hands over {sc}, and {NO_PHASE} is never handed over")
-        elif sc not in holders:
-            out.append(f"{JOBS}: job {n}'s scope {sc} is not on the roadmap")
-        if sc in seen:
-            out.append(f"{JOBS}: jobs {seen[sc]} and {n} both build {sc}: one scope, one job")
-        seen[sc] = n
-    return out
-
-
-# ---------------------------------------------------------------- node messages
-
-# A node message is an inbox file (rules-inbox.md, Inbox) with these keys too. Each node commits
-# its own onto its own branch, `jig/messages/<node>`, one file per message, added and never
-# changed: two nodes never write one branch, so two sends never conflict.
-NODE_KEYS = ("node", "from", "sent", "job", "needs")
-COPIED = "messages-copied"      # in .git/jig/: the ids already copied into this clone's inbox
-WAKES = "watch-wakes"           # in .git/jig/: wakes since the owner last spoke
-WATCH_OFF = "watch-off"         # in .git/jig/: waking is off in this clone
-BEAT = "watch.lock"             # in .git/jig/: held by the running watcher
-TAIL = 20                       # lines of a check's output its answer carries
-
-
-def node_names(trunk: str) -> list[str]:
-    try:
-        return [HUBNODE, *(json.loads(show_at(trunk, CONFIG) or "{}").get("stubnodes") or [])]
-    except ValueError:
-        return [HUBNODE]
-
-
-def message_branch(node: str) -> str:
-    return f"refs/heads/{MESSAGES}{node}"
-
-
-def agents_commands(root: Path) -> list[str]:
-    """The commands AGENTS.md's Commands section lists: each bullet's backticked commands."""
-    p = main_root() / "AGENTS.md"
-    sec = spec_section(read_text(p, errors="replace"), "Commands") if p.is_file() else ""
-    return [c.strip() for line in (sec or "").splitlines() if line.lstrip().startswith("- ")
-            for c in re.findall(r"`([^`\n]+)`", line) if " " in c.strip() or "/" in c]
-
-
-def on_some_branch(board: "Board", commit: str) -> bool:
-    """COMMIT is on trunk, or on an open job's branch, here or as the remote has it."""
-    refs = [board.trunk] + [r for n in board.jobs for r in (f"refs/heads/{board.branch(n)}",)
-                            if git("rev-parse", "-q", "--verify", r)]
-    refs += git("for-each-ref", "--format=%(refname)", "refs/remotes/").split()
-    jobs = {board.branch(n) for n in board.jobs}
-    refs = [r for r in refs if r == board.trunk or r.removeprefix("refs/heads/") in jobs
-            or any(r.endswith("/" + b) for b in jobs | {board.trunk})]
-    return any(is_ancestor(commit, r) for r in refs)
+def scope_holds(trunk: str, scope: str) -> list[str] | None:
+    """The entries SCOPE holds on TRUNK, in order; None for no such scope."""
+    return roadmap_holders(show_at(trunk, ROADMAP)).get(scope)
 
 
 def message_text(head: dict, body: str) -> str:
@@ -22538,60 +21777,11 @@ def all_messages() -> list[tuple[Path, dict]]:
     return [(f, read_inbox(f)[0]) for f in files]
 
 
-def answered_ids(board: "Board") -> set[str]:
-    """Ids some message answers: in this clone's inbox, and on this node's own branch."""
-    out = {h.get("answers") for _, h in all_messages() if h.get("answers")}
-    ref = message_branch(this_node())
-    if git("rev-parse", "-q", "--verify", ref):
-        names = git("ls-tree", "--name-only", ref).splitlines()
-        for t in texts_at(ref, names).values():
-            if m := re.search(r"^answers:[ \t]*(\S+)", t, re.M):
-                out.add(m.group(1))
-    return out
-
-
-def owner_waiting(board: "Board") -> list[tuple[str, dict]]:
-    """The node's questions for the owner (`needs: owner`, to this node) that no message answers yet."""
-    done = answered_ids(board)
-    me = this_node()
+def owner_waiting() -> list[tuple[str, dict]]:
+    """The questions for the owner (`needs: owner`) that no message answers yet."""
+    done = {h.get("answers") for _, h in all_messages() if h.get("answers")}
     return sorted((f.name, h) for f, h in all_messages()
-                  if h.get("needs") == "owner" and h.get("node") == me and f.name not in done)
-
-
-def fetch_messages(board: "Board", quiet: bool = True) -> list[tuple[str, dict]]:
-    """Fetch the other nodes' message branches and copy once into this clone's inbox each new
-    message addressed to this node. Offline, nothing is copied and nothing fails."""
-    if not (board.data.get("stubnodes") or []):
-        return []
-    try:
-        remote = node_remote(board.trunk)
-    except SystemExit:
-        return []
-    r = subprocess.run(["git", "fetch", "-q", remote, f"+refs/heads/{MESSAGES}*:refs/remotes/{remote}/{MESSAGES}*"],
-                       cwd=main_root(), capture_output=True)
-    if r.returncode and not quiet:
-        print(f"jig: `git fetch {remote}` failed: messages wait until it can be reached", file=sys.stderr)
-    me = this_node()
-    log = node_dir() / COPIED
-    copied = set(read_text(log).split()) if log.is_file() else set()
-    new = []
-    for ref in git("for-each-ref", "--format=%(refname)", f"refs/remotes/{remote}/{MESSAGES}").split():
-        if ref.endswith("/" + me):
-            continue
-        names = [n for n in git("ls-tree", "--name-only", ref).splitlines() if n not in copied]
-        for name, text in texts_at(ref, names).items():
-            copied.add(name)
-            m = re.match(r"---\n(.*?)\n---", text, re.S)
-            head = dict(l.split(":", 1) for l in (m.group(1).splitlines() if m else []) if ":" in l)
-            head = {k.strip(): v.strip() for k, v in head.items()}
-            if head.get("node") != me:
-                continue
-            write_text(inbox_dir() / name, text)
-            new.append((name, head))
-    if new or names_differ(copied, log):
-        node_dir().mkdir(parents=True, exist_ok=True)
-        write_text(log, "".join(f"{x}\n" for x in sorted(copied)))
-    return new
+                  if h.get("needs") == "owner" and f.name not in done)
 
 
 def names_differ(copied: set[str], log: Path) -> bool:
@@ -22599,95 +21789,22 @@ def names_differ(copied: set[str], log: Path) -> bool:
 
 
 def cmd_send(root: Path, args) -> int:
-    """Commit one message onto this node's branch, with no checkout moved, and push it; to this
-    node itself, it is written into the trunk checkout's inbox and pushed nowhere."""
+    """Write one message into the trunk checkout's inbox, for the hubnode."""
     board = Board.load(root)
-    me, to = this_node(), args.node
-    names = node_names(board.trunk)
-    if to not in names:
-        die(f"no node {to}: the nodes are {', '.join(names)}")
-    if args.needs not in NEEDS:
-        die(f"--needs is one of {', '.join(NEEDS)}")
+    if args.node != HUBNODE:
+        die(f"no node {args.node}: messages go to the {HUBNODE}")
     text = " ".join(args.text).strip()
     if not text:
-        die("say what the message is: jig send <node> --job <job> --needs <need> <text>", 2)
-    head = {"inbox": "true", "to": board.data.get("name") or main_root().name, "node": to, "from": me,
-            "sent": time.strftime("%Y-%m-%d %H:%M:%S"), "job": args.job, "needs": args.needs,
-            "answers": args.answers or ""}
-    body = text + "\n"
-    if args.needs == "check":
-        if not (args.run and args.at):
-            die("--needs check asks for --run \"<command>\" --at <commit>")
-        listed = agents_commands(root)
-        if not any(args.run == c or args.run.startswith(c + " ") for c in listed):
-            die(f"`{args.run}` is none of AGENTS.md's Commands ({'; '.join(listed) or 'none listed'}): "
-                "a check message asks only for one of the repo's own commands")
-        commit = git("rev-parse", "-q", "--verify", f"{args.at}^{{commit}}")
-        if not commit or not on_some_branch(board, commit):
-            die(f"{args.at} is on neither {board.trunk} nor an open job's branch: a check runs on one of those")
-        head.update(run=args.run, at=commit)
-    elif args.run or args.at:
-        die("--run and --at go with --needs check")
-    if args.answers and (args.exit is not None or args.output):
-        asked = next((h for f, h in all_messages() if f.name == args.answers), None)
-        if not asked or not asked.get("run"):
-            die(f"{args.answers} is no check message in this clone's inbox: --exit and --output answer one")
-        out = read_text(Path(args.output), errors="replace").splitlines() if args.output else []
-        body += (f"\nCommand: {asked['run']}\nCommit: {asked['at']}\nOS: {platform.system()}\n"
-                 f"Exit: {args.exit}\n\nLast {min(TAIL, len(out))} lines of the output:\n\n```\n"
-                 + "\n".join(out[-TAIL:]) + "\n```\n")
-    if args.file:
-        p = Path(args.file)
-        if not p.is_file():
-            die(f"no file {args.file}")
-        body += f"\n`{args.file}`:\n\n````\n{read_text(p, errors='replace').rstrip()}\n````\n"
+        die("say what the message is: jig send hubnode --job <job> --needs <need> <text>", 2)
+    head = {"inbox": "true", "to": board.data.get("name") or main_root().name, "node": HUBNODE,
+            "from": HUBNODE, "sent": time.strftime("%Y-%m-%d %H:%M:%S"), "job": args.job,
+            "needs": args.needs, "answers": args.answers or ""}
     stamp = time.strftime("%Y-%m-%d-%H%M%S")
-    name = f"{stamp}-{me}-{re.sub(r'[^A-Za-z0-9.-]+', '-', args.job)}-{args.needs}.md"
-    msg = message_text(head, body)
-    if to == me:
-        dest = free_name(inbox_dir(), inbox_dir() / name)
-        write_text(dest, msg)
-        print(f"wrote {INBOX}/{dest.name} for this node ({me}); nothing pushed")
-        end_answered_check(args)
-        return 0
-    remote = node_remote(board.trunk)
-    ref = message_branch(me)
-    parent = git("rev-parse", "-q", "--verify", ref) or \
-        git("rev-parse", "-q", "--verify", f"refs/remotes/{remote}/{MESSAGES}{me}")
-    stem, n = name.removesuffix(".md"), 1
-    while parent and subprocess.run(["git", "cat-file", "-e", f"{parent}:{name}"], capture_output=True).returncode == 0:
-        n += 1
-        name = f"{stem}-{n}.md"
-    # A private index: the message is committed by plumbing, so no checkout's HEAD or index moves.
-    with tempfile.TemporaryDirectory() as tmp:
-        env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
-        run = lambda *a, inp=None: subprocess.run(["git", *a], env=env, input=inp, capture_output=True,
-                                                  text=True, encoding="utf-8", check=True).stdout.strip()
-        if parent:
-            run("read-tree", parent)
-        blob = run("hash-object", "-w", "--stdin", inp=msg)
-        run("update-index", "--add", "--cacheinfo", f"100644,{blob},{name}")
-        tree = run("write-tree")
-        commit = run("commit-tree", tree, *(["-p", parent] if parent else []), "-m",
-                     f"message {name}: {args.needs}, job {args.job}")
-    git("update-ref", ref, commit, parent or "", check=True)
-    p = subprocess.run(["git", "push", "-q", remote, f"{ref}:{ref}"])
-    if p.returncode:
-        # Not sent is not kept: the branch goes back, so the next send isn't built on it.
-        if parent:
-            git("update-ref", ref, parent, commit)
-        else:
-            git("update-ref", "-d", ref, commit)
-        die(f"the push to {remote} was refused, and nothing is sent: {name} is withdrawn")
-    print(f"sent {name} to {to} on {MESSAGES}{me}")
-    end_answered_check(args)
+    name = f"{stamp}-{re.sub(r'[^A-Za-z0-9.-]+', '-', args.job)}-{args.needs}.md"
+    dest = free_name(inbox_dir(), inbox_dir() / name)
+    write_text(dest, message_text(head, text + "\n"))
+    print(f"wrote {INBOX}/{dest.name} for the {HUBNODE}")
     return 0
-
-
-def end_answered_check(args) -> None:
-    """A `--needs check` answer is that check's record: the checkout it ran in is spent."""
-    if args.answers and (args.exit is not None or args.output) and (co := here_scratch("check")):
-        end_scratch(co[0], f"answered {args.answers}")
 
 
 # ------------------------------------------------------------------ ends across a family
@@ -22696,8 +21813,7 @@ END_COPIED = "ends-copied"   # in .git/jig/: the end messages already copied int
 
 
 def end_branch(repo: str) -> str:
-    """The branch in the metarepo a pararepo's end messages ride: its node-message branch's
-    form, under the pararepo's name."""
+    """The branch in the metarepo a pararepo's end messages ride, under the pararepo's name."""
     return f"{MESSAGES}{REFUSED_IN_BRANCH.sub('-', repo)}"
 
 
@@ -22926,13 +22042,6 @@ def roadmap_record(root: Path, fam: "Family", trunk: str) -> int:
     return 0
 
 
-def watcher_runs() -> bool:
-    """A lock, not a heartbeat: the system frees it when the watcher ends, killed outright
-    too, so a dead watcher never reads as running."""
-    p = node_dir() / BEAT
-    return p.exists() and held(p) is not None
-
-
 def wakes() -> int:
     try:
         return int(read_text(node_dir() / WAKES).strip() or 0)
@@ -22940,24 +22049,23 @@ def wakes() -> int:
         return 0
 
 
-def owner_line(board: "Board") -> str:
-    waiting = owner_waiting(board)
-    return (f"{len(waiting)} node question{'s' if len(waiting) != 1 else ''} for the owner, unanswered: "
+def owner_line() -> str:
+    waiting = owner_waiting()
+    return (f"{len(waiting)} question{'s' if len(waiting) != 1 else ''} for the owner, unanswered: "
             + ", ".join(f"{n} (job {h.get('job')})" for n, h in waiting)) if waiting else ""
 
 
 def wake_line(found: list[tuple[str, dict]]) -> str:
-    what = "; ".join(f"job {h.get('job')} needs {h.get('needs')} (from {h.get('from')})" for _, h in found)
-    return (f"jig watch: {len(found)} message{'s' if len(found) != 1 else ''} for {this_node()}: {what}. "
+    what = "; ".join(f"job {h.get('job')} needs {h.get('needs')}" for _, h in found)
+    return (f"jig watch: {len(found)} message{'s' if len(found) != 1 else ''} for the {HUBNODE}: {what}. "
             "`jig inbox` shows them")
 
 
 def cmd_watch(root: Path, args) -> int:
-    """Block until another node's message with a need reaches this clone, then exit naming it:
-    a model-free wait, so a host can wake its session on the exit."""
+    """Block until a message with a need reaches the inbox, then exit naming it: a model-free
+    wait, so a host can wake its session on the exit."""
     if not is_main_worktree(root):
         die(f"jig watch runs in the trunk checkout, {main_root()}: the inbox is there")
-    board = Board.load(root)
     d = node_dir()
     d.mkdir(parents=True, exist_ok=True)
     if args.action in ("on", "off"):
@@ -22969,22 +22077,8 @@ def cmd_watch(root: Path, args) -> int:
         return 0
     if args.owner:
         write_text(d / WAKES, "0\n")
-        if line := owner_line(board):
+        if line := owner_line():
             print(f"jig: {line}")
-        return 0
-    if args.once:
-        if on_stubnode():
-            # The hubnode's merges reach this clone only by its trunk on the remote.
-            remote = node_remote(board.trunk)
-            subprocess.run(["git", "fetch", "-q", remote, board.trunk], cwd=main_root(), capture_output=True)
-            clean_up_merged_scopes(remote_trunk(remote, board.trunk, main_root()))
-        new = fetch_messages(board)
-        print(f"{len(new)} new node message{'s' if len(new) != 1 else ''} in {INBOX}/"
-              + (f": {wake_line(new).split(': ', 1)[1]}" if new else ""))
-        if line := owner_line(board):
-            print(line)
-        if (board.data.get("stubnodes") or []) and not watcher_runs():
-            print(f"no watcher runs in this clone: keep `{python()} {DIR}/jig.py watch` running in the background")
         return 0
     if (d / WATCH_OFF).exists():
         print("jig watch: waking is off in this clone (`jig watch on` turns it on)")
@@ -22998,26 +22092,15 @@ def cmd_watch(root: Path, args) -> int:
         print("jig watch: a watcher already runs in this clone")
         return 0
     stamp(lock, {"pid": os.getpid()})
-    remote = node_remote(board.trunk)
-    me = this_node()
-    others = [message_branch(n) for n in node_names(board.trunk) if n != me]
-    seen_inbox = {f.name for f in inbox_messages(root)}
-    last = None
+    seen = {f.name for f in inbox_messages(root)}
     try:
         while True:
             if (d / WATCH_OFF).exists():
                 print("jig watch: waking is off in this clone (`jig watch on` turns it on)")
                 return 0
-            # A question this node's own subnode wrote into the inbox, pushed nowhere.
-            own = [(f.name, read_inbox(f)[0]) for f in inbox_messages(root) if f.name not in seen_inbox]
-            seen_inbox |= {n for n, _ in own}
-            r = subprocess.run(["git", "ls-remote", remote, *others], cwd=main_root(), capture_output=True,
-                               text=True, encoding="utf-8", errors="replace")
-            heads = r.stdout if r.returncode == 0 else last
-            new = fetch_messages(board) if heads != last else []
-            seen_inbox |= {n for n, _ in new}
-            last = heads
-            needy = [(n, h) for n, h in own + new if h.get("node") == me and h.get("needs", "nothing") != "nothing"]
+            new = [(f.name, read_inbox(f)[0]) for f in inbox_messages(root) if f.name not in seen]
+            seen |= {n for n, _ in new}
+            needy = [(n, h) for n, h in new if h.get("node") == HUBNODE and h.get("needs", "nothing") != "nothing"]
             if needy:
                 write_text(d / WAKES, f"{wakes() + 1}\n")
                 print(wake_line(needy))
@@ -23888,46 +22971,23 @@ def main(argv: list[str] | None = None) -> int:
                    help="counter names to allocate (schema), or name=value a branch already holds")
     o.add_argument("--worktree", help="adopting: where the branch is already checked out")
     o.add_argument("--state", choices=STATES, help="adopting: its state (default building)")
-    o.add_argument("--scope", help="hand a roadmap scope (<phase>/<scope>) to a stubnode, as one job")
-    o.add_argument("--node", help="with --scope: the stubnode that builds it")
     o.add_argument("--draft", action="store_true",
                    help="a job that writes a spec and builds nothing: read, then merged with no note, gate or check")
     co = sub.add_parser("checkout", help="hubnode: make a role's checkout (a review, a check, a publish); the command that records its work removes it")
     co.add_argument("kind", choices=["review", "check", "publish"])
     co.add_argument("name", nargs="?", help="review: the job; check: a name (default trunk's); publish: the tag")
     co.add_argument("--at", help="review: a commit of the job's (default its tip); check: a ref (default trunk's tip)")
-    nd = sub.add_parser("node", help="this clone's node (the hubnode, or a stubnode), the owner's start, and what that start covers")
-    nd.add_argument("action", nargs="?", choices=["hubnode", "stubnode", "covers"])
-    nd.add_argument("name", nargs="?", help="stubnode: its name, one config.json's stubnodes lists")
-    nd.add_argument("--why", help="the owner's words that start this clone as the node")
-    se = sub.add_parser("send", help="send a message to another node, through this node's message branch; to this node, into its inbox")
+    se = sub.add_parser("send", help="write a message for the hubnode into the trunk checkout's inbox")
     se.add_argument("node")
     se.add_argument("text", nargs="*")
     se.add_argument("--job", required=True)
     se.add_argument("--needs", required=True, choices=NEEDS)
     se.add_argument("--answers", help="the id (file name) of the message this answers")
-    se.add_argument("--file", help="a file the message carries, as a spec for --needs open")
-    se.add_argument("--run", help="--needs check: one of AGENTS.md's Commands, with its arguments")
-    se.add_argument("--at", help="--needs check: the commit to run it on")
-    se.add_argument("--exit", type=int, help="answering a check: the command's exit code")
-    se.add_argument("--output", help="answering a check: a file holding the command's output")
-    wa = sub.add_parser("watch", help="block until another node's message with a need arrives; exit naming it")
+    wa = sub.add_parser("watch", help="block until a message with a need reaches the inbox; exit naming it")
     wa.add_argument("action", nargs="?", choices=["on", "off"], help="turn waking on or off in this clone")
-    wa.add_argument("--every", type=float, default=30, help="seconds between looks at the remote (default 30)")
+    wa.add_argument("--every", type=float, default=30, help="seconds between looks at the inbox (default 30)")
     wa.add_argument("--limit", type=int, default=5, help="wakes before waiting for the owner (default 5)")
-    wa.add_argument("--once", action="store_true", help="fetch and copy without blocking, and print the count")
     wa.add_argument("--owner", action="store_true", help="the owner spoke: reset the wake count; wakes nothing")
-    tk = sub.add_parser("take", help="stubnode: fetch trunk, check out a handed-over scope's job, and print the entry to build next")
-    tk.add_argument("name")
-    pa = sub.add_parser("pause", help="hubnode: pause a handed-over scope, or one entry of it, where the stubnode looks")
-    pa.add_argument("name")
-    pa.add_argument("entry", nargs="?")
-    pa.add_argument("--why", help="the words the stubnode reads")
-    pa.add_argument("--off", action="store_true", help="lift the pause")
-    de = sub.add_parser("done-elsewhere", help="hubnode: mark an entry of a handed-over scope done by another commit")
-    de.add_argument("name")
-    de.add_argument("entry")
-    de.add_argument("--at", required=True, help="the commit that did it")
 
     sh = sub.add_parser("share", help="hubnode: add paths to an open job's shares")
     sh.add_argument("name")
@@ -24152,8 +23212,8 @@ def main(argv: list[str] | None = None) -> int:
         "roles": cmd_roles, "flows": cmd_flows, "next": cmd_next,
         "survey": cmd_survey, "reading-list": cmd_reading_list, "systems": cmd_systems, "update": cmd_update, "repos": cmd_repos, "staging": cmd_staging,
         "item": cmd_item, "release": cmd_release, "propose": cmd_propose, "roadmap": cmd_roadmap, "family": cmd_family,
-        "rig": cmd_rig, "inbox": cmd_inbox, "node": cmd_node, "take": cmd_take, "send": cmd_send, "watch": cmd_watch, "pause": cmd_pause,
-        "done-elsewhere": cmd_done_elsewhere, "move-in": cmd_move_in, "move": cmd_move, "privacy": cmd_privacy, "export": cmd_export,
+        "rig": cmd_rig, "inbox": cmd_inbox, "send": cmd_send, "watch": cmd_watch,
+        "move-in": cmd_move_in, "move": cmd_move, "privacy": cmd_privacy, "export": cmd_export,
         "schema": cmd_schema, "grant": cmd_grant,
     }[args.cmd]
     return fn(root, args)

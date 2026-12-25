@@ -48,9 +48,10 @@ A ruling that waits for the gate costs a round. That applies only to a question
 `/jig:decide` (Is it open?) leaves open, sent with its options. A reading with one realistic
 answer is no question: write it as an `Interpreted:` line and name it in your report as ruled.
 
-When your node is a stubnode (`jig node`), a question only the owner can answer goes to it as
-a message from your worktree: `jig send <its name> --needs owner --job <job> <text>`. That
-writes it into the node's inbox, wakes its watcher and keeps it counted until answered.
+Where your host can't message the hubnode's session, a question only the owner can answer goes
+as a message from your worktree: `jig send hubnode --needs owner --job <job> <text>`. That
+writes it into the trunk checkout's inbox, wakes the hubnode's watcher and keeps it counted
+until answered.
 
 ## The coordinator
 

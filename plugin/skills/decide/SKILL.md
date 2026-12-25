@@ -42,10 +42,6 @@ wording, not the owner's), the entries the owner decided in `.jig/product/decisi
 owner's rulings in this conversation. An `Open` or `Proposed` entry is a ruling the owner
 still owes, so it answers nothing.
 
-On a repo worked from two machines (`stubnodes` in `.jig/process/config.json`), read those
-places on trunk and on the scope's branch before asking: an answer given on the other machine
-was written there once, and is not asked again.
-
 A question the repo answers as a fact gets no block either. The repo is the code on trunk, a
 page, a decision record in force, the glossary, the roadmap, and the file that raised the
 question. Read the answer and act on it, saying where you read it. A question whose answer

@@ -24,8 +24,7 @@ The rulebook is the files in `.jig/process/rules/`, one ruleset each; this is `r
   work removes it**, so a step can't end with its worktree left behind: a job's by `jig open`
   and `jig merge`; a gate's (`gate-<job>`) by `jig gate` and `jig mark gated`; a review's
   (`review-<job>`) by `jig checkout review <job> [--at <commit>]` and `jig reviewed`; a check's
-  (`check-<name>`) by `jig checkout check [<name>] [--at <ref>]` and `jig checked` there, or the
-  `jig send … --answers` that answers a `--needs check`; a publish's (`publisher-<tag>`) by `jig
+  (`check-<name>`) by `jig checkout check [<name>] [--at <ref>]` and `jig checked` there; a publish's (`publisher-<tag>`) by `jig
   checkout publish <tag>` and `jig export --check <public> <tag>` passing. Each but a job's is detached,
   under `.git/jig/worktrees/`. Every removal goes through one check: it refuses a checkout with a
   branch checked out, a merge in progress, a tracked change or an untracked file that isn't
@@ -33,17 +32,6 @@ The rulebook is the files in `.jig/process/rules/`, one ruleset each; this is `r
   job named `gate-…`, `review-…`, `check-…` or `publisher-…`, and `jig status` lists each
   folder there that isn't an open job's own: what it is for, or nobody's, with what `git
   status` shows in it.
-- **A stubnode** is a hubnode on another machine, in that machine's clone, for the roadmap
-  scopes the hubnode hands it: the scope is the unit handed over, one job each (`jig open <job>
-  --scope <phase>/<scope> --node <name>`), never a single spec and never No phase. It runs each
-  entry's steps with its own subnodes and pushes only its scopes' branches and its message
-  branch, `jig/messages/<name>`. It never commits or pushes trunk, edits the board or the
-  roadmap, reserves a number, tags, merges, releases or force-pushes; the pre-push hook refuses
-  those pushes, and each command for those steps refuses, naming the `jig send` that asks the
-  hubnode for it or saying the step is the hubnode's own. The hubnode follows only its
-  messages until it sends `gate`, then gates and merges the scope's job once. Which node a
-  clone is lives in `.git/jig/node.json`, written by `jig node` with the owner's words; a clone
-  with none is the hubnode. The nodes talk by messages (`rules-inbox.md`, Inbox).
 
 **Working alone?** Open no jobs and you are the hubnode of a one-job repo. R1–R5 and R8 go
 quiet — a feature branch in your one checkout is nobody else's problem — while R7, the review
@@ -57,8 +45,7 @@ Two files on trunk, written only by the hubnode. `.jig/process/config.json` hold
 changes: `name`, `kind` and the family keys (`rules-repos.md`), `trunk`, `common`, `append_files`, `reserve`, `release`,
 `reference_files`, `roles` (optional; see Workflow), `findings` (optional; see
 Documentation), `derived_files` (optional; globs naming every file `.jig/process/scripts/derive.sh`
-writes, which `jig merge` commits), `stubnodes` (optional; the names of the repo's stubnodes,
-the owner's picks, never a computer's own name) and the layout's `version`.
+writes, which `jig merge` commits) and the layout's `version`.
 `.jig/project/jobs.json` holds the open jobs, nothing else. Per job:
 
 | Key | Meaning |
@@ -69,15 +56,7 @@ the owner's picks, never a computer's own name) and the layout's `version`.
 | `owns` | existing files only this job may change while it is open |
 | `shares` | existing files it may change alongside others |
 | `reserved` | scarce numbers handed out centrally (migration steps, schema versions) |
-| `scope`, `node` | a handed-over scope's job, in place of `spec`: the scope it builds and the stubnode building it; no worktree on the hubnode's machine |
-| `paused` | a scope's job: `{"*" or <entry>: <words>}`, where `jig take` looks before every entry |
-| `done_elsewhere` | a scope's job: `{<entry>: <commit>}`, entries `jig take` skips |
 | `draft` | `true` for a draft job (`jig open --draft`) |
-
-A scope's job builds every entry its scope holds, in order, each a handoff of the job; `owns`
-and `shares` come from the held specs' Touches and the scope's `touches`. Rework, a pause and a
-done-elsewhere are the hubnode's trunk commits; `jig node covers` passes a trunk push holding
-only those and hand-overs, which the owner's start (`jig node hubnode --why`) covers.
 
 A job's branch is its name, and its worktree is `.git/jig/worktrees/<branch>`. A job
 adopted on another branch, or checked out somewhere else, stores `branch` or `worktree` —
@@ -214,8 +193,7 @@ applies working alone too, with no job open: there is nobody to take a number fr
 second 17 still breaks. A pattern that captures only the whole part of a dotted number counts
 `17.2` as 17, so a dotted number under a whole number trunk already has takes nothing.
 
-Numbers are handed out only by the hubnode, on its own clone: a stubnode never reserves one,
-and asks the hubnode with `jig send hubnode --needs answer`.
+Numbers are handed out only by the hubnode.
 
 `--reserve <counter>` hands the job max(the highest on trunk, the highest an open job
 holds) + 1, so two jobs open at once never get the same number. `jig reserve <job> <counter>`
