@@ -33,7 +33,6 @@ Five pairs, each [seen] in `plugin/templates/jig/jig.py` at 9ee79a1b (v0.22.0, b
 - [seen] **A roadmap edit's changes.** In a pararepo planning from the metarepo's roadmap, `roadmap_edit` lists what the edit adds, changes and removes (`roadmap_changes`). In a repo planning from its own roadmap it writes and prints only "wrote .jig/project/roadmap.json", so a removal is not named.
 - [seen] The roadmap report's drop does not reproduce. In a clone of the reporting repo at its commit (0.22.0, `kind: para`, its own `roadmap.json`), `Family` is "own", so `roadmap_base` is trunk's roadmap, not the metarepo's. `--draft` wrote a file byte-identical to trunk's `roadmap.json` (59 file refs, 24 No phase entries). `--edit` of that draft unchanged refused every `staged:` entry ("an entry is an item's id, a ULID") and wrote nothing. So a draft reaching `--edit` without those refusals had lost the entries before it, in the reporter's substitution step. The reporting repo's next commit holds the conversion done from `git show HEAD:` instead.
 - [seen] **A record's next number.** `highest_in_history` reads `git log --name-only`, which lists no file a merge commit creates, and a merge is where a record gets its number. When a merge deletes the newest record, the number is judged free and given again, and M2 then refuses the new record as replacing itself. With `--diff-merges=first-parent` the same log lists every numbered record.
-- [assumed] Two machines that both send ends for one pararepo (a stubnode's clone, say) write diverging `jig/messages/<repo>` branches, and the second push is not a fast-forward. Not run; the Done when below tests it.
 
 ## One layer up
 - Sibling: `jig send` pushes a node's message branch from that node's own clone, and the node rule fits it. An end is the only message written in a clone that isn't its writer's.
@@ -42,7 +41,6 @@ Five pairs, each [seen] in `plugin/templates/jig/jig.py` at 9ee79a1b (v0.22.0, b
 
 ## Correction
 A correction. Each rule below becomes one function that both the producing command and every judge call:
-- **Who writes a message branch**: one function, used by `send_ends` to name the branch and by the pre-push hook to judge it. A node's branch is pushed only from that node's clone; a pararepo's end branch from any clone of its metarepo, fast-forward only.
 - **What may land on a metarepo's trunk outside a merge (M4)**: one function, judging one change from its old tree to its new one, deletions counted. The commit hook calls it on the index against HEAD; the push and the release call it on each first-parent commit against its parent. Its keeps are listed once: jig's bookkeeping, the old roadmap view, the layout renames, the single log's conversion, and a decision record whose status names a successor the tree holds.
 - **What a push is judged on**: the refs it sends. Trunk's ref is judged by its history to the commit sent, and a tag by the tag check and the history to its commit. A push sending neither is not judged by trunk.
 - **A spec's state**: one reader, the newest landed note naming the spec (by `Date:`, then path) and whether it is partial. Every reader of done or in flight takes it.
@@ -55,15 +53,9 @@ What one jig command writes, the next command that judges it takes, because both
 
 ## Done when
 Each line is a smoke test unless it says otherwise. Each runs the producing command and then the judging one.
-- [ ] A metarepo with a bare remote and a pararepo, hooks installed: a pararepo trunk commit that ends a held item prints no "failed", and `git ls-remote` on the remote lists `jig/messages/<pararepo>`. A fresh clone of the remote runs `jig roadmap record` and records the end. That is the first report's symptom, gone.
-- [ ] In the metarepo's hubnode clone, a push of `main:jig/messages/<a stubnode>` is still refused, and so is a push of the hubnode's branch from a stubnode's clone.
-- [ ] From a stubnode's clone of the metarepo, a pararepo's end branch pushes when it is a fast-forward and is refused when it isn't.
-- [ ] When the remote's `jig/messages/<pararepo>` is ahead of the local one, `send_ends` writes its message on top of the remote's tip, and the push passes.
-- [ ] When an end's push fails, the pararepo's line carries git's reason, and the command it names passes once that reason is gone.
-- [ ] `stubnodes` in the config refuses a name that is one of the metarepo's pararepos' (`node_board_rules`).
 - [ ] On a metarepo's trunk, a commit that only deletes records whose status names a successor the tree holds passes the commit hook, a push of trunk and `jig release`. That is the first report's §2 symptom, gone.
 - [ ] Deleting a record in force straight on a metarepo's trunk is refused by the commit hook, the push and the release, each naming M4.
-- [ ] A push of a message branch from a metarepo whose trunk holds an unreviewed commit isn't refused for that commit; a push of trunk is; so is a push of a tag made by hand.
+- [ ] A push of a job's branch from a metarepo whose trunk holds an unreviewed commit isn't refused for that commit; a push of trunk is; so is a push of a tag made by hand.
 - [ ] `meta_problems`' refusal no longer says "a fast-forward, or a commit made with the hooks off" for a commit the hook would take today; it names M4 and what the commit changed.
 - [ ] A job handed off in full and then `--partial` for the same spec: `jig merge` keeps the spec, and rig and `jig next` show it in flight. That is the third report's §2 symptom, gone.
 - [ ] A spec whose newest note is a full one, after a partial: `jig merge` closes it, as today.
@@ -71,19 +63,20 @@ Each line is a smoke test unless it says otherwise. Each runs the producing comm
 - [ ] In a repo planning from its own roadmap, `jig roadmap --edit` of a draft that drops a No phase entry and a scope's hold writes the roadmap and prints `removed <id>` for each; `--draft` then `--edit` with no change prints no change and leaves `roadmap.json` byte-identical, file refs and ULIDs alike. The second report's drop does not reproduce (Givens); this names any removal before the commit, which is the report's own second Done when.
 - [ ] In a repo whose newest decision record got its number in a merge, `jig merge` of a job whose record replaces it gives the next number, not the same one, and the merge commits. An idea's number behaves the same.
 - [ ] `grep -n "landed and not n.partial" plugin/templates/jig/jig.py` finds only the one spec-state reader; the M4 keeps appear once in `jig.py`.
-- [ ] `docs/` pages and `rules-metarepo.md`'s M4 row describe M4 with deletions counted and the superseded-record keep; `rules-roadmap.md` § Ends and `rules-inbox.md` say which clones push an end branch.
+- [ ] `docs/` pages and `rules-metarepo.md`'s M4 row describe M4 with deletions counted and the superseded-record keep.
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched smoke sections (`pararepo`, `pararepo_commands`, `metarepo`, `stubnode`, `merge_after_sync`, `staging`, `roadmap_edit`) pass while building.
 
 ## Out of scope
+- Message branches and end messages (the first pair in Givens): `roadmap-entries` deletes them. The owner, 2026-12-24: "the head reads each member's state, end messages go".
 - `jig privacy` rewriting job branches (the fourth report): already fixed. 5c83dc1c (privacy-tokens, v0.22.0) removed the rewrite and its open-job refusal. `privacy history` reads every branch and tag, and the commit hook refuses the owner's other identity before a job commit is made. The hubnode drops that report.
 - The four waiting `bug-*` specs (`bug-mark-gated-board`, `bug-wrapped-invariants`, `bug-share-owned-path`, `bug-foldin-unticked`): instances of this class, built as written.
 - Doc-edit-regate's §2 and §4 (handoff, gate and merge each check a different pair of commits): `handoff-review-flow` and `check-records` carry them.
 - A sweep of every rule coded twice across jig: `one-way` (staged, 1.0.0 build) owns it. This spec's pairs go there as candidates (Decisions).
 
 ## Touches
-- `plugin/templates/jig/jig.py`: `node_push_refusals`, `send_ends`, `end_branch`, `node_board_rules`, the pre-push branch of the hook runner, `meta_rules` (M4), `meta_problems`, `changed_paths` callers for M4, `completing_notes`, `partial_specs`, `complete_specs`, `finished_specs`, `job_note`, `scope_takers`, rig's in-flight carriers, `entry_states`, `cmd_staging_resolve` (decisions), `roadmap_edit`, `highest_in_history`
-- `plugin/templates/jig/process/rules/rules-metarepo.md` (M4 row), `rules-roadmap.md` (§ Ends), `rules-inbox.md`
-- `docs/` pages naming M4, end messages, merge's close and `roadmap --edit`, as `jig reading-list` names them
+- `plugin/templates/jig/jig.py`: the pre-push branch of the hook runner, `meta_rules` (M4), `meta_problems`, `changed_paths` callers for M4, `completing_notes`, `partial_specs`, `complete_specs`, `finished_specs`, `job_note`, `scope_takers`, rig's in-flight carriers, `entry_states`, `cmd_staging_resolve` (decisions), `roadmap_edit`, `highest_in_history`
+- `plugin/templates/jig/process/rules/rules-metarepo.md` (M4 row)
+- `docs/` pages naming M4, merge's close and `roadmap --edit`, as `jig reading-list` names them
 - `tests/smoke.sh`: the sections above
 
 ## Alternatives considered
@@ -95,8 +88,7 @@ Each line is a smoke test unless it says otherwise. Each runs the producing comm
 - A spec is in flight while any partial note names it (rig's reading today) — rejected because a full handoff after a partial one finishes the spec, and that would keep it forever — this reason is [seen].
 
 ## Decisions
-- Answered: a stubnode's clone may push a pararepo's end branch, fast-forward only, though the reporter's Done when kept it refused. The branch's writer is the pararepo; the clone only carries it, and refusing it there would strand every end made on a stubnode's machine. Rejected: refusing it there, as the report has it. The owner, 2026-12-17, taking each recommended option: "Take all recommended".
-- Interpreted: an end branch whose name is neither a node nor a pararepo of this metarepo is let through from a hubnode clone and refused from a stubnode's. The name is checked at config time by `node_board_rules`, not guessed at push.
+- Interpreted: the owner's 2026-12-24 word that "end messages go" is newer than this spec's promises to repair them, so those promises, and the stubnode clones they named, are out. The Givens keep the pair as what was seen at 0.22.0.
 - Interpreted: a spec's state is its newest landed note's, ordered by `Date:` then path. A partial note after a full one reopens the spec.
 - Interpreted: the roadmap report's drop is not jig's (Givens); the spec takes only its second Done when, as naming, not refusing.
 - Candidates for `one-way` (staged, the owner's 2026-12-16 refactor): the five pairs above, plus `n.landed and not n.partial` written in six places, and the hook comment "Keep in step" in `meta_problems`.
