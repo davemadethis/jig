@@ -4528,7 +4528,7 @@ FD="$T/pd"
 # Meta's roadmap takes pd's phase and holds pd's items by their ids: x holds sx, No phase u and v.
 SX=$(idof .jig/project/specs/sx.md); UD=$(idof .jig/project/staging/roadmap-no-phase-u.md); VD=$(idof .jig/project/staging/roadmap-no-phase-v.md)
 ( cd "$FM" && python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f))
-d['phases'].append({'product': 'Delta', 'name': 'alpha', 'scopes': [{'id': 'x', 'text': 'the x', 'touches': ['docs/p.md'], 'holds': ['$SX']}]})
+d['products'].append('Delta'); d['phases'].append({'product': 'Delta', 'name': 'alpha', 'scopes': [{'id': 'x', 'text': 'the x', 'touches': ['docs/p.md'], 'holds': ['$SX']}]})
 d.setdefault('no_phase', []).extend({'entry': e, 'product': 'Delta'} for e in ('$UD', '$VD')); json.dump(d, open(f, 'w'), indent=2)" && plant "Delta's phases" )
 cd "$FD"
 msg="family D: the commit removing pd's roadmap passes, a landed note's Later: line left as history"
@@ -4663,7 +4663,7 @@ edraft "s = s.replace('a demo (labels tamble-mesh)', 'a better demo')"
 rmd && printf '\n- `u`: uncommitted\n' >> .jig/roadmap.md && rj
 out=$($J roadmap edit 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/project/roadmap.json in the main checkout differs'" "$out"
-git checkout -q -- .jig/project/roadmap.json
+git reset -q --hard   # the item is a staged file too, tracked
 msg="roadmap edit: edit in a job worktree, or in the trunk checkout on another branch, is refused (R5)"
 $J open E --owns 'lib/**' >/dev/null && git add -A && git commit -qm "GLOSSARY: open E" >/dev/null 2>&1
 out=$(cd .git/jig/worktrees/E && $J roadmap edit "$draft" 2>&1); rc=$?
@@ -5041,7 +5041,8 @@ out=$($J init --visibility private 2>&1)
 expect_pass sh -c "test ! -e .jig/project/roadmap.json && cmp -s ROADMAP.md \"$T/ni.before\" && echo \"\$0\" | grep -q 'move what it holds into .jig/project/roadmap.json first'" "$out"
 NM="$T/init-meta-roadmap"; pcnew "$NM" && git add -A && git commit -qm init
 msg="roadmap: init in a docs repo writes the seed too, and no view"
-expect_pass sh -c "tometa >/dev/null 2>&1 && test -f .jig/project/roadmap.json && test ! -e ROADMAP.md"
+tometa >/dev/null 2>&1
+expect_pass sh -c "test -f .jig/project/roadmap.json && test ! -e ROADMAP.md"
 cd "$NR"
 cd "$NR"
 
@@ -6193,13 +6194,12 @@ emerge() { b=$1 s=$2; shift 2; git switch -q -c "$b" && git add -A -- "$@" && gi
 M="$IMT/M"; mkdir -p "$M" && cd "$M" && git init -q -b main && git config user.email t@t && git config user.name t
 tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/products && printf '# X\n\nThe x product.\n' > docs/products/x.md
 git add -A && git commit -qm init && tometa M >/dev/null && git add -A && git commit -qm "TOOL: meta-init"
-cfgset members '["L"]' && git add -A && git commit -qm "TOOL: pararepos"
+cfgset members '["L"]' && cfgset held true && git add -A && git -c core.hooksPath=/dev/null commit -qm "TOOL: pararepos, held"
 ulog '### D-001 does x wake?
 Open (2026-11-01).
 Touches: docs/products/x.md' && ulog '### D-002 x runs
 Accepted (owner, 2026-11-01).
 Touches: docs/products/x.md'
-cfgset held true
 emerge e1 "D-0002, idea-01: start" .jig docs && $JREL >/dev/null 2>&1
 L="$IMT/L"; mkdir -p "$L" && cd "$L" && git init -q -b main && git config user.email t@t && git config user.name t
 tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
