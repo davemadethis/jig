@@ -32,7 +32,7 @@ A private repo exports through `.jig/process/export.json`, a default-deny classi
 - `[seen]` `family-declaration.md` (queued) removes `meso`, `poly` and `members`, keeps `visibility`, and keeps `publics` in config as "the one list of export targets" while leaving where the list lives to this spec (`family-declaration.md:46,64`).
 - `[seen]` `publics-from-one-repo.md` (queued) gives a classification an optional `root` folder, written at the public's top level, with `root` folders never equal or nested (`publics-from-one-repo.md:31–33`).
 - `[seen]` The scan asks "from the public's side": the public's family plain, every other repo as its token (`rules-export.md:65–67`).
-- `[seen]` `jig update` converts nothing; a layout change is a hand step its check lists (`update-1-0.md:22`), and the Second Trim reads no old location (A7).
+- `[seen]` `jig update` converts nothing; a layout change is a hand step its check lists (the owner, 2026-12-10: migrations are done by hand), and the Second Trim reads no old location (A7).
 - `[seen]` `.jig/product/` holds product truth and `systems.json` is there; `rules-export.md` is 94 lines.
 
 ## Decisions

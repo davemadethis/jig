@@ -12,6 +12,7 @@ joined-from: 01MA2XHYDK9DQVWZBNG6QEAEES, 01MA26XHW43M5NCS4WZERD4KRH
 Source: a repo on jig, 2026-12-17, on 0.22.0: a pararepo's hook reports "the push of jig/messages/<repo> to <meta>'s origin failed" after every commit that ends an item; a pararepo's end messages never reach the metarepo's remote, and trunk's unpushed history refuses a push that doesn't send trunk, for a commit the hook took.
 Source: a repo on jig, 2026-12-17, on 0.22.0: "`jig roadmap --draft` in a pararepo wrote a draft missing 3 No phase entries and 21 held items", and "`jig roadmap --edit` refuses a draft that removes an entry or a hold the roadmap has, unless the removal is the edit's point. It names each one, so a silent drop can't reach the commit."
 Source: a repo on jig, 2026-12-15, on 0.21.0: "`staging resolve` removes a decisions file it could not read, and says "records confirmed"", and "`jig merge` deleted a spec whose job was handed off `--partial`".
+Source: jig's hubnode, 2026-12-25, merging a job in this repo: `jig merge` stopped with "0005-member-schema-is-heads.md replaces itself". The owner, told the fix would join this spec: "settled".
 
 ## Why
 1. Why did each symptom happen? Two commands judge the same thing with separate code, and the copies drifted: one takes what the other refuses.
@@ -31,6 +32,7 @@ Five pairs, each [seen] in `plugin/templates/jig/jig.py` at 9ee79a1b (v0.22.0, b
 - [seen] **A staged decisions file's records.** In `cmd_staging_resolve`, `change: new` refuses a file that parses no `# ?. <title>` record ("holds no decision records"); `change: update` checks only that each parsed title exists, so with none parsed it prints "records confirmed" and deletes the file.
 - [seen] **A roadmap edit's changes.** In a pararepo planning from the metarepo's roadmap, `roadmap_edit` lists what the edit adds, changes and removes (`roadmap_changes`). In a repo planning from its own roadmap it writes and prints only "wrote .jig/project/roadmap.json", so a removal is not named.
 - [seen] The roadmap report's drop does not reproduce. In a clone of the reporting repo at its commit (0.22.0, `kind: para`, its own `roadmap.json`), `Family` is "own", so `roadmap_base` is trunk's roadmap, not the metarepo's. `--draft` wrote a file byte-identical to trunk's `roadmap.json` (59 file refs, 24 No phase entries). `--edit` of that draft unchanged refused every `staged:` entry ("an entry is an item's id, a ULID") and wrote nothing. So a draft reaching `--edit` without those refusals had lost the entries before it, in the reporter's substitution step. The reporting repo's next commit holds the conversion done from `git show HEAD:` instead.
+- [seen] **A record's next number.** `highest_in_history` reads `git log --name-only`, which lists no file a merge commit creates, and a merge is where a record gets its number. When a merge deletes the newest record, the number is judged free and given again, and M2 then refuses the new record as replacing itself. With `--diff-merges=first-parent` the same log lists every numbered record.
 - [assumed] Two machines that both send ends for one pararepo (a stubnode's clone, say) write diverging `jig/messages/<repo>` branches, and the second push is not a fast-forward. Not run; the Done when below tests it.
 
 ## One layer up
@@ -46,6 +48,7 @@ A correction. Each rule below becomes one function that both the producing comma
 - **A spec's state**: one reader, the newest landed note naming the spec (by `Date:`, then path) and whether it is partial. Every reader of done or in flight takes it.
 - **A staged decisions file's records**: one reader that refuses a file parsing no record, and lines before its first, for `new` and `update` alike, before either path runs.
 - **What a roadmap edit changes**: `roadmap_changes` is printed by every `--edit`, whatever roadmap it writes.
+- **The highest number ever given**: `highest_in_history` reads merge commits too (`--diff-merges=first-parent`), so the number `jig merge` gives is one M2 takes.
 
 ## Intent
 What one jig command writes, the next command that judges it takes, because both ask the same function. A refusal's suggested route is a command that passes.
@@ -66,6 +69,7 @@ Each line is a smoke test unless it says otherwise. Each runs the producing comm
 - [ ] A spec whose newest note is a full one, after a partial: `jig merge` closes it, as today.
 - [ ] `jig staging resolve` on a `kind: decisions`, `change: update` file whose records are headed `### …`: exits non-zero, names the heading it expects (`# ?. <title>`), and leaves the file in place. That is the third report's §1 symptom, gone. The same file with `change: new` gives the same refusal.
 - [ ] In a repo planning from its own roadmap, `jig roadmap --edit` of a draft that drops a No phase entry and a scope's hold writes the roadmap and prints `removed <id>` for each; `--draft` then `--edit` with no change prints no change and leaves `roadmap.json` byte-identical, file refs and ULIDs alike. The second report's drop does not reproduce (Givens); this names any removal before the commit, which is the report's own second Done when.
+- [ ] In a repo whose newest decision record got its number in a merge, `jig merge` of a job whose record replaces it gives the next number, not the same one, and the merge commits. An idea's number behaves the same.
 - [ ] `grep -n "landed and not n.partial" plugin/templates/jig/jig.py` finds only the one spec-state reader; the M4 keeps appear once in `jig.py`.
 - [ ] `docs/` pages and `rules-metarepo.md`'s M4 row describe M4 with deletions counted and the superseded-record keep; `rules-roadmap.md` § Ends and `rules-inbox.md` say which clones push an end branch.
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched smoke sections (`pararepo`, `pararepo_commands`, `metarepo`, `stubnode`, `merge_after_sync`, `staging`, `roadmap_edit`) pass while building.
@@ -77,7 +81,7 @@ Each line is a smoke test unless it says otherwise. Each runs the producing comm
 - A sweep of every rule coded twice across jig: `one-way` (staged, 1.0.0 build) owns it. This spec's pairs go there as candidates (Decisions).
 
 ## Touches
-- `plugin/templates/jig/jig.py`: `node_push_refusals`, `send_ends`, `end_branch`, `node_board_rules`, the pre-push branch of the hook runner, `meta_rules` (M4), `meta_problems`, `changed_paths` callers for M4, `completing_notes`, `partial_specs`, `complete_specs`, `finished_specs`, `job_note`, `scope_takers`, rig's in-flight carriers, `entry_states`, `cmd_staging_resolve` (decisions), `roadmap_edit`
+- `plugin/templates/jig/jig.py`: `node_push_refusals`, `send_ends`, `end_branch`, `node_board_rules`, the pre-push branch of the hook runner, `meta_rules` (M4), `meta_problems`, `changed_paths` callers for M4, `completing_notes`, `partial_specs`, `complete_specs`, `finished_specs`, `job_note`, `scope_takers`, rig's in-flight carriers, `entry_states`, `cmd_staging_resolve` (decisions), `roadmap_edit`, `highest_in_history`
 - `plugin/templates/jig/process/rules/rules-metarepo.md` (M4 row), `rules-roadmap.md` (§ Ends), `rules-inbox.md`
 - `docs/` pages naming M4, end messages, merge's close and `roadmap --edit`, as `jig reading-list` names them
 - `tests/smoke.sh`: the sections above
