@@ -77,7 +77,10 @@
       "plugin/templates/jig/process/rules/rules-workflow.md",
       "plugin/templates/jig/process/rules/rules-jobs.md",
       "plugin/templates/jig/process/rules/rules-decisions.md",
-      ".jig/product/decisions/0005-table-names-and-schema.md"
+      ".jig/product/decisions/0005-table-names-and-schema.md",
+      "plugin/skills/adopt/pages.md",
+      "plugin/skills/rig/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-roadmap.md"
     ],
     "reserved": {}
   }
