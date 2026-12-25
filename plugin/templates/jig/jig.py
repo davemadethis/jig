@@ -10941,13 +10941,14 @@ def line_spans(rows: list, terms: dict):
     """(commit, path, line number, text, finds, break) for each added line of ROWS, then for the line
     and the next read as one, where either is added: there only a find that crosses the break
     counts, since the line alone answers for the rest. BREAK is the span the break takes in the
-    text: a space, or nothing where the name's own separator stands at it."""
+    text: a space, or nothing where the name's own separator stands at it. A dot ending the line is
+    a sentence's."""
     for (c, p, n, s, new), after in zip(rows, [*rows[1:], None]):
         if new:
             yield c, p, n, s, privacy_spans(s, terms), None
         if after and after[:3] == (c, p, n + 1) and (new or after[4]):
             head, tail = s.rstrip(), after[3].lstrip()
-            gap = "" if head.endswith(("-", "_", ".")) or tail.startswith(("-", "_", ".")) else " "
+            gap = "" if head.endswith(("-", "_")) or tail.startswith(("-", "_", ".")) else " "
             both, a, b = head + gap + tail, len(head), len(head + gap)
             yield c, p, n, both, [x for x in privacy_spans(both, terms) if x[0] < a and x[1] > b], (a, b)
 
@@ -22489,14 +22490,15 @@ PG_NAMED = re.compile(r'["“”„«»「『][^"“”„«»「」『』]*["�
 
 
 def pg_reason(stderr: str, url: str, var: str) -> str:
-    """The last line psql or pg_dump printed, holding neither the URL in `$VAR`, a host nor an address."""
-    lines = (stderr or "").strip().splitlines()
-    if not lines:
-        return "it printed nothing"
-    why = PG_NAMED.sub("<hidden>", lines[-1].replace(url, f"${var}"))
-    host = urllib.parse.urlsplit(url).hostname
-    # A host of one plain word, outside quotes.
-    return re.sub(rf"(?<!\w){re.escape(host)}(?!\w)", "<hidden>", why, flags=re.I) if host else why
+    """What psql or pg_dump printed, holding neither the URL in `$VAR`, a host nor an address. Every
+    line, since the reason can stand on any of them."""
+    # A host of one plain word outside quotes only the URL can tell. Found by its place there: a URL
+    # libpq refuses is one urlsplit raises on.
+    hosts = re.findall(r'(?:@|//(?![^/]*@)|,|\bhost(?:addr)?=)([^\s@/,:?&\[\]"]+)', url)
+    known = re.compile(rf"(?<!\w)(?:{'|'.join(map(re.escape, hosts)) or '(?!)'})(?!\w)", re.I)
+    lines = [known.sub("<hidden>", PG_NAMED.sub("<hidden>", s.strip().replace(url, f"${var}")))
+             for s in (stderr or "").splitlines() if s.strip()]
+    return "; ".join(lines) or "it printed nothing"
 
 
 def run_psql(url: str, sql: str, schema: str) -> subprocess.CompletedProcess:

@@ -12346,9 +12346,9 @@ the added line below an unchanged one|one\nsee quartz\n|one\nsee quartz\n  lamp,
 both lines added|one\n|one\n\nsee quartz\nlamp, lit\n|3|quartz lamp
 broken at its own hyphen|one\n|one\nsee quartz-\n  lamp, lit\n|2|quartz-lamp
 SPLITS
-msg="privacy: a name split over two unchanged lines never blocks, nor one whole on the unchanged line beside an added one"
-a=$(splits 'see quartz\nlamp, lit\nend\n' 'new\nsee quartz\nlamp, lit\nend, new\n'; splits 'see quartz-lamp\n' 'see quartz-lamp\nnew\n')
-expect_pass test "$(echo "$a" | grep -cxE '(commit|push) 0')" = 4
+msg="privacy: a name split over two unchanged lines never blocks, nor one whole on the unchanged line beside an added one, nor two sentences"
+a=$(splits 'see quartz\nlamp, lit\nend\n' 'new\nsee quartz\nlamp, lit\nend, new\n'; splits 'see quartz-lamp\n' 'see quartz-lamp\nnew\n'; splits 'one\n' 'made of quartz.\nLamp posts\n')
+expect_pass test "$(echo "$a" | grep -cxE '(commit|push) 0')" = 6
 msg="privacy: a merge resolved by hand reads only what neither side holds: the other side's old name, in a line and a file name, passes; a new one is refused"
 printf 'note\n' > quartz-lamp-note.md; addc "see quartz-lamp, from before"; git checkout -q -b mside "$BASE"; addc "mine"; git merge -q main >/dev/null 2>&1
 { git show main:doc.md; echo mine; } > doc.md; git add doc.md; git commit -q --no-edit >/dev/null 2>&1; a=$?
@@ -12898,6 +12898,10 @@ error: some new wording, dev-17.db.example.test at 2001:db8::7: reason six
 WHYS
 )
 expect_pass sh -c "test \$(echo \"\$0\" | grep -cE 'reason (one|two|three|four|five|six)$') = 6 && echo \"\$0\" | grep -q 'no pg_hba.conf entry for host' && ! echo \"\$0\" | grep -qE 'passed|devhost|dev-17|192\.0\.2|2001:db8'" "$out"
+msg="schema setup: a URL that doesn't parse, or names its hosts beside the first, fails with psql's reason and prints no host"
+out=$(DEVURL='postgres://app:p[w@devhost/x'; PGFAIL="psql: error: no route to devhost" psetup && echo passed
+  DEVURL='postgres://app:pw@onehost,devhost/x?host=thirdhost'; PGFAIL="psql: error: no route to (devhost) or thirdhost" psetup && echo passed)
+expect_pass sh -c "test \$(echo \"\$0\" | grep -c 'no route to') = 2 && ! echo \"\$0\" | grep -qE 'passed|devhost|thirdhost|Traceback'" "$out"
 msg="schema setup: an unmarked schema holding tables is refused, and --existing marks it"
 printf '3|\n' > "$T/pgstate"; out=$(psetup); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q -- '--existing' && test ! -e '$T/pgstate.log' && test ! -e '$REC'" "$out"
@@ -12972,6 +12976,10 @@ expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'DATABASE_URL. is not 
 msg="schema check: with the database unreachable it fails, giving pg_dump's reason and no host or address"
 out=$(DATABASE_URL=postgres://dev.example.test/x PATH="$TU/pg:$PATH" $J schema check 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'failed: Connection refused' && echo \"\$0\" | grep -q 'nothing passes' && ! echo \"\$0\" | grep -qE 'dev\.example|192\.0'" "$out"
+msg="schema check: pg_dump's reason keeps every line, with a URL that doesn't parse too"
+mkdir -p "$T/pgv" && printf '#!/bin/sh\necho "pg_dump: error: aborting because of server version mismatch" >&2\necho "pg_dump: detail: server version: 17.2; pg_dump version: 16.1" >&2\nexit 1\n' > "$T/pgv/pg_dump" && chmod +x "$T/pgv/pg_dump"
+out=$(DATABASE_URL='postgres://app:p[w@devhost/x' PATH="$TU/pgv:$PATH" $J schema check 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'server version mismatch' && echo \"\$0\" | grep -q 'nothing passes' && ! echo \"\$0\" | grep -qE 'devhost|Traceback'" "$out"
 
 msg="D23: the hook refuses a migration that drops with no marker line, naming the file and line"
 printf 'create table acme.orders_y (y_id bigint);\ndrop table acme.orders_old;\n' > db/migrations/002-drop.sql && git add -A
