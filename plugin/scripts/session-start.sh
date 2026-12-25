@@ -35,12 +35,12 @@ try:
     trunk = json.load(open(cfg, encoding="utf-8")).get("trunk", "main")
 except Exception:
     trunk = "main"
-# A public export (rules-export.md), a meso family's member, is written by its private repo's
-# export: no jobs, no hubnode, no role. Its issues and pull requests are the owner's to read on the
-# remote, never a session's. visibility public alone is any public repo, where jig runs.
+# A public export (rules-export.md) is written by its private repo's export: no jobs, no hubnode,
+# no role. Its issues and pull requests are the owner's to read on the remote, never a session's.
+# Its config says only that it is public; one with a layout version is a public repo where jig runs.
 try:
     conf = json.load(open(cfg, encoding="utf-8"))
-    public = conf.get("visibility") == "public" and conf.get("type") == "meso" and bool(conf.get("head"))
+    public = conf.get("visibility") == "public" and "version" not in conf
 except Exception:
     public = False
 if public:

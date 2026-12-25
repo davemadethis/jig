@@ -8,18 +8,16 @@ plans from the metarepo's roadmap and cites its docs, and nothing copies them.
 
 ## Setup
 
-A repo's `.jig/process/config.json` says what kind of repo it is: `kind` is `ortho` for a repo of
-its own (an orthorepo, what `python3 .jig/jig.py init --visibility public|private` makes), `meta` or `para`. A metarepo and its
-pararepos are a mono [family](glossary.md#family), written the way every family is: each config
-holds the family's `type` (`mono`), its one `head` (the metarepo, `null` in its own config) and,
-in the head's, its `members` (the pararepos it leads), beside every repo's `visibility`. Every key
-is in every config, `null` where unused; `.jig/process/rules/rules-repos.md` defines them all, and
-the other types of family: `meso`, a private repo and its publics, and `poly`, two or more orthorepos.
+A repo's `.jig/process/config.json` says two things about its place among repos: `docs_only: true`
+in a repo that holds docs and no code, and `head`, the name in `jig repos` of the repo that heads
+its [family](glossary.md#family). The head's config gives the `family` its name. Nothing lists the
+members, and jig reads the rest off those keys: a docs-only repo is a metarepo, a repo whose head is
+one is a pararepo, and any other is an orthorepo. `.jig/process/rules/rules-repos.md` defines each key.
 
-`jig init` makes an orthorepo. You write a family's keys by hand, the head's and each member's, in
-a commit on that repo's trunk. `python3 .jig/jig.py repos` lists the repos on this machine with the
-kind each one's config says, and `jig status` opens with the family's line: its type, head and
-members, and who couldn't be reached.
+`jig init` makes an orthorepo. You write the family's keys by hand, the head's first and then each
+member's, in a commit on that repo's trunk. The declaration travels with the repos: on a new
+machine, clone them, run `python3 .jig/jig.py repos add` in each, and `jig repos` shows the family.
+`jig status` opens with the family's line: its name, head and members, or the head it couldn't find.
 
 A metarepo's pages sit in genre folders under `docs/`, listed in `genres` in
 `.jig/product/systems.json`: products, features and concepts, or your own; the family's principles

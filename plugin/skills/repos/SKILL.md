@@ -10,15 +10,15 @@ Run the plugin's copy, from the folder the session is connected to:
 python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" repos <args>
 ```
 
-- **No arguments**: list every entry with its kind, path and aliases, and a line per designer:
+- **No arguments**: list every entry with what it is (meta, para or ortho), its path and aliases, a
+  line per family (its name, head and members), and a line per designer:
   `designer: <folder>` for the repo's own, `designer for <product>: <folder>` for each product
   designer. It flags missing paths and marks this folder's entry `← here`.
 - **`add [<path>]`**: register this folder's repo, or the checkout at `<path>`, under its own
   name and path. Its own name is the board's `name`, else the folder's. Pass `--name <name>` to
-  choose another; `add <name> <path>` names a checkout outright. The kind is never given: the
-  list reads it from each checkout's `.jig/process/config.json` (`kind`: `ortho`, `meta` or
-  `para`). Adding the same checkout again replaces its entry, keeping its aliases.
-  - To make a registered repo a metarepo or a pararepo, its family's keys are written by hand in
+  choose another; `add <name> <path>` names a checkout outright. What a repo is, is never given: the
+  list reads it from each checkout's `.jig/process/config.json`. Adding the same checkout again replaces its entry, keeping its aliases.
+  - To put a registered repo in a family, or make it one's head, its keys are written by hand in
     its config, on its trunk (`.jig/process/rules/rules-repos.md`, The config keys): offer the edit.
 - **`rename <name>`**: give this folder's entry a new name to call it by. **`rename <old>
   <new>`** renames any entry.

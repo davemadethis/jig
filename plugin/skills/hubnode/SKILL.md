@@ -432,7 +432,7 @@ column its waits put it in. Nothing writes a view file: states are read live.
 
 ## A family change
 
-In a repo with a family name (`jig repos`), a change whose Touches cross two or more of the
+In a repo of a family (`jig status` opens with its line), a change whose Touches cross two or more of the
 family's repos goes to the family's coordinator (`/jig:coordinator`), which settles it with
 each member's hubnode; you take your part as it sends it. Message the coordinator your
 introductions name: the introductions file beside the repos list (`jig repos` prints its path),

@@ -1,78 +1,48 @@
 # Repo rules
 
-What a repo is, and how it is tied to the repos it works with. The behavior lives in its own
-rulesets, each pointing here for the terms: what a docs-only repo holds and how one repo relies on
-another's text in `rules-docs.md` (Cites), what one asks of another in `rules-staging.md`, a meso relationship's export in `rules-export.md`,
-and what text may name another repo in `rules-workflow.md` (What a push may hold).
-
-## Kind
-
-A repo's **kind** is `kind` in `.jig/process/config.json`: `ortho` for an **orthorepo**, a repo
-of its own; `meta` for a **metarepo**, a family's shared definitions, docs only; `para` for a
-**pararepo**, code, firmware or hardware planning from its metarepo's roadmap and citing its docs. Each kind's gates
-are on only when trunk's config says it.
-
-## Family
-
-A repo is in at most one **family**. A family has one **name**, kept in the machine's registry
-(`jig repos family <name> <repo>…`), never in a repo: names are the owner's and private. A family
-has one **head**, and its **members**. A repo may hold more than one relationship in its family,
-but it has one family name.
-
-A family's **type** says what ties it:
-
-| Type | Head | Members |
-|---|---|---|
-| `mono` | a metarepo | its pararepos |
-| `meso` | a private repo | its publics, each written by the head's export |
-| `poly` | an orthorepo | two or more orthorepos |
-
-A meso family's repos may be any kind. A repo that is a mono or poly family's head or member and
-also exports keeps its one family, and lists its publics in `publics`: a **meso relationship**,
-connecting one private repo to one or more publics, written once.
-
-## Visibility
-
-Every repo has a **visibility**, `public` or `private`, in a family or not. Any repo may be
-private except a public export, and any may be public. A repo that is private and lists a public
-exports to it (`rules-export.md`); a private repo that lists none pushes as any repo does.
+What a repo is, and how it is tied to the repos it works with. What each tie does lives in its own
+ruleset: what a docs-only repo holds and how one repo relies on another's text in `rules-docs.md`
+(Cites), what one asks of another in `rules-staging.md`, how a private repo makes its publics in
+`rules-export.md`, and what text may name another repo in `rules-workflow.md` (What a push may hold).
 
 ## The config keys
 
-Every key in every repo's config, `null` where unused:
+What `.jig/process/config.json` says of the repo and its family. The first three keys are written
+only where they hold:
 
-| Key | head | member | no family |
-|---|---|---|---|
-| `kind` | its kind | its kind | its kind |
-| `type` | its family's | its family's | `null` |
-| `head` | `null` | the head's `jig repos` name | `null` |
-| `members` | its members' names | `null` | `null` |
-| `visibility` | `public` or `private` | same | same |
-| `publics` | a private repo's publics, only where it isn't a meso family's head | same | `null` |
+| Key | Value | In |
+|---|---|---|
+| `docs_only` | `true` | a repo that holds docs and no code |
+| `head` | the `jig repos` name of the repo that heads its family | every member |
+| `family` | the family's name | the head |
+| `visibility` | `public` or `private`: who may read the repo | every repo |
+| `publics` | the publics it exports to (`rules-export.md`), else `null` | every repo; only a private one lists any |
 
-The commit hook refuses, from the config alone: a `kind` or a `type` jig doesn't know; `head`
-and `members` both set, or a `type` with neither; `kind` not matching `type` (mono: head `meta`,
-members `para`; poly: `ortho`; meso: any kind); `visibility` missing or neither value; a meso
-family's member not `public`; `publics` on a repo not `private`, or in no family; a meso head
-that isn't private, or that lists `publics` instead of its `members`. It also refuses the keys an
-older jig wrote, meta, paras, pair and side, naming each one's new key: the move is by
-hand, by the release notes' steps, and `jig update` converts nothing. Nor does it set `visibility`:
-where it is unset, update lists the config under Repo files to review, for the owner to name. A config holding `pin` or `contract_paths`
-is refused: text held at a release is a held row (`rules-docs.md`, Cites).
-While trunk's config holds side or pair, every other commit, every push, `jig release` and
-`jig export` refuse, naming those steps: jig can't tell yet what may leave the repo.
+`jig init --visibility public|private` writes the last two. The visibility is the owner's
+declaration: with no `--visibility`, init refuses and writes nothing. The first three are written
+by hand, each in a commit on that repo's trunk.
 
-`jig init --visibility public|private` writes every key. The visibility is the owner's
-declaration: with no `--visibility`, `jig init` refuses and writes nothing. A family's keys are written
-by hand, the head's and each member's, in a commit on that repo's trunk; a public's config is the export's.
+The commit hook refuses a value outside the table, a `visibility` that is missing, `publics` on a
+repo that isn't private, `head` beside `family` (a head has no head) and `head` beside `docs_only`
+(a docs-only repo is its family's head). It refuses `kind`, `type`, `members`, `meta`, `paras`,
+`pair` and `side`, naming each one's hand step, and while trunk's config holds one, every other
+commit, every push, `jig release` and `jig export` refuse too: jig can't tell what the repo may
+hold or what may leave it. `jig update` lists those steps, and a missing `visibility`, and changes neither.
 
-## The family record
+## Family
 
-One reader builds a family's record on each call and stores it nowhere: the name from the
-registry, and each repo's keys from its trunk config, the others found through `jig repos`. A
-registered repo whose trunk can't be read is named in it as unreached. Every question about other
-repos filters that record: where a claim may move, what the privacy search lets through, where
-the export writes, who `jig move`, staging and the inbox reach.
+A **family** is a head and the repos whose configs name it. A repo is in at most one. Nothing
+lists the members: jig reads the config on the trunk of each repo in `jig repos`, on each call, so
+a machine that has the repos has the family, and a member not on this machine isn't known here.
+A public belongs to no family: its config is the export's, and says only `visibility: public`.
 
-`jig status` and `jig rig` open with the line `Family <name>: <type>, head <head>, members
-<names>`, with who wasn't reached.
+What a repo is called follows from those keys, and is written nowhere:
+
+- **metarepo** (`meta`): a docs-only repo. It holds what belongs to no single product of its family.
+- **pararepo** (`para`): a repo whose head is a metarepo. It plans from the head's roadmap and
+  cites its docs.
+- **orthorepo** (`ortho`): any other repo, one whose head holds code included. It keeps its own roadmap.
+
+Where the head isn't on this machine, a member is taken for a pararepo, so it is given no roadmap
+of its own, and `jig status` and `jig rig` open by naming the head that is missing. Otherwise they
+open with `Family <name>: head <head>, members <names>`.
