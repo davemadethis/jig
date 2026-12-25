@@ -21,11 +21,12 @@ hubnode session by remote control. Each node runs at a model
 
 ## Messages
 
-A subnode's question for you can go to the hubnode through the repo: `jig send hubnode --needs
-owner` writes it into the trunk checkout's [inbox](glossary.md#inbox). `jig watch`, kept running
-in the background by the hubnode's skill, uses no model: it waits until a message that needs
-something arrives, then exits, and the session acts on it and starts the watcher again. After
-five wakes with no word from you it pauses until you speak.
+Where the host can't carry a subnode's message to the hubnode's session, a subnode's question
+for you goes through the repo: `jig send hubnode --needs owner` writes it into the trunk
+checkout's [inbox](glossary.md#inbox). There the hubnode's skill keeps `jig watch` running in the
+background. It uses no model: it waits until a message that needs something arrives, then
+exits, and the session acts on it and starts the watcher again. After five wakes with no word
+from you it pauses until you speak.
 
 ## Coordinators
 
