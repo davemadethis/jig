@@ -5347,15 +5347,20 @@ def tracked(root: Path) -> list[str]:
     return [p for p in git("ls-files", cwd=str(root)).splitlines() if p]
 
 
+def name_forms(path: str, files: list[str]) -> tuple[list[str], re.Pattern[str]]:
+    """What names PATH in a text, and the pattern that finds it there (naming)."""
+    base = Path(path).name
+    pats = [path] + ([base] if base != path and [Path(f).name for f in files].count(base) == 1 else [])
+    return pats, re.compile(r"(?:(?<![\w./-])|(?<=\./))(?:" + "|".join(map(re.escape, pats)) + r")(?![\w/-])")
+
+
 def naming(root: Path, path: str, files: list[str]) -> dict[str, list[int]]:
     """The tracked files that name PATH, each with its line numbers: by path, or by bare name
     when no other tracked file has that name, since a bare `AGENTS.md` could mean any of them.
     A match needs a path boundary on both sides, so `ui.md` is not `touch_ui.md` and
     `docs/ui.md` is not `app/docs/ui.md`; a leading `./` or `../` still counts.
     A handoff records what was true then, and jig's own files define the names, so neither cites."""
-    base = Path(path).name
-    pats = [path] + ([base] if base != path and [Path(f).name for f in files].count(base) == 1 else [])
-    bound = re.compile(r"(?:(?<![\w./-])|(?<=\./))(?:" + "|".join(map(re.escape, pats)) + r")(?![\w/-])")
+    pats, bound = name_forms(path, files)
     # -I: a datasheet or firmware image that happens to hold the bytes is no citation.
     out: dict[str, list[int]] = {}
     for f, line, text in grep_hits("-I", "-F", *[a for p in pats for a in ("-e", p)], "--", ".", cwd=root):
@@ -5368,6 +5373,73 @@ def naming(root: Path, path: str, files: list[str]) -> dict[str, list[int]]:
 
 def inbound(root: Path, path: str, files: list[str]) -> int:
     return len(naming(root, path, files))
+
+
+def origins(root: Path, paths: list[str], files: list[str]) -> dict[str, dict]:
+    """Where each of PATHS came from, as {commit, date, subject, job, notes}: the commit that
+    added it, the job whose merge brought that commit to trunk, and the job's handoff notes that
+    name the file. {} for a file no commit added yet. One `git log` for them all."""
+    if not paths:
+        return {}
+    # -c: a file added in a merge commit itself shows in no parent's diff. Its status has a letter
+    # per parent (AA, or AR when the merge moved what one side added), where a plain move has a score.
+    raw = git("-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false",
+              "log", "--topo-order", "-c", "-M100%",
+              "--name-status", "--format=%x00%H%x1f%P%x1f%h%x1f%as%x1f%s", "HEAD", cwd=str(root))
+    parents: dict[str, list[str]] = {}
+    subjects: dict[str, str] = {}
+    added: dict[str, tuple[str, str, str]] = {}
+    # Newest first, so a file moved unchanged is followed under its old name: {name then: names now}.
+    then = {p: {p} for p in paths}
+    called = {p: [p] for p in paths}
+    for block in raw.split("\0")[1:]:
+        head, *changes = block.split("\n")
+        sha, above, short, day, subject = head.split("\x1f", 4)
+        parents[sha], subjects[sha] = above.split(), subject
+        for status, *names in (c.split("\t") for c in changes if "\t" in c):
+            now = then.pop(names[-1], None) if set(status) <= {"A", "R"} or status.startswith("R1") else None
+            for p in now or ():
+                if status.startswith("R1"):
+                    then.setdefault(names[0], set()).add(p)
+                    called[p].append(names[0])
+                else:
+                    added[p] = (sha, short, day)
+    # Along trunk, oldest first, a merge brings what no earlier commit there had. Trunk's own
+    # line, not HEAD's: on a job's branch HEAD's first parents pass through the job's syncs.
+    job_of: dict[str, str] = {}
+    for m in reversed(git("rev-list", "--first-parent", Board.trunk_name(root), "--", cwd=str(root)).splitlines()):
+        job = re.search(r"(?:^|: )merge (\S+)$", subjects.get(m, "")) if len(parents.get(m, ())) > 1 else None
+        todo = [m]
+        while todo:
+            c = todo.pop()
+            if c in parents and c not in job_of:
+                job_of[c] = job.group(1) if job else ""
+                todo += parents[c]
+    # Read from disk, not git: a repo keeps hundreds of notes, and a `git show` each takes seconds.
+    notes: dict[str, dict[str, str]] = {}
+    for n in sorted((root / HANDOFFS).glob("*.md")):
+        text = read_text(n, errors="replace")
+        notes.setdefault(text.split("\n", 1)[0].removeprefix("# Handoff: "), {})[n.relative_to(root).as_posix()] = text
+    out = {}
+    for p in paths:
+        if p not in added:
+            out[p] = {}
+            continue
+        sha, short, day = added[p]
+        job = job_of.get(sha, "")
+        filed = notes.get(job, {}) if job else {}
+        bounds = [name_forms(n, files)[1] for n in called[p]] if filed else []
+        out[p] = {"commit": short, "date": day, "subject": subjects[sha], "job": job,
+                  "notes": [n for n, text in filed.items() if any(b.search(text) for b in bounds)]}
+    return out
+
+
+def origin_line(o: dict) -> str:
+    """An origin as survey and update print it."""
+    if not o:
+        return "no commit adds it yet"
+    return (f"added {o['date']} by {o['commit']} \"{o['subject']}\"" + (f", job {o['job']}" if o["job"] else "")
+            + (f"; {', '.join(o['notes'])}" if o["notes"] else ""))
 
 
 # The documents a repo keeps at its root: each is a home.
@@ -7259,6 +7331,9 @@ def cmd_survey(root: Path, args) -> int:
     report["datasheets_orphan"] = [f for f in files if reference_file(f) and not f.endswith(".md")
                                    and not matches(f, not_docs)
                                    and not reference_file(f, have)]
+    origin = origins(root, [*homes, *report["code_unclaimed"], *report["datasheets_orphan"]], files)
+    for e in report["homeless"]:
+        e["origin"] = origin[e["path"]]
     report["genres"] = None if GENRES is None else list(GENRES)
     report["not_docs_hiding"] = meta_hidden(root, files, not_docs, read)
     report["decision_placement"] = placement_hints(root, Board.trunk_name(root))
@@ -7313,6 +7388,8 @@ def cmd_survey(root: Path, args) -> int:
         print(json.dumps(report, indent=2))
         return 0
 
+    def came(f: str) -> str:
+        return f"\n      {origin_line(origin[f])}"
     print(f"{len(md)} markdown files ({len(src)} source files). Line counts are rule lines:\n"
           "blank lines, headings and table rows are not counted.\n")
     missing = [k for k, v in report["present"].items() if not v]
@@ -7345,7 +7422,7 @@ def cmd_survey(root: Path, args) -> int:
         if found:
             print(f"\n{title}:")
             for e in found:
-                print(f"  {e['path']}: {home_fix(e)}{state_tag(e, rec)}")
+                print(f"  {e['path']}: {home_fix(e)}{state_tag(e, rec)}{came(e['path'])}")
     misplaced = [e for e in report["homeless"] if e["kind"] == "page"]
     if misplaced:
         have = set(files)
@@ -7359,7 +7436,7 @@ def cmd_survey(root: Path, args) -> int:
             to = e["to"] or f"docs/<genre>/{Path(e['path']).name}"
             print(f"  {e['path']} → {to}{' (fold it in: that page exists)' if e['fold'] else ''}"
                   + (f" (a subsystem candidate: it sits in {inside}'s folder)" if inside else "")
-                  + state_tag(e, rec))
+                  + state_tag(e, rec) + came(e["path"]))
     if report["decision_placement"]:
         print("\nPages two pararepos' decisions touch, and no decision here does: the ruling is "
               "probably the metarepo's:")
@@ -7381,7 +7458,8 @@ def cmd_survey(root: Path, args) -> int:
             g = e["path"].split("/")[1] if e["path"].count("/") > 1 else ""
             print(f"  {e['path']}: " + (f"{g}/ is no genre {SYSTEMS} declares ({', '.join(GENRES or ())}): "
                                         f"move it under one, or add {g} to genres" if g else
-                                        f"needs a genre: move it to docs/<genre>/{Path(e['path']).name}"))
+                                        f"needs a genre: move it to docs/<genre>/{Path(e['path']).name}")
+                  + came(e["path"]))
     if report["page_shapes"]:
         print(f"\nPages in the wrong shape ({RULES_DIR}/rules-docs.md, Documentation): a page is one file, "
               "flat in its\nparent's folder, until it holds another; then it moves into a folder "
@@ -7400,7 +7478,7 @@ def cmd_survey(root: Path, args) -> int:
               f"only a page\nwith files of its own may be proposed to the owner for {SYSTEMS} deep_subsystems:")
         levels = {e["path"]: e for e in report["levels"]}
         for e in below:
-            print(f"  {e['path']}: {deep_fix(e, deep, levels.get(e['path']))}{state_tag(e, rec)}")
+            print(f"  {e['path']}: {deep_fix(e, deep, levels.get(e['path']))}{state_tag(e, rec)}{came(e['path'])}")
     # One answer per page: a deep page and a misfiled seam are answered under their own headings.
     nofiles = report["level_findings"]
     if nofiles:
@@ -7426,7 +7504,7 @@ def cmd_survey(root: Path, args) -> int:
             print(f"  {e['path']}: {e['fix']}")
     strays = [e for e in report["homeless"] if e["kind"] == "stray" and not e["to"]]
     for e in (e for e in report["homeless"] if e["kind"] == "stray" and e["to"]):
-        print(f"\n{e['path']} → {e['to']}: {stray_fix(e['to'])}")
+        print(f"\n{e['path']} → {e['to']}: {stray_fix(e['to'])}{named_by(e['naming'])}{came(e['path'])}")
     if strays:
         linked = sorted((e for e in strays if e["inbound"] > 0),
                         key=lambda e: -e["inbound"])
@@ -7437,12 +7515,16 @@ def cmd_survey(root: Path, args) -> int:
                   "\nmisfiled, not stale. Give each a home; do not drop them:")
             for e in linked:
                 print(f"  {e['path']:<44} {e['lines']:>5} lines  {e['inbound']:>4} inbound"
-                      f"  last {e['last_commit'] or '?'}")
+                      f"  last {e['last_commit'] or '?'}{named_by(e['naming'])}{came(e['path'])}")
+                if not any(n.endswith(".md") for n in e["naming"]):
+                    folder = os.path.dirname(e["path"])
+                    print(f"      only code names it: if it ships with that code, `{f'{folder}/**' if folder else e['path']}`"
+                          f" under `not_docs` in {SYSTEMS} covers it")
         if cold:
-            print("\nNo home and nothing links them — written once, never read since."
+            print("\nNo home and nothing links them."
                   "\nGive each a job or let git keep it:")
             for e in cold:
-                print(f"  {e['path']:<44} {e['lines']:>5} lines  last {e['last_commit'] or '?'}")
+                print(f"  {e['path']:<44} {e['lines']:>5} lines  last {e['last_commit'] or '?'}{came(e['path'])}")
         print(f"\nIf a directory ships markdown as code, list it under `not_docs` in {SYSTEMS}"
               " as a glob such as `dir/**`.")
     if report["deep_unmatched"]:
@@ -7460,7 +7542,7 @@ def cmd_survey(root: Path, args) -> int:
     if report["code_unclaimed"]:
         print(f"\nCode files in no system ({RULES_DIR}/rules-systems.md): add each to a system's code in {SYSTEMS}:")
         for f in report["code_unclaimed"]:
-            print(f"  {f}")
+            print(f"  {f}: {origin_line(origin[f])}")
     if report["systems_untested"]:
         print(f"\nSystems with no tests: list each one's test files or smoke sections under `tests` in {SYSTEMS}:")
         for n in report["systems_untested"]:
@@ -7536,7 +7618,7 @@ def cmd_survey(root: Path, args) -> int:
               f"{DATASHEETS}/\nof the page that uses it, or of the nearest folder two pages share "
               f"(docs/{DATASHEETS}/ at the top):")
         for f in report["datasheets_orphan"]:
-            print(f"  {f}")
+            print(f"  {f}: {origin_line(origin[f])}")
     if report["datasheets_missing"]:
         print(f"\nPages linking a file under {DATASHEETS}/ that doesn't exist: fetch it again from"
               "\nthe source URL the page records, and check its hash:")
@@ -20155,13 +20237,15 @@ def home_findings(root: Path, after: list[str], board: dict, reviewed: list[str]
                 out.append((f, f"off the page contract ({RULES_DIR}/rules-docs.md, Documentation): "
                             + "; ".join(probs) + ". On the owner's yes, edit it where it sits"
                             + state_tag({"kind": "contract", "path": f, "problems": probs}, rec)))
-    out += [(h["path"], f"no home: it goes to {h['to']}, {stray_fix(h['to'])}") for h in homes
-            if h["kind"] == "stray" and h["to"] and h["to"] != GLOSSARY]
+    origin = origins(root, [h["path"] for h in homes if h["kind"] == "stray"], after)
+    out += [(h["path"], f"no home: it goes to {h['to']}, {stray_fix(h['to'])}\n      {origin_line(origin[h['path']])}")
+            for h in homes if h["kind"] == "stray" and h["to"] and h["to"] != GLOSSARY]
     out += [(f, fix) for f, fix in homes_findings(root, after, board, read)
             if f not in reviewed]
-    strays = len([h for h in homes if h["kind"] == "stray" and not (h["to"] and h["to"] != GLOSSARY)])
+    strays = [h["path"] for h in homes if h["kind"] == "stray" and not (h["to"] and h["to"] != GLOSSARY)]
     if strays:
-        out.append((f"{strays} document{'s have' if strays > 1 else ' has'} no home", "`/jig:survey`"))
+        out.append((f"{len(strays)} document{'s have' if len(strays) > 1 else ' has'} no home", "`/jig:survey`"
+                    + "".join(f"\n      {f}: {origin_line(origin[f])}" for f in strays)))
     return out
 
 

@@ -542,6 +542,12 @@ $UP --apply >/dev/null 2>&1
 expect_pass sh -c "test \"\$(git diff --cached --name-status | sort)\" = \"\$(printf 'M\t.jig/jig.py\nM\t.jig/process/rules/rules-jobs.md')\" && test -f .git/hooks/pre-push && cmp -s .jig/process/scripts/setup.sh '$T/setup.mine'"
 git commit -qm tools
 
+msg="update: the no-home row lists each document with the commit that added it"
+printf '# S\n\nx\n' > scripts/stray.md && printf '# S2\n\ny\n' > scripts/two.md && git add -A && git commit -qm "two strays" && printf '# behind\n' >> .jig/jig.py && git commit -qam behind
+out=$($UP 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -A2 '^  2 documents have no home: ' | grep -c '^      scripts/[a-z]*.md: added [0-9-]* by .*two strays' | grep -qx 2" "$out"
+git reset -q --hard HEAD~2
+
 msg="update: a board stamped above this jig refuses"
 python3 -c "import json; b = json.load(open('.jig/process/config.json')); b['version'] = 99; json.dump(b, open('.jig/process/config.json', 'w'))"
 git commit -qam ahead
@@ -867,7 +873,7 @@ msg="systems: survey lists a code file in no system, a system with no tests, and
 sj "d['systems']['lib'] = {'page': 'docs/lib.md', 'code': ['lib/**'], 'tests': []}"
 mkdir -p gen && printf 'z=1\n' > gen/c.py && git add -A && git -c core.hooksPath=/dev/null commit -qm gaps
 out=$($J survey 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -A1 '^Code files in no system' | grep -qx '  gen/c.py' && echo \"\$0\" | grep -A1 '^Systems with no tests' | grep -qx '  lib' && echo \"\$0\" | grep -A1 '^System pages covering no code' | grep -qx '  lib: docs/lib.md'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -A1 '^Code files in no system' | grep -q '^  gen/c.py: added ' && echo \"\$0\" | grep -A1 '^Systems with no tests' | grep -qx '  lib' && echo \"\$0\" | grep -A1 '^System pages covering no code' | grep -qx '  lib: docs/lib.md'" "$out"
 git reset -q --hard HEAD~1
 
 msg="systems: a system moved under another, its page moved into the parent's folder and its code globs kept, is the same system: no tests asked"
@@ -5074,6 +5080,45 @@ HC="$T/hm-copy"; pcnew "$HC" && git add -A && git commit -qm init && $J init --v
 msg="homes: a file repeating jig's rules is a copy, and update proposes deleting it, naming the line that points at it"
 expect_pass homes "assert h['notes/howto.md']['kind'] == 'copy', h"
 out=$($UP 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^  notes/howto.md: a copy of jig.s rules in .jig/process/rules/, which update keeps current: delete it, .*AGENTS.md:[0-9]'" "$out"
+
+# ---- where each listed file came from: three strays from three jobs, one committed straight to
+# trunk, one from before jig, one no commit has.
+HO="$T/homes-origin"; pcnew "$HO" && mkdir -p old && printf '# Early\n\nx\n' > old/early.md && git add -A && git commit -qm "before jig"
+$J init --visibility private >/dev/null && git add -A && git commit -qm board
+ojob() {  # ojob <job> <file> <line for the note>: a merged job that added the file
+  $J open "$1" >/dev/null && git add -A && git commit -qm "open $1"
+  (cd ".git/jig/worktrees/$1" && mkdir -p "$(dirname "$2")" && printf '# T\n\n%s\n' "$1" > "$2" && git add -A && git commit -qm "$1: why it exists" \
+    && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && printf '\n%s\n' "$3" >> .jig/process/handoffs/"$1"-*.md && git add -A && git commit -qm "note $1")
+  gated "$1"; $J merge "$1" >/dev/null 2>&1; }
+ojob harness tools/bench/README.md "Adds tools/bench/README.md, run by hand."; ojob proto tools/proto/NOTES.md "A prototype."; ojob gauge tools/gauge/README.md "A gauge."
+printf 'cat tools/gauge/README.md\n' > tools/gauge/run.sh && printf '# D\n\nx\n' > tools/direct.md
+mkdir -p docs/x/datasheets && printf 'pdf\n' > docs/x/datasheets/a.pdf && printf 'x\n' > lib.py
+python3 -c "import json; f='.jig/product/systems.json'; d=json.load(open(f)); d['systems'] = {'a': {'page': 'docs/a.md', 'code': ['src/**'], 'tests': ['t']}}; json.dump(d, open(f, 'w'))"
+git add -A && git -c core.hooksPath=/dev/null commit -qm "straight to trunk"
+git mv tools/proto/NOTES.md tools/proto/MOVED.md && git commit -qm "a move" && printf '# N\n\nx\n' > tools/new.md && git add -A
+msg="origin: --json gives each stray its commit, date, subject, job and the notes naming it; none for a file no commit has"
+expect_pass homes "import glob
+o = {p: h[p]['origin'] for p in h}
+sha = subprocess.check_output(['git', 'log', '--format=%h %as', '--diff-filter=A', '--', 'tools/bench/README.md'], text=True).split()
+assert o['tools/bench/README.md'] == {'commit': sha[0], 'date': sha[1], 'subject': 'harness: why it exists', 'job': 'harness', 'notes': glob.glob('.jig/process/handoffs/harness-*.md')}, o
+assert (o['tools/gauge/README.md']['job'], o['tools/gauge/README.md']['notes']) == ('gauge', []), o
+assert (o['tools/proto/MOVED.md']['job'], o['tools/proto/MOVED.md']['subject']) == ('proto', 'proto: why it exists'), o
+assert [(o[p]['subject'], o[p]['job']) for p in ('tools/direct.md', 'old/early.md')] == [('straight to trunk', ''), ('before jig', '')], o
+assert o['tools/new.md'] == {}, o"
+msg="origin: survey prints it under each stray, and a stray its job's note names stays unlinked"
+out=$($J survey 2>&1); cold=$(echo "$out" | sed -n '/^No home and nothing links them\.$/,/^$/p')
+expect_pass sh -c "echo \"\$0\" | grep -A1 '^  tools/bench/README.md ' | grep -q 'added [0-9-]* by [0-9a-f]* \"harness: why it exists\", job harness; .jig/process/handoffs/harness-.*.md\$' \
+&& echo \"\$0\" | grep -A1 '^  tools/proto/MOVED.md ' | grep -q 'job proto\$' && echo \"\$0\" | grep -A1 '^  tools/direct.md ' | grep -q 'straight to trunk\"\$' \
+&& ! echo \"\$1\" | grep -q 'never read since'" "$cold" "$out"
+msg="origin: a stray only code names prints what names it, its job, and the not_docs glob of its folder"
+expect_pass sh -c "echo \"\$0\" | grep -A2 '^  tools/gauge/README.md .*; named by tools/gauge/run.sh\$' | tr '\n' ' ' | grep -q 'job gauge .*tools/gauge/\*\*. under .not_docs. in .jig/product/systems.json'" "$out"
+msg="origin: a file the merge itself moved is the merge's, with its job"
+git checkout -qb late && printf '# L\n\nlate\n' > old/late.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "late: a file" && git checkout -q main
+git mv old bench && git -c core.hooksPath=/dev/null commit -qm "old is bench"
+git -c core.hooksPath=/dev/null merge -q --no-ff --no-commit late >/dev/null 2>&1; git add -A && git -c core.hooksPath=/dev/null commit -qm "merge late"
+expect_pass homes "assert (h['bench/late.md']['origin']['subject'], h['bench/late.md']['origin']['job']) == ('merge late', 'late'), h['bench/late.md']['origin']"
+msg="origin: a code file in no system and an orphan datasheet carry it on their own line"
+expect_pass sh -c "echo \"\$0\" | grep -q '^  lib.py: added .*straight to trunk' && echo \"\$0\" | grep -q '^  docs/x/datasheets/a.pdf: added .*straight to trunk'" "$out"
 
 # ---- the homes each kind of document has (rules-docs.md, Homes): the map, guides, notes,
 # documents and promises.
