@@ -1,7 +1,7 @@
 {
   "stubnodes-go": {
     "spec": ".jig/project/specs/stubnodes-go.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/skills/stubnode",
@@ -32,7 +32,8 @@
       "plugin/templates/jig/process/rules/rules-workflow.md",
       "README.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "cites-list": {
     "spec": ".jig/project/specs/cites-list.md",
