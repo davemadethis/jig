@@ -31,8 +31,8 @@ the first of these the host has:
 3. **Text.** The step ends with one line: `Reply "Done, next step" or "It didn't work".`
 
 The owner's own words are read the same way ("done", "that failed"). A question about the step is
-neither answer: reply to it, then offer the same step again. So is a closed question or an unclear
-reply: ask which it is, and stay on the step.
+neither answer: reply to it, then offer the same step again. If the owner closes the buttons or the
+reply is unclear, ask which answer it is, and stay on the step.
 
 ## The answers
 
