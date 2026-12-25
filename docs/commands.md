@@ -84,7 +84,7 @@ Setting up and checking:
 
 Jobs, for the hubnode:
 
-- `python3 .jig/jig.py open <name> --spec <path> --owns <files>` opens a job. With `--draft` it opens a draft job, for a spec from files, a merge of specs or a feedback group's investigation: it lands, once its read is recorded, with no handoff note, gate or check. `open --dry-run <spec>…` opens nothing and prints what would collide if each spec opened now, as `wave plan` does.
+- `python3 .jig/jig.py open <name> --spec <path> --owns <files>` opens a job. With `--draft` it opens a draft job, for a spec from files, a merge of specs or a feedback group's investigation: it lands, once its read is recorded, with no handoff note, gate or check. With `--allow-frozen "<system>: <owner's words>"` the job may change a system the map marks `frozen`. `open --dry-run <spec>…` opens nothing and prints what would collide if each spec opened now, as `wave plan` does.
 - `python3 .jig/jig.py checkout review <job>`, `checkout check [<name>] [--at <ref>]` and `checkout publish <tag>` make the checkout a review, a check or a publish runs in. `jig reviewed`, `jig checked` and `jig export --check`, run there, remove it once the step is recorded. `checkout review` also prints the review packet, all a reviewer is given: the kind of review, the checkout, the spec, the diff's commands, the last review's findings and the command that records the verdict.
 - `python3 .jig/jig.py share <job> <path>` adds a path to an open job's shares. On the job that owns the path, it moves it from that job's `owns` to its `shares`, so a second job may share it.
 - `python3 .jig/jig.py reserve <job> <counter>` gives an open job another scarce number.
@@ -230,6 +230,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `open` | `--worktree` | 0.3.0 | Adopting: where the branch is already checked out |
 | `open` | `--state` | 0.3.0 | Adopting: its state (default building) |
 | `open` | `--draft` | 0.18.0 | A job that writes a spec and builds nothing: read, then merged with no note, gate or check |
+| `open` | `--allow-frozen` | next | Let the job change this frozen system, quoting the owner's words; once per system |
 | `checkout` | `review` | next | A review's checkout of a job |
 | `checkout` | `check` | next | A complete check's checkout |
 | `checkout` | `publish` | next | A publisher's checkout of a release tag |
