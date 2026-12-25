@@ -96,9 +96,9 @@ them to run themselves, with no value in them. Don't run them.
 3. Add a `db:migrate` script to `package.json`, where the repo has one, running the module's own
    migration command.
 
-Then run `jig survey`, which must no longer report that step missing. Tell the owner that every
-check now fails until the variable holding the database's URL is set, and that `/jig:init` step 5
-lists the rest of the data rules' setup.
+Tell the owner three things: `jig survey` reads the committed config, so it can confirm the step
+only once they commit; every check fails until the variable holding the database's URL is set; and
+`/jig:init` step 5 lists the rest of the data rules' setup.
 
 ## 4. The pointer in `AGENTS.md`
 
