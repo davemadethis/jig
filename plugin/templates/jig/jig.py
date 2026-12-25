@@ -5373,7 +5373,11 @@ def origins(root: Path, paths: list[str], files: list[str]) -> dict[str, dict]:
             if c in parents and c not in job_of:
                 job_of[c] = job.group(1) if job else ""
                 todo += parents[c]
+    # Read from disk, not git: a repo keeps hundreds of notes, and a `git show` each takes seconds.
     notes: dict[str, dict[str, str]] = {}
+    for n in sorted((root / HANDOFFS).glob("*.md")):
+        text = read_text(n, errors="replace")
+        notes.setdefault(text.split("\n", 1)[0].removeprefix("# Handoff: "), {})[n.relative_to(root).as_posix()] = text
     out = {}
     for p in paths:
         if p not in added:
@@ -5381,11 +5385,10 @@ def origins(root: Path, paths: list[str], files: list[str]) -> dict[str, dict]:
             continue
         sha, short, day = added[p]
         job = job_of.get(sha, "")
-        if job and job not in notes:
-            notes[job] = {n: git("show", f"HEAD:{n}", cwd=str(root)) for n in handoff_notes("HEAD", job)}
-        bounds = [name_forms(n, files)[1] for n in called[p]]
+        filed = notes.get(job, {}) if job else {}
+        bounds = [name_forms(n, files)[1] for n in called[p]] if filed else []
         out[p] = {"commit": short, "date": day, "subject": subjects[sha], "job": job,
-                  "notes": [n for n, text in notes.get(job, {}).items() if any(b.search(text) for b in bounds)]}
+                  "notes": [n for n, text in filed.items() if any(b.search(text) for b in bounds)]}
     return out
 
 
