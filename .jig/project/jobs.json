@@ -109,7 +109,9 @@
       "docs/jobs.md",
       "assets/roles-and-flows-dark.svg",
       "assets/roles-and-flows-light.svg",
-      "plugin/skills/investigator/SKILL.md"
+      "plugin/skills/investigator/SKILL.md",
+      "plugin/skills/subnode/SKILL.md",
+      "plugin/skills/help/SKILL.md"
     ],
     "reserved": {}
   }
