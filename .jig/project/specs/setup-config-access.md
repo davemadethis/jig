@@ -96,6 +96,8 @@ A correction: the one place a stored path becomes a path on this host changes, s
 
 No `WORKAROUND:` comment: nothing patches a symptom.
 
+Build after `family-declaration`
+
 ## Intent
 
 A path in the owner's repos list is always the owner's machine's. Every jig command finds it on the host it runs on through one translation it never saves. A checkout or folder it can't find there is reported as unreadable, never read as something else and never made fresh. The designer's and sketcher's setup ask for jig's config, noting the owner will grant it, and say what to do where jig can't run beside the owner's files.

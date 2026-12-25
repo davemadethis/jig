@@ -97,7 +97,8 @@
             "01MA29QP5BEEGZ9A4RYDTSBPVB",
             "01MA29QP5A5BKBV4JNH0DF2Y2H",
             "01MA26XHW46JN2TS5XAX85GBNW",
-            "01MAMFJCMWQSR41Y6V6JHY1CQF"
+            "01MAMFJCMWQSR41Y6V6JHY1CQF",
+            "01MAMFV4SC7P1CSD4NFVW0SC1H"
           ]
         },
         {
@@ -152,7 +153,10 @@
             "01MA2X73FVAE7BY7D9WY6HWK9K",
             "01MAHGVD2QRR98FV8KT248FR0X",
             "01MAHJP7J5ZHRKKSBVDB7MF62A",
-            "01MAMQ9S3T83JG0RHY17A1BWPS"
+            "01MAMQ9S3T83JG0RHY17A1BWPS",
+            "01MANGKB0SHCWNFNK3YRQZRYKH",
+            "01MA26XHW5A7YTMH7F4RTXJNJ2",
+            "01MA26XHW56B1S5B5V9QBGZNBV"
           ]
         },
         {
@@ -167,7 +171,8 @@
             "01MA26XHYKN6BR0BZD2A6J9MAX",
             "01MA26XHYM15FA2GNFPXFD1S9G",
             "01MAHJAEWT6ACCYQWPF2HB4VP6",
-            "01MA26XHVS5BQ8PY76MX4X186T"
+            "01MA26XHVS5BQ8PY76MX4X186T",
+            "01MA26XHW573WCVR3N9M56GE5G"
           ]
         },
         {
@@ -180,15 +185,42 @@
         },
         {
           "id": "waves",
-          "text": "Running several jobs at once: the queue tells each run its slot, a wave is planned before it starts, the rig offers the planned wave, and a review outlives a catch-up that left the job's own change alone."
+          "text": "Running several jobs at once: the queue tells each run its slot, a wave is planned before it starts, the rig offers the planned wave, and a review outlives a catch-up that left the job's own change alone.",
+          "holds": [
+            "01MANGJAXKD26V2174ES9DC9A6",
+            "01MANGK0YN6QA4YE579RJGJ38D",
+            "01MANGK1F820JP1VC8GZRQ8S78",
+            "01MANGK1ZR3RQBSMSH7RRZCGTR"
+          ]
         },
         {
           "id": "interop",
-          "text": "What every jig flavor keeps to, so repos on different flavors work together: the interoperability contract first, then the folder shape, feedback, exports and lookups that follow it, and the skill that sets up a new repo from the owner's template."
+          "text": "What every jig flavor keeps to, so repos on different flavors work together: the interoperability contract first, then the folder shape, feedback, exports and lookups that follow it.",
+          "holds": [
+            "01MANGK2F5JHADTZT4X45FYZYR",
+            "01MANGK2YEFEZJW0YZPQYHYE2C",
+            "01MANGK3E2QP1S1JEZE2RHKE8N",
+            "01MANGK3Y7XZ65SE80M2E4SKBZ",
+            "01MANGK4ECZQZ76Q1HKEY4V10M",
+            "01MANGK4YBMFCDHTY6NDPA966D",
+            "01MANGK5EEDWTG70YX95NP1B80"
+          ]
         },
         {
           "id": "quality",
-          "text": "Checks and rules a repo turns on: the release gate on hazards, firmware rules, frozen systems, code and test checks, layers, a check per system, and the tune-up notice."
+          "text": "Checks and rules a repo turns on: the release gate on hazards, firmware rules, frozen systems, code and test checks, layers, a check per system, and the tune-up notice.",
+          "holds": [
+            "01MANGK6EXS7HX5D3VW46B1YDW",
+            "01MANGK6WKKF8NQ4ZJW0PK7362",
+            "01MANGK7AH55BMXJH9D9976A9C",
+            "01MANGK7R9HBYVC9ZAM6YA4M9Y",
+            "01MANGK87H651GYNYB14H4BNNZ",
+            "01MANGK8PME51AYFK7N9Q5CB5J",
+            "01MANGK964G91921DKTRWQMTYZ",
+            "01MANGK9NGG8AH6112ME4M248E",
+            "01MANGKA4AVQ01Y89VKYW1ZH1V",
+            "01MANGKAJY1SDH5X46V5FEAGVM"
+          ]
         }
       ]
     },
@@ -223,6 +255,9 @@
   "no_phase": [
     {
       "entry": "01MA26XHVZPC4BE09ARF73ANCN"
+    },
+    {
+      "entry": "01MA26XHW580XG3RMR4066R23N"
     }
   ]
 }

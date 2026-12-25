@@ -11,6 +11,9 @@ after: cites-list.md, moves-by-hand.md
 
 Source: the owner, 2026-12-23: "the blockers report still helps." On its shape, put to him as one design: "Agreed on your report design."
 
+Build after `cites-list`
+Build after `moves-by-hand`
+
 ## Intent
 
 One command shows what ties a repo to other repos and what is unsettled there: cited text that changed, waits across repos with both ends' states, and item ids that are in two repos or in none. `jig rig` and `jig status` open with its count, so the repo that can clear something sees it without anyone having gone looking.

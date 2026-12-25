@@ -11,6 +11,8 @@ after: cites-list.md
 
 Source: the owner, 2026-12-23: "the metarepo/pararepo relationship goes; and meso and poly go; keep visibility and one list of export targets". And: "staging is the only route; proposals go" and "the buffer goes; the staged spec is the only record".
 
+Build after `cites-list`
+
 ## Intent
 
 jig no longer carries the machinery that tied a pararepo to its metarepo. A repo asks another repo for a change by staging a file there, relies on its text through the cites list (`cites-list.md`), and reads its docs where they are. The two rules files for metarepos and pararepos become one short section.

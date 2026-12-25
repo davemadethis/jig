@@ -11,6 +11,8 @@ after: family-machinery-goes.md
 
 Source: the owner, 2026-12-23: "if family membership lives in the machine then it doesn't travel as well across machines. A new machine downloading each repo and running jig would know they're families if the repo declared it. Perhaps that should change." To the declaration put to him as one proposal: "Works for me."
 
+Build after `family-machinery-goes`
+
 ## Intent
 
 A repo's config says two things about its place among repos: whether it is docs-only, and which repo is its family's head. The head's config holds the family's name. No list of members exists anywhere, the family types `meso` and `poly` are gone, and `meta`, `para` and `ortho` are names jig reads off those facts.

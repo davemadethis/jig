@@ -11,6 +11,8 @@ after: roadmap-entries.md
 
 Source: the owner, 2026-12-23: "What if we want to move large parts of a repo into another one, would it be wise to keep and re-purpose move-in or could a staged spec do it by hand? I think staged could potentially work, especially if staged from the repo that is moving in." Then: "yes move-in goes, settled."
 
+Build after `roadmap-entries`
+
 ## Intent
 
 jig has no command that moves a record, a page, a section or a roadmap from one repo to another. A move is two specs: one the moving repo stages into the receiver, and the sender's own spec for deleting what moved, which waits on the first. The work is hand steps, read before it is committed by the same second reader that reads a staged batch, defined in one place.

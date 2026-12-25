@@ -11,6 +11,8 @@ after: family-declaration.md
 
 Source: the owner, 2026-12-23: "simplest version to me is: if a family elects to have a roadmap in a docs repo, that roadmap is for the whole family, otherwise roadmaps are per repo." And: "so touches are already settled by specs, I think that means we can remove them from roadmap. drop labels also."
 
+Build after `family-declaration`
+
 ## Intent
 
 The roadmap says less and says it in one word. A scope's list is its `entries`. A scope carries no `touches` and no labels. An entry may wait on one item in another repo. A family that keeps a roadmap in its docs repo has that one roadmap for all its members, each of which holds its own items; any other repo holds its own roadmap.

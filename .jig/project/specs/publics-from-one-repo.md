@@ -11,6 +11,8 @@ after: family-declaration.md
 
 Source: the owner, 2026-12-23, on what replaces a family of related public tools: "all we really need is the ability to export some of a private repo to a public one." He raised keeping related tools in one private repo that publishes each as a separate public, and on that being unspecced: "spec it"
 
+Build after `family-declaration`
+
 ## Intent
 
 Related products can live in one private repo, each in its own folder, and each be published as a public repo that looks like it was written on its own: the product's folder is the public's top level. A release writes only the publics whose files changed. The owner asked for the arrangement to be specced; how it works is this spec's design, each part marked below.
