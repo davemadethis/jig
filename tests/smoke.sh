@@ -2290,9 +2290,10 @@ msg="hazards: exposure rising refuses each declared hazard with no sign-off or o
 hz "b['exposure'] = 'invited people'; b['hazards'] = ['money', 'a physical device']; b['hazard_signoffs'] = {'money': '2020-01-01'}"
 out=$($J release 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'money: exposure rises from the owner to invited people.*holds 2020-01-01, before v0.1.0' && echo \"\$0\" | grep -q 'a physical device: .*holds no day' && echo \"\$0\" | grep -q 'covers only the hazard refusals (money, a physical device)'" "$out"
-msg="hazards: signed off since the last release, it releases, and at the same exposure the next asks nothing"
+msg="hazards: signed off since the last release, it releases"
 hz "b['hazard_signoffs'] = {h: '$(date +%F)' for h in b['hazards']}"
 expect_pass sh -c "$J release >/dev/null 2>&1 && git tag | grep -qx v0.1.1"
+msg="hazards: at the same exposure, a hazard with no sign-off holds nothing"
 hz "b['hazards'].append('legal limits')"; expect_pass $J release
 git tag -d v0.1.0 v0.1.1 v0.1.2 >/dev/null 2>&1; git reset -q --hard "$h0"
 msg="hazards: a first release to the public refuses where the privacy search can't run whole, naming what is missing"
@@ -13212,7 +13213,7 @@ out=$($JREL --version 0.2.0 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D24' && ! git tag | grep -qx v0.2.0" "$out"
 msg="D24: with data.restored after the last tag, it releases"
 # Going public also asks for the privacy search and money's sign-off.
-printf '{"name": "ann-dev", "email": "ann-dev@users.noreply.github.com", "names": ["Ann Example"], "emails": ["ann@example.test"]}\n' > "$(dirname "$JIG_CONFIG")/identity.json"
+printf '{"name": "t", "email": "t@t", "names": ["Ann Example"], "emails": ["ann@example.test"]}\n' > "$(dirname "$JIG_CONFIG")/identity.json"
 [ -f "$JIG_CONFIG" ] || echo '{}' > "$JIG_CONFIG"
 dset "import datetime; c['data']['restored'] = (datetime.date.today() + datetime.timedelta(days=1)).isoformat(); c['hazard_signoffs'] = {'money': c['data']['restored']}" "restored"
 out=$($JREL --version 0.2.0 2>&1); rc=$?
