@@ -1194,7 +1194,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     if LOG in guarded or records:
         out += log_rules(trunk, staged, on_trunk(trunk, branch))
         out += move_rules(trunk, staged, meta)
-    # A glossary change re-checks the ideas' labels, as it does the roadmap's: a term dropped or
+    # A glossary change re-checks the ideas' labels: a term dropped or
     # renamed re-points the label in the same commit.
     if any(is_idea(p) for p in guarded) or GLOSSARY in guarded:
         out += ideas_rules(trunk, staged, on_trunk(trunk, branch))
@@ -9160,7 +9160,7 @@ def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str
 
 def idea_labels(e: dict) -> list[tuple[int, list[str]]]:
     """Each `(labels …)` line of idea E, a line of its own after its status line, with its line
-    number in its file. Read by split_labels, as a scope's labels are: one reader for both."""
+    number in its file."""
     out, lines = [], e["block"].splitlines()
     status = next((k for k in range(1, len(lines)) if lines[k].strip()), len(lines))
     for k in range(status + 1, len(lines)):
@@ -9171,9 +9171,8 @@ def idea_labels(e: dict) -> list[tuple[int, list[str]]]:
 
 
 def idea_glossary(staged: bool | None = None) -> tuple[str | None, str]:
-    """The glossary an idea's labels name terms of, and its name as a refusal says it: the one a
-    scope's labels are checked against here, the metarepo's in a family that plans from its
-    roadmap, this repo's own otherwise, as the change being committed has it (STAGED), or as
+    """The glossary an idea's labels name terms of, and its name as a refusal says it: the
+    metarepo's in a family that plans from its roadmap, this repo's own otherwise, as the change being committed has it (STAGED), or as
     trunk has it when None."""
     fam = family()
     if fam.reads_meta:
@@ -9192,7 +9191,7 @@ def idea_state(e: dict) -> str:
 def cmd_ideas(root: Path, args) -> int:
     """`jig ideas [--label L]…`: the research list. Each idea with its id, title, status, labels
     and the pages it touches; in a metarepo each registered pararepo's too, read on its trunk as
-    peers are, named by repo. --label keeps those carrying it, matched as `jig roadmap --label` is."""
+    peers are, named by repo. --label keeps those carrying it, any case and spacing."""
     trunk = Board.load(root).trunk
     glossary, _ = idea_glossary()
     want = None
@@ -9231,8 +9230,7 @@ def cmd_ideas(root: Path, args) -> int:
 
 
 def ideas_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str]:
-    """The `- **Labels:**` of each idea the change adds or changes, judged as a scope's labels
-    are: one reader for both."""
+    """The `- **Labels:**` of each idea the change adds or changes, judged by label_problems."""
     base, new = entries_at(since_trunk(trunk)), entries_staged(staged)
     ideas = idea_entries(new)
     glossary, kept = idea_label_check(ideas, base, staged, IDEAS)
@@ -14613,10 +14611,9 @@ NO_PHASE = "No phase"
 RESERVED = (NO_PHASE.lower(),)
 
 
-# `(labels teleport, wallet-compatibility)` on a scope or a `No phase` item: the features it
-# touches, each a glossary term (R1–R3, R7). Never a ref: a label orders nothing. Read only by
-# split_labels and checked only by label_problems, so every reader of labels (the roadmap, the
-# ideas log) reads and checks them one way.
+# `(labels teleport, wallet-compatibility)` on an idea: the features it is about, each a glossary
+# term. Never a ref: a label orders nothing. Read only by split_labels and checked only by
+# label_problems.
 LABELS = re.compile(r"\s*\(labels(?:\s+([^()]*))?\)\s*$")
 
 
@@ -14631,13 +14628,13 @@ def split_labels(what: str) -> tuple[str, list[str] | None]:
 
 def label_fold(name: str) -> str:
     """A label or a term as it is compared: case folded, each run of spaces, `-` and `_` one
-    `-`, so the scope-style `wallet-compatibility` names the heading `Wallet compatibility`."""
+    `-`, so `wallet-compatibility` names the heading `Wallet compatibility`."""
     return re.sub(r"[\s_-]+", "-", name.casefold()).strip("-")
 
 
 def label_problems(labels: list[str] | None, glossary_text: str | None, where: str,
                    glossary: str = GLOSSARY) -> list[str]:
-    """Each way LABELS, written at WHERE (`line <n>: scope <id>`), fails the glossary
+    """Each way LABELS, written at WHERE, fails the glossary
     GLOSSARY_TEXT (None when there is none): a label naming no term, after label_fold, or a
     `(labels)` naming nothing. GLOSSARY is the file as a refusal names it."""
     if labels is None:
@@ -14702,7 +14699,7 @@ ROADMAP_RECORDS = {
     "phase": {"product": "Product", "name": "alpha", "note": "What the phase is for, in prose.",
               "exit": [{"text": "What is true when the phase is done", "done": False}],
               "after": ["Product beta/scope"], "needed_by": ["Other alpha/scope"], "scopes": []},
-    "scope": {"id": "scope", "text": "What the scope is for", "labels": ["feature"],
+    "scope": {"id": "scope", "text": "What the scope is for",
               "after": ["alpha/other"], "needed_by": ["Other alpha/scope"],
               "holds": ["01KCZ3Q8M2V7H4N6PXRB5TAD9C", "01KCZ3Q8M2V7H4N6PXRB5TAD9D"]},
     "no_phase": {"entry": "01KCZ3Q8M2V7H4N6PXRB5TAD9E", "product": "Product"},
@@ -14851,7 +14848,7 @@ def strs(v) -> list[str]:
 def roadmap_phases(raw: str, problems: list[str] | None = None) -> list[dict]:
     """The roadmap file RAW's phases, read from its records, in the shape every reader takes:
     {name (the phase's key), product, exit: [(ticked, text)], scopes: [(id, what)], note: [lines],
-    after, needed, after_of, needed_of, labels_of, holds_of}. A scope's WHAT is its text.
+    after, needed, after_of, needed_of, holds_of}. A scope's WHAT is its text.
     Each duplicate or reserved name is added to PROBLEMS by the phase, scope or item it names."""
     problems = [] if problems is None else problems
     data = roadmap_records(raw) or {}
@@ -14872,7 +14869,7 @@ def roadmap_phases(raw: str, problems: list[str] | None = None) -> list[dict]:
                        if isinstance(e, dict)],
               "note": str(p.get("note") or "").split("\n") if p.get("note") else [],
               "after": after, "after_line": 1 if after else 0, "needed": needed,
-              "scopes": [], "after_of": {}, "needed_of": {}, "labels_of": {}, "holds_of": {}}
+              "scopes": [], "after_of": {}, "needed_of": {}, "holds_of": {}}
         for s in p.get("scopes") or []:
             if not isinstance(s, dict) or not s.get("id"):
                 continue
@@ -14886,8 +14883,6 @@ def roadmap_phases(raw: str, problems: list[str] | None = None) -> list[dict]:
                 ph["after_of"][sid] = (strs(s["after"]), 1)
             if s.get("needed_by"):
                 ph["needed_of"][sid] = strs(s["needed_by"])
-            if s.get("labels"):
-                ph["labels_of"][sid] = (strs(s["labels"]), 1)
         phases.append(ph)
     return phases
 
@@ -14895,8 +14890,8 @@ def roadmap_phases(raw: str, problems: list[str] | None = None) -> list[dict]:
 def roadmap_list_items(raw: str, problems: list[str] | None = None) -> list[dict]:
     """The roadmap file RAW's No phase entries, read from its records, each {id (the entry),
     sid (`<list>/<entry>`, jig's own key), list (its list's key, the holder `jig roadmap hold`
-    names), entry, what, text, after, needed, labels, line}.
-    An entry carries no text, waits or labels: the work is the doc or spec it names. The
+    names), entry, what, text, after, needed, line}.
+    An entry carries no text and no waits: the work is the doc or spec it names. The
     list's order is the order its work starts in."""
     problems = [] if problems is None else problems
     data = roadmap_records(raw) or {}
@@ -14907,7 +14902,7 @@ def roadmap_list_items(raw: str, problems: list[str] | None = None) -> list[dict
         at = list_key(str(i.get("product") or ""))
         sid = f"{at}/{i['entry']}"
         items.append({"id": i["entry"], "sid": sid, "list": at, "entry": i["entry"], "what": i["entry"],
-                      "text": i["entry"], "after": [], "needed": [], "labels": None, "line": 0})
+                      "text": i["entry"], "after": [], "needed": [], "line": 0})
     return items
 
 
@@ -15120,14 +15115,10 @@ def entry_cell(n: int, h: dict) -> str:
 
 
 def show_box(title: str, scopes: list[dict], col: dict[str, int], lo: int, hi: int) -> list[str]:
-    """A box over columns LO..HI holding SCOPES, each in its column; within a column, scopes
-    sharing a first label sit together, in the order the first of each appears."""
+    """A box over columns LO..HI holding SCOPES, each in its column, in their order."""
     cols: dict[int, list[dict]] = {}
     for s in scopes:
         cols.setdefault(col[s["id"]], []).append(s)
-    for c, ss in cols.items():
-        firsts = list(dict.fromkeys((x.get("labels") or [""])[0] for x in ss))
-        ss.sort(key=lambda x: firsts.index((x.get("labels") or [""])[0]))
     # A scope's entries sit under it, in its column and in their order.
     drawn = {c: [x for s in ss for x in [show_cell(s)] + [entry_cell(n, h) for n, h in enumerate(
         s.get("holds") or [] if "entry" not in s else [], 1)]] for c, ss in cols.items()}
@@ -15209,17 +15200,6 @@ def roadmap_owners(fam: "Family", glossary: str | None = None) -> dict[str, str]
     if fam.kind != "meta":
         return {}
     return term_owners(glossary) if glossary is not None else fam.owners
-
-
-def roadmap_label_problems(text: str, glossary_text: str | None, glossary: str = GLOSSARY) -> list[str]:
-    """Each label of TEXT's scopes and items that label_problems refuses, by line."""
-    out = []
-    for p in roadmap_phases(text):
-        for sid, (labels, n) in p["labels_of"].items():
-            out += label_problems(labels, glossary_text, f"line {n}: scope {sid}", glossary)
-    for i in roadmap_list_items(text):
-        out += label_problems(i["labels"], glossary_text, f"line {i['line']}: {i['sid']}", glossary)
-    return out
 
 
 def waits_of(p: dict, sid: str) -> list[str]:
@@ -15730,7 +15710,7 @@ class Family:
         self.root, self.trunk = root, trunk
         self.kind, self.meta_loc, self.meta_name = "own", None, ""
         self.text = at_rev(trunk, ROADMAP)
-        # The glossary labels name terms of: the metarepo's in a family, read where the roadmap
+        # The glossary ideas' labels name terms of: the metarepo's in a family, read where the roadmap
         # is; a repo's own otherwise. None when there is none, or it can't be reached.
         self.glossary: str | None = at_rev(trunk, GLOSSARY) or None
         self.owners: dict[str, str] = {}
@@ -15925,7 +15905,7 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     hold = lambda e: {"entry": e, "name": names.get(e, e), "state": state_of(e), "path": own.get(e, "")}
     for p in phases + [lp]:
         p["scopes"] = [{"id": sid, "what": what,
-                        "after": waits_of(p, sid), "labels": p.get("labels_of", {}).get(sid, ([], 0))[0],
+                        "after": waits_of(p, sid),
                         "holds": [hold(e) for e in p.get("holds_of", {}).get(sid, [])]}
                        for sid, what in p["scopes"]]
         for s in p["scopes"]:
@@ -15938,7 +15918,7 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
         p["done"] = not p["empty"] and all(s["state"] == "done" for s in p["scopes"]) and all(t for t, _ in p["exit"])
     # A No phase entry is its own work: its state is the entry's (waiting, under way or done).
     for s, i in zip(lp["scopes"], items):
-        s.update(item=i["id"], line=0, labels=[], entry=i["entry"],
+        s.update(item=i["id"], line=0, entry=i["entry"],
                  list=i["list"], state=state_of(i["entry"]), holds=[hold(i["entry"])],
                  product=product_of(i["list"].rsplit(" ", 2)[0] if i["list"] != NO_PHASE else "", owners))
     # Specs and notes are read from every repo reached; a product's owner out of reach may hold
@@ -16133,7 +16113,7 @@ def seed_held(root: Path, main: Path, trunk: str, write: bool) -> str:
 
 
 # `jig roadmap`'s filters, each repeatable: values of one flag are or'd, different flags and'ed.
-# One table, so a new filter (a label, say) is one row here and its test in roadmap_filter,
+# One table, so a new filter is one row here and its test in roadmap_filter,
 # which refuses a row it has no test for: a filter it ignored would print the whole roadmap.
 ROADMAP_FILTERS = {
     "product": "a product's term, as its glossary section names it",
@@ -16141,7 +16121,6 @@ ROADMAP_FILTERS = {
     "type": "prototype, pilot or production",
     "state": "open, taken, done, blocked (open and waiting) or unknown",
     "owner": "the repo that owns the work: a product's Repo:, or this repo for its own phases",
-    "label": "a glossary term a scope or item carries as a label, any case and spacing",
 }
 FILTER_STATES = ("open", "taken", "done", "blocked", "unknown")
 
@@ -16153,8 +16132,7 @@ def roadmap_filters(args) -> dict[str, set[str]]:
 
 def roadmap_filter(phases: list[dict], items: list[dict], filt: dict[str, set[str]],
                    owners: dict[str, str], me: str, mine: set[str] = frozenset(),
-                   self_names: set[str] = frozenset(), ident=str.casefold,
-                   glossary: str | None = None) -> tuple[list[dict], list[dict]]:
+                   self_names: set[str] = frozenset(), ident=str.casefold) -> tuple[list[dict], list[dict]]:
     """(phases, items) FILT chooses. Product, phase, type and owner choose phases; state chooses
     scopes within them, and a phase it leaves with no scope goes. A list item matches product,
     owner and state; `No phase` among the phases chooses the lists, and a type leaves them out.
@@ -16162,9 +16140,8 @@ def roadmap_filter(phases: list[dict], items: list[dict], filt: dict[str, set[st
     value naming this repo by any name jig knows it by (SELF_NAMES) means the owners in MINE.
     Owners are compared as IDENT reads them, one repo however it is named (an alias, its listed
     name). A value naming nothing jig knows dies, naming the known ones, so a typo never
-    reads as an empty roadmap. A label, like a state, chooses scopes within the phases; it
-    names a term of GLOSSARY, the glossary's text, as label_problems judges a label."""
-    if untested := sorted(set(filt) - {"product", "phase", "type", "state", "owner", "label"}):
+    reads as an empty roadmap."""
+    if untested := sorted(set(filt) - {"product", "phase", "type", "state", "owner"}):
         die(f"--{untested[0]} has no test in roadmap_filter: add one there, or the filter would "
             "print the whole roadmap")
     owner_of = lambda pr: ident(owners[pr] if pr and owners.get(pr, "") else me)
@@ -16184,14 +16161,8 @@ def roadmap_filter(phases: list[dict], items: list[dict], filt: dict[str, set[st
     }
     also = {"phase": {(p["name"][len(p["product"]):].strip() if p["product"] else p["name"]).casefold()
                       for p in phases}}
-    if "label" in filt:
-        terms = glossary_terms(glossary or "")
-        if bad := sorted(v for v in filt["label"] if label_problems([v], glossary, "")):
-            die(f"--label {', '.join(bad)}: no glossary term" + (f"; known: {', '.join(terms)}" if terms else
-                                                                 ": this repo's labels have no glossary"))
-        filt = dict(filt, label={label_fold(v) for v in filt["label"]})
     for k, vals in filt.items():
-        if k in ("owner", "label"):
+        if k == "owner":
             continue
         if bad := sorted(vals - {x.casefold() for x in known[k]} - also.get(k, set())):
             die(f"--{k} {', '.join(bad)}: {'no such ' + k if known[k] else 'this roadmap has no ' + k + 's'}"
@@ -16201,8 +16172,6 @@ def roadmap_filter(phases: list[dict], items: list[dict], filt: dict[str, set[st
         return k not in filt or value.casefold() in filt[k]
 
     def scope_in(s: dict) -> bool:
-        if "label" in filt and not {label_fold(l) for l in s.get("labels") or []} & filt["label"]:
-            return False
         if "state" not in filt:
             return True
         states = {s["state"]} | ({"blocked"} if s["state"] == "open" and s.get("waits") else set())
@@ -16219,7 +16188,7 @@ def roadmap_filter(phases: list[dict], items: list[dict], filt: dict[str, set[st
         if "phase" in filt and not ({p["name"].casefold(), own.casefold()} & filt["phase"]):
             continue
         scopes = [s for s in p["scopes"] if scope_in(s)]
-        if ("state" in filt or "label" in filt) and not scopes:
+        if "state" in filt and not scopes:
             continue
         out.append(dict(p, scopes=scopes))
     # A No phase entry is in no phase: `--phase "No phase"`, or its product's list by name,
@@ -16277,8 +16246,7 @@ def cmd_roadmap(root: Path, args) -> int:
     def repo_ident(name: str) -> str:
         found = repo_matches(name)
         return (found[0] if len(found) == 1 else name).casefold()
-    shown, shown_items = roadmap_filter(phases, items, filt, fam.owners, me, mine, names, repo_ident,
-                                        fam.glossary)
+    shown, shown_items = roadmap_filter(phases, items, filt, fam.owners, me, mine, names, repo_ident)
     # The chart and the query go to stdout alone, so they can be piped; the problems still
     # print, to stderr.
     say = (lambda *a: print(*a, file=sys.stderr)) if args.show or args.json or args.id else print
@@ -16301,10 +16269,6 @@ def cmd_roadmap(root: Path, args) -> int:
             "entry is placed or done")
     if filt and not shown and not shown_items:
         say("nothing in the roadmap matches these filters")
-    for line in label_heads(fam, {label_fold(v) for v in filt.get("label", ())}):
-        say(line)
-    # Read by label, the work may be any repo's: each line names whose.
-    whose = (lambda s: work_owner(fam, s.get("product", ""))) if "label" in filt else (lambda s: "")
     if args.show == "show":
         print(render_show(shown, shown_items, args.width), end="")
         return 1 if problems else 0
@@ -16320,15 +16284,14 @@ def cmd_roadmap(root: Path, args) -> int:
         for t, what in p["exit"]:
             print(f"  [{'x' if t else ' '}] {what}")
         for s in p["scopes"]:
-            labels = f"labels {', '.join(s['labels'])}" if s["labels"] else ""
             waits = after(s) if s["state"] == "open" else ""
-            print(f"  {s['id']:<24} {s['state']:<6} {'  '.join(x for x in (whose(s), labels, waits) if x)}".rstrip())
+            print(f"  {s['id']:<24} {s['state']:<6} {waits}".rstrip())
             for n, h in enumerate(s["holds"], 1):
                 print(f"    {n}. {called[h['entry']]}  {h['state']}  {after(h)}".rstrip())
     for at in dict.fromkeys(s["list"] for s in shown_items):
         print(at)
         for n, s in enumerate((s for s in shown_items if s["list"] == at), 1):
-            print(f"  {n}. {called[s['entry']]}  {s['state']}  {'  '.join(x for x in (whose(s), after(s)) if x)}".rstrip())
+            print(f"  {n}. {called[s['entry']]}  {s['state']}  {after(s)}".rstrip())
     return 1 if problems else 0
 
 
@@ -16380,45 +16343,17 @@ def roadmap_query(raw: str, phases: list[dict], items: list[dict], ids: list[str
 
 
 def roadmap_problems(text: str, fam: "Family", trunk: str, snap: "Snapshot | None" = None) -> list[str]:
-    """Each thing in roadmap TEXT jig refuses or reports, by line: its shape, its refs, its
-    labels, an owner jig doesn't know.
+    """Each thing in roadmap TEXT jig refuses or reports, by line: its shape, its refs,
+    an owner jig doesn't know.
     `jig roadmap` prints them; `jig roadmap edit` refuses a draft holding any."""
     problems: list[str] = []
     parsed = roadmap_phases(text, problems)
     roadmap_list_items(text, problems)
     problems += wait_problems(text, fam, snap or Snapshot(trunk), trunk)
     problems += type_problems(parsed, fam.owners, fam.phase_terms())
-    problems += roadmap_label_problems(text, fam.glossary, fam.glossary_name)
     problems += [f"product {pr}: its Repo: names {o}, which `jig repos` doesn't know"
                  for pr, o in fam.unknown_owners()]
     return [unline(x) for x in problems]
-
-
-def label_heads(fam: "Family", labels: set[str]) -> list[str]:
-    """`<term>: owned by <repo>` for each glossary term LABELS (label_fold'ed) name under a
-    product, with its controlling repo (the product's `Repo:`, or this repo for its own): what
-    `--label` is headed by, so a repo sees whose feature the work leans on (R2)."""
-    if fam.kind == "own":
-        return []
-    meta = fam.meta_name if fam.kind == "para" else "this repo"
-    out = {}
-    for e in glossary_entries(fam.glossary or ""):
-        # A shared term, under `Basic terms`, belongs to no product: no repo heads it.
-        if e["level"] <= 3 and not e["title"] and label_fold(e["name"]) in labels \
-                and (e["product"] or e["level"] == 1) \
-                and e["product"] != BASIC_TERMS and e["name"] != BASIC_TERMS:
-            product = e["name"] if e["level"] == 1 else e["product"]
-            out[e["name"]] = fam.owners.get(product, "") or meta
-    return [f"{t}: owned by {o}" for t, o in sorted(out.items())]
-
-
-def work_owner(fam: "Family", product: str) -> str:
-    """The repo that builds work under PRODUCT ("" for the roadmap's own sections), as `--label`
-    names it; "" in a stand-alone repo, where everything is its own."""
-    if fam.kind == "own":
-        return ""
-    owner = fam.owners.get(product, "") if product else ""
-    return owner or (fam.meta_name if fam.kind == "para" else "this repo")
 
 
 # ------------------------------------------------------------- the edit command
@@ -16619,7 +16554,7 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
             "so nothing uncommitted is overwritten")
     # An item's `after:` naming what the draft renames changes in the same commit, so it is read as
     # the checkout has it.
-    if out := roadmap_problems(new, fam, set(Snapshot(trunk).ls("docs/")), trunk, Snapshot(where="files")):
+    if out := roadmap_problems(new, fam, trunk, Snapshot(where="files")):
         for x in out:
             print(f"{draft}: {unline(x)}" if not x.startswith(ROADMAP) else x)
         print("nothing written")
@@ -16994,12 +16929,6 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
         out += [wait_line(x) for x in problems]
     elif written:
         out += [wait_line(x) for x in wait_problems(text, fam, here, trunk, written)]
-    if on_trunk and (ROADMAP in paths or GLOSSARY in guarded):
-        # Checked on either file's change: a glossary commit dropping or renaming a term a
-        # label names re-points the label in the same commit, as a dropped scope's specs are.
-        hint = (f" ({GLOSSARY} changes in this commit: re-point or drop the label in it)"
-                if GLOSSARY in guarded else "")
-        out += [f"{ROADMAP} {unline(x)}{hint}" for x in roadmap_label_problems(text, in_index(GLOSSARY, staged) or None)]
     return out
 
 
