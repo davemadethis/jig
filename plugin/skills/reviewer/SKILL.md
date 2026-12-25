@@ -157,7 +157,8 @@ drafts.
 
 The first review of a job is review-work. After it, a fix or a sync resolved by hand gets a
 review-change: the subagent at the same reviewer's settings, as Dispatch says, given the
-delta, the previous review's findings, the spec and `AGENTS.md`. The delta of a fix is `git diff <last recorded review>..HEAD` (the commit `jig
+delta, the builder's report with its list of changed tests, the previous review's findings, the
+spec and `AGENTS.md`. The delta of a fix is `git diff <last recorded review>..HEAD` (the commit `jig
 handoff` named when it refused); of a sync resolved by hand, `git show --remerge-diff <merge>`
 and `git diff <merge>..HEAD`, never trunk's work the merge brought in. It asks: does the delta
 fix what the findings named, and does it break anything they didn't? Question 11 holds for the
@@ -171,16 +172,19 @@ and nor does a commit that only re-stamps cites rows, a sync settled by one incl
 
 Rank findings: **blocking** (wrong, or misses the spec) / **should-fix** / **optional**.
 Tie each blocking finding to what it breaks: a promise in `.jig/product/promises.md` by its id
-(a principle by what it rules out), or a line of the spec. A
-diff that changes a promise without the owner's word on its card is blocking.
+(a principle by what it rules out), or a line of the spec. A diff that changes a promise
+without the owner's word on its card is blocking.
 
 **What binds.** A line binds only as far as an owner's quote or a decision says it. Every finding
 names the spec line it rests on and that line's source, and calls something the owner's only by
-quoting the owner or a decision. A promise, a ruleset's rule and a question above that says
-blocking bind too. A finding that would be blocking or should-fix but rests on any other line (an
-`[assumed]` or `Interpreted:` line, an Intent or Done when line beyond its quote, or no line) is a
-**scope question** for the owner: listed apart from the blocking findings, never counted in
-`--blocking`, and offering "amend or drop the line" beside "keep the line and change the code".
+quoting the owner or a decision. A promise, a ruling under a grant, a ruleset's rule and a
+question above that says blocking bind too. A finding that would be blocking or should-fix but
+rests on any other line (an `[assumed]` or `Interpreted:` line, an Intent or Done when line beyond
+its quote), or asks for behavior no line asks for, is a **scope question** for the owner:
+listed apart from the blocking findings, never counted in `--blocking`, and offering "amend or drop
+the line" beside "keep the line and change the code".
+A defect in what the diff itself does (a crash, lost data, a regression) is an ordinary finding,
+spec line or none.
 
 **The class.** A blocking finding names its class, the rule it breaks in one line ("a claim stated
 outside its home", "an amount written without its one writer"), and a claim's finding its home.

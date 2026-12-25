@@ -180,6 +180,7 @@ Every requirement in a spec says where it came from, so an `[assumed]` line, a r
 - Interpreted: `jig consolidate` is gone, so the drafter's Touches line gives the reason that stands today, that `jig open` reads only Touches.
 - Interpreted: a page's `## Invariants` now holds pointers to `promises.md`, so the systems ruleset says the fact becomes an invariant only once a test or a check step holds it, pointing to `rules-docs.md` (Promises).
 - Interpreted: `rules-tests.md` is still staged, so the reviewer's changed-test question stands on its own and doesn't cite T4. The class example naming `repo_ref` is written generically, as `plugin/` names no repo's own code.
+- Interpreted, asked of the owner: "or no line" means a finding that asks for behavior no line asks for. a. (recommended, built) a defect in what the diff itself does (a crash, lost data, a regression) is an ordinary finding; b. every blocking or should-fix finding on no line goes to the owner. Because the owner's words are about the drafter's lines, and a crash has one realistic answer.
 - Interpreted: the builder's list of changed tests reaches the reviewer in the report its brief carries, since the handoff note is written after the review.
 
 

@@ -99,12 +99,12 @@ for the owner to decide ends with its summary alone, no question.
 - **Every named choice is offered.** Every choice a block's name or context names gets an
   option of its own, and a block names no choice it doesn't offer.
 
-  > Before: "Item ids: keep numbered ids, or switch to random ids?", with the buttons "keep
-  > numbered ids" and "drop ids entirely". The context named random ids and offered none; it
-  > offered a choice it never named.
+  > Before: "Codes for planned work: keep numbered codes, or switch to random ones?", with the
+  > buttons "keep numbered codes" and "drop the codes". The context named random codes and
+  > offered none; it offered a choice it never named.
   >
-  > After: "Item ids: keep numbered ids, switch to random ids, or drop them?", with a button
-  > for each of the three.
+  > After: "Codes for planned work: keep numbered codes, switch to random ones, or drop them?",
+  > with a button for each of the three.
 - **Three standing buttons on every block: Elaborate, Hold and Other.** Elaborate fills
   `on <item>: show me these options with more context`; Hold fills
   `on <item>: hold until I can provide more context`. Other opens a text box on that block;
@@ -175,12 +175,13 @@ Releases
    b. wait for more changes before releasing
    Or: elaborate, hold, other.
 Held
-3. Item ids
-   What: "ids never name a repo".
-   Why: random ids or none both fit those words.
-   How: random ids, since staged files still need a name to point at.
-   a. switch to random ids (recommended)
-   b. drop ids entirely
+3. Codes for planned work
+   What: each planned piece of work has a code that other files point to. The owner: "a code
+     never says which project it is from".
+   Why: a random code and no code at all both fit those words.
+   How: random codes; with none, every pointer breaks when a piece of work is renamed.
+   a. give each piece of work a random code (recommended)
+   b. drop the codes and point by title
    Or: elaborate, hold, other.
 Reply like: 1a; and 2 hold; and 3: <your words>
 ```
@@ -220,11 +221,11 @@ const decisions = [
     options: ["release after the sign-in fix merges", "wait for more changes before releasing"] }
 ];
 const held = [
-  { group: "Ids", name: "item ids",
-    what: "The owner: \"ids never name a repo\".",
-    why: "Random ids or none both fit those words.",
-    how: "Random ids, since staged files still need a name to point at.",
-    options: ["switch to random ids", "drop ids entirely"] }
+  { group: "Naming", name: "codes for planned work",
+    what: "Each planned piece of work has a code that other files point to. The owner: \"a code never says which project it is from\".",
+    why: "A random code and no code at all both fit those words.",
+    how: "Random codes; with none, every pointer breaks when a piece of work is renamed.",
+    options: ["give each piece of work a random code", "drop the codes and point by title"] }
 ];
 const standing = {
   Elaborate: d => `on ${d}: show me these options with more context`,

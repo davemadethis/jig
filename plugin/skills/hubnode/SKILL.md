@@ -238,8 +238,8 @@ or an `Interpreted:` line you accept. Send the answer back quoted and dated: the
 the spec's Decisions, where a line dropped or amended closes the finding and a line kept makes it a
 fix.
 
-A gap in jig itself, yours or a subnode's find, goes to the owner as a feedback report
-(`.jig/process/rules/rules-jobs.md`, The rules), never into a session's memory.
+A gap in jig itself, yours or a subnode's find, is told to the owner, for them to call
+`/jig:feedback` (`.jig/process/rules/rules-jobs.md`, The rules), and never goes into a session's memory.
 
 At a worker's third strike `jig next` names the investigator: start it from
 `/jig:investigator`'s brief, in the job's worktree. Put each finding of its bug spec to the owner
