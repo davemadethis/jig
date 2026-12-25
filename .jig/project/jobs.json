@@ -145,7 +145,8 @@
       "plugin/templates/jig/process/rules/rules-jobs.md",
       "plugin/skills/hubnode/SKILL.md",
       "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/reviewer/SKILL.md"
+      "plugin/skills/reviewer/SKILL.md",
+      "docs/jobs.md"
     ],
     "reserved": {}
   },
