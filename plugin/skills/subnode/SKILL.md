@@ -28,6 +28,8 @@ version alone goes on.
    checkout you commit nothing, and leave nothing that no commit carries: the command that
    records your step removes it, and refuses while it holds a tracked change or an untracked
    file that isn't ignored.
+   A staged doc that is not in your worktree is in the trunk checkout's `.jig/project/staging/`:
+   ask the hubnode for it, and never write it again from a description.
 3. `jig rules`. If you are behind trunk and your role builds (the worker), `jig sync` and run the
    checks before changing anything.
 4. Load the role your brief names: `/jig:drafter`, `/jig:investigator`, `/jig:worker`, `/jig:reviewer`,

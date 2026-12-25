@@ -501,6 +501,36 @@ r = json.loads(subprocess.check_output(['python3', '.jig/jig.py', 'survey', '--j
 assert r['not_docs_unmatched'] == ['plugin/'], r['not_docs_unmatched']"
 }
 
+# ---------------------------------------------------------------- survey
+sec_survey() {
+mkdir -p "$T/gone/src/old" "$T/gone/docs/pay" && cd "$T/gone" && git init -q -b main && git config user.email t@t && git config user.name t
+tjig; $J init --visibility private --no-hooks >/dev/null
+printf 'x\n' | tee src/gone.py src/kept.py src/old/a.py >/dev/null
+cat > docs/pay/pay.md <<'MD'
+# Pay
+
+Pay is `src/kept.py` and `src/gone.py`, run by `python3 src/gone.py`.
+The parts are in `src/old/`, the entry is `src/gone.py:12`, and `src/never.py` is an example.
+
+```
+`src/gone.py`
+```
+MD
+git add -A && git commit -qm init
+msg="survey: a page whose paths are all on trunk is not listed"
+expect_pass hrsurvey "assert r['gone_paths'] == [], r['gone_paths']"
+git rm -qr src/gone.py src/old && git commit -qm drop
+msg="survey: a backticked path trunk deleted is listed with its page and line, a folder and a path:line too; a command, a fenced line and a path never on trunk are not"
+expect_pass hrsurvey "assert [(e['path'], e['line'], e['names']) for e in r['gone_paths']] == [
+    ('docs/pay/pay.md', 3, 'src/gone.py'), ('docs/pay/pay.md', 4, 'src/old/'), ('docs/pay/pay.md', 4, 'src/gone.py:12')], r['gone_paths']"
+msg="survey: prints the gone path and exits 0, and the commit hook's rules refuse nothing for it"
+out=$($J survey 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qxF '  docs/pay/pay.md:3: src/gone.py' && $J rules >/dev/null" "$out"
+msg="survey: run from a subfolder, a path deleted and later added back is not listed"
+mkdir -p src && printf 'x\n' > src/gone.py && git add -A && git commit -qm back
+expect_pass sh -c "cd docs && python3 ../.jig/jig.py survey --json | python3 -c \"import json, sys; g = [e['names'] for e in json.load(sys.stdin)['gone_paths']]; assert g == ['src/old/'], g\""
+}
+
 # ---------------------------------------------------------------- update
 sec_update() {
 msg="update: same stamp, different jig.py and rules-jobs.md: both replaced, hooks rewritten, nothing moves, the repo's setup.sh kept byte for byte"
@@ -1527,8 +1557,8 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q feedback-2026-12-21-x 
 [ "$rc" = 0 ] || echo "$out"
 $J repos remove kelvar >/dev/null; cd "$M"
 
-msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner or report on jig are user-only; read-only ones stay listed"
-expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt designer feedback grant init introduce relay release repos send update "
+msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner, save a designer's record or report on jig are user-only; read-only ones stay listed"
+expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt checkpoint designer feedback grant init introduce relay release repos send update "
 
 msg="plugin: no skill description holds angle brackets (the desktop app reads them as XML tags)"
 expect_refuse grep -lE '^description:.*[<>]' "$P"/../skills/*/SKILL.md "$P"/skills/*/SKILL.md
@@ -9457,8 +9487,8 @@ PY
 }
 msg="help: /jig:help names every skill the plugin ships, and none that doesn't exist"
 expect_pass helpcheck "$SK"
-msg="help: the person-only list is the eleven skills the specs name"
-expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt designer feedback grant init introduce relay release repos send update '"
+msg="help: the person-only list is the skills the specs name"
+expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt checkpoint designer feedback grant init introduce relay release repos send update '"
 msg="help: an agent may start it (no disable-model-invocation), and it names the commands it reads with"
 expect_pass sh -c "! grep -q '^disable-model-invocation' '$SK/help/SKILL.md' && grep -q 'jig.py status' '$SK/help/SKILL.md' && grep -q 'templates/jig/jig.py\" update' '$SK/help/SKILL.md' && grep -q 'jig.py staging' '$SK/help/SKILL.md'"
 HS="$T/help-skills"; mkdir -p "$HS" && cp -r "$SK"/. "$HS"/
@@ -11127,16 +11157,16 @@ out=$($PJ sketcher fw-widget --name s 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'jig sketcher <repo> --product fw-widget' && ! echo \"\$0\" | grep -q 'jig designer'" "$out"
 msg="sketcher: a name that isn't one folder name is refused"
 expect_pass sh -c "! $PJ sketcher fw --product widget --name ../x >/dev/null 2>&1 && ! $PJ sketcher fw --product widget --name a/b >/dev/null 2>&1 && test ! -e '$WF/sketches'"
-msg="sketcher: --name ideas makes sketches/ideas/note.md in widget's folder, prints it, widget's folder and the read marks, and leaves the repos list as it was"
+msg="sketcher: --name ideas makes sketches/ideas/ with record.md, its Change log last, and handoff.md in widget's folder, prints it, widget's folder and the read marks, and leaves the repos list as it was"
 cp "$JIG_CONFIG" "$T/rg-before.json"
 out=$($PJ sketcher fw --product widget --name ideas 2>&1)
-expect_pass sh -c "test -f '$WF/sketches/ideas/note.md' && echo \"\$0\" | grep -q '$WF/sketches/ideas\$' && echo \"\$0\" | grep -q \"designer's folder: $WF \" && echo \"\$0\" | grep -qE '^  fw +yours\$' && echo \"\$0\" | grep -qE '^  app +on request\$' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
-msg="sketcher: --name more makes a second folder and leaves ideas/note.md as it was; --name ideas again creates nothing"
-echo "made: a.md" >> "$WF/sketches/ideas/note.md"; cp "$WF/sketches/ideas/note.md" "$T/rg-note"
+expect_pass sh -c "test -f '$WF/sketches/ideas/handoff.md' && test \"\$(tail -n 1 '$WF/sketches/ideas/record.md')\" = '## Change log' && grep -qx '## Staged' '$WF/sketches/ideas/record.md' && echo \"\$0\" | grep -q '$WF/sketches/ideas\$' && echo \"\$0\" | grep -q \"designer's folder: $WF \" && echo \"\$0\" | grep -qE '^  fw +yours\$' && echo \"\$0\" | grep -qE '^  app +on request\$' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
+msg="sketcher: --name more makes a second folder and leaves ideas' record and handoff as they were; --name ideas again creates nothing"
+for f in record handoff; do echo "made: a.md" >> "$WF/sketches/ideas/$f.md"; cp "$WF/sketches/ideas/$f.md" "$T/rg-$f"; done
 $PJ sketcher fw --product widget --name more >/dev/null
 out=$($PJ sketcher fw --product widget --name ideas)
-expect_pass sh -c "test -f '$WF/sketches/more/note.md' && cmp -s '$WF/sketches/ideas/note.md' '$T/rg-note' && echo \"\$0\" | grep -q 'created: nothing' && echo \"\$0\" | grep -q '$WF/sketches/ideas\$'" "$out"
-msg="sketcher: the folder rule: ideas (2) and more (1) listed; note.md and hidden files are no sketch"
+expect_pass sh -c "test -f '$WF/sketches/more/record.md' && cmp -s '$WF/sketches/ideas/record.md' '$T/rg-record' && cmp -s '$WF/sketches/ideas/handoff.md' '$T/rg-handoff' && echo \"\$0\" | grep -q 'created: nothing' && echo \"\$0\" | grep -q '$WF/sketches/ideas\$'" "$out"
+msg="sketcher: the folder rule: ideas (2) and more (1) listed; record.md, handoff.md and hidden files are no sketch"
 printf 'x\n' > "$WF/sketches/ideas/a.md"; printf 'x\n' > "$WF/sketches/ideas/b.md"; mkdir -p "$WF/sketches/more/sub"
 printf 'x\n' > "$WF/sketches/more/sub/c.md"; printf 'x\n' > "$WF/sketches/more/.DS_Store"
 out=$($PJ designer fw --product widget)
@@ -11154,12 +11184,34 @@ expect_pass sh -c "echo \"\$0\" | grep -qx '  sketches/ideas/ (1 unmarked)' && !
 msg="sketcher: with every sketch marked no sketch folder is listed, and the folders stay on disk"
 printf -- '- sketches/ideas/b.md: declined 2026-12-05\n- sketches/ideas/a.md: parked 2026-12-06, a later line adds to the record\n' >> "$WF/record/sketches.md"
 expect_pass sh -c "$PJ designer fw --product widget | grep -qx 'sketch folders with an unmarked sketch: none' && test -d '$WF/sketches/ideas' && test -d '$WF/sketches/more'"
+msg="sketcher: designer prints a file a sketcher's record lists under Staged, its target and date, though it is marked taken; the record's other lists aren't read"
+printf '# Record\n\n## Made\n\n- sub/c.md: the case 2026-12-07\n\n## Staged\n\n- a.md: fw 2026-12-08\n- `sub/c.md`: fw 2026-12-08\n\n## Change log\n\n- b.md: fw 2026-12-09\n' > "$WF/sketches/ideas/record.md"
+$PJ designer fw --product widget > "$T/rg-staged"
+expect_pass sh -c "grep -A 3 '^staged by a sketcher, unmarked: ' '$T/rg-staged' > '$T/rg-staged3' && grep -qx '  sketches/ideas/a.md: fw 2026-12-08' '$T/rg-staged3' && grep -qx '  sketches/ideas/sub/c.md: fw 2026-12-08' '$T/rg-staged3' && grep -qx 'repos:' '$T/rg-staged3'"
+msg="sketcher: the fourth mark, with the date listed, stops that line only; it marks the sketch too"
+printf 'x\n' > "$WF/sketches/ideas/d.md"
+printf -- '- sketches/ideas/a.md: staged by the sketcher 2026-12-08\n- sketches/ideas/d.md: staged by the sketcher 2026-12-08\n' >> "$WF/record/sketches.md"
+$PJ designer fw --product widget > "$T/rg-staged"
+expect_pass sh -c "! grep -q 'sketches/ideas/a.md' '$T/rg-staged' && grep -qx '  sketches/ideas/sub/c.md: fw 2026-12-08' '$T/rg-staged' && grep -qx 'sketch folders with an unmarked sketch: none' '$T/rg-staged'"
+msg="sketcher: a file staged again on a later date is printed again, and a Staged line in another shape is printed as it is"
+printf '## Staged\n\n- a.md: fw 2026-12-08\n- a.md: fw 2026-12-10\n- sent b to fw\n' > "$WF/sketches/ideas/record.md"
+$PJ designer fw --product widget > "$T/rg-staged"
+expect_pass sh -c "grep -qx '  sketches/ideas/a.md: fw 2026-12-10' '$T/rg-staged' && ! grep -q 'a.md: fw 2026-12-08' '$T/rg-staged' && grep -q 'sketches/ideas/record.md: not .*: - sent b to fw\$' '$T/rg-staged'"
+msg="sketcher: one mark answers one line: a second repo the same day is printed until a second mark; a file name may hold a colon"
+printf '## Staged\n\n- a.md: fw 2026-12-08\n- a.md: app 2026-12-08\n- a:b.md: fw 2026-12-08\n' > "$WF/sketches/ideas/record.md"
+$PJ designer fw --product widget > "$T/rg-staged"
+printf -- '- sketches/ideas/a.md: staged by the sketcher 2026-12-08, the second\n- sketches/ideas/a:b.md: staged by the sketcher 2026-12-08\n' >> "$WF/record/sketches.md"
+$PJ designer fw --product widget > "$T/rg-staged2"
+expect_pass sh -c "! grep -q 'a.md: fw 2026' '$T/rg-staged' && grep -qx '  sketches/ideas/a.md: app 2026-12-08' '$T/rg-staged' && grep -qx '  sketches/ideas/a:b.md: fw 2026-12-08' '$T/rg-staged' && grep -qx 'staged by a sketcher, unmarked: none' '$T/rg-staged2'"
+msg="sketcher: with every staging marked, designer prints none"
+printf '## Staged\n\n- a.md: fw 2026-12-08\n' > "$WF/sketches/ideas/record.md"
+expect_pass sh -c "$PJ designer fw --product widget | grep -qx 'staged by a sketcher, unmarked: none'"
 msg="designer: a metarepo's own designer and its product designer, each with its own folder and pointer; m yours, p1 and p2 pararepos of m, x on request"
 o1=$($PJ designer m 2>&1); r1=$?; o2=$($PJ designer m --product gadget 2>&1); r2=$?
 expect_pass sh -c "test $r1$r2 = 00 && for o in \"\$0\" \"\$1\"; do echo \"\$o\" | grep -qE '^  m +yours\$' && echo \"\$o\" | grep -qE '^  p1 +reads: a pararepo of m\$' && echo \"\$o\" | grep -qE '^  p2 +reads: a pararepo of m\$' && echo \"\$o\" | grep -qE '^  x +on request\$' || exit 1; done; python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['m']; assert e['designer'].endswith('/_designers/m') and e['product_designers']['gadget'].endswith('/_designers/m-gadget'), e\"" "$o1" "$o2"
-msg="sketcher: m --product gadget --name ideas makes sketches/ideas/note.md in gadget's folder"
+msg="sketcher: m --product gadget --name ideas makes sketches/ideas/record.md in gadget's folder"
 $PJ sketcher m --product gadget --name ideas >/dev/null
-expect_pass test -f "$T/_designers/m-gadget/sketches/ideas/note.md"
+expect_pass test -f "$T/_designers/m-gadget/sketches/ideas/record.md"
 }
 
 sec_queue() {
@@ -11258,6 +11310,21 @@ out=$(listing)
 expect_pass sh -c "$Jq queue --full -- touch '$T/F2' && test -e '$T/F2' && echo \"\$0\" | grep -q '\[complete check\]'" "$out"
 touch "$T/endF"; wait $p1
 
+# The slot a run holds, told by JIG_QUEUE_SLOT: s1 and s2 overlap, s1t is a section of s1's run.
+# s2 starts once s1's section has run: it takes every token and gives none back, so an s1 still
+# waiting for its first would wait until s2 ends.
+$Jq queue -- sh -c "echo \$JIG_QUEUE_SLOT > '$T/s1'; $Jq queue --token -- sh -c 'echo \$JIG_QUEUE_SLOT' > '$T/s1t'; $(waitfor endS)" & p1=$!
+upto "test -s '$T/s1t'"
+$Jq queue -- sh -c "echo \$JIG_QUEUE_SLOT > '$T/s2'; $(waitfor endS)" & p2=$!
+upto "test -s '$T/s2'"
+msg="queue: two runs at once are told two different slots, each the number of the slot lock its run holds"
+expect_pass sh -c "test \"\$(cat '$T/s1' '$T/s2' | sort | tr -d '\n')\" = 01 && grep -q '/s1t' '$QD/slot-'\$(cat '$T/s1').lock && grep -q '/s2' '$QD/slot-'\$(cat '$T/s2').lock"
+msg="queue: a section under --token is told its run's slot"
+expect_pass cmp "$T/s1" "$T/s1t"
+touch "$T/endS"; wait $p1 $p2
+msg="queue: outside a run no slot is told"
+expect_pass sh -c 'test -z "${JIG_QUEUE_SLOT+set}"'
+
 # Tokens: 5 cores, width 2, so a budget of 5 and a minimum of 2.
 $Jq queue -- sh -c "$(eight r1)" > /dev/null 2>&1 & p1=$!
 msg="tokens: a run alone runs its budget of sections at once, and no more"
@@ -11288,8 +11355,9 @@ expect_pass sh -c "$(declare -f on); for i in \$(seq 50); do test \$(on r2) = 5 
 endall r2; wait $p2
 
 # A command that never asks for a token holds a block of them, told by JIG_QUEUE_WIDTH.
-$Jq queue -- sh -c "$Jq queue --token -- true; $(waitfor endT1)" & p1=$!
-upto "$Jq queue | grep -q 'tokens 0'"
+$Jq queue -- sh -c "$Jq queue --token -- true; touch '$T/token1'; $(waitfor endT1)" & p1=$!
+# The run has its block by then: the listing also shows tokens 0 before it is granted one.
+upto "test -e '$T/token1'"
 # A block file emptied but not removed, as when Windows refuses the removal: it holds no tokens.
 r1=$(python3 -c "import glob, json; print([json.load(open(f))['run'] for f in glob.glob('$QD/slot-*.lock') if 'endT1' in open(f).read()][0])")
 echo 0 > "$QD/block-$r1"
@@ -12514,6 +12582,27 @@ msg="privacy: text already committed never blocks a commit: only the lines it ad
 addc "see quartz-lamp, from before"; printf 'other\n' > other.md; git add -A; git commit -qm "unrelated" >/dev/null 2>&1; a=$?
 printf 'and more\n' >> doc.md; git add -A; git commit -qm "the same file" >/dev/null 2>&1; b=$?; back
 expect_pass test "$a$b" = 00
+# splits <before> <after>: <after> committed over <before> through the hooks, then without them and pushed; prints
+# "commit <exit>" and "push <exit>", each under what it said.
+splits() {
+  local p o; printf "$1" > doc.md; git add -A; git -c core.hooksPath=/dev/null commit -qm before; p=$(git rev-parse HEAD)
+  printf "$2" > doc.md; git add -A; o=$(git commit -qm after 2>&1); echo "$o
+commit $?"; git reset -q --hard "$p"
+  printf "$2" > doc.md; git add -A; git -c core.hooksPath=/dev/null commit -qm after; o=$(hookrun "$PUB" "$p"); echo "$o
+push $?"; back; }
+while IFS='|' read -r what before after line name; do
+  msg="privacy: a name one line break splits is refused by the commit and the push, at the line it starts on: $what"
+  out=$(splits "$before" "$after")
+  expect_pass sh -c "echo \"\$0\" | grep -qx 'commit 1' && echo \"\$0\" | grep -qx 'push 1' && test \$(echo \"\$0\" | grep -c 'doc.md:$line: $name → $QT') = 2" "$out"
+done <<'SPLITS'
+the added line above an unchanged one|one\n  lamp, lit\n|one\nsee quartz\n  lamp, lit\n|2|quartz lamp
+the added line below an unchanged one|one\nsee quartz\n|one\nsee quartz\n  lamp, lit\n|2|quartz lamp
+both lines added|one\n|one\n\nsee quartz\nlamp, lit\n|3|quartz lamp
+broken at its own hyphen|one\n|one\nsee quartz-\n  lamp, lit\n|2|quartz-lamp
+SPLITS
+msg="privacy: a name split over two unchanged lines never blocks, nor one whole on the unchanged line beside an added one, nor two sentences"
+a=$(splits 'see quartz\nlamp, lit\nend\n' 'new\nsee quartz\nlamp, lit\nend, new\n'; splits 'see quartz-lamp\n' 'see quartz-lamp\nnew\n'; splits 'one\n' 'made of quartz.\nLamp posts\n')
+expect_pass test "$(echo "$a" | grep -cxE '(commit|push) 0')" = 6
 msg="privacy: a merge resolved by hand reads only what neither side holds: the other side's old name, in a line and a file name, passes; a new one is refused"
 printf 'note\n' > quartz-lamp-note.md; addc "see quartz-lamp, from before"; git checkout -q -b mside "$BASE"; addc "mine"; git merge -q main >/dev/null 2>&1
 { git show main:doc.md; echo mine; } > doc.md; git add doc.md; git commit -q --no-edit >/dev/null 2>&1; a=$?
@@ -12639,6 +12728,12 @@ expect_pass sh -c "grep -qx 'literal:quartz-lamp==>$QT' '$R/replacements.txt' &&
 msg="privacy history --replacements: its last line names the rule for the commit after the rewrite"
 expect_pass sh -c "echo \"\$0\" | tail -1 | grep -q 'rules-workflow.md, After a history rewrite'" "$out"
 git branch -qD side; git tag -d v1 >/dev/null
+msg="privacy history --replacements: a name a line break splits gets a pattern that matches across that one break, and not a blank line"
+addc "see quartz"; addc "lamp, lit"; $J privacy history --replacements >/dev/null 2>&1
+expect_pass python3 -c "
+import re, sys
+pats = [l[6:].partition('==>')[0] for l in open(sys.argv[1]) if l.startswith('regex:')]
+assert len(pats) == 1 and re.search(pats[0], 'see quartz \n  lamp') and not re.search(pats[0], 'quartz\n\nlamp'), pats" "$R/replacements.txt"; back
 
 # The identity command, on a throwaway global config.
 export GIT_CONFIG_GLOBAL="$T/pv-gitconfig"; printf '[user]\n\tname = %s\n\temail = %s\n' "$PNM" "$PML" > "$GIT_CONFIG_GLOBAL"
@@ -13022,6 +13117,7 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'hold the data rules'"
 mkdir -p "$T/psql" && cat > "$T/psql/psql" <<'PSQL'
 #!/bin/sh
 sql=$(cat)
+if [ -n "$PGFAIL" ]; then printf '%s\n' "$PGFAIL" >&2; exit 2; fi
 st="$PGSTATE"
 case "$sql" in
   select*) cat "$st" ;;
@@ -13039,6 +13135,27 @@ expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'no .psql. on PATH' &&
 msg="schema setup: with no URL in the variable it fails, naming the variable"
 out=$(env -u DATABASE_URL PATH="$TU/psql:$PATH" $J schema setup 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'no URL in .\\\$DATABASE_URL.' && test ! -e '$REC'" "$out"
+msg="schema setup: a failed connection prints psql's reason, and neither the URL, its host nor the server's address"
+why='port 5432 failed: FATAL:  password authentication failed for user "app"'
+out=$(for at in '"dev-17.db.example.test" (192.0.2.7)' '"dev-17.db.example.test" (2001:db8::7)'; do PGFAIL="psql: error: connection to server at $at, $why" psetup && echo passed; done
+  DEVURL="$DEVURL?hostaddr=192.0.2.7"; PGFAIL="psql: error: connection to server at \"192.0.2.7\", $why" psetup && echo passed)
+expect_pass sh -c "test \$(echo \"\$0\" | grep -c 'failed: FATAL:  password authentication failed') = 3 && ! echo \"\$0\" | grep -qE 'passed|postgres:|dev-17|192\.0\.2\.7|2001:db8' && test ! -e '$REC'" "$out"
+msg="schema setup: psql's reason in another language, or in other words, prints no host or address either"
+out=$(DEVURL="postgres://app:pw@/x?host=devhost"
+  while IFS= read -r why; do PGFAIL="psql: $why" psetup && echo passed; done <<'WHYS'
+Fehler: Verbindung zum Server auf »devhost« (192.0.2.7), Port 5432 fehlgeschlagen: reason one
+erreur : la connexion au serveur sur « devhost » (2001:db8::7), port 5432 a échoué : reason two
+error: FATAL:  no pg_hba.conf entry for host "192.0.2.7", user "app", reason three
+error: could not translate host name "devhost" to address: reason four
+error: could not parse network address "192.0.2.300": reason five
+error: some new wording, dev-17.db.example.test at 2001:db8::7: reason six
+WHYS
+)
+expect_pass sh -c "test \$(echo \"\$0\" | grep -cE 'reason (one|two|three|four|five|six)$') = 6 && echo \"\$0\" | grep -q 'no pg_hba.conf entry for host' && ! echo \"\$0\" | grep -qE 'passed|devhost|dev-17|192\.0\.2|2001:db8'" "$out"
+msg="schema setup: a URL that doesn't parse, or names its hosts beside the first, fails with psql's reason and prints no host"
+out=$(DEVURL='postgres://app:p[w@devhost/x'; PGFAIL="psql: error: no route to devhost" psetup && echo passed
+  DEVURL='postgres://app:pw@onehost,devhost/x?host=thirdhost'; PGFAIL="psql: error: no route to (devhost) or thirdhost" psetup && echo passed)
+expect_pass sh -c "test \$(echo \"\$0\" | grep -c 'no route to') = 2 && ! echo \"\$0\" | grep -qE 'passed|devhost|thirdhost|Traceback'" "$out"
 msg="schema setup: an unmarked schema holding tables is refused, and --existing marks it"
 printf '3|\n' > "$T/pgstate"; out=$(psetup); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q -- '--existing' && test ! -e '$T/pgstate.log' && test ! -e '$REC'" "$out"
@@ -13107,12 +13224,16 @@ mkdir -p "$T/nopg" && ln -s "$(command -v git)" "$T/nopg/git" && ln -s "$(comman
 out=$(PATH="$TU/nopg" python3 .jig/jig.py schema check 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'pg_dump. is not on PATH' && echo \"\$0\" | grep -q 'nothing passes'" "$out"
 msg="schema check: with the URL's variable unset it fails, naming the variable"
-mkdir -p "$T/pg" && printf '#!/bin/sh\necho "pg_dump: error: connection to server failed" >&2\nexit 1\n' > "$T/pg/pg_dump" && chmod +x "$T/pg/pg_dump"
+mkdir -p "$T/pg" && printf '#!/bin/sh\necho "pg_dump: error: connection to server at \\"dev.example.test\\" (192.0.2.7) failed: Connection refused" >&2\nexit 1\n' > "$T/pg/pg_dump" && chmod +x "$T/pg/pg_dump"
 out=$(env -u DATABASE_URL PATH="$TU/pg:$PATH" $J schema check 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'DATABASE_URL. is not set'" "$out"
-msg="schema check: with the database unreachable it fails, giving pg_dump's reason"
+msg="schema check: with the database unreachable it fails, giving pg_dump's reason and no host or address"
 out=$(DATABASE_URL=postgres://dev.example.test/x PATH="$TU/pg:$PATH" $J schema check 2>&1); rc=$?
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'connection to server failed' && echo \"\$0\" | grep -q 'nothing passes'" "$out"
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'failed: Connection refused' && echo \"\$0\" | grep -q 'nothing passes' && ! echo \"\$0\" | grep -qE 'dev\.example|192\.0'" "$out"
+msg="schema check: pg_dump's reason keeps every line, with a URL that doesn't parse too"
+mkdir -p "$T/pgv" && printf '#!/bin/sh\necho "pg_dump: error: aborting because of server version mismatch" >&2\necho "pg_dump: detail: server version: 17.2; pg_dump version: 16.1" >&2\nexit 1\n' > "$T/pgv/pg_dump" && chmod +x "$T/pgv/pg_dump"
+out=$(DATABASE_URL='postgres://app:p[w@devhost/x' PATH="$TU/pgv:$PATH" $J schema check 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'server version mismatch' && echo \"\$0\" | grep -q 'nothing passes' && ! echo \"\$0\" | grep -qE 'devhost|Traceback'" "$out"
 
 msg="D23: the hook refuses a migration that drops with no marker line, naming the file and line"
 printf 'create table acme.orders_y (y_id bigint);\ndrop table acme.orders_old;\n' > db/migrations/002-drop.sql && git add -A
@@ -13788,7 +13909,7 @@ expect_pass test "$rcs" = 22222222
 unset NM
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release cites r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide autostart firmware"
+UNITS="rules survey merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release cites r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide autostart firmware"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
@@ -13810,7 +13931,7 @@ if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, it
   # A home of its own too, the one default left that names the machine: a command that drops the
   # variables above writes here, where the isolation case finds it, never in the owner's config.
   mkdir -p "$T/home" && export HOME="$T/home" USERPROFILE="$T/home"
-  unset JIG_QUEUE_RUN JIG_QUEUE_WIDTH
+  unset JIG_QUEUE_RUN JIG_QUEUE_WIDTH JIG_QUEUE_SLOT
   # A machine set up as the owner's are: a token key beside the repos list.
   python3 -c "import os, sys; open(sys.argv[1], 'wb').write(os.urandom(32))" "$T/token-key"
   exec > "$2/$3.out" 2>&1 < /dev/null

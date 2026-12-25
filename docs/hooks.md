@@ -11,7 +11,9 @@ so a branch can't weaken the rules it's judged by.
 
 - **pre-commit** and **pre-merge-commit** check that git's name and address are your GitHub ones
   (once `jig privacy identity` has saved them), then run the rules on what's staged. In a repo with
-  a remote anyone can read, they refuse an added line or file name that holds your name, email, home folder, machine username or session id,
+  a remote anyone can read, they refuse an added line (read with its neighbours, so a name split by one line
+  break and indentation is found, but not one with a comment mark between) or file name that holds
+  your name, email, home folder, machine username or session id,
   or names a registered repo outside this repo's [family](glossary.md#family) by anything but its
   [token](glossary.md#token), and print the `jig repos family` line that would let it pass. A commit outside the
   [job](glossary.md#job)'s files, a scarce number the branch doesn't hold, a [workaround](glossary.md#workaround) with

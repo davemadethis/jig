@@ -117,8 +117,9 @@ in this order:
    recommendation is the recommended option.
 4. Each wave in `waves`, one block: "start wave <scope>", naming its specs and its sessions as
    the `wave:` line does (recommended where the owner has no reason to hold one back), "start
-   only some of them" (each then asked as below), and Hold. Its specs get no block of
-   their own.
+   only some of them", and Hold. Its specs get no block of their own. Starting only some opens
+   no pool: each spec chosen is asked as block 5, a job of its own, whose worker starts when it
+   opens and every later session when `jig next` names its step.
 5. Each other spec whose `opens` is `now`: start it as a job? A staged file is never opened as a
    job: block 3 writes its spec, and the next run offers that spec. An item whose `opens` is
    `after` gets no block of its own: it builds after another item in its group, and once that
