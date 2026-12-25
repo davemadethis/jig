@@ -11976,6 +11976,9 @@ def classification(files: list[str], spec: dict, at: str = EXPORT) -> list[str]:
             both.append(f)
         elif not globs and not matches(f, priv):
             neither.append(f)
+    # A root renamed or mistyped would make every file private, and the next export empty the public.
+    if spec["root"] and all(public_path(f, spec) is None for f in files):
+        out.append(f"{at}: `root` {spec['root']} holds no tracked file")
     for g, fs in jig_pub.items():
         out.append(f"{at}: public glob {g} matches {DIR}/, which is private whatever the lists say "
                    f"({len(fs)} file{'s' if len(fs) > 1 else ''}, {fs[0]} first)")

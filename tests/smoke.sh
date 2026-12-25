@@ -11482,6 +11482,9 @@ expect_pass sh -c "test $rc != 0 && test $rc2 != 0 && echo \"\$0\" | grep -q 'tw
 msg="export: a root that leaves the repo is refused, and so is a public glob matching the AGENTS.md at root's top"
 twin ../a b && git add -A; out=$(git commit -qm x 2>&1); twin a b "d['twin-a']['public'] += ['a/AGENTS.md']; d['twin-a']['private'] = []" && git add -A; out2=$(git commit -qm x 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'twin-a: .root. is a folder' && echo \"\$1\" | grep -q 'a/AGENTS.md is public'" "$out" "$out2"
+msg="export: a root that holds no tracked file is refused, so a renamed folder never empties its public"
+twin gone b && git add -A; out=$(git commit -qm x 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'twin-a: .root. gone holds no tracked file'" "$out"
 msg="export: with root, no file outside the folder needs a line in that public's classification, whatever its globs match"
 twin a b && git add -A
 expect_pass git commit -qm "export to twin-a and twin-b"

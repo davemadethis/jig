@@ -46,7 +46,7 @@ per public, keyed by the public's name:
   `README.md`. Every file outside it is private for that public with no line listing it,
   whatever the globs match; inside it every file is classified as above, and it is its `AGENTS.md`
   that `public` may not hold. The globs, `allow`'s too, still name each file by its path
-  in the private repo. No two publics' roots may be the same folder or one inside the other.
+  in the private repo. A `root` holding no tracked file is refused, and no two publics' roots may be the same folder or one inside the other.
 
 The hook refuses a public the config lists with no classification, and a classification for a
 repo the config doesn't list: a public's classification is never defaulted. The file is the
