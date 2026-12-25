@@ -91,7 +91,10 @@
       "plugin/skills/checker/SKILL.md",
       "plugin/skills/subnode/SKILL.md",
       "plugin/skills/worker/SKILL.md",
-      "plugin/skills/investigator/SKILL.md"
+      "plugin/skills/investigator/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "docs/glossary.md"
     ],
     "reserved": {}
   },
