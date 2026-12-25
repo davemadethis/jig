@@ -7667,9 +7667,9 @@ expect_pass sh -c "cd $W1 && $J handoff >/dev/null && grep -qx 'Review: tier 2, 
 (cd $W1 && rm .jig/process/handoffs/*.md .jig/process/deferred/j1.md && printf 'job\n' > shared.txt && git commit -qam "j1 shared" && $J reviewed --tier 2 --effort 1 >/dev/null)
 printf 'trunk\n' > shared.txt && git commit -qam "trunk: shared"
 (cd $W1 && $J sync >/dev/null 2>&1; printf 'both\n' > shared.txt && git add -A && git commit -q --no-edit)
-msg="cheaper rounds: a hand-resolved sync is refused at handoff, naming jig reviewed --change"
+msg="cheaper rounds: a hand-resolved sync is refused at handoff, naming a new reviewer's checkout and no record to make here"
 out=$(cd $W1 && $J handoff 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'shared.txt changed since the review' && echo \"\$0\" | grep -q 'reviewed --change'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'shared.txt changed since the review' && echo \"\$0\" | grep -q 'jig.py checkout review j1' && ! echo \"\$0\" | grep -q 'jig.py reviewed'" "$out"
 (cd $W1 && $J reviewed --change --tier 2 --effort 3 --ran "model-x at level-z" >/dev/null)
 msg="cheaper rounds: after a review-change the note carries Review-change beside the full review's line"
 expect_pass sh -c "cd $W1 && $J handoff >/dev/null && grep -qx 'Review: tier 2, effort 1' .jig/process/handoffs/j1-*.md && grep -qx 'Review-change: tier 2, effort 3' .jig/process/handoffs/j1-*.md && grep -qx 'Review-change ran: model-x at level-z' .jig/process/handoffs/j1-*.md"
