@@ -298,7 +298,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `release` | `--feature` | 0.16.0 | Y: a new capability, or a change in what the product offers |
 | `release` | `--patch` | 0.3.0 | Z, the default: nothing the product offers changes |
 | `release` | `--version` | 0.3.0 | X.Y.Z: the first release, or a jump |
-| `release` | `--force` | 0.3.0 | Release though files are staged |
+| `release` | `--force` | 0.3.0 | Release though files are staged or a hazard's gate refuses; the release commit records it |
 | `propose` | `--buffer` | 0.5.0 | Every open claim of the sync buffer but a move-in claim, `jig move-in`'s, in one proposal |
 | `propose` | `--withdraw` | 0.12.2 | Mark a proposal the metarepo won't merge as withdrawn |
 | `propose` | `--reason` | 0.12.2 | Why it is withdrawn, recorded in its spec |

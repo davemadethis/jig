@@ -158,6 +158,7 @@ BOARD_OPTIONAL = (
     "data",                # the repo's database (rules-data.md): DATA_FIELDS
     "hazards",             # what the product could harm once relied on: a list from HAZARDS
     "exposure",            # who relies on it today: one of EXPOSURES, raised only at a release
+    "hazard_signoffs",     # {hazard: YYYY-MM-DD}: the day the owner signed off each of SIGNED_HAZARDS
     "held",                # true in a docs repo whose text other repos hold a tag of (rules-docs.md, Cites)
 )
 # A meso relationship (rules-export.md): a private repo, the source of truth, and the publics its
@@ -179,6 +180,10 @@ DATA_UNREAD = "production_host"
 HAZARDS = ("private data", "credentials", "money", "legal limits", "a physical device", "an open network port",
            "deleting what cannot be restored")
 EXPOSURES = ("the owner", "invited people", "the public")
+# The hazards the privacy search answers for when exposure rises. No check of jig's reads the others,
+# so each waits on the owner's dated word.
+SEARCHED_HAZARDS = ("private data", "credentials")
+SIGNED_HAZARDS = tuple(h for h in HAZARDS if h not in SEARCHED_HAZARDS)
 DOCMAP_DEFAULTS = {
     "docmap": {},          # {"<page>": [globs]}: the files each page covers
     "not_docs": [],        # globs whose markdown ships as code; survey finds no home for it
@@ -10758,25 +10763,76 @@ def retro_problems(root: Path, version: str) -> list[str]:
     return out
 
 
-def restore_problems(cfg: dict, last: str | None) -> list[str]:
-    """D24 (rules-data.md): in a repo with a database and a hazard, exposure rises only once the
-    database has been restored from its backup since the last release: a backup never restored is
-    a hope. Before any release the exposure was the owner's alone."""
-    data = cfg.get("data")
-    if not (isinstance(data, dict) and cfg.get("hazards") and cfg.get("exposure") in EXPOSURES):
+def assessment_problems(cfg: dict, was: dict, last: str | None) -> list[str]:
+    """What the risk assessment (rules-release.md) still owes. A repo released before it was asked
+    for owes nothing until it records one key: WAS is the config at LAST, the latest release."""
+    if last and not {"hazards", "exposure"} & {*cfg, *was}:
         return []
-    then = config_of(show_at(last, CONFIG)).get("exposure") if last else None
+    lacks = [] if isinstance(cfg.get("hazards"), list) else [
+        f"`hazards` isn't recorded in {CONFIG}: with the owner, list what the product could harm once someone "
+        f"relies on it, `[]` for nothing, from: {', '.join(HAZARDS)}"]
+    if cfg.get("exposure") not in EXPOSURES:
+        lacks.append(f"`exposure` isn't recorded in {CONFIG}: with the owner, set who relies on it, one of: "
+                     f"{', '.join(EXPOSURES)}")
+    return [f"{x} ({RULES_DIR}/rules-release.md, Hazards and exposure)" for x in lacks]
+
+
+def privacy_gate(root: Path, notes: list[Path]) -> str:
+    """Why the privacy search holds a wider exposure back, or "". It reads all of trunk's history:
+    what was pushed while few could read it is what a wider audience newly sees. It names places
+    and kinds, never the text found, and a search that couldn't look everywhere isn't clean."""
+    unread = [f.name for f in (identity_file(), repos_file()) if not f.exists()]
+    if unread:
+        return (f"the privacy search can't look for everything: this machine has no {' or '.join(unread)} "
+                f"(`{python()} {DIR}/jig.py privacy identity --apply`, `{python()} {DIR}/jig.py repos add`)")
+    try:
+        ref = f"refs/heads/{git('branch', '--show-current')}"
+        finds = privacy_scan(root, [[ref, git("rev-parse", "HEAD"), ref, "0" * 40]], "", notes)
+        terms = privacy_terms()
+        # A find in a file's name is in its place too.
+        places = list(dict.fromkeys(f"{scrubbed(x['where'], privacy_spans(x['where'], terms))}: {x['kind']}"
+                                    for x in finds))
+    except Exception as e:
+        # The kind of error alone: its message may quote what was being read.
+        return f"the privacy search failed ({type(e).__name__})"
+    if not places:
+        return ""
+    more = [f"and {len(places) - 20} more"] if len(places) > 20 else []
+    return (f"the privacy search finds what no wider audience may read (`{python()} {DIR}/jig.py privacy history` "
+            "shows each and how to clean it):" + "".join(f"\n    {p}" for p in places[:20] + more))
+
+
+def hazard_gates(root: Path, cfg: dict, was: dict, last: str | None, notes: list[Path]) -> list[tuple[str, str]]:
+    """(the hazard, why it refuses) for each gate that holds a release whose exposure is above the
+    one at LAST, WAS its config. Before any release, or any record, the exposure was the owner's
+    alone."""
+    now, then = cfg.get("exposure"), was.get("exposure")
     then = then if then in EXPOSURES else EXPOSURES[0]
-    if EXPOSURES.index(cfg["exposure"]) <= EXPOSURES.index(then):
+    if now not in EXPOSURES or EXPOSURES.index(now) <= EXPOSURES.index(then):
         return []
+    hazards, public = cfg.get("hazards") or [], now == EXPOSURES[-1]
+    rises = f"exposure rises from {then} to {now}"
     since = git("log", "-1", "--format=%cs", last) if last else ""
-    restored = data.get("restored") or ""
-    if restored and (not since or restored > since):
-        return []
-    return [f"D24 exposure rises from {then} to {cfg['exposure']}, and `data.restored` "
-            + (f"is {restored}, not after {last} ({since})" if restored else "is not set")
-            + f": restore the database from its backup once, then set `data.restored` to that day in {CONFIG} "
-            f"({RULES_DIR}/{DATA_RULES})"]
+    out = []
+    searched = [h for h in SEARCHED_HAZARDS if h in hazards] or ([now] if public else [])
+    if searched and (why := privacy_gate(root, notes)):
+        out.append((", ".join(searched), f"{', '.join(searched)}: {rises}, and {why}"))
+    # D24 (rules-data.md): a backup never restored is a hope.
+    data = cfg.get("data")
+    restored = (data.get("restored") or "") if isinstance(data, dict) else ""
+    if isinstance(data, dict) and (hazards or public) and not (restored and restored > since):
+        out.append(("D24", f"D24 {rises}, and `data.restored` "
+                    + (f"is {restored}, not after {last} ({since})" if restored else "is not set")
+                    + f": restore the database from its backup once, then set `data.restored` to that day in {CONFIG} "
+                    f"({RULES_DIR}/{DATA_RULES})"))
+    signed = cfg.get("hazard_signoffs") or {}
+    for h in SIGNED_HAZARDS:
+        day = signed.get(h, "")
+        if h in hazards and not (day and day >= since):
+            out.append((h, f"{h}: {rises}, and `hazard_signoffs` "
+                        + (f"holds {day}, before {last} ({since})" if day else "holds no day for it")
+                        + f": once the owner signs off that this hazard is handled, set it to that day in {CONFIG}"))
+    return out
 
 
 def cmd_release(root: Path, args) -> int:
@@ -10823,15 +10879,25 @@ def cmd_release(root: Path, args) -> int:
     last = latest_tag([t for t in git("tag", "--list").splitlines() if pat.match(t)])
     version = next_version(last, args, meta)
     problems += retro_problems(root, version)
-    problems += restore_problems(board.data, last)
+    notes = release_notes(root, board, version)
+    was = config_of(show_at(last, CONFIG)) if last else {}
     problems += cites_problems(root)
+    problems += assessment_problems(board.data, was, last)
+    gates = hazard_gates(root, board.data, was, last, notes)
+    hazards = ", ".join(h for h, _ in gates)
+    if not args.force:
+        problems += [why for _, why in gates]
     if problems:
         for p in problems:
             print(f"refused: {p}", file=sys.stderr)
+        if gates:
+            print(f"Of these, `--force` covers only the hazard refusals ({hazards}), staged files and a batch's "
+                  "owed check, on the owner's word; the release commit names each hazard skipped.", file=sys.stderr)
         return 2
+    for _, why in gates:
+        print(f"skipped by --force: {why}", file=sys.stderr)
     # Before the build: once the tag is made and the push refused, the release is half done.
     refs, remote, url = default_push(root)
-    notes = release_notes(root, board, version)
     if refs and refuse_push("this release", refs, remote, url, privacy_finds(root, refs, remote, url, files=notes), notes):
         return 2
     if meta:
@@ -10896,6 +10962,8 @@ def cmd_release(root: Path, args) -> int:
     if left:
         msg += (f"\n\nReleased with {len(left)} staged file{'s' if len(left) > 1 else ''} left "
                 "unresolved.")
+    if gates:
+        msg += f"\n\nReleased with --force past the hazard gates: {hazards}."
     tree = git("write-tree", check=True)
     commit = git("rev-parse", "HEAD")
     if tree != git("rev-parse", "HEAD^{tree}") or left:
@@ -22496,8 +22564,8 @@ D19_LINE_MARK = re.compile(r"\bjig D19:\s*\S")
 
 
 def data_config_problems(conf: dict, root: Path | None = None) -> list[str]:
-    """Why the config's `data`, `hazards` or `exposure` can't be committed: an unknown key under
-    `data`, a value of another shape, a hazard or an exposure off its list, and in a pararepo a
+    """Why the config's `data`, `hazards`, `hazard_signoffs` or `exposure` can't be committed: an
+    unknown key under `data`, a value of another shape, a hazard or an exposure off its list, and in a pararepo a
     schema other than its metarepo's."""
     out: list[str] = []
     if "data" in conf:
@@ -22525,6 +22593,10 @@ def data_config_problems(conf: dict, root: Path | None = None) -> list[str]:
                     f"exposure): {', '.join(HAZARDS)}" for x in h if x not in HAZARDS]
     if "exposure" in conf and conf["exposure"] not in EXPOSURES:
         out.append(f"{CONFIG}: `exposure` must be one of: {', '.join(EXPOSURES)}, not {json.dumps(conf['exposure'])}")
+    signed = conf.get("hazard_signoffs", {})
+    if not (isinstance(signed, dict) and all(h in SIGNED_HAZARDS and isinstance(d, str)
+                                             and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) for h, d in signed.items())):
+        out.append(f"{CONFIG}: `hazard_signoffs` must give a date, YYYY-MM-DD, to any of: {', '.join(SIGNED_HAZARDS)}")
     para = para_of(conf)
     schema = (conf.get("data") or {}).get("schema") if isinstance(conf.get("data"), dict) else None
     if para and schema and root is not None and (loc := meta_checkout(root, para)) is not None:
@@ -23445,7 +23517,7 @@ def main(argv: list[str] | None = None) -> int:
                       help="Y: a new capability, or a change in what the product offers")
     bump.add_argument("--patch", action="store_true", help="Z, the default: nothing the product offers changes")
     bump.add_argument("--version", help="X.Y.Z: the first release, or a jump")
-    rl_.add_argument("--force", action="store_true", help="release though files are staged")
+    rl_.add_argument("--force", action="store_true", help="release though files are staged or a hazard's gate refuses; the release commit records it")
     pp = sub.add_parser("propose", help="pararepo: open a proposal branch on the metarepo for a spec")
     pp.add_argument("spec", nargs="?")
     pp.add_argument("slug", nargs="?")

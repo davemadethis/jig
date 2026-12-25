@@ -23,7 +23,7 @@ Before a repo's first release, the owner and the model assess its risk together 
 - **Hazards** (`hazards`): what the product could harm once someone relies on it. Any of: private data, credentials, money, legal limits, a physical device, an open network port, deleting what cannot be restored.
 - **Exposure** (`exposure`): who relies on it today. One of: the owner, invited people, the public.
 
-A rule marked with a hazard is on while the config lists it. Exposure rises only at a release, on the owner's word.
+A rule marked with a hazard is on while the config lists it. Exposure rises only at a release, on the owner's word, once each hazard's gate passes (`rules-release.md`, Hazards and exposure).
 
 ## Names
 
@@ -58,7 +58,7 @@ A rule marked with a hazard is on while the config lists it. Exposure rises only
 - **D22** [3] (credentials, money) A password is stored only as the auth library's hash, a token or API key hashed or encrypted, a payment card number never. Why: a copy of the database must not be a copy of the keys. Held by the reviewer; at review.
 - **D26** [2] The schema changes only through a migration committed in the repo; nothing alters it by hand. Why: a change made in place is lost when the database is built again from the migrations, and strands the rows already stored. Held by a test that builds an empty database from the migrations alone and finds its schema equal to the development database's, leaving out the schema's `jig development` comment (D19), which only the development database carries; at gate.
 - **D23** [2] A migration that drops a table or column, or deletes rows, is marked with the owner's word, and a restore point is made first. Why: these cannot be undone by a second migration. Held by the hook, on the migration's text: a line `-- jig D23: <the owner's words, quoted and dated>; restore point <name>`; at commit.
-- **D24** [2] (any hazard) Before exposure rises, the database has been restored once from its backup, and the date is recorded in the config. Why: a backup that has never been restored is a hope. Held by `jig release`; at release.
+- **D24** [2] (any hazard, or going public) Before exposure rises, the database has been restored once from its backup, and the date is recorded in the config. Why: a backup that has never been restored is a hope. Held by `jig release`; at release.
 
 Interpreted: D2's view prefix follows the source's `abcv`. The owner's example, `<project>_customv_accounts`, puts the `v` before the last underscore; D2 reads that as the `v` closing the prefix.
 Interpreted: D7 reads the source's "a cardinality of one on all _ID columns" as unique for primary keys and indexed for foreign keys.
