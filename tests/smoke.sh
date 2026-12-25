@@ -10052,7 +10052,7 @@ expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && ! echo \"
 printf '# Pal\n\nPal is.\n\n## Colors\n\nRed.\n\n### Shades\n\nDark.\n\n## Colors in print\n\nInk.\n\n## Fonts\n\nMono.\n' > docs/pal.md && gplant "U's pal"
 ( cd "$GM" && printf '%s\n' '# C' '' 'U/docs/pal.md § Colors opens a line.' 'Also `U/docs/pal.md` § Colors.' 'U:docs/pal.md § shades here.' \
   'U/docs/pal.md § Fonts and U/docs/pal.md § Colors.' 'Both of `U/docs/pal.md` § Fonts and § Colors.' 'It wraps, `U/docs/pal.md`' '§ Colors, before the mark.' 'It wraps, `U/docs/pal.md §' 'Colors`, after it.' \
-  'Kept: `U/docs/pal.md § Fonts`.' 'Kept: U/docs/pal.md § Colors in print.' 'Kept: `U/docs/pal.md`.' 'Kept: U/docs/pal.md.bak § Colors' > docs/products/tamble/cc.md \
+  'In brackets, `U/docs/pal.md` (§ Colors).' 'Kept: `U/docs/pal.md § Fonts`.' 'Kept: U/docs/pal.md § Colors in print.' 'Kept: `U/docs/pal.md`.' 'Kept: U/docs/pal.md.bak § Colors' > docs/products/tamble/cc.md \
   && printf '[\n  {\n    "cite": "U/docs/pal.md#Colors"\n  },\n  {\n    "cite": "U/docs/pal.md#Fonts"\n  }\n]\n' > .jig/product/cites.json && gplant "M cites pal" )
 $J move 'docs/pal.md § Colors' --to K --as docs/colors.md --apply >/dev/null 2>&1 && git commit -qm "specs: move Colors" >/dev/null 2>&1; sp=$(ls .jig/project/specs/move-docs-pal*.md)
 msg="move (its spec): jig update doesn't list the receiver that jig move's own spec names as a citation with no row"
@@ -10060,7 +10060,7 @@ expect_pass sh -c "test -f '$sp' && ! $UP 2>&1 | grep -q '$sp: cites'"
 ( cd "$GK" && gland "$(basename "$sp")" )
 msg="move (a section): step 2 lists M's citations of the moved section and of one under it, with a slash or a colon, first on its line, second on it, wrapped, or in its cites list, and none of the page's other sections or of the page itself"
 GARGS="'docs/pal.md § Colors' --to K --as docs/colors.md"; gjob palj "$sp" "Colors to K" docs/pal.md CHANGELOG.md
-expect_pass sh -c "test $grc = 0 && echo \"\$0\" | grep -q 'the metarepo still names U/docs/pal.md § Colors;' && test \"\$(echo \"\$0\" | sed -n 's/^  [^ ]*cc.md:\([0-9]*\): .*/\1/p' | tr '\n' ' ')\" = '3 4 5 6 7 8 10 ' && test \"\$(echo \"\$0\" | grep '^  .jig/product/cites.json:' | grep -o '#[A-Z][a-z]*' | tr '\n' ' ')\" = '#Colors '" "$gout"; [ "$fail" = 0 ] || echo "$gout"
+expect_pass sh -c "test $grc = 0 && echo \"\$0\" | grep -q 'the metarepo still names U/docs/pal.md § Colors;' && test \"\$(echo \"\$0\" | sed -n 's/^  [^ ]*cc.md:\([0-9]*\): .*/\1/p' | tr '\n' ' ')\" = '3 4 5 6 7 8 10 12 ' && test \"\$(echo \"\$0\" | grep '^  .jig/product/cites.json:' | grep -o '#[A-Z][a-z]*' | tr '\n' ' ')\" = '#Colors '" "$gout"; [ "$fail" = 0 ] || echo "$gout"
 ( cd "$GM" && git rm -q .jig/product/cites.json docs/products/tamble/cc.md && gplant "pal's citations out" )
 msg="move (sideways, a cited record): U moves D-0002 to K; step 2 names M's line citing it, and K's record for it"
 $J move D-0002 --to K --apply >/dev/null 2>&1 && git commit -qm "specs: move D-0002" >/dev/null 2>&1

@@ -18834,7 +18834,7 @@ def named_there(loc: Path, names: set[str], path: str, page: str = "", section: 
     only a citation of that section or one under it. A log's lines are history, and jig's own
     rules cite no repo."""
     trunk = Board.trunk_name(loc)
-    files = git("grep", "-l", "-i", "-F", *[a for n in sorted(names) for s in "/:" for a in ("-e", f"{n}{s}{path}")], trunk,
+    files = git("-c", "core.quotePath=false", "grep", "-l", "-i", "-F", *[a for n in sorted(names) for s in "/:" for a in ("-e", f"{n}{s}{path}")], trunk,
                 "--", "*.md", ROADMAP, CITES, cwd=str(loc)).splitlines()
     cite = re.compile(r"(?<![\w./:-])(?:" + "|".join(map(re.escape, sorted(names, key=len, reverse=True)))
                       + ")[/:]" + re.escape(path) + r"(?![\w/-]|\.\w)", re.I)
@@ -18842,7 +18842,8 @@ def named_there(loc: Path, names: set[str], path: str, page: str = "", section: 
     for file in (l.removeprefix(f"{trunk}:") for l in files):
         if file == LOG or file.startswith(f"{RULES_DIR}/"):
             continue
-        text = trunk_show(loc, file) or ""
+        # Its bytes, since git()'s stripped output would count its lines from the first with text.
+        text = (cite_bytes(loc, trunk, file) or b"").decode("utf-8", errors="replace")
         if file.endswith(".json"):   # its letters as a heading has them, not as JSON escapes
             text = re.sub(r"(?:\\u[0-9a-fA-F]{4})+", lambda m: json.loads(f'"{m.group(0)}"'), text)
         lines = text.split("\n")
@@ -18864,9 +18865,11 @@ def cites_moved(after: str, page: str, section: str) -> bool:
     heads = [(form, span[0] <= n < span[1], mark) for n, (line, prose) in enumerate(zip(lines, unfenced(lines)))
              if prose and (m := CITE_HEADING.match(line))
              for form, mark in ((plain(m.group(2)), "§#,"), (heading_slug(m.group(2)), "#")) if form]
-    # Marks and a wrapped line's indent or quote mark dropped, as the citation is read.
-    rest = " ".join(re.sub(r"(?m)^[ \t]*>+", "", plain(after[:1000])).split())
-    sep = re.match(r"[\"')\]]*\s*(§|#|,)\s*", rest)
+    # Marks and a wrapped line's indent or quote mark dropped, as the citation is read, to its
+    # paragraph's end.
+    after = re.split(r"\n[ \t>]*\n", after[:1000])[0]
+    rest = " ".join(re.sub(r"(?m)^[ \t]*>+", "", plain(after)).split())
+    sep = re.match(r"[\"')\]]*\s*(?:[,(]\s*(?=[§#]))?([§#,])\s*", rest)
     while sep:
         rest, mark = rest[sep.end():], sep.group(1)
         # After a comma, prose may follow: only the heading as written is one.
