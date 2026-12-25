@@ -204,7 +204,7 @@ kinds of item: a **ready spec** (a waiting spec, as The board defines it), a **s
 which a model reading it calls **ready** (it can become a spec as it is) or **open** (it needs
 the owner's answers first), and the roadmap's **next step** (`rules-roadmap.md`, Roadmap). Items are grouped only by
 dependency, never by Touches: an item
-that depends on another (a staged file's `after:` header, a spec's `Build after <name>` line)
+that depends on another (by its `after:` header, which `jig open` enforces, or a spec's `Build after <name>` line)
 is in the same group and opens after it, with nothing to answer; one that depends on an open
 job, named or by its spec's name, or on an item not ready, waits on it, and a dependency
 cycle waits on the owner. A move's spec (a `- move:` line) waits on its receiver until step 2

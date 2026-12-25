@@ -161,11 +161,11 @@ back on the next card and the next run. Nothing is ever dropped for it.
 - **Write a spec:** resolve the staged file as `/jig:stage` says: the same file moves into the
   specs folder, keeping its id, and the drafter fills it (a request or story is interpreted into
   it, where the hubnode's rules say). The owner's quoted words are dated and named "the owner".
-  Its `after:` header becomes a `` Build after `<spec>` `` line in that spec, naming the spec each
-  file it waited for became, so the order survives.
+  Its `after:` header stays in the spec: `jig open` reads it, and refuses the spec while anything
+  it names isn't done.
 - **A cycle's answer:** the item chosen to go first stops building after each ring member it
   names, so it has nothing left to wait for in the ring. In
-  a spec, remove those names from its own `Build after` line. In a staged file, remove them
+  a spec, remove those names from its own `after:` header and `Build after` line. In a staged file, remove them
   from its own `after:` header, as `/jig:stage` breaks a cycle: `jig rig` and `jig staging`
   read only the header, so nothing else breaks it.
 - **An unconfirmed wait's ruling:** show it; rig changes no roadmap. Keep: the waited-on

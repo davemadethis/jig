@@ -32,6 +32,10 @@ Touches of the specs the scope holds. Each entry it builds is one handoff of the
 gate fetches its branch and refuses while an entry has no handoff note. The merge turns each
 staged entry into the spec the branch wrote for it.
 
+A job that builds doesn't open while its spec waits. `python3 .jig/jig.py open` refuses it until everything the
+spec's own `after:` names, and its scope's and its phase's `after`, is done, and lists each one. To
+start early, take the wait off on trunk.
+
 Merging a job deletes its entry in the merge commit. So `git log .jig/project/jobs.json` is the board's
 whole history.
 
