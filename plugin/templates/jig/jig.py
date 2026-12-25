@@ -17006,10 +17006,10 @@ def family_by_hand(root: Path, trunk: str) -> list[tuple[str, str]]:
         + r")(?:[\w.-]+/)*[\w.-]*\.\w+", re.I)
     for f in git("ls-files", "--", "docs/*.md", f"{SPECS}*.md", cwd=str(root)).splitlines():
         text = read_text(root / f, errors="replace") if (root / f).is_file() else ""
-        if is_spec(f) and MOVE_RECORD.search(text):
-            continue   # `jig move` wrote it, naming the receiver, and its merge closes it
-        found = dict.fromkeys(c for m in cite.finditer(text)
-                              if (c := m.group(0).replace(":", "/", 1)).casefold() not in listed)
+        # A move's spec names the receiver: `jig move` wrote it, and its merge closes it.
+        moving = is_spec(f) and MOVE_RECORD.search(text)
+        found = dict.fromkeys(c for m in cite.finditer(text) if not moving
+                              and (c := m.group(0).replace(":", "/", 1)).casefold() not in listed)
         if found:
             out.append((f, f"cites {', '.join(found)}, which {CITES} has no row for: add one and stamp it "
                            f"({RULES_DIR}/rules-docs.md, Cites), or take the citation out"))
@@ -18834,31 +18834,53 @@ def named_there(loc: Path, names: set[str], path: str, page: str = "", section: 
     only a citation of that section or one under it. A log's lines are history, and jig's own
     rules cite no repo."""
     trunk = Board.trunk_name(loc)
-    found = git("grep", "-n", "-i", "-F", *[a for n in sorted(names) for s in "/:" for a in ("-e", f"{n}{s}{path}")], trunk,
+    files = git("grep", "-l", "-i", "-F", *[a for n in sorted(names) for s in "/:" for a in ("-e", f"{n}{s}{path}")], trunk,
                 "--", "*.md", ROADMAP, CITES, cwd=str(loc)).splitlines()
     cite = re.compile(r"(?<![\w./:-])(?:" + "|".join(map(re.escape, sorted(names, key=len, reverse=True)))
-                      + ")[/:]" + re.escape(path) + r"(?![\w/-]|\.\w)`?(?:(?:\s*§\s*|#)(?P<rest>.*))?", re.I)
-    span = heading_span(page, section) if section else None
-    lines = page.splitlines()
-    heads = [(plain(m.group(2)).casefold(), span[0] <= n < span[1])
-             for n, (line, prose) in enumerate(zip(lines, unfenced(lines)))
-             if prose and (m := CITE_HEADING.match(line))] if span else []
-
-    def moves(m: re.Match) -> bool:
-        if not span:
-            return True
-        # The longest heading the citation opens with is the one it names: `Colors in print`
-        # stays though `Colors` goes.
-        rest = plain(m.group("rest") or "").casefold()
-        named = [h for h in heads if rest.startswith(h[0]) and not rest[len(h[0]):][:1].isalnum()]
-        return bool(named) and max(named, key=lambda h: len(h[0]))[1]
-
+                      + ")[/:]" + re.escape(path) + r"(?![\w/-]|\.\w)", re.I)
     out = []
-    for l in (l.removeprefix(f"{trunk}:") for l in found):
-        file, _, text = l.partition(":")
-        if file != LOG and not file.startswith(f"{RULES_DIR}/") and any(moves(m) for m in cite.finditer(text)):
-            out.append(l)
+    for file in (l.removeprefix(f"{trunk}:") for l in files):
+        if file == LOG or file.startswith(f"{RULES_DIR}/"):
+            continue
+        text = trunk_show(loc, file) or ""
+        if file.endswith(".json"):   # its letters as a heading has them, not as JSON escapes
+            text = re.sub(r"(?:\\u[0-9a-fA-F]{4})+", lambda m: json.loads(f'"{m.group(0)}"'), text)
+        lines = text.split("\n")
+        # Read over the whole text, since a citation wraps where its line does.
+        at = {text.count("\n", 0, m.start()): None for m in cite.finditer(text)
+              if not section or cites_moved(text[m.end():], page, section)}
+        out += [f"{file}:{n + 1}: {lines[n].strip()}" for n in at]
     return out
+
+
+def cites_moved(after: str, page: str, section: str) -> bool:
+    """Whether a citation of a page, AFTER the text following its path, names SECTION of PAGE or a
+    section under it: `§ <heading>`, more than one in a row, `#<heading>` or its anchor, or jig's
+    own `<page>, <heading>`. The longest heading it opens with is the one it names."""
+    span = heading_span(page, section)
+    if span is None:
+        return False
+    lines = page.splitlines()
+    heads = [(form, span[0] <= n < span[1], mark) for n, (line, prose) in enumerate(zip(lines, unfenced(lines)))
+             if prose and (m := CITE_HEADING.match(line))
+             for form, mark in ((plain(m.group(2)), "§#,"), (heading_slug(m.group(2)), "#")) if form]
+    # Marks and a wrapped line's indent or quote mark dropped, as the citation is read.
+    rest = " ".join(re.sub(r"(?m)^[ \t]*>+", "", plain(after[:1000])).split())
+    sep = re.match(r"[\"')\]]*\s*(§|#|,)\s*", rest)
+    while sep:
+        rest, mark = rest[sep.end():], sep.group(1)
+        # After a comma, prose may follow: only the heading as written is one.
+        named = [(form, goes) for form, goes, marks in heads if mark in marks
+                 and (rest.startswith(form) if mark == "," else rest.casefold().startswith(form.casefold()))
+                 and not rest[len(form):][:1].isalnum()]
+        if not named:
+            return False
+        form, goes = max(named, key=lambda h: len(h[0]))
+        if goes:
+            return True
+        rest = rest[len(form):]
+        sep = re.match(r"(?:\s*(?:,|;|&|and|or))*\s*(§)\s*", rest)
+    return False
 
 
 # A move spec's record: what moves, to which repo, and as what there.
