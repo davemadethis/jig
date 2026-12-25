@@ -38,7 +38,7 @@
   },
   "survey-page-paths": {
     "spec": ".jig/project/specs/survey-page-paths.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -49,7 +49,8 @@
       "marketing/FEATURES.md",
       "plugin/skills/survey/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "small-fixes": {
     "spec": ".jig/project/specs/small-fixes.md",
