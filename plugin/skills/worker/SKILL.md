@@ -7,7 +7,8 @@ Read `.jig/process/rules/rules-jobs.md`, `rules-handoff.md` and `rules-workflow.
 In a repo with `.jig/process/rules/rules-firmware.md`, read it too: its rules bind the firmware you write.
 `jig` below is `python3 .jig/jig.py`. Your settings are the worker's (`jig roles`). Your
 steps are work, handoff, fix and sync; `jig next` decides what comes after each. You keep the
-build through every fix and sync until your third strike (`rules-workflow.md`, Contracts).
+build through every fix, sync and first Bug, until `jig next` names the owner or a new worker
+(`rules-workflow.md`, Contracts).
 
 ## Brief
 
@@ -24,6 +25,26 @@ You are the subnode for job <name>, as the worker. Run /jig:subnode, then /jig:w
 With a fix brief, read it first: its blocking findings are your first step, a fix.
 
 A fix or a sync on the same job continues this session with a message, never a new one.
+
+## Reading first
+
+In a wave, a spec that waits on another job starts its worker anyway, with this brief in place of
+the kickoff:
+
+```
+running <model> at <effort>
+If your own model is another family than this line's (the id with its version dropped), reply with only your running line and stop.
+You will be the worker for <spec path>. It waits on <job>, so it has no job yet. Follow /jig:worker, Reading first.
+Read the code in <the worktree of the job it waits on>.
+```
+
+Reply with your `running` line, then read the spec, the rulesets above, and the code as it will be:
+that worktree, read only, which its own worker is still changing. Edit nothing, there or in the
+trunk checkout, and make no branch. Send the hubnode one message: your plan in a few lines, each
+shared file you need, and each question the spec leaves open, with its options. Then hold.
+
+Your kickoff comes as a message once the job you wait on has merged. Check in then
+(`/jig:subnode`), and read again what changed since you read it before you build your plan.
 
 ## Work
 
@@ -51,6 +72,13 @@ parallel jobs don't fight for its cores.
 - Keep merges mechanical: append rather than edit shared prose; new routes in your own
   handler registered by one line; new tests in your own file; a new fixture as a new file.
 - Commit often. The hook runs the rules; when it refuses, fix the cause. Never `--no-verify`.
+
+**Slices.** You may hand mechanical parts of the job (scaffolding, renames, boilerplate) to
+subagents on a cheaper model, inside your worktree and your `owns` and `shares`. Keep the core
+logic yourself. Two slices never write one file. Read each slice's diff, run the checks on the
+whole, and commit it as your own work: a subagent's word that it passed is not evidence. Your own
+model never changes, and a slice is never a job or a spec. A subagent may run your quick checks
+too, through `jig queue`; only `jig checked` records a check.
 
 ## Evidence
 
@@ -81,16 +109,19 @@ Pick the cheapest check that is actually evidence:
 
 When the checks pass, commit and start your reviewer, with no message to the hubnode in between:
 
-1. `jig checkout review <job>`, and start a subagent there at the reviewer's settings, with
-   `/jig:reviewer`'s Brief (its Dispatch says how) and nothing of your own conversation: the
-   review needs a fresh context. Working alone, there is no checkout to make: the subagent reads HEAD.
-2. Record what it found, once, in the job's worktree: `jig reviewed`, as `/jig:reviewer` (Record
-   it) says. A second record of the same commit replaces the first, its blocking findings too.
-3. Take the step `jig next` names: a fix, or the handoff. At your third strike, report to the
-   hubnode with the findings each blocking review left, and stop: the investigator takes the job.
+1. `jig checkout review <job> --tiers ${CLAUDE_PLUGIN_ROOT}/tiers.json`, and start a new subagent at
+   the reviewer's settings (`/jig:reviewer`, Dispatch) with the review packet it prints, word for
+   word. Under it goes your report and nothing else: the checks run with their output, and the list
+   of changed tests (Evidence); none of your conversation, no account of what you built or why. Working
+   alone, there is no checkout to make: `/jig:reviewer`'s Brief, and the subagent reads HEAD.
+2. The reviewer records its own verdict and replies with its findings. You never record, edit or
+   repeat it. A reviewer that stopped before recording leaves its checkout: start a new one.
+3. Take the step `jig next` names: a fix, or the handoff. At your third strike
+   it names the investigator (Bug, below), or the owner: then send the hubnode the findings left and
+   the job's bug specs' paths, and stop.
 
 Where the host has no subagents, report the commit and the commands with their output to the
-hubnode instead: it starts a new session for the review and records it.
+hubnode instead: it starts a new session for the review, which records it.
 
 Before fixing a finding, check the spec line and source it rests on. A scope question
 (`/jig:reviewer`, What binds), or a finding you see is one, is never fixed on your own judgment: at
@@ -101,7 +132,23 @@ answered. A defect in what the diff itself does (a crash, lost data, a regressio
 question: fix it.
 
 A finding that needs something outside the spec, a gap in jig itself, or a question only the owner
-can answer goes to the hubnode the same way, which puts it to the owner. Fix the rest meanwhile.
+can answer goes to the hubnode the same way, which puts it to the owner: neither you nor a
+subagent of yours asks the owner. Fix the rest meanwhile.
+
+## Bug
+
+A job's first Bug, at your third strike, is yours. Start the investigator: a new subagent at its settings (`jig roles`, the
+way `/jig:reviewer`'s Dispatch reads them), with `/jig:investigator`'s Brief and the findings each
+blocking review left. It writes the bug spec and builds nothing. Read the spec, commit it, build its
+fix, and start a new reviewer (a review-change): you have one strike.
+
+- **A question for the owner:** when the fix would change what the job's spec promises, or needs an
+  answer the owner's words don't give, stop and send it to the hubnode, as any scope question.
+- **Clean:** carry on through the should-fix round and the handoff.
+- **Blocked:** the job stops. Send the hubnode the bug spec's path and the findings left. A second
+  Bug runs only on the owner's go, in a session the hubnode starts: never start one yourself.
+
+Where the host has no subagents, the hubnode starts the first investigator too, in a new session.
 
 ## Handoff
 
@@ -111,7 +158,7 @@ newest review recorded some.
 
 1. `jig handoff --spec .jig/project/specs/<task>.md`. A chunk that doesn't finish its spec hands off
    with `--partial`, so the roadmap doesn't count the spec complete. The review it needs is
-   the one you recorded (Review, above).
+   the one your reviewer recorded (Review, above).
 2. Fill every heading in the note; a count names the command that gives it. `jig handoff` also writes `.jig/process/deferred/<job>.md`: a row
    for each finding the review rounds didn't take, with its round, rank, where and reason. Commit
    both with the work: the note and that file after the review don't count as a change.

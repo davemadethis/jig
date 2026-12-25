@@ -67,7 +67,7 @@ remote is public, it treats it as public.
 ## Plugin hooks
 
 The plugin's whole hook config is `plugin/hooks/hooks.json`, and it's short enough to read in a
-minute. It has five hooks:
+minute. It has six hooks:
 
 - **Before a shell command the agent runs**, it refuses one that starts a
   [grant](workflows.md#grants) (`jig grant` with any form but `--status`, `--review` or `--end`),
@@ -77,7 +77,14 @@ minute. It has five hooks:
   A failure there (exit 2) sends the agent back. If the agent was already sent back and no file
   has changed since the check failed, the turn ends, with a message saying why the check
   fails. Changed files that still fail send it back again, and so does the next turn.
-- **With each prompt**, in the trunk checkout, it prints a count of unread messages in the
+- **When the hubnode stops** on a turn you began, in the trunk checkout, it refuses once to end
+  the turn while a wave has started and one of its specs has no worker recorded, naming each. The
+  hubnode starts it and runs `jig wave started <spec>`, or gives the reason with `--not`. jig can't
+  see sessions, so the record is the hubnode's word. A turn an event or another session began is
+  never refused. Nor is the same turn twice. Another session you type to in the trunk checkout
+  sees both too: they say only the hubnode acts on them, and it just ends its turn again.
+- **With each prompt** you type, in the trunk checkout, it names the same specs in one line for each
+  started wave. With any prompt there, it prints a count of unread messages in the
   repo's [inbox](glossary.md#inbox). It moves nothing. In a clone where a watcher has run it also runs
   `jig watch --owner`: you spoke, so the watcher may wake the session again, and it names the
   questions for you no message has answered yet. A prompt you didn't type (a background
@@ -92,7 +99,7 @@ minute. It has five hooks:
 ## Opting in
 
 Claude Code warns about every plugin with hooks, because hooks run shell commands as you.
-The other three hooks run only in a repo that opted in. The session-start hook runs nothing of
+The other hooks run only in a repo that opted in. The session-start hook runs nothing of
 the repo's: it reads and prints one line.
 `python3 .jig/jig.py install-hooks` writes the opt-in marker, `.git/jig/enabled`. Git never clones `.git/`, so a repo you fetched can't turn itself
 on and get its scripts run.

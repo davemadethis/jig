@@ -19,7 +19,8 @@ bracketed or date suffix, dropped), say so and stop: the owner set it,
 and the hubnode raises a session before briefing it. A model that differs from the kickoff's by
 version alone goes on.
 
-1. Find your job on the board: `jig status` prints its manifest first. If this branch is on no job and your brief names
+1. A brief to read first names no job yet: skip to `/jig:worker`, Reading first, and check in here when your kickoff comes.
+   Otherwise find your job on the board: `jig status` prints its manifest first. If this branch is on no job and your brief names
    none of jig's checkouts, stop and ask the hubnode to open one. Never create a job branch,
    or a worktree, yourself.
 2. Work in the worktree your brief names, nowhere else: the job's worktree (a draft job's too:
@@ -42,7 +43,7 @@ version alone goes on.
 When your step is done, message the hubnode: the job, your role, the commit or the record
 you made, and the commands you ran with their output. Then `jig next` says what follows;
 continue only when it is yours and the hubnode says so, but a worker, or the investigator once it
-holds a job, goes on by itself from its build to its handoff or its last strike. The hubnode relays your report to the
+holds a job, goes on by itself from its build to its handoff, or until `jig next` names the owner or a new worker. The hubnode relays your report to the
 owner, so in it an item (a spec, a staged doc) is named by its name; its id goes only in commands
 and files.
 

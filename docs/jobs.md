@@ -60,7 +60,7 @@ every job starts with its dependencies installed.
 Every other worktree a step needs is made by a jig command and removed by the command that
 records the step, so no step ends with its worktree left behind. A review reads a commit in
 `.git/jig/worktrees/review-<job>`, made by `python3 .jig/jig.py checkout review <job>` and
-removed by `jig reviewed`. A check of trunk runs in `check-<name>`, made by `jig checkout check`
+removed by `jig reviewed` there. A check of trunk runs in `check-<name>`, made by `jig checkout check`
 and removed by `jig checked` there. A private repo's publish runs in `publisher-<tag>`, made by
 `jig checkout publish <tag>` and removed when `jig export --check` passes. The gate's checkout works
 the same way. Each removal first checks that nothing in the checkout is anyone's work: a branch,
@@ -102,18 +102,23 @@ refuses a number the branch doesn't hold.
 
 A handoff is a mergeable chunk, not the whole job. The worker's session
 runs its checks. Then it starts a reviewer in a fresh context, a subagent that sees only the diff, the spec and the
-rules. It never sees the conversation that wrote the code, and it reads in its own review
-checkout, so the worker can keep going. The worker records the review with `python3
-.jig/jig.py reviewed` in the job's worktree, along with how many blocking findings it left. That
-records the commit the review checkout holds, and removes the checkout.
+rules. It never sees the conversation that wrote the code: `python3 .jig/jig.py checkout review <job>`
+prints a review packet from jig's own records, and the worker passes it on with only its checks' output and its list of changed tests under it. The
+reviewer reads in its own checkout, so the worker can keep going, and records its verdict there with
+`python3 .jig/jig.py reviewed`: the findings and how many of them block. That removes the
+checkout. The worker can't record that review, or change it.
 
 `python3 .jig/jig.py handoff` then writes a note naming that exact commit. It refuses while the
 newest review still has blocking findings. The worker's session fills in every heading of the note,
 including which docs pages its change touched, and commits it with the work. A fix after a blocking review gets a review of only
 what changed. A worker's third blocking review stops the loop and starts the bug
-[workflow](glossary.md#workflow) instead. An investigator finds the cause in a new session, you rule on
-what it found, and it makes one fix itself. If the review blocks that fix too, a new worker takes
-the job from the investigator's brief, with three tries of its own.
+[workflow](glossary.md#workflow) instead. The worker starts an investigator in a fresh context, which finds the cause and writes a spec,
+and the worker builds that fix. It asks you only when the fix would change what the job's spec
+promises, or needs an answer your words don't give. If the review blocks that fix too, the job
+stops and waits for you: `python3 .jig/jig.py next` names you, not a role. A second investigation
+runs only on your go, quoted in its spec. It is a new session: you rule on what it found, and it
+makes one fix itself. If that is blocked, a new worker takes the job from the investigator's brief,
+with three tries of its own, and then the job waits for you again.
 
 ## Gate
 

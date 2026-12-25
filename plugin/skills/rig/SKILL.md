@@ -69,8 +69,8 @@ inline visual, it may; the sections and their contents stay these.
    cross-product wait), and how many can start now.
 2. **Can start now:** each `group`, items joined by what one builds after, in the order given,
    each with what it comes after. Then each `wave:`
-   line, as printed: a roadmap scope's specs that can start now, and the sessions starting it
-   would start (`waves` in the JSON).
+   line, as printed: a roadmap scope's specs that can start on one yes, the sessions starting it
+   would start, and the specs whose workers would start by reading (`waves` in the JSON).
 3. **Waiting on:** each item and what it waits for: a job, a spec or a staged file. A taken
    staged file waits on the spec or job that carries it. A blocked scope waits on the scopes
    or phases its `after` names: work, not an answer. In a pararepo the roadmap is the
@@ -114,11 +114,15 @@ in this order:
 3. Each group that holds ready staged files: write their specs, in `after`
    order? A lone ready staged file: write its spec? The stored
    recommendation is the recommended option.
-4. Each wave in `waves`, one block: "start wave <scope>", naming its specs and its sessions as
-   the `wave:` line does (recommended where the owner has no reason to hold one back), "start
-   only some of them", and Hold. Its specs get no block of their own. Starting only some opens
-   no pool: each spec chosen is asked as block 5, a job of its own, whose worker starts when it
-   opens and every later session when `jig next` names its step.
+4. Each wave in `waves`, one block, planned first (`/jig:wave`). Its label says in plain words
+   what the wave builds, read from its specs ("Start three jobs: search, export and the settings
+   page"), the scope's name beside it at most. The block names its specs, those whose workers start
+   by reading, the sessions this host needs, and what the plan would settle first. The options:
+   start it (recommended where the owner has no reason to hold one back), start only some of them,
+   and Hold. Its specs get no block of their own. Starting only some is no wave: each spec chosen
+   is asked as block 5, a job of its own; once those are open, the rest get their reason (`jig wave started <spec>…
+   --not "the owner started only some"`). A spec whose worker is already reading is offered in no
+   block: you open it when its wait ends.
 5. Each other spec whose `opens` is `now`: start it as a job? A staged file is never opened as a
    job: block 3 writes its spec, and the next run offers that spec. An item whose `opens` is
    `after` gets no block of its own: it builds after another item in its group, and once that
@@ -171,9 +175,9 @@ back on the next card and the next run. Nothing is ever dropped for it.
   sections, or a product it owns as `this repo`, the hubnode makes it as its skill's "A roadmap
   change" says: the diff shown, applied on the owner's yes.
 - **Start a job:** open it and start its subnode as `/jig:hubnode` says (Assigning a step).
-- **Start a wave:** on this same turn, the owner's, open each of its specs as a job, then start
-  every session its `sessions` names, as `/jig:hubnode` says (Assigning a step, A wave). Each
-  job's worker gets its brief at once; every other session waits, idle, for its step.
+- **Start a wave:** on this same turn, the owner's, as `/jig:hubnode` says (Assigning a step, A
+  wave): open a job for each of its specs that can start now, and start one worker for every spec
+  in it, those in `reading` with the reading brief, then its other sessions.
 - **A No phase entry started now:** a spec opens as a job, as Start a job; a doc's spec is
   written, as Write a spec; a report starts `/jig:fix`, as for a new feedback item.
 - **A No phase entry placed:** rig changes no roadmap. The hubnode places it as its skill's "A
@@ -194,7 +198,7 @@ The same run, its feedback step and Finished included, without asking for what n
 answer. It takes no `noted` file's step: whether a job logged only some entries is the owner's
 to hear, so those stay listed for an interactive run. Then: write a spec from every ready staged file, then run `jig rig --json` again (judging what comes back null, as in step 1) and open and
 start every spec whose `opens` is `now` in that output. A wave's specs start as the wave (Start a wave, § 4): `/jig:rig
-auto` is the owner's own word, so its sessions start on it. An item that comes `after` another waits for that job, so it doesn't start. Answer
+auto` is the owner's own word, so its sessions start on it. Outside a wave, an item that comes `after` another waits for that job, so it doesn't start. Answer
 no open question, break no cycle and take no roadmap step: those are proposed, as blocks, for
 the owner. End with the picture and a short list of what you did.
 
