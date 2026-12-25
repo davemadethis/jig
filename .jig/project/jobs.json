@@ -1,55 +1,4 @@
 {
-  "family-machinery-goes": {
-    "spec": ".jig/project/specs/family-machinery-goes.md",
-    "state": "claimed",
-    "after": [],
-    "owns": [
-      "plugin/templates/jig/process/rules/rules-metarepo.md",
-      "plugin/templates/jig/process/rules/rules-pararepo.md",
-      "docs/metarepos.md",
-      "tests/claims.py",
-      "plugin/skills/repos/SKILL.md",
-      "plugin/skills/coordinator/SKILL.md",
-      "plugin/skills/adopt/pages.md",
-      "plugin/skills/init/SKILL.md",
-      "plugin/skills/update/SKILL.md",
-      "plugin/skills/retro/SKILL.md",
-      "plugin/templates/skills/esp-idf/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-decisions.md",
-      "plugin/templates/jig/process/rules/rules-export.md",
-      "plugin/templates/jig/process/rules/rules-repos.md",
-      "docs/records.md"
-    ],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "marketing/FEATURES.md",
-      "docs/commands.md",
-      "docs/glossary.md",
-      "docs/jobs.md",
-      "docs/workflows.md",
-      "plugin/templates/jig/process/rules/rules-docs.md",
-      "plugin/templates/jig/process/rules/rules-inbox.md",
-      "plugin/templates/jig/process/rules/rules-jobs.md",
-      "plugin/templates/jig/process/rules/rules-release.md",
-      "plugin/templates/jig/process/rules/rules-staging.md",
-      "plugin/templates/jig/process/rules/rules-systems.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
-      "plugin/skills/designer/SKILL.md",
-      "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/hubnode/SKILL.md",
-      "plugin/skills/investigator/SKILL.md",
-      "plugin/skills/reviewer/SKILL.md",
-      "plugin/skills/rig/SKILL.md",
-      "plugin/skills/stage/SKILL.md",
-      "plugin/skills/worker/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-handoff.md",
-      "plugin/skills/release/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-roadmap.md"
-    ],
-    "reserved": {}
-  },
   "roadmap-waits": {
     "spec": ".jig/project/specs/roadmap-waits.md",
     "state": "claimed",
@@ -68,7 +17,7 @@
   },
   "requirement-sources": {
     "spec": ".jig/project/specs/requirement-sources.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
@@ -109,7 +58,41 @@
       "docs/jobs.md",
       "assets/roles-and-flows-dark.svg",
       "assets/roles-and-flows-light.svg",
-      "plugin/skills/investigator/SKILL.md"
+      "plugin/skills/investigator/SKILL.md",
+      "plugin/skills/subnode/SKILL.md",
+      "plugin/skills/help/SKILL.md"
+    ],
+    "reserved": {}
+  },
+  "family-declaration": {
+    "spec": ".jig/project/specs/family-declaration.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "docs/commands.md",
+      "docs/data.md",
+      "docs/metarepos.md",
+      "docs/hooks.md",
+      "docs/glossary.md",
+      "docs/workflows.md",
+      "README.md",
+      "plugin/scripts/session-start.sh",
+      "plugin/skills/init/SKILL.md",
+      "plugin/skills/repos/SKILL.md",
+      "plugin/skills/coordinator/SKILL.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-repos.md",
+      "plugin/templates/jig/process/rules/rules-export.md",
+      "plugin/templates/jig/process/rules/rules-docs.md",
+      "plugin/templates/jig/process/rules/rules-data.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/templates/jig/process/rules/rules-decisions.md",
+      ".jig/product/decisions/0005-table-names-and-schema.md"
     ],
     "reserved": {}
   }
