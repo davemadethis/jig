@@ -5,6 +5,8 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+## v0.23.0 - 2026-12-24
+
 ### Removed
 
 - **Breaking:** jig no longer reads, converts or tolerates anything a repo held before 0.22.0. `jig update` refreshes jig's own files and reinstalls the hooks, and lists what your files need by hand; it converts nothing. A repo below 0.22.0 updates to 0.22.0 first.
