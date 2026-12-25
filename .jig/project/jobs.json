@@ -71,7 +71,7 @@
   },
   "frozen-systems": {
     "spec": ".jig/project/specs/frozen-systems.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -87,7 +87,8 @@
       "plugin/skills/reviewer/SKILL.md",
       "docs/jobs.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "hazards-release-gate": {
     "spec": ".jig/project/specs/hazards-release-gate.md",
