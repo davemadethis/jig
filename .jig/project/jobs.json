@@ -20,7 +20,7 @@
   },
   "wave-plan": {
     "spec": ".jig/project/specs/wave-plan.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -48,7 +48,8 @@
       "plugin/scripts/wave-workers.sh",
       "docs/hooks.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "family-declaration": {
     "spec": ".jig/project/specs/family-declaration.md",
