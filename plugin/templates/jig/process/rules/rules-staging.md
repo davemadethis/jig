@@ -95,8 +95,9 @@ A batch whose files depend on each other says so in each file's optional `after:
 staged file names it waits for (`a` reads as `a.md`). The same line may name what the work waits on in the
 plan, a roadmap ref or an item's id (`rules-roadmap.md`, Dependencies): `resolve` lands the file all the same, and
 `jig open` refuses its spec until each is done. A name that is a phase's is the phase: write `alpha.md` for a
-file so named. A file's name stops waiting once no item has it, so name an item's id for a wait that outlives a
-rename. An entry that holds a space and names no phase or ref is refused. `jig staging` lists files so each comes after
+file so named. A file's name stops waiting once no item has it: `resolve`, a split and a join rewrite it, a rename by hand
+doesn't, so name the item's id where one may come. An entry that holds a space and names no phase or ref is refused,
+and on trunk so is a name with no `.md` that no item has or had. `jig staging` lists files so each comes after
 those it names (name order otherwise), and fails on a cycle, naming its members and the files that
 wait on it. A waited-for file that isn't staged is gone: resolved, dropped or forwarded. `resolve`
 refuses a file while one it waits for is still staged, naming the cycle if there is one.

@@ -1968,7 +1968,9 @@ def cmd_open(root: Path, args) -> int:
     if unknown:
         die(f"--after names no open job: {', '.join(unknown)}")
 
-    if spec_text and (waits := spec_waits(board, spec_text)):
+    # An adopted branch may be the only place that has the spec.
+    judged = spec_text or (show_at(branch, spec_key(root, args.spec)) if existing and spec_file else "")
+    if judged and (waits := spec_waits(board, judged)):
         die(f"{args.spec} waits, so no job opens on it yet:\n  " + "\n  ".join(waits) +
             f"\nTo start it anyway the owner takes the wait off on {board.trunk}: the item's `after:` line, "
             f"or the roadmap's (`jig roadmap edit`)", 1)
@@ -2034,9 +2036,12 @@ def spec_waits(board: "Board", text: str) -> list[str]:
     phases, items = roadmap_full(snap, fam) or ([], [])
     called = hold_labels(phases, items)
     out = {r: "its own `after:`" for r in waits_left(snap, fam, phases, items)(head, item_heads(snap))}
-    # An unheld staged file is on no trunk: the folder says it is still to do.
-    out.update({n: "its own `after:`" for n in after_names(head, {p["name"] for p in phases})
-                if n not in out and (main_root() / STAGING / n).is_file()})
+    # Another repo's item can't be read, and an unheld staged file is on no trunk: the folder says
+    # it is still to do.
+    tracked = {Path(f).name for f, _ in item_heads(snap).values()}
+    out.update({n: "its own `after:`" + (", another repo's item, which jig can't read" if ":" in n else "")
+                for n in after_names(head, {p["name"] for p in phases})
+                if ":" in n or n not in tracked and (main_root() / STAGING / n).is_file()})
     for p in phases:
         for s in p["scopes"]:
             if head.get("id") in [h["entry"] for h in s["holds"]]:
@@ -15111,11 +15116,15 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
             f"place in the plan: unhold all but one first (`jig roadmap unhold`), or {verb} into a spec", 2)
     key = "split-from" if verb == "split" else "joined-from"
     came = ", ".join(i for i, _ in olds)
+    was = [item_header(read_text(root / f))[0] for _, f in olds]
     for f in news:
         text = read_text(root / f)
         head = item_header(text)[0]
+        # Each new item waits on what the old ones did, unless on one another.
+        gone = {i for i, _ in olds} | {Path(o).name for _, o in olds} | {Path(o).stem for _, o in olds}
+        on = [n for h in [head, *was] for n in header_list(h.get("after")) if n.rsplit("/", 1)[-1] not in gone]
         # A spec joined into before keeps the ids it came from: the new ones follow, each once.
-        updates = {key: ", ".join(dict.fromkeys(header_list(head.get(key)) + [i for i, _ in olds]))}
+        updates = {**({"after": ", ".join(dict.fromkeys(on))} if on else {}), key: ", ".join(dict.fromkeys(header_list(head.get(key)) + [i for i, _ in olds]))}
         if not head:
             updates.update(spec_item_defaults(f, text) if is_spec(f) else
                            {"kind": "feature-request", "target": "this", "change": "new",
@@ -15651,6 +15660,11 @@ def cmd_staging(root: Path, args) -> int:
         beside = beside or to
         if att and not beside:
             die(no_landing(path), 1)
+        if to and Path(to).name != path.name:
+            # The same item under another name: what waits on it by its file's name follows.
+            extra = list(extra or [])
+            for line in follow_afters(main_root(), [(iid, f"{STAGING}/{path.name}")], [to], [iid], extra):
+                print(line)
         if held:
             return finish_held(root, path, held, f"resolve {path.name}: {msg}" + ("" if to else f" ({iid})"), to=to,
                                beside=beside, extra=extra or [])
@@ -17226,8 +17240,8 @@ def ref_problems(phases: list[dict], items: list[dict] = (), waits: dict[str, tu
                 if r == sid:
                     out.append(f"line {p['after_line']}: phase {p['name']} waits on {r}, one of its "
                                "own scopes, which then waits on itself")
-                elif (r in scopes or r in names) and r != p["name"]:
-                    edges.setdefault(sid, []).append(r)
+                elif (r in scopes or r in names) and r != p["name"] or r in held and scopes[held[r]] is not p:
+                    edges.setdefault(sid, []).append(r.rsplit("/", 1)[1] if r in held else r)
                     lines.setdefault(sid, p["after_line"])
     # An item starts once its scope's waits and its own are done, and its scope is done once it is.
     at: dict[str, str] = {}
@@ -17247,7 +17261,7 @@ def ref_problems(phases: list[dict], items: list[dict] = (), waits: dict[str, tu
             elif k in scopes or k in names or k in at or k in waits:
                 edges.setdefault(i, []).append(k)
             elif path and k not in known:
-                out.append(f"{path} waits on {written}, which {NO_REF}, or an item's id")
+                out.append(f"{path} waits on {written}, which {NO_REF}, or an item's id or file name")
     mine = {i for i, (path, _) in waits.items() if path}
     for ring in rings(edges):
         if not changed and not ring & mine:
@@ -17277,7 +17291,16 @@ def wait_problems(text: str, fam: "Family", snap: "Snapshot", trunk: str, writte
         tip = Snapshot(trunk)
         known = set(item_index(tip)) | set(ended_items(tip)) | set(carried_items(tip)) | set(forwarded_items(tip)) \
             | {e for es in roadmap_holders(old).values() for e in es}
-    return ref_problems(phases, items, waits, known, changed=written is None)
+    out = ref_problems(phases, items, waits, known, changed=written is None)
+    # A bare word that is no phase reads as a file's name, so one no item has or had is a ref to
+    # nothing: a phase misspelt would wait for no file. `x.md` says it is a file, and may be gone.
+    bare = [(f, n) for i, (f, _) in waits.items() if f for n in header_list(own[i][1].get("after"))
+            if after_file(n, names) and not n.endswith(".md") and ":" not in n]
+    if bare:
+        files = {Path(f).stem for f, _ in own.values()} | {f.stem for f in staged_files(main_root())} \
+            | set(item_names(Snapshot(trunk)).values())
+        out += [f"{f} waits on {n}, which {NO_REF}, or an item's id or file name" for f, n in bare if n not in files]
+    return out
 
 
 def wait_line(problem: str) -> str:
