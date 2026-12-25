@@ -23,7 +23,9 @@ a claim's home is chosen (`rules-metarepo.md`, What the metarepo holds), never t
 
 Every staged file and spec is an **item**, with one id from the moment it is written to its end.
 The header is `.jig/process/templates/spec.md`'s, shared by every item: `id`, `kind`, `target`, `change`,
-`destination`, `source`, and `after`, `split-from` and `joined-from` when used. A staged item needs the
+`destination`, `source`, and `after`, `split-from` and `joined-from` when used. A field is one
+`key: value` line, split at its first colon, the value read as written, quotes included. A list is one line,
+`a, b`; `jig staging check` and the hook refuse a block list, naming its key. A staged item needs the
 header and any body; a spec needs every section. An id is a ULID, 26 letters and digits, made where
 the item is written with no coordination: it names no repo (its `source` says where it came from, its
 folder where it landed) and is never renumbered. jig writes one into each item it writes; `jig item id

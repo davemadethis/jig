@@ -14152,17 +14152,38 @@ def is_item(path: str) -> bool:
 
 
 def item_header(text: str) -> tuple[dict, str, bool]:
-    """TEXT's header as a dict, the text after it, and whether it has one."""
+    """TEXT's header as a dict, the text after it, and whether it has one: the one reader of every
+    `---` header jig writes, an item's or a message's. A value is the words after the line's first
+    colon, quotes and all. A block list's lines stay in its key's value, for block_lists to refuse."""
     text = text.replace("\r\n", "\n")
     m = HEADER_BLOCK.match(text)
     if not m:
         return {}, text, False
-    head = {}
+    head, key = {}, None
     for line in m.group(1).splitlines():
         k, sep, v = line.partition(":")
-        if sep:
-            head[k.strip()] = v.strip()
+        if key is not None and re.match(r"\s*-(\s|$)", line):
+            head[key] += "\n" + line
+        elif sep:
+            key = k.strip()
+            head[key] = v.strip()
     return head, text[m.end():], True
+
+
+def block_lists(head: dict) -> list[str]:
+    return [f"{k}: is a block list: write `a, b` on one line" for k, v in head.items() if "\n" in v]
+
+
+def unquoted(value: str) -> str:
+    return value[1:-1] if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'" else value
+
+
+def header_list(value: str | None) -> list[str]:
+    """A header's list VALUE as its entries, each as written: what one means is the caller's. The
+    brackets and quotes a model puts around them go."""
+    v = (value or "").strip()
+    v = v[1:-1] if v.startswith("[") and v.endswith("]") else v
+    return [e for x in re.split(r",|\n\s*-", v) if (e := unquoted(x.strip()))]
 
 
 def new_item_id() -> str:
@@ -14271,13 +14292,13 @@ def item_rules(trunk: str, branch: str, staged: bool, guarded: list[str]) -> lis
     for p, text in now.items():
         if not text:
             continue
-        head, _, had = item_header(text)
+        head, body, _ = item_header(text)
+        out += [f"{p}: {b}" for b in block_lists(head)]
         retired = [k for k in RETIRED_ITEM_KEYS if k in head]
         if retired:
             out.append(f"{p}: its header says {', '.join(f'`{k}:`' for k in retired)}: an item's folder "
                        "is its state, so neither is written; delete the line")
-        top = body_top(item_header(text)[1])
-        if is_spec(p) and re.search(r"^Scope:", top, re.M):
+        if is_spec(p) and re.search(r"^Scope:", body_top(body), re.M):
             out.append(f"{p} has a `Scope:` line: the scope's holds are the one link from the roadmap "
                        "to its work; delete the line, and hold the spec with `jig roadmap hold`")
     renames = item_renames(staged)
@@ -14288,7 +14309,7 @@ def item_rules(trunk: str, branch: str, staged: bool, guarded: list[str]) -> lis
         head, _, had = item_header(text)
         before = at_rev("HEAD", renames.get(p, p)) if has_head else ""
         old_id = item_header(before)[0].get("id") if before else None
-        came = re.split(r",\s*", f"{head.get('split-from') or ''},{head.get('joined-from') or ''}")
+        came = header_list(head.get("split-from")) + header_list(head.get("joined-from"))
         if p in renames and old_id in came:
             # Git reads a new item much like the one it was split or joined from as a rename of it.
             before = old_id = None
@@ -14427,8 +14448,7 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
         text = read_text(root / f)
         head = item_header(text)[0]
         # A spec joined into before keeps the ids it came from: the new ones follow, each once.
-        had = [i for i in re.split(r",\s*", head.get(key) or "") if i]
-        updates = {key: ", ".join(dict.fromkeys(had + [i for i, _ in olds]))}
+        updates = {key: ", ".join(dict.fromkeys(header_list(head.get(key)) + [i for i, _ in olds]))}
         if not head:
             updates.update(spec_item_defaults(f, text) if is_spec(f) else
                            {"kind": "feature-request", "target": "this", "change": "new",
@@ -14535,17 +14555,11 @@ def attachment_rules(staged: bool) -> list[str]:
 
 
 def read_staged(path: Path) -> tuple[dict, str, list[str]]:
-    """The header (a `key: value` block between --- lines), the body, and what's wrong."""
-    text = read_text(path, errors="replace").replace("\r\n", "\n")
-    m = re.match(r"---\n(.*?)\n---\n?(.*)", text, re.S)
-    if not m:
-        return {}, text, ["no header"]
-    head = {}
-    for line in m.group(1).splitlines():
-        k, sep, v = line.partition(":")
-        if sep:
-            head[k.strip()] = v.strip()
-    bad = [f"no {k}" for k in HEADER_KEYS if not head.get(k)]
+    """The header, the body, and what's wrong."""
+    head, body, had = item_header(read_text(path, errors="replace"))
+    if not had:
+        return {}, body, ["no header"]
+    bad = [f"no {k}" for k in HEADER_KEYS if not head.get(k)] + block_lists(head)
     if head.get("kind") and head["kind"] not in KINDS:
         bad.append(f"kind {head['kind']!r} is not one of {', '.join(KINDS)}")
     if head.get("kind") == "feedback" and not head.get("from"):
@@ -14568,7 +14582,7 @@ def read_staged(path: Path) -> tuple[dict, str, list[str]]:
         bad.append("no release: a pin bump names the release it moves the pin to")
     if head.get("kind") == "roadmap" and head.get("change") == "new":
         bad.append(f"change new: a roadmap change is `change: update` to {ROADMAP}")
-    return head, m.group(2), bad
+    return head, body, bad
 
 
 def staged_summary(root: Path) -> str:
@@ -14650,10 +14664,9 @@ def decision_id(cell: str) -> str:
 
 
 def after_names(head: dict) -> list[str]:
-    """The staged files this one waits for: names, comma- or space-separated, a YAML list's
-    brackets and quotes tolerated, `a` read as `a.md` since staged files are Markdown."""
-    names = [Path(n).name for n in re.split(r"[,\s\[\]'\"]+", head.get("after", "")) if n]
-    return [n if n.endswith(".md") else f"{n}.md" for n in names]
+    """What this item waits for: a staged file's name, `a` read as `a.md` since staged files are
+    Markdown, or another repo's item, `<repo>:<item id>`, as written."""
+    return [n if ":" in n else Path(n).name.removesuffix(".md") + ".md" for n in header_list(head.get("after"))]
 
 
 def batch_order(files: list[Path]) -> tuple[list[Path], dict[str, set[str]], set[str]]:
@@ -14727,9 +14740,8 @@ def as_spec(root: Path, text: str, stem: str) -> tuple[str, str]:
     """A staged item's TEXT as a spec: a title, then every section the spec template has that it
     lacks, as the template has it, for the drafter to fill; `## Roles` as `jig roles` prints it.
     What it said already stays first, under its own headings. Returns the text and what was added."""
-    head = HEADER_BLOCK.match(text)
-    top, body = (text[:head.end()], text[head.end():]) if head else ("", text)
-    body = body.strip("\n")
+    body = item_header(text)[1]
+    top, body = text.removesuffix(body), body.strip("\n")
     if not re.match(r"# ", body):
         body = f"# {stem}\n\n{body}" if body else f"# {stem}"
     tpl = root / TEMPLATES / "spec.md"
@@ -18859,16 +18871,10 @@ def inbox_messages(root: Path) -> list[Path]:
 
 
 def read_inbox(path: Path) -> tuple[dict, list[str]]:
-    text = read_text(path, errors="replace").replace("\r\n", "\n")
-    m = re.match(r"---\n(.*?)\n---\n?", text, re.S)
-    if not m:
+    head, _, had = item_header(read_text(path, errors="replace"))
+    if not had:
         return {}, ["no header"]
-    head = {}
-    for line in m.group(1).splitlines():
-        k, sep, v = line.partition(":")
-        if sep:
-            head[k.strip()] = v.strip()
-    bad = [f"no {k}" for k in INBOX_KEYS if not head.get(k)]
+    bad = [f"no {k}" for k in INBOX_KEYS if not head.get(k)] + block_lists(head)
     if head.get("inbox") and head["inbox"] != "true":
         bad.append("inbox is not true")
     # A node message (rules-inbox.md, Inbox) says which node it is for and what it needs.
@@ -18996,10 +19002,10 @@ def unconverted_item(root: Path, f: str, tracked: bool) -> bool:
     one with an id of an older form (one a chat wrote has none, given when it is held), a
     `staged:` or `status:` header, or a spec's `Scope:` line."""
     text = read_text(root / f, errors="replace")
-    head = item_header(text)[0]
+    head, body, _ = item_header(text)
     i = head.get("id") or ""
     return (tracked or bool(i)) and not re.fullmatch(ULID, i) or any(k in head for k in RETIRED_ITEM_KEYS) \
-        or is_spec(f) and bool(re.search(r"^Scope:", body_top(item_header(text)[1]), re.M))
+        or is_spec(f) and bool(re.search(r"^Scope:", body_top(body), re.M))
 
 
 def held_closed_specs(root: Path) -> list[str]:
@@ -20008,9 +20014,6 @@ def cmd_update(root: Path, args) -> int:
 
 # ------------------------------------------------------- the log, from what came before it
 
-DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-
-
 def rows_in(text: str, prefix: str | None) -> list[str]:
     """A register's decision rows, `| <PREFIX>N |`: with PREFIX None, any uppercase prefix, since a
     register kept before jig numbers its rows its own way (ADR-7, DEC-12)."""
@@ -20039,7 +20042,7 @@ def record_number(name: str) -> int | None:
 
 def parse_record(text: str) -> dict:
     """A record's title, its fields in order (front matter and the `Key: value` lines above its
-    first section), its status as written, and the rest of its lines."""
+    first section), and its status as written."""
     lines = text.splitlines()
     fields: list[list[str]] = []
     i = 0
@@ -20048,11 +20051,12 @@ def parse_record(text: str) -> dict:
         if end is not None:
             for l in lines[1:end]:
                 if m := re.match(r"^([A-Za-z][\w -]*):\s*(.*?)\s*$", l):
-                    fields.append([m.group(1), m.group(2).strip("\"'[]")])
+                    v = m.group(2)
+                    fields.append([m.group(1), ", ".join(header_list(v)) if v.startswith("[") else unquoted(v)])
                 elif fields and (li := re.match(r"^\s+-\s+(.*?)\s*$", l)):
-                    fields[-1][1] = ", ".join(x for x in (fields[-1][1], li.group(1).strip("\"'")) if x)
+                    fields[-1][1] = ", ".join(x for x in (fields[-1][1], unquoted(li.group(1))) if x)
             i = end + 1
-    title, body, head, status, fence = "", [], True, "", False
+    title, head, status, fence = "", True, "", False
     in_status = False
     for l in lines[i:]:
         if re.match(r"\s*(`{3,}|~{3,})", l):
@@ -20064,20 +20068,13 @@ def parse_record(text: str) -> dict:
         if heading:
             head = False
             in_status = heading.group(2).strip().lower() == "status" and not status
-            if in_status:
-                continue
         elif in_status and l.strip():
             # The first line under a `## Status` heading is the status: adr-tools' layout.
             status, in_status = l.strip(), False
-            continue
-        if head and title and (m := ADR_FIELD.match(l)) and m.group(2):
+        elif head and title and (m := ADR_FIELD.match(l)) and m.group(2):
             fields.append([m.group(1).strip(), m.group(2)])
-            continue
-        body.append(l)
     named = {k.lower(): v for k, v in fields}
-    return {"title": title, "fields": fields, "status": named.get("status") or status, "body": body,
-            "who": named.get("decision-makers") or named.get("deciders") or "",
-            "date": (m.group(0) if (m := DATE.search(named.get("date", ""))) else "")}
+    return {"title": title, "fields": fields, "status": named.get("status") or status}
 
 
 def record_folders(root: Path, files: list[str], read=None) -> dict[str, dict]:
@@ -20249,7 +20246,7 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
     finished = finished_specs(snap, board)
     for f in staged_files(main_root()):
         head, body, _ = read_staged(f)
-        iid = item_id_of(read_text(f, errors="replace"))
+        iid = head.get("id", "")
         by = sorted(w for w, text in carriers if any(names_item(l, iid) for l in carried_lines(text)))
         # Built: a finished spec still in the tree names it, and `resolve` would land it writing
         # nothing. `jig rig --close` resolves it.
@@ -21824,7 +21821,7 @@ def successors(snap: "Snapshot", old: str) -> tuple[str, list[str]]:
     heads = [item_header(t)[0] for t in snap.texts(paths).values()]
     for key, end in (("split-from", "split"), ("joined-from", "joined")):
         into = [h["id"] for h in heads if h.get("id")
-                and old in [x.strip() for x in str(h.get(key) or "").split(",")]]
+                and old in header_list(h.get(key))]
         if into:
             return end, into
     return "cancelled", []
@@ -21945,7 +21942,7 @@ def end_messages(root: Path) -> list[dict]:
             head = read_inbox(f)[0]
             if head.get("item") and head.get("end") in ENDS:
                 out.append({"item": head["item"], "end": head["end"], "from": head.get("from", ""),
-                            "into": [x.strip() for x in head.get("into", "").split(",") if x.strip()],
+                            "into": header_list(head.get("into")),
                             "sent": head.get("sent", ""), "file": f})
     return sorted(out, key=lambda m: (m["sent"], m["file"].name))
 

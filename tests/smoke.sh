@@ -6893,6 +6893,14 @@ expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q M3" "$out"
 
 # ---------------------------------------------------------------- the decision log, in a plain repo
 sec_decisions() {
+msg="records: a foreign ADR's front matter loses a matched pair of quotes only; its lists, block or bracketed, and its status read"
+expect_pass python3 - "$P/jig" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1]); import jig
+r = jig.parse_record('---\ntitle: He said "no"\nstatus: "accepted"\ntags: [a, \'b\']\ndeciders:\n  - "x"\n  - y\n---\n# T\n\nDate: 2026-01-02\n\n## Status\n\nproposed\n')
+assert dict(r['fields']) == {'title': 'He said "no"', 'status': 'accepted', 'tags': 'a, b', 'deciders': 'x, y', 'Date': '2026-01-02'}, r
+assert r['title'] == 'T' and r['status'] == 'accepted'
+assert jig.parse_record('# T\n\n## Status\n\nAccepted\n')['status'] == 'Accepted'
+PY
 DL="$T/dl"; pcnew "$DL" && git add -A && git commit -qm init && $J init --visibility private >/dev/null
 RD=.jig/product/decisions
 msg="decisions: init writes CHANGELOG.md with its preamble and ## Unreleased, and no single log or ideas file"
@@ -8062,6 +8070,25 @@ sbafter p.md '[q, "r.md"]'
 expect_refuse $J staging resolve p.md
 $J staging drop q.md >/dev/null; $J staging drop r.md >/dev/null
 expect_pass $J staging resolve p.md
+msg="header: a quoted id, a bracketed list, a block list and a value holding a quote read the same through an item's, a staged file's and a message's reader, and a rewrite keeps each"
+expect_pass python3 - "$P/jig" "$T/header.md" <<'PY'
+import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import jig
+f = Path(sys.argv[2])
+text = '---\nid: "x"\nafter: [a, "b.md", app:01KCZZ0000000000000000NEW0]\ninto:\n  - p: q\n- r\nsource: He said "no": twice\n---\nbody\n'
+f.write_text(text)
+want = {'id': '"x"', 'after': '[a, "b.md", app:01KCZZ0000000000000000NEW0]', 'into': '\n  - p: q\n- r', 'source': 'He said "no": twice'}
+assert jig.item_header(text)[0] == jig.read_staged(f)[0] == jig.read_inbox(f)[0] == want, jig.item_header(text)
+assert jig.header_list(want['after']) == ['a', 'b.md', 'app:01KCZZ0000000000000000NEW0']
+assert jig.after_names(want) == ['a.md', 'b.md', 'app:01KCZZ0000000000000000NEW0']
+assert jig.header_list("alpha/host, 'beta'") == ['alpha/host', 'beta'] and jig.header_list(None) == []
+no = 'into: is a block list: write `a, b` on one line'
+assert no in jig.read_staged(f)[2] and no in jig.read_inbox(f)[1]
+assert jig.item_header(jig.with_item_header(text, {}))[0] == want
+PY
+msg="staging check: a block list is refused, naming its key and the line to write"
+printf -- '---\ntarget: this\nkind: doc\nchange: new\ndestination: docs/x.md\nsource: chat\nafter:\n  - block.md\n---\nx\n' > "$T/block.md"
+out=$($J staging check "$T/block.md" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -qF 'after: is a block list: write \`a, b\` on one line'" "$out"
 msg="staging: in a cycle, only its members are named as in it; a file waiting on it is told so"
 stage a.md this doc new docs/a.md; stage b.md this doc new docs/b2.md; stage c.md this doc new docs/c2.md
 sbafter a.md b.md; sbafter b.md a.md; sbafter c.md a.md
@@ -10696,6 +10723,10 @@ expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'but the file is in'" 
 msg="inbox check: a file in a listed repo's inbox addressed to it by alias passes"
 imsg .jig/project/inbox/2026-11-17-e.md ap "2026-11-17 13:00" x
 expect_pass python3 "$P/jig/jig.py" inbox check .jig/project/inbox/2026-11-17-e.md
+msg="inbox check: a block list is refused, naming its key"
+printf -- '---\ninbox: true\nto: app\nfrom: designer session\nsent: 2026-11-17 13:00\ninto:\n- a\n---\nx\n' > "$T/block-msg.md"
+out=$($J inbox check "$T/block-msg.md"); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'into: is a block list'" "$out"
 msg="inbox: a message to another repo is named and moved to misaddressed/, unshown; one to this repo's alias is read"
 out=$($J inbox)
 expect_pass sh -c "echo \"\$0\" | grep -q 'misaddressed: 2026-11-17-c.md is to beta' && ! echo \"\$0\" | grep -q 'for beta' && echo \"\$0\" | grep -q 'for this repo by alias' && test -e .jig/project/inbox/misaddressed/2026-11-17-c.md && test -e .jig/project/inbox/read/2026-11-17-d.md && test -z \"\$(ls .jig/project/inbox/*.md 2>/dev/null)\"" "$out"
@@ -13022,6 +13053,10 @@ msg="items: a new item with the old id form is refused"
 printf -- '---\nid: app-00001\nkind: spec\ntarget: this\nchange: new\ndestination: .jig/project/specs/a.md\nsource: smoke\n---\n# a\n' > .jig/project/specs/a.md && git add -A
 out=$(git commit -qm "spec a" 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'new item with the old id form app-00001'" "$out"
+msg="items: the hook refuses an item whose header holds a block list, naming its key"
+printf -- '---\nid: 01KCZZ0000000000000000NEW0\nkind: spec\ntarget: this\nchange: new\ndestination: .jig/project/specs/a.md\nsource: smoke\nafter:\n- b.md\n---\n# a\n' > .jig/project/specs/a.md && git add -A
+out=$(git commit -qm "spec a" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'specs/a.md: after: is a block list: write \`a, b\` on one line'" "$out"
 git reset -q; ispec a; ispec b
 msg="items: jig item id gives each a ULID, two in a row differing, none naming the repo, writing the spec's header"
 out=$($J item id .jig/project/specs/a.md .jig/project/specs/b.md 2>&1); A=$(idof .jig/project/specs/a.md); B=$(idof .jig/project/specs/b.md)

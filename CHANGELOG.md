@@ -9,6 +9,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 - **Breaking:** stubnodes are gone: no hubnode on a second machine, no scope handed over. `jig take`, `jig pause`, `jig done-elsewhere` and `jig node`, `jig open --scope --node`, `jig watch --once`, and `jig send`'s needs take, gate, share, open and check (with `--file`, `--run`, `--at`, `--exit` and `--output`) are gone. Reach the one hubnode session from another machine by remote control. `jig send hubnode` writes into the trunk checkout's inbox and pushes nothing. A config holding `stubnodes` is refused at commit, and `jig update` lists it: delete the key.
 
+### Changed
+
+- **Breaking:** one reader reads every `---` header jig writes, an item's and an inbox message's alike. A header's list is one comma-separated line, `after: a, b`: names parted by spaces alone are one name, and `jig staging check`, `jig inbox check` and the commit hook refuse a block list, naming its key. Write the list on one line.
+
 ## v0.23.0 - 2026-12-24
 
 ### Removed
