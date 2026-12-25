@@ -5,6 +5,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Removed
+
+- **Breaking:** stubnodes are gone: no hubnode on a second machine, no scope handed over. `jig take`, `jig pause`, `jig done-elsewhere` and `jig node`, `jig open --scope --node`, `jig watch --once`, and `jig send`'s needs take, gate, share, open and check (with `--file`, `--run`, `--at`, `--exit` and `--output`) are gone. Reach the one hubnode session from another machine by remote control. `jig send hubnode` writes into the trunk checkout's inbox and pushes nothing. A config holding `stubnodes` is refused at commit, and `jig update` lists it: delete the key.
+
 ### Added
 
 - Firmware rules for a repo that builds firmware: `rules-firmware.md` (F1 to F16: compiler flags, memory, stacks and interrupts, layouts, what counts as verified) and `.jig/process/scripts/elf_ksf_check.py`, which checks C files' complexity and the built image's banned symbols and size. Set `"firmware": true` in `.jig/process/config.json` and run `/jig:update` to get both; a repo that lists `boards` in its systems map gets them at its next update. Then add the check's step to `.jig/process/scripts/check.sh`, as the ruleset shows. Every other repo gets neither.

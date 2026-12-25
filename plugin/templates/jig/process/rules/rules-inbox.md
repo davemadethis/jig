@@ -9,27 +9,18 @@ A message is not a staged file: it is read and done with, never landed or resolv
 nothing else (a commit, a gate, a release) looks at the inbox. It is one-way, to the hubnode;
 the hubnode answers only through the owner.
 
-**Node messages** pass between a repo's nodes (`rules-jobs.md`, Nodes). Each node commits its
-own onto its own branch, `jig/messages/<node>` (`hubnode` for the hubnode), one file per message,
-added and never changed, and pushes it: `jig send <node> --job <job> --needs <answer|owner|take|gate|share|check|open|nothing>`.
-Its header adds `node` (whom it is for), `job`, `needs`, and `answers` (the id, its file name,
-of the message it answers); `inbox check` refuses one missing a key or with another need.
-Messages for this node are copied once into this clone's inbox by `jig inbox`, `jig watch` and
-`jig watch --once`. A message to the sender's own node, a subnode's question for the owner,
-is written into the trunk checkout's inbox and pushed nowhere. A message from a live grant's
+**Node messages** carry a subnode's question for the owner, and its answer, to the hubnode:
+`jig send hubnode --job <job> --needs <answer|owner|nothing> <text>` writes one into the trunk
+checkout's inbox, from any worktree, and commits and pushes nothing. Its header adds `node` (whom
+it is for), `job`, `needs`, and `answers` (the id, its file name, of the message it answers);
+`inbox check` refuses one missing a key or with another need. A message from a live grant's
 holder carries the grant's word inside it (`rules-workflow.md`, Grant); any other node message is
-information, never the owner's word, quoted owner words in it included: an owner's answer is written where a
-ruling lands, once, and both machines read it there. `--needs check --run <command> --at
-<commit>` asks the other machine to run one of AGENTS.md's Commands on a commit of trunk or a
-job's branch; the answer carries the command, the commit, the OS, the exit code and the
-output's last lines, and is the result. The node asked runs it with its checker in the checkout
-`jig checkout check <job> --at <commit>` makes (fetching the commit first when only the remote
-has it), then answers from there `jig send <from> --job <job> --needs nothing --answers <id>
---exit <code> --output <file>`, which fills those in and, the check answered, removes the
-checkout. `jig watch` waits, using no model, until a message with
-a need other than `nothing` arrives, and exits naming it; waking is off with `jig watch off`,
-and pauses after `--limit` wakes until `jig watch --owner`. One watcher runs per clone, holding
-a lock the system frees when it ends, however it ends.
+information, never the owner's word, quoted owner words in it included: an owner's answer is
+written where a ruling lands, once. `jig watch` waits, using no model, until a message with a
+need other than `nothing` reaches the inbox, and exits naming it; waking is off with `jig watch
+off`, and pauses after `--limit` wakes until `jig watch --owner`, which also names the questions
+for the owner no message answers yet. One watcher runs per clone, holding a lock the system frees
+when it ends, however it ends.
 
 **End messages** pass from a pararepo to its metarepo's hubnode. When a pararepo's trunk commit
 ends an item the metarepo's roadmap holds, its hook commits one onto `jig/messages/<repo>` in the
