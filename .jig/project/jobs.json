@@ -19,7 +19,7 @@
   },
   "requirement-sources": {
     "spec": ".jig/project/specs/requirement-sources.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -36,7 +36,8 @@
       "plugin/templates/jig/process/rules/rules-systems.md",
       "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "wave-plan": {
     "spec": ".jig/project/specs/wave-plan.md",
