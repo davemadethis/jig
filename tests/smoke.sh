@@ -8694,6 +8694,9 @@ expect_pass test "$e1$o1$o2$o3$o4" = "rc=0rc=0rc=0rc=0"
 msg="wave workers: a worker recorded as started, then a reason for the other, leave nothing to say"
 $J wave started a1 >/dev/null; o1=$($J wave started); $J wave started .jig/project/specs/a2.md --not "the owner started one" >/dev/null; o2=$($J wave started; say go; ends)
 expect_pass sh -c "echo \"\$0\" | grep -q 'recorded for a2\. ' && test \"\$1\" = 'rc=0' && grep -q '\"not\": \"the owner started one\"' .git/jig/wave-workers.json && test -z \"\$(git status --porcelain)\"" "$o1" "$o2"
+msg="wave workers: a reason is cleared by a later yes even where the rig offers the wave no more"
+$J wave started a1 --not "later" >/dev/null; $J wave started a1 >/dev/null; o1=$($J wave started); $J wave started a2 --not "the owner started one" >/dev/null
+expect_pass sh -c "echo \"\$0\" | grep -q 'recorded for a2\. ' && test -z \"\$($J wave started)\"" "$o1"
 msg="wave workers: a spec in no wave is refused, an empty reason too, and neither starts a wave"
 expect_pass sh -c "! $J wave started solo 2>/dev/null && ! $J wave started a2 --not ' ' 2>/dev/null && ! grep -q 'one/[bc]' .git/jig/wave-workers.json"
 msg="wave workers: the first worker recorded starts a wave with no job open yet, its waiting spec included"
@@ -8703,10 +8706,10 @@ $J wave started b2 b3 b4 --not "the owner started only some" >/dev/null; o1=$($J
 $J open b3 --spec .jig/project/specs/b3.md --owns src/c.txt >/dev/null 2>&1; git add -A; git commit -qm "open b3"
 expect_pass sh -c "test -z \"\$0\" && $J wave started | grep -q 'wave one/b .* recorded for b2, b3, b4\. '" "$o1"
 $J wave started b2 b3 b4 --not "not yet" >/dev/null
-msg="wave workers: a worker recorded for a spec that had a reason clears the wave's other reasons, as opening its job does"
-$J wave started b4 >/dev/null; expect_pass sh -c "$J wave started | grep -q 'wave one/b .* recorded for b2\. '"
+msg="wave workers: a worker recorded for a spec that had a reason clears the wave's other reasons, an open job's too, as opening its job does"
+$J wave started b4 >/dev/null; expect_pass sh -c "$J wave started | grep -q 'wave one/b .* recorded for b2, b3\. '"
 msg="wave workers: a waiting spec's job opened after its worker was recorded is no new yes: the reasons stand"
-$J wave started b2 --not "the owner: hold b2" >/dev/null
+$J wave started b3 >/dev/null; $J wave started b2 --not "the owner: hold b2" >/dev/null
 $J open b4 --spec .jig/project/specs/b4.md --owns src/d.txt >/dev/null 2>&1; git add -A; git commit -qm "open b4"
 expect_pass sh -c "$J status | grep -q b4 && test -z \"\$($J wave started)\" && grep -q 'the owner: hold b2' .git/jig/wave-workers.json"
 msg="wave workers: with its last wave ended, the record's file goes, so the hooks run no Python"

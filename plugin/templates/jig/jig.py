@@ -271,7 +271,7 @@ FLOWS = {
              "trigger": "a sync with a hand-resolved conflict", "controls": "a clean sync needs nothing"},
     "Bug": {"steps": "investigate → spec ⇢ Job",
             "trigger": "a worker's third blocking review, a feedback group, or the owner's `/jig:investigator`",
-            "controls": "in a job, the worker starts the first and builds its fix, one round; a second only on "
+            "controls": "in a job, at a third strike the worker starts the first and builds its fix, one round; a second only on "
                         "the owner's go, the investigator's one fix round, then a new worker; "
                         "never on a session's own reading that something is broken"},
     # The drafter sorts each group as it groups: an obvious flaw, its cause seen, skips investigate.
@@ -2102,10 +2102,6 @@ def cmd_open(root: Path, args) -> int:
         key = spec_key(root, args.spec)
         waves = wave_workers()
         enter_wave(root, board, key, waves, going=True)
-        for specs in waves.values():
-            # Its own reason goes even where it is in no wave now: it says nothing about an open job.
-            if "not" in (specs.get(key) or {}):
-                specs[key] = None
     board.jobs[args.name] = record
     board.save()
     if spec_file and not args.draft and waves:
@@ -19423,7 +19419,10 @@ def enter_wave(root: Path, board: "Board", spec: str, book: dict[str, dict], goi
     text, holding = waiting_specs(root, board), scopes_holding(board)
     scopes = set(holding.get(item_id_of(text.get(spec, "")), []))
     # The rig is slow to work out, and a spec alone in its scope is in no wave.
-    again = going and any("not" in (specs.get(spec) or {}) for specs in book.values())
+    again = [specs for specs in book.values() if going and "not" in (specs.get(spec) or {})]
+    for specs in again:
+        # From the record and not the rig, which offers no wave once nothing left in it can start.
+        specs.update({p: None for p, v in specs.items() if "not" in (v or {})})
     if not again and (spec in known or not any(p != spec and scopes & set(holding.get(item_id_of(t), [])) for p, t in text.items())):
         return
     offered = [(w["scope"], p) for w in rig_state(root, board)["waves"] if spec in w["specs"] for p in w["specs"]]
@@ -19431,8 +19430,7 @@ def enter_wave(root: Path, board: "Board", spec: str, book: dict[str, dict], goi
         held = next((specs for specs in book.values() if p in specs), None)
         if held is None:
             held = book.setdefault(scope, {})
-        if p not in held or again and "not" in (held[p] or {}):
-            held[p] = None
+        held.setdefault(p, None)
 
 
 def workers_missing(root: Path, board: "Board") -> list[str]:

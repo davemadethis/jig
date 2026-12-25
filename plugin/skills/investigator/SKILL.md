@@ -63,7 +63,7 @@ The spec takes the template's sections (`.jig/process/templates/spec.md`, as `/j
 above them, never with the spec nested under a step.
 The spec opens with `Source:` saying who reported it ("the owner", a role, or "a repo on jig", with
 no name or session), when, and the symptom in their words.
-For a job at its third strike, it carries `Bug-for: <job>` on a line of its own: `jig
+For a job, at its third strike or where the owner called you, it carries `Bug-for: <job>` on a line of its own: `jig
 reviewed` refuses that job's next review until a committed spec says so. After the job's first Bug it
 also carries `Bug-go: <date> "<the owner's words>"` on a line of its own, only ever words the owner said.
 `Alternatives considered` is required: `<sibling or correction> — rejected because <reason> — this reason is [seen|assumed]`.
