@@ -84,7 +84,7 @@ Setting up and checking:
 
 Jobs, for the hubnode:
 
-- `python3 .jig/jig.py open <name> --spec <path> --owns <files>` opens a job. With `--draft` it opens a draft job, for a spec from files, a merge of specs or a feedback group's bug: it lands, once its read is recorded, with no handoff note, gate or check.
+- `python3 .jig/jig.py open <name> --spec <path> --owns <files>` opens a job. With `--draft` it opens a draft job, for a spec from files, a merge of specs or a feedback group's investigation: it lands, once its read is recorded, with no handoff note, gate or check.
 - `python3 .jig/jig.py checkout review <job>`, `checkout check [<name>] [--at <ref>]` and `checkout publish <tag>` make the checkout a review, a check or a publish runs in. `jig reviewed`, `jig checked` and `jig export --check` remove it once the step is recorded.
 - `python3 .jig/jig.py share <job> <path>` adds a path to an open job's shares. On the job that owns the path, it moves it from that job's `owns` to its `shares`, so a second job may share it.
 - `python3 .jig/jig.py reserve <job> <counter>` gives an open job another scarce number.
@@ -96,7 +96,7 @@ Jobs, for the hubnode:
 Jobs, for anyone:
 
 - `python3 .jig/jig.py status`, on a job's branch, prints that job's entry on the board first. It lists the jobs, their states, and how far behind trunk each is, then every other worktree in jig's folder: what it is for, or nobody's, and what it holds.
-- `python3 .jig/jig.py next` names each job's next step and who takes it, and the tests its change runs: its systems' tests, then those of the systems that depend on them. A step in a new session says `start it now`: the hubnode starts it without asking.
+- `python3 .jig/jig.py next` names each job's next step and who takes it, and the tests its change runs: its systems' tests, then those of the systems that depend on them. A step in a new session, and a draft's read, says `start it now`: the hubnode starts it without asking. A job's review names a fresh context and who starts it: the worker, or the investigator in its fix round.
 - `python3 .jig/jig.py roles` prints each role's [tier](glossary.md#tier) and [effort](glossary.md#effort).
 - `python3 .jig/jig.py flows` prints each [workflow](glossary.md#workflow)'s steps.
 - `python3 .jig/jig.py sync` brings trunk into a job.
@@ -158,7 +158,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `install-hooks` | 0.3.0 | owner, `jig init`, `jig update` | (re)write the git hooks |
 | `status` | 0.3.0 | anyone | Jobs, states, how far behind trunk |
 | `open` | 0.3.0 | hubnode | Open a job |
-| `checkout` | next | hubnode | Make a role's checkout (a review, a check, a publish); the command that records its work removes it |
+| `checkout` | next | hubnode; for a review, whoever starts the reviewer | Make a role's checkout (a review, a check, a publish); the command that records its work removes it |
 | `send` | 0.20.0 | any node | Write a message for the hubnode into the trunk checkout's inbox |
 | `watch` | 0.20.0 | a hook, the hubnode | Block until a message with a need reaches the inbox; exit naming it |
 | `share` | 0.13.0 | hubnode | Add paths to an open job's shares |
@@ -172,7 +172,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `glossary` | 0.17.0 | anyone | A glossary term: its heading path, definition, fields and controlling repo; `glossary add` writes one in its sorted place |
 | `sync` | 0.3.0 | worker, hubnode | Bring in the upstream: trunk on a job; the metarepo on a pararepo's trunk |
 | `cites` | next | anyone | The rows of `.jig/product/cites.json` whose cited text changed, is missing or a held tag is behind |
-| `reviewed` | 0.3.0 | hubnode, reviewer | Record that HEAD has had its review |
+| `reviewed` | 0.3.0 | whoever started the reviewer: the worker, the investigator or the hubnode | Record that HEAD has had its review |
 | `roles` | 0.13.0 | anyone | Each role's model tier and effort in effect |
 | `flows` | 0.13.0 | anyone | Each workflow's steps, who does each, and its session links |
 | `next` | 0.13.0 | anyone | A job's next step, who does it, and in which session |

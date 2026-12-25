@@ -30,6 +30,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 - **Breaking:** one reader reads every `---` header jig writes, an item's and an inbox message's alike. A header's list is one comma-separated line, `after: a, b`: names parted by spaces alone are one name, so `after: a b` names no staged file and no longer makes `jig staging resolve` wait. `jig staging` and its `check` and `resolve`, `jig inbox check` and the commit hook refuse a value not on one line (a block list, an open bracket, a key given twice), naming its key. Write the list on one line.
 
+### Changed
+
+- A worker starts its own reviewer as a subagent, in a fresh context, and records the review itself, so one start can take a job from build to handoff. After a worker's third blocking review the investigator makes one fix itself, once you have ruled on its bug spec; if that is blocked too, a new worker takes the job from its fix brief with three strikes of its own. `jig next` names each of these: `investigate`, `bug fix`, `work <n>`, and `fresh context, the worker starts it` for a review.
+
 ## v0.23.0 - 2026-12-24
 
 ### Removed

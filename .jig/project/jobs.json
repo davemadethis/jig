@@ -21,38 +21,6 @@
     "reserved": {},
     "check": "batch"
   },
-  "worker-chain": {
-    "spec": ".jig/project/specs/worker-chain.md",
-    "state": "gated",
-    "after": [],
-    "owns": [
-      "assets/roles-and-flows-light.svg",
-      "assets/roles-and-flows-dark.svg"
-    ],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "README.md",
-      "marketing/FEATURES.md",
-      "docs/workflows.md",
-      "docs/jobs.md",
-      "docs/commands.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
-      "plugin/skills/hubnode/SKILL.md",
-      "plugin/skills/reviewer/SKILL.md",
-      "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/checker/SKILL.md",
-      "plugin/skills/subnode/SKILL.md",
-      "plugin/skills/worker/SKILL.md",
-      "plugin/skills/investigator/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-handoff.md",
-      "plugin/templates/jig/process/rules/rules-jobs.md",
-      "docs/glossary.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "frozen-systems": {
     "spec": ".jig/project/specs/frozen-systems.md",
     "state": "gated",

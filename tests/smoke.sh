@@ -897,7 +897,7 @@ msg="systems: next names a job's tests: its changed systems' first, then those o
 $J open n --owns 'src/net/**' >/dev/null && git add -A && git commit -qm "open n"
 (cd .git/jig/worktrees/n && printf 'x=2\n' > src/net/b.py && git commit -qam net)
 out=$($J next n 2>&1)
-expect_pass test "$out" = "n: review-work — reviewer, new session, start it now (Job; once the work's checks pass)
+expect_pass test "$out" = "n: review-work — reviewer, fresh context, the worker starts it (Job; once the work's checks pass)
   tests: tests/test_net.py (changed: net)
   then: watch (depend on them: watch)
   the complete suite is the gate's"
@@ -1035,7 +1035,7 @@ expect_pass sh -c "python3 -c \"import json,sys; sys.exit(json.load(open('.jig/p
 nxd() { msg="next: $1"; out=$($J next d 2>&1 | head -1); expect_pass test "$out" = "$2"; [ "$out" = "$2" ] || echo "      got: $out"; }
 nxd "a draft job with no commits is its spec, the drafter's" "d: spec — drafter, new session, start it now (Draft; the drafter (the investigator for a bug) commits the spec on the job's branch)"
 (cd $W/d && mkdir -p .jig/project/specs && printf '# merged\n\nSource: in\n\n## Intent\nOne spec from in, written out at more length than the input.\n\n## Done when\n- [ ] it lands\n' > .jig/project/specs/merged.md && inum .jig/project/specs/merged.md && git rm -q .jig/project/specs/in.md && git add -A && git commit -qm "d: spec")
-nxd "a draft committed is its read, a reviewer's in a new session" "d: read — reviewer, new session, start it now (Draft; a fresh reader checks the draft against its sources and edits nothing (\`jig checkout review d\`); the drafter fixes what it reports, the owner or a live grant's holder sees both, then \`jig reviewed\` in the job's worktree)"
+nxd "a draft committed is its read, a reviewer's in a fresh context the hubnode starts" "d: read — reviewer, fresh context, start it now (Draft; a fresh reader checks the draft against its sources and edits nothing (\`jig checkout review d\`); the drafter fixes what it reports, the owner or a live grant's holder sees both, then \`jig reviewed\` in the job's worktree)"
 msg="merge: a draft with no read recorded at its tip is refused"
 out=$($J merge d 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no read of d.s tip is recorded' && git diff --quiet HEAD" "$out"
@@ -2735,9 +2735,9 @@ expect_pass sh -c "$(declare -f fr); J='$J'; fr 3,4 worker 'start, then raise mo
 msg="roles --from x and 0,1 are refused with the usage line; plain roles prints only the role lines"
 expect_pass sh -c "! $J roles --from x >/dev/null 2>&1 && $J roles --from x 2>&1 | grep -q '^usage: jig roles' && ! $J roles --from 0,1 >/dev/null 2>&1 && $J roles --from 0,1 2>&1 | grep -q '^usage: jig roles' && test \"\$($J roles | wc -l | tr -d ' ')\" = 6"
 msg="flows: each workflow's steps, each with the role named for who takes it, and its session links"
-expect_pass sh -c "$J flows | grep -qx 'Job: spec (drafter) ⇢ work (worker) ⇢ review-work (reviewer) → handoff (worker) → gate (hubnode) ⇢ check (checker) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (worker) ⇢ review-change (reviewer) → handoff (worker)' && $J flows | grep -qx 'Bug: bug (investigator) → spec (drafter) ⇢ Job'"
-msg="flows: Feedback sorts each group right after grouping, by the drafter, and an obvious flaw skips bug"
-expect_pass sh -c "$J flows | grep -qx 'Feedback: group (drafter) + sort (drafter) ⇢ bug (investigator) + spec (drafter) ⇢ Job' && $J flows | grep -A1 '^Feedback:' | grep -q 'an obvious flaw skips bug'"
+expect_pass sh -c "$J flows | grep -qx 'Job: spec (drafter) ⇢ work (worker) ⇢ review-work (reviewer) → handoff (worker) → gate (hubnode) ⇢ check (checker) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (worker) ⇢ review-change (reviewer) → handoff (worker)' && $J flows | grep -qx 'Bug: investigate (investigator) → spec (drafter) ⇢ Job'"
+msg="flows: Feedback sorts each group right after grouping, by the drafter, and an obvious flaw skips investigate"
+expect_pass sh -c "$J flows | grep -qx 'Feedback: group (drafter) + sort (drafter) ⇢ investigate (investigator) + spec (drafter) ⇢ Job' && $J flows | grep -A1 '^Feedback:' | grep -q 'an obvious flaw skips investigate'"
 msg="flows: Wave starts every session at assign, then its Jobs and one Batch, one scope at most"
 expect_pass sh -c "$J flows | grep -qx 'Wave: assign (hubnode) ⇢ Jobs → Batch' && $J flows | grep -qx \"  trigger: the owner's yes on a rig wave, or a live grant's holder's; controls: one scope at most; its sessions start on that word; one batch check\""
 msg="rules: prints ok on a clean repo"
@@ -2750,7 +2750,8 @@ for rule in \
   '{"reviewer": {"tier": 3, "reason": "r"}}|roles.reviewer: tier 3 is below the worker.s tier 2' \
   '{"reviewer": {"effort": 3}}|roles.reviewer: no reason' \
   '{"reviewer": {"effort": 3, "reason": " "}}|roles.reviewer: no reason' \
-  '{"reviewer": {"fresh": false, "reason": "r"}}|roles.reviewer.fresh: fixed whatever the config says: a fresh session for every review' \
+  '{"reviewer": {"fresh": false, "reason": "r"}}|roles.reviewer.fresh: fixed whatever the config says: a fresh context for every review' \
+  '{"reviewer": {"session": "new session", "reason": "r"}}|roles.reviewer.session: fixed whatever the config says: a fresh context for every review' \
   '{"execute": {"effort": 4, "reason": "r"}}|roles.execute: no such role' \
   '{"worker": {"steps": ["work"], "reason": "r"}}|roles.worker.steps: fixed whatever the config says: where a role runs and which steps it owns are jig.s' \
   '{"review": {"effort": 3, "reason": "r"}}|roles.review: no such role'; do
@@ -2839,23 +2840,23 @@ nx "no open job points at jig open" "" "no open jobs: the next job starts at \`j
 $J open k --owns 'k/**' >/dev/null && git add -A && git commit -qm "open k"
 nx "an opened job with no commits is work, in a new session the hubnode starts now" k "k: work — worker, new session, start it now (Job)"
 cd .git/jig/worktrees/k && mkdir k && printf 'x\n' > k/x.txt && git add -A && git commit -qm x
-nx "in the job, work committed is review-work, in a new session" "" "k: review-work — reviewer, new session, start it now (Job; once the work's checks pass)"
+nx "in the job, work committed is review-work, which the worker starts" "" "k: review-work — reviewer, fresh context, the worker starts it (Job; once the work's checks pass)"
 $J reviewed --tier 2 --effort 2 --blocking 2 >/dev/null
-nx "a review-work with blocking findings is strike 1, fixed in the worker's session" "" "k: fix — worker, continue the worker's session (Fix, strike 1; 2 blocking findings)"
+nx "a review-work with blocking findings is strike 1, fixed in the worker's session" "" "k: fix — worker, continue work 1 (Fix, strike 1; 2 blocking findings)"
 msg="handoff: refused while the newest review of HEAD has blocking findings, naming Fix"
 out=$($J handoff 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'recorded 2 blocking findings: Fix first' && test -z \"\$(ls .jig/process/handoffs 2>/dev/null)\"" "$out"
 printf 'y\n' >> k/x.txt && git commit -qam fix1
-nx "a fix committed is review-change, in a new session" "" "k: review-change — reviewer, new session, start it now (Fix, strike 1; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~1))"
+nx "a fix committed is review-change, which the worker starts" "" "k: review-change — reviewer, fresh context, the worker starts it (Fix, strike 1; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~1))"
 msg="reviewed: a second blocking review is strike 2, and leaves a fix round"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 2 of 3: the worker.s session fixes them, then review-change'" "$out"
 printf 'y\n' >> k/x.txt && git commit -qam fix2
-nx "two blocking reviews: strike 2's review-change is next" "" "k: review-change — reviewer, new session, start it now (Fix, strike 2; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~1))"
+nx "two blocking reviews: strike 2's review-change is next" "" "k: review-change — reviewer, fresh context, the worker starts it (Fix, strike 2; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~1))"
 msg="reviewed: the third blocking review is strike 3, and says Bug runs next"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3 of 3: Bug runs next; the next review is refused until the investigator.s spec, with .Bug-for: k., is committed'" "$out"
-nx "after the third blocking review, the next step is bug, in a new session" "" "k: bug — investigator, new session, start it now (Bug; a job's third blocking review: 3 strikes, and the next review is refused)"
+nx "after the third blocking review, the next step is the investigation, in a new session" "" "k: investigate — investigator, new session, start it now (Bug; a worker's third blocking review: 3 strikes, and the next review is refused)"
 printf 'y\n' >> k/x.txt && git commit -qam fix3
 msg="reviewed: a fourth review, as a review-change, is refused, naming Bug-for"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 0 2>&1); rc=$?
@@ -2863,9 +2864,15 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'Bug-for: k'" "$out"
 msg="reviewed: a full review in its place is refused too"
 expect_refuse $J reviewed --tier 2 --effort 2 --blocking 0
 mkdir -p .jig/project/specs && printf '# k bug\n\nBug-for: k\n' > .jig/project/specs/k-bug.md && inum .jig/project/specs/k-bug.md && git add -A && git commit -qm "k: bug spec"
+nx "the bug spec committed is the investigator's own fix, after the owner's rulings" "" "k: bug fix — investigator, continue the investigator's session (Bug; once the owner has ruled on its findings)"
+printf '\nRuled: yes\n' >> .jig/project/specs/k-bug.md && git commit -qam "k: ruled"
+msg="next: a ruling written into the bug spec is no fix yet"
+expect_pass sh -c "$J next | grep -q '^k: bug fix — '"
+printf 'y\n' >> k/x.txt && git commit -qam bugfix
+nx "the bug fix's review-change is the investigator's to start" "" "k: review-change — reviewer, fresh context, the investigator starts it (Bug; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~4))"
 msg="reviewed: with the job's bug spec committed, the fourth review is recorded"
 expect_pass $J reviewed --change --tier 2 --effort 2 --blocking 0
-nx "a clean review is the handoff, in the worker's session, with no start word" "" "k: handoff — worker, continue the worker's session (Job)"
+nx "a clean bug round is the handoff, in the investigator's session, with no start word" "" "k: handoff — investigator, continue the investigator's session (Job)"
 $J handoff >/dev/null && foldin && git add -A && git commit -qm "note k"
 nx "a handoff is the gate, the hubnode's" "" "k: gate — hubnode, continue the hubnode (Job; \`jig gate k\`)"
 cd "$NX"
@@ -2907,7 +2914,7 @@ printf 'z\n' > k2/z.txt && git add -A && git commit -qm part2
 msg="reviewed: after a --partial handoff, the next part's first blocking review is strike 1"
 out=$($J reviewed --tier 2 --effort 2 --blocking 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 1 of 3'" "$out"
-nx "the next part's blocking review is that part's strike 1" "" "k2: fix — worker, continue the worker's session (Fix, strike 1; 1 blocking finding)"
+nx "the next part's blocking review is that part's strike 1" "" "k2: fix — worker, continue work 1 (Fix, strike 1; 1 blocking finding)"
 cd "$NX"
 # The reported case: blocking, clean, blocking, blocking. A clean review resets nothing.
 $J open k5 --owns 'k5/**' >/dev/null && git add -A && git commit -qm "open k5"
@@ -2918,18 +2925,40 @@ $J reviewed --change --tier 2 --effort 2 --blocking 1 >/dev/null && printf 'y\n'
 msg="reviewed: blocking, clean, blocking, blocking: the fourth review is strike 3"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3 of 3: Bug runs next'" "$out"
-nx "blocking, clean, blocking, blocking is bug" "" "k5: bug — investigator, new session, start it now (Bug; a job's third blocking review: 3 strikes, and the next review is refused)"
+nx "blocking, clean, blocking, blocking is bug" "" "k5: investigate — investigator, new session, start it now (Bug; a worker's third blocking review: 3 strikes, and the next review is refused)"
 cd "$NX"
-# A Bug-for spec committed before strike 3: reviewed and next agree the fixing goes on.
+# After a bug spec: the investigator's one strike, then a new worker's three, then Bug again.
 $J open k6 --owns 'k6/**' >/dev/null && git add -A && git commit -qm "open k6"
-cd .git/jig/worktrees/k6 && mkdir -p k6 .jig/project/specs && printf 'x\n' > k6/x.txt && printf '# k6 bug\n\nBug-for: k6\n' > .jig/project/specs/k6-bug.md && inum .jig/project/specs/k6-bug.md \
-  && git add -A && git commit -qm "x, with k6's bug spec"
-$J reviewed --tier 2 --effort 2 --blocking 1 >/dev/null && printf 'y\n' >> k6/x.txt && git commit -qam fix1
-$J reviewed --change --tier 2 --effort 2 --blocking 1 >/dev/null && printf 'y\n' >> k6/x.txt && git commit -qam fix2
-msg="reviewed: strike 3 with the job's bug spec already committed says the fixing goes on"
-out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3, under the investigator.s spec: the worker.s session fixes them, then review-change' && ! echo \"\$0\" | grep -q 'Bug runs next'" "$out"
-nx "strike 3 with the bug spec committed is fix, as reviewed says" "" "k6: fix — worker, continue the worker's session (Fix, strike 3; 1 blocking finding)"
+cd .git/jig/worktrees/k6 && mkdir -p k6 .jig/project/specs && printf 'x\n' > k6/x.txt && git add -A && git commit -qm x
+strike() { printf 'y\n' >> k6/x.txt; git commit -qam fix; out=$($J reviewed $1 --tier 2 --effort 2 --blocking 1 2>&1); }
+strike "" && strike --change && strike --change
+printf '# k6 bug\n\nBug-for: k6\n' > .jig/project/specs/k6-bug.md && inum .jig/project/specs/k6-bug.md && git add -A && git commit -qm "k6: bug spec"
+strike --change
+msg="reviewed: a blocked bug round is the investigator's one strike, and names the fix brief and the new worker"
+expect_pass sh -c "echo \"\$0\" | grep -qF \"The investigator's one strike: it writes .git/jig/briefs/k6-work-2.md, and a new session, \\\`k6 work 2\\\`, fixes them from it\"" "$out"
+nx "a blocked bug round is a new worker's, from the fix brief" "" "k6: work 2 — worker, new session, from .git/jig/briefs/k6-work-2.md, start it now (Fix, the investigator's one strike; 1 blocking finding)"
+printf 'y\n' >> k6/x.txt && git commit -qam fix
+nx "the new worker's fix is its own to have reviewed" "" "k6: review-change — reviewer, fresh context, the worker starts it (Fix, the investigator's one strike; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~1))"
+strike --change
+nx "the new worker's first strike is fixed in its own session" "" "k6: fix — worker, continue work 2 (Fix, strike 1; 1 blocking finding)"
+git mv .jig/project/specs/k6-bug.md .jig/project/specs/k6-bug-moved.md && git commit -qm "k6: bug spec moved"
+strike --change && strike --change
+msg="reviewed: the fourth blocking review after a bug spec is recorded, the new worker's strike 3, its bug spec moved meanwhile"
+expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3 of 3: Bug runs next'" "$out"
+msg="handoff: refused at the third strike, naming the investigator"
+expect_pass sh -c "$J handoff 2>&1 | grep -q 'is strike 3: Bug runs next, and the investigator'"
+nx "the new worker's third strike is the investigation again" "" "k6: investigate — investigator, new session, start it now (Bug; a worker's third blocking review: 3 strikes, and the next review is refused)"
+msg="reviewed: the fifth blocking review after it is refused, though that bug spec is still there"
+expect_refuse $J reviewed --change --tier 2 --effort 2 --blocking 1
+printf '# k6 bug 2\n\nBug-for: k6\n' > .jig/project/specs/k6-bug-2.md && inum .jig/project/specs/k6-bug-2.md && git add -A && git commit -qm "k6: second bug spec"
+strike --change
+msg="next: a second bug spec repeats the cycle, and its blocked round names worker 3"
+expect_pass sh -c "$J next | grep -q '^k6: work 3 — worker, new session, from .git/jig/briefs/k6-work-3.md, start it now'"
+msg="handoff: refused after a blocked bug round, naming the new worker's session"
+expect_pass sh -c "$J handoff 2>&1 | grep -q 'Fix first. A new session, .k6 work 3., fixes them'"
+git rm -q .jig/project/specs/k6-bug-moved.md .jig/project/specs/k6-bug-2.md && git commit -qm "k6: used bug specs deleted"
+msg="next: deleting used bug specs changes no count: the job is still worker 3's"
+expect_pass sh -c "$J next | grep -q '^k6: review-change — reviewer, fresh context, the worker starts it (Fix, the investigator.s one strike' && $J reviewed --change --tier 2 --effort 2 --blocking 1 | grep -q 'Strike 1 of 3' && $J next | grep -q '^k6: fix — worker, continue work 3 '"
 cd "$NX"
 # A bug spec lifts the limit for its own part only: part 2 of k7 reaches strike 3 under part 1's spec.
 $J open k7 --owns 'k7/**' >/dev/null && git add -A && git commit -qm "open k7"
@@ -2944,14 +2973,14 @@ msg="reviewed: part 2's third blocking review says Bug runs next, though part 1 
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3 of 3: Bug runs next'" "$out"
 printf 'y\n' >> k7/x.txt && git commit -qam fix-p2
-nx "a bug spec from an earlier part lifts nothing: part 2's third strike is bug" "" "k7: bug — investigator, new session, start it now (Bug; a job's third blocking review: 3 strikes, and the next review is refused)"
+nx "a bug spec from an earlier part lifts nothing: part 2's third strike is bug" "" "k7: investigate — investigator, new session, start it now (Bug; a worker's third blocking review: 3 strikes, and the next review is refused)"
 msg="reviewed: part 2's fourth review is refused, naming Bug-for"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 0 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'Bug-for: k7'" "$out"
 printf -- '- [x] a box ticked\n' >> .jig/project/specs/k7-bug.md && git commit -qam "k7: part 1's bug spec edited in part 2"
 msg="reviewed: part 1's bug spec edited in part 2 lifts nothing, and the refusal asks for a new path"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 0 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/project/specs/k7-bug.md named the job before this part began.*write this part.s spec at a new path'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/project/specs/k7-bug.md named the job before these strikes.*write this spec at a new path'" "$out"
 git mv .jig/project/specs/k7-bug.md .jig/project/specs/k7-bug-1.md && git commit -qm "k7: part 1's bug spec moved"
 msg="reviewed: part 1's bug spec moved in part 2 lifts nothing"
 expect_refuse $J reviewed --change --tier 2 --effort 2 --blocking 0
@@ -2959,21 +2988,38 @@ printf '# k7 bug, part 2\n\nBug-for: k7\n' > .jig/project/specs/k7-bug-2.md && i
 msg="reviewed: part 2's own bug spec, at a new path, lifts part 2's limit"
 expect_pass $J reviewed --change --tier 2 --effort 2 --blocking 0
 cd "$NX"
+# A blocking review of a handoff note's own commit is the next part's first strike, no bug round's.
+$J open ka --owns 'ka/**' >/dev/null && git add -A && git commit -qm "open ka"
+cd .git/jig/worktrees/ka && mkdir ka && printf 'x\n' > ka/x.txt && git add -A && git commit -qm x && $J reviewed >/dev/null \
+  && $J handoff >/dev/null && foldin && git add -A && git commit -qm "note ka"
+msg="reviewed: a blocking review of the note's commit is strike 1, the worker's to fix"
+expect_pass sh -c "$J reviewed --change --tier 2 --effort 2 --blocking 1 | grep -q 'Strike 1 of 3: the worker.s session fixes them'"
+printf 'y\n' >> ka/x.txt && git commit -qam fix
+msg="next: the fix after it is strike 1's review-change"
+expect_pass sh -c "$J next | grep -q '^ka: review-change — reviewer, fresh context, the worker starts it (Fix, strike 1;'"
+cd "$NX"
+# A bug spec committed before any review waits on the owner's rulings too.
+$J open kb --owns 'kb/**' >/dev/null && git add -A && git commit -qm "open kb"
+cd .git/jig/worktrees/kb && mkdir -p kb .jig/project/specs && printf 'x\n' > kb/x.txt && git add -A && git commit -qm x \
+  && printf '# kb bug\n\nBug-for: kb\n' > .jig/project/specs/kb-bug.md && inum .jig/project/specs/kb-bug.md && git add -A && git commit -qm "kb: bug spec"
+msg="next: a bug spec before any review is the bug fix, after the owner's rulings"
+expect_pass sh -c "$J next | grep -q '^kb: bug fix — investigator'"
+cd "$NX"
 # A draft that gets its Bug-for: line in a later commit of the part counts; the line removed later doesn't.
 $J open k9 --owns 'k9/**' >/dev/null && git add -A && git commit -qm "open k9"
 cd .git/jig/worktrees/k9 && mkdir k9 && printf 'x\n' > k9/x.txt && git add -A && git commit -qm x
 strike() { $J reviewed $1 --tier 2 --effort 2 --blocking 1 >/dev/null && printf 'y\n' >> k9/x.txt && git commit -qam fix; }
 strike "" && strike --change && strike --change
 mkdir -p .jig/project/specs && printf '# k9 bug, a draft\n' > .jig/project/specs/k9-bug.md && inum .jig/project/specs/k9-bug.md && git add -A && git commit -qm "k9: bug draft"
-msg="next: a bug draft with no Bug-for: line is still bug"
-expect_pass sh -c "$J next | grep -q '^k9: bug — '"
+msg="next: a bug draft with no Bug-for: line is still the investigation"
+expect_pass sh -c "$J next | grep -q '^k9: investigate — '"
 printf '\nBug-for: k9\n' >> .jig/project/specs/k9-bug.md && git commit -qam "k9: the draft names its job"
-msg="next: the draft given its Bug-for: line in a later commit lifts the limit: review-change"
-expect_pass sh -c "$J next | grep -q '^k9: review-change — '"
+msg="next: the draft given its Bug-for: line in a later commit starts the bug round"
+expect_pass sh -c "$J next | grep -q '^k9: bug fix — '"
 # Only the line goes: the spec keeps its id, as every item keeps its id to its end.
 grep -v '^Bug-for:' .jig/project/specs/k9-bug.md > k9-bug.tmp && mv k9-bug.tmp .jig/project/specs/k9-bug.md && git commit -qam "k9: line removed"
 msg="next and reviewed: the line removed later in the part counts for nothing"
-expect_pass sh -c "$J next | grep -q '^k9: bug — ' && ! $J reviewed --change --tier 2 --effort 2 --blocking 0 >/dev/null 2>&1"
+expect_pass sh -c "$J next | grep -q '^k9: investigate — ' && ! $J reviewed --change --tier 2 --effort 2 --blocking 0 >/dev/null 2>&1"
 cd "$NX"
 # A gated job whose branch moved past its note: jig merge would refuse it, so jig next takes the ordinary steps.
 $J open k8 --owns 'k8/**' >/dev/null && git add -A && git commit -qm "open k8"
@@ -2983,7 +3029,7 @@ gated k8
 nx "a gated job with nothing since its note is still the merge" k8 "k8: merge — hubnode, continue the hubnode (Job; on the owner's word or a live grant's)"
 noted=$(git rev-parse --short=12 k8~1)
 (cd .git/jig/worktrees/k8 && printf 'y\n' >> k8/x.txt && git commit -qam more)
-nx "a gated job changed since its note is the review-change, not the merge" k8 "k8: review-change — reviewer, new session, start it now (Job; gated at $noted, changed since: mark it back; review-change, handoff, gate again)"
+nx "a gated job changed since its note is the review-change, not the merge" k8 "k8: review-change — reviewer, fresh context, the worker starts it (Job; gated at $noted, changed since: mark it back; review-change, handoff, gate again)"
 cd "$NX"
 # A stale gate: a gate's checkout holds the commit of the note it was built from, and a newer
 # note makes it stale. The report's case: gated, no check recorded, then a fix and a new handoff.
@@ -9503,12 +9549,12 @@ cp "$JR/plugin/templates/jig/jig.py" "$SV/plugin/templates/jig/" && cp "$JR/scri
   && cp "$JR"/assets/roles-and-flows-*.svg "$SV/assets/" && cd "$SV"
 msg="svg: the committed drawings are what roles_svg.py draws from jig.py"
 expect_pass python3 scripts/roles_svg.py --check
-sed -i.bak 's/"reviewer":     {"session": "fresh session", "tier": 2, "effort": 2,/"reviewer":     {"session": "fresh session", "tier": 2, "effort": 3,/' plugin/templates/jig/jig.py && rm plugin/templates/jig/jig.py.bak
+sed -i.bak 's/"reviewer":     {"session": "fresh context", "tier": 2, "effort": 2,/"reviewer":     {"session": "fresh context", "tier": 2, "effort": 3,/' plugin/templates/jig/jig.py && rm plugin/templates/jig/jig.py.bak
 msg="svg: a role's effort changed in a scratch copy fails the check, naming each SVG"
 out=$(python3 scripts/roles_svg.py --check 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^assets/roles-and-flows-light.svg differs' && echo \"\$0\" | grep -q '^assets/roles-and-flows-dark.svg differs'" "$out"
 msg="svg: redrawn, it passes, and the light drawing shows the new effort"
-expect_pass sh -c "python3 scripts/roles_svg.py >/dev/null && python3 scripts/roles_svg.py --check && grep -q '>2,3 · fresh session<' assets/roles-and-flows-light.svg"
+expect_pass sh -c "python3 scripts/roles_svg.py >/dev/null && python3 scripts/roles_svg.py --check && grep -q '>2,3 · fresh context<' assets/roles-and-flows-light.svg"
 }
 
 sec_help() {
@@ -9547,7 +9593,7 @@ msg="role names: no old role skill folder, and no old role skill named in the pl
 expect_pass sh -c "for o in spec bug work review check; do test ! -e '$SK/'\$o || exit 1; done; ! grep -rnE '/jig:(spec|bug|work|review|check)([^a-z-]|\$)' '$SK' '$P/AGENTS.md' '$P/jig/process/rules' '$P/jig/process/templates' '$(dirname "$P")/scripts' '$P/jig/jig.py'"
 msg="role names: a line naming /jig:reviewer runs a step, the reviewer's"
 expect_pass env PYTHONDONTWRITEBYTECODE=1 python3 -c "import sys; sys.path.insert(0, '$P/jig'); import jig
-assert '(/jig:reviewer)' in jig.step_hits('- After the checks, run /jig:reviewer in a fresh session.')"
+assert '(/jig:reviewer)' in jig.step_hits('- After the checks, run /jig:reviewer in a fresh context.')"
 }
 
 sec_holds() {

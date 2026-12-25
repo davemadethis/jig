@@ -11,8 +11,8 @@ else stops with the files named, and a person resolves it.
 Every session is a node: the hubnode or a subnode (`rules-jobs.md`, Nodes). A subnode takes one of five roles,
 each with its own model tier and effort, or in a coordinator repo coordinates one family (`rules-jobs.md`, Nodes). Workflows are data in `jig.py`: `jig flows` prints
 them, `jig next [<job>]` names a job's next step, the node or role that does it, and whether
-it continues a session or starts one, and each recording command refuses a step taken out of
-order.
+it continues a session or starts one, or needs a fresh context, and each recording command
+refuses a step taken out of order.
 
 **Nodes.**
 
@@ -26,9 +26,9 @@ order.
 | Role | Tier, effort | Steps it owns | An override must keep |
 |---|---|---|---|
 | drafter | 2, 2 | spec, group (one spec from several that build one thing), sort | — |
-| investigator | 2, 1 | bug, then the spec for what it found | tier no worse than the drafter's; effort no lower |
+| investigator | 2, 1 | investigate, then the spec for what it found | tier no worse than the drafter's; effort no lower |
 | worker | 2, 3 | work, handoff, fixes, hand-resolved syncs | tier no better than the drafter's; effort lower |
-| reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review), read (a draft against its sources); always a fresh session | tier no worse than the worker's; any effort |
+| reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review), read (a draft against its sources); always a fresh context | tier no worse than the worker's; any effort |
 | checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey | nothing: fixed commands |
 
 The hubnode's own steps, which are no role's: assign, gate, merge, release, push, publish. jig itself
@@ -40,16 +40,21 @@ repo can raise any role. Which model and level a number means is the tool's busi
 `.jig/`'s: the plugin maps them in `plugin/tiers.json`.
 
 **Workflows.** `→` continues a session that already exists (the same one, the hubnode, the
-job's worker); `⇢` starts a new one.
+job's worker); `⇢` starts a new one, or a reviewer's fresh context.
+
+A **fresh context** is a subagent or a session given only the inputs `/jig:reviewer` names, which
+has seen none of the conversation. Every review runs in one, a draft's read too. The session that
+holds a job's build starts its reviewer, a new one each time; the hubnode starts a draft's reader,
+and a job's reviewer where the host has no subagents. Whoever started it records the review.
 
 | Workflow | Steps | Trigger | Controls |
 |---|---|---|---|
 | Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `jig open` | merge only on the owner's word or a live grant's |
-| Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a job's third blocking review starts Bug |
+| Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a worker's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
-| Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
-| Feedback | group + sort ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one bug + spec per root cause; an obvious flaw skips bug, into an unopened spec or the round's fix spec |
-| Draft | spec \| group \| bug ⇢ read → merge | `jig open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
+| Bug | investigate → spec ⇢ Job | a worker's third blocking review, a feedback group, or the owner's `/jig:investigator` | in a job, the investigator's one fix round, then a new worker; never on a session's own reading that something is broken |
+| Feedback | group + sort ⇢ investigate + spec ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one investigate + spec per root cause; an obvious flaw skips investigate, into an unopened spec or the round's fix spec |
+| Draft | spec \| group \| investigate ⇢ read → merge | `jig open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
 | Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word, never a grant's |
@@ -89,7 +94,7 @@ release.
 
 **Fixed, whatever the config says:** the owner's word before merge, push, publish and release;
 a live grant's holder may give it for merge, never for push, release or publish; no config key
-widens a grant; a fresh session for every review; a complete check before a release. The commit
+widens a grant; a fresh context for every review; a complete check before a release. The commit
 hook refuses any key that weakens a fixed rule.
 
 **Grant.** The owner lends their word to one node only by typing `/jig:grant` with one bound:
@@ -113,9 +118,11 @@ with the defaults.
 **Session rules.**
 1. A session never changes model or effort once it holds context: a model change discards its
    cache, and the next turn re-reads everything at full price.
-2. One session per role per job. The worker's session keeps the build through every fix and sync.
-3. A new session starts only when the role changes and the new role needs a fresh context
-   (the reviewer), different settings, or nothing but files (the checker).
+2. A worker is one session, which keeps the build through every fix and sync until its third
+   strike (Contracts). The other roles may be subagents.
+3. A new session starts only when the role changes and the new role needs different settings or
+   nothing but files (the checker), or when a new worker takes a job from its fix brief. The
+   reviewer's fresh context is a subagent, or a new session where the host has none.
 
 **Contracts.** Each is a refusal naming the missing step.
 - `jig merge <job>` refuses a job not marked gated, but a draft job, which it refuses until its
@@ -126,13 +133,17 @@ with the defaults.
   draft's read is recorded at the tip, once the drafter has fixed what it reported.
 - `jig reviewed --blocking N` records the blocking findings a review left; `jig handoff`
   refuses while the newest review of HEAD has any.
-- Strikes are counted per part of a job (a handoff note, `--partial` too, ends a part): each
-  review that records blocking findings, full or `--change`, the first review-work included,
-  is one, and a clean review between them resets nothing. The third strike starts Bug: the
-  next `jig reviewed` is refused, full or `--change`, until a spec for the job carrying
-  `Bug-for: <job>` on a line of its own, outside fenced code, is committed in that part. A bug
-  spec lifts the limit for the part it was written in only: a later part that reaches three
-  strikes needs its own, at a new path, as an earlier part's, edited or moved, counts for nothing.
+- Strikes are counted per worker and per part of a job (a handoff note, `--partial` too, ends a
+  part): each review that records blocking findings, full or `--change`, the first review-work
+  included, is one, and a clean review between them resets nothing. The third strike starts Bug:
+  the next `jig reviewed` is refused, full or `--change`, until a spec for the job carrying
+  `Bug-for: <job>` on a line of its own, outside fenced code, is committed in that part.
+- The investigator runs in a new session in the job's worktree. The owner rules on each finding
+  in its bug spec, then the investigator makes the fix itself, and has one strike. A clean review
+  leaves the job with it, through the should-fix round and the handoff. A blocked one gives the
+  job to a new worker, `<job> work <n>`, from the fix brief `.git/jig/briefs/<job>-work-<n>.md`
+  (`/` in the job's name as `-`), with three strikes of its own before Bug starts again. Each Bug
+  needs its own spec at a new path: an earlier one, edited or moved, counts for nothing.
 
 A review with no blocking findings ends the fixing: the job hands off, as `jig next` says.
 Should-fix and optional findings get one round per part; what is left after it gets rows in
