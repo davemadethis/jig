@@ -28,7 +28,14 @@ request, the files to read, or the specs and reports to merge>.
 Before anything is built:
 
 1. Restate the intent in one sentence. If you can't, ask — one question, the hard one, not the obvious one — but only one the owner's own words leave open, checked as `/jig:decide` (Is it open?) says.
-2. Copy the spec template to `.jig/project/specs/<kebab-task-name>.md` (create `.jig/project/specs/` if it isn't there yet) and fill it: copy `.jig/process/templates/spec.md`, the repo's copy of jig's template (`jig update` reports a `.jig/project/specs/_template.md` of the repo's own that differs). "Done when" must be checkable by running something.
+2. Copy the spec template to `.jig/project/specs/<kebab-task-name>.md` (create `.jig/project/specs/` if it isn't there yet) and fill it: copy `.jig/process/templates/spec.md`, the repo's copy of jig's template (`jig update` reports a `.jig/project/specs/_template.md` of the repo's own that differs). Each Done when item names:
+   - **its source**, what says it and not what it serves: the owner's words, a decision, or the
+     `[assumed]` or `Interpreted:` line it rests on. A Done when or Intent line that goes beyond the
+     quote it cites, or rules something out no quote does ("no X", "never Y"), rests on an
+     `Interpreted:` line under Decisions;
+   - **its test**: the command that tests it, or the unit and frame of any number in it.
+
+   A count anywhere in the spec names the command that gives it.
 3. Fill `Rests on:` with the promises the spec rests on, by id from `.jig/product/promises.md`,
    or `none`: they give the reasons to choose by where the owner's words leave a choice open. A
    spec that would change a promise puts that change to the owner on its card before it is
@@ -53,7 +60,7 @@ Before anything is built:
    as a roadmap change (`/jig:stage`), never invented here.
    When the owner removes x, delete x: no "not x" stays behind (a leftover not,
    `.jig/process/rules/rules-docs.md`, Documentation).
-4. List the files you expect to touch. If the list is long or you're unsure, inspect first and revise. In a pararepo, say whether any is a contract path (`contract_paths` in `.jig/process/config.json`): then the change needs a claim in `.jig/project/buffer/` (or `meta: buffered <claim id>` here), a metarepo proposal (`jig propose`), `meta: <name> pointers <branch>` (`jig propose --pointers`) when it only moves what metarepo pointers point at, or `meta: none — <reason>`. Working ahead of the metarepo while behavior settles is the buffer's job. In a metarepo, a spec that changes a claim lists every place that states it, found by meaning and not only by its words, and its done-when covers each one (`.jig/process/rules/rules-metarepo.md`: Every copy). Each changed claim is stated only at its home, with a pointer everywhere else (`.jig/process/rules/rules-metarepo.md`: What the metarepo holds): a rule binding several products with no artifact lives in the metarepo, where a decision record and the pages citing it as their source are one home; a contract with an artifact is led by the repo holding its files and tests, and the others cite it; a claim one pararepo owns lives in that pararepo.
+4. List in Touches every file the spec says will change, anywhere in it: `jig open` reads only that section. If the list is long or you're unsure, inspect first and revise. In a pararepo, say whether any is a contract path (`contract_paths` in `.jig/process/config.json`): then the change needs a claim in `.jig/project/buffer/` (or `meta: buffered <claim id>` here), a metarepo proposal (`jig propose`), `meta: <name> pointers <branch>` (`jig propose --pointers`) when it only moves what metarepo pointers point at, or `meta: none — <reason>`. Working ahead of the metarepo while behavior settles is the buffer's job. In a metarepo, a spec that changes a claim lists every place that states it, found by meaning and not only by its words, and its done-when covers each one (`.jig/process/rules/rules-metarepo.md`: Every copy). Each changed claim is stated only at its home, with a pointer everywhere else (`.jig/process/rules/rules-metarepo.md`: What the metarepo holds): a rule binding several products with no artifact lives in the metarepo, where a decision record and the pages citing it as their source are one home; a contract with an artifact is led by the repo holding its files and tests, and the others cite it; a claim one pararepo owns lives in that pararepo.
    In a repo with decision records or a glossary, run `jig reading-list --claims <record or term>…`
    for each decision record and glossary term the spec changes. List each `copy` it prints in
    Touches, and give each a done-when item: updated with the home, or made a pointer to it.
@@ -61,7 +68,10 @@ Before anything is built:
    A spec whose work is process (a rule, a procedure, a convention for working the repo) says
    under Touches which row of the test in `.jig/process/rules/rules-docs.md` (Homes) it falls in, and so which file
    it writes: `AGENTS.md`, a skill, a script, or a section of `.jig/process/process.md`.
-   A spec that changes what a record is lists each command that reads or writes it, each with
+   A spec that adds or changes a job the code does (what a record is, a value with a rule for how
+   it is written, a fact read, a rule checked) names the function that does it now, starting from
+   the writer its owning system's page names. It lists every other place doing it by hand, and for
+   a record each command that reads or writes it, with the search that found them, each place with
    a Done when line.
 5. Read the pages `jig reading-list <those files>` prints, after the systems those files belong
    to, each with its tests (`.jig/process/rules/rules-systems.md`): the spec's Touches names the systems it
@@ -89,8 +99,8 @@ Before anything is built:
      the code on trunk, a page, a record, the glossary, the roadmap, or the file the task came
      from. A fact is never marked `Interpreted:`: that marks a reading for the owner to check;
    - dropped, when its answer changes nothing the spec builds or checks;
-   - an `Interpreted:` line under Decisions, for a gap nothing read answers: the reading you
-     took, and its reason.
+   - an `Interpreted:` line under Decisions, for a gap nothing read answers or a line beyond its quote
+     (step 2): the reading you took, and its reason.
 
    A choice the owner's words and the repo leave open, whose options build different things,
    is also named unanswered on its `Interpreted:` line, with two to four options, one

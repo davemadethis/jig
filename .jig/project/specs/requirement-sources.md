@@ -172,6 +172,14 @@ Every requirement in a spec says where it came from, so an `[assumed]` line, a r
 - Interpreted: a test's setup and expected values are requirements an earlier spec bound, so the 2026-12-15 report joins this spec. One rule here, the source list, which `handoff-review-flow`'s test-only route reads, not a second rule there.
 - Interpreted: the report's corrections 1 and 3 are taken, as it recommends, and 2 is the worker's list in their place. The owner asked for "ways to prevent this or catch it" and picked none.
 - Interpreted: "check" stands beside "test" (a check script, a linter's settings), as `rules-tests.md` T4 says "a test or a check". The report named tests only.
+- Interpreted: since `worker-chain`, a worker reads its own reviewer's findings, so the worker checks each finding's spec line and source before it fixes anything, and sends each scope question to the hubnode at every review. The hubnode checks the line again and puts it to the owner. The worker writes the owner's answer in the spec's Decisions, since the spec is on the job's branch. The recorded blocking count stays as the reviewer gave it, so a worker can't clear its own review.
+- Interpreted: the hubnode's fix message is what it sends where the host has no subagents, or with a ruling. Its text is written for anything the hubnode sends a subnode, in one place.
+- Interpreted: "as a decision card" is asked once under `/jig:decide`, with the card's plain words and options; the card is drawn only when the owner calls `/jig:decide`, which that skill rules and the `decide` smoke section holds.
+- Interpreted: a finding resting on a promise, a ruleset's rule or a reviewer question that says blocking binds as a decision does. Without that, the reviewer's own blocking questions (a deferral in prose, a page line about process, a changed test) would all become scope questions.
+- Interpreted: `jig consolidate` is gone, so the drafter's Touches line gives the reason that stands today, that `jig open` reads only Touches.
+- Interpreted: a page's `## Invariants` now holds pointers to `promises.md`, so the systems ruleset says the fact becomes an invariant only once a test or a check step holds it, pointing to `rules-docs.md` (Promises).
+- Interpreted: `rules-tests.md` is still staged, so the reviewer's changed-test question stands on its own and doesn't cite T4. The class example naming `repo_ref` is written generically, as `plugin/` names no repo's own code.
+- Interpreted: the builder's list of changed tests reaches the reviewer in the report its brief carries, since the handoff note is written after the review.
 
 
 ## Roles
