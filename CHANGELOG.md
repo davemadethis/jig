@@ -5,6 +5,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Added
+
+- `jig queue` tells the command it runs which of the machine's slots it holds, in `JIG_QUEUE_SLOT` (from 0), so a repo's `check.sh` can keep one build cache per slot that no two runs at once share. The slots are the machine's: add the repo's own identity to the cache's name.
+
 ## v0.23.0 - 2026-12-24
 
 ### Removed

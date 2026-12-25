@@ -10984,6 +10984,18 @@ out=$(listing)
 expect_pass sh -c "$Jq queue --full -- touch '$T/F2' && test -e '$T/F2' && echo \"\$0\" | grep -q '\[complete check\]'" "$out"
 touch "$T/endF"; wait $p1
 
+# The slot a run holds, told by JIG_QUEUE_SLOT: s1 and s2 overlap, s1t is a section of s1's run.
+$Jq queue -- sh -c "echo \$JIG_QUEUE_SLOT > '$T/s1'; $Jq queue --token -- sh -c 'echo \$JIG_QUEUE_SLOT' > '$T/s1t'; $(waitfor endS)" & p1=$!
+$Jq queue -- sh -c "echo \$JIG_QUEUE_SLOT > '$T/s2'; $(waitfor endS)" & p2=$!
+upto "test -s '$T/s1t' && test -s '$T/s2'"
+msg="queue: two runs at once are told two different slots, each the number of the slot lock its run holds"
+expect_pass sh -c "test \"\$(cat '$T/s1' '$T/s2' | sort | tr -d '\n')\" = 01 && grep -q '/s1t' '$QD/slot-'\$(cat '$T/s1').lock && grep -q '/s2' '$QD/slot-'\$(cat '$T/s2').lock"
+msg="queue: a section under --token is told its run's slot"
+expect_pass cmp "$T/s1" "$T/s1t"
+touch "$T/endS"; wait $p1 $p2
+msg="queue: outside a run no slot is told"
+expect_pass sh -c 'test -z "${JIG_QUEUE_SLOT+set}"'
+
 # Tokens: 5 cores, width 2, so a budget of 5 and a minimum of 2.
 $Jq queue -- sh -c "$(eight r1)" > /dev/null 2>&1 & p1=$!
 msg="tokens: a run alone runs its budget of sections at once, and no more"
@@ -13770,7 +13782,7 @@ if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, it
   # A home of its own too, the one default left that names the machine: a command that drops the
   # variables above writes here, where the isolation case finds it, never in the owner's config.
   mkdir -p "$T/home" && export HOME="$T/home" USERPROFILE="$T/home"
-  unset JIG_QUEUE_RUN JIG_QUEUE_WIDTH
+  unset JIG_QUEUE_RUN JIG_QUEUE_WIDTH JIG_QUEUE_SLOT
   # A machine set up as the owner's are: a token key beside the repos list.
   python3 -c "import os, sys; open(sys.argv[1], 'wb').write(os.urandom(32))" "$T/token-key"
   exec > "$2/$3.out" 2>&1 < /dev/null

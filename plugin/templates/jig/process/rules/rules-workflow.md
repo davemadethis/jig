@@ -277,24 +277,24 @@ optional. The **budget** is the cores but the reserve, at least 1 (default reser
 core); the **width** is the most runs at once (default 3); the **minimum** each run is
 guaranteed is the budget over the width, rounded down, at least 1.
 
-**The line.** A run takes a free slot at once. With every slot held, runs wait, saying `waiting
-for a slot: N running, M waiting`, and take slots strictly in arrival order: a later run never
-starts before an earlier one that still waits.
+**The line.** Runs take slots strictly in arrival order. With every slot held they wait, saying
+`waiting for a slot: N running, M waiting`.
 
-**Tokens.** The runs share the budget as tokens, one per core. Inside a run, `JIG_QUEUE_RUN`
-names it, and `jig queue --token -- <cmd>` holds one token while `<cmd>` runs, returning it
-however `<cmd>` ends: one section of a suite. A running section is never paused or killed. Each
-free token goes first to the earliest run below its minimum that waits for one, otherwise to
-the earliest run that waits for one. So a run alone uses the whole budget, a run that arrives
-gets its minimum as the earlier run's sections end, and the earliest run finishes first.
+The command is told its run's name (`JIG_QUEUE_RUN`), tokens (`JIG_QUEUE_WIDTH`) and slot, from 0
+(`JIG_QUEUE_SLOT`). Overlapping runs never share a slot, so a script can name a build cache by
+it, adding the repo's own identity (a hash of its top-level path): slots are the machine's.
+
+**Tokens.** The runs share the budget as tokens, one per core. Inside a run, `jig queue
+--token -- <cmd>` holds one token while `<cmd>` runs, returning it however `<cmd>` ends: one
+section of a suite. A running section is never paused or killed. Each free token goes first to
+the earliest waiting run below its minimum, otherwise to the earliest waiting run.
 
 A command that never asks for a token (`cargo`, `npm test`, `pytest -n`) still uses cores, so
 its run holds a block of tokens from its start to its end: every free one when no run waits
 behind it, its minimum when one does. It starts on the first, the rest arriving as the pool
-hands them over. `JIG_QUEUE_WIDTH` tells the command how many it holds; pass it to the
-command's own parallelism (`cargo -j "$JIG_QUEUE_WIDTH"`, `--maxWorkers`, `pytest -n`), since
-a command that ignores it uses every core anyway. A run whose command asks for a token gives
-its block back, and takes its tokens one section at a time from then on.
+hands them over. Pass `JIG_QUEUE_WIDTH` to the command's own parallelism (`cargo -j
+"$JIG_QUEUE_WIDTH"`, `--maxWorkers`, `pytest -n`): a command that ignores it uses every core. A
+run whose command asks for a token gives its block back and takes tokens one section at a time.
 
 The Stop hook's quick check doesn't queue: it has a time limit, and waiting would spend it. The
 complete check runs as `jig queue --full -- check.sh --full`: `--full` marks it in the listing
