@@ -14,7 +14,7 @@ words (Whose words) are the exception: they are the owner's ruling, as in an inb
 ---
 id: <the target's name>-?<this file's name, less .md>
 target: <repo name from `jig repos`, or "this">
-kind: spec | doc | decisions | user-story | feature-request | feedback | roadmap | pin-bump
+kind: spec | doc | decisions | user-story | feature-request | feedback | roadmap
 change: new | update
 destination: <inside the target: a path if known, else a filename, else a description>
 source: <the owner, or the role / date: no person's name or session id; a repo outside the target's family by its token>
@@ -37,8 +37,8 @@ reader included, and updates its record in the same turn (`/jig:sketcher`, Stagi
 
 **Target, kind, status.** The target is the repo that owns the subject: the one that builds it,
 or in a set, the metarepo only for what belongs to no single product: the split, a rule binding
-several products with no artifact, the roadmap, a settlement between products (`.jig/process/rules/rules-metarepo.md`,
-What the metarepo holds). A contract with an artifact goes to the repo holding its files and
+several products with no artifact, the roadmap, a settlement between products (`.jig/process/rules/rules-docs.md`,
+A docs-only repo). A contract with an artifact goes to the repo holding its files and
 tests, and a decision, term or page about one product to the repo that builds it. Never the repo just because the chat runs there: when the owner isn't
 this repo, ask the owner one question naming the candidate. Pick the kind by what the content is,
 not by what's nearest: a spec is a task the target will build; a doc is a page in the target's
@@ -157,7 +157,7 @@ For each file, with the owner:
   edits listed with them) are refused: apply those with the owner, delete them from the staged file,
   resolve again. An `update` is new records, each one replacing what it changes (its `## Replaces`
   names it, and the old one is deleted, git keeping it), never an edit; write them, then `resolve`
-  confirms them by title. A record is the change's own record, so M3 needs no line for it.
+  confirms them by title. A record is the change's own record: no changelog line is owed for it.
 - **roadmap**: `destination: .jig/project/roadmap.json`, `change: update`; the body says what to add,
   rename, reorder or drop (a phase, a scope, an exit box) and why. It is the owner's decision,
   made on trunk: the hubnode applies it and commits with the file's id in the message (its
@@ -173,10 +173,6 @@ For each file, with the owner:
   sentence, ask the owner one question first; for an update, add to the amended spec's Intent,
   don't replace it); and lists under that spec's Decisions each thing it filled in that the request didn't say, starting `Interpreted:`.
   Show the spec to the owner before it opens as a job.
-- **pin-bump**: written by a metarepo's release, never by a chat. `destination:
-  .jig/process/config.json`, `change: update`. It lands as a job: run `/jig:drafter` from it, naming its
-  id, for bringing this repo up to the files it lists and the pin commit, whose body is the request. `resolve` refuses until trunk's config pins its release or a later one; once the job has merged and
-  the pin holds it, `jig rig --close` resolves it. A later release of the metarepo rewrites it in place, covering the gap from the pin, when something in that gap changes a file this repo consumes; when nothing does, it leaves the file as it is.
 - **feedback**: work through it with `/jig:fix` in the jig repo. Elsewhere, `resolve` forwards it
   there.
 - **another repo's**: `resolve` forwards it into that repo's `.jig/project/staging/`; it is resolved

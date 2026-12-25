@@ -47,8 +47,8 @@ The tree is two levels deep unless the owner approves a deeper one in `deep_subs
   the data rules (`rules-data.md`, D10). The hubnode writes a table's line on the owner's answer.
 
 `boards`, `deep_subsystems` and `not_docs` keep their meaning (`rules-docs.md`, Documentation).
-In a metarepo, the optional `genres` lists its genre folders under `docs/` (`rules-metarepo.md`, A
-metarepo's docs tree); the hook refuses it in another kind's map. The optional `guides` lists
+In a metarepo, the optional `genres` lists its genre folders under `docs/` (`rules-docs.md`, Genre
+folders); the hook refuses it in another kind's map. The optional `guides` lists
 the guides that span systems, each `docs/<name>.md`: a guide covers no code, so it is no system
 (`rules-docs.md`, Homes). The hook refuses a key jig doesn't know, a value of another shape, a
 system without `page`, `code` and `tests`, and a page two systems claim.

@@ -79,7 +79,7 @@ Setting up and checking:
 - `python3 .jig/jig.py init --visibility public|private` writes the board (an orthorepo's: `kind: ortho`, with the visibility the owner names; with no `--visibility` it refuses and writes nothing), the changelog, the glossary (`# Glossary`, `# Basic terms` and the repo's software product) and the roadmap's empty structure, and installs the hooks. A pararepo gets no roadmap: it plans from its metarepo's.
 - `python3 .jig/jig.py install-hooks` rewrites the hooks.
 - `python3 .jig/jig.py rules` runs the rules here, as the hook does.
-- `python3 .jig/jig.py survey` inventories the repo against the jig shape, says which commit and job added each file it asks you to place, and lists each path a page names that trunk no longer has; in a metarepo, it also lists what it holds that is one pararepo's.
+- `python3 .jig/jig.py survey` inventories the repo against the jig shape, says which commit and job added each file it asks you to place, and lists each path a page names that trunk no longer has.
 - `python3 .jig/jig.py update` lists jig's own files that differ from the installed plugin's, and what the repo's files need by hand. `--apply` refreshes jig's files and reinstalls the hooks. It converts nothing of yours.
 
 Jobs, for the hubnode:
@@ -88,7 +88,7 @@ Jobs, for the hubnode:
 - `python3 .jig/jig.py checkout review <job>`, `checkout check [<name>] [--at <ref>]` and `checkout publish <tag>` make the checkout a review, a check or a publish runs in. `jig reviewed`, `jig checked` and `jig export --check` remove it once the step is recorded.
 - `python3 .jig/jig.py share <job> <path>` adds a path to an open job's shares. On the job that owns the path, it moves it from that job's `owns` to its `shares`, so a second job may share it.
 - `python3 .jig/jig.py reserve <job> <counter>` gives an open job another scarce number.
-- `python3 .jig/jig.py mark <job> <state>` sets a job's state and commits `jobs.json` alone on trunk, as `board: <job> <state>` (led by `BOARD: ` in a metarepo), with any board edit still uncommitted there, such as a `jig share`'s; other staged files stay out. A job already in that state commits nothing. Off trunk's branch it refuses.
+- `python3 .jig/jig.py mark <job> <state>` sets a job's state and commits `jobs.json` alone on trunk, as `board: <job> <state>`, with any board edit still uncommitted there, such as a `jig share`'s; other staged files stay out. A job already in that state commits nothing. Off trunk's branch it refuses.
 - `python3 .jig/jig.py gate <job>` checks a handoff can merge and sets up its scratch checkout.
 - `python3 .jig/jig.py merge <job>` merges a gated job, or a draft job whose read is recorded, on the owner's word or a live grant's.
 - `python3 .jig/jig.py rig` prints the repo's picture. Each `wave:` line is a roadmap scope's specs that can start now, with the sessions starting them as one wave would start; `/jig:rig` offers it as one decision.
@@ -116,20 +116,11 @@ Records:
 - `python3 .jig/jig.py roadmap` prints the [roadmap](glossary.md#roadmap)'s states, each phase with its type (Prototype, Pilot or Production). `--product`, `--phase`, `--type`, `--state`, `--owner` and `--label` narrow what it prints, each repeatable. `jig roadmap show` prints what they choose as a chart with no dates, each scope one column past what it waits on, one band per phase past 100 columns (`--width`). `--json` prints the records they choose as JSON, each with its key and state, and `--id <id>` only the phase, scope or No phase list named. Each scope lists its entries in order with their states, each by its [item](glossary.md#item)'s name; `--json` gives each its id and `name`. `--draft` and `--edit` change it: a JSON draft, checked and written. Run in the trunk checkout on a trunk with no roadmap, it commits the roadmap's empty structure first, as the other commands that read the roadmap do.
   `--label <term>` keeps the scopes and items carrying that [label](glossary.md#label), across every product,
   headed by the term's owner.
-- `python3 .jig/jig.py roadmap hold <phase>/<scope> <entry>…` (or `"No phase"`) adds entries to the end of what a scope or No phase holds, each an item's id, given as the id or the item's file: a staged doc it gives an id if it has none and tracks with `git add -f`, with the folder of attachments beside it when it has one. Holding in a scope an entry No phase holds moves it there (placing it): the No phase record goes, and a wait on the entry follows it as `<phase>/<scope>/<id>`. `roadmap unhold` takes them off and untracks a staged doc, leaving the file. Both stage the change, in the trunk checkout, for you to commit on trunk. In a [pararepo](glossary.md#pararepo) planning from its metarepo, `hold` gives the item its id if it has none, commits it there, and puts the hold on its open roadmap proposal.
+- `python3 .jig/jig.py roadmap hold <phase>/<scope> <entry>…` (or `"No phase"`) adds entries to the end of what a scope or No phase holds, each an item's id, given as the id or the item's file: a staged doc it gives an id if it has none and tracks with `git add -f`, with the folder of attachments beside it when it has one. Holding in a scope an entry No phase holds moves it there (placing it): the No phase record goes, and a wait on the entry follows it as `<phase>/<scope>/<id>`. `roadmap unhold` takes them off and untracks a staged doc, leaving the file. Both stage the change, in the trunk checkout, for you to commit on trunk. In a [pararepo](glossary.md#pararepo) planning from its metarepo, `hold`, `unhold`, `draft` and `edit` refuse: you stage a `kind: roadmap` file in the metarepo.
 - `python3 .jig/jig.py roadmap record`, in a metarepo's trunk checkout, writes each pararepo item's end that a message brought (`jig inbox`) into the roadmap's `ended` records, staged for you to commit on trunk. A split or join puts the new ids in place, and a cancel takes the waits on it away.
 - `python3 .jig/jig.py item id <file>…` gives each [item](glossary.md#item) with no id a ULID, in any checkout on any branch, and prints each item's id. `item show <id>…` prints each item's name and id, the repo whose trunk has the item, its file, state and every scope or No phase list holding it. `item split <id> --into <file>…` and `item join <id>… --into <file>` replace items with new ones naming where they came from (`split-from:`, `joined-from:`), the roadmap's holds and waits following, in one commit on trunk.
-- `python3 .jig/jig.py roadmap draft` writes the roadmap this repo plans from to a draft outside the tree, and
-  names the headings this repo may change. `roadmap edit` checks the draft and writes it: on trunk's checkout, or in a
-  [pararepo](glossary.md#pararepo), on its open roadmap proposal in the metarepo.
-- `python3 .jig/jig.py family` prints the repo's [family](glossary.md#family): its name, type, head and members, each with
-  its kind, visibility and publics, who couldn't be reached and who disagrees; for a repo that exports, each public's
-  state (whether each remote can be read by anyone and whether that fits its visibility, the newest export against the
-  newest release, the open issues and pull requests on its remote, through `gh`, else "unknown"). In a mono family it
-  then reports what the family has let sit: staged files and
-  proposals with their ages, entries touching labelled work, two names for one thing, and what the metarepo holds
-  that is one pararepo's ([What a metarepo holds](metarepos.md#what-a-metarepo-holds)). `status` and `rig` open
-  with its first line.
+- `python3 .jig/jig.py roadmap draft` writes this repo's roadmap to a draft outside the tree. `roadmap edit` checks the draft
+  and writes it in the trunk checkout, for you to commit on trunk.
 - `python3 .jig/jig.py staging` lists staged files. `resolve` lands one and `drop` deletes one. A file the roadmap holds, in a [pararepo](glossary.md#pararepo) its metarepo's, leaves in one trunk commit naming its id, and its entry stays: `resolve` moves it into the specs folder as the same item, or ends it where it lands, and `drop` needs `--reason "<your words>"`, which the commit carries, and takes the entry out: in a pararepo, once the metarepo records the end. A file for another repo moves into that repo's staging, a held one by its own commit. A staged doc's folder of attachments (`x/` beside `x.md`) goes with it: beside the landed spec or page, its links rewritten, or gone with a drop; `staging` lists a folder with no doc of its name.
 - `python3 .jig/jig.py inbox` prints the hubnode's unread messages and marks them read.
 - `python3 .jig/jig.py schema check [--dump <file>]`, in a repo whose config sets `data`, reads a schema-only dump of the development database (`pg_dump --schema-only` of `$DATABASE_URL`, or the variable `data.url_env` names) and fails naming each [data rule](data.md) it breaks and the object; `--dump` reads a file instead. It never passes having read nothing. A config still holding `data.production_host` is told the key is no longer read and can be deleted.
@@ -142,8 +133,6 @@ Across repos:
 - `python3 .jig/jig.py repos` lists, or adds to, where your repos live, with the kind each one's config says, its family name and its token, and where `/jig:introduce` keeps introductions. `repos family <name> <repo>…` gives those repos one family name, `--remove` takes it off: inside a family repos name each other plainly, and outside it each is its token (`rules-workflow.md`, What a push may hold). It warns when a repo's `head`, `members` or `publics` names a repo outside its family.
 - `python3 .jig/jig.py privacy` shows what a refused push holds and what to write instead of each find; it changes nothing. `--allow <code> --why "…"` lets that one push through, on the owner's word. `privacy identity` shows the GitHub name and no-reply address every commit would carry on this computer, and the names, emails, home folders and usernames every commit is searched for; its `--apply` sets them and writes the token key once, `--home <path>` adds another machine's home folder. `privacy history` lists every find in every branch and tag of this repo, and in its GitHub releases with `gh`, read-only; `--replacements` writes a history rewrite's replacements file and mailmap to `~/.config/jig/cleanup/<token>/`, never into a repo, and ends by naming the rule for the one trunk commit after the rewrite that rewrites the hash on each handoff note's `Commit:` line (`rules-workflow.md`, After a history rewrite).
 - `python3 .jig/jig.py sketcher <repo> [--product <name>] --name <slug>` makes a sketcher's folder, `sketches/<slug>/`, in that designer's folder. It writes nothing to the repos list.
-- `python3 .jig/jig.py propose <spec> <slug>` opens a proposal branch on the [metarepo](glossary.md#metarepo).
-- `python3 .jig/jig.py move-in --product <Name>` moves a pararepo's [roadmap](glossary.md#roadmap) into its metarepo's. It shows each step and its state. `--apply` does the next one.
 - `python3 .jig/jig.py move <what> --to <repo>` moves a decision record, an idea, a page or a section to another repo of its family, both ends. It shows each step and its state. `--apply` does the next one.
 
 ## Inventory
@@ -170,7 +159,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `rules` | 0.13.0 | anyone, the hooks | Run the rules here |
 | `decision` | 0.10.0 | anyone | Print a decision record (or an idea) and its supersedes chain |
 | `glossary` | 0.17.0 | anyone | A glossary term: its heading path, definition, fields and controlling repo; `glossary add` writes one in its sorted place |
-| `sync` | 0.3.0 | worker, hubnode | Bring in the upstream: trunk on a job; the metarepo on a pararepo's trunk |
+| `sync` | 0.3.0 | worker, hubnode | Bring trunk into a job |
 | `cites` | next | anyone | The rows of `.jig/product/cites.json` whose cited text changed, is missing or a held tag is behind |
 | `reviewed` | 0.3.0 | whoever started the reviewer: the worker, the investigator or the hubnode | Record that HEAD has had its review |
 | `roles` | 0.13.0 | anyone | Each role's model tier and effort in effect |
@@ -178,7 +167,6 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `next` | 0.13.0 | anyone | A job's next step, who does it, and in which session |
 | `handoff` | 0.3.0 | worker | Write the handoff note for HEAD |
 | `roadmap` | 0.9.0 | owner, hubnode | The roadmap's phases and scopes, and their states on trunk |
-| `family` | 0.16.0 | hubnode | What a metarepo's family has let sit: staged files, proposals, entries touching labelled work, two names for one thing |
 | `ideas` | 0.16.0 | anyone | The research list: each idea in .jig/product/ideas, and in a metarepo its pararepos' |
 | `systems` | 0.19.0 | anyone | Query .jig/product/systems.json: a system's page, code, tests and neighbours, or the systems claiming a path |
 | `reading-list` | 0.3.0 | worker, drafter | What to read before touching these files |
@@ -186,9 +174,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `schema` | 0.21.0 | worker, `check.sh` | The data rules (rules-data.md): `jig schema check` reads the database's schema |
 | `survey` | 0.3.0 | checker | Inventory the repo against the jig shape |
 | `release` | 0.3.0 | hubnode, on the owner's word | Run this repo's release protocol, then tag vX.Y.Z |
-| `propose` | 0.4.0 | a pararepo's hubnode | Open a proposal branch on the metarepo for a spec |
 | `move` | 0.16.0 | hubnode | Move a claim (an entry, a page, a section) to another repo of the family, one step per --apply |
-| `move-in` | 0.16.0 | a pararepo's hubnode | Move its roadmap into the metarepo's, one step per --apply |
 | `staging` | 0.3.0 | hubnode | List staged files, resolve or drop one, or check headers |
 | `item` | 0.21.0 | hubnode, drafter | Items (staged files and specs): give ids, show, split or join them |
 | `inbox` | 0.15.0 | hubnode, a hook | Print unread messages and mark them read, or check headers |
@@ -210,13 +196,6 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `init` | `--visibility` | next | The repo's visibility, public or private: required when init writes a new config |
 | `init` | `--replace` | 0.3.0 | See install-hooks --replace |
 | `init` | `--no-hooks` | 0.3.0 | Write the board only; `jig install-hooks` cuts over later |
-| `init` | `--meta` | 0.3.0 | Make this repo a metarepo: docs only, released by tag |
-| `init` | `--name` | 0.3.0 | With --meta: the metarepo's name (default: the folder) |
-| `init` | `--genres` | 0.10.0 | With --meta: the folders under docs/ its pages sit in, a,b,c, or a template: product-ecosystem |
-| `init` | `--para` | 0.3.0 | Cite this metarepo as its trunk has it; alone, regenerate the header from the config |
-| `init` | `--location` | 0.3.0 | With --para: the metarepo's checkout, recorded in repos.json |
-| `init` | `--pin` | 0.3.0 | With --para: the release whose artifact it consumes (default: the latest, when --contract names a metarepo file) |
-| `init` | `--contract` | 0.3.0 | With --para: globs whose changes need a metarepo proposal |
 | `install-hooks` | `--replace` | 0.3.0 | Remove a predecessor's hooks instead of chaining them as .local |
 | `open` | `--spec` | 0.3.0 | The job's spec: a path, or a line |
 | `open` | `--branch` | 0.3.0 | Adopting: the branch the job is already on |
@@ -260,9 +239,6 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `glossary` | `--binds` | 0.17.0 | Add: the products or features it applies to beyond its own, a,b (a metarepo's) |
 | `glossary` | `--repo` | 0.17.0 | Add: a product, with the repo that builds it, or none |
 | `glossary` | `--kind` | 0.17.0 | Add: a product's kind |
-| `sync` | `--answered` | 0.12.2 | Pararepo trunk: delete these open buffer claims as answered |
-| `sync` | `--in` | 0.12.2 | The metarepo release that answered them |
-| `sync` | `--reason` | 0.12.2 | Why that release answers them, recorded in each row |
 | `cites` | `stamp` | next | Write a row's hash and the cited commit, once someone has read the change |
 | `cites` | `path` | next | Print where a held row's file is at its tag, in an uncommitted folder under `.git/jig/` |
 | `cites` | `--hold` | next | Stamp: hold the row at this tag of the cited repo |
@@ -302,16 +278,9 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `release` | `--patch` | 0.3.0 | Z, the default: nothing the product offers changes |
 | `release` | `--version` | 0.3.0 | X.Y.Z: the first release, or a jump |
 | `release` | `--force` | 0.3.0 | Release though files are staged or a hazard's gate refuses; the release commit records it |
-| `propose` | `--buffer` | 0.5.0 | Every open claim of the sync buffer but a move-in claim, `jig move-in`'s, in one proposal |
-| `propose` | `--withdraw` | 0.12.2 | Mark a proposal the metarepo won't merge as withdrawn |
-| `propose` | `--reason` | 0.12.2 | Why it is withdrawn, recorded in its spec |
-| `propose` | `--pointers` | 0.7.0 | Record it as pointer rewrites worked ahead of, not a proposal to wait for |
 | `move` | `--to` | 0.16.0 | The repo of the family that will own it |
 | `move` | `--as` | 0.16.0 | The page's path there (default: the same path) |
 | `move` | `--apply` | 0.16.0 | Do the next step |
-| `move-in` | `--product` | 0.16.0 | The product its phases go under in the metarepo's roadmap |
-| `move-in` | `--definition` | 0.16.0 | The product's glossary sentence, when the metarepo has no such term yet |
-| `move-in` | `--apply` | 0.16.0 | Do the next step |
 | `staging` | `resolve` | 0.3.0 | Land a staged file in its target |
 | `staging` | `drop` | 0.3.0 | Delete one, with the owner's reason |
 | `staging` | `check` | 0.11.0 | Check headers |

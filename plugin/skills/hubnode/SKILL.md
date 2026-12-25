@@ -44,23 +44,8 @@ in commands and files.
    repo: ask the owner where it belongs. In a metarepo, after `jig inbox` run `jig roadmap record`:
    it writes each end a pararepo's message brought into the roadmap, staged; commit it on trunk,
    naming each end. It asks the owner nothing: the end was the owner's word in that repo.
-5. In a pararepo (`kind: para` in `.jig/process/config.json`), `jig sync` on trunk; report a change it names in what this repo cites or
-   consumes, and a header it says is out of date, in one line each; the buffer claims it
-   deleted, in one line each. A proposal it says carries no open claim goes to the owner: withdraw
-   it (`jig propose --withdraw`) only on a yes. One it names as empty goes to the owner too:
-   write it (a job in the metarepo, or by hand there), or withdraw it on a yes. Each file it names as not a contract path is a question for the
-   owner, not a fix: one line with the path and what the decision says there. A staged
-   `pin-bump-<metarepo>.md` becomes a job: `/jig:rig` offers it like any staged file, and its
-   spec brings this repo up to the files it lists and moves the pin.
-   In a metarepo (`kind: meta`), list the open buffer claims of each pararepo in the config's `members`:
-   find its checkout with `jig repos`, read `git -C <path> ls-tree --name-only <its trunk> .jig/project/buffer/`
-   and each claim there (`git show`), and report each claim's id and what it says. Beside them, name this repo's unreleased buffer
-   proposals (`git branch --no-merged <trunk> --list 'propose/<pararepo>-*'`, where `<pararepo>` is its folder's name with each character git refuses in a branch name, such as a space, as `-`) and the claims each
-   carries (the `## Buffer rows` list of the pararepo's spec that names the branch). An open claim whose
-   pararepo spec cites a branch that listing doesn't show is named with that branch: "nothing
-   unmerged here: empty, or merged and awaiting a release". One that spec
-   marks `withdrawn` isn't listed: name it as a branch to delete, on the owner's word. Read-only: claims
-   reach this repo only as a proposal.
+5. `jig cites`, when the repo has `.jig/product/cites.json`: each row it lists in one line. A
+   session walks each to its end (`.jig/process/rules/rules-docs.md`, Cites).
 6. `jig roles`, and read `${CLAUDE_PLUGIN_ROOT}/tiers.json`. Say what you run on:
    `running <model>`, from your own system prompt, and your effort from the host's readout of
    this session where it has one (the Claude app shows each session's), else `unknown`. Map
@@ -263,10 +248,7 @@ and add `AGENTS.md`'s pointer line naming its trigger ("Before a release, read `
 Before opening more than one job, say in one line that each job's commands and checks run on
 this machine through `jig queue`, with the last complete check's time from `jig status`.
 
-1. Read the spec. In a pararepo, refuse a job whose spec cites a proposal `jig sync`'s
-   report calls not released: it would build on a decision the metarepo hasn't made. This
-   is the early warning; `jig gate` refuses it for good.
-   Decide: name, branch, what it builds after, which existing files it
+1. Read the spec. Decide: name, branch, what it builds after, which existing files it
    `owns` (only this job may touch) and which it `shares`, and whether it needs a reserved
    number.
 2. `jig open <name> --spec .jig/project/specs/<task>.md --owns <paths> --shares <paths> --after <jobs> --reserve schema`.
@@ -282,8 +264,7 @@ this machine through `jig queue`, with the last complete check's time from `jig 
 
 ## Gating a handoff (gate)
 
-1. `jig mark <name> ready`, then `jig gate <name>`. It refuses on R8 and on a missing note,
-   and in a pararepo on a spec citing a proposal the metarepo's trunk hasn't merged.
+1. `jig mark <name> ready`, then `jig gate <name>`. It refuses on R8 and on a missing note.
 2. `jig gate` sets up a detached scratch checkout of the commit the note names, with trunk
    merged in as `jig sync` would, and prints the complete check to run there and the
    `jig checked` that records it. Start the checker there from `/jig:checker`'s brief; you
@@ -328,9 +309,7 @@ built. A staged decisions file its spec named (or any named file resolve would w
 `noted` with the job's note: read that job's
 diff and the records. If the job wrote its records, `jig staging drop <file>`, saying so; if it
 didn't, `jig staging resolve <file>`; if only some, judge with the owner. Any other noted file:
-resolve or drop it by hand, saying why, but never a noted pin-bump request: it stays, and you
-spec a job that moves the pin (`/jig:drafter` from it); `jig rig --close` resolves it once trunk
-pins its release. A merge then prints `close the sessions that worked on <job>`; a conflicted
+resolve or drop it by hand, saying why. A merge then prints `close the sessions that worked on <job>`; a conflicted
 merge prints it at `jig merge --done`, after its commit: archive every session you started for that job (work, review,
 check, investigate), with the host's tool where it has one, unless one is still working; that one stays,
 and you say why. A session that served no job (a batch check, a merge of specs, a feedback
@@ -375,9 +354,7 @@ clone (made for the test, with no remote) is exempt. First the checker runs the 
 check in `jig checkout check`'s checkout of trunk's tip, as for a batch; then you run `jig release`
 yourself, as `/jig:release` says: the tag, then `publish.sh`'s push and publish. Propose the
 level in the release card with a one-line reason, from `.jig/process/rules/rules-release.md` § Versioning. The
-owner's yes releases it; don't ask the owner to pick it. In a
-metarepo, report the release's `Works with:` line and its line for each pararepo to the owner: a pin-bump request staged,
-or why not.
+owner's yes releases it; don't ask the owner to pick it.
 
 In a private repo that exports (`visibility: private` with publics, `.jig/process/rules/rules-export.md`),
 `jig release` tags and stops before `publish.sh`. For each public, one at a time, start the
@@ -389,10 +366,12 @@ fixed in the private repo and released again: never edit a public clone.
 
 ## A family
 
-`jig family` prints the family (`.jig/process/rules/rules-repos.md`): its name, type, head and
-members, who wasn't reached, and, for a repo that exports, each public's state and the count of
-open issues and pull requests on its remote. Those are the owner's to read on the remote: never read them yourself, and never start a
-session in the public clone.
+`jig status` opens with the family (`.jig/process/rules/rules-repos.md`): its name, type, head and
+members, and who wasn't reached. A public's issues and pull requests are the owner's to read on
+the remote: never read them yourself, and never start a session in the public clone.
+
+What this repo asks of another is a file staged there (`/jig:stage`), and that repo's owner
+answers it. No hubnode edits another repo's content.
 
 ## A roadmap change
 
@@ -415,36 +394,25 @@ Placing a No phase entry, rig's question, is the same hold: `jig roadmap hold <p
 `jig item join`, on the owner's yes.
 
 In a pararepo that plans from its metarepo's roadmap (no `.jig/project/roadmap.json` of its own), a change
-to its products' sections is never made here or on the metarepo's trunk: on the owner's yes,
-`jig roadmap draft`, make the change in the draft, and `jig roadmap edit`. It writes the
-buffer claim and the change on this repo's open roadmap proposal in the metarepo, and stages
-a label the metarepo's glossary lacks there; commit the spec and the claim it names. It
-merges in the metarepo at the next sync the owner calls. In a metarepo, merging such a branch
-is a roadmap change: show the diff, and merge on the owner's word or a live grant's. Rig there lists
+to its products' sections, or a hold of an item of this repo's, is never made here or on the
+metarepo's trunk: on the owner's yes, stage a `kind: roadmap` file in the metarepo (`/jig:stage`)
+saying what to add, change, hold or let go, each item by its id (`jig item id`). A staged doc is
+tracked here once the metarepo's trunk holds it. In a metarepo, that file is a staged `kind:
+roadmap` like any other: show the diff, and write it on the owner's word or a live grant's. Rig there lists
 each cross-product wait no section confirms in its `needed_by`: put it to the owner.
 
-A pararepo with a roadmap of its own moves it in by `jig move-in --product <Name>` in its trunk
-checkout, on the owner's yes, one step per `--apply`: its run with no flag says which step is
-next and whose yes it waits on. Step 1 stages a buffer claim and `.jig/project/specs/move-in.md`
-here (commit them) and makes the metarepo's `propose/<repo>-move-in`, with the product's
-glossary term when the metarepo has none; its scopes keep their holds and its No phase entries
-come with it, by id. Step 2, once the metarepo merged it, stages the roadmap's removal, the
-items staying here: commit it; if the metarepo renamed the product at the merge, pass the new name, `--product <Name>`,
-on the owner's word. In the metarepo, that branch is one roadmap change, the term with it: show
-the owner the name, the definition and the phases, change any on the branch on their word, and
-merge it in a job opened on it (`jig open <job> --branch propose/<repo>-move-in`), or on trunk.
-A job merging it from another branch is refused by R5.
+A pararepo with a roadmap of its own moves it into its metarepo's by hand, on the owner's yes
+(`.jig/process/rules/rules-roadmap.md`, A roadmap moves by hand).
 
 A claim (an entry, a page, a section) moves to the repo of the family that owns it by `jig move
 <what> --to <repo>`, on the owner's yes, one step per `--apply`. Step 1 writes
 `.jig/project/specs/move-<slug>.md` here (commit it) and sends the text: staged and forwarded to the
-receiver, whose hubnode resolves it in a job and merges; up, a `propose/` branch in the metarepo,
-taken by a job opened on it. Step 2, once the receiver's trunk holds it, runs in a job in any
+receiver, whose hubnode resolves it in a job and merges. Step 2, once the receiver's trunk holds it, runs in a job in any
 repo: open one from the move's spec (`jig open <job> --spec .jig/project/specs/move-<slug>.md`; `jig rig`
 offers the spec only once step 2 is next) and run it there. `jig merge` moves the page's roadmap
-items and closes the spec in the merge commit, or keeps it in a pararepo while it names a
-metarepo branch, which `jig sync` follows. Down or sideways, a drop of the sent file is the
-receiver's owner's word: delete the move's spec on it, and step 1 sends the file again. A roadmap
+items and closes the spec in the merge commit. From a pararepo, step 2 prints each line of the
+metarepo still naming the claim at its old place: stage a request there to fix them. A drop of the
+sent file is the receiver's owner's word: delete the move's spec on it, and step 1 sends the file again. A roadmap
 file step 2 stages for a receiver keeping its own roadmap waits in staging: after the job merges,
 `jig staging resolve` forwards it.
 
