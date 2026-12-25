@@ -9885,7 +9885,7 @@ $J move idea-01 --to M --apply >/dev/null 2>&1 && git commit -qm "specs: move id
 msg="move (an idea up): once M numbers it, step 2 in L's job takes idea 01 out of L's ideas with its move line, naming M's line that still cites it here, and the commit passes"
 GARGS="idea-01 --to M"; gjob d4 .jig/project/specs/move-idea-01.md "idea-01: up to M" $I/01-four-up.md CHANGELOG.md
 expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && test ! -e $I/01-four-up.md && grep -qx -- '- idea-01: moved to M/$I/01-four-up.md.' CHANGELOG.md \
-  && grep -qx '# 01. four-up' '$GM/$I/01-four-up.md' && echo \"\$0\" | grep -q 'the metarepo still names L/$I/01-four-up.md' && echo \"\$0\" | grep -q '^  docs/products/tamble/tamble.md:[0-9]*:Idea: '" "$gout $gcom $mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
+  && grep -qx '# 01. four-up' '$GM/$I/01-four-up.md' && echo \"\$0\" | grep -q 'the metarepo still names L/$I/01-four-up.md' && echo \"\$0\" | grep -q '^  docs/products/tamble/tamble.md:[0-9]*: Idea: '" "$gout $gcom $mout"; [ "$fail" = 0 ] || echo "$gout $gcom $mout"
 # K leaves M's family for the sideways move, so each repo's text names the others by token
 # there; it rejoins once the move is merged.
 $PJ repos family --remove K >/dev/null; TK=$(tok K); TL=$(tok L)
