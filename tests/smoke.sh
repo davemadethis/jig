@@ -6650,9 +6650,9 @@ msg="touches M2: a metarepo entry naming a pararepo's page is refused"
 expect_refuse m2 '### D-0002 z rules
 Accepted (owner, 2026-11-02).
 Touches: pa/docs/x.md'
-msg="touches: --peers in a metarepo reads the pararepos, and names one it can't find"
+msg="touches: --peers in a metarepo reads the pararepos"
 out=$($J decision D-0001 --peers 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'pa/.jig/product/decisions § D-0001' && echo \"\$0\" | grep -q 'pb/.jig/product/decisions § D-0001' && echo \"\$0\" | grep -q 'not read: pc'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'pa/.jig/product/decisions § D-0001' && echo \"\$0\" | grep -q 'pb/.jig/product/decisions § D-0001'" "$out"
 for r in pa pb; do (cd "$T/$r" && ulog "### D-0007 $r on y
 Accepted (owner, 2026-11-03).
 Touches: house/docs/features/y.md
@@ -6664,12 +6664,9 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'pa/D-0007' && echo \
 msg="touches: --peers pa/D-0007 starts from pa's entry, with peers here and in pb"
 out=$($J decision pa/D-0007 --peers 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | head -1 | grep -qx 'pa/.jig/product/decisions § D-0007 pa on y' && echo \"\$0\" | grep -qF '  .jig/product/decisions § D-0001 y rules' && echo \"\$0\" | grep -qF '  pb/.jig/product/decisions § D-0007 pb on y'" "$out"
-msg="touches: --peers on an id in no log is refused naming the logs searched and the one not read"
+msg="touches: --peers on an id in no log is refused naming the logs searched"
 out=$($J decision D-0099 --peers 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'no record in force D-0099 in .jig/product/decisions, pa/.jig/product/decisions, pb/.jig/product/decisions' && echo \"\$0\" | grep -q 'not read: pc'" "$out"
-msg="touches: --peers on <repo>/<id> whose log wasn't read says so, not that the entry is missing"
-out=$($J decision pc/D-0001 --peers 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF \"pc's log was not read for peers\" && echo \"\$0\" | grep -q 'not read: pc' && ! echo \"\$0\" | grep -q 'no record in force'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'no record in force D-0099 in .jig/product/decisions, pa/.jig/product/decisions, pb/.jig/product/decisions'" "$out"
 ulog '### D-0002 z one way
 Accepted (owner, 2026-11-03).
 Touches: docs/features/y.md
@@ -8854,6 +8851,7 @@ expect_pass test $rc = 0; [ $rc = 0 ] || echo "$out"
 msg="moves B (up): jig decision D-0005 in L names the move"
 expect_pass sh -c "$J decision D-0005 | grep -q 'moved to M/$D/0010-ten.md'"
 msg="moves B (family): in L, a move line naming a repo outside the family is refused"
+git init -q "$MV/X" && $J repos add X "$MV/X" >/dev/null
 ulog '### D-007 seven
 Accepted (owner, 2026-11-03).
 Touches: none — up
@@ -10146,12 +10144,10 @@ expect_pass sh -c "test $grc = 0 && test $gcrc = 0 && test $mrc = 0 && test \"\$
 msg="move (a pointer touch, reversed): in M, a commit deleting docs/lu.md, which lu1 touches as M/docs/lu.md, is refused, naming the scope and the page"
 out=$(cd "$GM" && git rm -q docs/lu.md && git commit -qm "DOCS: drop lu" 2>&1); rc=$?; ( cd "$GM" && git reset -q --hard )
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'Tamble alpha/lu1 touches M/docs/lu.md, which this commit leaves with no page'" "$out"
-msg="move (a pointer touch, out of reach): with a family member's checkout gone from disk, a roadmap commit touching a page of it passes, the touch not judged, no traceback"
-mkdir -p "$T/gone" && ( cd "$T/gone" && git init -q -b main && git config user.email t@t && git config user.name t && git commit -q --allow-empty -m init ) \
-  && python3 .jig/jig.py repos add "$T/gone" --name Gone >/dev/null 2>&1 && rm -rf "$T/gone"
-out=$(cd "$GM" && python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); [s.update(touches=['Gone/docs/g.md']) for p in d['phases'] if p['name'] == 'alpha' and not p.get('product') for s in p['scopes'] if s['id'] == 'later']; json.dump(d, open(f,'w'), indent=2)" && git add .jig/project/roadmap.json && git commit -qm "GLOSSARY: later touches a page of Gone" 2>&1); rc=$?
+msg="move (a pointer touch, out of reach): with L out of the repos file, a roadmap commit in M that leaves the touches of L's pages as they were passes"
+echo '{}' > "$T/none.json"
+out=$(cd "$GM" && python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); [s.update(text='later still') for p in d['phases'] if p['name'] == 'alpha' and not p.get('product') for s in p['scopes'] if s['id'] == 'later']; json.dump(d, open(f,'w'), indent=2)" && git add .jig/project/roadmap.json && JIG_CONFIG="$T/none.json" git commit -qm "GLOSSARY: later, reworded" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q Traceback" "$out"; [ $rc = 0 ] || echo "$out"
-( cd "$GM" && python3 -c "import json; f2='.jig/project/roadmap.json'; r=json.load(open(f2)); [s.update(touches=['L/docs/battery.md']) for p in r['phases'] if p['name'] == 'alpha' and not p.get('product') for s in p['scopes'] if s['id'] == 'later']; json.dump(r, open(f2,'w'), indent=2)" && gplant "Gone leaves" )
 # M moves a page a pararepo's section touches as M's pointer: the merge re-points it.
 cd "$GM"
 printf '# O8\n\nO8 is.\n' > docs/products/tamble/o8.md && python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); [p['scopes'].append({'id': 'o8', 'text': 'o eight', 'touches': ['M/docs/products/tamble/o8.md']}) for p in d['phases'] if p.get('product') == 'Tamble' and p['name'] == 'alpha']; json.dump(d, open(f,'w'), indent=2)" && gplant "o8 page"

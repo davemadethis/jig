@@ -9313,6 +9313,9 @@ def move_rules(trunk: str, staged: bool, meta: dict | None) -> list[str]:
     Where the other repo can't be reached the line passes with a warning."""
     new, old = in_index(LOG, staged), at_rev(since_trunk(trunk), LOG)
     paras, unread = family_names(trunk, meta)
+    # Nothing lists a family's members, so in a repo of a family one that isn't on this machine
+    # may be a member: its line is warned about, not refused.
+    tied = meta is not None or bool(paras)
     out = []
     # A move line anywhere else is read by nothing and checked by nothing: only one place holds
     # them. Outside ### Removed, only a line naming a pararepo is taken for a misplaced move: a
@@ -9380,11 +9383,12 @@ def move_rules(trunk: str, staged: bool, meta: dict | None) -> list[str]:
         repo, path, section = repo_and_path(ptr)
         # The family unread, membership can't be judged; what this commit itself holds still is.
         unknown = bool(unread) and not in_family(repo, paras)
-        if not unknown and not paras:
+        away = tied and family_loc(repo) is None
+        if not (unknown or away) and not paras:
             out.append(f"{LOG}: `{line}` moves to {repo}, but this repo has no family (it isn't "
                        f"docs-only, and its {CONFIG} names no docs-only `head`): a claim moves only between a metarepo and its pararepos")
             continue
-        if not unknown and not in_family(repo, paras):
+        if not (unknown or away) and not in_family(repo, paras):
             out.append(f"{LOG}: `{line}` moves to {repo}, which isn't of this repo's family "
                        f"({', '.join(sorted(paras))}): a claim moves within its family only")
             continue
@@ -9420,11 +9424,11 @@ def move_rules(trunk: str, staged: bool, meta: dict | None) -> list[str]:
                     not same_thing(repo_and_path(frm)[1:], thing_of(what)):
                 out.append(f"{LOG}: `{line}`: {repo}'s {LOG} on {t} has no moved-from line for {there} naming "
                            f"this repo's {what} (read {loc.as_posix()}/{LOG}): land it there first, with its moved-from line")
-    out += moved_from_rules(new, old, paras, unread)
+    out += moved_from_rules(new, old, paras, unread, tied)
     return out
 
 
-def moved_from_rules(new: str, old: str, paras: set[str], unread: str = "") -> list[str]:
+def moved_from_rules(new: str, old: str, paras: set[str], unread: str = "", tied: bool = False) -> list[str]:
     """Both ends of a move stay tied from the receiving side. A moved-from line the change adds
     goes under ## Unreleased ### Added, names a repo of the family whose trunk still has the thing
     (the move pending) or moves it here, and one that can't be reached passes with a warning.
@@ -9468,7 +9472,7 @@ def moved_from_rules(new: str, old: str, paras: set[str], unread: str = "") -> l
             print(f"jig: warning: `{line}`: {unread} isn't reachable here (`jig repos`), so this repo's "
                   f"family wasn't read and {repo} wasn't checked", file=sys.stderr)
             continue
-        if not in_family(repo, paras):
+        if not in_family(repo, paras) and not (tied and loc is None):
             out.append(f"{LOG}: `{line}` names {repo}, which isn't of this repo's family"
                        + (f" ({', '.join(sorted(paras))})" if paras else " (it has none)")
                        + ": a claim comes only from a repo of its family")
