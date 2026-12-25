@@ -26,27 +26,26 @@ claude plugin install jig@davemadethis
 To try it for one session without installing, clone this repo and run
 `claude --plugin-dir ./jig/plugin`.
 
-Already on jig? Run `/jig:update` in each repo. Coming from 0.18 or older, run it twice: the
-first run installs the new checker, and the second converts your files to the current layout.
-Update a metarepo and its pararepos in one sitting, the metarepo first. Get every repo onto
-0.19 or later: 1.0.0 will update only from there.
+Already on jig? Run `/jig:update` in each repo. It refreshes jig's own files and the hooks,
+converts nothing, and its dry run lists each step you have left by hand. A repo below 0.22.0
+updates to 0.22.0 first.
 
-Coming to 0.22.0, the update converts nothing by itself. An [item](docs/glossary.md#item)'s
-id is now a ULID, made when the item is written, and you give each live item its new id by
-hand. Follow the steps in the 0.22.0 release notes: in a family, the metarepo goes first.
-`/jig:update`'s dry run lists each step you have left.
+Coming to 0.23.0, every [family](docs/glossary.md#family) is written one way: a repo's config
+says its `visibility`, its family's `type`, `head` and `members`, and the `publics` it exports
+to. Follow the steps in the 0.23.0 release notes. In a family, do the head first.
 
 ## 🧭 A first job
 
 We'll walk one small job from start to finish, in a repo with a `src/app.py` and a `src/other.py`.
 
-**1. Set up.** You run `/jig:init` in the repo. It writes a hidden `.jig/` folder (the checker,
-the rulebook, the [board](docs/glossary.md#board), an empty [roadmap](docs/glossary.md#roadmap)
-and the [ideas](docs/glossary.md#idea)) and installs the git hooks. Inside `.jig/`,
-`product/` holds what you decide about the product, `project/` holds the plan and the work in
-it, and `process/` holds how the repo is worked. Your root gets a
-short `AGENTS.md` and a one-line `CLAUDE.md`. Commit what it wrote. Lost later? `/jig:help`
-names the few commands you type, and the one the repo needs now.
+**1. Set up.** You run `/jig:init` in the repo, and tell it whether the repo is public or
+private. It writes a hidden `.jig/` folder (the checker, the rulebook, the
+[board](docs/glossary.md#board), an empty [roadmap](docs/glossary.md#roadmap), the
+[ideas](docs/glossary.md#idea) and the product's promises) and installs the git hooks. Inside
+`.jig/`, `product/` holds what you decide about the product, `project/` holds the plan and the
+work in it, and `process/` holds how the repo is worked. Your root gets a short `AGENTS.md` and
+a one-line `CLAUDE.md`. Commit what it wrote. Lost later? `/jig:help` names the few commands you
+type, and the one the repo needs now.
 
 **2. Write the spec.** You run `/jig:drafter greeting`, and describe the task. It writes
 `.jig/project/specs/greeting.md`: what the task is, the files it touches, and how you'll know it's done.
@@ -64,9 +63,10 @@ git add .jig/project/jobs.json && git commit -m "open greeting"
 That makes a branch and a worktree at `.git/jig/worktrees/greeting`, and prints a kickoff
 naming both. The board is committed on trunk, because the hooks read trunk's copy.
 
-**4. Build it.** The hubnode starts a second session in that worktree with the kickoff. That's
-a [subnode](docs/glossary.md#subnode), the worker [role](docs/glossary.md#role). Say it edits `src/app.py`, and also
-strays into `src/other.py`. The commit is refused:
+**4. Build it.** The hubnode starts a second session in that worktree with the kickoff, without
+asking you first. That's a [subnode](docs/glossary.md#subnode), the worker
+[role](docs/glossary.md#role). Say it edits `src/app.py`, and also strays into `src/other.py`.
+The commit is refused:
 
 ```
 $ git commit -am "greet"
@@ -120,9 +120,17 @@ takes it.
   `repo-` and 8 hex digits, unless they share this repo's family (`jig repos family`). The
   commit hook checks what each commit adds, and pre-push checks again.
   `jig privacy history` lists what older commits already hold. [More](docs/hooks.md#git-hooks).
-- **Pairs.** A private repo can publish a public half. `jig pair export` writes each release
-  into the public clone as one commit, with its private parts cut, and never pushes.
-  `/jig:publisher` reads that diff before you push it.
+- **Exports.** A private repo can publish one or more public repos. `jig export` writes each
+  release into a public clone as one commit, with its private parts cut, and never pushes.
+  `/jig:publisher` reads that diff before you push it. [More](docs/workflows.md#exports).
+- **Grants.** `/jig:grant` lends your word on merges and rulings to one session for a while:
+  for a few hours, until a time, or until a wave or a scope is done. A push still waits for you.
+  [More](docs/workflows.md#grants).
+- **Coordinators.** When a change crosses the repos of a family, a coordinator session settles
+  it with each repo's hubnode, then makes it. `/jig:introduce` connects the sessions you
+  tag. [More](docs/workflows.md#coordinators).
+- **Decisions.** `/jig:decide` puts every decision waiting on you in one card, with a
+  recommended answer for each, and turns your picks into one reply.
 - **Databases.** Set `data` in a repo's config and it gets a standard for its PostgreSQL
   database: names, table shapes, privacy and security. `jig schema check` reads the schema and
   names each rule it breaks. `jig schema setup` marks your development database, and with

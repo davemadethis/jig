@@ -9,7 +9,6 @@
       "plugin/skills/hubnode/SKILL.md",
       "plugin/skills/decision-cards/SKILL.md",
       "plugin/templates/jig/process/rules/rules-inbox.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
       "plugin/templates/jig/process/rules/rules-roadmap.md"
     ],
     "shares": [
@@ -18,7 +17,19 @@
       "docs/commands.md",
       "marketing/FEATURES.md",
       "CHANGELOG.md",
-      "plugin/skills/stubnode/**"
+      "plugin/skills/stubnode/**",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md",
+      "plugin/skills/help/SKILL.md",
+      "plugin/skills/decide/SKILL.md",
+      "plugin/skills/checker/SKILL.md",
+      "plugin/scripts/inbox.sh",
+      "plugin/scripts/session-start.sh",
+      "docs/workflows.md",
+      "docs/glossary.md",
+      "docs/jobs.md",
+      "docs/hooks.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
     "reserved": {}
   },
@@ -38,7 +49,10 @@
       "docs/commands.md",
       "marketing/FEATURES.md",
       "CHANGELOG.md",
-      "plugin/templates/jig/product/**"
+      "plugin/templates/jig/product/**",
+      "plugin/skills/rig/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md"
     ],
     "reserved": {}
   }

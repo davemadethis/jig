@@ -8,6 +8,11 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Removed
 
 - **Breaking:** stubnodes are gone: no hubnode on a second machine, no scope handed over. `jig take`, `jig pause`, `jig done-elsewhere` and `jig node`, `jig open --scope --node`, `jig watch --once`, and `jig send`'s needs take, gate, share, open and check (with `--file`, `--run`, `--at`, `--exit` and `--output`) are gone. Reach the one hubnode session from another machine by remote control. `jig send hubnode` writes into the trunk checkout's inbox and pushes nothing. A config holding `stubnodes` is refused at commit, and `jig update` lists it: delete the key.
+
+## v0.23.0 - 2026-12-24
+
+### Removed
+
 - **Breaking:** jig no longer reads, converts or tolerates anything a repo held before 0.22.0. `jig update` refreshes jig's own files and reinstalls the hooks, and lists what your files need by hand; it converts nothing. A repo below 0.22.0 updates to 0.22.0 first.
 - **Breaking:** a pararepo's sync no longer reads a metarepo's decisions from the one-file `decisions.md`. If your pararepo's cache still holds that file, its next `jig sync` finishes and updates the cache, and prints one line saying the older side has no records, so it lists none of the metarepo's decision changes. Read the metarepo's changelog and its decision records by hand that once; every later sync reports as before.
 - **Breaking:** a page pointing at `<metarepo>/.jig/decisions.md § <id>` names the record's file instead, `<metarepo>/.jig/product/decisions/<file>`. `jig sync` lists each pointer it can't resolve.
