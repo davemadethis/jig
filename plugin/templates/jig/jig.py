@@ -6989,7 +6989,7 @@ def gone_paths(trunk: str, pages: dict[str, str]) -> list[dict]:
     if not named:
         return []
     # No renames: a moved file's old path is as gone as a deleted one's.
-    gone = with_folders(git(*quiet, "log", "--no-renames", "--diff-filter=D", "--name-only", "--format=", trunk))
+    gone = with_folders(git(*quiet, "log", "--no-renames", "--no-relative", "--diff-filter=D", "--name-only", "--format=", trunk))
     return [{"path": f, "line": n, "names": span} for f, n, span, path in named if path in gone]
 
 
