@@ -54,7 +54,9 @@
       "docs/commands.md",
       "marketing/FEATURES.md",
       "plugin/skills/hardware/SKILL.md",
-      "plugin/templates/jig/process/scripts/check.sh"
+      "plugin/templates/jig/process/scripts/check.sh",
+      "plugin/skills/worker/SKILL.md",
+      "plugin/skills/reviewer/SKILL.md"
     ],
     "reserved": {}
   },
@@ -96,8 +98,7 @@
     "owns": [
       "assets/roles-and-flows-light.svg",
       "assets/roles-and-flows-dark.svg",
-      "plugin/skills/investigator/SKILL.md",
-      "plugin/skills/worker/SKILL.md"
+      "plugin/skills/investigator/SKILL.md"
     ],
     "shares": [
       "plugin/templates/jig/jig.py",
@@ -113,7 +114,8 @@
       "plugin/skills/reviewer/SKILL.md",
       "plugin/skills/drafter/SKILL.md",
       "plugin/skills/checker/SKILL.md",
-      "plugin/skills/subnode/SKILL.md"
+      "plugin/skills/subnode/SKILL.md",
+      "plugin/skills/worker/SKILL.md"
     ],
     "reserved": {}
   },
