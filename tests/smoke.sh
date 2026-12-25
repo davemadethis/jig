@@ -2051,6 +2051,15 @@ python3 -c "import json; f='.jig/product/cites.json'; d=json.load(open(f)); d.ap
 git add -A; out=$(git commit -qm "new row" 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'C1 etc/e.txt is under the guards of docs-a/docs/proto.md#Beta'" "$out"
 undo
+msg="cites: deleting a guarded file under a row never stamped is refused"
+python3 -c "import json; f='.jig/product/cites.json'; d=json.load(open(f)); d.append({'cite': 'docs-a/docs/proto.md#Beta', 'guards': ['.gitignore']}); json.dump(d, open(f, 'w'), indent=2)"
+git commit -qam "unstamped row"; git rm -q .gitignore
+out=$(git commit -qm "gone" 2>&1); rc=$?; git reset -q --hard HEAD~1
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'C1 .gitignore is under the guards of docs-a/docs/proto.md#Beta'" "$out"
+msg="cites: a symlink under a row's guards, stamped, commits"
+ln -s a.py src/b.py && $J cites stamp docs-a/docs/proto.md#Alpha >/dev/null && git add -A
+expect_pass git commit -qm "b links to a"
+git rm -q src/b.py && $J cites stamp docs-a/docs/proto.md#Alpha >/dev/null && git add -A && git commit -qm "no link"
 msg="cites: a cites file that isn't valid JSON is reported, exits 2, and release refuses it"
 # Hook off: a release names one commit, and the hook refuses this file; the release still must.
 cp .jig/product/cites.json "$T/cites.keep"; printf '[{"cite": "docs-a/docs/proto.md"' > .jig/product/cites.json
@@ -2080,10 +2089,11 @@ expect_pass sh -c "git -C '$D' show v1.0.0:docs/held.md | cmp -s - \"\$0\" && te
 msg="cites: stamp --hold moves a held row, and release passes"
 $J cites stamp docs-a/docs/held.md --hold v1.1.0 >/dev/null && git add -A && git commit -qm "cites: hold v1.1.0"
 out=$($JREL 2>&1); expect_pass sh -c "git tag | grep -qx v1.0.1 && test \"\$(cat \"\$($J cites path docs-a/docs/held.md)\")\" = 'held 2'" "$out"
-msg="cites: a row whose file or heading is gone is missing"
-python3 -c "import json; f='.jig/product/cites.json'; d=json.load(open(f)); d += [{'cite': 'docs-a/docs/gone.md', 'hash': 'x', 'at': 'x'}, {'cite': 'docs-a/docs/proto.md#Nope', 'hash': 'x', 'at': 'x'}]; json.dump(d, open(f, 'w'), indent=2)"
+msg="cites: a row whose file or heading is gone, or whose heading is there twice, is missing"
+python3 -c "import json; f='.jig/product/cites.json'; d=json.load(open(f)); d += [{'cite': 'docs-a/docs/gone.md', 'hash': 'x', 'at': 'x'}, {'cite': 'docs-a/docs/proto.md#Nope', 'hash': 'x', 'at': 'x'}, {'cite': 'docs-a/docs/twice.md#A', 'hash': 'x', 'at': 'x'}]; json.dump(d, open(f, 'w'), indent=2)"
+(cd "$D" && printf '## A\n1\n## A\n2\n' > docs/twice.md && git add -A && git commit -qm twice)
 out=$($J cites 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q '^docs-a/docs/gone.md is missing' && echo \"\$0\" | grep -q '^docs-a/docs/proto.md#Nope is missing'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '^docs-a/docs/gone.md is missing' && echo \"\$0\" | grep -q '^docs-a/docs/proto.md#Nope is missing' && echo \"\$0\" | grep -q '^docs-a/docs/twice.md#A is missing.*2 headings A'" "$out"
 git checkout -q -- .jig/product/cites.json
 msg="cites: a cited repo on master is read at master, and a clone behind its origin at the origin's"
 U="$T/up"; mkdir -p "$U/docs" && git -C "$U" init -q -b master && printf 'x\n' > "$U/docs/x.md" && git -C "$U" add -A && git -C "$U" commit -qm i
@@ -2098,6 +2108,13 @@ git -C "$T/mm" merge -q --ff-only origin/master && $J cites stamp mm/docs/x.md >
 git -C "$T/mm" checkout -q -b feature && printf 'feature\n' > "$T/mm/docs/x.md" && git -C "$T/mm" commit -qam feature
 out=$($J cites 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'each read as stamped'" "$out"
+msg="cites: a clone of only a feature branch is read at its origin's trunk, and a repo with no origin at its master"
+git -C "$U" checkout -q -b feature && printf 'f\n' > "$U/docs/x.md" && git -C "$U" commit -qam f && git -C "$U" checkout -q master
+git clone -q -b feature "$U" "$T/fb" && $J repos add "$T/fb" --name fb >/dev/null && $J repos add "$U" --name up >/dev/null
+python3 -c "import json; f='.jig/product/cites.json'; d=json.load(open(f)); d += [{'cite': 'fb/docs/x.md'}, {'cite': 'up/docs/x.md'}]; json.dump(d, open(f, 'w'), indent=2)"
+git -C "$U" checkout -q feature; $J cites stamp fb/docs/x.md >/dev/null; $J cites stamp up/docs/x.md >/dev/null; git -C "$U" checkout -q master
+at=$(python3 -c "import json; print(' '.join(r['at'] for r in json.load(open('.jig/product/cites.json')) if r['cite'] in ('fb/docs/x.md', 'up/docs/x.md')))")
+expect_pass test "$at" = "$(git -C "$U" rev-parse master) $(git -C "$U" rev-parse master)"
 git checkout -q -- .jig/product/cites.json
 msg="cites: on a job, a commit that only re-stamps rows needs no review-change"
 $J open cj --spec t --owns 'lib/**' >/dev/null 2>&1 && git add -A && git commit -qm "open cj"
@@ -2128,6 +2145,18 @@ git merge -q --no-ff -m "merge ja" ja; ra=$?
 nx=$(cd .git/jig/worktrees/jb && $J next jb 2>&1)
 git merge -q --no-ff -m "merge jb" jb; rb=$?
 expect_pass sh -c "test $ra = 0 && test $rs = 0 && test $rb = 0 && echo \"\$0\" | grep -q '^jb: handoff' && test \"\$(git show HEAD:src/a.py)\" = a=9 && test \"\$(git show HEAD:src/b.py)\" = b=9" "$nx"
+msg="cites: a sync that settles cites.json by dropping trunk's new row owes a review-change"
+$J open jc --owns 'lib2/**' >/dev/null 2>&1 && git add -A && git commit -qm "open jc"
+(cd .git/jig/worktrees/jc && mkdir -p lib2 && printf 'x\n' > lib2/x.py && git add -A && git commit -qm x && $J reviewed --tier 2 --effort 2 >/dev/null)
+(cd "$D" && printf '# Proto\n\n## Alpha\na5\n\n## Beta\nb2\n' > docs/proto.md && git commit -qam alpha5)
+(cd .git/jig/worktrees/jc && $J cites stamp docs-a/docs/proto.md >/dev/null && $J cites stamp docs-a/docs/proto.md#Alpha >/dev/null && git commit -qam "cites: alpha5")
+(cd "$D" && printf '# Proto\n\n## Alpha\na6\n\n## Beta\nb2\n' > docs/proto.md && git commit -qam alpha6)
+python3 -c "import json; f='.jig/product/cites.json'; d=json.load(open(f)); d.append({'cite': 'docs-a/docs/proto.md#Beta'}); json.dump(d, open(f, 'w'), indent=2)"
+for c in docs-a/docs/proto.md docs-a/docs/proto.md#Alpha docs-a/docs/proto.md#Beta; do $J cites stamp "$c" >/dev/null; done; git commit -qam "cites: alpha6, Beta"
+(cd .git/jig/worktrees/jc && { $J sync >/dev/null 2>&1 || { git checkout -q --ours .jig/product/cites.json && $J cites stamp docs-a/docs/proto.md >/dev/null \
+  && $J cites stamp docs-a/docs/proto.md#Alpha >/dev/null && git add -A && git commit -q --no-edit; }; })
+nx=$(cd .git/jig/worktrees/jc && $J next jc 2>&1)
+expect_pass sh -c "! git -C .git/jig/worktrees/jc show HEAD:.jig/product/cites.json | grep -q 'proto.md#Beta' && echo \"\$0\" | grep -q '^jc: review-change'" "$nx"
 msg="cites: with the cited repo off the machine, release refuses naming it and cites path fails naming it"
 $J repos remove docs-a >/dev/null
 out=$($JREL 2>&1); p=$($J cites path docs-a/docs/held.md 2>&1); rc=$?

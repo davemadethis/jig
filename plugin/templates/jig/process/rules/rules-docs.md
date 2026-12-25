@@ -481,10 +481,12 @@ re-stamps the row and stages its request to that repo (`rules-staging.md`), and 
 request is the only record of the difference.
 
 A row with no `hold` is read at the cited repo's trunk (the branch its jig config names, else
-the branch its checkout is on, or the origin's when the checkout is behind it), a held row at its tag. A row is
+its origin's default branch, else a local `main`, else `master`, and the branch its checkout is
+on only when it has none of these; read at the origin's copy when the checkout has no local
+branch of that name or its local one is behind), a held row at its tag. A row is
 **changed** when that text's hash isn't the row's, **missing** when its file, heading or tag
-isn't there, **behind** when it is held and the cited repo has a newer tag in which the text
-differs, and **not reached** when its repo isn't on this machine.
+isn't there or its heading is there more than once, **behind** when it is held and the cited repo has a newer tag in which the text
+differs, and **not reached** when its repo isn't on this machine or its name finds more than one.
 
 `jig cites` lists each row that isn't read as stamped, or what is wrong with the file: every
 reader refuses to trust a file of the wrong shape, and release refuses it. A session walks each to one of two ends:
@@ -498,8 +500,9 @@ refuses while any row is changed, missing, behind or not reached, naming each
 The commit hook refuses a change the branch makes to a file under a row's `guards` unless the
 file stands as that row's `guarded` says (C1): only a stamp made after the change answers it,
 and a row never stamped answers nothing. Two jobs changing different files under one row each
-answer for their own file. When their syncs meet in `cites.json`, the job takes its own side of
-the file and re-stamps the row, and that is a re-stamp like any other. The hook also refuses a cites file that isn't a list
+answer for their own file. When their syncs meet in `cites.json`, the job keeps both sides' rows,
+guards and holds, then re-stamps: a result that matches both sides apart from stamps is a
+re-stamp like any other, and one that drops or changes either side's rows owes a review. The hook also refuses a cites file that isn't a list
 of rows of those keys, or cites one text twice.
 
 Cited text is an input to whatever reads it. A build or test that reads held text asks

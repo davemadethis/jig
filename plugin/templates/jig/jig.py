@@ -3508,8 +3508,9 @@ def changed_since(commit: str, branch: str, board: "Board", review: bool = False
         files = git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", old, new).splitlines()
         mine = [f for f in files if is_deferred(f)]
         deferred |= bool(mine)
-        # A sync whose cites conflict was settled by re-stamping keeps one side's rows as they were.
-        if review and CITES in files and any(restamp_only(show_at(x, CITES), show_at(new, CITES))
+        # A sync whose cites conflict was settled by re-stamping keeps both sides' rows, guards and
+        # holds as they were: a resolution that drops either side's is a change a review reads.
+        if review and CITES in files and all(restamp_only(show_at(x, CITES), show_at(new, CITES))
                                              for x in (sides or [old])):
             mine.append(CITES)
         return [f for f in files if f not in mine]
@@ -7728,21 +7729,18 @@ def cites_of(raw: str) -> list[dict]:
     return json.loads(raw) if raw and raw.strip() and not cites_shape(raw) else []
 
 
-def cite_section(text: str, heading: str) -> str | None:
-    """The section HEADING opens in markdown TEXT, its heading line through the line before the
-    next heading of its level or higher; None when no heading reads HEADING. Fenced code is
-    never a heading."""
+def cite_sections(text: str, heading: str) -> list[str]:
+    """Every section a heading reading HEADING opens in markdown TEXT, its heading line through the
+    line before the next heading of its level or higher. Fenced code is never a heading."""
     lines = text.splitlines(keepends=True)
-    start, level = None, 0
-    for i, (line, prose) in enumerate(zip(lines, unfenced(lines))):
-        m = CITE_HEADING.match(line.rstrip("\r\n")) if prose else None
-        if not m:
-            continue
-        if start is not None and len(m.group(1)) <= level:
-            return "".join(lines[start:i])
-        if start is None and m.group(2).strip() == heading.strip():
-            start, level = i, len(m.group(1))
-    return "".join(lines[start:]) if start is not None else None
+    heads = [(i, len(m.group(1)), m.group(2).strip()) for i, (line, prose) in enumerate(zip(lines, unfenced(lines)))
+             if prose and (m := CITE_HEADING.match(line.rstrip("\r\n")))]
+    out = []
+    for n, (i, level, title) in enumerate(heads):
+        if title == heading.strip():
+            end = next((j for j, lv, _ in heads[n + 1:] if lv <= level), len(lines))
+            out.append("".join(lines[i:end]))
+    return out
 
 
 def cite_bytes(loc: Path, rev: str, path: str) -> bytes | None:
@@ -7752,14 +7750,24 @@ def cite_bytes(loc: Path, rev: str, path: str) -> bytes | None:
     return p.stdout if p.returncode == 0 else None
 
 
-def cited_hash(loc: Path, rev: str, cite: str) -> str | None:
-    """The hash of what CITE names at REV, None when its file or heading isn't there."""
+def cite_read(loc: Path, rev: str, cite: str) -> tuple[str | None, str]:
+    """The hash of what CITE names at REV, or None and why: its file isn't there, or its heading
+    is in it never or more than once, which no reader picks between."""
     _, path, heading = CITE.match(cite).groups()
     data = cite_bytes(loc, rev, path)
-    if data is not None and heading:
-        sect = cite_section(data.decode("utf-8", errors="replace"), heading)
-        data = None if sect is None else sect.encode("utf-8")
-    return None if data is None else hashlib.sha256(data).hexdigest()
+    if data is None:
+        return None, f"{rev} has no {path}"
+    if heading:
+        sects = cite_sections(data.decode("utf-8", errors="replace"), heading)
+        if len(sects) != 1:
+            return None, (f"{path} at {rev} has no heading {heading}" if not sects else
+                          f"{path} at {rev} has {len(sects)} headings {heading}: cite one by a heading it holds once")
+        data = sects[0].encode("utf-8")
+    return hashlib.sha256(data).hexdigest(), ""
+
+
+def cited_hash(loc: Path, rev: str, cite: str) -> str | None:
+    return cite_read(loc, rev, cite)[0]
 
 
 def cite_repo(cite: str) -> tuple[str, Path | None]:
@@ -7769,18 +7777,28 @@ def cite_repo(cite: str) -> tuple[str, Path | None]:
     return name, (loc if loc is not None and (loc / ".git").exists() else None)
 
 
+def unreached(name: str) -> str:
+    """Why a cited repo can't be read: a name that finds several repos says so, never one of them."""
+    return unknown_repo(name) if len(repo_matches(name)) > 1 else \
+        f"{name} isn't on this machine (`jig repos add {name} <path>`)"
+
+
 def repo_trunk(loc: Path) -> str:
-    """Any registered repo's trunk as its checkout at LOC knows it: the branch its jig config
-    names, else its origin's default branch, else, with no origin to say, the branch it has
-    checked out; and, when that checkout is a clone behind its origin, the origin's, which the
-    last fetch brought. A feature branch checked out there is never read as its trunk."""
+    """Any registered repo's trunk as its checkout at LOC knows it. The branch is the one its jig
+    config names, else its origin's default branch, else a local `main`, else `master`, and only
+    when it has neither, the branch it has checked out: a feature branch checked out there is
+    never read as its trunk. It is read at the origin's copy when the checkout has no local one,
+    or when its local one is behind the origin's, which the last fetch brought."""
+    def has(ref: str) -> bool:
+        return bool(git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=str(loc)))
     origin = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD", cwd=str(loc))
     t = (Board.trunk_name(loc) if (loc / CONFIG).is_file()
          else origin.removeprefix("origin/") if origin
-         else git("symbolic-ref", "--short", "-q", "HEAD", cwd=str(loc)) or "main")
+         else next((b for b in ("main", "master") if has(f"refs/heads/{b}")), None)
+         or git("symbolic-ref", "--short", "-q", "HEAD", cwd=str(loc)) or "main")
     up = f"refs/remotes/origin/{t}"
-    if git("rev-parse", "-q", "--verify", up, cwd=str(loc)) and subprocess.run(
-            ["git", "merge-base", "--is-ancestor", t, up], cwd=loc, capture_output=True).returncode == 0:
+    if has(up) and (not has(f"refs/heads/{t}") or subprocess.run(
+            ["git", "merge-base", "--is-ancestor", f"refs/heads/{t}", up], cwd=loc, capture_output=True).returncode == 0):
         return up
     return t
 
@@ -7800,14 +7818,13 @@ def cite_state(row: dict) -> CiteRow:
     cite = row["cite"]
     name, loc = cite_repo(cite)
     if loc is None:
-        return CiteRow(row, "not reached", f"{name} isn't on this machine (`jig repos add {name} <path>`)")
+        return CiteRow(row, "not reached", unreached(name))
     rev = cite_read_at(loc, row)
     if not git("rev-parse", "-q", "--verify", f"{rev}^{{commit}}", cwd=str(loc)):
         return CiteRow(row, "missing", f"{name} has no {rev}")
-    now = cited_hash(loc, rev, cite)
+    now, why = cite_read(loc, rev, cite)
     if now is None:
-        _, path, heading = CITE.match(cite).groups()
-        return CiteRow(row, "missing", f"{rev} of {name} has no {path}" + (f" § {heading}" if heading else ""))
+        return CiteRow(row, "missing", f"{name}: {why}")
     if now != row.get("hash"):
         return CiteRow(row, "changed", f"its text at {rev} of {name} isn't what was stamped"
                        + (f" at {row['at'][:12]}" if row.get("at") else ""))
@@ -7847,8 +7864,14 @@ def guard_ids(paths: list[str], staged: bool) -> dict[str, str]:
     if staged:
         return {p: oid for line in git("ls-files", "-s", "-z", "--", *paths).split("\0") if line
                 for meta, p in [line.split("\t", 1)] for oid in [meta.split()[1]]}
-    here = [p for p in paths if Path(p).is_file()]
-    return dict(zip(here, git("hash-object", "--", *here).splitlines())) if here else {}
+    links = [p for p in paths if os.path.islink(p)]
+    here = [p for p in paths if Path(p).is_file() and p not in links]
+    out = dict(zip(here, git("hash-object", "--", *here).splitlines())) if here else {}
+    # The index holds a symlink as its target's path, not the file it points at.
+    for p in links:
+        out[p] = subprocess.run(["git", "hash-object", "--stdin"], input=os.readlink(p).encode(),
+                                capture_output=True).stdout.decode().strip()
+    return out
 
 
 def guarded_now(row: dict, staged: bool) -> dict[str, str]:
@@ -7872,7 +7895,8 @@ def cites_rules(trunk: str, staged: bool) -> list[str]:
     for row in cites_of(raw):
         hit = [p for p in paths if p != CITES and matches(p, row.get("guards") or [])]
         now = guard_ids(hit, staged)
-        stale = [p for p in hit if (row.get("guarded") or {}).get(p) != now.get(p)]
+        # A row never stamped answers nothing, a deleted file included.
+        stale = [p for p in hit if "guarded" not in row or row["guarded"].get(p) != now.get(p)]
         if stale:
             out.append(f"C1 {', '.join(stale[:5])} {'is' if len(stale) == 1 else 'are'} under the guards of "
                        f"{row['cite']} and changed since its stamp: read it, then `jig cites stamp {row['cite']}`")
