@@ -93,35 +93,29 @@ naming each path; it removes the job's worktree and branch as for any job.
 **Waiting specs.** A spec is *waiting* when no open job names
 it and no handoff note's `Spec:` line names it, by its path or its file name alone, until it is
 deleted, unless it carries `Bug-for: <job>` on a line of its own, outside fenced code: a bug spec
-is built in the job it names and reaches trunk only when that job merges, so it never waits. Nor
-does a spec listing buffer claims (`jig propose --buffer`, `jig move-in`), or a move's spec whose
-proposal was withdrawn (a `- move:` line and a `meta: … withdrawn` line): each is a proposal's
-record, and no job takes it. Two waiting specs whose Touches meet open as two jobs, each with
+is built in the job it names and reaches trunk only when that job merges, so it never waits. Two waiting specs whose Touches meet open as two jobs, each with
 the shared files in its `shares`, and `jig sync` settles them; the batched complete check keeps
 their test runs few. Specs merge only by what they build: when two change the same thing,
 several reports are one problem, or two conflict and one must win, the drafter's Merge writes
 one spec carrying every input's `Source:` lines, and the hubnode commits it with the inputs
-deleted. A merged spec that takes in metarepo proposals lists their branches under `## Proposals`,
-one backticked `propose/<repo>-<slug>` per bullet, in merge order; `jig open`'s kickoff then says
-to `jig sync` and merge each into the job's branch in that order.
+deleted.
 
 ## The rules
 
 Checked before every commit by a git hook, and by `jig rules`. A delete changes its path, and
-a rename changes both of its paths: R3–R5, P1, P2 and P4 count each.
+a rename changes both of its paths: R3–R5 count each.
 
 - **R1** The trunk checkout stays on trunk. Work in `.git/jig/worktrees/<branch>`.
 - **R2** A job is built in its own worktree. Off trunk, a branch on no job is refused while
-  jobs are open, except a `propose/` branch in a metarepo (`rules-metarepo.md`, Metarepo, rule 1).
+  jobs are open.
 - **R3** A job changes only its `owns`, its `shares`, `common`, or files new to the repo, and
   adds decision records, ideas and `CHANGELOG.md` lines (`rules-decisions.md`), whatever its lists
   say: a record never changes but on its status line, and is deleted in the commit adding
   the record whose Replaces names it; an idea changes in place and leaves as `rules-decisions.md` (Ideas)
   says; in `CHANGELOG.md` it changes in place only a line it added itself. A workaround record
-  comes and goes with its comment (R7), and a buffer claim as `rules-pararepo.md` says.
+  comes and goes with its comment (R7).
 - **R4** Another open job's `owns` is refused even if this job also lists it.
-- **R5** The board is the hubnode's: `config.json`, `systems.json` and `jobs.json` are edited on trunk only,
-  but for a pararepo's `pin`, which a branch may change (`rules-pararepo.md`, Gates).
+- **R5** The board is the hubnode's: `config.json`, `systems.json` and `jobs.json` are edited on trunk only.
   So is the roadmap, the owner's: `.jig/project/roadmap.json` (`rules-roadmap.md`, Roadmap).
 - **R6** A scarce number belongs to the one job that reserved it. A change that makes a
   number matching a counter's `pattern` exist where trunk had none, and the branch doesn't

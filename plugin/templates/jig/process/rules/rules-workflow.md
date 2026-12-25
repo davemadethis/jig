@@ -193,7 +193,7 @@ that depends on another (a staged file's `after:` header, a spec's `Build after 
 is in the same group and opens after it, with nothing to answer; one that depends on an open
 job, named or by its spec's name, or on an item not ready, waits on it, and a dependency
 cycle waits on the owner. A move's spec (a `- move:` line) waits on its receiver until step 2
-is next, read by `jig move`'s own reader (`rules-pararepo.md`, Moving a claim). The order is
+is next, read by `jig move`'s own reader (`rules-decisions.md`, Moves). The order is
 fixed, so the same state prints the same bytes: what's ready in a scope first (the roadmap's
 next step, then the specs scopes hold, in walk order, then the specs nothing holds), then the staged docs, held ones in their
 scopes' order and then loose, then No phase; within each, kind, dependency, path. Its count of what
@@ -205,11 +205,8 @@ no unmet `after`, no release holds them) is a **wave**, printed under Can start 
 `wave: <phase>/<scope>: <N> jobs, <S> sessions (…)` and in `--json` as `waves`: per job a
 worker and two reviewers, per wave a checker, an investigator and two spare reviewers. A spec
 belongs to the first scope holding it, so a wave never spans two scopes, and a spec no scope
-holds is in none. The owner's yes on it, or a live grant's holder's, is the Wave workflow. In a family, after Waiting on you, rig prints one line when the family
-report (`rules-metarepo.md`, The family report) holds a stale staged file, a stale or empty proposal, a record
-or a pair: `Family: <n> stale staged, <m> stale or empty proposals, <k> entries touch labelled
-work, <j> pairs of names: jig family`. It counts in neither number: a report, not a question. A staged decisions file's Touches are its records' Touches, less a
-pointer into another repo, plus `.jig/product/decisions/`. A staged file a spec in the tree or an open job's spec carries, by its exact
+holds is in none. The owner's yes on it, or a live grant's holder's, is the Wave workflow. A staged decisions file's Touches are its records' Touches, less a
+path into another repo, plus `.jig/product/decisions/`. A staged file a spec in the tree or an open job's spec carries, by its exact
 mark, is **taken**: it waits on that spec or job, in no group, and counts nowhere. A spec in
 flight carries: a waiting spec, an open job's spec, or one whose only notes are partial. One a
 finished spec still in the tree or a landed, non-partial note's header carries (a whole
@@ -235,9 +232,7 @@ touches staging only through `--close`'s resolves. It is called
 by name only: `jig next` is unchanged.
 It also lists the **finished** specs, which count in neither number: each complete spec (a
 landed handoff note that isn't partial names it) that no open job names, and each `Bug-for:`
-spec whose job has left the board, with the note that completed it. A spec a cached metarepo
-pointer names is kept, saying so, as is a pararepo's spec naming a metarepo proposal or
-pointers branch. `jig rig --close`, on trunk in the trunk checkout with a
+spec whose job has left the board, with the note that completed it. `jig rig --close`, on trunk in the trunk checkout with a
 clean tree and no merge, cherry-pick, revert or rebase in progress, removes them in one commit, `close finished specs: <names>`, each one's id
 on its note as a merge writes it; then, closing anything or not,
 it runs `jig staging resolve` on each built staged file, printing resolve's line. Anywhere else
