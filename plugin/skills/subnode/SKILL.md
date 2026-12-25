@@ -7,7 +7,8 @@ Read `.jig/process/rules/rules-jobs.md` and `rules-workflow.md` first, then the 
 
 One job, one role, one worktree. You never commit on trunk, never push, never merge, never
 edit the board. Your settings are your role's (`jig roles`); what comes after your step is
-`jig next`'s, and the hubnode's to start.
+`jig next`'s, and the hubnode's to start, but for a job's review, which the session building the
+job starts (`/jig:worker`, Review).
 
 ## Check in
 
@@ -38,7 +39,8 @@ version alone goes on.
 
 When your step is done, message the hubnode: the job, your role, the commit or the record
 you made, and the commands you ran with their output. Then `jig next` says what follows;
-continue only when it is yours and the hubnode says so. The hubnode relays your report to the
+continue only when it is yours and the hubnode says so, but a worker, or the investigator once it
+holds a job, goes on by itself from its build to its handoff or its last strike. The hubnode relays your report to the
 owner, so in it an item (a spec, a staged doc) is named by its name; its id goes only in commands
 and files.
 

@@ -94,7 +94,7 @@ Jobs, for the hubnode:
 Jobs, for anyone:
 
 - `python3 .jig/jig.py status`, on a job's branch, prints that job's entry on the board first. It lists the jobs, their states, and how far behind trunk each is, then every other worktree in jig's folder: what it is for, or nobody's, and what it holds.
-- `python3 .jig/jig.py next` names each job's next step and who takes it, and the tests its change runs: its systems' tests, then those of the systems that depend on them. A step in a new session says `start it now`: the hubnode starts it without asking.
+- `python3 .jig/jig.py next` names each job's next step and who takes it, and the tests its change runs: its systems' tests, then those of the systems that depend on them. A step in a new session, and a draft's read, says `start it now`: the hubnode starts it without asking. A job's review names a fresh context and who starts it: the worker, or the investigator in its fix round.
 - `python3 .jig/jig.py roles` prints each role's [tier](glossary.md#tier) and [effort](glossary.md#effort).
 - `python3 .jig/jig.py flows` prints each [workflow](glossary.md#workflow)'s steps.
 - `python3 .jig/jig.py sync` brings trunk into a job.

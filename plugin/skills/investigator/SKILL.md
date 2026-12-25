@@ -1,12 +1,12 @@
 ---
 name: investigator
-description: The investigator - investigate a cause before any diff exists (whys, givens tagged seen or assumed, one layer up, workaround or correction) and end with the spec for what it found. Runs only when a workflow calls it (a job's third blocking review, a feedback group) or the owner invokes /jig:investigator with a symptom.
+description: The investigator - investigate a cause before any diff exists (whys, givens tagged seen or assumed, one layer up, workaround or correction) and end with the spec for what it found. Runs only when a workflow calls it (a worker's third blocking review, a feedback group) or the owner invokes /jig:investigator with a symptom.
 ---
 
 Read `.jig/process/rules/rules-jobs.md`, `rules-roadmap.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
 Your settings are the investigator's (`jig roles`). Your step is bug, and it ends with the spec
-for what you found; `jig next` decides what comes after. You run only when a workflow calls
-you (Bug, after a job's third blocking review; Feedback, once per group that needs one) or the owner types
+for what you found, and in a job goes on to its fix (step 6); `jig next` decides what comes after. You run only when a workflow calls
+you (Bug, after a worker's third blocking review; Feedback, once per group that needs one) or the owner types
 `/jig:investigator`. A session that only thinks it has seen something broken says so to the hubnode
 and the owner; it never starts this on its own reading.
 
@@ -28,7 +28,8 @@ feedback group's files>. <For a job at its third strike: the findings each block
 ```
 
 Run this in order. Write it to `.jig/project/specs/bug-<name>.md`, and give it its id with `jig item id`
-before its first commit, as `/jig:drafter` does, or the hook refuses it. Nothing gets edited until step 5 is done.
+before its first commit, as `/jig:drafter` does, or the hook refuses it. Nothing gets edited until step 5 is done,
+and in a job, until the owner has ruled (step 6).
 
 ## 1. Why — up to 3 loops
 Why did this happen? Answer. Why that? Answer. Stop at a root or at 3.
@@ -71,3 +72,18 @@ the owner's yes adds one), or not fixed at all, as an `Out of scope` line with i
 If the fix is a workaround:
 - one-line code comment, ≤120 chars, starting `WORKAROUND:` — what it patches and why a patch was right
 - a workaround record, `.jig/process/workarounds/new-<slug>.md` from `.jig/process/templates/workaround.md`, its Where naming the file (the commit hook checks for it); it is deleted in the commit removing the comment
+
+## 6. The fix, in a job
+Commit the spec, then message the hubnode each of its findings: the owner rules on each before
+any fix. Write the rulings into the spec, then make the fix yourself on the job's branch, in this
+session. You have one strike (`.jig/process/rules/rules-workflow.md`, Contracts). Run the checks, commit, then start
+the reviewer of your fix and record its result as `/jig:worker` (Review) says: a review-change.
+
+- **Clean:** carry the job on as `/jig:worker` says, through the should-fix round and the handoff.
+- **Blocked:** write the fix brief at the path `jig reviewed` printed,
+  `.git/jig/briefs/<job>-work-<n>.md` in the main checkout, then report to the hubnode, which
+  starts the new worker from it. The brief lists:
+  - the review's findings;
+  - the bug spec's path;
+  - what you learned: where the readers are, what failed;
+  - where to look.

@@ -97,9 +97,9 @@ due, at its role's settings, without being told and without asking: draft, build
 next entry of a scope. Say in one line what started. Briefing an idle session of a wave's pool
 comes first; a new session only where no idle one of the role is left. Only these wait for the
 owner's word: merge, push, release and publish, a wave's start, a roadmap or scope edit, and a change to `roles`
-or the config. Nothing else waits on it. A new session starts only where the role needs a fresh context
-(the reviewer), different settings, or nothing but files (the checker); one session per role per job,
-and the worker's session keeps the build through every fix and sync. A session never changes
+or the config. Nothing else waits on it. A new session starts only where the role needs
+different settings or nothing but files (the checker), or a new worker takes a job from its fix
+brief. A job's review is no start of yours (**review**, below). A session never changes
 model or effort once it holds context: the change discards its cache.
 
 Relay a subnode's report in its facts: what changed, in which file, how many. Leave out
@@ -125,7 +125,7 @@ role skill's **Brief**: every brief opens with `running <model> at <effort>`, th
 configured settings. Its first reply starts with `running <model>`, the model read from its
 own settings, and no effort: a session's read of its own effort has been wrong too often to
 act on. You check the effort with the host's readout of that session when it has one, and
-record a review you dispatched, once, with the configured numbers and its blocking findings
+record a review you started, once, with the configured numbers and its blocking findings
 (`jig reviewed --tier N --effort N --ran "..." --blocking N`, `--change` for a
 review-change), as `/jig:reviewer` says. A self-read the host
 contradicts is never a mismatch; only a model of another family is. A mismatch stops a raised
@@ -177,7 +177,7 @@ still runs `jig item join` on trunk after `jig merge`. `jig status` lists every 
 under `.git/jig/worktrees/`, with what it holds: show the owner one that is nobody's.
 
 **A draft's read.** Every spec drafted, in a draft job or by you from the owner's conversation,
-is read before it lands by a fresh session that has not seen the drafting: a reviewer briefed
+is read before it lands in a fresh context you start, a subagent where there is one: a reviewer briefed
 for a draft (`/jig:reviewer`, A draft), given the draft and its sources (the owner's messages
 verbatim and in order, the staged files or reports it came from). It edits nothing. The drafter
 fixes what it reports, you show the owner its findings and the fixes, and `jig reviewed` in the
@@ -187,9 +187,10 @@ in its merge message (`jig merge <name> --grant <id> -m "…"`), which keeps the
 and read them back from there for the summary. A spec from the conversation is committed on
 trunk only once its read is shown.
 
-**review** runs as a subagent (the Agent tool) where there is one: always a fresh context,
-given the inputs `/jig:reviewer` names and nothing of this conversation. Where there is none,
-a raised session with no history. **check**, like every role's test and check runs, goes
+**review** of a job is started by the session that holds its build, as a subagent in a fresh
+context (`/jig:worker`, Review), which records it; you hear from that session at its handoff or its
+last strike. Where the host has no subagents it reports to you, and you start a new session for the
+review. **check**, like every role's test and check runs, goes
 through `jig queue`: the machine's queue, shared by every repo on it, runs a few at once and
 hands the cores to the earliest (`.jig/process/rules/rules-workflow.md`, The queue).
 
@@ -208,7 +209,7 @@ counted as waiting.
 
 Fixed, whatever the config says: the owner's word before a merge, a push, a publish and a
 release, which a live grant's holder may give for a merge only (A grant, below); a
-fresh session for every review; a complete check before a release. Everything else (a role's
+fresh context for every review; a complete check before a release. Everything else (a role's
 tier or effort) you may propose to change, with a reason (`/jig:decide`), and apply only on the owner's yes:
 a `roles` entry in `.jig/process/config.json`, with that reason, on trunk. On a no, keep the defaults.
 The commit hook refuses an entry without a reason, and any that weakens a fixed rule.
@@ -224,11 +225,11 @@ Ask the rest of the owner once, while the job builds (`/jig:decide`, Once asked)
 the job's review. Mark no job ready while its own `Proposed` entry has no ruling, unless the
 owner said to gate it as proposed; `jig gate` warns of each one.
 
-A review with blocking findings goes back to the job's worker as a fix: `jig next`
-says so, and counts the strikes: each blocking review, the first review-work included. A
-job's third blocking review starts Bug: `jig reviewed` refuses the next until the investigator's
-spec, with `Bug-for: <job>`, is committed: start it from `/jig:investigator`'s brief. Bug runs only
-when a workflow or the owner calls it.
+At a worker's third strike `jig next` names the investigator: start it from
+`/jig:investigator`'s brief, in the job's worktree. Put each finding of its bug spec to the owner
+and send the rulings back: it makes the fix itself, for one strike. When that is blocked, start
+the new worker `jig next` names, `<job> work <n>`, from `/jig:worker`'s brief with the fix brief's
+path (`.jig/process/rules/rules-workflow.md`, Contracts). Bug runs only when a workflow or the owner calls it.
 
 A review with no blocking findings ends the fixing: the job hands off, as `jig next` says.
 Should-fix and optional findings get one round per part; what is left after it gets rows in

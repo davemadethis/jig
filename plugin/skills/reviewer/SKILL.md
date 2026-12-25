@@ -15,7 +15,9 @@ get the drafts and their sources as text in the brief. `jig next` decides what c
 
 ## Brief
 
-The hubnode starts this role, as a subagent where there is one, with:
+The session that holds the job's build, its worker or the investigator in its fix round, starts
+this role as a subagent. The hubnode starts it for a draft's read, and in a new session where the
+host has no subagents. Either way with:
 
 ```
 running <model> at <effort>
@@ -116,7 +118,7 @@ A reviewer that runs jig to test a finding does it in a throwaway repo. There, s
 ## A draft
 
 The read step: a spec drafted in a draft job, or by the hubnode from the owner's conversation,
-read before it lands by a session that has not seen the drafting. You get the draft and its
+read before it lands in a fresh context, which has not seen the drafting. You get the draft and its
 sources: the owner's messages verbatim and in order, with the drafter's proposals between them
 marked as the drafter's, or the staged files, specs or reports it came from. You cannot see the
 rest of the repo, so you judge no code fact. You report and edit nothing, answering five
@@ -169,15 +171,15 @@ because the reviewer suggested them.
 Blocking findings go to the worker's session as a fix (Fix in `jig flows`); one round of
 should-fix is enough, and a review with no blocking findings ends the fixing (`.jig/process/rules/rules-workflow.md`,
 Workflow, and the hubnode skill say what follows). Every should-fix or optional finding the
-worker's session doesn't take gets a row in the job's `.jig/process/deferred/<job>.md` there, for the release's retro. A job's third
+worker's session doesn't take gets a row in the job's `.jig/process/deferred/<job>.md` there, for the release's retro. A worker's third
 blocking review, counting its first review-work, starts Bug: `jig reviewed` refuses the next
 until the investigator's spec for the job, with `Bug-for: <job>`, is committed. Bug runs only then, or when the owner calls it.
 
 ## Record it
 
-The session that dispatched the review records it, once: the hubnode, or the worker's session
-working alone. The reviewer never records its own review, and nobody records a second one on
-the same commit: the newest record of a commit is the one jig reads, so a second without
+The session that holds the job's build records its review, once; the hubnode records a draft's
+read. The reviewer never records its own review, and nobody records a second one on the same
+commit: the newest record of a commit is the one jig reads, so a second without
 `--blocking` would erase the findings. Record every review, blocking findings or none, in the
 job's worktree: there `jig reviewed` records the commit the review checkout holds, the one
 reviewed, and removes the checkout; with no review checkout (working alone) it records HEAD:
