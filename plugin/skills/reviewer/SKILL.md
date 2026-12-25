@@ -107,6 +107,8 @@ Its job is to find the reason this change is wrong. Its questions:
 10. Does any text the diff adds deny something only a reader of the old version would think of,
     a leftover not (`.jig/process/rules/rules-docs.md`, Documentation)? Where the owner's ruling
     removed x and the change still names x, that is blocking.
+11. Does the job change a frozen system (R9)? A waiver whose owner's words are quoted nowhere,
+    in the spec's Decisions or the job's `allow_frozen`, or that they don't cover, is blocking.
 
 A file in `.jig/project/staging/` is not decided; a finding that rests on one says so.
 
