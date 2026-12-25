@@ -12,9 +12,6 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Added
 
 - `jig cites` and `.jig/product/cites.json`: a repo lists the files and sections it relies on in other registered repos, each row stamped with the text's hash and the cited commit, optionally guarding this repo's files that implement it and holding a tag of the cited repo. `jig cites` lists the rows whose text changed, is missing, sits behind a newer tag or is in a repo not on this machine; `jig cites stamp` re-stamps one; `jig cites path` prints where a held file is. `jig release` refuses while any row is open, and the commit hook refuses a change to a guarded file unless its row is re-stamped on the branch. A docs repo whose text others hold sets `"held": true` to keep a changelog line for each changed doc.
-
-### Added
-
 - `jig survey` lists each backticked path a page under `docs/` names that trunk once held and no longer does, with the page and the line, so a page that drifted from its code is found. It refuses nothing.
 
 ## v0.23.0 - 2026-12-24
