@@ -65,8 +65,10 @@ release of its text, also set `"held": true` (`.jig/process/rules/rules-docs.md`
 
 **A member of a family** is any repo with another at its head: after the plain `init`, register the
 head (`jig repos add`), write `head`, its name there, in this repo's config by hand, and run the
-same `init` again. Where the head is a metarepo this repo is a pararepo, and that removes its empty roadmap. A metarepo whose pararepos each
-keep their own roadmap has none: delete the empty one its init wrote, in a commit on trunk.
+same `init` again. Where the head is a metarepo this repo is a pararepo. If the metarepo has a roadmap,
+the family plans from it, and that second `init` removes this repo's empty one; if it has none, this repo keeps its
+own. For a family whose repos each keep their own, delete the empty roadmap the metarepo's `init` wrote,
+in a commit on its trunk.
 
 Then:
 

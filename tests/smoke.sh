@@ -4690,6 +4690,16 @@ git reset -q --hard
 msg="family D: removing that roadmap is refused while meta holds none of its products: its phases would be on no trunk"
 git rm -q .jig/project/roadmap.json; out=$(git commit -qm "move in" 2>&1); rc=$?; git reset -q --hard
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'holds none of this repo.s products yet'" "$out"
+# A metarepo with no roadmap plans for nobody: each of its repos keeps its own.
+fnew solo && git add -A && git commit -qm init && tometa solo >/dev/null && git add -A && git commit -qm meta-init
+msg="family: a metarepo's commit removing its empty roadmap passes, and jig roadmap there says each repo plans from its own, writing none"
+git rm -q .jig/project/roadmap.json; out=$(git commit -qm "each repo keeps its own" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && $J roadmap | grep -q 'each repo of this family plans from its own' && test ! -e .jig/project/roadmap.json" "$out"
+fnew pf && mkdir -p docs && printf '# Q\n\nQ is.\n' > docs/q.md && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+topara solo "$T/solo" >/dev/null 2>&1 && git add -A && git commit -qm para-init
+msg="family: a member of that family keeps its empty roadmap through init, its hook takes a phase in it, and nothing calls it left over"
+printf '# Roadmap\n\n## alpha\nScopes:\n- `x`: the x\n' > .jig/roadmap.md && rj && git add -A; out=$(git commit -qm "own phase" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && git show HEAD~1:.jig/project/roadmap.json >/dev/null && $J roadmap 2>&1 | grep -q '^  alpha/x ' && ! $J roadmap 2>&1 | grep -q 'left over'" "$out"
 # Unconfirmed cross-product waits are flagged for the owner, never blocking.
 cd "$FM"
 msg="family D: Tamble alpha/pairing's wait on Familiar App alpha/host, unconfirmed, is listed by jig roadmap and rig in meta"
