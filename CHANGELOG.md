@@ -28,6 +28,8 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - A wave takes in the specs of its scope that wait only on others in it or on open jobs, named on its `wave:` line and under `reading` in `--json`. On your yes their workers start with the rest: each reads its spec and the code it waits for, sends the hubnode a short plan, and holds until its job opens.
 - jig holds the hubnode to starting every worker of a wave. `jig wave started <spec>…` records each one, or with `--not "<reason>"` why not. On your next prompt in the trunk checkout jig names each spec of a started wave with neither, and that turn is refused its end once.
 - `plugin/tiers.json` may name each tier's vendor under `family`. With two or more, `jig wave plan` and `jig reviewed` say when a review runs in the worker's model family.
+- One private repo can publish several products, each from its own folder: a public's classification in `.jig/process/export.json` may name a `root` folder, which becomes the public's top level. Every file outside it is private for that public with no line listing it; two publics' roots can't be the same or nested.
+- A release that leaves a public's files unchanged gives that public no commit and no tag: `jig export` says so, and `jig export --check` passes for it.
 
 ### Changed
 

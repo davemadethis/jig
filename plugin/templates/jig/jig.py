@@ -11888,7 +11888,7 @@ MARKS = ("<!-" + "- private -->", "<!-" + "- /private -->")
 KEY_HEADER = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----")
 # The kinds of find `allow` may exempt a path from: every commit's, and the export's own.
 FIND_KINDS = ("email", "name", "user", "session", "path", "repo", "family", "key")
-EXPORT_KEYS = ("public", "private", "allow", "check")
+EXPORT_KEYS = ("root", "public", "private", "allow", "check")
 # A public's own instructions. Written by the export, never classified: no private file
 # can become them by a glob.
 PUBLIC_AGENTS = """# AGENTS.md
@@ -11902,8 +11902,8 @@ proposes is made in the private source, and arrives here with a release.
 
 
 def export_spec(raw: str) -> tuple[dict[str, dict], list[str]]:
-    """export.json's text as {public's name: {public, private, allow, check}}, one classification
-    per public, and why it can't be read."""
+    """export.json's text as {public's name: {root, public, private, allow, check}}, one
+    classification per public, and why it can't be read."""
     try:
         d = json.loads(raw) if raw and raw.strip() else None
     except ValueError as e:
@@ -11927,8 +11927,18 @@ def export_spec(raw: str) -> tuple[dict[str, dict], list[str]]:
                 for g, ks in allow.items() for k in ks if k not in FIND_KINDS]
         if "check" in c and not (isinstance(c["check"], str) and c["check"].strip()):
             bad.append(f"{at}: `check` is the command that builds and tests the public, as one string")
-        out[name] = {"public": c.get("public") or [], "private": c.get("private") or [], "allow": allow,
-                     "check": c.get("check") or ""}
+        top = c.get("root", "")
+        if "root" in c and not (isinstance(top, str) and re.fullmatch(r"[^/\\]+(/[^/\\]+)*/?", top)
+                                and not {".", ".."} & set(top.split("/"))):
+            bad.append(f"{at}: `root` is a folder of this repo, as a path from its top")
+            top = ""
+        out[name] = {"root": top.rstrip("/"), "public": c.get("public") or [], "private": c.get("private") or [],
+                     "allow": allow, "check": c.get("check") or ""}
+    tops = [(n, c["root"]) for n, c in out.items() if c["root"]]
+    bad += [f"{EXPORT}: the `root` folders of {a} ({x}) and {b} ({y}) are the same or one inside the other: "
+            "each public's is its own"
+            for i, (a, x) in enumerate(tops) for b, y in tops[i + 1:]
+            if f"{x}/".startswith(f"{y}/") or f"{y}/".startswith(f"{x}/")]
     return ({}, bad) if bad else (out, [])
 
 
@@ -11942,15 +11952,24 @@ def is_jig_path(path: str) -> bool:
     return path == DIR or path.startswith(DIR + "/")
 
 
+def public_path(path: str, spec: dict) -> str | None:
+    """Where a public holds the private repo's PATH: below its `root`, or None for a file outside it."""
+    top = spec["root"] and spec["root"] + "/"
+    return path[len(top):] if path.startswith(top) else None
+
+
 def classification(files: list[str], spec: dict, at: str = EXPORT) -> list[str]:
     """Why FILES, a private repo's tracked files, aren't each classified once in one public's
-    classification, AT. jig's own folder is private whatever the lists say, and the public's
-    AGENTS.md is the export's to write."""
+    classification, AT. jig's own folder and every file outside `root` are private whatever the
+    lists say, and the public's AGENTS.md is the export's to write."""
     pub, priv = spec["public"], spec["private"]
+    agents = f"{spec['root']}/AGENTS.md" if spec["root"] else "AGENTS.md"
     out, neither, both, jig_pub = [], [], [], {}
     for f in files:
+        if (to := public_path(f, spec)) is None:
+            continue
         globs = [g for g in pub if glob_re(g).match(f)]
-        if is_jig_path(f):
+        if is_jig_path(f) or is_jig_path(to):
             for g in globs:
                 jig_pub.setdefault(g, []).append(f)
         elif globs and matches(f, priv):
@@ -11960,8 +11979,8 @@ def classification(files: list[str], spec: dict, at: str = EXPORT) -> list[str]:
     for g, fs in jig_pub.items():
         out.append(f"{at}: public glob {g} matches {DIR}/, which is private whatever the lists say "
                    f"({len(fs)} file{'s' if len(fs) > 1 else ''}, {fs[0]} first)")
-    if "AGENTS.md" in files and matches("AGENTS.md", pub):
-        out.append(f"{at}: AGENTS.md is public, and the export writes the public's own: list it private")
+    if agents in files and matches(agents, pub):
+        out.append(f"{at}: {agents} is public, and the export writes the public's own: list it private")
     if neither:
         out.append(f"{len(neither)} tracked file{'s' if len(neither) > 1 else ''} in neither `public` nor "
                    f"`private` of {at}: {', '.join(neither)}")
@@ -12004,16 +12023,18 @@ def export_terms(root: Path, public: str) -> dict:
 
 
 def export_tree(tag: str, spec: dict, at: str = EXPORT) -> tuple[dict[str, tuple[str, bytes]], list[str]]:
-    """A public's files as TAG makes them, {path: (mode, bytes)}, and why they can't be: each
-    public file but jig's own and AGENTS.md, its private spans cut from markdown, beside the
-    export's AGENTS.md and a config that says only that it is public."""
+    """A public's files as TAG makes them, {path in the public: (mode, bytes)}, and why they can't
+    be: each public file but jig's own and AGENTS.md, at its path below `root`, its private spans
+    cut from markdown, beside the export's AGENTS.md and a config that says only that it is public."""
     rows = as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", tag)).split("\0")
     files, paths, problems = {}, [], []
     for row in filter(None, rows):
         meta, path = row.split("\t", 1)
         mode, kind, sha = meta.split()
         paths.append(path)
-        if kind != "blob" or is_jig_path(path) or path == "AGENTS.md" or not matches(path, spec["public"]):
+        to = public_path(path, spec)
+        if kind != "blob" or to is None or is_jig_path(path) or is_jig_path(to) or to == "AGENTS.md" \
+                or not matches(path, spec["public"]):
             continue
         data = git_bytes("cat-file", "blob", sha)
         # A markdown file is read as text whatever bytes it holds: a NUL never makes it unscanned.
@@ -12027,7 +12048,7 @@ def export_tree(tag: str, spec: dict, at: str = EXPORT) -> tuple[dict[str, tuple
         elif b"\0" not in data[:8000] and (m := PRIVATE_LIKE.search(text := as_text(data))):
             problems.append(f"{path}:{text[:m.start()].count(chr(10)) + 1}: a private mark outside markdown, where "
                             "nothing cuts it: list the file private, or take the mark out")
-        files[path] = (mode, data)
+        files[to] = (mode, data)
     problems = classification(paths, spec, at) + problems
     files["AGENTS.md"] = ("100644", PUBLIC_AGENTS.encode())
     files[CONFIG] = ("100644", (json.dumps({"visibility": "public"}, indent=2) + "\n").encode())
@@ -12054,8 +12075,10 @@ def cut_private(text: str) -> tuple[str, list[int]]:
 
 def export_finds(files: dict, notes: list[tuple[str, str]], spec: dict, terms: dict) -> tuple[list[str], list[str]]:
     """Each find in the exported files' names and text and in the release's notes that `allow`
-    doesn't exempt, and the binary files, which go out unscanned."""
+    doesn't exempt, and the binary files, which go out unscanned. A find and an `allow` glob name
+    the file as the private repo does, where it is fixed; the name searched is the public's."""
     finds, binary = [], []
+    top = f"{spec['root']}/" if spec.get("root") else ""
 
     def look(where: str, path: str, text: str) -> None:
         for a, b, kind, _ in privacy_spans(text, terms):
@@ -12065,12 +12088,12 @@ def export_finds(files: dict, notes: list[tuple[str, str]], spec: dict, terms: d
         for n, line in enumerate(text.split("\n"), 1):
             look(f"{path}:{n}", path, line)
     for path, (_, data) in sorted(files.items()):
-        look(f"the file name {path}", path, path)
+        look(f"the file name {top}{path}", top + path, path)
         text = as_text(data) if is_markdown(path) else blob_text(data)[0]
         if text is None:
             binary.append(path)
             continue
-        whole_text(path, text)
+        whole_text(top + path, text)
     for path, text in notes:
         whole_text(path, text)
     return finds, binary
@@ -12152,6 +12175,24 @@ def export_of(root: Path, tag: str, public: str) -> tuple[dict, dict, list[str]]
     return spec, files, problems
 
 
+def tree_at(loc: Path, ref: str) -> dict[str, tuple[str, bytes]]:
+    """The files the public's clone LOC holds at REF, as export_tree gives a public's."""
+    out = {}
+    for row in as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", ref,
+                                 cwd=loc)).split("\0"):
+        if row:
+            meta, path = row.split("\t", 1)
+            mode, _, sha = meta.split()
+            out[path] = (mode, git_bytes("cat-file", "blob", sha, cwd=loc))
+    return out
+
+
+def last_export(loc: Path, tag: str) -> str:
+    """The newest release tag the public's clone LOC holds from before TAG, or "": a release that
+    leaves a public's files as they were writes it no tag."""
+    return latest_tag([t for t in release_tags(cwd=str(loc)) if version_key(t) < version_key(tag)])
+
+
 def cmd_export(root: Path, args) -> int:
     root = main_root()
     words = list(args.words or [])
@@ -12221,6 +12262,10 @@ def export_write(root: Path, public: str | None, tag: str | None) -> int:
             print(f"refused: {p}", file=sys.stderr)
         print("Nothing is written.", file=sys.stderr)
         return 2
+    # HEAD too: a commit made by hand since the last export is still replaced.
+    if (last := last_export(loc, tag)) and all(tree_at(loc, ref) == files for ref in (f"refs/tags/{last}", "HEAD")):
+        print(f"{pub} is unchanged since {last}: {tag} gives it no commit and no tag.")
+        return 0
     notes_rel = ((board.data.get("release") or {}).get("notes") or RELEASE_NOTES).replace("{version}", tag.lstrip("v"))
     notes = [(notes_rel, as_text(raw))] if (raw := show_blob(tag, notes_rel)) else []
     finds, binary = export_finds(files, notes, spec, export_terms(root, pub))
@@ -12261,7 +12306,8 @@ def export_write(root: Path, public: str | None, tag: str | None) -> int:
 
 
 def export_check(root: Path, public: str | None, tag: str | None) -> tuple[int, str]:
-    """(0, the tag) only when the public clone's commit at the tag is the export of the private tag."""
+    """(0, the tag) only when the public clone's commit at the tag is the export of the private tag,
+    or it has no such tag because the release left its files as they were."""
     _, _, pub, loc = export_setup(root, public)
     tag = tag or latest_tag(release_tags(cwd=str(loc)))
     if not tag:
@@ -12272,14 +12318,12 @@ def export_check(root: Path, public: str | None, tag: str | None) -> tuple[int, 
             print(f"refused: {p}", file=sys.stderr)
         return 2, tag
     if not git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", cwd=str(loc)):
+        if (last := last_export(loc, tag)) and tree_at(loc, f"refs/tags/{last}") == files:
+            print(f"{loc} has no {tag}, and needs none: it is unchanged since {last}")
+            return 0, tag
         print(f"{loc} has no {tag}: not exported yet")
         return 1, tag
-    rows = as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", tag, cwd=loc)).split("\0")
-    there = {}
-    for row in filter(None, rows):
-        meta, path = row.split("\t", 1)
-        mode, _, sha = meta.split()
-        there[path] = (mode, git_bytes("cat-file", "blob", sha, cwd=loc))
+    there = tree_at(loc, f"refs/tags/{tag}")
     differ = sorted(p for p in set(files) | set(there) if files.get(p) != there.get(p))
     for p in differ:
         why = "only in the public" if p not in files else "not in the public" if p not in there else "differs"
