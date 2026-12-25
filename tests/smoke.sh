@@ -2294,6 +2294,76 @@ out=$(cd sub && $JREL 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q \"\$1\" && (cd / && sh -c \"\$(echo \"\$0\" | tail -1)\"; test \$? = 3)" "$out" " && ${WB:-bash }\\.jig/process/scripts/publish.sh 2.0.6 dist/app-2.0.6.zip\$"
 msg="release: off trunk it refuses"
 git switch -q -c side && expect_refuse $JREL; git switch -q main
+
+# The risk assessment, and a gate for each hazard when exposure rises.
+export JIG_CONFIG="$T/hz/repos.json"; mkdir -p "$T/hz"; echo '{}' > "$JIG_CONFIG"; rm -f "$T/hz/identity.json"
+pcnew "$T/hz/app" && git add -A && git commit -qm init && $J init --visibility private >/dev/null
+sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
+printf 'mkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh; printf 'dist/\n' >> .gitignore
+cfgset release '{"artifacts": ["dist/*.zip"]}'; git add -A && git commit -qm board
+hz() { board "$1" && git add -A && git -c core.hooksPath=/dev/null commit -qm "${2:-config}"; }
+msg="hazards: a first release with no risk assessment refuses, naming both keys, and --force doesn't cover it"
+out=$($J release --version 0.1.0 --force 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q '.hazards. isn.t recorded' && echo \"\$0\" | grep -q '.exposure. isn.t recorded' && ! git tag | grep -q ." "$out"
+msg="hazards: with one key recorded, the other alone is named"
+hz "b['hazards'] = []"; out=$($J release --version 0.1.0 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '.exposure. isn.t recorded' && ! echo \"\$0\" | grep -q '.hazards. isn.t'" "$out"
+h0=$(git rev-parse HEAD)
+msg="hazards: an empty list and the owner alone release"
+hz "b['exposure'] = 'the owner'"
+expect_pass sh -c "$J release --version 0.1.0 >/dev/null 2>&1 && git tag | grep -qx v0.1.0"
+msg="hazards: the hook refuses a sign-off that isn't a date, or for private data, which the search answers for"
+cfgset hazard_signoffs '{"money": "yes"}'; git add -A; $J rules --staged >/dev/null 2>&1; a=$?
+cfgset hazard_signoffs '{"private data": "2026-01-01"}'; git add -A; $J rules --staged >/dev/null 2>&1; b=$?; undo
+expect_pass test "$a$b" = 11
+msg="hazards: exposure rising refuses each declared hazard with no sign-off or one before the last release, and says what --force covers"
+hz "b['exposure'] = 'invited people'; b['hazards'] = ['money', 'a physical device']; b['hazard_signoffs'] = {'money': '2020-01-01'}"
+out=$($J release 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'money: exposure rises from the owner to invited people.*holds 2020-01-01, before v0.1.0' && echo \"\$0\" | grep -q 'a physical device: .*holds no day' && echo \"\$0\" | grep -q 'covers only the hazard refusals (money, a physical device)'" "$out"
+msg="hazards: signed off since the last release, it releases"
+hz "b['hazard_signoffs'] = {h: '$(date +%F)' for h in b['hazards']}"
+expect_pass sh -c "$J release >/dev/null 2>&1 && git tag | grep -qx v0.1.1"
+msg="hazards: at the same exposure, a hazard with no sign-off holds nothing"
+hz "b['hazards'].append('legal limits')"; expect_pass $J release
+git tag -d v0.1.0 v0.1.1 v0.1.2 >/dev/null 2>&1; git reset -q --hard "$h0"
+msg="hazards: a first release to the public refuses where the privacy search can't run whole, naming what is missing"
+hz "b['exposure'] = 'the public'"; out=$($J release --version 0.1.0 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'the public: exposure rises.*no identity.json' && ! git tag | grep -q ." "$out"
+printf '{"name": "t", "email": "t@t", "names": ["Ann Example"], "emails": ["ann@example.test"]}\n' > "$T/hz/identity.json"
+msg="hazards: with nothing found, a first release to the public passes"
+expect_pass sh -c "$J release --version 0.1.0 >/dev/null 2>&1 && git tag | grep -qx v0.1.0"
+git tag -d v0.1.0 >/dev/null 2>&1; git reset -q --hard HEAD~1
+msg="hazards: credentials wait on a sign-off though the search finds nothing, and with it release"
+hz "b['hazards'] = ['credentials']"; out=$($J release --version 0.1.0 2>&1); hz "b['hazard_signoffs'] = {'credentials': '$(date +%F)'}"
+expect_pass sh -c "echo \"\$0\" | grep -q 'credentials: .*holds no day' && ! echo \"\$0\" | grep -q 'privacy search' && $J release --version 0.1.0 >/dev/null 2>&1 && git tag | grep -qx v0.1.0" "$out"
+git tag -d v0.1.0 >/dev/null 2>&1; git reset -q --hard HEAD~3
+msg="hazards: a find anywhere in trunk's history refuses, by place and kind, and never prints what it found"
+printf 'one\nask canary@example.test\n' > n.md; sed -i.bak 's/ann@example.test/canary@example.test/' "$T/hz/identity.json"
+mkdir -p docs; printf 'x\n' > "docs/canary@example.test.md"; hz "b['hazards'] = ['credentials', 'money']" leak
+git rm -q n.md; hz "b['name'] = b['name']" "taken out"
+out=$($J release --version 0.1.0 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'credentials: exposure rises' && echo \"\$0\" | grep -q 'n.md:2: email' && ! echo \"\$0\" | grep -q 'canary@'" "$out"
+msg="hazards: with a remote, --force leaves the push search refusing, and it prints no find either"
+git init -q --bare "$T/hz/up.git"; git remote add origin "$T/hz/up.git"
+git -c core.hooksPath=/dev/null commit -q --allow-empty --author="Ann Example <canary@example.test>" -m old
+out=$($J release --version 0.1.0 --force 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'this release is refused' && echo \"\$0\" | grep -q 'author: author' && ! echo \"\$0\" | grep -q 'canary@'" "$out"
+git remote remove origin
+msg="hazards: a shallow clone, whose history can't all be searched, refuses"
+git clone -q --depth 1 "file://$T/hz/app" "$T/hz/shallow" 2>/dev/null
+out=$(cd "$T/hz/shallow" && $J release --version 0.1.0 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'credentials: .*shallow clone'" "$out"
+msg="hazards: a search that fails refuses in the same list, without its error's text"
+cp "$T/hz/identity.json" "$T/hz/identity.keep"; echo '{"names": "canary@example.test"' > "$T/hz/identity.json"
+out=$($J release --version 0.1.0 2>&1); rc=$?; mv "$T/hz/identity.keep" "$T/hz/identity.json"
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'refused: credentials: .*search failed' && echo \"\$0\" | grep -q 'refused: money' && ! echo \"\$0\" | grep -q 'canary@'" "$out"
+msg="hazards: --force releases, prints no find, and the release commit names each hazard skipped"
+out=$($J release --version 0.1.0 --force 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q 'canary@' && git log -1 --format=%B v0.1.0 | grep -qx 'Released with --force past the hazard gates: credentials, money.'" "$out"
+msg="hazards: a repo released before the assessment owes nothing until it records one key, then its exposure rises from the owner's"
+git tag -d v0.1.0 >/dev/null; git reset -q --hard "$h0"; hz "del b['hazards']"; git tag v0.1.0
+$J release >/dev/null 2>&1; a=$?; hz "b['hazards'] = ['money']"; out=$($J release 2>&1); hz "b['exposure'] = 'invited people'"
+expect_pass sh -c "test $a = 0 && echo \"\$0\" | grep -q '.exposure. isn.t recorded' && $J release 2>&1 | grep -q 'money: exposure rises from the owner to invited people'" "$out"
 }
 
 # ---------------------------------------------------------------- R6 takes and unique numbers
@@ -7174,7 +7244,7 @@ msg="decisions: init copies the record and ledger templates"
 expect_pass sh -c "for t in decision idea workaround deferred retro; do test -f .jig/process/templates/\$t.md || exit 1; done"
 sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
 printf 'mkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh
-board "b['release']['artifacts'] = ['dist/*.zip']" && printf 'dist/\n' > .gitignore
+board "b['release']['artifacts'] = ['dist/*.zip']; b['hazards'] = []; b['exposure'] = 'the owner'" && printf 'dist/\n' > .gitignore
 ulog '### D-001 ids are numbers
 Accepted (owner, 2026-11-01).
 Touches: docs/shared.md
@@ -12796,12 +12866,12 @@ msg="privacy: a missing repos.json warns, and the rest still runs"
 rm "$JIG_CONFIG"; addc plain; out=$(hookrun); rc=$?; back; addc "$PML"; hook_ok; b=$?; cp "$T/repos.keep" "$JIG_CONFIG"
 expect_pass sh -c "test $rc$b = 01 && echo \"\$0\" | grep -q 'other repos. names'" "$out"; back
 
-msg="privacy: jig release refuses before it tags, for its notes file"
+msg="privacy: jig release refuses before it tags, for its notes file, by place and kind; jig privacy shows the find"
 git update-ref refs/remotes/origin/main "$BASE"
 printf '#!/bin/sh\nexit 0\n' > .jig/process/scripts/release.sh; printf 'dist/\n' >> .gitignore; mkdir -p dist
 board "b['release'] = {'artifacts': ['VERSION']}"; git add -A; git -c core.hooksPath=/dev/null commit -qm protocol
 printf 'New: quartz-lamp\n' > dist/notes-0.1.0.md; out=$($JREL --version 0.1.0 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && ! git tag | grep -q . && echo \"\$0\" | grep -q 'dist/notes-0.1.0.md:1: quartz-lamp → $QT'" "$out"
+expect_pass sh -c "test $rc = 2 && ! git tag | grep -q . && echo \"\$0\" | grep -q 'dist/notes-0.1.0.md:1: repo' && ! echo \"\$0\" | grep -q quartz-lamp && $J privacy | grep -q 'dist/notes-0.1.0.md:1: quartz-lamp → $QT'" "$out"
 msg="privacy: jig merge refuses a message with a find when trunk's remote is public, and not with a private one"
 mq() { python3 -c "
 import importlib.util
@@ -13378,7 +13448,10 @@ dset "c['data']['restored'] = '2020-01-01'" "old restore"
 out=$($JREL --version 0.2.0 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D24' && ! git tag | grep -qx v0.2.0" "$out"
 msg="D24: with data.restored after the last tag, it releases"
-dset "import datetime; c['data']['restored'] = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()" "restored"
+# Going public also asks for the privacy search and money's sign-off.
+printf '{"name": "t", "email": "t@t", "names": ["Ann Example"], "emails": ["ann@example.test"]}\n' > "$(dirname "$JIG_CONFIG")/identity.json"
+[ -f "$JIG_CONFIG" ] || echo '{}' > "$JIG_CONFIG"
+dset "import datetime; c['data']['restored'] = (datetime.date.today() + datetime.timedelta(days=1)).isoformat(); c['hazard_signoffs'] = {'money': c['data']['restored']}" "restored"
 out=$($JREL --version 0.2.0 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && git tag | grep -qx v0.2.0" "$out"
 
