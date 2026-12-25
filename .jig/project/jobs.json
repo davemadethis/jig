@@ -101,7 +101,8 @@
       "docs/data.md",
       "plugin/templates/jig/process/rules/rules-release.md",
       "plugin/templates/jig/process/rules/rules-data.md",
-      "tests/jrel.sh"
+      "tests/jrel.sh",
+      "plugin/skills/release/SKILL.md"
     ],
     "reserved": {}
   },
@@ -119,7 +120,6 @@
       "plugin/skills/adopt/pages.md",
       "plugin/skills/init/SKILL.md",
       "plugin/skills/update/SKILL.md",
-      "plugin/skills/release/SKILL.md",
       "plugin/skills/retro/SKILL.md",
       "plugin/templates/skills/esp-idf/SKILL.md",
       "plugin/templates/jig/process/rules/rules-decisions.md",
@@ -152,7 +152,8 @@
       "plugin/skills/rig/SKILL.md",
       "plugin/skills/stage/SKILL.md",
       "plugin/skills/worker/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-handoff.md"
+      "plugin/templates/jig/process/rules/rules-handoff.md",
+      "plugin/skills/release/SKILL.md"
     ],
     "reserved": {}
   },
