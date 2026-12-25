@@ -44,6 +44,9 @@ Filled in by the trim session:
 - `Interpreted:` What goes: `jig propose` and proposal branches, withdraw and `--answered`; the sync buffer and its claims; the gitignored cache and the part of `jig sync` that fills it; the pointer grammar and its stale-pointer checks; the `pin` and `contract_paths` keys; the staged `pin-bump` kind and `Works with:`; `jig family` and its two-names check; `cmd_meta_init` and `cmd_para_init` as separate setups.
 - `Interpreted:` What stays, moved under its own banner where it sits under a family one: the repo registry, designers, and the commit rules for docs and roadmaps. The rule that a docs repo's trunk takes only merges (M4 in the rules file that goes) stays, as one of those commit rules, for a docs-only repo (The owner, 2026-12-24: "a docs-only repo's trunk still takes only merges"). The rule that a docs repo holds no code stays, read from the trait `family-declaration.md` defines; until that lands it reads today's `kind`.
 - `Interpreted:` `rules-metarepo.md` and `rules-pararepo.md` are deleted. What survives of them (no code in a docs repo, the changelog line, cites) is folded into the one section on cites that `cites-list.md` adds to `rules-docs.md`, about 40 lines in all.
+- `Interpreted:` From "staging is the only route; proposals go" and "the buffer goes; the staged spec is the only record": in a pararepo that plans from its metarepo's roadmap, `jig roadmap draft`, `edit`, `hold` and `unhold` refuse, and the refusal says to stage a `kind: roadmap` file in the metarepo. jig writes no such file itself. The metarepo's own `edit` may then change any section, since its hubnode writes what a pararepo asked for.
+- `Interpreted:` From "staging is the only route; proposals go": `jig move` up stages through the path down and sideways already use, the sideways pointers branch goes, and step 2 prints the metarepo's citations of the moved text to fix by hand.
+- The owner, 2026-12-23: "yes move-in goes, settled." `Interpreted:` `jig move-in` goes in this job: the command, its helpers, its smoke section and its lines in docs, rules and skills.
 - `Interpreted:` This ships in the same release as `cites-list.md` or a later one, never an earlier one.
 - `Interpreted:` `jig update`'s check lists, in a repo that still has them: a `pin` or `contract_paths` key, a buffer folder, a cache folder, a pointer in a page or spec, and an open proposal branch. The hand steps, in each family: merge or delete each proposal branch; write each citing repo's cites list; settle each open buffer claim as a staged request or nothing; delete the buffer and cache folders; delete the keys. No code converts any of it.
 
@@ -63,8 +66,8 @@ Filled in by the trim session:
 
 - The cites list and held rows: `cites-list.md`.
 - The `kind`, `type`, `members` and `publics` keys: `family-declaration.md`.
-- The roadmap's own cuts: `roadmap-entries.md`.
-- `jig move` and `jig move-in`: `moves-by-hand.md`.
+- The roadmap's own cuts: `roadmap-entries.md`. What is left for it: everything but a pararepo's `draft`, `edit`, `hold` and `unhold`, which refuse already.
+- `jig move` to another repo: `moves-by-hand.md`. What is left for it: `jig move` itself, staging in every direction; `jig move-in` is gone already.
 - The report that replaces `jig family`: `links-report.md`.
 - The export between a private repo and its publics: it stays.
 

@@ -391,11 +391,11 @@ Placing a No phase entry, rig's question, is the same hold: `jig roadmap hold <p
 `jig item join`, on the owner's yes.
 
 In a pararepo that plans from its metarepo's roadmap (no `.jig/project/roadmap.json` of its own), a change
-to its products' sections is never made here or on the metarepo's trunk: on the owner's yes,
-`jig roadmap draft`, make the change in the draft, and `jig roadmap edit`. It stages
-`roadmap-<repo>.md` in the metarepo, one file that a later edit rewrites, and commits nothing in
-either repo. In a metarepo, that file is a staged `kind: roadmap` like any other: show the diff,
-and write it on the owner's word or a live grant's. Rig there lists
+to its products' sections, or a hold of an item of this repo's, is never made here or on the
+metarepo's trunk: on the owner's yes, stage a `kind: roadmap` file in the metarepo (`/jig:stage`)
+saying what to add, change, hold or let go, each item by its id (`jig item id`). A staged doc is
+tracked here once the metarepo's trunk holds it. In a metarepo, that file is a staged `kind:
+roadmap` like any other: show the diff, and write it on the owner's word or a live grant's. Rig there lists
 each cross-product wait no section confirms in its `needed_by`: put it to the owner.
 
 A pararepo with a roadmap of its own moves it into its metarepo's by hand, on the owner's yes

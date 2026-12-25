@@ -13596,7 +13596,7 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
         for i, f in sorted(staged.items()) if hs is not None else []:
             if i not in held:
                 out.append(f"{f} is tracked, and {para['metarepo']}'s roadmap doesn't hold it: a staged doc is "
-                           f"untracked until the roadmap holds it (`jig roadmap hold`), or `git rm --cached` it")
+                           f"untracked until that roadmap holds its id: `git rm --cached` it")
         return out
     holders = roadmap_holders(raw)
     owner: dict[str, list[str]] = {}
@@ -13659,8 +13659,8 @@ def holds_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[st
 
 def plan_holders(root: Path, trunk: str) -> dict[str, list[str]] | None:
     """Each holder in the roadmap this repo plans from, to the entries it holds: the trunk
-    checkout's own, or in a pararepo, which keeps none, the metarepo's trunk and the file this repo
-    has staged there (what `send_ends` reads). None where that metarepo can't be reached."""
+    checkout's own, or in a pararepo, which keeps none, the metarepo's trunk (what `send_ends`
+    reads). None where that metarepo can't be reached."""
     para = load_para(trunk, root)
     if para is None:
         raw = read_raw(main_root() / ROADMAP) if (main_root() / ROADMAP).is_file() else ""
@@ -13668,12 +13668,7 @@ def plan_holders(root: Path, trunk: str) -> dict[str, list[str]] | None:
     loc = meta_checkout(root, para)
     if loc is None:
         return None
-    raws = [trunk_show(loc, ROADMAP) or "", staged_sections(staged_roadmap(family(root, trunk), root))]
-    out: dict[str, list[str]] = {}
-    for raw in raws:
-        for h, es in roadmap_holders(raw).items():
-            out.setdefault(h, []).extend(e for e in es if e not in out[h])
-    return out
+    return roadmap_holders(trunk_show(loc, ROADMAP) or "")
 
 
 def unreached_holders(trunk: str, root: Path) -> list[str]:
@@ -14407,32 +14402,6 @@ def roadmap_holders(raw: str) -> dict[str, list[str]]:
     return out
 
 
-def roadmap_sections(raw: str) -> list[tuple[str, int, str]]:
-    """(key, 0, rows) for each section of the roadmap file RAW, the units an edit is judged and
-    written in: "" for `products`, each phase by its key, each No phase list by its key. ROWS
-    are its records as JSON, one per line, a phase's own fields first and then each scope, a
-    list's items sorted by id (No phase has no order), so two sections compare by their text."""
-    return [(h, 0, "\n".join(rows)) for h, rows in section_rows(raw)]
-
-
-def row(kind: str, rec) -> str:
-    return json.dumps({"kind": kind, "record": rec}, sort_keys=True, ensure_ascii=False)
-
-
-def section_rows(raw: str) -> list[tuple[str, list[str]]]:
-    out = []
-    for h, recs in section_records(raw):
-        if not h:
-            out.append((h, [row("products", recs[0])]))
-        elif is_list_heading(h):
-            out.append((h, sorted(row("item", r) for r in recs)))
-        else:
-            p = recs[0]
-            out.append((h, [row("phase", {k: v for k, v in p.items() if k != "scopes"})]
-                        + [row("scope", s) for s in p.get("scopes") or []]))
-    return out
-
-
 def section_records(raw: str) -> list[tuple[str, list]]:
     """(key, records) for each section of RAW, in order: "" holding `products`, each phase (one
     record, its scopes in it), each No phase list (its items)."""
@@ -14444,21 +14413,6 @@ def section_records(raw: str) -> list[tuple[str, list]]:
         if isinstance(i, dict):
             lists.setdefault(list_key(str(i.get("product") or "")), []).append(i)
     return out + list(lists.items())
-
-
-def from_sections(sections: list[tuple[str, list]], rest: dict | None = None) -> str:
-    """The roadmap file holding SECTIONS, as section_records gives them, and REST's fields that
-    are no section (the recorded `ended`), as they were."""
-    data = {"products": [], "phases": [], "no_phase": []}
-    data.update({k: copy.deepcopy(v) for k, v in (rest or {}).items() if k not in data})
-    for h, recs in sections:
-        if not h:
-            data["products"] = list(recs[0]) if recs else []
-        elif is_list_heading(h):
-            data["no_phase"] += recs
-        else:
-            data["phases"] += recs
-    return roadmap_dumps(data)
 
 
 def same_roadmap(a: str, b: str) -> bool:
@@ -15732,6 +15686,10 @@ def cmd_roadmap(root: Path, args) -> int:
     trunk = board.trunk
     ensure_roadmap(root, trunk)
     fam = family(root, trunk)
+    if fam.reads_meta and args.show in ("draft", "edit", "hold", "unhold"):
+        die(f"the roadmap is {fam.meta_name}'s: stage a `kind: roadmap` file there ({RULES_DIR}/rules-staging.md) "
+            "saying what to add, change, hold or let go, each item by its id (`jig item id`); its hubnode writes it "
+            "on the owner's yes")
     if args.show in ("hold", "unhold"):
         return roadmap_hold(main_root(), fam, trunk, args.words, args.show == "hold")
     if args.show == "record":
@@ -15744,7 +15702,7 @@ def cmd_roadmap(root: Path, args) -> int:
         if args.show == "draft":
             if args.words:
                 die("jig roadmap draft takes nothing: it writes the whole roadmap", 2)
-            return roadmap_draft(main_root(), fam, trunk)
+            return roadmap_draft(main_root(), trunk)
         if len(args.words) > 1:
             die("jig roadmap edit takes one file, or none for the draft", 2)
         return roadmap_edit(main_root(), fam, trunk, args.words[0] if args.words else "")
@@ -15911,158 +15869,19 @@ def draft_path() -> Path:
     return Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")) / "jig" / "roadmap-draft.json"
 
 
-def heading_product(heading: str, owners: dict[str, str]) -> str:
-    """The product a roadmap heading, a phase's or a list's, belongs to; "" for the repo's own."""
-    if not heading or heading.strip().lower() == NO_PHASE.lower():
-        return ""
-    return product_of(heading.removesuffix(" " + NO_PHASE) if is_list_heading(heading) else heading, owners)
-
-
-def may_change(fam: "Family", heading: str) -> bool:
-    """Whether this repo may change the section under HEADING: a pararepo its products', the
-    metarepo its own and the products it owns as this repo, a stand-alone repo all of it."""
-    if fam.kind == "own":
-        return True
-    if fam.kind == "para" and not heading:
-        return False
-    return fam.ours(heading_product(heading, fam.owners))
-
-
-def heading_owner(fam: "Family", heading: str) -> str:
-    return fam.owners.get(heading_product(heading, fam.owners), "") or fam.meta_name or "this repo"
-
-
-def roadmap_draft(root: Path, fam: "Family", trunk: str) -> int:
-    """`jig roadmap draft`: the roadmap this repo plans from, live, as a draft to edit."""
-    if fam.kind == "para" and fam.meta_loc is None:
-        die(f"the roadmap is {fam.meta_name}'s, which can't be reached here (`jig repos`)")
-    base = roadmap_base(root, fam, trunk)
+def roadmap_draft(root: Path, trunk: str) -> int:
+    """`jig roadmap draft`: trunk's roadmap, as a draft to edit."""
+    base = at_rev(trunk, ROADMAP)
     if not base:
-        die(f"nothing written: {fam.meta_name}'s {ROADMAP} isn't on its trunk yet" if fam.kind == "para"
-            else f"nothing written: {ROADMAP} isn't on {trunk} yet (above)")
+        die(f"nothing written: {ROADMAP} isn't on {trunk} yet (above)")
     path = draft_path()
     if path.exists() and not same_roadmap(read_text(path), base):
         die(f"{path} is a draft that differs from the roadmap: `jig roadmap edit` it, or delete it")
     path.parent.mkdir(parents=True, exist_ok=True)
     write_text(path, roadmap_dumps(roadmap_records(base) or ROADMAP_SEED_DATA))
     print(f"wrote {path}")
-    # A glossary product the roadmap doesn't include gets no list: the hook refuses its heading.
-    included = set((roadmap_records(base) or {}).get("products") or [])
-    heads = [h for h, _, _ in roadmap_sections(base) if h and may_change(fam, h)]
-    if fam.kind != "own":
-        # A product's list may be added though its heading isn't there yet.
-        mine = sorted({heading_product(h, fam.owners) for h in heads} - {""})
-        if fam.kind == "meta":
-            mine += [p for p, o in sorted(fam.owners.items()) if not o and p not in mine]
-        if fam.kind == "para":
-            mine += [p for p in sorted(fam.owners) if p not in mine and fam.ours(p)]
-        heads += [f"{p} {NO_PHASE}" for p in mine if p in included and f"{p} {NO_PHASE}" not in heads]
-    print("this repo may change: " + ("all of it" if fam.kind == "own" else ", ".join(f"## {h}" for h in heads)
-                                      + (f", and its own phases and ## {NO_PHASE}" if fam.kind == "meta" else "")))
-    print(f"edit it, then `jig roadmap edit`")
+    print("edit it, then `jig roadmap edit`")
     return 0
-
-
-def roadmap_changes(old: str, new: str, keep) -> tuple[list[str], list[str]]:
-    """(the sections KEEP accepts whose records NEW changes from OLD, what changed): `added`,
-    `changed` and `removed <id>` for each scope and item whose text, labels, waits or touches
-    differ, and `changed § <key>` for a section changed in nothing else (an exit check, a note,
-    a phase's own waits). Judged by the records, so no edit is ever taken for none."""
-    old_s = {h: t for h, _, t in roadmap_sections(old) if keep(h)}
-    new_s = {h: t for h, _, t in roadmap_sections(new) if keep(h)}
-    heads = [h for h in list(old_s) + [h for h in new_s if h not in old_s] if old_s.get(h, "") != new_s.get(h, "")]
-
-    def reading(raw: str, h: str) -> dict[str, tuple]:
-        return {f"{key}/{r.get('id')}": json.dumps(r, sort_keys=True, ensure_ascii=False)
-                for key, r in records_in(roadmap_records(raw) or {}, lambda k: k == h)}
-    changes = []
-    for h in heads:
-        a, b = reading(old, h), reading(new, h)
-        ids = ([f"added {i}" for i in b if i not in a] + [f"changed {i}" for i in b if i in a and a[i] != b[i]]
-               + [f"removed {i}" for i in a if i not in b])
-        changes += ids or [f"changed § {h}" if h else "changed `products`"]
-    return heads, changes
-
-
-def section_refusals(old: str, new: str, may, owner_of, who: str, newcomer: bool) -> list[str]:
-    """Each section of roadmap NEW that differs from OLD under a key MAY refuses: another repo's
-    (OWNER_OF names it), or, NEWCOMER, a new section naming no product WHO owns. `jig roadmap
-    edit` asks it."""
-    old_s = {h: t for h, _, t in roadmap_sections(old)}
-    new_s = {h: t for h, _, t in roadmap_sections(new)}
-    out = []
-    for h in list(old_s) + [h for h in new_s if h not in old_s]:
-        if old_s.get(h, "") == new_s.get(h, "") or may(h):
-            continue
-        name = f"## {h}" if h else "`products`"
-        if not h:
-            out.append(f"`products` adds or drops a product {who} doesn't own: a product's inclusion is "
-                       "the metarepo hubnode's")
-            continue
-        if h not in old_s and newcomer:
-            out.append(f"{name} names no product {who} owns: a new product is the metarepo "
-                       "hubnode's, its glossary product with its Repo: line first")
-        else:
-            out.append(f"{name} is {owner_of(h)}'s: {who} changes only its own sections")
-    return out
-
-
-def unknown_labels(text: str, fam: "Family", keep) -> dict[str, list[str]]:
-    """{label: [scope ids]} for each label TEXT's sections KEEP accepts name that the glossary
-    lacks, by label_problems' check."""
-    out: dict[str, list[str]] = {}
-    labelled = [(sid, labels) for p in roadmap_phases(text) if keep(p["name"])
-                for sid, (labels, _) in p["labels_of"].items()]
-    labelled += [(i["sid"], i["labels"]) for i in roadmap_list_items(text) if i["labels"] and keep(i["list"])]
-    for sid, labels in labelled:
-        for l in labels or []:
-            if label_problems([l], fam.glossary, ""):
-                out.setdefault(l, []).append(sid)
-    return out
-
-
-def drop_labels(raw: str, drop: set[str]) -> str:
-    """The roadmap file RAW with each label in DROP left off the scopes and items naming it."""
-    data = roadmap_load(raw)
-    if data is None or not drop:
-        return raw
-    for _, r in records_in(data):
-        if r.get("labels") and set(r["labels"]) & drop:
-            kept = [l for l in r["labels"] if l not in drop]
-            if kept:
-                r["labels"] = kept
-            else:
-                del r["labels"]
-    return roadmap_dumps(data)
-
-
-def splice_sections(raw: str, new: str, keep) -> str:
-    """The roadmap file RAW with every section whose key KEEP accepts replaced, whole, by NEW's:
-    removed when NEW lacks it, and NEW's own added after the last of them, or at the end of
-    their kind (phases, or lists). Every other section stays as it is."""
-    mine = [(h, copy.deepcopy(recs)) for h, recs in section_records(new) if h and keep(h)]
-    out: list[tuple[str, list]] = []
-    placed, last = set(), {False: -1, True: -1}
-    for h, recs in section_records(raw):
-        if h and keep(h):
-            got = next((r for nh, r in mine if nh == h), None)
-            if got is not None:
-                out.append((h, got))
-                placed.add(h)
-            last[is_list_heading(h)] = len(out) - 1
-            continue
-        out.append((h, copy.deepcopy(recs)))
-    for h, recs in mine:
-        if h in placed:
-            continue
-        lst = is_list_heading(h)
-        at = last[lst] + 1 if last[lst] >= 0 else (len(out) if lst else
-                                                   next((k for k, (oh, _) in enumerate(out) if is_list_heading(oh)), len(out)))
-        out.insert(at, (h, recs))
-        last[lst] = at
-        if not lst and last[True] >= at:
-            last[True] += 1
-    return from_sections(out, roadmap_records(raw))
 
 
 def plumb_commit(loc: Path, branch: str, path: str, text: str, message: str, start: bool = False) -> str:
@@ -16093,60 +15912,6 @@ def plumb_commit(loc: Path, branch: str, path: str, text: str, message: str, sta
         except RuntimeError as e:
             return str(e)
     return ""
-
-
-def staged_roadmap(fam: "Family", root: Path) -> Path:
-    """The one file this repo stages in its metarepo for its roadmap changes, so the metarepo's
-    owner answers them in one step: a second edit writes the same file."""
-    return fam.meta_loc / STAGING / f"roadmap-{re.sub(r'[^A-Za-z0-9.-]+', '-', repo_ref(own_name(root), fam.meta_loc))}.md"
-
-
-def staged_sections(path: Path) -> str:
-    """The roadmap records PATH, a file staged_roadmap names, asks for; "" when none is staged."""
-    m = re.search(r"(?ms)^```json\n(.*?)^```", read_text(path)) if path.is_file() else None
-    return m.group(1) if m else ""
-
-
-def roadmap_base(root: Path, fam: "Family", trunk: str) -> str:
-    """The roadmap a draft starts from and an edit is judged against: trunk's, or in a pararepo
-    the metarepo's trunk with this repo's sections as the file it has staged there asks, so a
-    second edit never drops what the first asked for."""
-    if fam.kind != "para":
-        return at_rev(trunk, ROADMAP)
-    on = staged_sections(staged_roadmap(fam, root))
-    return splice_sections(fam.text, on, lambda h: bool(h) and may_change(fam, h)) if on else fam.text
-
-
-def stage_roadmap(root: Path, fam: "Family", sections: str, ids: list[str]) -> Path:
-    """This repo's sections of the metarepo's roadmap, SECTIONS, staged there whole for its
-    hubnode to apply as any staged roadmap change; IDS says what this edit changed."""
-    path = staged_roadmap(fam, root)
-    head, body = item_header(read_text(path))[:2] if path.is_file() else ({}, "")
-    was = re.findall(r"(?m)^- (.+)$", body.split("```json", 1)[0])
-    me = repo_ref(own_name(root), fam.meta_loc)   # the file is the metarepo's text: the asker as it names it
-    path.parent.mkdir(parents=True, exist_ok=True)
-    write_text(path, f"---\nid: {head.get('id') or new_item_id()}\ntarget: {fam.meta_name}\nkind: roadmap\nchange: update\n"
-        f"destination: {ROADMAP}\nsource: {me}'s hubnode, {time.strftime('%Y-%m-%d')}\n---\n"
-        f"# Roadmap change from {me}\n\n{me}'s phases and No phase lists, as each should read whole; one of its "
-        "sections missing here is to be removed, and no other section changes.\n\n## Changes\n"
-        + "".join(f"- {c}\n" for c in dict.fromkeys([*was, *ids])) + f"\n## Sections\n\n```json\n{sections.rstrip()}\n```\n")
-    return path
-
-
-def stage_label(fam: "Family", label: str, sids: list[str], repo: str) -> Path:
-    """A new label term staged for the metarepo's hubnode, whose glossary it is: the term, the
-    scopes it labels, and the repo asking. A second edit naming it adds its scopes."""
-    path = fam.meta_loc / STAGING / f"label-{label_fold(label)}.md"
-    have = read_text(path).split("\n## Labels\n", 1)[1].split() if path.exists() and "\n## Labels\n" in read_text(path) else []
-    named = sorted(set(have) | {f"`{s}`" for s in sids}) if have else [f"`{s}`" for s in sids]
-    repo = repo_ref(repo, fam.meta_loc)   # the file is the metarepo's text: the asker as it names it
-    path.parent.mkdir(parents=True, exist_ok=True)
-    write_text(path, f"---\nid: {new_item_id()}\ntarget: {fam.meta_name}\nkind: doc\nchange: update\ndestination: {GLOSSARY}\n"
-        f"source: {repo}'s hubnode, {time.strftime('%Y-%m-%d')}\n---\n"
-        f"# Label: {label}\n\n{repo} labels its roadmap work `{label}`, a term {GLOSSARY} doesn't have. "
-        f"Add it as a term, an `### ` heading under its product or feature, or under `# {BASIC_TERMS}`; {repo}'s next "
-        f"`jig roadmap edit` then puts the label on these.\n\n## Labels\n" + "\n".join(sorted(set(named))) + "\n")
-    return path
 
 
 def hold_word(root: Path, word: str, take: bool, said: list[str]) -> tuple[str, str]:
@@ -16187,22 +15952,15 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
     """`jig roadmap hold|unhold <holder> <entry>…`: put entries in a scope's or a No phase
     list's order, or take them out, in the trunk checkout's roadmap, by id. Holding a staged doc
     gives it an id if it has none and tracks it where it is (`git add -f`); a report waiting beside the repos list is
-    copied in first. Letting go untracks a staged doc and leaves the file. Nothing is committed: a roadmap change is the owner's, on trunk.
-    In a pararepo the item stays here, staged on its trunk, and the hold goes into the file this
-    repo stages in the metarepo, as `jig roadmap edit` writes it."""
+    copied in first. Letting go untracks a staged doc and leaves the file. Nothing is committed: a roadmap change is the owner's, on trunk."""
     verb = "hold" if take else "unhold"
     if len(words) < 2:
         die(f"jig roadmap {verb} <phase>/<scope> | \"{NO_PHASE}\" <entry>…", 2)
     here = Path(git("rev-parse", "--show-toplevel") or ".")
     if git("branch", "--show-current") != trunk or not is_main_worktree(here):
         die(f"{verb} in the {trunk} checkout: R5 keeps {ROADMAP} on {trunk}")
-    if fam.reads_meta:
-        if fam.meta_loc is None:
-            die(f"the roadmap is {fam.meta_name}'s, which can't be reached here (`jig repos`): nothing held")
-        path, raw = draft_path(), roadmap_base(root, fam, trunk)
-    else:
-        path = root / ROADMAP
-        raw = read_raw(path) if path.is_file() else ""
+    path = root / ROADMAP
+    raw = read_raw(path) if path.is_file() else ""
     data = roadmap_load(raw)
     if data is None:
         die(f"{ROADMAP} is not a JSON object: fix it first")
@@ -16301,12 +16059,6 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
             git("add", "--", f, check=True)
         said.append(f"{'held' if take else 'let go'} {e} {'in' if take else 'from'} {holder}")
     write_text(path, roadmap_dumps(data))
-    if fam.reads_meta:
-        for x in said:
-            print(x)
-        if any(f.startswith(f"{STAGING}/") for _, f in entries) and take:
-            print(f"staged what it holds here: commit it on {trunk}")
-        return roadmap_edit(root, fam, trunk, str(path))
     git("add", "--", ROADMAP, check=True)
     for x in said:
         print(x)
@@ -16315,62 +16067,34 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
 
 
 def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
-    """`jig roadmap edit [<file>]`: check a draft against the roadmap read again, live, and
-    write it where this repo's roadmap changes land: trunk's checkout, or in a pararepo a file
-    staged in the metarepo. Nothing is written while anything is refused."""
+    """`jig roadmap edit [<file>]`: check a draft and write it to trunk's checkout. Nothing is
+    written while anything is refused."""
     draft = Path(file) if file else draft_path()
     if not draft.is_file():
         die(f"no draft at {draft}: `jig roadmap draft` writes one")
-    draft_raw = read_text(draft)
-    if fam.kind == "para" and fam.meta_loc is None:
-        die(f"the roadmap is {fam.meta_name}'s, which can't be reached here (`jig repos`): nothing written")
-    if shape := roadmap_file_problems(draft_raw, fam.owners, fam.glossary_name):
+    new = read_text(draft)
+    if shape := roadmap_file_problems(new, fam.owners, fam.glossary_name):
         for x in shape:
             print(f"{draft}: {x}")
         print("nothing written")
         return 1
-    new = draft_raw
-    trunk_text = fam.text if fam.kind == "para" else at_rev(trunk, ROADMAP)
-    base = roadmap_base(root, fam, trunk)
+    base = at_rev(trunk, ROADMAP)
     if not base:
-        die(f"nothing written: {fam.meta_name}'s {ROADMAP} isn't on its trunk yet" if fam.kind == "para"
-            else f"nothing written: {ROADMAP} isn't on {trunk} yet (above)")
+        die(f"nothing written: {ROADMAP} isn't on {trunk} yet (above)")
     here = Path(git("rev-parse", "--show-toplevel") or ".")
     if git("branch", "--show-current") != trunk or not is_main_worktree(here):
         die(f"edit the roadmap in the {trunk} checkout: R5 keeps {ROADMAP} on {trunk}")
-    if fam.kind != "para" and (root / ROADMAP).exists() and not same_roadmap(read_text((root / ROADMAP)), base):
+    if (root / ROADMAP).exists() and not same_roadmap(read_text((root / ROADMAP)), base):
         die(f"{ROADMAP} in the {trunk} checkout differs from {trunk}'s: commit or discard it first, "
             "so nothing uncommitted is overwritten")
-    out = section_refusals(base, new, lambda h: may_change(fam, h), lambda h: heading_owner(fam, h),
-                           "this repo", fam.kind == "para")
-    keep = lambda h: bool(h) and may_change(fam, h) and fam.kind == "para"
-    staged = unknown_labels(new, fam, lambda h: may_change(fam, h)) if fam.kind == "para" else {}
-    result = splice_sections(trunk_text, drop_labels(new, set(staged)), keep) if fam.kind == "para" else new
-    have = set(Snapshot(trunk).ls("docs/"))
-    out += roadmap_problems(result, fam, have, trunk)
-    if out:
+    if out := roadmap_problems(new, fam, set(Snapshot(trunk).ls("docs/")), trunk):
         for x in out:
             print(f"{draft}: {unline(x)}" if not x.startswith(ROADMAP) else x)
         print("nothing written")
         return 1
-    if fam.kind != "para":
-        write_text(root / ROADMAP, roadmap_dumps(roadmap_records(result)))
-        draft.unlink()
-        print(f"wrote {ROADMAP}: commit it on {trunk} on the owner's yes")
-        return 0
-    # What this edit changes, against what the staged file already asks for.
-    _, ids = roadmap_changes(base, splice_sections(base, drop_labels(new, set(staged)), keep), keep)
-    if not ids and not staged:
-        draft.unlink()
-        print("no change: nothing written")
-        return 0
-    if ids:
-        path = stage_roadmap(root, fam, splice_sections(ROADMAP_SEED, drop_labels(new, set(staged)), keep), ids)
-        print(f"staged {path} for {fam.meta_name}: {'; '.join(ids)}")
-    for label, sids in sorted(staged.items()):
-        path = stage_label(fam, label, sids, root.name)
-        print(f"staged {path} for {fam.meta_name}: the label {label} is added once the term lands")
+    write_text(root / ROADMAP, roadmap_dumps(roadmap_records(new)))
     draft.unlink()
+    print(f"wrote {ROADMAP}: commit it on {trunk} on the owner's yes")
     return 0
 
 
@@ -16656,7 +16380,7 @@ def boundary_rules(trunk: str, branch: str, staged: bool, paths: list[str],
                     path, where = touch_files(t, now, now)
                     if where is not None and page_in(path, where) not in where:
                         print(f"jig: warning: {fam.meta_name}'s {ROADMAP}: `{iid}` touches {t}, which this "
-                              "commit leaves with no page: re-point it with `jig roadmap edit`", file=sys.stderr)
+                              "commit leaves with no page: stage a request there to re-point it", file=sys.stderr)
     files = [f for f in paths if product_file(f, meta)]
     if not files:
         return out
@@ -16842,8 +16566,8 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
             and any(fam.ours(p) for p in fam.products_in()):
         # Moved in, its plan is the metarepo's: a roadmap here would be a second copy to drift.
         return [f"{ROADMAP}: this repo plans from {fam.meta_name}'s roadmap, which holds its products "
-                f"({', '.join(p for p in fam.products_in() if fam.ours(p))}): change them "
-                "there, with `jig roadmap edit`, never in a roadmap of its own"]
+                f"({', '.join(p for p in fam.products_in() if fam.ours(p))}): stage a "
+                "change to them there, never in a roadmap of its own"]
     removed = on_trunk and old and not in_index(ROADMAP, staged)
     para = (load_para(trunk) or para_of(config_of(in_index(CONFIG, staged)))) if removed else None
     if para is not None:

@@ -66,14 +66,14 @@ and deleting the move's spec lets step 1 send it again.
 
 ## Editing the roadmap
 
-`python3 .jig/jig.py roadmap draft` writes the [roadmap](glossary.md#roadmap) a repo plans from to a draft outside its
-tree, and `roadmap edit` checks it and writes it. A pararepo may change only its own products'
-sections. Its edit is one file staged in the metarepo, `roadmap-<repo>.md`, which a later edit
-rewrites; the metarepo's hubnode writes it into the roadmap on your yes.
+The metarepo's hubnode writes its [roadmap](glossary.md#roadmap) on your yes, with
+`python3 .jig/jig.py roadmap draft` and `roadmap edit`. A pararepo asks for a change to its products'
+sections by staging a `kind: roadmap` file in the metarepo; in the pararepo those commands refuse
+and say so.
 
 Work lives in the repo that builds it. A pararepo's staged files and specs stay in the pararepo,
-and the metarepo's roadmap holds their ids. `roadmap hold` in a pararepo's trunk checkout gives
-the item its id if it has none, stages it there, and puts the hold in that same file. When a pararepo's trunk commit ends
+and the metarepo's roadmap holds their ids. The pararepo asks for a
+hold in that same way, naming the item by its id (`jig item id`). When a pararepo's trunk commit ends
 a held item, its hook sends the metarepo's hubnode a message on `jig/messages/<repo>`. `jig inbox`
 lists it there, and `roadmap record` writes the end into the roadmap's `ended` records for the
 hubnode to commit. Until then the item reads under way in the metarepo, and nothing waiting on it

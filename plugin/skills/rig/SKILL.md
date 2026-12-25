@@ -165,8 +165,8 @@ back on the next card and the next run. Nothing is ever dropped for it.
   read only the header, so nothing else breaks it.
 - **An unconfirmed wait's ruling:** show it; rig changes no roadmap. Keep: the waited-on
   product's repo adds the waiter to its `needed_by`; drop: the waiter's repo removes it from its `after`.
-  The repo whose section changes asks for it, as any change to a product's section goes: `jig
-  roadmap edit` there stages it in the metarepo, whose hubnode writes it on the owner's yes. For the metarepo's own
+  The repo whose section changes asks for it, as any change to a product's section goes: a
+  `kind: roadmap` file staged in the metarepo, whose hubnode writes it on the owner's yes. For the metarepo's own
   sections, or a product it owns as `this repo`, the hubnode makes it as its skill's "A roadmap
   change" says: the diff shown, applied on the owner's yes.
 - **Start a job:** open it and start its subnode as `/jig:hubnode` says (Assigning a step).
