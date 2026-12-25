@@ -2099,9 +2099,9 @@ def cmd_open(root: Path, args) -> int:
     if spec_file and not args.draft:
         key = spec_key(root, args.spec)
         waves = wave_workers()
-        enter_wave(root, board, key, waves)
+        enter_wave(root, board, key, waves, opening=True)
         for specs in waves.values():
-            # A reason given while the spec waited says nothing about its open job.
+            # Its own reason goes even where it is in no wave now: it says nothing about an open job.
             if "not" in (specs.get(key) or {}):
                 specs[key] = None
     board.jobs[args.name] = record
@@ -4316,14 +4316,17 @@ def cmd_handoff(root: Path, args) -> int:
     chain = job_chain(head, board)
     found = last_review(chain)
     since = changed_since(found[0], head, board, review=True) if found else []
+    # On a job the verdict is its reviewer's: the way on is a new reviewer, never a record made here.
+    review = (f"`{python()} {DIR}/jig.py checkout review {name}`, and give what it prints to a new reviewer, which records it"
+              if job is not None else "")
     if not found or since:
         if found:
             die(f"{', '.join(since[:5])} changed since the review of {found[0][:12]}: a fix or a "
                 f"hand-resolved sync gets a review-change. Review `git diff {found[0][:12]}..HEAD` "
                 f"(a sync: `git show --remerge-diff <merge>` and what follows it), then: "
-                f"{python()} {DIR}/jig.py reviewed --change --tier N --effort N (the reviewer's)")
+                + (review or f"{python()} {DIR}/jig.py reviewed --change --tier N --effort N (the reviewer's)"))
         die("no adversarial review on record for this commit.\n"
-            f"  Review {head[:12]}, then: {python()} {DIR}/jig.py reviewed")
+            + (f"  {review}" if review else f"  Review {head[:12]}, then: {python()} {DIR}/jig.py reviewed"))
     reviewed, ran = found
     if isinstance(ran.get("blocking"), int) and ran["blocking"] > 0:
         held = builder(name, chain)
@@ -4333,8 +4336,8 @@ def cmd_handoff(root: Path, args) -> int:
         fixer = f"A new session, `{name} work {held.n}`," if held.handed else f"The {held.role}'s session"
         die(f"the review of {reviewed[:12]} recorded {ran['blocking']} blocking finding"
             f"{'s' if ran['blocking'] != 1 else ''}: Fix first. {fixer} fixes them, then "
-            f"a review-change records what is left: {python()} {DIR}/jig.py reviewed --change "
-            "--blocking 0 --tier N --effort N")
+            "a review-change records what is left: "
+            + (review or f"{python()} {DIR}/jig.py reviewed --change --blocking <N> --tier N --effort N"))
     if not ran:
         # A record written before the log carried data: the marker holds what it ran at.
         marker = review_marker(root)
@@ -19005,7 +19008,13 @@ def rig_waves(items: list[dict]) -> list[dict]:
                 break
             held = clear
         now = [i["path"] for i in held if i["opens"] == "now"]
-        reading = [i["path"] for i in held if i["opens"] != "now"]
+        # In build order: the shared files' merge order is read from it, and the roadmap's order
+        # may list a spec before the one it builds after.
+        left, reading = [i for i in held if i["opens"] != "now"], []
+        while left:
+            pick = next(i for i in left if not any(d == x["path"] for d in i["deps"] for x in left))
+            left.remove(pick)
+            reading.append(pick["path"])
         if not now or len(held) < 2:
             continue
         sessions = {k: v * len(held) for k, v in WAVE_PER_JOB.items()} | WAVE_SHARED
@@ -19254,6 +19263,8 @@ def preflight(board: "Board", specs: dict[str, str], behind: dict[str, str], fil
                     out.append(f"{name}: open job {job} changed `{t}`: it goes in shares, never owns")
         if reached := frozen_reached(board, touches, allow_frozen(text)):
             out.append(f"{name} reaches the frozen {', '.join(reached)}: its code changes only on the owner's waiver (R9)")
+        for system in sorted(allow_frozen(text) - set(frozen_systems(board.data))):
+            out.append(f"{name}: its `Allow-Frozen: {system}` names no frozen system of {SYSTEMS}: it opens nothing")
     named = {p: {t for t in wave_touches(text) if Path(t).name in LOCKFILES} for p, text in specs.items()}
     for lock in sorted(set().union(*named.values()) if named else ()):
         by = [spec_name(p) for p in specs if lock in named[p]]
@@ -19364,18 +19375,25 @@ def save_wave_workers(root: Path, board: "Board", book: dict[str, dict]) -> None
         path.unlink(missing_ok=True)
 
 
-def enter_wave(root: Path, board: "Board", spec: str, book: dict[str, dict]) -> None:
+def enter_wave(root: Path, board: "Board", spec: str, book: dict[str, dict], opening: bool = False) -> None:
     """Add to BOOK the wave SPEC is in, when it can start: its first job or first recorded worker
-    starts it. Called before SPEC's job is on BOARD, or its wave is gone."""
+    starts it. OPENING its job starts it again for a spec with a reason on record: the reason was
+    given for an earlier start, and would hide a worker missing from this one. Called before SPEC's
+    job is on BOARD, or its wave is gone."""
     known = {p for specs in book.values() for p in specs}
     text, holding = waiting_specs(root, board), scopes_holding(board)
     scopes = set(holding.get(item_id_of(text.get(spec, "")), []))
     # The rig is slow to work out, and a spec alone in its scope is in no wave.
-    if spec in known or not any(p != spec and scopes & set(holding.get(item_id_of(t), [])) for p, t in text.items()):
+    again = opening and any(spec in specs and any("not" in (v or {}) for v in specs.values()) for specs in book.values())
+    if not again and (spec in known or not any(p != spec and scopes & set(holding.get(item_id_of(t), [])) for p, t in text.items())):
         return
-    for w in rig_state(root, board)["waves"]:
-        if spec in w["specs"]:
-            book.setdefault(w["scope"], {}).update({p: None for p in w["specs"] if p not in known})
+    offered = [(w["scope"], p) for w in rig_state(root, board)["waves"] if spec in w["specs"] for p in w["specs"]]
+    for scope, p in offered:
+        held = next((specs for specs in book.values() if p in specs), None)
+        if held is None:
+            held = book.setdefault(scope, {})
+        if p not in held or opening and "not" in (held[p] or {}):
+            held[p] = None
 
 
 def workers_missing(root: Path, board: "Board") -> list[str]:
@@ -19397,6 +19415,9 @@ def wave_started(root: Path, board: "Board", names: list[str], why_not: str | No
     if not names:
         if missing := workers_missing(root, board):
             print("\n".join(missing))
+        elif not live_waves(root, board, wave_workers()):
+            # The last wave has ended: with its file gone the hooks run no Python here.
+            save_wave_workers(root, board, {})
         return 0
     if why_not is not None and not why_not.strip():
         die("--not takes the reason the worker isn't started", 2)

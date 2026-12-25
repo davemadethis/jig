@@ -1031,10 +1031,10 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'give the findings on
 msg="reviewed: in the review checkout it records the commit held, not the tip the worker went on to, and removes the checkout"
 out=$(cd $W/review-k && printf 'blocking: x.txt says x\n' | $J reviewed --tier 2 --effort 2 --blocking 1 --findings 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'recorded review of $(git rev-parse --short=12 $read1)' && tail -1 .git/jig/reviewed.log | grep -q '^$read1 ' && test ! -e $W/review-k && ! git worktree list | grep -q review-k" "$out"
-msg="handoff: refused on the blocking finding recorded in the review checkout"
+msg="handoff: refused on the blocking finding recorded in the review checkout, naming a new reviewer's checkout and no record to make here"
 (cd $W/k && git reset -q --hard $read1)
 out=$(cd $W/k && $J handoff 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'recorded 1 blocking finding'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'recorded 1 blocking finding.*jig.py checkout review k.' && ! echo \"\$0\" | grep -q 'jig.py reviewed'" "$out"
 msg="reviewed: the job's worktree can't replace a reviewer's verdict on its commit"
 out=$(cd $W/k && $J reviewed --blocking 0 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"has its reviewer's verdict\" && tail -1 .git/jig/reviewed.log | grep -q '\"blocking\":1'" "$out"
@@ -8607,10 +8607,10 @@ msg="rig wave: after a release, the specs it holds stay in their scope's wave be
 git tag v0.1.0 && rspec a5 src/a5.txt && $J roadmap hold one/a .jig/project/specs/a5.md >/dev/null 2>&1 && git add -A && git commit -qm a5 >/dev/null 2>&1
 cw() { rstate "assert [(x['scope'], sorted(x['specs'])) for x in d['waves']] == [('one/a', ['.jig/project/specs/a1.md', '.jig/project/specs/a2.md', '.jig/project/specs/a3.md', '.jig/project/specs/a4.md', '.jig/project/specs/a5.md'])] and 'released' not in i['.jig/project/specs/a1.md'], d['waves']"; }
 expect_pass cw
-msg="rig wave: a spec waiting on an open job reads first in its scope's wave; one waiting on a spec outside the wave is in none, and a scope with nothing to start now has none"
-rspec c3 src/c3.txt 'Build after `c1` merges.'; rspec c4 src/c4.txt 'Build after `loose` merges.'
-for s in c3 c4; do $J roadmap hold two/c .jig/project/specs/$s.md >/dev/null 2>&1; done; git add -A && git commit -qm "c3 c4" >/dev/null 2>&1
-cr() { rstate "assert [(x['specs'], x['reading']) for x in d['waves'] if x['scope'] == 'two/c'] == [(['.jig/project/specs/c2.md', '.jig/project/specs/c3.md'], ['.jig/project/specs/c3.md'])], d['waves']" \
+msg="rig wave: a spec waiting on an open job reads first in its scope's wave, before the one built after it whatever the scope's order; one waiting on a spec outside the wave is in none, and a scope with nothing to start now has none"
+rspec c3 src/c3.txt 'Build after `c1` merges.'; rspec c4 src/c4.txt 'Build after `loose` merges.'; rspec c6 src/c6.txt 'Build after `c3` merges.'
+for s in c6 c3 c4; do $J roadmap hold two/c .jig/project/specs/$s.md >/dev/null 2>&1; done; git add -A && git commit -qm "c3 c4" >/dev/null 2>&1
+cr() { rstate "assert [(x['specs'], x['reading']) for x in d['waves'] if x['scope'] == 'two/c'] == [(['.jig/project/specs/c2.md', '.jig/project/specs/c3.md', '.jig/project/specs/c6.md'], ['.jig/project/specs/c3.md', '.jig/project/specs/c6.md'])], d['waves']" \
   && $J open c2 --spec .jig/project/specs/c2.md --owns 'src/c2.txt' >/dev/null 2>&1 && git add -A && git commit -qm "open c2" >/dev/null 2>&1 && rstate "assert 'two/c' not in [x['scope'] for x in d['waves']], d['waves']"; }
 expect_pass cr
 }
@@ -8681,7 +8681,18 @@ msg="wave workers: a spec in no wave is refused, an empty reason too, and neithe
 expect_pass sh -c "! $J wave started solo 2>/dev/null && ! $J wave started a2 --not ' ' 2>/dev/null && ! grep -q 'one/[bc]' .git/jig/wave-workers.json"
 msg="wave workers: the first worker recorded starts a wave with no job open yet, its waiting spec included"
 $J wave started b1 >/dev/null; expect_pass sh -c "$J wave started | grep -q 'wave one/b .* recorded for b2, b3, b4\. '"
+msg="wave workers: a job opened later clears the reasons an earlier start left on its wave, so its waiting spec is missing again"
+$J wave started b2 b3 b4 --not "the owner started only some" >/dev/null; o1=$($J wave started)
+$J open b3 --spec .jig/project/specs/b3.md --owns src/c.txt >/dev/null 2>&1; git add -A; git commit -qm "open b3"
+expect_pass sh -c "test -z \"\$0\" && $J wave started | grep -q 'wave one/b .* recorded for b2, b3, b4\. '" "$o1"
 $J wave started b2 b3 b4 --not "not yet" >/dev/null
+msg="wave workers: with its last wave ended, the record's file goes, so the hooks run no Python"
+cp .git/jig/wave-workers.json "$T/ww.json"; printf '{"one/z": {".jig/project/specs/gone.md": null}}' > .git/jig/wave-workers.json
+expect_pass sh -c "test -z \"\$($J wave started)\" && test ! -e .git/jig/wave-workers.json"
+cp "$T/ww.json" .git/jig/wave-workers.json
+msg="open --dry-run: an Allow-Frozen line naming no frozen system is reported"
+{ printf 'Allow-Frozen: nosuch\n\n'; sed '1,/^---$/d; 1,/^---$/d' .jig/project/specs/solo.md; printf '\n## Touches\n- `src/s.txt`\n'; } > .jig/project/specs/af.md
+expect_pass sh -c "$J open --dry-run .jig/project/specs/af.md | grep -q '^af: its .Allow-Frozen: nosuch. names no frozen system'"; rm .jig/project/specs/af.md
 msg="wave workers: the Stop hook is registered"
 expect_pass sh -c "grep -q 'wave-workers.sh' '$P/../hooks/hooks.json'"
 msg="open --dry-run: a path an open job owns is reported with the command that frees it"

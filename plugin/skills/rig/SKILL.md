@@ -120,7 +120,7 @@ in this order:
    by reading, the sessions this host needs, and what the plan would settle first. The options:
    start it (recommended where the owner has no reason to hold one back), start only some of them,
    and Hold. Its specs get no block of their own. Starting only some is no wave: each spec chosen
-   is asked as block 5, a job of its own, and the rest get their reason (`jig wave started <spec>…
+   is asked as block 5, a job of its own; once those are open, the rest get their reason (`jig wave started <spec>…
    --not "the owner started only some"`). A spec whose worker is already reading is offered in no
    block: you open it when its wait ends.
 5. Each other spec whose `opens` is `now`: start it as a job? A staged file is never opened as a
