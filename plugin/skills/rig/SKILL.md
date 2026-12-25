@@ -116,8 +116,8 @@ in this order:
    recommendation is the recommended option.
 4. Each wave in `waves`, one block. For the first, load `/jig:wave`, plan that scope and draw its
    card (The card). Every other wave gets a plain block, not planned here: the same label and
-   options, its specs, and `/jig:wave <phase>/<scope>` for its plan. A wave's specs get no block of
-   their own; when the owner starts only some, that skill says how (Start a wave). A spec whose
+   options, its specs and sessions as its `wave:` line gives them, and `/jig:wave <phase>/<scope>`
+   for its plan. A wave's specs get no block of their own; when the owner starts only some, that skill says how (Start a wave). A spec whose
    worker is already reading is offered in no block: you open it when its wait ends.
 5. Each other spec whose `opens` is `now`: start it as a job? A staged file is never opened as a
    job: block 3 writes its spec, and the next run offers that spec. An item whose `opens` is
@@ -191,10 +191,8 @@ show the new picture, so the owner sees items move from open to ready to running
 The same run, its feedback step and Finished included, without asking for what needs no
 answer. It takes no `noted` file's step: whether a job logged only some entries is the owner's
 to hear, so those stay listed for an interactive run. Then: write a spec from every ready staged file, then run `jig rig --json` again (judging what comes back null, as in step 1) and open and
-start every spec whose `opens` is `now` in that output. Plan each
-wave right before you'd start it (`/jig:wave`): with no findings it starts as that skill says, since
-`/jig:rig auto` is the owner's own word; with any, none of its specs starts, and you propose it as a
-block that names them. Outside a wave, an item that comes `after` another waits for that job, so it doesn't start. Answer
+start every spec whose `opens` is `now` in that output. A wave's specs
+start only as `/jig:wave` says (Start a wave, Under `/jig:rig auto`). Outside a wave, an item that comes `after` another waits for that job, so it doesn't start. Answer
 no open question, break no cycle and take no roadmap step: those are proposed, as blocks, for
 the owner. End with the picture and a short list of what you did.
 

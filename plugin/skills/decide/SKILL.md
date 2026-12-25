@@ -5,8 +5,8 @@ description: Draw one decision card of every decision open for the owner and eve
 
 A decision card puts the owner's open decisions in one panel, the same way every time, and
 turns the owner's picks into one reply. It is drawn only when the owner calls `/jig:decide`
-(and as `/jig:rig`'s batch, or `/jig:wave`'s launch card when the owner calls that): no skill draws one on its own, at the end of a turn or anywhere
-else. Between calls a new question is asked once, in the turn that raises it (Once asked). One
+(and as `/jig:rig`'s batch, or for one wave alone when the owner calls `/jig:wave`): no skill
+draws one on its own, at the end of a turn or anywhere else. Between calls a new question is asked once, in the turn that raises it (Once asked). One
 exception, and only this one: when the owner asks for a grant in plain words, or jig refused their line, the session draws
 its run card at once (A run card, below). A subnode's questions go to the hubnode, never onto a card. The card only fills the
 reply; the owner's sent reply is the answer.
@@ -75,7 +75,7 @@ It is shown again only when:
 - its state moves (Is it open?, The state moved), including the moment it becomes what the
   next step waits on, shown then as one line;
 - the owner asks what is open;
-- `/jig:decide` or `/jig:rig` draws the open set, or `/jig:wave` its wave.
+- `/jig:decide` or `/jig:rig` draws the open set.
 
 A question still open is never re-sent in a turn's report, or in the host's end-of-turn
 question box, for being open. A turn's report carries what changed. A turn with nothing new
@@ -83,8 +83,7 @@ for the owner to decide ends with its summary alone, no question.
 
 ## The card
 
-- **One panel.** Every decision open for the owner, and every held one, in one card; `/jig:wave`'s
-  launch card holds its wave alone.
+- **One panel.** Every decision open for the owner, and every held one, in one card.
 - **Each block's context is What, Why and How**, labelled, in that order. **What**: the thing
   the decision is about, in the owner's quoted words where they exist. **Why**: why it needs a
   decision: what the owner's words and the records leave open (quoted, or "the owner's words

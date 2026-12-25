@@ -1,6 +1,6 @@
 ---
 name: wave
-description: Plan a wave and start it on the owner's yes - run jig wave plan for the first wave or the roadmap scope named, read its findings against the specs, and put one launch card to the owner - what would collide, who runs at which settings, the shared files in merge order and the sessions it takes, with a recommendation. The direct path to a wave, without /jig:rig's triage. Use before offering or starting a wave, or on "plan the wave" or "how should this scope run".
+description: Plan a wave and start it on the owner's yes - run jig wave plan for the first wave or the roadmap scope named, read its findings against the specs, and put one launch card to the owner - what would collide, the shared files in merge order and the sessions it takes, with a recommendation. The direct path to a wave, without /jig:rig's triage. Use before offering or starting a wave, or on "plan the wave" or "how should this scope run".
 ---
 
 `jig` below is `python3 .jig/jig.py`. You are the hubnode, in the trunk checkout. The command
@@ -49,13 +49,19 @@ one question in your turn (`/jig:decide`, Once asked).
 
 ## Start a wave
 
-On the turn of the owner's yes, or a live grant's holder's, run the plan again. If it or one of the
-wave's specs changed since the card, show the card again and wait for a new yes. A yes to a wave
-shown without its plan starts it too: plan it first, and say what the plan found.
+On the turn of the owner's yes, or a live grant's holder's, and before the reply's other answers,
+which may change the wave: read `.git/jig/wave-plan.json`, which holds the last plan drawn, then run
+the plan again. If it or one of the wave's specs changed since the card, show the card again and
+wait for a new yes. A yes to a wave shown without its plan starts it too: plan it first, and say
+what the plan found.
 
 Then, as `/jig:hubnode` says (Assigning a step, A wave): open a job for each of its specs that can
 start now, and start one worker for every spec in it, those in `reading` with the reading brief,
 then its other sessions.
+
+**Under `/jig:rig auto`**, which is the owner's own word, plan each wave right before starting it.
+With no findings it starts. With any, none of its specs starts, and you propose the wave as a block
+that names the findings.
 
 **Only some of them** is no wave: ask each of its specs that can start now as a job of its own. Each
 one the owner picks gets one worker session, and its reviews and checks start at their steps as that
