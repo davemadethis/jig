@@ -46,6 +46,10 @@ Filled in by the trim session:
 - `Interpreted:` The machine's registry keeps each repo's name and path. `jig repos family` goes, and the registry's family names with it.
 - `Interpreted:` `publics` is the one list of export targets, for any private repo. A public written by an export carries no `head`.
 - The owner, 2026-12-24: "Every repo with a database keeps a schema, members must match their head". The schema name is already each repo's own config key, `data.schema`, and the commit hook already refuses a pararepo whose schema differs from its metarepo's on its trunk (D1). This spec keeps that check and changes only who it compares: a member with its head, whatever the head is.
+- `Interpreted:` While trunk's config holds a removed key (`kind`, `type`, `members`, or an older jig's `meta`, `paras`, `pair` or `side`), jig refuses every commit but the one that removes them, and every push, release and export, naming the hand steps. It is the refused keys' own test: no old value is read.
+- `Interpreted:` A repo whose head isn't on this machine reads as a para, since jig can't tell; the one line in `jig rig` and `jig status` says so.
+- `Interpreted:` A public is outside the private repo's family, so an export whose text names the private repo is refused.
+- `Interpreted:` The commit hook refuses `head` beside `family` or `docs_only`: a head has no head, and a docs-only repo is its family's head.
 - `Interpreted:` `jig update`'s check lists a config still holding `kind`, `type` or `members`. The hand steps: set `docs_only` in the docs repo, set `head` in each member, set `family` in the head, delete the three keys.
 
 ## Done when
