@@ -23,8 +23,21 @@ Report the output, then say what it means in a few lines:
 - **No home in the taxonomy.** Each document gets one job and one home — AGENTS.md rules,
   `docs/` what the code is now, `.jig/project/specs/` a task in flight, `.jig/process/workarounds/` patches in the code,
   `.jig/process/deferred/` review findings not in it,
-  a skill a procedure agents run, `.jig/process/process.md` the rest of how the repo is worked, `README.md` outsiders, git for history. Zero inbound links plus
-  a stale last-commit is a document written once and never read again; git keeps it either way.
+  a skill a procedure agents run, `.jig/process/process.md` the rest of how the repo is worked, `README.md` outsiders, git for history. Zero inbound links
+  means nothing in the repo points at it, not that nobody reads it; git keeps it either way.
+  Each line says which commit added the file, the job that brought it and the handoff notes
+  naming it. From that and what it is `named by`, propose a home for each stray, by these rules:
+  - A licence or release-source file that ships with code stays, and gets a `not_docs` glob.
+  - A harness's README says when the harness runs. When it runs before a release, its steps go to
+    `.jig/process/process.md` § Release and its command to `AGENTS.md`'s Commands or the release
+    script; when it runs while working, to its system's page in `docs/`. The README is then
+    deleted, or kept as a pointer under `not_docs`.
+  - A prototype's notes are deleted when the prototype wasn't kept (git keeps them); otherwise
+    what they established goes to its system's page, and the file is deleted.
+  - Anything else goes where its line in `.jig/process/rules/rules-docs.md` (Homes) says.
+
+  Put each proposal to the owner, and wait for the answer on each, recorded in `findings`, before
+  anything is moved, deleted or listed.
   If a directory ships markdown as code, list it under `not_docs` in `.jig/product/systems.json` as a glob
   such as `dir/**`. Survey names any `not_docs` glob that matches no file.
 - **Rules files, copies, pages.** Survey checks every Markdown file against the homes
