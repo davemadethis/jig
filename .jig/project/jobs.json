@@ -105,7 +105,8 @@
       "tests/smoke.sh",
       "CHANGELOG.md",
       "marketing/FEATURES.md",
-      "plugin/templates/jig/process/rules/rules-staging.md"
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "plugin/templates/jig/process/rules/rules-inbox.md"
     ],
     "reserved": {}
   },
