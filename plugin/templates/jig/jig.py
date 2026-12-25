@@ -13362,14 +13362,18 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
         else:
             (root / f).unlink()
     for f in news:
-        # A staged item is tracked only while the roadmap holds it; a spec is always tracked.
-        if is_spec(f) or held:
+        # A staged item is tracked only while the roadmap holds it, and another repo's roadmap
+        # doesn't hold the new ids yet; a spec is always tracked.
+        if is_spec(f) or held and data is not None:
             git("add", "-f", "--", f, check=True)
             paths.append(f)
     if held and data is not None:
         write_text(root / ROADMAP, roadmap_dumps(data))
         git("add", "--", ROADMAP, check=True)
         paths.append(ROADMAP)
+    if held and data is None:
+        said.append(f"held by {', '.join(where)} in {family(root, trunk).meta_name}'s roadmap: stage a `roadmap` file "
+                    f"there to put {', '.join(new_ids)} in place of {came}")
     for line in said:
         print(line)
     if not paths:
@@ -15934,7 +15938,7 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     # A No phase entry is its own work: its state is the entry's (waiting, under way or done).
     for s, i in zip(lp["scopes"], items):
         s.update(item=i["id"], line=0, entry=i["entry"],
-                 list=i["list"], state=state_of(i["entry"]), holds=[hold(i["entry"])],
+                 list=i["list"], state=state_of(i["entry"]), entries=[hold(i["entry"])],
                  product=product_of(i["list"].rsplit(" ", 2)[0] if i["list"] != NO_PHASE else "", owners))
     # Specs and notes are read from every repo reached; a product's owner out of reach may hold
     # the one that takes a scope, so its state is unknown rather than open.
@@ -15943,9 +15947,11 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
         if x["product"] in gone and x["state"] != "done":
             x["state"] = "unknown"
     # Blocked is derived from refs, as states are from specs: a qualifier, never a fourth state.
+    # An item its own repo cancelled holds nothing up, as a done one doesn't.
+    over = ("done", "cancelled")
     done = {p["name"] for p in phases if p["done"]} | {s["id"] for p in phases + [lp] for s in p["scopes"]
-                                                       if s["state"] == "done"} \
-        | {f"{s['id']}/{h['entry']}" for p in phases for s in p["scopes"] for h in s["entries"] if h["state"] == "done"}
+                                                       if s["state"] in over} \
+        | {f"{s['id']}/{h['entry']}" for p in phases for s in p["scopes"] for h in s["entries"] if h["state"] in over}
     left, heads = waits_left(snap, fam, phases, lp["scopes"]), family_item_heads(snap, fam)
     for h in [h for p in phases + [lp] for s in p["scopes"] for h in s["entries"]
               if h["entry"] in heads and h["state"] not in ("done", "cancelled")]:
