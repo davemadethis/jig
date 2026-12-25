@@ -12598,7 +12598,7 @@ def cmd_repos(root: Path, args) -> int:
     if not repos:
         print(f"no repos in {repos_file().as_posix()}: jig repos add")
     elif not token_key():
-        print(f"no token key, so no tokens: `jig privacy identity --apply` writes {token_key_file().as_posix()}")
+        print(no_key_hint([{"new": "its token"}]), end="")
     # /jig:introduce keeps each session's introductions here: session ids are this machine's and
     # private, so they sit beside the list, never in a repo, and the skill reads the path here.
     print(f"introductions: {(repos_file().parent / 'introductions.json').as_posix()}")

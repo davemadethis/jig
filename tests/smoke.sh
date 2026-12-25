@@ -2201,7 +2201,7 @@ import importlib.util, sys; s = importlib.util.spec_from_file_location('j', '.ji
 assert j.repo_path('rp') is not None and j.repo_path('tools') is not None"
 msg="repos: with no token key it prints no token, and says once how to make the key; with one, each entry's token"
 out=$($J repos 2>&1); printf k > "$T/token-key"; out2=$($J repos 2>&1); rm "$T/token-key"
-expect_pass sh -c "test \"\$(echo \"\$0\" | grep -c 'jig privacy identity --apply')\" = 1 && ! echo \"\$0\" | grep -q 'token: ' && echo \"\$1\" | grep -qE '^ +token: repo-[0-9a-f]{8}\$'" "$out" "$out2"
+expect_pass sh -c "test \"\$(echo \"\$0\" | grep -c 'privacy identity --apply')\" = 1 && ! echo \"\$0\" | grep -q 'token: ' && echo \"\$1\" | grep -qE '^ +token: repo-[0-9a-f]{8}\$'" "$out" "$out2"
 msg="repos: the list marks this folder"
 expect_pass sh -c "$J repos | grep -q 'tools .*← here'"
 msg="repos: the list says where introductions are kept, beside it"
