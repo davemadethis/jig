@@ -32,7 +32,7 @@ Ship an opt-in embedded/firmware ruleset (`plugin/templates/jig/process/rules/ru
   - **Memory, stack & ISR safety:** Static Flash/RAM/task-stack budgets, zero post-init heap (`_sbrk` / `malloc` ban on real-time/bare-metal paths), no RTOS task stacks in external SPI/octal PSRAM, `volatile` + atomics/critical sections for shared ISR state, and zero blocking or heap allocation inside ISRs or timer callbacks.
   - **Wire/flash struct alignment & bootloader handover:** Explicit padding + `_Static_assert(sizeof(...) == N)` / `offsetof` on packed wire/flash structs; ordered interrupt-disable / `VTOR` / barrier / `MSP` handover and pre-reset panic log flush.
   - **3-tier firmware verification & no hardware bus mocking:** Never mock I²C/SPI/UART/MMIO register buses to claim a `drv_*.c` driver is unit-tested — extract pure `*_logic.c` modules for Tier 1 host tests (`-fsanitize=address,undefined`), use Tier 2 host simulators for UI/graphics, and require Tier 3 real-hardware evidence before marking board components verified on hardware.
-- `Interpreted:` Ship an optional stdlib Python checker script (`plugin/templates/jig/process/scripts/elf_ksf_check.py`) with CLI `elf_ksf_check.py [--elf <path>] [--max-ksf 35] [--budget <json-or-toml>] <src_dirs...>` that firmware repos uncomment in `check.sh`: brace-accurate C function/global Koopman Spaghetti Factor (`KSF = SCC_max + 5*N_globals + floor(LOC/20) <= 35`), `nm --print-size` banned-symbol check (`_sbrk`, soft-double `__aeabi_d*`) when `--elf` is supplied, and optional Flash/RAM budget checks when `--budget` is supplied. `Interpreted:` KSF is per file, since the formula takes the worst function's complexity, and counts only the non-static globals.
+- `Interpreted:` Ship an optional stdlib Python checker script (`plugin/templates/jig/process/scripts/elf_ksf_check.py`) with CLI `elf_ksf_check.py [--elf <path>] [--max-ksf 35] [--budget <json-or-toml>] <src_dirs...>` that firmware repos uncomment in `check.sh`: brace-accurate C function/global Koopman Spaghetti Factor (`KSF = SCC_max + 5*N_globals + floor(LOC/20) <= 35`), `nm --print-size` banned-symbol check (`_sbrk`, soft-double `__aeabi_d*`) when `--elf` is supplied, and optional Flash/RAM budget checks when `--budget` is supplied. `Interpreted:` KSF is per file, since the formula takes the worst function's complexity, and counts only the non-static globals. `Interpreted:` (review, 2026-12-25) the check never passes silently on what it didn't measure: every `#if` branch and macro is measured and the worst counts, a C file it can't follow exits 2, and what it can't judge (soft doubles off Arm, an allocator without `_sbrk`, headers and C++, a size with no budget, a missing input) is printed as `not checked:`. `Interpreted:` the budget file also takes `allow`, a banned symbol with its reason, since a symbol can't carry a marker comment.
 
 ## Done when
 
@@ -52,8 +52,9 @@ Ship an opt-in embedded/firmware ruleset (`plugin/templates/jig/process/rules/ru
 
 - `plugin/templates/jig/process/rules/rules-firmware.md` (new)
 - `plugin/templates/jig/process/scripts/elf_ksf_check.py` (new)
-- `plugin/templates/jig/jig.py` (opt-in rule copy in `init` / `update`, matching `rules-data.md`)
+- `plugin/templates/jig/jig.py` (opt-in rule copy in `init` / `update`, matching `rules-data.md`; `jig survey` names a firmware repo whose `check.sh` doesn't run the check)
 - `plugin/templates/jig/process/scripts/check.sh` (the check's commented step, beside the data rules')
+- `plugin/skills/worker/SKILL.md`, `plugin/skills/reviewer/SKILL.md` (one line each: read `rules-firmware.md` where the repo has it)
 - `plugin/skills/hardware/SKILL.md` (pointer to `rules-firmware.md`)
 - `marketing/FEATURES.md`, `tests/`
 

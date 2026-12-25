@@ -11,7 +11,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Added
 
-- Firmware rules for a repo that builds firmware: `rules-firmware.md` (F1 to F16: compiler flags, memory, stacks and interrupts, layouts, what counts as verified) and `.jig/process/scripts/elf_ksf_check.py`, which checks C files' complexity and the built image's banned symbols and size. Set `"firmware": true` in `.jig/process/config.json` and run `/jig:update` to get both; a repo that lists `boards` in its systems map gets them at its next update. Then add the check's step to `.jig/process/scripts/check.sh`, as the ruleset shows. Every other repo gets neither.
+- Firmware rules for a repo that builds firmware: `rules-firmware.md` (F1 to F16: compiler flags, memory, stacks and interrupts, layouts, what counts as verified) and `.jig/process/scripts/elf_ksf_check.py`, which checks C files' complexity and the built image's banned symbols and size. Set `"firmware": true` in `.jig/process/config.json` and run `/jig:update` to get both; a repo that lists `boards` in its systems map gets them at its next update. Then add the check's step to `.jig/process/scripts/check.sh`, as the ruleset shows; `jig survey` says when it is missing. Every other repo gets neither.
 
 ## v0.23.0 - 2026-12-24
 

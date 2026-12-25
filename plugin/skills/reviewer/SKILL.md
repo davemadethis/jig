@@ -4,6 +4,7 @@ description: The reviewer - an adversarial fresh-context review of a job's diff 
 ---
 
 Read `.jig/process/rules/rules-handoff.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
+In a repo with `.jig/process/rules/rules-firmware.md`, read it too: you hold each of its rules marked "Held by the reviewer", and what its check lists as not checked.
 Your settings are the reviewer's (`jig roles`). Your steps are review-work, the job's whole
 diff once per handoff, and review-change, only what changed since the last recorded review
 after a fix or a hand-resolved sync; and read, a drafted spec against its sources (A draft).

@@ -7138,6 +7138,10 @@ def cmd_survey(root: Path, args) -> int:
     report["schema_check_missing"] = isinstance(board.get("data"), dict) and not (
         chk.is_file() and any(re.search(r"\bschema check\b", l) and not l.lstrip().startswith("#")
                               for l in read_text(chk, errors="replace").splitlines()))
+    # rules-firmware.md: the same for its check, which holds nothing until check.sh runs it.
+    report["firmware_check_missing"] = firmware_repo(root) and not (
+        chk.is_file() and any(Path(FIRMWARE_CHECK).name in l and not l.lstrip().startswith("#")
+                              for l in read_text(chk, errors="replace").splitlines()))
     # The spec template and the ledgers are made on first use, so their absence is no gap.
     for name in ("AGENTS.md", "CLAUDE.md", f"{DIR}/process/scripts/check.sh", f"{DIR}/process/scripts/setup.sh",
                  f"{DIR}/jig.py", RULES_DIR, CONFIG, SYSTEMS, JOBS):
@@ -7244,6 +7248,9 @@ def cmd_survey(root: Path, args) -> int:
     if report["schema_check_missing"]:
         print(f"\nThe config sets `data`, and {DIR}/process/scripts/check.sh doesn't run `jig schema check`: "
               f"uncomment its step, so each stop holds the data rules ({RULES_DIR}/{DATA_RULES})")
+    if report["firmware_check_missing"]:
+        print(f"\nThis repo follows the firmware rules, and {DIR}/process/scripts/check.sh doesn't run "
+              f"{Path(FIRMWARE_CHECK).name}: add its step ({RULES_DIR}/{FIRMWARE_RULES}, How a rule is held)")
     if report["long_rules"]:
         print(f"\nRulesets over {RULES_CAP} lines, each loaded whole by the roles that read it: a refine "
               "pass may cut what no role needs. Reported, never refused:")

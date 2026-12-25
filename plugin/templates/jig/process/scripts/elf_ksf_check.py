@@ -3,10 +3,11 @@
 
   elf_ksf_check.py [--elf <path>] [--max-ksf 35] [--budget <json-or-toml>] <src_dirs...>
 
-Prints one line per broken rule. Exits 0 when none is, 1 when one is, 2 when it couldn't
-read what it was given: it never passes having read nothing. $NM names the toolchain's nm.
+Prints one line per broken rule, and one per rule it didn't check. Exits 0 when none is broken,
+1 when one is, 2 when it couldn't read what it was given. $NM names the toolchain's nm.
 """
 import argparse
+import copy
 import json
 import os
 import re
@@ -15,44 +16,33 @@ import subprocess
 import sys
 from fnmatch import fnmatchcase
 from pathlib import Path
+from types import SimpleNamespace
 
-BANNED = {"_sbrk": "F4: the heap can grow", "__aeabi_d*": "F2: software double arithmetic"}
+ARM = 40  # e_machine
+HEAP = "_sbrk"
+SOFT_DOUBLE = "__aeabi_d*"
+OTHER_HEAPS = ("malloc", "pvPortMalloc", "heap_caps_malloc", "k_malloc")
+CPP = (".cpp", ".cc", ".cxx", ".ino", ".h", ".hpp", ".hh")
 DECISION = re.compile(r"\b(?:if|for|while|case)\b|&&|\|\||\?")
+PIECE = re.compile(r"[{};]|\w+|&&|\|\||[^{};\w&|?]+|.", re.S)
 TOKEN = re.compile(r"//[^\n]*|/\*.*?\*/|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", re.S)
-F9_MARK = re.compile(r"(?://|/\*).*\bjig F9:\s*\w")
+# The reason sits on the marker's own line: the next line is code.
+F9_MARK = re.compile(r"\bjig F9:[ \t]*\w")
 # An attribute's parentheses are not a function's.
-ATTRIBUTE = re.compile(r"\b(?:__attribute__|_Alignas|__declspec)\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)")
+ATTRIBUTE = re.compile(r"\b(?:__attribute__|_Alignas|alignas|__declspec|__aligned|__ALIGNED|__section|__SECTION)"
+                       r"\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)")
+# More readings of one file than this are combinations of its conditionals nobody builds.
+READINGS = 256
 
 
 class Unreadable(Exception):
     pass
 
 
-def one_branch(code: str) -> str:
-    """CODE without its preprocessor lines, keeping one branch of each conditional: both
-    branches of an #if/#else may open the same brace. `#if 0` and C++'s linkage braces go."""
-    out, stack = [], []  # stack: [this branch kept, some branch was kept]
-    for line in code.replace("\\\n", " ").split("\n"):
-        m = re.match(r"\s*#\s*(\w*)\s*(.*)", line)
-        if not m:
-            if all(kept for kept, _ in stack):
-                out.append(line)
-            continue
-        word, rest = m[1], m[2].strip()
-        if word in ("if", "ifdef", "ifndef"):
-            keep = not (word == "if" and rest == "0" or word != "ifndef" and re.search(r"(?<!!)\b__cplusplus\b", rest))
-            stack.append([keep, keep])
-        elif word in ("elif", "else") and stack:
-            stack[-1] = [not stack[-1][1], True]
-        elif word == "endif" and stack:
-            stack.pop()
-    return "\n".join(out)
-
-
 def shared_globals(statement: str) -> int:
     """How many non-constant variables other files can reach STATEMENT, a file-scope one with
     each brace's contents dropped, defines."""
-    s = re.sub(r"\[[^\]]*\]", "", statement)
+    s = re.sub(r"\[[^\]]*\]", "", ATTRIBUTE.sub(" ", statement))
     if re.match(r"\s*(?:typedef|extern)\b", s) or re.search(r"\bstatic\b", s):
         return 0
     s = re.sub(r"\b(?:struct|union|enum)\b\s*(?:\w+\s*)?(?:\{\})?", " TYPE ", s)
@@ -72,61 +62,187 @@ def shared_globals(statement: str) -> int:
     return sum(not (re.search(r"\bconst\b", d.rsplit("*", 1)[1]) if "*" in d else base_const) for d in declarators)
 
 
+def body_kind(head: str) -> str:
+    """What the brace after HEAD, the file-scope text before it, opens."""
+    head = ATTRIBUTE.sub(" ", head)
+    bare = head
+    while bare != (bare := re.sub(r"\([^()]*\)", " ", bare)):
+        pass
+    if re.search(r'\bextern\s*""\s*$', bare):
+        return "linkage"
+    if re.search(r"(?<![=!<>])=(?!=)", bare):
+        return "value"
+    if "(" in head:
+        return "function"
+    return "type" if re.search(r"\b(?:struct|union|enum)\b", head) else "unknown"
+
+
+def condition(word: str, rest: str) -> tuple:
+    """A conditional's test, and whether its first branch is the one where the test holds, so
+    `#ifdef X` and `#if !defined(X)` are one question."""
+    rest = re.sub(r"\bdefined\s*\(?\s*(\w+)\s*\)?", r"defined(\1)", rest)
+    test = (rest if word == "if" else f"defined({rest})").replace(" ", "")
+    if m := re.fullmatch(r"!\(?(\w+|defined\(\w+\))\)?", test):
+        return m[1], False
+    return test, word != "ifndef"
+
+
+def merged(readings: list) -> list:
+    """READINGS with those standing at the same place made one, the worst of each count kept."""
+    out = {}
+    for r in readings:
+        key = (r.depth, r.linkage, r.kind, r.head, frozenset(r.known.items()))
+        if key not in out:
+            out[key] = r
+            continue
+        o = out[key]
+        if r.worst > o.worst:
+            o.worst, o.name = r.worst, r.name
+        o.decisions, o.shared, o.skipped = max(o.decisions, r.decisions), max(o.shared, r.shared), o.skipped or r.skipped
+        o.chunks |= r.chunks
+    if len(out) > READINGS:
+        raise Unreadable("its #if branches open too many different braces to follow")
+    return list(out.values())
+
+
+def read_on(r, pieces: list) -> bool:
+    """Carry the reading R through PIECES of code; False when a brace closes that none opened."""
+    for p in pieces:
+        if p == "{":
+            if r.depth == 0:
+                r.kind = body_kind(r.head)
+                if r.kind == "linkage":
+                    r.linkage, r.head = r.linkage + 1, ""
+                    continue
+                r.decisions = 0
+            r.depth += 1
+        elif p == "}":
+            if r.depth == 0:
+                if not r.linkage:
+                    return False
+                r.linkage, r.head = r.linkage - 1, ""
+                continue
+            r.depth -= 1
+            if r.depth:
+                continue
+            r.known = {}
+            if r.kind == "function":
+                if r.decisions + 1 > r.worst:
+                    r.worst, r.name = r.decisions + 1, re.search(r"(\w*)\s*\(", ATTRIBUTE.sub(" ", r.head))[1]
+                r.head = ""
+            else:
+                r.skipped = r.skipped or r.kind == "unknown" and r.decisions > 0
+                r.head = "" if r.kind == "unknown" else r.head + "{}"
+        elif r.depth:
+            r.decisions += bool(DECISION.fullmatch(p))
+        elif p == ";":
+            r.shared += shared_globals(r.head)
+            r.head = ""
+        else:
+            r.head += p if p.strip() else " "
+    return True
+
+
 def measure(raw: str) -> dict:
-    """A C file's F9 numbers, from its braces, not its layout."""
-    code = TOKEN.sub(lambda m: '""' if m[0][0] in "\"'" else " " + "\n" * m[0].count("\n"), raw.replace("\r\n", "\n"))
+    """A C file's F9 numbers, from its braces, not its layout. Each branch of an #if is read from
+    where the #if stands, and the worst one counts: only `#if 0` is no branch."""
+    code = TOKEN.sub(lambda m: '""' if m[0][0] in "\"'" else " ", raw.replace("\r\n", "\n"))
     loc = sum(1 for line in code.split("\n") if line.strip())
-    text = ATTRIBUTE.sub(" ", one_branch(code))
-    worst, name, shared = 0, "no function", 0
-    depth, start, head, in_function = 0, 0, "", False
-    for i, ch in enumerate(text):
-        if ch == "{":
-            if depth == 0:
-                start, in_function = i, "=" not in head and "(" in head
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth < 0:
-                break
-            if depth == 0 and in_function:
-                complexity = 1 + len(DECISION.findall(text[start:i]))
-                if complexity > worst:
-                    worst, name = complexity, re.search(r"(\w*)\s*\(", head)[1]
-                head = ""
-            elif depth == 0:
-                head += "{}"
-        elif depth == 0 and ch == ";":
-            shared += shared_globals(head)
-            head = ""
-        elif depth == 0:
-            head += ch
-    if depth:
-        raise Unreadable("its braces don't balance, so its functions can't be told apart")
+    readings = [SimpleNamespace(depth=0, linkage=0, kind="", head="", known={}, decisions=0, worst=0,
+                                name="no function", shared=0, skipped=False, chunks=set())]
+    stack, chunk, macro, code_chunks = [], [], (0, ""), 0
+
+    def flush() -> None:
+        nonlocal readings, code_chunks
+        text = "\n".join(chunk) + "\n"
+        chunk.clear()
+        if text.strip() and not dead():
+            code_chunks += 1
+            pieces = PIECE.findall(text)
+            for r in readings:
+                r.chunks.add(code_chunks)
+            readings = merged([r for r in readings if read_on(r, pieces)])
+
+    def dead() -> bool:
+        return any(g.test == "0" and g.taken is None for g in stack)
+
+    for line in code.replace("\\\n", " ").split("\n"):
+        m = re.match(r"\s*#\s*(\w*)\s*(.*)", line)
+        if not m:
+            chunk.append(line)
+            continue
+        word, rest = m[1], m[2].strip()
+        if word == "define" and not dead():
+            macro = max(macro, (1 + len(DECISION.findall(rest)), re.match(r"\w*", rest)[0]))
+        if word not in ("if", "ifdef", "ifndef", "elif", "elifdef", "elifndef", "else", "endif"):
+            continue
+        flush()
+        if word in ("if", "ifdef", "ifndef"):
+            test, holds = condition(word, rest)
+            # A test an earlier #if hung a brace on has its answer already.
+            first = [r for r in readings if r.known.get(test, holds) == holds and test != "0"]
+            others = [r for r in readings if r.known.get(test, not holds) != holds]
+            stack.append(SimpleNamespace(test=test, holds=holds, others=others, taken=None, rest=[], closed=False))
+            readings = copy.deepcopy(first)
+            continue
+        if not stack:
+            raise Unreadable(f"its #{word} has no #if")
+        g = stack[-1]
+        if g.taken is None:
+            g.taken = readings
+        else:
+            g.rest += readings
+        if word != "endif":
+            g.closed = word == "else"
+            readings = copy.deepcopy(g.others)
+            continue
+        stack.pop()
+        rest_of = g.rest if g.closed else g.rest + g.others
+        if g.test != "0" and {(r.depth, r.linkage) for r in g.taken} != {(r.depth, r.linkage) for r in rest_of}:
+            for r in g.taken:
+                r.known = {**r.known, g.test: g.holds}
+            for r in rest_of:
+                r.known = {**r.known, g.test: not g.holds}
+        readings = merged(g.taken + rest_of)
+    flush()
+    readings = [r for r in readings if r.depth == 0]
+    # Code only a dropped reading passed through was not measured.
+    if stack or not readings or len(set().union(*(r.chunks for r in readings))) < code_chunks:
+        raise Unreadable("its braces or its #if lines don't balance, so its functions can't be told apart")
+    if any(r.skipped for r in readings):
+        raise Unreadable("a body with branches in it doesn't open as a function does (old-style parameters, or a "
+                         "macro), so it can't be measured")
+    worst, name = max(macro, max((r.worst, r.name) for r in readings))
+    shared = max(r.shared for r in readings)
     return {"ksf": worst + 5 * shared + loc // 20, "worst": worst, "name": name, "globals": shared, "loc": loc}
 
 
-def check_sources(dirs: list, limit: int) -> list:
-    found, files = [], []
+def check_sources(dirs: list, limit: int, unchecked: list) -> list:
+    found, files, others = [], [], 0
     for d in map(Path, dirs):
         here = [d] if d.is_file() else sorted(d.rglob("*.c"))
         if not here:
             raise Unreadable(f"{d}: no C file there")
         files += here
+        others += 0 if d.is_file() else sum(f.suffix.lower() in CPP for f in d.rglob("*"))
+    if others:
+        unchecked.append(f"F9 on {others} header and C++ files: the reviewer's")
     for f in files:
         raw = f.read_text(encoding="utf-8", errors="replace")
-        if F9_MARK.search(raw):
+        if any(F9_MARK.search(m[0]) for m in TOKEN.finditer(raw) if m[0][0] == "/"):
             continue
         try:
             m = measure(raw)
         except Unreadable as e:
-            raise Unreadable(f"{f.as_posix()}: {e}") from None
+            raise Unreadable(f"{f.as_posix()}: F9: {e}. Rewrite it, or measure it by hand and mark the "
+                             "file `jig F9: <reason>`") from None
         if m["ksf"] > limit:
             found.append(f"{f.as_posix()}: F9: KSF {m['ksf']} is over {limit}: {m['worst']} for {m['name']}, "
                          f"5 x {m['globals']} shared globals, {m['loc']} lines / 20")
     return found
 
 
-def check_symbols(elf: str, allow: dict) -> list:
+def check_symbols(elf: str, allow: dict, unchecked: list) -> list:
     nm = os.environ.get("NM") or "nm"
     try:
         run = subprocess.run([nm, "--print-size", elf], capture_output=True, encoding="utf-8", errors="replace")
@@ -137,17 +253,32 @@ def check_symbols(elf: str, allow: dict) -> list:
     symbols = sorted({line.split()[-1] for line in run.stdout.splitlines() if len(line.split()) > 1})
     if not symbols:
         raise Unreadable(f"{nm} lists no symbol in {elf}: check the image before it is stripped")
-    return [f"{elf}: {why}: `{s}` is linked in" for s in symbols for banned, why in BANNED.items()
-            if fnmatchcase(s, banned) and not any(fnmatchcase(s, a) for a in allow)]
+    banned = {HEAP: "F4: the heap can grow"}
+    if elf_header(elf)[2] == ARM:
+        banned[SOFT_DOUBLE] = "F2: software double arithmetic"
+    else:
+        # Elsewhere the helpers' names prove nothing: a chip's ROM table lists them unused.
+        unchecked.append(f"F2 on {elf}: not an Arm image, so only -Wdouble-promotion shows a double")
+    heaps = [h for h in OTHER_HEAPS if h in symbols]
+    if heaps and HEAP not in symbols:
+        unchecked.append(f"F4 on {elf}: `{heaps[0]}` allocates without {HEAP}: the reviewer's")
+    return [f"{elf}: {why}: `{s}` is linked in" for s in symbols for name, why in banned.items()
+            if fnmatchcase(s, name) and not any(fnmatchcase(s, a) for a in allow)]
+
+
+def elf_header(elf: str) -> tuple:
+    """The image's byte order, whether it is 64-bit, its machine and its bytes."""
+    b = Path(elf).read_bytes()
+    if b[:4] != b"\x7fELF" or len(b) < 52:
+        raise Unreadable(f"{elf} is not an ELF image")
+    end = "<" if b[5] == 1 else ">"
+    return end, b[4] == 2, struct.unpack_from(end + "H", b, 18)[0], b
 
 
 def image_sizes(elf: str) -> dict:
     """The bytes the image's sections take in flash and in RAM, from its section headers."""
-    b = Path(elf).read_bytes()
-    if b[:4] != b"\x7fELF":
-        raise Unreadable(f"{elf} is not an ELF image")
+    end, wide, _, b = elf_header(elf)
     try:
-        end, wide = "<" if b[5] == 1 else ">", b[4] == 2
         offset = struct.unpack_from(end + ("Q" if wide else "I"), b, 40 if wide else 32)[0]
         entry, count = struct.unpack_from(end + "HH", b, 58 if wide else 46)
         sizes = {"flash": 0, "ram": 0}
@@ -156,7 +287,7 @@ def image_sizes(elf: str) -> dict:
             if flags & 2:  # SHF_ALLOC: it takes memory on the target
                 sizes["flash"] += size if kind != 8 else 0  # SHT_NOBITS: zeroed at startup, not stored
                 sizes["ram"] += size if flags & 1 else 0  # SHF_WRITE
-    except (struct.error, IndexError):
+    except struct.error:
         raise Unreadable(f"{elf} is cut short") from None
     if not any(sizes.values()):
         raise Unreadable(f"{elf} has no section that takes memory")
@@ -199,19 +330,24 @@ def main() -> int:
         ap.error("nothing to check: name a source folder, --elf, or both")
     if args.budget and not args.elf:
         ap.error("--budget needs --elf, the image it measures")
+    unchecked = []
     try:
-        found = check_sources(args.src_dirs, args.max_ksf)
+        found = check_sources(args.src_dirs, args.max_ksf, unchecked)
+        if not args.src_dirs:
+            unchecked.append("F9: no source folder named")
         if args.elf:
             budget = read_budget(args.budget) if args.budget else {}
-            found += check_symbols(args.elf, budget.get("allow", {}))
-            if "flash" in budget or "ram" in budget:
-                sizes = image_sizes(args.elf)
-                found += [f"{args.elf}: F3: {k} takes {sizes[k]} bytes, over its budget of {budget[k]}"
-                          for k in sizes if k in budget and sizes[k] > budget[k]]
+            found += check_symbols(args.elf, budget.get("allow", {}), unchecked)
+            sizes = image_sizes(args.elf)
+            found += [f"{args.elf}: F3: {k} takes {sizes[k]} bytes, over its budget of {budget[k]}"
+                      for k in sizes if k in budget and sizes[k] > budget[k]]
+            unchecked += [f"F3 on {k}, which takes {sizes[k]} bytes: no budget for it" for k in sizes if k not in budget]
+        else:
+            unchecked.append("F2, F3 and F4: no --elf")
     except (Unreadable, OSError) as e:
         print(f"elf_ksf_check: {e}", file=sys.stderr)
         return 2
-    for line in found:
+    for line in [*found, *(f"not checked: {u}" for u in unchecked)]:
         print(line, file=sys.stderr)
     return 1 if found else 0
 

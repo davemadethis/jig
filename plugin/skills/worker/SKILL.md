@@ -4,6 +4,7 @@ description: The worker - build a job's spec in its worktree, prove it with evid
 ---
 
 Read `.jig/process/rules/rules-jobs.md`, `rules-handoff.md` and `rules-workflow.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
+In a repo with `.jig/process/rules/rules-firmware.md`, read it too: its rules bind the firmware you write.
 `jig` below is `python3 .jig/jig.py`. Your settings are the worker's (`jig roles`). Your
 steps are work, handoff, fix and sync; `jig next` decides what comes after each. One session
 keeps the build through every fix and sync: you are that session.
