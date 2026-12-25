@@ -11,6 +11,8 @@ joined-from: 01MA26XHW2DDVXAY2PGGTV7VJX
 
 Source: a repo on jig, 2026-12-14: "survey's homeless documents come with no provenance". The owner, after `jig update` said 7 documents have no home and survey listed them, wanted "not just their names but when they were made, why, from where, etc".
 
+Build after `survey-page-paths`
+
 ## Why
 1. Why can't the owner place a stray from survey's list? Each line is a path, a line count, an inbound count and a last-commit date: nothing says who made it or why. [seen]
 2. Why is that missing? Survey reads `git log -1` and an inbound count. It never reads the commit that added the file, though git and `jig merge` recorded it then. [seen]
