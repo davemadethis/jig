@@ -1,7 +1,7 @@
 {
   "family-machinery-goes": {
     "spec": ".jig/project/specs/family-machinery-goes.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/templates/jig/process/rules/rules-metarepo.md",
@@ -48,7 +48,8 @@
       "plugin/skills/release/SKILL.md",
       "plugin/templates/jig/process/rules/rules-roadmap.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "roadmap-waits": {
     "spec": ".jig/project/specs/roadmap-waits.md",
