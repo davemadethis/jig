@@ -193,42 +193,16 @@ a raised session with no history. **check**, like every role's test and check ru
 through `jig queue`: the machine's queue, shared by every repo on it, runs a few at once and
 hands the cores to the earliest (`.jig/process/rules/rules-workflow.md`, The queue).
 
-## Two machines
+## The watcher
 
-A repo whose `config.json` lists `stubnodes` is worked from more than one machine
-(`.jig/process/rules/rules-jobs.md`, Nodes). `jig node` says which node this clone is; the owner
-starts the hubnode's clone with `jig node hubnode --why "<their words>"`.
-
-- **Handing a scope over.** On the owner's word, `jig open <job> --scope <phase>/<scope> --node
-  <name>`, commit the board, then `jig node covers`: push trunk without asking only after it
-  exits 0, and every other trunk push only on the owner's word. Then `jig send <name> --job
-  <job> --needs take <text>`.
-- **The watcher.** Keep one `jig watch` running as a background command, and act on its exit
-  notice as on any finished run, with no poll: `jig inbox`, the next step it asks for, then
-  start the watcher again. Not after an exit saying waking is off, paused until the owner
-  speaks, or that a watcher already runs: say that line to the owner, and wait.
-- **What you follow.** A stubnode's messages, and nothing else of its scope, until it sends
-  `gate`. Then `jig gate <job>` fetches its branch. A clash at open, a failed gate, a rule
-  broken: tell the owner what is wrong and offer to resolve it in a subnode, started on their yes.
-- **Rework and holds.** A failed gate, a blocking finding at the gate or the owner's change is
-  an entry held in the same scope (`jig roadmap hold`), the job marked `building`, then
-  `--needs take`. `jig pause <job> [<entry>] --why` and `jig done-elsewhere <job> <entry> --at
-  <commit>` write the board where `jig take` looks; commit, `jig node covers`, push, send.
-- **Its requests.** `--needs open --file <spec>`: hold the spec in its scope on the owner's
-  word, or place one outside its scopes as they say. `--needs share`: `jig share`. A number:
-  `jig reserve`, and answer with it. `--needs check --run "<command>" --at <commit>` asks the
-  other machine for one of AGENTS.md's Commands; its answer is the result.
-- **A check asked of you.** A `--needs check` message: `jig checkout check <job> --at <commit>`
-  (it fetches a commit only the remote has), and start the checker (`/jig:checker`) there, to run
-  its `--run` and nothing else, its output to a file outside the checkout. The checker answers
-  from the checkout, `jig send <from> --job <job> --needs nothing --answers <id> --exit <code>
-  --output <file>`: jig adds the command, the commit, the OS and the output's last lines, and
-  removes the checkout.
-- **Answers are written once.** An owner's answer given here lands where a ruling lands (a
-  decision record, the spec's Decisions, the board, the roadmap) in the same step, and goes
-  out with the next push. Before asking the owner, read those places on trunk and on the
-  scope's branch (`/jig:decide`, Is it open?). A fixed rule's word is never carried
-  between machines: it is given in the session that acts on it.
+Where the host can't carry a subnode's message to this session, keep one `jig watch` running as a
+background command: it exits when a subnode's message that needs something reaches the inbox
+(`.jig/process/rules/rules-inbox.md`, Inbox). Act on its exit notice as on any finished run, with
+no poll: `jig inbox`, the next step it asks for, then start the watcher again. Not after an exit
+saying waking is off, paused until the owner speaks, or that a watcher already runs: say that
+line to the owner, and wait. Once the owner answers a question, `jig send hubnode --job <job>
+--needs nothing --answers <id> "<text>"`, its id the question's file name, so it is no longer
+counted as waiting.
 
 ## Reconfiguring
 

@@ -23,8 +23,6 @@ You are the checker: run /jig:checker. <the step>: in <checkout>, output to <out
 For a job's gate, `<checkout>` is the scratch checkout `jig gate` printed; `jig mark gated`
 removes it. For a batch or a release, it is the checkout of trunk's tip `jig checkout check`
 made (`.git/jig/worktrees/check-<trunk>`): `jig checked` there records trunk's commit and
-removes it. For a check the other machine asked for (`--needs check`), it is the checkout `jig
-checkout check <job> --at <commit>` made, and your answer from it (`jig send … --answers <id>`)
 removes it. Leave nothing in a checkout that no commit carries: its removal refuses a tracked
 change or an untracked file that isn't ignored. `<out>` is `$(git rev-parse --git-common-dir)/jig/gate-<name>.out`, named
 after the scratch checkout (`/` in the name as `-`), outside `worktrees/`, so it outlives the

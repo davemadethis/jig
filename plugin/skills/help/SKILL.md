@@ -41,8 +41,6 @@ designed in it.
   session-start line asks for it where there is work.
 - **Most days:** `/jig:rig`: what can start, what waits, and one batch of decisions for you.
   `/jig:decide` draws every decision open for you, and every held one, as one card.
-- **On a second machine:** `/jig:stubnode`: makes the session the hubnode for the scopes handed
-  to that clone. The session-start line asks for it in a clone `jig node` names a stubnode.
 - **After a plugin update:** `/jig:update`: brings the repo's copy of jig up to the plugin, a
   dry run first.
 - **When jig misbehaves:** `/jig:feedback`: reports a bug in jig itself, without patching your

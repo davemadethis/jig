@@ -106,10 +106,6 @@ takes it.
 
 ## 🛠️ Beyond one session
 
-- **Two machines.** Your hubnode can hand a roadmap scope to a
-  [stubnode](docs/glossary.md#stubnode) on your other computer. The stubnode builds the scope
-  and sends it back for the gate. The two talk through the repo, and `jig watch` wakes a
-  session when a message needs it. [More](docs/workflows.md#two-machines).
 - **Designers and sketchers.** A [designer](docs/glossary.md#designer) is a design session for a
   repo, or for one product in it, kept outside the repo. It keeps your running record of what
   it designs and never edits the repo. A [sketcher](docs/glossary.md#sketcher) sketches for one

@@ -64,7 +64,7 @@
         },
         {
           "id": "build",
-          "text": "The build work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: spec: trim; spec: fix-2026-12-23; spec: start-unasked; then the second trim: spec: stubnodes-go; spec: cites-list; spec: worker-chain, early so one start can finish a job; spec: family-machinery-goes; spec: family-declaration; spec: roadmap-waits; spec: roadmap-entries; spec: moves-by-hand; spec: links-report; spec: publics-from-one-repo; spec: coordinator-reads-heads; then spec: jig-modules; spec: tests-by-module; spec: skills-point-only; spec: one-header-reader; spec: empty-check; spec: check-records; spec: handoff-review-flow; spec: hubnode-guardrails; spec: standards-rulesets; staged: one-way.md, the sweep that does each job one way; and last, spec: review-to-cut, which traces what the second trim left and brings each cut to the owner.",
+          "text": "The build work in sequence, trim first so later jobs rewrite less, the efficiency work early. Holds, in order: spec: trim; spec: fix-2026-12-23; spec: start-unasked; then the second trim: spec: stubnodes-go; spec: cites-list; spec: worker-chain, early so one start can finish a job; spec: one-header-reader, before the specs that add to the header; spec: family-machinery-goes; spec: family-declaration; spec: roadmap-waits; spec: roadmap-entries; spec: moves-by-hand; spec: links-report; spec: publics-from-one-repo; spec: coordinator-reads-heads; then spec: jig-modules; spec: tests-by-module; spec: skills-point-only; spec: empty-check; spec: check-records; spec: handoff-review-flow; spec: hubnode-guardrails; spec: standards-rulesets; staged: one-way.md, the sweep that does each job one way; and last, spec: review-to-cut, which traces what the second trim left and brings each cut to the owner.",
           "after": [
             "alpha/release-0-19",
             "alpha/release-0-21-1"
@@ -76,6 +76,7 @@
             "01MAK8DXS97CWG12PV08CV358C",
             "01MAK8DYBRVBNT7CJ90YEPH2S2",
             "01MA26XHW00PF09JAVG5FT39Y0",
+            "01MA26XHVV337FE8E7NF1EKANA",
             "01MAK8DZ5805E1XRSSFKEF4Y0M",
             "01MAK8DZY8VHCBH73YASNBZA5X",
             "01MA26XHVXC32RTW4RKFJ3ZGE4",
@@ -87,7 +88,6 @@
             "01MA26XHVTS4F4PH0YPF5JGAK0",
             "01MA26XHVY18VE22S2SJJ8FQCN",
             "01MA26XHVYV1RQYRP1QE4VVTJ8",
-            "01MA26XHVV337FE8E7NF1EKANA",
             "01MA26XHVRKZYND2SDBNN6HXTY",
             "01MA26XHVKCRXGWP2V3DKH2164",
             "01MA26XHVSWWP5F8H8ZNDSSZYW",
@@ -153,10 +153,8 @@
             "01MA2X73FVAE7BY7D9WY6HWK9K",
             "01MAHGVD2QRR98FV8KT248FR0X",
             "01MAHJP7J5ZHRKKSBVDB7MF62A",
-            "01MAMQ9S3T83JG0RHY17A1BWPS",
-            "01MANGKB0SHCWNFNK3YRQZRYKH",
-            "01MA26XHW5A7YTMH7F4RTXJNJ2",
-            "01MA26XHW56B1S5B5V9QBGZNBV"
+            "01MANH1A1DNY19V08V64YHZP3F",
+            "01MANGKB0SHCWNFNK3YRQZRYKH"
           ]
         },
         {
@@ -172,7 +170,7 @@
             "01MA26XHYM15FA2GNFPXFD1S9G",
             "01MAHJAEWT6ACCYQWPF2HB4VP6",
             "01MA26XHVS5BQ8PY76MX4X186T",
-            "01MA26XHW573WCVR3N9M56GE5G"
+            "01MANH1A1DNY19V08V64YHZP3F"
           ]
         },
         {
