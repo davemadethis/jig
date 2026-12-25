@@ -95,7 +95,7 @@ change, and only a new family changes one file, never the rules.
 |---|---|---|---|
 | Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `python3 .jig/jig.py open` | merge only on the owner's word or a live grant's |
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a job's third blocking review starts Bug |
-| Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
+| Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing, nor one whose cites file matches both sides apart from stamps |
 | Bug | bug → spec ⇢ Job | a job's third blocking review, a feedback group, or the owner's `/jig:investigator` | never on a session's own reading that something is broken |
 | Feedback | group + sort ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo | one bug + spec per root cause; an obvious flaw skips bug, into an unopened spec or the round's fix spec |
 | Draft | spec \| group \| bug ⇢ read → merge | `python3 .jig/jig.py open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |

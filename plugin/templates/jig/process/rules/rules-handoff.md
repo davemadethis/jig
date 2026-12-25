@@ -79,7 +79,9 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    it gated: the hubnode marks it back (`jig mark <job> ready`) first, and the new note is
    gated again, so a gated state never outlives the note it was gated on.
    The review needn't be HEAD itself. A clean `jig sync` of a reviewed commit hands off with
-   no new `jig reviewed`: the merge carries nothing a reviewer didn't see. A fix, or a sync
+   no new `jig reviewed`: the merge carries nothing a reviewer didn't see. Nor does a commit
+   that only re-stamps cites rows, a sync whose cites conflict was settled by one included
+   (`rules-docs.md`, Cites); it still needs a check. A fix, or a sync
    resolved by hand, is refused, naming the files, until it has a review-change (`rules-workflow.md`, Workflow;
    working alone, a fix after a committed note gets a full review). So is a review whose
    record has blocking findings: Fix first.
