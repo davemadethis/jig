@@ -31,6 +31,8 @@ Source: a repo on jig, 2026-12-15: "A failing test made to pass by changing its 
 Source: a repo on jig / 2026-12-15 (staged as feedback-2026-12-15-test-setup-masks-failure.md)
 Source: the owner, 2026-12-22, in a session in a folder that is not a jig repo: "never reference numbered or lettered items like rule 11 and R-07 in decision cards, describe what the thing is so that a reader without memory or access to the subject items would be able to understand just from the provided context." (staged as feedback-2026-12-22-decision-cards-plain-words.md)
 
+Build after `worker-chain`
+
 ## Amendment, 2026-12-17: only the owner's word binds
 The investigator's run on the three 2026-12-15 reports. The owner, 2026-12-17, on the run: "think about the solutions in first principles, not patches".
 

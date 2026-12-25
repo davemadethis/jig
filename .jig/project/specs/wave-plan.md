@@ -17,6 +17,7 @@ Source:
 - The owner, 2026-12-21: approved folding a multi-model wave design's optimizations into one planning step run at wave time, because specs change right up until a wave is planned. Approved Topology A: one worker session per job, with allowed subagents for checks and for adversarial reviews, and pre-started session pools only as a fallback on hosts without subagents.
 
 Build after `queue-slot-env`
+Build after `worker-chain`
 
 ## Intent
 

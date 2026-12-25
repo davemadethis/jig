@@ -9,6 +9,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 - **Breaking:** stubnodes are gone: no hubnode on a second machine, no scope handed over. `jig take`, `jig pause`, `jig done-elsewhere` and `jig node`, `jig open --scope --node`, `jig watch --once`, and `jig send`'s needs take, gate, share, open and check (with `--file`, `--run`, `--at`, `--exit` and `--output`) are gone. Reach the one hubnode session from another machine by remote control. `jig send hubnode` writes into the trunk checkout's inbox and pushes nothing. A config holding `stubnodes` is refused at commit, and `jig update` lists it: delete the key.
 
+### Added
+
+- `jig cites` and `.jig/product/cites.json`: a repo lists the files and sections it relies on in other registered repos, each row stamped with the text's hash and the cited commit, optionally guarding this repo's files that implement it and holding a tag of the cited repo. `jig cites` lists the rows whose text changed, is missing, sits behind a newer tag or is in a repo not on this machine; `jig cites stamp` re-stamps one; `jig cites path` prints where a held file is. `jig release` refuses while any row is open, and the commit hook refuses a change to a guarded file unless its row is re-stamped on the branch. A docs repo whose text others hold sets `"held": true` to keep a changelog line for each changed doc.
+
 ### Changed
 
 - A worker starts its own reviewer as a subagent, in a fresh context, and records the review itself, so one start can take a job from build to handoff. After a worker's third blocking review the investigator makes one fix itself, once you have ruled on its bug spec; if that is blocked too, a new worker takes the job from its fix brief with three strikes of its own. `jig next` names each of these: `investigate`, `bug fix`, `work <n>`, and `fresh context, the worker starts it` for a review.

@@ -98,6 +98,7 @@ Jobs, for anyone:
 - `python3 .jig/jig.py roles` prints each role's [tier](glossary.md#tier) and [effort](glossary.md#effort).
 - `python3 .jig/jig.py flows` prints each [workflow](glossary.md#workflow)'s steps.
 - `python3 .jig/jig.py sync` brings trunk into a job.
+- `python3 .jig/jig.py cites` lists the rows of `.jig/product/cites.json` whose cited text changed, is missing, sits behind a newer tag of the cited repo, or is in a repo not on this machine. `cites stamp <cite>` re-stamps a row once someone has read the change (`--hold <tag>` moves a held row), and `cites path <cite>` prints where a held row's file is at its tag, filled under `.git/jig/` and never committed.
 - `python3 .jig/jig.py reviewed` records that a commit had its review.
 - `python3 .jig/jig.py checked` records that the complete check passed.
 - `python3 .jig/jig.py handoff` writes the handoff note.
@@ -168,6 +169,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `decision` | 0.10.0 | anyone | Print a decision record (or an idea) and its supersedes chain |
 | `glossary` | 0.17.0 | anyone | A glossary term: its heading path, definition, fields and controlling repo; `glossary add` writes one in its sorted place |
 | `sync` | 0.3.0 | worker, hubnode | Bring in the upstream: trunk on a job; the metarepo on a pararepo's trunk |
+| `cites` | next | anyone | The rows of `.jig/product/cites.json` whose cited text changed, is missing or a held tag is behind |
 | `reviewed` | 0.3.0 | hubnode, reviewer | Record that HEAD has had its review |
 | `roles` | 0.13.0 | anyone | Each role's model tier and effort in effect |
 | `flows` | 0.13.0 | anyone | Each workflow's steps, who does each, and its session links |
@@ -258,6 +260,9 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `sync` | `--answered` | 0.12.2 | Pararepo trunk: delete these open buffer claims as answered |
 | `sync` | `--in` | 0.12.2 | The metarepo release that answered them |
 | `sync` | `--reason` | 0.12.2 | Why that release answers them, recorded in each row |
+| `cites` | `stamp` | next | Write a row's hash and the cited commit, once someone has read the change |
+| `cites` | `path` | next | Print where a held row's file is at its tag, in an uncommitted folder under `.git/jig/` |
+| `cites` | `--hold` | next | Stamp: hold the row at this tag of the cited repo |
 | `reviewed` | `--tier` | 0.4.0 | The model tier the review ran at |
 | `reviewed` | `--effort` | 0.4.0 | The effort it ran at |
 | `reviewed` | `--ran` | 0.4.0 | What it ran on, in the tool's own words |
