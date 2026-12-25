@@ -15,7 +15,7 @@ so a branch can't weaken the rules it's judged by.
   break and indentation is found, but not one with a comment mark between) or file name that holds
   your name, email, home folder, machine username or session id,
   or names a registered repo outside this repo's [family](glossary.md#family) by anything but its
-  [token](glossary.md#token), and print the `jig repos family` line that would let it pass. A commit outside the
+  [token](glossary.md#token), and say that a repo sharing this one's `head` is named plainly. A commit outside the
   [job](glossary.md#job)'s files, a scarce number the branch doesn't hold, a [workaround](glossary.md#workaround) with
   no workaround record, or a code file no [system](glossary.md#system) claims is refused, with the reason.
   So is a change to a file under a `.jig/product/cites.json` row's `guards` that the row's stamp
@@ -26,10 +26,10 @@ so a branch can't weaken the rules it's judged by.
   refused, naming each file, and so is a `public` glob matching `.jig/`, a public listed with no
   classification, or a classification for a repo it doesn't list. A config whose
   [family](glossary.md#family) keys don't fit (`.jig/process/rules/rules-repos.md`) is refused too:
-  an unknown `type`, `head` and `members` both set, a kind its type doesn't take, no `visibility`,
-  `publics` on a repo that isn't private, and the older keys meta, paras, pair and side,
-  each named with its new key, since they move by hand; so is a `firmware` other than true. While trunk's config holds side or pair,
-  every other commit and every push is refused until they are moved.
+  `head` beside `family` or `docs_only`, no `visibility`, `publics` on a repo that isn't private, and
+  `kind`, `type`, `members`, `meta`, `paras`, `pair` and `side`, each named with its hand step; so is a
+  `firmware` other than true. While trunk's config holds one of those seven, every other commit and
+  every push is refused until they are gone.
   In a repo with a [database under the data rules](data.md), so is a migration that drops a table
   or a column, drops a schema with `CASCADE`, truncates or deletes rows with no `-- jig D23:` line before it carrying the owner's
   quoted words and a restore point, a migration holding `jig development`, the development database's mark (D19),
@@ -86,7 +86,7 @@ minute. It has five hooks:
   [hubnode](glossary.md#hubnode) or [subnode](glossary.md#subnode), and which job. A session
   that lost its instructions to compaction is told again. It runs in any repo with a `.jig/`
   folder, and it only reads and prints.
-  A public export's clone (`visibility: public` in a meso family, as the export writes it) is
+  A public export's clone (its config says `visibility: public` and nothing else, as the export writes it) is
   named as one, published from a private source, where nothing runs, and nothing about jobs.
 
 ## Opting in

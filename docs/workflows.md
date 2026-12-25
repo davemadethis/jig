@@ -41,10 +41,10 @@ never writes code, edits a member repo or owns a roadmap. Its hubnode keeps the 
 snapshot for a change that crosses families, commits them all, and shows you one list of what
 waits on you across the families when you ask what is open.
 
-How it settles follows the family's type. In a mono family its settlement is a staged
-`decisions` item in the metarepo, which that hubnode resolves on your word. In a poly family it
+How it settles follows the family's head. Where that is a metarepo, its settlement is a staged
+`decisions` item in the metarepo, which that hubnode resolves on your word. Where it holds code, it
 works one-on-one with each member's hubnode, and each member's part lands there as its own
-staged item. In a meso family it works with the private repo's hubnode alone. Each settlement
+staged item. A public runs no session, so its private repo's hubnode answers for it. Each settlement
 collects positions blind, settles the parts that trade against each other as one package in at
 most two rounds. The coordinator then sees it carried out: it rehearses its instructions, and
 each hubnode its own part, in throwaway copies; each hubnode asks you everything it still needs in
@@ -116,10 +116,10 @@ tag and any push.
 
 ## Exports
 
-A repo can keep its working material private and still publish. In a meso relationship the
+A repo can keep its working material private and still publish. The
 private repo is the source of truth and each of its publics is generated from it:
-`visibility: private` in `.jig/process/config.json`, with its publics listed (as a meso family's
-head, its `members`; otherwise `publics`), makes a repo export. Its
+`visibility: private` in `.jig/process/config.json`, with its publics listed in
+`publics`, makes a repo export. Its
 `.jig/process/export.json` lists every tracked file as public or private, once per public, and the
 commit hook refuses a file in neither list or in both. `.jig/` is always private. Its pushes go only to
 remotes nobody else can read.
@@ -182,7 +182,7 @@ command that lets your desktop app start these sessions without a permission pro
 what, what waits on you (the notes sessions left you among it), and the [roadmap](glossary.md#roadmap)'s next step. Then it asks you one batch of decisions
 and acts on your answers. `/jig:rig auto` writes the specs and starts the jobs it can without
 asking, and leaves your questions open for later. In a [family](glossary.md#family) it opens with the family's
-type, head and members, and who couldn't be reached.
+name, head and members, or the head it couldn't find.
 
 A roadmap scope with two or more specs that can start now is a wave. The rig prints one `wave:`
 line for it, with the sessions it needs: per job a worker and two reviewers, and per wave a

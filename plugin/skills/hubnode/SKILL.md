@@ -383,8 +383,8 @@ fixed in the private repo and released again: never edit a public clone.
 
 ## A family
 
-`jig status` opens with the family (`.jig/process/rules/rules-repos.md`): its name, type, head and
-members, and who wasn't reached. A public's issues and pull requests are the owner's to read on
+`jig status` opens with the family (`.jig/process/rules/rules-repos.md`): its name, head and
+members, or the head that isn't on this machine. A public's issues and pull requests are the owner's to read on
 the remote: never read them yourself, and never start a session in the public clone.
 
 What this repo asks of another is a file staged there (`/jig:stage`), and that repo's owner
@@ -449,7 +449,7 @@ column its waits put it in. Nothing writes a view file: states are read live.
 
 ## A family change
 
-In a repo with a family name (`jig repos`), a change whose Touches cross two or more of the
+In a repo of a family (`jig status` opens with its line), a change whose Touches cross two or more of the
 family's repos goes to the family's coordinator (`/jig:coordinator`), which settles it with
 each member's hubnode; you take your part as it sends it. Message the coordinator your
 introductions name: the introductions file beside the repos list (`jig repos` prints its path),

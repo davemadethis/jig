@@ -30,9 +30,9 @@ Already on jig? Run `/jig:update` in each repo. It refreshes jig's own files and
 converts nothing, and its dry run lists each step you have left by hand. A repo below 0.22.0
 updates to 0.22.0 first.
 
-Coming to 0.23.0, every [family](docs/glossary.md#family) is written one way: a repo's config
-says its `visibility`, its family's `type`, `head` and `members`, and the `publics` it exports
-to. Follow the steps in the 0.23.0 release notes. In a family, do the head first.
+A repo's config says its `visibility`, the `publics` it exports to, whether it holds docs only
+(`docs_only`), and the `head` of its [family](docs/glossary.md#family); the head names the `family`.
+Coming from an older version, write them by hand from the release notes' steps, the head first.
 
 ## 🧭 A first job
 
@@ -113,7 +113,7 @@ takes it.
   for the widget in fw".
 - **Privacy.** In a repo with a public remote, your name, email, home folders, machine
   username and session ids never enter a commit. Your other repos appear only as a token,
-  `repo-` and 8 hex digits, unless they share this repo's family (`jig repos family`). The
+  `repo-` and 8 hex digits, unless their configs name the same family head as this one's. The
   commit hook checks what each commit adds, and pre-push checks again.
   `jig privacy history` lists what older commits already hold. [More](docs/hooks.md#git-hooks).
 - **Exports.** A private repo can publish one or more public repos. `jig export` writes each

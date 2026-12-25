@@ -103,12 +103,8 @@ STAMP = 19
 BOARD_DEFAULTS = {
     "version": STAMP,
     "name": "",            # init and update fill it with the folder name; staging's targets match it
-    # What kind of repo this is (REPO_KINDS) and its family (rules-repos.md): every key is in
-    # every config, null where unused, so one file says what the repo is.
-    "kind": "ortho",
-    "type": None,
-    "head": None,
-    "members": None,
+    # Who may read the repo, and the publics a private one exports to (rules-repos.md): in every
+    # config. What ties it to other repos (docs_only, head, family) is written only where it holds.
     "visibility": None,
     "publics": None,
     "trunk": "main",
@@ -121,23 +117,22 @@ BOARD_DEFAULTS = {
     # not be allowed to redistribute vendor PDFs, so it's the repo's call.
     "reference_files": "",
 }
-# An orthorepo stands alone; a metarepo holds a family's shared definitions, docs only; a
-# pararepo has a metarepo, and reads its text on that repo's trunk.
-REPO_KINDS = ("ortho", "meta", "para")
 KIND_NAMES = {"ortho": "an orthorepo", "meta": "a metarepo", "para": "a pararepo"}
-# A family (rules-repos.md): its name in the registry, and in each repo's config the family's
-# `type`, its one `head`, the head's `members`, the repo's `visibility`, and the `publics` a
-# private repo exports to when it isn't a meso family's head. Read only by links_of and
-# family_record: every other question about other repos filters what they return.
-FAMILY_TYPES = ("mono", "meso", "poly")
 VISIBILITIES = ("public", "private")
-LINK_KEYS = ("type", "head", "members", "visibility", "publics")
-# The kinds a family's head and members are, by its type; a meso family's are any kind.
-TYPE_KINDS = {"mono": ("meta", "para"), "poly": ("ortho", "ortho")}
-# The keys an older jig wrote, each with the key it moved to. Moved by hand, by the release
-# notes' steps: jig update converts none of them.
-OLD_FAMILY_KEYS = {"meta": "`head`, with `type: mono`", "paras": "`members`, with `type: mono`",
-                   "pair": "`publics`, or a meso family's `members`", "side": "`visibility`"}
+# The config keys that said a repo's kind and family before docs_only, head and family did, each
+# with its hand step. While trunk's config holds one, jig can't tell what the repo may hold or
+# what may leave it, so nothing else is committed, pushed, released or exported.
+REMOVED_FAMILY_KEYS = {
+    "kind": "delete the key, and in a docs-only repo set `docs_only: true`",
+    "type": "a family has no type: delete the key",
+    "members": "each member names its `head`, and the head sets `family`, the family's name; a public a "
+               "private repo exports to goes in `publics`; then delete the key",
+    "meta": "name that repo in `head`, then delete the key",
+    "paras": "each of them names this repo in its own `head`; delete the key",
+    "pair": f"list the public in `publics`, its classification under its name in {DIR}/process/export.json, "
+            "then delete the key",
+    "side": "say `visibility`, public or private, then delete the key",
+}
 # A release tag, in every repo: vX.Y.Z, or an older vX.Y.
 TAG_PATTERN = r"^v\d+\.\d+(\.\d+)?$"
 # Board keys a jig feature used that is gone: the commit hook refuses a config holding one, and
@@ -145,10 +140,14 @@ TAG_PATTERN = r"^v\d+\.\d+(\.\d+)?$"
 GONE_BOARD_KEYS = {"stubnodes": "a hubnode on a second machine is gone (remote control reaches the one hubnode): delete the key",
                    "pin": "a citing repo records the text it holds in its cites list (rules-docs.md, Cites): delete the key",
                    "contract_paths": "a row of the cites list guards the files that follow another repo's text "
-                                     "(rules-docs.md, Cites): delete the key"}
+                                     "(rules-docs.md, Cites): delete the key",
+                   **REMOVED_FAMILY_KEYS}
 # Board keys jig reads but never writes: absent means jig's defaults, so update adds none of
 # them. Each new optional key goes here, or update calls it unknown.
 BOARD_OPTIONAL = (
+    "docs_only",           # true in a repo that holds docs and no code (rules-repos.md)
+    "head",                # the `jig repos` name of the repo that heads this one's family
+    "family",              # the family's name, in its head only
     "derived_files",       # globs derive.sh writes; jig merge commits what they match
     "roles",               # overrides ROLES' tiers and efforts, each with a reason
     "findings",            # {"<kind>:<path>": "approved" | "deferred: <where>" | "exception: <reason>"}: the owner's answer to each finding
@@ -159,7 +158,7 @@ BOARD_OPTIONAL = (
     "hazard_signoffs",     # {hazard: YYYY-MM-DD}: the day the owner signed off each of SIGNED_HAZARDS
     "held",                # true in a docs repo whose text other repos hold a tag of (rules-docs.md, Cites)
 )
-# A meso relationship (rules-export.md): a private repo, the source of truth, and the publics its
+# A private repo that exports (rules-export.md) is the source of truth of the publics its
 # export writes. The classification is a file under .jig/process/, so it lives only in the
 # private repo and a job may change it on its branch (R5 keeps the config trunk's).
 EXPORT = f"{DIR}/process/export.json"
@@ -1177,9 +1176,8 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
         try:
             new_cfg = json.loads(raw)
             out += role_settings(new_cfg)[1]
-            out += kind_problems(new_cfg) if isinstance(new_cfg, dict) else []
             out += family_problems(new_cfg) if isinstance(new_cfg, dict) else []
-            out += data_config_problems(new_cfg, root) if isinstance(new_cfg, dict) else []
+            out += data_config_problems(new_cfg) if isinstance(new_cfg, dict) else []
             if isinstance(new_cfg, dict) and new_cfg.get("firmware", True) is not True:
                 out.append(f"{CONFIG}: `firmware` must be true, or left out: listed `boards` turn "
                            f"{FIRMWARE_RULES} on too, so false would turn nothing off")
@@ -1188,17 +1186,17 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     # A private repo that exports classifies every file it tracks, judged by the config this
     # commit leaves, so the commit that names its first public is judged too (rules-export.md).
     cfg = config_of(in_index(CONFIG, staged)) if CONFIG in paths else board.data
-    if CONFIG not in paths and (unmoved := unmoved_export(cfg)):
-        out.append(unmoved)    # a commit of the config itself is family_problems' to refuse
+    if CONFIG not in paths and (unmoved := unmoved_family(cfg)):
+        out.append(unmoved)    # a commit of the config itself is gone_key_rules' to refuse
     if publics := links_of(cfg).exports:
         out += classify_rules(staged, publics)
     if SYSTEMS in paths and (raw := in_index(SYSTEMS, staged)):
         out += systems_problems(raw)
     # Genre folders are a metarepo's docs tree alone: judged by the config as this commit leaves it.
     if (SYSTEMS in paths or CONFIG in paths) and "genres" in config_of(in_index(SYSTEMS, staged)):
-        kind = kind_of(config_of(in_index(CONFIG, staged)) or board.data)
-        if kind != "meta":
-            out.append(f"{SYSTEMS}: `genres` names a metarepo's genre folders, and this is {KIND_NAMES[kind]}: remove it")
+        conf = config_of(in_index(CONFIG, staged)) or board.data
+        if not docs_only(conf):
+            out.append(f"{SYSTEMS}: `genres` names a metarepo's genre folders, and this is {KIND_NAMES[kind_of(conf)]}: remove it")
     out += coverage_rules(trunk, staged, paths)
     # The homes (rules-docs.md, Homes): a document taken in leaves its map entry, a guide restates
     # nothing its sources hold, and an invariant is stated in promises.md, never on a page.
@@ -1564,9 +1562,9 @@ HOOK = """#!/bin/sh
 if [ {name} = pre-push ]; then refs=$(cat); fi
 feed() {{ if [ {name} = pre-push ]; then printf '%s\n' "$refs" | "$@"; else "$@"; fi; }}
 [ -x "$0.local" ] && {{ feed "$0.local" "$@" || exit $?; }}
-# After a commit, only a pararepo has anything to do (its ends, for the metarepo): elsewhere
+# After a commit, only a repo with a head can have anything to do (its ends, for a metarepo): elsewhere
 # this hook stops here, so a commit costs no second run of jig.
-if [ {name} = post-commit ]; then git show {trunk}:{dir}/process/config.json 2>/dev/null | grep -q '"kind": *"para"' || exit 0; fi
+if [ {name} = post-commit ]; then git show {trunk}:{dir}/process/config.json 2>/dev/null | grep -q '"head": *"' || exit 0; fi
 copy=$(mktemp "${{TMPDIR:-/tmp}}/jig.XXXXXX") || exit 0
 git show {trunk}:{dir}/jig.py > "$copy" 2>/dev/null || {{ rm -f "$copy"; exit 0; }}
 # The Python that wrote this hook, or python3 where that path no longer runs: a Python moved
@@ -1791,7 +1789,7 @@ def cmd_hook(root: Path, args) -> int:
     # A private repo that exports never pushes where anyone can read: its publics are the
     # export's (rules-export.md). First, since that refusal holds whatever the commits hold.
     conf = config_at(Board.trunk_name(main_root())) if name == "pre-push" else {}
-    if unmoved := unmoved_export(conf):
+    if unmoved := unmoved_family(conf):
         print(f"jig: refused: {unmoved}", file=sys.stderr)
         return 1
     if links_of(conf).exports:
@@ -5211,7 +5209,7 @@ def promises_findings(root: Path, files: list[str], data: dict) -> list[dict]:
             f != f"{DIR}/jig.py" and (f.endswith(ends) or matches(f, claimed))
             for f, _, _ in grep_hits("-I", "-F", "-w", "-e", name, "--", ".", f":!{PROMISES}", cwd=root))
     records = None
-    if kind_of(config_here(root)) == "meta":
+    if is_meta(root):
         records = {f.name[:4] for f in (root / DECISIONS).glob("[0-9][0-9][0-9][0-9]-*.md")
                    if re.search(r"^- \*\*Status:\*\*\s*in force\s*$", read_text(f, errors="replace"), re.M)}
     # An entry still holding the template's `<…>` placeholders is unwritten: nothing to hold yet.
@@ -5625,7 +5623,7 @@ GENRES: tuple[str, ...] | None = None
 def load_genres(root: Path) -> None:
     global GENRES
     GENRES = None
-    if meta_repo(root):
+    if is_meta(root):
         g = config_of(read_systems_text(root)).get("genres")
         GENRES = tuple(x for x in g if isinstance(x, str)) if isinstance(g, list) else ()
 
@@ -8064,7 +8062,7 @@ def cmd_cites(root: Path, args) -> int:
 # ------------------------------------------------------------------- metarepo
 
 # A metarepo holds a set of repos' shared definitions, decisions and conventions: docs only.
-# Everything here is off unless the config's kind is meta.
+# Everything here is off unless the config says docs_only.
 # The files C2 asks a change line for: jig's fixed set, never a setting.
 ENTRY_PAGES = "docs/**/*.md"
 DECISION_STATUSES = ("open", "proposed", "accepted", "superseded", "rejected")
@@ -8103,216 +8101,154 @@ def config_here(root: Path) -> dict:
     return config_of(read_text(p, errors="replace") if p.is_file() else "")
 
 
+def docs_only(conf: dict) -> bool:
+    """Whether a repo holds docs and no code, as its config says."""
+    return conf.get("docs_only") is True
+
+
+@functools.cache
+def listed_config(name: str) -> dict | None:
+    """The trunk config of the repo a family key names, None when it isn't on this machine."""
+    loc = family_loc(name)
+    return None if loc is None else config_of(trunk_show(loc, CONFIG) or "")
+
+
 def kind_of(conf: dict) -> str:
-    """The repo's kind its config says; a config without one is an orthorepo's."""
-    return conf.get("kind") if conf.get("kind") in REPO_KINDS else "ortho"
+    """meta, para or ortho, read off a config and its head's (rules-repos.md). A head not on this
+    machine reads as docs-only: a member taken for a pararepo is given no roadmap of its own."""
+    if docs_only(conf):
+        return "meta"
+    head = links_of(conf).head
+    if not head:
+        return "ortho"
+    theirs = listed_config(head)
+    return "para" if theirs is None or docs_only(theirs) else "ortho"
 
 
 class Links(NamedTuple):
-    """A config's family keys (rules-repos.md), each as jig reads it: a value outside its shape is
-    read as unset, and family_problems refuses it."""
-    type: str | None
+    """A config's keys on other repos (rules-repos.md), each as jig reads it: a value outside its
+    shape is read as unset, and family_problems refuses it."""
     head: str | None
-    members: tuple[str, ...]
+    family: str
     visibility: str | None
-    publics: tuple[str, ...]
-
-    @property
-    def is_head(self) -> bool:
-        return self.type is not None and self.head is None
-
-    @property
-    def exports(self) -> tuple[str, ...]:
-        """The publics this repo exports to: a meso head's members, else its `publics`; none unless private."""
-        if self.visibility != "private":
-            return ()
-        return self.members if self.type == "meso" and self.is_head else self.publics
+    exports: tuple[str, ...]    # the publics it exports to; none unless private
 
 
 def links_of(conf: dict) -> Links:
     """The one reader of a config's family keys: every other site asks it."""
     conf = conf if isinstance(conf, dict) else {}
-    names = lambda v: tuple(x.strip() for x in v if isinstance(x, str) and x.strip()) if isinstance(v, list) else ()
-    one = lambda v: v.strip() if isinstance(v, str) and v.strip() else None
-    return Links(conf.get("type") if conf.get("type") in FAMILY_TYPES else None, one(conf.get("head")),
-                 names(conf.get("members")),
-                 conf.get("visibility") if conf.get("visibility") in VISIBILITIES else None,
-                 names(conf.get("publics")))
+    one = lambda v: v.strip() if isinstance(v, str) else ""
+    vis = conf.get("visibility") if conf.get("visibility") in VISIBILITIES else None
+    publics = conf.get("publics") if vis == "private" and isinstance(conf.get("publics"), list) else []
+    return Links(one(conf.get("head")) or None, one(conf.get("family")), vis, tuple(filter(None, map(one, publics))))
 
 
-def family_hand_steps(conf: dict) -> list[str]:
-    """What a 0.22.0 repo's config needs by hand to hold the family keys: the commit hook refuses
-    it until then, and `jig update` lists it."""
-    out = []
-    for k in [k for k in OLD_FAMILY_KEYS if k in conf]:
-        what = f"`{k}` is an older jig's key"
-        if conf[k] is None:
-            out.append(f"{what}, and null: delete it by hand (rules-repos.md)")
-            continue
-        out.append(f"{what}: move it to {OLD_FAMILY_KEYS[k]} by hand, by the release notes' steps (rules-repos.md)"
-                   + (f", and put {EXPORT}'s keys under the public's name" if k == "pair" else ""))
-    if conf.get("visibility") is None:
-        out.append("`visibility` must be public or private: it has none; set it by hand, the owner's word "
-                   "(rules-repos.md); any repo may be private but a public export")
-    return out
-
-
-def unmoved_export(conf: dict) -> str:
-    """Why nothing may leave a repo whose config holds a 0.22.0 side or pair, else "": jig
-    reads neither, so a private repo that exports would look like any other until they are moved."""
-    if not {"side", "pair"} & set(conf):
+def unmoved_family(conf: dict) -> str:
+    """Why nothing else may be committed here, and nothing may leave, while CONF holds a key of
+    REMOVED_FAMILY_KEYS, else ""."""
+    held = [k for k in REMOVED_FAMILY_KEYS if k in conf]
+    if not held:
         return ""
-    return (f"{CONFIG} still holds an older jig's side or pair, so jig can't tell what may leave this repo. "
-            "By hand first: " + "; ".join(family_hand_steps(conf)))
+    return (f"{CONFIG} on trunk still holds {', '.join(f'`{k}`' for k in held)}, so jig can't tell what this repo may "
+            f"hold or what may leave it ({RULES_DIR}/rules-repos.md). By hand first, in a commit of its own: "
+            + "; ".join(f"`{k}`: {REMOVED_FAMILY_KEYS[k]}" for k in held))
+
+
+def visibility_step(conf: dict) -> list[str]:
+    """The hand step a config that names no visibility needs: the hook refuses it, and update lists it."""
+    return [] if conf.get("visibility") is not None else [
+        "`visibility` must be public or private: it has none; set it by hand, the owner's word (rules-repos.md)"]
 
 
 def family_problems(conf: dict) -> list[str]:
-    """Why a config's family keys can't be committed, judged from the config alone
-    (rules-repos.md)."""
-    out = [f"{CONFIG}: {step}" for step in family_hand_steps(conf)]
-    t, head, members, vis, publics = (conf.get(k) for k in LINK_KEYS)
-    strs = lambda v: isinstance(v, list) and all(isinstance(x, str) and x.strip() for x in v)
-    if t is not None and t not in FAMILY_TYPES:
-        out.append(f"{CONFIG}: `type` must be one of {', '.join(FAMILY_TYPES)}, or null: not {json.dumps(t)}")
-    if head is not None and not (isinstance(head, str) and head.strip()):
-        out.append(f"{CONFIG}: `head` must be the head's name in `jig repos`, or null")
-    for k, v in (("members", members), ("publics", publics)):
-        if v is not None and not strs(v):
-            out.append(f"{CONFIG}: `{k}` must be a list of names in `jig repos`, or null")
+    """Why a config's family keys can't be committed (rules-repos.md): judged from the config, and
+    from its head's where that is on this machine."""
+    out = visibility_step(conf)
+    head, family, vis, publics = (conf.get(k) for k in ("head", "family", "visibility", "publics"))
+    named = lambda v: isinstance(v, str) and bool(v.strip())
+    if conf.get("docs_only", True) is not True:
+        out.append("`docs_only` must be true, or left out")
+    if head is not None and not named(head):
+        out.append("`head` must be the head's name in `jig repos`, or left out")
+    if family is not None and not named(family):
+        out.append("`family` must be the family's name, or left out")
+    if publics is not None and not (isinstance(publics, list) and all(map(named, publics))):
+        out.append("`publics` must be a list of names in `jig repos`, or null")
     if vis is not None and vis not in VISIBILITIES:
-        out.append(f"{CONFIG}: `visibility` must be public or private, not {json.dumps(vis)}")
-    links, kind = links_of(conf), kind_of(conf)
-    if head is not None and members is not None:
-        out.append(f"{CONFIG}: `head` and `members` are both set: a head lists its members and has no head, "
-                   "a member names its head and lists none")
-    elif links.type and head is None and members is None:
-        out.append(f"{CONFIG}: `type` {links.type} says this repo is in a family: a head lists its `members`, "
-                   "a member names its `head`")
-    elif not links.type and (head is not None or members is not None):
-        out.append(f"{CONFIG}: `{'head' if head is not None else 'members'}` is set with no `type`: "
-                   f"name the family's type, {', '.join(FAMILY_TYPES)}")
-    if links.type in TYPE_KINDS and kind != (want := TYPE_KINDS[links.type][0 if links.is_head else 1]):
-        out.append(f"{CONFIG}: a {links.type} family's {'head' if links.is_head else 'members'} are "
-                   f"{KIND_NAMES[want].split(' ', 1)[1]}s, and this is {KIND_NAMES[kind]}")
-    if links.type == "meso" and links.head and vis != "public":
-        out.append(f"{CONFIG}: a meso family's member is a public export, and its `visibility` is public")
-    if links.publics and vis != "private":
-        out.append(f"{CONFIG}: `publics` is set, and only a private repo exports to publics")
-    elif links.publics and not links.type:
-        out.append(f"{CONFIG}: `publics` is set in a repo in no family: a private repo of its own that exports "
-                   "is a meso family's head, listing its publics as `members`")
-    if links.type == "meso" and links.is_head:
-        if vis != "private":
-            out.append(f"{CONFIG}: a meso family's head is the private repo its members are exported from: "
-                       "`visibility` private")
-        if links.publics:
-            out.append(f"{CONFIG}: a meso family's head lists its publics as `members`: `publics` stays null")
-    return out
-
-
-class FamilyRepo(NamedTuple):
-    """One repo of a family record: its kind, its visibility, the publics it exports to, its
-    trunk checkout, and its config's family keys."""
-    kind: str
-    visibility: str | None
-    publics: tuple[str, ...]
-    loc: Path
-    links: Links
-    config: dict
+        out.append(f"`visibility` must be public or private, not {json.dumps(vis)}")
+    if head and family:
+        out.append("`head` and `family` are both set: only a family's head names the family, and a head has no head")
+    if named(head) and name_in(head, {conf.get("name") or ""}):
+        out.append("`head` names this repo: a family's head has none, so leave the key out")
+    elif named(head) and (theirs := links_of(listed_config(head) or {}).head):
+        out.append(f"`head` is {head}, which names a head of its own, {theirs}: a head has no head, so name that one")
+    if head and docs_only(conf):
+        out.append("`head` and `docs_only` are both set: a docs-only repo is its family's head")
+    if publics and vis != "private":
+        out.append("`publics` is set, and only a private repo exports to publics")
+    return [f"{CONFIG}: {x}" for x in out]
 
 
 class FamilyRecord(NamedTuple):
-    """A repo's family (family_record): this repo's name, the family's name, its type, the head's
-    name ("" outside a family), each repo reached (the head first), the head's members, each name
-    not read as `unreached` names it, and each member whose own config doesn't name the head."""
+    """A repo's family (family_record): this repo's name, the family's name, the head's name (""
+    outside a family), the checkout of each repo here (the head first), the members' names, and
+    whether the head isn't on this machine."""
     me: str
     name: str = ""
-    type: str | None = None
     head: str = ""
-    repos: dict = {}
+    repos: dict[str, Path] = {}
     members: tuple[str, ...] = ()
-    unreached: tuple[str, ...] = ()
-    disagree: tuple[str, ...] = ()
+    headless: bool = False
 
     def loc_of(self, name: str) -> Path | None:
         """The checkout of the family's repo NAME names, by its listed name or any name `jig
         repos` gives its folder; None for one the record doesn't hold."""
         if name in self.repos:
-            return self.repos[name].loc
+            return self.repos[name]
         p = repo_path(name)
-        return next((r.loc for r in self.repos.values() if p is not None and r.loc.resolve() == p.resolve()), None)
+        return next((r for r in self.repos.values() if p is not None and r.resolve() == p.resolve()), None)
+
+
+def head_key(conf: dict, own: str) -> str:
+    """What names a repo's family on this machine: its head's `jig repos` name, or the name its
+    config gives a head not listed here; its OWN where it has no head."""
+    head = links_of(conf).head
+    return own if not head else entry_of(head) or head.casefold()
+
+
+@functools.cache
+def family_heads() -> dict[str, str]:
+    """{`jig repos` name: its family's head_key}, by each listed repo's trunk config: the one place
+    that says which repos are a family."""
+    return {n: head_key(listed_config(n) or {}, n) for n in load_repos()}
 
 
 def family_record(loc: Path | None = None, conf: dict | None = None) -> FamilyRecord:
-    """The family of the repo checked out at LOC (this one), built on each call and stored
-    nowhere: its name from the registry, and every member's keys from its trunk config, the
-    others reached through `jig repos`. Every question about other repos filters it. CONF,
-    where given, is this repo's config in place of its trunk's: a commit's, or one not yet
-    committed."""
+    """The family of the repo checked out at LOC (this one): the head, and each repo on this
+    machine whose config names it. Every question about other repos filters it. CONF, where given,
+    is this repo's config in place of its trunk's: a commit's, or one not yet committed."""
     loc = loc or main_root()
     conf = config_of(trunk_show(loc, CONFIG) or "") if conf is None else conf
     me = my_entry(loc) or conf.get("name") or loc.name
-    links = links_of(conf)
-    fam = families()
-    repos: dict[str, FamilyRepo] = {}
-    gone: list[str] = []
-    odd: list[str] = []
-
-    def add(name: str, at: Path, c: dict) -> None:
-        lk = links_of(c)
-        repos[name] = FamilyRepo(kind_of(c), lk.visibility, lk.exports, at, lk, c)
-    name = fam.get(entry_of(me) or me, "")
-    if not links.type:
-        add(me, loc, conf)
-        return FamilyRecord(me, name, repos=repos)
-    if links.is_head:
-        head, head_links, head_at = me, links, loc
-        add(me, loc, conf)
-    else:
-        head = links.head
-        at = head_at = family_loc(head)
-        if at is None:
-            add(me, loc, conf)
-            return FamilyRecord(me, name, links.type, head, repos, unreached=(head,))
-        hc = config_of(trunk_show(at, CONFIG) or "")
-        head_links = links_of(hc)
-        add(head, at, hc)
-    # The head answers to its aliases too: a member naming it by an old name still names it.
-    head_names = {head} | repo_identity(head_at) | {a for n, e in load_repos().items()
-                                                    if Path(e["path"]).resolve() == head_at.resolve()
-                                                    for a in {n} | repo_names(e)}
-    # A public names the private repo it is exported from as its head, meso, whatever family that
-    # repo heads or sits in: seen from the public, the family is that repo and its publics.
-    meso_view = links.type == "meso" and not links.is_head
-    fam_type = "meso" if meso_view else head_links.type or links.type
-    fam_members = head_links.exports if meso_view else head_links.members
-    for n in fam_members:
-        here = repo_path(n)
-        at = loc if here is not None and here.resolve() == loc.resolve() else family_loc(n)
-        if at is None:
-            gone.append(n)
-            continue
-        c = conf if at == loc else config_of(trunk_show(at, CONFIG) or "")
-        add(n, at, c)
-        if not name_in(links_of(c).head or "", head_names):
-            odd.append(n)
-    if me not in repos and not any(r.loc == loc for r in repos.values()):
-        add(me, loc, conf)
-        odd.append(me)
-    return FamilyRecord(me, name or fam.get(entry_of(head) or head, ""), fam_type, head,
-                        repos, fam_members, tuple(gone), tuple(odd))
+    links, key = links_of(conf), head_key(conf, me)
+    others = [n for n, k in family_heads().items() if k == key and n not in (key, me)]
+    if not (links.head or links.family or docs_only(conf) or others):
+        return FamilyRecord(me, repos={me: loc})
+    members = sorted({*others, *([me] if links.head else [])}, key=str.casefold)
+    at = family_loc(links.head) if links.head else loc
+    here = {} if at is None else {key: at}
+    here.update({n: loc if n == me else family_loc(n) for n in members})
+    name = links_of(listed_config(links.head) or {}).family if links.head else links.family
+    return FamilyRecord(me, name, links.head if at is None else key, here, tuple(members), at is None)
 
 
 def meta_of(conf: dict) -> dict | None:
-    """A metarepo's family settings, as links_of reads them: its name and its pararepos. None in another kind."""
-    if kind_of(conf) != "meta":
-        return None
-    return {"name": conf.get("name") or "", "pararepos": list(links_of(conf).members)}
+    """A metarepo's settings: its name. None in another kind."""
+    return {"name": conf.get("name") or ""} if docs_only(conf) else None
 
 
 def para_of(conf: dict) -> dict | None:
-    """A pararepo's family settings, as links_of reads them: its name and its metarepo. None in
-    another kind."""
+    """A pararepo's settings: its name and its metarepo's. None in another kind."""
     if kind_of(conf) != "para":
         return None
     return {"name": conf.get("name") or "", "metarepo": links_of(conf).head or ""}
@@ -8324,20 +8260,11 @@ def load_meta(trunk: str, cwd: "str | Path | None" = None) -> dict | None:
 
 
 def is_meta(root: Path) -> bool:
-    return kind_of(config_here(root)) == "meta"
+    return docs_only(config_here(root))
 
 
 def is_para(root: Path) -> bool:
     return kind_of(config_here(root)) == "para"
-
-
-def kind_problems(conf: dict) -> list[str]:
-    """Why a config can't be committed for its kind: no kind, or one jig doesn't know."""
-    kind = conf.get("kind")
-    if kind not in REPO_KINDS:
-        return [f"{CONFIG}: `kind` must be one of {', '.join(REPO_KINDS)}"
-                + (f", not {json.dumps(kind)}" if "kind" in conf else ": it has none")]
-    return []
 
 
 def merging_commits() -> list[str]:
@@ -8452,7 +8379,7 @@ def meta_problems(trunk: str, rev: str = "") -> list[str]:
         files = git("diff", "--name-only", parents[0], commit).splitlines()
         if all(f.startswith(f"{DIR}/") and not reviewed_log(f) for f in files):
             continue
-        if kind_of(config_at(parents[0])) != "meta":
+        if not docs_only(config_at(parents[0])):
             continue                      # the commit that made it a metarepo: nothing was gated yet
         out.append(f"{commit[:12]} is on {trunk} without a merge "
                    f"({git('log', '-1', '--format=%s', commit)}): a fast-forward, or a commit "
@@ -9392,6 +9319,9 @@ def move_rules(trunk: str, staged: bool, meta: dict | None) -> list[str]:
     Where the other repo can't be reached the line passes with a warning."""
     new, old = in_index(LOG, staged), at_rev(since_trunk(trunk), LOG)
     paras, unread = family_names(trunk, meta)
+    # Nothing lists a family's members, so in a repo of a family one that isn't on this machine
+    # may be a member: its line is warned about, not refused.
+    tied = meta is not None or bool(paras)
     out = []
     # A move line anywhere else is read by nothing and checked by nothing: only one place holds
     # them. Outside ### Removed, only a line naming a pararepo is taken for a misplaced move: a
@@ -9459,11 +9389,12 @@ def move_rules(trunk: str, staged: bool, meta: dict | None) -> list[str]:
         repo, path, section = repo_and_path(ptr)
         # The family unread, membership can't be judged; what this commit itself holds still is.
         unknown = bool(unread) and not in_family(repo, paras)
-        if not unknown and not paras:
-            out.append(f"{LOG}: `{line}` moves to {repo}, but this repo has no family (its {CONFIG} says "
-                       f"kind ortho): a claim moves only between a metarepo and its pararepos")
+        away = tied and family_loc(repo) is None
+        if not (unknown or away) and not paras:
+            out.append(f"{LOG}: `{line}` moves to {repo}, but this repo has no family (it isn't "
+                       f"docs-only, and its {CONFIG} names no docs-only `head`): a claim moves only between a metarepo and its pararepos")
             continue
-        if not unknown and not in_family(repo, paras):
+        if not (unknown or away) and not in_family(repo, paras):
             out.append(f"{LOG}: `{line}` moves to {repo}, which isn't of this repo's family "
                        f"({', '.join(sorted(paras))}): a claim moves within its family only")
             continue
@@ -9499,11 +9430,11 @@ def move_rules(trunk: str, staged: bool, meta: dict | None) -> list[str]:
                     not same_thing(repo_and_path(frm)[1:], thing_of(what)):
                 out.append(f"{LOG}: `{line}`: {repo}'s {LOG} on {t} has no moved-from line for {there} naming "
                            f"this repo's {what} (read {loc.as_posix()}/{LOG}): land it there first, with its moved-from line")
-    out += moved_from_rules(new, old, paras, unread)
+    out += moved_from_rules(new, old, paras, unread, tied)
     return out
 
 
-def moved_from_rules(new: str, old: str, paras: set[str], unread: str = "") -> list[str]:
+def moved_from_rules(new: str, old: str, paras: set[str], unread: str = "", tied: bool = False) -> list[str]:
     """Both ends of a move stay tied from the receiving side. A moved-from line the change adds
     goes under ## Unreleased ### Added, names a repo of the family whose trunk still has the thing
     (the move pending) or moves it here, and one that can't be reached passes with a warning.
@@ -9547,7 +9478,7 @@ def moved_from_rules(new: str, old: str, paras: set[str], unread: str = "") -> l
             print(f"jig: warning: `{line}`: {unread} isn't reachable here (`jig repos`), so this repo's "
                   f"family wasn't read and {repo} wasn't checked", file=sys.stderr)
             continue
-        if not in_family(repo, paras):
+        if not in_family(repo, paras) and not (tied and loc is None):
             out.append(f"{LOG}: `{line}` names {repo}, which isn't of this repo's family"
                        + (f" ({', '.join(sorted(paras))})" if paras else " (it has none)")
                        + ": a claim comes only from a repo of its family")
@@ -10097,11 +10028,13 @@ def touch_names(root: Path, trunk: str) -> dict[str, str]:
     metarepo, a metarepo's registered pararepos."""
     names = {n.casefold(): SELF for n in this_repo_names(root) - {"this"}}
     conf = config_at(trunk)
-    if kind_of(conf) not in ("meta", "para"):
+    kind = kind_of(conf)
+    if kind == "ortho":
         return names
     rec = family_record(main_root(), conf)
-    if kind_of(conf) == "para":
-        names[rec.head.casefold()] = META_KEY
+    if kind == "para":
+        # As its config spells it too: the config travels, and this machine's name for it may differ.
+        names.update({n.casefold(): META_KEY for n in (rec.head, links_of(conf).head)})
     for p in rec.members if rec.head == rec.me else ():
         names.setdefault(p.casefold(), p)
     return names
@@ -10121,10 +10054,7 @@ def peer_logs(root: Path, trunk: str) -> tuple[list[tuple[str, str, str]], list[
             unread.append(f"{para['metarepo']}, which " + ("has no log on its trunk" if loc else "can't be reached here (`jig repos`)"))
     rec = family_record(main_root(), config_at(trunk)) if meta else FamilyRecord("")
     for p in rec.members:
-        if (r := rec.repos.get(p)) is None:
-            unread.append(f"{p}, which can't be reached here (`jig repos`)")
-            continue
-        loc = r.loc
+        loc = rec.repos[p]
         text = entries_at(Board.trunk_name(loc), str(loc))
         if text:
             logs.append((p, f"{p}/{DECISIONS}", text))
@@ -10645,7 +10575,7 @@ def cmd_release(root: Path, args) -> int:
     para = None if meta else load_para(trunk)
     kind = "metarepo" if meta else "pararepo" if para else "repo"
     print(f"jig release: {board.data.get('name') or root.name} ({kind})")
-    if unmoved := unmoved_export(board.data):
+    if unmoved := unmoved_family(board.data):
         die(f"refused: {unmoved}", 2)
     if git("branch", "--show-current") != trunk:
         die(f"release from {trunk}", 2)
@@ -10862,14 +10792,13 @@ def with_names(text: str) -> str:
     if not key or not REPO_TOKEN.search(text):
         return text
     names = token_names()
-    names.update({repo_token(f, key): f"family {f}" for f in families().values() if f})
+    names.update({repo_token(f, key): f"family {f}" for f in family_names_here().values()})
     return REPO_TOKEN.sub(lambda m: f"{m.group()} ({names[m.group()]})" if m.group() in names else m.group(), text)
 
 
-def families() -> dict[str, str]:
-    """{`jig repos` name: its family name, or ""}: the registry's half of the family reader
-    (family_record), the one place a family's name is read."""
-    return {n: e["family"] if isinstance(e.get("family"), str) else "" for n, e in load_repos().items()}
+def family_names_here() -> dict[str, str]:
+    """{`jig repos` name of a family's head: the family's name}, as each head's trunk config says."""
+    return {n: f for n in load_repos() if (f := links_of(listed_config(n) or {}).family)}
 
 
 def my_entry(me: Path | None = None) -> str | None:
@@ -10895,13 +10824,11 @@ def entry_of(name: str | None) -> str | None:
 
 def same_family(a: str | None, b: str | None) -> bool:
     """The one question every privacy search and writer asks: whether repos A and B, by any name
-    or token, are one repo or share a family name in `jig repos`. A repo with no family name has
-    only itself."""
+    or token, are one repo or have one head. A repo with no family has only itself."""
     ea, eb = entry_of(a), entry_of(b)
     if ea is None or eb is None:
         return bool(a and b and name_in(a, {b}))
-    fam = families()
-    return ea == eb or bool(fam.get(ea) and fam[ea].casefold() == (fam.get(eb) or "").casefold())
+    return ea == eb or family_heads()[ea] == family_heads()[eb]
 
 
 def repo_ref(name: str, me: Path | None = None) -> str:
@@ -10970,18 +10897,23 @@ def whole(label: str) -> str:
     return r"(?<![^\W_])" + spelled(label) + r"(?![^\W_])"
 
 
-def privacy_terms(me: Path | None = None) -> dict:
+def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
     """What every commit and push is searched for (rules-workflow.md, What a push may hold): the
-    owner's details, and every registered repo outside ME's family by any of its labels, its
+    owner's details, and every registered repo but ME's family and publics by any of its labels, its
     family name or a path into its folder. ME is this repo, unless an export writes another's
-    text. Who may read the text is the hooks' question (public_remote), not this one's."""
+    text. CONF is ME's config in place of its trunk's. Who may read the text is the hooks'
+    question (public_remote), not this one's."""
     me = me or main_root()
-    ident, repos, key, fam = load_identity(), load_repos(), token_key(), families()
+    ident, repos, key, fam = load_identity(), load_repos(), token_key(), family_names_here()
+    conf = config_of(trunk_show(me, CONFIG) or "") if conf is None else conf
     mine_entry = my_entry(me)
-    my_family = fam.get(mine_entry or "", "").casefold()
+    head = head_key(conf, mine_entry or "")
+    my_family = (links_of(conf).family or fam.get(head, "")).casefold()
+    # Its publics are in no family, but anyone may read them, so their names give nothing away.
+    publics = {entry_of(p) for p in links_of(conf).exports}
     mine, others = {me.name} | repo_identity(me), []
     for n, e in repos.items():
-        if same_family(mine_entry, n):
+        if head in (n, family_heads()[n]) or n in publics:
             mine |= entry_labels(n, e)
         else:
             others.append((n, e))
@@ -11349,8 +11281,8 @@ def find_places(finds: list[dict]) -> list[str]:
 
 def family_hint(finds: list[dict]) -> str:
     """For a find that is another repo: the other answer, when it is of this repo's family."""
-    return (f"\nA repo of this one's family is named plainly once both have its family name, on the owner's yes: "
-            f"`{python()} {DIR}/jig.py repos family <name> <this repo> <that repo>`"
+    return ("\nA repo of this one's family is named plainly once a member's config names the `head` they share, on the "
+            f"owner's yes ({RULES_DIR}/rules-repos.md)"
             if any(x.get("kind") in ("repo", "family") for x in finds) else "")
 
 
@@ -11420,7 +11352,10 @@ def staged_lines() -> list[tuple[str, str, int, str, bool]]:
 def commit_finds(name: str, rest: list) -> list[dict]:
     """What a commit about to be made holds that no commit holds: in the lines and file names it
     adds (pre-commit) or in its message (commit-msg)."""
-    terms, finds = privacy_terms(), []
+    # The commit that joins a family names its head, so on trunk, where alone the config changes
+    # (R5), the config is read as the commit leaves it.
+    joins = git("branch", "--show-current") == Board.trunk_name(main_root())
+    terms, finds = privacy_terms(conf=config_of(in_index(CONFIG, True)) if joins else None), []
 
     def add(where: str, s: str, spans: list) -> None:
         for a, b, kind, new in spans:
@@ -11710,7 +11645,7 @@ def cmd_identity(args) -> int:
 
 # ------------------------------------------------------------------- pairs
 
-# A meso relationship (rules-export.md): the private repo is the source of truth, every file it
+# An export (rules-export.md): the private repo is the source of truth, every file it
 # tracks classified public or private per public; each public is what `jig export` writes from a release
 # tag, one squashed commit per release, read by the owner before anything is pushed.
 # Each pattern spells "<!-" "-" as <!-{2}, so jig's own source holds nothing that reads as a mark.
@@ -11831,17 +11766,17 @@ def public_entry(public: str) -> tuple[str, Path] | tuple[None, None]:
 def export_terms(root: Path, public: str) -> dict:
     """What an export is searched for: the two rules every commit is held to, asked from the
     public's side, since the text becomes the public's; and a private key's header besides.
-    Nothing else: the private repo is plain there only when the two share a family."""
+    Nothing else. A public is in no family, whatever a config an older export left there says, so
+    the private repo is another repo there."""
     _, path = public_entry(public)
-    terms = privacy_terms(path or root)
+    terms = privacy_terms(path or root, {})
     return {**terms, "find": [*terms["find"], ("key", "[key]", KEY_HEADER)]}
 
 
-def export_tree(tag: str, spec: dict, head: str, at: str = EXPORT) -> tuple[dict[str, tuple[str, bytes]], list[str]]:
+def export_tree(tag: str, spec: dict, at: str = EXPORT) -> tuple[dict[str, tuple[str, bytes]], list[str]]:
     """A public's files as TAG makes them, {path: (mode, bytes)}, and why they can't be: each
     public file but jig's own and AGENTS.md, its private spans cut from markdown, beside the
-    export's AGENTS.md and minimal config, which makes it a meso family's member under HEAD, the
-    private repo (rules-repos.md)."""
+    export's AGENTS.md and a config that says only that it is public."""
     rows = as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", tag)).split("\0")
     files, paths, problems = {}, [], []
     for row in filter(None, rows):
@@ -11865,8 +11800,7 @@ def export_tree(tag: str, spec: dict, head: str, at: str = EXPORT) -> tuple[dict
         files[path] = (mode, data)
     problems = classification(paths, spec, at) + problems
     files["AGENTS.md"] = ("100644", PUBLIC_AGENTS.encode())
-    public = {"type": "meso", "head": head, "members": None, "visibility": "public", "publics": None}
-    files[CONFIG] = ("100644", (json.dumps(public, indent=2) + "\n").encode())
+    files[CONFIG] = ("100644", (json.dumps({"visibility": "public"}, indent=2) + "\n").encode())
     return files, problems
 
 
@@ -11949,7 +11883,7 @@ def export_setup(root: Path, public: str | None) -> tuple["Board", str, str, Pat
     """A private repo's board, the public it exports to (PUBLIC, or the only one), its `jig repos`
     name, and the public clone's folder; dies otherwise."""
     board = Board.load(root)
-    if unmoved := unmoved_export(board.data):
+    if unmoved := unmoved_family(board.data):
         die(f"refused: {unmoved}", 2)
     publics = links_of(board.data).exports
     if not publics:
@@ -11984,8 +11918,7 @@ def export_of(root: Path, tag: str, public: str) -> tuple[dict, dict, list[str]]
     spec = spec_for(specs, public)
     if spec is None:
         return {}, {}, [f"{EXPORT} at {tag} has no classification for {public}"]
-    head = my_entry(root) or Board.load(root).data.get("name") or root.name
-    files, problems = export_tree(tag, spec, head, f"{EXPORT}: {public}")
+    files, problems = export_tree(tag, spec, f"{EXPORT}: {public}")
     return spec, files, problems
 
 
@@ -12144,9 +12077,8 @@ def repos_file() -> Path:
 
 
 def load_repos() -> dict:
-    """{name: {"path": ..., "kind": ortho|meta|para, ...}}. The kind is read from the checkout's
-    own config, never stored: the repo says what it is. An entry that is a bare path is the
-    first format. Every other key an entry holds (its `aliases`, its `designer` and
+    """{name: {"path": ..., ...}}. What a repo is, its own config says. An entry that is a bare
+    path is the first format. Every other key an entry holds (its `aliases`, its `designer` and
     `product_designers` folders) is kept, so a save never drops what another command wrote."""
     f = repos_file()
     try:
@@ -12163,7 +12095,7 @@ def load_repos() -> dict:
         if "rigger" in e:
             e.setdefault("designer", e.pop("rigger"))
         if isinstance(e.get("path"), str):
-            out[n] = {**e, "kind": kind_of(config_here(Path(e["path"])))}
+            out[n] = e
     return out
 
 
@@ -12210,8 +12142,7 @@ def unknown_repo(name: str) -> str:
 
 def save_repos(repos: dict) -> None:
     repos_file().parent.mkdir(parents=True, exist_ok=True)
-    write_text(repos_file(), json.dumps({n: {k: v for k, v in e.items() if k != "kind"} for n, e in repos.items()},
-                                        indent=2) + "\n")
+    write_text(repos_file(), json.dumps(repos, indent=2) + "\n")
 
 
 def repo_identity(path: Path) -> set[str]:
@@ -12279,9 +12210,9 @@ def cmd_repos(root: Path, args) -> int:
         # add <name> <path> names a checkout; add [<path>] [--name N] lets it name itself.
         if args.kind and args.path:
             name, path = args.kind, Path(args.path).expanduser().resolve()
-        elif args.kind in (*REPO_KINDS, "repo"):
-            die(f"usage: jig repos add [<path>] [--name N], or add <name> <path>: a repo's kind is "
-                f"its {CONFIG}'s, never given here", 2)
+        elif args.kind in (*KIND_NAMES, "repo"):
+            die(f"usage: jig repos add [<path>] [--name N], or add <name> <path>: what a repo is, "
+                f"its {CONFIG} says", 2)
         else:
             path = Path(args.kind).expanduser().resolve() if args.kind else here
             name = args.name or (sorted(repo_identity(path)) or [path.name])[0]
@@ -12300,9 +12231,7 @@ def cmd_repos(root: Path, args) -> int:
         # Written with "/" on every OS: the list is the person's, read and copied between machines.
         repos[name] = {**kept, **(own or {}), "path": path.as_posix()}
         save_repos(repos)
-        kind = kind_of(config_here(path))
-        repos[name]["kind"] = kind
-        print(f"{name} ({kind}) → {path}")
+        print(f"{name} ({kind_of(config_here(path))}) → {path}")
         if getattr(args, "follow", True):
             board_follows(repos, name)
         warn_near_duplicates(repos, name)
@@ -12337,17 +12266,13 @@ def cmd_repos(root: Path, args) -> int:
         return 0
     if args.action == "alias":
         return repos_alias(repos, args)
-    if args.action == "family":
-        return repos_family(repos, args)
     if args.action == "which":
         return repos_which(args.kind)
     for name, e in sorted(repos.items()):
         missing = "" if Path(e["path"]).is_dir() else "   (missing)"
-        print(f"  {name:<24} {e['kind']:<5} {e['path']}{missing}{'   ← here' if name in mine else ''}")
+        print(f"  {name:<24} {kind_of(config_here(Path(e['path']))):<5} {e['path']}{missing}{'   ← here' if name in mine else ''}")
         if repo_names(e):
             print(f"  {'':<24} aliases: {', '.join(sorted(repo_names(e)))}")
-        if e.get("family"):
-            print(f"  {'':<24} family: {e['family']}")
         if tok := repo_token(name):
             print(f"  {'':<24} token: {tok}")
         for _, p, f in designer_pointers({name: e}):
@@ -12355,6 +12280,14 @@ def cmd_repos(root: Path, args) -> int:
             print(f"  {'':<24} designer{f' for {p}' if p else ''}: {f}"
                   + (f"   ← shares its folder with {', '.join(designer_label(*o) for o in shared)}: "
                      + shared_folder_way_out(name, p, shared[0]) if shared else ""))
+    families: dict[str, list[str]] = {}
+    for name, head in sorted(family_heads().items()):
+        families.setdefault(head, []).append(name)
+    for head, names in sorted(families.items()):
+        fam = links_of(listed_config(head) or {}).family
+        if fam or names != [head]:
+            print(f"family {fam or '(no name)'}: head {head}{'' if head in repos else ' (not on this machine)'}, "
+                  f"members {', '.join(n for n in names if n != head) or 'none'}")
     if not repos:
         print(f"no repos in {repos_file().as_posix()}: jig repos add")
     elif not token_key():
@@ -12363,7 +12296,6 @@ def cmd_repos(root: Path, args) -> int:
     # private, so they sit beside the list, never in a repo, and the skill reads the path here.
     print(f"introductions: {(repos_file().parent / 'introductions.json').as_posix()}")
     warn_near_duplicates(repos)
-    warn_outside_family(repos)
     # The same lookup staging and forwarding use, so an alias for the jig repo counts too.
     if repo_path("jig") is None:
         print(f"tool reports wait in {feedback_dir().as_posix()} while the jig repo isn't registered")
@@ -12479,47 +12411,6 @@ def repos_alias(repos: dict, args) -> int:
     save_repos(repos)
     warn_near_duplicates(repos, name)
     return 0
-
-
-def repos_family(repos: dict, args) -> int:
-    """`repos family <name> <repo>…`: the family name those repos share, the one question every
-    privacy search asks (rules-workflow.md, What a push may hold). `--remove` takes it off them."""
-    targets = [t for t in [args.path, *(args.more or [])] if t] if not args.remove else \
-        [t for t in [args.kind, args.path, *(args.more or [])] if t]
-    fam = None if args.remove else args.kind
-    if not targets or (not args.remove and not (fam and re.search(r"\w", fam))):
-        die("usage: jig repos family <name> <repo>…, or family --remove <repo>…", 2)
-    names = []
-    for t in targets:
-        found = repo_matches(t)
-        if len(found) != 1:
-            die(unknown_repo(t), 2)
-        names.append(found[0])
-    for n in names:
-        if fam:
-            repos[n]["family"] = fam
-        else:
-            repos[n].pop("family", None)
-    save_repos(repos)
-    for n in names:
-        print(f"{n}: " + (f"family {fam}" if fam else "no family"))
-    warn_outside_family(repos)
-    return 0
-
-
-def warn_outside_family(repos: dict) -> None:
-    """A repo's `head`, `members` and `publics` name repos it works with, and its text names them
-    plainly only inside its family: each one outside it is named, so the owner sets a family."""
-    for n, e in sorted(repos.items()):
-        at = Path(e["path"])
-        if not at.is_dir():
-            continue
-        lk = next(r.links for r in family_record(at).repos.values() if r.loc.resolve() == at.resolve())
-        for key, other in [("head", lk.head), *(("members", p) for p in lk.members), *(("publics", p) for p in lk.publics)]:
-            o = entry_of(other) if isinstance(other, str) else None
-            if o and o != n and not same_family(n, o):
-                print(f"warning: {n}'s `{key}` names {o}, outside its family: `jig repos family <name> "
-                      f"{shell_word(n)} {shell_word(o)}`, or its text names {o} by its token")
 
 
 DESIGNER_PARTS = ("record", "drafts", "staged")
@@ -12667,14 +12558,12 @@ def print_sketcher_staged(folder: Path) -> None:
 
 def print_read_marks(repos: dict, name: str) -> None:
     """Which repos a designer, and its sketchers, may read: its own; with a metarepo, that
-    metarepo and its other pararepos; for a metarepo, its pararepos: a filter on the family
-    record of a mono family."""
+    metarepo and its other pararepos; for a metarepo, its pararepos."""
     here = Path(repos[name]["path"])
-    rec = family_record(here) if here.is_dir() else FamilyRecord(name)
-    mono = rec.type == "mono"
-    meta_name = rec.head if mono else None
+    rec = family_record(here) if kind_of(listed_config(name) or {}) != "ortho" else FamilyRecord(name)
+    meta_name = rec.head or None
     meta = entry_of(meta_name) if meta_name else None
-    paras = {entry_of(m) or m for m in rec.members} if mono else set()
+    paras = set(rec.members)
     print("repos:")
     for n, e in sorted(repos.items()):
         if n == name:
@@ -12828,13 +12717,11 @@ def cmd_sketcher(args) -> int:
 def meta_checkout(root: Path, para: dict) -> Path | None:
     """The metarepo's checkout, found by name in repos.json, or None when it isn't listed, can't
     be reached (offline, moved)."""
-    # The family PARA makes, read through the record: its config may not be committed yet.
-    rec = family_record(root, {"kind": "para", "type": "mono", "head": para.get("metarepo") or None})
-    if (r := rec.repos.get(rec.head)) is None or not rec.head:
+    p = family_loc(para["metarepo"])
+    if p is None:
         return None
-    p = r.loc
     # The clone's own top level: a plain folder inside this repo would answer with ours.
-    top = git("rev-parse", "--show-toplevel", cwd=str(p)) if p.is_dir() else ""
+    top = git("rev-parse", "--show-toplevel", cwd=str(p))
     return p if top and Path(top).resolve() == p.resolve() else None
 
 
@@ -14398,17 +14285,6 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
         die(gone, 2)
     if not (there / DIR).is_dir():
         die(gone, 2)
-    me = Board.load(root, working_tree=True).data.get("name") or main_root().name
-    para, meta = para_of(config_here(root)), meta_of(config_here(root))
-    # Both sides agree, read from the family record: the head lists the member, and the member
-    # names the head.
-    rec = family_record(root) if para or meta else FamilyRecord(me)
-    if para and target == para.get("metarepo") and rec.me in rec.disagree:
-        die(f"{target}'s {CONFIG} doesn't list {me} in `members`: add it there "
-            "first", 2)
-    if meta and target in meta.get("pararepos", []) and target in rec.disagree:
-        die(f"{target}'s {CONFIG} doesn't name {meta.get('name')} as its `head`: set it there "
-            "first", 2)
     dest = there / STAGING / path.name
     if dest.exists():
         die(f"{target} already has {STAGING}/{path.name}", 2)
@@ -15616,12 +15492,7 @@ class Family:
         else:
             return
         for name in rec.members:
-            if (here := repo_path(name)) is not None and here.is_dir() and here.resolve() == root.resolve():
-                continue
-            if (r := rec.repos.get(name)) is None:
-                self.unreachable.append(name)
-                continue
-            loc = r.loc
+            loc = rec.repos[name]
             if loc.resolve() == root.resolve():
                 continue
             # One that keeps a roadmap of its own is its own family of one: its ids are its
@@ -15629,6 +15500,8 @@ class Family:
             if roadmap_home(lambda p: trunk_show(loc, p)) != "meta":
                 continue
             self.others.append((name, Snapshot(Board.trunk_name(loc), cwd=loc)))
+        # No list of members is kept, so a repo missing here is known by the products it owns.
+        self.unreachable += sorted({gone for p in self.owners if (gone := self.owner_gone(p))})
 
     def phase_terms(self, glossary: str | None = None) -> dict:
         """The product names a phase's name may start with, for its type only: in a repo planning
@@ -15940,7 +15813,7 @@ def ensure_roadmap(root: Path, trunk: str = "", *, init: bool = False, write: bo
     written. Lines go to stderr, so `--json` stays parseable."""
     if init:
         if is_para(root) and (root / ROADMAP).is_file() and empty_roadmap(read_raw(root / ROADMAP)):
-            # An init before the config said kind para wrote the seed: a pararepo plans from its
+            # An init before the config named a docs-only head wrote the seed: a pararepo plans from its
             # metarepo's, and an empty structure holds nothing.
             if git("ls-files", "--", ROADMAP, cwd=str(root)):
                 git("rm", "-q", "-f", "--", ROADMAP, check=True, cwd=str(root))
@@ -16536,13 +16409,15 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
 
 
 def family_line(rec: FamilyRecord) -> str:
-    """The line `jig status` and `jig rig` open with: the family's name, its type,
-    its head and members, and who couldn't be read; "" outside a family."""
-    if not rec.type:
+    """The line `jig status` and `jig rig` open with: the family's name, its head and its members
+    here, or what can't be read without the head; "" outside a family."""
+    if not rec.head:
         return ""
-    return (f"Family {rec.name or '(no family name in `jig repos`)'}: {rec.type}, head {rec.head}, "
-            f"members {', '.join(rec.members) or 'none'}"
-            + (f"; not reached: {', '.join(rec.unreached)}" if rec.unreached else ""))
+    if rec.headless:
+        return (f"Family: its head, {rec.head}, isn't on this machine (`jig repos add`), so jig can't read the family's "
+                "name, roadmap or schema, and takes this repo for a pararepo")
+    return (f"Family {rec.name or f'(no `family` in the config of {rec.head})'}: head {rec.head}, "
+            f"members {', '.join(rec.members) or 'none'}")
 
 
 # The project's files: a page or a decision entry that names one goes stale whenever the plan
@@ -16966,7 +16841,7 @@ def leaves_own_roadmap(para: dict) -> list[str]:
     """The pararepo's commit removing its own roadmap, once its phases and lists are the
     metarepo's, read on its trunk."""
     if empty_roadmap(at_rev(Board.trunk_name(main_root()), ROADMAP)):
-        # The empty structure an init wrote before the config said kind para: it holds nothing.
+        # The empty structure an init wrote before the config named a docs-only head: it holds nothing.
         return []
     loc = meta_checkout(main_root(), para)
     if loc is None:
@@ -17367,7 +17242,7 @@ def glossary_out_of_form(root: Path) -> list[str]:
     rebuild is the owner's."""
     if not (root / GLOSSARY).is_file():
         return []
-    return [p for _, p in glossary_problems(read_raw(root / GLOSSARY), meta_repo(root))]
+    return [p for _, p in glossary_problems(read_raw(root / GLOSSARY), is_meta(root))]
 
 
 def template_sources(root: Path, here: Path) -> dict[str, "Path | bytes"]:
@@ -17460,11 +17335,6 @@ def write_templates(root: Path) -> None:
 
 
 # ---------------------------------------------------------------- update: records and ledgers
-
-def meta_repo(root: Path) -> bool:
-    """A metarepo, as its config says."""
-    return is_meta(root)
-
 
 def data_repo(root: Path) -> bool:
     """A repo with a database under the data ruleset: its config sets `data`."""
@@ -17999,7 +17869,7 @@ def cmd_update(root: Path, args) -> int:
     except ValueError as e:
         return update_blocked([f"{CONFIG} or {JOBS} is not valid JSON: {e}"])
     unknown = [key for key in data if key not in BOARD_DEFAULTS and key not in BOARD_OPTIONAL
-               and key not in OLD_FAMILY_KEYS and key not in GONE_BOARD_KEYS]
+               and key not in GONE_BOARD_KEYS]
     data.update(systems_board(read_systems_text(root)))
     version = data.get("version") if isinstance(data.get("version"), int) else 0
     if version != STAMP:
@@ -18063,7 +17933,7 @@ def cmd_update(root: Path, args) -> int:
     # Items convert by hand: the dry run's list is the migration's check.
     by_hand = items_by_hand(root, load_para(trunk, root) is not None) + family_by_hand(root, trunk)
     review += by_hand
-    review += [(CONFIG, step) for step in family_hand_steps(data)]
+    review += [(CONFIG, step) for step in visibility_step(data)]
     review += procedure_lines(root, files, here.parent / "AGENTS.md")
     review += overlapping_skills(root, files)
     review += project_review(root, files, rec)
@@ -18084,7 +17954,7 @@ def cmd_update(root: Path, args) -> int:
 
     # A metarepo's pages change only in a job (M4), and trunk is where the record is: the move
     # is the job's, and its entry drops on trunk once the move has merged and the finding is gone.
-    jobs_moves = carried if meta_repo(root) else []
+    jobs_moves = carried if is_meta(root) else []
     carried = [] if jobs_moves else carried
     if open_jobs and carried:
         held += [f"{finding_id(e)}: git mv {shell_word(e['path'])} {shell_word(e['to'])} waits until no job "
@@ -18814,7 +18684,8 @@ def rig_state(root: Path, board: "Board") -> dict:
             "unreachable": family(root, board.trunk).unreachable,
             "unconfirmed": unconfirmed_waits(root, board),
             # A report, not a question: counted in neither number.
-            "family_line": family_line(family_record(root)),
+            "family_line": family_line(rec := family_record(root)),
+            "headless": rec.headless,
             # Closing needs no answer, so finished specs count in neither number.
             "finished": finished_specs(Snapshot(board.trunk), board)}
 
@@ -18854,7 +18725,7 @@ def rig_text(state: dict) -> str:
     n, m = state["waiting_on_you"], state["can_start"]
     out = [state["family_line"]] if state.get("family_line") else []
     out.append(f"{n} thing{'s' if n != 1 else ''} waiting on your answers; {m} can start now.")
-    if state.get("unreachable"):
+    if state.get("unreachable") and not state.get("headless"):
         out.append(f"Not read: {', '.join(state['unreachable'])} can't be reached here (`jig repos`): "
                    "the roadmap steps its trunk holds or takes aren't shown.")
     out.append("\nCan start now:")
@@ -19062,14 +18933,6 @@ def log_with_line(text: str, group: str, line: str) -> str:
     return head + f"### {group}\n\n{line}\n" + ("\n" + rest if rest else "")
 
 
-def name_in_family(loc: Path) -> str:
-    """This repo's name as the metarepo at LOC lists it in its config's `members`, which its glossary's
-    `Repo:` lines name; the checkout's folder name when it lists none that resolves here."""
-    here = main_root().resolve()
-    return next((n for n in family_record(loc).members if (p := repo_path(n)) is not None and p.resolve() == here),
-                main_root().name)
-
-
 def roadmap_headings(raw: str) -> list[str]:
     """Every section key of the roadmap file RAW, phases and lists alike, in order."""
     return [h for h, _ in section_records(raw) if h]
@@ -19246,7 +19109,7 @@ def move_state(root: Path, what: str, to: str) -> dict:
         return {"error": f"can't reach {unread}: this repo's family can't be read until "
                          "`jig repos` finds it"}
     if not paras:
-        return {"error": f"this repo has no family (its {CONFIG} names no pararepos and no metarepo): a claim moves "
+        return {"error": f"this repo has no family (it isn't docs-only, and its {CONFIG} names no docs-only `head`): a claim moves "
                          "only between a metarepo and its pararepos"}
     if not in_family(to, paras):
         return {"error": f"{to} isn't of this repo's family ({', '.join(sorted(paras))})"}
@@ -19255,7 +19118,7 @@ def move_state(root: Path, what: str, to: str) -> dict:
         return {"error": f"can't reach {to}: run `jig repos add` in its checkout, then again"}
     meta_loc = root if meta is not None else meta_checkout(root, para) if para else None
     up = para is not None and is_here_as(loc, meta_loc)
-    me = meta.get("name") if meta is not None else name_in_family(meta_loc) if meta_loc else main_root().name
+    me = meta.get("name") if meta is not None else my_entry() or main_root().name
     path, section = thing_of(what)
     if path == LOG:
         return {"error": f"a line of {LOG} is no claim: a record, an idea, a page or a page's section moves"}
@@ -19874,10 +19737,10 @@ PG_PASSWORD_URL = re.compile(r"postgres(?:ql)?://[^\s:/@'\"`]+:[^\s@/'\"`$][^\s@
 D19_LINE_MARK = re.compile(r"\bjig D19:\s*\S")
 
 
-def data_config_problems(conf: dict, root: Path | None = None) -> list[str]:
+def data_config_problems(conf: dict) -> list[str]:
     """Why the config's `data`, `hazards`, `hazard_signoffs` or `exposure` can't be committed: an
-    unknown key under `data`, a value of another shape, a hazard or an exposure off its list, and in a pararepo a
-    schema other than its metarepo's."""
+    unknown key under `data`, a value of another shape, a hazard or an exposure off its list, and in a family's
+    member a schema other than its head's."""
     out: list[str] = []
     if "data" in conf:
         d = conf["data"]
@@ -19908,14 +19771,14 @@ def data_config_problems(conf: dict, root: Path | None = None) -> list[str]:
     if not (isinstance(signed, dict) and all(h in SIGNED_HAZARDS and isinstance(d, str)
                                              and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) for h, d in signed.items())):
         out.append(f"{CONFIG}: `hazard_signoffs` must give a date, YYYY-MM-DD, to any of: {', '.join(SIGNED_HAZARDS)}")
-    para = para_of(conf)
+    head = links_of(conf).head
     schema = (conf.get("data") or {}).get("schema") if isinstance(conf.get("data"), dict) else None
-    if para and schema and root is not None and (loc := meta_checkout(root, para)) is not None:
-        theirs = config_of(show_at(meta_trunk(loc), CONFIG, loc)).get("data")
+    if head and schema and (theirs := listed_config(head)) is not None:
+        theirs = theirs.get("data")
         want = theirs.get("schema") if isinstance(theirs, dict) else None
         if want != schema:
-            out.append(f"{CONFIG}: `data.schema` is {json.dumps(schema)}, and {para['metarepo']}'s on its trunk is "
-                       f"{json.dumps(want) if want else 'unset'}: a metarepo and its pararepos share one schema name (D1)")
+            out.append(f"{CONFIG}: `data.schema` is {json.dumps(schema)}, and {head}'s on its trunk is "
+                       f"{json.dumps(want) if want else 'unset'}: a family shares one schema name, its head's (D1)")
     return out
 
 
@@ -20856,11 +20719,10 @@ def main(argv: list[str] | None = None) -> int:
     sk.add_argument("--product", help="the product designer it sketches for (default: the repo's own designer)")
     sk.add_argument("--name", required=True, help="the sketcher's folder name under the designer's sketches/")
     rp = sub.add_parser("repos", help="list, add to or remove from where your repos live (user config)")
-    rp.add_argument("action", nargs="?", choices=["add", "rename", "alias", "family", "which", "remove"])
-    rp.add_argument("kind", nargs="?", help="add: the checkout, or its name before the checkout; rename: the new name; alias, which, remove: the repo; family: the family name")
-    rp.add_argument("path", nargs="?", help="add: the checkout, after its name; alias: the alias; family: the first repo")
-    rp.add_argument("more", nargs="*", help="family: the other repos")
-    rp.add_argument("--remove", action="store_true", help="alias: drop it; family: take it off the repos named")
+    rp.add_argument("action", nargs="?", choices=["add", "rename", "alias", "which", "remove"])
+    rp.add_argument("kind", nargs="?", help="add: the checkout, or its name before the checkout; rename: the new name; alias, which, remove: the repo")
+    rp.add_argument("path", nargs="?", help="add: the checkout, after its name; alias: the alias")
+    rp.add_argument("--remove", action="store_true", help="alias: drop it")
     rp.add_argument("--name", help="add: the name to call it by (default: its own)")
     up = sub.add_parser("update", help="refresh jig's own files from the installed plugin and list what the repo's files need by hand (dry run)")
     up.add_argument("--apply", action="store_true", help="make the changes the dry run lists")

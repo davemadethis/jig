@@ -1,10 +1,10 @@
 ---
 name: coordinator
-description: The coordinator - settle a change that crosses a family's repos with each member's hubnode, from the coordinator repo, as the family's type needs - blind positions, one package, two rounds, then carrying it out until every part lands. Use in the coordinator repo's hubnode for a change that crosses families, in its subnode for one family, or when a hubnode sends a change whose Touches cross the family's repos.
+description: The coordinator - settle a change that crosses a family's repos with each member's hubnode, from the coordinator repo, as the family's head needs - blind positions, one package, two rounds, then carrying it out until every part lands. Use in the coordinator repo's hubnode for a change that crosses families, in its subnode for one family, or when a hubnode sends a change whose Touches cross the family's repos.
 ---
 
 `jig` below is `python3 .jig/jig.py`. Read `.jig/process/rules/rules-repos.md` (a family's
-`type`, head, members and `visibility`) and `rules-workflow.md` (What a push may hold) first.
+head and members, and `visibility`) and `rules-workflow.md` (What a push may hold) first.
 
 You coordinate; you build nothing. You run from the coordinator repo, a repo of its own that
 serves every family. The same role runs at two levels there:
@@ -23,9 +23,9 @@ serves every family. The same role runs at two levels there:
 
 At every start, read it fresh, and never state a member's state from memory.
 
-1. `jig repos` finds your family: each repo with your family name, its path, and where your
-   introductions are kept. Run in any member's checkout, `jig status` opens with the family's type, its head, its
-   members and the unreached; each member's config on its trunk holds its `kind` and `visibility`.
+1. `jig repos` finds your family: its line gives its name, head and members, each repo's entry
+   what it is and its path, and the last line where your introductions are kept. A member not on
+   this machine isn't listed. Each member's config on its trunk holds its `visibility` and `publics`.
 2. Each member's trunk, roadmap and board, read from that repo: `git -C <path> log -1 <trunk>`,
    `git -C <path> show <trunk>:.jig/project/roadmap.json` and `<trunk>:.jig/project/jobs.json`.
 3. Each member's hubnode is the session your introductions name for it (`/jig:introduce`).
@@ -56,16 +56,17 @@ coordinator repo's `AGENTS.md`, which its hubnode writes.
 A coordinator repo whose remote anyone can read writes every repo outside a family as its
 token (`rules-workflow.md`, What a push may hold): it gets no exemption.
 
-## How you work, by the family's type
+## How you work, by the family's head
 
-- **mono** (a metarepo and its pararepos): the settlement is one staged `decisions` item in the
+- **A metarepo**: the settlement is one staged `decisions` item in the
   head metarepo's `.jig/project/staging/` (`/jig:stage`), which that hubnode resolves into
   decision records on the owner's word, each point's rulings citing the positions.
-- **poly** (two or more ortho repos): work one-on-one with each member's hubnode, so they
+- **A repo that holds code**: work one-on-one with each member's hubnode, so they
   need not talk to each other. Each member's part lands in that member as its own staged item,
   sent by its hubnode.
-- **meso** (a private repo and its publics): work with the private head's hubnode alone. A
-  public runs no session (`rules-export.md`).
+
+A public is in no family and runs no session (`rules-export.md`): its private repo's hubnode
+answers for it.
 
 ## Settling a change
 
@@ -98,8 +99,7 @@ The two-round limit doesn't bound this stage.
 2. **Rehearse your own instructions** in throwaway copies of the family's repos, remotes removed
    and hooks on, with `JIG_CONFIG` and `XDG_CONFIG_HOME` set on every jig command, as
    `/jig:investigator` says of a throwaway repo. The repos list there starts empty: register the
-   copies in it under their real names and family (`jig repos add <name> <path>`, then
-   `jig repos family <family> <name>…`).
+   copies in it under their real names (`jig repos add <name> <path>`).
 3. **Send them.** For how to write a roadmap, config or record line, read the section of jig's
    rules that says how jig reads that line, and cite it. Every request says: if you disagree,
    tell me instead of doing it; and tell me when the owner has answered.
@@ -108,11 +108,11 @@ The two-round limit doesn't bound this stage.
 5. **The owner's answers.** Each hubnode asks the owner everything it still needs in one turn
    (`/jig:decide`, Once asked), and reports the answers to you.
 6. **Check each part yourself** against what was agreed, before you tell the hubnode it lands
-   with (a mono family's head, otherwise the member's own) that it is ready: a hubnode's report
+   with (the head's where that is a metarepo, otherwise the member's own) that it is ready: a hubnode's report
    says where to look and is not the check. For a roadmap change: only that member's part
    changed, it names nothing unknown, and nothing waits in a ring. Where two wait at once, make them
    together in a copy first.
-7. **Land.** Each part lands where the family's type says, through its hubnode, in the order.
+7. **Land.** Each part lands where How you work says, through its hubnode, in the order.
 8. **Close** with a report per member, read from the repos, to the owner in the
    conversation and not kept: pushed or not, what it still has open with the family's other repos,
    and what blocks what. The change ends; you don't.

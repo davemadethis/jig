@@ -1,11 +1,11 @@
 # Export rules
 
-## Meso relationships
+## Publics
 
-A **meso relationship** connects one **private repo**, the source of truth, to one or more
-**publics**, which nobody edits (`rules-repos.md`, Family). Each release of the private repo is
-exported to a public as one commit, and the owner reads it before anything is pushed. Any kind of
-repo can be either end.
+A **private repo** that exports is the source of truth of one or more **publics**, which nobody
+edits. Each release of the private repo is
+exported to a public as one commit, and the owner reads it before anything is pushed. Any private
+repo can export, whatever its family.
 
 Two directions, and only these:
 
@@ -16,10 +16,9 @@ Two directions, and only these:
   applied: a change worth making is ported as a job in the private repo, and reaches the public
   with a release.
 
-A repo exports when its config says `visibility: private` and lists a public: as a meso family's
-head, its `members`; otherwise in `publics` (`rules-repos.md`, The config keys). Each public is
-named by its `jig repos` entry, whose folder is the public's clone on this machine. A public's
-config is the export's: a meso family's member under the private repo, `visibility: public`.
+A repo exports when its config says `visibility: private` and lists a public in `publics`
+(`rules-repos.md`, The config keys). Each public is named by its `jig repos` entry, whose folder is
+the public's clone on this machine. A public's config is the export's, and says only `visibility: public`.
 
 In a repo that exports, the pre-push hook refuses a push to a remote anyone can read
 (`rules-workflow.md`, What a push may hold), naming the remote: its publics are never pushed from it.
@@ -47,9 +46,8 @@ The hook refuses a public the config lists with no classification, and a classif
 repo the config doesn't list: a public's classification is never defaulted. The file is the
 private repo's, so a job that adds a file classifies it on its own branch.
 
-The private repo and a public name each other plainly only when they share a family name in `jig
-repos` (`rules-workflow.md`, What a push may hold): `jig repos` warns when a repo's `publics` name
-a repo outside its family. No other list says what text may name.
+A public is in no family, so the private repo's name in a public file is a find like any other
+repo's (`rules-workflow.md`, What a push may hold): write what the public calls itself.
 
 ## The export
 
