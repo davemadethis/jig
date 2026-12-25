@@ -698,7 +698,7 @@ def frozen_rules(board: "Board", jobs: list[str], paths: list[str]) -> list[str]
     """R9 for PATHS, changed by JOBS (none: work on no job, which no waiver covers). The map is the
     hubnode's (R5) and says what is frozen, so a commit changing it is never judged by this rule."""
     frozen = frozen_systems(board.data)
-    waivers = {w for n in jobs for w in job_waivers(board, n)} if frozen else set()
+    waivers = {w for n in jobs for w in job_waivers(board, n)} & set(frozen) if frozen else set()
     how = (f"on the owner's word, the hubnode commits `Allow-Frozen: <system>` in the job's spec on {board.trunk}"
            if jobs else f"on the owner's word, unfreeze it in {SYSTEMS} on {board.trunk} first")
     return [f"R9 {p} is the code of {n}, which is frozen: {how}" for p in paths if p != SYSTEMS
@@ -711,6 +711,7 @@ def frozen_reached(board: "Board", globs: list[str], waivers: set[str]) -> list[
     frozen = frozen_systems(board.data)
     if not frozen or not globs:
         return []
+    waivers = waivers & set(frozen)     # one naming a system that isn't frozen opens nothing
     files = git_raw("ls-tree", "-r", "--name-only", "-z", board.trunk).split("\0")
     hit = {n for p in [*globs, *(f for f in files if matches(f, globs))] for n in frozen_of(frozen, p)}
     return [f"{n} ({'waived' if frozen_waived(n, waivers) else 'no waiver'})" for n in sorted(hit)]
@@ -1035,8 +1036,10 @@ def changed_paths(trunk: str, staged: bool, removed: bool = False) -> list[str]:
 
 def diff_names(*args: str) -> list[str]:
     """The paths `git diff ARGS` lists, as they are: without -z git quotes a name holding a quote, a
-    backslash or a control character, and a quoted name matches no glob a rule guards."""
-    return [p for p in git_raw("diff", "--name-only", "-z", *args).split("\0") if p]
+    backslash or a control character, and a quoted name matches no glob a rule guards. ARGS are
+    options and revisions, ended with --: a trunk named as a folder is (`main/`) is else ambiguous,
+    and git lists nothing."""
+    return [p for p in git_raw("diff", "--name-only", "-z", *args, "--").split("\0") if p]
 
 
 def differing(trunk: str, since: str, *now: str) -> set[str]:
@@ -3399,8 +3402,8 @@ def cmd_sync(root: Path, args) -> int:
         die("not on a job branch")
     # Only the merge needs a clean tree; the metarepo step writes only the untracked cache.
     if git("rev-parse", "-q", "--verify", "MERGE_HEAD"):
-        die("a merge is still open here. Conflicts you resolved: `git commit`. A commit the hook refused: settle "
-            "what it named, `git merge --abort`, then `jig sync`")
+        die("a merge is still open here: resolve its conflicts, settle what the hook refused, then `git commit`; "
+            "or `git merge --abort` to drop it and `jig sync` again")
     if git("status", "--porcelain"):
         die("commit or stash first: the tree is dirty")
     stuck = merge_trunk(board, root)

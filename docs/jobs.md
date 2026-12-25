@@ -84,7 +84,7 @@ The git hooks check nine rules before every commit:
 - **R6.** A scarce number belongs to the one job that reserved it.
 - **R7.** A new [workaround](glossary.md#workaround)'s `WORKAROUND:` comment needs its workaround record in the same commit, and the record goes when the comment does.
 - **R8.** A job is gated only after the jobs in its `after` have merged.
-- **R9.** The code of a [system](glossary.md#system) the map marks `frozen` changes only in a job that has your waiver for it on trunk: an `Allow-Frozen: <system>` line in its spec, or your words in `jig open --allow-frozen`. With no job open, unfreeze the system first.
+- **R9.** The code of a [system](glossary.md#system) the map marks `frozen` changes only in a job that has your waiver for it on trunk: an `Allow-Frozen: <system>` line in its spec, or your words in `jig open --allow-frozen`. With no job open, unfreeze the system first. A file in `derived_files` is the exception: a merge into trunk may rewrite it.
 
 The hooks run trunk's copy of `jig.py`, not the branch's. A branch can't weaken the rules it's
 judged by, and an old checkout still gets today's rules. `python3 .jig/jig.py rules` runs the

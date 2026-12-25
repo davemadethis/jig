@@ -139,6 +139,7 @@ a rename changes both of its paths: R3–R5, R9, P1, P2 and P4 count each.
   owner's waiver for it or a system above it, read from trunk and ending with the job:
   `Allow-Frozen: <system>` on a line of its own in its spec, the owner's words quoted in its
   Decisions, or `jig open --allow-frozen "<system>: <owner's words>"`. On no job, unfreeze it first.
+  Only a merge into trunk rewrites its `derived_files`.
 
 **The hooks run trunk's copy of `jig.py`** (`git show <trunk>:.jig/jig.py`). A branch
 cannot weaken the rules it is judged by, and a stale checkout is still judged by today's rules.
@@ -164,7 +165,7 @@ Conventions so two jobs rarely meet in one hunk:
 - A file of one's own: new routes in your own handler registered by one line; new state in
   your own module; new tests in your own file; a new fixture as a new file.
 - Scarce numbers come from the board (`--reserve`, `jig reserve`), never from what seems free: two
-  branches that both take migration 17 corrupt the first database that runs both.
+  branches both taking migration 17 corrupt a database that runs both.
 - A file generated from several sources that separate jobs change (an index of a folder, a
   reference built from every module) is written on trunk by `.jig/process/scripts/derive.sh` at each
   merge and listed in `derived_files`, never on a branch: each job's copy differs, and two

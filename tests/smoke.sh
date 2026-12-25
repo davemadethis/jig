@@ -13733,8 +13733,21 @@ msg="frozen: a system frozen after a job changed it stops the job's sync, naming
 out=$($J sync 2>&1); says "$out" "R9 src/web/d.py is the code of web"
 (cd "$FZ" && printf 'Allow-Frozen: web\n' >> .jig/project/specs/late.md && git commit -qam waive)
 msg="frozen: with the waiver, jig sync names the step that ends the refused merge, and that step works"
-out=$($J sync 2>&1); says "$out" "\`git merge --abort\`, then \`jig sync\`"
-git merge --abort; expect_pass $J sync
+out=$($J sync 2>&1); says "$out" "settle what the hook refused, then \`git commit\`"
+expect_pass git commit -q --no-edit; expect_pass $J sync
+
+cd "$FZ"; mkdir -p main && printf 'x=1\n' > main/app.py
+fz "s['web'].pop('frozen'); s['app'] = {'page': 'docs/app.md', 'code': ['main/**'], 'tests': ['t'], 'subsystems': {'rev': {'page': 'docs/rev2.md', 'code': ['main/rev/**'], 'tests': ['t'], 'frozen': True}}}"
+mkdir -p main/rev && printf 'x=1\n' > main/rev/r.py && git add -A && git commit -qm app
+msg="frozen: a folder named as trunk is (main/) is guarded as any other, on trunk"
+printf 'y=2\n' >> main/rev/r.py; git add -A; out=$(git commit -qm x 2>&1); undo; says "$out" "R9 main/rev/r.py is the code of app/rev"
+fspec upper main/rev/r.py 'Allow-Frozen: app'; fjob upper --shares main/rev/r.py
+msg="frozen: a line naming a system that isn't frozen opens no frozen subsystem, and jig open says so"
+says "$out" "reaches app/rev (no waiver)"; says "$out" "\`Allow-Frozen: app\` names no frozen system"
+cd .git/jig/worktrees/upper; printf 'y=2\n' >> main/rev/r.py; git add -A; expect_refuse git commit -qm x
+git -c core.hooksPath=/dev/null commit -qm sneak; $J reviewed >/dev/null; $J handoff >/dev/null 2>&1; foldin; git add -A; git -c core.hooksPath=/dev/null commit -qm note
+cd "$FZ"; msg="frozen: jig gate refuses a job that changed frozen code in main/"
+gate_ok upper; says "$out" "R9 main/rev/r.py is the code of app/rev"
 
 cd "$FZ"; mkdir -p src/free; printf 'a\n' > src/free/s.txt; cp src/free/s.txt src/api/built.txt
 printf '#!/usr/bin/env bash\ncp src/free/s.txt src/api/built.txt\n' > .jig/process/scripts/derive.sh
