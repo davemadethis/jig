@@ -2915,6 +2915,8 @@ git mv .jig/project/specs/k6-bug.md .jig/project/specs/k6-bug-moved.md && git co
 strike --change && strike --change
 msg="reviewed: the fourth blocking review after a bug spec is recorded, the new worker's strike 3, its bug spec moved meanwhile"
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3 of 3: Bug runs next'" "$out"
+msg="handoff: refused at the third strike, naming the investigator"
+expect_pass sh -c "$J handoff 2>&1 | grep -q 'is strike 3: Bug runs next, and the investigator'"
 nx "the new worker's third strike is the investigation again" "" "k6: investigate — investigator, new session, start it now (Bug; a worker's third blocking review: 3 strikes, and the next review is refused)"
 msg="reviewed: the fifth blocking review after it is refused, though that bug spec is still there"
 expect_refuse $J reviewed --change --tier 2 --effort 2 --blocking 1

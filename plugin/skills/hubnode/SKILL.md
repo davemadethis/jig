@@ -93,7 +93,7 @@ next step.
 `jig next <job>` names the step, the role that does it, and whether it continues a session
 or starts a new one; a new one's line ends `start it now`. When a subnode finishes or stops,
 read its report, then run `jig next` and start each session it names as soon as its step is
-due, at its role's settings, without being told and without asking: draft, build, check, the
+due, at its role's settings, without being told and without asking: draft, build, investigate, check, the
 next entry of a scope. Say in one line what started. Briefing an idle session of a wave's pool
 comes first; a new session only where no idle one of the role is left. Only these wait for the
 owner's word: merge, push, release and publish, a wave's start, a roadmap or scope edit, and a change to `roles`

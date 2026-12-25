@@ -3578,6 +3578,12 @@ def bug_rounds(job: str, chain: list[str], reviews: dict[str, dict]) -> set[str]
         not end or any(at[start] <= at[c] < at[end] for c in reviews if c in at))}
 
 
+def fix_brief(job: str, n: int) -> str:
+    """Where the investigator leaves worker N what it learned, from the repo's root: never
+    committed, as it is one session's word to the next."""
+    return f".git/jig/briefs/{job.replace('/', '-')}-work-{n}.md"
+
+
 def bug_specs_at(rev: str, job: str) -> set[str]:
     """The specs at REV that name themselves the bug spec for JOB."""
     paths = {h[0].split(":", 1)[-1] for h in grep_hits("-F", "Bug-for:", rev, "--", SPECS)}
@@ -4103,6 +4109,9 @@ def cmd_handoff(root: Path, args) -> int:
     reviewed, ran = found
     if isinstance(ran.get("blocking"), int) and ran["blocking"] > 0:
         held = builder(name, chain)
+        if held.strikes >= STRIKES:
+            die(f"the review of {reviewed[:12]} is strike {held.strikes}: Bug runs next, and the investigator, "
+                f"in a new session, finds the cause and makes the fix")
         fixer = f"A new session, `{name} work {held.n}`," if held.handed else f"The {held.role}'s session"
         die(f"the review of {reviewed[:12]} recorded {ran['blocking']} blocking finding"
             f"{'s' if ran['blocking'] != 1 else ''}: Fix first. {fixer} fixes them, then "
