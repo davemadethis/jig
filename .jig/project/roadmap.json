@@ -43,7 +43,7 @@
         },
         {
           "id": "quality-of-life",
-          "text": "Quality of life, up next after 0.22.0: every worktree jig uses is removed by the command that records its work, and decision cards drawn when the owner calls for them, bringing held items back, and homes for guides, notes, documents and promises, with the systems map in the product; what a thing is read from what declares it, rig's release label among them; items shown by name; one design for every family type, moving together with the meta and para shape and lighter pinning; the owner's word granted for a bounded time or amount of work; and the coordinator for every family. Holds: staged: worktree-lifecycle.md, spec: cards-every-turn, spec: homes, spec: bug-declared-not-guessed and spec: bug-items-by-name, in any order; then, in order, staged: families.md, spec: meta-para-shape, spec: lighter-pinning, spec: grant, spec: coordinator; and staged: formats-1.0.0-greenfield.md and staged: formats-from-scratch.md, which homes takes in.",
+          "text": "Quality of life, up next after 0.22.0: every worktree jig uses is removed by the command that records its work, and decision cards drawn when the owner calls for them, bringing held items back, and homes for guides, notes, documents and promises, with the systems map in the product; what a thing is read from what declares it, rig's release label among them; items shown by name; one design for every family type, moving together with the meta and para shape and lighter pinning; the owner's word granted for a bounded time or amount of work; and the coordinator for every family. Holds: staged: worktree-lifecycle.md, spec: cards-every-turn, spec: homes, spec: bug-declared-not-guessed and spec: bug-items-by-name, in any order; then, in order, staged: families.md, spec: meta-para-shape, spec: lighter-pinning, spec: grant, spec: coordinator; and staged: formats-1.0.0-greenfield.md and staged: formats-from-scratch.md, which homes takes in; and spec: walkthrough, a list of steps shown one at a time.",
           "after": [
             "alpha/release-0-21-1"
           ],
@@ -59,7 +59,8 @@
             "01MA2Q33PHTMAGA64RS4RS3N7E",
             "01MA26XHVMQZ9CSRXCTAJH7CEB",
             "01MA3EGSYRFXP6JQP2KT38KPJ7",
-            "01MA3EGVFD6JAS25JKSR469N1A"
+            "01MA3EGVFD6JAS25JKSR469N1A",
+            "01MA26XHW580XG3RMR4066R23N"
           ]
         },
         {
@@ -253,9 +254,6 @@
   "no_phase": [
     {
       "entry": "01MA26XHVZPC4BE09ARF73ANCN"
-    },
-    {
-      "entry": "01MA26XHW580XG3RMR4066R23N"
     }
   ]
 }
