@@ -151,7 +151,7 @@ repo.
 find its dotfolder and dispatch to its launcher.
 
 `/<flavor>:decide` and `decision` are two things. The skill draws one card of the owner's open and
-held decisions. A card is drawn only when the owner calls a command that draws it, never by a session
+held decisions. A decision card is drawn only when the owner calls a command that draws it, never by a session
 on its own. The command only reads: it prints a decision record or an idea, and its history.
 
 A flavor may also ship an `usher` skill, which is not in the required list. It reads `usher.json`,
@@ -171,8 +171,10 @@ jig meets the contract except for these points.
   `jig repos` lists such a repo as an ortho.
 - **Declaration.** jig neither writes nor reads `flavor` or `tuneup_snooze_until`. It requires
   `visibility`, refuses a key under `data` that isn't one of its own, and has further keys of its own.
-  A repo whose head isn't on the machine is called a para, whatever its head is. The public repos jig
-  exports carry a config that holds only `visibility`.
+  A repo whose head isn't on the machine is called a para, whatever its head is. Where the head runs
+  another flavor, jig reads none of its config: it calls the member an ortho, and the hook refuses any
+  `data.schema` the member sets. The public repos jig exports carry a config that holds only
+  `visibility`.
 - **Launcher.** The hooks run trunk's copy of `jig.py`. A command typed in a checkout runs the copy
   that checkout holds.
 - **Staging folder.** jig has no `stage` command. `jig staging resolve` forwards a file whose target
@@ -187,7 +189,7 @@ jig meets the contract except for these points.
 - **Command surface.** jig has no `delegate`, `check` or top-level `drop`. The complete check is the
   repo's own check script, run with `--full`. `jig staging` with no action word is the list, and
   `forward` is part of `resolve`. The three skills don't dispatch to another flavor's launcher. One
-  card is drawn without a command: a grant's run card, when the owner asks for a grant in plain words
+  decision card is drawn without a command: a grant's run card, when the owner asks for a grant in plain words
   or jig refuses the line they typed for one. jig also has commands and skills the surface doesn't list.
 
 ## Invariants
