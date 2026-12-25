@@ -3,8 +3,11 @@
 ## Systems
 
 A repo is a tree of **systems** and their **subsystems**, what others call *components*,
-*modules* or *packages*. Each system owns three things: its code, its tests and its page. A
-change is described, tested and documented by the systems it touches, and by nothing else.
+*modules* or *packages*. Each system owns three things: its code, its tests and its page.
+A fact with a rule for how it is written (a name, an id, a path's layout, an amount) has one owning
+system, whose code is its only writer and whose page's body names that writer; other systems call
+it. It becomes an invariant (`rules-docs.md`, Promises) only once a test or a step of the check
+script holds it. A change is described, tested and documented by the systems it touches, and by nothing else.
 
 A subsystem is a system inside a system (`rules-docs.md`, Documentation, says when a part is one).
 The tree is two levels deep unless the owner approves a deeper one in `deep_subsystems`.
