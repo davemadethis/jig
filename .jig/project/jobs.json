@@ -1,33 +1,4 @@
 {
-  "cites-list": {
-    "spec": ".jig/project/specs/cites-list.md",
-    "state": "gated",
-    "after": [],
-    "owns": [
-      "plugin/templates/jig/process/rules/rules-docs.md",
-      "plugin/templates/jig/process/rules/rules-release.md",
-      "plugin/templates/jig/product",
-      "plugin/templates/jig/process/config.json"
-    ],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "docs/commands.md",
-      "marketing/FEATURES.md",
-      "CHANGELOG.md",
-      "plugin/templates/jig/product/**",
-      "plugin/skills/rig/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
-      "plugin/templates/jig/process/rules/rules-handoff.md",
-      "plugin/skills/reviewer/SKILL.md",
-      "docs/hooks.md",
-      "docs/jobs.md",
-      "docs/workflows.md",
-      "docs/records.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "queue-slot-env": {
     "spec": ".jig/project/specs/queue-slot-env.md",
     "state": "gated",
