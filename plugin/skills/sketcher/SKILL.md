@@ -25,7 +25,9 @@ If the repo or the product is unclear, ask one question and wait. Then:
    refuses the request or has no such tool, ask the owner to add the folder, or to name it in one
    line of their own words, then request it again. Never stop at "no access": the folder is the
    owner's to grant.
-2. Run the plugin's copy, outside any repo:
+2. If your shell doesn't see the owner's folders at their own paths (`ls` of a path the repos list
+   holds finds nothing: a cloud session linked to the owner's computer), do this step as the last
+   part of this section says. Otherwise run the plugin's copy, outside any repo:
 
    ```sh
    python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" sketcher <repo> [--product <name>] --name <slug>
@@ -47,15 +49,16 @@ If the repo or the product is unclear, ask one question and wait. Then:
 Never write into a `sketches/<name>/` that already exists unless the owner named that folder for
 you to resume.
 
-**Where your shell doesn't see the owner's folders at their own paths** (`ls` of a path the repos
-list holds finds nothing: a cloud session linked to the owner's computer), step 2 runs in the shell
+**Where your shell doesn't see the owner's folders at their own paths**, step 2 runs in the shell
 that does see them:
 
 1. Request, before the command, the designer's folder, as the list gives it, and the
    designer's repo's checkout, read-only.
 2. In that shell, run the repo's own `.jig/jig.py` from its granted checkout, not the plugin's
    copy. `JIG_CONFIG` names the list where that shell has it, and `JIG_PATHS` pairs each granted
-   folder's own path with where it is there, `<own path>=<mount>`, the pairs separated by `;`:
+   folder's own path with where it is there, `<own path>=<mount>`, the pairs separated by `;`. Run
+   it with `repos` first, which writes nothing: it prints a `JIG_PATHS:` line for each pair, and a
+   copy that prints none is too old to read them, so do the steps by hand. Then:
 
    ```sh
    JIG_CONFIG="<config mount>/repos.json" \
@@ -63,8 +66,8 @@ that does see them:
    python3 "<repo mount>/.jig/jig.py" sketcher <repo> [--product <name>] --name <slug>
    ```
 
-   It prints a `JIG_PATHS:` line for each pair, and stores and shows the owner's own paths. A copy
-   that prints none is too old to read them: do the steps by hand.
+   A repo it marks only `unreadable here` may be one of the repo's family, which you may read: to
+   read it, request its checkout read-only, add its pair and run the command again.
 3. Where no shell that sees the owner's folders can run `jig.py`, or its copy is too old, do the
    steps by hand with the host's file tools, at check-in, without first asking the owner whether
    to; only the folder grants are the owner's to give:

@@ -22,7 +22,9 @@ repo's designer does. Every repo also has a hubnode, which the owner runs.
    refuses the request or has no such tool, ask the owner to add the folder, or to name it in one
    line of their own words, then request it again. Never stop at "no access": the folder is the
    owner's to grant.
-2. Run the plugin's copy, outside any repo:
+2. If your shell doesn't see the owner's folders at their own paths (`ls` of a path the repos list
+   holds finds nothing: a cloud session linked to the owner's computer), do this step as the last
+   part of this section says. Otherwise run the plugin's copy, outside any repo:
 
    ```sh
    python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" designer <repo> [--product <name>] [--folder <path>]
@@ -52,8 +54,7 @@ repo's designer does. Every repo also has a hubnode, which the owner runs.
    - how early the product is, read from the repo's roadmap where it has one, so that "not
      built" is not reported as news.
 
-**Where your shell doesn't see the owner's folders at their own paths** (`ls` of a path the repos
-list holds finds nothing: a cloud session linked to the owner's computer), step 2 runs in the shell
+**Where your shell doesn't see the owner's folders at their own paths**, step 2 runs in the shell
 that does see them:
 
 1. Request, before the command, the repo's checkout, read-only, and the designers'
@@ -61,7 +62,9 @@ that does see them:
    where.
 2. In that shell, run the repo's own `.jig/jig.py` from its granted checkout, not the plugin's
    copy. `JIG_CONFIG` names the list where that shell has it, and `JIG_PATHS` pairs each granted
-   folder's own path with where it is there, `<own path>=<mount>`, the pairs separated by `;`:
+   folder's own path with where it is there, `<own path>=<mount>`, the pairs separated by `;`. Run
+   it with `repos` first, which writes nothing: it prints a `JIG_PATHS:` line for each pair, and a
+   copy that prints none is too old to read them, so do the steps by hand. Then:
 
    ```sh
    JIG_CONFIG="<config mount>/repos.json" \
@@ -69,8 +72,9 @@ that does see them:
    python3 "<repo mount>/.jig/jig.py" designer <repo> [--product <name>] [--folder <path>]
    ```
 
-   It prints a `JIG_PATHS:` line for each pair, and stores and shows the owner's own paths. A copy
-   that prints none is too old to read them: do the steps by hand.
+   A `--folder` is the owner's own path, never the mount. A repo it marks only `unreadable here`
+   may be one of the repo's family, which you may read: to read it, request its checkout read-only,
+   add its pair and run the command again.
 3. Where no shell that sees the owner's folders can run `jig.py`, or its copy is too old, do the
    steps by hand with the host's file tools, at check-in, without first asking the owner whether
    to; only the folder grants are the owner's to give:
@@ -78,10 +82,11 @@ that does see them:
      `<repo>-<product>`, in the designers' parent folder. In it make `record/`, `drafts/`, `staged/`
      and `handoff.md` (`# Handoff: <repo>'s designer`, with ` for <product>` after it for a
      product), overwriting nothing;
-   - copy the repos list to `repos.json.bak-designer-<repo>` beside it;
-   - add the pointer to the repo's entry, the owner's own path and never a mount: `"designer":
-     "<path>"`, or `"product_designers": {"<product>": "<path>"}` beside any others there. Keep
-     every other key and entry, and jig's form: JSON indented by 2 spaces, a newline at the end;
+   - where the list has no such pointer yet, copy the list to `repos.json.bak-designer-<repo>`
+     beside it, then add the pointer to the repo's entry, the owner's own path and never a mount:
+     `"designer": "<path>"`, or `"product_designers": {"<product>": "<path>"}` beside any others
+     there. Keep every other key and entry, and jig's form: JSON indented by 2 spaces, a newline at
+     the end;
    - learn what the command would have printed by reading the repos list, the repo's
      `.jig/process/config.json`, its `.jig/project/staging/` and `.jig/project/inbox/`, and the
      `sketches/` in your folder.

@@ -1001,9 +1001,12 @@ def role_lines(roles: dict) -> str:
 def flow_lines(exports: bool = False) -> str:
     def label(step: str) -> str:
         return f"{step} ({step_owner(step)})" if step_owner(step) else step
+
+    def labels_of(part: str) -> str:
+        return "".join(label(w) if i % 2 == 0 else w for i, w in enumerate(re.split(r"( \+ | \| )", part)))
     out = []
     for name, f in flows_for(exports).items():
-        steps = " ".join(f"{link} {''.join(label(w) if i % 2 == 0 else w for i, w in enumerate(re.split(r'( \+ | \| )', part)))}".strip()
+        steps = " ".join(f"{link} {labels_of(part)}".strip()
                          for link, part in flow_steps(name, exports))
         out.append(f"{name}: {steps}")
         out.append(f"  trigger: {f['trigger']}" + (f"; controls: {f['controls']}" if f["controls"] else ""))

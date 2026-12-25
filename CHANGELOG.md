@@ -45,6 +45,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Fixed
 
+- jig runs on Python 3.9 to 3.11 again: one line used syntax only 3.12 and newer take, so every command there stopped with a `SyntaxError`.
 - A failed `jig schema setup` or `jig schema check` prints no host or address: each name and number in the database's reason reads `<hidden>`, in any language.
 - The privacy check finds a name that one line break splits, at commit and at push, when at least one of the two lines is added. Indentation may stand between, a comment mark may not. `jig privacy history` finds it too, and its `--replacements` file matches it across the break.
 

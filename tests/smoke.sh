@@ -10792,6 +10792,12 @@ expect_pass sh -c "! $J survey --levels 2>&1 >/dev/null | grep -q SyntaxWarning"
 
 # ---------------------------------------------------------------- finding a Python
 sec_python() {
+# A newer Python takes syntax an older one refuses, so each older one found here compiles jig.py.
+msg="python: jig.py compiles on every Python from 3.9 found here"
+bad=; for v in /usr/bin/python3 python3.9 python3.10 python3.11; do
+  "$v" -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null || continue
+  "$v" -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), "jig.py", "exec")' "$P/jig/jig.py" 2>/dev/null || bad="$bad $v"; done
+expect_pass test -z "$bad"; [ -z "$bad" ] || echo "refused by$bad"
 PYT="$T/py"; pcnew "$PYT" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 REAL=$(python3 -c 'import pathlib, sys; print(pathlib.Path(sys.executable).as_posix())')
 RJ="real .jig/jig.py"; real() { "$REAL" "$@"; }
