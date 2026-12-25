@@ -148,8 +148,9 @@ with the defaults.
 A review with no blocking findings ends the fixing: the job hands off, as `jig next` says.
 Should-fix and optional findings get one round per part; what is left after it gets rows in
 the job's deferred file, `.jig/process/deferred/<job>.md`. A blocking or should-fix finding on a line no
-owner's quote or decision says, but for a defect in what the diff itself does, is a **scope question**, the owner's to answer before it is built
-(`/jig:reviewer`, What binds). An optional finding that needs behavior the spec never names is a spec change before it is built
+owner's quote or decision says, or asking for behavior no line asks for, is a **scope question**,
+the owner's to answer before it is built (`/jig:reviewer`, What binds); a defect in what the diff
+itself does is fixed as usual. An optional finding that needs behavior the spec never names is a spec change before it is built
 (an `Interpreted:` line the hubnode accepts, or the owner's answer), or a staged doc the
 roadmap holds.
 

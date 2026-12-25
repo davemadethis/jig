@@ -97,7 +97,8 @@ Before fixing a finding, check the spec line and source it rests on. A scope que
 every review, send it to the hubnode with its line, source and options, and leave the recorded
 count as the reviewer gave it. The owner's answer goes in the spec's Decisions, quoted and dated: a
 line dropped or amended closes the finding, a line kept makes it a fix. Hand off once each is
-answered.
+answered. A defect in what the diff itself does (a crash, lost data, a regression) is no scope
+question: fix it.
 
 A finding that needs something outside the spec, a gap in jig itself, or a question only the owner
 can answer goes to the hubnode the same way, which puts it to the owner. Fix the rest meanwhile.

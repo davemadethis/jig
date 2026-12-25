@@ -234,7 +234,8 @@ owner said to gate it as proposed; `jig gate` warns of each one.
 A scope question (`/jig:reviewer`, What binds) reaches you from the worker at any review, the first
 included. Check the line and source it rests on: unless the owner's own words settle it, it goes to
 the owner as a decision, with amending or dropping the line among its options, never back as a fix
-or an `Interpreted:` line you accept. Send the answer back quoted and dated: the worker writes it in
+or an `Interpreted:` line you accept. A defect in what the diff itself does is no scope question: it
+goes back as a fix. Send the answer back quoted and dated: the worker writes it in
 the spec's Decisions, where a line dropped or amended closes the finding and a line kept makes it a
 fix.
 
