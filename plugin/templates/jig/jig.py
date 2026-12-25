@@ -2838,8 +2838,8 @@ def cmd_queue(root: Path, args) -> int:
         while slot is None:
             waiters = live_locks(qdir.glob("wait-*.lock"))
             if waiters and waiters[0][0].name == f"wait-{me}.lock":
-                for i in range(s["width"]):
-                    if (slot := try_lock(qdir / f"slot-{i}.lock")) is not None:
+                for number in range(s["width"]):
+                    if (slot := try_lock(qdir / f"slot-{number}.lock")) is not None:
                         break
             if slot is None:
                 if not said:
@@ -2864,7 +2864,8 @@ def cmd_queue(root: Path, args) -> int:
         import threading
         threading.Thread(target=lambda: [take_token(qdir, me, s, block=True) for _ in range(want - 1)],
                          daemon=True).start()
-        env = dict(os.environ, JIG_QUEUE_RUN=me, JIG_QUEUE_WIDTH=str(want))
+        env = dict(os.environ, JIG_QUEUE_RUN=me, JIG_QUEUE_WIDTH=str(want),
+                   JIG_QUEUE_SLOT=str(number))
         return run_command(cmd, env)
     finally:
         with PoolLock(qdir):

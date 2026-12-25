@@ -269,33 +269,33 @@ of the machine's slots, runs the command holding it, and returns the command's e
 holds slots and tokens; it never chooses what runs. The queue is the machine's, not a repo's:
 every run from every repo and worktree on it shares one line, in `~/.local/state/jig/queue/`
 (`XDG_STATE_HOME` honored). Slots and tokens are OS file locks, so a run that dies frees what it
-held with nothing to clean up. jig holds them, not the command, so a process the command leaves
-behind never keeps one. `jig queue` with no command prints the settings and every run, holding
-or waiting, with its repo and its tokens.
+held. jig holds them, not the command, so a process the command leaves behind never keeps one.
+`jig queue` with no command prints the settings and every run, with its repo and its tokens.
 
 The machine's settings are `~/.config/jig/queue.json`, `{"reserve": R, "width": W}`, both
 optional. The **budget** is the cores but the reserve, at least 1 (default reserve 0: every
 core); the **width** is the most runs at once (default 3); the **minimum** each run is
 guaranteed is the budget over the width, rounded down, at least 1.
 
-**The line.** A run takes a free slot at once. With every slot held, runs wait, saying `waiting
-for a slot: N running, M waiting`, and take slots strictly in arrival order: a later run never
-starts before an earlier one that still waits.
+**The line.** Runs take slots strictly in arrival order. With every slot held they wait, saying
+`waiting for a slot: N running, M waiting`.
 
-**Tokens.** The runs share the budget as tokens, one per core. Inside a run, `JIG_QUEUE_RUN`
-names it, and `jig queue --token -- <cmd>` holds one token while `<cmd>` runs, returning it
-however `<cmd>` ends: one section of a suite. A running section is never paused or killed. Each
-free token goes first to the earliest run below its minimum that waits for one, otherwise to
-the earliest run that waits for one. So a run alone uses the whole budget, a run that arrives
-gets its minimum as the earlier run's sections end, and the earliest run finishes first.
+The command is told its run's name (`JIG_QUEUE_RUN`), tokens (`JIG_QUEUE_WIDTH`) and slot, from 0
+(`JIG_QUEUE_SLOT`). Overlapping runs never share a slot, so a script can name a build cache by
+it. Slots are the machine's: add a hash of `git rev-parse --path-format=absolute
+--git-common-dir`, the repo's own and the same in all its worktrees.
+
+**Tokens.** The runs share the budget as tokens, one per core. Inside a run, `jig queue
+--token -- <cmd>` holds one token while `<cmd>` runs, returning it however `<cmd>` ends: one
+section of a suite. A running section is never paused or killed. Each free token goes first to
+the earliest run below its minimum that waits for one, otherwise to the earliest that waits.
 
 A command that never asks for a token (`cargo`, `npm test`, `pytest -n`) still uses cores, so
 its run holds a block of tokens from its start to its end: every free one when no run waits
 behind it, its minimum when one does. It starts on the first, the rest arriving as the pool
-hands them over. `JIG_QUEUE_WIDTH` tells the command how many it holds; pass it to the
-command's own parallelism (`cargo -j "$JIG_QUEUE_WIDTH"`, `--maxWorkers`, `pytest -n`), since
-a command that ignores it uses every core anyway. A run whose command asks for a token gives
-its block back, and takes its tokens one section at a time from then on.
+hands them over. Pass `JIG_QUEUE_WIDTH` to the command's own parallelism (`cargo -j
+"$JIG_QUEUE_WIDTH"`, `--maxWorkers`, `pytest -n`): a command that ignores it uses every core. A
+run whose command asks for a token gives its block back and takes tokens one section at a time.
 
 The Stop hook's quick check doesn't queue: it has a time limit, and waiting would spend it. The
 complete check runs as `jig queue --full -- check.sh --full`: `--full` marks it in the listing

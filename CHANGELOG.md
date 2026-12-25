@@ -25,6 +25,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 - **Breaking:** a sketcher keeps `record.md`, the lasting account, and `handoff.md`, what it is in the middle of, in place of `note.md`, and a designer moves in-progress material out of its record into its handoff. jig converts no file. By hand, in each `sketches/<slug>/` holding a `note.md`: run `jig sketcher <repo> [--product <name>] --name <slug>`, naming the designer whose folder it is in and the sketcher's own folder name, which makes the two files there; move each line of `note.md` that still holds once the work in hand is finished into `record.md`, under its heading, and each line about the work in hand into `handoff.md`; add a dated line under `## Change log`; check that every line of `note.md` is now in one of the two, then delete it. Until then `jig designer` lists `note.md` as an unmarked sketch.
 
+### Added
+
+- `jig queue` tells the command it runs which of the machine's slots it holds, in `JIG_QUEUE_SLOT` (from 0), so a repo's `check.sh` can keep one build cache per slot that no two runs at once share. The slots are the machine's: add the repo's own identity to the cache's name.
+
 ## v0.23.0 - 2026-12-24
 
 ### Removed
