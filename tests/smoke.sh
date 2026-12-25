@@ -501,6 +501,36 @@ r = json.loads(subprocess.check_output(['python3', '.jig/jig.py', 'survey', '--j
 assert r['not_docs_unmatched'] == ['plugin/'], r['not_docs_unmatched']"
 }
 
+# ---------------------------------------------------------------- survey
+sec_survey() {
+mkdir -p "$T/gone/src/old" "$T/gone/docs/pay" && cd "$T/gone" && git init -q -b main && git config user.email t@t && git config user.name t
+tjig; $J init --visibility private --no-hooks >/dev/null
+printf 'x\n' | tee src/gone.py src/kept.py src/old/a.py >/dev/null
+cat > docs/pay/pay.md <<'MD'
+# Pay
+
+Pay is `src/kept.py` and `src/gone.py`, run by `python3 src/gone.py`.
+The parts are in `src/old/`, the entry is `src/gone.py:12`, and `src/never.py` is an example.
+
+```
+`src/gone.py`
+```
+MD
+git add -A && git commit -qm init
+msg="survey: a page whose paths are all on trunk is not listed"
+expect_pass hrsurvey "assert r['gone_paths'] == [], r['gone_paths']"
+git rm -qr src/gone.py src/old && git commit -qm drop
+msg="survey: a backticked path trunk deleted is listed with its page and line, a folder and a path:line too; a command, a fenced line and a path never on trunk are not"
+expect_pass hrsurvey "assert [(e['path'], e['line'], e['names']) for e in r['gone_paths']] == [
+    ('docs/pay/pay.md', 3, 'src/gone.py'), ('docs/pay/pay.md', 4, 'src/old/'), ('docs/pay/pay.md', 4, 'src/gone.py:12')], r['gone_paths']"
+msg="survey: prints the gone path and exits 0, and the commit hook's rules refuse nothing for it"
+out=$($J survey 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qxF '  docs/pay/pay.md:3: src/gone.py' && $J rules >/dev/null" "$out"
+msg="survey: run from a subfolder, a path deleted and later added back is not listed"
+mkdir -p src && printf 'x\n' > src/gone.py && git add -A && git commit -qm back
+expect_pass sh -c "cd docs && python3 ../.jig/jig.py survey --json | python3 -c \"import json, sys; g = [e['names'] for e in json.load(sys.stdin)['gone_paths']]; assert g == ['src/old/'], g\""
+}
+
 # ---------------------------------------------------------------- update
 sec_update() {
 msg="update: same stamp, different jig.py and rules-jobs.md: both replaced, hooks rewritten, nothing moves, the repo's setup.sh kept byte for byte"
@@ -13636,7 +13666,7 @@ out=$(asrun bad 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && cmp -s '$AS/bad.orig' '$AS/bad/.claude/settings.json' && test ! -e '$AS/bad/.claude/settings.json.bak'" "$out"
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release cites r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide autostart"
+UNITS="rules survey merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release cites r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide autostart"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file

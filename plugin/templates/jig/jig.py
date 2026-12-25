@@ -2046,17 +2046,24 @@ def spec_section(text: str, *names: str) -> str | None:
     return rest[:end.start()] if end else rest
 
 
+def path_spans(text: str) -> list[str]:
+    """The backticked paths in TEXT, a `<page> § <term>` kept whole. A span with neither a slash
+    nor an extension is a function or a flag, not a path; one with a space, or a skill's /name,
+    is a command."""
+    return [span for span in re.findall(r"`([^`\n]+)`", text)
+            if (page := span.split("§")[0].strip()) and not page.startswith("/")
+            and not re.search(r"\s", page) and ("/" in page or re.search(r"\.\w+$", page))]
+
+
 def touches_spans(text: str) -> list[str]:
-    """The backticked paths in a spec's Touches section, a `<page> § <term>` kept whole. A span
-    with neither a slash nor an extension is a function or a flag, not a path."""
+    """The backticked paths in a spec's Touches section."""
     out = []
-    for span in re.findall(r"`([^`\n]+)`", spec_section(text, "Touches") or ""):
-        page = span.split("§")[0].strip()
-        # A folder is everything under it; a skill's /name is a command, not a path.
+    for span in path_spans(spec_section(text, "Touches") or ""):
+        page, sep, term = span.partition("§")
+        page = page.strip()
+        # A folder is everything under it.
         page = page + "**" if page.endswith("/") else page
-        if page and not page.startswith("/") and not re.search(r"\s", page) \
-                and ("/" in page or re.search(r"\.\w+$", page)):
-            out.append(f"{page} § {span.split('§', 1)[1].strip()}" if "§" in span else page)
+        out.append(f"{page} § {term.strip()}" if sep else page)
     return out
 
 
@@ -6979,6 +6986,29 @@ def link_targets(page: str, text: str) -> list[str]:
     return out
 
 
+def gone_paths(trunk: str, pages: dict[str, str]) -> list[dict]:
+    """Each backticked path a page (path → text) names that trunk once held and no longer does,
+    with its line. Only a path trunk deleted: one it never held is an example, another repo's
+    file or a word with a dot, which no pattern tells from a mistake."""
+    named = [(f, n, span) for f, text in pages.items() for lines in [text.splitlines()]
+             for n, (line, prose) in enumerate(zip(lines, unfenced(lines)), 1) if prose
+             for span in path_spans(line)]
+
+    def with_folders(names: str) -> set[str]:
+        files = set(filter(None, names.splitlines()))
+        return files | {p.as_posix() for f in files for p in Path(f).parents}
+    quiet = ("-c", "core.quotePath=false")
+    here = with_folders(git(*quiet, "ls-tree", "-r", "--full-tree", "--name-only", trunk))
+    # `src/pay.py:12` names the file; a folder's trailing slash goes with normpath.
+    named = [(f, n, span, path) for f, n, span in named
+             if (path := posixpath.normpath(re.sub(r":\d[\d-]*$", "", span.split("§")[0].strip()))) not in here]
+    if not named:
+        return []
+    # No renames: a moved file's old path is as gone as a deleted one's.
+    gone = with_folders(git(*quiet, "log", "--no-renames", "--no-relative", "--diff-filter=D", "--name-only", "--format=", trunk))
+    return [{"path": f, "line": n, "names": span} for f, n, span, path in named if path in gone]
+
+
 def shared_home(a: str, b: str, have: set[str]) -> str:
     """The datasheets/ of the nearest folder above both A and B that has a page of its own,
     docs/datasheets/ at the top."""
@@ -7206,6 +7236,8 @@ def cmd_survey(root: Path, args) -> int:
         {"path": f, "problems": probs} for f in product
         if (probs := (project_sections(read(f)) if f != LOG else []) + project_prose(read(f), sids))]
     report["process_in_pages"] = process_lines(root, product)
+    report["gone_paths"] = gone_paths(Board.trunk_name(root), {
+        f: read(f) for f in product if f.startswith("docs/") and not reference_file(f)})
     report["root_docs_named"] = [
         {"path": f, "lines": hits} for f in product if f == LOG or f.startswith("docs/") or is_record(f)
         if (hits := root_doc_mentions(f, read(f), released_lines(read(f)) if f == LOG else set()))]
@@ -7434,6 +7466,10 @@ def cmd_survey(root: Path, args) -> int:
               f"Product and process):\neach line {PROCESS_WHY}:")
         for e in report["process_in_pages"]:
             print(f'  {e["path"]}:{e["line"]}: "{e["names"]}"' + state_tag(e, rec))
+    if report["gone_paths"]:
+        print("\nPaths a page names that trunk no longer has: fix the page, or name the path the code moved to:")
+        for e in report["gone_paths"]:
+            print(f'  {e["path"]}:{e["line"]}: {e["names"]}')
     if report["endings"]:
         print(f"\nEndings of files no system claims, neither code nor answered ({RULES_DIR}/rules-systems.md, "
               f"What the map leaves out):\nlist each that is product code, as its line says, or record "

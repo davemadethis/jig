@@ -77,7 +77,7 @@ Setting up and checking:
 - `python3 .jig/jig.py init --visibility public|private` writes the board (an orthorepo's: `kind: ortho`, with the visibility the owner names; with no `--visibility` it refuses and writes nothing), the changelog, the glossary (`# Glossary`, `# Basic terms` and the repo's software product) and the roadmap's empty structure, and installs the hooks. A pararepo gets no roadmap: it plans from its metarepo's.
 - `python3 .jig/jig.py install-hooks` rewrites the hooks.
 - `python3 .jig/jig.py rules` runs the rules here, as the hook does.
-- `python3 .jig/jig.py survey` inventories the repo against the jig shape; in a metarepo, it also lists what it holds that is one pararepo's.
+- `python3 .jig/jig.py survey` inventories the repo against the jig shape, and lists each path a page names that trunk no longer has; in a metarepo, it also lists what it holds that is one pararepo's.
 - `python3 .jig/jig.py update` lists jig's own files that differ from the installed plugin's, and what the repo's files need by hand. `--apply` refreshes jig's files and reinstalls the hooks. It converts nothing of yours.
 
 Jobs, for the hubnode:

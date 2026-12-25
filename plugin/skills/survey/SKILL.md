@@ -37,6 +37,10 @@ Report the output, then say what it means in a few lines:
   named for what its code has, optional Talks to (what crosses the boundary), optional
   Invariants, pointers only into `.jig/product/promises.md`. Survey names an invariant stated on
   a page, and a page with no lead paragraph.
+- **Paths trunk no longer has.** A page under `docs/` names, in backticks, a file or folder that
+  was deleted or moved. Read the code: if it moved, the page names the new path; if it is gone,
+  fix or cut the sentence that describes it. Only paths trunk once held are listed, not one that
+  never existed.
 - **Off their homes.** A note, a report or its data, or a guide outside its home; principles,
   hard rules, invariants or dependency lists outside `.jig/product/promises.md`; a promise held
   only by prose or by a test or check step the repo doesn't have; a document not yet committed;

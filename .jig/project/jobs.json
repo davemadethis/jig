@@ -36,22 +36,6 @@
     ],
     "reserved": {}
   },
-  "survey-page-paths": {
-    "spec": ".jig/project/specs/survey-page-paths.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "docs/commands.md",
-      "marketing/FEATURES.md",
-      "plugin/skills/survey/SKILL.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "small-fixes": {
     "spec": ".jig/project/specs/small-fixes.md",
     "state": "gated",
