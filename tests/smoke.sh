@@ -13501,6 +13501,8 @@ ok = "08000000 00000010 T main\n08000010 T no_size\n         U __aeabi_fadd\n"
 for n in ("ok", "ok64"): open(n + ".elf.nm", "w").write(ok)
 open("bad.elf.nm", "w").write(ok + "08000020 00000020 T _sbrk\n08000040 00000050 T __aeabi_dmul\n")
 open("xtensa.elf.nm", "w").write(ok + "40002590 A __muldf3\n40380000 00000010 T malloc\n")
+elf("heaps.elf", False); open("heaps.elf.nm", "w").write(ok + "".join(f"08000100 00000010 T {n}\n" for n in
+    ("_sbrk", "malloc", "pvPortMalloc", "k_heap_alloc", "_tx_byte_allocate")))
 # Everything a line-by-line scan gets wrong, and none of it over the limit.
 open("src/ok.c", "w").write("""#ifdef __cplusplus
 extern "C" {
@@ -13541,6 +13543,12 @@ src("lost_branch", "#if A\nint tangle(int x) {\n#else\nint tangle(int x) { if (x
 src("no_reason", "// jig F9:\n" + bad)
 src("aligned", body + "int a __aligned(4);\nint b __ALIGNED(4);\n")
 # Braces two #if pairs open and close together: one way or the other, never half of each.
+src("not_zero", "#if !(0)\n" + body + "#else\nnobody's { code\n#endif\n#if (0)\nnor's { this\n#endif\n")
+src("tagged", body.replace("int tangle(int x) {", "enum err tangle ARGS {"))
+src("macro_braces", body.replace("(int x) {", "(int x) BEGIN")[:-2] + "END\n")
+src("sections", body + "K_APP_BMEM(part) int a;\n__in_section(x, y) struct s { int i; } b;\nunsigned int __fn(int);\n")
+src("macro_lines", "".join(f"#if A{i}\nHANDLER(IRQ{i})\n#endif\n" for i in range(12)) + body)
+open("sections/b.hxx", "w").close(); open("sections/c.inc", "w").close()
 src("split", "int f(int x) {\n#ifdef A\nif (x) {\n#endif\nx++;\n#if defined(A)\n}\n#endif\nreturn x;\n}\n" * 3)
 open("fits.toml", "w").write("flash = 1200\nram = 500\n")
 PY
@@ -13558,13 +13566,24 @@ expect_pass sh -c "test $r1$r2 = 11 && echo \"\$0\" | grep -q '31 for tangle' &&
 msg="firmware check: a body with branches it can't place (old-style parameters) exits 2, naming the file, as does a branch whose braces never close"
 out=$($CK old_style 2>&1); rc=$?; $CK lost_branch >/dev/null 2>&1; r2=$?
 expect_pass sh -c "test $rc$r2 = 22 && echo \"\$0\" | grep -q 'old_style/a.c: F9: .*old-style'" "$out"
+msg="firmware check: the live branch of #if !(0) is measured, and twelve #if blocks around bare macro lines are followed"
+o1=$($CK --max-ksf 30 not_zero 2>&1); r1=$?; o2=$($CK --max-ksf 30 macro_lines 2>&1); r2=$?
+expect_pass sh -c "test $r1$r2 = 11 && echo \"\$0\" | grep -q '31 for tangle' && echo \"\$1\" | grep -q '31 for tangle'" "$o1" "$o2"
+msg="firmware check: statements outside any function it recognises exit 2: a macro for the parameters, or for the braces"
+$CK tagged >/dev/null 2>&1; r1=$?; $CK macro_braces >/dev/null 2>&1; r2=$?
+expect_pass test "$r1$r2" = 22
 msg="firmware check: a jig F9 comment with no reason silences nothing"
 expect_pass sh -c "! $CK no_reason && $CK marked"
 msg="firmware check: a global with __aligned(4) or __ALIGNED(4) counts as one"
 out=$($CK aligned 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '5 x 2 shared globals'" "$out"
+msg="firmware check: a global behind any section macro counts, a prototype doesn't, and .hxx and .inc files are named as not checked"
+out=$($CK sections 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '5 x 2 shared globals' && echo \"\$0\" | grep -q 'not checked: F9 on 2 header'" "$out"
+msg="firmware check: with _sbrk allowed, every other allocator is still named, until the budget allows it"
+out=$($CK --elf heaps.elf --budget allow.json 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'not checked: F4 on heaps.elf: _tx_byte_allocate, k_heap_alloc, pvPortMalloc may allocate'" "$out"
 msg="firmware check: what a run doesn't judge is printed: soft doubles off Arm, a heap without _sbrk, a size with no budget, a missing input"
 out=$($CK --elf xtensa.elf 2>&1); rc=$?; o2=$($CK src 2>&1)
-expect_pass sh -c "test $rc = 0 && for w in 'F2 on xtensa.elf: not an Arm image' 'F4 on xtensa.elf: .malloc' 'F3 on flash, which takes 1200' 'F9: no source'; do echo \"\$0\" | grep -q \"not checked: \$w\" || exit 1; done; echo \"\$1\" | grep -q 'not checked: F2, F3 and F4: no --elf'" "$out" "$o2"
+expect_pass sh -c "test $rc = 0 && for w in 'F2 on xtensa.elf: not an Arm image' 'F4 on xtensa.elf: malloc may allocate' 'F3 on flash, which takes 1200' 'F9: no source'; do echo \"\$0\" | grep -q \"not checked: \$w\" || exit 1; done; echo \"\$1\" | grep -q 'not checked: F2, F3 and F4: no --elf'" "$out" "$o2"
 msg="firmware check: _sbrk and a soft-double helper in the image are refused, each by its rule, and pass once the budget allows them with a reason"
 out=$($CK --elf bad.elf src 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'F4: .*_sbrk' && echo \"\$0\" | grep -q 'F2: .*__aeabi_dmul' && test \$(echo \"\$0\" | grep -vc '^not checked') = 2 && $CK --elf bad.elf --budget allow.json src" "$out"

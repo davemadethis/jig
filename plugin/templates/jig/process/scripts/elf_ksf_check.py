@@ -21,17 +21,26 @@ from types import SimpleNamespace
 ARM = 40  # e_machine
 HEAP = "_sbrk"
 SOFT_DOUBLE = "__aeabi_d*"
-OTHER_HEAPS = ("malloc", "pvPortMalloc", "heap_caps_malloc", "k_malloc")
-CPP = (".cpp", ".cc", ".cxx", ".ino", ".h", ".hpp", ".hh")
+# Any allocator by its name's end, and the C library's own, which grow by _sbrk where it is linked.
+ALLOCATOR = re.compile(r"\w*alloc(?:ate)?(?:_r)?", re.I)
+C_ALLOCATOR = re.compile(r"_*(?:m|c|re)alloc(?:_r)?")
+CPP = (".cpp", ".cc", ".cxx", ".c++", ".C", ".ino", ".h", ".hpp", ".hh", ".hxx", ".inc", ".inl", ".ipp", ".tpp")
 DECISION = re.compile(r"\b(?:if|for|while|case)\b|&&|\|\||\?")
+# These open only inside a function: met anywhere else, a function was not recognised.
+STATEMENTS = ("if", "for", "while", "do", "switch", "case", "return", "goto")
 PIECE = re.compile(r"[{};]|\w+|&&|\|\||[^{};\w&|?]+|.", re.S)
 TOKEN = re.compile(r"//[^\n]*|/\*.*?\*/|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", re.S)
 # The reason sits on the marker's own line: the next line is code.
 F9_MARK = re.compile(r"\bjig F9:[ \t]*\w")
 # An attribute's parentheses are not a function's.
-ATTRIBUTE = re.compile(r"\b(?:__attribute__|_Alignas|alignas|__declspec|__aligned|__ALIGNED|__section|__SECTION)"
-                       r"\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)")
-# More readings of one file than this are combinations of its conditionals nobody builds.
+PARENS = r"\s*\((?!\s*\*)(?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)"
+ATTRIBUTE = re.compile(r"\b(?:__attribute__|_Alignas|alignas|__declspec|__aligned|__ALIGNED|__section|__SECTION)" + PARENS)
+# In a variable's declaration, any macro call: by its name's form, or by standing first.
+MACRO_CALL = re.compile(rf"\b(?:[A-Z][A-Z0-9_]*|__\w+){PARENS}|^\s*(?:\w+{PARENS}\s*)+(?=\w)")
+MACRO_LINES = re.compile(rf"\s*(?:\w+{PARENS}\s*)+")
+TAGGED = re.compile(rf"\b(?:struct|union|enum)\b\s*(?:\w+{PARENS}\s*)*\w*\s*$")
+TYPE_WORDS = ("const", "volatile", "void", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "bool")
+# The combinations of one file's conditionals the check follows at once.
 READINGS = 256
 
 
@@ -42,7 +51,7 @@ class Unreadable(Exception):
 def shared_globals(statement: str) -> int:
     """How many non-constant variables other files can reach STATEMENT, a file-scope one with
     each brace's contents dropped, defines."""
-    s = re.sub(r"\[[^\]]*\]", "", ATTRIBUTE.sub(" ", statement))
+    s = re.sub(r"\[[^\]]*\]", "", MACRO_CALL.sub(" ", ATTRIBUTE.sub(" ", statement)))
     if re.match(r"\s*(?:typedef|extern)\b", s) or re.search(r"\bstatic\b", s):
         return 0
     s = re.sub(r"\b(?:struct|union|enum)\b\s*(?:\w+\s*)?(?:\{\})?", " TYPE ", s)
@@ -55,8 +64,9 @@ def shared_globals(statement: str) -> int:
             break
         s = shorter
     declarators = [d.split("=")[0] for d in s.split(",")]
-    if len([w for w in re.findall(r"[A-Za-z_]\w*", declarators[0]) if w not in ("const", "volatile")]) < 2:
-        return 0  # a type alone: `struct x {...};`
+    words = [w for w in re.findall(r"[A-Za-z_]\w*", declarators[0]) if w not in ("const", "volatile")]
+    if len(words) < 2 or all(w in TYPE_WORDS for w in words):
+        return 0  # a type alone: `struct x {...};`, or a prototype whose name went as a macro's
     base_const = bool(re.search(r"\bconst\b", declarators[0].split("*")[0]))
     # What `*` points to may be const while the pointer is not.
     return sum(not (re.search(r"\bconst\b", d.rsplit("*", 1)[1]) if "*" in d else base_const) for d in declarators)
@@ -72,6 +82,8 @@ def body_kind(head: str) -> str:
         return "linkage"
     if re.search(r"(?<![=!<>])=(?!=)", bare):
         return "value"
+    if TAGGED.search(head):
+        return "type"
     if "(" in head:
         return "function"
     return "type" if re.search(r"\b(?:struct|union|enum)\b", head) else "unknown"
@@ -92,7 +104,7 @@ def condition(word: str, rest: str) -> tuple:
     test = (rest if word == "if" else f"defined({rest})").replace(" ", "")
     if m := re.fullmatch(r"!\(?(\w+|defined\(\w+\))\)?", test):
         return m[1], False
-    return test, word != "ifndef"
+    return "0" if test == "(0)" else test, word != "ifndef"
 
 
 def merged(readings: list) -> list:
@@ -109,13 +121,15 @@ def merged(readings: list) -> list:
         o.decisions, o.shared, o.skipped = max(o.decisions, r.decisions), max(o.shared, r.shared), o.skipped or r.skipped
         o.chunks |= r.chunks
     if len(out) > READINGS:
-        raise Unreadable("its #if branches open too many different braces to follow")
+        raise Unreadable(f"its #if branches combine in more than {READINGS} ways")
     return list(out.values())
 
 
 def read_on(r, pieces: list) -> bool:
     """Carry the reading R through PIECES of code; False when a brace closes that none opened."""
     for p in pieces:
+        if p in STATEMENTS and (r.depth == 0 or r.kind != "function"):
+            r.skipped = True
         if p == "{":
             if r.depth == 0:
                 r.kind = body_kind(r.head)
@@ -148,6 +162,8 @@ def read_on(r, pieces: list) -> bool:
             r.head = ""
         else:
             r.head += p if p.strip() else " "
+    # Lines that are only macro calls read alike, or each #if around one would double the readings.
+    r.head = "MACRO() " if MACRO_LINES.fullmatch(r.head) else " ".join(r.head.split()) + " "
     return True
 
 
@@ -172,7 +188,7 @@ def measure(raw: str) -> dict:
             readings = merged([r for r in readings if read_on(r, pieces)])
 
     def dead() -> bool:
-        return any(g.test == "0" and g.taken is None for g in stack)
+        return any(g.test == "0" and (g.taken is None) == g.holds for g in stack)
 
     for line in code.replace("\\\n", " ").split("\n"):
         m = re.match(r"\s*#\s*(\w*)\s*(.*)", line)
@@ -188,8 +204,8 @@ def measure(raw: str) -> dict:
         if word in ("if", "ifdef", "ifndef"):
             test, holds = condition(word, rest)
             # A test an earlier #if hung a brace on has its answer already.
-            first = [r for r in readings if r.known.get(test, holds) == holds and test != "0"]
-            others = [r for r in readings if r.known.get(test, not holds) != holds]
+            first = [r for r in readings if r.known.get(test, holds) == holds and (test, holds) != ("0", True)]
+            others = [r for r in readings if r.known.get(test, not holds) != holds and (test, holds) != ("0", False)]
             stack.append(SimpleNamespace(test=test, holds=holds, others=others, taken=None, rest=[], closed=False))
             readings = copy.deepcopy(first)
             continue
@@ -218,8 +234,8 @@ def measure(raw: str) -> dict:
     if stack or not readings or len(set().union(*(r.chunks for r in readings))) < code_chunks:
         raise Unreadable("its braces or its #if lines don't balance, so its functions can't be told apart")
     if any(r.skipped for r in readings):
-        raise Unreadable("a body with branches in it doesn't open as a function does (old-style parameters, or a "
-                         "macro), so it can't be measured")
+        raise Unreadable("it holds statements in no function the check can recognise (old-style parameters, or a "
+                         "macro for a brace), so they can't be measured")
     worst, name = max(macro, max((r.worst, r.name) for r in readings))
     shared = max(r.shared for r in readings)
     return {"ksf": worst + 5 * shared + loc // 20, "worst": worst, "name": name, "globals": shared, "loc": loc}
@@ -232,9 +248,9 @@ def check_sources(dirs: list, limit: int, unchecked: list) -> list:
         if not here:
             raise Unreadable(f"{d}: no C file there")
         files += here
-        others += 0 if d.is_file() else sum(f.suffix.lower() in CPP for f in d.rglob("*"))
+        others += 0 if d.is_file() else sum(f.suffix in CPP or f.suffix.lower() in CPP for f in d.rglob("*"))
     if others:
-        unchecked.append(f"F9 on {others} header and C++ files: the reviewer's")
+        unchecked.append(f"F9 on {others} header, include and C++ files: left to the reviewer")
     for f in files:
         raw = f.read_text(encoding="utf-8", errors="replace")
         if any(F9_MARK.search(m[0]) for m in TOKEN.finditer(raw) if m[0][0] == "/"):
@@ -267,9 +283,11 @@ def check_symbols(elf: str, allow: dict, unchecked: list) -> list:
     else:
         # Elsewhere the helpers' names prove nothing: a chip's ROM table lists them unused.
         unchecked.append(f"F2 on {elf}: not an Arm image, so only -Wdouble-promotion shows a double")
-    heaps = [h for h in OTHER_HEAPS if h in symbols]
-    if heaps and HEAP not in symbols:
-        unchecked.append(f"F4 on {elf}: `{heaps[0]}` allocates without {HEAP}: the reviewer's")
+    heaps = [s for s in symbols if ALLOCATOR.fullmatch(s) and not (HEAP in symbols and C_ALLOCATOR.fullmatch(s))
+             and not any(fnmatchcase(s, a) for a in allow)]
+    if heaps:
+        more = f" and {len(heaps) - 3} more" if len(heaps) > 3 else ""
+        unchecked.append(f"F4 on {elf}: {', '.join(heaps[:3])}{more} may allocate without {HEAP}: left to the reviewer")
     return [f"{elf}: {why}: `{s}` is linked in" for s in symbols for name, why in banned.items()
             if fnmatchcase(s, name) and not any(fnmatchcase(s, a) for a in allow)]
 
