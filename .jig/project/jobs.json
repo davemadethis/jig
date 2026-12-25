@@ -19,7 +19,11 @@
       "plugin/skills/rig/SKILL.md",
       "plugin/templates/jig/process/rules/rules-workflow.md",
       "plugin/templates/jig/process/rules/rules-handoff.md",
-      "plugin/skills/reviewer/SKILL.md"
+      "plugin/skills/reviewer/SKILL.md",
+      "docs/hooks.md",
+      "docs/jobs.md",
+      "docs/workflows.md",
+      "docs/records.md"
     ],
     "reserved": {}
   },
