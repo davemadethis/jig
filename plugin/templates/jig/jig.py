@@ -14154,7 +14154,8 @@ def is_item(path: str) -> bool:
 def item_header(text: str) -> tuple[dict, str, bool]:
     """TEXT's header as a dict, the text after it, and whether it has one: the one reader of every
     `---` header jig writes, an item's or a message's. A value is the words after the line's first
-    colon, quotes and all. A block list's lines stay in its key's value, for block_lists to refuse."""
+    colon, quotes and all. What a key holds over more lines, or in a second line of its own, stays in
+    its value after a line break, for split_values to refuse: nothing written is dropped."""
     text = text.replace("\r\n", "\n")
     m = HEADER_BLOCK.match(text)
     if not m:
@@ -14162,28 +14163,29 @@ def item_header(text: str) -> tuple[dict, str, bool]:
     head, key = {}, None
     for line in m.group(1).splitlines():
         k, sep, v = line.partition(":")
-        if key is not None and re.match(r"\s*-(\s|$)", line):
-            head[key] += "\n" + line
-        elif sep:
+        if sep and (key is None or not re.match(r"[\s-]", line)):
             key = k.strip()
-            head[key] = v.strip()
+            head[key] = f"{head[key]}\n{v.strip()}" if key in head else v.strip()
+        elif key is not None and line.strip():
+            head[key] += "\n" + line
     return head, text[m.end():], True
 
 
-def block_lists(head: dict) -> list[str]:
-    return [f"{k}: is a block list: write `a, b` on one line" for k, v in head.items() if "\n" in v]
+def split_values(head: dict) -> list[str]:
+    """Each key whose value isn't on one line: a block list, a bracket left open, a second line."""
+    return [f"{k}: isn't on one line: write `a, b` on one line" for k, v in head.items()
+            if "\n" in v or v.startswith("[") and v.count("[") > v.count("]")]
 
 
 def unquoted(value: str) -> str:
-    return value[1:-1] if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'" else value
+    m = re.fullmatch(r"""(["'])((?:(?!\1).)*)\1""", value)
+    return m.group(2) if m else value
 
 
 def header_list(value: str | None) -> list[str]:
     """A header's list VALUE as its entries, each as written: what one means is the caller's. The
-    brackets and quotes a model puts around them go."""
-    v = (value or "").strip()
-    v = v[1:-1] if v.startswith("[") and v.endswith("]") else v
-    return [e for x in re.split(r",|\n\s*-", v) if (e := unquoted(x.strip()))]
+    brackets and quotes a model puts around one or all of them go."""
+    return [e for x in re.split(r",|\n(?:\s*-\s)?", value or "") if (e := x.strip(" \t\"'`[]"))]
 
 
 def new_item_id() -> str:
@@ -14293,7 +14295,7 @@ def item_rules(trunk: str, branch: str, staged: bool, guarded: list[str]) -> lis
         if not text:
             continue
         head, body, _ = item_header(text)
-        out += [f"{p}: {b}" for b in block_lists(head)]
+        out += [f"{p}: {b}" for b in split_values(head)]
         retired = [k for k in RETIRED_ITEM_KEYS if k in head]
         if retired:
             out.append(f"{p}: its header says {', '.join(f'`{k}:`' for k in retired)}: an item's folder "
@@ -14559,7 +14561,7 @@ def read_staged(path: Path) -> tuple[dict, str, list[str]]:
     head, body, had = item_header(read_text(path, errors="replace"))
     if not had:
         return {}, body, ["no header"]
-    bad = [f"no {k}" for k in HEADER_KEYS if not head.get(k)] + block_lists(head)
+    bad = [f"no {k}" for k in HEADER_KEYS if not head.get(k)] + split_values(head)
     if head.get("kind") and head["kind"] not in KINDS:
         bad.append(f"kind {head['kind']!r} is not one of {', '.join(KINDS)}")
     if head.get("kind") == "feedback" and not head.get("from"):
@@ -18874,7 +18876,7 @@ def read_inbox(path: Path) -> tuple[dict, list[str]]:
     head, _, had = item_header(read_text(path, errors="replace"))
     if not had:
         return {}, ["no header"]
-    bad = [f"no {k}" for k in INBOX_KEYS if not head.get(k)] + block_lists(head)
+    bad = [f"no {k}" for k in INBOX_KEYS if not head.get(k)] + split_values(head)
     if head.get("inbox") and head["inbox"] != "true":
         bad.append("inbox is not true")
     # A node message (rules-inbox.md, Inbox) says which node it is for and what it needs.

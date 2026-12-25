@@ -11,7 +11,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Changed
 
-- **Breaking:** one reader reads every `---` header jig writes, an item's and an inbox message's alike. A header's list is one comma-separated line, `after: a, b`: names parted by spaces alone are one name, and `jig staging check`, `jig inbox check` and the commit hook refuse a block list, naming its key. Write the list on one line.
+- **Breaking:** one reader reads every `---` header jig writes, an item's and an inbox message's alike. A header's list is one comma-separated line, `after: a, b`: names parted by spaces alone are one name, so `after: a b` names no staged file and no longer makes `jig staging resolve` wait. `jig staging` and its `check` and `resolve`, `jig inbox check` and the commit hook refuse a value not on one line (a block list, an open bracket, a key given twice), naming its key. Write the list on one line.
 
 ## v0.23.0 - 2026-12-24
 

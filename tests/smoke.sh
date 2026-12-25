@@ -6899,6 +6899,8 @@ import sys; sys.path.insert(0, sys.argv[1]); import jig
 r = jig.parse_record('---\ntitle: He said "no"\nstatus: "accepted"\ntags: [a, \'b\']\ndeciders:\n  - "x"\n  - y\n---\n# T\n\nDate: 2026-01-02\n\n## Status\n\nproposed\n')
 assert dict(r['fields']) == {'title': 'He said "no"', 'status': 'accepted', 'tags': 'a, b', 'deciders': 'x, y', 'Date': '2026-01-02'}, r
 assert r['title'] == 'T' and r['status'] == 'accepted'
+assert dict(jig.parse_record("---\ntags: 'a', 'b'\n---\n")['fields']) == {'tags': "'a', 'b'"}
+assert jig.ADR_STATUS.match(jig.parse_record('---\nstatus: [Accepted](0007.md)\n---\n')['status'])
 assert jig.parse_record('# T\n\n## Status\n\nAccepted\n')['status'] == 'Accepted'
 PY
 DL="$T/dl"; pcnew "$DL" && git add -A && git commit -qm init && $J init --visibility private >/dev/null
@@ -8081,14 +8083,28 @@ assert jig.item_header(text)[0] == jig.read_staged(f)[0] == jig.read_inbox(f)[0]
 assert jig.header_list(want['after']) == ['a', 'b.md', 'app:01KCZZ0000000000000000NEW0']
 assert jig.after_names(want) == ['a.md', 'b.md', 'app:01KCZZ0000000000000000NEW0']
 assert jig.header_list("alpha/host, 'beta'") == ['alpha/host', 'beta'] and jig.header_list(None) == []
-no = 'into: is a block list: write `a, b` on one line'
+no = "into: isn't on one line: write `a, b` on one line"
 assert no in jig.read_staged(f)[2] and no in jig.read_inbox(f)[1]
 assert jig.item_header(jig.with_item_header(text, {}))[0] == want
+# Every way to write a wait on a and b: each names both, and one not on a line of its own is refused.
+one = ['a, b', "'a, b'", '"[a, b]"', '["a, b"]', "['a', 'b']", '"a", "b"', '`a`, `b.md`', '[a, b,]']
+more = ['[a,\n  b]', '[\na,\nb\n]', 'a,\n  b', '\n  a, b', '\n- a\n- b', '\n  - "a"\n\n  - b', 'a\nafter: b', '[a,\nafter: b]']
+for v in one + more:
+    head = jig.item_header(f'---\nkind: doc\nafter: {v}\nsource: [x](y) z\n---\n')[0]
+    assert jig.after_names(head) == ['a.md', 'b.md'] and head['source'] == '[x](y) z', (v, head)
+    assert [x.split(':')[0] for x in jig.split_values(head)] == ['after'] * (v in more), (v, head)
+assert jig.split_values({'after': '[a, b'})
 PY
+msg="staging: resolve refuses a file whose wait is quoted whole, or written over lines, while what it names is staged"
+stage q.md this doc new docs/q2.md; stage p.md this doc new docs/p2.md; sbafter p.md "'q, r'"
+stage o.md this doc new docs/o2.md; sbafter o.md '[q,\n  r]'
+o1=$($J staging resolve p.md 2>&1); r1=$?; o2=$($J staging resolve o.md 2>&1); r2=$?
+expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && echo \"\$0\" | grep -q 'waits for q.md' && echo \"\$1\" | grep -q 'after: isn.t on one line' && test ! -e docs/p2.md && test ! -e docs/o2.md" "$o1" "$o2"
+for f in q p o; do $J staging drop $f.md >/dev/null; done
 msg="staging check: a block list is refused, naming its key and the line to write"
 printf -- '---\ntarget: this\nkind: doc\nchange: new\ndestination: docs/x.md\nsource: chat\nafter:\n  - block.md\n---\nx\n' > "$T/block.md"
 out=$($J staging check "$T/block.md" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -qF 'after: is a block list: write \`a, b\` on one line'" "$out"
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'after: isn.t on one line: write \`a, b\` on one line'" "$out"
 msg="staging: in a cycle, only its members are named as in it; a file waiting on it is told so"
 stage a.md this doc new docs/a.md; stage b.md this doc new docs/b2.md; stage c.md this doc new docs/c2.md
 sbafter a.md b.md; sbafter b.md a.md; sbafter c.md a.md
@@ -10726,7 +10742,7 @@ expect_pass python3 "$P/jig/jig.py" inbox check .jig/project/inbox/2026-11-17-e.
 msg="inbox check: a block list is refused, naming its key"
 printf -- '---\ninbox: true\nto: app\nfrom: designer session\nsent: 2026-11-17 13:00\ninto:\n- a\n---\nx\n' > "$T/block-msg.md"
 out=$($J inbox check "$T/block-msg.md"); rc=$?
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'into: is a block list'" "$out"
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'into: isn.t on one line'" "$out"
 msg="inbox: a message to another repo is named and moved to misaddressed/, unshown; one to this repo's alias is read"
 out=$($J inbox)
 expect_pass sh -c "echo \"\$0\" | grep -q 'misaddressed: 2026-11-17-c.md is to beta' && ! echo \"\$0\" | grep -q 'for beta' && echo \"\$0\" | grep -q 'for this repo by alias' && test -e .jig/project/inbox/misaddressed/2026-11-17-c.md && test -e .jig/project/inbox/read/2026-11-17-d.md && test -z \"\$(ls .jig/project/inbox/*.md 2>/dev/null)\"" "$out"
@@ -13056,7 +13072,7 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'new item with the ol
 msg="items: the hook refuses an item whose header holds a block list, naming its key"
 printf -- '---\nid: 01KCZZ0000000000000000NEW0\nkind: spec\ntarget: this\nchange: new\ndestination: .jig/project/specs/a.md\nsource: smoke\nafter:\n- b.md\n---\n# a\n' > .jig/project/specs/a.md && git add -A
 out=$(git commit -qm "spec a" 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'specs/a.md: after: is a block list: write \`a, b\` on one line'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'specs/a.md: after: isn.t on one line: write \`a, b\` on one line'" "$out"
 git reset -q; ispec a; ispec b
 msg="items: jig item id gives each a ULID, two in a row differing, none naming the repo, writing the spec's header"
 out=$($J item id .jig/project/specs/a.md .jig/project/specs/b.md 2>&1); A=$(idof .jig/project/specs/a.md); B=$(idof .jig/project/specs/b.md)
