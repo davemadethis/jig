@@ -77,13 +77,12 @@ Before anything is built:
    to, each with its tests (`.jig/process/rules/rules-systems.md`): the spec's Touches names the systems it
    changes, and a new system's page, code and tests. A page describes
    the code; where it disagrees, the code on trunk is reality and the page is stale. For each
-   scope it lists under a page, say in the spec which it is: **adopt** (this task builds it;
+   scope of `jig roadmap` the task meets, say in the spec which it is: **adopt** (this task builds it;
    its content goes into the page's body, and the scope holds the spec), **depart** (the task goes another way, and why), or **leave** (out of
    scope). Work with no phase yet, parked mid-build or not started, is a staged doc No phase
    holds, held on the owner's word as a roadmap change (`jig roadmap hold`), never written on a
    page. Read each record in force it lists under a page: what it rules is settled, and the
-   spec builds within it or names the record its new one replaces. A scope's `labels` are the
-   features it touches, each a glossary term. The spec is where project
+   spec builds within it or names the record its new one replaces. The spec is where project
    meets product: of each decision record and page change it plans, ask is this about the product, about when and in what order we build it, or about how the
    repository is worked? What is the project stays in the spec or the roadmap, and how the repo is
    worked goes to its home by the test in `.jig/process/rules/rules-docs.md` (Homes), never a page; the pages and entries it writes describe the

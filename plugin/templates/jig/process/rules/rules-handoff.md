@@ -8,14 +8,8 @@ several, such as its system page and the page of the board it runs on — and wr
 checklist into the note. A moved file asks the page that covered its old path too. Each line
 asks whether the page still describes the code: it is either updated — the stale sentences
 edited, deleting text included — or says why none went stale. Every answered line is ticked,
-`- [x]`, a "no change because" line too; the gate names an unticked one "not ticked". Each taken scope
-naming a covering page in its `touches` gets a line of its own, answered **built**,
-**untouched**, or **departed: <why>**, with anything after the answer the answerer's to add.
-Built means the work's description is in the page's body now. An answer changes no roadmap: a
-scope's state comes from what it holds and the specs that take it, so a built scope stays, read
-done once its entries are, until the owner's roadmap change removes it. A No phase entry names
-no page, so it gets no line. `jig gate` refuses while a line is open, naming why; untouched and
-departed are answers.
+`- [x]`, a "no change because" line too; the gate names an unticked one "not ticked". `jig gate`
+refuses while a line is open, naming why.
 
 Ownership comes from the systems in `.jig/product/systems.json` (`rules-systems.md`): a
 system's page covers its code, any file, config such as `sdkconfig` included, and is asked

@@ -131,8 +131,8 @@ An idea leaves by deletion, one of three ways, each refused otherwise:
   commit-msg hook reads it);
 - **moved**, in a repo of a family, with its move line (Moves).
 
-**Labels.** An optional `- **Labels:**` field names glossary terms, each a term a scope's labels
-name here, checked by the same rule and refused by field. Against the repo's own glossary every
+**Labels.** An optional `- **Labels:**` field names glossary terms, matched in
+any case and spacing, and one the glossary lacks is refused. Against the repo's own glossary every
 idea's labels are judged, so a glossary change that drops a term an idea names is refused.
 Against the metarepo's (a family planning from its roadmap), only the labels a commit adds or
 changes are judged, since the metarepo changes its glossary in commits of its own; with the
@@ -189,8 +189,7 @@ text in the receiver with its `moved-from:` header, for a job there to land. Ste
 receiver's trunk holds the moved-from line, removes the thing here in the job opened from that
 spec, whose merge closes it, and prints each line of the metarepo that still names it here, to ask
 for by a staged file. What the receiver does with the file is its owner's word: a drop is answered
-by deleting the move's spec here. A moved page's roadmap `touches` is re-pointed by the merge
-(`rules-roadmap.md`, Roadmap). The commit removing it here adds its **move line** under
+by deleting the move's spec here. A move changes no roadmap. The commit removing it here adds its **move line** under
 `## Unreleased` `### Removed`, its forwarding address:
 
 ```

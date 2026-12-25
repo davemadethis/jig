@@ -48,8 +48,6 @@ so a branch can't weaken the rules it's judged by.
 - **post-checkout** runs `.jig/process/scripts/setup.sh` in a new worktree. It warns when the trunk
   checkout has moved off trunk.
 - **post-merge** runs the setup script again after a merge.
-- **post-commit** and **post-merge**, in a [pararepo](glossary.md#pararepo)'s trunk checkout, tell the
-  metarepo's hubnode of each end of an item its roadmap holds, by a message on `jig/messages/<repo>`.
 
 A repo that already had hooks keeps them: jig chains each one as a `.local` hook beside its own.
 
