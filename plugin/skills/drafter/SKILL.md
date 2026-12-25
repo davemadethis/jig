@@ -120,6 +120,8 @@ A file in `.jig/project/staging/` is context, not a decision: never cite it as d
 quoted words in it (`The owner, <date>: "…"`) are the exception: they are the owner's ruling,
 as in an inbox message (`.jig/process/rules/rules-inbox.md`, Inbox), within the limits `/jig:decide`
 (Is it open?) sets, and the rest is context from the stager.
+A staged doc that is not in your worktree is in the trunk checkout's `.jig/project/staging/`:
+ask the hubnode for it, and never write it again from a description.
 
 Keep it short. A spec longer than the diff it describes is a smell.
 

@@ -5,10 +5,6 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
-### Added
-
-- A system in `.jig/product/systems.json` may carry `"frozen": true`, its subsystems with it: a change to its code is refused at commit and at `jig gate` (R9) unless trunk holds the owner's waiver for that job, as `Allow-Frozen: <system>` in its spec or `jig open --allow-frozen "<system>: <owner's words>"`. `jig open` and `jig rig` name a frozen system a spec reaches, and `jig survey` lists them.
-
 ### Removed
 
 - **Breaking:** stubnodes are gone: no hubnode on a second machine, no scope handed over. `jig take`, `jig pause`, `jig done-elsewhere` and `jig node`, `jig open --scope --node`, `jig watch --once`, and `jig send`'s needs take, gate, share, open and check (with `--file`, `--run`, `--at`, `--exit` and `--output`) are gone. Reach the one hubnode session from another machine by remote control. `jig send hubnode` writes into the trunk checkout's inbox and pushes nothing. A config holding `stubnodes` is refused at commit, and `jig update` lists it: delete the key.
@@ -16,6 +12,20 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Added
 
 - `jig cites` and `.jig/product/cites.json`: a repo lists the files and sections it relies on in other registered repos, each row stamped with the text's hash and the cited commit, optionally guarding this repo's files that implement it and holding a tag of the cited repo. `jig cites` lists the rows whose text changed, is missing, sits behind a newer tag or is in a repo not on this machine; `jig cites stamp` re-stamps one; `jig cites path` prints where a held file is. `jig release` refuses while any row is open, and the commit hook refuses a change to a guarded file unless its row is re-stamped on the branch. A docs repo whose text others hold sets `"held": true` to keep a changelog line for each changed doc.
+- `jig survey` lists each backticked path a page under `docs/` names that trunk once held and no longer does, with the page and the line, so a page that drifted from its code is found. It refuses nothing.
+- `jig queue` tells the command it runs which of the machine's slots it holds, in `JIG_QUEUE_SLOT` (from 0), so a repo's `check.sh` can keep one build cache per slot that no two runs at once share. The slots are the machine's: add the repo's own identity to the cache's name.
+- `/jig:checkpoint`, typed in a designer's or a sketcher's chat, brings its record and its handoff up to date: before a compaction, or before you change direction.
+- A sketcher may stage its own ready sketch on your word, by `/jig:stage`. It lists the file under `## Staged` in its record, and `jig designer` prints it until the designer marks it `staged by the sketcher <date>`.
+- A system in `.jig/product/systems.json` may carry `"frozen": true`, its subsystems with it: a change to its code is refused at commit and at `jig gate` (R9) unless trunk holds the owner's waiver for that job, as `Allow-Frozen: <system>` in its spec or `jig open --allow-frozen "<system>: <owner's words>"`. `jig open` and `jig rig` name a frozen system a spec reaches, and `jig survey` lists them.
+
+### Changed
+
+- **Breaking:** a sketcher keeps `record.md`, the lasting account, and `handoff.md`, what it is in the middle of, in place of `note.md`, and a designer moves in-progress material out of its record into its handoff. jig converts no file. By hand, in each `sketches/<slug>/` holding a `note.md`: run `jig sketcher <repo> [--product <name>] --name <slug>`, naming the designer whose folder it is in and the sketcher's own folder name, which makes the two files there; move each line of `note.md` that still holds once the work in hand is finished into `record.md`, under its heading, and each line about the work in hand into `handoff.md`; add a dated line under `## Change log`; check that every line of `note.md` is now in one of the two, then delete it. Until then `jig designer` lists `note.md` as an unmarked sketch.
+
+### Fixed
+
+- A failed `jig schema setup` or `jig schema check` prints no host or address: each name and number in the database's reason reads `<hidden>`, in any language.
+- The privacy check finds a name that one line break splits, at commit and at push, when at least one of the two lines is added. Indentation may stand between, a comment mark may not. `jig privacy history` finds it too, and its `--replacements` file matches it across the break.
 
 ## v0.23.0 - 2026-12-24
 
