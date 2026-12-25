@@ -679,10 +679,10 @@ def frozen_waived(name: str, waivers: set[str]) -> bool:
 
 def allow_frozen(text: str) -> set[str]:
     """The systems a spec's `Allow-Frozen: <system>` lines name, each on a line of its own outside
-    fenced code, as `Bug-for:` is read."""
+    fenced code, as `Bug-for:` is read, but to the line's end: a system's name may hold spaces."""
     lines = text.splitlines()
     return {m.group(1) for line, out in zip(lines, unfenced(lines))
-            if out and (m := re.fullmatch(r"Allow-Frozen:[ \t]*([^<>\s]+)[ \t]*", line))}
+            if out and (m := re.fullmatch(r"Allow-Frozen:[ \t]*([^<>\s](?:[^<>]*[^<>\s])?)[ \t]*", line))}
 
 
 def job_waivers(board: "Board", name: str) -> set[str]:
@@ -711,7 +711,7 @@ def frozen_reached(board: "Board", globs: list[str], waivers: set[str]) -> list[
     frozen = frozen_systems(board.data)
     if not frozen or not globs:
         return []
-    files = git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", board.trunk).splitlines()
+    files = git_raw("ls-tree", "-r", "--name-only", "-z", board.trunk).split("\0")
     hit = {n for p in [*globs, *(f for f in files if matches(f, globs))] for n in frozen_of(frozen, p)}
     return [f"{n} ({'waived' if frozen_waived(n, waivers) else 'no waiver'})" for n in sorted(hit)]
 
@@ -1029,10 +1029,20 @@ def changed_paths(trunk: str, staged: bool, removed: bool = False) -> list[str]:
     """What the change writes: a rename shows under its new path only, and a delete not at all,
     which is what a rule on content judges. With REMOVED, every path it adds, edits or removes,
     both sides of a rename included: a rule guarding a path counts taking it away as changing it."""
-    args = (["-c", "core.quotePath=false", "diff", "--name-only", "--no-renames"] if removed
-            else ["diff", "--name-only", "--diff-filter=ACMRT"])
-    args += [base(trunk), *(["--cached"] if staged else [])]
-    return [p for p in git(*args).splitlines() if p]
+    return diff_names("--no-renames" if removed else "--diff-filter=ACMRT", base(trunk),
+                      *(["--cached"] if staged else []))
+
+
+def diff_names(*args: str) -> list[str]:
+    """The paths `git diff ARGS` lists, as they are: without -z git quotes a name holding a quote, a
+    backslash or a control character, and a quoted name matches no glob a rule guards."""
+    return [p for p in git_raw("diff", "--name-only", "-z", *args).split("\0") if p]
+
+
+def differing(trunk: str, since: str, *now: str) -> set[str]:
+    """The paths a branch leaves other than trunk had them, both where it left trunk (SINCE) and as
+    trunk is: one put back to either is no change of the branch's. NOW is git diff's other side."""
+    return set(diff_names("--no-renames", since, *now)) & set(diff_names("--no-renames", trunk, *now))
 
 
 def show_at(rev: str, path: str, cwd: "str | Path | None" = None) -> str:
@@ -1251,9 +1261,11 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     # R9 a frozen system's code changes only in a job holding the owner's waiver. Judged as the
     # branch's squash would be too: a commit putting a file back as trunk had it is how a job without
     # a waiver leaves the system alone again.
-    differs = set(git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", since_trunk(trunk),
-                      *(["--cached"] if staged else [])).splitlines()) if frozen_systems(board.data) else set()
-    out += frozen_rules(board, carried, [p for p in guarded if p in differs])
+    # A merge into trunk also carries what derive.sh rewrote: a derived file is built from other
+    # files, and those are what a freeze protects.
+    differs = differing(trunk, since_trunk(trunk), *(["--cached"] if staged else [])) if frozen_systems(board.data) else set()
+    derived = board.data.get("derived_files") or [] if branch == trunk and merging_commits() else []
+    out += frozen_rules(board, carried, [p for p in guarded if p in differs and not matches(p, derived)])
 
     if job is None:
         # A metarepo's propose/ branch is on no job by design: `jig propose` makes it from the
@@ -2071,6 +2083,8 @@ def cmd_open(root: Path, args) -> int:
                                          *(args.shares or [])], set(allowed) | allow_frozen(spec_text)):
         print(f"frozen: {args.name} reaches {', '.join(reached)}. A change to a frozen system's code is refused "
               f"without the owner's waiver on {board.trunk} (R9).")
+    for system in sorted(allow_frozen(spec_text) - set(frozen_systems(board.data))):
+        print(f"warning: the spec's `Allow-Frozen: {system}` names no frozen system of {SYSTEMS}: it opens nothing.")
     proposals = proposal_branches(spec_text)
     # Synced first: a merge in a job is judged against trunk, and a new job's branch doesn't
     # hold the commit that opened it, so the board would read as the job's change.
@@ -3384,6 +3398,9 @@ def cmd_sync(root: Path, args) -> int:
     if not name:
         die("not on a job branch")
     # Only the merge needs a clean tree; the metarepo step writes only the untracked cache.
+    if git("rev-parse", "-q", "--verify", "MERGE_HEAD"):
+        die("a merge is still open here. Conflicts you resolved: `git commit`. A commit the hook refused: settle "
+            "what it named, `git merge --abort`, then `jig sync`")
     if git("status", "--porcelain"):
         die("commit or stash first: the tree is dirty")
     stuck = merge_trunk(board, root)
@@ -4793,8 +4810,8 @@ def cmd_gate(root: Path, args) -> int:
         return 1
     # What a commit with the hooks off left, or a system frozen since. The board as trunk has it: a
     # waiver counts once committed.
-    changed = git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", f"{trunk}...{commit}").splitlines()
-    if frozen := frozen_rules(Board.load(root), [name] if job is not None else [], changed):
+    changed = differing(trunk, git("merge-base", trunk, commit), commit)
+    if frozen := frozen_rules(Board.load(root), [name] if job is not None else [], sorted(changed)):
         for f in frozen:
             print(f, file=sys.stderr)
         return 1

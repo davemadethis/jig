@@ -13711,6 +13711,43 @@ cd "$FZ"
 msg="frozen: a commit that only unfreezes a system passes, and its code changes after it"
 fz "del s['pcb']['frozen']"; git add -A; expect_pass git commit -qm unfreeze
 cd .git/jig/worktrees/later; edit pcb/rev/b; msg="frozen: an unfrozen system's code commits in a job"; expect_pass git commit -qm x
+
+cd "$FZ"
+msg="frozen: a file whose name git quotes is refused as any other"
+[ -n "$win" ] || { printf 'q=1\n' > 'src/api/a"b.py'; git add -A; out=$(git commit -qm quote 2>&1); undo; says "$out" 'R9 src/api/a"b.py is the code of api'; }
+msg="frozen: jig open warns of an Allow-Frozen line that names no frozen system, a name with a space read whole"
+fspec typo src/api/c.py 'Allow-Frozen: api v2'; git add -A; git commit -qm typo
+out=$($J open typo --spec .jig/project/specs/typo.md 2>&1); says "$out" "\`Allow-Frozen: api v2\` names no frozen system"; undo
+git worktree remove --force .git/jig/worktrees/typo; git branch -qD typo
+
+fspec tidy src/api/c.py; fjob tidy --shares src/api/c.py
+printf 'z=3\n' >> src/api/c.py; git add -A; git -c core.hooksPath=/dev/null commit -qm moved
+cd .git/jig/worktrees/tidy; edit api/c; git -c core.hooksPath=/dev/null commit -qm sneak
+msg="frozen: a job may take trunk's current version of a frozen file, changed since the job began"
+git checkout -q main -- src/api/c.py; expect_pass git commit -qm back
+
+cd "$FZ"; fspec late src/web/d.py; fjob late --shares src/web/d.py
+cd .git/jig/worktrees/late; edit web/d; git commit -qm web
+(cd "$FZ" && fz "s['web']['frozen'] = True" && git commit -qam "freeze web")
+msg="frozen: a system frozen after a job changed it stops the job's sync, naming the file"
+out=$($J sync 2>&1); says "$out" "R9 src/web/d.py is the code of web"
+(cd "$FZ" && printf 'Allow-Frozen: web\n' >> .jig/project/specs/late.md && git commit -qam waive)
+msg="frozen: with the waiver, jig sync names the step that ends the refused merge, and that step works"
+out=$($J sync 2>&1); says "$out" "\`git merge --abort\`, then \`jig sync\`"
+git merge --abort; expect_pass $J sync
+
+cd "$FZ"; mkdir -p src/free; printf 'a\n' > src/free/s.txt; cp src/free/s.txt src/api/built.txt
+printf '#!/usr/bin/env bash\ncp src/free/s.txt src/api/built.txt\n' > .jig/process/scripts/derive.sh
+cfgset derived_files '["src/api/built.txt"]'; git add -A; git -c core.hooksPath=/dev/null commit -qm derived
+fspec free src/free/s.txt; fjob free --shares src/free/s.txt src/api/built.txt
+cd .git/jig/worktrees/free
+msg="frozen: a job's own commit of a derived file in a frozen system is refused"
+printf 'b\n' > src/api/built.txt; git add -A; expect_refuse git commit -qm x; undo
+printf 'b\n' > src/free/s.txt; git add -A; git commit -qm free
+$J reviewed >/dev/null; $J handoff >/dev/null 2>&1; foldin; git add -A; git commit -qm note
+cd "$FZ"; gated free
+msg="frozen: jig merge commits what derive.sh rewrote inside a frozen system"
+out=$($J merge free 2>&1); expect_pass test "$(git show HEAD:src/api/built.txt)" = b; [ "$(git show HEAD:src/api/built.txt)" = b ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- /jig:autostart's Claude command, in a throwaway HOME

@@ -25,6 +25,7 @@ Each job on the board has:
 | `owns` | files only this job may change while it's open |
 | `shares` | files it may change alongside other jobs |
 | `reserved` | scarce numbers it holds, like migration steps |
+| `allow_frozen` | the frozen systems it may change, each with your words for it |
 
 A scope's job has no worktree on the hubnode's machine. Its owns and shares come from the
 Touches of the specs the scope holds. Each entry it builds is one handoff of the job, and the

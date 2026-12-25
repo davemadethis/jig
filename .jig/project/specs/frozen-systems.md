@@ -33,6 +33,7 @@ Let the map mark a system as frozen, so that a change to its code is refused at 
   2. **`jig open <job> --allow-frozen "<system>: <owner's words>"`**, run by the hubnode on the owner's reply. It records the system and the words in the job's entry on trunk, and refuses an empty or non-frozen system. A worker cannot run it: jobs are opened by the hubnode, and the entry is the board's.
 - `Interpreted:` **No silent flag.** No command a subnode runs adds, widens or removes a waiver. A waiver covers the named systems for that one job and ends with it. A merged job's waiver is not read by any later job.
 - `Interpreted:` **Working alone.** With no job open, a change to a frozen system is made by first changing the map on trunk, on the owner's word. There is no commit-level override.
+- `Interpreted:` **Derived files.** The merge into trunk may rewrite a file `derived_files` lists inside a frozen system: it is built from other files, and those are what the freeze protects. Anywhere else, a job's own commit included, the rule holds for it.
 - `Interpreted:` **Unfreezing for good** is a trunk commit that removes `frozen` from the map, on the owner's word, like any map change (R5).
 
 ## Done when
