@@ -11,6 +11,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Added
 
+- `jig cites` and `.jig/product/cites.json`: a repo lists the files and sections it relies on in other registered repos, each row stamped with the text's hash and the cited commit, optionally guarding this repo's files that implement it and holding a tag of the cited repo. `jig cites` lists the rows whose text changed, is missing, sits behind a newer tag or is in a repo not on this machine; `jig cites stamp` re-stamps one; `jig cites path` prints where a held file is. `jig release` refuses while any row is open, and the commit hook refuses a change to a guarded file unless its row is re-stamped on the branch. A docs repo whose text others hold sets `"held": true` to keep a changelog line for each changed doc.
 - Firmware rules for a repo that builds firmware: `rules-firmware.md` (F1 to F16: compiler flags, memory, stacks and interrupts, layouts, what counts as verified) and `.jig/process/scripts/elf_ksf_check.py`, which checks C files' complexity and the built image's banned symbols and size. Set `"firmware": true` in `.jig/process/config.json` and run `/jig:update` to get both; a repo that lists `boards` in its systems map gets them at its next update. Then add the check's step to `.jig/process/scripts/check.sh`, as the ruleset shows; `jig survey` says when it is missing. Every other repo gets neither.
 
 ## v0.23.0 - 2026-12-24

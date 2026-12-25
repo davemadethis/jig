@@ -148,8 +148,9 @@ handoff` named when it refused); of a sync resolved by hand, `git show --remerge
 and `git diff <merge>..HEAD`, never trunk's work the merge brought in. It asks: does the delta
 fix what the findings named, and does it break anything they didn't? When the delta changes
 anything the findings didn't name, the review-change stops and says so, and a review-work
-runs instead, recorded without `--change`. A clean `jig sync` needs neither:
-`jig handoff` accepts it as it is.
+runs instead, recorded without `--change`. A clean `jig sync` needs neither,
+and nor does a commit that only re-stamps cites rows, a sync settled by one included:
+`jig handoff` accepts them as they are.
 
 ## What counts
 
