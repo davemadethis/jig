@@ -11013,22 +11013,24 @@ def unpushed(refs: list, remote: str) -> list[str]:
     return as_text(git_bytes("rev-list", "--topo-order", "--reverse", *tips, "--not", *known, *there)).split()
 
 
-def sent_lines(commits: list[str]) -> list[tuple[str, str, int, str]]:
-    """(commit, path, line number, text) for every line each commit adds; a merge, only what
-    neither side had. One commit at a time, so a line added and later removed is still seen."""
+def sent_lines(commits: list[str]) -> list[tuple[str, str, int, str, bool]]:
+    """(commit, path, line number, text, added) for every line each commit adds and its neighbours;
+    in a merge, added is what neither side had. One commit at a time, so a line added and later
+    removed is still seen."""
     if not commits:
         return []
     raw = as_text(git_bytes(
-        "-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false", "log",
-        "--no-walk=unsorted", "--stdin", "--format=%x01%H", "-p", "--cc", "-U0", "--text", "--no-color", "--no-ext-diff",
+        "-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false",
+        "-c", "diff.suppressBlankEmpty=false", "log",
+        "--no-walk=unsorted", "--stdin", "--format=%x01%H", "-p", "--cc", "-U1", "--text", "--no-color", "--no-ext-diff",
         "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", data="\n".join(commits).encode()))
-    return text_rows(diff_added(raw), lambda c: git("rev-list", "--parents", "-n1", c).split()[1:])
+    return text_rows(diff_lines(raw), lambda c: git("rev-list", "--parents", "-n1", c).split()[1:])
 
 
-def diff_added(raw: str, commit: str = "") -> list[tuple[str, str, int, str]]:
-    """(commit, path, line number, text) for each added line of RAW, a `-U0` diff: git log's, each
-    commit after a \\x01 line, or one diff of COMMIT's. A combined diff's line is added only where
-    it is new against every parent."""
+def diff_lines(raw: str, commit: str = "") -> list[tuple[str, str, int, str, bool]]:
+    """(commit, path, line number, text, added) for each line RAW's new side shows, a `-U1` diff:
+    git log's, each commit after a \\x01 line, or one diff of COMMIT's. A combined diff's line is
+    added only where it is new against every parent."""
     out, path, n, width, body = [], "", 0, 1, False
     for line in raw.split("\n"):
         if line.startswith("\x01"):
@@ -11041,23 +11043,36 @@ def diff_added(raw: str, commit: str = "") -> list[tuple[str, str, int, str]]:
         elif not body and line.startswith("+++ "):
             path = diff_path(line[4:])
         elif body and line[:width] and "-" not in line[:width] and not line.startswith("\\"):
-            if line[:width] == "+" * width:
-                out.append((commit, path, n, line[width:]))
+            out.append((commit, path, n, line[width:], line[:width] == "+" * width))
             n += 1
     return out
 
 
-def text_rows(rows: list, parents) -> list[tuple[str, str, int, str]]:
+def text_rows(rows: list, parents) -> list[tuple[str, str, int, str, bool]]:
     """ROWS with each file a NUL shows in read by the file itself, since --text reads past
-    .gitattributes: real binary dropped, UTF-16 read whole, less the lines its PARENTS(commit) held."""
-    odd = {(c, p) for c, p, _, s in rows if "\0" in s}
+    .gitattributes: real binary dropped, UTF-16 read whole, its added lines those no PARENTS(commit) held."""
+    odd = {(c, p) for c, p, _, s, _ in rows if "\0" in s}
     out = [r for r in rows if r[:2] not in odd]
     for c, p in sorted(odd):
         text = blob_text(show_blob(c, p))[0]
         if text is not None:
             had = {l for par in parents(c) for l in (blob_text(show_blob(par, p))[0] or "").split("\n")}
-            out += [(c, p, n, l) for n, l in enumerate(text.split("\n"), 1) if l not in had]
+            out += [(c, p, n, l, l not in had) for n, l in enumerate(text.split("\n"), 1)]
     return out
+
+
+def line_spans(rows: list, terms: dict):
+    """(commit, path, line number, text, finds, split) for each added line of ROWS, then for the line
+    and the next read as one, the break a space, where either is added: there only a find that
+    crosses the break counts, since the line alone answers for the rest."""
+    for (c, p, n, s, new), after in zip(rows, [*rows[1:], None]):
+        if new:
+            yield c, p, n, s, privacy_spans(s, terms), False
+        if after and after[:3] == (c, p, n + 1) and (new or after[4]):
+            head, tail = s.rstrip(), after[3].lstrip()
+            both = f"{head} {tail}"
+            yield c, p, n, both, [x for x in privacy_spans(both, terms) if x[0] < len(head) and x[1] > len(head) + 1], True
+
 
 def show_blob(commit: str, path: str) -> bytes:
     """PATH's bytes at COMMIT, or in the index for ":"; empty where it isn't a file."""
@@ -11091,11 +11106,13 @@ def privacy_scan(root: Path, refs: list, remote: str, files: list | tuple = (), 
     terms = privacy_terms()
     ident, finds = terms["identity"], []
 
-    def look(where: str, slot: tuple, s: str, fix: str = "") -> None:
-        spans = privacy_spans(s, terms) if text else []
+    def add(where: str, slot: tuple, s: str, spans: list, fix: str = "", split: bool = False) -> None:
         for a, b, kind, new in spans:
             finds.append({"where": where, "what": s[a:b], "kind": kind, "slot": slot, "before": s,
-                          "after": scrubbed(s, spans), "new": new, "fix": fix})
+                          "after": scrubbed(s, spans), "new": new, "fix": fix, "split": split})
+
+    def look(where: str, slot: tuple, s: str, fix: str = "") -> None:
+        add(where, slot, s, privacy_spans(s, terms) if text else [], fix)
 
     def person(where: str, slot: tuple, raw: str) -> None:
         for role, name, email in commit_people(raw) if ident else []:
@@ -11117,9 +11134,9 @@ def privacy_scan(root: Path, refs: list, remote: str, files: list | tuple = (), 
             if (c, path) not in binary:
                 binary[c, path] = blob_text(show_blob(c, path))[1] is None
             return binary[c, path]
-        for c, path, n, s in sent_lines(commits):
-            if privacy_spans(s, terms) and not is_binary(c, path):
-                look(f"commit {c[:12]}, {path}:{n}", ("file", path), s)
+        for c, path, n, s, spans, split in line_spans(sent_lines(commits), terms):
+            if spans and not is_binary(c, path):
+                add(f"commit {c[:12]}, {path}:{n}", ("file", path), s, spans, split=split)
         names = as_text(git_bytes("-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false",
                                   "log", "--no-walk=unsorted", "--stdin", "--format=%x01%H", "--name-only", "-c",
                                   "--diff-filter=A", "--no-renames", data="\n".join(commits).encode())) if commits else ""
@@ -11304,32 +11321,38 @@ def diff_path(p: str) -> str:
     return p[2:] if p.startswith("b/") else ""
 
 
-def staged_lines() -> list[tuple[str, int, str]]:
-    """(path, line number, text) for each line the index adds to HEAD, or holds in a first commit.
-    In a merge, only what neither side holds: text either branch already committed never blocks it."""
+def staged_lines() -> list[tuple[str, str, int, str, bool]]:
+    """(":", path, line number, text, added) for each line the index adds to HEAD, or holds in a
+    first commit, and its neighbours. In a merge, added is only what neither side holds: text either
+    branch already committed never blocks it."""
     head = git("rev-parse", "-q", "--verify", "HEAD")
     base = head or as_text(git_bytes("hash-object", "-t", "tree", "--stdin")).strip()
-    raw = as_text(git_bytes("-c", "core.quotePath=false", "diff", "--cached", "-U0", "--text", "--no-color",
-                            "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", base))
+    raw = as_text(git_bytes("-c", "core.quotePath=false", "-c", "diff.suppressBlankEmpty=false", "diff", "--cached",
+                            "-U1", "--text", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+                            "--src-prefix=a/", "--dst-prefix=b/", base))
     parents = [p for p in (head, git("rev-parse", "-q", "--verify", "MERGE_HEAD")) if p]
-    rows = text_rows(diff_added(raw, ":"), lambda c: parents if c == ":" else [])
+    rows = text_rows(diff_lines(raw, ":"), lambda c: parents if c == ":" else [])
     theirs = parents[1:]
     if theirs:
         held: dict[str, set] = {}
-        for _, p, _, _ in rows:
+        for _, p, *_ in rows:
             if p not in held:
                 held[p] = {l for t in theirs for l in (blob_text(show_blob(t, p))[0] or "").split("\n")}
-        rows = [r for r in rows if r[3] not in held[r[1]]]
-    return [(p, n, l) for _, p, n, l in rows]
+        rows = [(c, p, n, l, new and l not in held[p]) for c, p, n, l, new in rows]
+    return rows
+
 
 def commit_finds(name: str, rest: list) -> list[dict]:
     """What a commit about to be made holds that no commit holds: in the lines and file names it
     adds (pre-commit) or in its message (commit-msg)."""
     terms, finds = privacy_terms(), []
 
-    def look(where: str, s: str) -> None:
-        for a, b, kind, new in privacy_spans(s, terms):
+    def add(where: str, s: str, spans: list) -> None:
+        for a, b, kind, new in spans:
             finds.append({"where": where, "what": s[a:b], "kind": kind, "new": new, "fix": ""})
+
+    def look(where: str, s: str) -> None:
+        add(where, s, privacy_spans(s, terms))
     if name == "commit-msg":
         text = read_text(Path(rest[0]), errors="replace") if rest else ""
         for k, s in enumerate(text.split("\n"), 1):
@@ -11338,8 +11361,8 @@ def commit_finds(name: str, rest: list) -> list[dict]:
             if not s.startswith("#"):
                 look(f"the commit message, line {k}", s)
         return finds
-    for path, n, s in staged_lines():
-        look(f"{path}:{n}", s)
+    for _, path, n, s, spans, _ in line_spans(staged_lines(), terms):
+        add(f"{path}:{n}", s, spans)
     # In a merge, a name either side already holds is not new, as with its lines.
     sides = [p for p in ("HEAD", git("rev-parse", "-q", "--verify", "MERGE_HEAD")) if p]
     added = set.intersection(*(set(filter(None, as_text(git_bytes(
@@ -11516,10 +11539,12 @@ def privacy_history(root: Path, args) -> int:
         die("a find has no token to write: make the key first", 2)
     out = identity_file().parent / "cleanup" / tok
     out.mkdir(parents=True, exist_ok=True)
-    texts = {x["what"]: x["new"] for x in finds if x["kind"] != "author" and x.get("new")}
+    # A name split by a line break stands nowhere as printed, so its line is a pattern.
+    texts = {"regex:" + r"\s+".join(map(re.escape, x["what"].split())) if x.get("split") else f"literal:{x['what']}":
+             (x["what"], x["new"]) for x in finds if x["kind"] != "author" and x.get("new")}
     # Longest first, so a path is replaced whole before a name inside it.
-    write_text(out / "replacements.txt", "".join(f"literal:{old}==>{new}\n" for old, new in
-                                                 sorted(texts.items(), key=lambda t: (-len(t[0]), t[0]))))
+    write_text(out / "replacements.txt", "".join(f"{old}==>{new}\n" for old, (_, new) in
+                                                 sorted(texts.items(), key=lambda t: (-len(t[1][0]), t[0]))))
     ident = load_identity() or {}
     mailmap = sorted({f"{ident.get('name')} <{ident.get('email')}> {x['what']}\n" for x in finds if x["kind"] == "author"})
     write_text(out / "mailmap", "".join(mailmap))
@@ -23380,7 +23405,8 @@ def run_psql(url: str, sql: str, schema: str) -> subprocess.CompletedProcess:
 
 def schema_setup(root: Path, data: dict, existing: bool) -> int:
     """`jig schema setup`: create the development database's schema and mark it, or take the mark it
-    already carries, and record the mark in the clone. Prints neither the URL nor its host."""
+    already carries, and record the mark in the clone. Prints neither the URL, its host nor the
+    server's address."""
     var = data.get("url_env") or "DATABASE_URL"
     url, schema = os.environ.get(var, ""), data.get("schema")
     lacks = [w for w, ok in (("`psql` on PATH: install PostgreSQL's client tools", shutil.which("psql")),
@@ -23393,6 +23419,8 @@ def schema_setup(root: Path, data: dict, existing: bool) -> int:
     def failed(r: subprocess.CompletedProcess) -> int:
         why = (r.stderr or "").strip().splitlines()
         why = why[-1].replace(url, f"${var}") if why else "it printed nothing"
+        # libpq names the server as "host" (address), or as "address" where the URL gives hostaddr.
+        why = re.sub(r'server at "[^"]*"(?: \([^)]*\))?', "server at <host>", why)
         # libpq echoes the host as written; urlsplit lowercases it.
         print(f"jig schema setup: psql could not reach the database at `${var}`: "
               f"{re.sub(re.escape(host), '<host>', why, flags=re.I) if host else why}")

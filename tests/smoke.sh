@@ -11014,8 +11014,9 @@ expect_pass sh -c "$(declare -f on); for i in \$(seq 50); do test \$(on r2) = 5 
 endall r2; wait $p2
 
 # A command that never asks for a token holds a block of them, told by JIG_QUEUE_WIDTH.
-$Jq queue -- sh -c "$Jq queue --token -- true; $(waitfor endT1)" & p1=$!
-upto "$Jq queue | grep -q 'tokens 0'"
+$Jq queue -- sh -c "$Jq queue --token -- true; touch '$T/token1'; $(waitfor endT1)" & p1=$!
+# The run has its block by then: the listing also shows tokens 0 before it is granted one.
+upto "test -e '$T/token1'"
 # A block file emptied but not removed, as when Windows refuses the removal: it holds no tokens.
 r1=$(python3 -c "import glob, json; print([json.load(open(f))['run'] for f in glob.glob('$QD/slot-*.lock') if 'endT1' in open(f).read()][0])")
 echo 0 > "$QD/block-$r1"
@@ -12626,6 +12627,26 @@ msg="privacy: text already committed never blocks a commit: only the lines it ad
 addc "see quartz-lamp, from before"; printf 'other\n' > other.md; git add -A; git commit -qm "unrelated" >/dev/null 2>&1; a=$?
 printf 'and more\n' >> doc.md; git add -A; git commit -qm "the same file" >/dev/null 2>&1; b=$?; back
 expect_pass test "$a$b" = 00
+# splits <before> <after>: <after> committed over <before> through the hooks, then without them and pushed; prints
+# "commit <exit>" and "push <exit>", each under what it said.
+splits() {
+  local p o; printf "$1" > doc.md; git add -A; git -c core.hooksPath=/dev/null commit -qm before; p=$(git rev-parse HEAD)
+  printf "$2" > doc.md; git add -A; o=$(git commit -qm after 2>&1); echo "$o
+commit $?"; git reset -q --hard "$p"
+  printf "$2" > doc.md; git add -A; git -c core.hooksPath=/dev/null commit -qm after; o=$(hookrun "$PUB" "$p"); echo "$o
+push $?"; back; }
+while IFS='|' read -r what before after line; do
+  msg="privacy: a name one line break splits is refused by the commit and the push, at the line it starts on: $what"
+  out=$(splits "$before" "$after")
+  expect_pass sh -c "echo \"\$0\" | grep -qx 'commit 1' && echo \"\$0\" | grep -qx 'push 1' && test \$(echo \"\$0\" | grep -c 'doc.md:$line: quartz lamp → $QT') = 2" "$out"
+done <<'SPLITS'
+the added line above an unchanged one|one\n  lamp, lit\n|one\nsee quartz\n  lamp, lit\n|2
+the added line below an unchanged one|one\nsee quartz\n|one\nsee quartz\n  lamp, lit\n|2
+both lines added|one\n|one\n\nsee quartz\nlamp, lit\n|3
+SPLITS
+msg="privacy: a name split over two unchanged lines never blocks, nor one whole on the unchanged line beside an added one"
+a=$(splits 'see quartz\nlamp, lit\nend\n' 'new\nsee quartz\nlamp, lit\nend, new\n'; splits 'see quartz-lamp\n' 'see quartz-lamp\nnew\n')
+expect_pass test "$(echo "$a" | grep -cxE '(commit|push) 0')" = 4
 msg="privacy: a merge resolved by hand reads only what neither side holds: the other side's old name, in a line and a file name, passes; a new one is refused"
 printf 'note\n' > quartz-lamp-note.md; addc "see quartz-lamp, from before"; git checkout -q -b mside "$BASE"; addc "mine"; git merge -q main >/dev/null 2>&1
 { git show main:doc.md; echo mine; } > doc.md; git add doc.md; git commit -q --no-edit >/dev/null 2>&1; a=$?
@@ -12751,6 +12772,9 @@ expect_pass sh -c "grep -qx 'literal:quartz-lamp==>$QT' '$R/replacements.txt' &&
 msg="privacy history --replacements: its last line names the rule for the commit after the rewrite"
 expect_pass sh -c "echo \"\$0\" | tail -1 | grep -q 'rules-workflow.md, After a history rewrite'" "$out"
 git branch -qD side; git tag -d v1 >/dev/null
+msg="privacy history --replacements: a name a line break splits gets a pattern that matches across it"
+addc "see quartz"; addc "lamp, lit"; $J privacy history --replacements >/dev/null 2>&1
+expect_pass grep -qxF "regex:quartz\s+lamp==>$QT" "$R/replacements.txt"; back
 
 # The identity command, on a throwaway global config.
 export GIT_CONFIG_GLOBAL="$T/pv-gitconfig"; printf '[user]\n\tname = %s\n\temail = %s\n' "$PNM" "$PML" > "$GIT_CONFIG_GLOBAL"
@@ -13134,6 +13158,7 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'hold the data rules'"
 mkdir -p "$T/psql" && cat > "$T/psql/psql" <<'PSQL'
 #!/bin/sh
 sql=$(cat)
+if [ -n "$PGFAIL" ]; then printf '%s\n' "$PGFAIL" >&2; exit 2; fi
 st="$PGSTATE"
 case "$sql" in
   select*) cat "$st" ;;
@@ -13151,6 +13176,11 @@ expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'no .psql. on PATH' &&
 msg="schema setup: with no URL in the variable it fails, naming the variable"
 out=$(env -u DATABASE_URL PATH="$TU/psql:$PATH" $J schema setup 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'no URL in .\\\$DATABASE_URL.' && test ! -e '$REC'" "$out"
+msg="schema setup: a failed connection prints psql's reason, and neither the URL, its host nor the server's address"
+why='port 5432 failed: FATAL:  password authentication failed for user "app"'
+out=$(for at in '"dev-17.db.example.test" (192.0.2.7)' '"dev-17.db.example.test" (2001:db8::7)'; do PGFAIL="psql: error: connection to server at $at, $why" psetup && echo passed; done
+  DEVURL="$DEVURL?hostaddr=192.0.2.7"; PGFAIL="psql: error: connection to server at \"192.0.2.7\", $why" psetup && echo passed)
+expect_pass sh -c "test \$(echo \"\$0\" | grep -c 'server at <host>, port 5432 failed: FATAL:  password authentication failed') = 3 && ! echo \"\$0\" | grep -qE 'passed|postgres:|dev-17|192\.0\.2\.7|2001:db8' && test ! -e '$REC'" "$out"
 msg="schema setup: an unmarked schema holding tables is refused, and --existing marks it"
 printf '3|\n' > "$T/pgstate"; out=$(psetup); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q -- '--existing' && test ! -e '$T/pgstate.log' && test ! -e '$REC'" "$out"

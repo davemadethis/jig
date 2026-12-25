@@ -58,9 +58,10 @@ job's worker); `⇢` starts a new one.
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:adopt` | the spec is the remap; the last job is the cleanup |
 
 **What a push may hold.** Two rules for a repo with a remote anyone can read, checked by the
-commit hook on the lines a commit adds, its file names and its message, and again by the pre-push
-hook over what a push to such a remote sends. A repo with no remote, or only private ones, isn't
-searched; jig still writes tokens there, so its text stays safe if it goes public later:
+commit hook on the lines a commit adds (each read with its neighbours, so a name split by one line
+break is found), its file names and its message, and again by the pre-push hook over what a push
+to such a remote sends. A repo with no remote, or only private ones, isn't searched; jig still
+writes tokens there, so its text stays safe if it goes public later:
 1. The owner's own details never enter a commit: their names, emails, home folders, machine
    usernames and session ids. Write "the owner", `~` and `[id]`.
 2. A registered repo outside this repo's family is written only as its token, `repo-` and 8 hex
