@@ -66,8 +66,10 @@ that does see them:
    python3 "<repo mount>/.jig/jig.py" sketcher <repo> [--product <name>] --name <slug>
    ```
 
-   A repo it marks only `unreadable here` may be one of the repo's family, which you may read: to
-   read it, request its checkout read-only, add its pair and run the command again.
+   Where the repo is in a family (its config has `head`, `family` or `docs_only`), a repo marked
+   only `unreadable here` may be one of it, which you may read: to read it, request its checkout
+   read-only, add its pair and run the command again with the same `--name`. The folder it then
+   finds already there is the one you just made.
 3. Where no shell that sees the owner's folders can run `jig.py`, or its copy is too old, do the
    steps by hand with the host's file tools, at check-in, without first asking the owner whether
    to; only the folder grants are the owner's to give:
