@@ -8730,6 +8730,11 @@ expect_pass sh -c "test \"\$(echo \"\$0\" | sed -n '/^Before any/,/^\$/p' | sed 
 msg="wave plan: --json is the wave's entry in jig rig --json, unchanged, plus plan"
 $J rig --json > "$T/wrig.json"; $J wave plan one/a --json > "$T/wplan.json"
 expect_pass python3 -c "import json; r=[w for w in json.load(open('$T/wrig.json'))['waves'] if w['scope']=='one/a'][0]; p=json.load(open('$T/wplan.json')); plan=p.pop('plan'); assert p == r and plan['sessions']['subagents']['total'] == 3 and plan['sessions']['pool'] == r['sessions'], p; assert json.load(open('.git/jig/wave-plan.json'))['plan'] == plan"
+msg="wave plan: planning the first of two waves plans that one alone, and leaves jig rig --json and the stored judgments byte for byte as they were"
+printf '{"kept": 1}\n' > .git/jig/rig.json; $J rig --json > "$T/wrig.json"; cp .git/jig/rig.json "$T/wjudged.json"
+first=$(python3 -c "import json; w=json.load(open('$T/wrig.json'))['waves']; assert len(w) == 2; print(w[0]['scope'])"); $J wave plan "$first" >/dev/null; rc=$?
+expect_pass sh -c "test $rc = 0 && $J rig --json | cmp - '$T/wrig.json' && cmp .git/jig/rig.json '$T/wjudged.json' && python3 -c \"import json; p=json.load(open('.git/jig/wave-plan.json')); assert p['scope'] == '$first' and p['plan']\""
+rm .git/jig/rig.json
 msg="wave plan: a scope with no wave is refused, naming the scopes that have one"
 out=$($J wave plan one/c 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'one/c has no wave.*these do: one/a, one/b'" "$out"

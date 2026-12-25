@@ -191,7 +191,10 @@ name, head and members, or the head it couldn't find.
 
 A roadmap scope with two or more specs that can start on one yes is a wave: at least one can start
 now, and the rest wait only on others in the wave or on open jobs. The rig prints one `wave:` line
-for it, `/jig:wave` plans it with you, and the rig offers it as one decision. On your yes the
+for it and offers it as one decision. The first wave comes as a launch card that carries its plan:
+what would collide, the sessions it takes, and the shared files in merge order. `/jig:wave` goes
+straight to that card, for the first wave or the scope you name, without the rest of the rig.
+`/jig:rig auto` starts a wave only when its plan finds nothing. On your yes the
 hubnode starts one worker for every spec on that turn, so no later step waits on you to start one. A
 spec that can start now opens as a job. A spec that waits has its worker read the spec and the code
 it waits for, send a short plan, and hold; when that job merges, the hubnode opens the spec's job
