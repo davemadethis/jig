@@ -67,7 +67,9 @@
       "plugin/skills/rig/SKILL.md",
       "plugin/skills/stage/SKILL.md",
       "tests/smoke.sh",
-      "CHANGELOG.md"
+      "CHANGELOG.md",
+      "tests/roadmap.py",
+      "tests/roadmap_form.py"
     ],
     "reserved": {}
   },
