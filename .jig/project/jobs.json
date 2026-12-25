@@ -25,7 +25,7 @@
   },
   "queue-slot-env": {
     "spec": ".jig/project/specs/queue-slot-env.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -36,7 +36,8 @@
       "marketing/FEATURES.md",
       "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "firmware-domain-ruleset": {
     "spec": ".jig/project/specs/firmware-domain-ruleset.md",
