@@ -2282,9 +2282,9 @@ h0=$(git rev-parse HEAD)
 msg="hazards: an empty list and the owner alone release"
 hz "b['exposure'] = 'the owner'"
 expect_pass sh -c "$J release --version 0.1.0 >/dev/null 2>&1 && git tag | grep -qx v0.1.0"
-msg="hazards: the hook refuses a sign-off that isn't a date, or for a hazard a check answers for"
+msg="hazards: the hook refuses a sign-off that isn't a date, or for private data, which the search answers for"
 cfgset hazard_signoffs '{"money": "yes"}'; git add -A; $J rules --staged >/dev/null 2>&1; a=$?
-cfgset hazard_signoffs '{"credentials": "2026-01-01"}'; git add -A; $J rules --staged >/dev/null 2>&1; b=$?; undo
+cfgset hazard_signoffs '{"private data": "2026-01-01"}'; git add -A; $J rules --staged >/dev/null 2>&1; b=$?; undo
 expect_pass test "$a$b" = 11
 msg="hazards: exposure rising refuses each declared hazard with no sign-off or one before the last release, and says what --force covers"
 hz "b['exposure'] = 'invited people'; b['hazards'] = ['money', 'a physical device']; b['hazard_signoffs'] = {'money': '2020-01-01'}"
@@ -2303,6 +2303,10 @@ printf '{"name": "t", "email": "t@t", "names": ["Ann Example"], "emails": ["ann@
 msg="hazards: with nothing found, a first release to the public passes"
 expect_pass sh -c "$J release --version 0.1.0 >/dev/null 2>&1 && git tag | grep -qx v0.1.0"
 git tag -d v0.1.0 >/dev/null 2>&1; git reset -q --hard HEAD~1
+msg="hazards: credentials wait on a sign-off though the search finds nothing, and with it release"
+hz "b['hazards'] = ['credentials']"; out=$($J release --version 0.1.0 2>&1); hz "b['hazard_signoffs'] = {'credentials': '$(date +%F)'}"
+expect_pass sh -c "echo \"\$0\" | grep -q 'credentials: .*holds no day' && ! echo \"\$0\" | grep -q 'privacy search' && $J release --version 0.1.0 >/dev/null 2>&1 && git tag | grep -qx v0.1.0" "$out"
+git tag -d v0.1.0 >/dev/null 2>&1; git reset -q --hard HEAD~3
 msg="hazards: a find anywhere in trunk's history refuses, by place and kind, and never prints what it found"
 printf 'one\nask canary@example.test\n' > n.md; sed -i.bak 's/ann@example.test/canary@example.test/' "$T/hz/identity.json"
 mkdir -p docs; printf 'x\n' > "docs/canary@example.test.md"; hz "b['hazards'] = ['credentials', 'money']" leak

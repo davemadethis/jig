@@ -24,8 +24,8 @@ Beside it, two top-level keys say what the product could harm and who relies on 
 `hazards`, a list from private data, credentials, money, legal limits, a physical device, an open
 network port, and deleting what cannot be restored; and `exposure`, one of the owner, invited
 people, the public. A rule marked with a hazard is on while the config lists it. A third,
-`hazard_signoffs`, gives the day the owner signed off each hazard but private data and credentials,
-which the privacy search gates; that search knows no key or password by its look.
+`hazard_signoffs`, gives the day the owner signed off each hazard but private data, which the
+privacy search gates. That search knows no key or password by its look, so credentials take both.
 
 The hook refuses a key under `data` it doesn't know, a value of the wrong shape, a hazard or an
 exposure off its list, a sign-off that isn't a date, and in a pararepo a schema name other than its metarepo's on its trunk.

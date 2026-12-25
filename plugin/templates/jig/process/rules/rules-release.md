@@ -56,9 +56,9 @@ A first release, or any once either key is recorded, refuses until the owner and
 A release whose exposure is above the last release's (the owner's alone, before any) also refuses
 until each hazard's gate passes:
 
-- **Private data, credentials, and any release to the public:** the privacy search (`rules-workflow.md`, What a push may hold) finds nothing in trunk's whole history or the release's notes. It looks for the owner's details, session ids and other repos' names, not for keys or passwords. The refusal gives each find's place and kind, never its text; a search that fails, has no `identity.json` or `repos.json` to go by, or runs in a shallow clone refuses too.
+- **Private data, credentials, and any release to the public:** the privacy search (`rules-workflow.md`, What a push may hold) finds nothing in trunk's whole history or the release's notes. It looks for the owner's details, session ids and other repos' names, not for keys or passwords, so credentials also take a sign-off. The refusal gives each find's place and kind, never its text; a search that fails, has no `identity.json` or `repos.json` to go by, or runs in a shallow clone refuses too.
 - **A database** (`data` is set), with any hazard or for the public: D24 (`rules-data.md`).
-- **Every other hazard:** the day the owner signed it off as handled, on or after the last release, in `hazard_signoffs`: `{"money": "2026-01-31"}`.
+- **Every hazard but private data:** the day the owner signed it off as handled, on or after the last release, in `hazard_signoffs`: `{"money": "2026-01-31"}`.
 
 `--force`, on the owner's word, gets past these hazard gates, never the missing assessment or a cites
 row, and the release commit names each hazard skipped. It doesn't cover the search of what the

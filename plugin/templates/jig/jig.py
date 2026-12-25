@@ -181,10 +181,10 @@ DATA_UNREAD = "production_host"
 HAZARDS = ("private data", "credentials", "money", "legal limits", "a physical device", "an open network port",
            "deleting what cannot be restored")
 EXPOSURES = ("the owner", "invited people", "the public")
-# The hazards gated by the privacy search when exposure rises (it knows no key or password by its look);
-# each of the others waits on the owner's dated word.
+# The hazards gated by the privacy search when exposure rises. It knows no key or password by its look,
+# so credentials wait on the owner's dated word too, as every hazard without a check of its own does.
 SEARCHED_HAZARDS = ("private data", "credentials")
-SIGNED_HAZARDS = tuple(h for h in HAZARDS if h not in SEARCHED_HAZARDS)
+SIGNED_HAZARDS = tuple(h for h in HAZARDS if h != "private data")
 DOCMAP_DEFAULTS = {
     "docmap": {},          # {"<page>": [globs]}: the files each page covers
     "not_docs": [],        # globs whose markdown ships as code; survey finds no home for it
@@ -10885,7 +10885,7 @@ def cmd_release(root: Path, args) -> int:
     problems += cites_problems(root)
     problems += assessment_problems(board.data, was, last)
     gates = hazard_gates(root, board.data, was, last, notes)
-    hazards = ", ".join(h for h, _ in gates)
+    hazards = ", ".join(dict.fromkeys(h for h, _ in gates))
     if not args.force:
         problems += [why for _, why in gates]
     if problems:
