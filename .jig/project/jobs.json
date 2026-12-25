@@ -29,7 +29,8 @@
       "docs/glossary.md",
       "docs/jobs.md",
       "docs/hooks.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md"
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "README.md"
     ],
     "reserved": {}
   },
