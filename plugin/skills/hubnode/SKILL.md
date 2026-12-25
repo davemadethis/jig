@@ -271,7 +271,9 @@ this machine through `jig queue`, with the last complete check's time from `jig 
 2. `jig open <name> --spec .jig/project/specs/<task>.md --owns <paths> --shares <paths> --after <jobs> --reserve schema`.
    It refuses an `owns` another open branch already touched — move those to `shares`.
    It warns on a Touches path the lists leave out: add it with `jig share <name> <path>`, or
-   say why the job doesn't need it.
+   say why the job doesn't need it. It names a frozen system the job reaches: only on the owner's
+   words, add `--allow-frozen "<system>: <their words>"`, or on an open job commit `Allow-Frozen:
+   <system>` to its spec on trunk, the words quoted under Decisions (R9). A subnode never does.
 3. Commit `jobs.json` on trunk. Start the worker's session from `/jig:worker`'s brief, with the
    kickoff `jig open` printed.
 

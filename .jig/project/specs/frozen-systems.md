@@ -46,7 +46,7 @@ Let the map mark a system as frozen, so that a change to its code is refused at 
 - [ ] A change that only freezes or unfreezes the map is not refused by this rule (smoke).
 - [ ] `rules-systems.md` and `rules-jobs.md` state the flag and the rule and end no longer than they began.
 - [ ] `marketing/FEATURES.md` has a row for it, before the code.
-- [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the `systems`, `jobs` and `gate` smoke sections pass while building.
+- [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the `frozen`, `systems` and `rules` smoke sections pass while building.
 
 ## Out of scope
 
@@ -59,8 +59,8 @@ Let the map mark a system as frozen, so that a change to its code is refused at 
 - `plugin/templates/jig/jig.py` (the systems-map validator, the commit hook, `cmd_gate`, `cmd_open`, `cmd_rig`, `cmd_survey`)
 - `plugin/templates/jig/process/rules/rules-systems.md`, `rules-jobs.md`
 - `plugin/skills/hubnode/SKILL.md`, `drafter/SKILL.md`, `reviewer/SKILL.md` (the waiver and its quote)
-- `marketing/FEATURES.md`, `docs/commands.md`
-- `tests/smoke.sh` (`systems`, `jobs`, `gate`)
+- `marketing/FEATURES.md`, `docs/commands.md`, `docs/jobs.md`
+- `tests/smoke.sh` (a new section, `frozen`)
 
 ## Alternatives considered
 

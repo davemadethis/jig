@@ -215,8 +215,9 @@ SYSTEMS_DEFAULTS = {
 SYSTEMS_KEYS = ("systems", "not_docs", "deep_subsystems", "boards", "genres", "guides", "code_endings")
 # A system's own keys. `depends` names the systems whose change can break this one, so a change
 # to them runs its tests too; `subsystems` nests the same shape one level down; `tables` lists the
-# database tables and views the system owns, each with its shape and spec (rules-data.md, D10).
-SYSTEM_FIELDS = ("page", "code", "tests", "depends", "subsystems", "tables")
+# database tables and views the system owns, each with its shape and spec (rules-data.md, D10);
+# `frozen` refuses a change to its code without the owner's waiver (R9).
+SYSTEM_FIELDS = ("page", "code", "tests", "depends", "subsystems", "tables", "frozen")
 # A system's `tables` entry: the shape the owner gave the table (D10) and the spec that added it,
 # or "adopted" for a table the database held when the repo took the standard.
 TABLE_SHAPES = ("table", "dataset")
@@ -615,6 +616,8 @@ def systems_problems(raw: str) -> list[str]:
                 out.append(f"{SYSTEMS}: system `{full}`: `depends` must be a list of system names")
             if "tables" in e:
                 out.extend(table_entry_problems(full, e["tables"]))
+            if "frozen" in e and e["frozen"] is not True:
+                out.append(f"{SYSTEMS}: system `{full}`: `frozen` must be true; a system that isn't frozen has no `frozen` key")
             if "subsystems" in e:
                 if isinstance(e["subsystems"], dict):
                     check(e["subsystems"], full)
@@ -650,6 +653,66 @@ def system_code(board: dict) -> list[str]:
     systems = board.get("systems") if isinstance(board.get("systems"), dict) else {}
     return [g for _, e in walk_systems(systems) for g in (e.get("code") if isinstance(e.get("code"), list) else [])
             if isinstance(g, str)]
+
+
+def frozen_systems(data: dict) -> dict[str, list[str]]:
+    """Each frozen system's code globs, by its full name: one marked `frozen`, or under one that is."""
+    out: dict[str, list[str]] = {}
+    for full, e in walk_systems(data.get("systems")):
+        if e.get("frozen") is True or full.rpartition("/")[0] in out:
+            out[full] = [g for g in (e.get("code") if isinstance(e.get("code"), list) else []) if isinstance(g, str)]
+    return out
+
+
+def frozen_of(frozen: dict[str, list[str]], path: str) -> list[str]:
+    """The FROZEN systems whose code PATH is, the innermost of each: a subsystem's file is often
+    its system's too, and a waiver for the subsystem alone must open it."""
+    hit = [n for n, globs in frozen.items() if matches(path, globs)]
+    return [n for n in hit if not any(o.startswith(f"{n}/") for o in hit)]
+
+
+def frozen_waived(name: str, waivers: set[str]) -> bool:
+    """Whether WAIVERS open the frozen system NAME: they name it or a system above it."""
+    return any(name == w or name.startswith(f"{w}/") for w in waivers)
+
+
+def allow_frozen(text: str) -> set[str]:
+    """The systems a spec's `Allow-Frozen: <system>` lines name, each on a line of its own outside
+    fenced code, as `Bug-for:` is read."""
+    lines = text.splitlines()
+    return {m.group(1) for line, out in zip(lines, unfenced(lines))
+            if out and (m := re.fullmatch(r"Allow-Frozen:[ \t]*([^<>\s]+)[ \t]*", line))}
+
+
+def job_waivers(board: "Board", name: str) -> set[str]:
+    """The frozen systems job NAME may change: its entry's and its spec's, both as trunk has them,
+    since the job's own branch must not be able to grant one. BOARD is trunk's (Board.load)."""
+    job = board.jobs.get(name) or {}
+    spec = job.get("spec") or ""
+    return set(job.get("allow_frozen") or {}) | (allow_frozen(show_at(board.trunk, spec_key(board.root, spec)))
+                                                 if spec.endswith(".md") else set())
+
+
+def frozen_rules(board: "Board", jobs: list[str], paths: list[str]) -> list[str]:
+    """R9 for PATHS, changed by JOBS (none: work on no job, which no waiver covers). The map is the
+    hubnode's (R5) and says what is frozen, so a commit changing it is never judged by this rule."""
+    frozen = frozen_systems(board.data)
+    waivers = {w for n in jobs for w in job_waivers(board, n)} if frozen else set()
+    how = (f"on the owner's word, the hubnode commits `Allow-Frozen: <system>` in the job's spec on {board.trunk}"
+           if jobs else f"on the owner's word, unfreeze it in {SYSTEMS} on {board.trunk} first")
+    return [f"R9 {p} is the code of {n}, which is frozen: {how}" for p in paths if p != SYSTEMS
+            for n in frozen_of(frozen, p) if not frozen_waived(n, waivers)]
+
+
+def frozen_reached(board: "Board", globs: list[str], waivers: set[str]) -> list[str]:
+    """Each frozen system GLOBS reach (a path, or a glob by the files trunk holds under it), and
+    whether WAIVERS open it, for the notices before work starts."""
+    frozen = frozen_systems(board.data)
+    if not frozen or not globs:
+        return []
+    files = git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", board.trunk).splitlines()
+    hit = {n for p in [*globs, *(f for f in files if matches(f, globs))] for n in frozen_of(frozen, p)}
+    return [f"{n} ({'waived' if frozen_waived(n, waivers) else 'no waiver'})" for n in sorted(hit)]
 
 
 def coverage_rules(trunk: str, staged: bool, paths: list[str]) -> list[str]:
@@ -1017,6 +1080,24 @@ def existed_on_trunk(trunk: str, path: str) -> bool:
     return bool(git("ls-tree", "-r", "--name-only", trunk, "--", path))
 
 
+def jobs_carried(board: Board, branch: str, name: str | None) -> list[str]:
+    """The jobs whose work the change here is: NAME, on its own branch; on trunk, those a merge in
+    progress brings in; on a detached HEAD off trunk, the gate's scratch checkout, the job it is of.
+    A detached trunk carries none, or a fast-forward could take onto it what is only a job's."""
+    if name:
+        return [name]
+    if branch == board.trunk:
+        tips = set(merging_commits())
+        return [n for n in board.jobs if tips
+                and git("rev-parse", "-q", "--verify", f"refs/heads/{board.branch(n)}") in tips]
+    ahead = lambda rev, of: subprocess.run(["git", "merge-base", "--is-ancestor", rev, of],
+                                           capture_output=True).returncode != 0
+    head = "" if branch else git("rev-parse", "HEAD")
+    if not head or not ahead(head, board.trunk):
+        return []
+    return [n for n in board.jobs if not ahead(head, f"refs/heads/{board.branch(n)}")]
+
+
 def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     """Return a list of refusals. Empty means pass."""
     out: list[str] = []
@@ -1145,38 +1226,28 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     # R6 on a job branch always; on trunk only while jobs are open, since solo
     # there is nobody to collide with and the numbers are yours
     held: dict[str, set[int]] = {}
-    who = f"job {name}"
-    for k, v in held_numbers(job or {}).items():
-        held.setdefault(k, set()).update(v)
+    carried = jobs_carried(board, branch, name)
+    who = "the job being merged" if carried and branch == trunk else f"job {carried[-1] if carried else name}"
+    for n in carried:
+        for k, v in held_numbers(board.jobs[n]).items():
+            held.setdefault(k, set()).update(v)
     if job is None and branch == trunk:
-        # Merging a job brings in the numbers it holds: trunk takes them by merging it.
-        tips = set(merging_commits())
-        for n, l in board.jobs.items():
-            if tips and git("rev-parse", "-q", "--verify", f"refs/heads/{board.branch(n)}") in tips:
-                for k, v in held_numbers(l).items():
-                    held.setdefault(k, set()).update(v)
-                who = "the job being merged"
         # The numbers the merge itself gave the job's new entries are the job's too.
-        given = numbers_given(trunk) if tips else set()
+        given = numbers_given(trunk) if merging_commits() else set()
         for k, v in (board.data.get("reserve") or {}).items():
             if given and isinstance(v, dict) and matches(LOG, v.get("files") or []):
                 held.setdefault(k, set()).update(given)
-    head = git("rev-parse", "HEAD") if job is None and not branch else ""
-    if head and subprocess.run(["git", "merge-base", "--is-ancestor", head, trunk],
-                               capture_output=True).returncode:
-        # A detached HEAD off trunk is the gate's scratch checkout of a job's commit: it holds
-        # what the job holds, or its merge of trunk would take every number the job built. A
-        # detached trunk holds nothing, or a fast-forward could carry a held number onto it.
-        for n, l in board.jobs.items():
-            if subprocess.run(["git", "merge-base", "--is-ancestor", head,
-                               f"refs/heads/{board.branch(n)}"], capture_output=True).returncode == 0:
-                for k, v in held_numbers(l).items():
-                    held.setdefault(k, set()).update(v)
-                who = f"job {n}"
     # Working alone the numbers are yours, but a second migration 17 still breaks a database:
     # "unique" applies with no jobs open too.
     out += reserved_refusals(root, board, held, who, staged,
                              takes=job is not None or bool(board.open_jobs()))
+
+    # R9 a frozen system's code changes only in a job holding the owner's waiver. Judged as the
+    # branch's squash would be too: a commit putting a file back as trunk had it is how a job without
+    # a waiver leaves the system alone again.
+    differs = set(git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", since_trunk(trunk),
+                      *(["--cached"] if staged else [])).splitlines()) if frozen_systems(board.data) else set()
+    out += frozen_rules(board, carried, [p for p in guarded if p in differs])
 
     if job is None:
         # A metarepo's propose/ branch is on no job by design: `jig propose` makes it from the
@@ -1925,6 +1996,14 @@ def cmd_open(root: Path, args) -> int:
                           f"{board.trunk}...{board.branch(on)}").splitlines()
             if any(matches(c, [p]) for c in changed):
                 conflicts.append(f"{p} (changed by open job {on})")
+    allowed: dict[str, str] = {}
+    for a in args.allow_frozen or []:
+        system, _, words = (x.strip() for x in a.partition(":"))
+        if system not in frozen_systems(board.data):
+            die(f"--allow-frozen \"{a}\": {system or 'nothing'} is no frozen system of {SYSTEMS}")
+        if not words:
+            die(f"--allow-frozen \"{system}: <the owner's words>\": the waiver is the owner's, so it quotes them")
+        allowed[system] = words
     if conflicts:
         die("these cannot be owns; put them in shares:\n  " + "\n  ".join(conflicts))
 
@@ -1959,6 +2038,8 @@ def cmd_open(root: Path, args) -> int:
         record["worktree"] = worktree
     if args.draft:
         record["draft"] = True
+    if allowed:
+        record["allow_frozen"] = allowed
     board.jobs[args.name] = record
     board.save()
 
@@ -1980,6 +2061,10 @@ def cmd_open(root: Path, args) -> int:
     if missed := uncovered_touches(board, spec_text, owns, args.shares or []):
         print(f"warning: the spec's Touches names what {args.name} can't change, in neither owns, "
               f"shares nor common: {', '.join(missed)}. `jig share {args.name} <path>…` adds them.")
+    if reached := frozen_reached(board, [*(t.partition(" § ")[0] for t in touches_spans(spec_text)), *owns,
+                                         *(args.shares or [])], set(allowed) | allow_frozen(spec_text)):
+        print(f"frozen: {args.name} reaches {', '.join(reached)}. A change to a frozen system's code is refused "
+              f"without the owner's waiver on {board.trunk} (R9).")
     proposals = proposal_branches(spec_text)
     # Synced first: a merge in a job is judged against trunk, and a new job's branch doesn't
     # hold the commit that opened it, so the board would read as the job's change.
@@ -4694,6 +4779,13 @@ def cmd_gate(root: Path, args) -> int:
         for u in unpaged:
             print(u, file=sys.stderr)
         return 1
+    # What a commit with the hooks off left, or a system frozen since. The board as trunk has it: a
+    # waiver counts once committed.
+    changed = git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", f"{trunk}...{commit}").splitlines()
+    if frozen := frozen_rules(Board.load(root), [name] if job is not None else [], changed):
+        for f in frozen:
+            print(f, file=sys.stderr)
+        return 1
     para = load_para(trunk)
     if para is not None:
         spec = re.search(r"^Spec: (\S+)", body, re.M)
@@ -7148,6 +7240,7 @@ def cmd_survey(root: Path, args) -> int:
     report["boards_missing"] = [f for f in boards if page_in(f, set(files)) not in files]
     report["boards_unpaged"] = [{"path": f, "page": p} for f, p in unpaged_build(board, files)]
     report.update(systems_findings(board, files, src))
+    report["frozen"] = list(frozen_systems(board))
     have = set(files)
 
     def read(f: str) -> str:
@@ -7226,6 +7319,9 @@ def cmd_survey(root: Path, args) -> int:
     print("jig pieces present: " + (", ".join(k for k, v in report["present"].items() if v) or "none"))
     if missing:
         print("                 missing: " + ", ".join(missing))
+    if report["frozen"]:
+        print(f"\nFrozen systems, whose code changes only on the owner's waiver ({RULES_DIR}/rules-jobs.md, R9): "
+              + ", ".join(report["frozen"]))
     if report["oversized"]:
         print(f"\nToo long to be always-loaded: cut to 40 lines. A rule every task needs stays; the "
               f"rest of how the repo is\nworked, code style included, goes to a section of "
@@ -20479,6 +20575,7 @@ def rig_state(root: Path, board: "Board") -> dict:
     items = rig_items(root, board)
     store = rig_load_store()
     for i in items:
+        i["frozen"] = frozen_reached(board, [t.partition(" § ")[0] for t in i["touches"]], allow_frozen(i["content"]))
         i["key"] = rig_key(i.pop("content"), None if i["kind"] == "feedback" else board)
         held = store.get(i["path"])
         i["judged"] = held["judgment"] if isinstance(held, dict) and held.get("key") == i["key"] else None
@@ -20652,6 +20749,9 @@ def rig_text(state: dict) -> str:
     if not state["groups"]:
         out.append("  nothing")
     out += [f"  {wave_line(w)}" for w in state.get("waves", [])]
+    if reach := [i for i in items if i["frozen"]]:
+        out.append("\nReaches a frozen system, whose code changes only on your waiver (R9):")
+        out += [f"  {i['kind']:<7} {i['path']}  {', '.join(i['frozen'])}" for i in reach]
     out.append("\nWaiting on:")
     waits = [i for i in items if i["waits_on"]]
     out += [(f"  next    {i.get('name') or i['id']}" if i["kind"] == "next-step" else f"  {i['kind']:<7} {i['path']}")
@@ -22973,6 +23073,8 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("--state", choices=STATES, help="adopting: its state (default building)")
     o.add_argument("--draft", action="store_true",
                    help="a job that writes a spec and builds nothing: read, then merged with no note, gate or check")
+    o.add_argument("--allow-frozen", action="append", metavar="'<system>: <words>'",
+                   help="let the job change this frozen system, quoting the owner's words; once per system")
     co = sub.add_parser("checkout", help="hubnode: make a role's checkout (a review, a check, a publish); the command that records its work removes it")
     co.add_argument("kind", choices=["review", "check", "publish"])
     co.add_argument("name", nargs="?", help="review: the job; check: a name (default trunk's); publish: the tag")

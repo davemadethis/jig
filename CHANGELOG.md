@@ -5,6 +5,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Added
+
+- A system in `.jig/product/systems.json` may carry `"frozen": true`, its subsystems with it: a change to its code is refused at commit and at `jig gate` (R9) unless trunk holds the owner's waiver for that job, as `Allow-Frozen: <system>` in its spec or `jig open --allow-frozen "<system>: <owner's words>"`. `jig open` and `jig rig` name a frozen system a spec reaches, and `jig survey` lists them.
+
 ### Removed
 
 - **Breaking:** stubnodes are gone: no hubnode on a second machine, no scope handed over. `jig take`, `jig pause`, `jig done-elsewhere` and `jig node`, `jig open --scope --node`, `jig watch --once`, and `jig send`'s needs take, gate, share, open and check (with `--file`, `--run`, `--at`, `--exit` and `--output`) are gone. Reach the one hubnode session from another machine by remote control. `jig send hubnode` writes into the trunk checkout's inbox and pushes nothing. A config holding `stubnodes` is refused at commit, and `jig update` lists it: delete the key.

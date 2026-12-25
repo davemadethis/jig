@@ -13417,6 +13417,115 @@ msg="git env: that repo's config and refs are unchanged afterwards"
 expect_pass test "$(cat .git/config; git for-each-ref)" = "$before"
 }
 
+# ---------------------------------------------------------------- frozen systems (R9)
+sec_frozen() {
+FZ="$T/frozen"; mkdir -p "$FZ" && cd "$FZ" && git init -q -b main && git config user.email t@t && git config user.name t
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs src/pcb/rev src/api src/web
+for s in pcb rev api web; do printf '# %s\n\nIt is.\n' "$s" > "docs/$s.md"; done
+for f in pcb/a pcb/rev/b api/c web/d; do printf 'x=1\n' > "src/$f.py"; done
+git add -A && git commit -qm init && $J init --visibility private >/dev/null
+fz() { python3 -c "import json; f = '.jig/product/systems.json'; d = json.load(open(f)); s = d['systems']; $1; open(f, 'w').write(json.dumps(d, indent=2))"; }
+fz "e = lambda n, g: {'page': f'docs/{n}.md', 'code': [g], 'tests': ['t']}; s.update(pcb={**e('pcb', 'src/pcb/**'), 'subsystems': {'rev': e('rev', 'src/pcb/rev/**')}}, api=e('api', 'src/api/**'), web=e('web', 'src/web/**'))"
+git add -A && git commit -qm systems
+says() { expect_pass sh -c "echo \"\$0\" | grep -qF \"\$1\"" "$1" "$2"; }      # says <output> <text>
+edit() { for f in "$@"; do printf 'y=2\n' >> "src/$f.py"; done; git add -A; }
+fspec() {  # fspec <name> <touched path> [line]: a spec, committed on trunk with the board
+  mkdir -p .jig/project/specs && printf '# %s\n\n## Intent\nx\n\n## Decisions\n- The owner: "go"\n%b\n\n## Touches\n- `%s`\n' "$1" "${3:-}" "$2" > ".jig/project/specs/$1.md" && inum ".jig/project/specs/$1.md"; }
+fjob() {  # fjob <name> <open's arguments>…: opened and committed, its output in $out
+  n=$1; shift; out=$($J open "$n" --spec ".jig/project/specs/$n.md" "$@" 2>&1); git add -A; git commit -qm "open $n"; }
+
+for v in false '"yes"'; do
+  msg="frozen: \`frozen\` set to $v is refused, naming the key"
+  fz "s['web']['frozen'] = __import__('json').loads('$v')"; git add -A; out=$(git commit -qm bad 2>&1); undo
+  says "$out" "system \`web\`: \`frozen\` must be true"
+done
+msg="frozen: a commit that only freezes systems passes"
+fz "s['pcb']['frozen'] = True; s['api']['frozen'] = True"; git add -A; expect_pass git commit -qm freeze
+
+msg="frozen: on trunk, on no job, a change to a frozen system's code is refused"
+edit api/c; out=$(git commit -qm x 2>&1); undo
+says "$out" "R9 src/api/c.py is the code of api, which is frozen: on the owner's word, unfreeze it"
+msg="frozen: one commit can't unfreeze a system and change its code"
+fz "del s['api']['frozen']"; edit api/c; expect_refuse git commit -qm x; undo
+msg="frozen: a file no frozen system owns still commits on trunk"
+edit web/d; expect_pass git commit -qm web
+
+msg="frozen: --allow-frozen with no words is refused"
+fspec bare src/api/c.py; git add -A; git commit -qm bare
+expect_refuse $J open bare --spec .jig/project/specs/bare.md --allow-frozen "api: "
+msg="frozen: --allow-frozen naming a system that isn't frozen is refused, and opens nothing"
+out=$($J open bare --allow-frozen "web: go" 2>&1); says "$out" "web is no frozen system"
+expect_pass sh -c "! grep -q bare .jig/project/jobs.json"
+
+msg="frozen: jig rig names the frozen system a waiting spec reaches, and that it has no waiver"
+fspec lined src/pcb/ 'Allow-Frozen: pcb'; git add -A; git commit -qm lined
+out=$($J rig 2>&1); says "$out" "specs/bare.md  api (no waiver)"
+msg="frozen: jig rig says a spec with its line is waived, a folder in Touches reaching the subsystem too"
+says "$out" "specs/lined.md  pcb (waived), pcb/rev (waived)"
+msg="frozen: jig survey lists the frozen systems, a subsystem with its system"
+out=$($J survey 2>&1); says "$out" "R9): pcb, pcb/rev, api"
+
+fjob bare --shares 'src/**'
+msg="frozen: jig open names the frozen systems a job reaches, with no waiver"
+says "$out" "frozen: bare reaches api (no waiver), pcb (no waiver), pcb/rev (no waiver)"
+cd "$FZ/.git/jig/worktrees/bare"
+msg="frozen: a job's change to a frozen system's code is refused, naming the system and the file"
+edit api/c; out=$(git commit -qm x 2>&1); says "$out" "R9 src/api/c.py is the code of api, which is frozen"; undo
+msg="frozen: a subsystem of a frozen system is frozen"
+edit pcb/rev/b; out=$(git commit -qm x 2>&1); says "$out" "R9 src/pcb/rev/b.py is the code of pcb/rev"; undo
+msg="frozen: adding or deleting a frozen system's file is refused"
+printf 'n=1\n' > src/api/new.py; git add -A; expect_refuse git commit -qm x; undo
+git rm -q src/api/c.py; expect_refuse git commit -qm x; git reset -q --hard
+msg="frozen: a waiver line only on the job's branch is not honored"
+printf 'Allow-Frozen: api\n' >> .jig/project/specs/bare.md; git add -A; git -c core.hooksPath=/dev/null commit -qm line
+edit api/c; out=$(git commit -qm x 2>&1); says "$out" "R9 src/api/c.py"; undo
+msg="frozen: a waiver only in the branch's board file is not honored"
+python3 -c "import json; f = '.jig/project/jobs.json'; d = json.load(open(f)); d['bare'] = {'spec': '', 'allow_frozen': {'api': 'go'}}; json.dump(d, open(f, 'w'))"
+git add -A; git -c core.hooksPath=/dev/null commit -qm board
+edit api/c; out=$(git commit -qm x 2>&1); says "$out" "R9 src/api/c.py"; undo
+git reset -q --hard main
+msg="frozen: a waiver line in fenced code on trunk is not honored"
+(cd "$FZ" && printf '```\nAllow-Frozen: api\n```\n' >> .jig/project/specs/bare.md && git commit -qam fenced)
+edit api/c; expect_refuse git commit -qm x
+msg="frozen: the same commit passes once trunk's spec holds the line"
+(cd "$FZ" && printf 'Allow-Frozen: api\n' >> .jig/project/specs/bare.md && git commit -qam waive)
+expect_pass git commit -qm x
+msg="frozen: that waiver doesn't open another frozen system"
+edit pcb/a; out=$(git commit -qm x 2>&1); says "$out" "R9 src/pcb/a.py is the code of pcb"; undo
+
+cd "$FZ"; fspec worded src/pcb/rev/b.py
+fjob worded --owns src/pcb/a.py src/pcb/rev/b.py src/web/d.py --allow-frozen "pcb/rev: go ahead: rev only"
+msg="frozen: --allow-frozen records the system and the owner's words in the job's entry"
+expect_pass python3 -c "import json; assert json.load(open('.jig/project/jobs.json'))['worded']['allow_frozen'] == {'pcb/rev': 'go ahead: rev only'}"
+cd .git/jig/worktrees/worded
+msg="frozen: a waiver for a subsystem opens it"
+edit pcb/rev/b; expect_pass git commit -qm rev
+msg="frozen: a waiver for a subsystem doesn't open its system"
+edit pcb/a; expect_refuse git commit -qm x
+git -c core.hooksPath=/dev/null commit -qm sneak
+$J reviewed >/dev/null; $J handoff >/dev/null 2>&1; foldin; git add -A; git commit -qm note
+cd "$FZ"
+msg="frozen: jig gate refuses a job whose commits, hooks off, changed a frozen system without a waiver"
+gate_ok worded; expect_pass test $rc != 0
+says "$out" "R9 src/pcb/a.py is the code of pcb"
+cd .git/jig/worktrees/worded
+msg="frozen: a job may put a frozen system's file back as trunk had it"
+git checkout -q main -- src/pcb/a.py; expect_pass git commit -qm back
+$J reviewed >/dev/null; $J handoff >/dev/null 2>&1; foldin; git add -A; git commit -qm note2
+cd "$FZ"
+msg="frozen: jig gate passes a job with its waiver"
+expect_pass gate_ok worded; [ "$rc" = 0 ] || echo "$out"
+msg="frozen: jig merge lands the waived change on trunk"
+gated worded; out=$($J merge worded 2>&1); expect_pass grep -q y=2 src/pcb/rev/b.py; grep -q y=2 src/pcb/rev/b.py || echo "$out"
+msg="frozen: a merged job's waiver opens nothing for a later job"
+fspec later src/pcb/rev/b.py; fjob later --shares src/pcb/rev/b.py
+cd .git/jig/worktrees/later; edit pcb/rev/b; expect_refuse git commit -qm x; undo
+cd "$FZ"
+msg="frozen: a commit that only unfreezes a system passes, and its code changes after it"
+fz "del s['pcb']['frozen']"; git add -A; expect_pass git commit -qm unfreeze
+cd .git/jig/worktrees/later; edit pcb/rev/b; msg="frozen: an unfrozen system's code commits in a job"; expect_pass git commit -qm x
+}
+
 # ---------------------------------------------------------------- /jig:autostart's Claude command, in a throwaway HOME
 sec_autostart() {
 AS="$T/as"; mkdir -p "$AS"
@@ -13449,7 +13558,7 @@ out=$(asrun bad 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && cmp -s '$AS/bad.orig' '$AS/bad/.claude/settings.json' && test ! -e '$AS/bad/.claude/settings.json.bak'" "$out"
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide autostart"
+UNITS="rules merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide frozen autostart"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
