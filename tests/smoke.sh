@@ -8660,6 +8660,30 @@ printf '\n## Roles\nreviewer: tier 3, effort 2\n' >> .jig/project/specs/a1.md; g
 expect_pass sh -c "$J wave plan one/a --tiers '$T/two.json' | grep -qx '    reviewer: tier 3, effort 2, mid-4 at high (the spec.s; jig roles: tier 2, effort 2)' && $J wave plan one/a --tiers '$T/two.json' | grep -qx \"    review: outside the worker's model family\""
 
 $J open a1 --spec .jig/project/specs/a1.md --owns src/a.txt >/dev/null 2>&1; git add -A && git commit -qm "open a1"
+# A started wave's workers: the hubnode records each, and the plugin's hooks say what is missing.
+IBW="$P/../scripts/inbox.sh" STW="$P/../scripts/wave-workers.sh"
+say() { printf '{"session_id":"s1","prompt":"%s"}' "$1" | CLAUDE_PROJECT_DIR="${2:-$WP}" bash "$IBW" 2>&1; }  # say <prompt> [folder]
+ends() { printf '{"session_id":"%s","stop_hook_active":%s}\n' "${1:-s1}" "${2:-false}" | CLAUDE_PROJECT_DIR="${3:-$WP}" bash "$STW" 2>&1; echo "rc=$?"; }
+msg="wave workers: opening a wave's first job starts it, and the owner's prompt names every spec of it with no worker recorded, for the hubnode only"
+out=$(say go)
+expect_pass sh -c "test \"\$(echo \"\$0\" | grep -c .)\" = 1 && echo \"\$0\" | grep -q '^jig: for the hubnode only (any other session starts nothing and just ends its turn): wave one/a has started with no worker recorded for a1, a2\. '" "$out"
+msg="wave workers: that turn is refused its end once, naming them, both commands and that any other session starts nothing, and then let go"
+o1=$(ends); o2=$(ends)
+expect_pass sh -c "echo \"\$0\" | grep -qx 'rc=2' && echo \"\$0\" | grep -q '^jig: for the hubnode only (any other session starts nothing and just ends its turn): .*recorded for a1, a2\. .*wave started <spec>….*--not' && test \"\$1\" = 'rc=0'" "$o1" "$o2"
+msg="wave workers: no refusal on a turn an event began, for another session, once a hook sent the agent back, or in a job's worktree"
+say go >/dev/null; e1=$(say '<task-notification>x</task-notification>'); o1=$(ends)
+say go >/dev/null; o2=$(ends s2); o3=$(ends s1 true); say go "$WP/.git/jig/worktrees/a1" >/dev/null; o4=$(ends s1 false "$WP/.git/jig/worktrees/a1")
+expect_pass test "$e1$o1$o2$o3$o4" = "rc=0rc=0rc=0rc=0"
+msg="wave workers: a worker recorded as started, then a reason for the other, leave nothing to say"
+$J wave started a1 >/dev/null; o1=$($J wave started); $J wave started .jig/project/specs/a2.md --not "the owner started one" >/dev/null; o2=$($J wave started; say go; ends)
+expect_pass sh -c "echo \"\$0\" | grep -q 'recorded for a2\. ' && test \"\$1\" = 'rc=0' && grep -q '\"not\": \"the owner started one\"' .git/jig/wave-workers.json && test -z \"\$(git status --porcelain)\"" "$o1" "$o2"
+msg="wave workers: a spec in no wave is refused, an empty reason too, and neither starts a wave"
+expect_pass sh -c "! $J wave started solo 2>/dev/null && ! $J wave started a2 --not ' ' 2>/dev/null && ! grep -q 'one/[bc]' .git/jig/wave-workers.json"
+msg="wave workers: the first worker recorded starts a wave with no job open yet, its waiting spec included"
+$J wave started b1 >/dev/null; expect_pass sh -c "$J wave started | grep -q 'wave one/b .* recorded for b2, b3, b4\. '"
+$J wave started b2 b3 b4 --not "not yet" >/dev/null
+msg="wave workers: the Stop hook is registered"
+expect_pass sh -c "grep -q 'wave-workers.sh' '$P/../hooks/hooks.json'"
 msg="open --dry-run: a path an open job owns is reported with the command that frees it"
 expect_pass sh -c "$J open --dry-run .jig/project/specs/b1.md | grep -q 'b1: open job a1 owns .src/a.txt.: .jig share a1 src/a.txt. frees it'"
 msg="open --dry-run: a frozen system a spec reaches is named, and whether it is waived"

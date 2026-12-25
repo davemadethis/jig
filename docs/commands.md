@@ -93,6 +93,7 @@ Jobs, for the hubnode:
 - `python3 .jig/jig.py merge <job>` merges a gated job, or a draft job whose read is recorded, on the owner's word or a live grant's.
 - `python3 .jig/jig.py rig` prints the repo's picture. Each `wave:` line is a roadmap scope's specs that can start on one yes, with the sessions starting them as one wave would start and the specs whose workers would start by reading; `/jig:rig` offers it as one decision.
 - `python3 .jig/jig.py wave plan <phase>/<scope>` works out how that wave should run, from its specs as they are now. It lists what would collide: a path no [system](glossary.md#system) claims, a lockfile two specs change, a wait between specs whose Touches don't meet, a file an open job owns or changed. Then it shows each job's queue slot number and its worker's, reviewer's and checker's settings, the files the jobs share in merge order (append-only where every spec's Touches line for it says `append`, `only gains` or `only adds`, or the config's `append_files` lists it), and how many sessions it takes. It writes only `.git/jig/wave-plan.json`, untracked, and decides nothing.
+- `python3 .jig/jig.py wave started <spec>…` records that each spec's worker is started, and with `--not "<reason>"` why it isn't. A wave starts when its first job opens or its first worker is recorded. With no spec it prints those still missing, which the [plugin's hooks](hooks.md#plugin-hooks) show the hubnode. The record is `.git/jig/wave-workers.json`, untracked.
 
 Jobs, for anyone:
 
@@ -317,6 +318,8 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `rig` | `--store-put` | 0.14.0 | Store an item's judgment, a JSON object on stdin |
 | `rig` | `--close` | 0.15.0 | Hubnode, on trunk: remove the finished specs, their scopes kept on their notes, in one commit |
 | `wave` | `plan` | next | What would collide, each role's settings, the shared files and the sessions |
+| `wave` | `started` | next | Each spec's worker is started, or why not; with no spec, those not recorded |
+| `wave` | `--not` | next | Why these specs have no worker |
 | `wave` | `--json` | next | The wave's entry in `jig rig --json`, with the plan under `plan` |
 | `wave` | `--tiers` | next | The tool's tiers map, so the plan names each role's model |
 | `privacy` | `identity` | 0.20.0 | The owner's details and the token key |

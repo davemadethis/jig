@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Plugin hook, on UserPromptSubmit. In the trunk checkout of a jig repo whose .jig/project/inbox/ holds
-# unread messages, prints one line with their count and the command that reads them; in a clone
+# unread messages, prints one line with their count and the command that reads them; on a prompt the
+# owner typed, it names each spec of a started wave with no worker recorded, and marks the turn as
+# the owner's for wave-workers.sh, the Stop hook; in a clone
 # where a watcher has run, on a prompt the owner typed, it first runs `jig watch --owner`, which lets the watcher wake the
 # session again and names the questions for the owner still unanswered. It reads and moves nothing: a subnode session may have the trunk folder as its project too, and only
 # the hubnode's `jig inbox` marks a message read. Anywhere else (no .jig/, a job's worktree, an
@@ -25,6 +27,19 @@ common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || e
 [ -f "$common/jig/enabled" ] || exit 0
 inbox="$top/.jig/project/inbox"
 . "$(dirname "$0")/python.sh"
+# Per session: another one may have the trunk folder as its project too. A prompt the owner didn't
+# type takes the mark away, so no turn an event began is ever refused its end.
+session=$(printf '%s' "$event" | sed -n 's/.*"session_id": *"\([A-Za-z0-9_-]*\)".*/\1/p' | head -1)
+if [ -n "$session" ]; then
+  if [ "$owner" = yes ]; then
+    mkdir -p "$common/jig/owner-turns" 2>/dev/null && : > "$common/jig/owner-turns/$session"
+  else
+    rm -f "$common/jig/owner-turns/$session"
+  fi
+fi
+if [ "$owner" = yes ] && [ -n "${py:-}" ] && [ -f "$common/jig/wave-workers.json" ]; then
+  (cd "$top" && $py .jig/jig.py wave started 2>/dev/null | sed 's/^/jig: /')
+fi
 # The owner spoke: the watcher may wake its session again (`jig watch --owner` resets the count,
 # and prints the questions for the owner that no message answers yet). Only where a watcher has
 # run (its lock file stays): elsewhere nothing wakes the session, and no Python runs here.

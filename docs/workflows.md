@@ -195,7 +195,8 @@ spec that can start now opens as a job. A spec that waits has its worker read th
 it waits for, send a short plan, and hold; when that job merges, the hubnode opens the spec's job
 and the same worker goes on. The wave's investigator and checker start too. Each worker starts its
 own reviewers; where the host has no subagents, the wave starts them as well: two for each job and
-two spare. A wave is one scope at most, and your yes on it covers no merge.
+two spare. The hubnode records each worker it starts, and jig reminds it, on your prompts, of any it
+missed. A wave is one scope at most, and your yes on it covers no merge.
 
 ## The drawing
 

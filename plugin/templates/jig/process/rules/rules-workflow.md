@@ -217,7 +217,7 @@ data. Each roadmap scope holding two or more specs that can start on one yes is 
 can start now, and the rest wait only on others in it or on open jobs (`reading`, their workers
 reading until then). It prints under Can start now as `wave: <phase>/<scope>: <N> jobs, <S> sessions (…)`,
 in `--json` as `waves`: the pool for a host with no subagents. `jig wave plan <phase>/<scope>` plans it
-from its specs as they are, and changes nothing tracked. A spec belongs to the first scope holding it;
+from its specs as they are, and changes nothing tracked; `jig wave started <spec>…` records its workers. A spec belongs to the first scope holding it;
 one no scope holds is in none. The owner's yes on it, or a live grant's holder's, is the Wave workflow. A staged decisions file's Touches are its records' Touches, less a
 path into another repo, plus `.jig/product/decisions/`. A staged file a spec in the tree or an open job's spec carries, by its exact
 mark, is **taken**: it waits on that spec or job, in no group, and counts nowhere. A spec in

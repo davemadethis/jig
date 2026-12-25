@@ -2096,8 +2096,18 @@ def cmd_open(root: Path, args) -> int:
         record["draft"] = True
     if allowed:
         record["allow_frozen"] = allowed
+    if spec_file and not args.draft:
+        key = spec_key(root, args.spec)
+        waves = wave_workers()
+        enter_wave(root, board, key, waves)
+        for specs in waves.values():
+            # A reason given while the spec waited says nothing about its open job.
+            if "not" in (specs.get(key) or {}):
+                specs[key] = None
     board.jobs[args.name] = record
     board.save()
+    if spec_file and not args.draft and waves:
+        save_wave_workers(root, board, waves)
 
     if not (root / worktree).exists():
         if existing:
@@ -19327,11 +19337,94 @@ def plan_text(wave: dict) -> str:
     return "\n".join(out)
 
 
+def wave_workers() -> dict[str, dict]:
+    """Each started wave's specs, by scope: null with no worker recorded, else {"started": date} or
+    {"not": reason}. jig can't see sessions, so this is the hubnode's word. A list and not the
+    live wave, since a wave leaves the rig as its jobs open."""
+    try:
+        data = json.loads(read_text(git_common() / "jig" / "wave-workers.json"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def live_waves(root: Path, board: "Board", book: dict[str, dict]) -> dict[str, dict]:
+    """BOOK without the specs that have ended: neither waiting nor an open job's."""
+    live = set(waiting_specs(root, board)) | {spec_key(root, j["spec"]) for j in board.jobs.values() if j.get("spec")}
+    return {s: left for s, specs in book.items() if (left := {p: v for p, v in specs.items() if p in live})}
+
+
+def save_wave_workers(root: Path, board: "Board", book: dict[str, dict]) -> None:
+    """No wave left means no file, so the hooks that look for it run no Python."""
+    kept = live_waves(root, board, book)
+    path = git_common() / "jig" / "wave-workers.json"
+    if kept:
+        write_text(path, json.dumps(kept, indent=2, sort_keys=True) + "\n")
+    else:
+        path.unlink(missing_ok=True)
+
+
+def enter_wave(root: Path, board: "Board", spec: str, book: dict[str, dict]) -> None:
+    """Add to BOOK the wave SPEC is in, when it can start: its first job or first recorded worker
+    starts it. Called before SPEC's job is on BOARD, or its wave is gone."""
+    known = {p for specs in book.values() for p in specs}
+    text, holding = waiting_specs(root, board), scopes_holding(board)
+    scopes = set(holding.get(item_id_of(text.get(spec, "")), []))
+    # The rig is slow to work out, and a spec alone in its scope is in no wave.
+    if spec in known or not any(p != spec and scopes & set(holding.get(item_id_of(t), [])) for p, t in text.items()):
+        return
+    for w in rig_state(root, board)["waves"]:
+        if spec in w["specs"]:
+            book.setdefault(w["scope"], {}).update({p: None for p in w["specs"] if p not in known})
+
+
+def workers_missing(root: Path, board: "Board") -> list[str]:
+    """One line for each started wave with a spec whose worker nobody recorded. It opens with whom
+    it is for: a worker may run with the trunk checkout as its folder, and would start others."""
+    out = []
+    for scope, specs in live_waves(root, board, wave_workers()).items():
+        if left := [spec_name(p) for p, v in specs.items() if v is None]:
+            out.append("for the hubnode only (any other session starts nothing and just ends its turn): "
+                       f"wave {scope} has started with no worker recorded for {', '.join(left)}. Start each one's "
+                       f"worker, then `{python()} {DIR}/jig.py wave started <spec>…`; or say why not: "
+                       f"`{python()} {DIR}/jig.py wave started <spec>… --not \"<reason>\"`.")
+    return out
+
+
+def wave_started(root: Path, board: "Board", names: list[str], why_not: str | None) -> int:
+    """`jig wave started`: with specs, record that each one's worker is started, or why not; with
+    none, print what is missing, which the plugin's hooks read."""
+    if not names:
+        if missing := workers_missing(root, board):
+            print("\n".join(missing))
+        return 0
+    if why_not is not None and not why_not.strip():
+        die("--not takes the reason the worker isn't started", 2)
+    book = wave_workers()
+    paths = [spec_key(root, n) if "/" in n else f"{SPECS}/{spec_name(n)}.md" for n in names]
+    for p in paths:
+        enter_wave(root, board, p, book)
+        scope = next((s for s, specs in book.items() if p in specs), None)
+        if scope is None:
+            die(f"nothing recorded: {p} is in no started wave, and in none that can start")
+        book[scope][p] = {"not": why_not.strip()} if why_not else {"started": date.today().isoformat()}
+    save_wave_workers(root, board, book)
+    for p in paths:
+        print(f"{spec_name(p)}: " + (f"no worker, because {why_not.strip()}" if why_not else "worker started"))
+    return 0
+
+
 def cmd_wave(root: Path, args) -> int:
     """`jig wave plan <phase>/<scope>`: how the wave should run, before the owner's yes. It reads
     the specs, the roadmap and the board, and writes one untracked file: a plan is advice, and
-    stale once a spec changes, so it is worked out again rather than kept."""
+    stale once a spec changes, so it is worked out again rather than kept. `jig wave started`
+    records its workers once it has."""
     board = Board.load(root)
+    if args.action == "started":
+        return wave_started(root, board, args.names, args.why_not)
+    if len(args.names) != 1:
+        die("wave plan takes one <phase>/<scope>", 2)
+    args.scope = args.names[0]
     waves = rig_state(root, board)["waves"]
     wave = next((w for w in waves if w["scope"] == args.scope), None)
     if not wave:
@@ -21204,8 +21297,10 @@ def main(argv: list[str] | None = None) -> int:
     rg.add_argument("--store-put", metavar="PATH", help="store an item's judgment, a JSON object on stdin")
     rg.add_argument("--close", action="store_true", help="hubnode, on trunk: remove the finished specs, their scopes kept on their notes, in one commit")
     wv = sub.add_parser("wave", help="how a wave should run, worked out before its jobs open")
-    wv.add_argument("action", choices=["plan"], help="plan: what would collide, each role's settings, the shared files and the sessions")
-    wv.add_argument("scope", metavar="PHASE/SCOPE")
+    wv.add_argument("action", choices=["plan", "started"], help="plan: what would collide, each role's settings, the shared files and "
+                    "the sessions; started: hubnode, record that each spec's worker is started, or with no spec print those not recorded")
+    wv.add_argument("names", nargs="*", metavar="PHASE/SCOPE | SPEC", help="plan: the wave; started: its specs")
+    wv.add_argument("--not", dest="why_not", metavar="REASON", help="started: why these specs have no worker")
     wv.add_argument("--json", action="store_true", help="the wave's entry in `jig rig --json`, with the plan under `plan`")
     wv.add_argument("--tiers", metavar="FILE", help="the tool's tiers map, so the plan names each role's model")
     pv = sub.add_parser("privacy", help="what a refused push holds and what to write instead, the owner's permit for one push, the history's finds")

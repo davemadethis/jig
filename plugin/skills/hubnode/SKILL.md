@@ -157,6 +157,11 @@ above. Plan it first (`/jig:wave`). On that turn:
   for another review; the spares take the reviews past a job's two. A pool used up before its wave
   ends is topped up on the owner's next message, never by waiting on a card.
 
+Record each worker as you start it, `jig wave started <spec>…`, or why one isn't started, `--not
+"<reason>"`: one command covers every spec the owner left out. Opening one of a wave's specs starts
+the wave, and jig names each spec with no record on the owner's next prompt and refuses that turn's
+end once. The record is your word: never record a worker you haven't started.
+
 After that a step is a message to a session already started. The yes starts the wave and covers no
 merge: each job's merge waits for the owner's word, or a live grant's.
 
