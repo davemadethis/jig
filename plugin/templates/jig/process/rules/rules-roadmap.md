@@ -81,12 +81,18 @@ keep its own (Moving in, below).
 - **Dependencies**: a scope's `after` names what it waits on; a phase's `after` applies to each
   of its scopes. A ref is `<phase>/<scope>`, `<phase>`, a No phase entry, `<list>/<id>`
   (`No phase/<id>`), or an entry a scope holds, `<phase>/<scope>/<id>`, in the same
-  roadmap; an entry waits on nothing itself. A wait on an entry is done when the entry is, and
-  goes when it is dropped.
+  roadmap. An entry's record holds no wait: the item says what it waits on in its own `after:`
+  header, `after: Widget alpha/host, beta`, with any of those refs, another item's id, or another
+  item's file name (`rules-staging.md`, Staging). A wait on an entry is done when the entry is, and
+  goes when it is dropped; an item's own follows the entry it names wherever the roadmap holds it.
+  Every wait is hard: `jig open` refuses a spec while anything it waits on, by its own `after:`,
+  its scope's or its phase's, isn't done, naming each. To start it early the owner takes the wait
+  off, on trunk, and that commit is the record. `jig roadmap` names each phase or scope waiting on
+  a No phase entry, itself or by an item it holds: it can't close until that entry is placed or done.
   A wait written as prose is no wait: jig reads only `after`. On trunk, when the roadmap
   changes, the hook refuses a ref naming nothing the roadmap has, a ref to itself (a scope
-  naming its own phase too), and a ring, named once with all its members; `jig roadmap` reports
-  the same.
+  naming its own phase too), and a ring, named once with all its members; it refuses the same in an
+  item's `after:` when the item or the roadmap changes. `jig roadmap` reports the same.
 - **Labels**: a scope's `labels` are the features it touches. Labels sit on
   scopes, never on a phase or an entry: a phase has no `labels` field. Each label is a term of
   the glossary: in a family the metarepo's `docs/glossary.md`, read where the
@@ -213,8 +219,8 @@ keep its own (Moving in, below).
   no scopes and no checks is *empty*, and never done. The first phase not done whose own
   `after` refs are all done is *current*, the rest *next*. A scope is **blocked** while any
   ref, its own or its phase's, isn't done: derived like the states, a qualifier on them, never
-  a fourth. `jig roadmap` adds `after <ref>` beside an open blocked scope, and `show` says
-  `blocked`. `jig roadmap` and `show` list each scope's entries in order under it with their
+  a fourth. An entry is blocked the same way by its item's own `after:`. `jig roadmap` adds
+  `after <ref>` beside an open blocked scope and a waiting entry, and `show` says `blocked`. `jig roadmap` and `show` list each scope's entries in order under it with their
   states, and `jig roadmap --json` carries them.
 - **The chart**, `jig roadmap show [filters] [--width N]`, printed and never written: a box per
   phase, each scope a box of one width with its id and state, in the column one past the

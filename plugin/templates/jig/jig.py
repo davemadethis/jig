@@ -1968,6 +1968,11 @@ def cmd_open(root: Path, args) -> int:
     if unknown:
         die(f"--after names no open job: {', '.join(unknown)}")
 
+    if spec_text and (waits := spec_waits(board, spec_text)):
+        die(f"{args.spec} waits, so no job opens on it yet:\n  " + "\n  ".join(waits) +
+            f"\nTo start it anyway the owner takes the wait off on {board.trunk}: the item's `after:` line, "
+            f"or the roadmap's (`jig roadmap edit`)", 1)
+
     default = f"{worktrees_dir()}/{branch}"
     worktree = args.worktree or default
     state = args.state or ("building" if existing else "claimed")
@@ -2019,6 +2024,25 @@ def cmd_open(root: Path, args) -> int:
           "alternative you rejected, and keep building. A reading with one realistic answer "
           "is no question: write it as an Interpreted: line and name it in your report.")
     return 0
+
+
+def spec_waits(board: "Board", text: str) -> list[str]:
+    """What the spec TEXT still waits on, one line each saying whose wait it is: its own `after:`,
+    its scope's, or its phase's."""
+    head = item_header(text)[0]
+    snap, fam = Snapshot(board.trunk), family(main_root(), board.trunk)
+    phases, items = roadmap_full(snap, fam) or ([], [])
+    called = hold_labels(phases, items)
+    out = {r: "its own `after:`" for r in waits_left(snap, fam, phases, items)(head, item_heads(snap))}
+    # An unheld staged file is on no trunk: the folder says it is still to do.
+    out.update({n: "its own `after:`" for n in after_names(head, {p["name"] for p in phases})
+                if n not in out and (main_root() / STAGING / n).is_file()})
+    for p in phases:
+        for s in p["scopes"]:
+            if head.get("id") in [h["entry"] for h in s["holds"]]:
+                for r in s["waits"]:
+                    out.setdefault(r, f"phase {p['name']}'s `after`" if r in p["waits"] else f"scope {s['id']}'s `after`")
+    return [f"{ref_label(r, called)}, by {whose}" for r, whose in out.items()]
 
 
 def cmd_reserve(root: Path, args) -> int:
@@ -15112,6 +15136,7 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
         for old, _ in olds:
             said += follow_ends(data, old, new_ids)
     paths = []
+    said += follow_afters(root, olds, news, new_ids, paths)
     for _, f in olds:
         if git("ls-files", "--", f):
             git("rm", "-q", "-f", "--", f, check=True)
@@ -15139,6 +15164,38 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
         die(f"the commit was refused, and is left staged for you to fix:\n{p.stderr.strip() or p.stdout.strip()}", 1)
     print(f"{verb}: {came} → {', '.join(new_ids)}, committed as {git('rev-parse', '--short', 'HEAD')}")
     return 0
+
+
+def follow_afters(root: Path, olds: list[tuple[str, str]], news: list[str], new_ids: list[str],
+                  paths: list[str]) -> list[str]:
+    """Each other item's `after:` naming an old item, by its id or its file's name, made to name
+    each new one, as follow_ends does the roadmap's waits. The tracked files changed are staged and
+    added to PATHS. Returns what changed."""
+    said = []
+    ids, names = {i for i, _ in olds}, {Path(f).name for _, f in olds}
+    phases = plan_phases(root)
+    for f in sorted(p for d in (STAGING, SPECS) for p in (root / d).glob("*.md")):
+        rel = f.relative_to(root).as_posix()
+        text = read_text(f)
+        if rel in {o for _, o in olds} or not (was := header_list(item_header(text)[0].get("after"))):
+            continue
+        now: list[str] = []
+        for n in was:
+            at, sep, last = n.rpartition("/")
+            if last in ids and n not in phases:
+                now += [f"{at}{sep}{i}" for i in new_ids]
+            elif after_file(n, phases) and Path(n).name.removesuffix(".md") + ".md" in names:
+                now += [Path(x).name for x in news]
+            else:
+                now.append(n)
+        now = list(dict.fromkeys(now))
+        if now != was:
+            write_text(f, with_item_header(text, {"after": ", ".join(now)}))
+            if git("ls-files", "--", rel):
+                git("add", "--", rel, check=True)
+                paths.append(rel)
+            said.append(f"{rel} waits on {', '.join(now)}")
+    return said
 
 
 def feedback_dir() -> Path:
@@ -15306,10 +15363,37 @@ def decision_id(cell: str) -> str:
     return re.sub(r"\d+", lambda m: str(int(m.group())), cell.strip())
 
 
-def after_names(head: dict) -> list[str]:
-    """What this item waits for: a staged file's name, `a` read as `a.md` since staged files are
-    Markdown, or another repo's item, `<repo>:<item id>`, as written."""
-    return [n if ":" in n else Path(n).name.removesuffix(".md") + ".md" for n in header_list(head.get("after"))]
+def after_file(name: str, phases=()) -> bool:
+    """Whether an `after:` entry is a file's name (or another repo's item, `<repo>:<item id>`)
+    rather than a roadmap ref or an item's id: a ref is one of PHASES or holds a `/`. An entry
+    holding a space is no file unless it ends in `.md`, so words after a name are refused as a
+    ref to nothing instead of waiting for no file."""
+    return name.endswith(".md") or not (name in phases or re.search(r"[/\s]", name) or re.fullmatch(ULID, name))
+
+
+def after_names(head: dict, phases=()) -> list[str]:
+    """The files this item waits for, `a` read as `a.md` since items are Markdown, and another
+    repo's items, `<repo>:<item id>`, as written. Its roadmap refs are after_refs'."""
+    return [n if ":" in n else Path(n).name.removesuffix(".md") + ".md"
+            for n in header_list(head.get("after")) if after_file(n, phases)]
+
+
+def after_refs(head: dict, phases=()) -> list[str]:
+    """The roadmap refs and item ids this item's `after:` names, as written."""
+    return [n for n in header_list(head.get("after")) if not after_file(n, phases)]
+
+
+def after_strays(head: dict, phases) -> list[str]:
+    """Each `after:` entry that can be neither a file nor a ref: words with a space naming no phase."""
+    return [n for n in after_refs(head, phases) if n not in phases and "/" not in n and not re.fullmatch(ULID, n)]
+
+
+def plan_phases(loc: Path) -> set[str]:
+    """The phases of the roadmap the repo at LOC plans from: its own, or its metarepo's."""
+    raw = trunk_show(loc, ROADMAP)
+    if not raw and (para := load_para(Board.trunk_name(loc), loc)) and (meta := meta_checkout(loc, para)):
+        raw = trunk_show(meta, ROADMAP)
+    return {p["name"] for p in roadmap_phases(raw or "")}
 
 
 def batch_order(files: list[Path]) -> tuple[list[Path], dict[str, set[str]], set[str]]:
@@ -15440,8 +15524,11 @@ def cmd_staging_check(args) -> int:
                 notes.append(f"target {target!r}: {a} and {b} are both in the repos list; "
                              "make sure it is the one you mean")
         have = batch | ({p.name for p in staged_files(there)} if there else set())
+        home = there or (main_root() if git("rev-parse", "--git-dir") else None)
+        phases = plan_phases(Path(home)) if home and header_list(head.get("after")) else set()
         problems += [f"after {n}: not in this batch or the target's staging"
-                     for n in after_names(head) if n not in have]
+                     for n in after_names(head, phases) if n not in have]
+        problems += [f"after {n}, which {NO_REF}" for n in after_strays(head, phases)]
         if stuck := stuck_note(f.name, cycles, blocked):
             problems.append(f"{stuck}: no order resolves it; fix one header's after:")
         print(f"{f.name}: {'ok' if not problems else ''}".rstrip())
@@ -15474,7 +15561,8 @@ def cmd_staging(root: Path, args) -> int:
         for f in files + waiting:
             head, _, problems = read_staged(f)
             origin = f", from {head['from']}" if head.get("from") else ""
-            waits = f", after {', '.join(after_names(head))}" if after_names(head) else ""
+            on = header_list(head.get("after")) and after_names(head, ph := plan_phases(root)) + after_refs(head, ph)
+            waits = f", after {', '.join(on)}" if on else ""
             att = attachments_of(f) if f.parent == root / STAGING else None
             with_att = f", with {att.name}/" if att else ""
             print(with_names(f"  {f.name}: {head.get('change', '?')} {head.get('kind', '?')} for "
@@ -15533,7 +15621,10 @@ def cmd_staging(root: Path, args) -> int:
     head, body, problems = read_staged(path)
     if problems:
         die(f"{path.name}: {'; '.join(problems)}", 2)
-    still = [n for n in after_names(head)
+    phases = plan_phases(main_root()) if head.get("after") else set()
+    if bad := after_strays(head, phases):
+        die(f"{path.name}: after {', '.join(bad)}, which {NO_REF}", 2)
+    still = [n for n in after_names(head, phases)
              if n != path.name and ((main_root() / STAGING / n).exists() or (feedback_dir() / n).exists())]
     if still:
         _, cycles, blocked = batch_order(staged_files(main_root()) + fallback_files())
@@ -16495,6 +16586,9 @@ ROADMAP_REQUIRED = {"phase": ("name",), "scope": ("id",), "no_phase": ("entry",)
 # An entry a scope or No phase holds: work it plans, in the order it starts, named by its item's
 # id, never its file, so a rename, a resolve or a forward leaves the entry as it is.
 ENTRY = re.compile(ITEM_ID)
+# What a ref to nothing should have been, for every refusal of one.
+NO_REF = ("the roadmap has no phase or scope for: a ref is <phase>/<scope>, <phase>, a No phase entry, "
+          "<list>/<entry>, or an entry a scope holds, <phase>/<scope>/<entry>")
 
 
 def item_index(snap: "Snapshot") -> dict[str, str]:
@@ -16503,13 +16597,63 @@ def item_index(snap: "Snapshot") -> dict[str, str]:
 
 
 def _item_index(snap: "Snapshot") -> dict[str, str]:
-    paths = [f for f in snap.ls(STAGING) + snap.ls(SPECS) if is_item(f)]
-    out = {}
-    for f, text in snap.texts(paths).items():
-        i = item_header(text)[0].get("id")
-        if i and i not in out:
-            out[i] = f
+    return {i: f for i, (f, _) in item_heads(snap).items()}
+
+
+def item_heads(snap: "Snapshot") -> dict[str, tuple[str, dict]]:
+    """Each item SNAP tracks, its id to its path and its header."""
+    return read_once(_item_heads, snap)
+
+
+def _item_heads(snap: "Snapshot") -> dict[str, tuple[str, dict]]:
+    out: dict[str, tuple[str, dict]] = {}
+    for f, text in snap.texts([f for f in snap.ls(STAGING) + snap.ls(SPECS) if is_item(f)]).items():
+        head = item_header(text)[0]
+        if head.get("id"):
+            out.setdefault(head["id"], (f, head))
     return out
+
+
+def item_waits(head: dict, phases, heads: dict[str, tuple[str, dict]]) -> list[tuple[str, str]]:
+    """Each thing the item with HEAD waits on by its own `after:`, as (written, key): KEY is a
+    phase's or scope's ref as written, or an item's id, which a wait follows wherever the roadmap
+    holds the item. A file's name is each item HEADS has under it now, none once it is gone;
+    another repo's `<repo>:<item id>` is not read here."""
+    out = []
+    for n in after_refs(head, phases):
+        at, _, last = n.rpartition("/")
+        out.append((n, last if n not in phases and (held_scope(n) or is_list_heading(at) and is_item_id(last)) else n))
+    for n in after_names(head, phases):
+        out += [(n, i) for i, (f, _) in heads.items() if Path(f).name == n and i != head.get("id")]
+    return out
+
+
+def family_heads(snap: "Snapshot", fam: "Family | None") -> dict[str, tuple[str, dict, dict]]:
+    """Every item the roadmap may hold, its id to its path, its header and its repo's items: this
+    repo's read at SNAP, each other family repo's at its trunk."""
+    out: dict[str, tuple[str, dict, dict]] = {}
+    for sn in [sn for _, sn in reversed(fam.others if fam is not None else [])] + [snap]:
+        heads = item_heads(sn)
+        out.update({i: (f, head, heads) for i, (f, head) in heads.items()})
+    return out
+
+
+def waits_left(snap: "Snapshot", fam: "Family | None", phases: list[dict], items: list[dict]):
+    """A reader of what an item still waits on by its own `after:`, given its header and its
+    repo's items: each wait as the roadmap refs it, or as written where the roadmap holds it
+    nowhere. PHASES and ITEMS are the roadmap's, with their states."""
+    names = {p["name"] for p in phases}
+    done = {p["name"] for p in phases if p.get("done") or p.get("state") == "done"} \
+        | {s["id"] for p in phases for s in p["scopes"] if s["state"] == "done"}
+    at = {h["entry"]: f"{s['id']}/{h['entry']}" for p in phases for s in p["scopes"] for h in s["holds"]}
+    at.update({i["entry"]: i["id"] for i in items})
+    state_of = family_states(snap, fam)
+
+    def left(head: dict, heads: dict) -> list[str]:
+        return list(dict.fromkeys(
+            at.get(k, n) for n, k in item_waits(head, names, heads)
+            if not (state_of(k) in ("done", "cancelled") if k not in names and is_item_id(k) else k in done)))
+    return left
 
 
 def entry_path(entry: str, snap: "Snapshot | None" = None) -> str:
@@ -16885,11 +17029,16 @@ def show_columns(phases: list[dict], items: list[dict]) -> dict[str, int]:
     return col
 
 
+def shown_state(x: dict) -> str:
+    """A scope's or an entry's state as the chart says it: blocked while it hasn't started and waits."""
+    return "blocked" if x.get("waits") and x["state"] in ("open", "staged", "specced") else x["state"]
+
+
 def show_cell(s: dict) -> str:
     # A No phase entry is an item, named as entry_cell names one.
     h = (s.get("holds") or [{}])[0] if "entry" in s else {}
     name = h.get("label") or h.get("name") or s["id"].rsplit("/", 1)[1]
-    state = "blocked" if s["state"] == "open" and s.get("waits") else s["state"]
+    state = shown_state(s)
     room = SHOW_CELL - 3 - len(state)          # the brackets, and one space before the state
     name = name if len(name) <= room else name[:room - 1] + "…"
     return f"[{name}{' ' * (SHOW_CELL - 2 - len(name) - len(state))}{state}]"
@@ -16900,9 +17049,10 @@ def entry_cell(n: int, h: dict) -> str:
     its id only where another entry in the chart shares it), and its state, one cell wide."""
     name = h.get("label") or h.get("name") or h["entry"]
     head = f" {n}. "
-    room = SHOW_CELL - len(head) - 2 - len(h["state"])
+    state = shown_state(h)
+    room = SHOW_CELL - len(head) - 2 - len(state)
     name = name if len(name) <= room else name[:room - 1] + "…"
-    return f"{head}{name}".ljust(SHOW_CELL - len(h["state"]) - 1) + h["state"] + " "
+    return f"{head}{name}".ljust(SHOW_CELL - len(state) - 1) + state + " "
 
 
 def show_box(title: str, scopes: list[dict], col: dict[str, int], lo: int, hi: int) -> list[str]:
@@ -17021,11 +17171,15 @@ def held_scope(ref: str) -> str | None:
     return "/".join(parts[:2]) if len(parts) == 3 and ENTRY.fullmatch(parts[2]) else None
 
 
-def ref_problems(phases: list[dict], items: list[dict] = ()) -> list[str]:
+def ref_problems(phases: list[dict], items: list[dict] = (), waits: dict[str, tuple[str, list]] | None = None,
+                 known=(), changed: bool = True) -> list[str]:
     """Each `(after …)` ref the roadmap can't honour, by line: one naming nothing it has, one
     naming itself (a scope its own phase, too, which waits on it), and each ring once, with all
-    its members. A ring never opens on its own: every member waits on another forever. The one
-    list's ITEMS wait and are waited on as scopes are; no ref names the list itself."""
+    its members. A ring never opens on its own: every member waits on another forever. No ref
+    names the one list of ITEMS itself. WAITS is each item's own, its id to its path and its
+    item_waits; an item whose path is "" is in a ring but reported for no ref, and one in KNOWN
+    ended. Where the roadmap isn't CHANGED, only a ring through an item with a path is reported."""
+    waits = waits or {}
     names = {p["name"] for p in phases}
     # An entry a scope holds is a ref too, `<phase>/<scope>/<entry>`: a wait kept on a No phase
     # entry when it was placed. It waits on the entry alone, inside its scope.
@@ -17035,14 +17189,15 @@ def ref_problems(phases: list[dict], items: list[dict] = ()) -> list[str]:
     out: list[str] = []
     edges: dict[str, list[str]] = {}
     lines: dict[str, int] = {}
+    entry = {i["sid"]: i["entry"] for i in items}
     for p in phases:
-        waits = [(p["name"], p["after"], p["after_line"])] if p["after_line"] else []
-        waits += [(sid, refs, n) for sid, (refs, n) in p["after_of"].items()]
+        waiters = [(p["name"], p["after"], p["after_line"])] if p["after_line"] else []
+        waiters += [(sid, refs, n) for sid, (refs, n) in p["after_of"].items()]
         if p["after_line"]:
             lines[p["name"]] = p["after_line"]
         # A phase is done when its scopes are, so it waits on each of them.
         edges[p["name"]] = [sid for sid, _ in p["scopes"]]
-        for who, refs, n in waits:
+        for who, refs, n in waiters:
             lines.setdefault(who, n)
             for r in refs:
                 if r in held:
@@ -17055,12 +17210,10 @@ def ref_problems(phases: list[dict], items: list[dict] = ()) -> list[str]:
                         out.append(f"line {n}: phase {who} waits on {r}, which one of its own scopes "
                                    "holds, so it waits on itself: put the entry first in that scope's holds")
                     else:
-                        edges.setdefault(who, []).append(held[r])
+                        edges.setdefault(who, []).append(r.rsplit("/", 1)[1])
                     continue
                 if r not in scopes and r not in names:
-                    out.append(f"line {n}: {who} waits on {r}, which the roadmap has no phase or "
-                               f"scope for: a ref is <phase>/<scope>, <phase>, a {NO_PHASE} entry, "
-                               f"<list>/<entry>, or an entry a scope holds, <phase>/<scope>/<entry>")
+                    out.append(f"line {n}: {who} waits on {r}, which {NO_REF}")
                 elif r == who or (who in scopes and r == scopes[who]["name"]):
                     out.append(f"line {n}: {who} waits on {r}, "
                                + ("itself" if r == who else "its own phase, which waits on it"))
@@ -17076,12 +17229,60 @@ def ref_problems(phases: list[dict], items: list[dict] = ()) -> list[str]:
                 elif (r in scopes or r in names) and r != p["name"]:
                     edges.setdefault(sid, []).append(r)
                     lines.setdefault(sid, p["after_line"])
+    # An item starts once its scope's waits and its own are done, and its scope is done once it is.
+    at: dict[str, str] = {}
+    for ref, sid in held.items():
+        e = ref.rsplit("/", 1)[1]
+        at.setdefault(e, ref)
+        edges.setdefault(e, []).extend(edges.get(sid, []))
+    for ref, sid in held.items():
+        edges.setdefault(sid, []).append(ref.rsplit("/", 1)[1])
+    for sid, e in entry.items():
+        at.setdefault(e, sid)
+        edges.setdefault(sid, []).append(e)
+    for i, (path, refs) in waits.items():
+        for written, k in refs:
+            if k == i:
+                out += [f"{path} waits on {written}, itself"] if path else []
+            elif k in scopes or k in names or k in at or k in waits:
+                edges.setdefault(i, []).append(k)
+            elif path and k not in known:
+                out.append(f"{path} waits on {written}, which {NO_REF}, or an item's id")
+    mine = {i for i, (path, _) in waits.items() if path}
     for ring in rings(edges):
-        # Every ring holds a wait, so it is reported at the first line that writes one.
-        first = min((x for x in ring if x in lines), key=lambda x: (lines[x], x))
-        out.append(f"line {lines[first]}: a ring: {', '.join(sorted(ring))} wait on each "
+        if not changed and not ring & mine:
+            continue
+        # A ring the roadmap writes a wait of is reported at the first line that does.
+        first = min((x for x in ring if x in lines), key=lambda x: (lines[x], x), default=None)
+        said = sorted(at.get(x) or waits.get(x, ("",))[0] or x for x in ring if x not in entry)
+        out.append((f"line {lines[first]}: " if first else "") + f"a ring: {', '.join(said)} wait on each "
                    "other, so none can start: drop one `after` ref")
     return out
+
+
+def wait_problems(text: str, fam: "Family", snap: "Snapshot", trunk: str, written=None) -> list[str]:
+    """ref_problems for roadmap TEXT with every item's own waits, this repo's items read at SNAP.
+    WRITTEN is the items a commit that leaves the roadmap alone writes: only theirs are judged."""
+    phases, items = roadmap_phases(text), roadmap_list_items(text)
+    old = at_rev(trunk, ROADMAP)
+    # A phase trunk had is still a ref, so one this change removes is refused, not read as a file.
+    names = {p["name"] for p in phases + roadmap_phases(old)}
+    own = item_heads(snap)
+    waits = {i: (f if i in own and (written is None or f in written) else "", item_waits(head, names, heads))
+             for i, (f, head, heads) in family_heads(snap, fam).items()}
+    known: set[str] = set()
+    if any(k not in waits for _, refs in waits.values() for _, k in refs):
+        # An item that ended is no wait, whatever became of its place in the roadmap; one this
+        # commit ends has its place in the old one.
+        tip = Snapshot(trunk)
+        known = set(item_index(tip)) | set(ended_items(tip)) | set(carried_items(tip)) | set(forwarded_items(tip)) \
+            | {e for es in roadmap_holders(old).values() for e in es}
+    return ref_problems(phases, items, waits, known, changed=written is None)
+
+
+def wait_line(problem: str) -> str:
+    """A wait's PROBLEM as a commit's refusal says it: led by the roadmap, or by its item's path."""
+    return unline(problem) if problem.startswith(f"{DIR}/") else f"{ROADMAP} {unline(problem)}"
 
 
 def unconfirmed(text: str, owners: dict[str, str]) -> list[tuple[str, str]]:
@@ -17731,8 +17932,13 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     done = {p["name"] for p in phases if p["done"]} | {s["id"] for p in phases + [lp] for s in p["scopes"]
                                                        if s["state"] == "done"} \
         | {f"{s['id']}/{h['entry']}" for p in phases for s in p["scopes"] for h in s["holds"] if h["state"] == "done"}
+    left, heads = waits_left(snap, fam, phases, lp["scopes"]), family_heads(snap, fam)
+    for h in [h for p in phases + [lp] for s in p["scopes"] for h in s["holds"]
+              if h["entry"] in heads and h["state"] not in ("done", "cancelled")]:
+        if waits := left(*heads[h["entry"]][1:]):
+            h["waits"] = waits
     for s in lp["scopes"]:
-        s["waits"] = [r for r in s["after"] if r not in done]
+        s["after"] = s["waits"] = s["holds"][0].get("waits", [])
     lp.pop("done", None)
     # Each product's phases are ordered among themselves in file order, and so are the repo's
     # own: nothing orders one product after another but an (after …).
@@ -18071,6 +18277,10 @@ def cmd_roadmap(root: Path, args) -> int:
         for who, ref in unconfirmed(text, fam.owners):
             say(f"unconfirmed: {who} waits on {ref}, whose section doesn't say (needed by {who}): "
                 "the owner rules on it; it blocks nothing")
+    called = hold_labels(phases, items)
+    for who, ref in list_waits(phases, items):
+        say(f"{who} waits on {ref_label(ref, called)}, which is in no phase: it can't close until that "
+            "entry is placed or done")
     if filt and not shown and not shown_items:
         say("nothing in the roadmap matches these filters")
     for line in label_heads(fam, {label_fold(v) for v in filt.get("label", ())}):
@@ -18083,7 +18293,7 @@ def cmd_roadmap(root: Path, args) -> int:
     if args.json or args.id:
         print(json.dumps(roadmap_query(raw, shown, shown_items, args.id), indent=2, ensure_ascii=False))
         return 1 if problems else 0
-    called = hold_labels(phases, items)
+    after = lambda x: f"after {', '.join(ref_label(r, called) for r in x['waits'])}" if x.get("waits") else ""
     for p in shown:
         print(f"{p['name']}  {p['type']}, {p['state']}"
               + ("  (empty: no scopes and no exit boxes)" if p["empty"] else ""))
@@ -18092,16 +18302,26 @@ def cmd_roadmap(root: Path, args) -> int:
         for t, what in p["exit"]:
             print(f"  [{'x' if t else ' '}] {what}")
         for s in p["scopes"]:
-            after = f"after {', '.join(ref_label(r, called) for r in s['waits'])}" if s["state"] == "open" and s["waits"] else ""
             labels = f"labels {', '.join(s['labels'])}" if s["labels"] else ""
-            print(f"  {s['id']:<24} {s['state']:<6} {'  '.join(x for x in (whose(s), labels, after) if x)}".rstrip())
+            waits = after(s) if s["state"] == "open" else ""
+            print(f"  {s['id']:<24} {s['state']:<6} {'  '.join(x for x in (whose(s), labels, waits) if x)}".rstrip())
             for n, h in enumerate(s["holds"], 1):
-                print(f"    {n}. {called[h['entry']]}  {h['state']}")
+                print(f"    {n}. {called[h['entry']]}  {h['state']}  {after(h)}".rstrip())
     for at in dict.fromkeys(s["list"] for s in shown_items):
         print(at)
         for n, s in enumerate((s for s in shown_items if s["list"] == at), 1):
-            print(f"  {n}. {called[s['entry']]}  {s['state']}  {whose(s)}".rstrip())
+            print(f"  {n}. {called[s['entry']]}  {s['state']}  {'  '.join(x for x in (whose(s), after(s)) if x)}".rstrip())
     return 1 if problems else 0
+
+
+def list_waits(phases: list[dict], items: list[dict]) -> list[tuple[str, str]]:
+    """(who, ref) for each phase, and each scope by its own wait or one of an entry it holds, that
+    waits on a No phase entry: work no phase plans, so nothing says when it will be done."""
+    listed = {i["id"] for i in items}
+    out = [(p["name"], r) for p in phases for r in p["waits"]]
+    out += [(s["id"], r) for p in phases for s in p["scopes"]
+            for r in [r for r in s["waits"] if r not in p["waits"]] + [r for h in s["holds"] for r in h.get("waits", [])]]
+    return [(who, r) for who, r in dict.fromkeys(out) if r in listed]
 
 
 def hold_labels(phases: list[dict], items: list[dict]) -> dict[str, str]:
@@ -18135,18 +18355,20 @@ def roadmap_query(raw: str, phases: list[dict], items: list[dict], ids: list[str
             out["phases"].append({"key": p["name"], "type": p["type"], "state": p["state"],
                                   "record": own.get(p["name"], {}), "scopes": scopes})
     out["no_phase"] = [{"list": i["list"], "entry": i["entry"], "name": i["holds"][0]["name"], "state": i["state"],
+                        **({"waits": i["waits"]} if i["waits"] else {}),
                         "record": {k: v for k, v in (("entry", i["entry"]), ("product", i["product"])) if v}}
                        for i in items if not want or i["list"] in want]
     return out
 
 
-def roadmap_problems(text: str, fam: "Family", have: set[str], trunk: str) -> list[str]:
+def roadmap_problems(text: str, fam: "Family", have: set[str], trunk: str, snap: "Snapshot | None" = None) -> list[str]:
     """Each thing in roadmap TEXT jig refuses or reports, by line: its shape, its refs, its
     labels, a touched page HAVE (or the owning repo's trunk) lacks, an owner jig doesn't know.
     `jig roadmap` prints them; `jig roadmap edit` refuses a draft holding any."""
     problems: list[str] = []
     parsed = roadmap_phases(text, problems)
-    problems += ref_problems(parsed, roadmap_list_items(text, problems))
+    roadmap_list_items(text, problems)
+    problems += wait_problems(text, fam, snap or Snapshot(trunk), trunk)
     problems += type_problems(parsed, fam.owners, fam.phase_terms())
     problems += roadmap_label_problems(text, fam.glossary, fam.glossary_name)
     problems += [f"{iid} touches {page}, which {fam.page_home(iid, trunk)} has no page for: re-point it"
@@ -18649,7 +18871,9 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
     staged = unknown_labels(new, fam, lambda h: may_change(fam, h)) if fam.kind == "para" else {}
     result = splice_sections(trunk_text, drop_labels(new, set(staged)), keep) if fam.kind == "para" else new
     have = set(Snapshot(trunk).ls("docs/"))
-    out += roadmap_problems(result, fam, have, trunk)
+    # An item's `after:` naming what the draft renames changes in the same commit, so it is read as
+    # the checkout has it.
+    out += roadmap_problems(result, fam, have, trunk, Snapshot(where="files"))
     if out:
         for x in out:
             print(f"{draft}: {unline(x)}" if not x.startswith(ROADMAP) else x)
@@ -19432,8 +19656,13 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
         problems += type_problems(parsed, fam.owners, fam.phase_terms())
         problems += roadmap_label_problems(text, in_index(GLOSSARY, staged) or None)
         return [f"{ROADMAP} {unline(x)}" for x in problems]
+    written = {p for p in guarded if is_item(p) and in_index(p, staged)} if on_trunk else set()
+    here = Snapshot(where="index" if staged else "files")
     if fam.reads_meta and not old and not adds:
-        # The roadmap is the metarepo's, read live from its trunk: no release carries it.
+        # The roadmap is the metarepo's, read live from its trunk: no release carries it. This
+        # repo's items wait on it all the same.
+        if written and fam.meta_loc is not None:
+            out += [wait_line(x) for x in wait_problems(fam.text, fam, here, trunk, written)]
         return out
     text = in_index(ROADMAP, staged) if on_trunk else old
     if not text and not old:
@@ -19448,9 +19677,12 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
     if on_trunk and ROADMAP in paths:
         problems: list[str] = []
         parsed = roadmap_phases(text, problems)
-        problems += ref_problems(parsed, roadmap_list_items(text, problems))
+        roadmap_list_items(text, problems)
+        problems += wait_problems(text, fam, here, trunk)
         problems += type_problems(parsed, fam.owners, fam.phase_terms(in_index(GLOSSARY, staged)))
-        out += [f"{ROADMAP} {unline(x)}" for x in problems]
+        out += [wait_line(x) for x in problems]
+    elif written:
+        out += [wait_line(x) for x in wait_problems(text, fam, here, trunk, written)]
     if on_trunk and (ROADMAP in paths or GLOSSARY in guarded):
         # Checked on either file's change: a glossary commit dropping or renaming a term a
         # label names re-points the label in the same commit, as a dropped scope's specs are.
@@ -20902,6 +21134,7 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
         carriers.append((f"job {name}", read_text(f, errors="replace") if f and f.is_file() else spec))
     # Feedback is `/jig:fix`'s in the jig repo, so rig starts that there; elsewhere it is staged.
     jig_here = addressed_here("jig", root)
+    phases = plan_phases(main_root())
     finished = finished_specs(snap, board)
     for f in staged_files(main_root()):
         head, body, _ = read_staged(f)
@@ -20915,7 +21148,7 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
         item = {"kind": kind, "id": f.name, "path": f"{STAGING}/{f.name}",
                 "content": read_text(f, errors="replace"), "header": head,
                 "touches": decisions_touches(body) if head.get("kind") == "decisions" else touches_spans(body),
-                "after": [] if kind == "feedback" else [spec_name(n) for n in after_names(head)],
+                "after": [] if kind == "feedback" else [spec_name(n) for n in after_names(head, phases)],
                 "scopes": holding.get(iid, []), "item": iid}
         placed = not by and not built and not carrier and iid in listed
         if placed and kind != "feedback":
@@ -20987,7 +21220,8 @@ def placements(board: "Board", listed: dict[str, dict], fixing: set[str] = froze
         f = entry_path(e)
         start = (f"open it as a job (`jig open <job> --spec {shell_word(f)}`)" if i["state"] == "specced"
                  else f"make it a spec (`jig staging resolve {shell_word(Path(f).name or e)}`)")
-        out.append({"kind": "next-step", "id": i["id"], "name": ref_label(i["id"], called), "path": f"{ROADMAP}#{i['id']}",
+        out.append({**({"blocked": i["waits"]} if i["waits"] else {}),
+                    "kind": "next-step", "id": i["id"], "name": ref_label(i["id"], called), "path": f"{ROADMAP}#{i['id']}",
                     "content": f"{NO_PHASE}\0{i['id']}\0place\0{e}", "from": NO_PHASE,
                     "what": f"start it now: {start}; or place it on the roadmap to start later: "
                             f"`jig roadmap hold <phase>/<scope> {shell_word(e)}`, the scope it plainly fits",
@@ -21101,14 +21335,16 @@ def roadmap_step(phases: list[dict], taken: list[str], items: list[dict] = (),
                     continue
                 # A scope holding entries offers its first waiting spec, in its order: what's
                 # ready gets going. Its staged docs are rig's staged files, lined up after.
-                first = next((h["entry"] for h in s.get("holds") or [] if h["state"] == "specced"), "")
+                first = next((h["entry"] for h in s.get("holds") or []
+                              if h["state"] == "specced" and not h.get("waits")), "")
                 if s.get("holds") and p is not lp:
                     if first and not s["waits"] and ours(s.get("product", "")):
                         return item(p, s, who, first), blocked
                 elif s["state"] == "open" and not s["waits"] and s["id"] not in taken \
                         and ours(s.get("product", "")):
                     return item(p, s, who), blocked
-                nxt = [(r, who or s["id"]) for r in s["waits"]]
+                nxt = [(r, who or s["id"]) for r in s["waits"] + [
+                    r for h in s.get("holds") or [] for r in h.get("waits", [])]]
             else:
                 continue
             for r, w in nxt:
@@ -21162,6 +21398,13 @@ def rig_state(root: Path, board: "Board") -> dict:
     names = hold_labels(phases, listed)
     blocked_by = {s["id"]: s["waits"] for s in [x for p in phases for x in p["scopes"]] + listed
                   if s["state"] != "done" and s["waits"]}
+    # An item's own `after:` holds it too, as `jig open` reads it; a staged file's names of staged
+    # files are its deps already.
+    snap, fam = Snapshot(board.trunk), family(root, board.trunk)
+    left, heads, called = waits_left(snap, fam, phases, listed), item_heads(snap), {p["name"] for p in phases}
+    own = {i["path"]: left(heads.get(i["item"], ("", {}))[1] if i["kind"] == "spec" else
+                           {"after": ", ".join(after_refs(i.get("header", {}), called))}, heads)
+           for i in items if i["kind"] != "next-step"}
     # A spec that opened as a job under another name is still the one an item builds after.
     job_of = {n: n for n in board.jobs}
     for n, j in sorted(board.jobs.items()):
@@ -21171,7 +21414,7 @@ def rig_state(root: Path, board: "Board") -> dict:
         i["deps"] = sorted({by_name[n]["path"] for n in i["after"] if n in by_name and by_name[n] is not i})
         i["waits_on"] = sorted({f"job {job_of[n]}" for n in i["after"] if n in job_of and n not in by_name}
                                | set(i.pop("covered", [])) | set(i.pop("blocked", []))
-                               | {r for sc in i["scopes"] for r in blocked_by.get(sc, [])})
+                               | {r for sc in i["scopes"] for r in blocked_by.get(sc, [])} | set(own.get(i["path"], [])))
     # A dependency cycle never opens on its own: it waits on the owner to break it.
     deps = {i["path"]: i["deps"] for i in items}
     cycles: set[tuple[str, ...]] = set()
