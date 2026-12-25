@@ -11,11 +11,14 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Added
 
+- `jig release` refuses a repo's first release until its config records `hazards` (`[]` once assessed as none) and `exposure`. When `exposure` rises, or a first release goes past the owner, each hazard has a gate: the privacy search over trunk's whole history for private data, credentials and anything going public, D24 for a database, and for every hazard but private data the day the owner signed it off, in the new `hazard_signoffs`. `--force` gets past the hazard gates and the release commit names them. A repo already released is asked nothing until it records either key.
 - `jig cites` and `.jig/product/cites.json`: a repo lists the files and sections it relies on in other registered repos, each row stamped with the text's hash and the cited commit, optionally guarding this repo's files that implement it and holding a tag of the cited repo. `jig cites` lists the rows whose text changed, is missing, sits behind a newer tag or is in a repo not on this machine; `jig cites stamp` re-stamps one; `jig cites path` prints where a held file is. `jig release` refuses while any row is open, and the commit hook refuses a change to a guarded file unless its row is re-stamped on the branch. A docs repo whose text others hold sets `"held": true` to keep a changelog line for each changed doc.
 - `jig survey` lists each backticked path a page under `docs/` names that trunk once held and no longer does, with the page and the line, so a page that drifted from its code is found. It refuses nothing.
+- `jig survey` and `jig update` say where a file with no home came from: the commit that added it, the job that brought it and the handoff notes that name it. Survey says the same for a code file in no system and an orphan datasheet, prints what names each stray, and carries `origin` on each `homeless` entry in `--json`. `/jig:survey` proposes a home for each stray from it, and waits for your answer.
 - `jig queue` tells the command it runs which of the machine's slots it holds, in `JIG_QUEUE_SLOT` (from 0), so a repo's `check.sh` can keep one build cache per slot that no two runs at once share. The slots are the machine's: add the repo's own identity to the cache's name.
 - `/jig:checkpoint`, typed in a designer's or a sketcher's chat, brings its record and its handoff up to date: before a compaction, or before you change direction.
 - A sketcher may stage its own ready sketch on your word, by `/jig:stage`. It lists the file under `## Staged` in its record, and `jig designer` prints it until the designer marks it `staged by the sketcher <date>`.
+- Firmware rules for a repo that builds firmware: `rules-firmware.md` (F1 to F16: compiler flags, memory, stacks and interrupts, layouts, what counts as verified) and `.jig/process/scripts/elf_ksf_check.py`, which checks C files' complexity and the built image's banned symbols and size. Set `"firmware": true` in `.jig/process/config.json` and run `/jig:update` to get both; a repo that lists `boards` in its systems map gets them at its next update. Then add the check's step to `.jig/process/scripts/check.sh`, as the ruleset shows; `jig survey` says when it is missing. Every other repo gets neither.
 - A system in `.jig/product/systems.json` may carry `"frozen": true`, its subsystems with it: a change to its code is refused at commit and at `jig gate` (R9) unless trunk holds the owner's waiver for that job, as `Allow-Frozen: <system>` in its spec or `jig open --allow-frozen "<system>: <owner's words>"`. `jig open` and `jig rig` name a frozen system a spec reaches, and `jig survey` lists them.
 
 ### Changed
@@ -26,6 +29,14 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 - A failed `jig schema setup` or `jig schema check` prints no host or address: each name and number in the database's reason reads `<hidden>`, in any language.
 - The privacy check finds a name that one line break splits, at commit and at push, when at least one of the two lines is added. Indentation may stand between, a comment mark may not. `jig privacy history` finds it too, and its `--replacements` file matches it across the break.
+
+### Changed
+
+- **Breaking:** one reader reads every `---` header jig writes, an item's and an inbox message's alike. A header's list is one comma-separated line, `after: a, b`: names parted by spaces alone are one name, so `after: a b` names no staged file and no longer makes `jig staging resolve` wait. `jig staging` and its `check` and `resolve`, `jig inbox check` and the commit hook refuse a value not on one line (a block list, an open bracket, a key given twice), naming its key. Write the list on one line.
+
+### Changed
+
+- A worker starts its own reviewer as a subagent, in a fresh context, and records the review itself, so one start can take a job from build to handoff. After a worker's third blocking review the investigator makes one fix itself, once you have ruled on its bug spec; if that is blocked too, a new worker takes the job from its fix brief with three strikes of its own. `jig next` names each of these: `investigate`, `bug fix`, `work <n>`, and `fresh context, the worker starts it` for a review.
 
 ## v0.23.0 - 2026-12-24
 

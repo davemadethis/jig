@@ -28,7 +28,7 @@ so a branch can't weaken the rules it's judged by.
   [family](glossary.md#family) keys don't fit (`.jig/process/rules/rules-repos.md`) is refused too:
   an unknown `type`, `head` and `members` both set, a kind its type doesn't take, no `visibility`,
   `publics` on a repo that isn't private, and the older keys meta, paras, pair and side,
-  each named with its new key, since they move by hand. While trunk's config holds side or pair,
+  each named with its new key, since they move by hand; so is a `firmware` other than true. While trunk's config holds side or pair,
   every other commit and every push is refused until they are moved.
   In a repo with a [database under the data rules](data.md), so is a migration that drops a table
   or a column, drops a schema with `CASCADE`, truncates or deletes rows with no `-- jig D23:` line before it carrying the owner's

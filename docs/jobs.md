@@ -67,9 +67,9 @@ the same way. Each removal first checks that nothing in the checkout is anyone's
 a merge in progress, a tracked change or an untracked file that isn't ignored stops it, named.
 `python3 .jig/jig.py status` lists any other folder there, and whose it is.
 
-A spec from files, a merge of specs and a feedback group's bug build nothing, so each runs as a
+A spec from files, a merge of specs and a feedback group's investigation build nothing, so each runs as a
 draft job: `python3 .jig/jig.py open <name> --draft`. Its session commits the spec on the job's
-branch. A fresh session reads the draft against its sources, `jig reviewed` records that read,
+branch. The hubnode starts a reviewer in a fresh context to read the draft against its sources, `jig reviewed` records that read,
 and `jig merge` lands it with no handoff note, gate or check.
 
 ## Rules from trunk
@@ -101,17 +101,19 @@ refuses a number the branch doesn't hold.
 ## Handoff
 
 A handoff is a mergeable chunk, not the whole job. The worker's session
-runs its checks. Then a fresh session reviews the diff, seeing only the diff, the spec and the
+runs its checks. Then it starts a reviewer in a fresh context, a subagent that sees only the diff, the spec and the
 rules. It never sees the conversation that wrote the code, and it reads in its own review
-checkout, so the worker can keep going. Whoever dispatched the review records it with `python3
+checkout, so the worker can keep going. The worker records the review with `python3
 .jig/jig.py reviewed` in the job's worktree, along with how many blocking findings it left. That
 records the commit the review checkout holds, and removes the checkout.
 
 `python3 .jig/jig.py handoff` then writes a note naming that exact commit. It refuses while the
 newest review still has blocking findings. The worker's session fills in every heading of the note,
 including which docs pages its change touched, and commits it with the work. A fix after a blocking review gets a review of only
-what changed. A job's third blocking review stops the loop and starts the bug
-[workflow](glossary.md#workflow) instead.
+what changed. A worker's third blocking review stops the loop and starts the bug
+[workflow](glossary.md#workflow) instead. An investigator finds the cause in a new session, you rule on
+what it found, and it makes one fix itself. If the review blocks that fix too, a new worker takes
+the job from the investigator's brief, with three tries of its own.
 
 ## Gate
 

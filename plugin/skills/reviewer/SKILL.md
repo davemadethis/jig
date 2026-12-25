@@ -4,6 +4,7 @@ description: The reviewer - an adversarial fresh-context review of a job's diff 
 ---
 
 Read `.jig/process/rules/rules-handoff.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
+In a repo with `.jig/process/rules/rules-firmware.md`, read it too: you hold each of its rules marked "Held by the reviewer", and what its check lists as not checked.
 Your settings are the reviewer's (`jig roles`). Your steps are review-work, the job's whole
 diff once per handoff, and review-change, only what changed since the last recorded review
 after a fix or a hand-resolved sync; and read, a drafted spec against its sources (A draft).
@@ -15,7 +16,9 @@ get the drafts and their sources as text in the brief. `jig next` decides what c
 
 ## Brief
 
-The hubnode starts this role, as a subagent where there is one, with:
+The session that holds the job's build, its worker or the investigator in its fix round, starts
+this role as a subagent. The hubnode starts it for a draft's read, and in a new session where the
+host has no subagents. Either way with:
 
 ```
 running <model> at <effort>
@@ -39,9 +42,9 @@ app shows each session's), and record the configured numbers either way. A self-
 contradicts is never a mismatch. The prompt also says: "if your own model is another family
 than this line's (the id with its version dropped), reply with only your `running` line and
 stop" (a model's family, in `/jig:hubnode`'s Model family). At a mismatch in model, retry once, then
-ask the owner; never use the mismatched run's output. A model it can't read, it reports as
+ask the owner, a worker or investigator through the hubnode; never use the mismatched run's output. A model it can't read, it reports as
 `unknown`: no retry, record it as `unknown` (`--ran "unknown at <effort>"`) and tell the owner
-once.
+once, the same way.
 
 Give a subagent exactly this and nothing else: the diff since the last handoff
 (`git diff <last-handoff-commit>..HEAD`, or `git diff <trunk>...HEAD` for the first one; the
@@ -118,7 +121,7 @@ A reviewer that runs jig to test a finding does it in a throwaway repo. There, s
 ## A draft
 
 The read step: a spec drafted in a draft job, or by the hubnode from the owner's conversation,
-read before it lands by a session that has not seen the drafting. You get the draft and its
+read before it lands in a fresh context, which has not seen the drafting. You get the draft and its
 sources: the owner's messages verbatim and in order, with the drafter's proposals between them
 marked as the drafter's, or the staged files, specs or reports it came from. You cannot see the
 rest of the repo, so you judge no code fact. You report and edit nothing, answering five
@@ -169,18 +172,17 @@ because the reviewer suggested them.
 
 ## Then
 
-Blocking findings go to the worker's session as a fix (Fix in `jig flows`); one round of
+Blocking findings go as a fix (Fix in `jig flows`) to the session `jig next` names; one round of
 should-fix is enough, and a review with no blocking findings ends the fixing (`.jig/process/rules/rules-workflow.md`,
 Workflow, and the hubnode skill say what follows). Every should-fix or optional finding the
-worker's session doesn't take gets a row in the job's `.jig/process/deferred/<job>.md` there, for the release's retro. A job's third
+fixing session doesn't take gets a row in the job's `.jig/process/deferred/<job>.md` there, for the release's retro. A worker's third
 blocking review, counting its first review-work, starts Bug: `jig reviewed` refuses the next
 until the investigator's spec for the job, with `Bug-for: <job>`, is committed. Bug runs only then, or when the owner calls it.
 
 ## Record it
 
-The session that dispatched the review records it, once: the hubnode, or the worker's session
-working alone. The reviewer never records its own review, and nobody records a second one on
-the same commit: the newest record of a commit is the one jig reads, so a second without
+Whoever started the reviewer records the review, once. The reviewer never records its own review, and nobody records a second one on the same
+commit: the newest record of a commit is the one jig reads, so a second without
 `--blocking` would erase the findings. Record every review, blocking findings or none, in the
 job's worktree: there `jig reviewed` records the commit the review checkout holds, the one
 reviewed, and removes the checkout; with no review checkout (working alone) it records HEAD:

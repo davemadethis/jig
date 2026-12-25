@@ -17,6 +17,7 @@ import functools
 import getpass
 import hashlib
 import hmac
+import io
 import json
 import os
 import posixpath
@@ -78,18 +79,21 @@ TEMPLATE_FILES = ("page.md", "spec.md", "process.md", "hardware.md", "deferred.m
 # A template an older jig copied that none replaces by name: update takes it out of the tree.
 GONE_TEMPLATE_FILES = ("skill.md",)
 # The rulebook, one ruleset a file, copied from this copy's rules/ folder. Every repo gets each
-# one but the two a family's repos alone follow, kept only in the kind its config names, and the
-# data ruleset, kept only where the config sets `data`: a repo with no database loads no data rules.
+# one but the two a family's repos alone follow, kept only in the kind its config names, the data
+# ruleset, kept only where the config sets `data`, and the firmware ruleset with its check, kept
+# only in a firmware repo (firmware_repo): a repo with neither loads no rules for them.
 RULES_DIR = f"{DIR}/process/rules"
 RULE_FILES = tuple(f"rules-{n}.md" for n in ("jobs", "systems", "docs", "handoff", "workflow", "roadmap", "decisions",
                                               "staging", "inbox", "release", "repos", "export", "metarepo", "pararepo",
-                                              "data"))
+                                              "data", "firmware"))
 # Rulesets an older jig copied that none replaces by name: update takes them out of the tree.
 GONE_RULE_FILES = ("rules-pairs.md",)
 KIND_RULES = {"rules-metarepo.md": "meta", "rules-pararepo.md": "para"}
 DATA_RULES = "rules-data.md"
+FIRMWARE_RULES = "rules-firmware.md"
+FIRMWARE_CHECK = f"{DIR}/process/scripts/elf_ksf_check.py"
 # The rulesets some repos alone follow, each kept in the stash when the tree holds none.
-STASHED_RULES = (*KIND_RULES, DATA_RULES)
+STASHED_RULES = (*KIND_RULES, DATA_RULES, FIRMWARE_RULES)
 # A role loads each ruleset it reads whole, so survey names one past this many lines. Reported,
 # never refused: what makes a ruleset good is how it reads, not its size.
 RULES_CAP = 200
@@ -156,8 +160,10 @@ BOARD_OPTIONAL = (
     "roles",               # overrides ROLES' tiers and efforts, each with a reason
     "findings",            # {"<kind>:<path>": "approved" | "deferred: <where>" | "exception: <reason>"}: the owner's answer to each finding
     "data",                # the repo's database (rules-data.md): DATA_FIELDS
+    "firmware",            # true: the repo builds firmware, so it follows rules-firmware.md
     "hazards",             # what the product could harm once relied on: a list from HAZARDS
     "exposure",            # who relies on it today: one of EXPOSURES, raised only at a release
+    "hazard_signoffs",     # {hazard: YYYY-MM-DD}: the day the owner signed off each of SIGNED_HAZARDS
     "held",                # true in a docs repo whose text other repos hold a tag of (rules-docs.md, Cites)
 )
 # A meso relationship (rules-export.md): a private repo, the source of truth, and the publics its
@@ -179,6 +185,10 @@ DATA_UNREAD = "production_host"
 HAZARDS = ("private data", "credentials", "money", "legal limits", "a physical device", "an open network port",
            "deleting what cannot be restored")
 EXPOSURES = ("the owner", "invited people", "the public")
+# The hazards gated by the privacy search when exposure rises. It knows no key or password by its look,
+# so credentials wait on the owner's dated word too, as every hazard without a check of its own does.
+SEARCHED_HAZARDS = ("private data", "credentials")
+SIGNED_HAZARDS = tuple(h for h in HAZARDS if h != "private data")
 DOCMAP_DEFAULTS = {
     "docmap": {},          # {"<page>": [globs]}: the files each page covers
     "not_docs": [],        # globs whose markdown ships as code; survey finds no home for it
@@ -229,17 +239,17 @@ TABLE_SHAPES = ("table", "dataset")
 # per repo by config.json's "roles", each with a reason, never per task: a model would be
 # choosing its own budget. "session" is where the role runs, as README's drawing says it.
 # A role is named for who takes it, a step for what is done: the drafter takes spec, the
-# investigator bug, and so on.
+# investigator investigate, and so on.
 ROLES = {
     "drafter":      {"session": "new session", "tier": 2, "effort": 2, "steps": ["spec", "group", "sort"]},
     # Before any diff exists; it ends with the spec for what it found.
-    "investigator": {"session": "new session", "tier": 2, "effort": 1, "steps": ["bug"],
+    "investigator": {"session": "new session", "tier": 2, "effort": 1, "steps": ["investigate"],
                      "then": "the spec for what it found"},
-    # One session keeps the build through every fix and sync.
-    "worker":       {"session": "one session per job", "tier": 2, "effort": 3, "steps": ["work", "handoff", "fix", "sync"]},
-    # Always a fresh session: a reviewer who saw the build judges what it meant, not what it did.
-    # A draft's read is a review too: a fresh session judging what was written against its sources.
-    "reviewer":     {"session": "fresh session", "tier": 2, "effort": 2, "steps": ["review-work", "review-change", "read"], "fresh": True},
+    # One session keeps the build through every fix and sync, to its third strike.
+    "worker":       {"session": "one session, to its third strike", "tier": 2, "effort": 3, "steps": ["work", "handoff", "fix", "sync"]},
+    # Always a fresh context: a reviewer who saw the build judges what it meant, not what it did.
+    # A draft's read is a review too: a fresh context judging what was written against its sources.
+    "reviewer":     {"session": "fresh context", "tier": 2, "effort": 2, "steps": ["review-work", "review-change", "read"], "fresh": True},
     # Fixed commands: the complete suite (before a release too), its trace, a survey.
     "checker":      {"session": "new session", "tier": 3, "effort": 4, "steps": ["check", "trace", "survey"]},
     # A private repo's export (rules-export.md): a fresh reader of the public diff, in a detached
@@ -255,27 +265,28 @@ HUBNODE_FLOOR = {"tier": 2, "effort": 1}
 # Who gives the word for a merge (rules-workflow.md, Fixed); push, release and publish are the owner's alone.
 MERGE_WORD = "the owner's word or a live grant's"
 # A workflow is its steps with the link before each: "→" goes to a session that already
-# exists (the same one, the hubnode, the job's worker); "⇢" starts a new one. A
-# capitalized step is a nested workflow; "a + b" is two steps one session takes in turn;
+# exists (the same one, the hubnode, the job's worker); "⇢" starts a new one,
+# or a reviewer's fresh context. A capitalized step is a nested workflow; "a + b" is two steps one session takes in turn;
 # "a | b" is whichever one the work needs.
 FLOWS = {
     "Job": {"steps": "spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge",
             "trigger": "`jig open`", "controls": f"merge only on {MERGE_WORD}"},
     "Fix": {"steps": "work ⇢ review-change → handoff",
             "trigger": "a review with blocking findings",
-            "controls": "three strikes: a job's third blocking review starts Bug"},
+            "controls": "three strikes: a worker's third blocking review starts Bug"},
     "Sync": {"steps": "work ⇢ review-change → handoff",
              "trigger": "a sync with a hand-resolved conflict", "controls": "a clean sync needs nothing"},
-    "Bug": {"steps": "bug → spec ⇢ Job",
-            "trigger": "a job's third blocking review, a feedback group, or the owner's `/jig:investigator`",
-            "controls": "never on a session's own reading that something is broken"},
-    # The drafter sorts each group as it groups: an obvious flaw, its cause seen, skips bug.
-    "Feedback": {"steps": "group + sort ⇢ bug + spec ⇢ Job",
+    "Bug": {"steps": "investigate → spec ⇢ Job",
+            "trigger": "a worker's third blocking review, a feedback group, or the owner's `/jig:investigator`",
+            "controls": "in a job, the investigator's one fix round, then a new worker; "
+                        "never on a session's own reading that something is broken"},
+    # The drafter sorts each group as it groups: an obvious flaw, its cause seen, skips investigate.
+    "Feedback": {"steps": "group + sort ⇢ investigate + spec ⇢ Job",
                  "trigger": "staged feedback, in the jig repo",
-                 "controls": "one bug + spec per root cause; an obvious flaw skips bug, into an unopened spec or the round's fix spec"},
+                 "controls": "one investigate + spec per root cause; an obvious flaw skips investigate, into an unopened spec or the round's fix spec"},
     # A job that writes a spec and builds nothing: no code for a review or a test to judge, so a
     # fresh reader checks the draft against its sources, and it merges with no note, gate or check.
-    "Draft": {"steps": "spec | group | bug ⇢ read → merge", "trigger": "`jig open --draft`",
+    "Draft": {"steps": "spec | group | investigate ⇢ read → merge", "trigger": "`jig open --draft`",
               "controls": f"merge only on {MERGE_WORD}, after `jig reviewed` records the read at the branch's tip"},
     "Batch": {"steps": "gate → merge ⇢ check → trace", "trigger": "two or more gated jobs",
               "controls": "one check on trunk; a failure is traced to its merge, then Fix on that job"},
@@ -299,9 +310,9 @@ WAVE_SHARED = {"checker": 1, "investigator": 1, "spare reviewers": 2}
 # Whatever the config says. Everything else the hubnode may propose to change, with a reason,
 # and applies only on the owner's yes.
 FIXED_RULES = [f"{MERGE_WORD} before merge, the owner's alone before push, release and publish",
-               "a fresh session for every review",
+               "a fresh context for every review",
                "a complete check before a release"]
-# A job's blocking reviews (strikes), its first review-work counted, before Bug runs and the
+# A worker's blocking reviews (strikes), its first review-work counted, before Bug runs and the
 # next review is refused: the owner counts failures, not the fix rounds between them.
 STRIKES = 3
 
@@ -995,7 +1006,7 @@ def cmd_flows(root: Path, args) -> int:
     """Print each workflow's steps, the node or role that does each, and its links."""
     # The checkout's own config, as `jig roles` reads it: a repo with no board yet is on no side.
     print(flow_lines(bool(links_of(config_here(main_root())).exports)))
-    print("→ goes to a session that exists; ⇢ starts a new one")
+    print("→ goes to a session that exists; ⇢ starts a new one, or a reviewer's fresh context")
     return 0
 
 
@@ -1192,6 +1203,9 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
             out += kind_problems(new_cfg) if isinstance(new_cfg, dict) else []
             out += family_problems(new_cfg) if isinstance(new_cfg, dict) else []
             out += data_config_problems(new_cfg, root) if isinstance(new_cfg, dict) else []
+            if isinstance(new_cfg, dict) and new_cfg.get("firmware", True) is not True:
+                out.append(f"{CONFIG}: `firmware` must be true, or left out: listed `boards` turn "
+                           f"{FIRMWARE_RULES} on too, so false would turn nothing off")
         except ValueError as e:
             out.append(f"{CONFIG} is not JSON: {e}")
     # A private repo that exports classifies every file it tracks, judged by the config this
@@ -3625,63 +3639,75 @@ def review_kind(data: dict) -> str:
     return "change" if data.get("kind") == "change" else "full"
 
 
-def this_part(chain: list[str]) -> list[str]:
-    """CHAIN (newest first) cut at its newest commit adding a handoff note, a `--partial` one
-    too: the commits of the job's current part."""
+class Builder(NamedTuple):
+    """Who holds a job's build: worker N, or the investigator from its bug spec on."""
+    role: str
+    n: int          # the newest worker's number, counted over the whole job
+    strikes: int    # the blocking reviews this holder has had in the job's current part
+    bug: str        # the commit of the bug spec whose one fix round is running, or ""
+    handed: bool    # the newest strike is the investigator's: worker N takes over from its brief
+
+
+def builder(job: str, chain: list[str]) -> Builder:
+    """The holder of JOB's build at the tip of CHAIN (newest first), replayed from its commits. A
+    review that records blocking findings, full or change, is a strike, and a clean one resets
+    nothing. A bug spec gives the build to the investigator for one strike; that strike gives it
+    to a new worker, who starts at 0. A commit adding a handoff note, `--partial` too, ends the
+    part, so its strikes and its bug round end with it; a review of that commit is the next part's."""
     if not chain:
-        return chain
+        return Builder("worker", 1, 0, "", False)
+    newest = dict(review_log())
     # --no-merges: a sync bringing trunk's notes in ended no part of this job.
     # -M with both paths: the update's move of the notes is a rename, no note added.
     noted = set(git("log", "--first-parent", "--no-merges", "-M", "--diff-filter=A", "--format=%H",
                     chain[0], "--", HANDOFFS).splitlines())
-    cut = next((i for i, c in enumerate(chain) if c in noted), None)
-    return chain[:cut] if cut is not None else chain
+    bugs = bug_rounds(job, chain, newest)
+    role, n, strikes, bug, handed = "worker", 1, 0, "", False
+    for c in reversed(chain):
+        if c in noted:
+            strikes, bug, handed = 0, "", False
+        if c in bugs:
+            role, strikes, bug, handed = "investigator", 0, c, False
+        if read_blocking(newest.get(c)):
+            if bug:
+                role, n, strikes, bug, handed = "worker", n + 1, 0, "", True
+            else:
+                strikes, handed = strikes + 1, False
+    return Builder(role, n, strikes, bug, handed)
 
 
-def blocking_reviews(chain: list[str]) -> int:
-    """How many reviews of this part's commits recorded blocking findings, full or change: a
-    review recorded either way is a strike. A part ends at a commit adding a handoff note (a
-    `--partial` one too), so each part's strikes start again at 0. A clean review between
-    strikes resets nothing."""
-    on = set(this_part(chain))
-    latest: dict[str, dict] = {}
-    for sha, data in review_log():
-        if sha in on:
-            latest[sha] = data
-    return sum(1 for d in latest.values() if isinstance(d.get("blocking"), int) and d["blocking"] > 0)
-
-
-def bug_spec_for(job: str, chain: list[str]) -> str:
-    """The bug spec for JOB written in the current part of CHAIN (newest first), or "": a spec
-    a commit of the part added or changed that names JOB as the part's tip has it, and that
-    didn't name JOB at the part's base. It lifts the strike limit for that part only: an earlier
-    part's spec, edited or moved, would otherwise leave every later part's strikes unlimited.
-    A draft that gets its line in a later commit counts; read at the tip, a line removed later
-    in the part counts for nothing."""
-    part = this_part(chain)
-    if not part:
-        return ""
-    base = git("rev-parse", "-q", "--verify", f"{part[-1]}^")
-    earlier = bug_specs_at(base, job) if base else set()
-    # A `git mv` of an earlier part's spec is that spec still, under its old path at the base.
-    moved = {}
-    if base:
-        for line in git("-c", "core.quotePath=false", "diff", "-M", "--name-status", "--diff-filter=R",
-                        base, part[0], "--", f"{DIR}/project/specs/").splitlines():
-            _, old, new = line.split("\t")
-            moved[new] = old
-    on, commit, touched = set(part), "", []
-    for line in git("-c", "core.quotePath=false", "log", "--first-parent", "--no-merges", "--no-renames",
-                    "--diff-filter=AM", "--name-only", "--format=%x00%H", part[0], "--",
-                    f"{DIR}/project/specs/").splitlines():
+def bug_rounds(job: str, chain: list[str], reviews: dict[str, dict]) -> set[str]:
+    """The commits of CHAIN (newest first) where a spec first named JOB in a `Bug-for:` line, each
+    starting a bug round. Only a spec's first commit: one edited, or moved, is the same bug's, and
+    would otherwise reset the strikes again. One that stopped naming JOB before any review (a line
+    taken out of a draft) starts none; one a review used counts even once it is deleted."""
+    tip, at = chain[0], {c: i for i, c in enumerate(reversed(chain))}
+    base = git("rev-parse", "-q", "--verify", f"{chain[-1]}^")
+    # Each spec's path: the commit it first named JOB in ("" before CHAIN), and the one it stopped in.
+    spans = {f: ["", ""] for f in bug_specs_at(base, job)} if base else {}
+    commit = ""
+    for line in git("-c", "core.quotePath=false", "log", "--reverse", "--first-parent", "--no-merges", "-M",
+                    "--diff-filter=AMRD", "--name-status", "--format=%x00%H",
+                    f"{base}..{tip}" if base else tip, "--", SPECS).splitlines():
         if line.startswith("\0"):
             commit = line[1:]
-            if commit not in on:
-                break
-        elif line and line not in touched:
-            touched.append(line)
-    return next((f for f in touched if moved.get(f, f) not in earlier
-                 and bug_for(git_raw("show", f"{part[0]}:{f}")) == job), "")
+        elif line and commit in at:
+            status, *old, path = line.split("\t")
+            if old and old[0] in spans:
+                spans[path] = spans.pop(old[0])
+            names = status != "D" and bug_for(git_raw("show", f"{commit}:{path}")) == job
+            if path in spans:
+                spans[path][1] = "" if names else commit
+            elif names:
+                spans[path] = [commit, ""]
+    return {start for start, end in spans.values() if start and (
+        not end or any(at[start] <= at[c] < at[end] for c in reviews if c in at))}
+
+
+def fix_brief(job: str, n: int) -> str:
+    """Where the investigator leaves worker N what it learned, from the repo's root: never
+    committed, as it is one session's word to the next."""
+    return f".git/jig/briefs/{job.replace('/', '-')}-work-{n}.md"
 
 
 def bug_specs_at(rev: str, job: str) -> set[str]:
@@ -3693,7 +3719,7 @@ def bug_specs_at(rev: str, job: str) -> set[str]:
 
 def cmd_reviewed(root: Path, args) -> int:
     """Record that HEAD has had its adversarial review, what it ran at, and how many blocking
-    findings it left. Called by the reviewer. A review-change reviews only what changed
+    findings it left. Called by whoever started the reviewer. A review-change reviews only what changed
     since the last recorded review, so it needs a full review of the job under it."""
     if (args.tier is None) != (args.effort is None):
         die("give --tier and --effort together")
@@ -3727,19 +3753,17 @@ def cmd_reviewed(root: Path, args) -> int:
     if change and not last_review(chain, "full"):
         die("no full review of this job on HEAD's first-parent chain: a review-change reviews "
             "what changed since one. Run review-work, then `jig reviewed` without --change")
-    strikes = blocking_reviews(chain)
     name = board.job_for_branch(git("branch", "--show-current"))[0] or \
         git("branch", "--show-current") or "work"
     # Any review, full or change: a review past the last strike is refused whichever way it's recorded.
-    if strikes >= STRIKES and not bug_spec_for(name, chain):
-        part = this_part(chain)
-        base = git("rev-parse", "-q", "--verify", f"{part[-1]}^") if part else ""
-        earlier = sorted(bug_specs_at(base, name)) if base else []
-        die(f"{strikes} reviews of this job recorded blocking findings: strike {STRIKES} starts "
-            f"Bug, and the next review is refused. Commit the investigator's spec for this part, with "
+    held_by = builder(name, chain)
+    if held_by.strikes >= STRIKES:
+        spent = sorted(bug_specs_at(chain[0], name))
+        die(f"{held_by.strikes} reviews of this job recorded blocking findings: strike {STRIKES} starts "
+            f"Bug, and the next review is refused. Commit the investigator's spec, with "
             f"`Bug-for: {name}` on a line of its own, then review again"
-            + (f". {', '.join(earlier)} named the job before this part began, so editing or moving "
-               f"it counts for nothing: write this part's spec at a new path" if earlier else ""))
+            + (f". {', '.join(spent)} named the job before these strikes, so editing or moving "
+               f"it counts for nothing: write this spec at a new path" if spent else ""))
     ran = {k: v for k, v in (("tier", args.tier), ("effort", args.effort), ("ran", args.ran),
                              ("blocking", args.blocking)) if v is not None}
     if change:
@@ -3758,17 +3782,15 @@ def cmd_reviewed(root: Path, args) -> int:
             die(f"recorded, but {problem}")
     if args.blocking:
         # The log now holds this record, so it is counted.
-        n = blocking_reviews(chain)
-        if n < STRIKES:
-            print(f"Strike {n} of {STRIKES}: the worker's session fixes them, then review-change")
-        elif not bug_spec_for(name, chain):
+        now = builder(name, chain)
+        if now.strikes >= STRIKES:
             print(f"Strike {STRIKES} of {STRIKES}: Bug runs next; the next review is refused until "
                   f"the investigator's spec, with `Bug-for: {name}`, is committed")
+        elif now.handed:
+            print(f"The investigator's one strike: it writes {fix_brief(name, now.n)}, and a new "
+                  f"session, `{name} work {now.n}`, fixes them from it")
         else:
-            # At or past the limit with the bug spec already committed, which is what `jig
-            # next` reads too: the fixing goes on.
-            print(f"Strike {n}, under the investigator's spec: the worker's session fixes them, then "
-                  f"review-change")
+            print(f"Strike {now.strikes} of {STRIKES}: the {now.role}'s session fixes them, then review-change")
     return 0
 
 
@@ -3807,7 +3829,7 @@ def draft_step(board: "Board", name: str) -> tuple[str, str, str, str]:
                 f"Draft; the read left {read_blocking(read)} blocking finding(s): the drafter fixes "
                 f"them, then the read is recorded again at the new tip")
     if read is None:
-        return ("read", "reviewer", "new session",
+        return ("read", "reviewer", "fresh context",
                 f"Draft; a fresh reader checks the draft against its sources and edits nothing "
                 f"(`jig checkout review {name}`); the drafter fixes what it reports, the owner "
                 f"or a live grant's holder sees both, then `jig reviewed` in the job's worktree")
@@ -3852,7 +3874,7 @@ def chain_step(board: "Board", name: str) -> tuple[str, str, str, str]:
     m = re.search(r"^Commit: (\w+)", note, re.M)
     if m and not changed_since(m.group(1), branch, board):
         if re.search(r"^Partial: yes", note, re.M):
-            return "work", "worker", "continue the worker's session", "Job; the spec's next part"
+            return ("work", *build_goes_on(builder(name, chain)), "Job; the spec's next part")
         scratch = gate_scratch(name)
         where = main_root() / scratch
         if not where.exists():
@@ -3871,29 +3893,42 @@ def chain_step(board: "Board", name: str) -> tuple[str, str, str, str]:
 def review_step(board: "Board", name: str, branch: str, chain: list[str]) -> tuple[str, str, str, str]:
     """The review, fix or handoff step for CHAIN's commits: a scope's job passes only its current
     entry's, so the last entry's review is never taken for this one's."""
-    found = last_review(chain)
+    found, held = last_review(chain), builder(name, chain)
+    reviewer = ("reviewer", f"fresh context, the {held.role} starts it")
+    # The owner's rulings may edit the spec, so only a change outside the specs is the fix.
+    if held.bug and (not found or chain.index(found[0]) > chain.index(held.bug)) and not [
+            f for f in changed_since(held.bug, branch, board) if not f.startswith(SPECS)]:
+        return ("bug fix", *build_goes_on(held), "Bug; once the owner has ruled on its findings")
     if not found:
-        return "review-work", "reviewer", "new session", "Job; once the work's checks pass"
+        return ("review-work", *reviewer, "Job; once the work's checks pass")
     reviewed, ran = found
-    strikes = blocking_reviews(chain)
-    blocked = isinstance(ran.get("blocking"), int) and ran["blocking"] > 0
-    if strikes >= STRIKES and not bug_spec_for(name, chain):
-        return "bug", "investigator", "new session", (f"Bug; a job's third blocking review: {strikes} "
-                                             f"strikes, and the next review is refused")
+    blocking = read_blocking(ran)
+    if held.strikes >= STRIKES:
+        return "investigate", "investigator", "new session", (
+            f"Bug; a worker's third blocking review: {held.strikes} strikes, and the next review is refused")
+    strike = "the investigator's one strike" if held.handed else f"strike {held.strikes}"
     if changed_since(reviewed, branch, board, review=True):
-        flow = f"Fix, strike {strikes}" if blocked else "Fix or Sync"
-        return ("review-change", "reviewer", "new session",
+        flow = f"Fix, {strike}" if blocking and not held.bug else "Bug" if held.bug else "Fix or Sync"
+        return ("review-change", *reviewer,
                 f"{flow}; once the checks pass, of what changed since {reviewed[:12]}")
-    if blocked:
-        return "fix", "worker", "continue the worker's session", f"Fix, strike {strikes}; " \
-            f"{ran['blocking']} blocking finding{'s' if ran['blocking'] != 1 else ''}"
-    return "handoff", "worker", "continue the worker's session", "Job"
+    if blocking:
+        why = f"Fix, {strike}; {blocking} blocking finding{'s' if blocking != 1 else ''}"
+        if held.handed:
+            return f"work {held.n}", "worker", f"new session, from {fix_brief(name, held.n)}", why
+        return ("fix", *build_goes_on(held), why)
+    return ("handoff", *build_goes_on(held), "Job")
+
+
+def build_goes_on(held: Builder) -> tuple[str, str]:
+    """(who, session) for a step the build's holder takes in the session it has."""
+    return held.role, f"continue work {held.n}" if held.role == "worker" else "continue the investigator's session"
 
 
 def next_line(name: str, step: str, who: str, session: str, why: str) -> str:
-    """One job's line of `jig next`. A new session's step carries "start it now": the hubnode
-    starts it when the step is due and asks no one; only the owner's words wait (FIXED_RULES)."""
-    now = ", start it now" if session == "new session" else ""
+    """One job's line of `jig next`. A step the hubnode starts, a new session or a draft's reader,
+    carries "start it now": it starts when the step is due and asks no one; only the owner's
+    words wait (FIXED_RULES). A job's reviewer is its builder's to start."""
+    now = ", start it now" if session.startswith("new session") or session == "fresh context" else ""
     return f"{name}: {step} — {who}, {session}{now}" + (f" ({why})" if why else "")
 
 
@@ -4199,8 +4234,13 @@ def cmd_handoff(root: Path, args) -> int:
             f"  Review {head[:12]}, then: {python()} {DIR}/jig.py reviewed")
     reviewed, ran = found
     if isinstance(ran.get("blocking"), int) and ran["blocking"] > 0:
+        held = builder(name, chain)
+        if held.strikes >= STRIKES:
+            die(f"the review of {reviewed[:12]} is strike {held.strikes}: Bug runs next, and the investigator, "
+                f"in a new session, finds the cause and makes the fix")
+        fixer = f"A new session, `{name} work {held.n}`," if held.handed else f"The {held.role}'s session"
         die(f"the review of {reviewed[:12]} recorded {ran['blocking']} blocking finding"
-            f"{'s' if ran['blocking'] != 1 else ''}: Fix first. The worker's session fixes them, then "
+            f"{'s' if ran['blocking'] != 1 else ''}: Fix first. {fixer} fixes them, then "
             f"a review-change records what is left: {python()} {DIR}/jig.py reviewed --change "
             "--blocking 0 --tier N --effort N")
     if not ran:
@@ -5419,15 +5459,20 @@ def tracked(root: Path) -> list[str]:
     return [p for p in git("ls-files", cwd=str(root)).splitlines() if p]
 
 
+def name_forms(path: str, files: list[str]) -> tuple[list[str], re.Pattern[str]]:
+    """What names PATH in a text, and the pattern that finds it there (naming)."""
+    base = Path(path).name
+    pats = [path] + ([base] if base != path and [Path(f).name for f in files].count(base) == 1 else [])
+    return pats, re.compile(r"(?:(?<![\w./-])|(?<=\./))(?:" + "|".join(map(re.escape, pats)) + r")(?![\w/-])")
+
+
 def naming(root: Path, path: str, files: list[str]) -> dict[str, list[int]]:
     """The tracked files that name PATH, each with its line numbers: by path, or by bare name
     when no other tracked file has that name, since a bare `AGENTS.md` could mean any of them.
     A match needs a path boundary on both sides, so `ui.md` is not `touch_ui.md` and
     `docs/ui.md` is not `app/docs/ui.md`; a leading `./` or `../` still counts.
     A handoff records what was true then, and jig's own files define the names, so neither cites."""
-    base = Path(path).name
-    pats = [path] + ([base] if base != path and [Path(f).name for f in files].count(base) == 1 else [])
-    bound = re.compile(r"(?:(?<![\w./-])|(?<=\./))(?:" + "|".join(map(re.escape, pats)) + r")(?![\w/-])")
+    pats, bound = name_forms(path, files)
     # -I: a datasheet or firmware image that happens to hold the bytes is no citation.
     out: dict[str, list[int]] = {}
     for f, line, text in grep_hits("-I", "-F", *[a for p in pats for a in ("-e", p)], "--", ".", cwd=root):
@@ -5440,6 +5485,73 @@ def naming(root: Path, path: str, files: list[str]) -> dict[str, list[int]]:
 
 def inbound(root: Path, path: str, files: list[str]) -> int:
     return len(naming(root, path, files))
+
+
+def origins(root: Path, paths: list[str], files: list[str]) -> dict[str, dict]:
+    """Where each of PATHS came from, as {commit, date, subject, job, notes}: the commit that
+    added it, the job whose merge brought that commit to trunk, and the job's handoff notes that
+    name the file. {} for a file no commit added yet. One `git log` for them all."""
+    if not paths:
+        return {}
+    # -c: a file added in a merge commit itself shows in no parent's diff. Its status has a letter
+    # per parent (AA, or AR when the merge moved what one side added), where a plain move has a score.
+    raw = git("-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false",
+              "log", "--topo-order", "-c", "-M100%",
+              "--name-status", "--format=%x00%H%x1f%P%x1f%h%x1f%as%x1f%s", "HEAD", cwd=str(root))
+    parents: dict[str, list[str]] = {}
+    subjects: dict[str, str] = {}
+    added: dict[str, tuple[str, str, str]] = {}
+    # Newest first, so a file moved unchanged is followed under its old name: {name then: names now}.
+    then = {p: {p} for p in paths}
+    called = {p: [p] for p in paths}
+    for block in raw.split("\0")[1:]:
+        head, *changes = block.split("\n")
+        sha, above, short, day, subject = head.split("\x1f", 4)
+        parents[sha], subjects[sha] = above.split(), subject
+        for status, *names in (c.split("\t") for c in changes if "\t" in c):
+            now = then.pop(names[-1], None) if set(status) <= {"A", "R"} or status.startswith("R1") else None
+            for p in now or ():
+                if status.startswith("R1"):
+                    then.setdefault(names[0], set()).add(p)
+                    called[p].append(names[0])
+                else:
+                    added[p] = (sha, short, day)
+    # Along trunk, oldest first, a merge brings what no earlier commit there had. Trunk's own
+    # line, not HEAD's: on a job's branch HEAD's first parents pass through the job's syncs.
+    job_of: dict[str, str] = {}
+    for m in reversed(git("rev-list", "--first-parent", Board.trunk_name(root), "--", cwd=str(root)).splitlines()):
+        job = re.search(r"(?:^|: )merge (\S+)$", subjects.get(m, "")) if len(parents.get(m, ())) > 1 else None
+        todo = [m]
+        while todo:
+            c = todo.pop()
+            if c in parents and c not in job_of:
+                job_of[c] = job.group(1) if job else ""
+                todo += parents[c]
+    # Read from disk, not git: a repo keeps hundreds of notes, and a `git show` each takes seconds.
+    notes: dict[str, dict[str, str]] = {}
+    for n in sorted((root / HANDOFFS).glob("*.md")):
+        text = read_text(n, errors="replace")
+        notes.setdefault(text.split("\n", 1)[0].removeprefix("# Handoff: "), {})[n.relative_to(root).as_posix()] = text
+    out = {}
+    for p in paths:
+        if p not in added:
+            out[p] = {}
+            continue
+        sha, short, day = added[p]
+        job = job_of.get(sha, "")
+        filed = notes.get(job, {}) if job else {}
+        bounds = [name_forms(n, files)[1] for n in called[p]] if filed else []
+        out[p] = {"commit": short, "date": day, "subject": subjects[sha], "job": job,
+                  "notes": [n for n, text in filed.items() if any(b.search(text) for b in bounds)]}
+    return out
+
+
+def origin_line(o: dict) -> str:
+    """An origin as survey and update print it."""
+    if not o:
+        return "no commit adds it yet"
+    return (f"added {o['date']} by {o['commit']} \"{o['subject']}\"" + (f", job {o['job']}" if o["job"] else "")
+            + (f"; {', '.join(o['notes'])}" if o["notes"] else ""))
 
 
 # The documents a repo keeps at its root: each is a home.
@@ -7290,6 +7402,10 @@ def cmd_survey(root: Path, args) -> int:
     report["schema_check_missing"] = isinstance(board.get("data"), dict) and not (
         chk.is_file() and any(re.search(r"\bschema check\b", l) and not l.lstrip().startswith("#")
                               for l in read_text(chk, errors="replace").splitlines()))
+    # rules-firmware.md: the same for its check, which holds nothing until check.sh runs it.
+    report["firmware_check_missing"] = firmware_repo(root) and not (
+        chk.is_file() and any(Path(FIRMWARE_CHECK).name in l and not l.lstrip().startswith("#")
+                              for l in read_text(chk, errors="replace").splitlines()))
     # The spec template and the ledgers are made on first use, so their absence is no gap.
     for name in ("AGENTS.md", "CLAUDE.md", f"{DIR}/process/scripts/check.sh", f"{DIR}/process/scripts/setup.sh",
                  f"{DIR}/jig.py", RULES_DIR, CONFIG, SYSTEMS, JOBS):
@@ -7328,6 +7444,9 @@ def cmd_survey(root: Path, args) -> int:
     report["datasheets_orphan"] = [f for f in files if reference_file(f) and not f.endswith(".md")
                                    and not matches(f, not_docs)
                                    and not reference_file(f, have)]
+    origin = origins(root, [*homes, *report["code_unclaimed"], *report["datasheets_orphan"]], files)
+    for e in report["homeless"]:
+        e["origin"] = origin[e["path"]]
     report["genres"] = None if GENRES is None else list(GENRES)
     report["not_docs_hiding"] = meta_hidden(root, files, not_docs, read)
     report["decision_placement"] = placement_hints(root, Board.trunk_name(root))
@@ -7382,6 +7501,8 @@ def cmd_survey(root: Path, args) -> int:
         print(json.dumps(report, indent=2))
         return 0
 
+    def came(f: str) -> str:
+        return f"\n      {origin_line(origin[f])}"
     print(f"{len(md)} markdown files ({len(src)} source files). Line counts are rule lines:\n"
           "blank lines, headings and table rows are not counted.\n")
     missing = [k for k, v in report["present"].items() if not v]
@@ -7402,6 +7523,9 @@ def cmd_survey(root: Path, args) -> int:
     if report["schema_check_missing"]:
         print(f"\nThe config sets `data`, and {DIR}/process/scripts/check.sh doesn't run `jig schema check`: "
               f"uncomment its step, so each stop holds the data rules ({RULES_DIR}/{DATA_RULES})")
+    if report["firmware_check_missing"]:
+        print(f"\nThis repo follows the firmware rules, and {DIR}/process/scripts/check.sh doesn't run "
+              f"{Path(FIRMWARE_CHECK).name}: add its step ({RULES_DIR}/{FIRMWARE_RULES}, How a rule is held)")
     if report["long_rules"]:
         print(f"\nRulesets over {RULES_CAP} lines, each loaded whole by the roles that read it: a refine "
               "pass may cut what no role needs. Reported, never refused:")
@@ -7414,7 +7538,7 @@ def cmd_survey(root: Path, args) -> int:
         if found:
             print(f"\n{title}:")
             for e in found:
-                print(f"  {e['path']}: {home_fix(e)}{state_tag(e, rec)}")
+                print(f"  {e['path']}: {home_fix(e)}{state_tag(e, rec)}{came(e['path'])}")
     misplaced = [e for e in report["homeless"] if e["kind"] == "page"]
     if misplaced:
         have = set(files)
@@ -7428,7 +7552,7 @@ def cmd_survey(root: Path, args) -> int:
             to = e["to"] or f"docs/<genre>/{Path(e['path']).name}"
             print(f"  {e['path']} → {to}{' (fold it in: that page exists)' if e['fold'] else ''}"
                   + (f" (a subsystem candidate: it sits in {inside}'s folder)" if inside else "")
-                  + state_tag(e, rec))
+                  + state_tag(e, rec) + came(e["path"]))
     if report["decision_placement"]:
         print("\nPages two pararepos' decisions touch, and no decision here does: the ruling is "
               "probably the metarepo's:")
@@ -7450,7 +7574,8 @@ def cmd_survey(root: Path, args) -> int:
             g = e["path"].split("/")[1] if e["path"].count("/") > 1 else ""
             print(f"  {e['path']}: " + (f"{g}/ is no genre {SYSTEMS} declares ({', '.join(GENRES or ())}): "
                                         f"move it under one, or add {g} to genres" if g else
-                                        f"needs a genre: move it to docs/<genre>/{Path(e['path']).name}"))
+                                        f"needs a genre: move it to docs/<genre>/{Path(e['path']).name}")
+                  + came(e["path"]))
     if report["page_shapes"]:
         print(f"\nPages in the wrong shape ({RULES_DIR}/rules-docs.md, Documentation): a page is one file, "
               "flat in its\nparent's folder, until it holds another; then it moves into a folder "
@@ -7469,7 +7594,7 @@ def cmd_survey(root: Path, args) -> int:
               f"only a page\nwith files of its own may be proposed to the owner for {SYSTEMS} deep_subsystems:")
         levels = {e["path"]: e for e in report["levels"]}
         for e in below:
-            print(f"  {e['path']}: {deep_fix(e, deep, levels.get(e['path']))}{state_tag(e, rec)}")
+            print(f"  {e['path']}: {deep_fix(e, deep, levels.get(e['path']))}{state_tag(e, rec)}{came(e['path'])}")
     # One answer per page: a deep page and a misfiled seam are answered under their own headings.
     nofiles = report["level_findings"]
     if nofiles:
@@ -7495,7 +7620,7 @@ def cmd_survey(root: Path, args) -> int:
             print(f"  {e['path']}: {e['fix']}")
     strays = [e for e in report["homeless"] if e["kind"] == "stray" and not e["to"]]
     for e in (e for e in report["homeless"] if e["kind"] == "stray" and e["to"]):
-        print(f"\n{e['path']} → {e['to']}: {stray_fix(e['to'])}")
+        print(f"\n{e['path']} → {e['to']}: {stray_fix(e['to'])}{named_by(e['naming'])}{came(e['path'])}")
     if strays:
         linked = sorted((e for e in strays if e["inbound"] > 0),
                         key=lambda e: -e["inbound"])
@@ -7506,12 +7631,16 @@ def cmd_survey(root: Path, args) -> int:
                   "\nmisfiled, not stale. Give each a home; do not drop them:")
             for e in linked:
                 print(f"  {e['path']:<44} {e['lines']:>5} lines  {e['inbound']:>4} inbound"
-                      f"  last {e['last_commit'] or '?'}")
+                      f"  last {e['last_commit'] or '?'}{named_by(e['naming'])}{came(e['path'])}")
+                if not any(n.endswith(".md") for n in e["naming"]):
+                    folder = os.path.dirname(e["path"])
+                    print(f"      only code names it: if it ships with that code, `{f'{folder}/**' if folder else e['path']}`"
+                          f" under `not_docs` in {SYSTEMS} covers it")
         if cold:
-            print("\nNo home and nothing links them — written once, never read since."
+            print("\nNo home and nothing links them."
                   "\nGive each a job or let git keep it:")
             for e in cold:
-                print(f"  {e['path']:<44} {e['lines']:>5} lines  last {e['last_commit'] or '?'}")
+                print(f"  {e['path']:<44} {e['lines']:>5} lines  last {e['last_commit'] or '?'}{came(e['path'])}")
         print(f"\nIf a directory ships markdown as code, list it under `not_docs` in {SYSTEMS}"
               " as a glob such as `dir/**`.")
     if report["deep_unmatched"]:
@@ -7529,7 +7658,7 @@ def cmd_survey(root: Path, args) -> int:
     if report["code_unclaimed"]:
         print(f"\nCode files in no system ({RULES_DIR}/rules-systems.md): add each to a system's code in {SYSTEMS}:")
         for f in report["code_unclaimed"]:
-            print(f"  {f}")
+            print(f"  {f}: {origin_line(origin[f])}")
     if report["systems_untested"]:
         print(f"\nSystems with no tests: list each one's test files or smoke sections under `tests` in {SYSTEMS}:")
         for n in report["systems_untested"]:
@@ -7605,7 +7734,7 @@ def cmd_survey(root: Path, args) -> int:
               f"{DATASHEETS}/\nof the page that uses it, or of the nearest folder two pages share "
               f"(docs/{DATASHEETS}/ at the top):")
         for f in report["datasheets_orphan"]:
-            print(f"  {f}")
+            print(f"  {f}: {origin_line(origin[f])}")
     if report["datasheets_missing"]:
         print(f"\nPages linking a file under {DATASHEETS}/ that doesn't exist: fetch it again from"
               "\nthe source URL the page records, and check its hash:")
@@ -10911,25 +11040,76 @@ def retro_problems(root: Path, version: str) -> list[str]:
     return out
 
 
-def restore_problems(cfg: dict, last: str | None) -> list[str]:
-    """D24 (rules-data.md): in a repo with a database and a hazard, exposure rises only once the
-    database has been restored from its backup since the last release: a backup never restored is
-    a hope. Before any release the exposure was the owner's alone."""
-    data = cfg.get("data")
-    if not (isinstance(data, dict) and cfg.get("hazards") and cfg.get("exposure") in EXPOSURES):
+def assessment_problems(cfg: dict, was: dict, last: str | None) -> list[str]:
+    """What the risk assessment (rules-release.md) still owes. A repo released before it was asked
+    for owes nothing until it records one key: WAS is the config at LAST, the latest release."""
+    if last and not {"hazards", "exposure"} & {*cfg, *was}:
         return []
-    then = config_of(show_at(last, CONFIG)).get("exposure") if last else None
+    lacks = [] if isinstance(cfg.get("hazards"), list) else [
+        f"`hazards` isn't recorded in {CONFIG}: with the owner, list what the product could harm once someone "
+        f"relies on it, `[]` for nothing, from: {', '.join(HAZARDS)}"]
+    if cfg.get("exposure") not in EXPOSURES:
+        lacks.append(f"`exposure` isn't recorded in {CONFIG}: with the owner, set who relies on it, one of: "
+                     f"{', '.join(EXPOSURES)}")
+    return [f"{x} ({RULES_DIR}/rules-release.md, Hazards and exposure)" for x in lacks]
+
+
+def privacy_gate(root: Path, notes: list[Path]) -> str:
+    """Why the privacy search holds a wider exposure back, or "". It reads all of trunk's history:
+    what was pushed while few could read it is what a wider audience newly sees. It names places
+    and kinds, never the text found, and a search that couldn't look everywhere isn't clean."""
+    unread = [f.name for f in (identity_file(), repos_file()) if not f.exists()]
+    if unread:
+        return (f"the privacy search can't look for everything: this machine has no {' or '.join(unread)} "
+                f"(`{python()} {DIR}/jig.py privacy identity --apply`, `{python()} {DIR}/jig.py repos add`)")
+    if git("rev-parse", "--is-shallow-repository") == "true":
+        return "the privacy search can't look at trunk's whole history in a shallow clone (`git fetch --unshallow`)"
+    try:
+        # die's line may quote what was being read, so it is dropped with the error's own.
+        with contextlib.redirect_stderr(io.StringIO()):
+            ref = f"refs/heads/{git('branch', '--show-current')}"
+            places = find_places(privacy_scan(root, [[ref, git("rev-parse", "HEAD"), ref, "0" * 40]], "", notes))
+    except (Exception, SystemExit) as e:
+        return (f"the privacy search failed ({type(e).__name__}; `{python()} {DIR}/jig.py privacy history` "
+                "shows why)")
+    if not places:
+        return ""
+    more = [f"and {len(places) - 20} more"] if len(places) > 20 else []
+    return (f"the privacy search finds what no wider audience may read (`{python()} {DIR}/jig.py privacy history` "
+            "shows each and how to clean it):" + "".join(f"\n    {p}" for p in places[:20] + more))
+
+
+def hazard_gates(root: Path, cfg: dict, was: dict, last: str | None, notes: list[Path]) -> list[tuple[str, str]]:
+    """(the hazard, why it refuses) for each gate that holds a release whose exposure is above the
+    one at LAST, WAS its config. Before any release, or any record, the exposure was the owner's
+    alone."""
+    now, then = cfg.get("exposure"), was.get("exposure")
     then = then if then in EXPOSURES else EXPOSURES[0]
-    if EXPOSURES.index(cfg["exposure"]) <= EXPOSURES.index(then):
+    if now not in EXPOSURES or EXPOSURES.index(now) <= EXPOSURES.index(then):
         return []
+    hazards, public = cfg.get("hazards") or [], now == EXPOSURES[-1]
+    rises = f"exposure rises from {then} to {now}"
     since = git("log", "-1", "--format=%cs", last) if last else ""
-    restored = data.get("restored") or ""
-    if restored and (not since or restored > since):
-        return []
-    return [f"D24 exposure rises from {then} to {cfg['exposure']}, and `data.restored` "
-            + (f"is {restored}, not after {last} ({since})" if restored else "is not set")
-            + f": restore the database from its backup once, then set `data.restored` to that day in {CONFIG} "
-            f"({RULES_DIR}/{DATA_RULES})"]
+    out = []
+    searched = [h for h in SEARCHED_HAZARDS if h in hazards] or ([now] if public else [])
+    if searched and (why := privacy_gate(root, notes)):
+        out.append((", ".join(searched), f"{', '.join(searched)}: {rises}, and {why}"))
+    # D24 (rules-data.md): a backup never restored is a hope.
+    data = cfg.get("data")
+    restored = (data.get("restored") or "") if isinstance(data, dict) else ""
+    if isinstance(data, dict) and (hazards or public) and not (restored and restored > since):
+        out.append(("D24", f"D24 {rises}, and `data.restored` "
+                    + (f"is {restored}, not after {last} ({since})" if restored else "is not set")
+                    + f": restore the database from its backup once, then set `data.restored` to that day in {CONFIG} "
+                    f"({RULES_DIR}/{DATA_RULES})"))
+    signed = cfg.get("hazard_signoffs") or {}
+    for h in SIGNED_HAZARDS:
+        day = signed.get(h, "")
+        if h in hazards and not (day and day >= since):
+            out.append((h, f"{h}: {rises}, and `hazard_signoffs` "
+                        + (f"holds {day}, before {last} ({since})" if day else "holds no day for it")
+                        + f": once the owner signs off that this hazard is handled, set it to that day in {CONFIG}"))
+    return out
 
 
 def cmd_release(root: Path, args) -> int:
@@ -10976,15 +11156,25 @@ def cmd_release(root: Path, args) -> int:
     last = latest_tag([t for t in git("tag", "--list").splitlines() if pat.match(t)])
     version = next_version(last, args, meta)
     problems += retro_problems(root, version)
-    problems += restore_problems(board.data, last)
+    notes = release_notes(root, board, version)
+    was = config_of(show_at(last, CONFIG)) if last else {}
     problems += cites_problems(root)
+    problems += assessment_problems(board.data, was, last)
+    gates = hazard_gates(root, board.data, was, last, notes)
+    hazards = ", ".join(dict.fromkeys(h for h, _ in gates))
+    if not args.force:
+        problems += [why for _, why in gates]
     if problems:
         for p in problems:
             print(f"refused: {p}", file=sys.stderr)
+        if gates and not args.force:
+            print(f"Of these, `--force` covers only the hazard refusals ({hazards}), staged files and a batch's "
+                  "owed check, on the owner's word; the release commit names each hazard skipped.", file=sys.stderr)
         return 2
+    for _, why in gates:
+        print(f"skipped by --force: {why}", file=sys.stderr)
     # Before the build: once the tag is made and the push refused, the release is half done.
     refs, remote, url = default_push(root)
-    notes = release_notes(root, board, version)
     if refs and refuse_push("this release", refs, remote, url, privacy_finds(root, refs, remote, url, files=notes), notes):
         return 2
     if meta:
@@ -11049,6 +11239,8 @@ def cmd_release(root: Path, args) -> int:
     if left:
         msg += (f"\n\nReleased with {len(left)} staged file{'s' if len(left) > 1 else ''} left "
                 "unresolved.")
+    if gates:
+        msg += f"\n\nReleased with --force past the hazard gates: {hazards}."
     tree = git("write-tree", check=True)
     commit = git("rev-parse", "HEAD")
     if tree != git("rev-parse", "HEAD^{tree}") or left:
@@ -11652,6 +11844,12 @@ def find_line(x: dict) -> str:
                                             f" → {x['new']}" if x.get("new") else "")
 
 
+def find_places(finds: list[dict]) -> list[str]:
+    """Each find's place and kind, without the text found, even where a file's name holds it."""
+    terms = privacy_terms()
+    return list(dict.fromkeys(f"{scrubbed(x['where'], privacy_spans(x['where'], terms))}: {x['kind']}" for x in finds))
+
+
 def family_hint(finds: list[dict]) -> str:
     """For a find that is another repo: the other answer, when it is of this repo's family."""
     return (f"\nA repo of this one's family is named plainly once both have its family name, on the owner's yes: "
@@ -11682,9 +11880,11 @@ def refuse_push(what: str, refs: list, remote: str, url: str, finds: list[dict],
                               "files": [str(x) for x in files]}) + "\n")
     print(f"jig: {what} is refused, and nothing was sent. It holds what no commit holds "
           f"({RULES_DIR}/rules-workflow.md, What a push may hold):", file=sys.stderr)
-    for x in finds:
-        print(find_line(x), file=sys.stderr)
-    print(f"{no_key_hint(finds)}Write what each arrow gives in a new commit, or clean the history (`{python()} {DIR}/jig.py "
+    # A release's output is kept and passed on, so it names places alone.
+    for line in ([f"  {p}" for p in find_places(finds)] if release else map(find_line, finds)):
+        print(line, file=sys.stderr)
+    print(f"{no_key_hint(finds)}" + (f"See each and what to write instead with `{python()} {DIR}/jig.py privacy`: write that"
+                                     if release else "Write what each arrow gives") + f" in a new commit, or clean the history (`{python()} {DIR}/jig.py "
           f"privacy history`).\nTo let this one {what.split()[-1]} through, on the owner's word: {python()} {DIR}/jig.py "
           f"privacy --allow {code} --why \"<the owner's words>\"", file=sys.stderr)
     return True
@@ -14709,17 +14909,40 @@ def is_item(path: str) -> bool:
 
 
 def item_header(text: str) -> tuple[dict, str, bool]:
-    """TEXT's header as a dict, the text after it, and whether it has one."""
+    """TEXT's header as a dict, the text after it, and whether it has one: the one reader of every
+    `---` header jig writes, an item's or a message's. A value is the words after the line's first
+    colon, quotes and all. What a key holds over more lines, or in a second line of its own, stays in
+    its value after a line break, for split_values to refuse: nothing written is dropped."""
     text = text.replace("\r\n", "\n")
     m = HEADER_BLOCK.match(text)
     if not m:
         return {}, text, False
-    head = {}
+    head, key = {}, None
     for line in m.group(1).splitlines():
         k, sep, v = line.partition(":")
-        if sep:
-            head[k.strip()] = v.strip()
+        if sep and (key is None or not re.match(r"[\s-]", line)):
+            key = k.strip()
+            head[key] = f"{head[key]}\n{v.strip()}" if key in head else v.strip()
+        elif key is not None and line.strip():
+            head[key] += "\n" + line
     return head, text[m.end():], True
+
+
+def split_values(head: dict) -> list[str]:
+    """Each key whose value isn't on one line: a block list, a bracket left open, a second line."""
+    return [f"{k}: isn't on one line: write `a, b` on one line" for k, v in head.items()
+            if "\n" in v or v.startswith("[") and v.count("[") > v.count("]")]
+
+
+def unquoted(value: str) -> str:
+    m = re.fullmatch(r"""(["'])((?:(?!\1).)*)\1""", value)
+    return m.group(2) if m else value
+
+
+def header_list(value: str | None) -> list[str]:
+    """A header's list VALUE as its entries, each as written: what one means is the caller's. The
+    brackets and quotes a model puts around one or all of them go."""
+    return [e for x in re.split(r",|\n(?:\s*-\s)?", value or "") if (e := x.strip(" \t\"'`[]"))]
 
 
 def new_item_id() -> str:
@@ -14828,13 +15051,13 @@ def item_rules(trunk: str, branch: str, staged: bool, guarded: list[str]) -> lis
     for p, text in now.items():
         if not text:
             continue
-        head, _, had = item_header(text)
+        head, body, _ = item_header(text)
+        out += [f"{p}: {b}" for b in split_values(head)]
         retired = [k for k in RETIRED_ITEM_KEYS if k in head]
         if retired:
             out.append(f"{p}: its header says {', '.join(f'`{k}:`' for k in retired)}: an item's folder "
                        "is its state, so neither is written; delete the line")
-        top = body_top(item_header(text)[1])
-        if is_spec(p) and re.search(r"^Scope:", top, re.M):
+        if is_spec(p) and re.search(r"^Scope:", body_top(body), re.M):
             out.append(f"{p} has a `Scope:` line: the scope's holds are the one link from the roadmap "
                        "to its work; delete the line, and hold the spec with `jig roadmap hold`")
     renames = item_renames(staged)
@@ -14845,7 +15068,7 @@ def item_rules(trunk: str, branch: str, staged: bool, guarded: list[str]) -> lis
         head, _, had = item_header(text)
         before = at_rev("HEAD", renames.get(p, p)) if has_head else ""
         old_id = item_header(before)[0].get("id") if before else None
-        came = re.split(r",\s*", f"{head.get('split-from') or ''},{head.get('joined-from') or ''}")
+        came = header_list(head.get("split-from")) + header_list(head.get("joined-from"))
         if p in renames and old_id in came:
             # Git reads a new item much like the one it was split or joined from as a rename of it.
             before = old_id = None
@@ -14984,8 +15207,7 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
         text = read_text(root / f)
         head = item_header(text)[0]
         # A spec joined into before keeps the ids it came from: the new ones follow, each once.
-        had = [i for i in re.split(r",\s*", head.get(key) or "") if i]
-        updates = {key: ", ".join(dict.fromkeys(had + [i for i, _ in olds]))}
+        updates = {key: ", ".join(dict.fromkeys(header_list(head.get(key)) + [i for i, _ in olds]))}
         if not head:
             updates.update(spec_item_defaults(f, text) if is_spec(f) else
                            {"kind": "feature-request", "target": "this", "change": "new",
@@ -15092,17 +15314,11 @@ def attachment_rules(staged: bool) -> list[str]:
 
 
 def read_staged(path: Path) -> tuple[dict, str, list[str]]:
-    """The header (a `key: value` block between --- lines), the body, and what's wrong."""
-    text = read_text(path, errors="replace").replace("\r\n", "\n")
-    m = re.match(r"---\n(.*?)\n---\n?(.*)", text, re.S)
-    if not m:
-        return {}, text, ["no header"]
-    head = {}
-    for line in m.group(1).splitlines():
-        k, sep, v = line.partition(":")
-        if sep:
-            head[k.strip()] = v.strip()
-    bad = [f"no {k}" for k in HEADER_KEYS if not head.get(k)]
+    """The header, the body, and what's wrong."""
+    head, body, had = item_header(read_text(path, errors="replace"))
+    if not had:
+        return {}, body, ["no header"]
+    bad = [f"no {k}" for k in HEADER_KEYS if not head.get(k)] + split_values(head)
     if head.get("kind") and head["kind"] not in KINDS:
         bad.append(f"kind {head['kind']!r} is not one of {', '.join(KINDS)}")
     if head.get("kind") == "feedback" and not head.get("from"):
@@ -15125,7 +15341,7 @@ def read_staged(path: Path) -> tuple[dict, str, list[str]]:
         bad.append("no release: a pin bump names the release it moves the pin to")
     if head.get("kind") == "roadmap" and head.get("change") == "new":
         bad.append(f"change new: a roadmap change is `change: update` to {ROADMAP}")
-    return head, m.group(2), bad
+    return head, body, bad
 
 
 def staged_summary(root: Path) -> str:
@@ -15207,10 +15423,9 @@ def decision_id(cell: str) -> str:
 
 
 def after_names(head: dict) -> list[str]:
-    """The staged files this one waits for: names, comma- or space-separated, a YAML list's
-    brackets and quotes tolerated, `a` read as `a.md` since staged files are Markdown."""
-    names = [Path(n).name for n in re.split(r"[,\s\[\]'\"]+", head.get("after", "")) if n]
-    return [n if n.endswith(".md") else f"{n}.md" for n in names]
+    """What this item waits for: a staged file's name, `a` read as `a.md` since staged files are
+    Markdown, or another repo's item, `<repo>:<item id>`, as written."""
+    return [n if ":" in n else Path(n).name.removesuffix(".md") + ".md" for n in header_list(head.get("after"))]
 
 
 def batch_order(files: list[Path]) -> tuple[list[Path], dict[str, set[str]], set[str]]:
@@ -15284,9 +15499,8 @@ def as_spec(root: Path, text: str, stem: str) -> tuple[str, str]:
     """A staged item's TEXT as a spec: a title, then every section the spec template has that it
     lacks, as the template has it, for the drafter to fill; `## Roles` as `jig roles` prints it.
     What it said already stays first, under its own headings. Returns the text and what was added."""
-    head = HEADER_BLOCK.match(text)
-    top, body = (text[:head.end()], text[head.end():]) if head else ("", text)
-    body = body.strip("\n")
+    body = item_header(text)[1]
+    top, body = text.removesuffix(body), body.strip("\n")
     if not re.match(r"# ", body):
         body = f"# {stem}\n\n{body}" if body else f"# {stem}"
     tpl = root / TEMPLATES / "spec.md"
@@ -19371,7 +19585,7 @@ def reviewed_log(path: str) -> bool:
 
 
 # Written from the running copy, never renamed: their content is jig's, not the repo's.
-TOOL_FILES = (f"{DIR}/jig.py", *(f"{RULES_DIR}/{n}" for n in (*RULE_FILES, *GONE_RULE_FILES)),
+TOOL_FILES = (f"{DIR}/jig.py", FIRMWARE_CHECK, *(f"{RULES_DIR}/{n}" for n in (*RULE_FILES, *GONE_RULE_FILES)),
               *(f"{TEMPLATES}/{n}" for n in (*TEMPLATE_FILES, *GONE_TEMPLATE_FILES, "handoff.md", "buffer.md", *JSON_TEMPLATES)))
 REFERENCE_IGNORES = ("docs/**/datasheets/**/*.[pP][dD][fF]",)
 # Coded changes that are neither a move nor a missing board key: (what it does,
@@ -19416,16 +19630,10 @@ def inbox_messages(root: Path) -> list[Path]:
 
 
 def read_inbox(path: Path) -> tuple[dict, list[str]]:
-    text = read_text(path, errors="replace").replace("\r\n", "\n")
-    m = re.match(r"---\n(.*?)\n---\n?", text, re.S)
-    if not m:
+    head, _, had = item_header(read_text(path, errors="replace"))
+    if not had:
         return {}, ["no header"]
-    head = {}
-    for line in m.group(1).splitlines():
-        k, sep, v = line.partition(":")
-        if sep:
-            head[k.strip()] = v.strip()
-    bad = [f"no {k}" for k in INBOX_KEYS if not head.get(k)]
+    bad = [f"no {k}" for k in INBOX_KEYS if not head.get(k)] + split_values(head)
     if head.get("inbox") and head["inbox"] != "true":
         bad.append("inbox is not true")
     # A node message (rules-inbox.md, Inbox) says which node it is for and what it needs.
@@ -19553,10 +19761,10 @@ def unconverted_item(root: Path, f: str, tracked: bool) -> bool:
     one with an id of an older form (one a chat wrote has none, given when it is held), a
     `staged:` or `status:` header, or a spec's `Scope:` line."""
     text = read_text(root / f, errors="replace")
-    head = item_header(text)[0]
+    head, body, _ = item_header(text)
     i = head.get("id") or ""
     return (tracked or bool(i)) and not re.fullmatch(ULID, i) or any(k in head for k in RETIRED_ITEM_KEYS) \
-        or is_spec(f) and bool(re.search(r"^Scope:", body_top(item_header(text)[1]), re.M))
+        or is_spec(f) and bool(re.search(r"^Scope:", body_top(body), re.M))
 
 
 def held_closed_specs(root: Path) -> list[str]:
@@ -19682,29 +19890,34 @@ def rules_stash(root: Path) -> Path:
 
 def rules_sources(root: Path, here: Path) -> dict[str, Path]:
     """{path under RULES_DIR: its source} for every ruleset ROOT follows: all of them,
-    but a metarepo's only where the config says kind meta, a pararepo's where it says para, and the
-    data ruleset where it sets `data`. The source is HERE's rules/ folder, or for one of those it
+    but a metarepo's only where the config says kind meta, a pararepo's where it says para, the
+    data ruleset where it sets `data`, and the firmware ruleset, with its check beside the other
+    scripts, in a firmware repo. The source is HERE's rules/ folder, or for one of those it
     lacks, the clone's stash."""
     out = {}
     for n in RULE_FILES:
         if n in KIND_RULES and not (meta_repo(root) if KIND_RULES[n] == "meta" else para_repo(root)):
             continue
-        if n == DATA_RULES and not data_repo(root):
+        if n == DATA_RULES and not data_repo(root) or n == FIRMWARE_RULES and not firmware_repo(root):
             continue
         src = here / "process" / "rules" / n
         if n in STASHED_RULES and not src.is_file() and (rules_stash(root) / n).is_file():
             src = rules_stash(root) / n
         out[f"{RULES_DIR}/{n}"] = src
+    if firmware_repo(root):
+        src = here / "process" / "scripts" / Path(FIRMWARE_CHECK).name
+        out[FIRMWARE_CHECK] = src if src.is_file() else rules_stash(root) / src.name
     return out
 
 
 def stash_family_rules(root: Path, here: Path) -> None:
-    """Keep HERE's family rulesets, and the data ruleset, in the clone's stash, for a kind the repo
-    may become or a database it may get."""
-    for n in STASHED_RULES:
-        if (here / "process" / "rules" / n).is_file():
+    """Keep HERE's family rulesets, the data ruleset, and the firmware ruleset and check in the
+    clone's stash, for a kind the repo may become, a database it may get or a board it may run on."""
+    for src in (*(here / "process" / "rules" / n for n in STASHED_RULES),
+                here / "process" / "scripts" / Path(FIRMWARE_CHECK).name):
+        if src.is_file():
             rules_stash(root).mkdir(parents=True, exist_ok=True)
-            copy_text(here / "process" / "rules" / n, rules_stash(root) / n)
+            copy_text(src, rules_stash(root) / src.name)
 
 
 def write_rules(root: Path) -> None:
@@ -19729,6 +19942,9 @@ def write_rules(root: Path) -> None:
             ((root / RULES_DIR) / name).unlink(missing_ok=True)
     if not data_repo(root):
         ((root / RULES_DIR) / DATA_RULES).unlink(missing_ok=True)
+    if not firmware_repo(root):
+        ((root / RULES_DIR) / FIRMWARE_RULES).unlink(missing_ok=True)
+        (root / FIRMWARE_CHECK).unlink(missing_ok=True)
 
 
 def blob_of(src: "Path | bytes") -> bytes:
@@ -19763,6 +19979,12 @@ def para_repo(root: Path) -> bool:
 def data_repo(root: Path) -> bool:
     """A repo with a database under the data ruleset: its config sets `data`."""
     return isinstance(config_here(root).get("data"), dict)
+
+
+def firmware_repo(root: Path) -> bool:
+    """A repo under the firmware ruleset: its config sets `firmware`, or its systems map lists a
+    board, which almost certainly runs firmware."""
+    return config_here(root).get("firmware") is True or bool(systems_board(read_systems_text(root)).get("boards"))
 
 
 def superseded_kept(root: Path) -> list[tuple[str, str]]:
@@ -19825,7 +20047,7 @@ ROLES_SAID = f"`roles` in {CONFIG} ({RULES_DIR}/rules-workflow.md § Workflow)"
 
 def owner_said(owner: str) -> str:
     if owner == "reviewer":
-        return "/jig:reviewer (a fresh session, once per handoff)"
+        return "/jig:reviewer (a fresh context, once per handoff)"
     return f"/jig:{owner}" if owner else ""
 
 
@@ -20131,13 +20353,15 @@ def home_findings(root: Path, after: list[str], board: dict, reviewed: list[str]
                 out.append((f, f"off the page contract ({RULES_DIR}/rules-docs.md, Documentation): "
                             + "; ".join(probs) + ". On the owner's yes, edit it where it sits"
                             + state_tag({"kind": "contract", "path": f, "problems": probs}, rec)))
-    out += [(h["path"], f"no home: it goes to {h['to']}, {stray_fix(h['to'])}") for h in homes
-            if h["kind"] == "stray" and h["to"] and h["to"] != GLOSSARY]
+    origin = origins(root, [h["path"] for h in homes if h["kind"] == "stray"], after)
+    out += [(h["path"], f"no home: it goes to {h['to']}, {stray_fix(h['to'])}\n      {origin_line(origin[h['path']])}")
+            for h in homes if h["kind"] == "stray" and h["to"] and h["to"] != GLOSSARY]
     out += [(f, fix) for f, fix in homes_findings(root, after, board, read)
             if f not in reviewed]
-    strays = len([h for h in homes if h["kind"] == "stray" and not (h["to"] and h["to"] != GLOSSARY)])
+    strays = [h["path"] for h in homes if h["kind"] == "stray" and not (h["to"] and h["to"] != GLOSSARY)]
     if strays:
-        out.append((f"{strays} document{'s have' if strays > 1 else ' has'} no home", "`/jig:survey`"))
+        out.append((f"{len(strays)} document{'s have' if len(strays) > 1 else ' has'} no home", "`/jig:survey`"
+                    + "".join(f"\n      {f}: {origin_line(origin[f])}" for f in strays)))
     return out
 
 
@@ -20373,7 +20597,7 @@ def cmd_update(root: Path, args) -> int:
         elif not (root / dest).exists() or lf_bytes((root / dest).read_bytes()) != blob_of(src):
             replace.append(dest)
     # A template or ruleset of a kind the repo no longer is (a pararepo's buffer, say) leaves.
-    gone = [f for f in files if f.startswith((TEMPLATES + "/", RULES_DIR + "/"))
+    gone = [f for f in files if f.startswith((TEMPLATES + "/", RULES_DIR + "/", FIRMWARE_CHECK))
             and f in TOOL_FILES and f not in sources]
     hooks_dir = git_common() / "hooks"
     stale_hooks = [n for n in HOOKS if not (hooks_dir / n).exists()
@@ -20565,9 +20789,6 @@ def cmd_update(root: Path, args) -> int:
 
 # ------------------------------------------------------- the log, from what came before it
 
-DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-
-
 def rows_in(text: str, prefix: str | None) -> list[str]:
     """A register's decision rows, `| <PREFIX>N |`: with PREFIX None, any uppercase prefix, since a
     register kept before jig numbers its rows its own way (ADR-7, DEC-12)."""
@@ -20596,7 +20817,7 @@ def record_number(name: str) -> int | None:
 
 def parse_record(text: str) -> dict:
     """A record's title, its fields in order (front matter and the `Key: value` lines above its
-    first section), its status as written, and the rest of its lines."""
+    first section), and its status as written."""
     lines = text.splitlines()
     fields: list[list[str]] = []
     i = 0
@@ -20605,11 +20826,12 @@ def parse_record(text: str) -> dict:
         if end is not None:
             for l in lines[1:end]:
                 if m := re.match(r"^([A-Za-z][\w -]*):\s*(.*?)\s*$", l):
-                    fields.append([m.group(1), m.group(2).strip("\"'[]")])
+                    v = m.group(2)
+                    fields.append([m.group(1), ", ".join(header_list(v)) if v.startswith("[") else unquoted(v)])
                 elif fields and (li := re.match(r"^\s+-\s+(.*?)\s*$", l)):
-                    fields[-1][1] = ", ".join(x for x in (fields[-1][1], li.group(1).strip("\"'")) if x)
+                    fields[-1][1] = ", ".join(x for x in (fields[-1][1], unquoted(li.group(1))) if x)
             i = end + 1
-    title, body, head, status, fence = "", [], True, "", False
+    title, head, status, fence = "", True, "", False
     in_status = False
     for l in lines[i:]:
         if re.match(r"\s*(`{3,}|~{3,})", l):
@@ -20621,20 +20843,13 @@ def parse_record(text: str) -> dict:
         if heading:
             head = False
             in_status = heading.group(2).strip().lower() == "status" and not status
-            if in_status:
-                continue
         elif in_status and l.strip():
             # The first line under a `## Status` heading is the status: adr-tools' layout.
             status, in_status = l.strip(), False
-            continue
-        if head and title and (m := ADR_FIELD.match(l)) and m.group(2):
+        elif head and title and (m := ADR_FIELD.match(l)) and m.group(2):
             fields.append([m.group(1).strip(), m.group(2)])
-            continue
-        body.append(l)
     named = {k.lower(): v for k, v in fields}
-    return {"title": title, "fields": fields, "status": named.get("status") or status, "body": body,
-            "who": named.get("decision-makers") or named.get("deciders") or "",
-            "date": (m.group(0) if (m := DATE.search(named.get("date", ""))) else "")}
+    return {"title": title, "fields": fields, "status": named.get("status") or status}
 
 
 def record_folders(root: Path, files: list[str], read=None) -> dict[str, dict]:
@@ -20806,7 +21021,7 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
     finished = finished_specs(snap, board)
     for f in staged_files(main_root()):
         head, body, _ = read_staged(f)
-        iid = item_id_of(read_text(f, errors="replace"))
+        iid = head.get("id", "")
         by = sorted(w for w, text in carriers if any(names_item(l, iid) for l in carried_lines(text)))
         # Built: a finished spec still in the tree names it, and `resolve` would land it writing
         # nothing. `jig rig --close` resolves it.
@@ -22391,7 +22606,7 @@ def successors(snap: "Snapshot", old: str) -> tuple[str, list[str]]:
     heads = [item_header(t)[0] for t in snap.texts(paths).values()]
     for key, end in (("split-from", "split"), ("joined-from", "joined")):
         into = [h["id"] for h in heads if h.get("id")
-                and old in [x.strip() for x in str(h.get(key) or "").split(",")]]
+                and old in header_list(h.get(key))]
         if into:
             return end, into
     return "cancelled", []
@@ -22512,7 +22727,7 @@ def end_messages(root: Path) -> list[dict]:
             head = read_inbox(f)[0]
             if head.get("item") and head.get("end") in ENDS:
                 out.append({"item": head["item"], "end": head["end"], "from": head.get("from", ""),
-                            "into": [x.strip() for x in head.get("into", "").split(",") if x.strip()],
+                            "into": header_list(head.get("into")),
                             "sent": head.get("sent", ""), "file": f})
     return sorted(out, key=lambda m: (m["sent"], m["file"].name))
 
@@ -22719,8 +22934,8 @@ D19_LINE_MARK = re.compile(r"\bjig D19:\s*\S")
 
 
 def data_config_problems(conf: dict, root: Path | None = None) -> list[str]:
-    """Why the config's `data`, `hazards` or `exposure` can't be committed: an unknown key under
-    `data`, a value of another shape, a hazard or an exposure off its list, and in a pararepo a
+    """Why the config's `data`, `hazards`, `hazard_signoffs` or `exposure` can't be committed: an
+    unknown key under `data`, a value of another shape, a hazard or an exposure off its list, and in a pararepo a
     schema other than its metarepo's."""
     out: list[str] = []
     if "data" in conf:
@@ -22748,6 +22963,10 @@ def data_config_problems(conf: dict, root: Path | None = None) -> list[str]:
                     f"exposure): {', '.join(HAZARDS)}" for x in h if x not in HAZARDS]
     if "exposure" in conf and conf["exposure"] not in EXPOSURES:
         out.append(f"{CONFIG}: `exposure` must be one of: {', '.join(EXPOSURES)}, not {json.dumps(conf['exposure'])}")
+    signed = conf.get("hazard_signoffs", {})
+    if not (isinstance(signed, dict) and all(h in SIGNED_HAZARDS and isinstance(d, str)
+                                             and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) for h, d in signed.items())):
+        out.append(f"{CONFIG}: `hazard_signoffs` must give a date, YYYY-MM-DD, to any of: {', '.join(SIGNED_HAZARDS)}")
     para = para_of(conf)
     schema = (conf.get("data") or {}).get("schema") if isinstance(conf.get("data"), dict) else None
     if para and schema and root is not None and (loc := meta_checkout(root, para)) is not None:
@@ -23683,7 +23902,7 @@ def main(argv: list[str] | None = None) -> int:
                       help="Y: a new capability, or a change in what the product offers")
     bump.add_argument("--patch", action="store_true", help="Z, the default: nothing the product offers changes")
     bump.add_argument("--version", help="X.Y.Z: the first release, or a jump")
-    rl_.add_argument("--force", action="store_true", help="release though files are staged")
+    rl_.add_argument("--force", action="store_true", help="release though files are staged or a hazard's gate refuses; the release commit records it")
     pp = sub.add_parser("propose", help="pararepo: open a proposal branch on the metarepo for a spec")
     pp.add_argument("spec", nargs="?")
     pp.add_argument("slug", nargs="?")

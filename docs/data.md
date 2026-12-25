@@ -23,10 +23,12 @@ A repo takes the standard by setting `data` in `.jig/process/config.json`:
 Beside it, two top-level keys say what the product could harm and who relies on it:
 `hazards`, a list from private data, credentials, money, legal limits, a physical device, an open
 network port, and deleting what cannot be restored; and `exposure`, one of the owner, invited
-people, the public. A rule marked with a hazard is on while the config lists it.
+people, the public. A rule marked with a hazard is on while the config lists it. A third,
+`hazard_signoffs`, gives the day the owner signed off each hazard but private data, which the
+privacy search gates. That search knows no key or password by its look, so credentials take both.
 
 The hook refuses a key under `data` it doesn't know, a value of the wrong shape, a hazard or an
-exposure off its list, and in a pararepo a schema name other than its metarepo's on its trunk.
+exposure off its list, a sign-off that isn't a date, and in a pararepo a schema name other than its metarepo's on its trunk.
 
 ## Tables in the systems map
 
@@ -91,9 +93,13 @@ first. On Neon a restore point is a branch.
 ## Releases and restores
 
 A backup that has never been restored is a hope. In a repo that sets `data` and lists a hazard,
-`jig release` refuses a release whose `exposure` is above the one at the last release tag until
+or is going public, `jig release` refuses a release whose `exposure` is above the one at the last release tag until
 `data.restored` holds a day after that tag (D24). Before the first release the exposure counts as
 the owner's alone.
+
+D24 is one of the gates a rising exposure meets, in a repo with a database or without:
+`.jig/process/rules/rules-release.md`, Hazards and exposure, has them all, with the assessment a
+first release asks for.
 
 ## Adopting the standard
 

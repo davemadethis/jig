@@ -131,7 +131,7 @@ spec is the plan or the remap: write it as that entry point's section on it says
 file, with the same Done when, Roles and Touches.
 
 **A bug's spec.** The investigator ends with its own spec, written as `/jig:investigator` says; a spec for
-a job whose third blocking review started Bug carries `Bug-for: <job>` on a line of its own.
+a job whose worker's third blocking review started Bug carries `Bug-for: <job>` on a line of its own.
 
 ## Merge
 
