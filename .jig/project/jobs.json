@@ -51,7 +51,7 @@
   },
   "family-declaration": {
     "spec": ".jig/project/specs/family-declaration.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -82,6 +82,7 @@
       "plugin/skills/rig/SKILL.md",
       "plugin/templates/jig/process/rules/rules-roadmap.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
