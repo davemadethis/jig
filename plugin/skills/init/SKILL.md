@@ -7,7 +7,7 @@ disable-model-invocation: true
 ## Before copying anything
 
 First, a repo already on jig: if `.jig/process/config.json` exists, copy nothing and recommend
-`/jig:update`; `jig init --meta` or `--para` runs there as it is.
+`/jig:update`.
 
 `init` is for a repo with nothing to reconcile. Stop and recommend `/jig:adopt` instead
 when the repo already has a shape of its own — any of:
@@ -43,27 +43,29 @@ First ask the owner whether this repo is public (anyone may read it) or private:
 answer, never guesses it, and init refuses without it (`.jig/process/rules/rules-repos.md`, Visibility).
 Then run `python3 .jig/jig.py init --visibility public` or `--visibility private` — it writes the board, `CHANGELOG.md`, the roadmap's
 empty structure (`.jig/project/roadmap.json`: every stand-alone repo and metarepo keeps one, and a
-pararepo plans from its metarepo's, so `init --para` writes none), and installs the git hooks
+pararepo plans from its metarepo's, so a pararepo's goes once its config says `kind: para`), and installs the git hooks
 that enforce the rules. A root `ROADMAP.md` of the repo's own holds the roadmap back: init says
 so, and its content moves into `.jig/project/roadmap.json` first, with `jig roadmap draft` and `jig roadmap edit`. Those hooks are the real enforcement and work with or without any AI tool.
 Jobs' worktrees go in `.git/jig/worktrees/`, so nothing needs gitignoring.
 
 **A metarepo** holds shared definitions, decisions and conventions for several other repos, and
 no code. If the owner says this repo is one, or it has no code and other repos cite it, ask
-first. Its pages sit in genre folders, `docs/<genre>/<name>.md` (`.jig/process/rules/rules-metarepo.md`, A
-metarepo's docs tree), so ask which genres it uses, offering two templates:
+first. Its pages sit in genre folders, `docs/<genre>/<name>.md` (`.jig/process/rules/rules-docs.md`,
+Genre folders), so ask which genres it uses, offering two templates:
 
 - **product ecosystem**: `products`, `features`, `concepts` (the family's principles are in `.jig/product/promises.md`);
 - **custom**: the folder names the owner gives.
 
-Then run `python3 .jig/jig.py init --visibility <answer> --meta --genres product-ecosystem`, or
-`--genres <a,b,c>`, in place of the plain `init`. It writes `kind: meta` in `.jig/process/config.json`, the
-genres in `.jig/product/systems.json`, and
-an `### <genre>` term for each under `# Basic terms` in `docs/glossary.md`, where each genre is defined
-once: a genre gets no page of its own. Fill each heading's TODO with the owner, or name it as
-remaining. It also writes the metarepo block under `AGENTS.md`'s title: jig's lines for the rules
-every commit meets (`.jig/process/rules/rules-metarepo.md`, Metarepo), kept current by rerunning
-`init --meta` (in a job's worktree once trunk's config says `kind: meta`), so write none of them by hand. Commit `AGENTS.md` with the rest.
+Then run the plain `init`, and write by hand, in the same commit: `kind: meta` and the family's
+keys in `.jig/process/config.json` (`.jig/process/rules/rules-repos.md`, The config keys), the
+folder names in `genres` in `.jig/product/systems.json`, and an `### <genre>` term for each under
+`# Basic terms` in `docs/glossary.md`, where each genre is defined once: a genre gets no page of
+its own. Delete the `# <this repo>` product `init` seeded there: a docs-only repo builds none. Write each definition with the owner, or name it as remaining. When other repos hold a
+release of its text, also set `"held": true` (`.jig/process/rules/rules-docs.md`, Cites).
+
+**A pararepo** is a repo in a metarepo's family with code of its own: after the plain `init`,
+write `kind: para`, `type: mono` and `head` in its config by hand, and its name in the metarepo's
+`members`, each on its own trunk.
 
 Then:
 

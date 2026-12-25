@@ -24,7 +24,7 @@ Then read the No phase entries, `jig roadmap --json --phase "No phase"` (a parar
 - An entry that is really a review finding → it belongs in its job's deferred file, `.jig/process/deferred/<job>.md`, not both.
 - A page still carrying `## Undefined` (`jig survey` lists it) → each entry is a held staged doc or an idea in `.jig/product/ideas/` to propose, and the section goes. A `## Status` or `## Roadmap` section that says what is built or when is the same; one that describes the product's own thing (a status call, a state machine) stays.
 
-In a pararepo: the same cross-repo confusion twice is a glossary entry, a term in the metarepo's `docs/glossary.md`, proposed to the metarepo with `jig propose`.
+In a pararepo: the same cross-repo confusion twice is a glossary entry, a term in the metarepo's `docs/glossary.md`, staged there (`/jig:stage`).
 
 Don't file one-offs. Twice is the bar.
 

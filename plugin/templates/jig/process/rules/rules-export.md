@@ -73,10 +73,7 @@ several; the tag defaults to the newest release tag):
 
 `jig export --check [<public>] [<tag>]` exits 0 only when each public's clone at the tag (or the
 one named) is the export of the private repo's tag, file for file; with several publics and none
-named it needs the tag. `jig family` prints, per
-public, whether each remote can be read by anyone and whether that matches its visibility, the
-newest export against the newest release, and the count of open issues and pull requests on the
-public's remote.
+named it needs the tag.
 
 In a repo that exports, `jig release` tags and stops before `publish.sh`: it prints the
 publisher's step for each public, then the `publish.sh` command to run once the owner has read

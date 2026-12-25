@@ -64,7 +64,7 @@ designed in it, kept outside it: it holds the owner's running record of what it 
 what the repo will get. Its folder lives outside every repo, so no repo session can open it, and
 the owner's repos list points to it from the repo's entry: `designer` for the repo's own
 (`jig designer <repo>`), and one `product_designers` entry per product (`jig designer <repo>
---product <name>`), each run by the designer when it starts. No two pointers name one folder. A
+--product <name>`), each run by the designer when it starts. No two entries name one folder. A
 product designer reads, stages, sends and touches what the repo's designer does. A designer reaches
 its repo only by staging and by the inbox; it never edits a repo. It names itself in each file's
 `source:` and each message's `from:`, as `<repo>'s designer` or `<repo>'s designer for <product>`.

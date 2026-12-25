@@ -124,8 +124,8 @@ It isn't a monorepo.
 
 ### Pararepo
 
-A code, firmware or hardware repo that cites a metarepo as its trunk has it, pinning a release only for an artifact it consumes. It changes the
-metarepo only through a proposal branch. It isn't a fork or a submodule.
+A code, firmware or hardware repo that plans from a metarepo's roadmap and cites its docs. It asks
+the metarepo for a change by staging a file there. It isn't a fork or a submodule.
 
 ## Record
 
@@ -142,7 +142,7 @@ adding the record that replaces it.
 
 ### Ledger
 
-What holds an item only while it is open: ideas, workarounds, a pararepo's buffer claims, a job's
+What holds an item only while it is open: ideas, workarounds, a job's
 deferred findings. A settled item's file is deleted, and git keeps it. It isn't a record.
 
 ## Roadmap
@@ -150,7 +150,7 @@ deferred findings. A settled item's file is deleted, and git keeps it. It isn't 
 The owner's plan for a repo: its phases in order, each phase's scopes, and work named but not
 yet placed. It is a JSON file in jig's folder, and `jig roadmap show` draws it. Every stand-alone repo
 and metarepo keeps one. A pararepo with none of its own plans from its metarepo's, and a lone
-pararepo may keep its own (`rules-roadmap.md`, Moving in). Progress on it is worked out
+pararepo may keep its own (`rules-roadmap.md`, A roadmap moves by hand). Progress on it is worked out
 from merged work, and it isn't a task tracker anyone ticks.
 
 ### Item

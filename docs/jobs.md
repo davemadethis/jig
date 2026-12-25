@@ -25,6 +25,7 @@ Each job on the board has:
 | `owns` | files only this job may change while it's open |
 | `shares` | files it may change alongside other jobs |
 | `reserved` | scarce numbers it holds, like migration steps |
+| `allow_frozen` | the frozen systems it may change, each with your words for it |
 
 A scope's job has no worktree on the hubnode's machine. Its owns and shares come from the
 Touches of the specs the scope holds. Each entry it builds is one handoff of the job, and the
@@ -77,16 +78,17 @@ and `jig merge` lands it with no handoff note, gate or check.
 
 ## Rules from trunk
 
-The git hooks check eight rules before every commit:
+The git hooks check nine rules before every commit:
 
 - **R1.** The trunk checkout stays on trunk.
 - **R2.** A job is built in its own worktree. While jobs are open, a branch that's on no job is refused.
 - **R3.** A job changes only its owns, its shares, the common paths, or new files.
 - **R4.** Another open job's owned file is refused, even if this job lists it too.
-- **R5.** The board and the [roadmap](glossary.md#roadmap) change on trunk only. Two exceptions: a [pararepo](glossary.md#pararepo)'s branch may move its `pin`, and a [metarepo](glossary.md#metarepo)'s `propose/` branch that `jig propose` opened may change the roadmap, in a job opened on it and at that job's gate.
+- **R5.** The board and the [roadmap](glossary.md#roadmap) change on trunk only.
 - **R6.** A scarce number belongs to the one job that reserved it.
 - **R7.** A new [workaround](glossary.md#workaround)'s `WORKAROUND:` comment needs its workaround record in the same commit, and the record goes when the comment does.
 - **R8.** A job is gated only after the jobs in its `after` have merged.
+- **R9.** The code of a [system](glossary.md#system) the map marks `frozen` changes only in a job that has your waiver for it on trunk: an `Allow-Frozen: <system>` line in its spec, or your words in `jig open --allow-frozen`. With no job open, unfreeze the system first. A file in `derived_files` is the exception: a merge into trunk may rewrite it.
 
 The hooks run trunk's copy of `jig.py`, not the branch's. A branch can't weaken the rules it's
 judged by, and an old checkout still gets today's rules. `python3 .jig/jig.py rules` runs the

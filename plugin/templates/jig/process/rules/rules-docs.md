@@ -219,8 +219,8 @@ URL and hash to fetch it again. Notes stay committed, and so does every file the
   alike) and each level above it past the subsystem;
 - any other file in a page's folder or below it, outside the folders of its subsystems;
 - anything under a `datasheets/` folder, inside a page's folder or at `docs/datasheets/`;
-- in a metarepo, its decision registers, and its pages under a genre folder (`rules-metarepo.md`, A
-  metarepo's docs tree), not the code repo's tree;
+- in a metarepo, its decision registers, and its pages under a genre folder (Genre folders, below),
+  not the code repo's tree;
 - a decision register (a `DECISIONS.md` with rows) or a folder of decision records, and every
   file in that folder, until a job moves it into records in `.jig/product/decisions/` by hand (`rules-decisions.md`, Kept before jig).
 
@@ -259,7 +259,7 @@ the file is for:
   remap while it lasts.
 - `.jig/process/` is how the work is carried out and the records the workflow writes: the
   config, the rulesets, the templates, the scripts, the handoff notes, the ledgers,
-  `process.md`, and a pararepo's `meta-cache/`.
+  and `process.md`.
 
 `.jig/process/process.md` holds how the repository is worked wherever no other home takes it, one `##`
 section per topic, a new topic its own section. It is read on demand, never always-loaded, with
@@ -449,8 +449,7 @@ is on trunk.
 `shape` finding, or a `page` outside the tree that isn't a fold. It makes the `git mv`, renames
 the system's `page` and the `boards` entry naming the old path, drops the entry, and moves the page's
 other entries (an exception on its `contract` finding) to its new path. It drops an approval or
-a deferral whose finding no longer fires: that question is settled. What it can't do — a reference in another file, a
-`contract_paths` glob, a buffer claim per cached pointer, an edit — it prints for the
+a deferral whose finding no longer fires: that question is settled. What it can't do — a reference in another file, an edit — it prints for the
 session to make in the same commit, and an approved finding it can't carry out stays recorded.
 The usual refusals apply (open jobs, tracked changes), and it commits nothing. In a metarepo a
 page moves only in a job (M4): `--apply` lists the approved moves as the job's and makes none,
@@ -472,7 +471,7 @@ list of rows, one per cited file or section. A row has `cite`, `<repo>/<path>` w
 next heading of its level or higher), where `<repo>` is the cited repo's name in `jig repos`;
 `hash`, of that text as last read; `at`, the cited repo's commit it was read at; optional
 `guards`, globs of this repo's files that implement it, and `guarded`, the blob id of each of
-those files when the row was stamped; and optional `hold`, a release tag of the cited repo. A held row is that repo's pin, and it may name any registered repo. In a repo anyone can read,
+those files when the row was stamped; and optional `hold`, a release tag of the cited repo. A row, held or not, may name any registered repo. In a repo anyone can read,
 a repo outside its family is written as its token (`rules-workflow.md`, What a push may hold),
 and the row finds the repo by it. The list is
 written by a session and approved by the owner, a row at a time, and found again with a plain
@@ -517,3 +516,35 @@ A docs-only repo whose text others hold a tag of sets `"held": true` in
 `.jig/process/config.json`, since a repo can't see who cites it. There a change to a page under
 `docs/` comes with a line under `## Unreleased` in `CHANGELOG.md`, or a
 decision record (C2), judged on the branch since it left trunk.
+
+### A docs-only repo
+
+A **metarepo** (`kind: meta`) holds docs only: what belongs to no single product of its family. A
+claim about one product, a contract with an artifact, or a term whose code is in one repo lives in
+that repo, and everywhere else cites it as `<repo>/<path> § <section>` instead of restating it. A
+repo that wants another's text changed stages a file there (`rules-staging.md`). The hook holds
+two rules in a metarepo:
+
+- **M1** It holds no code: a source file outside `.jig/` is refused.
+- **M4** Its trunk takes only merges. jig's own files under `.jig/` are excepted, but not the
+  records and ideas, since a decision is reviewed work; a detached HEAD at trunk, or behind it, is
+  trunk. A fast-forward runs no hook, so its release and its pre-push check every first-parent
+  commit since the last release again.
+
+### Genre folders
+
+A metarepo's pages are `docs/<genre>/<name>.md`, or `docs/<genre>/<name>/<name>.md` once a page
+holds more than itself. A genre is a category of what the metarepo defines (products, features,
+concepts), with no page of its own; its term is an `### <genre>` heading under `# Basic terms` in
+`docs/glossary.md`, the one file directly in `docs/`. The optional `genres` in
+`.jig/product/systems.json` lists them; without it, any folder under `docs/` is one. `jig survey`
+names each page outside them, with where it goes.
+
+### Every copy
+
+A spec that changes a claim lists every place that states it, found by meaning, not only by its
+words, and its done-when covers each one: the claim's home is updated, and every other place
+becomes a citation of it. The list starts from `jig reading-list --claims <id or term>…`: every
+tracked line naming the decision record (a superseded one hops to its successor) or the term, its
+peer records by Touches, each marked `home`, `pointer` (a `§` reference or a link to the home) or
+`copy`. It finds names only; a copy in other words is the spec writer's to find.

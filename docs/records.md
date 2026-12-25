@@ -91,8 +91,7 @@ goes. `/jig:update` asks you once about the moves, as `/jig:decide` says.
 A repo keeps two kinds of file. A [record](glossary.md#record) is written once and changes
 only on its status line: a decision record, a [handoff](glossary.md#handoff) note, a retro. A
 decision record is deleted once a later one replaces it, and git keeps it.
-A [ledger](glossary.md#ledger) item lives only while it's open: an idea, a workaround, a buffer
-claim, a job's deferred findings. Once it's settled, its file is deleted and git keeps it.
+A [ledger](glossary.md#ledger) item lives only while it's open: an idea, a workaround, a job's deferred findings. Once it's settled, its file is deleted and git keeps it.
 
 ## Decisions
 
@@ -129,7 +128,7 @@ settles each one with you and deletes the file. `jig release` waits for that ret
 Every stand-alone repo and metarepo keeps a roadmap, with its empty structure if nothing else.
 `jig init` writes it, `jig update` adds it where it's missing, and a command that finds none on
 trunk writes it then. A pararepo with no roadmap of its own plans from its metarepo's; a lone
-pararepo may keep its own (`rules-roadmap.md`, Moving in). The roadmap lists
+pararepo may keep its own (`rules-roadmap.md`, A roadmap moves by hand). The roadmap lists
 phases in order, and each phase lists its
 [scopes](glossary.md#scope). A scope's text says what it is for, and its `holds` lists the work it
 plans, in the order it starts, by [item](glossary.md#item) id (`01KCZ3Q8M2V7H4N6PXRB5TAD9E`): staged docs in

@@ -4,7 +4,7 @@ A repo keeps two kinds of file. A **record** is written once and changes only on
 line: a decision record, a handoff note, a retro. A decision record is deleted once a later
 record replaces it, git keeping it, so the folder holds one record per decision in force. A **ledger** item lives
 only while it is open, and its file is deleted once it is settled, git keeping it: an idea, a
-workaround, a buffer claim, a job's deferred findings. This ruleset covers decisions, ideas, the
+workaround, a job's deferred findings. This ruleset covers decisions, ideas, the
 changelog and moves between repos.
 
 ## Decision records
@@ -61,15 +61,15 @@ Otherwise a record leaves its repo only by moving to another repo of its family,
 line (Moves). `jig decision <number>` reads a deleted record from git, with the record that
 superseded it.
 
-**Touches** names the pages the decision rules on, comma-separated, as pointers
+**Touches** names the pages the decision rules on, comma-separated
 (`<repo>/<path>`, `<repo>:<path>`, or a path of this repo's own), each page in either form. A
 page is a docs page: under `docs/`, or a system's page; in a metarepo, a page under
 `docs/`. A pararepo names its metarepo's page for anything they share (a product, feature,
-principle or concept: `<meta>/docs/<genre>/<page>.md`, read from the cache of its trunk) and its
+principle or concept: `<meta>/docs/<genre>/<page>.md`, read on its trunk) and its
 own pages for what is its alone; a metarepo names only its own pages; a repo with neither names
 its own docs pages. A bare `docs/…` is always this repo's page: a metarepo named `docs` is
-reached as `docs:<path>`. With no cache, a metarepo pointer is checked for its shape
-only, a docs page. Pages are the shared vocabulary, so two repos laying one feature out in
+reached as `docs:<path>`. With the metarepo out of reach, a path to its page is checked for its
+shape only, a docs page. Pages are the shared vocabulary, so two repos laying one feature out in
 different folders still meet on it.
 
 Not every decision rules on a page. One that rules on a term, such as how products are named,
@@ -77,7 +77,7 @@ names it in the glossary: `docs/glossary.md § <term>` (`<meta>/docs/glossary.md
 a pararepo), the term a heading there at any of its three levels, matched whole. A genre's term
 is its glossary heading. `§` names a glossary term only, never a heading of another page, and a
 term holding a parenthesis can't be named. A term may hold a comma: what follows it up to the
-next pointer is the term's. One that rules on no page and no term, such as a rule for the whole
+next path is the term's. One that rules on no page and no term, such as a rule for the whole
 repo, says so as the whole field: `none — <reason>`, with an em dash or ` - `. The review reads
 the reason.
 
@@ -87,11 +87,11 @@ situation with different outcomes, and this sentence is where a reader sees that
 No hook judges it; the review reads it.
 
 **Peers.** Two records in force are peers when their Touches name one page, in either form, or
-one names a page above the other's, or both name one glossary term. A pointer to the whole
+one names a page above the other's, or both name one glossary term. A path to the whole
 glossary meets every term, and a term never meets the pages of its genre. A record that touches
 none has no peers. Peers come from this repo's records; in a pararepo, from the metarepo's on its
 trunk; in a metarepo, from each registered pararepo's on its trunk (`jig repos`). Records jig
-can't read (no cache, a pararepo not found) are named.
+can't read (a repo not found) are named.
 `jig decision <n> --peers` prints a record's peers with their rule sentences; `<repo>/<n>`
 picks the repo when the number is in more than one. In a metarepo, `jig survey` names each of
 its pages two pararepos' records touch while none of its own does: that ruling is probably the
@@ -170,20 +170,27 @@ release:
   heading instead.
 - Deprecate before removing: a removal names the release that deprecated it.
 - A yanked release keeps its section, with ` [YANKED]` on its heading and one line under it
-  saying why and what to pin instead.
+  saying why and what to use instead.
 
 **Released sections** are frozen: they are what that version told its readers. Any change to
-one is refused (M3), except adding ` [YANKED]` and its line. `jig release` renames
+one is refused, except adding ` [YANKED]` and its line. `jig release` renames
 `## Unreleased` to the version's heading and adds an empty one above it. A repo that never
 releases just grows Unreleased. On a branch, the changelog is judged from where the branch left
 trunk, as the records are.
 
 ## Moves
 
-In a repo of a family (`rules-metarepo.md`, `rules-pararepo.md`), a claim is handed to the repo
+In a repo of a family (`rules-repos.md`, Family), a claim is handed to the repo
 that owns it, down to a pararepo, up to the metarepo, or sideways to another pararepo
-(`rules-metarepo.md`, What the metarepo holds). A record, an idea, a page or a section moves;
-`jig move` runs both steps. The commit removing it here adds its **move line** under
+(`rules-docs.md`, A docs-only repo). A record, an idea, a page or a section moves, and
+`jig move <what> --to <repo> [--as <path>]` does both ends, one step per `--apply`; without it, it
+prints each step's state. Step 1 writes `.jig/project/specs/move-<slug>.md` here and stages the
+text in the receiver with its `moved-from:` header, for a job there to land. Step 2, once the
+receiver's trunk holds the moved-from line, removes the thing here in the job opened from that
+spec, whose merge closes it, and prints each line of the metarepo that still names it here, to ask
+for by a staged file. What the receiver does with the file is its owner's word: a drop is answered
+by deleting the move's spec here. A moved page's roadmap `touches` is re-pointed by the merge
+(`rules-roadmap.md`, Roadmap). The commit removing it here adds its **move line** under
 `## Unreleased` `### Removed`, its forwarding address:
 
 ```
@@ -229,10 +236,10 @@ other repo now. A target that repo lacks is refused, naming the file it read, an
 that can't be reached passes with a warning.
 
 Released, the line is frozen like any change line, so the map from old path to new home needs
-no history: a supersedes chain that reaches a moved record ends at its pointer, and `jig
-decision`, `jig reading-list --claims`, `jig sync` names it, matched by
+no history: a supersedes chain that reaches a moved record ends at its new path, and `jig
+decision` and `jig reading-list --claims` name it, matched by
 number (`D-2` is `D-0002`). At the receiving end, `jig decision <n>` prints `moved from
-<pointer>`. For a moved record, `jig decision` reads it from git, with the commit and release it
+<repo>/<path>`. For a moved record, `jig decision` reads it from git, with the commit and release it
 stood in.
 
 ## Kept before jig
