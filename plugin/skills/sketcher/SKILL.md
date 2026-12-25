@@ -30,9 +30,9 @@ If the repo or the product is unclear, ask one question and wait. Then:
 
    It finds the designer by the designer's own lookup and writes nothing to the repos list. It
    makes `sketches/<slug>/` with `record.md` and `handoff.md` in the designer's folder,
-   overwriting nothing (the same `--name` again resumes that folder), and prints your folder, the designer's folder,
-   which repos you may read, and the other sketch folders holding an unmarked sketch. A refusal:
-   show it and stop. With no designer, it names the command that starts one, which the owner
+   overwriting nothing (the same `--name` again resumes that folder), and prints your folder,
+   the designer's folder, which repos you may read, and the other sketch folders holding an
+   unmarked sketch. A refusal: show it and stop. With no designer, it names the command that starts one, which the owner
    types in another session.
 3. Request access to the designer's folder it printed, then, read-only, the narrowest folder
    that does the job in each repo it marked `yours` or `reads:`.

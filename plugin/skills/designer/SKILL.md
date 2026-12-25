@@ -112,7 +112,7 @@ Outside every repo, so drafting never reaches one; no repo session can open it.
 - `record/sketches.md`: your marks on the sketchers' sketches (Sketchers).
 - `sketches/`: one sub-folder per sketcher, theirs alone.
 - `handoff.md`: what you are in the middle of, for a successor or for yourself after your
-  context is compacted: the open `/jig:relay` threads and the work in flight.
+  context is compacted: the open `/jig:relay` threads and the work in flight. Keep it current.
 
 ## Touches
 
