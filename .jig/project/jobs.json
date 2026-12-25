@@ -137,7 +137,7 @@
   },
   "record-and-handoff": {
     "spec": ".jig/project/specs/record-and-handoff.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/skills/checkpoint/SKILL.md",
@@ -155,7 +155,8 @@
       "plugin/skills/designer/SKILL.md",
       "docs/glossary.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "staged-source-visible": {
     "spec": ".jig/project/specs/staged-source-visible.md",
