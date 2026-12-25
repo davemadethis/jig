@@ -36,8 +36,8 @@ Report the output, then say what it means in a few lines:
     what they established goes to its system's page, and the file is deleted.
   - Anything else goes where its line in `.jig/process/rules/rules-docs.md` (Homes) says.
 
-  Put each proposal to the owner, and wait for the answer on each, recorded in `findings`, before
-  anything is moved, deleted or listed.
+  Put each proposal to the owner, and wait for the answer on each before anything is moved,
+  deleted or listed.
   If a directory ships markdown as code, list it under `not_docs` in `.jig/product/systems.json` as a glob
   such as `dir/**`. Survey names any `not_docs` glob that matches no file.
 - **Rules files, copies, pages.** Survey checks every Markdown file against the homes

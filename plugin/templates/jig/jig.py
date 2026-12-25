@@ -5341,8 +5341,10 @@ def origins(root: Path, paths: list[str], files: list[str]) -> dict[str, dict]:
     name the file. {} for a file no commit added yet. One `git log` for them all."""
     if not paths:
         return {}
-    # -c: a file added in a merge commit itself shows in no parent's diff.
-    raw = git("-c", "core.quotePath=false", "-c", "log.showSignature=false", "log", "--topo-order", "-c", "-M100%",
+    # -c: a file added in a merge commit itself shows in no parent's diff. Its status has a letter
+    # per parent (AA, or AR when the merge moved what one side added), where a plain move has a score.
+    raw = git("-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.showSignature=false",
+              "log", "--topo-order", "-c", "-M100%",
               "--name-status", "--format=%x00%H%x1f%P%x1f%h%x1f%as%x1f%s", "HEAD", cwd=str(root))
     parents: dict[str, list[str]] = {}
     subjects: dict[str, str] = {}
@@ -5355,7 +5357,7 @@ def origins(root: Path, paths: list[str], files: list[str]) -> dict[str, dict]:
         sha, above, short, day, subject = head.split("\x1f", 4)
         parents[sha], subjects[sha] = above.split(), subject
         for status, *names in (c.split("\t") for c in changes if "\t" in c):
-            now = then.pop(names[-1], None) if set(status) == {"A"} or status.startswith("R1") else None
+            now = then.pop(names[-1], None) if set(status) <= {"A", "R"} or status.startswith("R1") else None
             for p in now or ():
                 if status.startswith("R1"):
                     then.setdefault(names[0], set()).add(p)
@@ -20095,13 +20097,13 @@ def home_findings(root: Path, after: list[str], board: dict, reviewed: list[str]
                 out.append((f, f"off the page contract ({RULES_DIR}/rules-docs.md, Documentation): "
                             + "; ".join(probs) + ". On the owner's yes, edit it where it sits"
                             + state_tag({"kind": "contract", "path": f, "problems": probs}, rec)))
-    out += [(h["path"], f"no home: it goes to {h['to']}, {stray_fix(h['to'])}") for h in homes
-            if h["kind"] == "stray" and h["to"] and h["to"] != GLOSSARY]
+    origin = origins(root, [h["path"] for h in homes if h["kind"] == "stray"], after)
+    out += [(h["path"], f"no home: it goes to {h['to']}, {stray_fix(h['to'])}\n      {origin_line(origin[h['path']])}")
+            for h in homes if h["kind"] == "stray" and h["to"] and h["to"] != GLOSSARY]
     out += [(f, fix) for f, fix in homes_findings(root, after, board, read)
             if f not in reviewed]
     strays = [h["path"] for h in homes if h["kind"] == "stray" and not (h["to"] and h["to"] != GLOSSARY)]
     if strays:
-        origin = origins(root, strays, after)
         out.append((f"{len(strays)} document{'s have' if len(strays) > 1 else ' has'} no home", "`/jig:survey`"
                     + "".join(f"\n      {f}: {origin_line(origin[f])}" for f in strays)))
     return out

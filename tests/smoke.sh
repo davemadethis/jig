@@ -4996,6 +4996,11 @@ expect_pass sh -c "echo \"\$0\" | grep -A1 '^  tools/bench/README.md ' | grep -q
 && ! echo \"\$1\" | grep -q 'never read since'" "$cold" "$out"
 msg="origin: a stray only code names prints what names it, its job, and the not_docs glob of its folder"
 expect_pass sh -c "echo \"\$0\" | grep -A2 '^  tools/gauge/README.md .*; named by tools/gauge/run.sh\$' | tr '\n' ' ' | grep -q 'job gauge .*tools/gauge/\*\*. under .not_docs. in .jig/product/systems.json'" "$out"
+msg="origin: a file the merge itself moved is the merge's, with its job"
+git checkout -qb late && printf '# L\n\nlate\n' > old/late.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "late: a file" && git checkout -q main
+git mv old bench && git -c core.hooksPath=/dev/null commit -qm "old is bench"
+git -c core.hooksPath=/dev/null merge -q --no-ff --no-commit late >/dev/null 2>&1; git add -A && git -c core.hooksPath=/dev/null commit -qm "merge late"
+expect_pass homes "assert (h['bench/late.md']['origin']['subject'], h['bench/late.md']['origin']['job']) == ('merge late', 'late'), h['bench/late.md']['origin']"
 msg="origin: a code file in no system and an orphan datasheet carry it on their own line"
 expect_pass sh -c "echo \"\$0\" | grep -q '^  lib.py: added .*straight to trunk' && echo \"\$0\" | grep -q '^  docs/x/datasheets/a.pdf: added .*straight to trunk'" "$out"
 
