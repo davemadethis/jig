@@ -20,6 +20,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - `/jig:checkpoint`, typed in a designer's or a sketcher's chat, brings its record and its handoff up to date: before a compaction, or before you change direction.
 - A sketcher may stage its own ready sketch on your word, by `/jig:stage`. It lists the file under `## Staged` in its record, and `jig designer` prints it until the designer marks it `staged by the sketcher <date>`.
 - Firmware rules for a repo that builds firmware: `rules-firmware.md` (F1 to F16: compiler flags, memory, stacks and interrupts, layouts, what counts as verified) and `.jig/process/scripts/elf_ksf_check.py`, which checks C files' complexity and the built image's banned symbols and size. Set `"firmware": true` in `.jig/process/config.json` and run `/jig:update` to get both; a repo that lists `boards` in its systems map gets them at its next update. Then add the check's step to `.jig/process/scripts/check.sh`, as the ruleset shows; `jig survey` says when it is missing. Every other repo gets neither.
+- A system in `.jig/product/systems.json` may carry `"frozen": true`, its subsystems with it: a change to its code is refused at commit and at `jig gate` (R9) unless trunk holds the owner's waiver for that job, as `Allow-Frozen: <system>` in its spec or `jig open --allow-frozen "<system>: <owner's words>"`. `jig open` and `jig rig` name a frozen system a spec reaches, and `jig survey` lists them.
 
 ### Changed
 
