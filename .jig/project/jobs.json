@@ -158,20 +158,6 @@
     "reserved": {},
     "check": "batch"
   },
-  "staged-source-visible": {
-    "spec": ".jig/project/specs/staged-source-visible.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "CHANGELOG.md",
-      "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/subnode/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-staging.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "hazards-release-gate": {
     "spec": ".jig/project/specs/hazards-release-gate.md",
     "state": "claimed",
