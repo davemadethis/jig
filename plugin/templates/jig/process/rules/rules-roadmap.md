@@ -147,8 +147,7 @@ keeps one roadmap with no product level in it.
   An item lives in the repo that builds it: the pararepo its product's `Repo:` names,
   else the metarepo. A pararepo's item gets its id from `jig item id`, the metarepo's hubnode holds it
   by that id, and a staged doc is then tracked on the pararepo's trunk. An entry's state is read on the
-  trunk of the repo whose item it is, each time it is asked for, so nothing is copied and no repo tells another
-  that an item ended; an entry no repo reached here has reads *not reached*, and frees nothing. An item another repo
+  trunk of the repo whose item it is, each time it is asked for; an entry no repo reached here has reads *not reached*, and frees nothing. An item another repo
   split or joined reads *under way* until each item it became has ended, and its entry stays until
   the owner's roadmap change puts the new ids in its place: `jig item split` and `join` in a
   pararepo say to stage that `roadmap` file. A repo of the family that isn't on this machine is named,

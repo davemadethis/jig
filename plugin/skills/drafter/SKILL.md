@@ -159,7 +159,7 @@ Run in the draft job's worktree the hubnode names, and commit there: the merged 
      may be a staged file, its content the input. Write the
      merged spec, then `jig item join <each input's id> --into <the merged spec>` in the trunk
      checkout: the merged spec names each on its `joined-from:` line, the inputs end, and the
-     roadmap's holds and waits follow. A decisions file isn't joined: name its id in a
+     roadmap's entries and waits follow. A decisions file isn't joined: name its id in a
      `Source:` line, and it is left `noted` once the job merges, for the hubnode's step
      (`/jig:hubnode`, Merging).
    - `## Done when`: each input's items as a labelled group (`From <input>:`), wording kept.

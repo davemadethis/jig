@@ -72,7 +72,7 @@ Work lives in the repo that builds it. A pararepo's staged files and specs stay 
 and the metarepo's roadmap holds their ids. The pararepo asks for a
 hold in that same way, naming the item by its id (`jig item id`). `jig roadmap`, in the metarepo or
 any pararepo, reads each item's state on its own repo's trunk as it runs, so work that lands in one
-repo shows done in all of them with nothing sent or recorded. An item whose repo isn't on this
+repo shows done in all of them. An item whose repo isn't on this
 machine reads `not reached`, and whatever waits on it keeps waiting.
 
 A family has one roadmap when its metarepo has one. Where the metarepo has none, each pararepo keeps

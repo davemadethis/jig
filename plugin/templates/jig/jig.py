@@ -1707,6 +1707,10 @@ def cmd_install_hooks(root: Path, args) -> int:
     for h in unused_hooks():
         h.unlink()
         print(f"removed hook {h.name}, which jig no longer runs")
+        # The repo's own, which jig's ran first: git runs it by itself again.
+        if (kept := hooks / f"{h.name}.local").exists():
+            kept.rename(h)
+            print(f"put back the repo's own {h.name}")
     # Opt-in marker for the Claude Code plugin's own hooks. It lives in .git/, which is
     # never cloned or committed, so a repo you fetched cannot enable them for itself.
     (common / "jig").mkdir(exist_ok=True)
@@ -4218,8 +4222,6 @@ def section_items(lines: list[str]) -> list[str]:
     return out
 
 
-# The fold-in line for one roadmap item a change reached. The gate and merge parse it back,
-# so a change here changes ITEM_LINE too.
 CLIP = 60
 def clip(text: str) -> str:
     return text if len(text) <= CLIP else text[:CLIP].rstrip() + "…"
@@ -13593,10 +13595,11 @@ REPO_ITEM = re.compile(rf"([^\s:/]+):({ITEM_ID})")
 
 def after_file(name: str, phases=()) -> bool:
     """Whether an `after:` entry is a file's name rather than a roadmap ref, an item's id or
-    another repo's item: a ref is one of PHASES or holds a `/`. An entry holding a space or a `:`
-    is no file unless it ends in `.md`, so words after a name are refused as a ref to nothing
-    instead of waiting for no file."""
-    return name.endswith(".md") or not (name in phases or re.search(r"[/\s:]", name) or re.fullmatch(ULID, name))
+    another repo's item: a ref is one of PHASES or holds a `/`. One holding a `:` is never a file,
+    and one holding a space only when it ends in `.md`, so words after a name, or another repo's file,
+    are refused as a ref to nothing instead of waiting for no file."""
+    return ":" not in name and (name.endswith(".md")
+                                or not (name in phases or re.search(r"[/\s]", name) or re.fullmatch(ULID, name)))
 
 
 def after_names(head: dict, phases=()) -> list[str]:
@@ -14361,6 +14364,15 @@ def message_ends(text: str) -> dict[str, str]:
         if m.group(1) == "resolve" and CARRIED_SUBJECT.match(m.group(0)):
             continue
         out.setdefault(m.group(3), "done" if m.group(1) == "resolve" else "cancelled")
+    return out
+
+
+def message_successors(text: str) -> dict[str, list[str]]:
+    """Each id commit messages TEXT split or joined, to the ids it became."""
+    out: dict[str, list[str]] = {}
+    for m in END_SUBJECT.finditer(text):
+        if m.group(2):
+            out.setdefault(m.group(3), re.findall(ITEM_ID, m.group(0).rpartition(" into ")[2].rpartition(" (")[0]))
     return out
 
 
@@ -15848,13 +15860,10 @@ def family(root: Path | None = None, trunk: str = "") -> "Family":
 def repo_states(snap: Snapshot) -> "Callable[[str], str]":
     """A reader of each item's state in SNAP's repo, as another repo asks it: "" for an id that repo
     never had. An item split or joined there keeps the id asked by, so it reads under way until
-    each item it became has ended."""
+    each item it became has ended: one its trunk doesn't know yet is a staged file still to do."""
     state = entry_states(snap)
     known = set(item_index(snap)) | set(ended_items(snap)) | set(carried_items(snap))
-    became: dict[str, list[str]] = {}
-    for i, (_, head) in item_heads(snap).items():
-        for old in header_list(head.get("split-from")) + header_list(head.get("joined-from")):
-            became.setdefault(old, []).append(i)
+    became = message_successors(trunk_messages(snap))
 
     def read(entry: str) -> str:
         if entry not in known:
@@ -15870,7 +15879,8 @@ def repo_states(snap: Snapshot) -> "Callable[[str], str]":
 def family_states(snap: Snapshot, fam: "Family | None") -> "Callable[[str], str]":
     """Each entry's state, read live: this repo's items at SNAP, another family repo's at its trunk
     (FAM's snapshots), `not reached` where no repo of the family on this machine has the item."""
-    own = entry_states(snap)
+    # A pararepo's split leaves the old id in the metarepo's roadmap, so its own reader follows it too.
+    own = (repo_states if fam is not None and fam.kind == "para" else entry_states)(snap)
     # An id names no repo: each repo is asked whether it has the item.
     here = set(item_index(snap)) | set(ended_items(snap)) | set(carried_items(snap))
     others = [read_once(repo_states, sn) for _, sn in (fam.others if fam is not None else [])]
@@ -16538,7 +16548,7 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
                         if selfwait:
                             hs = [e] + [x for x in hs if x != e]
                             said.append(f"{holder} waited on {e}, now its own: dropped that wait, "
-                                        f"{e} first in {holder}'s holds")
+                                        f"{e} first in {holder}'s entries")
                         if hs:
                             sc["entries"] = hs
                         else:
