@@ -77,9 +77,10 @@ The subnode puts `src/other.py` back and commits again. If the job really needs 
 hubnode adds it with `python3 .jig/jig.py share greeting src/other.py`.
 
 **5. Review.** The worker starts `/jig:reviewer` as a subagent, in a fresh context: it sees the
-diff, the spec and the rules, and none of the conversation. The worker records the review in the
-job's worktree. The record says the reviewer's [tier](docs/glossary.md#tier) and
-[effort](docs/glossary.md#effort), and how many blocking findings it left:
+diff, the spec and the rules, and none of the conversation. The reviewer records its own verdict
+in the review checkout, so the worker can't change it. The record says the reviewer's
+[tier](docs/glossary.md#tier) and [effort](docs/glossary.md#effort), and how many blocking
+findings it left:
 `python3 .jig/jig.py reviewed --tier 2 --effort 2 --blocking 0`.
 
 **6. Hand off.** The worker runs `python3 .jig/jig.py handoff`, which writes a note naming
