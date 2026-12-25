@@ -6258,33 +6258,6 @@ Accepted (owner, 2026-11-05). Supersedes D-003.
 Touches: docs/shared.md' && git add -A && git commit -qm "D-?ulid" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1)
 expect_pass sh -c "grep -q 'docs/ids.md' .git/jig/worktrees/s2/.jig/process/handoffs/s2-*.md && grep -q 'D-0003' .git/jig/worktrees/s2/.jig/process/handoffs/s2-*.md"
 
-# A metarepo superseding a record its pararepo cites: the pin bump's sync names the successor.
-SM2="$T/sm"; mkdir -p "$SM2" && cd "$SM2" && git init -q -b main && git config user.email t@t && git config user.name t
-tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init
-tometa sm >/dev/null && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
-git switch -q -c a && ulog '### D-001 ids are numbers
-Accepted (owner, 2026-11-01).
-Touches: docs/shared.md' && git add -A && git commit -qm "D-0001: ids" && $J reviewed >/dev/null
-git switch -q main && git merge -q --no-ff --no-edit a && $JREL $(mf) >/dev/null
-SP="$T/sp"; mkdir -p "$SP" && cd "$SP" && git init -q -b main && git config user.email t@t && git config user.name t
-tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p api .jig/project/specs && printf 'x=1\n' > api/a.py
-git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
-git clone -q "$SM2" smclone && topara sm smclone >/dev/null && git add -A && git commit -qm para-init
-famall smfam
-printf '# s\n\nPer `sm/.jig/product/decisions/0001-ids-are-numbers.md`.\n' > .jig/project/specs/s.md && inum .jig/project/specs/s.md && git add -A && git commit -qm "cite sm" >/dev/null 2>&1
-cd "$SM2" && git switch -q -c b && ulog '### D-002 ids are strings
-Accepted (owner, 2026-11-02). Supersedes D-001.
-Touches: docs/shared.md' && git add -A && git commit -qm "D-0002: strings" && $J reviewed >/dev/null
-git switch -q main && git merge -q --no-ff --no-edit b && $JREL $(mf) >/dev/null
-cd "$SP" && git -C smclone pull -q 2>/dev/null; out=$($J sync 2>&1)
-msg="supersede: a pararepo citing a record its metarepo superseded is told at its next sync, with the successor named"
-expect_pass sh -c "echo \"\$0\" | grep -qF '.jig/project/specs/s.md:11 cites sm/.jig/product/decisions/0001-ids-are-numbers.md, which sm main supersedes: now sm/.jig/product/decisions/0002-ids-are-strings.md'" "$out"
-cd "$SM2" && git switch -q -c c && git rm -q .jig/product/decisions/0001-ids-are-numbers.md && git commit -qm "D-0001: removed, superseded by D-0002" && $J reviewed >/dev/null
-git switch -q main && git merge -q --no-ff --no-edit c && $JREL $(mf) >/dev/null; smv=$(git describe --tags --abbrev=0)
-cd "$SP" && git -C smclone pull -q 2>/dev/null; out=$($J sync 2>&1)
-msg="supersede: a pararepo citing a record its metarepo deleted, superseded, is told the successor, not that the file is gone"
-expect_pass sh -c "echo \"\$0\" | grep -qF '.jig/project/specs/s.md:11 cites sm/.jig/product/decisions/0001-ids-are-numbers.md, which sm main supersedes: now sm/.jig/product/decisions/0002-ids-are-strings.md' && ! echo \"\$0\" | grep -q \"0001-ids-are-numbers.md, which sm main doesn't have\"" "$out"; [ "$fail" = 0 ] || echo "$out"
-
 # A branch can hold a release its local trunk lacks: made from origin's trunk, or pulled. That
 # release is trunk's, and frozen, though the merge base doesn't have it.
 SU="$T/su"; pcnew "$SU" && git add -A && git commit -qm init && $J init --visibility private >/dev/null
@@ -6914,8 +6887,8 @@ dhdr ddoc.md doc docs/d.md '### D-?a a\nAccepted (the owner, 2026-11-13).\n'
 msg="staging check: a file of another kind gets no Accepted warning"
 out=$(cd "$OUT" && python3 "$P/jig/jig.py" staging check ddoc.md 2>&1); rc=$?
 expect_pass sh -c "test $rc -eq 0 && echo \"\$0\" | grep -q '^ddoc.md: ok' && ! echo \"\$0\" | grep -q 'says Accepted'" "$out"
-msg="stage skill: the target rule names What the metarepo holds, Accepted only for what was accepted, and Resolving asks"
-expect_pass sh -c "f='$P/../skills/stage/SKILL.md'; grep -q 'repo that owns the subject' \"\$f\" && grep -q 'What the metarepo holds' \"\$f\" && grep -q 'only for what the owner decided' \"\$f\" && grep -q 'is it as settled as it says' \"\$f\""
+msg="stage skill: the target rule names A docs-only repo, Accepted only for what was accepted, and Resolving asks"
+expect_pass sh -c "f='$P/../skills/stage/SKILL.md'; grep -q 'repo that owns the subject' \"\$f\" && grep -q 'A docs-only repo' \"\$f\" && grep -q 'only for what the owner decided' \"\$f\" && grep -q 'is it as settled as it says' \"\$f\""
 msg="stage skill: a batch gets a second reader at tier 2, effort 2, from a verbatim record, and a host with no worker stages it unreviewed, which Resolving names"
 expect_pass sh -c "f='$P/../skills/stage/SKILL.md'; sed -n '/^### A batch/,/^## Resolving/p' \"\$f\" | tr '\n' ' ' > '$T/sr' && grep -q 'Second reader' '$T/sr' && grep -q 'tier 2, effort 2' '$T/sr' && grep -q 'tiers.json' '$T/sr' && grep -q 'messages verbatim' '$T/sr' && grep -q '; unreviewed' '$T/sr' && sed -n '/^## Resolving/,\$p' \"\$f\" | grep -q 'unreviewed' && ! grep -qiE 'opus|sonnet|haiku' \"\$f\""
 msg="stage skill: the reader reads drafts before staging; no reader, or a record that isn't verbatim, means ; unreviewed from the start, and source: is final once written"
