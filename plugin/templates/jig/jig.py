@@ -3763,7 +3763,8 @@ def cmd_reviewed(root: Path, args) -> int:
         review_co = None
     if review_co and not here and not draft:
         die(f"nothing recorded: the review of {job_name} is its reviewer's to record, in "
-            f"{scratch_path('review', job_name)}")
+            f"{scratch_path('review', job_name)}. If that reviewer is gone, `jig checkout review {job_name}` "
+            "again and start a fresh one")
     if review_co:
         problem = checkout_problem(review_co, scratch_path("review", job_name))
         if problem:

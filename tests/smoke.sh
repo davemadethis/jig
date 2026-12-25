@@ -993,7 +993,7 @@ expect_pass sh -c "echo \"\$0\" | grep -qx 'Worktree: $W/review-k' && test \"\$(
 (cd $W/k && printf 'y\n' >> k/x.txt && git commit -qam "worker goes on")
 msg="reviewed: in the job's worktree it is refused while review-k exists: the verdict is its reviewer's"
 out=$(cd $W/k && $J reviewed --tier 2 --effort 2 --blocking 0 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"its reviewer's to record, in $W/review-k\" && test ! -e .git/jig/reviewed.log" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"its reviewer's to record, in $W/review-k. If that reviewer is gone, .jig checkout review k. again\" && test ! -e .git/jig/reviewed.log" "$out"
 msg="reviewed: blocking findings recorded in the review checkout without their text are refused"
 out=$(cd $W/review-k && $J reviewed --tier 2 --effort 2 --blocking 1 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'give the findings on stdin' && test -d $W/review-k" "$out"

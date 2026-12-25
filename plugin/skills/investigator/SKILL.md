@@ -77,7 +77,7 @@ If the fix is a workaround:
 Commit the spec, then message the hubnode each of its findings: the owner rules on each before
 any fix. Write the rulings into the spec, then make the fix yourself on the job's branch, in this
 session. You have one strike (`.jig/process/rules/rules-workflow.md`, Contracts). Run the checks, commit, then start
-the reviewer of your fix and record its result as `/jig:worker` (Review) says: a review-change.
+the reviewer of your fix as `/jig:worker` (Review) says: a review-change, which it records itself.
 
 - **Clean:** carry the job on as `/jig:worker` says, through the should-fix round and the handoff.
 - **Blocked:** write the fix brief at the path `jig reviewed` printed,
