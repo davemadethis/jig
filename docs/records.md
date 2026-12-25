@@ -191,7 +191,8 @@ the repo lands it or drops it. A feature request comes back as a spec that lists
 had to fill in, so you can correct the reading before anything's built.
 
 `python3 .jig/jig.py staging` lists what's waiting. A release is refused while anything is still
-staged.
+staged, and while a `.jig/product/cites.json` row is changed, missing, behind or not reached,
+or the file has the wrong shape.
 
 ## Releases
 
