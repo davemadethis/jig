@@ -4408,7 +4408,7 @@ msg="removals M1: a metarepo branch removing a code file committed with --no-ver
 cd "$RM" && printf 'x=1\n' > tool.py && git add tool.py && git commit -q --no-verify -m code
 git switch -q -c drop-tool && git rm -q tool.py; expect_pass git commit -qm "TOOL: drop tool"
 msg="removals: rules-jobs.md says a delete and a rename count, and P2's row names them"
-expect_pass sh -c "grep -q 'a rename changes both of its paths: R3–R5, P1, P2 and P4 count each' '$P/jig/process/rules/rules-jobs.md' && grep '^| P2 |' '$P/jig/process/rules/rules-pararepo.md' | grep -q 'a delete, or a rename from one'"
+expect_pass sh -c "grep -q 'a rename changes both of its paths: R3–R5, R9, P1, P2 and P4 count each' '$P/jig/process/rules/rules-jobs.md' && grep '^| P2 |' '$P/jig/process/rules/rules-pararepo.md' | grep -q 'a delete, or a rename from one'"
 }
 
 # ---------------------------------------------------------------- feedback
