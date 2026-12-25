@@ -156,7 +156,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `install-hooks` | 0.3.0 | owner, `jig init`, `jig update` | (re)write the git hooks |
 | `status` | 0.3.0 | anyone | Jobs, states, how far behind trunk |
 | `open` | 0.3.0 | hubnode | Open a job |
-| `checkout` | next | hubnode | Make a role's checkout (a review, a check, a publish); the command that records its work removes it |
+| `checkout` | next | hubnode; for a review, whoever starts the reviewer | Make a role's checkout (a review, a check, a publish); the command that records its work removes it |
 | `send` | 0.20.0 | any node | Write a message for the hubnode into the trunk checkout's inbox |
 | `watch` | 0.20.0 | a hook, the hubnode | Block until a message with a need reaches the inbox; exit naming it |
 | `share` | 0.13.0 | hubnode | Add paths to an open job's shares |
@@ -170,7 +170,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `glossary` | 0.17.0 | anyone | A glossary term: its heading path, definition, fields and controlling repo; `glossary add` writes one in its sorted place |
 | `sync` | 0.3.0 | worker, hubnode | Bring in the upstream: trunk on a job; the metarepo on a pararepo's trunk |
 | `cites` | next | anyone | The rows of `.jig/product/cites.json` whose cited text changed, is missing or a held tag is behind |
-| `reviewed` | 0.3.0 | hubnode, reviewer | Record that HEAD has had its review |
+| `reviewed` | 0.3.0 | whoever started the reviewer: the worker, the investigator or the hubnode | Record that HEAD has had its review |
 | `roles` | 0.13.0 | anyone | Each role's model tier and effort in effect |
 | `flows` | 0.13.0 | anyone | Each workflow's steps, who does each, and its session links |
 | `next` | 0.13.0 | anyone | A job's next step, who does it, and in which session |

@@ -26,7 +26,7 @@ refuses a step taken out of order.
 | Role | Tier, effort | Steps it owns | An override must keep |
 |---|---|---|---|
 | drafter | 2, 2 | spec, group (one spec from several that build one thing), sort | — |
-| investigator | 2, 1 | bug, then the spec for what it found | tier no worse than the drafter's; effort no lower |
+| investigator | 2, 1 | investigate, then the spec for what it found | tier no worse than the drafter's; effort no lower |
 | worker | 2, 3 | work, handoff, fixes, hand-resolved syncs | tier no better than the drafter's; effort lower |
 | reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review), read (a draft against its sources); always a fresh context | tier no worse than the worker's; any effort |
 | checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey | nothing: fixed commands |
@@ -44,17 +44,17 @@ job's worker); `⇢` starts a new one, or a reviewer's fresh context.
 
 A **fresh context** is a subagent or a session given only the inputs `/jig:reviewer` names, which
 has seen none of the conversation. Every review runs in one, a draft's read too. The session that
-holds a job's build starts its reviewer, a new one each time, and records what it found; the
-hubnode starts a draft's reader.
+holds a job's build starts its reviewer, a new one each time; the hubnode starts a draft's reader,
+and a job's reviewer where the host has no subagents. Whoever started it records the review.
 
 | Workflow | Steps | Trigger | Controls |
 |---|---|---|---|
 | Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `jig open` | merge only on the owner's word or a live grant's |
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a worker's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
-| Bug | bug → spec ⇢ Job | a worker's third blocking review, a feedback group, or the owner's `/jig:investigator` | in a job, the investigator's one fix round, then a new worker; never on a session's own reading that something is broken |
-| Feedback | group + sort ⇢ bug + spec ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one bug + spec per root cause; an obvious flaw skips bug, into an unopened spec or the round's fix spec |
-| Draft | spec \| group \| bug ⇢ read → merge | `jig open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
+| Bug | investigate → spec ⇢ Job | a worker's third blocking review, a feedback group, or the owner's `/jig:investigator` | in a job, the investigator's one fix round, then a new worker; never on a session's own reading that something is broken |
+| Feedback | group + sort ⇢ investigate + spec ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one investigate + spec per root cause; an obvious flaw skips investigate, into an unopened spec or the round's fix spec |
+| Draft | spec \| group \| investigate ⇢ read → merge | `jig open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
 | Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
 | Wave | assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
 | Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word, never a grant's |

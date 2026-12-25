@@ -23,7 +23,7 @@ version alone goes on.
    none of jig's checkouts, stop and ask the hubnode to open one. Never create a job branch,
    or a worktree, yourself.
 2. Work in the worktree your brief names, nowhere else: the job's worktree (a draft job's too:
-   a spec from files, a merge of specs, a feedback group's grouping or bug), or a checkout a jig
+   a spec from files, a merge of specs, a feedback group's grouping or investigation), or a checkout a jig
    command made for your step: a gate's, a review's (`jig checkout review`), a check's (`jig
    checkout check`) or a publish's (`jig checkout publish`). Never the trunk checkout. In a
    checkout you commit nothing, and leave nothing that no commit carries: the command that

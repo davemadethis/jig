@@ -82,7 +82,10 @@ When the checks pass, commit and start your reviewer, with no message to the hub
    hubnode with the findings each blocking review left, and stop: the investigator takes the job.
 
 Where the host has no subagents, report the commit and the commands with their output to the
-hubnode instead: it starts a new session for the review, and you record the result.
+hubnode instead: it starts a new session for the review and records it.
+
+A finding that needs something outside the spec, or a question only the owner can answer, goes to
+the hubnode in a message, which puts it to the owner. Fix the rest meanwhile.
 
 ## Handoff
 

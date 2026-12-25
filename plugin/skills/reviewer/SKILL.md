@@ -41,9 +41,9 @@ app shows each session's), and record the configured numbers either way. A self-
 contradicts is never a mismatch. The prompt also says: "if your own model is another family
 than this line's (the id with its version dropped), reply with only your `running` line and
 stop" (a model's family, in `/jig:hubnode`'s Model family). At a mismatch in model, retry once, then
-ask the owner; never use the mismatched run's output. A model it can't read, it reports as
+ask the owner, a worker or investigator through the hubnode; never use the mismatched run's output. A model it can't read, it reports as
 `unknown`: no retry, record it as `unknown` (`--ran "unknown at <effort>"`) and tell the owner
-once.
+once, the same way.
 
 Give a subagent exactly this and nothing else: the diff since the last handoff
 (`git diff <last-handoff-commit>..HEAD`, or `git diff <trunk>...HEAD` for the first one; the
@@ -169,17 +169,16 @@ because the reviewer suggested them.
 
 ## Then
 
-Blocking findings go to the worker's session as a fix (Fix in `jig flows`); one round of
+Blocking findings go as a fix (Fix in `jig flows`) to the session `jig next` names; one round of
 should-fix is enough, and a review with no blocking findings ends the fixing (`.jig/process/rules/rules-workflow.md`,
 Workflow, and the hubnode skill say what follows). Every should-fix or optional finding the
-worker's session doesn't take gets a row in the job's `.jig/process/deferred/<job>.md` there, for the release's retro. A worker's third
+fixing session doesn't take gets a row in the job's `.jig/process/deferred/<job>.md` there, for the release's retro. A worker's third
 blocking review, counting its first review-work, starts Bug: `jig reviewed` refuses the next
 until the investigator's spec for the job, with `Bug-for: <job>`, is committed. Bug runs only then, or when the owner calls it.
 
 ## Record it
 
-The session that holds the job's build records its review, once; the hubnode records a draft's
-read. The reviewer never records its own review, and nobody records a second one on the same
+Whoever started the reviewer records the review, once. The reviewer never records its own review, and nobody records a second one on the same
 commit: the newest record of a commit is the one jig reads, so a second without
 `--blocking` would erase the findings. Record every review, blocking findings or none, in the
 job's worktree: there `jig reviewed` records the commit the review checkout holds, the one

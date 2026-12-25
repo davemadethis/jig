@@ -93,7 +93,7 @@ next step.
 `jig next <job>` names the step, the role that does it, and whether it continues a session
 or starts a new one; a new one's line ends `start it now`. When a subnode finishes or stops,
 read its report, then run `jig next` and start each session it names as soon as its step is
-due, at its role's settings, without being told and without asking: draft, build, review, check, fix, hand off, the
+due, at its role's settings, without being told and without asking: draft, build, check, the
 next entry of a scope. Say in one line what started. Briefing an idle session of a wave's pool
 comes first; a new session only where no idle one of the role is left. Only these wait for the
 owner's word: merge, push, release and publish, a wave's start, a roadmap or scope edit, and a change to `roles`
@@ -170,7 +170,7 @@ A job's worker runs in its worktree, a gate's check in the gate's checkout. A re
 checkout `jig checkout review <job>` makes, at the job's tip: it can't move while the worker goes
 on, and `jig reviewed`, run in the job's worktree, records what it holds and removes it. A check
 for a batch or a release runs in `jig checkout check`'s, a publish in `jig checkout publish
-<tag>`'s. A spec from files, a merge of specs, and a feedback group's grouping and bug are draft
+<tag>`'s. A spec from files, a merge of specs, and a feedback group's grouping and investigation are draft
 jobs: `jig open <name> --draft --owns <inputs>`, their session commits on the job's branch, and
 `jig merge` lands them once their read is recorded (A draft's read, below). A merge of specs
 still runs `jig item join` on trunk after `jig merge`. `jig status` lists every other folder
@@ -190,7 +190,7 @@ trunk only once its read is shown.
 **review** of a job is started by the session that holds its build, as a subagent in a fresh
 context (`/jig:worker`, Review), which records it; you hear from that session at its handoff or its
 last strike. Where the host has no subagents it reports to you, and you start a new session for the
-review. **check**, like every role's test and check runs, goes
+review and record it. **check**, like every role's test and check runs, goes
 through `jig queue`: the machine's queue, shared by every repo on it, runs a few at once and
 hands the cores to the earliest (`.jig/process/rules/rules-workflow.md`, The queue).
 
@@ -330,9 +330,9 @@ resolve or drop it by hand, saying why, but never a noted pin-bump request: it s
 spec a job that moves the pin (`/jig:drafter` from it); `jig rig --close` resolves it once trunk
 pins its release. A merge then prints `close the sessions that worked on <job>`; a conflicted
 merge prints it at `jig merge --done`, after its commit: archive every session you started for that job (work, review,
-check, bug), with the host's tool where it has one, unless one is still working; that one stays,
+check, investigate), with the host's tool where it has one, unless one is still working; that one stays,
 and you say why. A session that served no job (a batch check, a merge of specs, a feedback
-group's bug or spec) is archived once its report is read and acted on. Name each archived
+group's investigation or spec) is archived once its report is read and acted on. Name each archived
 session in the report to the owner.
 
 After it, run `jig sync` in every open job's worktree that is clean, and say which jobs must

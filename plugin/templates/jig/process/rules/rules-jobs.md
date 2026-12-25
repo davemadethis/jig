@@ -17,7 +17,7 @@ The rulebook is the files in `.jig/process/rules/`, one ruleset each; this is `r
 - **A subnode** is every other session. One job and one role each (`rules-workflow.md`, Workflow): its branch,
   its worktree, its files. It never works in the trunk checkout, never commits on trunk, never
   pushes trunk, never merges. A role that writes a spec and builds nothing (a spec from files,
-  a merge of specs, a feedback group's grouping and bug) runs in a draft job (Draft jobs, below). A
+  a merge of specs, a feedback group's grouping and investigation) runs in a draft job (Draft jobs, below). A
   family's coordinator, in a coordinator repo, is a subnode with no job that lives across changes
   and works in the trunk checkout, in its family's folder only; the hubnode commits that folder.
 - **Every worktree a node works in is made by a jig command, and the command that records its
