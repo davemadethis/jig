@@ -19401,7 +19401,7 @@ def wave_started(root: Path, board: "Board", names: list[str], why_not: str | No
     if why_not is not None and not why_not.strip():
         die("--not takes the reason the worker isn't started", 2)
     book = wave_workers()
-    paths = [spec_key(root, n) if "/" in n else f"{SPECS}/{spec_name(n)}.md" for n in names]
+    paths = [spec_key(root, n) if "/" in n else f"{SPECS}{spec_name(n)}.md" for n in names]
     for p in paths:
         enter_wave(root, board, p, book)
         scope = next((s for s, specs in book.items() if p in specs), None)
