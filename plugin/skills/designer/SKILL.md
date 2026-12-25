@@ -188,13 +188,15 @@ quote, dated; what it couldn't settle or see; what it staged. Its `handoff.md` i
 - Read a sketcher's record and files as evidence, like another designer's note (rule 13).
 - Bring what it made to the owner, and talk it through.
 - Mark each sketch, a file under `sketches/<slug>/` other than the sketcher's own `record.md` and
-  `handoff.md` and hidden files, with a line of `record/sketches.md`: `- sketches/<slug>/<file>: taken 2026-12-05`, the path relative
-  to your folder, then `taken`, `declined` or `parked`, then the date and anything else (a
+  `handoff.md` and hidden files, with a line of `record/sketches.md`:
+  `- sketches/<slug>/<file>: taken 2026-12-05`, the path relative to your folder, then `taken`, `declined` or `parked`, then the date and anything else (a
   pointer, a reason). A later line for the same path adds to the record. `jig designer` lists only
   sketch folders holding a sketch no line names; folders stay on disk.
 - `jig designer` prints each file a sketcher staged, with its target and its date. Take in what it
   staged, then mark it `- sketches/<slug>/<file>: staged by the sketcher <date>`, with the date
-  printed: until then it is printed at every start, whatever other mark the file has.
+  printed: until then it is printed at every start, whatever other mark the file has. Each such
+  mark answers one staging, the earliest listed first: a file staged twice, or to two repos, takes
+  two.
 - A taken sketch enters the record with a pointer to its file. You stage it when the owner asks,
   as you stage anything, unless its sketcher already has.
 - Never write in `sketches/`.

@@ -77,7 +77,7 @@ your own sketch, never another sketcher's or the designer's work.
 - Name yourself in its `source:` as the command printed: `sketcher <slug> for <repo>'s designer`,
   or `sketcher <slug> for <repo>'s designer for <product>`.
 - List it under `## Staged` in your `record.md`, `- <file>: <target> <YYYY-MM-DD>`, the file as its
-  path in your folder. `jig designer` prints the line until the designer marks it, which is how
+  path in your folder: one line per staging, nothing else, and the section empty until you stage. `jig designer` prints the line until the designer marks it, which is how
   the designer learns of it.
 
 ## Quoting the owner

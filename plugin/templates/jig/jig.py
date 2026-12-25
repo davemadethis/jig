@@ -12576,7 +12576,7 @@ def sketch_marks(folder: Path) -> list[tuple[str, str, str]]:
     marks = folder / "record" / "sketches.md"
     if not marks.is_file():
         return []
-    line = re.compile(r"^\s*[-*]\s+`?(sketches/[^`:]+?)`?\s*:\s*(" + "|".join(SKETCH_MARKS)
+    line = re.compile(r"^\s*[-*]\s+`?(sketches/[^`]+?)`?\s*:\s*(" + "|".join(SKETCH_MARKS)
                       + r")\b(?:\s+(\d{4}-\d{2}-\d{2})\b)?")
     return [(m.group(1).strip(), m.group(2), m.group(3) or "")
             for m in map(line.match, read_text(marks).splitlines()) if m]
@@ -12613,9 +12613,10 @@ def print_sketch_folders(folder: Path, skip: str | None = None) -> None:
 
 def print_sketcher_staged(folder: Path) -> None:
     """What the sketchers' records list under `## Staged` and the designer hasn't marked. A mark
-    answers one staging, by its date: the same file staged again later is news again. A line in
-    another shape is printed as it is, since the designer has no other word of it."""
-    seen = {(path, date) for path, mark, date in sketch_marks(folder) if mark == "staged by the sketcher"}
+    answers one line, by its file and date: the same file staged again, or to a second repo the
+    same day, is news again. A line in another shape is printed as it is, since the designer has
+    no other word of it."""
+    seen = Counter((path, day) for path, mark, day in sketch_marks(folder) if mark == "staged by the sketcher")
     lines = []
     for d in sketch_folders(folder):
         record, inside = d / "record.md", False
@@ -12623,11 +12624,15 @@ def print_sketcher_staged(folder: Path) -> None:
             if ln.startswith("#"):
                 inside = ln.strip().lower() == "## staged"
             elif inside and ln.strip():
-                m = re.match(r"^\s*[-*]\s+`?([^`:]+?)`?\s*:\s*(\S.*?)\s+(\d{4}-\d{2}-\d{2})\b", ln)
+                m = re.match(r"^\s*[-*]\s+`?([^`]+?)`?\s*:\s*([^\s:][^:]*?)\s+(\d{4}-\d{2}-\d{2})\b", ln)
                 if not m:
                     lines.append(f"  sketches/{d.name}/record.md: not `- <file>: <target> <date>`: {ln.strip()}")
-                elif (path := f"sketches/{d.name}/{m.group(1)}", m.group(3)) not in seen:
-                    lines.append(f"  {path}: {m.group(2)} {m.group(3)}")
+                    continue
+                path, day = f"sketches/{d.name}/{m.group(1)}", m.group(3)
+                if seen[path, day]:
+                    seen[path, day] -= 1
+                else:
+                    lines.append(f"  {path}: {m.group(2)} {day}")
     print("staged by a sketcher, unmarked: " + ("none" if not lines else ""))
     for ln in lines:
         print(ln)
