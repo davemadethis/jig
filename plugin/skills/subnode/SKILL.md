@@ -47,6 +47,9 @@ holds a job, goes on by itself from its build to its handoff or its last strike.
 owner, so in it an item (a spec, a staged doc) is named by its name; its id goes only in commands
 and files.
 
+An owner's instruction said to you that reads two ways is asked back here, in your session, before
+you relay it or act on it (`/jig:decide`, Is it open?, They read two ways).
+
 When you write or change a `Proposed` entry, or meet a question only the owner can answer,
 message the hubnode then, with your reading and the alternative you rejected, and keep going.
 A ruling that waits for the gate costs a round. That applies only to a question

@@ -19,8 +19,8 @@ get the drafts and their sources as text in the brief. `jig next` decides what c
 The session that holds the job's build, its worker or the investigator in its fix round, starts
 this role as a subagent; where the host has no subagents, the hubnode starts it in a new session.
 Either way the brief is the review packet, everything `jig checkout review <job> --tiers
-${CLAUDE_PLUGIN_ROOT}/tiers.json` prints under `--- review packet ---`, passed on word for word with
-nothing added: the kind of review, the checkout, the spec, the diff's commands, the last review's
+${CLAUDE_PLUGIN_ROOT}/tiers.json` prints under `--- review packet ---`, passed on word for word, with only
+the builder's report under it (Dispatch): the kind of review, the checkout, the spec, the diff's commands, the last review's
 findings, and the command that records the verdict.
 
 A read, and a review working alone (no job, so no checkout: it reads HEAD), have no packet. Their brief is:
@@ -30,7 +30,7 @@ running <model> at <effort>
 If your own model is another family than this line's (the id with its version dropped), reply with only your running line and stop.
 Run /jig:reviewer (<review-work, review-change or read>) on <the draft job's review checkout, the
 drafts and sources below, or HEAD>: <the diff's commands>, with only the spec <spec> and AGENTS.md<,
-and the previous review's findings: <findings>>.
+and the previous review's findings: <findings>>. The builder's report: <report>.
 ```
 
 ## Dispatch
@@ -48,10 +48,16 @@ ask the owner, a worker or investigator through the hubnode; never use the misma
 `unknown`: no retry, it records `--ran "unknown at <effort>"`, and you tell the owner
 once, the same way.
 
-Give it the brief and nothing else: not the conversation, not your reasoning, no account of what
-you built. The reviewer evaluates the result on its own terms.
+Give it the brief, and under it the builder's report: the checks run on this commit with their
+output, and the list of changed tests (`/jig:worker`, Evidence). Nothing else: not the
+conversation, not your reasoning, no account of what you built. The reviewer evaluates the result
+on its own terms, reruns no check the report shows for the same commit, and runs only the
+narrowest check a specific finding needs.
 
-Its job is to find the reason this change is wrong. Its questions:
+Its job is to find the reason this change is wrong. First, before the code: does the spec's design
+serve the purpose its `Source:` quotes and the owner's Decisions state? A line that works against
+that purpose, or goes beyond the quote it cites, is a scope question naming the line (What binds).
+Then its questions on the code:
 
 1. Does every "done when" item have evidence? Name it, or it isn't done. Does "done when"
    cover the symptom in the spec's `Source:` line? A fix spec whose "done when" doesn't, and whose
@@ -63,6 +69,8 @@ Its job is to find the reason this change is wrong. Its questions:
    scope still plans stays in the scope's other entries and its text, never in the spec.
 2. Did anything change outside "touches" / "out of scope"?
 3. Is there a sibling path that does the same job differently now? Asymmetry is a finding.
+   A place doing the spec's job by hand that the diff touches, or the spec's search should have
+   found, and the spec's list (`/jig:drafter`, step 4) misses is blocking, against the spec.
 4. If this is a fix: is `Alternatives considered` filled, and is each rejection reason
    tagged `[seen]`? An empty slot, or an `[assumed]` reason the fix depends on, is blocking.
 5. What would make this fail that the author didn't consider? One concrete scenario, or say
@@ -105,6 +113,12 @@ Its job is to find the reason this change is wrong. Its questions:
     removed x and the change still names x, that is blocking.
 11. Does the job change a frozen system (R9)? A waiver whose owner's words are quoted nowhere,
     in the spec's Decisions or the job's `allow_frozen`, or that they don't cover, is blocking.
+12. Is every line of an existing test or check the diff changes, removes, or adds inside an
+    existing case or its setup on the builder's list of changed tests, with a source that wants
+    that change? Read the diff of every test and check file, not the one case. One missing, or
+    whose source doesn't want it, is blocking, of the class "an existing test changed without a
+    source". Where a listed change could hide a failure, the narrowest check is that case run with
+    the change undone, against the new code.
 
 A file in `.jig/project/staging/` is not decided; a finding that rests on one says so.
 
@@ -146,9 +160,10 @@ review-change, a new reviewer each time, never the one that reviewed before, at 
 settings. Its packet holds the delta's commands (a sync resolved by hand shows as `git show
 --remerge-diff <merge>`, never trunk's work the merge brought in) and the previous review's
 findings. It asks: does the delta
-fix what the findings named, and does it break anything they didn't? When the delta changes
-anything the findings didn't name, it says so, reviews the whole diff instead, by the command the
-packet gives, and is recorded without `--change`. A clean `jig sync` needs neither,
+fix what the findings named, and does it break anything they didn't? Question 12 holds for the
+delta too. A site of a finding's class, and a line the owner's answer changed, count as named.
+When the delta changes anything the findings didn't name, it says so, reviews the whole diff
+instead, by the command the packet gives, and is recorded without `--change`. A clean `jig sync` needs neither,
 and nor does a commit that only re-stamps cites rows, a sync settled by one included:
 `jig handoff` accepts them as they are.
 
@@ -156,8 +171,27 @@ and nor does a commit that only re-stamps cites rows, a sync settled by one incl
 
 Rank findings: **blocking** (wrong, or misses the spec) / **should-fix** / **optional**.
 Tie each blocking finding to what it breaks: a promise in `.jig/product/promises.md` by its id
-(a principle by what it rules out), or a line of the spec. A finding that is neither is not
-blocking. A diff that changes a promise without the owner's word on its card is blocking.
+(a principle by what it rules out), a line of the spec, or, for a defect in what the diff
+itself does, the behavior it breaks. A diff that changes a promise without the owner's word on its
+card is blocking.
+
+**What binds.** A line binds only as far as an owner's quote or a decision says it. Every finding
+names the spec line it rests on and that line's source, or says it rests on none, and calls
+something the owner's only by quoting the owner or a decision. A promise, a ruling under a grant,
+a ruleset's rule and a question above that says blocking bind too. A finding that would be
+blocking or should-fix but rests on any other line (an `[assumed]` or `Interpreted:` line, an Intent or Done when line beyond
+its quote), or asks for behavior no line asks for, is a **scope question** for the owner:
+listed apart from the blocking findings, never counted in `--blocking`, and offering "amend or drop
+the line" beside "keep the line and change the code".
+A defect in what the diff itself does (a crash, lost data, a regression) is an ordinary finding,
+spec line or none.
+
+**The class.** A blocking finding names its class, the rule it breaks in one line ("a claim stated
+outside its home", "an amount written without its one writer"), and a claim's finding its home.
+Before reporting, search the whole diff for the class, and the whole repo when the class is the
+property the diff exists to hold; list every site, with the search. A count names the command that
+gives it: rerun it, never carry a number forward. A fix you offer is a line `Suggested fix:`.
+
 Style is not a finding. Neither is an abstraction that isn't there yet. A finding that touches
 the property the diff exists to hold is never optional, whether or not it predates the diff —
 "pre-existing" says when a hole appeared, not whether this change must close it.
@@ -168,8 +202,8 @@ because the reviewer suggested them.
 
 ## Then
 
-Blocking findings go as a fix (Fix in `jig flows`) to the session `jig next` names; one round of
-should-fix is enough, and a review with no blocking findings ends the fixing (`.jig/process/rules/rules-workflow.md`,
+Scope questions go to the owner through the hubnode (`/jig:worker`, Review). Blocking findings go
+as a fix (Fix in `jig flows`) to the session `jig next` names; one round of should-fix is enough, and a review with no blocking findings ends the fixing (`.jig/process/rules/rules-workflow.md`,
 Workflow, and the hubnode skill say what follows). Every should-fix or optional finding the
 fixing session doesn't take gets a row in the job's `.jig/process/deferred/<job>.md` there, for the release's retro. A worker's third
 blocking review, counting its first review-work, starts Bug: `jig reviewed` refuses the next

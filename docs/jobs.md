@@ -103,7 +103,7 @@ refuses a number the branch doesn't hold.
 A handoff is a mergeable chunk, not the whole job. The worker's session
 runs its checks. Then it starts a reviewer in a fresh context, a subagent that sees only the diff, the spec and the
 rules. It never sees the conversation that wrote the code: `python3 .jig/jig.py checkout review <job>`
-prints a review packet from jig's own records, and the worker passes it on with nothing added. The
+prints a review packet from jig's own records, and the worker passes it on with only its checks' output and its list of changed tests under it. The
 reviewer reads in its own checkout, so the worker can keep going, and records its verdict there with
 `python3 .jig/jig.py reviewed`: the findings and how many of them block. That removes the
 checkout. The worker can't record that review, or change it.

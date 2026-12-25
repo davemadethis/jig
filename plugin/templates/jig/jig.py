@@ -2481,8 +2481,9 @@ def delta_commands(since: str, commit: str) -> list[str]:
 
 
 def review_packet(root: Path, board: "Board", name: str, commit: str, where: str, tiers_file: str | None) -> str:
-    """All a reviewer of job NAME gets, made from records alone: the builder passes it on as it
-    is, so nothing of the session that built the work can reach the review."""
+    """What a reviewer of job NAME is given, made from records alone. The builder passes it on as it
+    is, with only its checks' output and its list of changed tests under it, so no account of the
+    session that built the work reaches the review."""
     chain = git("rev-list", "--first-parent", commit, f"^{board.trunk}", "--").splitlines()
     last = last_review(chain) if last_review(chain, "full") else None
     setting = role_settings(board.data)[0]["reviewer"]
@@ -4091,7 +4092,9 @@ Spec: {spec}
 ## Done-when evidence
 <!-- one line per spec item: the command run and what it printed. One more line names the
      test sections run, or says the change's touched set can't be named (a move or rename
-     across the tree). -->
+     across the tree). Then one line for each existing test or check the branch changes, a line
+     added inside a case or its setup included; a test it adds needs none:
+     `<file> § <case or section>: <what changed> ← <source>`. A count names its command. -->
 
 ## Review
 <!-- findings from the adversarial review, and what you did about each. One line per round:
