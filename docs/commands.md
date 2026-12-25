@@ -51,10 +51,8 @@ The [inventory](#inventory) at the end lists every command, action word, flag an
 - `/jig:rig` shows what can start, what waits on what, and what waits on you, then asks one batch of decisions. `/jig:rig auto` acts without asking where it can.
 - `/jig:decide` draws one card of every decision open for you and every one you held, each block saying what it is, why it needs you and how the session recommends going, with Elaborate, Hold and Other (your own words) beside its options. It draws only when you call it, but for a grant's run card, on a plain-words request or a refused line; between calls a question is asked once.
 - `/jig:grant --for 4h` (or `--until <time>`, `--wave <phase>/<scope>`, `--scope <phase>/<scope>`) lends your word to one node for that bound, over the repos `--repos` names: decisions, rulings, commits and merges, never push, release or publish. jig records and commits it from your line. `python3 .jig/jig.py grant --status` shows the live grant, `--review` what was done under it and what waits on you, and `--end` ends it. See [Grants](workflows.md#grants). **Owner-only.**
-- `/jig:stubnode` starts a session on a second machine as a [stubnode](glossary.md#stubnode): it works the scopes the hubnode hands it.
-- `jig node hubnode --why "<your words>"` and `jig node stubnode <name> --why "<your words>"` say which node a clone is, and install the hooks if the clone has none. Your words are the start that lets the nodes message each other without asking you. `jig node covers` says whether trunk's unpushed commits only hand scopes over, pause them or add rework, which that start covers.
-- `jig open <job> --scope <phase>/<scope> --node <name>` hands a scope to a stubnode. `jig pause` and `jig done-elsewhere` tell it what to skip. `jig take <job>`, on the stubnode, prints what to build next, and first removes the clean worktree and branch of any scope the hubnode merged. `jig merge` deletes a merged job's branch on trunk's remote too.
-- `jig send <node> --job <job> --needs <need> <text>` messages another node through the repo; `jig watch` waits for a message that needs something, using no model. `jig watch off` and `on` turn waking off and on in a clone.
+- `jig merge` deletes a merged job's branch on trunk's remote too.
+- `jig send hubnode --job <job> --needs <need> <text>` writes a subnode's message for the hubnode into the trunk checkout's inbox; `jig watch` waits for a message that needs something, using no model. `jig watch off` and `on` turn waking off and on in a clone.
 
 ## Across chats
 
@@ -159,12 +157,8 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `status` | 0.3.0 | anyone | Jobs, states, how far behind trunk |
 | `open` | 0.3.0 | hubnode | Open a job |
 | `checkout` | next | hubnode | Make a role's checkout (a review, a check, a publish); the command that records its work removes it |
-| `node` | 0.20.0 | owner | This clone's node (the hubnode, or a stubnode), the owner's start, and what that start covers |
-| `send` | 0.20.0 | any node | Send a message to another node, through this node's message branch; to this node, into its inbox |
-| `watch` | 0.20.0 | a hook, a stubnode | Block until another node's message with a need arrives; exit naming it |
-| `take` | 0.20.0 | stubnode | Fetch trunk, check out a handed-over scope's job, and print the entry to build next |
-| `pause` | 0.20.0 | hubnode | Pause a handed-over scope, or one entry of it, where the stubnode looks |
-| `done-elsewhere` | 0.20.0 | hubnode | Mark an entry of a handed-over scope done by another commit |
+| `send` | 0.20.0 | any node | Write a message for the hubnode into the trunk checkout's inbox |
+| `watch` | 0.20.0 | a hook, the hubnode | Block until a message with a need reaches the inbox; exit naming it |
 | `share` | 0.13.0 | hubnode | Add paths to an open job's shares |
 | `reserve` | 0.4.0 | hubnode | Give an open job another number of a counter |
 | `mark` | 0.3.0 | hubnode | Set a job's state |
@@ -230,34 +224,19 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `open` | `--reserve` | 0.3.0 | Counter names to allocate (schema), or name=value a branch already holds |
 | `open` | `--worktree` | 0.3.0 | Adopting: where the branch is already checked out |
 | `open` | `--state` | 0.3.0 | Adopting: its state (default building) |
-| `open` | `--scope` | 0.20.0 | Hand a roadmap scope (<phase>/<scope>) to a stubnode, as one job |
-| `open` | `--node` | 0.20.0 | With --scope: the stubnode that builds it |
 | `open` | `--draft` | 0.18.0 | A job that writes a spec and builds nothing: read, then merged with no note, gate or check |
 | `checkout` | `review` | next | A review's checkout of a job |
 | `checkout` | `check` | next | A complete check's checkout |
 | `checkout` | `publish` | next | A publisher's checkout of a release tag |
 | `checkout` | `--at` | next | Review: a commit of the job's (default its tip); check: a ref (default trunk's tip) |
-| `node` | `hubnode` | 0.20.0 | Make this clone the hubnode |
-| `node` | `stubnode` | 0.20.0 | Make it a stubnode |
-| `node` | `covers` | 0.20.0 | What the owner's start covers |
-| `node` | `--why` | 0.20.0 | The owner's words that start this clone as the node |
 | `send` | `--job` | 0.20.0 | The job the message is about |
 | `send` | `--needs` | 0.20.0 | What the message asks of its reader |
 | `send` | `--answers` | 0.20.0 | The id (file name) of the message this answers |
-| `send` | `--file` | 0.20.0 | A file the message carries, as a spec for --needs open |
-| `send` | `--run` | 0.20.0 | --needs check: one of the repo's listed commands, with its arguments |
-| `send` | `--at` | 0.20.0 | --needs check: the commit to run it on |
-| `send` | `--exit` | 0.20.0 | Answering a check: the command's exit code |
-| `send` | `--output` | 0.20.0 | Answering a check: a file holding the command's output |
 | `watch` | `on` | 0.20.0 | Turn waking on in this clone |
 | `watch` | `off` | 0.20.0 | Turn it off |
-| `watch` | `--every` | 0.20.0 | Seconds between looks at the remote (default 30) |
+| `watch` | `--every` | 0.20.0 | Seconds between looks at the inbox (default 30) |
 | `watch` | `--limit` | 0.20.0 | Wakes before waiting for the owner (default 5) |
-| `watch` | `--once` | 0.20.0 | Fetch and copy without blocking, and print the count |
 | `watch` | `--owner` | 0.20.0 | The owner spoke: reset the wake count; wakes nothing |
-| `pause` | `--why` | 0.20.0 | The words the stubnode reads |
-| `pause` | `--off` | 0.20.0 | Lift the pause |
-| `done-elsewhere` | `--at` | 0.20.0 | The commit that did it |
 | `mark` | `--batch` | 0.13.0 | Gated, its complete check owed by one run on trunk after the batch merges |
 | `checked` | `--tier` | 0.13.0 | The tier the check ran at |
 | `checked` | `--effort` | 0.13.0 | The effort it ran at |
@@ -411,7 +390,6 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `/jig:send` | 0.15.0 | owner only | Show the reply to a relayed hubnode question in an approval window the owner edits and sends, then write it as one message into that repo's .jig/project/inbox/ |
 | `/jig:sketcher` | 0.20.0 | owner, or the model when the task calls for it | Make this session a sketcher - a session that comes up with design material for one designer, in its own sub-folder of that designer's folder, for the designer and the owner to take in or not |
 | `/jig:stage` | 0.3.0 | owner, or the model when the task calls for it | Stage a chat-born file (spec, doc, decisions, user story, feature request, roadmap change) for a jig repo, or resolve what sits in .jig/project/staging/ - land each in its target or drop it with a reason |
-| `/jig:stubnode` | 0.20.0 | owner, or the model when the task calls for it | Run a stubnode session - the hubnode on a second machine for the roadmap scopes the hubnode handed to this clone |
 | `/jig:subnode` | 0.3.0 | owner, or the model when the task calls for it | Check in as a subnode - a session that takes one role (drafter, investigator, worker, reviewer, checker or publisher) on one job and works only in its worktree, or coordinates one family from a coordinator repo, and reports back to the hubnode |
 | `/jig:survey` | 0.3.0 | owner, or the model when the task calls for it | Read-only inventory of this repo against the jig shape - stray documents, oversized always-loaded files, docs that drifted from the code, missing pieces |
 | `/jig:update` | 0.3.0 | owner only | Bring a repo already running jig to this release - replace jig's own files (the checker, the rulesets, the templates), reinstall the hooks, carry out the page moves the owner approved in the findings record, and list what the repo's own files need by hand |

@@ -1,0 +1,87 @@
+---
+id: 01MANGK4ECZQZ76Q1HKEY4V10M
+target: jig
+kind: spec
+change: new
+destination: .jig/project/specs/cross-flavor-interop.md
+source: the owner / 2026-12-19
+after: interoperability-contract-doc.md
+---
+# cross-flavor-interop: cross-flavor repo lookup, `interop-v1` JSON, target-launcher delegation, and a mechanical `docs/` boundary guard
+
+Source:
+- The owner, 2026-12-19: mandated 4 cross-flavor interoperability requirements across every jig variant: (1) find any registered repo by `reponame` regardless of flavor, (2) stage across flavors, (3) store owner notes and reports in `<dir>/project/notes/` and `<dir>/project/documents/` (never `docs/`), and (4) pick up and finish each other's jobs, roadmaps, and waves with a read-only JSON envelope and the target's own launcher.
+- The owner, 2026-12-23/24, in the Second Trim session: "We just want jig to lack the old way and define the new way and test after update that the new way is followed" (so no legacy shape is read).
+- The owner, 2026-12-23: "For the two smaller ones, I think you have enough context to know how to rule on these: new design supersedes, the fallback gets ruled out like 6." (so the registry holds names and paths with no fallback read).
+- The owner, 2026-12-24: "2. I did rule on those three, challenge them if you'd like, I'm open to your opinion". This confirms the owner ruled on the one-name-per-command, no-fuzzy-match and export-list-leaves-config items; it is not the wording of those rulings.
+- `Interpreted:` That the registry holds names and paths only comes from `family-declaration.md:45` and the coordinator's brief; the owner's typed words do not state it.
+
+Build after `interoperability-contract-doc`
+Build after `family-declaration`
+Build after `cross-variant-staging`
+
+## Intent
+
+Make `jig` meet the contract in `docs/interoperability.md` (from `interoperability-contract-doc.md`): any `jig` session can find a registered repo by name, stage into it, inspect it, and finish its jobs, roadmap items and waves through a read-only `interop-v1` JSON envelope and the target's own launcher, while the commit hook refuses newly added unmapped `.md` files (reports, audits, owner notes) under `docs/`.
+
+## Givens
+
+- `[seen]` `jig.py:load_repos()` keeps every key an entry holds that it does not know, so a save never drops what another command wrote.
+- `[seen]` `cross-variant-staging.md` (in `.jig/project/specs/`) adds a `dir` key to registry entries and reads a variant's name and kind from `<folder>/process/config.json`. The contract now puts none of that in the registry, so the job reconciles that spec with this one before either is built.
+- `[seen]` `docs/interoperability.md` (from `interoperability-contract-doc.md`) is the canonical contract for the registry, the declaration, staging, the `docs/` boundary and the command surface.
+- `[seen]` The `.jig/project/{notes,documents}` homes and `documents.json` are built (`rules-docs.md`, Homes). `jig survey` lists a stray, as a notice, and does not refuse.
+- `[seen]` `family-declaration.md` (queued) gives a repo's config its keys and has the registry keep each repo's name and path only.
+- `[seen]` `AGENTS.md` requires a `marketing/FEATURES.md` row per feature before the code lands.
+
+## Decisions
+
+- `Interpreted:` Build after `family-declaration.md` and `cross-variant-staging`, so the registry's shape is settled first.
+- `Interpreted:` **Registry (`R9a`).** An entry holds `path` and `aliases`, written with `/`; unknown keys are kept. `jig repos` resolves a name by exact name, then exact alias, and otherwise fails closed listing the registered names. There is no fold and no probe of names.
+- `Interpreted:` **Dotfolder and launcher.** For a resolved repo, `jig` reads, at its path, exactly one of `.jig`, `.cjig`, `.fjig` holding `process/config.json` (two or more is refused naming them; none is skipped, not failed). The launcher is `<dir>/<flavor>.py`, with `flavor` read from that config. A public clone with no dotfolder is a plain repo, treated as `public`.
+- `Interpreted:` **Staging (`R9b`).** Cross-flavor staging uses the contract's layout (`<dir>/project/staging/<slug>.md` and optional `<slug>/`): through the target's launcher when it can be run, directly into `<target>/<dir>/project/staging/` otherwise, with `hold`, `unhold`, `drop`, `forward`, `resolve` and the orphan check as the contract says.
+- `Interpreted:` **Envelope and delegation (`R9c`).** Add `interop_version: 1`, `flavor`, `repo`, `open_jobs`, `waves`, `notes` and `documents` to `rig --json`, `status --json`, `roadmap --json` and `next --json`, additively; `roadmap --json` also carries, where `links-report.md` and `cites-list.md` have landed (the contract's second step, `interoperability-contract-cites-links.md`, states them), each wait on another repo's item (written `<repo>:<item id>` in the item's `after:`) and each `cites` row with its state, and, for a family roadmap, each entry's state read straight from the member that holds the item on this machine (an absent member's entries read `not reached`), with `open_jobs` carrying each job's state; no end-message command, route or branch is added or kept (`roadmap-entries.md`). `jig delegate <reponame> -- <args…>` resolves the repo, runs its launcher with a bounded timeout, and passes mutations (`open`, `check`, `reviewed`, `handoff`, `gate`, `merge`, roadmap and wave steps) to it, so the target's hooks stay authoritative. It follows the file-length ladder in `code-and-test-holders.md`.
+- `Interpreted:` **Same-head reach and schema.** `jig links` reaches every repo on the machine naming the same `head` as a repo it reached (`links-report.md`), and the commit hook refuses a member whose `data.schema` differs from its head's when the head is on the machine (`family-declaration.md:47,58`); `rules-data.md`'s existing check is reused, not copied.
+- `Interpreted:` **Command names.** The contract's single names are the ones `jig` uses (`check --full`, `reviewed`, `hubnode`); this spec adds no alias.
+- `Interpreted:` **Skill dispatch.** `/jig:rig`, `/jig:decide` and `/jig:stage`, run in a repo whose only dotfolder is `.cjig` or `.fjig`, find it and dispatch to its launcher instead of failing.
+- `Interpreted:` **The `docs/` guard (`CS-17`).** The commit hook refuses a newly added `.md` file under `docs/` that is not a system's, a board's or a guide's page in the systems map, not `docs/glossary.md`, not under `datasheets/` or `not_docs`, and not inside a layer or genre folder (a namespace folder is not a stray), naming `.jig/project/notes/` and `.jig/project/documents/`. It also refuses a newly added unmapped root `*.md` outside the root allowlist (`README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `CHANGELOG.md`, `LICENSE*`). The check uses the one helper that knows namespace folders for `genres`, `layers` and this guard (`layers-and-layer-lint.md`).
+- `Interpreted:` No registry key, fallback read or conversion code for an older shape is added; `jig update`'s check lists a leftover (A7 of the Second Trim).
+
+## Done when
+
+- [ ] `jig repos` resolves by exact name then exact alias, fails closed listing names on a miss, keeps unknown keys and writes `/` paths on every OS (smoke, isolated `JIG_CONFIG`); a differently cased or punctuated name does not match.
+- [ ] The dotfolder is found by the read-only look above: one match is used, two are refused naming both, none is skipped (smoke).
+- [ ] Cross-flavor staging works through a target launcher and by direct write, with attachments moving as the contract says (smoke).
+- [ ] `rig`, `status`, `roadmap` and `next` with `--json` carry the `interop-v1` fields, additive to the existing fields, and `roadmap --json` the cross-repo waits, the `cites` rows with states, and each family entry's state read from its member (`not reached` when the member is absent), with no end-message route (smoke).
+- [ ] `jig delegate <reponame> -- <args…>` runs a mutating command through the target launcher with a bounded timeout and a fail-closed error; the three skills dispatch as above (smoke).
+- [ ] The hook refuses a new unmapped `.md` under `docs/` and a new unmapped root `*.md`, and passes a mapped page, a layer or genre page, a document and a note (smoke: `docs/research/audit.md` and root `OWNER-NOTES.md` refused).
+- [ ] `rules-docs.md`, `rules-staging.md`, `docs/commands.md` and `marketing/FEATURES.md` describe it, and no ruleset ends longer than it began.
+- [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched smoke sections pass.
+
+## Out of scope
+
+- Another flavor's internal jobs, worktrees or wave storage: each exposes the envelope and a launcher.
+- Refusing strays already on trunk: `jig survey` and `/jig:update` list them.
+- Any registry field other than name, path and aliases.
+
+## Touches
+
+- `jig`'s registry, staging, JSON and hook code, with `delegate` as its own module (the file-length ladder in `code-and-test-holders.md`)
+- `plugin/templates/jig/process/rules/rules-docs.md`, `rules-staging.md`
+- `plugin/skills/hubnode/SKILL.md`, `repos/SKILL.md`, `stage/SKILL.md`
+- `marketing/FEATURES.md`, `docs/commands.md`
+- `tests/smoke.sh` (`repos`, `staging`, `interop`, `delegate`, `docs`)
+
+## Alternatives considered
+
+- `Interpreted:` **Keep `flavor`, `dir`, `intake` and `cli` in the registry.** Rejected: the owner's declaration lives in each repo, and a registry that stores facts the repo can state travels badly across machines.
+- `Interpreted:` **Command-only delegation with no shared layout.** Rejected: discovery of notes, documents and staging then needs the other flavor's launcher.
+- `Interpreted:` **A fuzzy name match.** Rejected (stager's reasoning, no typed owner words): a name is exact or an alias, and a miss fails closed.
+
+## Roles
+<!-- filled by jig staging resolve -->
+drafter: tier 2, effort 2
+investigator: tier 2, effort 1
+worker: tier 2, effort 3
+reviewer: tier 2, effort 2
+checker: tier 3, effort 4
+publisher: tier 2, effort 2

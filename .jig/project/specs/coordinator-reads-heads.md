@@ -11,6 +11,8 @@ after: links-report.md
 
 Source: the owner, 2026-12-23: "And so a coordinator knows whos in the family so each member gets it's own coordinator subnode to represent it." Told that second trim changes what a coordinator reads and that no spec has a coordinator start a subnode per member: "update the spec accordingly, if it's already done then write a new spec to fix it". The coordinator skill is already built, so this is the new spec.
 
+Build after `links-report`
+
 ## Intent
 
 The coordinator skill works after second trim. It finds a family's members without a member list or a family type, gives each member a subnode that represents it, chooses how to settle a change from what the family is, and starts from the links report's facts.
