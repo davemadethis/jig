@@ -34,7 +34,7 @@ A change that crosses a family's repos is settled by the family's coordinator, a
 (`/jig:coordinator`) run from a coordinator repo of its own that serves every family. Its
 hubnode coordinates the coordinators and takes a change that crosses families. Each of its
 subnodes is one family's coordinator, kept for that family across changes. A family coordinator
-finds its family through `jig repos` and `jig family`, reads each member's trunk, roadmap and
+finds its family through `jig repos` and the line `jig status` opens with, reads each member's trunk, roadmap and
 board fresh at every start, and writes only its own folder, `families/<family>/`, which holds its
 last snapshot and nothing else, so it picks up where it was after a break or a compaction. It
 never writes code, edits a member repo or owns a roadmap. Its hubnode keeps the same kind of
@@ -48,7 +48,7 @@ staged item. In a meso family it works with the private repo's hubnode alone. Ea
 collects positions blind, settles the parts that trade against each other as one package in at
 most two rounds. The coordinator then sees it carried out: it rehearses its instructions, and
 each hubnode its own part, in throwaway copies; each hubnode asks you everything it still needs in
-one turn before anything lands; the coordinator checks each proposal against what was agreed,
+one turn before anything lands; the coordinator checks each part against what was agreed,
 keeps the order across repos, and closes the change with a report to you per member.
 
 A hubnode sends a change whose Touches cross two or more of its family's repos to the
@@ -184,9 +184,8 @@ command that lets your desktop app start these sessions without a permission pro
 `/jig:rig` is the hubnode's front door. It shows one picture: what can start now, what waits on
 what, what waits on you (the notes sessions left you among it), and the [roadmap](glossary.md#roadmap)'s next step. Then it asks you one batch of decisions
 and acts on your answers. `/jig:rig auto` writes the specs and starts the jobs it can without
-asking, and leaves your questions open for later. In a [metarepo](glossary.md#metarepo)'s family, one more line points at
-`python3 .jig/jig.py family` when a staged file or a proposal has sat past a week, a proposal is empty, a pending
-decision touches labelled work, or names may clash.
+asking, and leaves your questions open for later. In a [family](glossary.md#family) it opens with the family's
+type, head and members, and who couldn't be reached.
 
 A roadmap scope with two or more specs that can start on one yes is a wave: at least one can start
 now, and the rest wait only on others in the wave or on open jobs. The rig prints one `wave:` line

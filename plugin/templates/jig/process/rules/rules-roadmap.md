@@ -7,16 +7,16 @@ when it holds nothing: `{"products": [], "phases": [], "no_phase": []}`. Nobody 
 hand: `jig roadmap` prints its states and `jig roadmap show` draws it. `jig init` writes it, and `jig roadmap`, rig,
 reading-list, survey, staging, the gate and the merge write it when trunk has none: in the
 trunk checkout on trunk with nothing staged they commit it alone, `roadmap: the empty structure
-jig init writes` (`ROADMAP:` leading in a metarepo, M6); anywhere else they write nothing and say where it is written. A root
+jig init writes`; anywhere else they write nothing and say where it is written. A root
 `ROADMAP.md` that is the repo's own holds it back until its content is moved into
 `.jig/project/roadmap.json` (`jig update` lists it). On trunk the hook refuses a commit removing it. jig
-writes none in a pararepo, which plans from its metarepo's (Products, below): `jig init --para`
-removes the empty structure a plain init wrote, and the sweep there writes none.
+writes none in a pararepo, which plans from its metarepo's (Products, below): once its
+config says `kind: para`, `jig init` removes the empty structure a plain init wrote.
 A repo is for one software product, and the hardware that runs it may be defined there, its
 pages segmented within `docs/` as the hardware skill's board pages are; so a stand-alone repo
 keeps one roadmap with no product level in it. A pararepo with no roadmap of its own plans from
 its metarepo's (Products, below), so no scope exists in two copies to drift; a lone pararepo may
-keep its own (Moving in, below).
+keep its own (A roadmap moves by hand, below).
 
 - **The source**, `.jig/project/roadmap.json`, three lists. `phases`, in order (no dates: order is the
   list's): each `{"product", "name", "note", "exit", "after", "needed_by", "scopes"}`, where
@@ -148,8 +148,7 @@ keep its own (Moving in, below).
   scope is a page of the product's owning repo, checked on that repo's trunk when it can be
   reached. `jig roadmap` reports a product whose `Repo:` names no repo jig knows.
 - **One reader.** A pararepo with no roadmap of its own reads the metarepo's live, from its
-  checkout's trunk, never at a release: a roadmap change is never released (`rules-pararepo.md`,
-  Pararepo). Every reader goes through it: `jig roadmap`, rig, reading-list, fold-in and the
+  checkout's trunk, never at a release: a roadmap change is never released. Every reader goes through it: `jig roadmap`, rig, reading-list, fold-in and the
   hooks. An entry's state is read from the repo whose item it is: this repo's from its own trunk,
   another's from that repo's trunk where `jig repos` reaches it; one it can't reach is named, and
   its products' scopes read *unknown*. Another repo's item ends in the plan only once the
@@ -166,8 +165,8 @@ keep its own (Moving in, below).
   or deleted there is re-pointed in the same commit; and `jig merge` re-points each page the job
   moved. A page moved to another repo of the family moves no scope, entry or held doc: each
   scope keeps its phase and its product. Its `touches` is re-pointed, bare where the scope's
-  pages are the receiver's, else as the move's pointer `<repo>/<path>`, looked up on that repo's
-  trunk; the refusal names the pointer. A section moved leaves its page, so it changes no touch.
+  pages are the receiver's, else as `<repo>/<path>`, looked up on that repo's
+  trunk; the refusal names it. A section moved leaves its page, so it changes no touch.
 - **No `Scope:` line.** The scope's `holds` is the one link from the roadmap to its work, so a spec
   carries no `Scope:` line: the hook refuses one, naming `jig roadmap hold`.
 - **Held files on trunk.** The hook refuses, on trunk: a tracked file under `.jig/project/staging/` no
@@ -177,9 +176,8 @@ keep its own (Moving in, below).
   committed doc citing a `.jig/project/staging/` path, since a staged doc leaves when its entry follows
   its work (`rules-staging.md`, Staging).
 - **Ends.** An item lives in the repo that builds it: the pararepo its product's `Repo:` names,
-  else the metarepo. A pararepo holds its own item with `jig roadmap hold` in its trunk checkout:
-  the item is given its id and staged on its trunk, and the hold goes onto its open roadmap proposal
-  in the metarepo, as an edit does (Edits, below). When a pararepo's trunk commit ends an item the
+  else the metarepo. A pararepo's item gets its id from `jig item id`, the
+  metarepo's hubnode holds it by that id, and a staged doc is then tracked on the pararepo's trunk. When a pararepo's trunk commit ends an item the
   metarepo's roadmap holds (done, cancelled, split or joined), its hook commits a message for the
   metarepo's hubnode on `jig/messages/<repo>` in the metarepo's checkout, naming the id, its end
   and the new ids, and pushes it where it has a remote; an end the metarepo can't be told of then
@@ -226,95 +224,27 @@ keep its own (Moving in, below).
   template's Commands carry `roadmap:`, the line any agent asked to show the roadmap runs.
 - **R5** covers the roadmap: it changes on trunk only. Phases and scopes are the owner's plan,
   not work, so they change on trunk only. A roadmap change asks for no decision record and no
-  change line: git keeps its history. One other branch may carry `.jig/project/roadmap.json`: a metarepo's
-  `propose/` branch `jig propose` opened, a pararepo's buffered edit (Edits, below), whose merge
-  is a trunk commit on the owner's word or a live grant's, where the hook checks it as any trunk change.
-  A job opened on that branch is gated in a detached scratch checkout of its note's commit with
-  trunk merged in; that merge is judged as the job's branch, the job P2 reads the scratch as (the
-  one whose branch tip it is, else the one whose branch line holds it), so it passes where `jig sync` of the same merge passes. Any other
-  branch's roadmap change, a hand-made `propose/` branch's included, is refused there too.
-- **Edits.** No hubnode edits another repo's content. A pararepo's changes to its products'
-  sections are buffered and reach the metarepo by the regular sync process, when the owner
-  decides: a buffer claim and `jig propose`, the change written on its
-  `propose/<repo>-<slug>` branch in the metarepo, never on its trunk, and merged there at the
-  next sync the owner calls. A pararepo's merge writes nothing to the metarepo's roadmap.
-  Labels, names and new products (the glossary product and its `Repo:` and `Kind:` lines) are the metarepo's
-  hubnode's: a product a pararepo proposes with its phases (`jig move-in`) is decided with them,
-  name and definition and all, at that proposal's merge, where its hubnode may change any of
-  them first.
-  **The edit commands.** `jig roadmap draft` writes the roadmap this repo plans from (the
-  metarepo's trunk, live, in a pararepo, with its sections as its open roadmap proposal has
-  them; trunk's own otherwise) to `<git common dir>/jig/roadmap-draft.json`, outside the tree, and
-  prints its path and the headings this repo may change: a pararepo its products' phases and
-  lists; the metarepo its own and the products it owns as `this repo`; a stand-alone repo all.
-  It refuses while a draft that differs from that is there. `jig roadmap edit [<file>]` reads
-  the roadmap again and refuses, writing nothing: a phase, scope or entry added, removed or changed
-  under a product another repo owns; in a pararepo, a new phase naming no product it owns; and
-  anything the hook would refuse on the result (fields, types, refs, rings, touched pages on
-  the owning repo's trunk, a dropped scope a reachable spec or note takes, labels). In a
-  pararepo a label the metarepo's glossary lacks is left off the line and staged in the
-  metarepo as `label-<term>.md` (`target: <meta>`, `kind: doc`, `destination:
-  docs/glossary.md`), naming the scopes it labels and the repo; in the metarepo or a
-  stand-alone repo it is refused, the term going in first. In the metarepo or a stand-alone
-  repo the edit writes `.jig/project/roadmap.json` in the trunk checkout (refused elsewhere, R5, and while
-  that file differs from trunk's), to commit on the owner's yes. In a pararepo it adds an open
-  buffer claim (`<meta>/.jig/project/roadmap.json § <phase>, …`; the scopes and entries added, changed
-  or removed; `hubnode, <date>`) and commits the change on this repo's open roadmap proposal,
-  an unmerged `propose/<repo>-roadmap-<date>` branch its spec `roadmap-<date>.md` cites, or a
-  new one: by plumbing in the metarepo's checkout, so no checkout moves, replacing only this
-  repo's sections, whole. The spec lists roadmap claims only, so `jig propose --buffer` and
-  `jig release` never sweep them; commit it and the claim here. A pararepo's edit, too, runs only in its trunk checkout on trunk, refused elsewhere (R5). Either way the draft is
-  deleted. On a metarepo's `propose/<repo>-…` branch the hook refuses, as `jig roadmap edit` does, a
-  change to a section another repo owns, the proposing repo found by its folder's name,
-  else its `jig repos` name, the longest the branch starts with, and a roadmap change on a branch
-  naming no pararepo, or one that two pararepos' folders fit equally long, both making the same
-  name there (rename one's folder, run `jig repos add <name> <its new path>`, then propose again); a section that is
-  trunk's as it stands, merged in, is trunk's change, never the branch's. A section the fork has is
-  whose the fork's glossary says; a new one is whose the commit's own glossary says, so a product
-  it proposes is its own, and a rename moves a product's headings in the commit that renames
-  its term. A move's proposal re-points only the proposing repo's own sections: no scope
-  follows a moved page.
-- **Moving in**, on the owner's yes, by `jig move-in --product <Name>` in the pararepo's trunk
-  checkout. A metarepo with one pararepo may leave the roadmap to it. When a second pararepo
-  joins, each pararepo keeping its own moves it in with `jig move-in`, so one roadmap orders the
-  work of them all. It runs one step per `--apply`; without it, it prints each step's
-  state (done, next, or whose yes it waits on) and what the next would write.
-  1. *Product and phases proposed.* Each phase becomes `<Product> <phase>`, its `product` set,
-     unless its name's leading words are already a term the metarepo's glossary says this repo
-     owns, and each No phase entry takes the product too; each ref in `after` and `needed_by` is
-     mapped the same way, and every other field is kept as written. With no `<Product>` term on
-     the metarepo's trunk, the same proposal carries it: `# <Product>` in its sorted place, with
-     `Repo: <repo>`, `Kind: software` and the sentence `--definition` gives, and its line under `## Unreleased`
-     `### Added`, so one yes decides the product and its phases. A term another repo owns, a
-     mapped phase the metarepo's roadmap already has is refused before anything is written. `--apply` adds one buffer claim, opens `propose/<repo>-move-in`
-     carrying that claim alone, listed in `.jig/project/specs/move-in.md` (the next free name, `move-in-2`
-     and its branch, once a withdrawn proposal holds it), and commits the sections there in a
-     temporary worktree of the metarepo, whose hook judges the commit. That spec is step 1's
-     record, found by scanning specs as `jig sync` finds a proposal. A rerun of step 1, under
-     another `--product` too, takes the one Open move-in row there is and edits its claim, never
-     adding a second. That spec: it lists that row alone, its
-     copy of the row names the product, and its `meta:` line the branch. The row is `jig
-     move-in`'s: a release or `jig propose --buffer` never carries it. The metarepo's hubnode merges the branch in a job
-     opened on it (`jig open <job> --branch propose/<repo>-move-in`), or on its trunk, on the
-     owner's word or a live grant's; a job merging it from another branch is refused (R5). On the metarepo's trunk
-     the hook reads a heading's product by the commit's own glossary, as by its own roadmap, so
-     the term and the phases it owns land in one merge; it refuses a commit or a merge that
-     leaves a product's phases without the glossary product either side had. A refused
-     or failed step undoes what it wrote on both sides; a run interrupted part way may leave an
-     empty `propose/` branch or its row, and a rerun recovers from either and starts the step
-     again. A withdrawn proposal's spec stays as it is.
-  2. *Its roadmap leaves*, once the metarepo's trunk has the proposal. `--apply` stages
-     `git rm` of `.jig/project/roadmap.json`, under the product its row names, or the name
-     `--product` gives when the metarepo's hubnode renamed it at the merge (the owner's word:
-     nothing is guessed from the metarepo). Its staged files and specs stay where they are: the
-     proposal carried its scopes' holds and its No phase entries, so the metarepo's roadmap holds
-     their ids. It is refused, naming what it read, while the metarepo's glossary doesn't give
-     the product to this repo, or its roadmap holds none of the mapped phases. A scope the
-     metarepo's trunk lacks (its owner changed it before merging) is named.
-     The hubnode commits it on trunk on the owner's yes.
-
-  After it, the pararepo's hook refuses a `.jig/project/roadmap.json` while the metarepo's roadmap holds
-  a product it owns.
+  change line: git keeps its history. A roadmap change on any other branch is refused.
+- **Edits.** No hubnode edits another repo's content. A pararepo asks for a change to its products'
+  sections, or to hold or let go an item of its own, by a `kind: roadmap` file it stages in the
+  metarepo (`rules-staging.md`), and the metarepo's hubnode writes it into the roadmap on the owner's yes.
+  Labels, names and new products (the glossary product and its `Repo:` and `Kind:` lines) are the
+  metarepo's hubnode's, asked for the same way.
+  **The edit commands.** `jig roadmap draft` writes trunk's roadmap to
+  `<git common dir>/jig/roadmap-draft.json`, outside the tree, and prints its path. It refuses
+  while a draft that differs from trunk's is there. `jig roadmap edit [<file>]` refuses, writing
+  nothing, anything the hook would refuse on the result (fields, types, refs, rings, touched
+  pages on the owning repo's trunk, a dropped scope a reachable spec or note takes, labels the
+  glossary lacks). It writes `.jig/project/roadmap.json` in the trunk checkout (refused elsewhere,
+  R5, and while that file differs from trunk's), to commit on the owner's yes, and deletes the
+  draft. In a pararepo planning from its metarepo's roadmap, `draft`, `edit`, `hold` and `unhold`
+  refuse: its change is staged there.
+- **A roadmap moves by hand.** A metarepo with one pararepo may leave the roadmap to it. When a
+  second joins, each pararepo keeping its own stages its product and phases in the metarepo, and
+  once the metarepo's trunk holds them, removes its `.jig/project/roadmap.json` in a commit on
+  trunk. Its hook refuses that commit while the metarepo's roadmap holds none of its products, and
+  refuses the file again once it does. Its staged files and specs stay where they are, held there
+  by their ids.
 - **Unconfirmed waits.** A scope or phase may say what waits on it, `needed_by`, as it says
   what it waits on. A cross-product `after` the waited-on scope or phase doesn't
   confirm so is listed by `jig roadmap` in the metarepo and under rig's Waiting on you, for the

@@ -3,7 +3,7 @@ name: reviewer
 description: The reviewer - an adversarial fresh-context review of a job's diff (review-work) or of what changed since its last review (review-change), recorded with its blocking findings; and the read of a drafted spec against its sources (A draft). Use when `jig next` names review-work, review-change or read, or working alone after the checks pass, before the handoff note.
 ---
 
-Read `.jig/process/rules/rules-handoff.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
+Read `.jig/process/rules/rules-handoff.md`, `rules-docs.md` and `rules-decisions.md` first.
 In a repo with `.jig/process/rules/rules-firmware.md`, read it too: you hold each of its rules marked "Held by the reviewer", and what its check lists as not checked.
 Your settings are the reviewer's (`jig roles`). Your steps are review-work, the job's whole
 diff once per handoff, and review-change, only what changed since the last recorded review
@@ -67,15 +67,12 @@ Its job is to find the reason this change is wrong. Its questions:
    tagged `[seen]`? An empty slot, or an `[assumed]` reason the fix depends on, is blocking.
 5. What would make this fail that the author didn't consider? One concrete scenario, or say
    there isn't one.
-6. In a pararepo: does it change a contract path without a buffer claim, a metarepo
-   proposal, a `meta: <name> pointers <branch>`, or a `meta: none` reason that holds? Does a
-   buffer claim say what the code now does? A `pointers` spec moves pointers only: if its diff
-   changes a metarepo claim, that is a finding (the claim change needs a buffer claim or a
-   proposal).
+6. Does it re-stamp a row of `.jig/product/cites.json` whose cited text this repo now departs
+   from, with no request staged to the cited repo (`rules-docs.md`, Cites)?
 7. In a metarepo: does a changed claim still stand, in other words, anywhere the spec didn't
-   list (Every copy)? Does older text it contradicts still read as current, Accepted or not
-   (Newer wins)? Is each changed claim stated only at its home, with a pointer everywhere else
-   (What the metarepo holds)? A decision record and the pages citing it as their source are one
+   list (`rules-docs.md`, Every copy)? Does older text it contradicts still read as current,
+   Accepted or not? Is each changed claim stated only at its home, and cited everywhere else
+   (`rules-docs.md`, A docs-only repo)? A decision record and the pages citing it as their source are one
    home, not copies.
 
 8. For each decision record the diff adds or changes, `jig decision <n> --peers` lists its

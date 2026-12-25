@@ -83,9 +83,8 @@ inline visual, it may; the sections and their contents stay these.
    (`unconfirmed`): the owner rules on it, and it blocks nothing; then each note a session left
    for the owner in `.jig/project/notes/` (`notes`), with what it waits on, which counts until the
    owner deletes it. In a family, then the
-   `Family:` line when rig printed one (`family`): stale staged files, stale or empty
-   proposals, entries touching labelled work and pairs of names, for `jig family`. It is a
-   report, not a question, so it counts in neither number.
+   `Family` line rig opened with (`family`): its type, head and members, and who wasn't reached.
+   It is a report, not a question, so it counts in neither number.
 5. **Cites:** each line of `cites` in the JSON, as printed: a row of `.jig/product/cites.json`
    whose cited text changed, is missing, sits behind a newer tag or is in a repo not on this
    machine, or what is wrong with the file. A report, not a question: the release refuses them,
@@ -149,8 +148,7 @@ back on the next card and the next run. Nothing is ever dropped for it.
 - **A noted file** (no question, your own step, as `/jig:hubnode`'s Merging gives it): read the
   job that note names and the records. A decisions file whose records that job wrote: `jig staging
   drop <file>`, saying so; none written: `jig staging resolve <file>`; some: put it to the owner.
-  A noted pin-bump request (its job merged without moving the pin) is never dropped: keep it,
-  and spec a job that moves the pin. Any other noted file: resolve or drop it by hand, saying why.
+  Any other noted file: resolve or drop it by hand, saying why.
 
 - **An open file's answers:** append them to the staged file under `## Owner's answers`, dated,
   in the owner's words. The file changed, so the next run judges it again.
@@ -171,9 +169,8 @@ back on the next card and the next run. Nothing is ever dropped for it.
   read only the header, so nothing else breaks it.
 - **An unconfirmed wait's ruling:** show it; rig changes no roadmap. Keep: the waited-on
   product's repo adds the waiter to its `needed_by`; drop: the waiter's repo removes it from its `after`.
-  The repo whose section changes proposes it, as any change to a product's section goes: a
-  buffer claim and `jig propose --buffer` there, the change on the `propose/` branch it
-  makes, merged in the metarepo at the next sync the owner calls. For the metarepo's own
+  The repo whose section changes asks for it, as any change to a product's section goes: a
+  `kind: roadmap` file staged in the metarepo, whose hubnode writes it on the owner's yes. For the metarepo's own
   sections, or a product it owns as `this repo`, the hubnode makes it as its skill's "A roadmap
   change" says: the diff shown, applied on the owner's yes.
 - **Start a job:** open it and start its subnode as `/jig:hubnode` says (Assigning a step).
@@ -185,7 +182,8 @@ back on the next card and the next run. Nothing is ever dropped for it.
 - **A No phase entry placed:** rig changes no roadmap. The hubnode places it as its skill's "A
   roadmap change" says: `jig roadmap hold <phase>/<scope> <id>` moves it out of No phase into
   the scope (any wait on the entry follows it), the staged diff
-  shown, committed on trunk on the owner's yes.
+  shown, committed on trunk on the owner's yes. In a pararepo it is asked for by a `kind: roadmap`
+  file staged in the metarepo, as a change to a product's section is.
 - **The next step taken:** a spec for it, with the drafter. The roadmap itself is the
   owner's to edit: never change it here.
 

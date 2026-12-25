@@ -22,9 +22,7 @@ first (`.jig/process/rules/rules-release.md`, Retro). It renames `## Unreleased`
 in `CHANGELOG.md` to `## vX.Y.Z - <date>` and adds an empty one above it. Before it runs, read Unreleased with the owner. Propose the level as
 `.jig/process/rules/rules-release.md` § Versioning says: the highest level of any change in Unreleased, with a
 one-line reason. A `**Breaking:**` line tells readers what to do and doesn't raise the level.
-The owner's yes releases it. In a
-metarepo, report the line the release prints for each pararepo: a pin-bump request staged
-there, or why not. A repo whose `CHANGELOG.md` jig didn't write moves it to the changelog's form first, by hand,
+The owner's yes releases it. A repo whose `CHANGELOG.md` jig didn't write moves it to the changelog's form first, by hand,
 in a job (`.jig/process/rules/rules-decisions.md`, Kept before jig).
 
 ## Before it runs
@@ -71,20 +69,11 @@ is "nothing", delete the line and leave no steps. Commit it before the release.
 - **a step failed**: tracked files are back as they were, and nothing is tagged. Show the
   output, fix the cause with the owner, run it again.
 
-## In a pararepo
+- **a cited text changed, is missing, behind or not reached**: walk each row with `jig cites`
+  (`.jig/process/rules/rules-docs.md`, Cites), then run the release again.
 
-Steps and artifacts are optional: with `release.sh` untouched and none named, jig's own checks
-are the release. It refuses when the metarepo can't be reached (`jig repos add` in its
-checkout), when the pin in `.jig/process/config.json` isn't one of its releases (set a released tag, then
-`jig init --para`), on a stale or hand-edited `AGENTS.md` header (P1: `jig init --para`, then
-commit), a tracked `.jig/process/meta-cache/` (P3), or a malformed buffer claim (P2). A newer
-metarepo release is reported, not refused.
-
-Before the build, the release puts every open claim in `.jig/project/buffer/`, but a move-in
-claim (`jig move-in`'s), into one metarepo proposal: a `propose/<repo>-buffer-vX.Y.Z` branch there, and a spec here listing the
-claims, each claim's status naming the branch, committed with the release. With no open claim it just releases. After the release,
-the change is written on that branch by the metarepo's own process; `jig sync` on trunk deletes the
-claims once the metarepo's trunk merges it.
+In a pararepo steps and artifacts are optional: with `release.sh` untouched and none named, jig's
+own checks are the release.
 
 ## After
 
