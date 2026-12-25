@@ -103,7 +103,8 @@
       "plugin/skills/subnode/SKILL.md",
       "plugin/skills/decide/SKILL.md",
       "plugin/templates/jig/process/templates/spec.md",
-      "plugin/templates/jig/process/rules/rules-systems.md"
+      "plugin/templates/jig/process/rules/rules-systems.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
     "reserved": {}
   },
