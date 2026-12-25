@@ -6144,7 +6144,7 @@ printf '%s\n' '{"products": [], "phases": [{"name": "zz", "scopes": [{"id": "w",
 expect_pass sh -c "git commit -qm 'texts' && $J roadmap | grep -E '^  zz/' | grep -qvE 'after|labels' && test \"\$($J roadmap | grep -cE '^  zz/[wxyz] +open\$')\" = 4"; git reset -q --hard HEAD~1
 msg="roadmap: the hook checks each exit check's fields: a field it lacks, one missing, and done not true or false"
 rbad '{"products": [], "phases": [{"name": "a", "exit": [{"txt": "boots", "done": "no", "extra": 1}]}], "no_phase": []}'
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'phase a.s .exit. check 1 has .txt., which an exit check doesn.t' && echo \"\$0\" | grep -q 'check 1 has .extra.' && echo \"\$0\" | grep -q 'check 1 has no .text.' && echo \"\$0\" | grep -q 'check 1.s .done. must be true, or left out'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'phase a.s .exit. check 1 has .txt., which an exit check doesn.t' && echo \"\$0\" | grep -q 'check 1 has .extra.' && echo \"\$0\" | grep -q 'check 1 has no .text.' && echo \"\$0\" | grep -q 'check 1.s .done. must be true or false'" "$out"
 msg="roadmap: the hook refuses a product the glossary lacks, a record naming a product products doesn't include, and a scope carrying product"
 rbad '{"products": ["Gadget"], "phases": [{"product": "Widget", "name": "alpha", "scopes": [{"id": "x", "product": "Gadget"}]}], "no_phase": []}'
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'product Gadget is no product of docs/glossary.md' && echo \"\$0\" | grep -q 'phase alpha names product Widget, which .products. doesn.t include' && echo \"\$0\" | grep -q 'scope x has .product., which a scope record doesn.t'" "$out"
