@@ -17149,6 +17149,49 @@ def items_by_hand(root: Path, para: bool = False) -> list[tuple[str, str]]:
 # The forms before items had ids, read only by the update's steps and its hand list: a spec's `Scope:` line
 # (and a closed spec's, kept on its note), and the `staged:<file>` and `spec:<name>` entries.
 
+def family_by_hand(root: Path, trunk: str) -> list[tuple[str, str]]:
+    """`jig update`'s list of what an older jig kept to tie one repo to another, each with its hand
+    step: a folder of claims, a copy of another repo's docs, a branch opened to change its text, a
+    citation the cites list doesn't hold. The config's keys are listed with its other gone ones."""
+    out: list[tuple[str, str]] = []
+    claims = root / f"{DIR}/project/buffer"
+    if claims.is_dir():
+        held = sorted(p.name for p in claims.glob("*.md") if p.name != "README.md")
+        out.append((claims.relative_to(root).as_posix() + "/", "for each claim here still open"
+                    + (f" ({', '.join(held)})" if held else "") + ", stage a request to the repo it asks, or settle it as "
+                    f"nothing ({RULES_DIR}/rules-staging.md); then delete the folder"))
+    copy = root / DIR / "process" / "meta-cache"
+    if copy.is_dir():
+        out.append((copy.relative_to(root).as_posix() + "/", "delete the folder, and its line in .gitignore if it has "
+                    "one: another repo's docs are read in its own checkout"))
+    for b in git("for-each-ref", "--format=%(refname:short)", "refs/heads/propose/", cwd=str(root)).splitlines():
+        out.append((f"branch {b}", f"another repo's change to this one's text: merge it in a job "
+                    f"(`jig open <job> --branch {shell_word(b)}`), or delete it (`git branch -D {shell_word(b)}`)"))
+    agents = root / "AGENTS.md"
+    if agents.is_file() and "<!-- jig:meta" in read_text(agents, errors="replace"):
+        out.append(("AGENTS.md", "delete the block between the `<!-- jig:meta` lines, those lines too: jig writes none now"))
+    rec = family_record(root, config_at(trunk))
+    tops = {f.partition("/")[0].casefold() for f in git("ls-files", cwd=str(root)).splitlines() if "/" in f}
+    names = {n for n in ({rec.head, *rec.members, *rec.repos} - {"", rec.me})}
+    if not names:
+        return out
+    listed = {c["cite"].partition("#")[0].casefold() for c in cites_of(cites_raw(root))}
+    # A repo named like a folder here (`docs`) is meant only by `docs:<path>`.
+    cite = re.compile(r"(?<![\w./:-])(?:" + "|".join(
+        re.escape(n) + ("[:]" if n.casefold() in tops else "[/:]") for n in sorted(names, key=len, reverse=True))
+        + r")(?:[\w.-]+/)*[\w.-]*\.\w+", re.I)
+    for f in git("ls-files", "--", "docs/*.md", f"{SPECS}*.md", cwd=str(root)).splitlines():
+        text = read_text(root / f, errors="replace") if (root / f).is_file() else ""
+        found = dict.fromkeys(c for m in cite.finditer(text)
+                              if (c := m.group(0).replace(":", "/", 1)).casefold() not in listed)
+        if found:
+            out.append((f, f"cites {', '.join(found)}, which {CITES} has no row for: add one and stamp it "
+                           f"({RULES_DIR}/rules-docs.md, Cites), or take the citation out"))
+        if is_spec(f) and (m := re.search(r"(?m)^- meta: .*$", text)):
+            out.append((f, f"`{m.group(0)}`: delete the line; what it asks of the other repo is staged there"))
+    return out
+
+
 def spec_scopes(text: str) -> list[str]:
     """The scopes a spec's `Scope:` line takes, in its order."""
     m = re.search(r"^Scope:[ \t]*(.*)$", text, re.M)
@@ -17848,7 +17891,7 @@ def cmd_update(root: Path, args) -> int:
     review += superseded_kept(root)
     review += check_levels_review(root)
     # Items convert by hand: the dry run's list is the migration's check.
-    by_hand = items_by_hand(root, load_para(trunk, root) is not None)
+    by_hand = items_by_hand(root, load_para(trunk, root) is not None) + family_by_hand(root, trunk)
     review += by_hand
     review += [(CONFIG, step) for step in family_hand_steps(data)]
     review += procedure_lines(root, files, here.parent / "AGENTS.md")

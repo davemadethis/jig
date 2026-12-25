@@ -525,6 +525,25 @@ $UP --apply >/dev/null 2>&1
 expect_pass sh -c "test \"\$(git diff --cached --name-status | sort)\" = \"\$(printf 'M\t.jig/jig.py\nM\t.jig/process/rules/rules-jobs.md')\" && test -f .git/hooks/pre-push && cmp -s .jig/process/scripts/setup.sh '$T/setup.mine'"
 git commit -qm tools
 
+# What tied one repo to another before the cites list: each is listed with its hand step, and none
+# once it is removed or, for a citation, held by a row of the cites list.
+UM="$T/up-head"; pcnew "$UM" && mkdir -p docs/g && printf '# P\n\nP is.\n' > docs/g/p.md && git add -A && git commit -qm init && tometa hub g >/dev/null && git add -A && git -c core.hooksPath=/dev/null commit -qm board
+cfgset members '["up-kin"]' && git -c core.hooksPath=/dev/null commit -qam members
+UK="$T/up-kin"; pcnew "$UK" && git add -A && git commit -qm init && topara hub "$UM" >/dev/null 2>&1; $J repos add "$UK" --name up-kin >/dev/null 2>&1; git add -A && git commit -qm board
+mkdir -p .jig/project/buffer .jig/process/meta-cache docs .jig/project/specs
+printf '# claim\n' > .jig/project/buffer/B-01-x.md && printf 'x\n' > .jig/process/meta-cache/AT
+printf '# Own\n\nPer `hub/docs/g/p.md § P`.\n' > docs/own.md && printf '# u\n\nSource: smoke\n\nSee hub:docs/g/p.md.\n' > .jig/project/specs/u.md
+cfgset pin '"v0.1.0"' && cfgset contract_paths '["docs/**"]' && git add -A && git -c core.hooksPath=/dev/null commit -qm "from an older jig" && git branch propose/up-kin-x
+msg="update: lists each thing an older jig tied repos with: both keys, the claims folder, the cache folder, a citation in a page and in a spec, an open branch"
+out=$($UP 2>&1)
+expect_pass sh -c "for w in 'config.json.s .pin.: ' 'config.json.s .contract_paths.: ' '.jig/project/buffer/.*B-01-x.md.*stage a request' '.jig/process/meta-cache/.*delete the folder' 'docs/own.md.*cites hub/docs/g/p.md' 'specs/u.md.*cites hub/docs/g/p.md' 'branch propose/up-kin-x'; do echo \"\$0\" | grep -q \"\$w\" || { echo \"missing \$w\"; exit 1; }; done" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="update: with each removed by hand, and the citation a row of the cites list, it lists none of them"
+git rm -rq .jig/project/buffer .jig/process/meta-cache .jig/project/specs/u.md; rm -rf .jig/project/buffer .jig/process/meta-cache; git branch -q -D propose/up-kin-x
+python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); [d.pop(k) for k in ('pin', 'contract_paths')]; json.dump(d, open(f,'w'), indent=2)"
+printf '[{"cite": "hub/docs/g/p.md"}]\n' > .jig/product/cites.json && $J cites stamp hub/docs/g/p.md >/dev/null && git add -A && expect_pass git commit -qm "settled by hand"
+out=$($UP 2>&1); expect_pass sh -c "! echo \"\$0\" | grep -q 'pin.:\|contract_paths\|project/buffer\|meta-cache\|cites hub\|propose/'" "$out"; [ "$fail" = 0 ] || echo "$out"
+cd "$UN"
+
 msg="update: a board stamped above this jig refuses"
 python3 -c "import json; b = json.load(open('.jig/process/config.json')); b['version'] = 99; json.dump(b, open('.jig/process/config.json', 'w'))"
 git commit -qam ahead
