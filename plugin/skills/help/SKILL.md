@@ -41,6 +41,8 @@ designed in it.
   session-start line asks for it where there is work.
 - **Most days:** `/jig:rig`: what can start, what waits, and one batch of decisions for you.
   `/jig:decide` draws every decision open for you, and every held one, as one card.
+- **When a session hands you several steps:** `/jig:walkthrough` shows them one at a time, with a
+  button for done and one for "it didn't work".
 - **Before a wave starts:** `/jig:wave` plans it with you: what would collide, who runs it, how
   many sessions it takes.
 - **After a plugin update:** `/jig:update`: brings the repo's copy of jig up to the plugin, a

@@ -12297,6 +12297,17 @@ out=$(asrun bad 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && cmp -s '$AS/bad.orig' '$AS/bad/.claude/settings.json' && test ! -e '$AS/bad/.claude/settings.json.bak'" "$out"
 }
 
+# ---------------------------------------------------------------- /jig:walkthrough: two buttons, a text form, on call only
+sec_walkthrough() {
+WT="$P/../skills/walkthrough/SKILL.md"
+msg="walkthrough: the skill names its two buttons"
+expect_pass grep -qF "two buttons, **Done, next step** and **It didn't work**" "$WT"
+msg="walkthrough: with no buttons, a step ends with one line naming both answers"
+expect_pass grep -qF "Reply \"Done, next step\" or \"It didn't work\"." "$WT"
+msg="walkthrough: it runs only when the owner calls it"
+expect_pass grep -qF "It runs only when the owner calls it" "$WT"
+}
+
 # ---------------------------------------------------------------- firmware
 sec_firmware() {
 export JIG_CONFIG="$T/repos.json"
@@ -12449,7 +12460,7 @@ expect_pass test "$rcs" = 22222222
 unset NM
 }
 
-UNITS="rules survey merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release cites r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware entry_globs report_fixes removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig wave rig_speed rig_batch close versioning moves move claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide frozen autostart firmware"
+UNITS="rules survey merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release cites r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware entry_globs report_fixes removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig wave rig_speed rig_batch close versioning moves move claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide frozen autostart walkthrough firmware"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
