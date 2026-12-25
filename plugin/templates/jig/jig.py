@@ -13328,7 +13328,7 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
         text = read_text(root / f)
         head = item_header(text)[0]
         # Each new item waits on what the old ones did, unless on one another.
-        on = [n for h in [head, *was] for n in header_list(h.get("after")) if not names_item(n, olds, phases)]
+        on = [n for h in [head, *was] for n in header_list(h.get("after")) if not wait_names(n, olds, phases)]
         # A spec joined into before keeps the ids it came from: the new ones follow, each once.
         updates = {**({"after": ", ".join(dict.fromkeys(on))} if on else {}), key: ", ".join(dict.fromkeys(header_list(head.get(key)) + [i for i, _ in olds]))}
         if not head:
@@ -13381,7 +13381,7 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
     return 0
 
 
-def names_item(entry: str, items: list[tuple[str, str]], phases) -> str:
+def wait_names(entry: str, items: list[tuple[str, str]], phases) -> str:
     """How an `after:` ENTRY names one of ITEMS, (id, path) each: by its "id", by its "file", or ""."""
     if entry not in phases and entry.rsplit("/", 1)[-1] in {i for i, _ in items}:
         return "id"
@@ -13407,7 +13407,7 @@ def follow_afters(root: Path, olds: list[tuple[str, str]], news: list[str], new_
         now: list[str] = []
         for n in was:
             at, sep, _ = n.rpartition("/")
-            if (by := names_item(n, olds, phases)) == "id":
+            if (by := wait_names(n, olds, phases)) == "id":
                 now += [f"{at}{sep}{i}" for i in new_ids]
             elif by:
                 now += [Path(x).name for x in news]
