@@ -60,7 +60,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
 ## Handoff, gate, merge
 
 1. **The worker hands off.** Runs the checks, has the diff adversarially reviewed (the
-   session that dispatched the review records it once, `jig reviewed` with `--blocking`), then `jig handoff` writes a note naming that exact commit, in
+   session that started the reviewer records it once, `jig reviewed` with `--blocking`), then `jig handoff` writes a note naming that exact commit, in
    `.jig/process/handoffs/<name>-<date>.md` with a `/` in the job's or branch's name as `-`. Its
    `Spec:` is `--spec`, as a path from the repo root, else the job's spec on the board:
    working alone, pass `--spec`. Its `Id:` is the spec's id (`rules-staging.md`, Staging): a note

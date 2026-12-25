@@ -35,6 +35,9 @@ is "nothing", delete the line and leave no steps. Commit it before the release.
 
 ## When it refuses
 
+- **`hazards`, `exposure`, or a hazard with no sign-off**: put the question to the owner and record
+  their answer. The assessment and every date in `hazard_signoffs` are theirs to give; never fill
+  one in to get past.
 - **"the release protocol isn't defined"**: fill it with the owner, commit, and run it again.
   - Ask what a release of this repo ships (a package, an installer per platform, a plugin
     file, a tagged doc set) and how it is built today. Look for the build first:

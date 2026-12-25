@@ -33,7 +33,7 @@ The [inventory](#inventory) at the end lists every command, action word, flag an
 - `/jig:adopt` writes a staged plan for bringing an existing repo onto jig, for you to approve before anything moves, then converts its pages to the [page contract](glossary.md#page-contract) in one supervised pass. **Owner-only.**
 - `/jig:autostart` shows the command that lets your desktop app start the sessions `jig next` names without a permission prompt. You run it yourself; only Claude's is filled in so far.
 - `/jig:update` brings a repo already on jig up to a newer plugin. It's a dry run first, and it asks before touching your files. **Owner-only.**
-- `/jig:hardware` writes a circuit's page from a hardware definition you supply, and installs the skills it needs.
+- `/jig:hardware` writes a circuit's page from a hardware definition you supply, and installs the skills it needs. A repo that lists a board, or sets `"firmware": true` in `.jig/process/config.json`, follows the firmware rules (`.jig/process/rules/rules-firmware.md`): `/jig:update` writes them, with `.jig/process/scripts/elf_ksf_check.py`, which `check.sh` runs on the C files and the built image once its step is uncommented.
 
 ## Day to day
 
@@ -79,12 +79,12 @@ Setting up and checking:
 - `python3 .jig/jig.py init --visibility public|private` writes the board (an orthorepo's: `kind: ortho`, with the visibility the owner names; with no `--visibility` it refuses and writes nothing), the changelog, the glossary (`# Glossary`, `# Basic terms` and the repo's software product) and the roadmap's empty structure, and installs the hooks. A pararepo gets no roadmap: it plans from its metarepo's.
 - `python3 .jig/jig.py install-hooks` rewrites the hooks.
 - `python3 .jig/jig.py rules` runs the rules here, as the hook does.
-- `python3 .jig/jig.py survey` inventories the repo against the jig shape, and lists each path a page names that trunk no longer has; in a metarepo, it also lists what it holds that is one pararepo's.
+- `python3 .jig/jig.py survey` inventories the repo against the jig shape, says which commit and job added each file it asks you to place, and lists each path a page names that trunk no longer has; in a metarepo, it also lists what it holds that is one pararepo's.
 - `python3 .jig/jig.py update` lists jig's own files that differ from the installed plugin's, and what the repo's files need by hand. `--apply` refreshes jig's files and reinstalls the hooks. It converts nothing of yours.
 
 Jobs, for the hubnode:
 
-- `python3 .jig/jig.py open <name> --spec <path> --owns <files>` opens a job. With `--draft` it opens a draft job, for a spec from files, a merge of specs or a feedback group's bug: it lands, once its read is recorded, with no handoff note, gate or check.
+- `python3 .jig/jig.py open <name> --spec <path> --owns <files>` opens a job. With `--draft` it opens a draft job, for a spec from files, a merge of specs or a feedback group's investigation: it lands, once its read is recorded, with no handoff note, gate or check.
 - `python3 .jig/jig.py checkout review <job>`, `checkout check [<name>] [--at <ref>]` and `checkout publish <tag>` make the checkout a review, a check or a publish runs in. `jig reviewed`, `jig checked` and `jig export --check` remove it once the step is recorded.
 - `python3 .jig/jig.py share <job> <path>` adds a path to an open job's shares. On the job that owns the path, it moves it from that job's `owns` to its `shares`, so a second job may share it.
 - `python3 .jig/jig.py reserve <job> <counter>` gives an open job another scarce number.
@@ -96,7 +96,7 @@ Jobs, for the hubnode:
 Jobs, for anyone:
 
 - `python3 .jig/jig.py status`, on a job's branch, prints that job's entry on the board first. It lists the jobs, their states, and how far behind trunk each is, then every other worktree in jig's folder: what it is for, or nobody's, and what it holds.
-- `python3 .jig/jig.py next` names each job's next step and who takes it, and the tests its change runs: its systems' tests, then those of the systems that depend on them. A step in a new session says `start it now`: the hubnode starts it without asking.
+- `python3 .jig/jig.py next` names each job's next step and who takes it, and the tests its change runs: its systems' tests, then those of the systems that depend on them. A step in a new session, and a draft's read, says `start it now`: the hubnode starts it without asking. A job's review names a fresh context and who starts it: the worker, or the investigator in its fix round.
 - `python3 .jig/jig.py roles` prints each role's [tier](glossary.md#tier) and [effort](glossary.md#effort).
 - `python3 .jig/jig.py flows` prints each [workflow](glossary.md#workflow)'s steps.
 - `python3 .jig/jig.py sync` brings trunk into a job.
@@ -147,7 +147,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `install-hooks` | 0.3.0 | owner, `jig init`, `jig update` | (re)write the git hooks |
 | `status` | 0.3.0 | anyone | Jobs, states, how far behind trunk |
 | `open` | 0.3.0 | hubnode | Open a job |
-| `checkout` | next | hubnode | Make a role's checkout (a review, a check, a publish); the command that records its work removes it |
+| `checkout` | next | hubnode; for a review, whoever starts the reviewer | Make a role's checkout (a review, a check, a publish); the command that records its work removes it |
 | `send` | 0.20.0 | any node | Write a message for the hubnode into the trunk checkout's inbox |
 | `watch` | 0.20.0 | a hook, the hubnode | Block until a message with a need reaches the inbox; exit naming it |
 | `share` | 0.13.0 | hubnode | Add paths to an open job's shares |
@@ -161,7 +161,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `glossary` | 0.17.0 | anyone | A glossary term: its heading path, definition, fields and controlling repo; `glossary add` writes one in its sorted place |
 | `sync` | 0.3.0 | worker, hubnode | Bring trunk into a job |
 | `cites` | next | anyone | The rows of `.jig/product/cites.json` whose cited text changed, is missing or a held tag is behind |
-| `reviewed` | 0.3.0 | hubnode, reviewer | Record that HEAD has had its review |
+| `reviewed` | 0.3.0 | whoever started the reviewer: the worker, the investigator or the hubnode | Record that HEAD has had its review |
 | `roles` | 0.13.0 | anyone | Each role's model tier and effort in effect |
 | `flows` | 0.13.0 | anyone | Each workflow's steps, who does each, and its session links |
 | `next` | 0.13.0 | anyone | A job's next step, who does it, and in which session |
@@ -276,7 +276,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `release` | `--feature` | 0.16.0 | Y: a new capability, or a change in what the product offers |
 | `release` | `--patch` | 0.3.0 | Z, the default: nothing the product offers changes |
 | `release` | `--version` | 0.3.0 | X.Y.Z: the first release, or a jump |
-| `release` | `--force` | 0.3.0 | Release though files are staged |
+| `release` | `--force` | 0.3.0 | Release though files are staged or a hazard's gate refuses; the release commit records it |
 | `move` | `--to` | 0.16.0 | The repo of the family that will own it |
 | `move` | `--as` | 0.16.0 | The page's path there (default: the same path) |
 | `move` | `--apply` | 0.16.0 | Do the next step |

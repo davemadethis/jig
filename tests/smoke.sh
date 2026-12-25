@@ -573,6 +573,12 @@ printf '[{"cite": "hub/docs/g/p.md"}]\n' > .jig/product/cites.json && $J cites s
 out=$($UP 2>&1); expect_pass sh -c "! echo \"\$0\" | grep -q 'pin.:\|contract_paths\|project/buffer\|meta-cache\|cites hub\|propose/'" "$out"; [ "$fail" = 0 ] || echo "$out"
 cd "$UN"
 
+msg="update: the no-home row lists each document with the commit that added it"
+printf '# S\n\nx\n' > scripts/stray.md && printf '# S2\n\ny\n' > scripts/two.md && git add -A && git commit -qm "two strays" && printf '# behind\n' >> .jig/jig.py && git commit -qam behind
+out=$($UP 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -A2 '^  2 documents have no home: ' | grep -c '^      scripts/[a-z]*.md: added [0-9-]* by .*two strays' | grep -qx 2" "$out"
+git reset -q --hard HEAD~2
+
 msg="update: a board stamped above this jig refuses"
 python3 -c "import json; b = json.load(open('.jig/process/config.json')); b['version'] = 99; json.dump(b, open('.jig/process/config.json', 'w'))"
 git commit -qam ahead
@@ -898,7 +904,7 @@ msg="systems: survey lists a code file in no system, a system with no tests, and
 sj "d['systems']['lib'] = {'page': 'docs/lib.md', 'code': ['lib/**'], 'tests': []}"
 mkdir -p gen && printf 'z=1\n' > gen/c.py && git add -A && git -c core.hooksPath=/dev/null commit -qm gaps
 out=$($J survey 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -A1 '^Code files in no system' | grep -qx '  gen/c.py' && echo \"\$0\" | grep -A1 '^Systems with no tests' | grep -qx '  lib' && echo \"\$0\" | grep -A1 '^System pages covering no code' | grep -qx '  lib: docs/lib.md'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -A1 '^Code files in no system' | grep -q '^  gen/c.py: added ' && echo \"\$0\" | grep -A1 '^Systems with no tests' | grep -qx '  lib' && echo \"\$0\" | grep -A1 '^System pages covering no code' | grep -qx '  lib: docs/lib.md'" "$out"
 git reset -q --hard HEAD~1
 
 msg="systems: a system moved under another, its page moved into the parent's folder and its code globs kept, is the same system: no tests asked"
@@ -928,7 +934,7 @@ msg="systems: next names a job's tests: its changed systems' first, then those o
 $J open n --owns 'src/net/**' >/dev/null && git add -A && git commit -qm "open n"
 (cd .git/jig/worktrees/n && printf 'x=2\n' > src/net/b.py && git commit -qam net)
 out=$($J next n 2>&1)
-expect_pass test "$out" = "n: review-work — reviewer, new session, start it now (Job; once the work's checks pass)
+expect_pass test "$out" = "n: review-work — reviewer, fresh context, the worker starts it (Job; once the work's checks pass)
   tests: tests/test_net.py (changed: net)
   then: watch (depend on them: watch)
   the complete suite is the gate's"
@@ -1066,7 +1072,7 @@ expect_pass sh -c "python3 -c \"import json,sys; sys.exit(json.load(open('.jig/p
 nxd() { msg="next: $1"; out=$($J next d 2>&1 | head -1); expect_pass test "$out" = "$2"; [ "$out" = "$2" ] || echo "      got: $out"; }
 nxd "a draft job with no commits is its spec, the drafter's" "d: spec — drafter, new session, start it now (Draft; the drafter (the investigator for a bug) commits the spec on the job's branch)"
 (cd $W/d && mkdir -p .jig/project/specs && printf '# merged\n\nSource: in\n\n## Intent\nOne spec from in, written out at more length than the input.\n\n## Done when\n- [ ] it lands\n' > .jig/project/specs/merged.md && inum .jig/project/specs/merged.md && git rm -q .jig/project/specs/in.md && git add -A && git commit -qm "d: spec")
-nxd "a draft committed is its read, a reviewer's in a new session" "d: read — reviewer, new session, start it now (Draft; a fresh reader checks the draft against its sources and edits nothing (\`jig checkout review d\`); the drafter fixes what it reports, the owner or a live grant's holder sees both, then \`jig reviewed\` in the job's worktree)"
+nxd "a draft committed is its read, a reviewer's in a fresh context the hubnode starts" "d: read — reviewer, fresh context, start it now (Draft; a fresh reader checks the draft against its sources and edits nothing (\`jig checkout review d\`); the drafter fixes what it reports, the owner or a live grant's holder sees both, then \`jig reviewed\` in the job's worktree)"
 msg="merge: a draft with no read recorded at its tip is refused"
 out=$($J merge d 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no read of d.s tip is recorded' && git diff --quiet HEAD" "$out"
@@ -1869,6 +1875,76 @@ out=$(cd sub && $JREL 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q \"\$1\" && (cd / && sh -c \"\$(echo \"\$0\" | tail -1)\"; test \$? = 3)" "$out" " && ${WB:-bash }\\.jig/process/scripts/publish.sh 2.0.6 dist/app-2.0.6.zip\$"
 msg="release: off trunk it refuses"
 git switch -q -c side && expect_refuse $JREL; git switch -q main
+
+# The risk assessment, and a gate for each hazard when exposure rises.
+export JIG_CONFIG="$T/hz/repos.json"; mkdir -p "$T/hz"; echo '{}' > "$JIG_CONFIG"; rm -f "$T/hz/identity.json"
+pcnew "$T/hz/app" && git add -A && git commit -qm init && $J init --visibility private >/dev/null
+sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
+printf 'mkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh; printf 'dist/\n' >> .gitignore
+cfgset release '{"artifacts": ["dist/*.zip"]}'; git add -A && git commit -qm board
+hz() { board "$1" && git add -A && git -c core.hooksPath=/dev/null commit -qm "${2:-config}"; }
+msg="hazards: a first release with no risk assessment refuses, naming both keys, and --force doesn't cover it"
+out=$($J release --version 0.1.0 --force 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q '.hazards. isn.t recorded' && echo \"\$0\" | grep -q '.exposure. isn.t recorded' && ! git tag | grep -q ." "$out"
+msg="hazards: with one key recorded, the other alone is named"
+hz "b['hazards'] = []"; out=$($J release --version 0.1.0 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '.exposure. isn.t recorded' && ! echo \"\$0\" | grep -q '.hazards. isn.t'" "$out"
+h0=$(git rev-parse HEAD)
+msg="hazards: an empty list and the owner alone release"
+hz "b['exposure'] = 'the owner'"
+expect_pass sh -c "$J release --version 0.1.0 >/dev/null 2>&1 && git tag | grep -qx v0.1.0"
+msg="hazards: the hook refuses a sign-off that isn't a date, or for private data, which the search answers for"
+cfgset hazard_signoffs '{"money": "yes"}'; git add -A; $J rules --staged >/dev/null 2>&1; a=$?
+cfgset hazard_signoffs '{"private data": "2026-01-01"}'; git add -A; $J rules --staged >/dev/null 2>&1; b=$?; undo
+expect_pass test "$a$b" = 11
+msg="hazards: exposure rising refuses each declared hazard with no sign-off or one before the last release, and says what --force covers"
+hz "b['exposure'] = 'invited people'; b['hazards'] = ['money', 'a physical device']; b['hazard_signoffs'] = {'money': '2020-01-01'}"
+out=$($J release 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'money: exposure rises from the owner to invited people.*holds 2020-01-01, before v0.1.0' && echo \"\$0\" | grep -q 'a physical device: .*holds no day' && echo \"\$0\" | grep -q 'covers only the hazard refusals (money, a physical device)'" "$out"
+msg="hazards: signed off since the last release, it releases"
+hz "b['hazard_signoffs'] = {h: '$(date +%F)' for h in b['hazards']}"
+expect_pass sh -c "$J release >/dev/null 2>&1 && git tag | grep -qx v0.1.1"
+msg="hazards: at the same exposure, a hazard with no sign-off holds nothing"
+hz "b['hazards'].append('legal limits')"; expect_pass $J release
+git tag -d v0.1.0 v0.1.1 v0.1.2 >/dev/null 2>&1; git reset -q --hard "$h0"
+msg="hazards: a first release to the public refuses where the privacy search can't run whole, naming what is missing"
+hz "b['exposure'] = 'the public'"; out=$($J release --version 0.1.0 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'the public: exposure rises.*no identity.json' && ! git tag | grep -q ." "$out"
+printf '{"name": "t", "email": "t@t", "names": ["Ann Example"], "emails": ["ann@example.test"]}\n' > "$T/hz/identity.json"
+msg="hazards: with nothing found, a first release to the public passes"
+expect_pass sh -c "$J release --version 0.1.0 >/dev/null 2>&1 && git tag | grep -qx v0.1.0"
+git tag -d v0.1.0 >/dev/null 2>&1; git reset -q --hard HEAD~1
+msg="hazards: credentials wait on a sign-off though the search finds nothing, and with it release"
+hz "b['hazards'] = ['credentials']"; out=$($J release --version 0.1.0 2>&1); hz "b['hazard_signoffs'] = {'credentials': '$(date +%F)'}"
+expect_pass sh -c "echo \"\$0\" | grep -q 'credentials: .*holds no day' && ! echo \"\$0\" | grep -q 'privacy search' && $J release --version 0.1.0 >/dev/null 2>&1 && git tag | grep -qx v0.1.0" "$out"
+git tag -d v0.1.0 >/dev/null 2>&1; git reset -q --hard HEAD~3
+msg="hazards: a find anywhere in trunk's history refuses, by place and kind, and never prints what it found"
+printf 'one\nask canary@example.test\n' > n.md; sed -i.bak 's/ann@example.test/canary@example.test/' "$T/hz/identity.json"
+mkdir -p docs; printf 'x\n' > "docs/canary@example.test.md"; hz "b['hazards'] = ['credentials', 'money']" leak
+git rm -q n.md; hz "b['name'] = b['name']" "taken out"
+out=$($J release --version 0.1.0 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'credentials: exposure rises' && echo \"\$0\" | grep -q 'n.md:2: email' && ! echo \"\$0\" | grep -q 'canary@'" "$out"
+msg="hazards: with a remote, --force leaves the push search refusing, and it prints no find either"
+git init -q --bare "$T/hz/up.git"; git remote add origin "$T/hz/up.git"
+git -c core.hooksPath=/dev/null commit -q --allow-empty --author="Ann Example <canary@example.test>" -m old
+out=$($J release --version 0.1.0 --force 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'this release is refused' && echo \"\$0\" | grep -q 'author: author' && ! echo \"\$0\" | grep -q 'canary@'" "$out"
+git remote remove origin
+msg="hazards: a shallow clone, whose history can't all be searched, refuses"
+git clone -q --depth 1 "file://$T/hz/app" "$T/hz/shallow" 2>/dev/null
+out=$(cd "$T/hz/shallow" && $J release --version 0.1.0 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'credentials: .*shallow clone'" "$out"
+msg="hazards: a search that fails refuses in the same list, without its error's text"
+cp "$T/hz/identity.json" "$T/hz/identity.keep"; echo '{"names": "canary@example.test"' > "$T/hz/identity.json"
+out=$($J release --version 0.1.0 2>&1); rc=$?; mv "$T/hz/identity.keep" "$T/hz/identity.json"
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'refused: credentials: .*search failed' && echo \"\$0\" | grep -q 'refused: money' && ! echo \"\$0\" | grep -q 'canary@'" "$out"
+msg="hazards: --force releases, prints no find, and the release commit names each hazard skipped"
+out=$($J release --version 0.1.0 --force 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q 'canary@' && git log -1 --format=%B v0.1.0 | grep -qx 'Released with --force past the hazard gates: credentials, money.'" "$out"
+msg="hazards: a repo released before the assessment owes nothing until it records one key, then its exposure rises from the owner's"
+git tag -d v0.1.0 >/dev/null; git reset -q --hard "$h0"; hz "del b['hazards']"; git tag v0.1.0
+$J release >/dev/null 2>&1; a=$?; hz "b['hazards'] = ['money']"; out=$($J release 2>&1); hz "b['exposure'] = 'invited people'"
+expect_pass sh -c "test $a = 0 && echo \"\$0\" | grep -q '.exposure. isn.t recorded' && $J release 2>&1 | grep -q 'money: exposure rises from the owner to invited people'" "$out"
 }
 
 # ---------------------------------------------------------------- R6 takes and unique numbers
@@ -2293,9 +2369,9 @@ expect_pass sh -c "$(declare -f fr); J='$J'; fr 3,4 worker 'start, then raise mo
 msg="roles --from x and 0,1 are refused with the usage line; plain roles prints only the role lines"
 expect_pass sh -c "! $J roles --from x >/dev/null 2>&1 && $J roles --from x 2>&1 | grep -q '^usage: jig roles' && ! $J roles --from 0,1 >/dev/null 2>&1 && $J roles --from 0,1 2>&1 | grep -q '^usage: jig roles' && test \"\$($J roles | wc -l | tr -d ' ')\" = 6"
 msg="flows: each workflow's steps, each with the role named for who takes it, and its session links"
-expect_pass sh -c "$J flows | grep -qx 'Job: spec (drafter) ⇢ work (worker) ⇢ review-work (reviewer) → handoff (worker) → gate (hubnode) ⇢ check (checker) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (worker) ⇢ review-change (reviewer) → handoff (worker)' && $J flows | grep -qx 'Bug: bug (investigator) → spec (drafter) ⇢ Job'"
-msg="flows: Feedback sorts each group right after grouping, by the drafter, and an obvious flaw skips bug"
-expect_pass sh -c "$J flows | grep -qx 'Feedback: group (drafter) + sort (drafter) ⇢ bug (investigator) + spec (drafter) ⇢ Job' && $J flows | grep -A1 '^Feedback:' | grep -q 'an obvious flaw skips bug'"
+expect_pass sh -c "$J flows | grep -qx 'Job: spec (drafter) ⇢ work (worker) ⇢ review-work (reviewer) → handoff (worker) → gate (hubnode) ⇢ check (checker) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (worker) ⇢ review-change (reviewer) → handoff (worker)' && $J flows | grep -qx 'Bug: investigate (investigator) → spec (drafter) ⇢ Job'"
+msg="flows: Feedback sorts each group right after grouping, by the drafter, and an obvious flaw skips investigate"
+expect_pass sh -c "$J flows | grep -qx 'Feedback: group (drafter) + sort (drafter) ⇢ investigate (investigator) + spec (drafter) ⇢ Job' && $J flows | grep -A1 '^Feedback:' | grep -q 'an obvious flaw skips investigate'"
 msg="flows: Wave starts every session at assign, then its Jobs and one Batch, one scope at most"
 expect_pass sh -c "$J flows | grep -qx 'Wave: assign (hubnode) ⇢ Jobs → Batch' && $J flows | grep -qx \"  trigger: the owner's yes on a rig wave, or a live grant's holder's; controls: one scope at most; its sessions start on that word; one batch check\""
 msg="rules: prints ok on a clean repo"
@@ -2308,7 +2384,8 @@ for rule in \
   '{"reviewer": {"tier": 3, "reason": "r"}}|roles.reviewer: tier 3 is below the worker.s tier 2' \
   '{"reviewer": {"effort": 3}}|roles.reviewer: no reason' \
   '{"reviewer": {"effort": 3, "reason": " "}}|roles.reviewer: no reason' \
-  '{"reviewer": {"fresh": false, "reason": "r"}}|roles.reviewer.fresh: fixed whatever the config says: a fresh session for every review' \
+  '{"reviewer": {"fresh": false, "reason": "r"}}|roles.reviewer.fresh: fixed whatever the config says: a fresh context for every review' \
+  '{"reviewer": {"session": "new session", "reason": "r"}}|roles.reviewer.session: fixed whatever the config says: a fresh context for every review' \
   '{"execute": {"effort": 4, "reason": "r"}}|roles.execute: no such role' \
   '{"worker": {"steps": ["work"], "reason": "r"}}|roles.worker.steps: fixed whatever the config says: where a role runs and which steps it owns are jig.s' \
   '{"review": {"effort": 3, "reason": "r"}}|roles.review: no such role'; do
@@ -2397,23 +2474,23 @@ nx "no open job points at jig open" "" "no open jobs: the next job starts at \`j
 $J open k --owns 'k/**' >/dev/null && git add -A && git commit -qm "open k"
 nx "an opened job with no commits is work, in a new session the hubnode starts now" k "k: work — worker, new session, start it now (Job)"
 cd .git/jig/worktrees/k && mkdir k && printf 'x\n' > k/x.txt && git add -A && git commit -qm x
-nx "in the job, work committed is review-work, in a new session" "" "k: review-work — reviewer, new session, start it now (Job; once the work's checks pass)"
+nx "in the job, work committed is review-work, which the worker starts" "" "k: review-work — reviewer, fresh context, the worker starts it (Job; once the work's checks pass)"
 $J reviewed --tier 2 --effort 2 --blocking 2 >/dev/null
-nx "a review-work with blocking findings is strike 1, fixed in the worker's session" "" "k: fix — worker, continue the worker's session (Fix, strike 1; 2 blocking findings)"
+nx "a review-work with blocking findings is strike 1, fixed in the worker's session" "" "k: fix — worker, continue work 1 (Fix, strike 1; 2 blocking findings)"
 msg="handoff: refused while the newest review of HEAD has blocking findings, naming Fix"
 out=$($J handoff 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'recorded 2 blocking findings: Fix first' && test -z \"\$(ls .jig/process/handoffs 2>/dev/null)\"" "$out"
 printf 'y\n' >> k/x.txt && git commit -qam fix1
-nx "a fix committed is review-change, in a new session" "" "k: review-change — reviewer, new session, start it now (Fix, strike 1; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~1))"
+nx "a fix committed is review-change, which the worker starts" "" "k: review-change — reviewer, fresh context, the worker starts it (Fix, strike 1; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~1))"
 msg="reviewed: a second blocking review is strike 2, and leaves a fix round"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 2 of 3: the worker.s session fixes them, then review-change'" "$out"
 printf 'y\n' >> k/x.txt && git commit -qam fix2
-nx "two blocking reviews: strike 2's review-change is next" "" "k: review-change — reviewer, new session, start it now (Fix, strike 2; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~1))"
+nx "two blocking reviews: strike 2's review-change is next" "" "k: review-change — reviewer, fresh context, the worker starts it (Fix, strike 2; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~1))"
 msg="reviewed: the third blocking review is strike 3, and says Bug runs next"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3 of 3: Bug runs next; the next review is refused until the investigator.s spec, with .Bug-for: k., is committed'" "$out"
-nx "after the third blocking review, the next step is bug, in a new session" "" "k: bug — investigator, new session, start it now (Bug; a job's third blocking review: 3 strikes, and the next review is refused)"
+nx "after the third blocking review, the next step is the investigation, in a new session" "" "k: investigate — investigator, new session, start it now (Bug; a worker's third blocking review: 3 strikes, and the next review is refused)"
 printf 'y\n' >> k/x.txt && git commit -qam fix3
 msg="reviewed: a fourth review, as a review-change, is refused, naming Bug-for"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 0 2>&1); rc=$?
@@ -2421,9 +2498,15 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'Bug-for: k'" "$out"
 msg="reviewed: a full review in its place is refused too"
 expect_refuse $J reviewed --tier 2 --effort 2 --blocking 0
 mkdir -p .jig/project/specs && printf '# k bug\n\nBug-for: k\n' > .jig/project/specs/k-bug.md && inum .jig/project/specs/k-bug.md && git add -A && git commit -qm "k: bug spec"
+nx "the bug spec committed is the investigator's own fix, after the owner's rulings" "" "k: bug fix — investigator, continue the investigator's session (Bug; once the owner has ruled on its findings)"
+printf '\nRuled: yes\n' >> .jig/project/specs/k-bug.md && git commit -qam "k: ruled"
+msg="next: a ruling written into the bug spec is no fix yet"
+expect_pass sh -c "$J next | grep -q '^k: bug fix — '"
+printf 'y\n' >> k/x.txt && git commit -qam bugfix
+nx "the bug fix's review-change is the investigator's to start" "" "k: review-change — reviewer, fresh context, the investigator starts it (Bug; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~4))"
 msg="reviewed: with the job's bug spec committed, the fourth review is recorded"
 expect_pass $J reviewed --change --tier 2 --effort 2 --blocking 0
-nx "a clean review is the handoff, in the worker's session, with no start word" "" "k: handoff — worker, continue the worker's session (Job)"
+nx "a clean bug round is the handoff, in the investigator's session, with no start word" "" "k: handoff — investigator, continue the investigator's session (Job)"
 $J handoff >/dev/null && foldin && git add -A && git commit -qm "note k"
 nx "a handoff is the gate, the hubnode's" "" "k: gate — hubnode, continue the hubnode (Job; \`jig gate k\`)"
 cd "$NX"
@@ -2465,7 +2548,7 @@ printf 'z\n' > k2/z.txt && git add -A && git commit -qm part2
 msg="reviewed: after a --partial handoff, the next part's first blocking review is strike 1"
 out=$($J reviewed --tier 2 --effort 2 --blocking 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 1 of 3'" "$out"
-nx "the next part's blocking review is that part's strike 1" "" "k2: fix — worker, continue the worker's session (Fix, strike 1; 1 blocking finding)"
+nx "the next part's blocking review is that part's strike 1" "" "k2: fix — worker, continue work 1 (Fix, strike 1; 1 blocking finding)"
 cd "$NX"
 # The reported case: blocking, clean, blocking, blocking. A clean review resets nothing.
 $J open k5 --owns 'k5/**' >/dev/null && git add -A && git commit -qm "open k5"
@@ -2476,18 +2559,40 @@ $J reviewed --change --tier 2 --effort 2 --blocking 1 >/dev/null && printf 'y\n'
 msg="reviewed: blocking, clean, blocking, blocking: the fourth review is strike 3"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3 of 3: Bug runs next'" "$out"
-nx "blocking, clean, blocking, blocking is bug" "" "k5: bug — investigator, new session, start it now (Bug; a job's third blocking review: 3 strikes, and the next review is refused)"
+nx "blocking, clean, blocking, blocking is bug" "" "k5: investigate — investigator, new session, start it now (Bug; a worker's third blocking review: 3 strikes, and the next review is refused)"
 cd "$NX"
-# A Bug-for spec committed before strike 3: reviewed and next agree the fixing goes on.
+# After a bug spec: the investigator's one strike, then a new worker's three, then Bug again.
 $J open k6 --owns 'k6/**' >/dev/null && git add -A && git commit -qm "open k6"
-cd .git/jig/worktrees/k6 && mkdir -p k6 .jig/project/specs && printf 'x\n' > k6/x.txt && printf '# k6 bug\n\nBug-for: k6\n' > .jig/project/specs/k6-bug.md && inum .jig/project/specs/k6-bug.md \
-  && git add -A && git commit -qm "x, with k6's bug spec"
-$J reviewed --tier 2 --effort 2 --blocking 1 >/dev/null && printf 'y\n' >> k6/x.txt && git commit -qam fix1
-$J reviewed --change --tier 2 --effort 2 --blocking 1 >/dev/null && printf 'y\n' >> k6/x.txt && git commit -qam fix2
-msg="reviewed: strike 3 with the job's bug spec already committed says the fixing goes on"
-out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3, under the investigator.s spec: the worker.s session fixes them, then review-change' && ! echo \"\$0\" | grep -q 'Bug runs next'" "$out"
-nx "strike 3 with the bug spec committed is fix, as reviewed says" "" "k6: fix — worker, continue the worker's session (Fix, strike 3; 1 blocking finding)"
+cd .git/jig/worktrees/k6 && mkdir -p k6 .jig/project/specs && printf 'x\n' > k6/x.txt && git add -A && git commit -qm x
+strike() { printf 'y\n' >> k6/x.txt; git commit -qam fix; out=$($J reviewed $1 --tier 2 --effort 2 --blocking 1 2>&1); }
+strike "" && strike --change && strike --change
+printf '# k6 bug\n\nBug-for: k6\n' > .jig/project/specs/k6-bug.md && inum .jig/project/specs/k6-bug.md && git add -A && git commit -qm "k6: bug spec"
+strike --change
+msg="reviewed: a blocked bug round is the investigator's one strike, and names the fix brief and the new worker"
+expect_pass sh -c "echo \"\$0\" | grep -qF \"The investigator's one strike: it writes .git/jig/briefs/k6-work-2.md, and a new session, \\\`k6 work 2\\\`, fixes them from it\"" "$out"
+nx "a blocked bug round is a new worker's, from the fix brief" "" "k6: work 2 — worker, new session, from .git/jig/briefs/k6-work-2.md, start it now (Fix, the investigator's one strike; 1 blocking finding)"
+printf 'y\n' >> k6/x.txt && git commit -qam fix
+nx "the new worker's fix is its own to have reviewed" "" "k6: review-change — reviewer, fresh context, the worker starts it (Fix, the investigator's one strike; once the checks pass, of what changed since $(git rev-parse --short=12 HEAD~1))"
+strike --change
+nx "the new worker's first strike is fixed in its own session" "" "k6: fix — worker, continue work 2 (Fix, strike 1; 1 blocking finding)"
+git mv .jig/project/specs/k6-bug.md .jig/project/specs/k6-bug-moved.md && git commit -qm "k6: bug spec moved"
+strike --change && strike --change
+msg="reviewed: the fourth blocking review after a bug spec is recorded, the new worker's strike 3, its bug spec moved meanwhile"
+expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3 of 3: Bug runs next'" "$out"
+msg="handoff: refused at the third strike, naming the investigator"
+expect_pass sh -c "$J handoff 2>&1 | grep -q 'is strike 3: Bug runs next, and the investigator'"
+nx "the new worker's third strike is the investigation again" "" "k6: investigate — investigator, new session, start it now (Bug; a worker's third blocking review: 3 strikes, and the next review is refused)"
+msg="reviewed: the fifth blocking review after it is refused, though that bug spec is still there"
+expect_refuse $J reviewed --change --tier 2 --effort 2 --blocking 1
+printf '# k6 bug 2\n\nBug-for: k6\n' > .jig/project/specs/k6-bug-2.md && inum .jig/project/specs/k6-bug-2.md && git add -A && git commit -qm "k6: second bug spec"
+strike --change
+msg="next: a second bug spec repeats the cycle, and its blocked round names worker 3"
+expect_pass sh -c "$J next | grep -q '^k6: work 3 — worker, new session, from .git/jig/briefs/k6-work-3.md, start it now'"
+msg="handoff: refused after a blocked bug round, naming the new worker's session"
+expect_pass sh -c "$J handoff 2>&1 | grep -q 'Fix first. A new session, .k6 work 3., fixes them'"
+git rm -q .jig/project/specs/k6-bug-moved.md .jig/project/specs/k6-bug-2.md && git commit -qm "k6: used bug specs deleted"
+msg="next: deleting used bug specs changes no count: the job is still worker 3's"
+expect_pass sh -c "$J next | grep -q '^k6: review-change — reviewer, fresh context, the worker starts it (Fix, the investigator.s one strike' && $J reviewed --change --tier 2 --effort 2 --blocking 1 | grep -q 'Strike 1 of 3' && $J next | grep -q '^k6: fix — worker, continue work 3 '"
 cd "$NX"
 # A bug spec lifts the limit for its own part only: part 2 of k7 reaches strike 3 under part 1's spec.
 $J open k7 --owns 'k7/**' >/dev/null && git add -A && git commit -qm "open k7"
@@ -2502,14 +2607,14 @@ msg="reviewed: part 2's third blocking review says Bug runs next, though part 1 
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'Strike 3 of 3: Bug runs next'" "$out"
 printf 'y\n' >> k7/x.txt && git commit -qam fix-p2
-nx "a bug spec from an earlier part lifts nothing: part 2's third strike is bug" "" "k7: bug — investigator, new session, start it now (Bug; a job's third blocking review: 3 strikes, and the next review is refused)"
+nx "a bug spec from an earlier part lifts nothing: part 2's third strike is bug" "" "k7: investigate — investigator, new session, start it now (Bug; a worker's third blocking review: 3 strikes, and the next review is refused)"
 msg="reviewed: part 2's fourth review is refused, naming Bug-for"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 0 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'Bug-for: k7'" "$out"
 printf -- '- [x] a box ticked\n' >> .jig/project/specs/k7-bug.md && git commit -qam "k7: part 1's bug spec edited in part 2"
 msg="reviewed: part 1's bug spec edited in part 2 lifts nothing, and the refusal asks for a new path"
 out=$($J reviewed --change --tier 2 --effort 2 --blocking 0 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/project/specs/k7-bug.md named the job before this part began.*write this part.s spec at a new path'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '.jig/project/specs/k7-bug.md named the job before these strikes.*write this spec at a new path'" "$out"
 git mv .jig/project/specs/k7-bug.md .jig/project/specs/k7-bug-1.md && git commit -qm "k7: part 1's bug spec moved"
 msg="reviewed: part 1's bug spec moved in part 2 lifts nothing"
 expect_refuse $J reviewed --change --tier 2 --effort 2 --blocking 0
@@ -2517,21 +2622,38 @@ printf '# k7 bug, part 2\n\nBug-for: k7\n' > .jig/project/specs/k7-bug-2.md && i
 msg="reviewed: part 2's own bug spec, at a new path, lifts part 2's limit"
 expect_pass $J reviewed --change --tier 2 --effort 2 --blocking 0
 cd "$NX"
+# A blocking review of a handoff note's own commit is the next part's first strike, no bug round's.
+$J open ka --owns 'ka/**' >/dev/null && git add -A && git commit -qm "open ka"
+cd .git/jig/worktrees/ka && mkdir ka && printf 'x\n' > ka/x.txt && git add -A && git commit -qm x && $J reviewed >/dev/null \
+  && $J handoff >/dev/null && foldin && git add -A && git commit -qm "note ka"
+msg="reviewed: a blocking review of the note's commit is strike 1, the worker's to fix"
+expect_pass sh -c "$J reviewed --change --tier 2 --effort 2 --blocking 1 | grep -q 'Strike 1 of 3: the worker.s session fixes them'"
+printf 'y\n' >> ka/x.txt && git commit -qam fix
+msg="next: the fix after it is strike 1's review-change"
+expect_pass sh -c "$J next | grep -q '^ka: review-change — reviewer, fresh context, the worker starts it (Fix, strike 1;'"
+cd "$NX"
+# A bug spec committed before any review waits on the owner's rulings too.
+$J open kb --owns 'kb/**' >/dev/null && git add -A && git commit -qm "open kb"
+cd .git/jig/worktrees/kb && mkdir -p kb .jig/project/specs && printf 'x\n' > kb/x.txt && git add -A && git commit -qm x \
+  && printf '# kb bug\n\nBug-for: kb\n' > .jig/project/specs/kb-bug.md && inum .jig/project/specs/kb-bug.md && git add -A && git commit -qm "kb: bug spec"
+msg="next: a bug spec before any review is the bug fix, after the owner's rulings"
+expect_pass sh -c "$J next | grep -q '^kb: bug fix — investigator'"
+cd "$NX"
 # A draft that gets its Bug-for: line in a later commit of the part counts; the line removed later doesn't.
 $J open k9 --owns 'k9/**' >/dev/null && git add -A && git commit -qm "open k9"
 cd .git/jig/worktrees/k9 && mkdir k9 && printf 'x\n' > k9/x.txt && git add -A && git commit -qm x
 strike() { $J reviewed $1 --tier 2 --effort 2 --blocking 1 >/dev/null && printf 'y\n' >> k9/x.txt && git commit -qam fix; }
 strike "" && strike --change && strike --change
 mkdir -p .jig/project/specs && printf '# k9 bug, a draft\n' > .jig/project/specs/k9-bug.md && inum .jig/project/specs/k9-bug.md && git add -A && git commit -qm "k9: bug draft"
-msg="next: a bug draft with no Bug-for: line is still bug"
-expect_pass sh -c "$J next | grep -q '^k9: bug — '"
+msg="next: a bug draft with no Bug-for: line is still the investigation"
+expect_pass sh -c "$J next | grep -q '^k9: investigate — '"
 printf '\nBug-for: k9\n' >> .jig/project/specs/k9-bug.md && git commit -qam "k9: the draft names its job"
-msg="next: the draft given its Bug-for: line in a later commit lifts the limit: review-change"
-expect_pass sh -c "$J next | grep -q '^k9: review-change — '"
+msg="next: the draft given its Bug-for: line in a later commit starts the bug round"
+expect_pass sh -c "$J next | grep -q '^k9: bug fix — '"
 # Only the line goes: the spec keeps its id, as every item keeps its id to its end.
 grep -v '^Bug-for:' .jig/project/specs/k9-bug.md > k9-bug.tmp && mv k9-bug.tmp .jig/project/specs/k9-bug.md && git commit -qam "k9: line removed"
 msg="next and reviewed: the line removed later in the part counts for nothing"
-expect_pass sh -c "$J next | grep -q '^k9: bug — ' && ! $J reviewed --change --tier 2 --effort 2 --blocking 0 >/dev/null 2>&1"
+expect_pass sh -c "$J next | grep -q '^k9: investigate — ' && ! $J reviewed --change --tier 2 --effort 2 --blocking 0 >/dev/null 2>&1"
 cd "$NX"
 # A gated job whose branch moved past its note: jig merge would refuse it, so jig next takes the ordinary steps.
 $J open k8 --owns 'k8/**' >/dev/null && git add -A && git commit -qm "open k8"
@@ -2541,7 +2663,7 @@ gated k8
 nx "a gated job with nothing since its note is still the merge" k8 "k8: merge — hubnode, continue the hubnode (Job; on the owner's word or a live grant's)"
 noted=$(git rev-parse --short=12 k8~1)
 (cd .git/jig/worktrees/k8 && printf 'y\n' >> k8/x.txt && git commit -qam more)
-nx "a gated job changed since its note is the review-change, not the merge" k8 "k8: review-change — reviewer, new session, start it now (Job; gated at $noted, changed since: mark it back; review-change, handoff, gate again)"
+nx "a gated job changed since its note is the review-change, not the merge" k8 "k8: review-change — reviewer, fresh context, the worker starts it (Job; gated at $noted, changed since: mark it back; review-change, handoff, gate again)"
 cd "$NX"
 # A stale gate: a gate's checkout holds the commit of the note it was built from, and a newer
 # note makes it stale. The report's case: gated, no check recorded, then a fix and a new handoff.
@@ -3895,6 +4017,45 @@ HC="$T/hm-copy"; pcnew "$HC" && git add -A && git commit -qm init && $J init --v
 msg="homes: a file repeating jig's rules is a copy, and update proposes deleting it, naming the line that points at it"
 expect_pass homes "assert h['notes/howto.md']['kind'] == 'copy', h"
 out=$($UP 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^  notes/howto.md: a copy of jig.s rules in .jig/process/rules/, which update keeps current: delete it, .*AGENTS.md:[0-9]'" "$out"
+
+# ---- where each listed file came from: three strays from three jobs, one committed straight to
+# trunk, one from before jig, one no commit has.
+HO="$T/homes-origin"; pcnew "$HO" && mkdir -p old && printf '# Early\n\nx\n' > old/early.md && git add -A && git commit -qm "before jig"
+$J init --visibility private >/dev/null && git add -A && git commit -qm board
+ojob() {  # ojob <job> <file> <line for the note>: a merged job that added the file
+  $J open "$1" >/dev/null && git add -A && git commit -qm "open $1"
+  (cd ".git/jig/worktrees/$1" && mkdir -p "$(dirname "$2")" && printf '# T\n\n%s\n' "$1" > "$2" && git add -A && git commit -qm "$1: why it exists" \
+    && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && printf '\n%s\n' "$3" >> .jig/process/handoffs/"$1"-*.md && git add -A && git commit -qm "note $1")
+  gated "$1"; $J merge "$1" >/dev/null 2>&1; }
+ojob harness tools/bench/README.md "Adds tools/bench/README.md, run by hand."; ojob proto tools/proto/NOTES.md "A prototype."; ojob gauge tools/gauge/README.md "A gauge."
+printf 'cat tools/gauge/README.md\n' > tools/gauge/run.sh && printf '# D\n\nx\n' > tools/direct.md
+mkdir -p docs/x/datasheets && printf 'pdf\n' > docs/x/datasheets/a.pdf && printf 'x\n' > lib.py
+python3 -c "import json; f='.jig/product/systems.json'; d=json.load(open(f)); d['systems'] = {'a': {'page': 'docs/a.md', 'code': ['src/**'], 'tests': ['t']}}; json.dump(d, open(f, 'w'))"
+git add -A && git -c core.hooksPath=/dev/null commit -qm "straight to trunk"
+git mv tools/proto/NOTES.md tools/proto/MOVED.md && git commit -qm "a move" && printf '# N\n\nx\n' > tools/new.md && git add -A
+msg="origin: --json gives each stray its commit, date, subject, job and the notes naming it; none for a file no commit has"
+expect_pass homes "import glob
+o = {p: h[p]['origin'] for p in h}
+sha = subprocess.check_output(['git', 'log', '--format=%h %as', '--diff-filter=A', '--', 'tools/bench/README.md'], text=True).split()
+assert o['tools/bench/README.md'] == {'commit': sha[0], 'date': sha[1], 'subject': 'harness: why it exists', 'job': 'harness', 'notes': glob.glob('.jig/process/handoffs/harness-*.md')}, o
+assert (o['tools/gauge/README.md']['job'], o['tools/gauge/README.md']['notes']) == ('gauge', []), o
+assert (o['tools/proto/MOVED.md']['job'], o['tools/proto/MOVED.md']['subject']) == ('proto', 'proto: why it exists'), o
+assert [(o[p]['subject'], o[p]['job']) for p in ('tools/direct.md', 'old/early.md')] == [('straight to trunk', ''), ('before jig', '')], o
+assert o['tools/new.md'] == {}, o"
+msg="origin: survey prints it under each stray, and a stray its job's note names stays unlinked"
+out=$($J survey 2>&1); cold=$(echo "$out" | sed -n '/^No home and nothing links them\.$/,/^$/p')
+expect_pass sh -c "echo \"\$0\" | grep -A1 '^  tools/bench/README.md ' | grep -q 'added [0-9-]* by [0-9a-f]* \"harness: why it exists\", job harness; .jig/process/handoffs/harness-.*.md\$' \
+&& echo \"\$0\" | grep -A1 '^  tools/proto/MOVED.md ' | grep -q 'job proto\$' && echo \"\$0\" | grep -A1 '^  tools/direct.md ' | grep -q 'straight to trunk\"\$' \
+&& ! echo \"\$1\" | grep -q 'never read since'" "$cold" "$out"
+msg="origin: a stray only code names prints what names it, its job, and the not_docs glob of its folder"
+expect_pass sh -c "echo \"\$0\" | grep -A2 '^  tools/gauge/README.md .*; named by tools/gauge/run.sh\$' | tr '\n' ' ' | grep -q 'job gauge .*tools/gauge/\*\*. under .not_docs. in .jig/product/systems.json'" "$out"
+msg="origin: a file the merge itself moved is the merge's, with its job"
+git checkout -qb late && printf '# L\n\nlate\n' > old/late.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "late: a file" && git checkout -q main
+git mv old bench && git -c core.hooksPath=/dev/null commit -qm "old is bench"
+git -c core.hooksPath=/dev/null merge -q --no-ff --no-commit late >/dev/null 2>&1; git add -A && git -c core.hooksPath=/dev/null commit -qm "merge late"
+expect_pass homes "assert (h['bench/late.md']['origin']['subject'], h['bench/late.md']['origin']['job']) == ('merge late', 'late'), h['bench/late.md']['origin']"
+msg="origin: a code file in no system and an orphan datasheet carry it on their own line"
+expect_pass sh -c "echo \"\$0\" | grep -q '^  lib.py: added .*straight to trunk' && echo \"\$0\" | grep -q '^  docs/x/datasheets/a.pdf: added .*straight to trunk'" "$out"
 
 # ---- the homes each kind of document has (rules-docs.md, Homes): the map, guides, notes,
 # documents and promises.
@@ -5675,6 +5836,16 @@ expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q C2" "$out"
 
 # ---------------------------------------------------------------- the decision log, in a plain repo
 sec_decisions() {
+msg="records: a foreign ADR's front matter loses a matched pair of quotes only; its lists, block or bracketed, and its status read"
+expect_pass python3 - "$P/jig" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1]); import jig
+r = jig.parse_record('---\ntitle: He said "no"\nstatus: "accepted"\ntags: [a, \'b\']\ndeciders:\n  - "x"\n  - y\n---\n# T\n\nDate: 2026-01-02\n\n## Status\n\nproposed\n')
+assert dict(r['fields']) == {'title': 'He said "no"', 'status': 'accepted', 'tags': 'a, b', 'deciders': 'x, y', 'Date': '2026-01-02'}, r
+assert r['title'] == 'T' and r['status'] == 'accepted'
+assert dict(jig.parse_record("---\ntags: 'a', 'b'\n---\n")['fields']) == {'tags': "'a', 'b'"}
+assert jig.ADR_STATUS.match(jig.parse_record('---\nstatus: [Accepted](0007.md)\n---\n')['status'])
+assert jig.parse_record('# T\n\n## Status\n\nAccepted\n')['status'] == 'Accepted'
+PY
 DL="$T/dl"; pcnew "$DL" && git add -A && git commit -qm init && $J init --visibility private >/dev/null
 RD=.jig/product/decisions
 msg="decisions: init writes CHANGELOG.md with its preamble and ## Unreleased, and no single log or ideas file"
@@ -5683,7 +5854,7 @@ msg="decisions: init copies the record and ledger templates"
 expect_pass sh -c "for t in decision idea workaround deferred retro; do test -f .jig/process/templates/\$t.md || exit 1; done"
 sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
 printf 'mkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh
-board "b['release']['artifacts'] = ['dist/*.zip']" && printf 'dist/\n' > .gitignore
+board "b['release']['artifacts'] = ['dist/*.zip']; b['hazards'] = []; b['exposure'] = 'the owner'" && printf 'dist/\n' > .gitignore
 ulog '### D-001 ids are numbers
 Accepted (owner, 2026-11-01).
 Touches: docs/shared.md
@@ -6795,6 +6966,39 @@ sbafter p.md '[q, "r.md"]'
 expect_refuse $J staging resolve p.md
 $J staging drop q.md >/dev/null; $J staging drop r.md >/dev/null
 expect_pass $J staging resolve p.md
+msg="header: a quoted id, a bracketed list, a block list and a value holding a quote read the same through an item's, a staged file's and a message's reader, and a rewrite keeps each"
+expect_pass python3 - "$P/jig" "$T/header.md" <<'PY'
+import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import jig
+f = Path(sys.argv[2])
+text = '---\nid: "x"\nafter: [a, "b.md", app:01KCZZ0000000000000000NEW0]\ninto:\n  - p: q\n- r\nsource: He said "no": twice\n---\nbody\n'
+f.write_text(text)
+want = {'id': '"x"', 'after': '[a, "b.md", app:01KCZZ0000000000000000NEW0]', 'into': '\n  - p: q\n- r', 'source': 'He said "no": twice'}
+assert jig.item_header(text)[0] == jig.read_staged(f)[0] == jig.read_inbox(f)[0] == want, jig.item_header(text)
+assert jig.header_list(want['after']) == ['a', 'b.md', 'app:01KCZZ0000000000000000NEW0']
+assert jig.after_names(want) == ['a.md', 'b.md', 'app:01KCZZ0000000000000000NEW0']
+assert jig.header_list("alpha/host, 'beta'") == ['alpha/host', 'beta'] and jig.header_list(None) == []
+no = "into: isn't on one line: write `a, b` on one line"
+assert no in jig.read_staged(f)[2] and no in jig.read_inbox(f)[1]
+assert jig.item_header(jig.with_item_header(text, {}))[0] == want
+# Every way to write a wait on a and b: each names both, and one not on a line of its own is refused.
+one = ['a, b', "'a, b'", '"[a, b]"', '["a, b"]', "['a', 'b']", '"a", "b"', '`a`, `b.md`', '[a, b,]']
+more = ['[a,\n  b]', '[\na,\nb\n]', 'a,\n  b', '\n  a, b', '\n- a\n- b', '\n  - "a"\n\n  - b', 'a\nafter: b', '[a,\nafter: b]']
+for v in one + more:
+    head = jig.item_header(f'---\nkind: doc\nafter: {v}\nsource: [x](y) z\n---\n')[0]
+    assert jig.after_names(head) == ['a.md', 'b.md'] and head['source'] == '[x](y) z', (v, head)
+    assert [x.split(':')[0] for x in jig.split_values(head)] == ['after'] * (v in more), (v, head)
+assert jig.split_values({'after': '[a, b'})
+PY
+msg="staging: resolve refuses a file whose wait is quoted whole, or written over lines, while what it names is staged"
+stage q.md this doc new docs/q2.md; stage p.md this doc new docs/p2.md; sbafter p.md "'q, r'"
+stage o.md this doc new docs/o2.md; sbafter o.md '[q,\n  r]'
+o1=$($J staging resolve p.md 2>&1); r1=$?; o2=$($J staging resolve o.md 2>&1); r2=$?
+expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && echo \"\$0\" | grep -q 'waits for q.md' && echo \"\$1\" | grep -q 'after: isn.t on one line' && test ! -e docs/p2.md && test ! -e docs/o2.md" "$o1" "$o2"
+for f in q p o; do $J staging drop $f.md >/dev/null; done
+msg="staging check: a block list is refused, naming its key and the line to write"
+printf -- '---\ntarget: this\nkind: doc\nchange: new\ndestination: docs/x.md\nsource: chat\nafter:\n  - block.md\n---\nx\n' > "$T/block.md"
+out=$($J staging check "$T/block.md" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'after: isn.t on one line: write \`a, b\` on one line'" "$out"
 msg="staging: in a cycle, only its members are named as in it; a file waiting on it is told so"
 stage a.md this doc new docs/a.md; stage b.md this doc new docs/b2.md; stage c.md this doc new docs/c2.md
 sbafter a.md b.md; sbafter b.md a.md; sbafter c.md a.md
@@ -7931,12 +8135,12 @@ cp "$JR/plugin/templates/jig/jig.py" "$SV/plugin/templates/jig/" && cp "$JR/scri
   && cp "$JR"/assets/roles-and-flows-*.svg "$SV/assets/" && cd "$SV"
 msg="svg: the committed drawings are what roles_svg.py draws from jig.py"
 expect_pass python3 scripts/roles_svg.py --check
-sed -i.bak 's/"reviewer":     {"session": "fresh session", "tier": 2, "effort": 2,/"reviewer":     {"session": "fresh session", "tier": 2, "effort": 3,/' plugin/templates/jig/jig.py && rm plugin/templates/jig/jig.py.bak
+sed -i.bak 's/"reviewer":     {"session": "fresh context", "tier": 2, "effort": 2,/"reviewer":     {"session": "fresh context", "tier": 2, "effort": 3,/' plugin/templates/jig/jig.py && rm plugin/templates/jig/jig.py.bak
 msg="svg: a role's effort changed in a scratch copy fails the check, naming each SVG"
 out=$(python3 scripts/roles_svg.py --check 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q '^assets/roles-and-flows-light.svg differs' && echo \"\$0\" | grep -q '^assets/roles-and-flows-dark.svg differs'" "$out"
 msg="svg: redrawn, it passes, and the light drawing shows the new effort"
-expect_pass sh -c "python3 scripts/roles_svg.py >/dev/null && python3 scripts/roles_svg.py --check && grep -q '>2,3 · fresh session<' assets/roles-and-flows-light.svg"
+expect_pass sh -c "python3 scripts/roles_svg.py >/dev/null && python3 scripts/roles_svg.py --check && grep -q '>2,3 · fresh context<' assets/roles-and-flows-light.svg"
 }
 
 sec_help() {
@@ -7975,7 +8179,7 @@ msg="role names: no old role skill folder, and no old role skill named in the pl
 expect_pass sh -c "for o in spec bug work review check; do test ! -e '$SK/'\$o || exit 1; done; ! grep -rnE '/jig:(spec|bug|work|review|check)([^a-z-]|\$)' '$SK' '$P/AGENTS.md' '$P/jig/process/rules' '$P/jig/process/templates' '$(dirname "$P")/scripts' '$P/jig/jig.py'"
 msg="role names: a line naming /jig:reviewer runs a step, the reviewer's"
 expect_pass env PYTHONDONTWRITEBYTECODE=1 python3 -c "import sys; sys.path.insert(0, '$P/jig'); import jig
-assert '(/jig:reviewer)' in jig.step_hits('- After the checks, run /jig:reviewer in a fresh session.')"
+assert '(/jig:reviewer)' in jig.step_hits('- After the checks, run /jig:reviewer in a fresh context.')"
 }
 
 sec_holds() {
@@ -9284,6 +9488,10 @@ expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'but the file is in'" 
 msg="inbox check: a file in a listed repo's inbox addressed to it by alias passes"
 imsg .jig/project/inbox/2026-11-17-e.md ap "2026-11-17 13:00" x
 expect_pass python3 "$P/jig/jig.py" inbox check .jig/project/inbox/2026-11-17-e.md
+msg="inbox check: a block list is refused, naming its key"
+printf -- '---\ninbox: true\nto: app\nfrom: designer session\nsent: 2026-11-17 13:00\ninto:\n- a\n---\nx\n' > "$T/block-msg.md"
+out=$($J inbox check "$T/block-msg.md"); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'into: isn.t on one line'" "$out"
 msg="inbox: a message to another repo is named and moved to misaddressed/, unshown; one to this repo's alias is read"
 out=$($J inbox)
 expect_pass sh -c "echo \"\$0\" | grep -q 'misaddressed: 2026-11-17-c.md is to beta' && ! echo \"\$0\" | grep -q 'for beta' && echo \"\$0\" | grep -q 'for this repo by alias' && test -e .jig/project/inbox/misaddressed/2026-11-17-c.md && test -e .jig/project/inbox/read/2026-11-17-d.md && test -z \"\$(ls .jig/project/inbox/*.md 2>/dev/null)\"" "$out"
@@ -10677,12 +10885,12 @@ msg="privacy: a missing repos.json warns, and the rest still runs"
 rm "$JIG_CONFIG"; addc plain; out=$(hookrun); rc=$?; back; addc "$PML"; hook_ok; b=$?; cp "$T/repos.keep" "$JIG_CONFIG"
 expect_pass sh -c "test $rc$b = 01 && echo \"\$0\" | grep -q 'other repos. names'" "$out"; back
 
-msg="privacy: jig release refuses before it tags, for its notes file"
+msg="privacy: jig release refuses before it tags, for its notes file, by place and kind; jig privacy shows the find"
 git update-ref refs/remotes/origin/main "$BASE"
 printf '#!/bin/sh\nexit 0\n' > .jig/process/scripts/release.sh; printf 'dist/\n' >> .gitignore; mkdir -p dist
 board "b['release'] = {'artifacts': ['VERSION']}"; git add -A; git -c core.hooksPath=/dev/null commit -qm protocol
 printf 'New: quartz-lamp\n' > dist/notes-0.1.0.md; out=$($JREL --version 0.1.0 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && ! git tag | grep -q . && echo \"\$0\" | grep -q 'dist/notes-0.1.0.md:1: quartz-lamp → $QT'" "$out"
+expect_pass sh -c "test $rc = 2 && ! git tag | grep -q . && echo \"\$0\" | grep -q 'dist/notes-0.1.0.md:1: repo' && ! echo \"\$0\" | grep -q quartz-lamp && $J privacy | grep -q 'dist/notes-0.1.0.md:1: quartz-lamp → $QT'" "$out"
 msg="privacy: jig merge refuses a message with a find when trunk's remote is public, and not with a private one"
 mq() { python3 -c "
 import importlib.util
@@ -11249,7 +11457,10 @@ dset "c['data']['restored'] = '2020-01-01'" "old restore"
 out=$($JREL --version 0.2.0 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'D24' && ! git tag | grep -qx v0.2.0" "$out"
 msg="D24: with data.restored after the last tag, it releases"
-dset "import datetime; c['data']['restored'] = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()" "restored"
+# Going public also asks for the privacy search and money's sign-off.
+printf '{"name": "t", "email": "t@t", "names": ["Ann Example"], "emails": ["ann@example.test"]}\n' > "$(dirname "$JIG_CONFIG")/identity.json"
+[ -f "$JIG_CONFIG" ] || echo '{}' > "$JIG_CONFIG"
+dset "import datetime; c['data']['restored'] = (datetime.date.today() + datetime.timedelta(days=1)).isoformat(); c['hazard_signoffs'] = {'money': c['data']['restored']}" "restored"
 out=$($JREL --version 0.2.0 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && git tag | grep -qx v0.2.0" "$out"
 
@@ -11294,6 +11505,10 @@ msg="items: a new item with the old id form is refused"
 printf -- '---\nid: app-00001\nkind: spec\ntarget: this\nchange: new\ndestination: .jig/project/specs/a.md\nsource: smoke\n---\n# a\n' > .jig/project/specs/a.md && git add -A
 out=$(git commit -qm "spec a" 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'new item with the old id form app-00001'" "$out"
+msg="items: the hook refuses an item whose header holds a block list, naming its key"
+printf -- '---\nid: 01KCZZ0000000000000000NEW0\nkind: spec\ntarget: this\nchange: new\ndestination: .jig/project/specs/a.md\nsource: smoke\nafter:\n- b.md\n---\n# a\n' > .jig/project/specs/a.md && git add -A
+out=$(git commit -qm "spec a" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'specs/a.md: after: isn.t on one line: write \`a, b\` on one line'" "$out"
 git reset -q; ispec a; ispec b
 msg="items: jig item id gives each a ULID, two in a row differing, none naming the repo, writing the spec's header"
 out=$($J item id .jig/project/specs/a.md .jig/project/specs/b.md 2>&1); A=$(idof .jig/project/specs/a.md); B=$(idof .jig/project/specs/b.md)
@@ -11701,7 +11916,159 @@ out=$(asrun bad 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && cmp -s '$AS/bad.orig' '$AS/bad/.claude/settings.json' && test ! -e '$AS/bad/.claude/settings.json.bak'" "$out"
 }
 
-UNITS="rules survey merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release cites r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware entry_globs report_fixes removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig rig_speed rig_batch close versioning moves move claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide autostart"
+# ---------------------------------------------------------------- firmware
+sec_firmware() {
+export JIG_CONFIG="$T/repos.json"
+FR=.jig/process/rules/rules-firmware.md FC=.jig/process/scripts/elf_ksf_check.py
+fwhas() { cmp -s $FR "$P/jig/process/rules/rules-firmware.md" && cmp -s $FC "$P/jig/process/scripts/elf_ksf_check.py"; }
+fwnone() { test ! -e $FR && test ! -e $FC; }
+pcnew "$T/fw" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+msg="firmware: a plain software repo gets neither the ruleset nor its check from init, and update has nothing to write"
+out=$($UP 2>&1 | head -1)
+expect_pass sh -c "test ! -e $FR && test ! -e $FC && test \"\$0\" = 'up to date'" "$out"
+msg="firmware: the hook refuses a \`firmware\` other than true"
+cfgset firmware false; git add -A; out=$($J rules --staged 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q '.firmware. must be true, or left out'" "$out"
+msg="firmware: with \`firmware\` true, update --apply writes both, and dropping the key removes both"
+cfgset firmware true && git add -A && git commit -qm firmware && $UP --apply >/dev/null 2>&1; fwhas; a=$?
+git commit -qm "firmware rules"; b=$?
+python3 -c "import json; f='.jig/process/config.json'; c=json.load(open(f)); del c['firmware']; json.dump(c, open(f,'w'), indent=2)"
+git add -A && git commit -qm off && $UP --apply >/dev/null 2>&1; fwnone; c=$?
+expect_pass test "$a$b$c" = 000
+git commit -qm "no firmware rules" >/dev/null
+msg="firmware: a board listed in the systems map turns both on too"
+mkdir -p docs && printf '# Watch\n\nA watch board.\n' > docs/watch.md
+python3 -c "import json; f='.jig/product/systems.json'; d=json.load(open(f)); d['boards']=['docs/watch.md']; json.dump(d, open(f,'w'), indent=2)"
+git add -A && git -c core.hooksPath=/dev/null commit -qm boards && $UP --apply >/dev/null 2>&1
+expect_pass fwhas
+msg="survey: a firmware repo whose check.sh doesn't run the firmware check is told, and no longer once it does"
+a=$($J survey 2>/dev/null | grep -c "doesn't run elf_ksf_check.py"); sed -i.bak 's/^# \(NM=.*elf_ksf_check\)/\1/' .jig/process/scripts/check.sh && rm .jig/process/scripts/check.sh.bak
+expect_pass test "$a$($J survey 2>/dev/null | grep -c "doesn't run elf_ksf_check.py")" = 10
+msg="firmware: init, run from the repo's own copy, writes both back from the clone's stash"
+rm -f $FR $FC; $J init --visibility private >/dev/null 2>&1
+expect_pass fwhas
+
+# The check itself. nm is a stub, printing the image's .nm file, and the image a synthetic ELF
+# of three sections, so no toolchain is needed.
+CK="python3 $P/jig/process/scripts/elf_ksf_check.py"; mkdir -p "$T/ck/src" "$T/ck/bad" && cd "$T/ck"
+printf '#!/bin/sh\ncat "$2.nm"\n' > nm && chmod +x nm; export NM="$T/ck/nm"
+python3 - <<'PY'
+import struct
+def elf(path, wide, machine=40):  # .text 1000 bytes, .data 200, .bss 300
+    secs = [(1, 6, 1000), (1, 3, 200), (8, 3, 300), (1, 0, 9999)]
+    if wide:
+        head = b"\x7fELF\x02\x01" + bytes(34) + struct.pack("<Q", 64) + bytes(10) + struct.pack("<HHH", 64, len(secs), 0)
+        body = b"".join(struct.pack("<IIQQQQIIQQ", 0, k, f, 0, 0, n, 0, 0, 0, 0) for k, f, n in secs)
+    else:
+        head = b"\x7fELF\x01\x01" + bytes(26) + struct.pack("<I", 52) + bytes(10) + struct.pack("<HHH", 40, len(secs), 0)
+        body = b"".join(struct.pack("<10I", 0, k, f, 0, 0, n, 0, 0, 0, 0) for k, f, n in secs)
+    open(path, "wb").write(head[:18] + struct.pack("<H", machine) + head[20:] + body)
+elf("ok.elf", False); elf("ok64.elf", True); elf("bad.elf", False); elf("xtensa.elf", False, 94)
+ok = "08000000 00000010 T main\n08000010 T no_size\n         U __aeabi_fadd\n"
+for n in ("ok", "ok64"): open(n + ".elf.nm", "w").write(ok)
+open("bad.elf.nm", "w").write(ok + "08000020 00000020 T _sbrk\n08000040 00000050 T __aeabi_dmul\n")
+open("xtensa.elf.nm", "w").write(ok + "40002590 A __muldf3\n40380000 00000010 T malloc\n")
+elf("heaps.elf", False); open("heaps.elf.nm", "w").write(ok + "".join(f"08000100 00000010 T {n}\n" for n in
+    ("_sbrk", "malloc", "pvPortMalloc", "k_heap_alloc", "_tx_byte_allocate")))
+# Everything a line-by-line scan gets wrong, and none of it over the limit.
+open("src/ok.c", "w").write("""#ifdef __cplusplus
+extern "C" {
+#endif
+static int seen[4] = { 1, 2 };
+const char *const NAMES[] = { "{", "}" };
+struct __attribute__((packed)) frame { int a; };
+#if FAST
+int step(int x) {
+#else
+int step(int x, int y) {
+#endif
+  /* if } */ char c = '{';
+  if (x && c) { for (;;) { int local = 1; x += local; } }
+  return x;
+}
+#ifdef __cplusplus
+}
+#endif
+""")
+branches = "".join(f"  if (x == {i}) {{ x++; }}\n" for i in range(30))
+bad = "int one, two;\nint tangle(int x) {\n" + branches + "  return x;\n}\n"
+open("bad/tangle.c", "w").write(bad)
+import os; os.mkdir("marked"); open("marked/tangle.c", "w").write("/* jig F9: a flat dispatch table */\n" + bad)
+import json
+json.dump({"flash": 1200, "ram": 500}, open("fits.json", "w"))
+json.dump({"flash": 1199, "ram": 499}, open("tight.json", "w"))
+json.dump({"allow": {"_sbrk": "one allocation, at boot", "__aeabi_d*": "a double only in setup"}}, open("allow.json", "w"))
+json.dump({"flash": 1200, "rom": 5}, open("odd.json", "w"))
+def src(name, text): os.mkdir(name); open(name + "/a.c", "w").write(text)
+body = bad[bad.index("int tangle"):]
+src("other_branch", "#if !CONFIG_X\n#error set CONFIG_X\n#else\n" + body + "#endif\n")
+src("not_cpp", "#if !defined(__cplusplus)\n" + body + "#endif\n")
+src("after_macro", "CHECK(A == 1)\n" + body)
+src("in_macro", "#define TANGLE(x) /* one \\\n comment */ \\\n" + branches.replace("\n", " \\\n") + "\n")
+src("old_style", body.replace("(int x)", "(x)\nint x;\n"))
+src("lost_branch", "#if A\nint tangle(int x) {\n#else\nint tangle(int x) { if (x) {\n#endif\n}\n")
+src("no_reason", "// jig F9:\n" + bad)
+src("aligned", body + "int a __aligned(4);\nint b __ALIGNED(4);\n")
+# Braces two #if pairs open and close together: one way or the other, never half of each.
+src("not_zero", "#if !(0)\n" + body + "#else\nnobody's { code\n#endif\n#if (0)\nnor's { this\n#endif\n")
+src("tagged", body.replace("int tangle(int x) {", "enum err tangle ARGS {"))
+src("macro_braces", body.replace("(int x) {", "(int x) BEGIN")[:-2] + "END\n")
+src("sections", body + "K_APP_BMEM(part) int a;\n__in_section(x, y) struct s { int i; } b;\nunsigned int __fn(int);\n")
+src("macro_lines", "".join(f"#if A{i}\nHANDLER(IRQ{i})\n#endif\n" for i in range(12)) + body)
+open("sections/b.hxx", "w").close(); open("sections/c.inc", "w").close()
+src("split", "int f(int x) {\n#ifdef A\nif (x) {\n#endif\nx++;\n#if defined(A)\n}\n#endif\nreturn x;\n}\n" * 3)
+open("fits.toml", "w").write("flash = 1200\nram = 500\n")
+PY
+msg="firmware check: clean sources and an image inside its budget pass, 32 and 64 bit"
+expect_pass sh -c "$CK --elf ok.elf --budget fits.json src && $CK --elf ok64.elf --budget fits.json src"
+msg="firmware check: a C file over the KSF limit is refused with its numbers, and passes under a higher --max-ksf or a jig F9 comment"
+out=$($CK src bad 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -qx 'bad/tangle.c: F9: KSF 42 is over 35: 31 for tangle, 5 x 2 shared globals, 34 lines / 20' && $CK --max-ksf 42 bad && $CK marked" "$out"
+msg="firmware check: a branch the first #if doesn't take is measured: an #else after #error, and #if !defined(__cplusplus)"
+o1=$($CK --max-ksf 30 other_branch 2>&1); r1=$?; o2=$($CK --max-ksf 30 not_cpp 2>&1); r2=$?; $CK split >/dev/null 2>&1; r3=$?
+expect_pass sh -c "test $r1$r2$r3 = 110 && echo \"\$0\" | grep -q '31 for tangle' && echo \"\$1\" | grep -q '31 for tangle'" "$o1" "$o2"
+msg="firmware check: a function after a macro line holding ==, and a macro's own branches, are measured"
+o1=$($CK --max-ksf 30 after_macro 2>&1); r1=$?; o2=$($CK --max-ksf 30 in_macro 2>&1); r2=$?
+expect_pass sh -c "test $r1$r2 = 11 && echo \"\$0\" | grep -q '31 for tangle' && echo \"\$1\" | grep -q '31 for TANGLE'" "$o1" "$o2"
+msg="firmware check: a body with branches it can't place (old-style parameters) exits 2, naming the file, as does a branch whose braces never close"
+out=$($CK old_style 2>&1); rc=$?; $CK lost_branch >/dev/null 2>&1; r2=$?
+expect_pass sh -c "test $rc$r2 = 22 && echo \"\$0\" | grep -q 'old_style/a.c: F9: .*old-style'" "$out"
+msg="firmware check: the live branch of #if !(0) is measured, and twelve #if blocks around bare macro lines are followed"
+o1=$($CK --max-ksf 30 not_zero 2>&1); r1=$?; o2=$($CK --max-ksf 30 macro_lines 2>&1); r2=$?
+expect_pass sh -c "test $r1$r2 = 11 && echo \"\$0\" | grep -q '31 for tangle' && echo \"\$1\" | grep -q '31 for tangle'" "$o1" "$o2"
+msg="firmware check: statements outside any function it recognises exit 2: a macro for the parameters, or for the braces"
+$CK tagged >/dev/null 2>&1; r1=$?; $CK macro_braces >/dev/null 2>&1; r2=$?
+expect_pass test "$r1$r2" = 22
+msg="firmware check: a jig F9 comment with no reason silences nothing"
+expect_pass sh -c "! $CK no_reason && $CK marked"
+msg="firmware check: a global with __aligned(4) or __ALIGNED(4) counts as one"
+out=$($CK aligned 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '5 x 2 shared globals'" "$out"
+msg="firmware check: a global behind any section macro counts, a prototype doesn't, and .hxx and .inc files are named as not checked"
+out=$($CK sections 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '5 x 2 shared globals' && echo \"\$0\" | grep -q 'not checked: F9 on 2 header'" "$out"
+msg="firmware check: with _sbrk allowed, every other allocator is still named, until the budget allows it"
+out=$($CK --elf heaps.elf --budget allow.json 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'not checked: F4 on heaps.elf: _tx_byte_allocate, k_heap_alloc, pvPortMalloc may allocate'" "$out"
+msg="firmware check: what a run doesn't judge is printed: soft doubles off Arm, a heap without _sbrk, a size with no budget, a missing input"
+out=$($CK --elf xtensa.elf 2>&1); rc=$?; o2=$($CK src 2>&1)
+expect_pass sh -c "test $rc = 0 && for w in 'F2 on xtensa.elf: not an Arm image' 'F4 on xtensa.elf: malloc may allocate' 'F3 on flash, which takes 1200' 'F9: no source'; do echo \"\$0\" | grep -q \"not checked: \$w\" || exit 1; done; echo \"\$1\" | grep -q 'not checked: F2, F3 and F4: no --elf'" "$out" "$o2"
+msg="firmware check: _sbrk and a soft-double helper in the image are refused, each by its rule, and pass once the budget allows them with a reason"
+out=$($CK --elf bad.elf src 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'F4: .*_sbrk' && echo \"\$0\" | grep -q 'F2: .*__aeabi_dmul' && test \$(echo \"\$0\" | grep -vc '^not checked') = 2 && $CK --elf bad.elf --budget allow.json src" "$out"
+msg="firmware check: an image one byte over its flash and RAM budgets is refused, naming both"
+out=$($CK --elf ok.elf --budget tight.json 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'F3: flash takes 1200 bytes, over its budget of 1199' && echo \"\$0\" | grep -q 'F3: ram takes 500 bytes'" "$out"
+msg="firmware check: a TOML budget reads the same, or says it needs Python 3.11"
+out=$($CK --elf ok.elf --budget fits.toml 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 || { test $rc = 2 && echo \"\$0\" | grep -q 'needs Python 3.11'; }" "$out"
+msg="firmware check: what it can't read never passes: no C file, no nm, no symbols, not an ELF, a budget key it doesn't know"
+mkdir -p empty; : > blank.elf.nm; cp ok.elf blank.elf; printf 'text' > text.elf; cp ok.elf.nm text.elf.nm
+rcs=; for a in "empty" "gone" "--elf blank.elf" "--elf text.elf --budget fits.json" "--elf ok.elf --budget odd.json" "--budget fits.json src" ""; do $CK $a >/dev/null 2>&1; rcs="$rcs$?"; done
+NM="$T/ck/no-nm" $CK --elf ok.elf >/dev/null 2>&1; rcs="$rcs$?"
+expect_pass test "$rcs" = 22222222
+unset NM
+}
+
+UNITS="rules survey merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release cites r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware entry_globs report_fixes removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig rig_speed rig_batch close versioning moves move claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide autostart firmware"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file

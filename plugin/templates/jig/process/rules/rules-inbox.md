@@ -54,7 +54,7 @@ unless it differs only in case, so text citing it still finds the repo; off trun
 nothing and say so. An alias never touches the board, and
 `jig repos remove <name>` deletes an entry, by its name or an alias, changing nothing in the
 checkout. `jig inbox check <file>…` checks a
-message's header from outside any repo, as `staging check` does: a missing key, a `to` no entry
+message's header from outside any repo, as `staging check` does: a missing key, a value not on one line, a `to` no entry
 answers to, or, for a file already in a listed repo's inbox, a `to` naming another repo.
 
 ## Designers
