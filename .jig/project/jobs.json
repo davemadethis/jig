@@ -11,7 +11,9 @@
       "docs/commands.md",
       "docs/jobs.md",
       "plugin/templates/jig/process/rules/rules-roadmap.md",
-      "plugin/templates/jig/process/rules/rules-staging.md"
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "plugin/skills/rig/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
     "reserved": {}
   },
