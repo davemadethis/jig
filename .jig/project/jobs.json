@@ -92,7 +92,7 @@
   },
   "hazards-release-gate": {
     "spec": ".jig/project/specs/hazards-release-gate.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -107,7 +107,8 @@
       "tests/jrel.sh",
       "plugin/skills/release/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "family-machinery-goes": {
     "spec": ".jig/project/specs/family-machinery-goes.md",
