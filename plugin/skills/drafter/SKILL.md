@@ -3,7 +3,7 @@ name: drafter
 description: The drafter - turn a task request into .jig/project/specs/TASK.md before anything is built, or merge several specs or reports that build one thing into one spec; also writes a survey's plan and a redocument's remap. Use for anything bigger than a one-sentence diff, or when several waiting specs or reports describe one change.
 ---
 
-Read `.jig/process/rules/rules-jobs.md`, `rules-roadmap.md`, `rules-docs.md` and `rules-decisions.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
+Read `.jig/process/rules/rules-jobs.md`, `rules-roadmap.md`, `rules-docs.md` and `rules-decisions.md` first.
 `jig` below is `python3 .jig/jig.py`. Your settings are the drafter's (`jig roles`). Your
 steps are spec and group; `jig next` decides what comes after. The hubnode loads this
 role itself only for a spec drafted from its conversation with the owner, whose decisions
@@ -53,7 +53,7 @@ Before anything is built:
    as a roadmap change (`/jig:stage`), never invented here.
    When the owner removes x, delete x: no "not x" stays behind (a leftover not,
    `.jig/process/rules/rules-docs.md`, Documentation).
-4. List the files you expect to touch. If the list is long or you're unsure, inspect first and revise. In a pararepo, say whether any is a contract path (`contract_paths` in `.jig/process/config.json`): then the change needs a claim in `.jig/project/buffer/` (or `meta: buffered <claim id>` here), a metarepo proposal (`jig propose`), `meta: <name> pointers <branch>` (`jig propose --pointers`) when it only moves what metarepo pointers point at, or `meta: none — <reason>`. Working ahead of the metarepo while behavior settles is the buffer's job. In a metarepo, a spec that changes a claim lists every place that states it, found by meaning and not only by its words, and its done-when covers each one (`.jig/process/rules/rules-metarepo.md`: Every copy). Each changed claim is stated only at its home, with a pointer everywhere else (`.jig/process/rules/rules-metarepo.md`: What the metarepo holds): a rule binding several products with no artifact lives in the metarepo, where a decision record and the pages citing it as their source are one home; a contract with an artifact is led by the repo holding its files and tests, and the others cite it; a claim one pararepo owns lives in that pararepo.
+4. List the files you expect to touch. If the list is long or you're unsure, inspect first and revise. Say whether any is under a cited row's `guards` (`.jig/product/cites.json`): the job then re-stamps that row, and where the change departs from the cited text, stages its request to the cited repo (`.jig/process/rules/rules-docs.md`, Cites). In a metarepo, a spec that changes a claim lists every place that states it, found by meaning and not only by its words, and its done-when covers each one (`.jig/process/rules/rules-docs.md`, Every copy). Each changed claim is stated only at its home and cited everywhere else (A docs-only repo, there): a rule binding several products with no artifact lives in the metarepo, where a decision record and the pages citing it as their source are one home; a contract with an artifact is led by the repo holding its files and tests, and the others cite it; a claim one pararepo owns lives in that pararepo.
    In a repo with decision records or a glossary, run `jig reading-list --claims <record or term>…`
    for each decision record and glossary term the spec changes. List each `copy` it prints in
    Touches, and give each a done-when item: updated with the home, or made a pointer to it.
@@ -154,9 +154,6 @@ Run in the draft job's worktree the hubnode names, and commit there: the merged 
      kept. Two that contradict are a question for the owner, not a pick.
    - `## Touches`: the union of the inputs', each path once.
    - `## Roles`: the lines `jig roles` prints. If it refuses, stop and show why.
-   - `## Proposals`, when any input names a metarepo proposal branch (`propose/<repo>-<slug>`):
-     one backticked branch per bullet, in the order they should merge. `jig open` reads it and
-     the kickoff says to `jig sync`, then merge each into the job's branch in that order.
 3. **Report** the merged spec's path and the inputs it replaces. The hubnode commits it on
    trunk with the `git rm` of the inputs, in one commit, and opens the job.
 

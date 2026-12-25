@@ -24,8 +24,8 @@ serves every family. The same role runs at two levels there:
 At every start, read it fresh, and never state a member's state from memory.
 
 1. `jig repos` finds your family: each repo with your family name, its path, and where your
-   introductions are kept. Run in any member's checkout, `jig family` gives the `type`, the head, each member
-   with its `kind` and `visibility`, and the unreached.
+   introductions are kept. Run in any member's checkout, `jig status` opens with the family's type, its head, its
+   members and the unreached; each member's config on its trunk holds its `kind` and `visibility`.
 2. Each member's trunk, roadmap and board, read from that repo: `git -C <path> log -1 <trunk>`,
    `git -C <path> show <trunk>:.jig/project/roadmap.json` and `<trunk>:.jig/project/jobs.json`.
 3. Each member's hubnode is the session your introductions name for it (`/jig:introduce`).
@@ -107,11 +107,11 @@ The two-round limit doesn't bound this stage.
    what refused.
 5. **The owner's answers.** Each hubnode asks the owner everything it still needs in one turn
    (`/jig:decide`, Once asked), and reports the answers to you.
-6. **Check each proposal yourself** against what was agreed, before you tell the hubnode it lands
+6. **Check each part yourself** against what was agreed, before you tell the hubnode it lands
    with (a mono family's head, otherwise the member's own) that it is ready: a hubnode's report
-   says where to look and is not the check. For a roadmap proposal: only that member's part
-   changed, it names nothing unknown, nothing waits in a ring, and it merges onto that repo's
-   trunk. Where two wait at once, merge them together in a copy first.
+   says where to look and is not the check. For a roadmap change: only that member's part
+   changed, it names nothing unknown, and nothing waits in a ring. Where two wait at once, make them
+   together in a copy first.
 7. **Land.** Each part lands where the family's type says, through its hubnode, in the order.
 8. **Close** with a report per member, read from the repos, to the owner in the
    conversation and not kept: pushed or not, what it still has open with the family's other repos,
@@ -137,7 +137,7 @@ A grant is the owner's to start and works as `rules-workflow.md` (Grant) and `/j
 grant) say: the run card, acting on it, what you write on it and the summary when the owner
 returns. What differs for you: your holder name is your place, `coordinator/<family>` (the
 coordinator of coordinators': `coordinator`), and a grant counts only in the repos its
-`--repos` names, so run `jig grant --status` in each member's checkout, as `jig family` is,
+`--repos` names, so run `jig grant --status` in each member's checkout
 before you act there, and `jig grant --review` in each covered repo when the owner returns. You
 rule and merge through each member's hubnode, never in its repo yourself.
 

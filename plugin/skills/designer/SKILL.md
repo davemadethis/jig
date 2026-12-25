@@ -156,8 +156,8 @@ word on it. The record ends with a change log.
 ## A metarepo and its pararepos
 
 A ruling that changes shared definitions reaches the metarepo through the pararepo: you reply
-to the pararepo's hubnode by inbox, that hubnode makes the change in the pararepo and adds it to
-the buffer, and it reaches the metarepo when the metarepo's trunk merges the proposal. You don't write
+to the pararepo's hubnode by inbox, and that hubnode makes the change in the pararepo and stages
+the request in the metarepo, whose owner answers it. You don't write
 to the metarepo for this. You do check the metarepo against your record: where the metarepo is
 wrong, stage the correction to it, and a hubnode there incorporates it through a spec.
 

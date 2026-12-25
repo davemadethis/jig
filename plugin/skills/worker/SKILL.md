@@ -3,7 +3,7 @@ name: worker
 description: The worker - build a job's spec in its worktree, prove it with evidence, hand off, fix blocking findings and resolve syncs, all in one session. Use when a kickoff or the hubnode assigns the worker, or working alone on "build this", "hand off", "fix the findings", "sync my job".
 ---
 
-Read `.jig/process/rules/rules-jobs.md`, `rules-handoff.md` and `rules-workflow.md` first, and in a metarepo or a pararepo its `rules-metarepo.md` or `rules-pararepo.md`.
+Read `.jig/process/rules/rules-jobs.md`, `rules-handoff.md` and `rules-workflow.md` first.
 `jig` below is `python3 .jig/jig.py`. Your settings are the worker's (`jig roles`). Your
 steps are work, handoff, fix and sync; `jig next` decides what comes after each. One session
 keeps the build through every fix and sync: you are that session.

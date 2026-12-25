@@ -91,8 +91,7 @@ goes. `/jig:update` asks you once about the moves, as `/jig:decide` says.
 A repo keeps two kinds of file. A [record](glossary.md#record) is written once and changes
 only on its status line: a decision record, a [handoff](glossary.md#handoff) note, a retro. A
 decision record is deleted once a later one replaces it, and git keeps it.
-A [ledger](glossary.md#ledger) item lives only while it's open: an idea, a workaround, a buffer
-claim, a job's deferred findings. Once it's settled, its file is deleted and git keeps it.
+A [ledger](glossary.md#ledger) item lives only while it's open: an idea, a workaround, a job's deferred findings. Once it's settled, its file is deleted and git keeps it.
 
 ## Decisions
 
