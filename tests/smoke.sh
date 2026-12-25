@@ -8648,6 +8648,7 @@ $J repos add "$M" --name M >/dev/null
 L="$MV/L"; mkdir -p "$L" && cd "$L" && git init -q -b main && git config user.email t@t && git config user.name t
 tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 topara M "$M" >/dev/null && $J repos add "$L" --name L >/dev/null && git add -A && git commit -qm para
+git init -q "$MV/X" && $J repos add X "$MV/X" >/dev/null   # registered, and of no family
 mkdir -p docs && printf '# Dock\n\nPer `M/%s/0002-two.md`, and `M/%s/0001-one.md` before it, and `M/%s/04-four.md` open.\nSee `M/docs/products/tamble/battery.md` and `M/docs/products/tamble/tamble.md § Mods`.\n' $D $D $I > docs/dock.md && git add -A && git commit -qm "dock cites M"
 
 cd "$M"
@@ -8851,7 +8852,6 @@ expect_pass test $rc = 0; [ $rc = 0 ] || echo "$out"
 msg="moves B (up): jig decision D-0005 in L names the move"
 expect_pass sh -c "$J decision D-0005 | grep -q 'moved to M/$D/0010-ten.md'"
 msg="moves B (family): in L, a move line naming a repo outside the family is refused"
-git init -q "$MV/X" && $J repos add X "$MV/X" >/dev/null
 ulog '### D-007 seven
 Accepted (owner, 2026-11-03).
 Touches: none — up
