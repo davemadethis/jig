@@ -11,6 +11,7 @@ source: the owner / 2026-12-19
 Source:
 - The coordinator's decision panel, 2026-12-24 (a button selection, not typed words), `firmware-trigger-rule`: "Opt-in config \"firmware\": true (Recommended)".
 - The owner, 2026-12-19: "What specs would you stage to the repo to improve its score (and it's quality as a tool)" — selected `firmware-domain-ruleset` from the proposed specs.
+- The owner, 2026-12-25, on listed `boards` turning the rules on beside the key: "hmm, I think a repo with a board almost certainly has firmware in it, you sure we wanna narrow that?"
 
 ## Intent
 
@@ -31,7 +32,7 @@ Ship an opt-in embedded/firmware ruleset (`plugin/templates/jig/process/rules/ru
   - **Memory, stack & ISR safety:** Static Flash/RAM/task-stack budgets, zero post-init heap (`_sbrk` / `malloc` ban on real-time/bare-metal paths), no RTOS task stacks in external SPI/octal PSRAM, `volatile` + atomics/critical sections for shared ISR state, and zero blocking or heap allocation inside ISRs or timer callbacks.
   - **Wire/flash struct alignment & bootloader handover:** Explicit padding + `_Static_assert(sizeof(...) == N)` / `offsetof` on packed wire/flash structs; ordered interrupt-disable / `VTOR` / barrier / `MSP` handover and pre-reset panic log flush.
   - **3-tier firmware verification & no hardware bus mocking:** Never mock I²C/SPI/UART/MMIO register buses to claim a `drv_*.c` driver is unit-tested — extract pure `*_logic.c` modules for Tier 1 host tests (`-fsanitize=address,undefined`), use Tier 2 host simulators for UI/graphics, and require Tier 3 real-hardware evidence before marking board components verified on hardware.
-- `Interpreted:` Ship an optional stdlib Python checker script (`plugin/templates/jig/process/scripts/elf_ksf_check.py`) with CLI `elf_ksf_check.py [--elf <path>] [--max-ksf 35] [--budget <json-or-toml>] <src_dirs...>` that firmware repos uncomment in `check.sh`: brace-accurate C function/global Koopman Spaghetti Factor (`KSF = SCC_max + 5*N_globals + floor(LOC/20) <= 35`), `nm --print-size` banned-symbol check (`_sbrk`, soft-double `__aeabi_d*`) when `--elf` is supplied, and optional Flash/RAM budget checks when `--budget` is supplied.
+- `Interpreted:` Ship an optional stdlib Python checker script (`plugin/templates/jig/process/scripts/elf_ksf_check.py`) with CLI `elf_ksf_check.py [--elf <path>] [--max-ksf 35] [--budget <json-or-toml>] <src_dirs...>` that firmware repos uncomment in `check.sh`: brace-accurate C function/global Koopman Spaghetti Factor (`KSF = SCC_max + 5*N_globals + floor(LOC/20) <= 35`), `nm --print-size` banned-symbol check (`_sbrk`, soft-double `__aeabi_d*`) when `--elf` is supplied, and optional Flash/RAM budget checks when `--budget` is supplied. `Interpreted:` KSF is per file, since the formula takes the worst function's complexity, and counts only the non-static globals.
 
 ## Done when
 
@@ -52,6 +53,7 @@ Ship an opt-in embedded/firmware ruleset (`plugin/templates/jig/process/rules/ru
 - `plugin/templates/jig/process/rules/rules-firmware.md` (new)
 - `plugin/templates/jig/process/scripts/elf_ksf_check.py` (new)
 - `plugin/templates/jig/jig.py` (opt-in rule copy in `init` / `update`, matching `rules-data.md`)
+- `plugin/templates/jig/process/scripts/check.sh` (the check's commented step, beside the data rules')
 - `plugin/skills/hardware/SKILL.md` (pointer to `rules-firmware.md`)
 - `marketing/FEATURES.md`, `tests/`
 

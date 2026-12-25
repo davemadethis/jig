@@ -6115,7 +6115,7 @@ printf '%s\n' '{"products": [], "phases": [{"name": "zz", "scopes": [{"id": "w",
 expect_pass sh -c "git commit -qm 'texts' && $J roadmap | grep -E '^  zz/' | grep -qvE 'after|labels' && test \"\$($J roadmap | grep -cE '^  zz/[wxyz] +open\$')\" = 4"; git reset -q --hard HEAD~1
 msg="roadmap: the hook checks each exit check's fields: a field it lacks, one missing, and done not true or false"
 rbad '{"products": [], "phases": [{"name": "a", "exit": [{"txt": "boots", "done": "no", "extra": 1}]}], "no_phase": []}'
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'phase a.s .exit. check 1 has .txt., which an exit check doesn.t' && echo \"\$0\" | grep -q 'check 1 has .extra.' && echo \"\$0\" | grep -q 'check 1 has no .text.' && echo \"\$0\" | grep -q 'check 1.s .done. must be true or false'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'phase a.s .exit. check 1 has .txt., which an exit check doesn.t' && echo \"\$0\" | grep -q 'check 1 has .extra.' && echo \"\$0\" | grep -q 'check 1 has no .text.' && echo \"\$0\" | grep -q 'check 1.s .done. must be true, or left out'" "$out"
 msg="roadmap: the hook refuses a product the glossary lacks, a record naming a product products doesn't include, and a scope carrying product"
 rbad '{"products": ["Gadget"], "phases": [{"product": "Widget", "name": "alpha", "scopes": [{"id": "x", "product": "Gadget"}]}], "no_phase": []}'
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'product Gadget is no product of docs/glossary.md' && echo \"\$0\" | grep -q 'phase alpha names product Widget, which .products. doesn.t include' && echo \"\$0\" | grep -q 'scope x has .product., which a scope record doesn.t'" "$out"
@@ -13748,7 +13748,108 @@ out=$(asrun bad 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && cmp -s '$AS/bad.orig' '$AS/bad/.claude/settings.json' && test ! -e '$AS/bad/.claude/settings.json.bak'" "$out"
 }
 
-UNITS="rules merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data families export git_env decide autostart"
+# ---------------------------------------------------------------- firmware
+sec_firmware() {
+export JIG_CONFIG="$T/repos.json"
+FR=.jig/process/rules/rules-firmware.md FC=.jig/process/scripts/elf_ksf_check.py
+fwhas() { cmp -s $FR "$P/jig/process/rules/rules-firmware.md" && cmp -s $FC "$P/jig/process/scripts/elf_ksf_check.py"; }
+fwnone() { test ! -e $FR && test ! -e $FC; }
+pcnew "$T/fw" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+msg="firmware: a plain software repo gets neither the ruleset nor its check from init, and update has nothing to write"
+out=$($UP 2>&1 | head -1)
+expect_pass sh -c "test ! -e $FR && test ! -e $FC && test \"\$0\" = 'up to date'" "$out"
+msg="firmware: the hook refuses a \`firmware\` other than true"
+cfgset firmware false; git add -A; out=$($J rules --staged 2>&1); undo
+expect_pass sh -c "echo \"\$0\" | grep -q '.firmware. must be true, or left out'" "$out"
+msg="firmware: with \`firmware\` true, update --apply writes both, and dropping the key removes both"
+cfgset firmware true && git add -A && git commit -qm firmware && $UP --apply >/dev/null 2>&1; fwhas; a=$?
+git commit -qm "firmware rules"; b=$?
+python3 -c "import json; f='.jig/process/config.json'; c=json.load(open(f)); del c['firmware']; json.dump(c, open(f,'w'), indent=2)"
+git add -A && git commit -qm off && $UP --apply >/dev/null 2>&1; fwnone; c=$?
+expect_pass test "$a$b$c" = 000
+git commit -qm "no firmware rules" >/dev/null
+msg="firmware: a board listed in the systems map turns both on too"
+mkdir -p docs && printf '# Watch\n\nA watch board.\n' > docs/watch.md
+python3 -c "import json; f='.jig/product/systems.json'; d=json.load(open(f)); d['boards']=['docs/watch.md']; json.dump(d, open(f,'w'), indent=2)"
+git add -A && git -c core.hooksPath=/dev/null commit -qm boards && $UP --apply >/dev/null 2>&1
+expect_pass fwhas
+msg="firmware: init, run from the repo's own copy, writes both back from the clone's stash"
+rm -f $FR $FC; $J init --visibility private >/dev/null 2>&1
+expect_pass fwhas
+
+# The check itself. nm is a stub, printing the image's .nm file, and the image a synthetic ELF
+# of three sections, so no toolchain is needed.
+CK="python3 $P/jig/process/scripts/elf_ksf_check.py"; mkdir -p "$T/ck/src" "$T/ck/bad" && cd "$T/ck"
+printf '#!/bin/sh\ncat "$2.nm"\n' > nm && chmod +x nm; export NM="$T/ck/nm"
+python3 - <<'PY'
+import struct
+def elf(path, wide):  # .text 1000 bytes, .data 200, .bss 300
+    secs = [(1, 6, 1000), (1, 3, 200), (8, 3, 300), (1, 0, 9999)]
+    if wide:
+        head = b"\x7fELF\x02\x01" + bytes(34) + struct.pack("<Q", 64) + bytes(10) + struct.pack("<HHH", 64, len(secs), 0)
+        body = b"".join(struct.pack("<IIQQQQIIQQ", 0, k, f, 0, 0, n, 0, 0, 0, 0) for k, f, n in secs)
+    else:
+        head = b"\x7fELF\x01\x01" + bytes(26) + struct.pack("<I", 52) + bytes(10) + struct.pack("<HHH", 40, len(secs), 0)
+        body = b"".join(struct.pack("<10I", 0, k, f, 0, 0, n, 0, 0, 0, 0) for k, f, n in secs)
+    open(path, "wb").write(head + body)
+elf("ok.elf", False); elf("ok64.elf", True); elf("bad.elf", False)
+ok = "08000000 00000010 T main\n08000010 T no_size\n         U __aeabi_fadd\n"
+for n in ("ok", "ok64"): open(n + ".elf.nm", "w").write(ok)
+open("bad.elf.nm", "w").write(ok + "08000020 00000020 T _sbrk\n08000040 00000050 T __aeabi_dmul\n")
+# Everything a line-by-line scan gets wrong, and none of it over the limit.
+open("src/ok.c", "w").write("""#ifdef __cplusplus
+extern "C" {
+#endif
+static int seen[4] = { 1, 2 };
+const char *const NAMES[] = { "{", "}" };
+struct __attribute__((packed)) frame { int a; };
+#if FAST
+int step(int x) {
+#else
+int step(int x, int y) {
+#endif
+  /* if } */ char c = '{';
+  if (x && c) { for (;;) { int local = 1; x += local; } }
+  return x;
+}
+#ifdef __cplusplus
+}
+#endif
+""")
+branches = "".join(f"  if (x == {i}) {{ x++; }}\n" for i in range(30))
+bad = "int one, two;\nint tangle(int x) {\n" + branches + "  return x;\n}\n"
+open("bad/tangle.c", "w").write(bad)
+import os; os.mkdir("marked"); open("marked/tangle.c", "w").write("/* jig F9: a flat dispatch table */\n" + bad)
+import json
+json.dump({"flash": 1200, "ram": 500}, open("fits.json", "w"))
+json.dump({"flash": 1199, "ram": 499}, open("tight.json", "w"))
+json.dump({"allow": {"_sbrk": "one allocation, at boot", "__aeabi_d*": "a double only in setup"}}, open("allow.json", "w"))
+json.dump({"flash": 1200, "rom": 5}, open("odd.json", "w"))
+open("fits.toml", "w").write("flash = 1200\nram = 500\n")
+PY
+msg="firmware check: clean sources and an image inside its budget pass, 32 and 64 bit"
+expect_pass sh -c "$CK --elf ok.elf --budget fits.json src && $CK --elf ok64.elf --budget fits.json src"
+msg="firmware check: a C file over the KSF limit is refused with its numbers, and passes under a higher --max-ksf or a jig F9 comment"
+out=$($CK src bad 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && test \"\$0\" = 'bad/tangle.c: F9: KSF 42 is over 35: 31 for tangle, 5 x 2 shared globals, 34 lines / 20' && $CK --max-ksf 42 bad && $CK marked" "$out"
+msg="firmware check: _sbrk and a soft-double helper in the image are refused, each by its rule, and pass once the budget allows them with a reason"
+out=$($CK --elf bad.elf src 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'F4: .*_sbrk' && echo \"\$0\" | grep -q 'F2: .*__aeabi_dmul' && test \$(echo \"\$0\" | wc -l) = 2 && $CK --elf bad.elf --budget allow.json src" "$out"
+msg="firmware check: an image one byte over its flash and RAM budgets is refused, naming both"
+out=$($CK --elf ok.elf --budget tight.json 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'F3: flash takes 1200 bytes, over its budget of 1199' && echo \"\$0\" | grep -q 'F3: ram takes 500 bytes'" "$out"
+msg="firmware check: a TOML budget reads the same, or says it needs Python 3.11"
+out=$($CK --elf ok.elf --budget fits.toml 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 || { test $rc = 2 && echo \"\$0\" | grep -q 'needs Python 3.11'; }" "$out"
+msg="firmware check: what it can't read never passes: no C file, no nm, no symbols, not an ELF, a budget key it doesn't know"
+mkdir -p empty; : > blank.elf.nm; cp ok.elf blank.elf; printf 'text' > text.elf; cp ok.elf.nm text.elf.nm
+rcs=; for a in "empty" "gone" "--elf blank.elf" "--elf text.elf --budget fits.json" "--elf ok.elf --budget odd.json" "--budget fits.json src" ""; do $CK $a >/dev/null 2>&1; rcs="$rcs$?"; done
+NM="$T/ck/no-nm" $CK --elf ok.elf >/dev/null 2>&1; rcs="$rcs$?"
+expect_pass test "$rcs" = 22222222
+unset NM
+}
+
+UNITS="rules merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware pararepo_commands entry_globs report_fixes sync_buffer buffer_answered pointers removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family family_report meta_shape roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig rig_speed rig_batch close versioning pin_bump moves move movein claims inbox designer queue folders utf8 python crlf spaces privacy stubnode items family_items data families export git_env decide autostart firmware"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
