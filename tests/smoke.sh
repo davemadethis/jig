@@ -13550,7 +13550,7 @@ msg="firmware check: a C file over the KSF limit is refused with its numbers, an
 out=$($CK src bad 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -qx 'bad/tangle.c: F9: KSF 42 is over 35: 31 for tangle, 5 x 2 shared globals, 34 lines / 20' && $CK --max-ksf 42 bad && $CK marked" "$out"
 msg="firmware check: a branch the first #if doesn't take is measured: an #else after #error, and #if !defined(__cplusplus)"
-o1=$($CK other_branch 2>&1); r1=$?; o2=$($CK not_cpp 2>&1); r2=$?; $CK split >/dev/null 2>&1; r3=$?
+o1=$($CK --max-ksf 30 other_branch 2>&1); r1=$?; o2=$($CK --max-ksf 30 not_cpp 2>&1); r2=$?; $CK split >/dev/null 2>&1; r3=$?
 expect_pass sh -c "test $r1$r2$r3 = 110 && echo \"\$0\" | grep -q '31 for tangle' && echo \"\$1\" | grep -q '31 for tangle'" "$o1" "$o2"
 msg="firmware check: a function after a macro line holding ==, and a macro's own branches, are measured"
 o1=$($CK --max-ksf 30 after_macro 2>&1); r1=$?; o2=$($CK --max-ksf 30 in_macro 2>&1); r2=$?

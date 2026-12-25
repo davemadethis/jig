@@ -77,6 +77,14 @@ def body_kind(head: str) -> str:
     return "type" if re.search(r"\b(?:struct|union|enum)\b", head) else "unknown"
 
 
+def function_name(head: str) -> str:
+    """The word before HEAD's last parentheses: a macro's line may stand above the function's."""
+    bare = ATTRIBUTE.sub(" ", head)
+    while bare != (bare := re.sub(r"\([^()]*\)", "\0", bare)):
+        pass
+    return (re.findall(r"(\w+)\s*\0", bare) or ["a function"])[-1]
+
+
 def condition(word: str, rest: str) -> tuple:
     """A conditional's test, and whether its first branch is the one where the test holds, so
     `#ifdef X` and `#if !defined(X)` are one question."""
@@ -128,7 +136,7 @@ def read_on(r, pieces: list) -> bool:
             r.known = {}
             if r.kind == "function":
                 if r.decisions + 1 > r.worst:
-                    r.worst, r.name = r.decisions + 1, re.search(r"(\w*)\s*\(", ATTRIBUTE.sub(" ", r.head))[1]
+                    r.worst, r.name = r.decisions + 1, function_name(r.head)
                 r.head = ""
             else:
                 r.skipped = r.skipped or r.kind == "unknown" and r.decisions > 0
