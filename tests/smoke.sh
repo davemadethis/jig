@@ -5451,7 +5451,7 @@ expect_pass sh -c "test $r1 != 0 && test $rc != 0 && echo \"\$0\" | grep -q \"a 
 msg="waits: a ring through a phase that waits on a held entry is refused"
 python3 -c "import json; p = '.jig/project/roadmap.json'; d = json.load(open(p)); d['phases'][1]['after'] = ['Widget alpha/host/$HI']; json.dump(d, open(p, 'w'), indent=2)"
 iafter $S/host.md 'Widget beta/b'; ibad ''
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'a ring: Widget alpha/host/$HI, Widget beta, Widget beta/b wait'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'a ring: Widget alpha/host/$HI, Widget beta/b, Widget beta/b/$(idof $S/b.md) wait'" "$out"
 msg="waits: two specs of one scope, one after the other by its id, are no ring"
 rspec host2 'Widget alpha/host' && iafter $S/host2.md "Widget alpha/host/$HI" && git add -A && expect_pass git commit -qm host2
 msg="waits: a No phase entry whose item says after: <Product> alpha/<scope> commits, and jig roadmap and its chart show it waiting"
@@ -5459,6 +5459,9 @@ iafter $S/loose.md 'Widget alpha/host' && git add -A && expect_pass git commit -
 expect_pass sh -c "$J roadmap | grep -qx '  1. loose  specced  after Widget alpha/host' && $J roadmap show | grep -qE '\[loose +blocked\]' && $J roadmap | grep -qx '    2. host2  specced  after Widget alpha/host/host'"; [ "$fail" = 0 ] || { $J roadmap; $J roadmap show; }
 msg="waits: rig lists the waiting entry under Waiting on, and never offers it"
 expect_pass sh -c "$J rig | sed -n '/^Waiting on:/,/^\$/p' | grep -q 'loose.*waits on Widget alpha/host' && ! $J rig | sed -n '/^Waiting on you:/,/^\$/p' | grep -q loose"; [ "$fail" = 0 ] || $J rig
+msg="waits: rig offers no spec waiting on another repo's item"
+iafter $S/loose.md 'other:01KCZZ0000000000000000NEW0' && git add -A && git commit -qm other
+expect_pass sh -c "$J rig | sed -n '/^Waiting on:/,/^\$/p' | grep -q 'loose.*waits on other:01KCZZ'"; [ "$fail" = 0 ] || $J rig; git reset -q --hard HEAD~1
 msg="waits: jig open refuses a spec by its own after:, its scope's and its phase's, naming each, and opens nothing"
 python3 - <<'PY'
 import json; p = '.jig/project/roadmap.json'; d = json.load(open(p)); d['phases'][1]['scopes'][0]['after'] = ['Widget alpha/ui']; json.dump(d, open(p, 'w'), indent=2)
@@ -5468,7 +5471,11 @@ out=$($J open jb --spec $S/b.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qx \"  Widget alpha/host/host, by its own .after:.\" && echo \"\$0\" | grep -qx \"  Widget alpha/ui, by scope Widget beta/b's .after.\" && echo \"\$0\" | grep -qx \"  Widget alpha/k, by phase Widget beta's .after.\" && echo \"\$0\" | grep -q '^  other:01KCZZ0000000000000000NEW0, by its own .after:., another repo' && git diff --quiet && ! git rev-parse -q --verify jb" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
 msg="waits: a draft job on a waiting spec opens"
 expect_pass sh -c "$J open jd --draft --spec $S/b.md >/dev/null 2>&1 && git rev-parse -q --verify jd >/dev/null"
-git worktree remove --force "$(git worktree list --porcelain | sed -n 's/^worktree \(.*\/jd\)$/\1/p')"; git branch -qD jd; git reset -q --hard
+msg="waits: staging resolve in a job's worktree carries the wait there, and changes nothing on trunk"
+JD=$(git worktree list --porcelain | sed -n 's/^worktree \(.*\/jd\)$/\1/p'); stage foo.md this spec new $S/bar.md && inum .jig/project/staging/foo.md
+(cd "$JD" && iafter $S/b.md foo.md && $J staging resolve foo.md) >/dev/null 2>&1
+expect_pass sh -c "grep -qx 'after: bar.md' '$JD/$S/b.md' && git diff --quiet HEAD -- $S"
+git worktree remove --force "$JD"; git branch -qD jd; git reset -q --hard
 iafter $S/b.md host.md && git add -A && git commit -qm 'b, no other repo'
 msg="waits: adopting a branch that alone has the spec reads its waits from the branch"
 git switch -q -c adopt && git mv $S/loose.md $S/loose2.md && git commit -qm loose2 && git switch -q main
@@ -5490,9 +5497,9 @@ msg="waits: staging resolve renaming a file carries each wait on its name"
 stage foo.md this spec new $S/bar.md && inum .jig/project/staging/foo.md && cp $S/b.md b.keep && iafter $S/b.md foo.md && $J staging resolve foo.md >/dev/null 2>&1
 expect_pass grep -qx 'after: bar.md' $S/b.md; mv b.keep $S/b.md; rm -f $S/bar.md; git reset -q --hard
 msg="waits: a split carries an item's waits, and each wait on it, to the new items"
-iafter $S/ui.md "$HI" && iafter $S/host.md gone.md && git add -A && git commit -qm uiwaits && for n in h1 h3; do printf '# %s\n\nSource: smoke\n\n## Intent\nx\n' $n > $S/$n.md; done
+iafter $S/ui.md "$HI" && iafter $S/host.md 'gone.md, Widget gamma/host' && python3 -c "import json; p = '.jig/project/roadmap.json'; d = json.load(open(p)); d['phases'].append({'name': 'Widget gamma', 'scopes': [{'id': 'host', 'text': 'g'}]}); json.dump(d, open(p, 'w'), indent=2)" && git add -A && git commit -qm uiwaits && for n in h1 h3; do printf '# %s\n\nSource: smoke\n\n## Intent\nx\n' $n > $S/$n.md; done
 $J item split "$HI" --into $S/h1.md $S/h3.md >/dev/null 2>&1; H1=$(idof $S/h1.md); H3=$(idof $S/h3.md)
-expect_pass sh -c "grep -qx 'after: $H1, $H3' $S/ui.md && grep -qx 'after: h1.md, h3.md' $S/b.md && grep -qx 'after: Widget alpha/host/$H1, Widget alpha/host/$H3' $S/host2.md && grep -qx 'after: gone.md' $S/h1.md && git diff --quiet HEAD"; [ "$fail" = 0 ] || { git status --short; head -9 $S/ui.md $S/b.md; }
+expect_pass sh -c "grep -qx 'after: $H1, $H3' $S/ui.md && grep -qx 'after: h1.md, h3.md' $S/b.md && grep -qx 'after: Widget alpha/host/$H1, Widget alpha/host/$H3' $S/host2.md && grep -qx 'after: gone.md, Widget gamma/host' $S/h1.md && git diff --quiet HEAD"; [ "$fail" = 0 ] || { git status --short; head -9 $S/ui.md $S/b.md; }
 msg="waits: once the scope is done, jig open takes the spec that waited on it"
 rsolo h1; rsolo h3; out=$($J open jh --spec $S/loose.md 2>&1); r1=$?; $J open jh2 --spec $S/host2.md >/dev/null 2>&1; r2=$?
 expect_pass sh -c "test $r1 != 0 && echo \"\$0\" | grep -qx '  Widget alpha/host, by its own .after:.' && test $r2 = 0" "$out"; [ "$fail" = 0 ] || echo "      got: $out"

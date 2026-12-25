@@ -13323,13 +13323,12 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
             f"place in the plan: unhold all but one first (`jig roadmap unhold`), or {verb} into a spec", 2)
     key = "split-from" if verb == "split" else "joined-from"
     came = ", ".join(i for i, _ in olds)
-    was = [item_header(read_text(root / f))[0] for _, f in olds]
+    was, phases = [item_header(read_text(root / f))[0] for _, f in olds], plan_phases(root)
     for f in news:
         text = read_text(root / f)
         head = item_header(text)[0]
         # Each new item waits on what the old ones did, unless on one another.
-        gone = {i for i, _ in olds} | {Path(o).name for _, o in olds} | {Path(o).stem for _, o in olds}
-        on = [n for h in [head, *was] for n in header_list(h.get("after")) if n.rsplit("/", 1)[-1] not in gone]
+        on = [n for h in [head, *was] for n in header_list(h.get("after")) if not names_item(n, olds, phases)]
         # A spec joined into before keeps the ids it came from: the new ones follow, each once.
         updates = {**({"after": ", ".join(dict.fromkeys(on))} if on else {}), key: ", ".join(dict.fromkeys(header_list(head.get(key)) + [i for i, _ in olds]))}
         if not head:
@@ -13382,25 +13381,35 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
     return 0
 
 
+def names_item(entry: str, items: list[tuple[str, str]], phases) -> str:
+    """How an `after:` ENTRY names one of ITEMS, (id, path) each: by its "id", by its "file", or ""."""
+    if entry not in phases and entry.rsplit("/", 1)[-1] in {i for i, _ in items}:
+        return "id"
+    name = Path(entry).name.removesuffix(".md") + ".md"
+    return "file" if after_file(entry, phases) and name in {Path(f).name for _, f in items} else ""
+
+
 def follow_afters(root: Path, olds: list[tuple[str, str]], news: list[str], new_ids: list[str],
                   paths: list[str]) -> list[str]:
     """Each other item's `after:` naming an old item, by its id or its file's name, made to name
     each new one, as follow_ends does the roadmap's waits. The tracked files changed are staged and
     added to PATHS. Returns what changed."""
     said = []
-    ids, names = {i for i, _ in olds}, {Path(f).name for _, f in olds}
-    phases = plan_phases(root)
-    for f in sorted(p for d in (STAGING, SPECS) for p in (root / d).glob("*.md")):
-        rel = f.relative_to(root).as_posix()
+    phases, main = plan_phases(root), main_root()
+    files = {p.relative_to(root).as_posix(): p for d in (STAGING, SPECS) for p in (root / d).glob("*.md")}
+    # An untracked staged file is in the main checkout alone; what a job tracks changes in its own.
+    files.update({r: p for p in (main / STAGING).glob("*.md")
+                  if (r := p.relative_to(main).as_posix()) not in files and not git("ls-files", "--", r, cwd=str(main))})
+    for rel, f in sorted(files.items()):
         text = read_text(f)
         if rel in {o for _, o in olds} or not (was := header_list(item_header(text)[0].get("after"))):
             continue
         now: list[str] = []
         for n in was:
-            at, sep, last = n.rpartition("/")
-            if last in ids and n not in phases:
+            at, sep, _ = n.rpartition("/")
+            if (by := names_item(n, olds, phases)) == "id":
                 now += [f"{at}{sep}{i}" for i in new_ids]
-            elif after_file(n, phases) and Path(n).name.removesuffix(".md") + ".md" in names:
+            elif by:
                 now += [Path(x).name for x in news]
             else:
                 now.append(n)
@@ -13861,7 +13870,7 @@ def cmd_staging(root: Path, args) -> int:
         if to and Path(to).name != path.name:
             # The same item under another name: what waits on it by its file's name follows.
             extra = list(extra or [])
-            for line in follow_afters(main_root(), [(iid, f"{STAGING}/{path.name}")], [to], [iid], extra):
+            for line in follow_afters(main_root() if held else root, [(iid, f"{STAGING}/{path.name}")], [to], [iid], extra):
                 print(line)
         if held:
             return finish_held(root, path, held, f"resolve {path.name}: {msg}" + ("" if to else f" ({iid})"), to=to,
@@ -14839,7 +14848,8 @@ def waits_left(snap: "Snapshot", fam: "Family | None", phases: list[dict], items
         return list(dict.fromkeys(
             at.get(k, n) for n, k in item_waits(head, names, heads)
             if not (state_of(k) in ("done", "cancelled") if k not in names and is_item_id(k) else k in done)))
-    return left
+    # Another repo's item can't be read, so it counts as not done.
+    return lambda head, heads: left(head, heads) + [n for n in after_names(head, names) if ":" in n]
 
 
 def entry_path(entry: str, snap: "Snapshot | None" = None) -> str:
@@ -15425,12 +15435,15 @@ def wait_problems(text: str, fam: "Family", snap: "Snapshot", trunk: str, writte
     out = ref_problems(phases, items, waits, known, changed=written is None)
     # A bare word that is no phase reads as a file's name, so one no item has or had is a ref to
     # nothing: a phase misspelt would wait for no file. `x.md` says it is a file, and may be gone.
+    # One trunk has already passed here, so its file going later refuses no other change.
+    had = {i: header_list(head.get("after")) for i, (_, head) in item_heads(Snapshot(trunk)).items()}
     bare = [(f, n) for i, (f, _) in waits.items() if f for n in header_list(own[i][1].get("after"))
-            if after_file(n, names) and not n.endswith(".md") and ":" not in n]
+            if after_file(n, names) and not n.endswith(".md") and ":" not in n and n not in had.get(i, [])]
     if bare:
         files = {Path(f).stem for f, _ in own.values()} | {f.stem for f in staged_files(main_root())} \
             | set(item_names(Snapshot(trunk)).values())
-        out += [f"{f} waits on {n}, which {NO_REF}, or an item's id or file name" for f, n in bare if n not in files]
+        out += [f"{f} waits on {n}, which {NO_REF}, or an item's id or file name: a file that is gone is {n}.md"
+                for f, n in bare if n not in files]
     return out
 
 
