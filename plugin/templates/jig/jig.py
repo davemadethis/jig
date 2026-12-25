@@ -1968,9 +1968,9 @@ def cmd_open(root: Path, args) -> int:
     if unknown:
         die(f"--after names no open job: {', '.join(unknown)}")
 
-    # An adopted branch may be the only place that has the spec.
+    # An adopted branch may be the only place that has the spec. A draft builds nothing, so it never waits.
     judged = spec_text or (show_at(branch, spec_key(root, args.spec)) if existing and spec_file else "")
-    if judged and (waits := spec_waits(board, judged)):
+    if judged and not args.draft and (waits := spec_waits(board, judged)):
         die(f"{args.spec} waits, so no job opens on it yet:\n  " + "\n  ".join(waits) +
             f"\nTo start it anyway the owner takes the wait off on {board.trunk}: the item's `after:` line, "
             f"or the roadmap's (`jig roadmap edit`)", 1)

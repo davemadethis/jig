@@ -86,8 +86,8 @@ keep its own (Moving in, below).
   item's file name (`rules-staging.md`, Staging). A wait on an entry is done when the entry is, and
   goes when it is dropped; an item's own follows the entry it names wherever the roadmap holds it.
   Every wait is hard: `jig open` refuses a spec while anything it waits on, by its own `after:`,
-  its scope's or its phase's, isn't done, naming each, a draft job's too; another repo's item,
-  `<repo>:<item id>`, can't be read, so it counts as not done. To start it early the owner takes the wait
+  its scope's or its phase's, isn't done, naming each; a draft job opens, as it builds nothing.
+  Another repo's item, `<repo>:<item id>`, can't be read, so it counts as not done. To start it early the owner takes the wait
   off, on trunk, and that commit is the record. `jig roadmap` names each phase or scope waiting on
   a No phase entry, itself or by an item it holds: it can't close until that entry is placed or done.
   A wait written as prose is no wait: jig reads only `after`. On trunk, when the roadmap

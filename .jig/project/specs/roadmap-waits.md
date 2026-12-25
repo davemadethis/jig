@@ -43,6 +43,7 @@ An item names what it waits on in its own `after:`, with the refs a scope's `aft
 - `jig open --scope` went with stubnodes, so its lines went here; and it builds after `one-header-reader`, which rewrites the reader this adds refs to. The owner, 2026-12-24, on the wave plan that named this change: "Start the wave".
 - Interpreted: no override flag. The owner, 2026-12-08: "make them hard waits"; and 2026-11-23: "I'd prefer to use existing processes and ledgers than create a new one". Starting early uses the path that exists: the owner takes the wait off the item or the roadmap entry (`jig roadmap --edit`, or the item's `after:` line, on trunk on the owner's mark), and that commit is the record.
 - Interpreted: under `item-ids` "an entry waits on nothing itself" in the roadmap; the item's own `after:` header carries its wait, so the roadmap gains no field.
+- Interpreted: `jig open --draft` opens a waiting spec: a draft writes a spec and builds nothing, and a wait stops building, not writing. The hubnode, 2026-12-25, overruling the worker's reading, that a draft is refused too because "`jig open` starts nothing while something it waits on isn't done" names no exception.
 
 ## Roles
 drafter: tier 2, effort 2

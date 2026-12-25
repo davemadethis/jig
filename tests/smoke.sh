@@ -6901,6 +6901,9 @@ PY
 iafter $S/b.md 'host.md, other:01KCZZ0000000000000000NEW0' && git add -A && git commit -qm b
 out=$($J open jb --spec $S/b.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qx \"  Widget alpha/host/host, by its own .after:.\" && echo \"\$0\" | grep -qx \"  Widget alpha/ui, by scope Widget beta/b's .after.\" && echo \"\$0\" | grep -qx \"  Widget alpha/k, by phase Widget beta's .after.\" && echo \"\$0\" | grep -q '^  other:01KCZZ0000000000000000NEW0, by its own .after:., another repo' && git diff --quiet && ! git rev-parse -q --verify jb" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
+msg="waits: a draft job on a waiting spec opens"
+expect_pass sh -c "$J open jd --draft --spec $S/b.md >/dev/null 2>&1 && git rev-parse -q --verify jd >/dev/null"
+git worktree remove --force "$(git worktree list --porcelain | sed -n 's/^worktree \(.*\/jd\)$/\1/p')"; git branch -qD jd; git reset -q --hard
 iafter $S/b.md host.md && git add -A && git commit -qm 'b, no other repo'
 msg="waits: adopting a branch that alone has the spec reads its waits from the branch"
 git switch -q -c adopt && git mv $S/loose.md $S/loose2.md && git commit -qm loose2 && git switch -q main
