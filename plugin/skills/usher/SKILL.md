@@ -92,22 +92,25 @@ A fragment that holds a value where a reference belongs goes in as the name alon
 **One-time pushes.** Where the owner must push secrets somewhere once, print the commands for
 them to run themselves, with no value in them. Don't run them.
 
-**A data module.** Three more edits, each shown first:
+**A data module.** Where the repo has a `package.json`, add a `db:migrate` script running the
+module's own migration command.
+
+`jig schema check` works on PostgreSQL only
+(`${CLAUDE_PLUGIN_ROOT}/templates/jig/process/rules/rules-data.md`). For any other database, leave `data` in `.jig/process/config.json` and `check.sh` alone, and say why. For
+PostgreSQL, ask whether to turn the check on, and say what it needs from then on: the variable
+holding the database's URL set, PostgreSQL's client tools installed, and the schema in the
+database, which `jig schema setup` creates. The check fails until all three are there. On a no,
+change neither file. On a yes, show and make two edits:
 
 1. Set `data.schema` in `.jig/process/config.json`, keeping every other key. A value already there
    stays. Otherwise ask for the schema's name, and in a member of a family offer its head's. It is
    the only key this skill writes there.
-2. Add a `db:migrate` script to `package.json`, where the repo has one, running the module's own
-   migration command.
-3. Uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`; add it if the script
+2. Uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`; add it if the script
    has none. Make this the last edit of the whole run, after The pointer in `AGENTS.md`.
 
-From that edit on, the check fails until the variable holding the database's URL is set,
-PostgreSQL's client tools are installed and the database holds the schema, which `jig schema
-setup` creates. That failure is expected and the owner's to clear: never work around it, and tell
-them those three needs. Tell them too that `jig survey` reads the committed config, so it can
-confirm the step only once they commit, and that `/jig:init` step 5 lists the rest of the data
-rules' setup.
+A failing check after that edit is expected and the owner's to clear: never work around it. Tell
+them that `jig survey` reads the committed config, so it can confirm the step only once they
+commit, and that `/jig:init` step 5 lists the rest of the data rules' setup.
 
 ## 4. The pointer in `AGENTS.md`
 
