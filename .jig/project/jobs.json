@@ -94,7 +94,8 @@
       "CHANGELOG.md",
       "docs/workflows.md",
       "docs/jobs.md",
-      "docs/metarepos.md"
+      "docs/metarepos.md",
+      "docs/commands.md"
     ],
     "reserved": {}
   }
