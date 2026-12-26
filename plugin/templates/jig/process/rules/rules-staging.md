@@ -198,7 +198,8 @@ its own hand steps (`rules-roadmap.md`, A roadmap moves by hand).
 2. **The receiver lands it** in a job of its own, as any staged spec. A decision record or an idea
    lands as `new-<slug>.md`, its Touches `none — moved from <sender>`, and a record's Replaces is
    `nothing`: its chain stays with the sender. If the receiver's owner turns the file down, the
-   sender's spec is deleted.
+   sender's spec is deleted; if only part of it lands, the sender's spec is cut to that part before
+   the owner takes the wait off.
 3. **The sender deletes it.** The wait is the confirmation: `jig open` refuses the sender's spec until
    the receiver's is done. A record or an idea leaves with its move line (`rules-decisions.md`, Moves).
 4. **References.** Search both repos, a plain search, for the moved thing's id, its path and its name.

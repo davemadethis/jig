@@ -15694,7 +15694,8 @@ def family(root: Path | None = None, trunk: str = "") -> "Family":
 def repo_states(snap: Snapshot) -> "Callable[[str], str]":
     """A reader of each item's state in SNAP's repo, as another repo asks it: "" for an id that repo
     never had. An item split or joined there keeps the id asked by, so it reads under way until
-    each item it became has ended, then done only if all of them are: a piece dropped landed nowhere.
+    each item it became has ended, then done only if all of them are: a piece dropped landed nowhere,
+    and a split naming no ids says nothing landed.
     One its trunk doesn't know yet is a staged file still to do."""
     state = entry_states(snap)
     known = set(item_index(snap)) | set(ended_items(snap)) | set(carried_items(snap))
@@ -15707,7 +15708,7 @@ def repo_states(snap: Snapshot) -> "Callable[[str], str]":
         if said != "cancelled" or entry not in became:
             return said
         into = [read(i) for i in became[entry]]
-        return "under way" if any(x not in ("done", "cancelled") for x in into) else said if "cancelled" in into else "done"
+        return "under way" if any(x not in ("done", "cancelled") for x in into) else "done" if into and "cancelled" not in into else said
     return read
 
 
