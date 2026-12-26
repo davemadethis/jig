@@ -464,9 +464,10 @@ def worktrees_dir() -> str:
 
 def is_main_worktree(root: Path) -> bool:
     """True in the primary checkout, false in a linked worktree. By git's own folders, as only a
-    linked worktree has one apart from the shared one: a submodule's .git is not in its checkout."""
-    own, shared = (Path(git("rev-parse", "--path-format=absolute", d, cwd=str(root))) for d in ("--git-dir", "--git-common-dir"))
-    return own.resolve() == shared.resolve()
+    linked worktree has one apart from the shared one: a submodule's .git is not in its checkout.
+    Asked with no cwd, so a hook's GIT_DIR is the one judged, wherever the push was run from."""
+    own, shared = (git("rev-parse", "--path-format=absolute", d) for d in ("--git-dir", "--git-common-dir"))
+    return bool(own) and Path(own).resolve() == Path(shared).resolve()
 
 
 def glob_re(pattern: str) -> re.Pattern[str]:
@@ -1869,9 +1870,10 @@ def cmd_hook(root: Path, args) -> int:
         # Before anything is read from .jig/: a script that lands in a worktree by mistake is
         # refused whatever state that worktree is in.
         if not is_main_worktree(root):
+            # With nothing to send there is no command to name: a bare `git push` there sends trunk.
+            there = f": `{push_command((args.rest or [''])[0], refs)}`" if refs else ""
             print(f"jig: refused: nothing is pushed from a worktree ({RULES_DIR}/rules-jobs.md, Nodes). The hubnode "
-                  f"pushes, in the trunk checkout, {main_root().as_posix()}: `{push_command((args.rest or [''])[0], refs)}`",
-                  file=sys.stderr)
+                  f"pushes, in the trunk checkout, {main_root().as_posix()}{there}", file=sys.stderr)
             return 1
     # A private repo that exports never pushes where anyone can read: its publics are the
     # export's (rules-export.md). First, since that refusal holds whatever the commits hold.

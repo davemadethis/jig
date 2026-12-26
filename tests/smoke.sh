@@ -1139,7 +1139,7 @@ expect_refuse $J merge --done
 git init -q --bare "$T/wk.git" && git remote add origin "$T/wk.git" && git tag wk-tag && git tag -a -m a wk-noted
 msg="push guard: the trunk checkout pushes main, a job's branch, a tag, --follow-tags and a deletion"
 expect_pass sh -c "git push -q origin main && git push -q origin k k:gone k:gone2 && git push -q origin wk-tag \
-  && git push -q --follow-tags origin main && git push -q origin --delete gone2 && test \"\$(git ls-remote origin | sed 's/.*refs/refs/' | grep -v '\^{}' | tr '\n' ' ')\" = 'refs/heads/gone refs/heads/k refs/heads/main refs/tags/wk-noted refs/tags/wk-tag '"
+  && git push -q --follow-tags origin main && git push -q origin --delete gone2 && test \"\$(git ls-remote --heads --tags origin | sed 's/.*refs/refs/' | grep -v '\^{}' | tr '\n' ' ')\" = 'refs/heads/gone refs/heads/k refs/heads/main refs/tags/wk-noted refs/tags/wk-tag '"
 git commit -q --allow-empty -m five; git tag wk-new
 (cd $W/k && git commit -q --allow-empty -m "k goes on"); git worktree add -q --detach $W/loose main 2>/dev/null
 refs=$(git ls-remote origin); top=$(git rev-parse --show-toplevel)
@@ -1153,8 +1153,14 @@ unpushed "main from a job's worktree" $W/k "origin main" origin main
 unpushed "the job's own branch" $W/k "origin k" origin k
 unpushed "HEAD, from the job's worktree" $W/k "origin k" origin HEAD
 unpushed "a tag" $W/k "origin wk-new" origin wk-new
-unpushed "a deletion" $W/k "origin :gone" origin --delete gone
+unpushed "a deletion" $W/k "origin :refs/heads/gone" origin --delete gone
 unpushed "a detached worktree's commit" $W/loose "origin $(git rev-parse main):refs/heads/main" origin HEAD:main
+msg="push guard: a push through a worktree's GIT_DIR, run from a folder outside the repo, is refused"
+mkdir -p "$T/outside"; out=$(cd "$T/outside" && GIT_DIR="$top/.git/worktrees/k" git push origin k 2>&1); rc=$?
+expect_pass sh -c 'test "$1" != 0 && test "$2" = "$(git ls-remote origin)" && echo "$0" | grep -q "nothing is pushed from a worktree"' "$out" "$rc" "$refs"
+msg="push guard: a push with nothing to send is refused too, naming no command: a bare git push would send trunk"
+out=$(cd $W/k && git push origin k~1:refs/heads/k 2>&1); rc=$?
+expect_pass sh -c 'test "$1" != 0 && echo "$0" | grep -q "in the trunk checkout, " && ! echo "$0" | grep -q "git push"' "$out" "$rc"
 PUSHHOME=
 unpushed "main with an empty HOME" $W/k "origin main" origin main
 PUSHHOME=$HOME

@@ -61,7 +61,8 @@ On the owner's word, `jig privacy --allow <code>` lets that one push through.
 Hooks can't stop everything. `git push --no-verify`, another `core.hooksPath`, a clone where
 `install-hooks` never ran, and a file uploaded by hand (a release made with `gh`, a web page) all
 skip the search. It reads text only, not binary files or built artifacts. If it can't tell whether a
-remote is public, it treats it as public.
+remote is public, it treats it as public. A chained `pre-push.local` runs before jig's own checks, so
+what it uploads itself, as git-lfs does with large files, has gone up even when jig then refuses the push.
 
 ## Plugin hooks
 
