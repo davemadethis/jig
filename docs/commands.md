@@ -122,7 +122,7 @@ Records:
 - `python3 .jig/jig.py roadmap record`, in a metarepo's trunk checkout, writes each pararepo item's end that a message brought (`jig inbox`) into the roadmap's `ended` records, staged for you to commit on trunk. A split or join puts the new ids in place, and a cancel takes the waits on it away.
 - `python3 .jig/jig.py item id <file>…` gives each [item](glossary.md#item) with no id a ULID, in any checkout on any branch, and prints each item's id. `item show <id>…` prints each item's name and id, the repo whose trunk has the item, its file, state and every scope or No phase list holding it. `item split <id> --into <file>…` and `item join <id>… --into <file>` replace items with new ones naming where they came from (`split-from:`, `joined-from:`), the roadmap's holds and waits following, in one commit on trunk.
 - `python3 .jig/jig.py roadmap draft` writes this repo's roadmap to a draft outside the tree. `roadmap edit` checks the draft
-  and writes it in the trunk checkout, for you to commit on trunk.
+  and writes it in the trunk checkout, for you to commit on trunk, naming each entry it added, removed or moved.
 - `python3 .jig/jig.py staging` lists staged files. `resolve` lands one and `drop` deletes one. A file the roadmap holds, in a [pararepo](glossary.md#pararepo) its metarepo's, leaves in one trunk commit naming its id, and its entry stays: `resolve` moves it into the specs folder as the same item, or ends it where it lands, and `drop` needs `--reason "<your words>"`, which the commit carries, and takes the entry out: in a pararepo, once the metarepo records the end. A file for another repo moves into that repo's staging, a held one by its own commit. A staged doc's folder of attachments (`x/` beside `x.md`) goes with it: beside the landed spec or page, its links rewritten, or gone with a drop; `staging` lists a folder with no doc of its name.
 - `python3 .jig/jig.py inbox` prints the hubnode's unread messages and marks them read.
 - `python3 .jig/jig.py schema check [--dump <file>]`, in a repo whose config sets `data`, reads a schema-only dump of the development database (`pg_dump --schema-only` of `$DATABASE_URL`, or the variable `data.url_env` names) and fails naming each [data rule](data.md) it breaks and the object; `--dump` reads a file instead. It never passes having read nothing. A config still holding `data.production_host` is told the key is no longer read and can be deleted.
@@ -256,7 +256,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `reviewed` | `--tiers` | next | The tool's tiers map: warn when the review ran in the worker's model family |
 | `roles` | `--from` | 0.16.0 | The starting session's own tier and effort: how to start each role |
 | `handoff` | `--spec` | 0.3.0 | Path to the spec this delivers |
-| `handoff` | `--partial` | 0.9.0 | This chunk doesn't finish its spec: the roadmap keeps it taken |
+| `handoff` | `--partial` | 0.9.0 | This chunk doesn't finish its spec: the roadmap keeps it taken, after a full handoff too |
 | `roadmap` | `show` | 0.17.0 | Draw what the filters choose as a chart |
 | `roadmap` | `hold` | 0.18.0 | Put entries in a scope's or No phase's order |
 | `roadmap` | `unhold` | 0.18.0 | Take them out |

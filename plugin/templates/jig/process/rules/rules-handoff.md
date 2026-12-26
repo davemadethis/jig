@@ -64,7 +64,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    `.jig/process/handoffs/<name>-<date>.md` with a `/` in the job's or branch's name as `-`. Its
    `Spec:` is `--spec`, as a path from the repo root, else the job's spec on the board:
    working alone, pass `--spec`. Its `Id:` is the spec's id (`rules-staging.md`, Staging): a note
-   on trunk that isn't partial names the item done. A chunk that doesn't finish its spec hands off with
+   on trunk that isn't partial names the item done, until a newer partial one for its spec. A chunk that doesn't finish its spec hands off with
    `--partial`. Fill every heading, commit the note with the work, tell the hubnode the job
    and the commit. The note also writes `.jig/process/deferred/<job>.md` from the template, which
    lists every finding the review rounds didn't take (round, rank, finding, where, reason

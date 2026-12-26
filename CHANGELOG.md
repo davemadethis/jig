@@ -45,6 +45,12 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 - A failed `jig schema setup` or `jig schema check` prints no host or address: each name and number in the database's reason reads `<hidden>`, in any language.
 - The privacy check finds a name that one line break splits, at commit and at push, when at least one of the two lines is added. Indentation may stand between, a comment mark may not. `jig privacy history` finds it too, and its `--replacements` file matches it across the break.
+- In a metarepo, a trunk commit that only deletes superseded records, as `jig update` asks, no longer blocks the next push and release. Deleting anything else there is refused at the commit, where only the push refused it before. M4's refusal names what the commit changed.
+- In a metarepo, a push that sends neither trunk nor a tag is no longer refused for a commit on trunk. A pushed tag is checked on its own history, so one made by hand over an unreviewed commit is refused.
+- A job handed off in full and then `--partial` for the same spec keeps its spec at `jig merge`, and `jig rig` and `jig roadmap` read it in flight: a spec's newest handoff note says its state.
+- `jig staging resolve` of a `kind: decisions`, `change: update` file that holds no `# ?. <title>` record, or lines before its first, is refused and the file kept, where it was deleted as "records confirmed".
+- `jig roadmap edit` names each entry the edit adds, removes or moves, and each phase or list it changes.
+- `jig merge` no longer gives a new record or idea a number that an earlier merge gave to one since deleted, which stopped the merge with "replaces itself".
 
 ## v0.23.0 - 2026-12-24
 

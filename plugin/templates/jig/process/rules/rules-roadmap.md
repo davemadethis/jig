@@ -209,7 +209,8 @@ keep its own (A roadmap moves by hand, below).
   written as prose.
 - **A spec is complete** when a handoff note naming it (`Spec:`) is on trunk and the commit it
   names is in trunk's history, merged or handed off solo on trunk. `jig handoff --partial` is a
-  chunk that doesn't finish its spec: its note records `Partial: yes` and completes nothing.
+  chunk that doesn't finish its spec: its note records `Partial: yes` and completes nothing. The
+  newest note naming a spec says its state: a partial one after a full one puts it back in flight.
 - **States are derived**, never edited. An entry's state is its item's (Items, above). A scope
   with entries is *done* when every one of them is done or cancelled, *open* while it holds only
   staged docs, and *taken* otherwise: a scope is a container, and a spec it holds is its work
@@ -243,8 +244,8 @@ keep its own (A roadmap moves by hand, below).
   nothing, anything the hook would refuse on the result (fields, types, refs, rings, touched
   pages on the owning repo's trunk, a dropped scope a reachable spec or note takes, labels the
   glossary lacks). It writes `.jig/project/roadmap.json` in the trunk checkout (refused elsewhere,
-  R5, and while that file differs from trunk's), to commit on the owner's yes, and deletes the
-  draft. In a pararepo planning from its metarepo's roadmap, `draft`, `edit`, `hold` and `unhold`
+  R5, and while that file differs from trunk's), to commit on the owner's yes, deletes the
+  draft, and names each entry it added, removed or moved and each phase or list it changed. In a pararepo planning from its metarepo's roadmap, `draft`, `edit`, `hold` and `unhold`
   refuse: its change is staged there.
 - **A roadmap moves by hand.** A metarepo with one pararepo may leave the roadmap to it. When a
   second joins, each pararepo keeping its own stages its product and phases in the metarepo, and
