@@ -9072,6 +9072,7 @@ expect_pass sh -c "$J links | grep -qF \"waits on lb:01KCZ3Q8M2V7H4N6PXRB5TAD9Z,
 sed -i.bak 's/^after: lb:/after: far:/' .jig/project/specs/lost.md && rm .jig/project/specs/lost.md.bak && lplain far
 msg="links: a repo a wait names that isn't on this machine is listed as not reached, once, and its wait as a wait with that state"
 expect_pass sh -c "$J links --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert [(x['kind'], x['text']) for x in d['open']] == [('wait', 'la\'s \\\`lost\\\` (specced) waits on far:01KCZ3Q8M2V7H4N6PXRB5TAD9Z (not reached)')] and [x['repo'] for x in d['not_reached']] == ['far'], d\" && $J status | head -1 | grep -q '^Links: 1 open'"; [ "$fail" = 0 ] || $J links
+git rm -q .jig/project/specs/lost.md && lplain "no lost"
 
 # lc cites lb alone, so la reaches it through lb; ld is tied to none of them.
 for r in lc ld; do pcnew "$T/$r" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board; $J repos add "$T/$r" --name $r >/dev/null; done
@@ -9153,7 +9154,7 @@ git rm -q .jig/project/specs/own.md && lplain "no own"
 
 # The head and lfb off this machine: whose the id is can't be known.
 lspec onnear "after: $(idof "$T/lfb/.jig/project/specs/near.md")"
-cp "$JIG_CONFIG" "$T/lrepos.json"; $J repos remove lfm >/dev/null; $J repos remove lfb >/dev/null
+cp "$JIG_CONFIG" "$T/lrepos.json"; for r in lfm lfb lfc; do $J repos remove $r >/dev/null; done
 msg="links: with the family's head not on this machine, a wait on another member's item is a wait whose state is not reached, not a wait on nothing, and the head is listed as not reached"
 expect_pass sh -c "$J links --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert [(x['kind'], x['text'][-13:]) for x in d['open']] == [('wait', '(not reached)')] and 'lfm' in [x['repo'] for x in d['not_reached']], d\""; [ "$fail" = 0 ] || $J links
 mv "$T/lrepos.json" "$JIG_CONFIG"
