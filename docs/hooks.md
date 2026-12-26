@@ -23,8 +23,8 @@ so a branch can't weaken the rules it's judged by.
   changelog (C2).
   In a private repo that [exports](workflows.md#exports), a commit that leaves a tracked file in
   neither or both of a public's `public` and `private` lists in `.jig/process/export.json` is
-  refused, naming each file, and so is a `public` glob matching `.jig/`, a public listed with no
-  classification, or a classification for a repo it doesn't list. A config whose
+  refused, naming each file, and so is a `public` glob matching `.jig/`, two publics whose
+  `root` folders are the same or nested, a `root` holding no tracked file, a public listed with no classification, or a classification for a repo it doesn't list. A config whose
   [family](glossary.md#family) keys don't fit (`.jig/process/rules/rules-repos.md`) is refused too:
   `head` beside `family` or `docs_only`, no `visibility`, `publics` on a repo that isn't private, and
   `kind`, `type`, `members`, `meta`, `paras`, `pair` and `side`, each named with its hand step; so is a
@@ -48,8 +48,6 @@ so a branch can't weaken the rules it's judged by.
 - **post-checkout** runs `.jig/process/scripts/setup.sh` in a new worktree. It warns when the trunk
   checkout has moved off trunk.
 - **post-merge** runs the setup script again after a merge.
-- **post-commit** and **post-merge**, in a [pararepo](glossary.md#pararepo)'s trunk checkout, tell the
-  metarepo's hubnode of each end of an item its roadmap holds, by a message on `jig/messages/<repo>`.
 
 A repo that already had hooks keeps them: jig chains each one as a `.local` hook beside its own.
 

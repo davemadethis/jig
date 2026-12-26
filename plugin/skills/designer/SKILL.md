@@ -18,8 +18,13 @@ repo's designer does. Every repo also has a hubnode, which the owner runs.
 ## Starting
 
 1. Request access to `~/.config/jig/` with the host's folder-access tool (in the Claude
-   desktop app, `request_directory`); if the host has none, ask the owner to add the folder.
-2. Run the plugin's copy, outside any repo:
+   desktop app, `request_directory`), saying what it is for; the owner will grant it. If the host
+   refuses the request or has no such tool, ask the owner to add the folder, or to name it in one
+   line of their own words, then request it again. Never stop at "no access": the folder is the
+   owner's to grant.
+2. If your shell doesn't see the owner's folders at their own paths (`ls` of a path the repos list
+   holds finds nothing: a cloud session linked to the owner's computer), do this step as the last
+   part of this section says. Otherwise run the plugin's copy, outside any repo:
 
    ```sh
    python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" designer <repo> [--product <name>] [--folder <path>]
@@ -33,7 +38,8 @@ repo's designer does. Every repo also has a hubnode, which the owner runs.
    staged that you haven't marked, every repo by its listed name and which you may read, who else is staging to the repo, and whether it has
    `.jig/project/staging/` and `.jig/project/inbox/`. The first designer passes `--folder`,
    outside every repo; later ones default beside it, a product's as `<repo>-<product>`. A folder
-   another designer's pointer names is refused. A refusal: show it and stop.
+   another designer's pointer names is refused. A refusal: show it and stop,
+   unless it names `JIG_PATHS`: then follow the last part of this section.
 3. Request access to the folder it printed, then, read-only, the narrowest folder that does
    the job in each repo it marked `yours` or `reads:`.
 4. Read `handoff.md` first, then the record.
@@ -47,6 +53,45 @@ repo's designer does. Every repo also has a hubnode, which the owner runs.
    - the quote rule (Whose words, below);
    - how early the product is, read from the repo's roadmap where it has one, so that "not
      built" is not reported as news.
+
+**Where your shell doesn't see the owner's folders at their own paths**, step 2 runs in the shell
+that does see them:
+
+1. Request, before the command, the repo's checkout, read-only, and the designers'
+   parent folder: the parent of the other designers' folders in the list; with none, ask the owner
+   where.
+2. In that shell, run the repo's own `.jig/jig.py` from its granted checkout, not the plugin's
+   copy. `JIG_CONFIG` names the list where that shell has it, and `JIG_PATHS` pairs each granted
+   folder's own path with where it is there, `<own path>=<mount>`, the pairs separated by `;`. Run
+   it with `repos` first, which writes nothing: it prints a `JIG_PATHS:` line for each pair, and a
+   copy that prints none is too old to read them, so do the steps by hand. Then:
+
+   ```sh
+   JIG_CONFIG="<config mount>/repos.json" \
+   JIG_PATHS="<repo's own path>=<repo mount>;<designers' own path>=<designers mount>" \
+   python3 "<repo mount>/.jig/jig.py" designer <repo> [--product <name>] [--folder <path>]
+   ```
+
+   A `--folder` is the owner's own path, never the mount. Where the repo is in a family (its config
+   has `head`, `family` or `docs_only`), a repo marked only `unreadable here` may be one of it,
+   which you may read: to read it, request its checkout read-only, add its pair and run the command
+   again.
+3. Where no shell that sees the owner's folders can run `jig.py`, or its copy is too old, do the
+   steps by hand with the host's file tools, at check-in, without first asking the owner whether
+   to; only the folder grants are the owner's to give:
+   - make the designer's folder, unless the list already points at one: `<repo>`, or
+     `<repo>-<product>`, in the designers' parent folder. In it make `record/`, `drafts/`, `staged/`
+     and `handoff.md` (`# Handoff: <repo>'s designer`, with ` for <product>` after it for a
+     product), overwriting nothing;
+   - where the list has no such pointer yet, copy the list to `repos.json.bak-designer-<repo>`
+     beside it, then add the pointer to the repo's entry, the owner's own path and never a mount:
+     `"designer": "<path>"`, or `"product_designers": {"<product>": "<path>"}` beside any others
+     there. Keep every other key and entry, and jig's form: JSON indented by 2 spaces, a newline at
+     the end;
+   - learn what the command would have printed by reading the repos list, the repo's
+     `.jig/process/config.json`, its `.jig/project/staging/` and `.jig/project/inbox/`, and the
+     `sketches/` in your folder.
+   Then carry on with step 3 of Starting.
 
 ## Evidence, direction and disagreement
 
@@ -123,7 +168,8 @@ Outside every repo, so drafting never reaches one; no repo session can open it.
 - Reading: your own repo, its metarepo and the metarepo's other pararepos (a metarepo's
   designer: its pararepos); any other repo only when the owner asks. Never edit a repo.
 - `sketches/`: read only; it is the sketchers'. You mark their sketches in `record/sketches.md`.
-- jig's config: nothing but your own pointer, through the command.
+- jig's config: nothing but your own pointer, through the command, or by hand as Starting says where
+  the command can't run.
 
 ## The record
 

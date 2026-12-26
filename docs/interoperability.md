@@ -1,0 +1,201 @@
+# Interoperability
+
+jig comes in flavors: `jig` itself, `cjig` and `fjig`. Each is its own tool in its own repo, and one
+owner's repos may run different ones. This page is the contract all of them meet, so that a session
+in any repo can find another repo by name, read its state, stage a file there and run its commands,
+whichever flavor it runs. What a flavor does inside its own `process/` folder is its own business.
+In this page `<dir>` is a repo's dotfolder and `<flavor>` its flavor's name. Where jig's own behavior
+falls short of the contract or goes past it, Differences in jig says so.
+
+## Registry
+
+The machine's list of repos is one file, `~/.config/jig/repos.json`, shared by every flavor.
+`$JIG_CONFIG` names another file in its place; otherwise `$XDG_CONFIG_HOME`, where set, stands for
+`~/.config`.
+
+It maps each repo's name to an entry:
+
+| Key | Value |
+|---|---|
+| `path` | the repo's checkout, written with `/` on every OS |
+| `aliases` | optional: other names the repo answers to |
+
+Every write keeps the keys it doesn't know. An entry holds no flavor, dotfolder, intake or command:
+those are read from the repo itself.
+
+A name is looked up as an exact name, then as an exact alias. When neither matches, the lookup fails
+and lists the registered names. It never takes a near match for the one meant.
+
+## Dotfolder
+
+A repo's flavor is found by looking at its path, read-only, for `.jig`, `.cjig` and `.fjig`. The one
+that holds `process/config.json` is the repo's dotfolder. Two or more are refused, naming them. With
+none, the path is no flavor's repo: it is skipped, and that is not a failure. This look is the only
+way a dotfolder is found.
+
+## Declaration
+
+A repo says what it is in `<dir>/process/config.json`. Four keys are required:
+
+| Key | Value |
+|---|---|
+| `name` | the repo's name |
+| `flavor` | `jig`, `cjig` or `fjig` |
+| `version` | the version of the dotfolder's layout |
+| `trunk` | the trunk branch's name |
+
+The rest are optional:
+
+| Key | Value |
+|---|---|
+| `docs_only` | `true` in a repo that holds docs and no code |
+| `head` | the registry name of the repo that heads this one's [family](glossary.md#family) |
+| `family` | the family's name, in its head only |
+| `held` | `true` in a docs-only repo whose text other repos hold at a tag |
+| `visibility` | `public` or `private`: who may read the repo |
+| `tuneup_snooze_until` | the date until which the repo's tune-up advice stays quiet |
+| `firmware` | `true` in a repo that builds firmware |
+| `data` | the repo's database settings |
+
+Every writer keeps the keys it doesn't know. `kind`, `type` and `members` are refused.
+
+Of `data`, only `data.schema` is shared between flavors: the name of the database schema. A repo with
+a database sets it. A family shares one name, which its head's config gives even when the head has no
+database of its own. Any other repo leaves the key out. When a member's head is on the machine, the
+commit hook refuses a member that sets a `data.schema` other than its head's, naming both.
+
+What a repo is called follows from these keys. A docs-only repo is a meta, a repo whose head is
+docs-only is a para, and any other repo is an ortho. Tools print those names and store them nowhere.
+
+A public repo that another repo ships may carry no config.
+
+## Launcher
+
+A flavor's launcher is `<dir>/<flavor>.py`, as the repo's trunk holds it. One repo runs another's
+commands by running that repo's launcher with that repo as the working directory.
+
+## Staging folder
+
+A file meant for another repo is [staged](glossary.md#staging) there, as
+`<dir>/project/staging/<slug>.md`. Its attachments, if it has any, sit beside it in a folder of the
+same name, `<slug>/`.
+
+- `hold`, `unhold`, `drop` and `forward` take the file and its folder together.
+- `resolve` moves `<slug>/` beside where the file lands, rewrites the file's Markdown links into it,
+  and refuses to overwrite anything already there.
+- The commit hook refuses a `<slug>/` with no `<slug>.md` beside it.
+
+`stage --to <reponame>` stages across flavors, through the target's launcher. It writes into the
+target's staging folder directly only when no launcher can be reached. Every staged item passes a
+privacy scan, which says where it found something and never repeats what it found, and then the
+target's own check.
+
+## Docs boundary
+
+`docs/` holds product documentation only: a system's page, a guide the systems map registers,
+`docs/glossary.md`, the files in a `datasheets/` folder, and pages in a layer or genre folder.
+
+What a session writes for the owner goes elsewhere:
+
+- a note, in `<dir>/project/notes/<slug>.md`;
+- a report, in `<dir>/project/documents/<slug>.md`, or in `<slug>/` there with its data. The
+  `documents.json` beside them records where each report's parts went.
+
+The commit hook refuses a new `.md` under `docs/` that nothing in the systems map accounts for. A
+layer or genre folder is a namespace, so a page in one isn't a stray. The hook also refuses a new
+`.md` at the repo's root that is neither mapped nor on the root allowlist.
+
+## Read-only JSON
+
+`rig --json`, `status --json`, `roadmap --json` and `next --json` each carry the `interop-v1`
+envelope beside the command's own fields:
+
+| Field | Holds |
+|---|---|
+| `interop_version` | `1` |
+| `flavor` | the repo's flavor |
+| `repo` | the repo's name |
+| `open_jobs` | its open jobs |
+| `waves` | its waves |
+| `notes` | its notes for the owner |
+| `documents` | its reports |
+
+These four only read. A change to another repo goes through `delegate <reponame> -- <args…>`, which
+runs that repo's launcher, so its own hooks judge the change.
+
+## Command surface
+
+Each command and flag has one name and no alias. The commands are:
+
+| Command | Flags and action words |
+|---|---|
+| `rig`, `status`, `roadmap`, `next` | `--json` |
+| `repos` | |
+| `staging` | `list`, `check`, `resolve`, `forward`, `drop` |
+| `stage` | `--to <reponame>` |
+| `delegate` | `<reponame> -- <args…>` |
+| `open`, `reviewed`, `handoff`, `gate`, `merge`, `drop` | |
+| `check` | `--full`, the complete level |
+| `decision` | |
+| `survey` | `--json` |
+| `update` | |
+
+The slash skills are `/<flavor>:rig`, `decide`, `hubnode`, `stage`, `worker`, `reviewer`,
+`investigator`, `init`, `feedback` and `fix`. A flavor that calls one of these commands or skills
+something else renames it.
+
+`sync` is outside the surface. Bringing trunk into a job's branch is a step of that job, inside one
+repo.
+
+`/<flavor>:rig`, `/<flavor>:decide` and `/<flavor>:stage` also work in a repo of another flavor. They
+find its dotfolder and dispatch to its launcher.
+
+`/<flavor>:decide` and `decision` are two things. The skill draws one card of the owner's open and
+held decisions. A decision card is drawn only when the owner calls a command that draws it, never by a session
+on its own. The command only reads: it prints a decision record or an idea, and its history.
+
+A flavor may also ship an `usher` skill, which is not in the required list. It reads `usher.json`,
+beside `repos.json`, with the keys `template` and `secrets_cli`, and every writer keeps the keys it
+doesn't know. A flavor without the skill loses nothing else, and `repos.json` and every config stay
+as they are.
+
+## Differences in jig
+
+jig meets the contract except for these points.
+
+- **Registry.** A lookup ignores case. It also finds a repo by the `name` in that repo's own config
+  and by its privacy [token](glossary.md#token). A name that matches nothing is refused with a pointer
+  to `jig repos`, which lists the names. jig also writes a [designer](glossary.md#designer)'s folder
+  into an entry, as `designer` and `product_designers`.
+- **Dotfolder.** jig looks for `.jig` only, and refuses to forward a staged file to a repo without one.
+  `jig repos` lists such a repo as an ortho.
+- **Declaration.** jig neither writes nor reads `flavor` or `tuneup_snooze_until`. It requires
+  `visibility`, refuses a key under `data` that isn't one of its own, and has further keys of its own.
+  A repo whose head isn't on the machine is called a para, whatever its head is. Where the head runs
+  another flavor, jig reads none of its config: it calls the member an ortho, and the hook refuses any
+  `data.schema` the member sets. The public repos jig exports carry a config that holds only
+  `visibility`.
+- **Launcher.** The hooks run trunk's copy of `jig.py`. A command typed in a checkout runs the copy
+  that checkout holds.
+- **Staging folder.** jig has no `stage` command. `jig staging resolve` forwards a file whose target
+  is another repo, by moving it there: it runs neither a privacy scan nor the target's check. Its
+  privacy scan runs at commit and at push. It refuses text only where anyone can read the repo's
+  remote, and it prints the text it found. The hook refuses an orphan folder on trunk, for the files
+  git tracks. `hold` and `unhold` are action words of `jig roadmap`.
+- **Docs boundary.** The commit hook refuses neither kind of stray. `jig survey` lists them.
+- **Read-only JSON.** `jig rig --json` and `jig roadmap --json` print jig's own fields, without the
+  envelope. Run in the trunk checkout with nothing staged, both first commit an empty roadmap where
+  trunk has none. In a metarepo without one, neither commits one, and `jig roadmap --json` prints a
+  line of text in place of JSON. `jig status` and `jig next` have no `--json`.
+- **Command surface.** jig has no `delegate`, `check` or top-level `drop`. The complete check is the
+  repo's own check script, run with `--full`. `jig staging` with no action word is the list, and
+  `forward` is part of `resolve`. The three skills don't dispatch to another flavor's launcher. One
+  decision card is drawn without a command: a grant's run card, when the owner asks for a grant in plain words
+  or jig refuses the line they typed for one. jig also has commands and skills the surface doesn't list.
+
+## Invariants
+
+- A registry write keeps the keys it doesn't know — another flavor may have written them; held by the `repos` smoke section.
+- A member that sets `data.schema` gives its head's — a family's repos share one database schema; held by the `data` smoke section.
+- A trunk config that holds `kind`, `type` or `members` stops every commit but its own fix, and every push, release and export — jig can't tell from it what the repo may hold or send out; held by the `export` smoke section.
+- A staged file and its attachments leave together — a folder left behind has no owner; held by the `staging` smoke section.

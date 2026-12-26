@@ -27,6 +27,7 @@ You are the publisher: run /jig:subnode, then /jig:publisher. Export <tag> to <p
 1. `jig export <public> <tag>` (the public may be left out when the repo exports to one). A refusal is the report: each find with where it is, or the build's
    output, and "nothing is written". Never edit the public clone or `export.json` to get past
    one: what to cut, list private or exempt is the owner's, in the private repo, in a job.
+   When it says the public is unchanged since an earlier tag, nothing was written: skip to step 3.
 2. On success, read every changed line of the public diff: `git -C <clone> show <tag>` (on the
    first export, the whole tree). Read it as a stranger would. Look for what the scan can't
    name: a sentence about work that isn't public, a person, a plan, a path or a host of this
@@ -38,8 +39,9 @@ You are the publisher: run /jig:subnode, then /jig:publisher. Export <tag> to <p
 
 Message the hubnode: the tag, the public, the clone's commit, the diff's summary as the export printed it,
 the binary files it sent unscanned, the build's result, the check's exit code, and each line
-you would not publish, with its file and line and why. Say "nothing found" when that is so. End
-with the push command the export printed, for the owner's word. Then stop.
+you would not publish, with its file and line and why. For an unchanged public, report the tag, the
+public, that it is unchanged and since which tag, and the check's exit code, with no push command.
+Say "nothing found" when that is so. End with the push command the export printed, for the owner's word. Then stop.
 
 ## Never
 

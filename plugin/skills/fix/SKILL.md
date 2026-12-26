@@ -61,7 +61,7 @@ investigation. Elsewhere, stop and say where to run it. If `jig staging` refuses
     `from:` is for the answer to it and goes into no spec or commit. Once every group's spec is
     written and merged, for each group, `jig item join <each report's id> --into <its spec>` in
     the trunk checkout, which names every report's id on the spec's `joined-from:` line and ends the
-    reports, the roadmap's holds and waits following.
+    reports, the roadmap's entries and waits following.
   - **a workaround for one repo** (`/jig:investigator` step 4): `jig staging drop <file>`, saying why and what that repo
     should do instead.
   - **already fixed**: `jig staging drop <file>`, naming the commit that fixed it.

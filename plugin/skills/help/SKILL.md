@@ -43,8 +43,8 @@ designed in it.
   `/jig:decide` draws every decision open for you, and every held one, as one card.
 - **When a session hands you several steps:** `/jig:walkthrough` shows them one at a time, with a
   button for done and one for "it didn't work".
-- **Before a wave starts:** `/jig:wave` plans it with you: what would collide, who runs it, how
-  many sessions it takes.
+- **To start a wave:** `/jig:wave`: one card with its plan, what would collide and how many
+  sessions it takes, without the rig's other questions. It starts on your yes.
 - **After a plugin update:** `/jig:update`: brings the repo's copy of jig up to the plugin, a
   dry run first.
 - **When jig misbehaves:** `/jig:feedback`: reports a bug in jig itself, without patching your
