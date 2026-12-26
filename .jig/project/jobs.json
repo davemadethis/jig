@@ -42,7 +42,8 @@
       "plugin/templates/jig/process/rules/rules-docs.md",
       "plugin/templates/jig/process/rules/rules-handoff.md",
       "plugin/templates/jig/process/rules/rules-roadmap.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md"
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md"
     ],
     "reserved": {},
     "check": "batch"
