@@ -38,7 +38,8 @@ so a branch can't weaken the rules it's judged by.
   or `jig item split|join` writes. A message carrying `Grant: <id>` is refused when that
   [grant](workflows.md#grants) has ended or doesn't cover this repo, and a commit changing
   `.jig/project/grant.json` is refused unless `jig grant` made it on trunk.
-- **pre-push** searches what the remote doesn't have yet, before anything is sent. For a remote
+- **pre-push** refuses every push made from a worktree, whatever it sends: only the trunk checkout
+  pushes. There it searches what the remote doesn't have yet, before anything is sent. For a remote
   anyone can read, it refuses a commit, message, tag, file name or branch name that holds the same
   things. For every remote, it refuses your own commits made under any name but your GitHub one. It also checks what a metarepo pushes to trunk.
   The hubnode's push of trunk also deletes the remote branch of each merge it carries that was
@@ -60,7 +61,8 @@ On the owner's word, `jig privacy --allow <code>` lets that one push through.
 Hooks can't stop everything. `git push --no-verify`, another `core.hooksPath`, a clone where
 `install-hooks` never ran, and a file uploaded by hand (a release made with `gh`, a web page) all
 skip the search. It reads text only, not binary files or built artifacts. If it can't tell whether a
-remote is public, it treats it as public.
+remote is public, it treats it as public. A chained `pre-push.local` runs before jig's own checks, so
+what it uploads itself, as git-lfs does with large files, has gone up even when jig then refuses the push.
 
 ## Plugin hooks
 

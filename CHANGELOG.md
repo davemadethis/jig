@@ -51,6 +51,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - A changed existing test needs a source. The worker lists each one in its report and the handoff note, and the reviewer blocks any that is missing or that nothing asked for.
 - Decision cards say what each decision is about in plain words, with no id, file name or version number standing alone. An instruction of yours that reads two ways is asked back before anyone acts on it.
 - **Breaking:** a release that leaves a public's files unchanged gives that public no commit and no tag: `jig export` says so, and `jig export --check` passes for it. If your `publish.sh` acts on the release's tag in a public, make it skip a public without that tag.
+- **Breaking:** the pre-push hook refuses every push made from a worktree: trunk, a job's own branch, a tag, a deletion. The refusal names the trunk checkout and the command to run there, which is the only way through; no flag or config key lets one pass. A script of yours that pushes from a worktree must push from the trunk checkout.
 
 ### Fixed
 

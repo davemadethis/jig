@@ -1134,6 +1134,44 @@ expect_pass sh -c "test $rc = 0 && test ! -e $W/c && ! git rev-parse -q --verify
 msg="merge --done: on a commit that is no job's merge it is refused"
 printf 'x=4\n' > c/x.py && git commit -qam four
 expect_refuse $J merge --done
+
+# Nothing is pushed from a worktree. The remote is a bare repo beside this one.
+git init -q --bare "$T/wk.git" && git remote add origin "$T/wk.git" && git tag wk-tag && git tag -a -m a wk-noted
+msg="push guard: the trunk checkout pushes main, a job's branch, a tag, --follow-tags and a deletion"
+expect_pass sh -c "git push -q origin main && git push -q origin k k:gone k:gone2 && git push -q origin wk-tag \
+  && git push -q --follow-tags origin main && git push -q origin --delete gone2 && test \"\$(git ls-remote --heads --tags origin | sed 's/.*refs/refs/' | grep -v '\^{}' | tr '\n' ' ')\" = 'refs/heads/gone refs/heads/k refs/heads/main refs/tags/wk-noted refs/tags/wk-tag '"
+git commit -q --allow-empty -m five; git tag wk-new
+(cd $W/k && git commit -q --allow-empty -m "k goes on"); git worktree add -q --detach $W/loose main 2>/dev/null
+refs=$(git ls-remote origin); top=$(git rev-parse --show-toplevel)
+unpushed() {  # unpushed <case> <worktree> <the command it names> <git push's arguments>...
+  msg="push guard: $1 is refused, the remote as it was, naming the trunk checkout and the command there"
+  local at=$2 want="in the trunk checkout, $top: \`git push $3\`"; shift 3
+  out=$(cd "$at" && HOME="$PUSHHOME" git push "$@" 2>&1); rc=$?
+  expect_pass sh -c 'test "$1" != 0 && test "$2" = "$(git ls-remote origin)" && echo "$0" | grep -qF "$3"' "$out" "$rc" "$refs" "$want"; }
+PUSHHOME=$HOME
+unpushed "main from a job's worktree" $W/k "origin main" origin main
+unpushed "the job's own branch" $W/k "origin k" origin k
+unpushed "HEAD, from the job's worktree" $W/k "origin k" origin HEAD
+unpushed "a tag" $W/k "origin wk-new" origin wk-new
+unpushed "a deletion" $W/k "origin :refs/heads/gone" origin --delete gone
+unpushed "a detached worktree's commit" $W/loose "origin $(git rev-parse main):refs/heads/main" origin HEAD:main
+msg="push guard: a push through a worktree's GIT_DIR, run from a folder outside the repo, is refused"
+mkdir -p "$T/outside"; out=$(cd "$T/outside" && GIT_DIR="$top/.git/worktrees/k" git push origin k 2>&1); rc=$?
+expect_pass sh -c 'test "$1" != 0 && test "$2" = "$(git ls-remote origin)" && echo "$0" | grep -q "nothing is pushed from a worktree"' "$out" "$rc" "$refs"
+msg="push guard: a push with nothing to send is refused too, naming no command: a bare git push would send trunk"
+out=$(cd $W/k && git push origin k~1:refs/heads/k 2>&1); rc=$?
+expect_pass sh -c 'test "$1" != 0 && echo "$0" | grep -q "in the trunk checkout, " && ! echo "$0" | grep -q "git push"' "$out" "$rc"
+PUSHHOME=
+unpushed "main with an empty HOME" $W/k "origin main" origin main
+PUSHHOME=$HOME
+printf '{' > $W/k/.jig/process/config.json; printf '{' > $W/k/.jig/product/systems.json; printf '{' > $W/k/.jig/project/jobs.json
+unpushed "a push from a worktree whose config, map and board don't load" $W/k "origin main" origin main
+rm -rf $W/k/.jig
+unpushed "a push from a worktree with no .jig/" $W/k "origin main" origin main
+msg="push guard: a main checkout whose .git lives elsewhere, as a submodule's does, pushes"
+git init -q --bare "$T/apart.git" && git init -q -b main --separate-git-dir "$T/apart-git" "$T/apart" && cd "$T/apart" && git config user.email t@t && git config user.name t
+tjig && git add -A && git commit -qm init && $J init --visibility private >/dev/null 2>&1; git remote add origin "$T/apart.git"
+expect_pass sh -c "test -f '$T/apart-git/hooks/pre-push' && git push -q origin main && test -n \"\$(git ls-remote origin main)\""
 }
 
 # ---------------------------------------------------------------- metarepo
@@ -2199,8 +2237,8 @@ git add -A && git commit -qm board && git remote add origin "$MR/origin.git" && 
 mjob() {  # mjob <job> <file> <text>: open it, build, hand off, push its branch, mark it gated
   $J open "$1" --shares "$2" >/dev/null && git add -A && git commit -qm "open $1" \
     && ( cd ".git/jig/worktrees/$1" && printf '%s\n' "$3" > "$2" && git add -A && git commit -qm "$1" \
-         && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note $1" \
-         && git push -q origin "$1" 2>/dev/null ) && gated "$1"; }
+         && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note $1" ) \
+    && git push -q origin "$1" 2>/dev/null && gated "$1"; }
 mjob R1 r1.py r1
 out=$($J merge R1 2>&1)
 msg="merge: a clean merge deletes the job's branch on trunk's remote, and says so"

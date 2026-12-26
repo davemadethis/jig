@@ -91,20 +91,5 @@
       "docs/metarepos.md"
     ],
     "reserved": {}
-  },
-  "push-guard": {
-    "spec": ".jig/project/specs/push-guard.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "plugin/templates/jig/process/rules/rules-jobs.md",
-      "docs/hooks.md",
-      "CHANGELOG.md",
-      "tests/smoke.sh"
-    ],
-    "reserved": {},
-    "check": "batch"
   }
 }
