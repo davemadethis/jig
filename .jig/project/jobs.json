@@ -15,14 +15,15 @@
   },
   "interoperability-contract-doc": {
     "spec": ".jig/project/specs/interoperability-contract-doc.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
       "docs/interoperability.md",
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "setup-config-access": {
     "spec": ".jig/project/specs/setup-config-access.md",
