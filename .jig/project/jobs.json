@@ -1,7 +1,7 @@
 {
   "roadmap-entries": {
     "spec": ".jig/project/specs/roadmap-entries.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
