@@ -28,7 +28,7 @@
   },
   "moves-by-hand": {
     "spec": ".jig/project/specs/moves-by-hand.md",
-    "state": "ready",
+    "state": "gated",
     "after": [
       "bug-section-list"
     ],
@@ -51,7 +51,8 @@
       "plugin/skills/investigator/SKILL.md",
       "tests/roadmap.py"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "links-report": {
     "spec": ".jig/project/specs/links-report.md",
