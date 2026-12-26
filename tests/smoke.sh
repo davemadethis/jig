@@ -1290,6 +1290,32 @@ expect_pass grep -q 'D-?retry-cap' docs/pages/d.md
 msg="decision: jig decision D-007 names the entry that supersedes it"
 out=$($J decision D-007 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'D-0007 is superseded by D-0021'" "$out"
 cd "$M"
+# What the commit hook takes on a metarepo's trunk, the push and the release take, and the reverse.
+MK="$T/meta-judge"; pcnew "$MK" && git add -A && git commit -qm init && tometa judge >/dev/null
+printf '# Shared\n' > docs/shared.md && git add -A && git commit -qm "meta-init" && $JREL --feature >/dev/null 2>&1
+git init -q --bare "$T/judge-remote.git" && git remote add origin "$T/judge-remote.git" && git switch -q -c jb
+for n in 1 2 3; do ulog "### D-00$n rule $n
+Accepted (owner, 2026-11-0$n).$([ $n = 1 ] || echo " Supersedes D-00$((n - 1)).")
+Touches: docs/shared.md" && git add -A && git commit -qm "D-000$n"; done
+ulog '- three rules' && git add -A && git commit -qm "rules" && git switch -q main && git merge -q --no-ff --no-edit jb
+RD=.jig/product/decisions
+msg="meta M4: a trunk commit that only deletes superseded records, 0001's successor already gone, passes the hook, the push and the release, whose tag pushes"
+out=$( { git rm -q $RD/0002-*.md && git commit -qm "0002: removed" && git rm -q $RD/0001-*.md && git commit -qm "0001: removed" && git push -q origin main \
+  && $JREL --feature && git push -q --follow-tags origin main; } 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && git ls-remote origin | grep -q 'refs/tags/v0.2.0' && test \"\$(git ls-remote origin main | cut -f1)\" = \"\$(git rev-parse main)\"" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="meta M4: a trunk commit changing a record's status is refused"
+sed -i.bak 's/^- \*\*Status:\*\* in force$/- **Status:** superseded by 0004/' $RD/0003-*.md && rm $RD/*.bak && git add -A; out=$(git commit -qm status 2>&1); rc=$?; git reset -q --hard
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep 'M4 ' | grep -q '$RD/0003-rule-3.md'" "$out"
+msg="meta M4: deleting a record in force on trunk is refused by the hook, the push and the release, each naming M4 and the record"
+git rm -q $RD/0003-*.md; o1=$(git commit -qm gone 2>&1); r1=$?
+git -c core.hooksPath=/dev/null commit -qm gone; o2=$(git push -q origin main 2>&1); r2=$?; o3=$(mrel); r3=$?
+expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && test $r3 != 0 && for o in \"\$0\" \"\$1\" \"\$2\"; do echo \"\$o\" | grep 'M4 ' | grep -q '$RD/0003-rule-3.md' || exit 1; done" "$o1" "$o2" "$o3"
+msg="meta: that commit on trunk doesn't refuse a push of a job's branch"
+git branch -q side main~1; expect_pass git push -q origin side
+msg="meta: a push of a tag made by hand on it is refused, a version's or not, on a commit titled as a release's too, and it lets neither trunk nor a second such tag through"
+git tag v0.3.0 && o1=$(git push -q origin v0.3.0 2>&1); r1=$?; git tag v0.4.0; git push -q origin main 2>/dev/null; r3=$?; git push -q origin v0.3.0 v0.4.0 2>/dev/null; r4=$?; git tag -d v0.3.0 v0.4.0 >/dev/null; git commit -q --allow-empty -m "release v0.5.0" 2>/dev/null; git tag v0.5.0
+git push -q origin v0.5.0 2>/dev/null; r5=$?; git push -q origin main 2>/dev/null; r6=$?; git tag -d v0.5.0 >/dev/null; git tag -a -m v0.5.0 v0.5.0; git push -q origin v0.5.0 2>/dev/null; r7=$?; git tag -d v0.5.0 >/dev/null; git tag byhand; o2=$(git push -q origin byhand 2>&1); r2=$?
+expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && for r in $r3 $r4 $r5 $r6 $r7; do test \$r != 0 || exit 1; done && echo \"\$0\" | grep -q 'M4 .* is on v0.3.0 without a merge' && echo \"\$1\" | grep -q 'M4 .* is on byhand'" "$o1" "$o2"
 }
 
 # ---------------------------------------------------------------- staging
@@ -1547,6 +1573,11 @@ expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/S
 
 msg="plugin: no skill description holds angle brackets (the desktop app reads them as XML tags)"
 expect_refuse grep -lE '^description:.*[<>]' "$P"/../skills/*/SKILL.md "$P"/skills/*/SKILL.md
+msg="staging: a decisions file whose records are headed ###, change new or update, is refused naming the heading, and stays"
+mkdir -p .jig/project/staging
+for c in update new; do stage dh.md this decisions $c .jig/product/decisions/ '### Use tabs\n\nAccepted.\n'; out=$($J staging resolve dh.md 2>&1); rc=$?
+  expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF '# ?. <title>' && test -f .jig/project/staging/dh.md" "$out"; done
+rm -f .jig/project/staging/dh.md
 }
 
 # ---------------------------------------------------------------- release
@@ -4906,6 +4937,18 @@ msg="roadmap edit: a roadmap change on a job's branch in meta is refused (R5), w
 out=$(cd "$EM" && git switch -q -c pa-hand && rmd && printf '\n- `s`: s\n' >> .jig/roadmap.md && rj && git add -A && git commit -qm "s" 2>&1); rc=$?
 (cd "$EM" && git reset -q --hard && git switch -q main && git branch -q -D pa-hand)
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R5 the roadmap'" "$out"
+msg="roadmap edit: an unchanged draft names no change and leaves the file's bytes"
+cd "$T/solo" && mkdir -p .jig/project/specs && for n in e1 e2; do printf '# %s\n\nSource: smoke\n\n## Intent\nx\n' $n > .jig/project/specs/$n.md; $J item id .jig/project/specs/$n.md >/dev/null; done
+git add -A && git commit -qm specs; E1=$(idof .jig/project/specs/e1.md) E2=$(idof .jig/project/specs/e2.md)
+$J roadmap hold "No phase" "$E1" >/dev/null && $J roadmap hold alpha/a "$E2" >/dev/null && $J roadmap hold beta/t "$E2" >/dev/null && git add -A && git commit -qm "roadmap: hold"
+cp .jig/project/roadmap.json "$T/solo-was.json"; $J roadmap draft >/dev/null; out=$($J roadmap edit 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && cmp -s .jig/project/roadmap.json '$T/solo-was.json' && test \"\$(echo \"\$0\" | grep -c .)\" = 1" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="roadmap edit: a draft dropping a No phase entry and a scope's hold names each removed, though another scope holds the second"
+$J roadmap draft >/dev/null && python3 -c "
+import json, sys; p = sys.argv[1]; d = json.load(open(p)); d['no_phase'] = []
+for x in d['phases'][0]['scopes']: x.pop('entries', None)
+json.dump(d, open(p, 'w'))" "$sdraft"; out=$($J roadmap edit 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^removed $E1 ' && echo \"\$0\" | grep -q '^removed $E2 (alpha/a)'" "$out"; [ "$fail" = 0 ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- roadmap
@@ -6484,6 +6527,40 @@ ulog '### D-?x x
 Accepted (owner, 2026-11-03).' && git add -A; out=$(git commit -qm x 2>&1); undo
 expect_pass sh -c "echo \"\$0\" | grep -q 'has no .- \*\*Touches:\*\*. field'" "$out"
 cd "$SR"
+# The number a merge gives is one M2 takes, though a merge gave the newest and a merge deleted it.
+SN="$T/sn"; pcnew "$SN" && mkdir -p docs && printf '# S\n' > docs/shared.md && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+snjob() {  # snjob <job> <entries>: a job adding them, merged
+  $J open "$1" >/dev/null && git add -A && git commit -qm "open $1"
+  (cd ".git/jig/worktrees/$1" && ulog "$2" && { [ -z "${3:-}" ] || eval "$3"; } && git add -A && git commit -qm "$1" -m "${4:-}" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note $1")
+  gated "$1"; $J merge "$1" 2>&1; }
+snjob n1 '### D-?one one
+Accepted (owner, 2026-11-01).
+Touches: docs/shared.md' >/dev/null
+snjob n2 '### D-?ask ask?
+Open (2026-11-01).
+Touches: docs/shared.md' >/dev/null
+msg="numbers: a job's record replacing 0001, which a merge numbered, and deleting it is numbered 0002, and the merge commits"
+out=$(snjob n3 '### D-?two two
+Accepted (owner, 2026-11-02). Supersedes D-001.
+Touches: docs/shared.md' 'git rm -qf .jig/product/decisions/0001-one.md')
+expect_pass sh -c "test -f .jig/product/decisions/0002-two.md && test ! -e .jig/product/decisions/0001-one.md && test -z \"\$(git status --porcelain)\" && git log -1 --format=%s | grep -q 'merge n3'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="numbers: so is an idea's: with 01 dropped, the next is 02"
+out=$(snjob n4 '### D-?more more?
+Open (2026-11-02).
+Touches: docs/shared.md' 'git rm -qf .jig/product/ideas/01-ask.md' 'Dropped idea 01: nobody asks.')
+expect_pass sh -c "test -f .jig/product/ideas/02-more.md && test ! -e .jig/product/ideas/01-ask.md && test -z \"\$(git status --porcelain)\"" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="numbers: an idea opened and decided in one job keeps 03, though the record holding that number is replaced and deleted: the next is 04"
+out=$(snjob n5 '### D-?wire wire?
+Open (2026-11-03).
+Touches: docs/shared.md' 'git add -A && git commit -qm "idea-?wire" && git rm -qf .jig/product/ideas/new-wire.md && printf "%s" "$(srec "the wire is json" | sed "s/^nothing\$/idea ?-wire/")" > .jig/product/decisions/new-wire-json.md'
+grep -h 'idea 3 (\|idea 03 (' .jig/product/decisions/0003-wire-json.md
+snjob n6 '### D-?cbor the wire is cbor
+Accepted (owner, 2026-11-04). Supersedes D-003.
+Touches: docs/shared.md' 'git rm -qf .jig/product/decisions/0003-wire-json.md'
+snjob n7 '### D-?last last?
+Open (2026-11-05).
+Touches: docs/shared.md')
+expect_pass sh -c "echo \"\$0\" | grep -q '^idea 0*3 (' && test -f .jig/product/decisions/0004-cbor.md && test -f .jig/product/ideas/04-last.md" "$out"; [ "$fail" = 0 ] || { echo "$out"; ls .jig/product/*; }
 }
 
 sec_touches() {
@@ -9166,6 +9243,8 @@ note("newer", at, S + "full.md", date="2026-02-01"); note("oldspec", at, ".jig/s
 note("blob", git("hash-object", "-w", H + "full.md"))
 commit("notes")
 git("config", "core.autocrlf", "false")
+def full(snap): return {n.spec: n.path for n in j.newest_notes(snap).values() if not n.partial}
+def part(snap): return {n.spec for n in j.newest_notes(snap).values() if n.partial}
 # The readers as they were: one git call a note.
 def slow(snap):
     done, part = {}, set()
@@ -9177,26 +9256,26 @@ def slow(snap):
         elif ok: done[j.note_spec(spec)] = max(done.get(j.note_spec(spec), ("", "")), (f(r"^Date: (\S+)"), n))
     return {k: v[1] for k, v in done.items()}, part
 for snap in (j.Snapshot("main"), j.Snapshot(where="index"), j.Snapshot(where="files")):
-    got = j.completing_notes(snap)
+    got = full(snap)
     want = {S + x + ".md" for x in "full short caps branch plain annotated badbyte crlf spaced gone oldspec".split()} | {"bare.md"}
     assert set(got) == want, (snap.where, set(got) ^ want)
-    assert got[S + "full.md"] == H + "newer.md" and j.partial_specs(snap) == {S + "partial.md"}, got
-    assert (got, j.partial_specs(snap)) == slow(snap), snap.where
+    assert got[S + "full.md"] == H + "newer.md" and part(snap) == {S + "partial.md"}, got
+    assert (got, part(snap)) == slow(snap), snap.where
     for n in j.notes_in(snap): assert n.body == snap.show(n.path), n
     assert j.specs_in(snap) == {f: snap.show(f) for f in snap.ls(S) if j.is_spec(f)}
     assert j.job_note(snap, "crlf") == H + "crlf.md" and j.job_note(snap, "partial") == j.job_note(snap, "off") == ""
 print("PASS kinds")
 # A note committed partway through is in the next answer.
 note("late", at); commit("late")
-assert S + "late.md" in j.completing_notes(j.Snapshot("main")); print("PASS late")
+assert S + "late.md" in full(j.Snapshot("main")); print("PASS late")
 assert [x["spec"] for x in j.finished_specs(j.Snapshot("main"), j.Board.load(j.main_root()))] == [S + "bare.md"]; print("PASS finished")
 # A commit whose parent is missing, as a damaged repo leaves one: rev-list fails on the lot.
 raw = f"tree {git('rev-parse', 'main^{tree}')}\nparent {'1' * 40}\nauthor t <t@t> 1 +0000\ncommitter t <t@t> 1 +0000\n\nx\n"
 hurt = git("hash-object", "-t", "commit", "-w", "--literally", "--stdin", input=raw)
-git("switch", "-q", "main"); before = set(j.completing_notes(j.Snapshot("main"))); note("hurt", hurt); commit("damaged")
+git("switch", "-q", "main"); before = set(full(j.Snapshot("main"))); note("hurt", hurt); commit("damaged")
 assert subprocess.run(["git", "rev-list", hurt, "^main"], capture_output=True).returncode
 for snap in (j.Snapshot("main"), j.Snapshot(where="index")):
-    assert set(j.completing_notes(snap)) == before, set(j.completing_notes(snap)) ^ before
+    assert set(full(snap)) == before, set(full(snap)) ^ before
 print("PASS damaged")
 PY
 msg="rig speed: a note whose commit's history is damaged reads as not landed, and hides no other note"
@@ -9536,6 +9615,42 @@ printf '# Handoff: ol\n\nCommit: %s\nDate: 2026-11-04\nSpec: .jig/project/specs/
 git rm -q .jig/project/specs/ol.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "close ol"
 msg="close: items with old-form ids, ended before the change by a drop's subject and by a note's Id: line, read cancelled and done by the names those name, and a trunk commit holding them passes"
 expect_pass sh -c "$J roadmap | grep -qE ' old +cancelled' && $J roadmap | grep -qE ' ol +done' && git commit -q --allow-empty -m later"; [ "$fail" = 0 ] || $J roadmap
+# A spec's state is its newest landed note's, the day's second note after its first.
+cd "$CL"
+renote() {  # renote <job> <x> [--partial]: another chunk of the job, handed off again
+  (cd ".git/jig/worktrees/$1" && printf "$2\n" >> "$1/x.txt" && git add -A && git commit -qm "$1: $2" && $J reviewed >/dev/null && $J handoff ${3:-} >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note $1 $2"); }
+cspec fp a/z 'Source: chat d3.md ('"$(sid d3)"')' && cspec pf && git add -A && git commit -qm "specs fp pf"
+stage d3.md this feature-request new .jig/project/specs/fp.md
+cjob FP fp && renote FP 2 --partial && cjob PF pf --partial && renote PF 2
+gated FP; out=$($J merge FP 2>&1); rc=$?
+msg="close: handed off in full, then --partial: the merge keeps the spec"
+expect_pass sh -c "test $rc = 0 && test -f .jig/project/specs/fp.md && ! echo \"\$0\" | grep -q '^closed'" "$out"
+msg="close: and it reads in flight: its scope taken, not finished, the file it carries waiting on it; and rig and jig next each name it in flight"
+expect_pass sh -c "test '$(cstate a/z)' = taken && for c in rig next; do $J \$c | grep -q '\.jig/project/specs/fp.md: in flight, .jig/process/handoffs/FP-.* is partial' || exit 1; done"; [ "$fail" = 0 ] || { $J rig; $J next; }
+expect_pass cfin "x = i['.jig/project/staging/d3.md']; assert '.jig/project/specs/fp.md' not in f and x['state'] == 'taken' and x['waits_on'] == ['spec .jig/project/specs/fp.md'], (f, x)"
+gated PF; out=$($J merge PF 2>&1)
+msg="close: handed off --partial, then in full: the merge closes the spec"
+expect_pass sh -c "test ! -e .jig/project/specs/pf.md && echo \"\$0\" | grep -qx 'closed .jig/project/specs/pf.md'" "$out"
+# Two jobs on one spec the same day: the one merged last is the newest, whatever its name.
+cspec q1 && cspec q2 && git add -A && git commit -qm "specs q1 q2"
+cjob ZF q1 "" "printf '# zb\n\nSource: chat zr.md ($(sid zr))\n\nBug-for: ZF\n' > .jig/project/specs/zb.md && inum .jig/project/specs/zb.md" && renote ZF 2 --partial; ZB=$(idof .git/jig/worktrees/ZF/.jig/project/specs/zb.md)
+cjob ZG q1 && cjob AP q1 --partial && cjob ZP q2 --partial && cjob AF q2
+msg="close: a job handed off in full, then --partial, keeps its merged bug spec's id, done, and the request it carried built"
+stage zr.md this feature-request new .jig/project/specs/zb.md
+gated ZF; $J merge ZF >/dev/null 2>&1; expect_pass sh -c "test ! -e .jig/project/specs/zb.md && $J item show $ZB | grep -q ', done'"; [ "$fail" = 0 ] || $J item show $ZB
+expect_pass cfin "assert i['.jig/project/staging/zr.md']['state'] == 'built', i['.jig/project/staging/zr.md']"; rm -f .jig/project/staging/zr.md
+msg="close: ZG in full, then AP --partial, the same day: AP's merge keeps the spec"
+for j in ZG AP ZP; do gated $j; $J merge $j >/dev/null 2>&1; done; expect_pass test -f .jig/project/specs/q1.md
+msg="close: ZP --partial, then AF in full, the same day: AF's merge closes the spec"
+gated AF; out=$($J merge AF 2>&1); expect_pass sh -c "echo \"\$0\" | grep -qx 'closed .jig/project/specs/q2.md'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="close: a new spec named as a closed one, its id another, isn't finished"
+cspec q2 && git add -A && git commit -qm "a second q2"; expect_pass cfin "assert '.jig/project/specs/q2.md' not in f, f"
+msg="close: a new spec named as one dropped after a partial note, its id another, isn't in flight"
+git rm -q .jig/project/specs/q1.md && git commit -qm "q1 dropped" && $J next | grep -q q1.md; was=$?; cspec q1 '' "Source: chat zq.md ($(sid zq))" && git add -A && git commit -qm "a second q1"
+expect_pass sh -c "test $was = 1 && ! $J next | grep -q 'q1.md: in flight' && ! $J rig | grep -q 'q1.md: in flight'"
+msg="close: jig rig lists each such spec as waiting, and the request one carries as waiting on it"
+stage zq.md this feature-request new .jig/project/specs/q1.md
+expect_pass cfin "s={p for p, x in i.items() if x['kind'] == 'spec'}; assert {'.jig/project/specs/q1.md', '.jig/project/specs/q2.md'} <= s, s; assert 'q1.md' in str(i['.jig/project/staging/zq.md']), i['.jig/project/staging/zq.md']"; rm -f .jig/project/staging/zq.md
 }
 
 sec_claims() {

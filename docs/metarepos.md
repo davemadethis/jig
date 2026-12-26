@@ -23,8 +23,9 @@ A metarepo's pages sit in genre folders under `docs/`, listed in `genres` in
 `.jig/product/systems.json`: products, features and concepts, or your own; the family's principles
 are in its `.jig/product/promises.md`.
 
-Two rules hold in a metarepo: it holds no code (M1), and its trunk takes only merges, jig's own
-files excepted (M4).
+Two rules hold in a metarepo: it holds no code (M1), and its trunk takes only merges (M4). Deleting
+a file counts as a change. jig's own files are excepted, and so is deleting a decision record whose status
+names the one that superseded it.
 
 ## Citations
 

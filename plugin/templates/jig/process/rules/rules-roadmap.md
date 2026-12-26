@@ -173,7 +173,9 @@ keeps one roadmap with no product level in it.
   written as prose.
 - **A spec is complete** when a handoff note naming it (`Spec:`) is on trunk and the commit it
   names is in trunk's history, merged or handed off solo on trunk. `jig handoff --partial` is a
-  chunk that doesn't finish its spec: its note records `Partial: yes` and completes nothing.
+  chunk that doesn't finish its spec: its note records `Partial: yes` and completes nothing. The
+  newest note naming a spec says its state, by its `Date:` and then by when it reached trunk: a partial
+  one after a full one puts it back in flight.
 - **States are derived**, never edited. An entry's state is its item's (Items, above). A scope
   with entries is *done* when every one of them is done or cancelled, *open* while it holds only
   staged docs, and *taken* otherwise: a scope is a container, and a spec it holds is its work
@@ -205,8 +207,9 @@ keeps one roadmap with no product level in it.
   `<git common dir>/jig/roadmap-draft.json`, outside the tree, and prints its path. It refuses
   while a draft that differs from trunk's is there. `jig roadmap edit [<file>]` refuses, writing
   nothing, anything the hook would refuse on the result (fields, types, refs, rings). It writes `.jig/project/roadmap.json` in the trunk checkout (refused elsewhere,
-  R5, and while that file differs from trunk's), to commit on the owner's yes, and deletes the
-  draft. In a pararepo planning from its metarepo's roadmap, `draft`, `edit`, `hold` and `unhold`
+  R5, and while that file differs from trunk's), to commit on the owner's yes, deletes the
+  draft, and names each entry it added to a scope or list or removed from one, and each phase or
+  list it changed. In a pararepo planning from its metarepo's roadmap, `draft`, `edit`, `hold` and `unhold`
   refuse: its change is staged there.
 - **A roadmap moves by hand.** To give a family one roadmap, each pararepo keeping its own stages its
   product and phases in the metarepo; once the metarepo's trunk holds them, the pararepo removes its
