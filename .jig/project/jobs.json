@@ -78,7 +78,10 @@
       "plugin/skills/drafter/SKILL.md",
       "plugin/skills/adopt/pages.md",
       "plugin/skills/init/SKILL.md",
-      "plugin/skills/fix/SKILL.md"
+      "plugin/skills/fix/SKILL.md",
+      "tests/fixtures/roadmap-show/roadmap.json",
+      "tests/fixtures/roadmap-show/show.txt",
+      "tests/fixtures/roadmap-show/show-width-200.txt"
     ],
     "reserved": {}
   },
