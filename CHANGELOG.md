@@ -37,6 +37,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - One private repo can publish several products, each from its own folder: a public's classification in `.jig/process/export.json` may name a `root` folder, which becomes the public's top level. Every file outside it is private for that public with no line listing it; two publics' roots can't be the same or nested.
 
 - `JIG_PATHS` tells jig where a host keeps the folders your repos list names, as `<your path>=<its folder here>` pairs separated by `;`, so a sandboxed or cloud session that sees them mounted elsewhere finds each repo and designer folder, and the list keeps your own paths. A checkout that can't be read is listed as unreadable instead of as an orthorepo, `jig designer` and `jig sketcher` refuse to make a folder in place of one that isn't there, and `/jig:designer` and `/jig:sketcher` say what to do when the host refuses access or can't run jig beside your files.
+- `/jig:usher`, which only you can start, sets up a repo's optional modules (hosting, data, telemetry, licensing, capture, secrets) from a template repo of your own. Your template and your secrets command are kept in `usher.json`, beside your repos list. It shows every command before it runs and leaves its changes uncommitted.
 
 ### Changed
 

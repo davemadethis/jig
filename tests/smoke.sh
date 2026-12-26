@@ -1569,7 +1569,7 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q feedback-2026-12-21-x 
 $J repos remove kelvar >/dev/null; cd "$M"
 
 msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner, save a designer's record or report on jig are user-only; read-only ones stay listed"
-expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt checkpoint designer feedback grant init introduce relay release repos send update "
+expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt checkpoint designer feedback grant init introduce relay release repos send update usher "
 
 msg="plugin: no skill description holds angle brackets (the desktop app reads them as XML tags)"
 expect_refuse grep -lE '^description:.*[<>]' "$P"/../skills/*/SKILL.md "$P"/skills/*/SKILL.md
@@ -1578,6 +1578,18 @@ mkdir -p .jig/project/staging
 for c in update new; do stage dh.md this decisions $c .jig/product/decisions/ '### Use tabs\n\nAccepted.\n'; out=$($J staging resolve dh.md 2>&1); rc=$?
   expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF '# ?. <title>' && test -f .jig/project/staging/dh.md" "$out"; done
 rm -f .jig/project/staging/dh.md
+
+# The vendors are the owner's, named in their template repo. Common English words that are also
+# vendors' names (render, segment, square) are left out: whole words of prose would match them.
+VENDORS='vercel|netlify|cloudflare|wrangler|railway|heroku|digitalocean|aws|azure|gcp|fly\.io|flyctl|onrender'
+VENDORS="$VENDORS|supabase|neon|planetscale|turso|firebase|mongodb|upstash|convex|stripe|paddle|polar|lemonsqueezy|gumroad"
+VENDORS="$VENDORS|sentry|posthog|datadog|mixpanel|amplitude|plausible|honeycomb|keygen|cryptlex|resend|loops|mailchimp|convertkit"
+VENDORS="$VENDORS|1password|op|doppler|infisical|bitwarden|bws|vault|hashicorp|sops|chamber|dotenvx"
+msg="usher: the skill names no vendor and no secrets command"
+expect_refuse grep -rniwE "$VENDORS" "$P/../skills/usher"
+msg="usher: a vendor's name or a secrets command put in it is found, in any case"
+cp -r "$P/../skills/usher" "$T/usher-vendor" && echo 'Default: `op`.' >> "$T/usher-vendor/SKILL.md" && echo 'Host it on Vercel.' > "$T/usher-vendor/more.md"
+expect_pass test "$(grep -rniwE "$VENDORS" "$T/usher-vendor" | wc -l)" -eq 2
 }
 
 # ---------------------------------------------------------------- release
@@ -8266,7 +8278,7 @@ PY
 msg="help: /jig:help names every skill the plugin ships, and none that doesn't exist"
 expect_pass helpcheck "$SK"
 msg="help: the person-only list is the skills the specs name"
-expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt checkpoint designer feedback grant init introduce relay release repos send update '"
+expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt checkpoint designer feedback grant init introduce relay release repos send update usher '"
 msg="help: an agent may start it (no disable-model-invocation), and it names the commands it reads with"
 expect_pass sh -c "! grep -q '^disable-model-invocation' '$SK/help/SKILL.md' && grep -q 'jig.py status' '$SK/help/SKILL.md' && grep -q 'templates/jig/jig.py\" update' '$SK/help/SKILL.md' && grep -q 'jig.py staging' '$SK/help/SKILL.md'"
 HS="$T/help-skills"; mkdir -p "$HS" && cp -r "$SK"/. "$HS"/
