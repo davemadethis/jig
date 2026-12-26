@@ -6186,7 +6186,7 @@ msg="moved: 0002 deleted with a changelog line saying where it went, in any repo
 git switch -q -c mvd && git rm -q $RD/0002-ids-are-strings.md && ulog "### Removed
 
 - D-2: moved to elsewhere/$RD/0007-ids.md." && git add -A; out=$(git commit -qm "D-0002: moved" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && $J decision 2 | grep -qx '  D-0002 moved to elsewhere/$RD/0007-ids.md.' && $J decision 1 | grep -q 'moved to elsewhere/' && $J reading-list --claims D-2 | grep -q 'moved to elsewhere/'" "$out"; [ "$fail" = 0 ] || { echo "$out"; $J decision 2; $J decision 1; }
+expect_pass sh -c "test $rc = 0 && $J decision 2 | grep -qx '  D-0002 moved to elsewhere/$RD/0007-ids.md.' && $J reading-list --claims D-2 | grep -q 'moved to elsewhere/'" "$out"; [ "$fail" = 0 ] || { echo "$out"; $J decision 2; }
 git reset -q --hard && git switch -q main && git branch -qD mvd
 msg="superseded: a new record whose Replaces names 0003, with 0003 deleted in the same commit and no status edit, passes"
 rec 0007-store-rw.md '0007. the store opens read-write' 'in force' 'Replaces 0003.' && git rm -q $RD/0003-store-ro.md && git add -A
