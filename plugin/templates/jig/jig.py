@@ -8614,19 +8614,32 @@ def idea_drop_problems(msg_file: str) -> list[str]:
     return out
 
 
+def releases_made() -> list[str]:
+    """The version tags `jig release` made, newest first, each known by what it writes: an annotated
+    tag whose message is its name, on a commit titled `release <tag>`."""
+    rows = [l.split("\t") for l in git("for-each-ref", "refs/tags", "--format=%(refname:strip=2)%09%(contents:subject)%09"
+                                       "%(*contents:subject)").splitlines()]
+    return sorted((t for t, said, on in (r for r in rows if len(r) == 3)
+                   if re.match(TAG_PATTERN, t) and said == t and on == f"release {t}"), key=version_key, reverse=True)
+
+
 def meta_problems(trunk: str, rev: str = "", tag: str = "") -> list[str]:
     """What makes a metarepo's history unreleasable: a commit on trunk that is no merge (M4).
     Shared by release and pre-push, because a fast-forward runs no hook. REV is the commit to
     judge as trunk, when it isn't trunk's ref: what a push sends to it, or as TAG. The history judged
-    starts at the last release `jig release` made: a version tag made by hand judged nothing."""
+    starts at the last release `jig release` made: a version tag made by hand judged nothing. A TAG
+    being sent is judged from the release before it, never on its own word."""
     out: list[str] = []
-    tags = sorted((t for t in git("tag", "--list").splitlines() if re.match(TAG_PATTERN, t)), key=version_key, reverse=True)
-    last = next((t for t in tags if git("log", "-1", "--format=%s", t, "--") == f"release {t}"), "")
+    made = releases_made()
+    last = next((t for t in made if t != tag), "")
+    own = git("rev-parse", f"{tag}^{{commit}}") if tag in made else ""
     rng = f"{last}..{rev or trunk}" if last else rev or trunk
     for line in git("rev-list", "--first-parent", "--parents", rng).splitlines():
         commit, *parents = line.split()
         if len(parents) != 1:
             continue                      # a merge, or the root commit, which predates the gates
+        if commit == own:
+            continue                      # the release's own commit, the one jig writes outside a merge
         if files := needs_merge(parents[0], commit):
             out.append(f"M4 {commit[:12]} is on {tag or trunk} without a merge ({git('log', '-1', '--format=%s', commit)}): "
                        f"it changes {', '.join(files)}")
@@ -15724,9 +15737,11 @@ def full_notes(snap: Snapshot) -> list[tuple[Note, "Note | None"]]:
             for n in notes_by_age(snap) if n.landed and not n.partial]
 
 
-def done_notes(snap: Snapshot) -> list[Note]:
-    """The notes of finished work: each full one nothing reopened."""
-    return [n for n, again in full_notes(snap) if not again]
+def newest_note(notes: dict[str, Note], spec: str, text: str) -> "Note | None":
+    """The newest of NOTES (`newest_notes`) about SPEC, whose text is TEXT, or None: a note of
+    another item is an earlier spec's of the same name."""
+    n, iid = notes.get(Path(spec).name), item_id_of(text)
+    return None if n and n.items and is_item_id(iid) and iid not in n.items else n
 
 
 def in_flight_specs(snap: Snapshot, board: "Board") -> list[tuple[str, str]]:
@@ -15734,8 +15749,8 @@ def in_flight_specs(snap: Snapshot, board: "Board") -> list[tuple[str, str]]:
     open job names: work begun that nothing is building."""
     held = {Path(j["spec"]).name for j in board.jobs.values() if is_spec(j.get("spec", ""))}
     notes = newest_notes(snap)
-    return [(f, n.path) for f in specs_in(snap)
-            if (n := notes.get(Path(f).name)) and n.partial and Path(f).name not in held]
+    return [(f, n.path) for f, text in specs_in(snap).items()
+            if (n := newest_note(notes, f, text)) and n.partial and Path(f).name not in held]
 
 
 def finished_specs(snap: Snapshot, board: "Board", job: str = "", named: set[str] | None = None) -> list[dict]:
@@ -15757,10 +15772,8 @@ def finished_specs(snap: Snapshot, board: "Board", job: str = "", named: set[str
             # Its Scope: and staged marks outlive it on its job's note, as its job's spec's do.
             carry = job_note(snap, bug)
         else:
-            last = notes.get(Path(f).name)
-            # A note of another item is an earlier spec's of the same name.
-            other = last and last.items and is_item_id(iid := item_id_of(text)) and iid not in last.items
-            note = last.path if last and not last.partial and not other else ""
+            last = newest_note(notes, f, text)
+            note = last.path if last and not last.partial else ""
             if not note or f in held or Path(f).name in {Path(h).name for h in held}:
                 continue
             if job and f not in named and Path(f).name not in named:
@@ -15836,9 +15849,9 @@ def carrier_of(root: Path, iid: str) -> str:
 
 
 def note_carrying(snap: Snapshot, iid: str) -> str:
-    """The note of finished work whose header names IID on a `Source:` line: a closed spec's record
-    of what its job built. "" for none."""
-    return next((n.path for n in done_notes(snap)
+    """The landed note that isn't partial whose header names IID on a `Source:` line: a closed spec's
+    record of what its job built, a bug spec's too though the job's own is reopened. "" for none."""
+    return next((n.path for n, _ in full_notes(snap)
                  if any(names_item(l, iid) for l in carried_lines(note_head(n.body)))), "")
 
 
@@ -18843,12 +18856,12 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
     # flight is a waiting spec, an open job's, or one whose newest note is partial. Only what
     # the tree holds now counts: nothing is read from history.
     snap = Snapshot(board.trunk)
-    partial = {name for name, n in newest_notes(snap).items() if n.partial}
+    notes = newest_notes(snap)
     carriers = [(f"spec {path}", text) for path, text in specs.items()]
-    carriers += [(f"spec {f.relative_to(root).as_posix()}", read_text(f, errors="replace"))
+    carriers += [(f"spec {f.relative_to(root).as_posix()}", text)
                  for f in sorted((root / SPECS).glob("*.md"))
                  if f.relative_to(root).as_posix() not in specs
-                 and f.name in partial]
+                 and (n := newest_note(notes, f.name, text := read_text(f, errors="replace"))) and n.partial]
     for name, job in sorted(board.open_jobs().items()):
         spec = job.get("spec", "")
         f = root / spec_key(root, spec) if spec.endswith(".md") else None
@@ -20288,7 +20301,7 @@ def send_ends(root: Path, trunk: str) -> list[str]:
     todo = [i for i in ended if i in held and i not in sent_ends(loc, branch)
             and i not in recorded_ends(trunk_show(loc, ROADMAP) or "")]
     said = []
-    notes = done_notes(snap)
+    notes = [n for n, _ in full_notes(snap)]
     for i in todo:
         end, into = ("done", []) if ended[i] == "done" else successors(snap, i)
         note = next((n.path for n in notes if i in n.items), "")

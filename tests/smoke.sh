@@ -1312,9 +1312,10 @@ git -c core.hooksPath=/dev/null commit -qm gone; o2=$(git push -q origin main 2>
 expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && test $r3 != 0 && for o in \"\$0\" \"\$1\" \"\$2\"; do echo \"\$o\" | grep 'M4 ' | grep -q '$RD/0003-rule-3.md' || exit 1; done" "$o1" "$o2" "$o3"
 msg="meta: that commit on trunk doesn't refuse a push of a job's branch"
 git branch -q side main~1; expect_pass git push -q origin side
-msg="meta: a push of a tag made by hand on it is refused, a version's or not, and it lets neither trunk nor a second such tag through"
-git tag v0.3.0 && o1=$(git push -q origin v0.3.0 2>&1); r1=$?; git tag v0.4.0; git push -q origin main 2>/dev/null; r3=$?; git push -q origin v0.3.0 v0.4.0 2>/dev/null; r4=$?; git tag -d v0.3.0 v0.4.0 >/dev/null; git tag byhand; o2=$(git push -q origin byhand 2>&1); r2=$?
-expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && test $r3 != 0 && test $r4 != 0 && echo \"\$0\" | grep -q 'M4 .* is on v0.3.0 without a merge' && echo \"\$1\" | grep -q 'M4 .* is on byhand'" "$o1" "$o2"
+msg="meta: a push of a tag made by hand on it is refused, a version's or not, on a commit titled as a release's too, and it lets neither trunk nor a second such tag through"
+git tag v0.3.0 && o1=$(git push -q origin v0.3.0 2>&1); r1=$?; git tag v0.4.0; git push -q origin main 2>/dev/null; r3=$?; git push -q origin v0.3.0 v0.4.0 2>/dev/null; r4=$?; git tag -d v0.3.0 v0.4.0 >/dev/null; git commit -q --allow-empty -m "release v0.5.0" 2>/dev/null; git tag v0.5.0
+git push -q origin v0.5.0 2>/dev/null; r5=$?; git push -q origin main 2>/dev/null; r6=$?; git tag -d v0.5.0 >/dev/null; git tag -a -m v0.5.0 v0.5.0; git push -q origin v0.5.0 2>/dev/null; r7=$?; git tag -d v0.5.0 >/dev/null; git tag byhand; o2=$(git push -q origin byhand 2>&1); r2=$?
+expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && for r in $r3 $r4 $r5 $r6 $r7; do test \$r != 0 || exit 1; done && echo \"\$0\" | grep -q 'M4 .* is on v0.3.0 without a merge' && echo \"\$1\" | grep -q 'M4 .* is on byhand'" "$o1" "$o2"
 }
 
 # ---------------------------------------------------------------- staging
@@ -9669,16 +9670,21 @@ msg="close: handed off --partial, then in full: the merge closes the spec"
 expect_pass sh -c "test ! -e .jig/project/specs/pf.md && echo \"\$0\" | grep -qx 'closed .jig/project/specs/pf.md'" "$out"
 # Two jobs on one spec the same day: the one merged last is the newest, whatever its name.
 cspec q1 && cspec q2 && git add -A && git commit -qm "specs q1 q2"
-cjob ZF q1 "" "printf '# zb\n\nBug-for: ZF\n' > .jig/project/specs/zb.md && inum .jig/project/specs/zb.md" && renote ZF 2 --partial; ZB=$(idof .git/jig/worktrees/ZF/.jig/project/specs/zb.md)
+cjob ZF q1 "" "printf '# zb\n\nSource: chat zr.md ($(sid zr))\n\nBug-for: ZF\n' > .jig/project/specs/zb.md && inum .jig/project/specs/zb.md" && renote ZF 2 --partial; ZB=$(idof .git/jig/worktrees/ZF/.jig/project/specs/zb.md)
 cjob ZG q1 && cjob AP q1 --partial && cjob ZP q2 --partial && cjob AF q2
-msg="close: a job handed off in full, then --partial, keeps its merged bug spec's id, done"
+msg="close: a job handed off in full, then --partial, keeps its merged bug spec's id, done, and the request it carried built"
+stage zr.md this feature-request new .jig/project/specs/zb.md
 gated ZF; $J merge ZF >/dev/null 2>&1; expect_pass sh -c "test ! -e .jig/project/specs/zb.md && $J item show $ZB | grep -q ', done'"; [ "$fail" = 0 ] || $J item show $ZB
+expect_pass cfin "assert i['.jig/project/staging/zr.md']['state'] == 'built', i['.jig/project/staging/zr.md']"; rm -f .jig/project/staging/zr.md
 msg="close: ZG in full, then AP --partial, the same day: AP's merge keeps the spec"
 for j in ZG AP ZP; do gated $j; $J merge $j >/dev/null 2>&1; done; expect_pass test -f .jig/project/specs/q1.md
 msg="close: ZP --partial, then AF in full, the same day: AF's merge closes the spec"
 gated AF; out=$($J merge AF 2>&1); expect_pass sh -c "echo \"\$0\" | grep -qx 'closed .jig/project/specs/q2.md'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="close: a new spec named as a closed one, its id another, isn't finished"
 cspec q2 && git add -A && git commit -qm "a second q2"; expect_pass cfin "assert '.jig/project/specs/q2.md' not in f, f"
+msg="close: a new spec named as one dropped after a partial note, its id another, isn't in flight"
+git rm -q .jig/project/specs/q1.md && git commit -qm "q1 dropped" && $J next | grep -q q1.md; was=$?; cspec q1 && git add -A && git commit -qm "a second q1"
+expect_pass sh -c "test $was = 1 && ! $J next | grep -q 'q1.md: in flight' && ! $J rig | grep -q 'q1.md: in flight'"
 }
 
 sec_claims() {
