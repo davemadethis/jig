@@ -29,6 +29,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - jig holds the hubnode to starting every worker of a wave. `jig wave started <spec>…` records each one, or with `--not "<reason>"` why not. On your next prompt in the trunk checkout jig names each spec of a started wave with neither, and that turn is refused its end once.
 - `plugin/tiers.json` may name each tier's vendor under `family`. With two or more, `jig wave plan` and `jig reviewed` say when a review runs in the worker's model family.
 - `docs/interoperability.md`: the contract every jig flavor meets, covering the shared repos list, how a repo's flavor is found, the config keys it declares, staging across flavors, what `docs/` may hold, the read-only JSON and the command names. It lists where jig itself differs.
+- One private repo can publish several products, each from its own folder: a public's classification in `.jig/process/export.json` may name a `root` folder, which becomes the public's top level. Every file outside it is private for that public with no line listing it; two publics' roots can't be the same or nested.
 
 ### Changed
 
@@ -41,6 +42,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - A requirement binds only as far as your own words or a decision say it. Each Done when item in a spec names its source and its test, and a review finding that rests on a line the drafter added comes to you as a question, with dropping the line as an option, in place of blocking the job. A blocking finding names every place with the same fault, and the fix covers them all.
 - A changed existing test needs a source. The worker lists each one in its report and the handoff note, and the reviewer blocks any that is missing or that nothing asked for.
 - Decision cards say what each decision is about in plain words, with no id, file name or version number standing alone. An instruction of yours that reads two ways is asked back before anyone acts on it.
+- **Breaking:** a release that leaves a public's files unchanged gives that public no commit and no tag: `jig export` says so, and `jig export --check` passes for it. If your `publish.sh` acts on the release's tag in a public, make it skip a public without that tag.
 
 ### Fixed
 

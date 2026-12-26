@@ -97,7 +97,7 @@ the metarepo for a change by staging a file there. It isn't a fork or a submodul
 
 A repo made from one private repo by its [export](#export), and listed in that repo's `publics`.
 The private repo is the source of truth, every file it tracks classified public or private for each
-public; a public holds only what the export writes, one commit per release, and is in no
+public; a public holds only what the export writes, one commit per release that changes it, and is in no
 [family](#family). It isn't a fork or a mirror: nothing flows back but what a job ports.
 
 ### Export

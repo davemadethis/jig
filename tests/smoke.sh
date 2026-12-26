@@ -11463,6 +11463,51 @@ git config remote.open.pushurl "ext::git receive-pack $PR/open2.git" && git conf
 expect_pass sh -c "git push -q open main && test -n \"\$(git -C '$PR/open2.git' for-each-ref)\""
 msg="export: init copies rules-export.md and rules-repos.md, and the skills and rules say what each part does"
 expect_pass sh -c "test -f .jig/process/rules/rules-export.md && test -f .jig/process/rules/rules-repos.md && test ! -e .jig/process/rules/rules-pairs.md && test ! -e .jig/process/templates/skill.md && cd '$R' && test -f plugin/skills/publisher/SKILL.md && test ! -e plugin/skills/scrubnode && grep -q 'jig export <public> <tag>' plugin/skills/hubnode/SKILL.md && grep -q 'publisher' plugin/skills/subnode/SKILL.md && ! grep -rqi 'scrubnode\|intake' plugin/skills/hubnode/SKILL.md plugin/skills/publisher/SKILL.md plugin/templates/jig/process/rules/rules-export.md"
+
+# One private repo, two products, each published from its own folder.
+pcnew "$PR/twin" && git config user.name "$PGH" && git config user.email "$PNR" && chmod +x .jig/process/scripts/*.sh
+mkdir -p a/src b && printf '# Product A\n' > a/README.md && printf 'x\n' > a/src/x.txt && printf 'Agents of A.\n' > a/AGENTS.md && printf '# Product B\n' > b/README.md
+git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+$J repos add twin "$PR/twin" >/dev/null
+for p in twin-a twin-b; do git init -q -b main "$PR/$p" && $J repos add $p "$PR/$p" >/dev/null; done
+# twin <a's root> <b's root> [<python edit of d>]: both publics' classifications.
+twin() { python3 -c "import json, sys
+d = {'twin-a': {'root': sys.argv[1], 'public': ['a/README.md', 'a/src/**'], 'private': ['a/AGENTS.md'], 'check': 'test -f README.md && test -f src/x.txt && test ! -e a && test ! -e b'},
+     'twin-b': {'root': sys.argv[2], 'public': ['**/*.md'], 'check': 'grep -q Product README.md && test ! -e src'}}
+${3:-}
+json.dump(d, open('.jig/process/export.json', 'w'))" "$1" "$2"; }
+pubs '["twin-a", "twin-b"]'
+msg="export: two publics whose root folders are the same, or one inside the other, are refused at commit, naming both"
+twin a a/ && git add -A; out=$(git commit -qm x 2>&1); rc=$?; twin a a/src && git add -A; out2=$(git commit -qm x 2>&1); rc2=$?
+expect_pass sh -c "test $rc != 0 && test $rc2 != 0 && echo \"\$0\" | grep -q 'twin-a (a) and twin-b (a) are the same' && echo \"\$1\" | grep -q 'twin-a (a) and twin-b (a/src) are the same or one inside'" "$out" "$out2"
+msg="export: a root that leaves the repo is refused, and so is a public glob matching the AGENTS.md at root's top"
+twin ../a b && git add -A; out=$(git commit -qm x 2>&1); twin a b "d['twin-a']['public'] += ['a/AGENTS.md']; d['twin-a']['private'] = []" && git add -A; out2=$(git commit -qm x 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'twin-a: .root. is a folder' && echo \"\$1\" | grep -q 'a/AGENTS.md is public'" "$out" "$out2"
+msg="export: a root that holds no tracked file is refused, so a renamed folder never empties its public"
+twin gone b && git add -A; out=$(git commit -qm x 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'twin-a: .root. gone holds no tracked file'" "$out"
+msg="export: with root, no file outside the folder needs a line in that public's classification, whatever its globs match"
+twin a b && git add -A
+expect_pass git commit -qm "export to twin-a and twin-b"
+msg="export: a new file under one public's root is refused until that public classifies it, and the other needs no line"
+printf 'n\n' > a/new.txt && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'twin-a: a/new.txt' && ! echo \"\$0\" | grep -q twin-b" "$out"
+msg="export: with root, each public gets its folder's files at its top level and nothing of the other's"
+git tag -a v0.1.0 -m v0.1.0; $J export twin-a >/dev/null 2>&1; $J export twin-b >/dev/null 2>&1
+ptree() { git -C "$PR/$1" ls-tree -r --name-only "$2" | tr '\n' ' '; }
+expect_pass test "$(ptree twin-a v0.1.0)$(ptree twin-b v0.1.0)$(git -C "$PR/twin-a" show v0.1.0:README.md)$(git -C "$PR/twin-b" show v0.1.0:README.md)" = ".jig/process/config.json AGENTS.md README.md src/x.txt .jig/process/config.json AGENTS.md README.md # Product A# Product B"
+msg="export: a release that changed one public's files writes that one alone, says the other is unchanged, and --check passes for both"
+printf 'More of A.\n' >> a/README.md; ptag v0.2.0
+pre=$(code $J export --check v0.2.0); $J export twin-a >/dev/null 2>&1; out=$($J export twin-b 2>&1); rc=$?
+expect_pass sh -c "test $pre = 1 && test $rc = 0 && echo \"\$0\" | grep -q 'twin-b is unchanged since v0.1.0' && test \$(git -C '$PR/twin-a' rev-list --count v0.2.0) = 2 && test \$(git -C '$PR/twin-b' rev-list --count HEAD) = 1 && test \"\$(git -C '$PR/twin-b' tag)\" = v0.1.0 && $J export --check v0.2.0" "$out"
+msg="export: a find under root names the file as the private repo does, and allow reads that path"
+printf 'see twin\n' >> a/README.md; ptag v0.3.0; out=$($J export twin-a 2>&1)
+twin a b "d['twin-a']['allow'] = {'a/README.md': ['repo']}"; ptag v0.4.0
+expect_pass sh -c "echo \"\$0\" | grep -q '  a/README.md:3: twin (repo)' && $J export twin-a" "$out"
+msg="export: one public's failing check refuses its export alone"
+printf '# B\n' > b/README.md; printf 'y\n' >> a/src/x.txt; ptag v0.5.0
+out=$($J export twin-b 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'twin-b doesn.t build on its own' && test \"\$(git -C '$PR/twin-b' tag)\" = v0.1.0 && $J export twin-a && git -C '$PR/twin-a' rev-parse -q --verify v0.5.0" "$out"
 rm -f "$T/identity.json"
 }
 
