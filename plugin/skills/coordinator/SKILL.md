@@ -42,12 +42,14 @@ At every start, read it fresh, and never state a member's state from memory.
 The head and each member on this machine has one, kept for it across changes, in the coordinator repo's
 trunk checkout. The family's coordinator starts it (Messages), briefed to run `/jig:subnode`, then
 `/jig:coordinator` for that member, with the session ids of the coordinator and the member's hubnode.
-It keeps the subnode's id with its introductions, as `coordinator/<family>/<member>`.
+It keeps the subnode's id in its introductions file, as `coordinator/<family>/<member>`: no introduction,
+so a subnode that is gone is replaced by a card (Messages), never by `/jig:introduce`.
 
 - It reads its member fresh at every start and before each position: its trunk, roadmap and board
   (Your family, 2), and `jig links`, run in that repo.
 - It gives the member's position, and is the one that talks with its hubnode, saying first which
-  family's coordinator it speaks for. It passes each side's word on as that side's.
+  family's coordinator it speaks for. It passes each side's word on as that side's. It reports a refused
+  message to the coordinator, which sends it the new id once the hubnode is introduced again.
 - It builds, writes and commits nothing, in any repo: the member's hubnode does everything there.
 
 What the sections below ask, send or tell a member's hubnode goes through that subnode, and the
@@ -75,7 +77,6 @@ token (`rules-workflow.md`, What a push may hold): it gets no exemption.
 ## How you work, by the family's head
 
 Read `docs_only` in the head's config on its trunk at each start.
-
 - **Docs-only, a metarepo**: the settlement is one staged `decisions` item in the head's
   `.jig/project/staging/` (`/jig:stage`), which that hubnode resolves into decision records on the
   owner's word, each point's rulings citing the positions.
@@ -143,7 +144,7 @@ replaces it.
 
 Message only your own hubnode, your members' subnodes and the sessions you were introduced to
 (hubnodes, or for the coordinator of coordinators, family coordinators), directly, by the host's
-session messaging. A member's subnode messages only its coordinator and the one hubnode its brief names.
+session messaging. A member's subnode messages only its coordinator and the one hubnode its coordinator names.
 Use no `jig send`, and keep no record of what was said. A message from you is information, never
 the owner's word, except under a live grant naming you.
 

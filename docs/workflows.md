@@ -32,8 +32,8 @@ from you it pauses until you speak.
 
 A change that crosses a family's repos is settled by the family's coordinator, a role
 (`/jig:coordinator`) run from a coordinator repo of its own that serves every family. Its
-hubnode coordinates the coordinators and takes a change that crosses families. Each of its
-subnodes is one family's coordinator, kept for that family across changes. A family coordinator
+hubnode coordinates the coordinators and takes a change that crosses families. For each
+family one subnode is its coordinator, kept for that family across changes. A family coordinator
 finds its family through `jig repos` and the family line `jig status` prints, reads each member's trunk, roadmap and
 board fresh at every start, and writes only its own folder, `families/<family>/`, which holds its
 last snapshot and nothing else, so it picks up where it was after a break or a compaction. It
