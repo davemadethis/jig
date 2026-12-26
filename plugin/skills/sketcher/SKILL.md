@@ -21,8 +21,13 @@ The owner types no command. From the sentence that started you, work out:
 If the repo or the product is unclear, ask one question and wait. Then:
 
 1. Request access to `~/.config/jig/` with the host's folder-access tool (in the Claude
-   desktop app, `request_directory`); if the host has none, ask the owner to add the folder.
-2. Run the plugin's copy, outside any repo:
+   desktop app, `request_directory`), saying what it is for; the owner will grant it. If the host
+   refuses the request or has no such tool, ask the owner to add the folder, or to name it in one
+   line of their own words, then request it again. Never stop at "no access": the folder is the
+   owner's to grant.
+2. If your shell doesn't see the owner's folders at their own paths (`ls` of a path the repos list
+   holds finds nothing: a cloud session linked to the owner's computer), do this step as the last
+   part of this section says. Otherwise run the plugin's copy, outside any repo:
 
    ```sh
    python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" sketcher <repo> [--product <name>] --name <slug>
@@ -32,11 +37,52 @@ If the repo or the product is unclear, ask one question and wait. Then:
    makes `sketches/<slug>/` with `record.md` and `handoff.md` in the designer's folder,
    overwriting nothing (the same `--name` again resumes that folder), and prints your folder,
    the designer's folder, which repos you may read, and the other sketch folders holding an
-   unmarked sketch. A refusal: show it and stop. With no designer, it names the command that starts one, which the owner
-   types in another session.
+   unmarked sketch. For a name the owner didn't give you, `created: nothing (all there already)`,
+   or a `created:` line without the folder itself, means the folder is another sketcher's: write
+   nothing in it, and run the command again with another name. A refusal: show it and stop, unless
+   it names `JIG_PATHS`: then follow the last part of this section. With no designer, it names the
+   command that starts one, which the owner types in another session.
 3. Request access to the designer's folder it printed, then, read-only, the narrowest folder
    that does the job in each repo it marked `yours` or `reads:`.
 4. Read your own `handoff.md` first, then your `record.md`, then the designer's `record/`.
+
+Never write into a `sketches/<name>/` that already exists unless the owner named that folder for
+you to resume.
+
+**Where your shell doesn't see the owner's folders at their own paths**, step 2 runs in the shell
+that does see them:
+
+1. Request, before the command, the designer's folder, as the list gives it, and the
+   designer's repo's checkout, read-only.
+2. In that shell, run the repo's own `.jig/jig.py` from its granted checkout, not the plugin's
+   copy. `JIG_CONFIG` names the list where that shell has it, and `JIG_PATHS` pairs each granted
+   folder's own path with where it is there, `<own path>=<mount>`, the pairs separated by `;`. Run
+   it with `repos` first, which writes nothing: it prints a `JIG_PATHS:` line for each pair, and a
+   copy that prints none is too old to read them, so do the steps by hand. Then:
+
+   ```sh
+   JIG_CONFIG="<config mount>/repos.json" \
+   JIG_PATHS="<repo's own path>=<repo mount>;<designer's own path>=<designer mount>" \
+   python3 "<repo mount>/.jig/jig.py" sketcher <repo> [--product <name>] --name <slug>
+   ```
+
+   Where the repo is in a family (its config has `head`, `family` or `docs_only`), a repo marked
+   only `unreadable here` may be one of it, which you may read: to read it, request its checkout
+   read-only, add its pair and run the command again with the same `--name`. The folder it then
+   finds already there is the one you just made.
+3. Where no shell that sees the owner's folders can run `jig.py`, or its copy is too old, do the
+   steps by hand with the host's file tools, at check-in, without first asking the owner whether
+   to; only the folder grants are the owner's to give:
+   - pick a name no folder in the designer's `sketches/` has, unless the owner named one to resume;
+   - make `sketches/<slug>/` with `record.md` (`# Record: sketcher <slug> for <repo>'s designer`,
+     with ` for <product>` after it for a product's, then the headings The record and the handoff
+     lists: `## Made`, `## The owner's words, confirmed`, `## Open`, `## Staged`, `## Change log`)
+     and `handoff.md` (`# Handoff:` and the same words), and nothing else: the repos list stays
+     as it is;
+   - learn what the command would have printed by reading the repos list, the
+     `.jig/process/config.json` of the repo, and the designer's `sketches/` and
+     `record/sketches.md`.
+   Then carry on with step 3 of Starting.
 
 ## Touches
 

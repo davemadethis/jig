@@ -31,6 +31,8 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - `docs/interoperability.md`: the contract every jig flavor meets, covering the shared repos list, how a repo's flavor is found, the config keys it declares, staging across flavors, what `docs/` may hold, the read-only JSON and the command names. It lists where jig itself differs.
 - One private repo can publish several products, each from its own folder: a public's classification in `.jig/process/export.json` may name a `root` folder, which becomes the public's top level. Every file outside it is private for that public with no line listing it; two publics' roots can't be the same or nested.
 
+- `JIG_PATHS` tells jig where a host keeps the folders your repos list names, as `<your path>=<its folder here>` pairs separated by `;`, so a sandboxed or cloud session that sees them mounted elsewhere finds each repo and designer folder, and the list keeps your own paths. A checkout that can't be read is listed as unreadable instead of as an orthorepo, `jig designer` and `jig sketcher` refuse to make a folder in place of one that isn't there, and `/jig:designer` and `/jig:sketcher` say what to do when the host refuses access or can't run jig beside your files.
+
 ### Changed
 
 - **Breaking:** a job's first Bug runs without you. At the third blocking review the worker starts the investigator as a subagent, commits its spec and builds the fix, and asks you only when the fix would change what the job's spec promises. If that fix is blocked, or the job reaches a third blocking review again, it stops and `jig next` names you. A second Bug runs only on your go, in a new session: `jig reviewed` refuses until its spec quotes you on a line `Bug-go: <date> "<your words>"`. Bugs count over the whole job, `--partial` handoffs included. Where the host has subagents, a wave starts no investigator. If a job's investigator is at work on its first Bug when you update, its worker builds the fix.
@@ -46,6 +48,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Fixed
 
+- jig runs on Python 3.9 to 3.11 again: one line used syntax only 3.12 and newer take, so every command there stopped with a `SyntaxError`.
 - A failed `jig schema setup` or `jig schema check` prints no host or address: each name and number in the database's reason reads `<hidden>`, in any language.
 - The privacy check finds a name that one line break splits, at commit and at push, when at least one of the two lines is added. Indentation may stand between, a comment mark may not. `jig privacy history` finds it too, and its `--replacements` file matches it across the break.
 

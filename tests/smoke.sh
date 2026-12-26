@@ -1598,7 +1598,7 @@ expect_pass sh -c "test $rc -ne 0 && echo \"\$0\" | grep -q 'needs judgment' && 
 cd "$RP"
 msg="repos: lists each repo and flags a path that no longer exists"
 mv hubclone ../hubclone-away; out=$($J repos 2>&1); mv ../hubclone-away hubclone
-expect_pass sh -c "echo \"\$0\" | grep -q 'hub .*(missing)'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'hub .*(unreadable here)'" "$out"
 msg="staging check: a staged file of kind pin-bump is refused as an unknown kind"
 stage bump.md this pin-bump update .jig/process/config.json 'v0.2.0\n'
 out=$($J staging check .jig/project/staging/bump.md 2>&1); rc=$?; rm .jig/project/staging/bump.md
@@ -2199,6 +2199,9 @@ msg="repos rename: the repo's own name still finds it"
 expect_pass python3 -c "
 import importlib.util, sys; s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
 assert j.repo_path('rp') is not None and j.repo_path('tools') is not None"
+msg="repos: with no token key it prints no token, and says once how to make the key; with one, each entry's token"
+out2=$($J repos 2>&1); mv "$T/token-key" "$T/token-key.was"; out=$($J repos 2>&1); mv "$T/token-key.was" "$T/token-key"
+expect_pass sh -c "test \"\$(echo \"\$0\" | grep -c 'privacy identity --apply')\" = 1 && ! echo \"\$0\" | grep -q 'token: ' && echo \"\$1\" | grep -qE '^ +token: repo-[0-9a-f]{8}\$'" "$out" "$out2"
 msg="repos: the list marks this folder"
 expect_pass sh -c "$J repos | grep -q 'tools .*← here'"
 msg="repos: the list says where introductions are kept, beside it"
@@ -2364,6 +2367,98 @@ expect_pass sh -c "echo \"\$0\" | grep -qx 'family brint: head brint-docs, membe
 msg="repos: with the head off this machine, jig rig and jig status say so and name it, and a member keeps no roadmap of its own"
 $J repos remove brint-docs >/dev/null; out=$($J rig 2>&1); out2=$($J status 2>&1)
 expect_pass sh -c "for w in \"\$0\" \"\$1\"; do echo \"\$w\" | grep -q '^Family: its head, brint-docs, isn.t on this machine' || exit 1; done; test ! -e .jig/project/roadmap.json" "$out" "$out2"; [ "$fail" = 0 ] || echo "$out"
+}
+
+# A list whose paths are another machine's, as a sandboxed session reads it: the owner's folders
+# ($OWN, never made here) are mounted under $M.
+sec_stored_paths() {
+export JIG_CONFIG="$T/sp/config/repos.json"
+OWN="$T/sp/owner"; M="$T/sp/home/mnt"; mkdir -p "$T/sp/config" "$M/Designers"
+MAP="$OWN/code=$M/code;$OWN/Designers=$M/Designers"
+splist() { python3 - "$JIG_CONFIG" "$1" <<'PY'
+import json, sys
+f, own = sys.argv[1:]
+d = {n: {"path": f"{own}/code/{p}"} for n, p in (("hub", "hub"), ("kit", "kit"), ("app", "rx"))}
+d["hub"]["designer"] = f"{own}/Designers/hub"
+json.dump(d, open(f, "w"), indent=2); open(f, "a").write("\n")
+PY
+}
+stored() { python3 -c "import json, sys; e = json.load(open(sys.argv[1]))[sys.argv[2]]; assert e[sys.argv[3]] == sys.argv[4], e" "$JIG_CONFIG" "$@" && ! grep -q '/mnt/' "$JIG_CONFIG"; }
+splist "$OWN"
+export JIG_PATHS="$MAP"
+pcnew "$M/code/hub" && git add -A && git commit -qm init && tometa hub >/dev/null && cfgset family '"spfam"' && git add -A && git -c core.hooksPath=/dev/null commit -qm config
+pcnew "$M/code/kit" && git add -A && git commit -qm init && topara hub >/dev/null && git add -A && git -c core.hooksPath=/dev/null commit -qm config
+pcnew "$M/code/rx" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git -c core.hooksPath=/dev/null commit -qm board
+mkdir -p "$M/Designers/hub"; splist "$OWN"
+msg="stored paths: jig repos reads each kind from the mounted checkout, prints both paths, each mapping once, and marks this folder"
+out=$($J repos 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qE '^  hub +meta +$OWN/code/hub   \(here: $M/code/hub\)\$' && echo \"\$0\" | grep -qE '^  kit +para ' && echo \"\$0\" | grep -qE '^  app +ortho .*← here\$' && test \"\$(echo \"\$0\" | grep -c '^JIG_PATHS: ')\" = 2" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="stored paths: jig repos which prints the stored path"
+expect_pass test "$($J repos which app)" = "$OWN/code/rx"
+msg="stored paths: jig designer makes its folder under the mount and saves the stored path"
+$J designer kit >/dev/null
+expect_pass sh -c "test -d '$M/Designers/kit/record' && test ! -e '$OWN'"
+msg="stored paths: and the list holds no mounted path"
+expect_pass stored kit designer "$OWN/Designers/kit"
+msg="stored paths: --folder with a mounted path saves its stored form, and with a stored one makes the folder under the mount"
+$J designer app --folder "$M/Designers/app" >/dev/null && $J designer kit --product w --folder "$OWN/Designers/w" >/dev/null
+expect_pass sh -c "test -d '$M/Designers/app/record' && test -d '$M/Designers/w/record' && test ! -e '$OWN'"
+msg="stored paths: and neither saves a mounted path"
+expect_pass stored app designer "$OWN/Designers/app"
+msg="stored paths: jig sketcher makes its folder under the mounted designer's, the list unchanged"
+cp "$JIG_CONFIG" "$T/sp/before.json"; out=$($J sketcher kit --name s1 2>&1)
+expect_pass sh -c "test -f '$M/Designers/kit/sketches/s1/record.md' && cmp -s '$JIG_CONFIG' '$T/sp/before.json'"
+msg="stored paths: the read marks are those of paths that match"
+expect_pass sh -c "echo \"\$0\" | grep -qE '^  hub +reads: its metarepo\$' && $J designer hub | grep -qE '^  kit +reads: a pararepo of hub\$' && echo \"\$0\" | grep -qE '^  app +on request\$'" "$out"
+msg="stored paths: jig inbox delivers a message to this repo's listed name"
+printf -- '---\ninbox: true\nto: app\nfrom: designer session\nsent: 2026-12-25 09:00\n---\nthe answer\n' > .jig/project/inbox/a.md
+out=$($J inbox 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'the answer' && test -f .jig/project/inbox/read/a.md && test ! -e .jig/project/inbox/misaddressed/a.md" "$out"
+msg="stored paths: jig staging resolve lands a file targeted at this repo's listed name"
+stage n.md app doc new docs/n.md; out=$($J staging resolve n.md 2>&1)
+expect_pass test -f docs/n.md; [ -f docs/n.md ] || echo "$out"
+msg="stored paths: jig repos add in the mounted checkout keeps the stored path"
+$J repos add --name app >/dev/null; expect_pass stored app path "$OWN/code/rx"
+
+# Flat mounts: two granted folders sharing no prefix, one's name the start of the other's.
+splist "$OWN"; mkdir -p "$M/widget" "$M/widget-x"
+export JIG_PATHS="$OWN/a/widget=$M/widget;$OWN/b/widget-x=$M/widget-x;$MAP"
+msg="stored paths: with flat mounts, a folder under each is found there and saved under its own stored folder"
+$J designer app --folder "$M/widget-x/d" >/dev/null && $J designer kit --folder "$OWN/a/widget/d" >/dev/null
+expect_pass sh -c "test -d '$M/widget-x/d/record' && test -d '$M/widget/d/record'"
+msg="stored paths: the second folder's pointer is its stored path"
+expect_pass stored app designer "$OWN/b/widget-x/d"
+msg="stored paths: a pair reaches only whole folder names: widget's never widget-x"
+expect_pass env JIG_PATHS="$OWN/a/widget=$M/widget" python3 -c "
+import sys; sys.path.insert(0, '.jig'); import jig; from pathlib import Path
+assert jig.stored_path(Path('$M/widget-x/d')) == '$M/widget-x/d' and jig.host_path('$OWN/a/widget-x/d').as_posix() == '$OWN/a/widget-x/d'
+assert jig.host_path('$OWN/a/widget/d').as_posix() == '$M/widget/d'"
+msg="stored paths: a pair in another shape is refused, naming JIG_PATHS"
+out=$(JIG_PATHS="$M/widget" $J repos 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q '^.*JIG_PATHS: '" "$out"
+msg="stored paths: with the map set and no list, jig repos add is refused, naming JIG_CONFIG, and starts none"
+out=$(JIG_CONFIG="$T/sp/none/repos.json" $J repos add 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q JIG_CONFIG && test ! -e '$T/sp/none'" "$out"
+unset JIG_PATHS
+
+# No map: once where the stored path could be made here, once where it can't.
+mkdir -p "$T/sp/locked" && chmod 555 "$T/sp/locked"
+for own in "$OWN" "$T/sp/locked/owner"; do
+  splist "$own"; cp "$JIG_CONFIG" "$T/sp/before.json"
+  msg="stored paths: with no map, jig repos lists each checkout unreadable at its stored path, of no kind (${own##*sp/})"
+  out=$($J repos 2>&1)
+  expect_pass sh -c "test \"\$(echo \"\$0\" | grep -cE '^  (hub|kit|app) +\? +$own/code/[a-z]+   \(unreadable here\)\$')\" = 3 && ! echo \"\$0\" | grep -qE ' (ortho|on request)'" "$out"
+  msg="stored paths: with no map, a pointer, the default beside another's and a sketcher are refused, naming the stored path and JIG_PATHS, and nothing is made (${own##*sp/})"
+  bad=; for c in "designer hub:$own/Designers/hub" "designer kit:$own/Designers/kit" "sketcher hub --name s1:$own/Designers/hub"; do
+    out=$($J ${c%%:*} 2>&1); rc=$?
+    case "$rc$out" in 2*Traceback*) bad="$bad ${c%%:*}" ;; 2*"${c#*:} can't be read here"*JIG_PATHS*) ;; *) bad="$bad ${c%%:*}: $out" ;; esac; done
+  expect_pass sh -c "test -z \"\$0\" && test ! -e '$own' && cmp -s '$JIG_CONFIG' '$T/sp/before.json'" "$bad"; [ -z "$bad" ] || echo "$bad"
+done
+chmod 755 "$T/sp/locked"
+splist "$OWN"
+msg="stored paths: a designer whose repo can't be read here is told so, not that nothing is staged, and no repo is on request"
+out=$($J designer kit --folder "$T/sp/away/kit" 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '^staged in kit.*: not known, $OWN/code/kit can.t be read here' && ! echo \"\$0\" | grep -qE 'staged in kit: nothing|adds it|on request' && echo \"\$0\" | grep -qE '^  kit +yours, unreadable here: $OWN/code/kit\$' && echo \"\$0\" | grep -qE '^  app +unreadable here: $OWN/code/rx\$'" "$out"; [ "$fail" = 0 ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- workflow
@@ -3328,7 +3423,7 @@ msg="staging: forwarding to a listed repo whose checkout is gone is refused clea
 mkdir -p "$T/fu-gone" && $J repos add gone "$T/fu-gone" >/dev/null && rm -rf "$T/fu-gone"
 stage f2.md gone doc new docs/y.md
 out=$($J staging resolve f2.md 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"gone is listed at .*, but that isn't a jig repo (no .jig/): fix it with .jig repos add gone <path>.\" && ! echo \"\$0\" | grep -q Traceback && test -f .jig/project/staging/f2.md" "$out"
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"gone is listed, but .*/fu-gone can't be read here: .*JIG_PATHS.*; if it moved, .jig repos add gone <path>.\" && ! echo \"\$0\" | grep -q Traceback && test -f .jig/project/staging/f2.md" "$out"
 
 # Decisions: M2's message, C2 on a page renamed away or deleted.
 FD="$T/fu-dec"; pcnew "$FD" && git add -A && git commit -qm init && tometa fd >/dev/null && cfgset held true \
@@ -10697,6 +10792,12 @@ expect_pass sh -c "! $J survey --levels 2>&1 >/dev/null | grep -q SyntaxWarning"
 
 # ---------------------------------------------------------------- finding a Python
 sec_python() {
+# A newer Python takes syntax an older one refuses, so each older one found here compiles jig.py.
+msg="python: jig.py compiles on every Python from 3.9 found here"
+bad=; for v in /usr/bin/python3 python3.9 python3.10 python3.11; do
+  "$v" -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null || continue
+  "$v" -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), "jig.py", "exec")' "$P/jig/jig.py" 2>/dev/null || bad="$bad $v"; done
+expect_pass test -z "$bad"; [ -z "$bad" ] || echo "refused by$bad"
 PYT="$T/py"; pcnew "$PYT" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 REAL=$(python3 -c 'import pathlib, sys; print(pathlib.Path(sys.executable).as_posix())')
 RJ="real .jig/jig.py"; real() { "$REAL" "$@"; }
@@ -12494,7 +12595,7 @@ expect_pass test "$rcs" = 22222222
 unset NM
 }
 
-UNITS="rules survey merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release cites r6_takes,r6_ints merge_after_sync repos kinds workflow ledger_rows hardware entry_globs report_fixes removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig wave rig_speed rig_batch close versioning moves move claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide frozen autostart firmware"
+UNITS="rules survey merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release cites r6_takes,r6_ints merge_after_sync repos stored_paths kinds workflow ledger_rows hardware entry_globs report_fixes removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap labels family roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help holds rig wave rig_speed rig_batch close versioning moves move claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide frozen autostart firmware"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
