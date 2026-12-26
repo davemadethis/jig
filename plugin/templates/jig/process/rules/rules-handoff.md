@@ -8,14 +8,8 @@ several, such as its system page and the page of the board it runs on — and wr
 checklist into the note. A moved file asks the page that covered its old path too. Each line
 asks whether the page still describes the code: it is either updated — the stale sentences
 edited, deleting text included — or says why none went stale. Every answered line is ticked,
-`- [x]`, a "no change because" line too; the gate names an unticked one "not ticked". Each taken scope
-naming a covering page in its `touches` gets a line of its own, answered **built**,
-**untouched**, or **departed: <why>**, with anything after the answer the answerer's to add.
-Built means the work's description is in the page's body now. An answer changes no roadmap: a
-scope's state comes from what it holds and the specs that take it, so a built scope stays, read
-done once its entries are, until the owner's roadmap change removes it. A No phase entry names
-no page, so it gets no line. `jig gate` refuses while a line is open, naming why; untouched and
-departed are answers.
+`- [x]`, a "no change because" line too; the gate names an unticked one "not ticked". `jig gate`
+refuses while a line is open, naming why.
 
 Ownership comes from the systems in `.jig/product/systems.json` (`rules-systems.md`): a
 system's page covers its code, any file, config such as `sdkconfig` included, and is asked
@@ -64,7 +58,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    `.jig/process/handoffs/<name>-<date>.md` with a `/` in the job's or branch's name as `-`. Its
    `Spec:` is `--spec`, as a path from the repo root, else the job's spec on the board:
    working alone, pass `--spec`. Its `Id:` is the spec's id (`rules-staging.md`, Staging): a note
-   on trunk that isn't partial names the item done. A chunk that doesn't finish its spec hands off with
+   on trunk that isn't partial names the item done, until a newer partial one for its spec. A chunk that doesn't finish its spec hands off with
    `--partial`. Fill every heading, commit the note with the work, tell the hubnode the job
    and the commit. The note also writes `.jig/process/deferred/<job>.md` from the template, which
    lists every finding the review rounds didn't take (round, rank, finding, where, reason

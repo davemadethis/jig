@@ -1,67 +1,4 @@
 {
-  "roadmap-entries": {
-    "spec": ".jig/project/specs/roadmap-entries.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "plugin/templates/jig/process/rules/rules-roadmap.md",
-      "plugin/templates/jig/process/rules/rules-staging.md",
-      "plugin/templates/jig/process/rules/rules-inbox.md",
-      "plugin/skills/hubnode/SKILL.md",
-      "plugin/skills/rig/SKILL.md",
-      "plugin/skills/stage/SKILL.md",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "tests/roadmap.py",
-      "tests/roadmap_form.py",
-      "plugin/templates/jig/process/rules/rules-handoff.md",
-      "plugin/templates/jig/process/rules/rules-decisions.md",
-      "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/adopt/pages.md",
-      "plugin/skills/init/SKILL.md",
-      "plugin/skills/fix/SKILL.md",
-      "tests/fixtures/roadmap-show/roadmap.json",
-      "tests/fixtures/roadmap-show/show.txt",
-      "tests/fixtures/roadmap-show/show-width-200.txt"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
-  "bug-one-judge": {
-    "spec": ".jig/project/specs/bug-one-judge.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "plugin/templates/jig/process/rules/rules-metarepo.md",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/templates/jig/process/rules/rules-docs.md",
-      "plugin/templates/jig/process/rules/rules-handoff.md",
-      "plugin/templates/jig/process/rules/rules-roadmap.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
-  "walkthrough": {
-    "spec": ".jig/project/specs/walkthrough.md",
-    "state": "gated",
-    "after": [],
-    "owns": [
-      "plugin/skills/walkthrough/SKILL.md"
-    ],
-    "shares": [
-      "plugin/skills/help/SKILL.md",
-      "tests/smoke.sh",
-      "CHANGELOG.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "usher-skill": {
     "spec": ".jig/project/specs/usher-skill.md",
     "state": "claimed",
@@ -75,5 +12,125 @@
       "CHANGELOG.md"
     ],
     "reserved": {}
+  },
+  "skills-ship-in-plugin": {
+    "spec": ".jig/project/specs/skills-ship-in-plugin.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      "plugin/skills/database/",
+      "plugin/skills/esp-idf/"
+    ],
+    "shares": [
+      "plugin/templates/skills/",
+      "plugin/skills/hardware/SKILL.md",
+      "plugin/skills/init/SKILL.md",
+      "plugin/skills/update/SKILL.md",
+      "plugin/skills/help/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-data.md",
+      "docs/commands.md",
+      "docs/data.md",
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "plugin/skills/database/**",
+      "plugin/skills/esp-idf/**",
+      "plugin/templates/skills/**"
+    ],
+    "reserved": {}
+  },
+  "moves-by-hand": {
+    "spec": ".jig/project/specs/moves-by-hand.md",
+    "state": "claimed",
+    "after": [
+      "bug-section-list"
+    ],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "plugin/templates/jig/process/rules/rules-docs.md",
+      "plugin/templates/jig/process/rules/rules-roadmap.md",
+      "plugin/skills/stage/SKILL.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "docs/commands.md",
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "plugin/skills/reviewer/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-decisions.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "docs/metarepos.md",
+      "plugin/skills/drafter/SKILL.md",
+      "plugin/skills/investigator/SKILL.md"
+    ],
+    "reserved": {}
+  },
+  "links-report": {
+    "spec": ".jig/project/specs/links-report.md",
+    "state": "claimed",
+    "after": [
+      "moves-by-hand"
+    ],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/process/rules/rules-roadmap.md",
+      "plugin/templates/jig/process/rules/rules-docs.md",
+      "plugin/skills/rig/SKILL.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "docs/commands.md",
+      "tests/smoke.sh",
+      "CHANGELOG.md"
+    ],
+    "reserved": {}
+  },
+  "coordinator-reads-heads": {
+    "spec": ".jig/project/specs/coordinator-reads-heads.md",
+    "state": "claimed",
+    "after": [
+      "links-report"
+    ],
+    "owns": [],
+    "shares": [
+      "plugin/skills/coordinator/SKILL.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "plugin/skills/subnode/SKILL.md",
+      "plugin/skills/introduce/SKILL.md",
+      "plugin/skills/help/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-repos.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "CHANGELOG.md",
+      "docs/workflows.md",
+      "docs/jobs.md",
+      "docs/metarepos.md"
+    ],
+    "reserved": {}
+  },
+  "push-guard": {
+    "spec": ".jig/project/specs/push-guard.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "docs/hooks.md",
+      "CHANGELOG.md",
+      "tests/smoke.sh"
+    ],
+    "reserved": {}
+  },
+  "bug-section-list": {
+    "spec": ".jig/project/specs/bug-section-list.md",
+    "state": "gated",
+    "after": [
+      "walkthrough"
+    ],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh"
+    ],
+    "reserved": {},
+    "check": "batch"
   }
 }

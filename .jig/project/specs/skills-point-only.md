@@ -15,6 +15,8 @@ Source: the owner, 2026-11-11, in a repo on jig, from the waiting specs `gate-wo
 Source: the waiting spec `refine-rules` (the owner, 2026-11-25): tighten the rulesets still over 200 lines, changing no rule.
 All three folded in here on the owner's word, 2026-11-30 ("agreed on both, a new spec and a fold in"; "Batch 2: agreed on all, settled"), since they rewrite the same rule and skill sentences, and removed from trunk.
 
+Build after `tests-by-module`
+
 ## Intent
 Each rule is stated once, in its ruleset. `jig.py` enforces, docs describe, and skills point with only the context a pointer needs. Each ruleset is 200 lines or under, "gate" means only `jig gate`, a job takes in trunk with `jig catch-up`, and nothing in jig is called sync.
 

@@ -526,10 +526,12 @@ repo that wants another's text changed stages a file there (`rules-staging.md`).
 two rules in a metarepo:
 
 - **M1** It holds no code: a source file outside `.jig/` is refused.
-- **M4** Its trunk takes only merges. jig's own files under `.jig/` are excepted, but not the
-  records and ideas, since a decision is reviewed work; a detached HEAD at trunk, or behind it, is
-  trunk. A fast-forward runs no hook, so its release and its pre-push check every first-parent
-  commit since the last release again.
+- **M4** Its trunk takes only merges. A deletion counts as a change, and so do both paths of a rename.
+  jig's own files under `.jig/` are excepted, but not the records and ideas, since a decision is
+  reviewed work; so is deleting a record whose status names the one that superseded it. A detached
+  HEAD at trunk, or behind it, is trunk. A fast-forward runs no hook, so its release and its pre-push
+  check every first-parent commit since the last release `jig release` made again, by the same rule: a push of trunk to
+  the commit it sends, a push of a tag to the tag's commit. A push sending neither isn't checked for it.
 
 ### Genre folders
 

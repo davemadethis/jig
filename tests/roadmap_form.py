@@ -6,12 +6,7 @@ file inside jig's own namespace, so each name here reads jig's. Nothing in jig r
 SCOPE_LINE = re.compile(r"- `?([A-Za-z0-9][\w.-]*)`?(?::\s*(.*))?")
 
 
-# `(touches docs/a.md, docs/b.md)` at the end of a list item or a scope: the pages the work
-# will change, which reading-list and fold-in look items up by.
-TOUCHES = re.compile(r"\s*\(touches\s+([^()]*)\)\s*$")
-
-# `(after alpha/host, beta)` at the end of a scope, before any `(touches …)` so TOUCHES stays
-# anchored at the line's end: what the scope waits on. A line of its own in a phase's note is
+# `(after alpha/host, beta)` at the end of a scope: what the scope waits on. A line of its own in a phase's note is
 # the phase's, and applies to each of its scopes. A ref is `<phase>/<scope>` or `<phase>`.
 AFTER = re.compile(r"\s*\(after(?:\s+([^()]*))?\)\s*$")
 
@@ -20,34 +15,24 @@ AFTER = re.compile(r"\s*\(after(?:\s+([^()]*))?\)\s*$")
 # owner, never blocking: the owner, 2026-11-21, asked jig to flag them for the owner to rule on.
 NEEDED = re.compile(r"\s*\(needed by(?:\s+([^()]*))?\)\s*$")
 
-def split_waits(what: str) -> tuple[str, list[str] | None, list[str] | None, list[str] | None]:
-    """(text, after refs, needed-by refs, labels): the trailing `(after …)`, `(needed by …)`,
-    `(labels …)` and `(touches …)`, in any order, split off, the `(touches …)` written back at
-    the end of the text, where its readers look; None for one not written. Peeled in a loop, so
-    no order of the four can hide a wait or a label as plain text; one written twice is read
-    whole, refs, labels and pages joined, and repeated_waits names it for the hook to refuse."""
-    head, after, needed, touches, lists, labels = what, None, None, None, 0, None
+def split_waits(what: str) -> tuple[str, list[str] | None, list[str] | None]:
+    """(text, after refs, needed-by refs): the trailing `(after …)` and `(needed by …)`, in any
+    order, split off; None for one not written. Peeled in a loop, so neither can hide the other as
+    plain text; one written twice is read whole, and repeated_waits names it for the hook to refuse."""
+    head, after, needed = what, None, None
     while True:
-        if (lb := split_labels(head))[1] is not None:
-            head, labels = lb[0], lb[1] + (labels or [])
-        elif t := TOUCHES.search(head):
-            touches, head = (t.group(1) if touches is None else f"{t.group(1)}, {touches}"), head[:t.start()]
-            lists += 1
-        elif a := AFTER.search(head):
+        if a := AFTER.search(head):
             after, head = refs_of(a.group(1)) + (after or []), head[:a.start()]
         elif n := NEEDED.search(head):
             needed, head = refs_of(n.group(1)) + (needed or []), head[:n.start()]
         else:
             break
-    # Unchanged unless something was split off or joined: one `(touches …)` stays as written.
-    if after is None and needed is None and labels is None and lists < 2:
-        return what, None, None, None
-    return head.rstrip() + (f" (touches {touches})" if touches is not None else ""), after, needed, labels
+    return (what if after is None and needed is None else head.rstrip()), after, needed
 
 def phase_waits(line: str) -> tuple[list[str] | None, list[str] | None] | None:
     """(after refs, needed-by refs) when LINE is nothing but `(after …)` and `(needed by …)`, in
     either order, as a phase writes its own: None for any other line, which is note prose."""
-    head, after, needed, _ = split_waits(line.strip())
+    head, after, needed = split_waits(line.strip())
     return (after, needed) if not head.strip() and (after is not None or needed is not None) else None
 
 
@@ -55,36 +40,16 @@ def phase_waits(line: str) -> tuple[list[str] | None, list[str] | None] | None:
 UP_NEXT = "Up next"
 
 
-def split_touches(what: str) -> tuple[str, list[str]]:
-    """An item's text without its `(touches …)`, and the pages it names."""
-    m = TOUCHES.search(what)
-    if not m:
-        return what, []
-    pages = [p.strip().strip("`") for p in m.group(1).split(",") if p.strip()]
-    return what[:m.start()].rstrip(), pages
-
-
-def phase_labels(line: str) -> bool:
-    """Whether LINE is nothing but trailing parentheses, one of them `(labels …)`: a phase's
-    own labels, which R6 doesn't have (labels sit on scopes), so the hook refuses it rather
-    than keep it as note prose."""
-    head, _, _, labels = split_waits(line.strip())
-    return not head.strip() and labels is not None
-
-
 def repeated_waits(what: str) -> list[str]:
-    """Each of `(after …)`, `(needed by …)`, `(labels …)` and `(touches …)` that WHAT's tail
-    writes twice: one names all it holds, so a second is refused rather than half-read."""
+    """Each of `(after …)` and `(needed by …)` that WHAT's tail writes twice: one names all it
+    holds, so a second is refused rather than half-read."""
     head, seen, out = what, set(), []
     while True:
         kind = ""
-        if (lb := split_labels(head))[1] is not None:
-            kind, head = "labels", lb[0]
-        else:
-            for k, rx in (("touches", TOUCHES), ("after", AFTER), ("needed by", NEEDED)):
-                if m := rx.search(head):
-                    kind, head = k, head[:m.start()]
-                    break
+        for k, rx in (("after", AFTER), ("needed by", NEEDED)):
+            if m := rx.search(head):
+                kind, head = k, head[:m.start()]
+                break
         if not kind:
             return out
         if kind in seen and kind not in out:
@@ -93,14 +58,13 @@ def repeated_waits(what: str) -> list[str]:
 
 
 def parse_no_phase(text: str, problems: list[str] | None = None) -> list[dict]:
-    """The one list's items, each {id, sid, what, text, touches, after, line}, in file order:
-    WHAT without its `(after …)` and `(touches …)`, TEXT without its `(after …)` only, as a
-    scope's text is kept, and SID its `<list>/<id>` key."""
+    """The one list's items, each {id, sid, what, after, line}, in file order: WHAT
+    without its waits, and SID its `<list>/<id>` key."""
     return parse_section(text, NO_PHASE, problems)
 
 
 def parse_section(text: str, section: str, problems: list[str] | None = None) -> list[dict]:
-    """An old roadmap.md's reserved section's items, `(after …)` and `(touches …)` split off,
+    """An old roadmap.md's reserved section's items, its waits split off,
     each with the heading of its LIST, which is its id's first part. The conversion's alone."""
     problems = [] if problems is None else problems
     shape = "<what it is>"
@@ -137,17 +101,16 @@ def parse_section(text: str, section: str, problems: list[str] | None = None) ->
             problems.append(f"line {n}: not a {at} item (- `<id>`: {shape}, "
                             f"unindented): {line.strip()}")
             continue
-        body, refs, needed, labels = split_waits((m.group(2) or "").strip())
+        what, refs, needed = split_waits((m.group(2) or "").strip())
         for kind in repeated_waits((m.group(2) or "").strip()):
             problems.append(f"line {n}: {at} item {m.group(1)} has a second ({kind} …): one names all it holds")
-        what, pages = split_touches(body)
         if any(i["sid"] == f"{at}/{m.group(1)}" for i in items):
             problems.append(f"line {n}: {at} item {m.group(1)} appears twice")
         if refs == []:
             problems.append(f"line {n}: {at} item {m.group(1)} has (after …) naming nothing")
-        items.append({"id": m.group(1), "sid": f"{at}/{m.group(1)}", "what": what, "text": body,
-                      "touches": pages, "after": refs or [], "needed": needed or [], "line": n, "list": at,
-                      "labels": labels, "more": []})
+        items.append({"id": m.group(1), "sid": f"{at}/{m.group(1)}", "what": what,
+                      "after": refs or [], "needed": needed or [], "line": n, "list": at,
+                      "more": []})
         last = items[-1]
     return items
 
@@ -196,17 +159,10 @@ def parse_roadmap(text: str, problems: list[str] | None = None) -> list[dict]:
                 problems.append(f"line {n}: phase {m.group(1)} appears twice")
             phases.append({"name": m.group(1), "exit": [], "scopes": [], "line": n, "headed": False,
                            "note": [], "noting": True, "pre": [], "after": [], "after_line": 0, "after_of": {},
-                           "needed": [], "needed_of": {}, "labels_of": {}})
+                           "needed": [], "needed_of": {}})
             part = ""
         elif skip or not phases:
             continue
-        elif phase_labels(line):
-            # R6: a phase has scopes, and the scopes have labels. Kept as prose, a label would
-            # name a feature nothing reads.
-            problems.append(f"line {n}: phase {phases[-1]['name']} has a (labels …) line of its own: "
-                            "labels sit on its scopes, each scope naming its own")
-            if in_note:
-                phases[-1]["note"].append(line)
         elif part != "scopes" and (w := phase_waits(line)):
             # The phase's waits, read wherever they sit outside Scopes:, `(after …)` and
             # `(needed by …)` on one line or two, so none is ever dropped as note prose and its
@@ -249,11 +205,9 @@ def parse_roadmap(text: str, problems: list[str] | None = None) -> list[dict]:
             if sid in ids:
                 problems.append(f"line {n}: scope {sid} appears twice")
             ids.add(sid)
-            what, refs, needed, labels = split_waits((m.group(2) or "").strip())
+            what, refs, needed = split_waits((m.group(2) or "").strip())
             for kind in repeated_waits((m.group(2) or "").strip()):
                 problems.append(f"line {n}: scope {sid} has a second ({kind} …): one names all it holds")
-            if labels is not None:
-                phases[-1]["labels_of"][sid] = (labels, n)
             if refs is not None:
                 phases[-1]["after_of"][sid] = (refs, n)
                 if not refs:
@@ -279,14 +233,12 @@ def item_said(i: dict) -> str:
 
 def waits_said(rec: dict) -> str:
     return " ".join(f"({kind} {', '.join(rec[key])})" for kind, key in
-                    (("labels", "labels"), ("after", "after"), ("needed by", "needed_by"))
+                    (("after", "after"), ("needed by", "needed_by"))
                     if rec.get(key))
 
 
 def record_line(rec: dict, text: str) -> str:
-    tail = " ".join(x for x in (waits_said(rec), f"(touches {', '.join(rec['touches'])})"
-                                if rec.get("touches") else "") if x)
-    body = " ".join(x for x in (text, tail) if x)
+    body = " ".join(x for x in (text, waits_said(rec)) if x)
     return f"- `{rec.get('id', '')}`" + (f": {body}" if body else "")
 
 
@@ -342,9 +294,8 @@ def roadmap_data(md: str, owners: dict[str, str]) -> dict:
         if prod and prod not in out["products"]:
             out["products"].append(prod)
 
-    def rec(base: dict, text: str, labels, after, needed, touches) -> dict:
-        for key, v in (("text", text), ("labels", labels), ("touches", touches), ("after", after),
-                       ("needed_by", needed)):
+    def rec(base: dict, text: str, after, needed) -> dict:
+        for key, v in (("text", text), ("after", after), ("needed_by", needed)):
             if v:
                 base[key] = v
         return base
@@ -355,7 +306,7 @@ def roadmap_data(md: str, owners: dict[str, str]) -> dict:
         phase["name"] = p["name"][len(prod):].strip() if prod else p["name"]
         # Every line above Exit when: and Scopes: is the note, fences whole: only an unfenced
         # wait line is the phase's wait, as old jig read it.
-        note = "\n".join(l for l, fenced in p["pre"] if fenced or (phase_waits(l) is None and not phase_labels(l)))
+        note = "\n".join(l for l, fenced in p["pre"] if fenced or phase_waits(l) is None)
         if note.strip("\n"):
             phase["note"] = note.strip("\n")
         if p["exit"] or p.get("has_exit"):
@@ -366,9 +317,8 @@ def roadmap_data(md: str, owners: dict[str, str]) -> dict:
             phase["needed_by"] = p["needed"]
         phase["scopes"] = []
         for sid, what in p["scopes"]:
-            text, pages = split_touches(what)
-            phase["scopes"].append(rec({"id": sid.split("/", 1)[1]}, text, p["labels_of"].get(sid, (None,))[0],
-                                       p["after_of"].get(sid, ([],))[0], p["needed_of"].get(sid), pages))
+            phase["scopes"].append(rec({"id": sid.split("/", 1)[1]}, what,
+                                       p["after_of"].get(sid, ([],))[0], p["needed_of"].get(sid)))
         out["phases"].append(phase)
     for i in parse_no_phase(md):
         prod = "" if i["list"] == NO_PHASE else i["list"][:-len(NO_PHASE)].strip()
@@ -380,9 +330,9 @@ def roadmap_data(md: str, owners: dict[str, str]) -> dict:
             what, stopped, parked = m.group(1), m.group(2), m.group(3) or ""
         elif m := re.fullmatch(r"(.*?); parked (\d{4}-\d{2}-\d{2})", what):
             what, parked = m.group(1), m.group(2)
-        # Nested lines join the item's text after its touches are split from its own line.
+        # Nested lines join the item's text after its waits are split from its own line.
         what += "".join("\n" + l for l in i["more"])
-        rec(item, what, i["labels"], i["after"], i["needed"], i["touches"])
+        rec(item, what, i["after"], i["needed"])
         if prod:
             item["product"] = prod
         if stopped:
@@ -448,10 +398,8 @@ def work_said(r: dict) -> str:
     """A fixture's No phase item as a staged feature request's prose: its text, then each field
     that said more about it, as sentences."""
     out = [str(r.get("text") or "").strip() or f"(the roadmap said nothing more of {r.get('id')})"]
-    said = [(f"Pages it touches: {', '.join(strs(r.get('touches')))}." if r.get("touches") else ""),
-            (f"It waited on {', '.join(strs(r.get('after')))}." if r.get("after") else ""),
+    said = [(f"It waited on {', '.join(strs(r.get('after')))}." if r.get("after") else ""),
             (f"Needed by {', '.join(strs(r.get('needed_by')))}." if r.get("needed_by") else ""),
-            (f"Labels: {', '.join(strs(r.get('labels')))}." if r.get("labels") else ""),
             (f"Stopped at: {r['stopped_at']}." if r.get("stopped_at") else ""),
             (f"Parked {r['parked']}." if r.get("parked") else "")]
     return "\n\n".join([out[0]] + [x for x in said if x]) + "\n"

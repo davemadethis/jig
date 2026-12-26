@@ -15,6 +15,8 @@ Source: a chat session, 2026-12-09 (jig-?rules-formats, jig-?formats-from-scratc
 Source: the owner, 2026-12-08, on the roadmap change staged with them (jig-?build-scope-standards): "yep stage those, too. Put them at the end of the scope to build 1.0.0"
 Source: the owner, 2026-12-16, in jig's hubnode session, after privacy-tokens took five review rounds to route every repo name, written by hand in about fifty places, through one function: "how can we make sure jig doesn't allow us to build another piece of software like this"
 
+Build after `hubnode-guardrails`
+
 ## Intent
 jig ships `rules-code.md`, `rules-tests.md` and `rules-formats.md` beside `rules-docs.md`, so every repo has one standard for its code, its tests and its file formats. Each rule's tier is what is true the day it lands: a rule whose holder jig doesn't have yet is tier 3, held by the reviewer, as the rulesets themselves say of a rule held only by prose.
 
@@ -43,7 +45,7 @@ jig ships `rules-code.md`, `rules-tests.md` and `rules-formats.md` beside `rules
 - Keep `rules-formats.md` apart: one job, since all three are new rulesets of one shape in one folder. [assumed]
 
 ## Decisions
-- Interpreted, unanswered (the owner's): the rule text the owner hasn't ruled on (every numbered rule but those quoted above, the three budgets, who runs the prune pass, the hazard list and its four rules, the eight things a wanted repo rule turns out to be, C15, FM1 to FM3 and FM6 to FM9's wording) lands as the stager wrote it, the owner reading the rulesets at this spec's card. (1, recommended) land them so, with honest tiers; (2) land only the rules the owner ruled on, and stage the rest back. Because a tier 3 rule costs nothing to keep and the owner asked for whole standards.
+- The owner, 2026-12-26: "land all three rulesets as written, each rule at the tier jig can hold today". This covers the rule text not ruled on one by one: every numbered rule, the three budgets, who runs the prune pass, the hazard list and its four rules, the eight things a wanted repo rule turns out to be, C15, and the wording of FM1 to FM3 and FM6 to FM9.
 - Interpreted: the owner's "what do you mean by budgets? prune pass on jig or each repo?" was never answered; the budgets land as tier 3 text, with no check.
 - Interpreted: C17 and C18 stay rules at tier 3 here; the owner, 2026-12-05, on C17's subject: "that's definitely something to define in docs and a test to verify it's always true, not a rule", which `promises` gives a home. The owner may cut them to that home.
 - Interpreted: "future repos made with jig" (`rules-formats.md`) means repos created after this release, so no repo is migrated; existing repos read it as tier 3 guidance.

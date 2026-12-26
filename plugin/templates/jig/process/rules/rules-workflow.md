@@ -223,7 +223,7 @@ from its specs as they are, and changes nothing tracked; `jig wave started <spec
 one no scope holds is in none. The owner's yes on it, or a live grant's holder's, is the Wave workflow. A staged decisions file's Touches are its records' Touches, less a
 path into another repo, plus `.jig/product/decisions/`. A staged file a spec in the tree or an open job's spec carries, by its exact
 mark, is **taken**: it waits on that spec or job, in no group, and counts nowhere. A spec in
-flight carries: a waiting spec, an open job's spec, or one whose only notes are partial. One a
+flight carries: a waiting spec, an open job's spec, or one whose newest note is partial. One a
 finished spec still in the tree or a landed, non-partial note's header carries (a whole
 `Source:` line), which `resolve` would land writing nothing, is **built**: rig lists it under Finished, and `jig rig --close` resolves it.
 A carried file `resolve` would write is never built (a decisions file always: the owner,
@@ -244,9 +244,11 @@ replayed while both are unchanged: `jig rig --store-put <path>` stores one (a JS
 stdin), `--store-get <path>` prints one that still holds, and `--fresh` forgets them all. It
 never edits the roadmap, only writes its empty structure where trunk has none (`rules-roadmap.md`, Roadmap), and
 touches staging only through `--close`'s resolves. It is called
-by name only: `jig next` is unchanged.
-It also lists the **finished** specs, which count in neither number: each complete spec (a
-landed handoff note that isn't partial names it) that no open job names, and each `Bug-for:`
+by name only.
+Under Running it names each spec **in flight** that no open job builds, its newest note partial, with
+the `jig open` that takes up the rest, as `jig next` with no job does.
+It also lists the **finished** specs, which count in neither number: each complete spec (the
+newest landed handoff note naming it isn't partial) that no open job names, and each `Bug-for:`
 spec whose job has left the board, with the note that completed it. `jig rig --close`, on trunk in the trunk checkout with a
 clean tree and no merge, cherry-pick, revert or rebase in progress, removes them in one commit, `close finished specs: <names>`, each one's id
 on its note as a merge writes it; then, closing anything or not,

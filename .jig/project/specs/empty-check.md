@@ -18,6 +18,8 @@ What it rests on, from the stager's read on 2026-12-05 (no repo named):
 - One repo's check prints "idf.py not found, skipping firmware build" and exits 0; another runs its interface tests only inside `if command -v node`, silently. Two others test for their tool and fail with how to install it. [seen]
 - `check-records` has `jig checked` record what ran; a skipped step isn't in that record, so the run reads as complete. [the stager's inference]
 
+Build after `skills-point-only`
+
 ## Intent
 A check script that runs no check is shown as empty wherever jig shows a check's result, and never counts as a pass; a repo with nothing to check says so once, with its reason. A step whose tool is missing fails the check with how to get the tool, and a step a repo marks optional, when skipped, leaves its run recorded as not complete.
 

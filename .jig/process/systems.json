@@ -8,7 +8,6 @@
       "code": [
         "plugin/templates/jig/jig.py",
         "plugin/skills/**",
-        "plugin/templates/github/**",
         "plugin/templates/jig/process/templates/hardware.md",
         "plugin/templates/skills/**"
       ],
@@ -19,12 +18,17 @@
       "page": "docs/commands.md",
       "tests": [
         "update",
-        "update_per_file",
-        "init_old_board",
         "folders",
         "feedback",
         "hardware",
-        "tests/redocument-fixture.sh"
+        "firmware",
+        "autostart",
+        "python",
+        "git_env",
+        "crlf",
+        "utf8",
+        "spaces",
+        "walkthrough"
       ]
     },
     "data": {
@@ -52,7 +56,8 @@
       "tests": [
         "worktree_setup",
         "families",
-        "export"
+        "export",
+        "privacy"
       ]
     },
     "jobs": {
@@ -76,17 +81,17 @@
         "touches",
         "touches_terms",
         "waiting",
-        "holds",
-        "holds_update",
-        "holders",
-        "slash_names"
+        "entries",
+        "repo_waits",
+        "slash_names",
+        "worktrees",
+        "frozen"
       ]
     },
     "metarepos": {
       "code": [
         "plugin/templates/jig/jig.py",
-        "plugin/templates/jig/process/rules/rules-metarepo.md",
-        "plugin/templates/jig/process/rules/rules-pararepo.md",
+        "plugin/templates/jig/process/rules/rules-repos.md",
         "plugin/templates/jig/process/rules/rules-inbox.md",
         "plugin/skills/relay/**",
         "plugin/skills/send/**",
@@ -102,23 +107,19 @@
       "tests": [
         "metarepo",
         "pararepo",
-        "pararepo_commands",
         "entry_globs",
-        "sync_buffer",
-        "buffer_answered",
-        "pointers",
         "meta_docs",
         "family",
-        "family_report",
         "ideas_meta",
         "moves",
         "move",
-        "movein",
         "inbox",
         "designer",
-        "pin_bump",
         "repos",
-        "stored_paths"
+        "stored_paths",
+        "family_items",
+        "kinds",
+        "cites"
       ]
     },
     "records": {
@@ -132,7 +133,7 @@
         "plugin/templates/jig/process/templates/page.md",
         "plugin/templates/jig/process/templates/spec.md",
         "plugin/templates/jig/process/templates/deferred.md",
-        "plugin/templates/jig/process/templates/workarounds.md",
+        "plugin/templates/jig/process/templates/workaround.md",
         "plugin/templates/jig/process/templates/process.md",
         "plugin/templates/jig/process/templates/glossary-term.md",
         "plugin/templates/jig/process/templates/glossary-product.md",
@@ -140,7 +141,6 @@
         "plugin/templates/CLAUDE.md",
         "plugin/skills/stage/**",
         "plugin/skills/retro/**",
-        "plugin/skills/redocument/**",
         "plugin/skills/survey/**",
         "plugin/skills/release/**",
         "plugin/templates/jig/process/rules/rules-systems.md"
@@ -160,26 +160,24 @@
         "decisions",
         "supersede",
         "ideas",
-        "ideas_fold",
         "ideas_labels",
         "roadmap",
         "roadmap_edit",
-        "labels",
         "phase_types",
         "glossary",
         "glossary_form",
         "staging",
         "staging_batches",
-        "merge_log",
         "release",
         "versioning",
         "claims",
-        "sweep",
         "ledger_rows",
         "report_fixes",
         "removals",
         "boundary",
-        "tests/roadmap.py"
+        "tests/roadmap.py",
+        "items",
+        "survey"
       ]
     },
     "workflows": {
@@ -215,9 +213,10 @@
         "rig_speed",
         "close",
         "svg",
-        "update_roles",
         "help",
-        "decide"
+        "decide",
+        "wave",
+        "grant"
       ]
     },
     "interoperability": {

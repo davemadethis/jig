@@ -13,6 +13,8 @@ Source: The owner (owner), 2026-11-25, in jig's hubnode session, after layout-an
 Moved out, 2026-11-28, on the owner's word ("pull \"no full suite mid-build\" out and into group 1"): "A build never runs the complete suite" is staged as `no-full-suite-mid-build.md`, with the work on what checks cost.
 Moved out, 2026-11-28, on the owner's word ("split out \"what checks and reviews cost\" as its own spec"): findings under a bug spec going to the owner, jig's review brief and the optional cap are `.jig/specs/review-cost.md`. This spec keeps the ref hook.
 
+Build after `handoff-review-flow`
+
 ## Intent
 No agent can rewind trunk or a job's branch, or wipe uncommitted work, without the owner's
 approval.
