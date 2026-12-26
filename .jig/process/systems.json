@@ -76,7 +76,7 @@
         "touches",
         "touches_terms",
         "waiting",
-        "holds",
+        "entries", "repo_waits",
         "holds_update",
         "holders",
         "slash_names"
@@ -164,7 +164,6 @@
         "ideas_labels",
         "roadmap",
         "roadmap_edit",
-        "labels",
         "phase_types",
         "glossary",
         "glossary_form",
