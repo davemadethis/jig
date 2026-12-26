@@ -20,7 +20,8 @@
       "CHANGELOG.md",
       "plugin/skills/database/**",
       "plugin/skills/esp-idf/**",
-      "plugin/templates/skills/**"
+      "plugin/templates/skills/**",
+      "plugin/templates/jig/process/templates/hardware.md"
     ],
     "reserved": {}
   },
