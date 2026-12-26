@@ -11468,12 +11468,13 @@ expect_pass sh -c "test -f .jig/process/rules/rules-export.md && test -f .jig/pr
 pcnew "$PR/twin" && git config user.name "$PGH" && git config user.email "$PNR" && chmod +x .jig/process/scripts/*.sh
 mkdir -p a/src b && printf '# Product A\n' > a/README.md && printf 'x\n' > a/src/x.txt && printf 'Agents of A.\n' > a/AGENTS.md && printf '# Product B\n' > b/README.md
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+$J repos add twin "$PR/twin" >/dev/null
 for p in twin-a twin-b; do git init -q -b main "$PR/$p" && $J repos add $p "$PR/$p" >/dev/null; done
 # twin <a's root> <b's root> [<python edit of d>]: both publics' classifications.
 twin() { python3 -c "import json, sys
 d = {'twin-a': {'root': sys.argv[1], 'public': ['a/README.md', 'a/src/**'], 'private': ['a/AGENTS.md'], 'check': 'test -f README.md && test -f src/x.txt && test ! -e a && test ! -e b'},
      'twin-b': {'root': sys.argv[2], 'public': ['**/*.md'], 'check': 'grep -q Product README.md && test ! -e src'}}
-$3
+${3:-}
 json.dump(d, open('.jig/process/export.json', 'w'))" "$1" "$2"; }
 pubs '["twin-a", "twin-b"]'
 msg="export: two publics whose root folders are the same, or one inside the other, are refused at commit, naming both"

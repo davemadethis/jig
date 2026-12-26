@@ -78,7 +78,7 @@ several; the tag defaults to the newest release tag):
 
 A release that leaves a public's tree as its last export wrote it gives that public no commit and
 no tag, and the export says so and exits 0. One release is one version: every public it does write
-takes the release's tag.
+takes the release's tag, and a `publish.sh` that acts on a public skips one without it.
 
 `jig export --check [<public>] [<tag>]` exits 0 only when each public's clone at the tag (or the
 one named) is the export of the private repo's tag, file for file, or has no such tag because its last
