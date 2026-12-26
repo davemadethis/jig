@@ -463,8 +463,10 @@ def worktrees_dir() -> str:
 
 
 def is_main_worktree(root: Path) -> bool:
-    """True in the primary checkout, false in a linked worktree."""
-    return main_root().resolve() == root.resolve()
+    """True in the primary checkout, false in a linked worktree. By git's own folders, as only a
+    linked worktree has one apart from the shared one: a submodule's .git is not in its checkout."""
+    own, shared = (Path(git("rev-parse", "--path-format=absolute", d, cwd=str(root))) for d in ("--git-dir", "--git-common-dir"))
+    return own.resolve() == shared.resolve()
 
 
 def glob_re(pattern: str) -> re.Pattern[str]:
@@ -1840,6 +1842,16 @@ def setup_and_derive(root: Path, board: "Board", name: str) -> bool:
     return True
 
 
+def push_command(remote: str, refs: list[list[str]]) -> str:
+    """The `git push` that sends REFS, pre-push's lines, from another checkout. A source that is no
+    ref (a detached HEAD, HEAD~1) goes as its commit: the words would mean another one there."""
+    words = []
+    for here, sha, there, _ in refs:
+        src = "" if set(sha) == {"0"} else here if here.startswith("refs/") else sha
+        words.append(re.sub(r"^refs/(heads|tags)/", "", there) if src == there else f"{src}:{there}")
+    return shlex.join(["git", "push", *filter(None, [remote]), *words])
+
+
 def cmd_hook(root: Path, args) -> int:
     name = args.name
     # git just brought another commit's files into this checkout: a new worktree (its
@@ -1854,6 +1866,13 @@ def cmd_hook(root: Path, args) -> int:
         # git names what is pushed on stdin: `<local ref> <sha> <remote ref> <sha>`.
         refs = [l.split() for l in sys.stdin.read().splitlines() if len(l.split()) == 4]
         refs = [[git("symbolic-ref", "-q", "HEAD") or l, *rest] if l == "HEAD" else [l, *rest] for l, *rest in refs]
+        # Before anything is read from .jig/: a script that lands in a worktree by mistake is
+        # refused whatever state that worktree is in.
+        if not is_main_worktree(root):
+            print(f"jig: refused: nothing is pushed from a worktree ({RULES_DIR}/rules-jobs.md, Nodes). The hubnode "
+                  f"pushes, in the trunk checkout, {main_root().as_posix()}: `{push_command((args.rest or [''])[0], refs)}`",
+                  file=sys.stderr)
+            return 1
     # A private repo that exports never pushes where anyone can read: its publics are the
     # export's (rules-export.md). First, since that refusal holds whatever the commits hold.
     conf = config_at(Board.trunk_name(main_root())) if name == "pre-push" else {}
