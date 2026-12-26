@@ -1,7 +1,7 @@
 {
   "skills-ship-in-plugin": {
     "spec": ".jig/project/specs/skills-ship-in-plugin.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/skills/database/",
@@ -23,7 +23,8 @@
       "plugin/templates/skills/**",
       "plugin/templates/jig/process/templates/hardware.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "moves-by-hand": {
     "spec": ".jig/project/specs/moves-by-hand.md",
