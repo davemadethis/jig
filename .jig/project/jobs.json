@@ -48,7 +48,8 @@
       "plugin/templates/jig/process/rules/rules-workflow.md",
       "docs/metarepos.md",
       "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/investigator/SKILL.md"
+      "plugin/skills/investigator/SKILL.md",
+      "tests/roadmap.py"
     ],
     "reserved": {}
   },
