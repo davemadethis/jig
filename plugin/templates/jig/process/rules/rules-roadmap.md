@@ -88,7 +88,7 @@ keeps one roadmap with no product level in it.
   its scope's or its phase's, isn't done, naming each; a draft job opens, as it builds nothing.
   Another repo's item is `<repo>:<item id>` in an item's `after:` (`after: Widget alpha/host, app:01KCZ…`), the repo
   as `jig repos` knows it: read on that repo's trunk, only done there frees the wait. `jig open` refuses
-  until then, one dropped there included, or names the repo as not reached when it isn't on this
+  until then, one dropped there or split with a piece dropped included, or names the repo as not reached when it isn't on this
   machine. To start it early the owner takes the wait
   off, on trunk, and that commit is the record. `jig roadmap` names each phase or scope waiting on
   a No phase entry, itself or by an item it holds: it can't close until that entry is placed or done.

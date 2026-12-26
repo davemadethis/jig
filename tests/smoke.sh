@@ -8621,6 +8621,12 @@ wbtip=$(git -C "$WB" rev-parse HEAD)
 ( cd "$WB" && git rm -q .jig/project/specs/land.md && git -c core.hooksPath=/dev/null commit -qm "drop land.md: not ours ($MID)" ) >/dev/null
 out=$($J open leave --spec .jig/project/specs/leave.md 2>&1); rc=$?; git -C "$WB" reset -q --hard "$wbtip"
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'wb:$MID' && echo \"\$0\" | grep -q cancelled" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="moves: a half split there with one piece done and the other dropped still holds the deletion back"
+out=$( cd "$WB" && for n in p q; do printf '# %s\n\nSource: smoke\n\n## Intent\nx\n' $n > .jig/project/specs/$n.md; done
+  $J item split $MID --into .jig/project/specs/p.md .jig/project/specs/q.md 2>&1; Q=$(idof .jig/project/specs/q.md); rnote p
+  git rm -q .jig/project/specs/q.md && git -c core.hooksPath=/dev/null commit -qm "drop q.md: not ours ($Q)" 2>&1; git log --oneline -4 )
+o1=$($J open leave --spec .jig/project/specs/leave.md 2>&1); rc=$?; git -C "$WB" reset -q --hard "$wbtip"
+expect_pass sh -c "test $rc != 0 && echo \"\$1\" | grep -q 'split land.md into' && echo \"\$0\" | grep -qF 'wb:$MID' && echo \"\$0\" | grep -q cancelled" "$o1" "$out"; [ "$fail" = 0 ] || echo "$out$o1"
 msg="moves: once the receiver's half is done, the sender's deletion opens"
 ( cd "$WB" && rnote land ); out=$($J open leave --spec .jig/project/specs/leave.md 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0" "$out"; [ "$fail" = 0 ] || echo "$out"

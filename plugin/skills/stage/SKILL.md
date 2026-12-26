@@ -86,7 +86,8 @@ names the request's id.
   are mapped by `${CLAUDE_PLUGIN_ROOT}/tiers.json`; hand the worker that section with the drafts.
   Only then write the files into staging.
 - **A move from another repo.** Two specs, by the same page's Moving between repos: the one staged
-  here carries `moved-from:`, and the sender's waits on it.
+  here carries `moved-from:`, and the sender's waits on it. Both are drafted in the sender's staging
+  folder before the read, as that page says; nothing goes to the receiver's until after it.
 - **Check before you say it's staged.** Run the plugin's copy on every file of the batch at once:
   `python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" staging check <file>…`. It runs outside
   any repo and names each bad header: an unknown kind, a missing key, a destination outside the
