@@ -60,7 +60,7 @@
   },
   "roadmap-entries": {
     "spec": ".jig/project/specs/roadmap-entries.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -85,7 +85,8 @@
       "tests/fixtures/roadmap-show/show.txt",
       "tests/fixtures/roadmap-show/show-width-200.txt"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "bug-one-judge": {
     "spec": ".jig/project/specs/bug-one-judge.md",
