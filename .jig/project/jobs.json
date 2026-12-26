@@ -1,7 +1,7 @@
 {
   "usher-skill": {
     "spec": ".jig/project/specs/usher-skill.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/skills/usher/SKILL.md"
@@ -11,7 +11,8 @@
       "tests/smoke.sh",
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "skills-ship-in-plugin": {
     "spec": ".jig/project/specs/skills-ship-in-plugin.md",
@@ -108,7 +109,7 @@
   },
   "push-guard": {
     "spec": ".jig/project/specs/push-guard.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
