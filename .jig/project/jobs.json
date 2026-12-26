@@ -1,21 +1,4 @@
 {
-  "rig-embeds-wave-plan": {
-    "spec": ".jig/project/specs/rig-embeds-wave-plan.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/skills/rig/SKILL.md",
-      "plugin/skills/wave/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/skills/decide/SKILL.md",
-      "plugin/skills/help/SKILL.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "roadmap-entries": {
     "spec": ".jig/project/specs/roadmap-entries.md",
     "state": "gated",
