@@ -28,7 +28,7 @@
   },
   "moves-by-hand": {
     "spec": ".jig/project/specs/moves-by-hand.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [
       "bug-section-list"
     ],
