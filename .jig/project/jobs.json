@@ -96,7 +96,7 @@
   },
   "walkthrough": {
     "spec": ".jig/project/specs/walkthrough.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/skills/walkthrough/SKILL.md"
@@ -106,7 +106,8 @@
       "tests/smoke.sh",
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "usher-skill": {
     "spec": ".jig/project/specs/usher-skill.md",
