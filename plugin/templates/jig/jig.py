@@ -17229,7 +17229,8 @@ def items_by_hand(root: Path, para: bool = False) -> list[tuple[str, str]]:
     for k, how in (("holds", "rename it to `entries` in each"), ("touches", "delete it from each"),
                    ("labels", "delete it from each")):
         if n := sum(k in s for s in scopes):
-            out.append((ROADMAP, f"`{k}` on {n} scope{'s' if n > 1 else ''}: {how}, in the trunk commit right after the update's"))
+            out.append((ROADMAP, f"`{k}` on {n} scope{'s' if n > 1 else ''}: {how}, in a trunk commit after the update's and the config's, "
+                                 "and in a family's head once each pararepo has committed its update"))
     if "ended" in data:
         out.append((ROADMAP, "`ended`: delete the list; an item's end is read from its own repo"))
     for n, ns in naming.items():
