@@ -9683,8 +9683,11 @@ gated AF; out=$($J merge AF 2>&1); expect_pass sh -c "echo \"\$0\" | grep -qx 'c
 msg="close: a new spec named as a closed one, its id another, isn't finished"
 cspec q2 && git add -A && git commit -qm "a second q2"; expect_pass cfin "assert '.jig/project/specs/q2.md' not in f, f"
 msg="close: a new spec named as one dropped after a partial note, its id another, isn't in flight"
-git rm -q .jig/project/specs/q1.md && git commit -qm "q1 dropped" && $J next | grep -q q1.md; was=$?; cspec q1 && git add -A && git commit -qm "a second q1"
+git rm -q .jig/project/specs/q1.md && git commit -qm "q1 dropped" && $J next | grep -q q1.md; was=$?; cspec q1 '' "Source: chat zq.md ($(sid zq))" && git add -A && git commit -qm "a second q1"
 expect_pass sh -c "test $was = 1 && ! $J next | grep -q 'q1.md: in flight' && ! $J rig | grep -q 'q1.md: in flight'"
+msg="close: jig rig lists each such spec as waiting, and the request one carries as waiting on it"
+stage zq.md this feature-request new .jig/project/specs/q1.md
+expect_pass cfin "s={p for p, x in i.items() if x['kind'] == 'spec'}; assert {'.jig/project/specs/q1.md', '.jig/project/specs/q2.md'} <= s, s; assert 'q1.md' in str(i['.jig/project/staging/zq.md']), i['.jig/project/staging/zq.md']"; rm -f .jig/project/staging/zq.md
 }
 
 sec_claims() {

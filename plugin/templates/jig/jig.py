@@ -2272,12 +2272,14 @@ def bug_go(text: str) -> bool:
 
 def waiting_specs(root: Path, board: "Board") -> dict[str, str]:
     """Specs no job has taken yet, path → text: no open job names it, and no handoff note's
-    `Spec:` line names it, by its path or its file name alone. A spec leaves when it is deleted."""
+    `Spec:` line names it, by its path or its file name alone, but for a note of another item. A
+    spec leaves when it is deleted."""
     named = {spec_key(root, j["spec"]) for j in board.jobs.values() if j.get("spec")}
+    noted: list[tuple[str, tuple]] = []
     notes = root / HANDOFFS
     for n in notes.glob("*.md") if notes.is_dir() else []:
-        named |= {spec_key(root, note_spec(s)) for s in
-                  re.findall(r"^Spec:[ \t]*(\S+)", read_text(n, errors="replace"), re.M)}
+        body = read_text(n, errors="replace")
+        noted += [(spec_key(root, note_spec(s)), note_items(body)) for s in re.findall(r"^Spec:[ \t]*(\S+)", body, re.M)]
     files = {rel: f for f in sorted((root / SPECS).glob("*.md"))
              if is_spec(rel := f.relative_to(root).as_posix())}
     out = {}
@@ -2285,6 +2287,8 @@ def waiting_specs(root: Path, board: "Board") -> dict[str, str]:
         if rel in named or f.name in named:
             continue
         text = read_text(f, errors="replace")
+        if any(s in (rel, f.name) and not other_item(items, text) for s, items in noted):
+            continue
         # A bug spec is built in the job it names and reaches trunk only with that job's merge.
         if bug_for(text):
             continue
@@ -15653,6 +15657,17 @@ def note_spec(path: str) -> str:
     return SPECS + path[len(NOTE_SPECS_WAS):] if path.startswith(NOTE_SPECS_WAS) else path
 
 
+def note_items(body: str) -> tuple:
+    """The ids of the items a handoff note is about, from its header."""
+    return tuple(re.findall(r"^Id: (\S+)", note_head(body), re.M))
+
+
+def other_item(items: tuple, text: str) -> bool:
+    """Whether a note about ITEMS is about another item than the spec whose text is TEXT: an earlier
+    spec's of the same name. A note or a spec with no id is told by its name alone."""
+    return bool(items) and is_item_id(iid := item_id_of(text)) and iid not in items
+
+
 class Note(NamedTuple):
     """A handoff note as the roadmap and rig read it; SPEC is where the spec is now, "" for none."""
     path: str
@@ -15693,7 +15708,7 @@ def _notes_in(snap: Snapshot) -> list[Note]:
     landed = snap.landed(set(commits.values()) - {""})
     return [Note(n, body, note_spec(s) if (s := found(r"^Spec: (\S+)", body)) else "",
                  found(r"^Date: (\S+)", body), bool(re.search(r"^Partial: yes", body, re.M)), commits[n] in landed,
-                 tuple(re.findall(r"^Id: (\S+)", note_head(body), re.M)))
+                 note_items(body))
             for n, body in bodies.items()]
 
 
@@ -15738,10 +15753,9 @@ def full_notes(snap: Snapshot) -> list[tuple[Note, "Note | None"]]:
 
 
 def newest_note(notes: dict[str, Note], spec: str, text: str) -> "Note | None":
-    """The newest of NOTES (`newest_notes`) about SPEC, whose text is TEXT, or None: a note of
-    another item is an earlier spec's of the same name."""
-    n, iid = notes.get(Path(spec).name), item_id_of(text)
-    return None if n and n.items and is_item_id(iid) and iid not in n.items else n
+    """The newest of NOTES (`newest_notes`) about SPEC, whose text is TEXT, or None."""
+    n = notes.get(Path(spec).name)
+    return None if n and other_item(n.items, text) else n
 
 
 def in_flight_specs(snap: Snapshot, board: "Board") -> list[tuple[str, str]]:
