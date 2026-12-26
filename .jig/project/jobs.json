@@ -1,7 +1,7 @@
 {
   "publics-from-one-repo": {
     "spec": ".jig/project/specs/publics-from-one-repo.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -11,7 +11,8 @@
       "tests/smoke.sh",
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "interoperability-contract-doc": {
     "spec": ".jig/project/specs/interoperability-contract-doc.md",
