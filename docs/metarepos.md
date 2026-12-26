@@ -17,7 +17,7 @@ one is a pararepo, and any other is an orthorepo. `.jig/process/rules/rules-repo
 `jig init` makes an orthorepo. You write the family's keys by hand, the head's first and then each
 member's, in a commit on that repo's trunk. The declaration travels with the repos: on a new
 machine, clone them, run `python3 .jig/jig.py repos add` in each, and `jig repos` shows the family.
-`jig status` opens with the family's line: its name, head and members, or the head it couldn't find.
+`jig status` prints the family's line: its name, head and members, or the head it couldn't find.
 
 A metarepo's pages sit in genre folders under `docs/`, listed in `genres` in
 `.jig/product/systems.json`: products, features and concepts, or your own; the family's principles

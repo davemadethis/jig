@@ -34,7 +34,7 @@ A change that crosses a family's repos is settled by the family's coordinator, a
 (`/jig:coordinator`) run from a coordinator repo of its own that serves every family. Its
 hubnode coordinates the coordinators and takes a change that crosses families. Each of its
 subnodes is one family's coordinator, kept for that family across changes. A family coordinator
-finds its family through `jig repos` and the line `jig status` opens with, reads each member's trunk, roadmap and
+finds its family through `jig repos` and the family line `jig status` prints, reads each member's trunk, roadmap and
 board fresh at every start, and writes only its own folder, `families/<family>/`, which holds its
 last snapshot and nothing else, so it picks up where it was after a break or a compaction. It
 never writes code, edits a member repo or owns a roadmap. Its hubnode keeps the same kind of
@@ -189,7 +189,7 @@ command that lets your desktop app start these sessions without a permission pro
 `/jig:rig` is the hubnode's front door. It shows one picture: what can start now, what waits on
 what, what waits on you (the notes sessions left you among it), and the [roadmap](glossary.md#roadmap)'s next step. Then it asks you one batch of decisions
 and acts on your answers. `/jig:rig auto` writes the specs and starts the jobs it can without
-asking, and leaves your questions open for later. In a [family](glossary.md#family) it opens with the family's
+asking, and leaves your questions open for later. In a [family](glossary.md#family) it prints the family's
 name, head and members, or the head it couldn't find.
 
 A roadmap scope with two or more specs that can start on one yes is a wave: at least one can start

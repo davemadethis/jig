@@ -10,6 +10,7 @@ import argparse
 import bisect
 import contextlib
 from collections import Counter
+import concurrent.futures
 import copy
 import difflib
 import fnmatch
@@ -1935,7 +1936,9 @@ def cmd_hook(root: Path, args) -> int:
 def cmd_status(root: Path, args) -> int:
     board = Board.load(root)
     trunk = board.trunk
-    # On a job's branch, that job's manifest first: what a subnode checks in with.
+    if line := links_line(links_report(root)):
+        print(line)
+    # On a job's branch, that job's manifest next: what a subnode checks in with.
     name, job = board.job_for_branch(git("branch", "--show-current"))
     if name:
         print(json.dumps({name: {**job, "branch": board.branch(name), "worktree": board.worktree(name),
@@ -8097,14 +8100,14 @@ def cites_raw(root: Path, raw: str | None = None) -> str:
     return raw if raw is not None else read_text(f, errors="replace") if f.is_file() else ""
 
 
-def cites_report(root: Path, raw: str | None = None) -> tuple[list[str], list[CiteRow]]:
+def cites_report(root: Path, raw: str | None = None, only=None) -> tuple[list[str], list[CiteRow]]:
     """What a session has to walk, from the cites file (RAW, or the work tree's): its shape's
     problems, or else each row not read as stamped (changed, missing, behind, not reached),
-    and every row's state."""
+    and every row's state. ONLY, where given, picks the cites to read."""
     raw = cites_raw(root, raw)
     if bad := cites_shape(raw):
         return bad, []
-    rows = [cite_state(r) for r in cites_of(raw)]
+    rows = [cite_state(r) for r in cites_of(raw) if only is None or only(r["cite"])]
     return [f"{r.row['cite']} is {r.state}: {r.detail}" for r in rows if r.state != "unchanged"], rows
 
 
@@ -13064,9 +13067,7 @@ def item_show(root: Path, ids: list[str]) -> int:
     names = family_item_names(snap, fam)
     holding = scopes_holding(board)
     bad = 0
-    def known(sn: Snapshot) -> set[str]:
-        return set(item_index(sn)) | set(ended_items(sn)) | set(carried_items(sn)) | set(forwarded_items(sn))
-    here = known(snap)
+    here = known_items(snap)
     for i in ids:
         if not ENTRY.fullmatch(i):
             print(f"{i}: no id: an id is a ULID, 26 letters and digits")
@@ -13074,7 +13075,7 @@ def item_show(root: Path, ids: list[str]) -> int:
             continue
         # An id names no repo: the repo is the one whose trunk knows the item.
         where = "this repo" if i in here else next(
-            (label for label, sn in (fam.others if fam is not None else []) if i in known(sn)), "")
+            (label for label, sn in (fam.others if fam is not None else []) if i in known_items(sn)), "")
         f = item_index(snap).get(i, "")
         print(f"{names[i]} ({i})" if i in names else i, end="")
         print(f": {where or 'found in no repo reachable here'}" + (f", {f}" if f else "") + f", {state(i)}")
@@ -13441,12 +13442,17 @@ def after_strays(head: dict, phases) -> list[str]:
     return [n for n in after_refs(head, phases) if n not in phases and "/" not in n and not re.fullmatch(ULID, n)]
 
 
-def plan_phases(loc: Path) -> set[str]:
-    """The phases of the roadmap the repo at LOC plans from: its own, or its metarepo's."""
+def plan_text(loc: Path) -> tuple[str, Path]:
+    """The roadmap the repo at LOC plans from, its own or its metarepo's, and the checkout it is in."""
     raw = trunk_show(loc, ROADMAP)
     if not raw and (para := load_para(Board.trunk_name(loc), loc)) and (meta := meta_checkout(loc, para)):
-        raw = trunk_show(meta, ROADMAP)
-    return {p["name"] for p in roadmap_phases(raw or "")}
+        return trunk_show(meta, ROADMAP) or "", meta
+    return raw or "", loc
+
+
+def plan_phases(loc: Path) -> set[str]:
+    """The phases of the roadmap the repo at LOC plans from."""
+    return {p["name"] for p in roadmap_phases(plan_text(loc)[0])}
 
 
 def batch_order(files: list[Path]) -> tuple[list[Path], dict[str, set[str]], set[str]]:
@@ -14226,6 +14232,11 @@ def forwarded_items(snap: "Snapshot") -> dict[str, str]:
     """Each item SNAP's trunk forwarded to another repo, to that repo: its id keeps this repo's
     prefix, and its state is read there."""
     return message_forwards(trunk_messages(snap))
+
+
+def known_items(snap: "Snapshot") -> set[str]:
+    """Each item SNAP's trunk has, or says what became of."""
+    return set(item_index(snap)) | set(ended_items(snap)) | set(carried_items(snap)) | set(forwarded_items(snap))
 
 
 def leaving_held(board: "Board") -> dict[str, str]:
@@ -18178,6 +18189,236 @@ def update_blocked(why: list[str]) -> int:
     return 2
 
 
+# ---------------------------------------------------------------------- links
+
+# What ties this repo to others (rules-roadmap.md, Links): a repo is tied to another by a cite, a wait,
+# a `head` or a `moved-from:` that names it, or by the same head, whichever of the two holds the name.
+# Every repo is read at its trunk, and nothing here refuses anything.
+LINK_KINDS = {"cite": "Cited text to re-read", "wait": "Waits", "ring": "Rings of waits",
+              "no item": "Waits on nothing", "half move": "Moves left half done",
+              "two repos": "One item in two repos", "no repo": "Roadmap entries in no repo reached"}
+
+
+class RepoLinks:
+    """The repos `jig repos` lists on this machine, this one (`me`) first, and what each names in others."""
+
+    def __init__(self, root: Path):
+        here = main_root()
+        self.me = my_entry(here) or Board.load(root).data.get("name") or here.name
+        self.locs: dict[str, Path] = {self.me: here}
+        # A second checkout of a repo is that repo: read apart, every item would be in two.
+        self.twin: dict[str, str] = {}
+        where = lambda p: {remote_address(p), p.resolve().as_posix().casefold()} - {""}
+        at = dict.fromkeys(where(here), self.me)
+        listed = {n: loc for n, e in load_repos().items()
+                  if n != self.me and ((loc := checkout_of(e)) / ".git").exists()}
+        # rig and status wait on this, so the repos are read side by side.
+        pool = concurrent.futures.ThreadPoolExecutor(8)
+        for (n, loc), mine in zip(listed.items(), pool.map(where, listed.values())):
+            if same := next((at[a] for a in mine if a in at), None):
+                self.twin[n] = same
+            else:
+                self.locs[n] = loc
+            at.update(dict.fromkeys(mine, same or n))
+        self.snaps = {n: Snapshot(Board.trunk_name(loc), cwd=loc) for n, loc in self.locs.items()}
+
+        def read(n: str) -> tuple[dict, str, str]:
+            """Repo N's items, its cites file's text and its head's name; nothing for a repo not on jig."""
+            loc = self.locs[n]
+            if not (loc / CONFIG).is_file():
+                return {}, "", ""
+            conf = config_of(trunk_show(loc, CONFIG) or "") if n == self.me else listed_config(n) or {}
+            return (item_heads(self.snaps[n]), cites_raw(root) if n == self.me else trunk_show(loc, CITES) or "",
+                    links_of(conf).head or "")
+        with pool:
+            texts = dict(zip(self.locs, pool.map(read, self.locs)))
+        self.heads, self.cites, self.head = ({n: t[k] for n, t in texts.items()} for k in range(3))
+        self.found: dict[str, str | None] = {}
+        self.names: dict[str, set[str]] = {}
+        for n, head in self.head.items():
+            self.names[n] = {CITE.match(r["cite"]).group(1) for r in cites_of(self.cites[n])} | ({head} if head else set())
+            for _, h in self.heads[n].values():
+                self.names[n] |= {REPO_ITEM.fullmatch(r).group(1) for r in after_repos(h)}
+                self.names[n] |= {h["moved-from"]} if h.get("moved-from") else set()
+        self.tied = self.reach()
+
+    def repo(self, name: str) -> str | None:
+        """The repo a NAME or token in some repo's text is, None for one not on this machine."""
+        if name not in self.found:
+            n = entry_of(name)
+            n = self.twin.get(n, n)
+            self.found[name] = n if n in self.locs else None
+        return self.found[name]
+
+    def reach(self) -> list[str]:
+        """Each repo tied to this one, itself first, through any number of others."""
+        ties = {n: {y for x in named if (y := self.repo(x))} for n, named in self.names.items()}
+        # A head not on this machine still makes its members one family.
+        for n, head in self.head.items():
+            if head and not self.repo(head):
+                ties[n].add(f"?{head.casefold()}")
+        for n in list(ties):
+            for x in ties[n]:
+                ties.setdefault(x, set()).add(n)
+        got = reach_of(self.me, {n: sorted(x) for n, x in ties.items()}) - {self.me}
+        return [self.me] + sorted(n for n in got if n in self.locs)
+
+    def state(self, n: str, iid: str) -> str:
+        return read_once(repo_states, self.snaps[n])(iid)
+
+    def called(self, n: str, iid: str) -> str:
+        """An item as a line names it: its repo's name and its own."""
+        f = self.heads[n].get(iid, ("",))[0]
+        return f"{n}'s `{Path(f).stem if f else item_names(self.snaps[n]).get(iid, iid)}`"
+
+    def last_head(self, n: str, iid: str) -> dict:
+        """An item's header in repo N, from trunk or, once its file has gone, as it last was there."""
+        if iid in self.heads[n]:
+            return self.heads[n][iid][1]
+        cwd = self.locs[n]
+        gone = git("log", "-1", "--first-parent", "-m", "--format=%H", "-S", f"id: {iid}", self.snaps[n].rev,
+                   "--", STAGING, SPECS, cwd=str(cwd)).splitlines()
+        if not gone:
+            return {}
+        files = git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", f"{gone[0]}^", gone[0],
+                    "--", STAGING, SPECS, cwd=str(cwd)).splitlines()
+        return next((h for t in texts_at(f"{gone[0]}^", files, cwd).values()
+                     if (h := item_header(t)[0]).get("id") == iid), {})
+
+
+def links_report(root: Path, every: bool = False) -> dict:
+    """What `jig links` prints: `open`, each unsettled link as its kind, its repos and its line;
+    `scopes`, each scope other repos wait on; `not_reached`, each repo named and not on this machine.
+    This repo's own, or, for EVERY, that of each repo tied to it."""
+    ln = RepoLinks(root)
+    out: list[dict] = []
+    gone: set[str] = {x for n in (ln.tied if every else [ln.me]) for x in ln.names[n] if ln.repo(x) is None}
+    ours = lambda *repos: every or ln.me in repos
+
+    def add(kind: str, repos: list[str], text: str) -> None:
+        if ours(*repos):
+            out.append({"kind": kind, "repos": repos, "text": text})
+
+    for n in ln.tied:
+        only = None if ours(n) else lambda cite: ln.repo(CITE.match(cite).group(1)) == ln.me
+        bad, rows = cites_report(root, ln.cites[n], only)
+        if bad and not rows:
+            for line in bad:
+                add("cite", [n], f"{n}: {line}")
+        for r in rows:
+            if r.state in ("changed", "missing", "behind"):
+                add("cite", [n, ln.repo(CITE.match(r.row["cite"]).group(1))],
+                    f"{n} hasn't re-read {r.row['cite']}, which is {r.state}: {r.detail}")
+
+    # Each scope's waiters, by the scope's repo and id: the items other repos hold back for it.
+    waiters: dict[tuple[str, str], set[tuple[str, str]]] = {}
+    for n in ln.tied:
+        for iid, (_, head) in ln.heads[n].items():
+            for ref in after_repos(head):
+                repo, item = REPO_ITEM.fullmatch(ref).groups()
+                to = ln.repo(repo)
+                if to is None or to == n or not ours(n, to) or (near := ln.state(n, iid)) in ("done", "cancelled"):
+                    continue
+                far, who = ln.state(to, item), f"{ln.called(n, iid)} ({near})"
+                if not far:
+                    sent = forwarded_items(ln.snaps[to]).get(item)
+                    add("no item", [n, to], f"{who} waits on {ref}, which {to} doesn't have"
+                        + (f": it was forwarded to {sent}" if sent else ""))
+                elif far != "done":
+                    add("wait", [n, to], f"{who} waits on {ln.called(to, item)} ({far})")
+                    waiters.setdefault((to, item), set()).add((n, iid))
+                elif near in ("staged", "specced") and (frm := ln.last_head(to, item).get("moved-from")) \
+                        and ln.repo(frm) == n:
+                    add("half move", [n, to], f"{ln.called(to, item)} landed, moved from {n}, and {who}, "
+                                              "which waited on it, hasn't started")
+
+    if any(r["kind"] == "wait" for r in out):
+        home = {i: n for n in reversed(ln.tied) for i in ln.heads[n]}
+        edges = {}
+        for n in ln.tied:
+            waiting = {i: h for i, (_, h) in ln.heads[n].items()
+                       if h.get("after") and ln.state(n, i) not in ("done", "cancelled")}
+            phases = plan_phases(ln.locs[n]) if waiting else set()
+            for i, h in waiting.items():
+                edges[i] = [k for _, k in item_waits(h, phases, ln.heads[n]) if k in home] \
+                    + [REPO_ITEM.fullmatch(r).group(2) for r in after_repos(h)]
+        for ring in sorted(map(sorted, rings(edges))):
+            repos = sorted({home[i] for i in ring if i in home})
+            if len(repos) > 1:
+                add("ring", repos, f"{', '.join(ln.called(home[i], i) for i in ring)}: each waits on another of "
+                                   "them, so none can start")
+
+    at: dict[str, list[str]] = {}
+    for n in ln.tied:
+        for i in ln.heads[n]:
+            at.setdefault(i, []).append(n)
+    for i, repos in sorted(at.items()):
+        if len(repos) > 1:
+            add("two repos", repos, f"{' and '.join(ln.called(n, i) for n in repos)} are one item, {i}")
+
+    for n in ln.tied if every else [ln.me]:
+        raw = trunk_show(ln.locs[n], ROADMAP) or ""
+        lost = [e for es in roadmap_holders(raw).values() for e in es if e not in at] if raw else []
+        if not lost:
+            continue
+        sent = forwarded_items(ln.snaps[n])
+        gone |= {sent[e] for e in lost if e in sent and ln.repo(sent[e]) is None}
+        if lost := [e for e in lost if not any(e in known_items(ln.snaps[x]) for x in [n, *ln.tied])]:
+            # An id names no repo: while a product's repo is out of reach, it may be the one that has it.
+            owners = term_owners(trunk_show(ln.locs[n], GLOSSARY) or "", set()).values()
+            away = {o for o in owners if o and ln.repo(o) is None}
+            gone |= away
+            for e in lost if not away else []:
+                add("no repo", [n], f"{n}'s roadmap holds {e}, an item no repo reached has")
+
+    scopes: dict[tuple[str, str], set[tuple[str, str]]] = {}
+    held: dict[tuple[str, str], list[str]] = {}
+    for (to, item), who in waiters.items():
+        raw, loc = plan_text(ln.locs[to])
+        n = next((x for x, p in ln.locs.items() if p.resolve() == loc.resolve()), to)
+        for p in roadmap_phases(raw):
+            for sid, _ in p["scopes"]:
+                if item in (es := p["entries_of"].get(sid, [])):
+                    scopes.setdefault((n, sid), set()).update(who)
+                    held[n, sid] = es
+    said = []
+    for (n, sid), who in sorted(scopes.items()):
+        states = [{"state": next((s for x in ln.tied if (s := ln.state(x, e))), "not reached")} for e in held[n, sid]]
+        state, repos = entries_state(states), sorted({x for x, _ in who})
+        said.append({"repo": n, "scope": sid, "waiting": len(who), "repos": repos, "state": state,
+                     "text": f"{n}'s {sid}: {len(who)} item{'s' if len(who) != 1 else ''} in {', '.join(repos)} "
+                             f"wait{'s' if len(who) == 1 else ''} on it; it is {'taken' if state == 'taken' else 'not taken'}"})
+    order = list(LINK_KINDS)
+    return {"open": sorted(out, key=lambda r: order.index(r["kind"])), "scopes": said,
+            "not_reached": [{"repo": x, "text": unreached(x)} for x in sorted(gone)]}
+
+
+def links_line(links: dict) -> str:
+    """The line `jig rig` and `jig status` open with; "" with nothing open."""
+    n = len(links["open"])
+    return f"Links: {n} open between this repo and others (`jig links`)" if n else ""
+
+
+def links_text(links: dict) -> str:
+    """The report by kind, each kind's lines under its heading; "" for one with nothing in it."""
+    parts = [(title, [r["text"] for r in links["open"] if r["kind"] == k]) for k, title in LINK_KINDS.items()]
+    parts.insert(2, ("Scopes other repos wait on", [s["text"] for s in links["scopes"]]))
+    parts.append(("Not reached", [x["text"] for x in links["not_reached"]]))
+    return "\n\n".join("\n".join([f"{title}:", *(f"  {line}" for line in lines)]) for title, lines in parts if lines)
+
+
+def cmd_links(root: Path, args) -> int:
+    links = links_report(root, args.all)
+    if args.json:
+        print(json.dumps(links, indent=2, sort_keys=True))
+        return 0
+    if text := links_text(links):
+        print(with_names(text))
+    if not links["open"]:
+        print("nothing open between " + ("the repos tied to this one" if args.all else "this repo and others"))
+    return 0
+
+
 # ----------------------------------------------------------------------- rig
 
 # The order every list in `jig rig` keeps, so the same state prints the same bytes.
@@ -18677,7 +18918,7 @@ def unconfirmed_waits(root: Path, board: "Board") -> list[list[str]]:
 def rig_text(state: dict) -> str:
     items = state["items"]
     n, m = state["waiting_on_you"], state["can_start"]
-    out = [state["family_line"]] if state.get("family_line") else []
+    out = [line for line in (links_line(state["links"]), state.get("family_line")) if line]
     out.append(f"{n} thing{'s' if n != 1 else ''} waiting on your answers; {m} can start now.")
     if state.get("unreachable") and not state.get("headless"):
         out.append(f"Not read: {', '.join(state['unreachable'])} can't be reached here (`jig repos`): "
@@ -18827,8 +19068,8 @@ def cmd_rig(root: Path, args) -> int:
         print(f"stored the judgment of {path}")
         return 0
     state = rig_state(root, board)
-    # The cites rows to walk (rules-docs.md, Cites): reported, never refused here.
-    state["cites"] = cites_report(root)[0]
+    # What ties this repo to others (rules-roadmap.md, Links): reported, never refused here.
+    state["links"] = links_report(root)
     # A token is read here with its repo beside it: this machine's reader only, never written. The
     # JSON keeps its values as they are, and names the tokens apart.
     names = token_names()
@@ -18836,10 +19077,8 @@ def cmd_rig(root: Path, args) -> int:
     if seen:
         state = {**state, "token_names": seen}
     print(json.dumps(state, indent=2, sort_keys=True) if args.json else with_names(rig_text(state)))
-    if not args.json and (open_ := state["cites"]):
-        print(f"\nCites: {len(open_)} to walk (`jig cites`; `jig release` refuses them)")
-        for line in open_:
-            print(f"  {line}")
+    if not args.json and (text := links_text(state["links"])):
+        print("\n" + with_names(text))
     return 0
 
 
@@ -20265,6 +20504,9 @@ def main(argv: list[str] | None = None) -> int:
     ci.add_argument("action", nargs="?", choices=["stamp", "path"])
     ci.add_argument("cite", nargs="?")
     ci.add_argument("--hold", metavar="TAG", help="stamp: hold the row at this tag of the cited repo")
+    lk = sub.add_parser("links", help="what ties this repo to others and isn't settled: cited text to re-read, waits, moves, items in two repos or none")
+    lk.add_argument("--all", action="store_true", help="the same for every repo tied to this one")
+    lk.add_argument("--json", action="store_true")
     rv = sub.add_parser("reviewed", help="record that HEAD has had its review")
     rv.add_argument("--tier", type=int, help="the model tier the review ran at")
     rv.add_argument("--effort", type=int, help="the effort it ran at")
@@ -20427,7 +20669,7 @@ def main(argv: list[str] | None = None) -> int:
     fn = {
         "init": cmd_init, "install-hooks": cmd_install_hooks, "status": cmd_status,
         "open": cmd_open, "checkout": cmd_checkout, "reserve": cmd_reserve, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "checked": cmd_checked, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
-        "sync": cmd_sync, "cites": cmd_cites, "reviewed": cmd_reviewed,
+        "sync": cmd_sync, "cites": cmd_cites, "links": cmd_links, "reviewed": cmd_reviewed,
         "handoff": cmd_handoff, "gate": cmd_gate, "hook": cmd_hook,
         "roles": cmd_roles, "flows": cmd_flows, "next": cmd_next,
         "survey": cmd_survey, "reading-list": cmd_reading_list, "systems": cmd_systems, "update": cmd_update, "repos": cmd_repos, "staging": cmd_staging,

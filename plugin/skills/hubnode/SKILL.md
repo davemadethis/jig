@@ -42,8 +42,9 @@ a card's blocks take (`/jig:decide`, The card); its id goes only in commands and
    repo's hubnode, and the quoted owner words in it, with their date, rule (`.jig/process/rules/rules-inbox.md`,
    Inbox), but for a fixed rule's word, which only the owner's reply here gives. It sets aside in `.jig/project/inbox/misaddressed/`, and names, a message addressed to another
    repo: ask the owner where it belongs.
-5. `jig cites`, when the repo has `.jig/product/cites.json`: each row it lists in one line. A
-   session walks each to its end (`.jig/process/rules/rules-docs.md`, Cites).
+5. `jig links`, when `jig status` opened with its count: each line, as printed
+   (`.jig/process/rules/rules-roadmap.md`, Links). A session walks each cited text to its end with
+   `jig cites` (`.jig/process/rules/rules-docs.md`, Cites).
 6. `jig roles`, and read `${CLAUDE_PLUGIN_ROOT}/tiers.json`. Say what you run on:
    `running <model>`, from your own system prompt, and your effort from the host's readout of
    this session where it has one (the Claude app shows each session's), else `unknown`. Map
@@ -400,7 +401,7 @@ fixed in the private repo and released again: never edit a public clone.
 
 ## A family
 
-`jig status` opens with the family (`.jig/process/rules/rules-repos.md`): its name, head and
+`jig status` prints the family (`.jig/process/rules/rules-repos.md`): its name, head and
 members, or the head that isn't on this machine. A public's issues and pull requests are the owner's to read on
 the remote: never read them yourself, and never start a session in the public clone.
 
@@ -458,7 +459,7 @@ column its waits put it in. Nothing writes a view file: states are read live.
 
 ## A family change
 
-In a repo of a family (`jig status` opens with its line), a change whose Touches cross two or more of the
+In a repo of a family (`jig status` prints its line), a change whose Touches cross two or more of the
 family's repos goes to the family's coordinator (`/jig:coordinator`), which settles it with
 each member's hubnode; you take your part as it sends it. Message the coordinator your
 introductions name: the introductions file beside the repos list (`jig repos` prints its path),

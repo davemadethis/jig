@@ -1784,7 +1784,7 @@ out=$($J cites 2>&1); rel=$($JREL 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^docs-a/docs/held.md is behind: held at v1.0.0; docs-a v1.1.0 reads otherwise' && echo \"\$1\" | grep -q 'refused: .jig/product/cites.json docs-a/docs/held.md is behind' && ! git tag | grep -qx v1.0.1" "$out" "$rel"
 msg="cites: rig reports the rows, in its text and in --json"
 out=$($J rig 2>&1); js=$($J rig --json 2>/dev/null)
-expect_pass sh -c "echo \"\$0\" | grep -q '^Cites: 1 to walk' && echo \"\$0\" | grep -q '  docs-a/docs/held.md is behind' && echo \"\$1\" | python3 -c 'import json,sys; c=json.load(sys.stdin)[\"cites\"]; assert len(c) == 1 and \"held.md is behind\" in c[0]'" "$out" "$js"
+expect_pass sh -c "echo \"\$0\" | grep -q '^Links: 1 open' && echo \"\$0\" | grep -q 're-read docs-a/docs/held.md, which is behind' && echo \"\$1\" | python3 -c 'import json,sys; c=json.load(sys.stdin)[\"links\"][\"open\"]; assert len(c) == 1 and \"held.md, which is behind\" in c[0][\"text\"]'" "$out" "$js"
 msg="cites: jig cites path prints the held text, byte for byte, and git status shows nothing new"
 p=$($J cites path docs-a/docs/held.md 2>&1)
 expect_pass sh -c "git -C '$D' show v1.0.0:docs/held.md | cmp -s - \"\$0\" && test -z \"\$(git status --porcelain)\"" "$p"
@@ -9001,6 +9001,82 @@ msg="versioning: no rule text, header or skill tells the hubnode a Breaking line
 expect_pass sh -c "! grep -rn -e 'means \`--major\`' -e 'is a major release' -e 'released as a major' -e 'so it is a major' -e 'Semantic Versioning' -e 'follow SemVer' '$P/jig/process/rules' '$P/../skills' && ! grep -q 'Semantic Versioning' CHANGELOG.md"
 }
 
+# ---------------------------------------------------------------- jig links: what ties a repo to others
+sec_links() {
+# Two repos in no family, tied by a cite, then waits, a move and shared ids.
+for r in lb la; do
+  pcnew "$T/$r" && mkdir -p docs && printf '# P\n\none\n' > docs/p.md && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+  $J repos add "$T/$r" --name $r >/dev/null
+done
+LA="$T/la"; LB="$T/lb"; cd "$LA"
+lat() { ( cd "$1" && shift && $J "$@" 2>&1 ); }   # lat <repo> <jig arguments>
+lplain() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
+lspec() {  # lspec <name> [header line]: a spec on this trunk, with its id
+  mkdir -p .jig/project/specs && printf '# %s\n\nSource: smoke\n\n## Intent\nx\n' "$1" > ".jig/project/specs/$1.md" && inum ".jig/project/specs/$1.md"
+  [ -z "${2:-}" ] || { sed -i.bak "s|^source:.*|&\n$2|" ".jig/project/specs/$1.md" && rm ".jig/project/specs/$1.md.bak"; }
+  lplain "spec $1"; }
+lnote() { mkdir -p .jig/process/handoffs && printf '# Handoff: %s\n\nCommit: %s\nDate: 2026-11-02\nSpec: .jig/project/specs/%s.md\nId: %s\n\n## Built\nx\n' "$1" "$(git rev-parse HEAD)" "$1" "$(idof .jig/project/specs/$1.md)" > ".jig/process/handoffs/$1-2026-11-02.md"; lplain "note $1"; }
+lnone() { test "$(lat "$1" links)" = "nothing open between this repo and others"; }
+printf '[{"cite": "lb/docs/p.md"}]\n' > .jig/product/cites.json && $J cites stamp lb/docs/p.md >/dev/null && lplain cites
+msg="links: with the one cite read as stamped, both repos list nothing, and rig and status print no line for it"
+expect_pass sh -c "test \"\$0\$1\" = 'nothing open between this repo and othersnothing open between this repo and others' && ! $J rig | grep -q Links && ! $J status | grep -q Links" "$(lat "$LA" links)" "$(lat "$LB" links)"
+( cd "$LB" && printf '# P\n\ntwo\n' > docs/p.md && lplain p )
+msg="links: a changed cited file is listed in the citing repo, and in the cited one as the citing repo's to re-read"
+o1=$(lat "$LA" links); o2=$(lat "$LB" links)
+expect_pass sh -c "echo \"\$0\" | grep -q \"^  la hasn't re-read lb/docs/p.md, which is changed\" && test \"\$0\" = \"\$1\"" "$o1" "$o2"; [ "$fail" = 0 ] || echo "$o1 $o2"
+msg="links: jig rig and jig status open with the count, and rig --json carries the list"
+expect_pass sh -c "$J rig | head -1 | grep -q '^Links: 1 open' && $J status | head -1 | grep -q '^Links: 1 open' && $J rig --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert [(x['kind'], x['repos']) for x in d['links']['open']] == [('cite', ['la', 'lb'])] and 'cites' not in d, d['links']\""; [ "$fail" = 0 ] || { $J rig; $J status; }
+msg="links: once the row is re-stamped, both list nothing"
+$J cites stamp lb/docs/p.md >/dev/null && lplain stamp
+c1() { lnone "$LA" && lnone "$LB"; }
+expect_pass c1; [ "$fail" = 0 ] || { lat "$LA" links; lat "$LB" links; }
+
+( cd "$LB" && lspec api && printf '%s\n' '{"products": [], "phases": [{"name": "alpha", "scopes": [{"id": "host"}]}], "no_phase": []}' > .jig/project/roadmap.json \
+  && $J roadmap hold alpha/host .jig/project/specs/api.md >/dev/null 2>&1; lplain plan ); API=$(idof "$LB/.jig/project/specs/api.md")
+lspec app "after: lb:$API"; APP=$(idof .jig/project/specs/app.md)
+msg="links: a wait on another repo's item prints in both repos with both states, and the scope it waits on with its count"
+o1=$(lat "$LA" links); o2=$(lat "$LB" links)
+expect_pass sh -c "echo \"\$0\" | grep -qF \"la's \\\`app\\\` (specced) waits on lb's \\\`api\\\` (specced)\" && echo \"\$0\" | grep -q \"^  lb's alpha/host: 1 item in la waits on it; it is taken\" && test \"\$0\" = \"\$1\"" "$o1" "$o2"; [ "$fail" = 0 ] || echo "$o1 $o2"
+sed -i.bak "s|^source:.*|&\nafter: la:$APP|" "$LB/.jig/project/specs/api.md" && rm "$LB/.jig/project/specs/api.md.bak"; ( cd "$LB" && lplain ring )
+msg="links: a ring of two waits across the two repos is reported by --all in either"
+o1=$(lat "$LA" links --all); o2=$(lat "$LB" links --all)
+expect_pass sh -c "for o in \"\$0\" \"\$1\"; do echo \"\$o\" | grep -qF 'each waits on another of them' || exit 1; done" "$o1" "$o2"; [ "$fail" = 0 ] || echo "$o1 $o2"
+( cd "$LB" && sed -i.bak '/^after:/d' .jig/project/specs/api.md && rm .jig/project/specs/api.md.bak && lplain "no ring" && lnote api )
+msg="links: an ordinary wait whose other end is done is not reported"
+expect_pass c1; [ "$fail" = 0 ] || { lat "$LA" links; lat "$LB" links; }
+
+( cd "$LB" && lspec land "moved-from: la" ); LAND=$(idof "$LB/.jig/project/specs/land.md"); lspec leave "after: lb:$LAND"
+( cd "$LB" && lnote land )
+msg="links: a moved-from: item done in the receiver, with the sender's waiting item not started, is a move left half done"
+half() { lat "$LA" links | grep -qF "lb's \`land\` landed, moved from la, and la's \`leave\` (specced)"; }
+expect_pass half; [ "$fail" = 0 ] || lat "$LA" links
+msg="links: and still is once the receiver's finished spec is closed and its file gone"
+( cd "$LB" && git rm -q .jig/project/specs/land.md && lplain "close land" )
+expect_pass half; [ "$fail" = 0 ] || lat "$LA" links
+git rm -q .jig/project/specs/leave.md && lplain "leave done"
+
+cp "$LB/.jig/project/specs/api.md" .jig/project/specs/api2.md
+printf '%s\n' '{"products": [], "phases": [{"name": "alpha", "scopes": [{"id": "x", "entries": ["01KCZ3Q8M2V7H4N6PXRB5TAD9Z"]}]}], "no_phase": []}' > .jig/project/roadmap.json; lplain ids
+msg="links: an item id in both repos is reported, and so is a roadmap entry whose id is in neither"
+o1=$(lat "$LA" links); o2=$(lat "$LB" links)
+expect_pass sh -c "echo \"\$0\" | grep -q 'are one item, $API' && echo \"\$1\" | grep -q 'are one item, $API' && echo \"\$0\" | grep -q \"la's roadmap holds 01KCZ3Q8M2V7H4N6PXRB5TAD9Z, an item no repo reached has\"" "$o1" "$o2"; [ "$fail" = 0 ] || echo "$o1 $o2"
+git rm -q .jig/project/specs/api2.md .jig/project/roadmap.json && lplain "no ids"
+msg="links: a wait on an item the other repo doesn't have is a wait on nothing"
+lspec lost "after: lb:01KCZ3Q8M2V7H4N6PXRB5TAD9Z"
+expect_pass sh -c "$J links | grep -qF \"waits on lb:01KCZ3Q8M2V7H4N6PXRB5TAD9Z, which lb doesn't have\""; [ "$fail" = 0 ] || $J links
+sed -i.bak 's/^after: lb:/after: far:/' .jig/project/specs/lost.md && rm .jig/project/specs/lost.md.bak && lplain far
+msg="links: a repo a wait names that isn't on this machine is listed as not reached, once, and nothing about it as wrong"
+expect_pass sh -c "$J links --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert d['open'] == [] and [x['repo'] for x in d['not_reached']] == ['far'], d\" && ! $J status | grep -q Links"; [ "$fail" = 0 ] || $J links
+
+# lc cites lb alone, so la reaches it through lb; ld is tied to none of them. A second clone of lb is lb.
+for r in lc ld; do pcnew "$T/$r" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board; $J repos add "$T/$r" --name $r >/dev/null; done
+printf '[{"cite": "ld/no.md"}]\n' > .jig/product/cites.json && lplain "ld cites itself"
+cd "$T/lc" && printf '[{"cite": "lb/docs/gone.md"}]\n' > .jig/product/cites.json && lplain cites
+git clone -q "$LB" "$T/lb2" && $J repos add "$T/lb2" --name lb2 >/dev/null
+msg="links: --all takes in a repo tied through another, never one tied to none, and reads a second clone as the one repo"
+expect_pass sh -c "cd '$LA' && ! $J links | grep -q lc && $J links --all --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert [(x['kind'], x['repos']) for x in d['open']] == [('cite', ['lc', 'lb'])], d\""; [ "$fail" = 0 ] || lat "$LA" links --all
+}
+
 # ---------------------------------------------------------------- rig's git starts don't grow
 sec_rig_speed() {
 SP="$T/sp"; pcnew "$SP" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
@@ -12149,6 +12225,7 @@ svg
 help
 entries
 repo_waits
+links
 rig
 wave
 versioning

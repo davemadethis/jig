@@ -105,6 +105,7 @@ Jobs, for anyone:
 - `python3 .jig/jig.py flows` prints each [workflow](glossary.md#workflow)'s steps.
 - `python3 .jig/jig.py sync` brings trunk into a job.
 - `python3 .jig/jig.py cites` lists the rows of `.jig/product/cites.json` whose cited text changed, is missing, sits behind a newer tag of the cited repo, or is in a repo not on this machine. `cites stamp <cite>` re-stamps a row once someone has read the change (`--hold <tag>` moves a held row), and `cites path <cite>` prints where a held row's file is at its tag, filled under `.git/jig/` and never committed.
+- `python3 .jig/jig.py links` lists what ties this repo to others and isn't settled: cited text either side hasn't re-read, waits on another repo's item with both states and the scopes waited on, rings of waits, waits on nothing, moves left half done, one item in two repos, a roadmap entry in none, and repos not on this machine. `--all` lists the same for every repo tied to this one, directly or through another. It refuses nothing.
 - `python3 .jig/jig.py reviewed` records that a commit had its review. A job's reviewer runs it in the review checkout, with its findings on stdin (`--findings`); the job's worktree can't record that review or replace it.
 - `python3 .jig/jig.py checked` records that the complete check passed.
 - `python3 .jig/jig.py handoff` writes the handoff note.
@@ -163,6 +164,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `glossary` | 0.17.0 | anyone | A glossary term: its heading path, definition, fields and controlling repo; `glossary add` writes one in its sorted place |
 | `sync` | 0.3.0 | worker, hubnode | Bring trunk into a job |
 | `cites` | next | anyone | The rows of `.jig/product/cites.json` whose cited text changed, is missing or a held tag is behind |
+| `links` | next | anyone | What ties this repo to others and isn't settled: cited text, waits, moves, items in two repos or none |
 | `reviewed` | 0.3.0 | a job's reviewer; for a draft's read, whoever started the reader | Record that HEAD has had its review |
 | `roles` | 0.13.0 | anyone | Each role's model tier and effort in effect |
 | `flows` | 0.13.0 | anyone | Each workflow's steps, who does each, and its session links |
@@ -245,6 +247,8 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `cites` | `stamp` | next | Write a row's hash and the cited commit, once someone has read the change |
 | `cites` | `path` | next | Print where a held row's file is at its tag, in an uncommitted folder under `.git/jig/` |
 | `cites` | `--hold` | next | Stamp: hold the row at this tag of the cited repo |
+| `links` | `--all` | next | The same for every repo tied to this one |
+| `links` | `--json` | next | The same as JSON: `open`, `scopes`, `not_reached` |
 | `reviewed` | `--tier` | 0.4.0 | The model tier the review ran at |
 | `reviewed` | `--effort` | 0.4.0 | The effort it ran at |
 | `reviewed` | `--ran` | 0.4.0 | What it ran on, in the tool's own words |
