@@ -9104,6 +9104,29 @@ cd "$T/lfa" && lspec byid "after: $FAR" && lspec byentry "after: Demos/d/$FAR" &
 msg="links: in a family, a wait written as the other member's item id, as its roadmap entry or as the scope holding it lists in both members"
 o1=$(lat "$T/lfa" links); o2=$(lat "$T/lfb" links)
 expect_pass sh -c "for w in byid byentry byscope; do echo \"\$0\" | grep -qF \"lfa's \\\`\$w\\\` (specced) waits on lfb's \\\`far\\\` (specced)\" || exit 1; done; test \"\$0\" = \"\$1\"" "$o1" "$o2"; [ "$fail" = 0 ] || echo "$o1 $o2"
+msg="links: with no wait on another repo, links and status print no line for waits"
+( cd "$T/lfb" && lspec near && lspec next "after: near.md" )
+git rm -q .jig/project/specs/byid.md .jig/project/specs/byentry.md .jig/project/specs/byscope.md && lplain "no waits"
+expect_pass sh -c "test \"\$0\$1\" = 'nothing open between this repo and othersnothing open between this repo and others' && ! $J status | grep -q Links" "$(lat "$T/lfa" links)" "$(lat "$T/lfb" links)"; [ "$fail" = 0 ] || lat "$T/lfb" links
+
+# lfa forwarded an item to lfb, which landed it: lfa's log only says where it went.
+git commit -q --allow-empty --no-verify -m "forward went.md to lfb (01KCZ3Q8M2V7H4N6PXRB5TAD9W)"
+( cd "$T/lfb" && lspec went && sed -i.bak 's/^id: .*/id: 01KCZ3Q8M2V7H4N6PXRB5TAD9W/' .jig/project/specs/went.md && rm .jig/project/specs/went.md.bak && lplain id && lnote went && git rm -q .jig/project/specs/went.md && lplain "close went" )
+( cd "$T/lfm" && lspec onwent "after: 01KCZ3Q8M2V7H4N6PXRB5TAD9W" )   # a third repo's wait
+msg="links: a wait on an item forwarded to another member and done there is not reported"
+expect_pass sh -c "python3 -c \"import sys; sys.path.insert(0, '.jig'); import jig; assert jig.forwarded_items(jig.Snapshot('HEAD')) == {'01KCZ3Q8M2V7H4N6PXRB5TAD9W': 'lfb'}\" && test \"\$0\" = 'nothing open between this repo and others'" "$(lat "$T/lfm" links)"; [ "$fail" = 0 ] || lat "$T/lfm" links
+
+git commit -q --allow-empty --no-verify -m "forward off.md to loff (01KCZ3Q8M2V7H4N6PXRB5TAD9V)"
+( cd "$T/lfb" && lspec onoff "after: 01KCZ3Q8M2V7H4N6PXRB5TAD9V" )
+msg="links: a wait on an item forwarded to a repo not on this machine lists that repo as not reached and reports nothing"
+expect_pass sh -c "cd '$T/lfb' && $J links --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert d['open'] == [] and [x['repo'] for x in d['not_reached']] == ['loff'], d\""; [ "$fail" = 0 ] || lat "$T/lfb" links
+
+# The head and lfb off this machine: whose the id is can't be known.
+lspec onnear "after: $(idof "$T/lfb/.jig/project/specs/near.md")"
+cp "$JIG_CONFIG" "$T/lrepos.json"; $J repos remove lfm >/dev/null; $J repos remove lfb >/dev/null
+msg="links: with the family's head not on this machine, a wait on another member's item is not called a wait on nothing, and the head is listed as not reached"
+expect_pass sh -c "$J links --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert d['open'] == [] and 'lfm' in [x['repo'] for x in d['not_reached']], d\""; [ "$fail" = 0 ] || $J links
+mv "$T/lrepos.json" "$JIG_CONFIG"
 }
 
 # ---------------------------------------------------------------- rig's git starts don't grow

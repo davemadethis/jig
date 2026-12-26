@@ -8064,6 +8064,7 @@ def repo_trunk(loc: Path) -> str:
     return t
 
 
+@functools.cache
 def cite_tags(loc: Path) -> list[str]:
     """The cited repo's release tags, oldest first."""
     pat = re.compile(TAG_PATTERN)
@@ -14241,7 +14242,17 @@ def known_items(snap: "Snapshot") -> set[str]:
 
 
 def _known_items(snap: "Snapshot") -> set[str]:
-    return set(item_index(snap)) | set(ended_items(snap)) | set(carried_items(snap)) | set(forwarded_items(snap))
+    return own_items(snap) | set(forwarded_items(snap))
+
+
+def own_items(snap: "Snapshot") -> set[str]:
+    """Each item whose state SNAP's trunk can say: one it has, ended or carried. One it only
+    forwarded is the other repo's."""
+    return read_once(_own_items, snap)
+
+
+def _own_items(snap: "Snapshot") -> set[str]:
+    return set(item_index(snap)) | set(ended_items(snap)) | set(carried_items(snap))
 
 
 def leaving_held(board: "Board") -> dict[str, str]:
@@ -15723,7 +15734,7 @@ def repo_states(snap: Snapshot) -> "Callable[[str], str]":
     and a split naming no ids says nothing landed.
     One its trunk doesn't know yet is a staged file still to do."""
     state = entry_states(snap)
-    known = set(item_index(snap)) | set(ended_items(snap)) | set(carried_items(snap))
+    known = own_items(snap)
     became = message_successors(trunk_messages(snap))
 
     def read(entry: str) -> str:
@@ -18207,7 +18218,8 @@ def update_blocked(why: list[str]) -> int:
 
 # What ties this repo to others (rules-roadmap.md, Links): a repo is tied to another by a cite, a wait,
 # a `head` or a `moved-from:` that names it, or by the same head, whichever of the two holds the name.
-# Every repo is read at its trunk, and nothing here refuses anything.
+# Every repo is read at its trunk, and in its folders for a staged file or spec no commit has yet.
+# Nothing here refuses anything.
 LINK_KINDS = {"cite": "Cited text to re-read", "wait": "Waits", "ring": "Rings of waits",
               "no item": "Waits on nothing", "half move": "Moves left half done",
               "two repos": "One item in two repos", "no repo": "Roadmap entries in no repo reached"}
@@ -18288,13 +18300,16 @@ class RepoLinks:
         """The repo whose item an id with no repo beside it is, as repo N writes it."""
         if iid in self.at:
             return n if n in self.at[iid] else self.at[iid][0]
-        return next((x for x in [n, *self.tied] if iid in known_items(self.snaps[x])), None)
+        order = [x for x in [n, *self.tied] if self.confs[x]]   # a repo not on jig has no items
+        # The repo that did the work before one that only forwarded it there.
+        return next((x for has in (own_items, known_items) for x in order if iid in has(self.snaps[x])), None)
 
     def called(self, n: str, iid: str) -> str:
         """An item as a line names it: its repo's name and its own."""
         f = self.heads[n].get(iid, ("",))[0]
         return f"{n}'s `{Path(f).stem if f else item_names(self.snaps[n]).get(iid, iid)}`"
 
+    @functools.cache
     def last_head(self, n: str, iid: str) -> dict:
         """An item's header in repo N, as it is or, once its file has gone, as it last was on trunk."""
         if iid in self.heads[n]:
@@ -18322,10 +18337,11 @@ class RepoLinks:
             self.plans[n] = (roadmap_phases(raw), roadmap_holders(raw)) if raw else ([], {})
         return self.plans[n]
 
+    @functools.cache
     def away(self, n: str) -> set[str]:
-        """The repos of products in N's glossary that aren't on this machine: while one is, an id no
-        repo reached has may be that repo's."""
-        owners = term_owners(self.snaps[n].show(GLOSSARY), set()).values()
+        """N's head and the repos of products in its glossary that aren't on this machine: while one
+        is, an id no repo reached has may be that repo's, or one's it would name."""
+        owners = [self.head[n], *term_owners(self.snaps[n].show(GLOSSARY), set()).values()]
         return {o for o in owners if o and self.repo(o) is None}
 
     def waits(self, n: str, iid: str) -> list[tuple[str, str | None, str, bool]]:
@@ -18378,9 +18394,10 @@ def links_report(root: Path, board: "Board", every: bool = False) -> dict:
     for n in ln.tied:
         for iid in ln.heads[n]:
             waits = ln.waits(n, iid)
-            if not waits or (near := ln.state(n, iid)) in ("done", "cancelled"):
-                continue
             edges[iid] = [i for _, _, i, _ in waits]
+            # A state reads every note its repo has: only an item that waits on another repo needs one.
+            if all(to in (n, None) for _, to, _, _ in waits) or (near := ln.state(n, iid)) in ("done", "cancelled"):
+                continue
             who = f"{ln.called(n, iid)} ({near})"
             for ref, to, item, hard in waits:
                 if to == "" and not (away := ln.away(ln.planner(n))):
@@ -18392,6 +18409,9 @@ def links_report(root: Path, board: "Board", every: bool = False) -> dict:
                 far = ln.state(to, item)
                 if not far:
                     sent = forwarded_items(ln.snaps[to]).get(item)
+                    if sent and ln.repo(sent) is None:
+                        gone.add(sent)
+                        continue
                     add("no item", [n, to], f"{who} waits on {ref}, which {to} doesn't have"
                         + (f": it was forwarded to {sent}" if sent else ""))
                 elif far != "done" and (hard or far != "cancelled"):
@@ -18401,9 +18421,11 @@ def links_report(root: Path, board: "Board", every: bool = False) -> dict:
                         and (frm := ln.last_head(to, item).get("moved-from")) and ln.repo(frm) == n:
                     add("half move", [n, to], f"{ln.called(to, item)} landed, moved from {n}, and {who}, "
                                               "which waited on it, hasn't started")
-    for ring in sorted(map(sorted, rings(edges))):
-        repos = sorted({ln.at[i][0] for i in ring})
-        if len(repos) > 1:
+    across = lambda ring: sorted({ln.at[i][0] for i in ring})
+    crossing = {i for ring in rings(edges) if len(across(ring)) > 1 for i in ring}
+    waiting = {i: edges[i] for i in sorted(crossing) if ln.state(ln.at[i][0], i) not in ("done", "cancelled")}
+    for ring in sorted(map(sorted, rings(waiting))):
+        if len(repos := across(ring)) > 1:
             add("ring", repos, f"{', '.join(ln.called(ln.at[i][0], i) for i in ring)}: each waits on another of "
                                "them, so none can start")
 
