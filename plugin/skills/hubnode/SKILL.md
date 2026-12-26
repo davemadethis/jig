@@ -461,7 +461,8 @@ column its waits put it in. Nothing writes a view file: states are read live.
 
 In a repo of a family (`jig status` prints its line), a change whose Touches cross two or more of the
 family's repos goes to the family's coordinator (`/jig:coordinator`), which settles it with
-each member's hubnode; you take your part as it sends it. Message the coordinator your
+each member's hubnode; you take your part as it sends it. It may speak through a subnode it keeps
+for this repo, whose first message says so: answer that one there. Message the coordinator your
 introductions name: the introductions file beside the repos list (`jig repos` prints its path),
 under this repo's name. None introduced: ask the owner to run `/jig:introduce` tagging the
 family's coordinator. None running: offer the owner a card to start one. Never search the

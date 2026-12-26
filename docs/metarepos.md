@@ -86,7 +86,8 @@ other repo isn't on this machine it refuses too, and names the repo as not reach
 ## Settlements
 
 A change that crosses the metarepo and its pararepos is settled by the family's coordinator
-(see [Workflows](workflows.md#coordinators)), with each repo's hubnode. Its settlement is one
+(see [Workflows](workflows.md#coordinators)), with each repo's hubnode, through the subnode it keeps
+for that repo. Its settlement is one
 staged `decisions` item in the metarepo's staging folder. The metarepo's hubnode resolves it into
 decision [records](glossary.md#record) on the owner's word, each point's ruling citing
 the positions it came from. The pararepos take their parts from those records, as from any
