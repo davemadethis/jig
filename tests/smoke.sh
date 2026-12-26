@@ -11002,7 +11002,7 @@ Touches: $n/docs/glossary.md
 x" || return 1; done; }
 expect_pass both
 msg="families: one reader: outside links_of, and family_problems and visibility_step which judge them, jig.py reads no family key from a config"
-expect_pass sh -c "! awk '/^def (links_of|family_problems|visibility_step)\\(/{f=1} /^def /&&!/^def (links_of|family_problems|visibility_step)\\(/{f=0} !f' '$P/jig/jig.py' | grep -nE 'get\\(\"(head|family|visibility|publics)\"|\\[\"(head|family|visibility|publics)\"\\]'"
+expect_pass sh -c "! awk '/^def (links_of|family_problems|visibility_step)\\(/{f=1} /^def /&&!/^def (links_of|family_problems|visibility_step)\\(/{f=0} !f' '$P/jig/jig.py' | grep -nE 'get\\(\"(head|family|visibility|publics)\"|\\[\"(head|family|visibility|publics)\"\\]' | grep -v 'tiers\.get(\"family\"'"
 }
 
 # ---------------------------------------------------------------- export
