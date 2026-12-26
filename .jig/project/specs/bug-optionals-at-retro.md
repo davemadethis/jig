@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/bug-optionals-at-retro.md
 source: /jig:fix, 2026-12-25, from a report by a repo on jig
+joined-from: 01MARJ6XB8JVS8V58PBGJKNTYH
 ---
 # bug-optionals-at-retro: the retro asks one question for the optional findings, naming each
 
