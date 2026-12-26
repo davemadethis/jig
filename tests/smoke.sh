@@ -3677,9 +3677,6 @@ expect_pass sh -c "grep -qx 'disable-model-invocation: true' '$P/../skills/grant
   && python3 -c \"import json; h = json.load(open('$P/../hooks/hooks.json'))['hooks']['PreToolUse']; assert any(x['matcher'] == 'Bash' and 'grant-guard.sh' in x['hooks'][0]['command'] for x in h)\""
 }
 
-# Sections in file order. Ones joined by a comma share state and run in one process, in
-# order: staging releases metarepo's $M; R6 as ints works in R6 takes' repo $R.
-# The slowest start first, so the run isn't waiting on one that started last.
 # ---------------------------------------------------------------- doc homes
 sec_structure() {
 # The repo's own files that hold its docs structure: levels, maps.
@@ -4482,6 +4479,7 @@ git switch -q main
 
 }
 
+# The slowest start first, so the run isn't waiting on one that started last.
 SLOW="entry_globs report_fixes"
 # ---------------------------------------------------------------- a / in a branch or job name
 sec_slash_names() {
@@ -12352,7 +12350,97 @@ expect_pass test "$rcs" = 22222222
 unset NM
 }
 
-UNITS="rules survey merge_derived update board_split systems worktree_setup worktrees metarepo,staging pararepo release cites r6_takes,r6_ints merge_after_sync repos stored_paths kinds workflow ledger_rows hardware entry_globs report_fixes removals feedback grant slash_names homes structure meta_docs agents_lines page_contract roadmap family roadmap_edit phase_types boundary decisions ideas ideas_meta ideas_labels supersede touches,touches_terms staging_batches findings glossary glossary_form headings check_levels role_line waiting cheaper_rounds next svg help entries repo_waits rig wave rig_speed rig_batch close versioning moves move claims inbox designer queue folders utf8 python crlf spaces privacy items family_items data families export git_env decide frozen autostart walkthrough firmware"
+# Sections in file order, one unit a line. Ones joined by a comma share state and run in one
+# process, in order: staging releases metarepo's $M; R6 as ints works in R6 takes' repo $R.
+# A new section goes beside the one nearest its subject, here and in the file, not last: two jobs
+# that add at one spot still conflict.
+UNITS="
+rules
+survey
+update
+board_split
+systems
+worktree_setup
+worktrees
+metarepo,staging
+pararepo
+cites
+release
+r6_takes,r6_ints
+merge_after_sync
+repos
+stored_paths
+workflow
+next
+kinds
+ledger_rows
+hardware
+entry_globs
+report_fixes
+removals
+feedback
+grant
+structure
+homes
+agents_lines
+meta_docs
+glossary
+slash_names
+page_contract
+family
+roadmap_edit
+roadmap
+phase_types
+boundary
+decisions
+ideas
+ideas_labels
+ideas_meta
+supersede
+touches,touches_terms
+staging_batches
+merge_derived
+findings
+headings
+cheaper_rounds
+waiting
+check_levels
+role_line
+svg
+help
+entries
+repo_waits
+rig
+wave
+versioning
+moves
+rig_speed
+rig_batch
+close
+claims
+inbox
+designer
+queue
+move
+glossary_form
+folders
+utf8
+python
+crlf
+spaces
+privacy
+families
+export
+data
+items
+family_items
+decide
+git_env
+frozen
+autostart
+walkthrough
+firmware
+"
 
 if [ "${1:-}" = --list ]; then echo $UNITS | tr ' ,' '\n\n'; exit 0; fi
 if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, its output to a file
@@ -12390,7 +12478,7 @@ for want in "$@"; do               # a section named on its own runs its whole u
   u=$(echo $UNITS | tr ' ' '\n' | grep -E "(^|,)$want(,|\$)") || { echo "no section $want: see --list" >&2; rm -rf "$RUN"; exit 2; }
   case " $pick " in *" $u "*) ;; *) pick="$pick $u" ;; esac
 done
-[ -n "$pick" ] || pick=$UNITS
+[ -n "$pick" ] || pick=$(echo $UNITS)   # on one line: the matches below look for " <unit> "
 for f in $(declare -F | awk '$3 ~ /^sec_/ {print substr($3, 5)}'); do   # a section UNITS forgot never runs
   case " $(echo $UNITS | tr , ' ') " in *" $f "*) ;; *) bad "section $f is not in UNITS" ;; esac
 done
