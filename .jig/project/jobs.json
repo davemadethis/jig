@@ -18,21 +18,6 @@
     "reserved": {},
     "check": "batch"
   },
-  "walkthrough": {
-    "spec": ".jig/project/specs/walkthrough.md",
-    "state": "gated",
-    "after": [],
-    "owns": [
-      "plugin/skills/walkthrough/SKILL.md"
-    ],
-    "shares": [
-      "plugin/skills/help/SKILL.md",
-      "tests/smoke.sh",
-      "CHANGELOG.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "usher-skill": {
     "spec": ".jig/project/specs/usher-skill.md",
     "state": "claimed",

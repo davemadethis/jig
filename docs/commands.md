@@ -45,6 +45,7 @@ The [inventory](#inventory) at the end lists every command, action word, flag an
 - `/jig:subnode` checks a session in as a [subnode](glossary.md#subnode): one [role](glossary.md#role) on one job.
 - `/jig:coordinator` settles a change that crosses a family's repos with each member's hubnode, from a coordinator repo: its hubnode coordinates the family coordinators, and each subnode is one family's coordinator.
 - `/jig:retro` settles a release's deferred findings (and, for a milestone, its workarounds) with you and writes the release's retro, which `jig release` waits for while any wait; at the end of a task it turns a repeated fix into a skill or a line of process.
+- `/jig:walkthrough` turns the steps a session just handed you into one step at a time, with two buttons: "Done, next step" brings the next, and "It didn't work" asks what happened and revises the steps left. It runs only when you call it.
 
 ## The hubnode's
 
@@ -374,5 +375,6 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `/jig:subnode` | 0.3.0 | owner, or the model when the task calls for it | Check in as a subnode - a session that takes one role (drafter, investigator, worker, reviewer, checker or publisher) on one job and works only in its worktree, or coordinates one family from a coordinator repo, and reports back to the hubnode |
 | `/jig:survey` | 0.3.0 | owner, or the model when the task calls for it | Read-only inventory of this repo against the jig shape - stray documents, oversized always-loaded files, docs that drifted from the code, missing pieces |
 | `/jig:update` | 0.3.0 | owner only | Bring a repo already running jig to this release - replace jig's own files (the checker, the rulesets, the templates), reinstall the hooks, carry out the page moves the owner approved in the findings record, and list what the repo's own files need by hand |
+| `/jig:walkthrough` | next | owner, or the model when the task calls for it | Turn the steps a session just handed the owner into a walkthrough - one step at a time, with two buttons, "Done, next step" and "It didn't work" - and revise the steps left when one fails |
 | `/jig:wave` | next | owner, or the model when the task calls for it | Plan a wave and start it on the owner's yes - run jig wave plan for the first wave or the roadmap scope named, read its findings against the specs, and put one launch card to the owner - what would collide, the shared files in merge order and the sessions it takes, with a recommendation |
 | `/jig:worker` | 0.18.0 | owner, or the model when the task calls for it | The worker - build a job's spec in its worktree, prove it with evidence, hand off, fix blocking findings and resolve syncs, all in one session |
