@@ -44,7 +44,8 @@ The [inventory](#inventory) at the end lists every command, action word, flag an
 - `/jig:reviewer` gives the diff a fresh-context review, once per [handoff](glossary.md#handoff).
 - `/jig:checker` runs the complete suite for a gate, a [batch](glossary.md#batch) or a release.
 - `/jig:database` holds how to model a PostgreSQL database to jig's data rules, for a repo whose config sets `data`: a session loads it before a table, view, index, role or migration changes. See [data](data.md).
-- `/jig:esp-idf` holds the base ESP-IDF conventions for ESP32-family boards: a session loads it for a task on firmware built with ESP-IDF. A repo that needs its own version of either copies it to `.claude/skills/<name>/`, without its first line, and sessions read that one; `/jig:update` shows how it differs from jig's.
+- `/jig:esp-idf` holds the base ESP-IDF conventions for ESP32-family boards: a session loads it for a task on firmware built with ESP-IDF.
+- A repo that needs its own version of `/jig:database` or `/jig:esp-idf` copies the skill's folder to `.claude/skills/<name>/`, without the line under the frontmatter that points to the repo's copy, and sessions read that one. `/jig:update` shows how it differs from jig's.
 - `/jig:subnode` checks a session in as a [subnode](glossary.md#subnode): one [role](glossary.md#role) on one job.
 - `/jig:coordinator` settles a change that crosses a family's repos with each member's hubnode, from a coordinator repo: its hubnode coordinates the family coordinators, and each subnode is one family's coordinator.
 - `/jig:retro` settles a release's deferred findings (and, for a milestone, its workarounds) with you and writes the release's retro, which `jig release` waits for while any wait; at the end of a task it turns a repeated fix into a skill or a line of process.

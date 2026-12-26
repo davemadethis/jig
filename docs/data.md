@@ -106,8 +106,7 @@ first release asks for.
 By hand, in a repo with a database:
 
 1. Set `data` in `.jig/process/config.json`, with at least `schema`, `app_role` and `migrations`.
-2. Run `/jig:update`. It writes `rules-data.md`. The `database` skill ships with jig, so
-   there is nothing to copy.
+2. Run `/jig:update`. It writes `rules-data.md`. The `database` skill ships with jig.
 3. Run `jig schema setup --existing` on the owner's word that `$<url_env>` holds the development
    database, or `jig schema setup` on a new one ([commands](commands.md)); the roles,
    `search_path` and TLS stay the `database` skill's steps.

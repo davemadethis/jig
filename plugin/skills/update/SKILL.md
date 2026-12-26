@@ -59,13 +59,14 @@ session. List each entry that sets a model, tier or effort, or says who runs a s
 merge, with what owns that step now (`jig roles`, the role or node,
 `.jig/process/rules/rules-workflow.md` § Workflow). Retire an entry only on the owner's yes; jig.py never reads memory.
 
-**The repo's copies of jig's skills.** jig's skills load from the plugin; a repo keeps a copy in
-`.claude/skills/<name>/` only to customize one. For each folder there that
-`${CLAUDE_PLUGIN_ROOT}/skills/` also has, compare the two, leaving out the line at the top of
-jig's that sends a reader to the repo's copy. Identical: list it as one the owner can delete,
-since jig's then loads. Different: show each difference, what jig's says and what the copy says,
-and ask the owner to take jig's text or leave the copy's, one answer for each. Change or delete a
-copy only on a yes, after `--apply` when there is one, in the same uncommitted change.
+**The repo's copies of jig's skills.** jig's skills load from the plugin. The ones a repo may
+customize open, under their frontmatter, with a line that sends a reader to the repo's copy, in
+`.claude/skills/<name>/`. For each such skill in `${CLAUDE_PLUGIN_ROOT}/skills/` with a copy there,
+compare the two, ignoring that line on both sides. A copy that kept the line sends its reader back
+to itself: offer to remove it. Identical: list it as one the owner can delete, since jig's then
+loads. Different: show each difference, what jig's says and what the copy says, and ask the owner
+to take jig's text or leave the copy's, one answer for each. Change or delete a copy only on a
+yes, after `--apply` when there is one, in the same uncommitted change.
 
 **One answer per finding, recorded.** Each finding carries its id, `<kind>:<path>`, and its
 recorded state. List the findings with their ids and take one answer for each: yes; defer, and
