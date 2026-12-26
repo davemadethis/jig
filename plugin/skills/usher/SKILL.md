@@ -79,7 +79,7 @@ a step in.
 
 **Variables.** Before writing any env file, run `git check-ignore -q .env`. If it isn't ignored,
 add `.env` to `.gitignore`; if `git ls-files .env` shows it is tracked, stop and tell the owner.
-Run `git check-ignore -v .env.tpl` too: a pattern such as `.env*` hides it from the commit, so
+Run `git check-ignore -q .env.tpl` too: a pattern such as `.env*` hides it from the commit, so
 show the owner the `!.env.tpl` line that brings it back and add it on their yes. Then add the
 module's `Env:` fragment to this repo's `.env.tpl`, and no other module's:
 
@@ -96,11 +96,17 @@ them to run themselves, with no value in them. Don't run them.
 module's own migration command.
 
 `jig schema check` works on PostgreSQL only
-(`${CLAUDE_PLUGIN_ROOT}/templates/jig/process/rules/rules-data.md`). For any other database, leave `data` in `.jig/process/config.json` and `check.sh` alone, and say why. For
-PostgreSQL, ask whether to turn the check on, and say what it needs from then on: the variable
-holding the database's URL set, PostgreSQL's client tools installed, and the schema in the
-database, which `jig schema setup` creates. The check fails until all three are there. On a no,
-change neither file. On a yes, show and make two edits:
+(`${CLAUDE_PLUGIN_ROOT}/templates/jig/process/rules/rules-data.md`). For any other database, leave
+`data` in `.jig/process/config.json` and `check.sh` alone, and say why. For PostgreSQL, ask
+whether to turn the check on, and say what it needs from then on, all of it the owner's to do:
+
+- the variable holding the database's URL, set;
+- PostgreSQL's client tools, installed;
+- the schema in the database, which `jig schema setup` creates;
+- `data.app_role` in the config, the role the app connects as (`/jig:init` step 5).
+
+Say too that from then on the check holds the data rules on every table. On a no, change neither
+file. On a yes, show and make two edits:
 
 1. Set `data.schema` in `.jig/process/config.json`, keeping every other key. A value already there
    stays. Otherwise ask for the schema's name, and in a member of a family offer its head's. It is
@@ -108,9 +114,10 @@ change neither file. On a yes, show and make two edits:
 2. Uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`; add it if the script
    has none. Make this the last edit of the whole run, after The pointer in `AGENTS.md`.
 
-A failing check after that edit is expected and the owner's to clear: never work around it. Tell
-them that `jig survey` reads the committed config, so it can confirm the step only once they
-commit, and that `/jig:init` step 5 lists the rest of the data rules' setup.
+After that edit a failing `jig schema check` step is expected, and the owner's to clear: never
+work around it. A failure in any other step of `check.sh` is not: look into it. Tell the owner
+that `jig survey` reads the committed config, so it can confirm the step only once they commit,
+and that `/jig:init` step 5 lists the rest of the data rules' setup.
 
 ## 4. The pointer in `AGENTS.md`
 
