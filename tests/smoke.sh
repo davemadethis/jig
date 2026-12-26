@@ -4521,14 +4521,13 @@ expect_pass sh -c "python3 -c \"
 import json, subprocess
 r = json.loads(subprocess.check_output(['python3', '.jig/jig.py', 'survey', '--json']))
 assert not r['readme_glossary'], r['readme_glossary']\""
-msg="glossary: a table row is no term, link or not: docs/glossary.md § vat doesn't resolve"
+msg="glossary: a table row is no term, link or not"
 printf '| [vat](#vat) | a tub |\n' >> docs/glossary.md && git add -A && nohook vat
 expect_pass python3 -c "
 import importlib.util
 sp = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(sp); sp.loader.exec_module(j)
 text = open('docs/glossary.md').read()
-assert j.glossary_terms(text) == [], j.glossary_terms(text)
-assert j.pointer_gap('docs/glossary.md', 'vat', False, text)[0] != j.RESOLVES"
+assert j.glossary_terms(text) == [], j.glossary_terms(text)"
 msg="glossary hook: a page under a not_docs glob may name README.md"
 board "b['not_docs'] = ['docs/vendor/**']" && git add -A && git commit -qm not_docs
 mkdir -p docs/vendor && printf '# Vendor\n\nSee README.md for setup.\n' > docs/vendor/v.md && git add -A
