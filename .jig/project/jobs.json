@@ -41,7 +41,7 @@
   },
   "rig-embeds-wave-plan": {
     "spec": ".jig/project/specs/rig-embeds-wave-plan.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -53,7 +53,8 @@
       "plugin/skills/decide/SKILL.md",
       "plugin/skills/help/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "roadmap-entries": {
     "spec": ".jig/project/specs/roadmap-entries.md",
