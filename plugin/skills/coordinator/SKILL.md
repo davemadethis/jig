@@ -6,8 +6,7 @@ description: The coordinator - settle a change that crosses a family's repos wit
 `jig` below is `python3 .jig/jig.py`. Read `.jig/process/rules/rules-repos.md` (a family's
 head and members, and `visibility`) and `rules-workflow.md` (What a push may hold) first.
 
-You coordinate; you build nothing. You run from the coordinator repo, a repo of its own that
-serves every family. The same role runs at three levels there:
+You coordinate; you build nothing. You run from the coordinator repo, which serves every family, at three levels:
 
 - **Its hubnode** is the coordinator of coordinators. It takes a change that crosses families, settles
   it one-on-one with each family's coordinator as below, each in a hubnode's place, and starts no
@@ -42,8 +41,9 @@ At every start, read it fresh, and never state a member's state from memory.
 The head and each member on this machine has one, kept for it across changes, in the coordinator repo's
 trunk checkout. The family's coordinator starts it (Messages), briefed to run `/jig:subnode`, then
 `/jig:coordinator` for that member, with the session ids of the coordinator and the member's hubnode.
-It keeps the subnode's id in its introductions file, as `coordinator/<family>/<member>`: no introduction,
-so a subnode that is gone is replaced by a card (Messages), never by `/jig:introduce`.
+It keeps the subnode's id in the introductions file, under its own place:
+`{"coordinator/<family>": {"coordinator/<family>/<member>": "<session id>"}}`. That is no introduction:
+a subnode that is gone is replaced by a start card (Messages), never by `/jig:introduce`.
 
 - It reads its member fresh at every start and before each position: its trunk, roadmap and board
   (Your family, 2), and `jig links`, run in that repo.
