@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/bug-rig-keys.md
 source: /jig:fix, 2026-12-25, from section 2 of a report by a repo on jig
+split-from: 01MARJ6XB9T7C7MZQF73KT9855
 ---
 # bug-rig-keys: a stored rig judgment lasts until something it was made from changes
 

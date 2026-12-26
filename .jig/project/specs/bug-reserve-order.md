@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/bug-reserve-order.md
 source: /jig:fix, 2026-12-25, from section 1 of one report by a repo on jig
+split-from: 01MARJ6XB9T7C7MZQF73KT9855
 ---
 # bug-reserve-order: jobs with reserved numbers merge as they are ready, and a number trunk has passed is refused
 
