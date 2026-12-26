@@ -5,6 +5,7 @@ kind: spec
 change: new
 destination: .jig/project/specs/tests-rewrite.md
 source: the owner / 2026-12-24
+after: tests-by-module, review-to-cut
 ---
 
 # tests-rewrite: once the cuts have landed, jig's tests are rewritten, module by module

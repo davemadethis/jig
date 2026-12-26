@@ -19,11 +19,14 @@ Source: a repo on jig / 2026-11-26 (staged as feedback-2026-11-26-proportional-c
 Source: the owner, 2026-12-16, in jig's hubnode session, after privacy-tokens took five review rounds to route every repo name, written by hand in about fifty places, through one function: "how can we make sure jig doesn't allow us to build another piece of software like this". On hostile tests: "Keep change 4".
 Source: the owner, 2026-12-24 (staged as tests-by-module-after-second-trim.md, `01MAMFJC8HT1HZ223C24N1KYWK`), on `jig-modules` and this spec: "could we already update it for what we've done so far?" Then: "Sounds like we can stage those, get the hubnode to settle them, so that thread can settle".
 
+Build after `jig-modules`
+
 ## Intent
 jig's tests are one file per module. A change runs its modules' tests, and each test starts from a stock setup copied in, not rebuilt every time.
 
 ## Done when
 - [ ] `tests/smoke.sh` is split into one test file per module of `jig-modules`, `cites` and `links` included, each listed under its system's tests in jig's `systems.json`. They still run through `jig queue`, `--list` names them, and a module's test file runs alone. Each case moves to its module's file and onto a stock setup, and no case changes what it asserts.
+- [ ] No one list names the sections of more than one test file: each file lists its own, one a line, and `--list` reads them all.
 - [ ] `jig next` names the test files for a job's diff from the systems map: the changed modules' tests, then those of modules that import them.
 - [ ] The worker skill says: before handing off, run the test files `jig next` names, not a set picked by eye. One sentence, in the place `check-records` gives the worker's two levels of check.
 - [ ] Common setups are stock setups, kept under `.git/jig/setups/`:

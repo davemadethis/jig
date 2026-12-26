@@ -19,12 +19,17 @@
       "page": "docs/commands.md",
       "tests": [
         "update",
-        "update_per_file",
-        "init_old_board",
         "folders",
         "feedback",
         "hardware",
-        "tests/redocument-fixture.sh"
+        "tests/redocument-fixture.sh",
+        "firmware",
+        "autostart",
+        "python",
+        "git_env",
+        "crlf",
+        "utf8",
+        "spaces"
       ]
     },
     "data": {
@@ -52,7 +57,8 @@
       "tests": [
         "worktree_setup",
         "families",
-        "export"
+        "export",
+        "privacy"
       ]
     },
     "jobs": {
@@ -76,10 +82,11 @@
         "touches",
         "touches_terms",
         "waiting",
-        "entries", "repo_waits",
-        "holds_update",
-        "holders",
-        "slash_names"
+        "entries",
+        "repo_waits",
+        "slash_names",
+        "worktrees",
+        "frozen"
       ]
     },
     "metarepos": {
@@ -102,23 +109,19 @@
       "tests": [
         "metarepo",
         "pararepo",
-        "pararepo_commands",
         "entry_globs",
-        "sync_buffer",
-        "buffer_answered",
-        "pointers",
         "meta_docs",
         "family",
-        "family_report",
         "ideas_meta",
         "moves",
         "move",
-        "movein",
         "inbox",
         "designer",
-        "pin_bump",
         "repos",
-        "stored_paths"
+        "stored_paths",
+        "family_items",
+        "kinds",
+        "cites"
       ]
     },
     "records": {
@@ -160,7 +163,6 @@
         "decisions",
         "supersede",
         "ideas",
-        "ideas_fold",
         "ideas_labels",
         "roadmap",
         "roadmap_edit",
@@ -169,16 +171,16 @@
         "glossary_form",
         "staging",
         "staging_batches",
-        "merge_log",
         "release",
         "versioning",
         "claims",
-        "sweep",
         "ledger_rows",
         "report_fixes",
         "removals",
         "boundary",
-        "tests/roadmap.py"
+        "tests/roadmap.py",
+        "items",
+        "survey"
       ]
     },
     "workflows": {
@@ -214,9 +216,10 @@
         "rig_speed",
         "close",
         "svg",
-        "update_roles",
         "help",
-        "decide"
+        "decide",
+        "wave",
+        "grant"
       ]
     },
     "interoperability": {

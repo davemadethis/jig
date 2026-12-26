@@ -37,6 +37,8 @@ Source: a repo on jig, 2026-12-15: "A failing test made to pass by changing its 
 Source: a repo on jig, 2026-12-21: "`jig next` asked for a review-change after a commit that held only the note and the deferred file, while `jig gate` accepted it." (staged as feedback-2026-12-21-next-and-gate-disagree-on-deferred.md)
 Source: a repo on jig, 2026-12-22, issue 2: "A deferred row's rewording, or one sentence a review asked for, costs a whole review-change"; the refusal names "a fix or a hand-resolved sync", neither of which happened (staged as feedback-2026-12-22-model-version-stop-and-deferred-row-review.md)
 
+Build after `check-records`
+
 ## Intent
 A handoff commit files its note, and the job's deferred file, and nothing else. Findings about evidence or paperwork block the handoff but cost no strike, and fixing one needs no new review or check. A change to records or docs alone needs no review-change. A review's whole result, not only its blocking count, decides what `jig next` names, and a review is recorded at the commit it read. A defect in the product's code outranks any finding about prose, and is never deferred to finish a step of jig's.
 
@@ -113,6 +115,7 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - The owner, 2026-12-01, on over-checking: "I want to make sure we catch every case of over-checking and over-testing"; on applying test records to other stages, which skipped steps need a catch, and more clean-sync-like cases: "yes, write them all." This spec takes reviews, gates and page checks kept by content, the comments-only proof, the test-only PASS-count catch and the waived list; `check-records` takes the result cache and the release's one review of the waived list.
 - The owner, 2026-12-01, when a 6-line docs addition blocked systems-map's handoff on a review: "Skip the review for a docs change. Just make the change." Asked whether the planned light docs review was more work than listing each sentence with its code in the note: "yes, amend handoff-review-flow". The docs review session and its `--docs` flag are dropped.
 - The owner, 2026-11-30, fork 3: evidence findings block the handoff but cost no strike, "and I'd argue that fixing one doesn't merit another review or check."
+- Before a note exists, an evidence finding is a Done when item the builder's report doesn't answer or doesn't show (`bug-done-when-before-review`); an item the diff doesn't meet is a code finding.
 - The owner, on how a handoff names deferred findings: the note's `Deferred:` line links the job's deferred file. The note keeps each round's counts in `## Review`, and the findings' text lives only in the deferred file ("Settled").
 - From `review-cost` (the owner, 2026-11-25): "overcorrecting. one round of should-fix with the hubnode stays. what we need to cut back on are subsequent rounds without intervention … and the hubnodes freedom to take tons of optionals … my idea is no more optionals than there are should-fix."
 - The owner, 2026-12-25, on a worker starting its own investigator: "let them start one, then try it's fixes, but ask it to start the second in a new session, leading to a stall that I have to check". `wave-plan` builds it; the owner's yes the same day covered this spec's matching line.
