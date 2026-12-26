@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/bug-done-when-before-review.md
 source: /jig:fix, 2026-12-25, from a report by a repo on jig
+joined-from: 01MARJ6XAX0QW9RVXEQH004FC1
 ---
 # bug-done-when-before-review: the worker answers each Done when item before a review, not after the last one
 
