@@ -1936,7 +1936,7 @@ def cmd_hook(root: Path, args) -> int:
 def cmd_status(root: Path, args) -> int:
     board = Board.load(root)
     trunk = board.trunk
-    if line := links_line(links_report(root)):
+    if line := links_line(links_report(root, board)):
         print(line)
     # On a job's branch, that job's manifest next: what a subnode checks in with.
     name, job = board.job_for_branch(git("branch", "--show-current"))
@@ -10744,6 +10744,7 @@ def entry_labels(name: str, e: dict) -> set[str]:
     return {n for n in {name, Path(e["path"]).name} | repo_names(e) | repo_identity(checkout_of(e)) if n}
 
 
+@functools.cache
 def remote_address(path: Path) -> str:
     """Where a checkout is fetched from, as anyone would write it; empty when it has no remote."""
     url = git("remote", "get-url", "origin", cwd=str(path)) if (path / ".git").exists() else ""
@@ -18202,9 +18203,9 @@ LINK_KINDS = {"cite": "Cited text to re-read", "wait": "Waits", "ring": "Rings o
 class RepoLinks:
     """The repos `jig repos` lists on this machine, this one (`me`) first, and what each names in others."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, board: "Board"):
         here = main_root()
-        self.me = my_entry(here) or Board.load(root).data.get("name") or here.name
+        self.me = my_entry(here) or board.data.get("name") or here.name
         self.locs: dict[str, Path] = {self.me: here}
         # A second checkout of a repo is that repo: read apart, every item would be in two.
         self.twin: dict[str, str] = {}
@@ -18227,7 +18228,7 @@ class RepoLinks:
             loc = self.locs[n]
             if not (loc / CONFIG).is_file():
                 return {}, "", ""
-            conf = config_of(trunk_show(loc, CONFIG) or "") if n == self.me else listed_config(n) or {}
+            conf = board.data if n == self.me else listed_config(n) or {}
             return (item_heads(self.snaps[n]), cites_raw(root) if n == self.me else trunk_show(loc, CITES) or "",
                     links_of(conf).head or "")
         with pool:
@@ -18286,11 +18287,11 @@ class RepoLinks:
                      if (h := item_header(t)[0]).get("id") == iid), {})
 
 
-def links_report(root: Path, every: bool = False) -> dict:
+def links_report(root: Path, board: "Board", every: bool = False) -> dict:
     """What `jig links` prints: `open`, each unsettled link as its kind, its repos and its line;
     `scopes`, each scope other repos wait on; `not_reached`, each repo named and not on this machine.
     This repo's own, or, for EVERY, that of each repo tied to it."""
-    ln = RepoLinks(root)
+    ln = RepoLinks(root, board)
     out: list[dict] = []
     gone: set[str] = {x for n in (ln.tied if every else [ln.me]) for x in ln.names[n] if ln.repo(x) is None}
     ours = lambda *repos: every or ln.me in repos
@@ -18408,7 +18409,7 @@ def links_text(links: dict) -> str:
 
 
 def cmd_links(root: Path, args) -> int:
-    links = links_report(root, args.all)
+    links = links_report(root, Board.load(root), args.all)
     if args.json:
         print(json.dumps(links, indent=2, sort_keys=True))
         return 0
@@ -19069,7 +19070,7 @@ def cmd_rig(root: Path, args) -> int:
         return 0
     state = rig_state(root, board)
     # What ties this repo to others (rules-roadmap.md, Links): reported, never refused here.
-    state["links"] = links_report(root)
+    state["links"] = links_report(root, board)
     # A token is read here with its repo beside it: this machine's reader only, never written. The
     # JSON keeps its values as they are, and names the tokens apart.
     names = token_names()
