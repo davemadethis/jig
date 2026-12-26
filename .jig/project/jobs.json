@@ -1,7 +1,7 @@
 {
   "roadmap-entries": {
     "spec": ".jig/project/specs/roadmap-entries.md",
-    "state": "gated",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
@@ -31,7 +31,7 @@
   },
   "bug-one-judge": {
     "spec": ".jig/project/specs/bug-one-judge.md",
-    "state": "gated",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
@@ -49,7 +49,7 @@
   },
   "walkthrough": {
     "spec": ".jig/project/specs/walkthrough.md",
-    "state": "gated",
+    "state": "ready",
     "after": [],
     "owns": [
       "plugin/skills/walkthrough/SKILL.md"
