@@ -41,6 +41,12 @@ per public, keyed by the public's name:
   `session`, `path`, `repo`, `family`, `key`. It is the only exception there is, and it is a
   path's, never a line's.
 - `check` is the command that builds and tests the public on its own.
+- `root`, optional, is a folder of the private repo that becomes the public's top level, so one repo
+  can publish several products: with `"root": "widget"`, `widget/README.md` is the public's
+  `README.md`. Every file outside it is private for that public with no line listing it,
+  whatever the globs match; inside it every file is classified as above, and it is its `AGENTS.md`
+  that `public` may not hold. The globs, `allow`'s too, still name each file by its path
+  in the private repo. A `root` holding no tracked file is refused, and no two publics' roots may be the same folder or one inside the other.
 
 The hook refuses a public the config lists with no classification, and a classification for a
 repo the config doesn't list: a public's classification is never defaulted. The file is the
@@ -54,7 +60,8 @@ repo's (`rules-workflow.md`, What a push may hold): write what the public calls 
 `jig export [<public>] [<tag>]`, the publisher's step (the public is needed only when there are
 several; the tag defaults to the newest release tag):
 
-1. Builds the public's tree from the tag: every file its `public` globs match, each span from
+1. Builds the public's tree from the tag: every file its `public` globs match, at its path below
+   `root` when there is one, each span from
    &lt;!-- private --&gt; to &lt;!-- /private --&gt; cut from markdown, an `AGENTS.md` saying
    the repo is published from a private source and reads contributions as input, and the public's
    config. A mark it can't cut refuses the export, naming its line, in code or not, and so does a
@@ -69,8 +76,13 @@ several; the tag defaults to the newest release tag):
    under the GitHub name and no-reply address `jig privacy identity` saved, tags it with the
    release's tag, and prints the diff's summary and the push command. It never pushes.
 
+A release that leaves a public's tree as its last export wrote it gives that public no commit and
+no tag, and the export says so and exits 0. One release is one version: every public it does write
+takes the release's tag, and a `publish.sh` that acts on a public skips one without it.
+
 `jig export --check [<public>] [<tag>]` exits 0 only when each public's clone at the tag (or the
-one named) is the export of the private repo's tag, file for file; with several publics and none
+one named) is the export of the private repo's tag, file for file, or has no such tag because its last
+export before it already is; with several publics and none
 named it needs the tag.
 
 In a repo that exports, `jig release` tags and stops before `publish.sh`: it prints the

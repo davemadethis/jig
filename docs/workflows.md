@@ -124,7 +124,9 @@ private repo is the source of truth and each of its publics is generated from it
 `visibility: private` in `.jig/process/config.json`, with its publics listed in
 `publics`, makes a repo export. Its
 `.jig/process/export.json` lists every tracked file as public or private, once per public, and the
-commit hook refuses a file in neither list or in both. `.jig/` is always private. Its pushes go only to
+commit hook refuses a file in neither list or in both. A public's classification may name a `root`
+folder, which becomes the public's top level and leaves everything outside it private, so one private repo
+can publish several products, each from its own folder. `.jig/` is always private. Its pushes go only to
 remotes nobody else can read.
 
 Each release, the publisher runs `python3 .jig/jig.py export <public> <tag>` for each public. The export takes the
@@ -132,9 +134,10 @@ public files, cuts each span from &lt;!-- private --&gt; to its close from markd
 agent instructions. It scans the result for what every commit is searched for, asked from the public's side
 (its family plain, every other repo its token), and for private keys, and refuses on any find, or on a private mark it can't cut.
 Then it builds and tests the result on its own, with the `check` command `export.json` names.
-Only then does it commit it to the public clone as one commit, tagged with the release. It never
+Only then does it commit it to the public clone as one commit, tagged with the release. A public whose
+files the release left unchanged gets no commit and no tag. It never
 pushes: you read the diff the publisher reports, and the push waits for your word.
-`python3 .jig/jig.py export --check` confirms each public's tag is the export, file for file, and
+`python3 .jig/jig.py export --check` confirms each public's tag is the export, file for file, or that the release left it unchanged, and
 `python3 .jig/jig.py family` shows each public's state.
 
 What strangers send back, issues and pull requests, you read on the public remote: no session
@@ -191,7 +194,10 @@ name, head and members, or the head it couldn't find.
 
 A roadmap scope with two or more specs that can start on one yes is a wave: at least one can start
 now, and the rest wait only on others in the wave or on open jobs. The rig prints one `wave:` line
-for it, `/jig:wave` plans it with you, and the rig offers it as one decision. On your yes the
+for it and offers it as one decision. The first wave comes as a launch card that carries its plan:
+what would collide, the sessions it takes, and the shared files in merge order. `/jig:wave` goes
+straight to that card, for the first wave or the scope you name, without the rest of the rig.
+`/jig:rig auto` starts a wave only when its plan finds nothing. On your yes the
 hubnode starts one worker for every spec on that turn, so no later step waits on you to start one. A
 spec that can start now opens as a job. A spec that waits has its worker read the spec and the code
 it waits for, send a short plan, and hold; when that job merges, the hubnode opens the spec's job
