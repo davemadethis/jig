@@ -1001,9 +1001,12 @@ def role_lines(roles: dict) -> str:
 def flow_lines(exports: bool = False) -> str:
     def label(step: str) -> str:
         return f"{step} ({step_owner(step)})" if step_owner(step) else step
+
+    def labels_of(part: str) -> str:
+        return "".join(label(w) if i % 2 == 0 else w for i, w in enumerate(re.split(r"( \+ | \| )", part)))
     out = []
     for name, f in flows_for(exports).items():
-        steps = " ".join(f"{link} {''.join(label(w) if i % 2 == 0 else w for i, w in enumerate(re.split(r'( \+ | \| )', part)))}".strip()
+        steps = " ".join(f"{link} {labels_of(part)}".strip()
                          for link, part in flow_steps(name, exports))
         out.append(f"{name}: {steps}")
         out.append(f"  trigger: {f['trigger']}" + (f"; controls: {f['controls']}" if f["controls"] else ""))
@@ -10955,7 +10958,7 @@ def my_entry(me: Path | None = None) -> str | None:
     # A clone made from this checkout's folder is fetched from it: the same repo too.
     mine = {here, me.resolve().as_posix().casefold()} - {""}
     for n, e in load_repos().items():
-        path = Path(e["path"])
+        path = checkout_of(e)
         there = remote_address(path)
         if path.resolve() == me.resolve() or there in mine or (
                 there and not https_form(there) and Path(there).resolve().as_posix().casefold() in mine):
@@ -11023,8 +11026,7 @@ def as_bytes(s: str) -> bytes:
 
 def entry_labels(name: str, e: dict) -> set[str]:
     """Every name a listed repo goes by: the listed one, its aliases, its folder, its own."""
-    path = Path(e["path"])
-    return {n for n in {name, path.name} | repo_names(e) | repo_identity(path) if n}
+    return {n for n in {name, Path(e["path"]).name} | repo_names(e) | repo_identity(checkout_of(e)) if n}
 
 
 def remote_address(path: Path) -> str:
@@ -11086,7 +11088,8 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
         tok = repo_token(n, key) or "its token"
         into = lambda m, t=tok: t + (m.group("rest") or "").replace("\\", "/")
         # A path into its folder keeps the path inside it: repo-3f9a2c1b/docs/x.md.
-        out.append(("path", into, re.compile(re.escape(Path(e["path"]).as_posix()) + rf"(?P<rest>/{rest})?(?![\w-])")))
+        for at in sorted({Path(e["path"]).as_posix(), checkout_of(e).as_posix()}):
+            out.append(("path", into, re.compile(re.escape(at) + rf"(?P<rest>/{rest})?(?![\w-])")))
         for lb in sorted(entry_labels(n, e), key=len, reverse=True):
             if not name_in(lb, allowed) and re.search(r"\w", lb):
                 out.append(("repo", tok, re.compile(whole(lb), re.I)))
@@ -11732,7 +11735,7 @@ def cmd_identity(args) -> int:
     else:
         die("which GitHub account? `jig privacy identity --github <name> --id <number>` "
             "(the number is `id` at https://api.github.com/users/<name>)", 2)
-    repos = [Path(e["path"]) for e in load_repos().values() if Path(e["path"]).is_dir() and git("rev-parse", "--git-dir", cwd=e["path"])]
+    repos = [p for p in map(checkout_of, load_repos().values()) if p.is_dir() and git("rev-parse", "--git-dir", cwd=str(p))]
     names, emails = set(was.get("names", [])) | set(args.name or []), set(was.get("emails", [])) | set(args.email or [])
     sets, drops = [], []
     for key in AUTHOR_KEYS:
@@ -11804,7 +11807,7 @@ MARKS = ("<!-" + "- private -->", "<!-" + "- /private -->")
 KEY_HEADER = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----")
 # The kinds of find `allow` may exempt a path from: every commit's, and the export's own.
 FIND_KINDS = ("email", "name", "user", "session", "path", "repo", "family", "key")
-EXPORT_KEYS = ("public", "private", "allow", "check")
+EXPORT_KEYS = ("root", "public", "private", "allow", "check")
 # A public's own instructions. Written by the export, never classified: no private file
 # can become them by a glob.
 PUBLIC_AGENTS = """# AGENTS.md
@@ -11818,8 +11821,8 @@ proposes is made in the private source, and arrives here with a release.
 
 
 def export_spec(raw: str) -> tuple[dict[str, dict], list[str]]:
-    """export.json's text as {public's name: {public, private, allow, check}}, one classification
-    per public, and why it can't be read."""
+    """export.json's text as {public's name: {root, public, private, allow, check}}, one
+    classification per public, and why it can't be read."""
     try:
         d = json.loads(raw) if raw and raw.strip() else None
     except ValueError as e:
@@ -11843,8 +11846,18 @@ def export_spec(raw: str) -> tuple[dict[str, dict], list[str]]:
                 for g, ks in allow.items() for k in ks if k not in FIND_KINDS]
         if "check" in c and not (isinstance(c["check"], str) and c["check"].strip()):
             bad.append(f"{at}: `check` is the command that builds and tests the public, as one string")
-        out[name] = {"public": c.get("public") or [], "private": c.get("private") or [], "allow": allow,
-                     "check": c.get("check") or ""}
+        top = c.get("root", "")
+        if "root" in c and not (isinstance(top, str) and re.fullmatch(r"[^/\\]+(/[^/\\]+)*/?", top)
+                                and not {".", ".."} & set(top.split("/"))):
+            bad.append(f"{at}: `root` is a folder of this repo, as a path from its top")
+            top = ""
+        out[name] = {"root": top.rstrip("/"), "public": c.get("public") or [], "private": c.get("private") or [],
+                     "allow": allow, "check": c.get("check") or ""}
+    tops = [(n, c["root"]) for n, c in out.items() if c["root"]]
+    bad += [f"{EXPORT}: the `root` folders of {a} ({x}) and {b} ({y}) are the same or one inside the other: "
+            "each public's is its own"
+            for i, (a, x) in enumerate(tops) for b, y in tops[i + 1:]
+            if f"{x}/".startswith(f"{y}/") or f"{y}/".startswith(f"{x}/")]
     return ({}, bad) if bad else (out, [])
 
 
@@ -11858,26 +11871,38 @@ def is_jig_path(path: str) -> bool:
     return path == DIR or path.startswith(DIR + "/")
 
 
+def public_path(path: str, spec: dict) -> str | None:
+    """Where a public holds the private repo's PATH: below its `root`, or None for a file outside it."""
+    top = spec["root"] and spec["root"] + "/"
+    return path[len(top):] if path.startswith(top) else None
+
+
 def classification(files: list[str], spec: dict, at: str = EXPORT) -> list[str]:
     """Why FILES, a private repo's tracked files, aren't each classified once in one public's
-    classification, AT. jig's own folder is private whatever the lists say, and the public's
-    AGENTS.md is the export's to write."""
+    classification, AT. jig's own folder and every file outside `root` are private whatever the
+    lists say, and the public's AGENTS.md is the export's to write."""
     pub, priv = spec["public"], spec["private"]
+    agents = f"{spec['root']}/AGENTS.md" if spec["root"] else "AGENTS.md"
     out, neither, both, jig_pub = [], [], [], {}
     for f in files:
+        if (to := public_path(f, spec)) is None:
+            continue
         globs = [g for g in pub if glob_re(g).match(f)]
-        if is_jig_path(f):
+        if is_jig_path(f) or is_jig_path(to):
             for g in globs:
                 jig_pub.setdefault(g, []).append(f)
         elif globs and matches(f, priv):
             both.append(f)
         elif not globs and not matches(f, priv):
             neither.append(f)
+    # A root renamed or mistyped would make every file private, and the next export empty the public.
+    if spec["root"] and all(public_path(f, spec) is None for f in files):
+        out.append(f"{at}: `root` {spec['root']} holds no tracked file")
     for g, fs in jig_pub.items():
         out.append(f"{at}: public glob {g} matches {DIR}/, which is private whatever the lists say "
                    f"({len(fs)} file{'s' if len(fs) > 1 else ''}, {fs[0]} first)")
-    if "AGENTS.md" in files and matches("AGENTS.md", pub):
-        out.append(f"{at}: AGENTS.md is public, and the export writes the public's own: list it private")
+    if agents in files and matches(agents, pub):
+        out.append(f"{at}: {agents} is public, and the export writes the public's own: list it private")
     if neither:
         out.append(f"{len(neither)} tracked file{'s' if len(neither) > 1 else ''} in neither `public` nor "
                    f"`private` of {at}: {', '.join(neither)}")
@@ -11906,7 +11931,7 @@ def classify_rules(staged: bool, publics: tuple[str, ...]) -> list[str]:
 def public_entry(public: str) -> tuple[str, Path] | tuple[None, None]:
     """A public's `jig repos` entry: its name and folder."""
     found = repo_matches(public)
-    return (found[0], Path(load_repos()[found[0]]["path"])) if len(found) == 1 else (None, None)
+    return (found[0], checkout_of(load_repos()[found[0]])) if len(found) == 1 else (None, None)
 
 
 def export_terms(root: Path, public: str) -> dict:
@@ -11920,16 +11945,18 @@ def export_terms(root: Path, public: str) -> dict:
 
 
 def export_tree(tag: str, spec: dict, at: str = EXPORT) -> tuple[dict[str, tuple[str, bytes]], list[str]]:
-    """A public's files as TAG makes them, {path: (mode, bytes)}, and why they can't be: each
-    public file but jig's own and AGENTS.md, its private spans cut from markdown, beside the
-    export's AGENTS.md and a config that says only that it is public."""
+    """A public's files as TAG makes them, {path in the public: (mode, bytes)}, and why they can't
+    be: each public file but jig's own and AGENTS.md, at its path below `root`, its private spans
+    cut from markdown, beside the export's AGENTS.md and a config that says only that it is public."""
     rows = as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", tag)).split("\0")
     files, paths, problems = {}, [], []
     for row in filter(None, rows):
         meta, path = row.split("\t", 1)
         mode, kind, sha = meta.split()
         paths.append(path)
-        if kind != "blob" or is_jig_path(path) or path == "AGENTS.md" or not matches(path, spec["public"]):
+        to = public_path(path, spec)
+        if kind != "blob" or to is None or is_jig_path(path) or is_jig_path(to) or to == "AGENTS.md" \
+                or not matches(path, spec["public"]):
             continue
         data = git_bytes("cat-file", "blob", sha)
         # A markdown file is read as text whatever bytes it holds: a NUL never makes it unscanned.
@@ -11943,7 +11970,7 @@ def export_tree(tag: str, spec: dict, at: str = EXPORT) -> tuple[dict[str, tuple
         elif b"\0" not in data[:8000] and (m := PRIVATE_LIKE.search(text := as_text(data))):
             problems.append(f"{path}:{text[:m.start()].count(chr(10)) + 1}: a private mark outside markdown, where "
                             "nothing cuts it: list the file private, or take the mark out")
-        files[path] = (mode, data)
+        files[to] = (mode, data)
     problems = classification(paths, spec, at) + problems
     files["AGENTS.md"] = ("100644", PUBLIC_AGENTS.encode())
     files[CONFIG] = ("100644", (json.dumps({"visibility": "public"}, indent=2) + "\n").encode())
@@ -11970,8 +11997,10 @@ def cut_private(text: str) -> tuple[str, list[int]]:
 
 def export_finds(files: dict, notes: list[tuple[str, str]], spec: dict, terms: dict) -> tuple[list[str], list[str]]:
     """Each find in the exported files' names and text and in the release's notes that `allow`
-    doesn't exempt, and the binary files, which go out unscanned."""
+    doesn't exempt, and the binary files, which go out unscanned. A find and an `allow` glob name
+    the file as the private repo does, where it is fixed; the name searched is the public's."""
     finds, binary = [], []
+    top = f"{spec['root']}/" if spec.get("root") else ""
 
     def look(where: str, path: str, text: str) -> None:
         for a, b, kind, _ in privacy_spans(text, terms):
@@ -11981,12 +12010,12 @@ def export_finds(files: dict, notes: list[tuple[str, str]], spec: dict, terms: d
         for n, line in enumerate(text.split("\n"), 1):
             look(f"{path}:{n}", path, line)
     for path, (_, data) in sorted(files.items()):
-        look(f"the file name {path}", path, path)
+        look(f"the file name {top}{path}", top + path, path)
         text = as_text(data) if is_markdown(path) else blob_text(data)[0]
         if text is None:
             binary.append(path)
             continue
-        whole_text(path, text)
+        whole_text(top + path, text)
     for path, text in notes:
         whole_text(path, text)
     return finds, binary
@@ -12068,6 +12097,24 @@ def export_of(root: Path, tag: str, public: str) -> tuple[dict, dict, list[str]]
     return spec, files, problems
 
 
+def tree_at(loc: Path, ref: str) -> dict[str, tuple[str, bytes]]:
+    """The files the public's clone LOC holds at REF, as export_tree gives a public's."""
+    out = {}
+    for row in as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", ref,
+                                 cwd=loc)).split("\0"):
+        if row:
+            meta, path = row.split("\t", 1)
+            mode, _, sha = meta.split()
+            out[path] = (mode, git_bytes("cat-file", "blob", sha, cwd=loc))
+    return out
+
+
+def last_export(loc: Path, tag: str) -> str:
+    """The newest release tag the public's clone LOC holds from before TAG, or "": a release that
+    leaves a public's files as they were writes it no tag."""
+    return latest_tag([t for t in release_tags(cwd=str(loc)) if version_key(t) < version_key(tag)])
+
+
 def cmd_export(root: Path, args) -> int:
     root = main_root()
     words = list(args.words or [])
@@ -12137,6 +12184,10 @@ def export_write(root: Path, public: str | None, tag: str | None) -> int:
             print(f"refused: {p}", file=sys.stderr)
         print("Nothing is written.", file=sys.stderr)
         return 2
+    # HEAD too: a commit made by hand since the last export is still replaced.
+    if (last := last_export(loc, tag)) and all(tree_at(loc, ref) == files for ref in (f"refs/tags/{last}", "HEAD")):
+        print(f"{pub} is unchanged since {last}: {tag} gives it no commit and no tag.")
+        return 0
     notes_rel = ((board.data.get("release") or {}).get("notes") or RELEASE_NOTES).replace("{version}", tag.lstrip("v"))
     notes = [(notes_rel, as_text(raw))] if (raw := show_blob(tag, notes_rel)) else []
     finds, binary = export_finds(files, notes, spec, export_terms(root, pub))
@@ -12177,7 +12228,8 @@ def export_write(root: Path, public: str | None, tag: str | None) -> int:
 
 
 def export_check(root: Path, public: str | None, tag: str | None) -> tuple[int, str]:
-    """(0, the tag) only when the public clone's commit at the tag is the export of the private tag."""
+    """(0, the tag) only when the public clone's commit at the tag is the export of the private tag,
+    or it has no such tag because the release left its files as they were."""
     _, _, pub, loc = export_setup(root, public)
     tag = tag or latest_tag(release_tags(cwd=str(loc)))
     if not tag:
@@ -12188,14 +12240,12 @@ def export_check(root: Path, public: str | None, tag: str | None) -> tuple[int, 
             print(f"refused: {p}", file=sys.stderr)
         return 2, tag
     if not git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", cwd=str(loc)):
+        if (last := last_export(loc, tag)) and tree_at(loc, f"refs/tags/{last}") == files:
+            print(f"{loc} has no {tag}, and needs none: it is unchanged since {last}")
+            return 0, tag
         print(f"{loc} has no {tag}: not exported yet")
         return 1, tag
-    rows = as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", tag, cwd=loc)).split("\0")
-    there = {}
-    for row in filter(None, rows):
-        meta, path = row.split("\t", 1)
-        mode, _, sha = meta.split()
-        there[path] = (mode, git_bytes("cat-file", "blob", sha, cwd=loc))
+    there = tree_at(loc, f"refs/tags/{tag}")
     differ = sorted(p for p in set(files) | set(there) if files.get(p) != there.get(p))
     for p in differ:
         why = "only in the public" if p not in files else "not in the public" if p not in there else "differs"
@@ -12220,6 +12270,71 @@ def repos_file() -> Path:
         return Path(os.environ["JIG_CONFIG"]).expanduser()
     base = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
     return Path(base) / "jig" / "repos.json"
+
+
+def path_map() -> list[tuple[str, str]]:
+    """`JIG_PATHS` as (stored prefix, its folder on this host): a host that mounts the owner's
+    folders away from their own paths says where, `<stored>=<here>`, pairs separated by `;`."""
+    pairs = []
+    for pair in filter(str.strip, os.environ.get("JIG_PATHS", "").split(";")):
+        stored, eq, here = (x.strip() for x in pair.partition("="))
+        if not (stored and eq and here):
+            die(f"JIG_PATHS: {pair.strip()!r} isn't `<stored folder>=<its folder here>`", 2)
+        pairs.append((Path(stored).as_posix(), Path(here).expanduser().as_posix()))
+    return pairs
+
+
+def swap_prefix(path: str, pairs: list[tuple[str, str]]) -> str | None:
+    """PATH with its longest prefix in PAIRS, by whole folder names, swapped; None when none fits."""
+    fits = [(a, b) for a, b in pairs if path == a or path.startswith(a.rstrip("/") + "/")]
+    if not fits:
+        return None
+    a, b = max(fits, key=lambda p: len(p[0]))
+    return (Path(b) / path[len(a):].lstrip("/")).as_posix()
+
+
+def host_path(stored: str) -> Path:
+    """Where this host keeps a path the repos list stores: the path itself when it is here, else
+    where JIG_PATHS puts it. Every stored path is read through this, and what it finds is never
+    saved: the list holds the owner's own paths, whichever host reads it."""
+    p = Path(stored).expanduser()
+    if os.path.exists(p):
+        return p
+    to = swap_prefix(p.as_posix(), path_map())
+    return Path(to) if to else p
+
+
+def stored_path(here: Path) -> str:
+    """The form the list stores a folder of this host in: host_path the other way."""
+    pairs = path_map()
+    back = [(h, s) for s, h in pairs] + [(Path(h).resolve().as_posix(), s) for s, h in pairs]
+    return swap_prefix(here.as_posix(), back) or here.as_posix()
+
+
+def checkout_of(e: dict) -> Path:
+    """An entry's checkout, where this host keeps it."""
+    return host_path(e["path"])
+
+
+def shown_path(stored: str) -> str:
+    """A stored path as jig prints it: with where it was found here, when that is somewhere else."""
+    here = host_path(stored)
+    if not os.path.exists(here):
+        return f"{stored}   (unreadable here)"
+    return stored if here == Path(stored).expanduser() else f"{stored}   (here: {here.as_posix()})"
+
+
+def unreadable(stored: str) -> str:
+    here = host_path(stored)
+    return (f"{stored} can't be read here" + (f" (looked in {here.as_posix()})" if here != Path(stored).expanduser() else "")
+            + ": where this host keeps the owner's folders somewhere else, name both folders in JIG_PATHS "
+              "(`<stored folder>=<its folder here>`, pairs separated by `;`)")
+
+
+def print_path_map() -> None:
+    """The mappings in force, printed so a session can tell this copy of jig reads JIG_PATHS."""
+    for stored, here in path_map():
+        print(f"JIG_PATHS: {stored} is read at {here}")
 
 
 def load_repos() -> dict:
@@ -12275,7 +12390,7 @@ def unknown_repo(name: str) -> str:
     if len(many) > 1:
         repos = load_repos()
         # A checkout's own name is committed in it: renaming the entry can't change that.
-        own = [n for n in many if name_in(name, repo_identity(Path(repos[n]["path"])))]
+        own = [n for n in many if name_in(name, repo_identity(checkout_of(repos[n])))]
         configs = ", ".join(f"{repos[n]['path']}/{CONFIG}" for n in own)
         fix = (f"change `name` in one checkout's config ({configs}), or remove one entry "
                f"(`jig repos remove <entry>`)" if own else
@@ -12301,11 +12416,17 @@ def repo_identity(path: Path) -> set[str]:
         return set()
 
 
-def repo_path(name: str) -> Path | None:
-    """Where a repo lives, by the name you gave it or the name it gives itself, so an alias
-    never breaks a lookup that uses the real one (a pararepo naming its metarepo)."""
+def repo_entry(name: str) -> dict | None:
+    """The one entry a typed name finds, or None."""
     found = repo_matches(name)
-    return Path(load_repos()[found[0]]["path"]) if len(found) == 1 else None
+    return load_repos()[found[0]] if len(found) == 1 else None
+
+
+def repo_path(name: str) -> Path | None:
+    """Where this host keeps a repo, by the name you gave it or the name it gives itself, so an alias
+    never breaks a lookup that uses the real one (a pararepo naming its metarepo)."""
+    e = repo_entry(name)
+    return checkout_of(e) if e else None
 
 
 def repo_matches(name: str) -> list[str]:
@@ -12320,7 +12441,7 @@ def repo_matches(name: str) -> list[str]:
         found = token_names().get(name.strip())
         return [found] if found else []
     return [n for n, e in repos.items()
-            if name_in(name, {n} | repo_names(e) | repo_identity(Path(e["path"])))]
+            if name_in(name, {n} | repo_names(e) | repo_identity(checkout_of(e)))]
 
 
 def labels(repos: dict) -> list[tuple[str, str]]:
@@ -12351,33 +12472,38 @@ def cmd_repos(root: Path, args) -> int:
     here = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir") or ".").parent \
         if git("rev-parse", "--git-dir") else Path.cwd()
     here = here.resolve()
-    mine = [n for n, e in repos.items() if Path(e["path"]).resolve() == here]
+    mine = [n for n, e in repos.items() if checkout_of(e).resolve() == here]
+    # An unreadable checkout's kind isn't known: with no config to read it would look like an orthorepo.
+    kind = lambda e: kind_of(config_here(checkout_of(e))) if os.path.isdir(checkout_of(e)) else "?"
     if args.action == "add":
+        if path_map() and not repos_file().exists():
+            die(f"refused: JIG_PATHS is set and there is no list at {repos_file().as_posix()}, so this would start a "
+                "second one: set JIG_CONFIG to where this host keeps the owner's repos.json", 2)
         # add <name> <path> names a checkout; add [<path>] [--name N] lets it name itself.
         if args.kind and args.path:
-            name, path = args.kind, Path(args.path).expanduser().resolve()
+            name, path = args.kind, host_path(args.path).resolve()
         elif args.kind in (*KIND_NAMES, "repo"):
             die(f"usage: jig repos add [<path>] [--name N], or add <name> <path>: what a repo is, "
                 f"its {CONFIG} says", 2)
         else:
-            path = Path(args.kind).expanduser().resolve() if args.kind else here
+            path = host_path(args.kind).resolve() if args.kind else here
             name = args.name or (sorted(repo_identity(path)) or [path.name])[0]
         kept: dict = {}
-        for old in [n for n, e in repos.items() if Path(e["path"]).resolve() == path and n != name]:
+        for old in [n for n, e in repos.items() if checkout_of(e).resolve() == path and n != name]:
             kept.update(repos.pop(old))             # one entry per checkout; re-adding replaces
         # add <path> must not take a name that lists another checkout; add <name> <path>
         # re-points it on purpose
-        if not args.path and name in repos and Path(repos[name]["path"]).resolve() != path:
+        if not args.path and name in repos and checkout_of(repos[name]).resolve() != path:
             die(f"{name} already names {repos[name]['path']}: pick another --name, or rename that one", 2)
         refuse_taken(repos, name, name)
         refuse_own_names(repos, path, name)
         # Its aliases and designer folder stay with the checkout: a name re-pointed from another
         # checkout brings none of that one's.
-        own = repos.get(name) if name in repos and Path(repos[name]["path"]).resolve() == path else {}
+        own = repos.get(name) if name in repos and checkout_of(repos[name]).resolve() == path else {}
         # Written with "/" on every OS: the list is the person's, read and copied between machines.
-        repos[name] = {**kept, **(own or {}), "path": path.as_posix()}
+        repos[name] = {**kept, **(own or {}), "path": stored_path(path)}
         save_repos(repos)
-        print(f"{name} ({kind_of(config_here(path))}) → {path}")
+        print(f"{name} ({kind(repos[name])}) → {shown_path(repos[name]['path'])}")
         if getattr(args, "follow", True):
             board_follows(repos, name)
         warn_near_duplicates(repos, name)
@@ -12393,7 +12519,7 @@ def cmd_repos(root: Path, args) -> int:
         if new in repos and new != old:
             die(f"{new} already names {repos[new]['path']}", 2)
         refuse_taken(repos, new, old)
-        refuse_own_names(repos, Path(repos[old]["path"]), old)
+        refuse_own_names(repos, checkout_of(repos[old]), old)
         repos[new] = repos.pop(old)
         save_repos(repos)
         print(f"{old} is now {new} → {repos[new]['path']}")
@@ -12414,16 +12540,16 @@ def cmd_repos(root: Path, args) -> int:
         return repos_alias(repos, args)
     if args.action == "which":
         return repos_which(args.kind)
+    print_path_map()
     for name, e in sorted(repos.items()):
-        missing = "" if Path(e["path"]).is_dir() else "   (missing)"
-        print(f"  {name:<24} {kind_of(config_here(Path(e['path']))):<5} {e['path']}{missing}{'   ← here' if name in mine else ''}")
+        print(f"  {name:<24} {kind(e):<5} {shown_path(e['path'])}{'   ← here' if name in mine else ''}")
         if repo_names(e):
             print(f"  {'':<24} aliases: {', '.join(sorted(repo_names(e)))}")
         if tok := repo_token(name):
             print(f"  {'':<24} token: {tok}")
         for _, p, f in designer_pointers({name: e}):
-            shared = designer_sharers(repos, name, p, Path(f).expanduser())
-            print(f"  {'':<24} designer{f' for {p}' if p else ''}: {f}"
+            shared = designer_sharers(repos, name, p, host_path(f))
+            print(f"  {'':<24} designer{f' for {p}' if p else ''}: {shown_path(f)}"
                   + (f"   ← shares its folder with {', '.join(designer_label(*o) for o in shared)}: "
                      + shared_folder_way_out(name, p, shared[0]) if shared else ""))
     families: dict[str, list[str]] = {}
@@ -12432,12 +12558,13 @@ def cmd_repos(root: Path, args) -> int:
     for head, names in sorted(families.items()):
         fam = links_of(listed_config(head) or {}).family
         if fam or names != [head]:
-            print(f"family {fam or '(no name)'}: head {head}{'' if head in repos else ' (not on this machine)'}, "
+            unread = head in repos and not os.path.isdir(checkout_of(repos[head]))
+            print(f"family {fam or ('(name unreadable here)' if unread else '(no name)')}: head {head}{'' if head in repos else ' (not on this machine)'}, "
                   f"members {', '.join(n for n in names if n != head) or 'none'}")
     if not repos:
         print(f"no repos in {repos_file().as_posix()}: jig repos add")
     elif not token_key():
-        print(f"no token key, so no tokens: `jig privacy identity --apply` writes {token_key_file().as_posix()}")
+        print(no_key_hint([{"new": "its token"}]), end="")
     # /jig:introduce keeps each session's introductions here: session ids are this machine's and
     # private, so they sit beside the list, never in a repo, and the skill reads the path here.
     print(f"introductions: {(repos_file().parent / 'introductions.json').as_posix()}")
@@ -12454,7 +12581,7 @@ def board_follows(repos: dict, name: str) -> None:
     trunk and leaves it alone elsewhere. A name given up becomes an alias, so text that still
     cites it (a pararepo's config `head`, a staged target) keeps finding the repo; one that differs only in case needs none, since every
     lookup ignores case."""
-    path = Path(repos[name]["path"])
+    path = checkout_of(repos[name])
     if not (path / CONFIG).exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
         return
     data = {}
@@ -12502,7 +12629,7 @@ def refuse_taken(repos: dict, label: str, mine: str) -> None:
     # A checkout answers to its own board or metarepo name too, so a label equal to one would
     # route there as well.
     for n, e in repos.items():
-        if n != mine and name_in(label, repo_identity(Path(e["path"]))):
+        if n != mine and name_in(label, repo_identity(checkout_of(e))):
             die(f"{label} is the name {n}'s checkout gives itself, {e['path']}", 2)
 
 
@@ -12511,20 +12638,21 @@ def refuse_own_names(repos: dict, path: Path, mine: str) -> None:
     other checkout's own name may equal one: a lookup would then find two repos."""
     for own in sorted(repo_identity(path)):
         for n, e in repos.items():
-            if n != mine and name_in(own, {n} | repo_names(e) | repo_identity(Path(e["path"]))):
+            if n != mine and name_in(own, {n} | repo_names(e) | repo_identity(checkout_of(e))):
                 die(f"{path} calls itself {own}, which already names {n}, {e['path']}: change "
                     f"`name` in one checkout's {CONFIG}, or `jig repos remove {shell_word(n)}`", 2)
 
 
 def repos_which(name: str | None) -> int:
-    """The one lookup a skill runs for a typed repo name: the path, or the refusal."""
+    """The one lookup a skill runs for a typed repo name: the path as the list stores it, which
+    is what a host's folder grant takes, or the refusal."""
     if not name:
         die("usage: jig repos which <name>", 2)
-    p = repo_path(name)
-    if p is None:
+    e = repo_entry(name)
+    if e is None:
         print(f"refused: {unknown_repo(name)}")
         return 1
-    print(p)
+    print(Path(e["path"]))
     return 0
 
 
@@ -12545,7 +12673,7 @@ def repos_alias(repos: dict, args) -> int:
         print(f"{name}: alias {alias} removed")
     else:
         refuse_taken(repos, alias, name)
-        refuse_own_names(repos, Path(repos[name]["path"]), name)
+        refuse_own_names(repos, checkout_of(repos[name]), name)
         if alias.casefold() in {lb.casefold() for lb in {name} | repo_names(repos[name])}:
             die(f"{alias} already names {name}", 2)
         have.append(alias)
@@ -12589,7 +12717,7 @@ def designer_pointers(repos: dict) -> list[tuple[str, str | None, str]]:
 def designer_sharers(repos: dict, name: str, product: str | None, folder: Path) -> list[tuple[str, str | None]]:
     """The other designers whose pointer is FOLDER: a list an older jig wrote may hold two."""
     return [(n, p) for n, p, f in designer_pointers(repos)
-            if (n, p) != (name, product) and Path(f).expanduser().resolve() == folder.resolve()]
+            if (n, p) != (name, product) and host_path(f).resolve() == folder.resolve()]
 
 
 def designer_args(repo: str, product: str | None) -> str:
@@ -12704,8 +12832,9 @@ def print_sketcher_staged(folder: Path) -> None:
 
 def print_read_marks(repos: dict, name: str) -> None:
     """Which repos a designer, and its sketchers, may read: its own; with a metarepo, that
-    metarepo and its other pararepos; for a metarepo, its pararepos."""
-    here = Path(repos[name]["path"])
+    metarepo and its other pararepos; for a metarepo, its pararepos. A repo that isn't here is
+    marked unreadable: what it is can't be told."""
+    here = checkout_of(repos[name])
     rec = family_record(here) if kind_of(listed_config(name) or {}) != "ortho" else FamilyRecord(name)
     meta_name = rec.head or None
     meta = entry_of(meta_name) if meta_name else None
@@ -12720,7 +12849,11 @@ def print_read_marks(repos: dict, name: str) -> None:
             mark = f"reads: a pararepo of {meta}"
         else:
             mark = "on request"
+        if not os.path.isdir(checkout_of(e)):
+            mark = ("" if mark == "on request" else f"{mark}, ") + f"unreadable here: {e['path']}"
         print(f"  {n:<24} {mark}")
+    if not os.path.isdir(here):
+        print(f"  ({name}'s checkout can't be read here, so its family isn't known, and no repo is marked as one it reads)")
     if meta_name and not meta:
         print(f"  ({name}'s metarepo, {meta_name}, isn't a single entry in the list: {unknown_repo(meta_name)})")
 
@@ -12730,6 +12863,7 @@ def cmd_designer(args) -> int:
     thing designed in it. Its folder lives outside every repo, the pointer to it on the repo's
     entry in the owner's list; this prints the facts the list and folders give. How a designer
     works is its skill's."""
+    print_path_map()
     repos, name = find_repo_entry(args.repo, args.product, "designer")
     entry = repos[name]
     warn_near_duplicates(repos, name)
@@ -12741,29 +12875,37 @@ def cmd_designer(args) -> int:
     current = entry.get("designer") if product is None else (entry.get("product_designers") or {}).get(product)
     if args.drop:
         return drop_designer(repos, name, product, current, bool(args.folder))
+    # STORED is what the list holds, FOLDER where this host keeps it.
     if args.folder:
-        folder = Path(args.folder).expanduser().resolve()
+        folder = host_path(args.folder).resolve()
+        stored = stored_path(folder)
     elif isinstance(current, str) and current:
-        folder = Path(current)
+        stored = Path(current).as_posix()
+        folder = host_path(stored)
     else:
         # Beside the others, so the designers' parent folder is named once, by the first --folder.
         others = sorted({Path(f).parent for _, _, f in designer_pointers(repos)})
         if not others:
             die(f"refused: no designer folder is set for any repo yet: pass --folder <path>, outside "
                 "every repo", 2)
-        folder = others[0] / (f"{name}-{product}" if product else name)
+        stored = (others[0] / (f"{name}-{product}" if product else name)).as_posix()
+        folder = host_path(stored)
     for n, e in sorted(repos.items()):
-        repo = Path(e["path"]).resolve()
-        if folder == repo or repo in folder.parents:
-            die(f"refused: {folder} is inside {n}'s checkout; a designer's folder lives outside every repo", 2)
+        # The stored paths too: a checkout this host can't read is still one.
+        if any(f == repo or repo in f.parents for f, repo in ((folder, checkout_of(e).resolve()),
+                                                              (Path(stored), Path(e["path"])))):
+            die(f"refused: {stored} is inside {n}'s checkout; a designer's folder lives outside every repo", 2)
     # One folder, one designer: a second pointer to it would hand one record to two sessions.
     # A pair an older jig wrote is refused from either side, naming both and the way out.
-    shared = isinstance(current, str) and current and Path(current).expanduser().resolve() == folder.resolve()
+    shared = isinstance(current, str) and current and host_path(current).resolve() == folder.resolve()
     for n, p in designer_sharers(repos, name, product, folder):
         # Only a pointer already on the shared folder is one to drop: another --folder is no clash.
-        die(f"refused: {folder.as_posix()} is {designer_label(n, p)}'s folder"
+        die(f"refused: {stored} is {designer_label(n, p)}'s folder"
             + (f" and {designer_label(name, product)}'s too; each designer has its own: "
                f"{shared_folder_way_out(name, product, (n, p))}" if shared else "; each designer has its own"), 2)
+    if not args.folder and not os.path.isdir(folder.parent):
+        # Made fresh, it would be an empty folder on this host in place of the owner's.
+        die(f"refused: nothing is made: {unreadable(stored)}", 2)
     made = []
     for part in DESIGNER_PARTS:
         if not (folder / part).is_dir():
@@ -12773,23 +12915,26 @@ def cmd_designer(args) -> int:
         write_text(folder / "handoff.md", f"# Handoff: {designer_label(name, product)}\n")
         made.append("handoff.md")
     if product is None:
-        entry["designer"] = Path(folder).as_posix()
+        entry["designer"] = stored
     else:
         pd = entry.get("product_designers")
-        entry["product_designers"] = {**(pd if isinstance(pd, dict) else {}), product: Path(folder).as_posix()}
+        entry["product_designers"] = {**(pd if isinstance(pd, dict) else {}), product: stored}
     save_repos(repos)
-    print(f"designer for {name}" + (f", product {product}" if product else "") + f": {folder.as_posix()}")
+    print(f"designer for {name}" + (f", product {product}" if product else "") + f": {shown_path(stored)}")
     print(f"  holds: {', '.join(sorted(p.name + ('/' if p.is_dir() else '') for p in folder.iterdir()))}")
     print(f"  created: {', '.join(made) if made else 'nothing (all there already)'}")
     print(f"  names itself in source: and from: as {designer_label(name, product)}")
     others = [(p, f) for n, p, f in designer_pointers(repos) if n == name and p != product]
     print(f"{name}'s other designers: " + ("none" if not others else ""))
     for p, f in others:
-        print(f"  {designer_label(name, p):<32} {f}")
+        print(f"  {designer_label(name, p):<32} {shown_path(f)}")
     print_sketch_folders(folder)
     print_sketcher_staged(folder)
     print_read_marks(repos, name)
-    here = Path(entry["path"]).resolve()
+    here = checkout_of(entry).resolve()
+    if not os.path.isdir(here):
+        print(f"staged in {name}, and whether it has {STAGING}/ and {INBOX}/: not known, {unreadable(entry['path'])}")
+        return 0
     staged = staged_files(here)
     print(f"staged in {name}: " + ("nothing" if not staged else ""))
     for f in staged:
@@ -12826,6 +12971,7 @@ def cmd_sketcher(args) -> int:
     """Make the calling session a sketcher for one designer: its own sub-folder of the designer's
     folder. It finds the designer by the designer's lookup and writes nothing to the repos list:
     a sketcher exists only on disk, so a session may start one from a sentence."""
+    print_path_map()
     repos, name = find_repo_entry(args.repo, args.product, "sketcher")
     entry = repos[name]
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.name or ""):
@@ -12839,7 +12985,9 @@ def cmd_sketcher(args) -> int:
         named = [p for n, p, _ in designer_pointers(repos) if n == name and p]
         also = f"; {name}'s product designers: {', '.join(named)} (`--product <name>`)" if named else ""
         die(f"refused: {designer_label(name, args.product)} isn't set up: start the designer first: `{cmd}`{also}", 2)
-    folder = Path(folder)
+    stored, folder = Path(folder).as_posix(), host_path(folder)
+    if not os.path.isdir(folder):
+        die(f"refused: nothing is made: {unreadable(stored)}", 2)
     sketch = folder / "sketches" / args.name
     made = []
     if not sketch.is_dir():
@@ -12852,9 +13000,9 @@ def cmd_sketcher(args) -> int:
         if not (sketch / f).exists():
             write_text(sketch / f, text)
             made.append(f"sketches/{args.name}/{f}")
-    print(f"{who}: {sketch.as_posix()}")
+    print(f"{who}: {shown_path(f'{stored}/sketches/{args.name}')}")
     print(f"  created: {', '.join(made) if made else 'nothing (all there already)'}")
-    print(f"designer's folder: {folder.as_posix()} (read its record/; write only in your own folder)")
+    print(f"designer's folder: {shown_path(stored)} (read its record/; write only in your own folder)")
     print_sketch_folders(folder, skip=args.name)
     print_read_marks(repos, name)
     return 0
@@ -13555,7 +13703,7 @@ def this_repo_names(root: Path) -> set[str]:
         name = None
     names = {"this", name or main_root().name}
     # and any alias you gave this checkout in repos.json
-    names |= {lb for n, e in load_repos().items() if Path(e["path"]).resolve() == main_root().resolve()
+    names |= {lb for n, e in load_repos().items() if checkout_of(e).resolve() == main_root().resolve()
               for lb in {n} | repo_names(e)}
     return with_tokens(names - {""})
 
@@ -14517,13 +14665,11 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
     if not there:
         die(f"{target} isn't this repo and isn't in {repos_file().as_posix()}: "
             f"jig repos add {shell_word(target)} <path>", 2)
-    there = Path(there)
-    gone = (f"{target} is listed at {there}, but that isn't a jig repo (no {DIR}/): fix it "
-            f"with `jig repos add {shell_word(target)} <path>`")
+    listed, fix = repo_entry(target)["path"], f"`jig repos add {shell_word(target)} <path>`"
     if not there.is_dir():
-        die(gone, 2)
+        die(f"{target} is listed, but {unreadable(listed)}; if it moved, {fix}", 2)
     if not (there / DIR).is_dir():
-        die(gone, 2)
+        die(f"{target} is listed at {shown_path(listed)}, but that isn't a jig repo (no {DIR}/): fix it with {fix}", 2)
     dest = there / STAGING / path.name
     if dest.exists():
         die(f"{target} already has {STAGING}/{path.name}", 2)
@@ -17064,8 +17210,7 @@ def cmd_inbox_check(args) -> int:
         if to and not there:
             problems.append(f"to {unknown_repo(to)}")
         # Written into a listed repo's inbox, it must be addressed to that repo.
-        home = next((Path(e["path"]) for e in load_repos().values()
-                     if (Path(e["path"]) / INBOX).resolve() == f.resolve().parent), None)
+        home = next((p for p in map(checkout_of, load_repos().values()) if (p / INBOX).resolve() == f.resolve().parent), None)
         if home and there and there.resolve() != home.resolve():
             problems.append(f"to {to} is {there}, but the file is in {home}'s {INBOX}/")
         print(f"{f.name}: {'ok' if not problems else ''}".rstrip())
@@ -17090,7 +17235,7 @@ def addressed_here(to: str, root: Path) -> bool:
     answers to its own names and `this`. A name more than one entry answers to finds none."""
     found = repo_matches(to) if to else []
     if found:
-        return len(found) == 1 and Path(load_repos()[found[0]]["path"]).resolve() == main_root().resolve()
+        return len(found) == 1 and checkout_of(load_repos()[found[0]]).resolve() == main_root().resolve()
     return names_this_repo(to, root)
 
 
@@ -20273,7 +20418,7 @@ def grant_homes() -> list[Path]:
     """Every checkout a grant may live in: this repo's, then every registered repo's."""
     out = [main_root().resolve()]
     for e in load_repos().values():
-        p = Path(e["path"]).expanduser()
+        p = checkout_of(e)
         if p.is_dir() and p.resolve() not in out:
             out.append(p.resolve())
     return out
@@ -20453,7 +20598,7 @@ def grant_start(root: Path, args) -> int:
         else:
             p = repo_path(n)
             if p is None or not p.is_dir():
-                die(f"can't read {n}: {unknown_repo(n) if p is None else f'{p} is not there'}")
+                die(f"can't read {n}: {unknown_repo(n) if p is None else unreadable(repo_entry(n)['path'])}")
             p = p.resolve()
         head = git("rev-parse", "-q", "--verify", f"{grant_trunk(p)}^{{commit}}", cwd=str(p))
         if not head:

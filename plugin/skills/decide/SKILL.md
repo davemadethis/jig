@@ -1,12 +1,12 @@
 ---
 name: decide
-description: Draw one decision card of every decision open for the owner and every held one - each block What, Why and How, a recommended option, Elaborate, Hold and Other on each, one combined reply - or numbered text where the host can't draw a card. Use only when the owner calls /jig:decide (or /jig:rig draws its batch); no skill draws a card on its own, but for a grant's run card, on a plain-words request or a refused line. Also holds Is it open? and Once asked, which every question to the owner passes. Not for a subnode's questions (those go to the hubnode) or for anything that isn't a decision.
+description: Draw one decision card of every decision open for the owner and every held one - each block What, Why and How, a recommended option, Elaborate, Hold and Other on each, one combined reply - or numbered text where the host can't draw a card. Use only when the owner calls /jig:decide (or /jig:rig draws its batch, or the owner calls /jig:wave for its launch card); no skill draws a card on its own, but for a grant's run card, on a plain-words request or a refused line. Also holds Is it open? and Once asked, which every question to the owner passes. Not for a subnode's questions (those go to the hubnode) or for anything that isn't a decision.
 ---
 
 A decision card puts the owner's open decisions in one panel, the same way every time, and
 turns the owner's picks into one reply. It is drawn only when the owner calls `/jig:decide`
-(and as `/jig:rig`'s batch): no skill draws one on its own, at the end of a turn or anywhere
-else. Between calls a new question is asked once, in the turn that raises it (Once asked). One
+(and as `/jig:rig`'s batch, or for one wave alone when the owner calls `/jig:wave`):
+no skill draws one on its own, at the end of a turn or anywhere else. Between calls a new question is asked once, in the turn that raises it (Once asked). One
 exception, and only this one: when the owner asks for a grant in plain words, or jig refused their line, the session draws
 its run card at once (A run card, below). A subnode's questions go to the hubnode, never onto a card. The card only fills the
 reply; the owner's sent reply is the answer.
