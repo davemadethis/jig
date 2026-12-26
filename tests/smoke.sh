@@ -4864,7 +4864,7 @@ msg="roadmap: show writes no file: there is no ROADMAP.md, and nothing to commit
 expect_pass sh -c "test ! -e ROADMAP.md && test -z \"\$(git status --porcelain)\""
 # The chart's layout, against tests/fixtures/roadmap-show: a scope one column past what it waits
 # on (Widget beta's after: Widget alpha stands for all its scopes; Gadget's g1 past Widget's a2),
-# ui's scopes together, each box as wide as its scopes, a box per product, one band per phase
+# a phase's scopes in file order, each box as wide as its scopes, a box per product, one band per phase
 # past 100 columns, and --width 200 keeping one chart. Products are a metarepo's.
 here=$PWD; pcnew "$T/chart" && git add -A && git commit -qm init && tometa chart >/dev/null && git add -A && git commit -qm board
 printf '\n# Widget\n\nRepo: none\nKind: software\n\nThe widget.\n\n# Gadget\n\nRepo: none\nKind: software\n\nThe gadget.\n\n### ui\n\nThe screens.\n\n### net\n\nThe radio.\n' >> docs/glossary.md
@@ -5016,9 +5016,9 @@ msg="roadmap: in a metarepo, pre-push passes the trunk roadmap commit as M4 book
 expect_pass git push -q origin main
 msg="roadmap: and release accepts it, and tags"
 out=$(mrel); expect_pass sh -c "echo \"\$0\" | grep -q 'released v0.1.0' && git tag | grep -qx v0.1.0" "$out"
-msg="roadmap: in a metarepo, dropping the roadmap is refused: every metarepo keeps one"
+msg="roadmap: in a metarepo, dropping a roadmap that plans work is refused"
 git rm -q .jig/project/roadmap.json && out=$(git commit -qm "GLOSSARY: drop roadmap" 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'removes it, but every stand-alone repo and metarepo keeps a roadmap'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'removes it, and the work it plans would have no home'" "$out"
 git -c core.hooksPath=/dev/null commit -qm "GLOSSARY: drop roadmap"     # planted: a metarepo from before the rule
 msg="roadmap: release accepts that drop commit as M4's bookkeeping, as it did before the rule"
 out=$(mrel); expect_pass sh -c "! echo \"\$0\" | grep -q 'without a merge'" "$out"
@@ -5033,7 +5033,7 @@ out=$($J roadmap 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && git cat-file -e HEAD:.jig/project/roadmap.json && ! git cat-file -e HEAD:ROADMAP.md 2>/dev/null && test -z \"\$0\"" "$out"
 msg="roadmap: on trunk in a stand-alone repo, a commit removing .jig/project/roadmap.json is refused"
 git rm -q .jig/project/roadmap.json && out=$(git commit -qm "no roadmap" 2>&1); rc=$?; git reset -q --hard
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'removes it, but every stand-alone repo and metarepo keeps a roadmap'" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'removes it, and the work it plans would have no home'" "$out"
 # A trunk whose roadmap was removed by hand before this rule.
 git rm -q .jig/project/roadmap.json && git -c core.hooksPath=/dev/null commit -qm "roadmap removed by hand"
 msg="roadmap: with no roadmap on trunk, a spec's Scope: line is still refused, naming jig roadmap hold"
@@ -5357,7 +5357,7 @@ import json; p = '.jig/project/roadmap.json'; d = json.load(open(p)); d['phases'
 PY
 iafter $S/b.md 'host.md, other:01KCZZ0000000000000000NEW0' && git add -A && git commit -qm b
 out=$($J open jb --spec $S/b.md 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qx \"  Widget alpha/host/host, by its own .after:.\" && echo \"\$0\" | grep -qx \"  Widget alpha/ui, by scope Widget beta/b's .after.\" && echo \"\$0\" | grep -qx \"  Widget alpha/k, by phase Widget beta's .after.\" && echo \"\$0\" | grep -q '^  other:01KCZZ0000000000000000NEW0, by its own .after:., another repo' && git diff --quiet && ! git rev-parse -q --verify jb" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qx \"  Widget alpha/host/host, by its own .after:.\" && echo \"\$0\" | grep -qx \"  Widget alpha/ui, by scope Widget beta/b's .after.\" && echo \"\$0\" | grep -qx \"  Widget alpha/k, by phase Widget beta's .after.\" && echo \"\$0\" | grep -q '^  other:01KCZZ0000000000000000NEW0, by its own .after:.: other is not reached' && git diff --quiet && ! git rev-parse -q --verify jb" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
 msg="waits: a draft job on a waiting spec opens"
 expect_pass sh -c "$J open jd --draft --spec $S/b.md >/dev/null 2>&1 && git rev-parse -q --verify jd >/dev/null"
 msg="waits: staging resolve in a job's worktree carries the wait there, and changes nothing on trunk"

@@ -10,27 +10,18 @@
       "scopes": [
         {
           "id": "a1",
-          "text": "screen",
-          "labels": [
-            "ui"
-          ]
+          "text": "screen"
         },
         {
           "id": "a2",
           "text": "radio",
-          "labels": [
-            "net"
-          ],
           "needed_by": [
             "Gadget alpha/g1"
           ]
         },
         {
           "id": "a3",
-          "text": "menu",
-          "labels": [
-            "ui"
-          ]
+          "text": "menu"
         },
         {
           "id": "a4",
