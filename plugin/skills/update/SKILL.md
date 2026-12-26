@@ -16,8 +16,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" update
 That is a dry run. It changes nothing, and its exit code says what you have:
 
 - **0, "up to date".** Say so. If it lists Repo files to review, show each as below and ask
-  about each; otherwise stop. If it lists moves approved in `findings`, `--apply` carries them
-  out.
+  about each. Compare the repo's copies of jig's skills (below). With neither, stop. If it lists
+  moves approved in `findings`, `--apply` carries them out.
 - **0, a plan.** Show the plan: the files written from jig, the removals, the git state. Say
   each removal out loud, since the diff is the only other place it shows. Ask. On a yes, run
   it again with `--apply`.
@@ -52,12 +52,20 @@ each; make it only on a yes. Among them: a line of an always-loaded instruction 
 step in the repo's own words (a node or role skill, a command that records a step, a tier or
 effort), and a repo skill, command or agent that does one of jig's steps, each shown with what
 owns that step now. The owner rewords, keeps or retires it. A custom skill is never edited or
-deleted by update, and nothing proposes deleting one.
+deleted by update, and nothing proposes deleting one, but for a copy of jig's own (below).
 
 Then, after the dry run, read this project's memory index, which the host loaded into the
 session. List each entry that sets a model, tier or effort, or says who runs a step or when to
 merge, with what owns that step now (`jig roles`, the role or node,
 `.jig/process/rules/rules-workflow.md` § Workflow). Retire an entry only on the owner's yes; jig.py never reads memory.
+
+**The repo's copies of jig's skills.** jig's skills load from the plugin; a repo keeps a copy in
+`.claude/skills/<name>/` only to customize one. For each folder there that
+`${CLAUDE_PLUGIN_ROOT}/skills/` also has, compare the two, leaving out the line at the top of
+jig's that sends a reader to the repo's copy. Identical: list it as one the owner can delete,
+since jig's then loads. Different: show each difference, what jig's says and what the copy says,
+and ask the owner to take jig's text or leave the copy's, one answer for each. Change or delete a
+copy only on a yes, after `--apply` when there is one, in the same uncommitted change.
 
 **One answer per finding, recorded.** Each finding carries its id, `<kind>:<path>`, and its
 recorded state. List the findings with their ids and take one answer for each: yes; defer, and
@@ -165,10 +173,8 @@ the folders go last.
    a file `check.sh` compares with its sources loses that comparison when it moves. Make it on
    a yes. If no file passes, say so in one line, leave the template, and ask nothing. A
    generator in `setup.sh` moves to `derive.sh`: `setup.sh` must leave tracked files alone.
-   If the config sets `data` (`.jig/process/rules/rules-data.md`),
-   copy `${CLAUDE_PLUGIN_ROOT}/templates/skills/database/` to `.claude/skills/database/` when that
-   folder isn't there; never overwrite one that is. If `jig survey` says `check.sh` doesn't run
-   `jig schema check`, offer to uncomment its step, and to list each table the database already
+   If the config sets `data` (`.jig/process/rules/rules-data.md`) and `jig survey` says
+   `check.sh` doesn't run `jig schema check`, offer to uncomment its step, and to list each table the database already
    holds under its system's `tables` with `"spec": "adopted"`, on the owner's word.
 3. Commit on trunk. The hooks read trunk's `.jig/jig.py`, so the next commit is checked by the
    new copy.

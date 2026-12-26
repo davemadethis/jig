@@ -72,7 +72,7 @@ in a commit on its trunk.
 
 Then:
 
-1. **Firmware?** If the repo has `sdkconfig`, `platformio.ini`, `idf_component.yml`, `west.yml`, `*.ino`, or a `main/` with C, keep the "Firmware" section of `AGENTS.md` and copy nothing else for it: when a board is ready to spec, `/jig:hardware` writes its page from a definition the owner gives, and installs the skills it lists. Otherwise delete the "Firmware" section. If unsure, ask one question.
+1. **Firmware?** If the repo has `sdkconfig`, `platformio.ini`, `idf_component.yml`, `west.yml`, `*.ino`, or a `main/` with C, keep the "Firmware" section of `AGENTS.md` and copy nothing else for it: when a board is ready to spec, `/jig:hardware` writes its page from a definition the owner gives, and lists the skills that fit it. Otherwise delete the "Firmware" section. If unsure, ask one question.
 2. `chmod +x .jig/process/scripts/*.sh`.
 3. **Fill what the code tells you.** In `AGENTS.md` Commands and `.jig/process/scripts/check.sh`: detect the build system (`package.json`, `Cargo.toml`, `pyproject.toml`, `CMakeLists.txt`, `idf.py`, `platformio.ini`) and replace the matching `TODO` lines. Leave anything you can't infer as `TODO` — don't guess.
    `check.sh` has two parts: the quick one (build, lint, fast unit tests) runs on every stop;
@@ -113,8 +113,7 @@ Then:
    set `data` in `.jig/process/config.json` with the owner (`schema`, `app_role`, `migrations`; the
    rest as the `database` skill's Set up once lists them), then run
    `python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" update --apply`, which writes
-   `.jig/process/rules/rules-data.md`; copy `${CLAUDE_PLUGIN_ROOT}/templates/skills/database/` to
-   `.claude/skills/database/`, never over one that is there; uncomment the `jig schema check` step
+   `.jig/process/rules/rules-data.md`; uncomment the `jig schema check` step
    in `check.sh`; and list each table the database holds under its system's `tables` with
    `"spec": "adopted"`. A repo with no database gets none of it.
 6. Write one sentence for the Project line in `AGENTS.md` from the README or the code. Mark it `(inferred)` so the owner corrects it.

@@ -2,7 +2,7 @@
 
 ## Data
 
-How a repo's relational database is named, shaped and protected. The DDL, the templates and the check's queries are in the `database` skill. The engine is PostgreSQL.
+How a repo's relational database is named, shaped and protected. The DDL, the templates and the check's queries are in the `database` skill, which ships with jig. The engine is PostgreSQL.
 
 Examples use a schema `acme` and a system `orders`.
 

@@ -1,6 +1,6 @@
 ---
 name: esp-idf
-description: Base ESP-IDF conventions for ESP32-family boards — GPIO, build, flash, PSRAM. Load for any firmware task built with ESP-IDF.
+description: Base ESP-IDF conventions for ESP32-family boards — GPIO, build, flash, PSRAM. Only for a repo whose firmware is built with ESP-IDF - load it there for any firmware task.
 platform: ESP32 family (seeded on an ESP32-S3-DevKitC-1)
 framework: ESP-IDF 5.x
 peripheral: core / GPIO
@@ -9,6 +9,8 @@ sources:
   - https://arxiv.org/html/2603.19583v1 (Appendix D, ESP-IDF GPIO excerpt)
   - TODO: ESP-IDF programming guide sections as consulted
 ---
+
+If this repo holds `.claude/skills/esp-idf/SKILL.md`, read that instead and stop: it is the repo's own version (to make one, copy this folder there without this line).
 
 <!-- SEED. Starts from the one ESP-IDF excerpt published in the Duke paper. Expand from docs + experience; flip verified when it has produced working code. -->
 

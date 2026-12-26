@@ -1,6 +1,6 @@
 ---
 name: hardware
-description: Spec a board from a hardware definition the owner supplies, as its own page under docs/, in a folder named for the board once it holds files, check it against the code, and install the skills the page lists. Use when a board is ready to spec, when a handoff's fold-in asks for a board page, or when asked to install hardware skills.
+description: Spec a board from a hardware definition the owner supplies, as its own page under docs/, in a folder named for the board once it holds files, check it against the code, and list the skills that fit it. Use when a board is ready to spec, or when a handoff's fold-in asks for a board page.
 ---
 
 A standalone tool; the page it writes is the drafter's work, at its settings (`jig roles`).
@@ -62,7 +62,7 @@ the code always matches it, and the check at the gate would catch nothing.
      already committed there leaves the index with `git rm --cached` (the file stays on
      disk); the page keeps the URL and hash, so the file can be fetched again. The
      `reference_files` line and the `.gitignore` edit are trunk files: in a job, hand both
-     to the hubnode with the `boards` and system lines in step 6; working solo on trunk,
+     to the hubnode with the `boards` and system lines in step 5; working solo on trunk,
      make them yourself.
 3. **Check it against the code.** Read what the code assumes about the board: `sdkconfig`,
    `platformio.ini`, `Kconfig`, devicetree overlays, pin and bus defines. Then show every
@@ -74,13 +74,11 @@ the code always matches it, and the check at the gate would catch nothing.
      of its own.
    - **Only the code says it** — ask whether to add the code's value to the page.
 4. **Skills.** Read the frontmatter (`platform`, `framework`, `peripheral`) and description of
-   each skill in `${CLAUDE_PLUGIN_ROOT}/templates/skills/` and in
+   each skill in `${CLAUDE_PLUGIN_ROOT}/skills/` and in
    `.claude/skills/`. Under Skills, list each one that fits this page's Components and
-   Toolchain, with one line on why. List only skills that exist.
-5. **Install.** Copy each listed skill that jig ships and `.claude/skills/` lacks to
-   `.claude/skills/<name>/`. Never overwrite one that is there; once installed it is the
-   repo's.
-6. **Register it and tie it to the code.** Add the page to `boards` in `.jig/product/systems.json`
+   Toolchain, by name, with one line on why. List only skills that exist, and copy none: jig's
+   load from the plugin.
+5. **Register it and tie it to the code.** Add the page to `boards` in `.jig/product/systems.json`
    (`"boards": ["<home><board>.md"]`, appending to the list when there is one): that is
    what makes it a board page. Then propose the board's system (`.jig/process/rules/rules-systems.md`),
    its page this one, its code the code that targets this board, its build files among it, and
@@ -97,14 +95,5 @@ the code always matches it, and the check at the gate would catch nothing.
    changing firmware or marking a component verified.
 
 Report the page, the reference files saved and their hashes, each mismatch and how it was
-settled, the code to change, the skills listed and installed, and the `boards`,
+settled, the code to change, the skills listed, and the `boards`,
 system and `reference_files` lines.
-
-## Install skills only
-
-Asked to install hardware skills ("install the ESP-IDF skill"), no definition is needed.
-Install the named skill from `${CLAUDE_PLUGIN_ROOT}/templates/skills/`, or, with none named,
-every skill the board pages (the pages `boards` in `.jig/product/systems.json` lists) list that
-`.claude/skills/` lacks. Never
-overwrite. If a skill fits a board whose page doesn't list it, offer to add it to that
-page's Skills.

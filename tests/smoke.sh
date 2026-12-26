@@ -1610,7 +1610,13 @@ msg="plugin: only the skills that change the repo, tag, write user config, speak
 expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt checkpoint designer feedback grant init introduce relay release repos send update usher "
 
 msg="plugin: no skill description holds angle brackets (the desktop app reads them as XML tags)"
-expect_refuse grep -lE '^description:.*[<>]' "$P"/../skills/*/SKILL.md "$P"/skills/*/SKILL.md
+expect_refuse grep -lE '^description:.*[<>]' "$P"/../skills/*/SKILL.md
+msg="plugin: no skill or template names templates/skills: the skills load from the plugin"
+expect_refuse grep -rn 'templates/skills' "$P" "$P/../skills"
+for k in database esp-idf; do
+  msg="plugin: the $k skill opens by sending a reader to the repo's own copy"
+  expect_pass sh -c "awk '/^---\$/ {n++; next} n > 1 && NF {print; exit}' '$P/../skills/$k/SKILL.md' | grep -qF 'If this repo holds \`.claude/skills/$k/SKILL.md\`, read that instead and stop'"
+done
 msg="staging: a decisions file whose records are headed ###, change new or update, is refused naming the heading, and stays"
 mkdir -p .jig/project/staging
 for c in update new; do stage dh.md this decisions $c .jig/product/decisions/ '### Use tabs\n\nAccepted.\n'; out=$($J staging resolve dh.md 2>&1); rc=$?
@@ -10032,19 +10038,19 @@ expect_pass sh -c "$PJ designer fw --product WIDGET | grep -q '^designer for fw,
 msg="designer: --product wid_get is refused, naming widget"
 out=$($PJ designer fw --product wid_get 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'did you mean widget'" "$out"
-$PJ designer fw --product gizmo >/dev/null
-GZ=$(pdes fw gizmo)
+$PJ designer fw --product sprocket >/dev/null
+GZ=$(pdes fw sprocket)
 msg="designer: --product widget --folder re-points widget only"
 $PJ designer fw --product widget --folder "$T/_designers/widget2" >/dev/null
 WF=$(pdes fw widget)
-expect_pass sh -c "test \"\$(python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['fw']; print(e['designer'], e['product_designers']['gizmo'])\")\" = '$FW $GZ' && case '$WF' in */_designers/widget2) true;; *) false;; esac && test -d '$T/_designers/fw-widget'"
+expect_pass sh -c "test \"\$(python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['fw']; print(e['designer'], e['product_designers']['sprocket'])\")\" = '$FW $GZ' && case '$WF' in */_designers/widget2) true;; *) false;; esac && test -d '$T/_designers/fw-widget'"
 msg="designer: a --folder another repo's pointer names is refused, offering no --drop, and no pointer is written"
 cp "$JIG_CONFIG" "$T/rg-before.json"
 out=$($PJ designer fw --product widget --folder "$T/_designers/app" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"app's designer\" && ! echo \"\$0\" | grep -q -- '--drop' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
 msg="designer: a --folder another product's pointer names is refused, and no pointer is written"
 out=$($PJ designer fw --product new --folder "$GZ" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'designer for gizmo' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'designer for sprocket' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
 msg="designer: widget's printout names fw's designer and its folder; fw's names widget's"
 expect_pass sh -c "$PJ designer fw --product widget | grep -qE \"^  fw's designer +$FW\\\$\" && $PJ designer fw | grep -qE \"^  fw's designer for widget +$WF\\\$\""
 msg="designer: jig repos prints designer: and designer for widget: under fw"
@@ -10052,24 +10058,24 @@ expect_pass sh -c "$PJ repos | sed -n '/^  fw /,/^  [a-z]/p' > '$T/rg-list' && g
 msg="designer: fw-widget is refused, rc 2, naming --product"
 out=$($PJ designer fw-widget 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q -- '--product fw-widget'" "$out"
-# Two pointers on one folder, as a list an older jig wrote may hold: gizmo's is set to app's.
-python3 -c "import json,sys; d = json.load(open(sys.argv[1])); d['fw']['product_designers']['gizmo'] = d['app']['designer']; json.dump(d, open(sys.argv[2], 'w'))" "$JIG_CONFIG" "$T/rg-pair.json"
+# Two pointers on one folder, as a list an older jig wrote may hold: sprocket's is set to app's.
+python3 -c "import json,sys; d = json.load(open(sys.argv[1])); d['fw']['product_designers']['sprocket'] = d['app']['designer']; json.dump(d, open(sys.argv[2], 'w'))" "$JIG_CONFIG" "$T/rg-pair.json"
 AF=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['app']['designer'])" "$T/rg-pair.json")
-for who in "fw --product gizmo" "app"; do
+for who in "fw --product sprocket" "app"; do
   msg="designer: $who on a folder another designer's pointer names too is refused, naming both, the folder, the sketcher and --folder"
   JIG_CONFIG="$T/rg-pair.json" $PJ designer $who > "$T/rg-pair.out" 2>&1; rc=$?
-  expect_pass sh -c "test $rc = 2 && grep -q \"app's designer\" '$T/rg-pair.out' && grep -q \"fw's designer for gizmo\" '$T/rg-pair.out' && grep -qF '$AF' '$T/rg-pair.out' && grep -q 'jig sketcher ' '$T/rg-pair.out' && grep -q -- '--name <slug>' '$T/rg-pair.out' && grep -q -- '--drop' '$T/rg-pair.out' && grep -q -- '--folder <path>' '$T/rg-pair.out'"
+  expect_pass sh -c "test $rc = 2 && grep -q \"app's designer\" '$T/rg-pair.out' && grep -q \"fw's designer for sprocket\" '$T/rg-pair.out' && grep -qF '$AF' '$T/rg-pair.out' && grep -q 'jig sketcher ' '$T/rg-pair.out' && grep -q -- '--name <slug>' '$T/rg-pair.out' && grep -q -- '--drop' '$T/rg-pair.out' && grep -q -- '--folder <path>' '$T/rg-pair.out'"
 done
 msg="designer: jig repos flags both designers of the shared folder, each naming the other"
 JIG_CONFIG="$T/rg-pair.json" $PJ repos > "$T/rg-pair.out" 2>&1
-expect_pass sh -c "grep -q \"designer: .*shares its folder with fw's designer for gizmo\" '$T/rg-pair.out' && grep -q \"designer for gizmo: .*shares its folder with app's designer\" '$T/rg-pair.out' && test \"\$(grep -c 'shares its folder' '$T/rg-pair.out')\" = 2"
-msg="designer: --drop removes gizmo's pointer of the pair and leaves the shared folder and its files; app then starts"
+expect_pass sh -c "grep -q \"designer: .*shares its folder with fw's designer for sprocket\" '$T/rg-pair.out' && grep -q \"designer for sprocket: .*shares its folder with app's designer\" '$T/rg-pair.out' && test \"\$(grep -c 'shares its folder' '$T/rg-pair.out')\" = 2"
+msg="designer: --drop removes sprocket's pointer of the pair and leaves the shared folder and its files; app then starts"
 ls -A "$AF" > "$T/rg-pair.before"
-JIG_CONFIG="$T/rg-pair.json" $PJ designer fw --product gizmo --drop > "$T/rg-pair.out" 2>&1; rc=$?
+JIG_CONFIG="$T/rg-pair.json" $PJ designer fw --product sprocket --drop > "$T/rg-pair.out" 2>&1; rc=$?
 JIG_CONFIG="$T/rg-pair.json" $PJ designer app > "$T/rg-pair.app" 2>&1; rc2=$?
-expect_pass sh -c "test $rc = 0 && grep -q \"dropped fw's designer for gizmo\" '$T/rg-pair.out' && python3 -c \"import json,sys; e = json.load(open(sys.argv[1]))['fw']; assert 'gizmo' not in e.get('product_designers', {}), e\" '$T/rg-pair.json' && ls -A '$AF' | cmp -s - '$T/rg-pair.before' && test $rc2 = 0 && grep -q '^designer for app: ' '$T/rg-pair.app'"
+expect_pass sh -c "test $rc = 0 && grep -q \"dropped fw's designer for sprocket\" '$T/rg-pair.out' && python3 -c \"import json,sys; e = json.load(open(sys.argv[1]))['fw']; assert 'sprocket' not in e.get('product_designers', {}), e\" '$T/rg-pair.json' && ls -A '$AF' | cmp -s - '$T/rg-pair.before' && test $rc2 = 0 && grep -q '^designer for app: ' '$T/rg-pair.app'"
 msg="designer: --drop of a designer with no pointer, or with --folder, is refused"
-expect_pass sh -c "! JIG_CONFIG='$T/rg-pair.json' $PJ designer fw --product gizmo --drop >/dev/null 2>&1 && ! JIG_CONFIG='$T/rg-pair.json' $PJ designer app --drop --folder '$T/_x' >/dev/null 2>&1 && test -n \"\$(python3 -c \"import json; print(json.load(open('$T/rg-pair.json'))['app'].get('designer', ''))\")\""
+expect_pass sh -c "! JIG_CONFIG='$T/rg-pair.json' $PJ designer fw --product sprocket --drop >/dev/null 2>&1 && ! JIG_CONFIG='$T/rg-pair.json' $PJ designer app --drop --folder '$T/_x' >/dev/null 2>&1 && test -n \"\$(python3 -c \"import json; print(json.load(open('$T/rg-pair.json'))['app'].get('designer', ''))\")\""
 msg="designer: with none set anywhere, --product with no --folder is refused asking for --folder"
 out=$(JIG_CONFIG="$T/rg-two.json" sh -c "$PJ repos add fw '$T/rg-fw' >/dev/null && $PJ repos add other '$T/rg-other' >/dev/null && $PJ designer fw --product widget" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q -- '--folder'" "$out"
@@ -10570,9 +10576,9 @@ gtry "s += '\n| a | b |\n|---|---|\n| c | d |\n'"; expect_pass refused "a table 
 msg="glossary form: two headings that fold to one term are refused"
 gtry "s += '\n### Tamble pass\n\nA.\n\n### tamble-pass\n\nB.\n'"; expect_pass refused "are one term"
 msg="glossary form: a product with no Kind: is refused"
-gtry "s += '\n# Gizmo\n\nRepo: gz\n\nG.\n'"; expect_pass refused "# Gizmo is a product with no .Kind:. line"
+gtry "s += '\n# Sprocket\n\nRepo: gz\n\nG.\n'"; expect_pass refused "# Sprocket is a product with no .Kind:. line"
 msg="glossary form: an Owner: line is refused, naming Repo:"
-gtry "s += '\n# Gizmo\n\nOwner: \`gz\`.\nRepo: gz\nKind: hardware\n\nG.\n'"; expect_pass refused "carries .Owner:., which a product may not (.Owner:. became .Repo:."
+gtry "s += '\n# Sprocket\n\nOwner: \`gz\`.\nRepo: gz\nKind: hardware\n\nG.\n'"; expect_pass refused "carries .Owner:., which a product may not (.Owner:. became .Repo:."
 msg="glossary form: Binds: outside a metarepo's glossary is refused, and so is a Binds: naming no product or feature heading"
 gtry "s += '\n### b\n\nBinds: nope\n\nB.\n'"; expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'term outside a metarepo' && echo \"\$0\" | grep -q 'binds nope, which is no product or feature heading'" "$out"
 msg="glossary form: two products naming one repo, each Kind: software, are refused"
