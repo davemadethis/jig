@@ -1,34 +1,4 @@
 {
-  "roadmap-entries": {
-    "spec": ".jig/project/specs/roadmap-entries.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "plugin/templates/jig/process/rules/rules-roadmap.md",
-      "plugin/templates/jig/process/rules/rules-staging.md",
-      "plugin/templates/jig/process/rules/rules-inbox.md",
-      "plugin/skills/hubnode/SKILL.md",
-      "plugin/skills/rig/SKILL.md",
-      "plugin/skills/stage/SKILL.md",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "tests/roadmap.py",
-      "tests/roadmap_form.py",
-      "plugin/templates/jig/process/rules/rules-handoff.md",
-      "plugin/templates/jig/process/rules/rules-decisions.md",
-      "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/adopt/pages.md",
-      "plugin/skills/init/SKILL.md",
-      "plugin/skills/fix/SKILL.md",
-      "tests/fixtures/roadmap-show/roadmap.json",
-      "tests/fixtures/roadmap-show/show.txt",
-      "tests/fixtures/roadmap-show/show-width-200.txt"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "bug-one-judge": {
     "spec": ".jig/project/specs/bug-one-judge.md",
     "state": "ready",

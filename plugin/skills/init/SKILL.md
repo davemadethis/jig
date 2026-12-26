@@ -42,8 +42,8 @@ spec's, each record and ledger item starts from its template, and the first proc
 First ask the owner whether this repo is public (anyone may read it) or private: jig reads the
 answer, never guesses it, and init refuses without it (`.jig/process/rules/rules-repos.md`, The config keys).
 Then run `python3 .jig/jig.py init --visibility public` or `--visibility private` — it writes the board, `CHANGELOG.md`, the roadmap's
-empty structure (`.jig/project/roadmap.json`: every stand-alone repo and metarepo keeps one, and a
-pararepo plans from its metarepo's, so a pararepo's goes once its config names its `head`), and installs the git hooks
+empty structure (`.jig/project/roadmap.json`: a stand-alone repo keeps one, and a
+family has one, its metarepo's, so a pararepo's goes once its config names its `head`), and installs the git hooks
 that enforce the rules. A root `ROADMAP.md` of the repo's own holds the roadmap back: init says
 so, and its content moves into `.jig/project/roadmap.json` first, with `jig roadmap draft` and `jig roadmap edit`. Those hooks are the real enforcement and work with or without any AI tool.
 Jobs' worktrees go in `.git/jig/worktrees/`, so nothing needs gitignoring.
@@ -65,7 +65,10 @@ release of its text, also set `"held": true` (`.jig/process/rules/rules-docs.md`
 
 **A member of a family** is any repo with another at its head: after the plain `init`, register the
 head (`jig repos add`), write `head`, its name there, in this repo's config by hand, and run the
-same `init` again. Where the head is a metarepo this repo is a pararepo, and that removes its empty roadmap.
+same `init` again. Where the head is a metarepo this repo is a pararepo. If the metarepo has a roadmap,
+the family plans from it, and that second `init` removes this repo's empty one; if it has none, this repo keeps its
+own. For a family whose repos each keep their own, delete the empty roadmap the metarepo's `init` wrote,
+in a commit on its trunk.
 
 Then:
 

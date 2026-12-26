@@ -36,7 +36,7 @@ exec(compile((Path(__file__).resolve().parent / "roadmap_form.py").read_text(), 
 
 MD, JSON, GLOSSARY = Path(".jig/roadmap.md"), Path(".jig/project/roadmap.json"), Path("docs/glossary.md")
 # What the old form read as syntax, each to be a JSON text, note and exit text as it is.
-VALUES = ["x (after y)", "x (touches docs/a.md)", "x (labels ui)", "a\nb", "  lead",
+VALUES = ["x (after y)", "a\nb", "  lead",
           "x; stops at y; parked 2026-01-01", "## h", "Exit when:", "- `z`: w", "\u0002"]
 
 def owners() -> dict:
@@ -45,15 +45,15 @@ def owners() -> dict:
 
 
 def held(data: dict, old: dict) -> None:
-    """DATA as roadmap.json holds work: the old form draws no `holds` and no No phase entry, so
+    """DATA as roadmap.json holds work: the old form draws no `entries` and no No phase entry, so
     BEFORE's are carried through an edit made in it, and each item the old form writes becomes
     a staged doc No phase holds, tracked."""
-    holds = {f"{jig.phase_key(p)}/{s.get('id')}": s["holds"] for p in old.get("phases") or []
-             for s in p.get("scopes") or [] if isinstance(s, dict) and s.get("holds")}
+    entries = {f"{jig.phase_key(p)}/{s.get('id')}": s["entries"] for p in old.get("phases") or []
+             for s in p.get("scopes") or [] if isinstance(s, dict) and s.get("entries")}
     for p in data["phases"]:
         for s in p.get("scopes") or []:
-            if f"{jig.phase_key(p)}/{s.get('id')}" in holds:
-                s["holds"] = holds[f"{jig.phase_key(p)}/{s.get('id')}"]
+            if f"{jig.phase_key(p)}/{s.get('id')}" in entries:
+                s["entries"] = entries[f"{jig.phase_key(p)}/{s.get('id')}"]
     rows = [r for r in old.get("no_phase") or [] if isinstance(r, dict) and "entry" in r]
     for i in data["no_phase"]:
         at = jig.list_key(str(i.get("product") or ""))
@@ -70,9 +70,6 @@ def held(data: dict, old: dict) -> None:
         if e not in rows:
             rows.append(e)
     data["no_phase"] = rows
-    # The recorded ends are no section the old form draws: they stay as they were.
-    if old.get("ended"):
-        data["ended"] = old["ended"]
 
 
 def convert(md: str, before: str = "") -> str:
@@ -131,4 +128,4 @@ elif what == "checkvalues":
         p = got[f"Widget v{n}"]
         rec = p["scopes"][0]["record"]
         assert p["record"]["note"] == v and p["record"]["exit"][0]["text"] == v and rec["text"] == v, (n, p)
-        assert not {"after", "labels", "needed_by", "touches"} & set(rec) and not p["scopes"][0]["state"] == "blocked", p
+        assert not {"after", "needed_by"} & set(rec) and not p["scopes"][0]["state"] == "blocked", p

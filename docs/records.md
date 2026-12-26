@@ -112,8 +112,8 @@ they agree. `python3 .jig/jig.py decision 12` prints a record and what replaced 
 What you still need to research before you can decide it is an [idea](glossary.md#idea), a ledger
 item in `.jig/product/ideas/`: the question, what leans on it, and what would settle it. An idea
 leaves when it's settled: decided, in the commit adding the record that replaces it, or dropped,
-with the reason in the commit message. Ideas carry labels the way scopes do, and
-`python3 .jig/jig.py ideas` lists them.
+with the reason in the commit message. Ideas carry
+[labels](glossary.md#label), and `python3 .jig/jig.py ideas` lists them.
 
 What a release changed is the changelog at the repo's root, in Keep a Changelog's shape: a line per
 change under `## Unreleased`, which the release turns into the version's heading.
@@ -125,12 +125,12 @@ settles each one with you and deletes the file. `jig release` waits for that ret
 
 ## Roadmap
 
-Every stand-alone repo and metarepo keeps a roadmap, with its empty structure if nothing else.
+A stand-alone repo keeps a roadmap, with its empty structure if nothing else.
 `jig init` writes it, `jig update` adds it where it's missing, and a command that finds none on
-trunk writes it then. A pararepo with no roadmap of its own plans from its metarepo's; a lone
-pararepo may keep its own (`rules-roadmap.md`, A roadmap moves by hand). The roadmap lists
+trunk writes it then. A family has one roadmap, its metarepo's, or none there and one in each
+pararepo ([Metarepos](metarepos.md#editing-the-roadmap)). The roadmap lists
 phases in order, and each phase lists its
-[scopes](glossary.md#scope). A scope's text says what it is for, and its `holds` lists the work it
+[scopes](glossary.md#scope). A scope's text says what it is for, and its `entries` list the work it
 plans, in the order it starts, by [item](glossary.md#item) id (`01KCZ3Q8M2V7H4N6PXRB5TAD9E`): staged docs in
 `.jig/project/staging/` and [specs](glossary.md#spec). A scope holding entries is done when every one
 has ended, so nobody ticks a box to show progress: an item is staged, specced once its spec is
@@ -146,9 +146,7 @@ roadmap doesn't change; a held doc you drop (`jig staging drop <file> --reason "
 entry with it. No spec names its scope: `jig item show <id>` and `jig status` say what holds it.
 
 A metarepo's roadmap also holds its pararepos' items, by their ids, while the files stay in the
-pararepo that builds them. The metarepo learns that one ended from a message the pararepo's hook
-sends, and `roadmap record` writes it into the roadmap's `ended` list (`{"item", "end", "into"}`).
-Until then the item reads under way there.
+pararepo that builds them. Each item's state is read on its own repo's trunk whenever the roadmap is.
 
 Each phase has a type, read from its name: a Greek letter (`alpha`, `beta`) is Prototype,
 `Pilot A` is Pilot, and any other name, such as `Launch`, is Production. A product's name
@@ -167,11 +165,6 @@ without `show`.
 Work you've named but haven't placed in a phase yet is held by the roadmap's `no_phase` list, as
 entries as a scope holds them.
 `python3 .jig/jig.py roadmap` prints the roadmap's states.
-
-A scope can name the features it touches as [labels](glossary.md#label),
-its `labels` list (`["teleport", "wallet-compatibility"]`), each a term of the glossary (the metarepo's, in a
-family). A misspelt label is refused, and a label orders nothing. `roadmap --label <term>` lists
-the work carrying one, across every product.
 
 A spec builds what it builds. Its scope holds it among the scope's other entries, and the work
 it doesn't build stays there, in those entries and the scope's text, until a later entry takes

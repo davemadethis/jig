@@ -185,7 +185,8 @@ jig meets the contract except for these points.
 - **Docs boundary.** The commit hook refuses neither kind of stray. `jig survey` lists them.
 - **Read-only JSON.** `jig rig --json` and `jig roadmap --json` print jig's own fields, without the
   envelope. Run in the trunk checkout with nothing staged, both first commit an empty roadmap where
-  trunk has none. `jig status` and `jig next` have no `--json`.
+  trunk has none. In a metarepo without one, neither commits one, and `jig roadmap --json` prints a
+  line of text in place of JSON. `jig status` and `jig next` have no `--json`.
 - **Command surface.** jig has no `delegate`, `check` or top-level `drop`. The complete check is the
   repo's own check script, run with `--full`. `jig staging` with no action word is the list, and
   `forward` is part of `resolve`. The three skills don't dispatch to another flavor's launcher. One

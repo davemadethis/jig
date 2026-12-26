@@ -41,9 +41,7 @@ a card's blocks take (`/jig:decide`, The card); its id goes only in commands and
    whenever a prompt arrives announcing unread messages: each message is a reply to this
    repo's hubnode, and the quoted owner words in it, with their date, rule (`.jig/process/rules/rules-inbox.md`,
    Inbox), but for a fixed rule's word, which only the owner's reply here gives. It sets aside in `.jig/project/inbox/misaddressed/`, and names, a message addressed to another
-   repo: ask the owner where it belongs. In a metarepo, after `jig inbox` run `jig roadmap record`:
-   it writes each end a pararepo's message brought into the roadmap, staged; commit it on trunk,
-   naming each end. It asks the owner nothing: the end was the owner's word in that repo.
+   repo: ask the owner where it belongs.
 5. `jig cites`, when the repo has `.jig/product/cites.json`: each row it lists in one line. A
    session walks each to its end (`.jig/process/rules/rules-docs.md`, Cites).
 6. `jig roles`, and read `${CLAUDE_PLUGIN_ROOT}/tiers.json`. Say what you run on:
@@ -428,7 +426,8 @@ drops by one commit of its own (`jig staging resolve`, `drop --reason`), its ent
 Placing a No phase entry, rig's question, is the same hold: `jig roadmap hold <phase>/<scope>
 <id>` moves it out of No phase into the scope, each wait on the entry (now
 `<phase>/<scope>/<id>`) following it. A split or join of held work is `jig item split` or
-`jig item join`, on the owner's yes.
+`jig item join`, on the owner's yes; in a pararepo it prints what to stage in the metarepo, whose
+roadmap holds the old id until then.
 
 In a pararepo that plans from its metarepo's roadmap (no `.jig/project/roadmap.json` of its own), a change
 to its products' sections, or a hold of an item of this repo's, is never made here or on the
@@ -446,12 +445,10 @@ A claim (an entry, a page, a section) moves to the repo of the family that owns 
 `.jig/project/specs/move-<slug>.md` here (commit it) and sends the text: staged and forwarded to the
 receiver, whose hubnode resolves it in a job and merges. Step 2, once the receiver's trunk holds it, runs in a job in any
 repo: open one from the move's spec (`jig open <job> --spec .jig/project/specs/move-<slug>.md`; `jig rig`
-offers the spec only once step 2 is next) and run it there. `jig merge` moves the page's roadmap
-items and closes the spec in the merge commit. From a pararepo, step 2 prints each line of the
+offers the spec only once step 2 is next) and run it there. `jig merge` closes the spec in
+the merge commit. From a pararepo, step 2 prints each line of the
 metarepo still naming the claim at its old place: stage a request there to fix them. A drop of the
-sent file is the receiver's owner's word: delete the move's spec on it, and step 1 sends the file again. A roadmap
-file step 2 stages for a receiver keeping its own roadmap waits in staging: after the job merges,
-`jig staging resolve` forwards it.
+sent file is the receiver's owner's word: delete the move's spec on it, and step 1 sends the file again.
 
 Work with no phase yet, parked mid-build or not started, is a staged doc No phase holds in
 `.jig/project/roadmap.json`, proposed the same way. A spec takes only what
