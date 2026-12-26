@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/bug-section-list.md
 source: /jig:fix, 2026-12-25, from a report by a repo on jig
+joined-from: 01MARJ6XB7CC02PZJRSXQZ39WW
 ---
 # bug-section-list: smoke lists its sections one a line, so two jobs that add one don't meet
 
