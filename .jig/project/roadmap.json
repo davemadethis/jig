@@ -118,13 +118,12 @@
         },
         {
           "id": "families",
-          "text": "Jig variants and the shared list of registered repos. Holds: spec: cross-variant-staging and spec: setup-config-access.",
+          "text": "Jig variants and the shared list of registered repos. Holds: spec: setup-config-access.",
           "after": [
             "alpha/release-0-19",
             "alpha/release-0-21-1"
           ],
           "holds": [
-            "01MANGK4ECZQZ76Q1HKEY4V10M",
             "01MA26XHVXE525NMRH4C70X7T5"
           ]
         },
