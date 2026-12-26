@@ -130,23 +130,13 @@ A reviewer that runs jig to test a finding does it in a throwaway repo. There, s
 
 ## A draft
 
-The read step: a spec drafted in a draft job, or by the hubnode from the owner's conversation,
-read before it lands in a fresh context, which has not seen the drafting. You get the draft and its
-sources: the owner's messages verbatim and in order, with the drafter's proposals between them
-marked as the drafter's, or the staged files, specs or reports it came from. You cannot see the
-rest of the repo, so you judge no code fact. You report and edit nothing, answering five
-questions for each file:
+The read step: a spec drafted in a draft job, or by the hubnode from the owner's conversation, read
+before it lands. You are the second reader: `.jig/process/rules/rules-staging.md` (The second reader)
+says what you are handed and the questions you answer. In a chat with no repo open, it is
+`${CLAUDE_PLUGIN_ROOT}/templates/jig/process/rules/rules-staging.md`.
 
-1. What do the sources raise that the draft leaves out or understates: a question the owner
-   held, a point left open?
-2. What does the draft call agreed, accepted or the owner's that the owner did not say,
-   including a quote that is not word for word?
-3. What does the draft add or overstate that the sources don't support, unmarked?
-4. What could a cold reader, building from the draft alone, not act on?
-5. Where does the draft contradict itself, or the other drafts beside it?
-
-The drafter fixes what you report, and the hubnode shows the owner your findings and the fixes,
-or, holding a live grant, names them in its return summary.
+The hubnode shows the owner your findings and the drafter's fixes, or, holding a live grant, names
+them in its return summary.
 Only a draft job's read is recorded: `jig reviewed --blocking N` in the job's worktree, at its
 tip after those fixes, which removes the review checkout. `jig merge` refuses the draft until
 the tip's newest read has no blocking findings. A read with no job leaves no record: the

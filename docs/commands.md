@@ -177,7 +177,6 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `schema` | 0.21.0 | worker, `check.sh` | The data rules (rules-data.md): `jig schema check` reads the database's schema |
 | `survey` | 0.3.0 | checker | Inventory the repo against the jig shape |
 | `release` | 0.3.0 | hubnode, on the owner's word | Run this repo's release protocol, then tag vX.Y.Z |
-| `move` | 0.16.0 | hubnode | Move a claim (an entry, a page, a section) to another repo of the family, one step per --apply |
 | `staging` | 0.3.0 | hubnode | List staged files, resolve or drop one, or check headers |
 | `item` | 0.21.0 | hubnode, drafter | Items (staged files and specs): give ids, show, split or join them |
 | `inbox` | 0.15.0 | hubnode, a hook | Print unread messages and mark them read, or check headers |
@@ -283,9 +282,6 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `release` | `--patch` | 0.3.0 | Z, the default: nothing the product offers changes |
 | `release` | `--version` | 0.3.0 | X.Y.Z: the first release, or a jump |
 | `release` | `--force` | 0.3.0 | Release though files are staged or a hazard's gate refuses; the release commit records it |
-| `move` | `--to` | 0.16.0 | The repo of the family that will own it |
-| `move` | `--as` | 0.16.0 | The page's path there (default: the same path) |
-| `move` | `--apply` | 0.16.0 | Do the next step |
 | `staging` | `resolve` | 0.3.0 | Land a staged file in its target |
 | `staging` | `drop` | 0.3.0 | Delete one, with the owner's reason |
 | `staging` | `check` | 0.11.0 | Check headers |

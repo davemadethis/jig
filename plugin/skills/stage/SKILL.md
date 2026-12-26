@@ -19,6 +19,7 @@ change: new | update
 destination: <inside the target: a path if known, else a filename, else a description>
 source: <the owner, or the role / date: no person's name or session id; a repo outside the target's family by its token>
 after: <optional: staged file names this one waits for, comma-separated>
+moved-from: <only on a new spec bringing something in from another repo: that repo's name, or its token outside the family>
 ---
 ```
 
@@ -78,28 +79,14 @@ names the request's id.
   describes it. `jig staging` lists the batch in that order, and `resolve` refuses a file while
   one it waits for is still staged. Leave `after:` out when the files are independent, and never
   make two files wait on each other.
-- **Second reader.** Before you write anything into the target's `.jig/project/staging/`, start a fresh
-  worker that has not seen your reasoning, at tier 2, effort 2, as `${CLAUDE_PLUGIN_ROOT}/tiers.json`
-  maps them. Hand it every draft of the batch and a record of the conversation: the owner's
-  messages verbatim and in order, with your own proposals between them, marked as yours. The
-  record is not a summary of what was agreed. It is the reviewer's read of a draft, and answers
-  the five questions in `/jig:reviewer` (A draft) for each file: tell it it cannot see the target
-  repo, so it judges no code fact, and that it reports and edits nothing.
-
-  Fix what it reports, then show the owner its findings and what you changed. Nothing you filled
-  in stands unmarked: mark it in place or as an `Interpreted:` line, never under a heading about
-  whose words it is (Whose words). Only then write the files into staging.
-
-  With no reader (the host can start no worker, or the worker errors, times out or returns no
-  report), write each file with its `source:` ending `; unreviewed` and say in the reply that the
-  batch is staged unreviewed. A session that compacts after handing over the drafts, before the
-  findings are fixed and shown, has no reader either: its drafts may be on disk, but what the
-  worker found is not in front of it. So too if you can't give the owner's messages verbatim (after
-  compaction, say): hand the worker what you have, say so, and write every file with
-  `; unreviewed`, since a reader working from a paraphrase can't catch a misquote copied into
-  both. A summary is not this record, and neither is a designer's `record/` or a sketcher's `record.md`. A file's `source:` is
-  final once written: a spec, page or commit made from it carries that line exactly as its
-  mark, so never add or remove `; unreviewed` afterwards.
+- **Second reader.** Before you write anything into the target's `.jig/project/staging/`, have every
+  draft of the batch read as
+  `${CLAUDE_PLUGIN_ROOT}/templates/jig/process/rules/rules-staging.md` (The second reader) says, and
+  show the owner what it found. That copy is there in a chat with no repo open. Its tier and effort
+  are mapped by `${CLAUDE_PLUGIN_ROOT}/tiers.json`; hand the worker that section with the drafts.
+  Only then write the files into staging.
+- **A move from another repo.** Two specs, by the same page's Moving between repos: the one staged
+  here carries `moved-from:`, and the sender's waits on it.
 - **Check before you say it's staged.** Run the plugin's copy on every file of the batch at once:
   `python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" staging check <file>…`. It runs outside
   any repo and names each bad header: an unknown kind, a missing key, a destination outside the

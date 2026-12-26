@@ -1199,7 +1199,6 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     records = [p for p in guarded if is_record(p) or is_idea(p) or p == DECISIONS_INDEX]
     if LOG in guarded or records:
         out += log_rules(trunk, staged, on_trunk(trunk, branch))
-        out += move_rules(trunk, staged, meta)
     # A glossary change re-checks the ideas' labels: a term dropped or
     # renamed re-points the label in the same commit.
     if any(is_idea(p) for p in guarded) or GLOSSARY in guarded:
@@ -4578,8 +4577,6 @@ def claims_of_id(root: Path, want: str) -> tuple[list[str], list[tuple]]:
                      f"lines naming it are listed.")
     if entry and entry["section"] == IDEAS:
         notes.append(f"{entry['id']} is an idea, not decided yet: its home is {entry['file']}.")
-    if entry and (frm := moved_from_in(text).get(entry["id"])):
-        notes.append(f"{entry['id']} moved from {frm}.")
     files = {e["id"]: e["file"] for e in entries}
 
     def id_re(i: str) -> str:
@@ -8546,7 +8543,7 @@ def idea_drop_problems(msg_file: str) -> list[str]:
     added = [f for f in git("-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--diff-filter=A",
                             "--no-renames").splitlines() if is_record(f)]
     decided = {int(i[len(IDEA):]) for f in added for i, _ in replaces_ideas(read_record(f, git("show", f":{f}")))}
-    # A moved idea leaves with its move line, which move_rules checks against the receiver.
+    # An idea that moved to another repo leaves with its move line.
     moved = moves_in(in_index(CHANGELOG, True))
     out = []
     for f in gone:
@@ -9103,7 +9100,7 @@ def records_in_history() -> set[str]:
 def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str]:
     """M2 for records and ideas: a record is deleted only once a later record replaces it (the
     change adding that record, or one after the old record's status named it), or as it moves
-    to another repo of the family with its move line; never edited but on its status line; a record or idea added or changed holds its template's fields and sections; a
+    to another repo with its move line; never edited but on its status line; a record or idea added or changed holds its template's fields and sections; a
     supersedes link runs both ways, from the old record's status to the new one's Replaces; on
     trunk every record is numbered; the README is jig's."""
     since = since_trunk(trunk)
@@ -9136,7 +9133,7 @@ def record_rules(trunk: str, staged: bool, trunk_side: bool = False) -> list[str
             if is_record(p) and p not in moving and not replaced_by(p):
                 out.append(f"M2 {p}: a decision record is deleted only once a later record replaces it: "
                            f"add the record whose `## Replaces` names {record_id(p)[len(REC):]} in the same "
-                           f"commit, and git keeps this one. One moving to a repo of its family leaves with "
+                           f"commit, and git keeps this one. One moving to another repo leaves with "
                            f"`- {record_id(p)}: moved to <repo>/<its path there>.` in {CHANGELOG} under "
                            f"## Unreleased ### Removed")
             continue
@@ -9326,39 +9323,15 @@ def shallow(cwd: str | None = None) -> bool:
     return git("rev-parse", "--is-shallow-repository", cwd=cwd) == "true"
 
 
-def removed_lines(text: str) -> set[str]:
-    """The change lines under ## Unreleased, ### Removed."""
-    out, section, group = set(), "", ""
-    for line in text.splitlines():
-        if line.startswith("## "):
-            section, group = line[3:].strip(), ""
-        elif line.startswith("### "):
-            group = line[4:].strip()
-        elif section == "Unreleased" and group == "Removed" and line.startswith("- "):
-            out.add(line.rstrip())
-    return out
-
-
-# A repo's forwarding address for a claim it handed to the family repo that owns it:
-# `- D-0040: moved to <repo>/.jig/product/decisions/0016-<slug>.md.`, an idea, a page or
-# `<page> § <heading>` in its place. The target is a pointer, as a family repo cites with, so one
-# form covers them all.
+# Where a record or an idea went when it left for another repo, under ## Unreleased ### Removed:
+# `- D-0040: moved to <repo>/.jig/product/decisions/0016-<slug>.md.`
 MOVE_LINE = re.compile(r"^- `?(?P<what>[^`\s][^`]*?)`?: moved to `?(?P<to>[\w.-]+/[^`]+?)`?\.?$")
-# The receiving end of a move: `- .jig/product/decisions/0016-<slug>.md: moved from
-# <repo>/.jig/product/decisions/0085-<slug>.md.` under ## Unreleased ### Added, an idea, a page or
-# `<page> § <heading>` in its place. It mirrors the move line, one form for all, and is frozen once
-# released as any change line is.
-MOVED_FROM = re.compile(r"^- `?(?P<what>[^`\s][^`]*?)`?: moved from `?(?P<frm>[\w.-]+/[^`]+?)`?\.?$")
 
 
 def move_key(what: str) -> str:
-    """How a moved thing is looked up: an id by its number, as R6 counts it (D-7 is D-0007), a
-    record or idea by its id (its file's slug may differ), a path as written, a section by its
-    plain heading."""
-    path, _, section = what.partition(" § ")
-    if section:
-        return f"{path.strip()} § {plain(section)}"
-    p = path.strip()
+    """How a moved record or idea is looked up: by its number, as R6 counts it (D-7 is D-0007),
+    whether named by its id or its file, whose slug may differ."""
+    p = what.strip()
     name = p.rpartition("/")[2]
     if is_record(p) and (m := RECORD_FILE.fullmatch(name)) and m.group(1) != "new":
         return f"{REC}{int(m.group(1))}"
@@ -9375,341 +9348,24 @@ class Moves(dict):
     def get(self, k, default=None): return super().get(move_key(k), default)
 
 
-def log_move_lines(text: str, removed_only: bool = True) -> list[tuple[str, str, str, re.Match]]:
-    """(section, group, line, match) for each move-shaped line in log TEXT: under a ### Removed
-    group, or with REMOVED_ONLY false under any."""
-    out, section, group = [], "", ""
+def moves_in(text: str) -> Moves:
+    """Every move line in log TEXT under ### Removed of ## Unreleased or a release, as {moved id:
+    where it went}. A released section's lines are frozen, so the map needs no history."""
+    out, held, group = Moves(), False, ""
     for line in text.splitlines():
         if line.startswith("## "):
-            section, group = line[3:].strip(), ""
+            held, group = line[3:].strip() == "Unreleased" or bool(RELEASE_HEADING.match(line)), ""
         elif line.startswith("### "):
             group = line[4:].strip()
-        elif (group == "Removed" or not removed_only) and (m := MOVE_LINE.match(line.rstrip())):
-            out.append((section, group, line.rstrip(), m))
-    return out
-
-
-def move_held(section: str) -> bool:
-    """Whether a move line under ## SECTION is one: ## Unreleased, or a release it went out in."""
-    return section == "Unreleased" or bool(RELEASE_HEADING.match(f"## {section}"))
-
-
-def moves_in(text: str) -> Moves:
-    """Every move line in log TEXT under ## Unreleased or a release, as {moved id, path or path
-    § heading: pointer}: where the hook checks one. A released section's change lines are
-    frozen, so the map needs no history."""
-    out = Moves()
-    for section, _, _, m in log_move_lines(text):
-        if move_held(section):
+        elif held and group == "Removed" and (m := MOVE_LINE.match(line.rstrip())):
             out[move_key(m.group("what"))] = m.group("to").strip()
     return out
-
-
-def moved_from_lines(text: str) -> list[tuple[str, str, str, re.Match]]:
-    """(section, group, line, match) for each moved-from line in log TEXT under a ### Added group."""
-    out, section, group = [], "", ""
-    for line in text.splitlines():
-        if line.startswith("## "):
-            section, group = line[3:].strip(), ""
-        elif line.startswith("### "):
-            group = line[4:].strip()
-        elif group == "Added" and (m := MOVED_FROM.match(line.rstrip())):
-            out.append((section, group, line.rstrip(), m))
-    return out
-
-
-def moved_from_in(text: str) -> Moves:
-    """Every moved-from line in log TEXT under ## Unreleased or a release, as {id, path or path §
-    heading here: the pointer it came from}, read as moves_in reads move lines."""
-    out = Moves()
-    for section, _, _, m in moved_from_lines(text):
-        if move_held(section):
-            out[move_key(m.group("what"))] = m.group("frm").strip()
-    return out
-
-
-def is_here(repo: str) -> bool:
-    """Whether a repo name in a pointer is this repo, by any name `jig repos` knows it by."""
-    p = repo_path(repo)
-    return p is not None and p.resolve() == main_root().resolve()
-
-
-def record_of(ident: str) -> str | None:
-    """The record or idea file an id names here (D-0002, D-2, idea-03): in the index, else at HEAD,
-    where a record this change moves away still is."""
-    key = move_key(ident)
-    for listing in (git("-c", "core.quotePath=false", "ls-files", "--", f"{DECISIONS}/", f"{IDEAS}/"),
-                    "\n".join(record_paths_at("HEAD"))):
-        hit = next((f for f in listing.splitlines() if (is_record(f) or is_idea(f)) and move_key(f) == key), None)
-        if hit:
-            return hit
-    return None
-
-
-def thing_of(what: str) -> tuple[str, str | None]:
-    """A moved thing as (path, section): a record or an idea is its file, an id the file it
-    names here; a page its path alone, a section its page and heading."""
-    path, _, section = what.partition(" § ")
-    path = path.strip()
-    if not section and re.fullmatch(r"[A-Za-z][\w]*-(?:\d+|\?[a-z0-9-]+)", path):
-        return record_of(path) or path, None
-    return path, section.strip() or None
-
-
-def thing_key(t: tuple[str, str | None]) -> str:
-    """How a (path, section) thing is compared: an id by its number (E-2 is E-002), a section by
-    its plain heading, a page by its path."""
-    path, section = t
-    return move_key(f"{path} § {section}") if section else move_key(path)
-
-
-def same_thing(a: tuple[str, str | None], b: tuple[str, str | None]) -> bool:
-    return thing_key(a) == thing_key(b)
-
-
-def family_names(trunk: str, meta: dict | None) -> tuple[set[str], str]:
-    """The repos a claim of this one may move to or come from, and the metarepo that couldn't
-    be reached to read them ("" when none): a metarepo's pararepos; for a pararepo, its
-    metarepo and the metarepo's other pararepos, read on the metarepo's trunk; nothing for a
-    repo with no family."""
-    rec = family_record(main_root(), config_at(trunk))
-    if meta is not None:
-        return set(rec.members), ""
-    if load_para(trunk) is None:
-        return set(), ""
-    out = {rec.head} - {""}
-    if rec.head not in rec.repos:
-        return out, rec.head
-    return out | {n for n in rec.members if not is_here(n)}, ""
-
-
-def maybe_family(repo: str, names: set[str], unread: str) -> bool:
-    """Whether a misplaced move record names a repo that is, or may be, of the family: with the
-    metarepo unread, any repo `jig repos` knows may be one, and the misplacement is refused all the same."""
-    return in_family(repo, names) or (bool(unread) and repo_path(repo) is not None)
-
-
-def in_family(repo: str, names: set[str]) -> bool:
-    """Whether REPO is one of NAMES: by name, or by folder, as `Family` reads its members, so an
-    alias or a checkout's own name is no stranger."""
-    if name_in(repo, names):
-        return True
-    p = repo_path(repo)
-    return p is not None and any((q := repo_path(n)) is not None and q.resolve() == p.resolve() for n in names)
-
-
-def repo_and_path(ptr: str) -> tuple[str, str, str | None]:
-    """`<repo>/<path>[ § <section>]` as (repo, path, section or None)."""
-    repo, _, rest = ptr.partition("/")
-    path, _, section = rest.partition(" § ")
-    return repo, path.strip(), section.strip() or None
 
 
 def trunk_show(loc: Path, path: str) -> str | None:
     """PATH on the trunk of the repo checked out at LOC, None where it has no such file: the
     one read of another repo's text."""
     return show_at(Board.trunk_name(loc), path, loc) or None
-
-
-def move_rules(trunk: str, staged: bool, meta: dict | None) -> list[str]:
-    """Each move line the change adds names a repo of this one's family (down, up or sideways),
-    a thing this repo no longer has, and a target on that repo's trunk whose moved-from line
-    names this repo's thing: both ends say where the claim went. Each moved-from line it adds
-    names a family repo whose trunk still has the thing, the move pending, or moves it here.
-    Where the other repo can't be reached the line passes with a warning."""
-    new, old = in_index(LOG, staged), at_rev(since_trunk(trunk), LOG)
-    paras, unread = family_names(trunk, meta)
-    # Nothing lists a family's members, so in a repo of a family one that isn't on this machine
-    # may be a member: its line is warned about, not refused.
-    tied = meta is not None or bool(paras)
-    out = []
-    # A move line anywhere else is read by nothing and checked by nothing: only one place holds
-    # them. Outside ### Removed, only a line naming a pararepo is taken for a misplaced move: a
-    # change line saying a page moved inside this repo has the same shape.
-    was = {(sec, grp, line) for sec, grp, line, _ in log_move_lines(old, False)}
-    out += [f"{LOG}: `{line}` is under ## {sec}{f' ### {grp}' if grp else ''}: a move line goes "
-            f"under ## Unreleased ### Removed"
-            for sec, grp, line, m in log_move_lines(new, False) if (sec, grp, line) not in was
-            and (grp == "Removed" and not move_held(sec)
-                 or grp != "Removed" and maybe_family(repo_and_path(m.group("to"))[0], paras, unread))]
-    # One address per moved thing: a second line would leave readers to pick between two homes.
-    # A line this change rewrites in place is no longer the log's, so a corrected target passes.
-    kept = set(new.splitlines())
-    had, seen = Moves(), Counter()
-    for sec, _, line, m in log_move_lines(old):
-        if move_held(sec) and line in kept:
-            had[move_key(m.group("what"))] = m.group("to").strip()
-    rewritten = {k for k in moves_in(old) if k not in had}
-    # A moved id's home is the pararepo now: superseding it here would give it two.
-    gone_down = moves_in(new)
-    since = since_trunk(trunk)
-    old_all, new_all = entries_at(since), entries_staged(staged)
-    named_before = {i for e in log_entries(old_all) for i in replaced(e)}
-    out += [f"{e['file']}: {e['id']} supersedes {i}, which the changelog moved to {gone_down[i]}: its home "
-            f"is there now, so a change to it is that repo's"
-            for e in log_entries(new_all) for i in replaced(e)
-            if i in gone_down and i not in named_before]
-    added = [(line, m) for line in sorted(removed_lines(new) - removed_lines(old)) if (m := MOVE_LINE.match(line))]
-    for _, m in added:
-        seen[move_key(m.group("what"))] += 1
-    # An idea moves as an entry does, in any direction: its file is deleted in the commit
-    # writing its line.
-    new_ideas = {id_number(e["id"], IDEA) for e in idea_entries(new_all)}
-    old_ids = {id_number(e["id"]) for e in log_entries(old_all)}
-    new_ids = {id_number(e["id"]) for e in log_entries(new_all) if e["section"] != IDEAS}
-    superseded = {id_number(i) for e in log_entries(new_all) for i in replaced(e)}
-    for line, m in added:
-        what, ptr = m.group("what"), m.group("to").strip()
-        key = move_key(what)
-        if key in had:
-            out.append(f"{LOG}: `{line}` moves {what}, which the log already moves to {had[key]}: "
-                       f"one move line per thing")
-            continue
-        if seen[key] > 1:
-            out.append(f"{LOG}: `{line}`: this change adds {seen[key]} move lines for {what}: "
-                       f"one move line per thing")
-            continue
-        num = id_number(what)
-        if num is not None and num in superseded:
-            out.append(f"{LOG}: `{line}` moves {what}, which an accepted entry supersedes: what "
-                       f"holds is its successor, so move that one")
-            continue
-        if num is not None and num in new_ids:
-            out.append(f"{LOG}: `{line}` moves {what}, which {DECISIONS}/ still holds: a moved record "
-                       f"leaves in the commit that writes its line")
-            continue
-        if (inum := id_number(what, IDEA)) is not None and inum in new_ideas:
-            out.append(f"{LOG}: `{line}` moves {what}, which this change doesn't remove from {IDEAS}/: "
-                       f"a moved idea leaves in the commit that writes its line")
-            continue
-        if num is not None and num not in old_ids and num not in new_ids and key not in rewritten:
-            out.append(f"{LOG}: `{line}` moves {what}, which this change doesn't remove: "
-                       f"a moved entry leaves in the commit that writes its line")
-            continue
-        repo, path, section = repo_and_path(ptr)
-        # The family unread, membership can't be judged; what this commit itself holds still is.
-        unknown = bool(unread) and not in_family(repo, paras)
-        away = tied and family_loc(repo) is None
-        if not (unknown or away) and not paras:
-            out.append(f"{LOG}: `{line}` moves to {repo}, but this repo has no family (it isn't "
-                       f"docs-only, and its {CONFIG} names no docs-only `head`): a claim moves only between a metarepo and its pararepos")
-            continue
-        if not (unknown or away) and not in_family(repo, paras):
-            out.append(f"{LOG}: `{line}` moves to {repo}, which isn't of this repo's family "
-                       f"({', '.join(sorted(paras))}): a claim moves within its family only")
-            continue
-        wpath, _, wsec = what.partition(" § ")
-        if num is None and (body := in_index(wpath.strip(), staged)):
-            if not wsec:
-                out.append(f"{LOG}: `{line}` moves {wpath}, which this repo still has: delete it in "
-                           f"the same commit, or drop the line")
-            elif pointer_gap(wpath.strip(), wsec, True, body)[0] == RESOLVES:
-                out.append(f"{LOG}: `{line}` moves {what}, which {wpath.strip()} still has: remove "
-                           f"the section in the same commit, or drop the line")
-        if unknown:
-            print(f"jig: warning: `{line}`: {unread} isn't reachable here (`jig repos`), so this repo's "
-                  f"family wasn't read and {repo} wasn't checked", file=sys.stderr)
-            continue
-        loc = family_loc(repo)
-        if not loc:
-            print(f"jig: warning: `{line}`: {repo} isn't reachable here (`jig repos`), so its "
-                  f"target wasn't checked", file=sys.stderr)
-            continue
-        t = Board.trunk_name(loc)
-        body = trunk_show(loc, path)
-        if body is None:
-            out.append(f"{LOG}: `{line}`: {repo}'s {t} has no {path} (read {loc.as_posix()}/{path} on {t}): "
-                       f"land it there first")
-        elif section and pointer_gap(path, section, True, body)[0] != RESOLVES:
-            out.append(f"{LOG}: `{line}`: {repo}'s {path} on {t} has no heading {section}: "
-                       f"land it there first")
-        else:
-            there = f"{path} § {section}" if section else path
-            frm = moved_from_in(trunk_show(loc, LOG) or "").get(there)
-            if not frm or not is_here(repo_and_path(frm)[0]) or \
-                    not same_thing(repo_and_path(frm)[1:], thing_of(what)):
-                out.append(f"{LOG}: `{line}`: {repo}'s {LOG} on {t} has no moved-from line for {there} naming "
-                           f"this repo's {what} (read {loc.as_posix()}/{LOG}): land it there first, with its moved-from line")
-    out += moved_from_rules(new, old, paras, unread, tied)
-    return out
-
-
-def moved_from_rules(new: str, old: str, paras: set[str], unread: str = "", tied: bool = False) -> list[str]:
-    """Both ends of a move stay tied from the receiving side. A moved-from line the change adds
-    goes under ## Unreleased ### Added, names a repo of the family whose trunk still has the thing
-    (the move pending) or moves it here, and one that can't be reached passes with a warning.
-    One the change removes or rewrites while that repo's trunk moves the thing here stays: the
-    move line there would point at a home with no record of it."""
-    out = []
-    was = {line for _, _, line, _ in moved_from_lines(old)}
-    now = {line for _, _, line, _ in moved_from_lines(new)}
-    # A moved-from line anywhere else is read by nothing and checked by nothing, as a move line.
-    placed = {(sec, grp, line) for sec, grp, line, _ in any_moved_from(old)}
-    out += [f"{LOG}: `{line}` is under ## {sec}{f' ### {grp}' if grp else ''}: a moved-from line goes "
-            "under ## Unreleased ### Added"
-            for sec, grp, line, _m in any_moved_from(new)
-            if (sec, grp, line) not in placed and (grp == "Added" and not move_held(sec)
-                                                   or grp != "Added" and maybe_family(repo_and_path(_m.group("frm"))[0], paras, unread))]
-
-    def source(m: re.Match) -> tuple[str, Path | None, str, str, str | None]:
-        repo, path, section = repo_and_path(m.group("frm"))
-        loc = family_loc(repo)
-        return repo, loc, path, \
-            (f"{path} § {section}" if section else path), section
-
-    def points_here(loc: Path, key: str, what: str) -> bool:
-        ptr = moves_in(trunk_show(loc, LOG) or "").get(key)
-        return bool(ptr) and is_here(repo_and_path(ptr)[0]) and same_thing(repo_and_path(ptr)[1:], thing_of(what))
-    for sec, _, line, m in moved_from_lines(old):
-        if line in now or not move_held(sec):
-            continue
-        repo, loc, path, key, _ = source(m)
-        if loc is None:
-            print(f"jig: warning: `{line}` leaves the log, and {repo} isn't in `jig repos` here, so "
-                  "whether its move line still points here wasn't checked", file=sys.stderr)
-        elif points_here(loc, key, m.group("what")):
-            out.append(f"{LOG}: `{line}` is the receiving end of {repo}'s move line on its "
-                       f"{Board.trunk_name(loc)} (read {loc.as_posix()}/{LOG}): it stays as written")
-    for sec, _, line, m in moved_from_lines(new):
-        if line in was or not move_held(sec):
-            continue
-        repo, loc, path, key, section = source(m)
-        if unread and not in_family(repo, paras):
-            print(f"jig: warning: `{line}`: {unread} isn't reachable here (`jig repos`), so this repo's "
-                  f"family wasn't read and {repo} wasn't checked", file=sys.stderr)
-            continue
-        if not in_family(repo, paras) and not (tied and loc is None):
-            out.append(f"{LOG}: `{line}` names {repo}, which isn't of this repo's family"
-                       + (f" ({', '.join(sorted(paras))})" if paras else " (it has none)")
-                       + ": a claim comes only from a repo of its family")
-            continue
-        if loc is None:
-            print(f"jig: warning: `{line}`: {repo} isn't in `jig repos` here, so its source wasn't "
-                  "checked", file=sys.stderr)
-            continue
-        t = Board.trunk_name(loc)
-        body = trunk_show(loc, path)
-        if section:
-            pending = body is not None and pointer_gap(path, section, True, body)[0] == RESOLVES
-        else:
-            pending = body is not None
-        if not pending and not points_here(loc, key, m.group("what")):
-            out.append(f"{LOG}: `{line}`: {repo}'s {path} on {t} (read {loc.as_posix()}/{path}) neither has "
-                       f"{section or path} nor moves it here: name what it moved, as its move line does")
-    return out
-
-
-def any_moved_from(text: str) -> list[tuple[str, str, str, re.Match]]:
-    """(section, group, line, match) for each moved-from-shaped line in log TEXT, wherever it sits."""
-    out, section, group = [], "", ""
-    for line in text.splitlines():
-        if line.startswith("## "):
-            section, group = line[3:].strip(), ""
-        elif line.startswith("### "):
-            group = line[4:].strip()
-        elif m := MOVED_FROM.match(line.rstrip()):
-            out.append((section, group, line.rstrip(), m))
-    return out
 
 
 def id_number(eid: str, prefix: str = REC) -> int | None:
@@ -10053,8 +9709,6 @@ def cmd_decision(root: Path, args) -> int:
     print(record_text(root, e))
     if e["section"] == IDEAS:
         print(f"\n{want} is an idea in {e['file']}: not decided yet.")
-    if frm := moved_from_in(text).get(want):
-        print(f"\n{want} moved from {frm}.")
     if len(chain) > 1:
         print("\nChain, oldest first:")
         for i in chain:
@@ -10836,8 +10490,7 @@ def cmd_release(root: Path, args) -> int:
         return 2
     if meta:
         # No rename detection: a cited file moved out of the set still changed what is cited.
-        # A changelog line is a change released too: a move's
-        # moved-from line, say, with the page it landed outside the entry files.
+        # A changelog line is a change released too, its page outside the entry files.
         changed = [f for f in git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames",
                                   last, "HEAD").splitlines()
                    if f == CHANGELOG or is_entry(f)] if last else entry_paths("HEAD")
@@ -13158,58 +12811,7 @@ def body_now(path: str, staged: bool) -> str | None:
     return read_text(Path(path), errors="replace") if Path(path).is_file() else "" if Path(path).is_dir() else None
 
 
-# A section's leading number, `2` or `2.1`: the Documentation rule makes it the rule's heading
-# and its citation. Whole, so `2` is neither `2.1` nor `20`.
-SECTION_NUMBER = re.compile(r"\d+(?:\.\d+)*")
 # How badly a move's `<path> § <section>` misses, in order.
-RESOLVES, NO_HEADING, NO_FILE = 0, 1, 2
-
-
-def section_number(text: str) -> str | None:
-    """TEXT's leading number when it is one: it ends the text, or at a blank, or at a `.`, `,`,
-    `;`, `:` or `)` that no word follows. `2-factor` and `2.a` are words."""
-    m = SECTION_NUMBER.match(text)
-    if not m:
-        return None
-    rest = text[m.end():]
-    if not rest or rest[0].isspace() or rest[0] in ".,;:)" and not re.match(r"\w", rest[1:2]):
-        return m.group(0)
-    return None
-
-
-def shown_section(want: str, code: bool) -> str:
-    """A section as a report prints it: a number whole; prose words up to where the sentence or
-    clause ends, a `.` inside a token never cutting."""
-    if (number := section_number(want)) is not None:
-        return number
-    return want if code else re.split(r"[(,;:)|]|\.(?!\S)", want)[0].strip()
-
-
-def pointer_gap(path: str, section: str | None, code: bool, body: str | None) -> tuple[int, str]:
-    """How a pointer misses BODY, the file as it stands (None: no file), and what it lacks;
-    (RESOLVES, '') if nothing. A numbered section names the heading with that number; any other
-    prose section resolves when some heading begins it, a whole word or more."""
-    if body is None:
-        return NO_FILE, f"{path}, which this repo doesn't have"
-    if not section:
-        return RESOLVES, ""
-    # The roadmap's sections are its records' keys: it has no headings of its own.
-    want = plain(section)
-    heads = [plain(h) for h in (roadmap_headings(body) if path.endswith(ROADMAP) else HEADING.findall(body))]
-    # An entry's id is its number: D-5, D-005 and a record's D-0005 are one entry.
-    entry_id = re.compile(r"^([A-Za-z][\w]*-)0*(\d+)\b")
-    key = entry_id.sub(r"\1\2", want)
-    heads = [entry_id.sub(r"\1\2", FILE_MARK.sub("", h).strip()) for h in heads]
-    number = section_number(key)
-    if number is not None:
-        if number in {section_number(h) for h in heads}:
-            return RESOLVES, ""
-    elif entry_id.fullmatch(key) and key in {h.split(" ", 1)[0] for h in heads}:
-        # An id names its entry, whose heading runs on with the title: `§ D-1` is `### D-0001 one`.
-        return RESOLVES, ""
-    elif key in heads or not code and any(h and re.match(rf"{re.escape(h)}(?!\w)", key) for h in heads):
-        return RESOLVES, ""
-    return NO_HEADING, f"{path} § {shown_section(want, code)}, which {path} has no heading for"
 
 
 # -------------------------------------------------------------------- staging
@@ -13316,12 +12918,6 @@ def spec_item_defaults(path: str, text: str) -> dict:
     m = re.search(r"(?m)^Source:[ \t]*(.*)$", text)
     return {"kind": "spec", "target": "this", "change": "new", "destination": path,
             "source": (m.group(1).strip() if m else "") or "this repo"}
-
-
-def write_spec(spec: Path, text: str) -> None:
-    """TEXT written as SPEC, keeping the header it has: a spec jig rewrites is the same item, and an item's id never changes."""
-    head = item_header(read_text(spec))[0] if spec.is_file() else {}
-    write_text(spec, with_item_header(text, head) if head.get("id") else text)
 
 
 def id_items(root: Path, paths: list[str]) -> list[tuple[str, str]]:
@@ -13713,10 +13309,13 @@ def read_staged(path: Path) -> tuple[dict, str, list[str]]:
         bad.append(f"id {head['id']!r} is no id: delete its `id:` line, then `jig item id` gives the item one")
     if head.get("kind") == "roadmap" and head.get("destination") and head["destination"] != ROADMAP:
         bad.append(f"destination {head['destination']!r}: a roadmap change lands in {ROADMAP} only")
-    if head.get("moved-from") and not re.fullmatch(r"[\w.-]+/\S.*", head["moved-from"]):
-        bad.append(f"moved-from {head['moved-from']!r} is not a pointer, <repo>/<path>[ § <heading or id>]")
-    if head.get("moved-from") and head.get("kind") not in ("decisions", "doc"):
-        bad.append("moved-from: only a decision record, an idea, a page or a section moves between repos")
+    if "moved-from" in head:
+        if not re.fullmatch(r"[\w.-]+", head["moved-from"]):
+            bad.append(f"moved-from {head['moved-from']!r} is not a repo's name alone, as `jig repos` prints it")
+        if head.get("kind") != "spec" or head.get("change") != "new":
+            bad.append("moved-from: what comes from another repo is staged as a new spec (`kind: spec`, `change: new`)")
+        if not head.get("id"):
+            bad.append("moved-from with no id: the sender's spec waits on this one by its id; `jig item id` gives it one")
     if head.get("kind") == "roadmap" and head.get("change") == "new":
         bad.append(f"change new: a roadmap change is `change: update` to {ROADMAP}")
     return head, body, bad
@@ -13938,6 +13537,26 @@ def as_spec(root: Path, text: str, stem: str) -> tuple[str, str]:
     return out, (f"; sections added: {', '.join(added)}" if added else "") + roles
 
 
+def sender_half(head: dict, receiver: Path) -> tuple[str, str]:
+    """What a staged file with `moved-from:` lacks at its other end, as (refusal, warning): the
+    sender holds an item, on its trunk or not committed yet, whose `after:` waits on this file's
+    id in RECEIVER, so nothing leaves there before it is done here."""
+    sender, iid = head["moved-from"], head["id"]
+    loc = family_loc(sender)
+    if loc is None:
+        return "", (f"moved-from: {sender} is not reached, as `jig repos` lists no checkout of it here, "
+                    "so whether it holds a spec waiting on this one wasn't checked")
+    heads = [h for _, h in item_heads(Snapshot(Board.trunk_name(loc), cwd=loc)).values()]
+    heads += [item_header(read_text(f, errors="replace"))[0]
+              for d in (STAGING, SPECS) for f in sorted((loc / d).glob("*.md"))]
+    for repo, item in (REPO_ITEM.fullmatch(n).groups() for h in heads for n in after_repos(h)):
+        if item == iid and (at := repo_path(repo)) and at.resolve() == receiver.resolve():
+            return "", ""
+    me = "<this repo>" if head["target"] == "this" else repo_ref(head["target"], loc)
+    return (f"moved-from: {sender} holds no spec waiting on this one: its spec for deleting what moved "
+            f"needs `after: {me}:{iid}`"), ""
+
+
 def cmd_staging_check(args) -> int:
     """Headers only, from the plugin's copy outside any repo: a chat writes a batch from
     outside the target and can't run `jig staging` there."""
@@ -13981,6 +13600,10 @@ def cmd_staging_check(args) -> int:
         problems += [f"after {n}: not in this batch or the target's staging"
                      for n in after_names(head, phases) if n not in have]
         problems += [f"after {n}, which {NO_REF}" for n in after_strays(head, phases)]
+        if head.get("moved-from") and head.get("id") and home:
+            refused, unread = sender_half(head, Path(home))
+            problems += [refused] if refused else []
+            notes += [unread] if unread else []
         if stuck := stuck_note(f.name, cycles, blocked):
             problems.append(f"{stuck}: no order resolves it; fix one header's after:")
         print(f"{f.name}: {'ok' if not problems else ''}".rstrip())
@@ -14129,18 +13752,6 @@ def cmd_staging(root: Path, args) -> int:
                 "in one of them, then resolve again", 1)
         return attachment_links(text, att.name, attachments_landing(to), to)
 
-    came = head.get("moved-from", "")
-
-    def moved_here(text: str, what: str) -> str:
-        """The log TEXT with the moved-from line for WHAT, landed from `moved-from:`, in this job."""
-        line = f"- {what}: moved from {came}."
-        return text if line in text.splitlines() else log_with_line(text or LOG_SEED, "Added", line)
-
-    def landed_as(where: str) -> str:
-        """What the moved-from line names for a page landed at WHERE: the section, when one moved."""
-        section = repo_and_path(came)[2]
-        return f"{where} § {section}" if section else where
-
     def inside(rel: str) -> Path:
         """A destination stays inside the repo: no absolute path, no climbing out with .."""
         out = (root / rel).resolve()
@@ -14231,14 +13842,8 @@ def cmd_staging(root: Path, args) -> int:
             trunk = Board.load(root, working_tree=True).trunk
             die(f"needs judgment: edit {dest} with this file's content and commit the edit on {trunk}, "
                 f"with {iid} in the commit message, then resolve again", 1)
-        if came:
-            write_text(inside(CHANGELOG), moved_here(read_text(inside(CHANGELOG)) if inside(CHANGELOG).exists() else "", landed_as(dest)))
-            return done(f"{dest} carries it; its moved-from line is in {CHANGELOG}")
         return done(f"{dest} carries it")
     if kind == "decisions":
-        if came and len(recs) != 1:
-            die(f"{path.name} moves one claim (`moved-from: {came}`) but holds {len(recs)} records: "
-                "stage one record per moved claim", 1)
         written, problems = [], []
         for text, r in recs:
             idea = IDEA_STATUS.fullmatch(status_of(r).strip()) is not None
@@ -14270,31 +13875,22 @@ def cmd_staging(root: Path, args) -> int:
         for rel, text in texts.items():
             inside(rel).parent.mkdir(parents=True, exist_ok=True)
             write_text(inside(rel), text)
-        if came:
-            # In a job, numbered with its record at the merge: number_placeholders rewrites the
-            # id everywhere. Its moved-from line is the changelog's.
-            write_text(inside(CHANGELOG), moved_here(read_text(inside(CHANGELOG)) if inside(CHANGELOG).exists() else "",
-                                                    written[0]))
         if given:
-            extra = written + ([CHANGELOG] if came else [])
+            extra = list(written)
             if any(is_record(p) for p in written) and write_decisions_index(root):
                 extra.append(DECISIONS_INDEX)
             # Staged together, so the README (staged as `jig merge` stages it) is judged with its records.
             git("add", "--", *extra, check=True)
         numbered = f" ({', '.join(f'{prefix}?{slug} → {prefix}{num}' for _, slug, num, prefix, _ in given)})" if given else ""
-        return done(", ".join(written) + " written" + numbered + (", with its moved-from line" if came else "")
+        return done(", ".join(written) + " written" + numbered
                     + ("" if held or not given else f"; staged: commit them on {trunk}"), extra=extra)
     out = inside(dest)
     if out.exists():
         die(f"{dest} exists: stage it as `change: update`, or pick another path", 1)
     body = with_links(body, dest)
     out.parent.mkdir(parents=True, exist_ok=True)
-    filled = ""
     write_text(out, body.strip("\n") + "\n")
-    if came:
-        write_text(inside(CHANGELOG), moved_here(read_text(inside(CHANGELOG)) if inside(CHANGELOG).exists() else "", landed_as(dest)))
-        filled += f", with its moved-from line in {CHANGELOG}"
-    return done(f"written to {dest}{filled}", beside=dest)
+    return done(f"written to {dest}", beside=dest)
 
 
 def no_landing(path: Path) -> str:
@@ -17525,10 +17121,8 @@ def family_by_hand(root: Path, trunk: str) -> list[tuple[str, str]]:
         + r")(?:[\w.-]+/)*[\w.-]*\.\w+", re.I)
     for f in git("ls-files", "--", "docs/*.md", f"{SPECS}*.md", cwd=str(root)).splitlines():
         text = read_text(root / f, errors="replace") if (root / f).is_file() else ""
-        # A move's spec names the receiver: `jig move` wrote it, and its merge closes it.
-        moving = is_spec(f) and MOVE_RECORD.search(text)
-        found = dict.fromkeys(c for m in cite.finditer(text) if not moving
-                              and (c := m.group(0).replace(":", "/", 1)).casefold() not in listed)
+        found = dict.fromkeys(c for m in cite.finditer(text)
+                              if (c := m.group(0).replace(":", "/", 1)).casefold() not in listed)
         if found:
             out.append((f, f"cites {', '.join(found)}, which {CITES} has no row for: add one and stamp it "
                            f"({RULES_DIR}/rules-docs.md, Cites), or take the citation out"))
@@ -18631,9 +18225,6 @@ def rig_items(root: Path, board: "Board") -> list[dict]:
             # A spec No phase holds is asked once, as its placement: start it now, or place it.
             # It stays an item, so what builds after it still sees it.
             items[-1]["placement"] = iid
-        # A move's spec is its step 2's job, which can't start until the receiver's trunk holds it.
-        if wait := move_wait(root, path, text):
-            items[-1]["blocked"] = [wait]
     # A staged file a spec in flight names, by its id as `resolve` finds it, is that
     # spec's work: it waits on it, or on the job building it, and is never offered again. In
     # flight is a waiting spec, an open job's, or one whose newest note is partial. Only what
@@ -19511,7 +19102,7 @@ def cmd_wave(root: Path, args) -> int:
     return 0
 
 
-# -------------------------------------------------------------------- moving
+# ------------------------------------------------------- the glossary's commit rules
 
 
 def glossary_rules(meta: bool, staged: bool) -> list[str]:
@@ -19542,21 +19133,6 @@ def glossary_rules(meta: bool, staged: bool) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def log_with_line(text: str, group: str, line: str) -> str:
-    """TEXT, the changelog, with LINE under ## Unreleased ### GROUP, the group made when it has none."""
-    m = re.search(r"^## Unreleased[ \t]*\n", text, re.M)
-    if not m:
-        text = text.rstrip("\n") + "\n\n## Unreleased\n"
-        m = re.search(r"^## Unreleased[ \t]*\n", text, re.M)
-    end = (re.compile(r"^## ", re.M).search(text, m.end()) or re.compile(r"\Z").search(text)).start()
-    g = re.compile(rf"^### {re.escape(group)}[ \t]*\n\n?", re.M).search(text, m.end(), end)
-    if g:
-        return text[:g.end()] + f"{line}\n" + text[g.end():]
-    head = text[:m.end()].rstrip("\n") + "\n\n"
-    rest = text[m.end():].lstrip("\n")
-    return head + f"### {group}\n\n{line}\n" + ("\n" + rest if rest else "")
-
-
 def roadmap_headings(raw: str) -> list[str]:
     """Every section key of the roadmap file RAW, phases and lists alike, in order."""
     return [h for h, _ in section_records(raw) if h]
@@ -19566,313 +19142,6 @@ def list_base(heading: str) -> str:
     """A heading without the ` No phase` a product's list adds; `No phase` itself as it is."""
     return heading[:-len(NO_PHASE)].rstrip() if is_list_heading(heading) and \
         heading.strip().lower() != NO_PHASE.lower() else heading
-
-
-def move_slug(text: str) -> str:
-    """A name for a branch or a spec: lower case, words joined by `-`."""
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "moved"
-
-
-def heading_span(text: str, heading: str) -> tuple[int, int] | None:
-    """The lines [start, end) of the section under HEADING in a page, its sub-sections with it:
-    to the next heading of its level or above. Headings compare as read, marks dropped."""
-    lines, fence, at = text.splitlines(), False, None
-    for n, line in enumerate(lines):
-        if line.lstrip().startswith("```"):
-            fence = not fence
-            continue
-        m = None if fence else re.match(r"(#{1,6})\s+(.+?)\s*$", line)
-        if not m:
-            continue
-        if at is not None and len(m.group(1)) <= at[1]:
-            return at[0], n
-        if at is None and plain(m.group(2)) == plain(heading):
-            at = (n, len(m.group(1)))
-    return (at[0], len(lines)) if at else None
-
-
-def named_there(loc: Path, names: set[str], path: str, page: str = "", section: str = "") -> list[str]:
-    """Each line of the repo at LOC, its docs, its roadmap and its cites list on its trunk, citing
-    what moves from PATH here, under one of this repo's NAMES (`<name>/<path>` or `<name>:<path>`):
-    `<file>:<line>: <text>`. The whole page moves unless SECTION names one of PAGE, its text; then
-    only a citation of that section or one under it. A log's lines are history, and jig's own
-    rules cite no repo."""
-    trunk = Board.trunk_name(loc)
-    files = git("-c", "core.quotePath=false", "grep", "-l", "-i", "-F", *[a for n in sorted(names) for s in "/:" for a in ("-e", f"{n}{s}{path}")], trunk,
-                "--", "*.md", ROADMAP, CITES, cwd=str(loc)).splitlines()
-    cite = re.compile(r"(?<![\w./:-])(?:" + "|".join(map(re.escape, sorted(names, key=len, reverse=True)))
-                      + ")[/:]" + re.escape(path) + r"(?![\w/-]|\.\w)", re.I)
-    out = []
-    for file in (l.removeprefix(f"{trunk}:") for l in files):
-        if file == LOG or file.startswith(f"{RULES_DIR}/"):
-            continue
-        # Its bytes, since git()'s stripped output would count its lines from the first with text.
-        text = (cite_bytes(loc, trunk, file) or b"").decode("utf-8", errors="replace")
-        if file.endswith(".json"):   # its letters as a heading has them, not as JSON escapes
-            text = re.sub(r"(?:\\u[0-9a-fA-F]{4})+", lambda m: json.loads(f'"{m.group(0)}"'), text)
-        lines = text.split("\n")
-        # Read over the whole text, since a citation wraps where its line does.
-        at = {text.count("\n", 0, m.start()): None for m in cite.finditer(text)
-              if not section or cites_moved(text[m.end():], page, section)}
-        out += [f"{file}:{n + 1}: {lines[n].strip()}" for n in at]
-    return out
-
-
-def cites_moved(after: str, page: str, section: str) -> bool:
-    """Whether a citation of a page, AFTER the text following its path, names SECTION of PAGE or a
-    section under it: `§ <heading>`, more than one in a row, `#<heading>` or its anchor, or jig's
-    own `<page>, <heading>`. The longest heading it opens with is the one it names."""
-    span = heading_span(page, section)
-    if span is None:
-        return False
-    lines = page.splitlines()
-    heads = [(form, span[0] <= n < span[1], mark) for n, (line, prose) in enumerate(zip(lines, unfenced(lines)))
-             if prose and (m := CITE_HEADING.match(line))
-             for form, mark in ((plain(m.group(2)), "§#,"), (heading_slug(m.group(2)), "#")) if form]
-    # Marks and a wrapped line's indent or quote mark dropped, as the citation is read, to its
-    # paragraph's end.
-    after = re.split(r"\n[ \t>]*\n", after[:1000])[0]
-    rest = " ".join(re.sub(r"(?m)^[ \t]*>+", "", plain(after)).split())
-    sep = re.match(r"[\"')\]]*\s*(?:[,(]\s*(?=[§#]))?([§#,])\s*", rest)
-    while sep:
-        rest, mark = rest[sep.end():], sep.group(1)
-        # After a comma, prose may follow: only the heading as written is one.
-        named = [(form, goes) for form, goes, marks in heads if mark in marks
-                 and (rest.startswith(form) if mark == "," else rest.casefold().startswith(form.casefold()))
-                 and not rest[len(form):][:1].isalnum()]
-        if not named:
-            return False
-        form, goes = max(named, key=lambda h: len(h[0]))
-        if goes:
-            return True
-        rest = rest[len(form):]
-        sep = re.match(r"(?:\s*(?:,|;|&|and|or))*\s*(§)\s*", rest)
-    return False
-
-
-# A move spec's record: what moves, to which repo, and as what there.
-MOVE_RECORD = re.compile(r"^- move: (?P<what>.+?) → (?P<to>[\w.-]+)/(?P<there>.+?)\s*$", re.M)
-
-
-def move_records(root: Path, what: str, to: str) -> list[Path]:
-    """The specs here recording a move of WHAT to TO."""
-    return [spec for spec in sorted((root / SPECS).glob("*.md"))
-            if any(m.group("what").strip() == what and in_family(m.group("to"), {to})
-                   for m in MOVE_RECORD.finditer(read_text(spec, errors="replace")))]
-
-
-def move_state(root: Path, what: str, to: str) -> dict:
-    """A move's state, read from its record here and the receiver's trunk, with no state file:
-    `jig move` prints and applies it, and `jig rig` waits on it. STEP2 is "done" (the move line
-    is in the log), "next", "waiting" (on step 1) or "receiver" (on the receiver's trunk); ERROR,
-    when set, says why the move can't be read."""
-    trunk = Board.trunk_name(root)
-    meta, para = load_meta(trunk), load_para(trunk)
-    paras, unread = family_names(trunk, meta)
-    if unread:
-        return {"error": f"can't reach {unread}: this repo's family can't be read until "
-                         "`jig repos` finds it"}
-    if not paras:
-        return {"error": f"this repo has no family (it isn't docs-only, and its {CONFIG} names no docs-only `head`): a claim moves "
-                         "only between a metarepo and its pararepos"}
-    if not in_family(to, paras):
-        return {"error": f"{to} isn't of this repo's family ({', '.join(sorted(paras))})"}
-    loc = repo_path(to)
-    if loc is None or not loc.is_dir():
-        return {"error": f"can't reach {to}: run `jig repos add` in its checkout, then again"}
-    meta_loc = root if meta is not None else meta_checkout(root, para) if para else None
-    up = para is not None and is_here_as(loc, meta_loc)
-    me = meta.get("name") if meta is not None else my_entry() or main_root().name
-    path, section = thing_of(what)
-    if path == LOG:
-        return {"error": f"a line of {LOG} is no claim: a record, an idea, a page or a page's section moves"}
-    # The spec carrying the move's record is step 1 done: what the receiver does with the file is
-    # its owner's, and a drop is that owner's word, never read here.
-    recs = move_records(root, what, to)
-    rec, state = (recs[0], "done") if recs else (None, "new")
-    # The receiver's text names this repo as text there does (repo_ref).
-    me_there = repo_ref(me, loc)
-    mine_ptr = f"{me_there}/{path}" + (f" § {section}" if section else "")
-    there_log = trunk_show(loc, LOG) or ""
-    # The receiver's record of this thing: its moved-from line naming us, read on its trunk.
-    landed = next((w for w, frm in moved_from_in(there_log).items()
-                   if is_here(repo_and_path(frm)[0]) and same_thing(repo_and_path(frm)[1:], (path, section))), None)
-    landed_as = next((m.group("what") for _, _, _, m in moved_from_lines(there_log)
-                      if move_key(m.group("what")) == landed), None) if landed else None
-    gone = bool(moves_in(in_index(LOG, True)).get(what))
-    if gone:
-        state = "done"      # its move line is the record once the spec has closed
-    spec = rec if rec else free_name(root / SPECS, Path(f"move-{move_slug(what)}.md"))
-    step2 = "done" if gone else "waiting" if state != "done" else \
-        "receiver" if not landed_as or "?" in norm_id(landed_as) else "next"
-    return {"trunk": trunk, "meta": meta, "para": para, "loc": loc, "meta_loc": meta_loc, "up": up,
-            "me": me, "path": path, "section": section, "rec": rec, "state": state, "spec": spec,
-            "mine_ptr": mine_ptr, "landed_as": landed_as, "step2": step2}
-
-
-def move_wait(root: Path, spec: str, text: str) -> str:
-    """What SPEC, carrying a move's record, waits on before its job can start (step 2 next), by
-    `jig move`'s own reader; "" when nothing, or when SPEC isn't the move's live record."""
-    m = MOVE_RECORD.search(text)
-    if not m:
-        return ""
-    what, to = m.group("what").strip(), m.group("to")
-    st = move_state(root, what, to)
-    if "error" in st:
-        return f"{to} being reached ({st['error']})"
-    if st["rec"] is None or st["rec"].resolve() != (root / spec).resolve():
-        return ""
-    return f"{to}'s moved-from line for {what}" if st["step2"] in ("waiting", "receiver") else ""
-
-
-def cmd_move(root: Path, args) -> int:
-    """A claim of this repo (an entry, a page, a section) moves to another repo of its family,
-    one step per --apply: step 1 stages it there with its moved-from line and writes the move's spec; step 2, once the receiver's trunk
-    holds it, removes it here with its move line, in the job opened from that spec, whose merge
-    closes it. Read from the repos and the spec's record each run, with no state file."""
-    what, to = args.what.strip(), args.to
-    st = move_state(root, what, to)
-    if "error" in st:
-        die(st["error"], 2)
-    trunk, meta, loc, meta_loc, up, me = (st[k] for k in ("trunk", "meta", "loc", "meta_loc", "up", "me"))
-    path, section, state, spec, mine_ptr = (st[k] for k in ("path", "section", "state", "spec", "mine_ptr"))
-    landed_as, step2 = st["landed_as"], st["step2"]
-    as_ = args.as_ or path
-    rel = spec.relative_to(root).as_posix()
-    direction = "down" if meta is not None else "up" if up else "sideways"
-    print(f"jig move: {what} from {me} to {to} ({direction})")
-    if state == "done":
-        print(f"1. land it in {to}: done ({rel})")
-        if step2 == "receiver":
-            name = f"{spec.stem}.md"
-            if (loc / STAGING / name).exists():
-                print(f"   {to}'s staging holds {name}: it waits on {to}'s owner")
-            else:
-                print(f"   {name} isn't in {to}'s staging: a job there may be landing it. If {to}'s owner "
-                      f"turned it down, delete {rel} on that word, and run step 1 again")
-    else:
-        print(f"1. land it in {to}: next")
-        print(f"   would write: {rel} here, and a staged file for {to}, forwarded, with `moved-from: {mine_ptr}`")
-    lists = f"--shares {LOG}" + (f" {shell_word(path)}" if section else f" --owns {shell_word(path)}")
-    job = f"`jig open move-{move_slug(what)} --spec {shell_word(rel)} {lists}`"
-    if step2 == "done":
-        print("2. remove it here: done (its move line is in the log)")
-    elif step2 == "waiting":
-        print("2. remove it here: waiting on step 1")
-    elif step2 == "receiver":
-        print(f"2. remove it here: waiting on {to}'s owner: its trunk needs the moved-from line naming "
-              f"{mine_ptr}" + (", its id numbered" if landed_as else ""))
-    else:
-        print(f"2. remove it here: next — {to} holds it as {landed_as}; in the job opened from {rel} ({job})")
-    if not args.apply:
-        return 0
-    if state != "done":
-        return move_step1(root, me, to, loc, what, path, section, as_, spec, mine_ptr)
-    if step2 != "next":
-        print("Nothing to apply: the next step waits on a yes.")
-        return 0
-    if is_main_worktree(root) and git("branch", "--show-current") == trunk:
-        why = "in a metarepo the removal is a job's (M4)" if meta is not None else "the move's spec is a job's"
-        die(f"{why}: open one from it ({job}) and run `jig move` --apply in its worktree", 2)
-    return move_step2(root, me, to, None if meta is not None else meta_loc, what, path, section, as_, spec, landed_as)
-
-
-def is_here_as(loc: Path, other: Path | None) -> bool:
-    return other is not None and loc.resolve() == other.resolve()
-
-
-def move_step1(root, me, to, loc, what, path, section, as_, spec, mine_ptr) -> int:
-    """Land the text in the receiver with its moved-from line: staged and forwarded. The spec here
-    is the job that removes it in step 2."""
-    # Text there names this repo, and text here the receiver, as each repo's text does (repo_ref).
-    me_there, to_ref = repo_ref(me, loc), repo_ref(to)
-    if is_record(path) or is_idea(path):
-        text, there = moving_record(path, me_there)
-        kind, dest, change = "decisions", there.rpartition("/")[0] + "/", "new"
-    else:
-        page = in_index(path, True)
-        if not page:
-            die(f"{path} isn't tracked here", 2)
-        if section:
-            span = heading_span(page, section)
-            if span is None:
-                die(f"{path} has no heading {section}", 2)
-            text = "\n".join(page.splitlines()[span[0]:span[1]]).rstrip() + "\n"
-        else:
-            text = page
-        kind, dest = "doc", as_
-        change = "update" if section and trunk_show(loc, as_) else "new"
-        there = f"{as_} § {section}" if section else as_
-    note = (f"# Move {what} to {to_ref}\n\nSource: `jig move {shell_word(what)} --to {shell_word(to_ref)}`\n\n## Intent\n"
-            f"{what} moves from {me} to {to_ref}, as {there} there. Step 1 lands it there with its "
-            f"moved-from line; step 2, once {to_ref}'s trunk holds it, removes it here with its move line.\n\n"
-            # The thing itself: its move line is an append to the log any job may make, so two
-            # moves meet only when they move one thing.
-            f"## Touches\n- `{path}" + (f" § {section}" if section else "") + "`\n"
-            + "\n## Decisions\n" + f"- move: {what} → {to_ref}/{there}\n")
-    staged = root / STAGING / f"{spec.stem}.md"
-    staged.parent.mkdir(parents=True, exist_ok=True)
-    head = {"id": new_item_id(), "target": to, "kind": kind, "change": change, "destination": dest,
-            "source": f"jig move from {me_there} / {date.today().isoformat()}", "moved-from": mine_ptr}
-    write_text(staged, "---\n" + "".join(f"{k}: {v}\n" for k, v in head.items()) + "---\n" + text)
-    spec.parent.mkdir(parents=True, exist_ok=True)
-    write_spec(spec, note)
-    id_items(root, [spec.relative_to(root).as_posix()])
-    git("add", "--", str(spec), check=True)
-    forward(root, staged, head)
-    print(f"staged {spec.relative_to(root).as_posix()} here. It waits on {to}'s owner: a job there resolves "
-          f"{staged.name} and merges it.")
-    return 0
-
-
-def moving_record(path: str, me: str) -> tuple[str, str]:
-    """A record or idea as it lands in another repo, and its path there: unnumbered, numbered by
-    that repo's merge; its Replaces chain stays here, and its Touches named this repo's pages."""
-    text = in_index(path, True)
-    if not text:
-        die(f"{path} isn't tracked here", 2)
-    rec = read_record(path, text)
-    if superseded_by(rec):
-        die(f"{path} is superseded: what holds is its successor, so move that one", 2)
-    folder = path.rpartition("/")[0]
-    slug = path.rpartition("/")[2].split("-", 1)[1][:-3]
-    lines = text.splitlines()
-    lines[0] = f"# ?. {rec['title']}"
-    lines = [f"- **Touches:** none — moved from {me}" if l.startswith("- **Touches:**") else l for l in lines]
-    out = "\n".join(lines) + "\n"
-    out = re.sub(r"(?ms)^## Replaces\n.*?(?=^## |\Z)", "## Replaces\n\nnothing\n", out)
-    return out.rstrip("\n") + "\n", f"{folder}/new-{slug}.md"
-
-
-def move_step2(root, me, to, meta_loc, what, path, section, as_, spec, landed_as) -> int:
-    """In the job opened from the move's spec, in any repo: remove the claim with its move line
-    naming the receiver's id or path, staged in this worktree. `jig merge` closes the spec. From a pararepo,
-    each line of the metarepo at META_LOC still naming it here is printed: its hubnode's to fix."""
-    there = f"{repo_ref(to)}/{landed_as}"
-    logf = root / LOG
-    text = read_text(logf) if logf.exists() else LOG_SEED
-    page = read_text(root / path) if section else ""
-    if section:
-        span = heading_span(page, section)
-        if span is None:
-            die(f"{path} has no heading {section}", 2)
-        pl = page.splitlines(keepends=True)
-        write_text(root / path, "".join(pl[:span[0]] + pl[span[1]:]))
-        git("add", "--", path, check=True)
-    else:
-        git("rm", "-q", "--", path, check=True)
-    write_text(logf, log_with_line(text, "Removed", f"- {what}: moved to {there}."))
-    git("add", "--", LOG, check=True)
-    notes = [f"staged: {what} removed, with `- {what}: moved to {there}.`"]
-    still = named_there(meta_loc, {me, repo_ref(me, meta_loc)}, path, page, section) if meta_loc is not None else []
-    if still:
-        notes.append(f"the metarepo still names {me}/{path}{f' § {section}' if section else ''}; "
-                     f"stage a request there to name {there}:")
-        notes += [f"  {l}" for l in still]
-    print("\n".join(notes))
-    print(f"Commit it in this job; the hook checks the move line against {to}'s moved-from line. "
-          f"`jig merge` closes {spec.relative_to(root).as_posix()}.")
-    return 0
 
 
 # ----------------------------------------------------------------------- main
@@ -21056,11 +20325,6 @@ def main(argv: list[str] | None = None) -> int:
     bump.add_argument("--patch", action="store_true", help="Z, the default: nothing the product offers changes")
     bump.add_argument("--version", help="X.Y.Z: the first release, or a jump")
     rl_.add_argument("--force", action="store_true", help="release though files are staged or a hazard's gate refuses; the release commit records it")
-    mv_ = sub.add_parser("move", help="move a claim (an entry, a page, a section) to another repo of the family, one step per --apply")
-    mv_.add_argument("what", help="an entry id, a page, or '<page> § <heading>'")
-    mv_.add_argument("--to", required=True, help="the repo of the family that will own it")
-    mv_.add_argument("--as", dest="as_", help="the page's path there (default: the same path)")
-    mv_.add_argument("--apply", action="store_true", help="do the next step")
     st = sub.add_parser("staging", help="list staged files, resolve or drop one, or check headers")
     st.add_argument("action", nargs="?", choices=["resolve", "drop", "check"])
     st.add_argument("file", nargs="*")
@@ -21165,7 +20429,7 @@ def main(argv: list[str] | None = None) -> int:
         "survey": cmd_survey, "reading-list": cmd_reading_list, "systems": cmd_systems, "update": cmd_update, "repos": cmd_repos, "staging": cmd_staging,
         "item": cmd_item, "release": cmd_release, "roadmap": cmd_roadmap,
         "rig": cmd_rig, "wave": cmd_wave, "inbox": cmd_inbox, "send": cmd_send, "watch": cmd_watch,
-        "move": cmd_move, "privacy": cmd_privacy, "export": cmd_export,
+        "privacy": cmd_privacy, "export": cmd_export,
         "schema": cmd_schema, "grant": cmd_grant,
     }[args.cmd]
     return fn(root, args)

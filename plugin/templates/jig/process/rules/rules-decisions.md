@@ -57,9 +57,8 @@ record whose Replaces names another that stays on disk with no such status amend
 may name a record the folder no longer holds, never a number it has never held. `jig merge`
 writes `.jig/product/decisions/README.md`, one row per record on disk with its number, title,
 date and status, and `amended by NNNN` where a later record amends it; no one edits it by hand.
-Otherwise a record leaves its repo only by moving to another repo of its family, with a move
-line (Moves). `jig decision <number>` reads a deleted record from git, with the record that
-superseded it.
+Otherwise a record leaves its repo only by moving to another repo, with a move line (Moves). `jig
+decision <number>` reads a deleted record from git, with the record that superseded it.
 
 **Touches** names the pages the decision rules on, comma-separated
 (`<repo>/<path>`, `<repo>:<path>`, or a path of this repo's own), each page in either form. A
@@ -129,7 +128,7 @@ An idea leaves by deletion, one of three ways, each refused otherwise:
   past the ideas' highest;
 - **dropped**: the commit message says why, on a line `Dropped idea NN: <reason>` (the
   commit-msg hook reads it);
-- **moved**, in a repo of a family, with its move line (Moves).
+- **moved** to another repo, with its move line (Moves).
 
 **Labels.** An optional `- **Labels:**` field names glossary terms, matched in
 any case and spacing, and one the glossary lacks is refused. Against the repo's own glossary every
@@ -180,65 +179,21 @@ trunk, as the records are.
 
 ## Moves
 
-In a repo of a family (`rules-repos.md`, Family), a claim is handed to the repo
-that owns it, down to a pararepo, up to the metarepo, or sideways to another pararepo
-(`rules-docs.md`, A docs-only repo). A record, an idea, a page or a section moves, and
-`jig move <what> --to <repo> [--as <path>]` does both ends, one step per `--apply`; without it, it
-prints each step's state. Step 1 writes `.jig/project/specs/move-<slug>.md` here and stages the
-text in the receiver with its `moved-from:` header, for a job there to land. Step 2, once the
-receiver's trunk holds the moved-from line, removes the thing here in the job opened from that
-spec, whose merge closes it, and prints each line of the metarepo that still names it here, to ask
-for by a staged file. What the receiver does with the file is its owner's word: a drop is answered
-by deleting the move's spec here. A move changes no roadmap. The commit removing it here adds its **move line** under
-`## Unreleased` `### Removed`, its forwarding address:
+A record or an idea moves to another repo by hand (`rules-staging.md`, Moving between repos). The
+commit deleting it here adds its **move line** under `## Unreleased` `### Removed`, which says where
+it went:
 
 ```
 - D-0040: moved to app/.jig/product/decisions/0016-store-read-only.md.
 - idea-03: moved to app/.jig/product/ideas/02-sync-cadence.md.
-- docs/ui.md: moved to app/docs/ui.md.
-- docs/ui.md § Build: moved to app/docs/ui.md § Build.
 ```
 
-A record leaves only this way, and a moved record lands in the receiver unnumbered, its
-Touches `none — moved from <repo>` and its Replaces `nothing` (its chain stays here), numbered
-there by that repo's merge. A page or an idea needs no line to leave, but takes it all the same,
-so readers see it moved, not removed.
-
-The hook checks a move line the commit adds: it is under `## Unreleased` `### Removed` (a move
-line anywhere else is refused, and nothing reads one there); it is the only move line for its
-record, idea, page or section, in the changelog or the commit (a line not yet released may be
-corrected in place); the repo is of this one's family (`rules-repos.md`, Family), and a repo with no
-family is refused, saying so; the commit removes what moves, and a record that another in force
-supersedes doesn't move (its successor is what moves); and the target is on that repo's trunk,
-read through `jig repos`, whose changelog there has the **moved-from line** naming this repo's
-thing ("land it there first, with its moved-from line").
-
-The moved-from line is the move's record at the receiving end, under `## Unreleased`
-`### Added`, one form for all four, as the move line is:
-
-```
-- .jig/product/decisions/0016-store-read-only.md: moved from meta/.jig/product/decisions/0040-store-read-only.md.
-- docs/ui.md § Build: moved from meta/docs/ui.md § Build.
-```
-
-A `new-<slug>.md` written there is numbered with its record at the merge, the line with it. The
-hook checks a moved-from line the commit adds: it is under `## Unreleased` `### Added`
-(anywhere else it is refused, as a misplaced move line is); its repo is of the family; and on
-that repo's trunk the thing is still there (the move pending), or that repo's move line for it
-points here; neither, it is refused, naming the file it read. A commit removing or rewriting a
-moved-from line is refused while that repo's trunk has a move line pointing here: it is that
-move's record. Family members are matched by checkout, as `jig repos` finds them, so an alias is
-no stranger; a pararepo whose metarepo can't be reached reads no family, and its lines pass with
-a warning naming the metarepo. A record that replaces a moved one is refused: its home is the
-other repo now. A target that repo lacks is refused, naming the file it read, and one in a repo
-that can't be reached passes with a warning.
-
-Released, the line is frozen like any change line, so the map from old path to new home needs
-no history: a supersedes chain that reaches a moved record ends at its new path, and `jig
-decision` and `jig reading-list --claims` name it, matched by
-number (`D-2` is `D-0002`). At the receiving end, `jig decision <n>` prints `moved from
-<repo>/<path>`. For a moved record, `jig decision` reads it from git, with the commit and release it
-stood in.
+The hook refuses deleting a record that no other replaces and no move line names, and an idea neither
+decided, dropped nor moved. It checks that the line is there, not that the other repo has the thing:
+the sender's wait on the receiver and the second reader do that. Released, the line is frozen like
+any change line, so a chain of records that reaches a moved one ends at its new path, and `jig
+decision` and `jig reading-list --claims` name it, matched by number (`D-2` is `D-0002`). For a
+moved record, `jig decision` reads its text from git, with the commit and release it stood in.
 
 ## Kept before jig
 

@@ -183,11 +183,10 @@ still runs `jig item join` on trunk after `jig merge`. `jig status` lists every 
 under `.git/jig/worktrees/`, with what it holds: show the owner one that is nobody's.
 
 **A draft's read.** Every spec drafted, in a draft job or by you from the owner's conversation,
-is read before it lands in a fresh context you start, a subagent where there is one: a reviewer briefed
-for a draft (`/jig:reviewer`, A draft), given the draft and its sources (the owner's messages
-verbatim and in order, the staged files or reports it came from). It edits nothing. The drafter
-fixes what it reports, you show the owner its findings and the fixes, and `jig reviewed` in the
-draft job's worktree records the read at its tip. Under a live grant you hold, you record it
+is read before it lands by the second reader (`.jig/process/rules/rules-staging.md`, The second reader),
+in a fresh context you start, a subagent where there is one: a reviewer briefed for a draft
+(`/jig:reviewer`, A draft). The drafter fixes what it reports, you show the owner its findings and
+the fixes, and `jig reviewed` in the draft job's worktree records the read at its tip. Under a live grant you hold, you record it
 without waiting, and your return summary names the draft, its findings and its fixes. Put those
 in its merge message (`jig merge <name> --grant <id> -m "…"`), which keeps them past a compaction,
 and read them back from there for the summary. A spec from the conversation is committed on
@@ -440,15 +439,8 @@ each cross-product wait no section confirms in its `needed_by`: put it to the ow
 A pararepo with a roadmap of its own moves it into its metarepo's by hand, on the owner's yes
 (`.jig/process/rules/rules-roadmap.md`, A roadmap moves by hand).
 
-A claim (an entry, a page, a section) moves to the repo of the family that owns it by `jig move
-<what> --to <repo>`, on the owner's yes, one step per `--apply`. Step 1 writes
-`.jig/project/specs/move-<slug>.md` here (commit it) and sends the text: staged and forwarded to the
-receiver, whose hubnode resolves it in a job and merges. Step 2, once the receiver's trunk holds it, runs in a job in any
-repo: open one from the move's spec (`jig open <job> --spec .jig/project/specs/move-<slug>.md`; `jig rig`
-offers the spec only once step 2 is next) and run it there. `jig merge` closes the spec in
-the merge commit. From a pararepo, step 2 prints each line of the
-metarepo still naming the claim at its old place: stage a request there to fix them. A drop of the
-sent file is the receiver's owner's word: delete the move's spec on it, and step 1 sends the file again.
+What belongs in another repo moves there by hand, on the owner's yes: two specs, one staged in the
+receiver and one here that waits on it (`.jig/process/rules/rules-staging.md`, Moving between repos).
 
 Work with no phase yet, parked mid-build or not started, is a staged doc No phase holds in
 `.jig/project/roadmap.json`, proposed the same way. A spec takes only what

@@ -207,8 +207,7 @@ dependency, never by Touches: an item
 that depends on another (by its `after:` header, which `jig open` enforces, or a spec's `Build after <name>` line)
 is in the same group and opens after it, with nothing to answer; one that depends on an open
 job, named or by its spec's name, or on an item not ready, waits on it, and a dependency
-cycle waits on the owner. A move's spec (a `- move:` line) waits on its receiver until step 2
-is next, read by `jig move`'s own reader (`rules-decisions.md`, Moves). The order is
+cycle waits on the owner. The order is
 fixed, so the same state prints the same bytes: what's ready in a scope first (the roadmap's
 next step, then the specs scopes hold, in walk order, then the specs nothing holds), then the staged docs, held ones in their
 scopes' order and then loose, then No phase; within each, kind, dependency, path. Its count of what

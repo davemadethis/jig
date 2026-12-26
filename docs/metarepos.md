@@ -113,4 +113,5 @@ artifact, the one roadmap and its cross-product waits, which versions work toget
 with no repo, and the decisions settled between products. A contract with an artifact is led by
 the repo holding its files and tests, and the others cite it; a term lives where its code is; a
 decision, a page or queued work about one product is the repo's that builds it. What sits in the
-wrong repo moves with `jig move`, on your yes.
+wrong repo moves by hand, on your yes: a spec in each repo, the one that deletes waiting on the one
+that lands.
