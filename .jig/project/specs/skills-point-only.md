@@ -16,7 +16,7 @@ Source: the waiting spec `refine-rules` (the owner, 2026-11-25): tighten the rul
 All three folded in here on the owner's word, 2026-11-30 ("agreed on both, a new spec and a fold in"; "Batch 2: agreed on all, settled"), since they rewrite the same rule and skill sentences, and removed from trunk.
 
 ## Intent
-Each rule is stated once, in its ruleset. `jig.py` enforces, docs describe, and skills point with only the context a pointer needs. Each ruleset is 200 lines or under, "gate" means only `jig gate`, and "sync" means only a pararepo taking in its metarepo.
+Each rule is stated once, in its ruleset. `jig.py` enforces, docs describe, and skills point with only the context a pointer needs. Each ruleset is 200 lines or under, "gate" means only `jig gate`, a job takes in trunk with `jig catch-up`, and nothing in jig is called sync.
 
 ## Done when
 - [ ] Every skill in `plugin/skills/` is rewritten. It names the commands to run and points to the rulesets, never restating a rule. Its text shrinks, and the before and after line counts are in the handoff note.
@@ -25,7 +25,7 @@ Each rule is stated once, in its ruleset. `jig.py` enforces, docs describe, and 
 - [ ] `docs/` is the one place a rule is described a second time, for a person.
 - [ ] **Shorter rulesets** (from `refine-rules`): each ruleset is 200 lines or under, or carries a one-line reason for staying over (`wc -l`). No rule is added, dropped or changed in meaning: the handoff note lists, per file, each rule sentence before and after. Every citation of a moved section still resolves. `jig survey` reports no ruleset over 200 lines without its reason.
 - [ ] **"Gate" means `jig gate`** (from `gate-word`): the M1 to P4 checks are called rules, as R1 to R8 are, in the rulesets, the skills and jig's printed messages. `grep -rniE 'gates?\b'` over the rulesets and skills finds the word only for `jig gate` and the gate step.
-- [ ] **`jig catch-up`** (from `rename-job-sync`): it merges trunk into a job's branch, which is today's job half of `jig sync`, unchanged. `jig sync` on a job branch exits non-zero, names `jig catch-up` and merges nothing; on a pararepo's trunk it behaves as today. Every job-sync test runs through `catch-up`. `grep` finds "sync" for a job nowhere in the rulesets, skills or messages, and "the sync buffer" keeps its name (smoke).
+- [ ] **`jig catch-up`** (from `rename-job-sync`): it merges trunk into a job's branch, which is today's job half of `jig sync`, unchanged. `jig sync` is removed outright: the parser has no such command, no alias stands in for it, and no message, rule, skill or page says it was there. Reading what another repo changed is `jig cites`. Every job-sync test runs through `catch-up`, the worker's `sync` step in `jig roles` and `jig flows` is renamed with it, and a search for "sync" as a jig word finds nothing in `jig.py`, the rulesets, the skills, `docs/` or `AGENTS.md` (smoke).
 - [ ] `marketing/FEATURES.md`'s rows still hold, and none describes a restated rule.
 - [ ] Every other 1.0.0 spec that changes skill or ruleset text has merged before this job opens (the roadmap's order), so each skill is rewritten once.
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched test files pass while building. The complete suite runs at this job's own gate.
@@ -55,6 +55,7 @@ Each rule is stated once, in its ruleset. `jig.py` enforces, docs describe, and 
 
 
 ## Decisions
+- The owner, 2026-12-24, asked whether sync should keep its name for a repo reading what it cites: "Fold it into cites". On what `jig sync` does once nothing is called sync: "not just unknown, unnamed, nonexistent, gone". These replace the 2026-11-11 half that kept sync for a pararepo and its metarepo.
 - The owner, 2026-11-30, on the order: last of the five, "Go ahead and split into 5 jobs in that order." It runs after `jig-modules`, and in parallel with `tests-by-module`.
 
 ## Roles

@@ -91,7 +91,8 @@
         "plugin/skills/relay/**",
         "plugin/skills/send/**",
         "plugin/skills/designer/**",
-        "plugin/skills/repos/**"
+        "plugin/skills/repos/**",
+        "plugin/skills/sketcher/**"
       ],
       "depends": [
         "jobs",
@@ -116,7 +117,8 @@
         "inbox",
         "designer",
         "pin_bump",
-        "repos"
+        "repos",
+        "stored_paths"
       ]
     },
     "records": {
@@ -216,6 +218,24 @@
         "update_roles",
         "help",
         "decide"
+      ]
+    },
+    "interoperability": {
+      "code": [
+        "plugin/templates/jig/jig.py",
+        "plugin/templates/jig/process/rules/rules-repos.md",
+        "plugin/templates/jig/process/rules/rules-staging.md"
+      ],
+      "depends": [
+        "metarepos",
+        "records"
+      ],
+      "page": "docs/interoperability.md",
+      "tests": [
+        "repos",
+        "staging",
+        "data",
+        "export"
       ]
     }
   }
