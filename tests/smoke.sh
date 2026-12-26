@@ -4598,7 +4598,7 @@ python3 -c "import json; f='$T/repos.json'; d=json.load(open(f)); d.pop('meta');
 cd "$FA" && fspec s3 && git add -A; out=$(git commit -qm s3 2>&1); rc=$?
 expect_pass test $rc = 0
 msg="family: with meta unreachable, rig in pa says so, rather than showing nothing"
-expect_pass sh -c "$J rig | grep -q "^Family: its head, meta, isn.t on this machine"
+expect_pass sh -c "$J rig | grep -q '^Family: its head, meta, isn.t on this machine'"
 git rm -q .jig/project/specs/s3.md && git commit -qm "no s3"; cp "$T/repos.full" "$T/repos.json"
 # Progress, read live: pb builds host, and the merge writes nothing to meta.
 cd "$FB" && fspec h 'Familiar App alpha/host' && git add -A
