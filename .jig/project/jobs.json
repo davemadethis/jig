@@ -94,7 +94,10 @@
       "docs/commands.md",
       "docs/data.md",
       "tests/smoke.sh",
-      "CHANGELOG.md"
+      "CHANGELOG.md",
+      "plugin/skills/database/**",
+      "plugin/skills/esp-idf/**",
+      "plugin/templates/skills/**"
     ],
     "reserved": {}
   },
@@ -114,7 +117,13 @@
       "plugin/skills/hubnode/SKILL.md",
       "docs/commands.md",
       "tests/smoke.sh",
-      "CHANGELOG.md"
+      "CHANGELOG.md",
+      "plugin/skills/reviewer/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-decisions.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "docs/metarepos.md",
+      "plugin/skills/drafter/SKILL.md",
+      "plugin/skills/investigator/SKILL.md"
     ],
     "reserved": {}
   },
@@ -153,7 +162,10 @@
       "plugin/templates/jig/process/rules/rules-repos.md",
       "plugin/templates/jig/process/rules/rules-jobs.md",
       "plugin/templates/jig/process/rules/rules-workflow.md",
-      "CHANGELOG.md"
+      "CHANGELOG.md",
+      "docs/workflows.md",
+      "docs/jobs.md",
+      "docs/metarepos.md"
     ],
     "reserved": {}
   }
