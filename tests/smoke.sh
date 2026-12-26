@@ -9041,6 +9041,11 @@ sed -i.bak "s|^source:.*|&\nafter: la:$APP|" "$LB/.jig/project/specs/api.md" && 
 msg="links: a ring of two waits across the two repos is reported by --all in either"
 o1=$(lat "$LA" links --all); o2=$(lat "$LB" links --all)
 expect_pass sh -c "for o in \"\$0\" \"\$1\"; do echo \"\$o\" | grep -qF 'each waits on another of them' || exit 1; done" "$o1" "$o2"; [ "$fail" = 0 ] || echo "$o1 $o2"
+sed '/^after:/d' .jig/project/specs/app.md > "$LB/.jig/project/specs/app2.md"; ( cd "$LB" && lplain "a copy" )
+msg="links: and still is when one of its items has a copy in the other repo that waits on nothing"
+o1=$(lat "$LA" links --all); o2=$(lat "$LB" links --all)
+expect_pass sh -c "for o in \"\$0\" \"\$1\"; do echo \"\$o\" | grep -qF 'each waits on another of them' || exit 1; done" "$o1" "$o2"; [ "$fail" = 0 ] || echo "$o1 $o2"
+( cd "$LB" && git rm -q .jig/project/specs/app2.md && lplain "no copy" )
 ( cd "$LB" && sed -i.bak '/^after:/d' .jig/project/specs/api.md && rm .jig/project/specs/api.md.bak && lplain "no ring" && lnote api )
 msg="links: an ordinary wait whose other end is done is not reported"
 expect_pass c1; [ "$fail" = 0 ] || { lat "$LA" links; lat "$LB" links; }
@@ -9065,8 +9070,8 @@ msg="links: a wait on an item the other repo doesn't have is a wait on nothing"
 lspec lost "after: lb:01KCZ3Q8M2V7H4N6PXRB5TAD9Z"
 expect_pass sh -c "$J links | grep -qF \"waits on lb:01KCZ3Q8M2V7H4N6PXRB5TAD9Z, which lb doesn't have\""; [ "$fail" = 0 ] || $J links
 sed -i.bak 's/^after: lb:/after: far:/' .jig/project/specs/lost.md && rm .jig/project/specs/lost.md.bak && lplain far
-msg="links: a repo a wait names that isn't on this machine is listed as not reached, once, and nothing about it as wrong"
-expect_pass sh -c "$J links --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert d['open'] == [] and [x['repo'] for x in d['not_reached']] == ['far'], d\" && ! $J status | grep -q Links"; [ "$fail" = 0 ] || $J links
+msg="links: a repo a wait names that isn't on this machine is listed as not reached, once, and its wait as a wait with that state"
+expect_pass sh -c "$J links --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert [(x['kind'], x['text']) for x in d['open']] == [('wait', 'la\'s \\\`lost\\\` (specced) waits on far:01KCZ3Q8M2V7H4N6PXRB5TAD9Z (not reached)')] and [x['repo'] for x in d['not_reached']] == ['far'], d\" && $J status | head -1 | grep -q '^Links: 1 open'"; [ "$fail" = 0 ] || $J links
 
 # lc cites lb alone, so la reaches it through lb; ld is tied to none of them.
 for r in lc ld; do pcnew "$T/$r" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board; $J repos add "$T/$r" --name $r >/dev/null; done
@@ -9116,16 +9121,41 @@ git commit -q --allow-empty --no-verify -m "forward went.md to lfb (01KCZ3Q8M2V7
 msg="links: a wait on an item forwarded to another member and done there is not reported"
 expect_pass sh -c "python3 -c \"import sys; sys.path.insert(0, '.jig'); import jig; assert jig.forwarded_items(jig.Snapshot('HEAD')) == {'01KCZ3Q8M2V7H4N6PXRB5TAD9W': 'lfb'}\" && test \"\$0\" = 'nothing open between this repo and others'" "$(lat "$T/lfm" links)"; [ "$fail" = 0 ] || lat "$T/lfm" links
 
-git commit -q --allow-empty --no-verify -m "forward off.md to loff (01KCZ3Q8M2V7H4N6PXRB5TAD9V)"
-( cd "$T/lfb" && lspec onoff "after: 01KCZ3Q8M2V7H4N6PXRB5TAD9V" )
-msg="links: a wait on an item forwarded to a repo not on this machine lists that repo as not reached and reports nothing"
-expect_pass sh -c "cd '$T/lfb' && $J links --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert d['open'] == [] and [x['repo'] for x in d['not_reached']] == ['loff'], d\""; [ "$fail" = 0 ] || lat "$T/lfb" links
+# A third member, lfc, waits in every way `after:` can name an item, wherever the item went.
+pcnew "$T/lfc" && git add -A && git commit -qm init && topara lfm "$T/lfm" >/dev/null 2>&1; git add -A; lplain para; $J repos add "$T/lfc" --name lfc >/dev/null
+NEAR=$(idof "$T/lfb/.jig/project/specs/near.md"); W=01KCZ3Q8M2V7H4N6PXRB5TAD9W; V=01KCZ3Q8M2V7H4N6PXRB5TAD9V; U=01KCZ3Q8M2V7H4N6PXRB5TAD9T
+lspec nearid "after: $NEAR"; one=$(lstarts links)
+for n in 1 2 3 4 5; do lspec "nearid$n" "after: $NEAR"; done
+msg="links: git starts as often with six specs waiting on one item as with one"
+expect_pass test "$(lstarts links)" = "$one"
+# V went from lfa to loff, which isn't here; U from lfa to lfb, and from there to loff.
+( cd "$T/lfa" && git commit -q --allow-empty --no-verify -m "forward off.md to loff ($V)" && git commit -q --allow-empty --no-verify -m "forward two.md to lfb ($U)" && lspec own "after: $V" )
+( cd "$T/lfb" && git commit -q --allow-empty --no-verify -m "forward two.md to loff ($U)" )
+printf '%s\n' '{"products": [], "phases": [{"name": "Demos", "scopes": [{"id": "d", "text": "a demo", "entries": ["'$FAR'"]}, {"id": "e", "text": "e", "entries": ["'$V'"]}, {"id": "f", "text": "f", "entries": ["'$U'"]}, {"id": "g", "text": "g", "entries": ["'$W'"]}, {"id": "h", "text": "h", "entries": []}]}], "no_phase": []}' > "$T/lfm/.jig/project/roadmap.json"; ( cd "$T/lfm" && lplain scopes )
+for c in "named lfb:$NEAR" "nameddone lfb:$W" "sender1 lfa:$V" "sender2 lfa:$U" "absent loff:$V" "once $V" "twice $U" "done $W" \
+  "nowhere 01KCZ3Q8M2V7H4N6PXRB5TAD9S" "entry Demos/d/$FAR" "scoped Demos/d" "scope1 Demos/e" "scope2 Demos/f" "scopedone Demos/g" "scopenone Demos/h"; do lspec ${c%% *} "after: ${c#* }"; done
+lsays() { $J links | grep -qF "\`$1\` (specced) waits on $2"; }
+msg="links: where the last repo an item was forwarded to isn't here, after one forward and after two, the forwarder named doesn't have it, and a bare id and a scope are not reached, in a third repo and in the sender"
+c2() { lsays sender1 "lfa:$V, which lfa doesn't have" && lsays sender2 "lfa:$U, which lfa doesn't have" && lsays once "$V (not reached)" && lsays twice "$U (not reached)" \
+  && lsays scope1 "Demos/e (not reached)" && lsays scope2 "Demos/f (not reached)" && ( cd "$T/lfa" && lsays own "$V (not reached)" ); }
+expect_pass c2; [ "$fail" = 0 ] || { $J links; lat "$T/lfa" links; }
+# lagree: each spec here has a wait or no item row in jig links exactly when jig open refuses it for a wait.
+lagree() { $J open --dry-run .jig/project/specs/*.md 2>&1 | sed -n 's/^\([^ ]*\) waits, so .*/\1/p' | sort > "$T/lopen"
+  $J links --json | python3 -c "import json,re,sys; [print(x) for x in sorted({re.match(r\"lfc's .([^ ]*). \(\", x['text']).group(1) for x in json.load(sys.stdin)['open'] if x['kind'] in ('wait', 'no item') and x['text'].startswith('lfc')})]" | sort > "$T/llinks"
+  test "$(wc -l < "$T/lopen")" -gt "$1" && diff "$T/lopen" "$T/llinks"; }
+msg="links: a spec waiting on another repo is listed exactly when jig open refuses it, with every repo of the family here"
+expect_pass lagree 12; [ "$fail" = 0 ] || { lagree 12; $J links; $J open --dry-run .jig/project/specs/*.md; }
+cp "$JIG_CONFIG" "$T/lrepos.json"; $J repos remove lfb >/dev/null
+msg="links: and exactly when jig open refuses it with a receiver off the machine"
+expect_pass lagree 14; [ "$fail" = 0 ] || { lagree 14; $J links; $J open --dry-run .jig/project/specs/*.md; }
+mv "$T/lrepos.json" "$JIG_CONFIG"; cd "$T/lfa"
+git rm -q .jig/project/specs/own.md && lplain "no own"
 
 # The head and lfb off this machine: whose the id is can't be known.
 lspec onnear "after: $(idof "$T/lfb/.jig/project/specs/near.md")"
 cp "$JIG_CONFIG" "$T/lrepos.json"; $J repos remove lfm >/dev/null; $J repos remove lfb >/dev/null
-msg="links: with the family's head not on this machine, a wait on another member's item is not called a wait on nothing, and the head is listed as not reached"
-expect_pass sh -c "$J links --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert d['open'] == [] and 'lfm' in [x['repo'] for x in d['not_reached']], d\""; [ "$fail" = 0 ] || $J links
+msg="links: with the family's head not on this machine, a wait on another member's item is a wait whose state is not reached, not a wait on nothing, and the head is listed as not reached"
+expect_pass sh -c "$J links --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert [(x['kind'], x['text'][-13:]) for x in d['open']] == [('wait', '(not reached)')] and 'lfm' in [x['repo'] for x in d['not_reached']], d\""; [ "$fail" = 0 ] || $J links
 mv "$T/lrepos.json" "$JIG_CONFIG"
 }
 

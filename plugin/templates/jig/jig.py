@@ -15629,19 +15629,19 @@ class Family:
     def __init__(self, root: Path, trunk: str):
         self.root, self.trunk = root, trunk
         self.kind, self.meta_loc, self.meta_name = "own", None, ""
-        self.text = roadmap_text(Snapshot(trunk))
+        self.text = roadmap_text(Snapshot(trunk, cwd=root))
         # The glossary ideas' labels name terms of: the metarepo's in a family, read where the roadmap
         # is; a repo's own otherwise. None when there is none, or it can't be reached.
-        self.glossary: str | None = at_rev(trunk, GLOSSARY) or None
+        self.glossary: str | None = show_at(trunk, GLOSSARY, root) or None
         self.owners: dict[str, str] = {}
         self.others: list[tuple[str, Snapshot]] = []   # the other reachable repos' trunks
         self.unreachable: list[str] = []
         self.rec = FamilyRecord("")    # the family this roadmap is read in: every other repo is found there
-        meta, para = load_meta(trunk), planned_by(root, trunk)
+        meta, para = load_meta(trunk, root), planned_by(root, trunk)
         if meta is not None:
             self.kind, self.meta_loc = "meta", root
-            self.owners = term_owners(at_rev(trunk, GLOSSARY))
-            rec = self.rec = family_record(root, config_at(trunk))
+            self.owners = term_owners(self.glossary or "", None if root == main_root() else meta_names(root))
+            rec = self.rec = family_record(root, config_at(trunk, root))
         elif para is not None:
             self.kind, self.meta_name = "para", para.get("metarepo", "")
             self.meta_loc = meta_checkout(root, para)
@@ -15653,7 +15653,7 @@ class Family:
             self.glossary = trunk_show(self.meta_loc, GLOSSARY) or None
             self.owners = term_owners(self.glossary or "", meta_names(self.meta_loc, self.meta_name))
             self.others.append((self.meta_name, Snapshot(Board.trunk_name(self.meta_loc), cwd=self.meta_loc)))
-            rec = self.rec = family_record(root, config_at(trunk))
+            rec = self.rec = family_record(root, config_at(trunk, root))
         else:
             return
         for name in rec.members:
@@ -18296,13 +18296,14 @@ class RepoLinks:
         return read_once(repo_states, self.snaps[n])(iid) or (
             "" if iid not in self.loose[n] else "specced" if is_spec(self.loose[n][iid][0]) else "staged")
 
-    def owner(self, n: str, iid: str) -> str | None:
-        """The repo whose item an id with no repo beside it is, as repo N writes it."""
-        if iid in self.at:
-            return n if n in self.at[iid] else self.at[iid][0]
-        order = [x for x in [n, *self.tied] if self.confs[x]]   # a repo not on jig has no items
-        # The repo that did the work before one that only forwarded it there.
-        return next((x for has in (own_items, known_items) for x in order if iid in has(self.snaps[x])), None)
+    def owner(self, n: str, iid: str) -> str:
+        """The repo `jig open` in N reads an id with no repo beside it in: N, else the first of its
+        family whose trunk can say its state, else one with it in its folders; "" for none of them."""
+        if iid in self.heads[n]:
+            return n
+        kin = [n, p := self.planner(n), *(self.repo(x) for x, _ in self.fam(p).others)]
+        return next((x for x in kin if iid in own_items(self.snaps[x])), "") \
+            or next((x for x in kin if iid in self.loose[x]), "")
 
     def called(self, n: str, iid: str) -> str:
         """An item as a line names it: its repo's name and its own."""
@@ -18325,9 +18326,10 @@ class RepoLinks:
                      if (h := item_header(t)[0]).get("id") == iid), {})
 
     def planner(self, n: str) -> str:
-        """The repo whose roadmap repo N plans from: its own, or its docs-only head's where it has none."""
+        """The repo whose roadmap repo N plans from: its own, or its docs-only head's where only that has one."""
         head = self.repo(self.head[n]) if self.head[n] else None
-        return head if head and docs_only(self.confs[head]) and not roadmap_text(self.snaps[n]) else n
+        return head if head and docs_only(self.confs[head]) and roadmap_text(self.snaps[head]) \
+            and not roadmap_text(self.snaps[n]) else n
 
     def plan(self, n: str) -> tuple[list[dict], dict[str, list[str]]]:
         """The phases of the roadmap repo N plans from, and what each scope and No phase list holds."""
@@ -18338,28 +18340,34 @@ class RepoLinks:
         return self.plans[n]
 
     @functools.cache
-    def away(self, n: str) -> set[str]:
-        """N's head and the repos of products in its glossary that aren't on this machine: while one
-        is, an id no repo reached has may be that repo's, or one's it would name."""
-        owners = [self.head[n], *term_owners(self.snaps[n].show(GLOSSARY), set()).values()]
-        return {o for o in owners if o and self.repo(o) is None}
+    def fam(self, p: str) -> Family:
+        """The family planning from repo P's roadmap (planner)."""
+        return family() if p == self.me else Family(self.locs[p], self.snaps[p].rev)
 
-    def waits(self, n: str, iid: str) -> list[tuple[str, str | None, str, bool]]:
+    @functools.cache
+    def reader(self, p: str) -> "Callable[[str], str]":
+        """What `jig open` says of an id that family has nowhere."""
+        return family_states(self.snaps[p], self.fam(p))
+
+    def waits(self, n: str, iid: str) -> list[tuple[str, str, str, bool]]:
         """What an item in repo N waits on by its own `after:`, however it is written, as (written, repo,
         id, whether an item dropped there still holds it): another repo's item, an item's id or file,
-        and each item a scope or phase holds. The repo is None for one not on this machine, and "" for
-        an id no repo reached has."""
+        and each item a scope or phase holds. The repo is "" where none reached has it. The id is ""
+        for the scope or phase itself: nothing is in it yet, or a check of it is open."""
         head = self.heads[n][iid][1]
-        if not head.get("after"):
-            return []
-        out = [(r, self.repo(m.group(1)), m.group(2), True) for r in after_repos(head) if (m := REPO_ITEM.fullmatch(r))]
-        if len(out) == len(header_list(head["after"])):
+        out = [(r, self.repo(m.group(1)) or "", m.group(2), True) for r in after_repos(head) if (m := REPO_ITEM.fullmatch(r))]
+        if len(out) == len(header_list(head.get("after"))):
             return out
-        phases, holds = self.plan(n)
-        inside = {p["name"]: [sid for sid, _ in p["scopes"]] for p in phases}
+        p, (phases, holds) = self.planner(n), self.plan(n)
+        inside = {ph["name"]: [sid for sid, _ in ph["scopes"]] for ph in phases}
+        checks = {ph["name"] for ph in phases if not all(t for t, _ in ph["exit"])}
         for ref, k in item_waits(head, set(inside), self.heads[n]):
-            ids = [k] if is_item_id(k) else [e for sid in inside.get(k, [k]) for e in holds.get(sid, []) if e != iid]
-            out += [(ref, self.owner(n, i) or "", i, False) for i in ids]
+            sids = [] if is_item_id(k) else inside.get(k, [k])
+            ids = [k] if is_item_id(k) else [e for sid in sids for e in holds.get(sid, []) if e != iid]
+            out += [(ref, self.owner(n, i), i, False) for i in ids]
+            if not is_item_id(k) and (k in checks or not sids or not all(map(holds.get, sids))) \
+                    and (p != n or self.fam(n).reads_meta):
+                out.append((ref, p if p != n else "", "", False))
         return out
 
 
@@ -18390,43 +18398,39 @@ def links_report(root: Path, board: "Board", every: bool = False) -> dict:
 
     # Each waited-on item's waiters, and what each item waits on, for the scopes and the rings.
     waiters: dict[tuple[str, str], set[tuple[str, str]]] = {}
-    edges: dict[str, list[str]] = {}
+    edges: dict[tuple[str, str], list[tuple[str, str]]] = {}
     for n in ln.tied:
         for iid in ln.heads[n]:
             waits = ln.waits(n, iid)
-            edges[iid] = [i for _, _, i, _ in waits]
+            edges[n, iid] = [(to, i) for _, to, i, _ in waits]
             # A state reads every note its repo has: only an item that waits on another repo needs one.
-            if all(to in (n, None) for _, to, _, _ in waits) or (near := ln.state(n, iid)) in ("done", "cancelled"):
+            waits = [w for w in waits if w[1] != n or w[2] not in ln.heads[n] and w[2] not in own_items(ln.snaps[n])]
+            if not waits or (near := ln.state(n, iid)) in ("done", "cancelled"):
                 continue
             who = f"{ln.called(n, iid)} ({near})"
             for ref, to, item, hard in waits:
-                if to == "" and not (away := ln.away(ln.planner(n))):
-                    add("no item", [n], f"{who} waits on {ref}, which no repo reached has")
-                elif to == "":
-                    gone |= away if ours(n) else set()
-                if not to or to == n or not ours(n, to):
+                if not ours(n, to):
                     continue
-                far = ln.state(to, item)
+                far = (ln.state(to, item) if item else "not done") if to else \
+                    ln.reader(ln.planner(n))(item) if item and not hard else "not reached"
                 if not far:
-                    sent = forwarded_items(ln.snaps[to]).get(item)
-                    if sent and ln.repo(sent) is None:
-                        gone.add(sent)
-                        continue
-                    add("no item", [n, to], f"{who} waits on {ref}, which {to} doesn't have"
-                        + (f": it was forwarded to {sent}" if sent else ""))
+                    add("no item", [n, to], f"{who} waits on {ref}, which {to} doesn't have")
                 elif far != "done" and (hard or far != "cancelled"):
-                    add("wait", [n, to], f"{who} waits on {ln.called(to, item)} ({far})")
-                    waiters.setdefault((to, item), set()).add((n, iid))
-                elif hard and far == "done" and near in ("staged", "specced") \
+                    add("wait", [n, to] if to else [n], f"{who} waits on {ln.called(to, item) if to and item else ref} ({far})")
+                    if to and item:
+                        waiters.setdefault((to, item), set()).add((n, iid))
+                    elif not to and not hard:
+                        gone |= set(ln.fam(ln.planner(n)).unreachable)
+                elif hard and near in ("staged", "specced") \
                         and (frm := ln.last_head(to, item).get("moved-from")) and ln.repo(frm) == n:
                     add("half move", [n, to], f"{ln.called(to, item)} landed, moved from {n}, and {who}, "
                                               "which waited on it, hasn't started")
-    across = lambda ring: sorted({ln.at[i][0] for i in ring})
-    crossing = {i for ring in rings(edges) if len(across(ring)) > 1 for i in ring}
-    waiting = {i: edges[i] for i in sorted(crossing) if ln.state(ln.at[i][0], i) not in ("done", "cancelled")}
+    across = lambda ring: sorted({n for n, _ in ring})
+    crossing = {v for ring in rings(edges) if len(across(ring)) > 1 for v in ring}
+    waiting = {v: edges[v] for v in sorted(crossing) if ln.state(*v) not in ("done", "cancelled")}
     for ring in sorted(map(sorted, rings(waiting))):
         if len(repos := across(ring)) > 1:
-            add("ring", repos, f"{', '.join(ln.called(ln.at[i][0], i) for i in ring)}: each waits on another of "
+            add("ring", repos, f"{', '.join(ln.called(*v) for v in ring)}: each waits on another of "
                                "them, so none can start")
 
     for i, repos in sorted(ln.at.items()):
@@ -18436,12 +18440,8 @@ def links_report(root: Path, board: "Board", every: bool = False) -> dict:
     for n in ln.tied if every else [ln.me]:
         held = {e for es in ln.plan(n)[1].values() for e in es} if ln.planner(n) == n else set()
         lost = sorted(e for e in held if e not in ln.at)
-        if not lost:
-            continue
-        sent = forwarded_items(ln.snaps[n])
-        gone |= {sent[e] for e in lost if e in sent and ln.repo(sent[e]) is None}
-        if lost := [e for e in lost if ln.owner(n, e) is None]:
-            away = ln.away(n)
+        if lost := [e for e in lost if not any(e in known_items(ln.snaps[x]) for x in [n, *ln.tied] if ln.confs[x])]:
+            away = set(ln.fam(n).unreachable)
             gone |= away
             for e in lost if not away else []:
                 add("no repo", [n], f"{n}'s roadmap holds {e}, an item no repo reached has")
