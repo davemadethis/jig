@@ -1,7 +1,7 @@
 {
   "bug-one-judge": {
     "spec": ".jig/project/specs/bug-one-judge.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -141,7 +141,7 @@
   },
   "bug-section-list": {
     "spec": ".jig/project/specs/bug-section-list.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [
       "walkthrough"
     ],
@@ -149,6 +149,7 @@
     "shares": [
       "tests/smoke.sh"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
