@@ -27,7 +27,7 @@
   },
   "setup-config-access": {
     "spec": ".jig/project/specs/setup-config-access.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
