@@ -83,7 +83,7 @@ inline visual, it may; the sections and their contents stay these.
    (`unconfirmed`): the owner rules on it, and it blocks nothing; then each note a session left
    for the owner in `.jig/project/notes/` (`notes`), with what it waits on, which counts until the
    owner deletes it. In a family, then the
-   `Family` line rig opened with (`family`): its name, head and members, or the head not on this machine.
+   `Family` line rig printed near its top (`family`): its name, head and members, or the head not on this machine.
    It is a report, not a question, so it counts in neither number.
 5. **Links:** each `text` in the JSON's `links`, under its kind, as `jig rig` prints them: `open`, what
    ties this repo to others and isn't settled (`.jig/process/rules/rules-roadmap.md`, Links), then `scopes` and

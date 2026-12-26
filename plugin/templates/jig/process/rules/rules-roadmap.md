@@ -218,7 +218,7 @@ keeps one roadmap with no product level in it.
   metarepo's roadmap holds none of its products. Its staged files and specs stay where they are,
   held there by their ids.
 - **Links.** `jig links` lists what ties this repo to others and isn't settled: cited text either side
-  hasn't re-read (`rules-docs.md`, Cites), each wait on another repo's item with both states, each scope
+  hasn't re-read (`rules-docs.md`, Cites), each wait on another repo's item, however its `after:` names it, with both states, each scope
   other repos wait on, a ring of waits, a wait on an item its repo doesn't have, a move left half done
   (the receiver's `moved-from:` item is done and the sender's spec waiting on it hasn't started), one item
   in two repos, and an entry in no repo reached. Repos are tied by a cite, a wait, a `head` or a

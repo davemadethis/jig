@@ -8002,6 +8002,7 @@ def cite_sections(text: str, heading: str) -> list[str]:
     return out
 
 
+@functools.cache
 def cite_bytes(loc: Path, rev: str, path: str) -> bytes | None:
     """PATH's bytes at REV in the repo at LOC, None when it isn't there."""
     p = subprocess.run(["git", "cat-file", "blob", f"{rev}:{path}"], capture_output=True, cwd=loc,
@@ -8042,6 +8043,7 @@ def unreached(name: str) -> str:
         f"{name} isn't on this machine (`jig repos add {name} <path>`)"
 
 
+@functools.cache
 def repo_trunk(loc: Path) -> str:
     """Any registered repo's trunk as its checkout at LOC knows it. The branch is the one its jig
     config names, else its origin's default branch, else a local `main`, else `master`, and only
@@ -8079,11 +8081,10 @@ def cite_state(row: dict) -> CiteRow:
     if loc is None:
         return CiteRow(row, "not reached", unreached(name))
     rev = cite_read_at(loc, row)
-    if not git("rev-parse", "-q", "--verify", f"{rev}^{{commit}}", cwd=str(loc)):
-        return CiteRow(row, "missing", f"{name} has no {rev}")
     now, why = cite_read(loc, rev, cite)
     if now is None:
-        return CiteRow(row, "missing", f"{name}: {why}")
+        return CiteRow(row, "missing", f"{name}: {why}"
+                       if git("rev-parse", "-q", "--verify", f"{rev}^{{commit}}", cwd=str(loc)) else f"{name} has no {rev}")
     if now != row.get("hash"):
         return CiteRow(row, "changed", f"its text at {rev} of {name} isn't what was stamped"
                        + (f" at {row['at'][:12]}" if row.get("at") else ""))
@@ -13443,17 +13444,12 @@ def after_strays(head: dict, phases) -> list[str]:
     return [n for n in after_refs(head, phases) if n not in phases and "/" not in n and not re.fullmatch(ULID, n)]
 
 
-def planned_roadmap(loc: Path) -> tuple[str, Path]:
-    """The roadmap the repo at LOC plans from, its own or its metarepo's, and the checkout it is in."""
+def plan_phases(loc: Path) -> set[str]:
+    """The phases of the roadmap the repo at LOC plans from: its own, or its metarepo's."""
     raw = trunk_show(loc, ROADMAP)
     if not raw and (para := load_para(Board.trunk_name(loc), loc)) and (meta := meta_checkout(loc, para)):
-        return trunk_show(meta, ROADMAP) or "", meta
-    return raw or "", loc
-
-
-def plan_phases(loc: Path) -> set[str]:
-    """The phases of the roadmap the repo at LOC plans from."""
-    return {p["name"] for p in roadmap_phases(planned_roadmap(loc)[0])}
+        raw = trunk_show(meta, ROADMAP)
+    return {p["name"] for p in roadmap_phases(raw or "")}
 
 
 def batch_order(files: list[Path]) -> tuple[list[Path], dict[str, set[str]], set[str]]:
@@ -14206,6 +14202,10 @@ def message_forwards(text: str) -> dict[str, str]:
 
 def trunk_messages(snap: "Snapshot") -> str:
     """Every message on the first-parent line of SNAP's commit (HEAD for the index or files)."""
+    return read_once(_trunk_messages, snap)
+
+
+def _trunk_messages(snap: "Snapshot") -> str:
     rev = snap.rev if snap.where == "rev" else "HEAD"
     cwd = str(snap.cwd) if snap.cwd else None
     return git("log", "--first-parent", "--format=%B%x00", rev, cwd=cwd) \
@@ -14237,6 +14237,10 @@ def forwarded_items(snap: "Snapshot") -> dict[str, str]:
 
 def known_items(snap: "Snapshot") -> set[str]:
     """Each item SNAP's trunk has, or says what became of."""
+    return read_once(_known_items, snap)
+
+
+def _known_items(snap: "Snapshot") -> set[str]:
     return set(item_index(snap)) | set(ended_items(snap)) | set(carried_items(snap)) | set(forwarded_items(snap))
 
 
@@ -15323,14 +15327,23 @@ def read_once(read, snap: Snapshot):
     """READ(SNAP), once per commit and checkout for the command. Kept under the commit's id, never
     the branch's name, which a commit in the same command moves. The index and the files change
     within a command, so their answer is never kept."""
-    commit = (git("rev-parse", "-q", "--verify", f"{snap.rev}^{{commit}}", cwd=str(snap.cwd) if snap.cwd else None)
-              if snap.where == "rev" else "")
+    commit = ("" if snap.where != "rev" else snap.rev if re.fullmatch(r"[0-9a-f]{40,64}", snap.rev) else
+              git("rev-parse", "-q", "--verify", f"{snap.rev}^{{commit}}", cwd=str(snap.cwd) if snap.cwd else None))
     if not commit:
         return read(snap)
     key = (read.__name__, commit, str(snap.cwd or Path.cwd()))
     if key not in _READ:
         _READ[key] = read(Snapshot(commit, cwd=snap.cwd))
     return _READ[key]
+
+
+def roadmap_text(snap: Snapshot) -> str:
+    """The roadmap file's text in SNAP."""
+    return read_once(_roadmap_text, snap)
+
+
+def _roadmap_text(snap: Snapshot) -> str:
+    return snap.show(ROADMAP)
 
 
 def notes_in(snap: Snapshot) -> list[Note]:
@@ -15605,7 +15618,7 @@ class Family:
     def __init__(self, root: Path, trunk: str):
         self.root, self.trunk = root, trunk
         self.kind, self.meta_loc, self.meta_name = "own", None, ""
-        self.text = at_rev(trunk, ROADMAP)
+        self.text = roadmap_text(Snapshot(trunk))
         # The glossary ideas' labels name terms of: the metarepo's in a family, read where the roadmap
         # is; a repo's own otherwise. None when there is none, or it can't be reached.
         self.glossary: str | None = at_rev(trunk, GLOSSARY) or None
@@ -16476,8 +16489,8 @@ def roadmap_edit(root: Path, fam: "Family", trunk: str, file: str) -> int:
 
 
 def family_line(rec: FamilyRecord) -> str:
-    """The line `jig status` and `jig rig` open with: the family's name, its head and its members
-    here, or what can't be read without the head; "" outside a family."""
+    """The line `jig status` and `jig rig` print above the rest, below the links' count: the family's
+    name, its head and its members here, or what can't be read without the head; "" outside a family."""
     if not rec.head:
         return ""
     if rec.headless:
@@ -18201,27 +18214,37 @@ LINK_KINDS = {"cite": "Cited text to re-read", "wait": "Waits", "ring": "Rings o
 
 
 class RepoLinks:
-    """The repos `jig repos` lists on this machine, this one (`me`) first, and what each names in others."""
+    """The repos `jig repos` lists on this machine, this one (`me`) first, and what each names in others.
+    Everything is read once: a repo's trunk is kept by its commit (read_once)."""
 
     def __init__(self, root: Path, board: "Board"):
         here = main_root()
         self.me = my_entry(here) or board.data.get("name") or here.name
         self.locs = {self.me: here, **{n: loc for n, e in load_repos().items()
                                        if n != self.me and ((loc := checkout_of(e)) / ".git").exists()}}
-        self.snaps = {n: Snapshot(Board.trunk_name(loc), cwd=loc) for n, loc in self.locs.items()}
 
-        def read(n: str) -> tuple[dict, str, str]:
-            """Repo N's items, its cites file's text and its head's name; nothing for a repo not on jig."""
+        def read(n: str) -> tuple[Snapshot, dict, dict, str, dict]:
+            """Repo N's trunk, its items there, those only in its folders, its cites file's text and its
+            config; nothing of a repo not on jig."""
             loc = self.locs[n]
             if not (loc / CONFIG).is_file():
-                return {}, "", ""
-            conf = board.data if n == self.me else listed_config(n) or {}
-            return (item_heads(self.snaps[n]), cites_raw(root) if n == self.me else trunk_show(loc, CITES) or "",
-                    links_of(conf).head or "")
+                return Snapshot("HEAD", cwd=loc), {}, {}, "", {}
+            trunk = Board.trunk_name(loc)
+            snap = Snapshot(git("rev-parse", "-q", "--verify", f"{trunk}^{{commit}}", cwd=str(loc)) or trunk, cwd=loc)
+            heads = item_heads(snap)
+            # A staged file is in no commit until a roadmap holds it, nor a spec until it is committed.
+            new = [p for d in (STAGING, SPECS) for f in sorted((loc / d).glob("*.md"))
+                   if is_item(p := f"{d}/{f.name}") and p not in {f for f, _ in heads.values()}]
+            loose = {h["id"]: (p, h) for p in new
+                     if (h := item_header(read_text(loc / p, errors="replace"))[0]).get("id") and h["id"] not in heads}
+            return (snap, heads, loose, cites_raw(root) if n == self.me else snap.show(CITES),
+                    board.data if n == self.me else listed_config(n) or {})
         # rig and status wait on this, so the repos are read side by side.
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
-            texts = dict(zip(self.locs, pool.map(read, self.locs)))
-        self.heads, self.cites, self.head = ({n: t[k] for n, t in texts.items()} for k in range(3))
+            got = dict(zip(self.locs, pool.map(read, self.locs)))
+        self.snaps, trunk, self.loose, self.cites, self.confs = ({n: t[k] for n, t in got.items()} for k in range(5))
+        self.heads = {n: {**self.loose[n], **trunk[n]} for n in self.locs}
+        self.head = {n: links_of(c).head or "" for n, c in self.confs.items()}
         self.found: dict[str, str | None] = {}
         self.names: dict[str, set[str]] = {}
         for n, head in self.head.items():
@@ -18230,6 +18253,11 @@ class RepoLinks:
                 self.names[n] |= {REPO_ITEM.fullmatch(r).group(1) for r in after_repos(h)}
                 self.names[n] |= {h["moved-from"]} if h.get("moved-from") else set()
         self.tied = self.reach()
+        self.plans: dict[str, tuple[list[dict], dict[str, list[str]]]] = {}
+        self.at: dict[str, list[str]] = {}
+        for n in self.tied:
+            for i in self.heads[n]:
+                self.at.setdefault(i, []).append(n)
 
     def repo(self, name: str) -> str | None:
         """The repo a NAME or token in some repo's text is, None for one not on this machine."""
@@ -18252,7 +18280,15 @@ class RepoLinks:
         return [self.me] + sorted(n for n in got if n in self.locs)
 
     def state(self, n: str, iid: str) -> str:
-        return read_once(repo_states, self.snaps[n])(iid)
+        """An item's state in repo N, "" where N has nothing of it."""
+        return read_once(repo_states, self.snaps[n])(iid) or (
+            "" if iid not in self.loose[n] else "specced" if is_spec(self.loose[n][iid][0]) else "staged")
+
+    def owner(self, n: str, iid: str) -> str | None:
+        """The repo whose item an id with no repo beside it is, as repo N writes it."""
+        if iid in self.at:
+            return n if n in self.at[iid] else self.at[iid][0]
+        return next((x for x in [n, *self.tied] if iid in known_items(self.snaps[x])), None)
 
     def called(self, n: str, iid: str) -> str:
         """An item as a line names it: its repo's name and its own."""
@@ -18260,7 +18296,7 @@ class RepoLinks:
         return f"{n}'s `{Path(f).stem if f else item_names(self.snaps[n]).get(iid, iid)}`"
 
     def last_head(self, n: str, iid: str) -> dict:
-        """An item's header in repo N, from trunk or, once its file has gone, as it last was there."""
+        """An item's header in repo N, as it is or, once its file has gone, as it last was on trunk."""
         if iid in self.heads[n]:
             return self.heads[n][iid][1]
         cwd = self.locs[n]
@@ -18273,6 +18309,43 @@ class RepoLinks:
         return next((h for t in texts_at(f"{gone[0]}^", files, cwd).values()
                      if (h := item_header(t)[0]).get("id") == iid), {})
 
+    def planner(self, n: str) -> str:
+        """The repo whose roadmap repo N plans from: its own, or its docs-only head's where it has none."""
+        head = self.repo(self.head[n]) if self.head[n] else None
+        return head if head and docs_only(self.confs[head]) and not roadmap_text(self.snaps[n]) else n
+
+    def plan(self, n: str) -> tuple[list[dict], dict[str, list[str]]]:
+        """The phases of the roadmap repo N plans from, and what each scope and No phase list holds."""
+        n = self.planner(n)
+        if n not in self.plans:
+            raw = roadmap_text(self.snaps[n])
+            self.plans[n] = (roadmap_phases(raw), roadmap_holders(raw)) if raw else ([], {})
+        return self.plans[n]
+
+    def away(self, n: str) -> set[str]:
+        """The repos of products in N's glossary that aren't on this machine: while one is, an id no
+        repo reached has may be that repo's."""
+        owners = term_owners(self.snaps[n].show(GLOSSARY), set()).values()
+        return {o for o in owners if o and self.repo(o) is None}
+
+    def waits(self, n: str, iid: str) -> list[tuple[str, str | None, str, bool]]:
+        """What an item in repo N waits on by its own `after:`, however it is written, as (written, repo,
+        id, whether an item dropped there still holds it): another repo's item, an item's id or file,
+        and each item a scope or phase holds. The repo is None for one not on this machine, and "" for
+        an id no repo reached has."""
+        head = self.heads[n][iid][1]
+        if not head.get("after"):
+            return []
+        out = [(r, self.repo(m.group(1)), m.group(2), True) for r in after_repos(head) if (m := REPO_ITEM.fullmatch(r))]
+        if len(out) == len(header_list(head["after"])):
+            return out
+        phases, holds = self.plan(n)
+        inside = {p["name"]: [sid for sid, _ in p["scopes"]] for p in phases}
+        for ref, k in item_waits(head, set(inside), self.heads[n]):
+            ids = [k] if is_item_id(k) else [e for sid in inside.get(k, [k]) for e in holds.get(sid, []) if e != iid]
+            out += [(ref, self.owner(n, i) or "", i, False) for i in ids]
+        return out
+
 
 def links_report(root: Path, board: "Board", every: bool = False) -> dict:
     """What `jig links` prints: `open`, each unsettled link as its kind, its repos and its line;
@@ -18284,8 +18357,9 @@ def links_report(root: Path, board: "Board", every: bool = False) -> dict:
     ours = lambda *repos: every or ln.me in repos
 
     def add(kind: str, repos: list[str], text: str) -> None:
-        if ours(*repos):
-            out.append({"kind": kind, "repos": repos, "text": text})
+        row = {"kind": kind, "repos": repos, "text": text}
+        if ours(*repos) and row not in out:
+            out.append(row)
 
     for n in ln.tied:
         only = None if ours(n) else lambda cite: ln.repo(CITE.match(cite).group(1)) == ln.me
@@ -18298,80 +18372,67 @@ def links_report(root: Path, board: "Board", every: bool = False) -> dict:
                 add("cite", [n, ln.repo(CITE.match(r.row["cite"]).group(1))],
                     f"{n} hasn't re-read {r.row['cite']}, which is {r.state}: {r.detail}")
 
-    # Each scope's waiters, by the scope's repo and id: the items other repos hold back for it.
+    # Each waited-on item's waiters, and what each item waits on, for the scopes and the rings.
     waiters: dict[tuple[str, str], set[tuple[str, str]]] = {}
+    edges: dict[str, list[str]] = {}
     for n in ln.tied:
-        for iid, (_, head) in ln.heads[n].items():
-            for ref in after_repos(head):
-                repo, item = REPO_ITEM.fullmatch(ref).groups()
-                to = ln.repo(repo)
-                if to is None or to == n or not ours(n, to) or (near := ln.state(n, iid)) in ("done", "cancelled"):
+        for iid in ln.heads[n]:
+            waits = ln.waits(n, iid)
+            if not waits or (near := ln.state(n, iid)) in ("done", "cancelled"):
+                continue
+            edges[iid] = [i for _, _, i, _ in waits]
+            who = f"{ln.called(n, iid)} ({near})"
+            for ref, to, item, hard in waits:
+                if to == "" and not (away := ln.away(ln.planner(n))):
+                    add("no item", [n], f"{who} waits on {ref}, which no repo reached has")
+                elif to == "":
+                    gone |= away if ours(n) else set()
+                if not to or to == n or not ours(n, to):
                     continue
-                far, who = ln.state(to, item), f"{ln.called(n, iid)} ({near})"
+                far = ln.state(to, item)
                 if not far:
                     sent = forwarded_items(ln.snaps[to]).get(item)
                     add("no item", [n, to], f"{who} waits on {ref}, which {to} doesn't have"
                         + (f": it was forwarded to {sent}" if sent else ""))
-                elif far != "done":
+                elif far != "done" and (hard or far != "cancelled"):
                     add("wait", [n, to], f"{who} waits on {ln.called(to, item)} ({far})")
                     waiters.setdefault((to, item), set()).add((n, iid))
-                elif near in ("staged", "specced") and (frm := ln.last_head(to, item).get("moved-from")) \
-                        and ln.repo(frm) == n:
+                elif hard and far == "done" and near in ("staged", "specced") \
+                        and (frm := ln.last_head(to, item).get("moved-from")) and ln.repo(frm) == n:
                     add("half move", [n, to], f"{ln.called(to, item)} landed, moved from {n}, and {who}, "
                                               "which waited on it, hasn't started")
+    for ring in sorted(map(sorted, rings(edges))):
+        repos = sorted({ln.at[i][0] for i in ring})
+        if len(repos) > 1:
+            add("ring", repos, f"{', '.join(ln.called(ln.at[i][0], i) for i in ring)}: each waits on another of "
+                               "them, so none can start")
 
-    if any(r["kind"] == "wait" for r in out):
-        home = {i: n for n in reversed(ln.tied) for i in ln.heads[n]}
-        edges = {}
-        for n in ln.tied:
-            waiting = {i: h for i, (_, h) in ln.heads[n].items()
-                       if h.get("after") and ln.state(n, i) not in ("done", "cancelled")}
-            phases = plan_phases(ln.locs[n]) if waiting else set()
-            for i, h in waiting.items():
-                edges[i] = [k for _, k in item_waits(h, phases, ln.heads[n]) if k in home] \
-                    + [REPO_ITEM.fullmatch(r).group(2) for r in after_repos(h)]
-        for ring in sorted(map(sorted, rings(edges))):
-            repos = sorted({home[i] for i in ring if i in home})
-            if len(repos) > 1:
-                add("ring", repos, f"{', '.join(ln.called(home[i], i) for i in ring)}: each waits on another of "
-                                   "them, so none can start")
-
-    at: dict[str, list[str]] = {}
-    for n in ln.tied:
-        for i in ln.heads[n]:
-            at.setdefault(i, []).append(n)
-    for i, repos in sorted(at.items()):
+    for i, repos in sorted(ln.at.items()):
         if len(repos) > 1:
             add("two repos", repos, f"{' and '.join(ln.called(n, i) for n in repos)} are one item, {i}")
 
     for n in ln.tied if every else [ln.me]:
-        raw = trunk_show(ln.locs[n], ROADMAP) or ""
-        lost = [e for es in roadmap_holders(raw).values() for e in es if e not in at] if raw else []
+        held = {e for es in ln.plan(n)[1].values() for e in es} if ln.planner(n) == n else set()
+        lost = sorted(e for e in held if e not in ln.at)
         if not lost:
             continue
         sent = forwarded_items(ln.snaps[n])
         gone |= {sent[e] for e in lost if e in sent and ln.repo(sent[e]) is None}
-        if lost := [e for e in lost if not any(e in known_items(ln.snaps[x]) for x in [n, *ln.tied])]:
-            # An id names no repo: while a product's repo is out of reach, it may be the one that has it.
-            owners = term_owners(trunk_show(ln.locs[n], GLOSSARY) or "", set()).values()
-            away = {o for o in owners if o and ln.repo(o) is None}
+        if lost := [e for e in lost if ln.owner(n, e) is None]:
+            away = ln.away(n)
             gone |= away
             for e in lost if not away else []:
                 add("no repo", [n], f"{n}'s roadmap holds {e}, an item no repo reached has")
 
     scopes: dict[tuple[str, str], set[tuple[str, str]]] = {}
-    held: dict[tuple[str, str], list[str]] = {}
     for (to, item), who in waiters.items():
-        raw, loc = planned_roadmap(ln.locs[to])
-        n = next((x for x, p in ln.locs.items() if p.resolve() == loc.resolve()), to)
-        for p in roadmap_phases(raw):
-            for sid, _ in p["scopes"]:
-                if item in (es := p["entries_of"].get(sid, [])):
-                    scopes.setdefault((n, sid), set()).update(who)
-                    held[n, sid] = es
+        phases, holds = ln.plan(to)
+        for sid in (sid for p in phases for sid, _ in p["scopes"]):
+            if item in holds.get(sid, []):
+                scopes.setdefault((ln.planner(to), sid), set()).update(who)
     said = []
     for (n, sid), who in sorted(scopes.items()):
-        states = [{"state": next((s for x in ln.tied if (s := ln.state(x, e))), "not reached")} for e in held[n, sid]]
+        states = [{"state": ln.state(o, e) if (o := ln.owner(n, e)) else "not reached"} for e in ln.plan(n)[1][sid]]
         state, repos = entries_state(states), sorted({x for x, _ in who})
         said.append({"repo": n, "scope": sid, "waiting": len(who), "repos": repos, "state": state,
                      "text": f"{n}'s {sid}: {len(who)} item{'s' if len(who) != 1 else ''} in {', '.join(repos)} "
@@ -18525,7 +18586,7 @@ def scopes_holding(board: "Board") -> dict[str, list[str]]:
     """{id: each scope or No phase list holding it}, in the roadmap this repo plans from: trunk's,
     or in a pararepo its metarepo's trunk, read from its local checkout."""
     fam = family(main_root(), board.trunk)
-    raw = fam.text if fam.reads_meta else show_at(board.trunk, ROADMAP)
+    raw = fam.text if fam.reads_meta else roadmap_text(Snapshot(board.trunk))
     out: dict[str, list[str]] = {}
     for h, es in roadmap_holders(raw or "").items():
         for e in es:

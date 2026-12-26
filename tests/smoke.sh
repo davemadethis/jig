@@ -9074,6 +9074,36 @@ printf '[{"cite": "ld/no.md"}]\n' > .jig/product/cites.json && lplain "ld cites 
 cd "$T/lc" && printf '[{"cite": "lb/docs/gone.md"}]\n' > .jig/product/cites.json && lplain cites
 msg="links: --all takes in a repo tied through another, never one tied to none"
 expect_pass sh -c "cd '$LA' && ! $J links | grep -q lc && $J links --all --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert [(x['kind'], x['repos']) for x in d['open']] == [('cite', ['lc', 'lb'])], d\""; [ "$fail" = 0 ] || lat "$LA" links --all
+# A staged file in no commit yet, as a move's sender finds it until the receiver holds or specs it.
+cd "$LB" && mkdir -p .jig/project/staging && printf -- '---\nstaged: 2026-01-05\nkind: spec\nchange: new\nproduces: .jig/project/specs/soon.md\nmoved-from: la\nsource: smoke\nid: 01KCZ3Q8M2V7H4N6PXRB5TAD9Y\n---\n# soon\n\nx\n' > .jig/project/staging/soon.md
+cd "$LA" && lspec sent "after: lb:01KCZ3Q8M2V7H4N6PXRB5TAD9Y"
+msg="links: a wait on an item the other repo has staged, in no commit yet, is a wait and not a wait on nothing"
+expect_pass sh -c "$J links | grep -qF \"la's \\\`sent\\\` (specced) waits on lb's \\\`soon\\\` (staged)\" && ! $J links | grep -q \"01KCZ3Q8M2V7H4N6PXRB5TAD9Y, which\""; [ "$fail" = 0 ] || $J links
+
+# One log read for a repo, however many of the entries its roadmap holds are done.
+cd "$T/ld"
+ldone() { python3 - "$1" <<'PY'
+import json, sys
+ids = [f"01KCZ3Q8M2V7H4N6PXRB5TA{n:03d}" for n in range(int(sys.argv[1]))]
+json.dump({"products": [], "phases": [{"name": "alpha", "scopes": [{"id": "x", "entries": ids}]}], "no_phase": []}, open(".jig/project/roadmap.json", "w"))
+for i, d in enumerate(ids):
+    open(f".jig/process/handoffs/n{i}-2026-01-01.md", "w").write(f"# Handoff: n{i}\n\nCommit: x\nDate: 2026-01-01\nSpec: .jig/project/specs/n{i}.md\nId: {d}\n")
+PY
+lplain "done $1"; }
+lstarts() { rm -f "$T/ltrace"; GIT_TRACE2_EVENT="$T/ltrace" $J "$@" >/dev/null 2>&1 || { echo failed; return; }; grep -c '"event":"start"' "$T/ltrace"; }
+mkdir -p .jig/process/handoffs; ldone 2; few="$(lstarts links) $(lstarts status)"; ldone 30; many="$(lstarts links) $(lstarts status)"
+msg="links: git starts as often with 30 done entries on the roadmap as with 2, in links and status"
+expect_pass sh -c "test \"\$0\" = \"\$1\" && ! echo \"\$0\" | grep -q failed" "$few" "$many"; echo "links: git starts for links and status: $few with 2 done entries, $many with 30"
+
+# A family of a docs-only head and two members, which name each other's items with no repo beside them.
+pcnew "$T/lfm" && git add -A && git commit -qm init && tometa lfm >/dev/null && git add -A && git commit -qm meta && $J repos add "$T/lfm" --name lfm >/dev/null
+for r in lfa lfb; do pcnew "$T/$r" && git add -A && git commit -qm init && topara lfm "$T/lfm" >/dev/null 2>&1; git add -A; lplain para; $J repos add "$T/$r" --name $r >/dev/null; done
+lspec far; FAR=$(idof .jig/project/specs/far.md)
+printf '%s\n' '{"products": [], "phases": [{"name": "Demos", "scopes": [{"id": "d", "text": "a demo", "entries": ["'$FAR'"]}]}], "no_phase": []}' > "$T/lfm/.jig/project/roadmap.json"; ( cd "$T/lfm" && lplain roadmap )
+cd "$T/lfa" && lspec byid "after: $FAR" && lspec byentry "after: Demos/d/$FAR" && lspec byscope "after: Demos/d"
+msg="links: in a family, a wait written as the other member's item id, as its roadmap entry or as the scope holding it lists in both members"
+o1=$(lat "$T/lfa" links); o2=$(lat "$T/lfb" links)
+expect_pass sh -c "for w in byid byentry byscope; do echo \"\$0\" | grep -qF \"lfa's \\\`\$w\\\` (specced) waits on lfb's \\\`far\\\` (specced)\" || exit 1; done; test \"\$0\" = \"\$1\"" "$o1" "$o2"; [ "$fail" = 0 ] || echo "$o1 $o2"
 }
 
 # ---------------------------------------------------------------- rig's git starts don't grow

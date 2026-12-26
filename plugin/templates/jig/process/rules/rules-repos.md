@@ -45,5 +45,5 @@ What a repo is called follows from those keys, and is written nowhere:
 - **orthorepo** (`ortho`): any other repo, one whose head holds code included. It keeps its own roadmap.
 
 Where the head isn't on this machine, a member is taken for a pararepo, so it is given no roadmap
-of its own, and `jig status` and `jig rig` open by naming the head that is missing. Otherwise they
-open with `Family <name>: head <head>, members <names>`.
+of its own, and `jig status` and `jig rig`, below their links' count if any, open by naming the head
+that is missing. Otherwise they open with `Family <name>: head <head>, members <names>`.
