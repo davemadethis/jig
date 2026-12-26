@@ -9068,12 +9068,11 @@ sed -i.bak 's/^after: lb:/after: far:/' .jig/project/specs/lost.md && rm .jig/pr
 msg="links: a repo a wait names that isn't on this machine is listed as not reached, once, and nothing about it as wrong"
 expect_pass sh -c "$J links --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert d['open'] == [] and [x['repo'] for x in d['not_reached']] == ['far'], d\" && ! $J status | grep -q Links"; [ "$fail" = 0 ] || $J links
 
-# lc cites lb alone, so la reaches it through lb; ld is tied to none of them. A second clone of lb is lb.
+# lc cites lb alone, so la reaches it through lb; ld is tied to none of them.
 for r in lc ld; do pcnew "$T/$r" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board; $J repos add "$T/$r" --name $r >/dev/null; done
 printf '[{"cite": "ld/no.md"}]\n' > .jig/product/cites.json && lplain "ld cites itself"
 cd "$T/lc" && printf '[{"cite": "lb/docs/gone.md"}]\n' > .jig/product/cites.json && lplain cites
-git clone -q "$LB" "$T/lb2" && $J repos add "$T/lb2" --name lb2 >/dev/null
-msg="links: --all takes in a repo tied through another, never one tied to none, and reads a second clone as the one repo"
+msg="links: --all takes in a repo tied through another, never one tied to none"
 expect_pass sh -c "cd '$LA' && ! $J links | grep -q lc && $J links --all --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert [(x['kind'], x['repos']) for x in d['open']] == [('cite', ['lc', 'lb'])], d\""; [ "$fail" = 0 ] || lat "$LA" links --all
 }
 

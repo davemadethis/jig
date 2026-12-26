@@ -13443,7 +13443,7 @@ def after_strays(head: dict, phases) -> list[str]:
     return [n for n in after_refs(head, phases) if n not in phases and "/" not in n and not re.fullmatch(ULID, n)]
 
 
-def plan_text(loc: Path) -> tuple[str, Path]:
+def planned_roadmap(loc: Path) -> tuple[str, Path]:
     """The roadmap the repo at LOC plans from, its own or its metarepo's, and the checkout it is in."""
     raw = trunk_show(loc, ROADMAP)
     if not raw and (para := load_para(Board.trunk_name(loc), loc)) and (meta := meta_checkout(loc, para)):
@@ -13453,7 +13453,7 @@ def plan_text(loc: Path) -> tuple[str, Path]:
 
 def plan_phases(loc: Path) -> set[str]:
     """The phases of the roadmap the repo at LOC plans from."""
-    return {p["name"] for p in roadmap_phases(plan_text(loc)[0])}
+    return {p["name"] for p in roadmap_phases(planned_roadmap(loc)[0])}
 
 
 def batch_order(files: list[Path]) -> tuple[list[Path], dict[str, set[str]], set[str]]:
@@ -18206,21 +18206,8 @@ class RepoLinks:
     def __init__(self, root: Path, board: "Board"):
         here = main_root()
         self.me = my_entry(here) or board.data.get("name") or here.name
-        self.locs: dict[str, Path] = {self.me: here}
-        # A second checkout of a repo is that repo: read apart, every item would be in two.
-        self.twin: dict[str, str] = {}
-        where = lambda p: {remote_address(p), p.resolve().as_posix().casefold()} - {""}
-        at = dict.fromkeys(where(here), self.me)
-        listed = {n: loc for n, e in load_repos().items()
-                  if n != self.me and ((loc := checkout_of(e)) / ".git").exists()}
-        # rig and status wait on this, so the repos are read side by side.
-        pool = concurrent.futures.ThreadPoolExecutor(8)
-        for (n, loc), mine in zip(listed.items(), pool.map(where, listed.values())):
-            if same := next((at[a] for a in mine if a in at), None):
-                self.twin[n] = same
-            else:
-                self.locs[n] = loc
-            at.update(dict.fromkeys(mine, same or n))
+        self.locs = {self.me: here, **{n: loc for n, e in load_repos().items()
+                                       if n != self.me and ((loc := checkout_of(e)) / ".git").exists()}}
         self.snaps = {n: Snapshot(Board.trunk_name(loc), cwd=loc) for n, loc in self.locs.items()}
 
         def read(n: str) -> tuple[dict, str, str]:
@@ -18231,7 +18218,8 @@ class RepoLinks:
             conf = board.data if n == self.me else listed_config(n) or {}
             return (item_heads(self.snaps[n]), cites_raw(root) if n == self.me else trunk_show(loc, CITES) or "",
                     links_of(conf).head or "")
-        with pool:
+        # rig and status wait on this, so the repos are read side by side.
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
             texts = dict(zip(self.locs, pool.map(read, self.locs)))
         self.heads, self.cites, self.head = ({n: t[k] for n, t in texts.items()} for k in range(3))
         self.found: dict[str, str | None] = {}
@@ -18247,7 +18235,6 @@ class RepoLinks:
         """The repo a NAME or token in some repo's text is, None for one not on this machine."""
         if name not in self.found:
             n = entry_of(name)
-            n = self.twin.get(n, n)
             self.found[name] = n if n in self.locs else None
         return self.found[name]
 
@@ -18375,7 +18362,7 @@ def links_report(root: Path, board: "Board", every: bool = False) -> dict:
     scopes: dict[tuple[str, str], set[tuple[str, str]]] = {}
     held: dict[tuple[str, str], list[str]] = {}
     for (to, item), who in waiters.items():
-        raw, loc = plan_text(ln.locs[to])
+        raw, loc = planned_roadmap(ln.locs[to])
         n = next((x for x, p in ln.locs.items() if p.resolve() == loc.resolve()), to)
         for p in roadmap_phases(raw):
             for sid, _ in p["scopes"]:
