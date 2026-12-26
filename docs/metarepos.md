@@ -58,8 +58,7 @@ a job there. Then the sending repo removes its copy, with a line saying where
 it went. The hook refuses that line until the receiver has its own.
 `python3 .jig/jig.py move <what> --to <repo>` does both steps, one per `--apply`.
 The removal runs in a job opened from the move's spec, in any repo, and that job's merge closes
-the spec. A moved page moves no roadmap scope: each stays in its phase and product, its `touches`
-re-pointed at the page's new path. From a pararepo it prints each line of the metarepo still naming
+the spec. A move changes no roadmap. From a pararepo it prints each line of the metarepo still naming
 the old place, for a request staged there. If the receiver drops what was sent, its owner says so,
 and deleting the move's spec lets step 1 send it again.
 
@@ -72,16 +71,21 @@ and say so.
 
 Work lives in the repo that builds it. A pararepo's staged files and specs stay in the pararepo,
 and the metarepo's roadmap holds their ids. The pararepo asks for a
-hold in that same way, naming the item by its id (`jig item id`). When a pararepo's trunk commit ends
-a held item, its hook sends the metarepo's hubnode a message on `jig/messages/<repo>`. `jig inbox`
-lists it there, and `roadmap record` writes the end into the roadmap's `ended` records for the
-hubnode to commit. Until then the item reads under way in the metarepo, and nothing waiting on it
-moves.
+hold in that same way, naming the item by its id (`jig item id`). `jig roadmap`, in the metarepo or
+any pararepo, reads each item's state on its own repo's trunk as it runs, so work that lands in one
+repo shows done in all of them. An item whose repo isn't on this
+machine reads `not reached`, and whatever waits on it keeps waiting.
 
-A metarepo with one pararepo may leave the roadmap to it. When a second joins, each pararepo
-keeping its own moves it in by hand, so one roadmap orders the work of them all: it stages its
+A family has one roadmap when its metarepo has one. Where the metarepo has none, each pararepo keeps
+its own, as a stand-alone repo does. To bring them together, each pararepo stages its
 product and [phases](glossary.md#phase) in the metarepo, and once the metarepo's trunk holds them,
 removes its own roadmap file. Its items stay where they are.
+
+## Waiting on another repo's work
+
+A spec or staged file can wait on an item of any repo `jig repos` lists: `after: app:<item id>` in its
+header. `jig open` refuses the spec until that item is done on the other repo's trunk. When the
+other repo isn't on this machine it refuses too, and names the repo as not reached.
 
 ## Settlements
 

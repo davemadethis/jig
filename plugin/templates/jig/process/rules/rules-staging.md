@@ -5,7 +5,7 @@
 `.jig/project/staging/` is where a chat drops a file meant for a repo: a spec, a doc, decision records, a
 user story, a feature request, a roadmap change. It is also how one repo asks another for a change:
 the file is staged there, and that repo's owner answers it. A staged doc is untracked until a
-roadmap entry holds it (`rules-roadmap.md`, Holds); held, it is committed where it stands, and either way nothing in it is decided — read it
+roadmap entry holds it (`rules-roadmap.md`, Entries); held, it is committed where it stands, and either way nothing in it is decided — read it
 for context, never cite it — but for the owner's own words, quoted as `The owner, <date>: "<words>"`:
 as in an inbox message (`rules-inbox.md`, Inbox), those are the owner's ruling, and the rest is context from the
 stager.
@@ -72,8 +72,8 @@ nothing: it was never committed. A held file leaves by one trunk commit and its 
 rewritten: `resolve` moves it into the specs folder with `git mv`, the same item, or removes it with
 `git rm` where it ends, the commit's message naming `(<id>)`; `drop <file> --reason "<the owner's
 words>"` removes the file, its entry and each wait on it, the reason and the id in the commit's
-message. In a pararepo, held means held in its metarepo's roadmap, and a drop's entry leaves there
-once the end is recorded. Holding a staged doc is a roadmap change: on the owner's yes, in the trunk checkout. Those
+message. In a pararepo, held means held in its metarepo's roadmap, where a dropped item's
+entry reads cancelled until the owner takes it out. Holding a staged doc is a roadmap change: on the owner's yes, in the trunk checkout. Those
 are a staged file's only exits: a merge or a close deletes nothing in staging. A decisions file is
 never resolved by matching its records against the folder: one a merged job's spec named stays,
 `noted` with that spec, and the hubnode reads that job and the records, then drops it when the job
@@ -94,7 +94,7 @@ named `<page> § <heading>` from the header. A file with the header holds one re
 
 A batch whose files depend on each other says so in each file's optional `after:` header: the
 staged file names it waits for (`a` reads as `a.md`). The same line may name what the work waits on in the
-plan, a roadmap ref or an item's id (`rules-roadmap.md`, Dependencies): `resolve` lands the file all the same, and
+plan, a roadmap ref, an item's id or another repo's item, `<repo>:<item id>` (`rules-roadmap.md`, Dependencies): `resolve` lands the file all the same, and
 `jig open` refuses its spec until each is done. A name that is a phase's is the phase: write `alpha.md` for a
 file so named. A file's name stops waiting once no item has it: a `resolve` that renames the file, a split and a join
 rewrite it, a rename by hand doesn't, nor does a spec taking the file in, so name the item's id where one may come. An entry that holds a space and names no phase or ref is refused,

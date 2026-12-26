@@ -97,7 +97,7 @@ the metarepo for a change by staging a file there. It isn't a fork or a submodul
 
 A repo made from one private repo by its [export](#export), and listed in that repo's `publics`.
 The private repo is the source of truth, every file it tracks classified public or private for each
-public; a public holds only what the export writes, one commit per release, and is in no
+public; a public holds only what the export writes, one commit per release that changes it, and is in no
 [family](#family). It isn't a fork or a mirror: nothing flows back but what a job ports.
 
 ### Export
@@ -146,9 +146,9 @@ deferred findings. A settled item's file is deleted, and git keeps it. It isn't 
 ## Roadmap
 
 The owner's plan for a repo: its phases in order, each phase's scopes, and work named but not
-yet placed. It is a JSON file in jig's folder, and `jig roadmap show` draws it. Every stand-alone repo
-and metarepo keeps one. A pararepo with none of its own plans from its metarepo's, and a lone
-pararepo may keep its own (`rules-roadmap.md`, A roadmap moves by hand). Progress on it is worked out
+yet placed. It is a JSON file in jig's folder, and `jig roadmap show` draws it. A stand-alone repo
+keeps one. A family has one, its metarepo's; where the metarepo has none, each pararepo keeps its
+own. Progress on it is worked out
 from merged work, and it isn't a task tracker anyone ticks.
 
 ### Item
@@ -162,9 +162,8 @@ ticket, and its id isn't an address.
 
 ### Label
 
-A feature a scope or a `No phase` item touches, listed in its `labels`. Each
-label is a glossary term, matched in any case and spacing, so work can be read by feature. A
-label isn't a dependency and orders nothing.
+A feature an [idea](#idea) is about, named on its `Labels` line. Each label is a glossary term,
+matched in any case and spacing, so ideas can be read by feature. It orders nothing.
 
 ### Phase
 

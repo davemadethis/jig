@@ -227,7 +227,7 @@ Your spec carries the job's remap rows and the Sources. You write only your page
    ### Cited (a repo of a family only)
    - <old path> § <heading> → <new path> § <heading>
    ### Flagged (the owner's call)
-   - No phase candidate: `<id>`: <what is parked>; stops at <where>; parked <date> (touches <new path>) — <source>
+   - No phase candidate: `<id>`: <what is parked>; stops at <where>; parked <date> — <source>
    - Open question: <question> — <source>
    - Failed admission: <would-be invariant> — missing <why | holder>
    - Process: <claim> → <AGENTS.md | .jig/process/scripts/<file> | .jig/process/process.md § <section>> — <source>
