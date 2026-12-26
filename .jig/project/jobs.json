@@ -69,7 +69,9 @@
       "plugin/skills/hubnode/SKILL.md",
       "docs/commands.md",
       "tests/smoke.sh",
-      "CHANGELOG.md"
+      "CHANGELOG.md",
+      "plugin/skills/subnode/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-repos.md"
     ],
     "reserved": {}
   },
