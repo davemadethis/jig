@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/bug-queue-minimum.md
 source: /jig:fix, 2026-12-25, from one report by a repo on jig
+joined-from: 01MARJ6XB9CX3VE2W5F9QRWWMC
 ---
 # bug-queue-minimum: a block never holds back a run below its minimum
 
