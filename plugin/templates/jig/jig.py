@@ -4084,6 +4084,10 @@ def next_line(name: str, step: str, who: str, session: str, why: str) -> str:
     return f"{name}: {step} — {who}, {session}{now}" + (f" ({why})" if why else "")
 
 
+def in_flight_line(spec: str, note: str) -> str:
+    return f"{spec}: in flight, {note} is partial and no open job builds the rest: `jig open <job> --spec {spec}`"
+
+
 def cmd_next(root: Path, args) -> int:
     """The next step of a job (this branch's, or each open job's on trunk): the node or role
     that does it, and whether it continues a session or starts one."""
@@ -4091,12 +4095,16 @@ def cmd_next(root: Path, args) -> int:
     if args.name:
         if args.name not in board.jobs:
             die(f"no job {args.name}")
-        names = [args.name]
+        names, here = [args.name], ""
     else:
         here = board.job_for_branch(git("branch", "--show-current"))[0]
         names = [here] if here else list(board.jobs)
     if not names:
         print("no open jobs: the next job starts at `jig open`")
+    if not args.name and not here:
+        for f, note in in_flight_specs(Snapshot(board.trunk), board):
+            print(in_flight_line(f, note))
+    if not names:
         return 0
     here = git("branch", "--show-current")
     for name in names:
@@ -8609,21 +8617,18 @@ def idea_drop_problems(msg_file: str) -> list[str]:
 def meta_problems(trunk: str, rev: str = "", tag: str = "") -> list[str]:
     """What makes a metarepo's history unreleasable: a commit on trunk that is no merge (M4).
     Shared by release and pre-push, because a fast-forward runs no hook. REV is the commit to
-    judge as trunk, when it isn't trunk's ref: what a push sends to it, or as TAG. TAG's own history
-    starts at another tag, never at itself."""
+    judge as trunk, when it isn't trunk's ref: what a push sends to it, or as TAG. The history judged
+    starts at the last release `jig release` made: a version tag made by hand judged nothing."""
     out: list[str] = []
-    pat = re.compile(TAG_PATTERN)
-    last = latest_tag([t for t in git("tag", "--list").splitlines() if pat.match(t) and t != tag])
+    tags = sorted((t for t in git("tag", "--list").splitlines() if re.match(TAG_PATTERN, t)), key=version_key, reverse=True)
+    last = next((t for t in tags if git("log", "-1", "--format=%s", t, "--") == f"release {t}"), "")
     rng = f"{last}..{rev or trunk}" if last else rev or trunk
     for line in git("rev-list", "--first-parent", "--parents", rng).splitlines():
         commit, *parents = line.split()
         if len(parents) != 1:
             continue                      # a merge, or the root commit, which predates the gates
-        subject = git("log", "-1", "--format=%s", commit)
-        if tag and subject == f"release {tag}":
-            continue                      # `jig release` wrote it, and judged what is under it
         if files := needs_merge(parents[0], commit):
-            out.append(f"M4 {commit[:12]} is on {tag or trunk} without a merge ({subject}): "
+            out.append(f"M4 {commit[:12]} is on {tag or trunk} without a merge ({git('log', '-1', '--format=%s', commit)}): "
                        f"it changes {', '.join(files)}")
     return out
 
@@ -9829,9 +9834,11 @@ def highest_in_history(folder: str, revs: list[str]) -> int:
     number is never given twice, a deleted idea's or a renamed record's included."""
     nums = [int(m.group(1)) for f in names_in_history(folder, revs) if (m := re.match(r"(\d+)-", f.rpartition("/")[2]))]
     if folder == IDEAS:
-        # An idea a job opened and decided never had a numbered file: its number is in the record.
+        # An idea a job opened and decided never had a numbered file: its number is in the record,
+        # one since deleted included, or one in the index.
         nums += [int(m.group(1)) for m in REPLACES_IDEA.finditer(
-            git("grep", "--cached", "-h", "-E", r"idea [0-9]+ \(", "--", f"{DECISIONS}/"))]
+            git("log", "-m", "-p", "--format=", r"-Gidea [0-9]+ \(", *revs, "--", f"{DECISIONS}/")
+            + "\n" + git("grep", "--cached", "-h", "-E", r"idea [0-9]+ \(", "--", f"{DECISIONS}/"))]
     return max(nums, default=0)
 
 
@@ -14554,8 +14561,9 @@ def ended_items(snap: "Snapshot", board: "Board | None" = None) -> dict[str, str
     out: dict[str, str] = {}
     # Trunk's own line: each end is a commit there.
     out.update(message_ends(trunk_messages(snap)))
-    for n in done_notes(snap):
-        out.update(dict.fromkeys(n.items, "done"))
+    for n, again in full_notes(snap):
+        # A reopened note may hold a bug spec's id too, which stays done.
+        out.update({i: "done" for i in n.items if not (again and i in again.items)})
     return out
 
 
@@ -14572,7 +14580,7 @@ def _item_names(snap: "Snapshot") -> dict[str, str]:
     for m in NAMED_SUBJECT.finditer(trunk_messages(snap)):
         f = m.group(1) or m.group(2) or m.group(3)
         out.setdefault(m.group(4), Path(f).stem)
-    for n in sorted((n for n in notes_in(snap) if n.spec), key=lambda n: (n.date, n.path)):
+    for n in (n for n in notes_by_age(snap) if n.spec):
         out.update(dict.fromkeys(n.items, Path(n.spec).stem))
     out.update({i: Path(f).stem for i, f in item_index(snap).items()})
     return out
@@ -15685,22 +15693,49 @@ def _specs_in(snap: Snapshot) -> dict[str, str]:
     return snap.texts([f for f in snap.ls(SPECS) if is_spec(f)])
 
 
+def notes_by_age(snap: Snapshot) -> list[Note]:
+    """Every handoff note in SNAP, oldest first: by `Date:`, then by when each reached trunk (one a
+    merge in progress brings is the newest), then by the day's number, -2 after the first, which by
+    name alone sorts before it."""
+    return read_once(_notes_by_age, snap)
+
+
+def _notes_by_age(snap: Snapshot) -> list[Note]:
+    log = git("-c", "core.quotePath=false", "log", "--first-parent", "-m", "--reverse", "--diff-filter=A", "--no-renames",
+              "--format=%x01", "--name-only", snap.rev if snap.where == "rev" else "HEAD", "--", HANDOFFS,
+              cwd=str(snap.cwd) if snap.cwd else None)
+    came = {f: i for i, files in enumerate(log.split("\x01")) for f in files.splitlines() if f}
+    nth = lambda n: int(m.group(1)) if (m := re.search(r"-\d{4}-\d{2}-\d{2}-(\d+)\.md$", n.path)) else 1
+    return sorted(notes_in(snap), key=lambda n: (n.date, came.get(n.path, len(came) + 1e9), nth(n), n.path))
+
+
 def newest_notes(snap: Snapshot) -> dict[str, Note]:
     """Each spec to the newest landed note naming it, which says its state: done, or in flight where
     that note is partial. A note may name its spec by file name alone, so specs go by that."""
-    # The day's second note ends -2, which by name alone sorts before the first.
-    nth = lambda n: int(m.group(1)) if (m := re.search(r"-\d{4}-\d{2}-\d{2}-(\d+)\.md$", n.path)) else 1
-    return {Path(n.spec).name: n for n in sorted((n for n in notes_in(snap) if n.landed and n.spec.endswith(".md")),
-                                                 key=lambda n: (n.date, nth(n), n.path))}
+    return {Path(n.spec).name: n for n in notes_by_age(snap) if n.landed and n.spec.endswith(".md")}
+
+
+def full_notes(snap: Snapshot) -> list[tuple[Note, "Note | None"]]:
+    """Each landed note that isn't partial, oldest first, with the newer partial note that reopened
+    its spec, or None. A later spec of the same name is another item: its note reopens nothing."""
+    newest = newest_notes(snap)
+    reopened = lambda n, last: last and last.partial and (not n.items or set(n.items) & set(last.items))
+    return [(n, last if reopened(n, last := newest.get(Path(n.spec).name)) else None)
+            for n in notes_by_age(snap) if n.landed and not n.partial]
 
 
 def done_notes(snap: Snapshot) -> list[Note]:
-    """The landed notes of finished work: each that isn't partial, but one whose spec a newer partial
-    note reopened. A later spec of the same name is another item, so its partial note reopens nothing."""
-    newest = newest_notes(snap)
-    reopened = lambda n, last: last and last.partial and (not n.items or set(n.items) & set(last.items))
-    return [n for n in notes_in(snap)
-            if n.landed and not n.partial and not reopened(n, newest.get(Path(n.spec).name))]
+    """The notes of finished work: each full one nothing reopened."""
+    return [n for n, again in full_notes(snap) if not again]
+
+
+def in_flight_specs(snap: Snapshot, board: "Board") -> list[tuple[str, str]]:
+    """(spec, its newest note) for each spec in the tree whose newest note is partial and that no
+    open job names: work begun that nothing is building."""
+    held = {Path(j["spec"]).name for j in board.jobs.values() if is_spec(j.get("spec", ""))}
+    notes = newest_notes(snap)
+    return [(f, n.path) for f in specs_in(snap)
+            if (n := notes.get(Path(f).name)) and n.partial and Path(f).name not in held]
 
 
 def finished_specs(snap: Snapshot, board: "Board", job: str = "", named: set[str] | None = None) -> list[dict]:
@@ -15723,7 +15758,9 @@ def finished_specs(snap: Snapshot, board: "Board", job: str = "", named: set[str
             carry = job_note(snap, bug)
         else:
             last = notes.get(Path(f).name)
-            note = last.path if last and not last.partial else ""
+            # A note of another item is an earlier spec's of the same name.
+            other = last and last.items and is_item_id(iid := item_id_of(text)) and iid not in last.items
+            note = last.path if last and not last.partial and not other else ""
             if not note or f in held or Path(f).name in {Path(h).name for h in held}:
                 continue
             if job and f not in named and Path(f).name not in named:
@@ -15733,10 +15770,11 @@ def finished_specs(snap: Snapshot, board: "Board", job: str = "", named: set[str
 
 
 def job_note(snap: Snapshot, job: str) -> str:
-    """JOB's newest note of finished work, by its `# Handoff:` title, or ""."""
+    """JOB's newest landed note that isn't partial, by its `# Handoff:` title, or "": what keeps a bug
+    spec's id, done with its job though the job's own spec is reopened."""
     # The title on the first line, as handoff_notes reads it: a quoted one in the prose isn't.
-    return max(((n.date, n.path) for n in done_notes(snap)
-                if n.body.split("\n", 1)[0] == f"# Handoff: {job}"), default=("", ""))[1]
+    return next((n.path for n, _ in reversed(full_notes(snap))
+                 if n.body.split("\n", 1)[0] == f"# Handoff: {job}"), "")
 
 
 def note_head(text: str) -> str:
@@ -16837,13 +16875,11 @@ def roadmap_hold(root: Path, fam: "Family", trunk: str, words: list[str], take: 
 
 
 def roadmap_changes(old: str, new: str) -> list[str]:
-    """What an edit from roadmap OLD to NEW changes, a line each: every entry added, removed or
-    moved to another holder, and every phase and No phase list whose records differ."""
-    held = lambda raw: {e: h for h, es in roadmap_holders(raw).items() for e in es}
-    was, now = held(old), held(new)
-    out = [f"added {e} ({h})" for e, h in now.items() if e not in was]
-    out += [f"removed {e} ({h})" for e, h in was.items() if e not in now]
-    out += [f"moved {e}: {was[e]} to {h}" for e, h in now.items() if e in was and was[e] != h]
+    """What an edit from roadmap OLD to NEW changes, a line each: every entry added to a holder or
+    removed from one, and every phase and No phase list whose records differ."""
+    was, now = ([(e, h) for h, es in roadmap_holders(raw).items() for e in es] for raw in (old, new))
+    out = [f"added {e} ({h})" for e, h in now if (e, h) not in was]
+    out += [f"removed {e} ({h})" for e, h in was if (e, h) not in now]
     a, b = dict(section_records(old)), dict(section_records(new))
     return out + [f"{'changed' if k in a and k in b else 'removed' if k in a else 'added'} {k or 'products'}"
                   for k in dict.fromkeys([*a, *b]) if a.get(k) != b.get(k)]
@@ -19194,7 +19230,8 @@ def rig_state(root: Path, board: "Board") -> dict:
             "family_line": family_line(rec := family_record(root)),
             "headless": rec.headless,
             # Closing needs no answer, so finished specs count in neither number.
-            "finished": finished_specs(Snapshot(board.trunk), board)}
+            "finished": finished_specs(Snapshot(board.trunk), board),
+            "in_flight": in_flight_specs(Snapshot(board.trunk), board)}
 
 
 def rig_waves(items: list[dict]) -> list[dict]:
@@ -19297,6 +19334,7 @@ def rig_text(state: dict) -> str:
     out.append("\nRunning:")
     out += [f"  {next_line(j['name'], j['step'], j['who'], j['session'], j['why'])}"
             for j in state["jobs"]] or ["  no open jobs"]
+    out += [f"  {in_flight_line(*x)}" for x in state["in_flight"]]
     for i in items:
         if i["kind"] == "feedback" and i["state"] in ("new", "fixing"):
             j = i["judged"] or {}

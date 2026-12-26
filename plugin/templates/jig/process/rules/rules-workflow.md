@@ -245,6 +245,8 @@ stdin), `--store-get <path>` prints one that still holds, and `--fresh` forgets 
 never edits the roadmap, only writes its empty structure where trunk has none (`rules-roadmap.md`, Roadmap), and
 touches staging only through `--close`'s resolves. It is called
 by name only: `jig next` is unchanged.
+Under Running it names each spec **in flight** that no open job builds, its newest note partial, with
+the `jig open` that takes up the rest, as `jig next` with no job does.
 It also lists the **finished** specs, which count in neither number: each complete spec (the
 newest landed handoff note naming it isn't partial) that no open job names, and each `Bug-for:`
 spec whose job has left the board, with the note that completed it. `jig rig --close`, on trunk in the trunk checkout with a

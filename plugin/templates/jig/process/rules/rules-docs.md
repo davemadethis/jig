@@ -530,7 +530,7 @@ two rules in a metarepo:
   jig's own files under `.jig/` are excepted, but not the records and ideas, since a decision is
   reviewed work; so is deleting a record whose status names the one that superseded it. A detached
   HEAD at trunk, or behind it, is trunk. A fast-forward runs no hook, so its release and its pre-push
-  check every first-parent commit since the last release again, by the same rule: a push of trunk to
+  check every first-parent commit since the last release `jig release` made again, by the same rule: a push of trunk to
   the commit it sends, a push of a tag to the tag's commit. A push sending neither isn't checked for it.
 
 ### Genre folders
