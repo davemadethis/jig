@@ -121,18 +121,5 @@
     ],
     "reserved": {},
     "check": "batch"
-  },
-  "bug-section-list": {
-    "spec": ".jig/project/specs/bug-section-list.md",
-    "state": "gated",
-    "after": [
-      "walkthrough"
-    ],
-    "owns": [],
-    "shares": [
-      "tests/smoke.sh"
-    ],
-    "reserved": {},
-    "check": "batch"
   }
 }
