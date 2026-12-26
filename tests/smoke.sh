@@ -6908,7 +6908,7 @@ f.write_text(text)
 want = {'id': '"x"', 'after': '[a, "b.md", app:01KCZZ0000000000000000NEW0]', 'into': '\n  - p: q\n- r', 'source': 'He said "no": twice'}
 assert jig.item_header(text)[0] == jig.read_staged(f)[0] == jig.read_inbox(f)[0] == want, jig.item_header(text)
 assert jig.header_list(want['after']) == ['a', 'b.md', 'app:01KCZZ0000000000000000NEW0']
-assert jig.after_names(want) == ['a.md', 'b.md', 'app:01KCZZ0000000000000000NEW0']
+assert jig.after_names(want) == ['a.md', 'b.md'] and jig.after_repos(want) == ['app:01KCZZ0000000000000000NEW0']
 assert jig.header_list("alpha/host, 'beta'") == ['alpha/host', 'beta'] and jig.header_list(None) == []
 no = "into: isn't on one line: write `a, b` on one line"
 assert no in jig.read_staged(f)[2] and no in jig.read_inbox(f)[1]
