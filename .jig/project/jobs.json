@@ -90,7 +90,7 @@
   },
   "bug-one-judge": {
     "spec": ".jig/project/specs/bug-one-judge.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -103,7 +103,8 @@
       "plugin/templates/jig/process/rules/rules-roadmap.md",
       "plugin/templates/jig/process/rules/rules-workflow.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "walkthrough": {
     "spec": ".jig/project/specs/walkthrough.md",
