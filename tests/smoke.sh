@@ -6186,7 +6186,7 @@ msg="moved: 0002 deleted with a changelog line saying where it went, in any repo
 git switch -q -c mvd && git rm -q $RD/0002-ids-are-strings.md && ulog "### Removed
 
 - D-2: moved to elsewhere/$RD/0007-ids.md." && git add -A; out=$(git commit -qm "D-0002: moved" 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && $J decision 2 | grep -qx '  D-0002 moved to elsewhere/$RD/0007-ids.md.' && $J decision 1 | grep -q 'moved to elsewhere/'" "$out"; [ "$fail" = 0 ] || { echo "$out"; $J decision 2; $J decision 1; }
+expect_pass sh -c "test $rc = 0 && $J decision 2 | grep -qx '  D-0002 moved to elsewhere/$RD/0007-ids.md.' && $J decision 1 | grep -q 'moved to elsewhere/' && $J reading-list --claims D-2 | grep -q 'moved to elsewhere/'" "$out"; [ "$fail" = 0 ] || { echo "$out"; $J decision 2; $J decision 1; }
 git reset -q --hard && git switch -q main && git branch -qD mvd
 msg="superseded: a new record whose Replaces names 0003, with 0003 deleted in the same commit and no status edit, passes"
 rec 0007-store-rw.md '0007. the store opens read-write' 'in force' 'Replaces 0003.' && git rm -q $RD/0003-store-ro.md && git add -A
@@ -6377,10 +6377,16 @@ out=$(git commit -qm bad 2>&1); undo; expect_pass sh -c "echo \"\$0\" | grep -q 
 msg="ideas: jig decision idea-01 reads the deleted idea from git, and names the record that decided it"
 out=$($J decision idea-01 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx '# 01. Does the adapter emulate a HID?' && echo \"\$0\" | grep -q 'decided by D-0002'" "$out"
-msg="ideas: dropped: deleting an idea with \`Dropped idea NN: <reason>\` in the message passes"
 uidea '### D-003 a passing thought
 Open (2026-11-23).
 Touches: docs/x.md' && git add -A && git commit -qm "idea-03" >/dev/null
+msg="ideas: moved: deleting idea 03 with a changelog line saying where it went passes, and jig decision names the place"
+git switch -q -c mvi && git rm -q $IR/03-a-passing-thought.md && ulog "### Removed
+
+- idea-3: moved to elsewhere/$IR/02-thought.md." && git add -A; out=$(git commit -qm "idea-03: moved" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && $J decision idea-03 | grep -qx '  idea-03 moved to elsewhere/$IR/02-thought.md.'" "$out"; [ "$fail" = 0 ] || { echo "$out"; $J decision idea-03; }
+git reset -q --hard && git switch -q main && git branch -qD mvi
+msg="ideas: dropped: deleting an idea with \`Dropped idea NN: <reason>\` in the message passes"
 git rm -q $IR/03-a-passing-thought.md; expect_pass git commit -qm "drop idea 03" -m "Dropped idea 03: nobody needs it."
 $J open nj >/dev/null && git add -A && git commit -qm "open nj"
 (cd .git/jig/worktrees/nj && uidea '### D-?next the next idea
@@ -8594,16 +8600,27 @@ msg="moves: and once it is on the sender's trunk alone"
 chk; expect_pass sh -c "test $rc = 0" "$out"; git checkout -q -- .jig/project/specs/leave.md
 msg="moves: with the sender not on this machine the check warns, naming it, and exits zero"
 half gone; chk; expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'warning: moved-from: gone is not reached'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="moves: moved-from: with target this is refused, wherever the check runs"
+half wa; sed -i.bak 's/^target: wb$/target: this/' "$WB/.jig/project/staging/land.md" && rm "$WB/.jig/project/staging/land.md.bak"; chk
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'moved-from with target this'" "$out"
 msg="moves: moved-from: takes a repo's name alone, on a new spec, with an id"
 half wa/docs/x.md; chk; o1=$out; half wa doc "" docs/land.md; chk
 expect_pass sh -c "echo \"\$0\" | grep -q 'is not a repo.s name alone' && echo \"\$1\" | grep -q 'is staged as a new spec' && echo \"\$1\" | grep -q 'moved-from with no id'" "$o1" "$out"; [ "$fail" = 0 ] || echo "$o1$out"
 msg="moves: jig open refuses the sender's deletion while the receiver's half is only staged"
-half wa; out=$($J open leave --spec .jig/project/specs/leave.md 2>&1); rc=$?
+half wa; mkdir -p .jig/project/staging && mv "$WB/.jig/project/staging/land.md" .jig/project/staging/land.md && $J staging resolve land.md >/dev/null 2>&1
+out=$($J open leave --spec .jig/project/specs/leave.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'wb:$MID'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="moves: staging resolve in the sender sends the receiver's half to its staging, header and all"
+expect_pass sh -c "test ! -e .jig/project/staging/land.md && grep -qx 'moved-from: wa' '$WB/.jig/project/staging/land.md' && grep -qx 'id: $MID' '$WB/.jig/project/staging/land.md'"
 msg="moves: the resolved half keeps its id and moved-from: in the specs folder, and still holds the deletion back"
 out=$( cd "$WB" && $J staging resolve land.md 2>&1 && git add -A && git commit -qm "land: from wa" 2>&1 )
 o1=$($J open leave --spec .jig/project/specs/leave.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && grep -qx 'moved-from: wa' '$WB/.jig/project/specs/land.md' && grep -qx 'id: $MID' '$WB/.jig/project/specs/land.md' && echo \"\$0\" | grep -q 'specced in wb'" "$o1"; [ "$fail" = 0 ] || echo "$out$o1"
+msg="moves: once the receiver drops its half, the sender's deletion still does not open"
+wbtip=$(git -C "$WB" rev-parse HEAD)
+( cd "$WB" && git rm -q .jig/project/specs/land.md && git -c core.hooksPath=/dev/null commit -qm "drop land.md: not ours ($MID)" ) >/dev/null
+out=$($J open leave --spec .jig/project/specs/leave.md 2>&1); rc=$?; git -C "$WB" reset -q --hard "$wbtip"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'wb:$MID' && echo \"\$0\" | grep -q cancelled" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="moves: once the receiver's half is done, the sender's deletion opens"
 ( cd "$WB" && rnote land ); out=$($J open leave --spec .jig/project/specs/leave.md 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0" "$out"; [ "$fail" = 0 ] || echo "$out"

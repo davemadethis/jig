@@ -90,7 +90,7 @@ A spec that brings something in from another repo carries `moved-from: <repo>`, 
 alone, or its token where the sender is outside this repo's family (Moving between repos). Only a
 new spec with an `id` may carry it, and it keeps the line in `.jig/project/specs/`. `jig staging
 check` refuses the file while the sender holds no item, committed or not, whose `after:` names it as
-`<this repo>:<its id>`; with the sender not on this machine it warns and passes.
+`<its target>:<its id>`; with the sender not on this machine it warns and passes.
 
 A batch whose files depend on each other says so in each file's optional `after:` header: the
 staged file names it waits for (`a` reads as `a.md`). The same line may name what the work waits on in the
@@ -152,7 +152,8 @@ already has also reads its `.jig/project/specs/`, `.jig/project/roadmap.json` an
 ## The second reader
 
 Whoever writes a spec, a staged file or a move doesn't judge it alone: a second reader does, a fresh
-worker that has not seen the author's reasoning, at tier 2, effort 2. It reports and edits nothing.
+worker that has not seen the author's reasoning. It runs at tier 2, effort 2, or in a repo at its reviewer's settings (`jig roles`),
+and it reports and edits nothing.
 
 **What it is handed.** Every draft at once, and its sources: the staged files, specs or reports it
 came from, or a record of the conversation, the owner's messages verbatim and in order, with the
@@ -185,18 +186,19 @@ as its mark, so `; unreviewed` is never added or removed afterwards.
 ## Moving between repos
 
 Anything moves between any two repos, in one family or none, by two specs and hand steps, on the
-owner's yes: a record, a page, a section or code. No command does it. A roadmap joins its family's by
+owner's yes: a record, a page, a section or code. A roadmap joins its family's by
 its own hand steps (`rules-roadmap.md`, A roadmap moves by hand).
 
 1. **Two specs.** The receiver's says what lands there and where, carries `moved-from: <sender>`, and
-   is staged in the receiver, the moved text in its attachments folder where it helps. The sender's
-   says what is deleted there, and its header has `after: <receiver>:<the receiver's spec's id>`.
-   `jig item id` gives the receiver's its id first. The second reader reads both. Write the sender's
-   first, then stage the receiver's and run `jig staging check` on it.
+   names the receiver as its `target`, the moved text in its attachments folder where it helps. The
+   sender's says what is deleted there, and its header has `after: <receiver>:<the receiver's spec's
+   id>`. Draft both in the sender's `.jig/project/staging/`, where `jig item id` gives each its id.
+   Once the second reader has read both, run `jig staging check` on the receiver's, and `jig staging
+   resolve` there sends it to the receiver's staging.
 2. **The receiver lands it** in a job of its own, as any staged spec. A decision record or an idea
-   lands as `new-<slug>.md`, its Touches `none — moved from <sender>` and its Replaces `nothing`: its
-   chain stays with the sender. If the receiver's owner turns the file down, the sender's spec is
-   deleted.
+   lands as `new-<slug>.md`, its Touches `none — moved from <sender>`, and a record's Replaces is
+   `nothing`: its chain stays with the sender. If the receiver's owner turns the file down, the
+   sender's spec is deleted.
 3. **The sender deletes it.** The wait is the confirmation: `jig open` refuses the sender's spec until
    the receiver's is done. A record or an idea leaves with its move line (`rules-decisions.md`, Moves).
 4. **References.** Search both repos, a plain search, for the moved thing's id, its path and its name.

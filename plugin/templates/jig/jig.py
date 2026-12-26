@@ -13314,6 +13314,8 @@ def read_staged(path: Path) -> tuple[dict, str, list[str]]:
             bad.append(f"moved-from {head['moved-from']!r} is not a repo's name alone, as `jig repos` prints it")
         if head.get("kind") != "spec" or head.get("change") != "new":
             bad.append("moved-from: what comes from another repo is staged as a new spec (`kind: spec`, `change: new`)")
+        if head.get("target") == "this":
+            bad.append("moved-from with target this: name this repo, as the sender's spec does to wait on it")
         if not head.get("id"):
             bad.append("moved-from with no id: the sender's spec waits on this one by its id; `jig item id` gives it one")
     if head.get("kind") == "roadmap" and head.get("change") == "new":
@@ -13552,9 +13554,8 @@ def sender_half(head: dict, receiver: Path) -> tuple[str, str]:
     for repo, item in (REPO_ITEM.fullmatch(n).groups() for h in heads for n in after_repos(h)):
         if item == iid and (at := repo_path(repo)) and at.resolve() == receiver.resolve():
             return "", ""
-    me = "<this repo>" if head["target"] == "this" else repo_ref(head["target"], loc)
     return (f"moved-from: {sender} holds no spec waiting on this one: its spec for deleting what moved "
-            f"needs `after: {me}:{iid}`"), ""
+            f"needs `after: {repo_ref(head['target'], loc)}:{iid}`"), ""
 
 
 def cmd_staging_check(args) -> int:
@@ -13600,8 +13601,8 @@ def cmd_staging_check(args) -> int:
         problems += [f"after {n}: not in this batch or the target's staging"
                      for n in after_names(head, phases) if n not in have]
         problems += [f"after {n}, which {NO_REF}" for n in after_strays(head, phases)]
-        if head.get("moved-from") and head.get("id") and home:
-            refused, unread = sender_half(head, Path(home))
+        if head.get("moved-from") and head.get("id") and there:
+            refused, unread = sender_half(head, there)
             problems += [refused] if refused else []
             notes += [unread] if unread else []
         if stuck := stuck_note(f.name, cycles, blocked):
@@ -14597,7 +14598,8 @@ def family_item_heads(snap: "Snapshot", fam: "Family | None") -> dict[str, tuple
 def waits_left(snap: "Snapshot", fam: "Family | None", phases: list[dict], items: list[dict]):
     """A reader of what an item still waits on by its own `after:`, given its header and its
     repo's items: each wait as the roadmap refs it, or as written where the roadmap holds it
-    nowhere. PHASES and ITEMS are the roadmap's, with their states."""
+    nowhere. PHASES and ITEMS are the roadmap's, with their states. Another repo's item frees its
+    wait only when done: one dropped there may be a move turned down, whose other end is deleted here."""
     names = {p["name"] for p in phases}
     done = {p["name"] for p in phases if p.get("done") or p.get("state") == "done"} \
         | {s["id"] for p in phases for s in p["scopes"] if s["state"] == "done"}
@@ -14610,7 +14612,7 @@ def waits_left(snap: "Snapshot", fam: "Family | None", phases: list[dict], items
             at.get(k, n) for n, k in item_waits(head, names, heads)
             if not (state_of(k) in ("done", "cancelled") if k not in names and is_item_id(k) else k in done)))
     return lambda head, heads: left(head, heads) + [n for n in after_repos(head)
-                                                    if repo_item_state(n) not in ("done", "cancelled")]
+                                                    if repo_item_state(n) != "done"]
 
 
 def entry_path(entry: str, snap: "Snapshot | None" = None) -> str:
