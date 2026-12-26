@@ -6,6 +6,7 @@ change: new
 destination: .jig/project/specs/cross-flavor-interop.md
 source: the owner / 2026-12-19
 after: interoperability-contract-doc.md
+joined-from: 01MA26XHVRYY7V8RY2Q4M8HSE7
 ---
 # cross-flavor-interop: cross-flavor repo lookup, `interop-v1` JSON, target-launcher delegation, and a mechanical `docs/` boundary guard
 
