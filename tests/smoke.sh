@@ -9132,23 +9132,27 @@ expect_pass test "$(lstarts links)" = "$one"
 # V went from lfa to loff, which isn't here; U from lfa to lfb, and from there to loff.
 ( cd "$T/lfa" && git commit -q --allow-empty --no-verify -m "forward off.md to loff ($V)" && git commit -q --allow-empty --no-verify -m "forward two.md to lfb ($U)" && lspec own "after: $V" )
 ( cd "$T/lfb" && git commit -q --allow-empty --no-verify -m "forward two.md to loff ($U)" )
-printf '%s\n' '{"products": [], "phases": [{"name": "Demos", "scopes": [{"id": "d", "text": "a demo", "entries": ["'$FAR'"]}, {"id": "e", "text": "e", "entries": ["'$V'"]}, {"id": "f", "text": "f", "entries": ["'$U'"]}, {"id": "g", "text": "g", "entries": ["'$W'"]}, {"id": "h", "text": "h", "entries": []}]}], "no_phase": []}' > "$T/lfm/.jig/project/roadmap.json"; ( cd "$T/lfm" && lplain scopes )
+printf '%s\n' '{"products": [], "phases": [{"name": "Demos", "scopes": [{"id": "d", "text": "a demo", "entries": ["'$FAR'"]}, {"id": "e", "text": "e", "entries": ["'$V'"]}, {"id": "f", "text": "f", "entries": ["'$U'"]}, {"id": "g", "text": "g", "entries": ["'$W'"]}, {"id": "h", "text": "h", "entries": []}]}, {"name": "Ticked", "scopes": [], "exit": [{"text": "z", "done": true}]}, {"name": "Unticked", "scopes": [], "exit": [{"text": "z", "done": false}]}, {"name": "Hollow", "scopes": []}], "no_phase": []}' > "$T/lfm/.jig/project/roadmap.json"; ( cd "$T/lfm" && lplain scopes )
 for c in "named lfb:$NEAR" "nameddone lfb:$W" "sender1 lfa:$V" "sender2 lfa:$U" "absent loff:$V" "once $V" "twice $U" "done $W" \
-  "nowhere 01KCZ3Q8M2V7H4N6PXRB5TAD9S" "entry Demos/d/$FAR" "scoped Demos/d" "scope1 Demos/e" "scope2 Demos/f" "scopedone Demos/g" "scopenone Demos/h"; do lspec ${c%% *} "after: ${c#* }"; done
+  "nowhere 01KCZ3Q8M2V7H4N6PXRB5TAD9S" "entry Demos/d/$FAR" "scoped Demos/d" "scope1 Demos/e" "scope2 Demos/f" "scopedone Demos/g" "scopenone Demos/h" \
+  "phase Demos" "ticked Ticked" "unticked Unticked" "hollow Hollow"; do lspec ${c%% *} "after: ${c#* }"; done
 lsays() { $J links | grep -qF "\`$1\` (specced) waits on $2"; }
 msg="links: where the last repo an item was forwarded to isn't here, after one forward and after two, the forwarder named doesn't have it, and a bare id and a scope are not reached, in a third repo and in the sender"
 c2() { lsays sender1 "lfa:$V, which lfa doesn't have" && lsays sender2 "lfa:$U, which lfa doesn't have" && lsays once "$V (not reached)" && lsays twice "$U (not reached)" \
   && lsays scope1 "Demos/e (not reached)" && lsays scope2 "Demos/f (not reached)" && ( cd "$T/lfa" && lsays own "$V (not reached)" ); }
 expect_pass c2; [ "$fail" = 0 ] || { $J links; lat "$T/lfa" links; }
+msg="links: a wait on a phase of ticked checks alone, which is done, is not reported; one on a phase with an open check, or with nothing in it, is"
+c3() { ! $J links | grep -qF '`ticked`' && lsays unticked "Unticked (not done)" && lsays hollow "Hollow (not done)"; }
+expect_pass c3; [ "$fail" = 0 ] || $J links
 # lagree: each spec here has a wait or no item row in jig links exactly when jig open refuses it for a wait.
 lagree() { $J open --dry-run .jig/project/specs/*.md 2>&1 | sed -n 's/^\([^ ]*\) waits, so .*/\1/p' | sort > "$T/lopen"
   $J links --json | python3 -c "import json,re,sys; [print(x) for x in sorted({re.match(r\"lfc's .([^ ]*). \(\", x['text']).group(1) for x in json.load(sys.stdin)['open'] if x['kind'] in ('wait', 'no item') and x['text'].startswith('lfc')})]" | sort > "$T/llinks"
   test "$(wc -l < "$T/lopen")" -gt "$1" && diff "$T/lopen" "$T/llinks"; }
 msg="links: a spec waiting on another repo is listed exactly when jig open refuses it, with every repo of the family here"
-expect_pass lagree 12; [ "$fail" = 0 ] || { lagree 12; $J links; $J open --dry-run .jig/project/specs/*.md; }
+expect_pass lagree 15; [ "$fail" = 0 ] || { lagree 15; $J links; $J open --dry-run .jig/project/specs/*.md; }
 cp "$JIG_CONFIG" "$T/lrepos.json"; $J repos remove lfb >/dev/null
 msg="links: and exactly when jig open refuses it with a receiver off the machine"
-expect_pass lagree 14; [ "$fail" = 0 ] || { lagree 14; $J links; $J open --dry-run .jig/project/specs/*.md; }
+expect_pass lagree 17; [ "$fail" = 0 ] || { lagree 17; $J links; $J open --dry-run .jig/project/specs/*.md; }
 mv "$T/lrepos.json" "$JIG_CONFIG"; cd "$T/lfa"
 git rm -q .jig/project/specs/own.md && lplain "no own"
 

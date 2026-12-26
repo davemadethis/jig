@@ -18360,12 +18360,12 @@ class RepoLinks:
             return out
         p, (phases, holds) = self.planner(n), self.plan(n)
         inside = {ph["name"]: [sid for sid, _ in ph["scopes"]] for ph in phases}
-        checks = {ph["name"] for ph in phases if not all(t for t, _ in ph["exit"])}
+        undone = {ph["name"] for ph in phases if not all(t for t, _ in ph["exit"]) or not (ph["scopes"] or ph["exit"])}
         for ref, k in item_waits(head, set(inside), self.heads[n]):
             sids = [] if is_item_id(k) else inside.get(k, [k])
             ids = [k] if is_item_id(k) else [e for sid in sids for e in holds.get(sid, []) if e != iid]
             out += [(ref, self.owner(n, i), i, False) for i in ids]
-            if not is_item_id(k) and (k in checks or not sids or not all(map(holds.get, sids))) \
+            if not is_item_id(k) and (k in undone or not all(map(holds.get, sids))) \
                     and (p != n or self.fam(n).reads_meta):
                 out.append((ref, p if p != n else "", "", False))
         return out

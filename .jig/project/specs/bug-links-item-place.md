@@ -40,7 +40,7 @@ Bug-for: links-report
 | the same | in no repo reached | refuses | waits on X (not reached) | "which no repo reached has", under Waits on nothing |
 | the same, the family's head not here | anywhere but in `d` | refuses | waits on X (not reached), and the head under Not reached | nothing for most |
 | bare id, in a stand-alone repo | it forwarded X | refuses, even once X is done | waits on X (unknown) | nothing once done |
-| a scope or phase of the head's roadmap | nothing is in it yet, or a check of the phase is open | refuses | waits on alpha/h (not done) | nothing |
+| a scope or phase of the head's roadmap | nothing is in it yet, no check either for a phase, or a check of the phase is open | refuses | waits on alpha/h (not done) | nothing |
 | any, X in the receiver's staging folder and in no commit | | refuses | waits on b's `x` (staged) | the same |
 
 ## One layer up
@@ -55,7 +55,7 @@ A correction: `links` stops deciding where an item is and asks what `jig open` a
 3. `owner(n, id)`: `n` if its files have the id. Else the first of `n`, the planner and `Family.others` whose `own_items` has it, else the first with it in its folders, else none.
 4. A wait's state: with a repo, `state` as today. With none, `not reached` for a `<repo>:<id>` whose repo isn't here, and for a bare id whatever `family_states` says: `not reached`, or in a stand-alone repo `unknown` or `cancelled`.
 5. Whatever `jig open` refuses gets a line. "which <repo> doesn't have" is only for a `<repo>:<id>` whose repo is here without the item. Every other is a wait, with the item, or the ref as written, and the state.
-6. A wait on a scope with nothing in it, or a phase with no scopes or an open check, gives a line for the ref itself, in a repo that plans from another's roadmap.
+6. A wait on a scope with nothing in it, or on a phase with an open check, or with no scopes and no checks, gives a line for the ref itself, in a repo that plans from another's roadmap.
 7. A roadmap entry is in no repo reached when no tied repo's `known_items` has it, the roadmap's own repo asked first.
 8. The waits a ring is found from are kept by repo and id, not by id.
 
