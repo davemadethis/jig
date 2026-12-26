@@ -14,18 +14,6 @@
     "reserved": {},
     "check": "batch"
   },
-  "interoperability-contract-doc": {
-    "spec": ".jig/project/specs/interoperability-contract-doc.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "docs/interoperability.md",
-      "CHANGELOG.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "setup-config-access": {
     "spec": ".jig/project/specs/setup-config-access.md",
     "state": "gated",
