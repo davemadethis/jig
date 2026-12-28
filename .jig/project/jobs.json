@@ -1,7 +1,7 @@
 {
   "links-report": {
     "spec": ".jig/project/specs/links-report.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [
       "moves-by-hand"
     ],
@@ -18,7 +18,8 @@
       "plugin/skills/subnode/SKILL.md",
       "plugin/templates/jig/process/rules/rules-repos.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "coordinator-reads-heads": {
     "spec": ".jig/project/specs/coordinator-reads-heads.md",
