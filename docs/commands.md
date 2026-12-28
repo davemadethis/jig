@@ -17,7 +17,7 @@ One rule decides what each thing is, and nothing has a second name: an old name 
 
 - A **command** is something jig does or refuses with no judgment: it reads or writes the repo's state the same way every time. One command, one job. A second job on the same thing is an **action word** after the command (`staging resolve`, `item split`, `roadmap edit`), never a new command.
 - A **flag** changes how a command does its one job: an input (`--spec`), a filter (`--label`), an output form (`--json`), the go-ahead for a dry run (`--apply`), or a second step of the same job (`merge --done`). A flag never starts a different job.
-- A **skill** needs a model's judgment or the owner's words: it reads, weighs, asks, and calls commands. Something that only runs one command and prints the result isn't a skill.
+- A **skill** needs a model's judgment or the owner's words: it reads, weighs, asks, and calls commands. A skill can also be knowledge a task loads, as `/jig:database` is. Something that only runs one command and prints the result isn't a skill.
 - A **hook** is what must happen whether or not anyone remembers. A **config key** is a standing choice of the repo. A **rule** is something a session must know and nothing can run.
 
 The [inventory](#inventory) at the end lists every command, action word, flag and skill by this rule.
@@ -34,7 +34,7 @@ The [inventory](#inventory) at the end lists every command, action word, flag an
 - `/jig:autostart` shows the command that lets your desktop app start the sessions `jig next` names without a permission prompt. You run it yourself; only Claude's is filled in so far.
 - `/jig:usher` sets up a repo's optional modules (hosting, data, telemetry, licensing, capture, secrets) from a template repo you keep. It reads which template and which secrets command from `usher.json`, beside your repos list, and asks for them once if they aren't there. It shows every command before it runs, never handles a secret's value, and leaves its changes uncommitted. **Owner-only.**
 - `/jig:update` brings a repo already on jig up to a newer plugin. It's a dry run first, and it asks before touching your files. **Owner-only.**
-- `/jig:hardware` writes a circuit's page from a hardware definition you supply, and installs the skills it needs. A repo that lists a board, or sets `"firmware": true` in `.jig/process/config.json`, follows the firmware rules (`.jig/process/rules/rules-firmware.md`): `/jig:update` writes them, with `.jig/process/scripts/elf_ksf_check.py`, which `check.sh` runs on the C files and the built image once its step is uncommented.
+- `/jig:hardware` writes a circuit's page from a hardware definition you supply, and lists the skills that fit it. A repo that lists a board, or sets `"firmware": true` in `.jig/process/config.json`, follows the firmware rules (`.jig/process/rules/rules-firmware.md`): `/jig:update` writes them, with `.jig/process/scripts/elf_ksf_check.py`, which `check.sh` runs on the C files and the built image once its step is uncommented.
 
 ## Day to day
 
@@ -43,6 +43,9 @@ The [inventory](#inventory) at the end lists every command, action word, flag an
 - `/jig:worker` builds a job's spec, hands it off, and fixes what review finds.
 - `/jig:reviewer` gives the diff a fresh-context review, once per [handoff](glossary.md#handoff).
 - `/jig:checker` runs the complete suite for a gate, a [batch](glossary.md#batch) or a release.
+- `/jig:database` holds how to model a PostgreSQL database to jig's data rules, for a repo whose config sets `data`: a session loads it before a table, view, index, role or migration changes. See [data](data.md).
+- `/jig:esp-idf` holds the base ESP-IDF conventions for ESP32-family boards: a session loads it for a task on firmware built with ESP-IDF.
+- A repo that needs its own version of `/jig:database` or `/jig:esp-idf` copies the skill's folder to `.claude/skills/<name>/`, without the line under the frontmatter that points to the repo's copy, and sessions read that one. `/jig:update` shows how it differs from jig's.
 - `/jig:subnode` checks a session in as a [subnode](glossary.md#subnode): one [role](glossary.md#role) on one job.
 - `/jig:coordinator` settles a change that crosses a family's repos with each member's hubnode, from a coordinator repo: its hubnode coordinates the family coordinators, one subnode for each family is its coordinator, and each of that family's repos on this machine has a subnode of its own.
 - `/jig:retro` settles a release's deferred findings (and, for a milestone, its workarounds) with you and writes the release's retro, which `jig release` waits for while any wait; at the end of a task it turns a repeated fix into a skill or a line of process.
@@ -350,13 +353,15 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `/jig:checker` | 0.18.0 | owner, or the model when the task calls for it | The checker - fixed commands run from files alone, never in the trunk checkout - the complete suite in a gate's checkout or the check checkout jig made for a batch or a release, recorded with jig checked; the trace of a failed batch to its merge; a survey run |
 | `/jig:checkpoint` | next | owner only | Bring a designer's or a sketcher's record and handoff up to date with the current session, before a compaction or a change of direction |
 | `/jig:coordinator` | next | owner, or the model when the task calls for it | The coordinator - settle a change that crosses a family's repos with each member's hubnode, from the coordinator repo, as the family's head needs - blind positions, one package, two rounds, then carrying it out until every part lands |
+| `/jig:database` | next | owner, or the model when the task calls for it | Model a PostgreSQL database to jig's data rules (rules-data.md) - schema and names, the owner's word on every new table, the dataset pair, roles and keys |
 | `/jig:decide` | next | owner, or the model when the task calls for it | Draw one decision card of every decision open for the owner and every held one - each block What, Why and How, a recommended option, Elaborate, Hold and Other on each, one combined reply - or numbered text where the host can't draw a card |
 | `/jig:designer` | 0.17.0 | owner only | Make this session a designer - the design session outside a repo, of any kind, that keeps the owner's record of the repo's product or of one thing designed in it, and reaches the repo only by staging and the inbox |
 | `/jig:drafter` | 0.18.0 | owner, or the model when the task calls for it | The drafter - turn a task request into a spec before anything is built, or merge several specs or reports that build one thing into one spec; also writes a survey's plan and a redocument's remap |
+| `/jig:esp-idf` | next | owner, or the model when the task calls for it | Base ESP-IDF conventions for ESP32-family boards - GPIO, build, flash, PSRAM |
 | `/jig:feedback` | 0.3.0 | owner only | Report a bug in the jig tool itself (.jig/jig.py, its rulesets in .jig/process/rules/, its hooks, or a skill) for the plugin owner |
 | `/jig:fix` | 0.5.0 | owner, or the model when the task calls for it | In the jig repo, start the Feedback workflow on the reports other repos staged - group them by root cause, sort each group (an obvious flaw goes straight into a spec, the rest to the investigator against jig's own code), and turn each into a spec, a drop with its reason shown, or a note of what's missing |
 | `/jig:grant` | next | owner only | The owner lends their word to one node for a bound - a duration, a time, a wave or a scope - over the repos named, never for push, release or publish |
-| `/jig:hardware` | 0.3.0 | owner, or the model when the task calls for it | Spec a board from a hardware definition the owner supplies, as its own page under docs/, in a folder named for the board once it holds files, check it against the code, and install the skills the page lists |
+| `/jig:hardware` | 0.3.0 | owner, or the model when the task calls for it | Spec a board from a hardware definition the owner supplies, as its own page under docs/, in a folder named for the board once it holds files, check it against the code, and list the skills that fit it |
 | `/jig:help` | 0.18.0 | owner, or the model when the task calls for it | Guide a person through the jig commands they type themselves, grouped by when each is needed, the phrases that do everything else, and the one command this repo needs now |
 | `/jig:hubnode` | 0.3.0 | owner, or the model when the task calls for it | Run the hubnode session for a repo with parallel jobs - the owner's session, which owns trunk, the board, worktrees, gates and merges, and assigns each step to a role |
 | `/jig:init` | 0.3.0 | owner only | Set up the jig system in the current repo |

@@ -81,6 +81,8 @@ skills from what you say:
   `/jig:retro` settles the deferred findings with you; on "survey the repo", `/jig:survey` takes
   a read-only inventory; when a board is ready to spec, `/jig:hardware` writes its page from the
   definition you give;
+- two hold knowledge a task loads: `/jig:database` before a database change, in a repo whose
+  config sets `data`, and `/jig:esp-idf` for firmware built with ESP-IDF;
 - in the jig repo, on "fix the feedback", `/jig:fix` works through the reports other repos sent.
 
 Or just say:
