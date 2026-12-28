@@ -11,6 +11,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Added
 
+- `/jig:coordinator` keeps a subnode for a family's head and for each member on this machine, started on your yes, which reads that repo fresh, gives its position and talks with its hubnode. It starts from what `jig links --all` prints, and settles nothing for a family whose head isn't on this machine.
 - `jig links`: what ties a repo to others and isn't settled, in both repos: cited text not re-read, waits on another repo's item with both states, rings of waits, waits on nothing, moves left half done, one item in two repos and a roadmap entry in none. `--all` covers every repo tied to this one. `jig rig` and `jig status` open with its count.
 
 ### Changed

@@ -32,8 +32,8 @@ from you it pauses until you speak.
 
 A change that crosses a family's repos is settled by the family's coordinator, a role
 (`/jig:coordinator`) run from a coordinator repo of its own that serves every family. Its
-hubnode coordinates the coordinators and takes a change that crosses families. Each of its
-subnodes is one family's coordinator, kept for that family across changes. A family coordinator
+hubnode coordinates the coordinators and takes a change that crosses families. For each
+family one subnode is its coordinator, kept for that family across changes. A family coordinator
 finds its family through `jig repos` and the family line `jig status` prints, reads each member's trunk, roadmap and
 board fresh at every start, and writes only its own folder, `families/<family>/`, which holds its
 last snapshot and nothing else, so it picks up where it was after a break or a compaction. It
@@ -41,9 +41,18 @@ never writes code, edits a member repo or owns a roadmap. Its hubnode keeps the 
 snapshot for a change that crosses families, commits them all, and shows you one list of what
 waits on you across the families when you ask what is open.
 
+A family is its head and each repo on this machine whose config names that head. The coordinator
+keeps one subnode for each of them, started on your yes. That subnode reads its repo fresh, gives
+the repo's position, and talks with its hubnode for the coordinator; it writes nothing, and where
+none runs the coordinator talks with that hubnode itself. A repo that isn't on this machine is
+unknown to the coordinator. Where the head isn't, it says so and settles nothing for that family.
+
+The facts come from `jig links --all`, run in the head. What the coordinator adds is judgment: which
+blocker is first, whether a wait is still real, and which wait is missing.
+
 How it settles follows the family's head. Where that is a metarepo, its settlement is a staged
 `decisions` item in the metarepo, which that hubnode resolves on your word. Where it holds code, it
-works one-on-one with each member's hubnode, and each member's part lands there as its own
+works with each member's hubnode apart from the others, and each member's part lands there as its own
 staged item. A public runs no session, so its private repo's hubnode answers for it. Each settlement
 collects positions blind, settles the parts that trade against each other as one package in at
 most two rounds. The coordinator then sees it carried out: it rehearses its instructions, and
@@ -61,7 +70,7 @@ grant names it.
 
 ## Roles
 
-A subnode takes one of five roles, or, in a private repo that exports, the publisher ([Exports](#exports)), or in a coordinator repo one family's [coordinator](#coordinators). Each runs at its own tier and effort. The worker builds and makes each
+A subnode takes one of five roles, or, in a private repo that exports, the publisher ([Exports](#exports)), or in a coordinator repo one family's [coordinator](#coordinators) or the subnode of one of its members. Each runs at its own tier and effort. The worker builds and makes each
 [handoff](glossary.md#handoff). The checker runs the complete suite, once per gate or per
 [batch](glossary.md#batch).
 

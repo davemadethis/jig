@@ -57,8 +57,8 @@ moves only whole.
 
 Every job is built in its own worktree, at `.git/jig/worktrees/<branch>`. The trunk checkout
 stays on trunk. A [subnode](glossary.md#subnode) works only in its job's worktree and never
-touches trunk; a family's coordinator, in a coordinator repo, is the one subnode that
-works in the trunk checkout, in its family's folder only. When a new worktree is made, a hook runs `.jig/process/scripts/setup.sh` there, so
+touches trunk; in a coordinator repo, a family's coordinator works in the
+trunk checkout, in its family's folder only, and its members' subnodes read there and write nothing. When a new worktree is made, a hook runs `.jig/process/scripts/setup.sh` there, so
 every job starts with its dependencies installed.
 
 Every other worktree a step needs is made by a jig command and removed by the command that

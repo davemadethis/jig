@@ -1,6 +1,6 @@
 ---
 name: subnode
-description: Check in as a subnode - a session that takes one role (drafter, investigator, worker, reviewer, checker or publisher) on one job and works only in its worktree, or coordinates one family from a coordinator repo, and reports back to the hubnode. Use at the start of any session a hubnode started, on a kickoff message, or on "work on job X".
+description: Check in as a subnode - a session that takes one role (drafter, investigator, worker, reviewer, checker or publisher) on one job and works only in its worktree, or coordinates one family from a coordinator repo or represents one member of it, and reports back to the hubnode. Use at the start of any session a hubnode started, on a kickoff message, or on "work on job X".
 ---
 
 Read `.jig/process/rules/rules-jobs.md` and `rules-workflow.md` first, then the rulesets your role's skill names. `jig` below is `python3 .jig/jig.py`.
@@ -35,7 +35,7 @@ version alone goes on.
 3. `jig rules`. If you are behind trunk and your role builds (the worker), `jig sync` and run the
    checks before changing anything.
 4. Load the role your brief names: `/jig:drafter`, `/jig:investigator`, `/jig:worker`, `/jig:reviewer`,
-   `/jig:checker`, in a release of a private repo that exports to publics `/jig:publisher`, or in a coordinator repo `/jig:coordinator`. No role named (a session resumed after compaction, say): ask the hubnode which.
+   `/jig:checker`, in a release of a private repo that exports to publics `/jig:publisher`, or in a coordinator repo `/jig:coordinator`, for a family or one member of it. No role named (a session resumed after compaction, say): ask the hubnode which.
 5. Say in three lines: the job, your role, and what you will do first.
 
 ## Report back
@@ -66,7 +66,8 @@ until answered.
 A family's coordinator (`/jig:coordinator`) is a subnode with no job, in the coordinator repo:
 it lives across changes rather than one step, and it works in that repo's trunk checkout, in
 its own folder, `families/<family>/`, only. It checks in as above but for steps 1 to 3, and
-its hubnode is the coordinator repo's.
+its hubnode is the coordinator repo's. A member's subnode there (`/jig:coordinator`, Member
+subnodes) checks in the same way, writes nothing, and reports to its family's coordinator.
 
 ## A grant
 
@@ -79,5 +80,5 @@ publish. Never start a grant yourself: only the owner's typed `/jig:grant` does.
 
 ## Never
 
-Work in the trunk checkout (but a coordinator, in its own folder). Switch anyone's branch. Touch a file outside your lists. Push or
+Work in the trunk checkout (but a coordinator, in its own folder, and a member's subnode, which only reads). Switch anyone's branch. Touch a file outside your lists. Push or
 merge. Edit the board. Take a step that isn't your role's.

@@ -20,7 +20,8 @@ The rulebook is the files in `.jig/process/rules/`, one ruleset each; this is `r
   writes a spec and builds nothing (a spec from files, a merge of specs, a feedback group's
   grouping and investigation) runs in a draft job (Draft jobs, below). A
   family's coordinator, in a coordinator repo, is a subnode with no job that lives across changes
-  and works in the trunk checkout, in its family's folder only; the hubnode commits that folder.
+  and works in the trunk checkout, in its family's folder only; the hubnode commits that folder. It has a
+  subnode for the head and each member, of the same kind, which represents that repo and writes nothing.
 - **Every worktree a node works in is made by a jig command, and the command that records its
   work removes it**, so a step can't end with its worktree left behind: a job's by `jig open`
   and `jig merge`; a gate's (`gate-<job>`) by `jig gate` and `jig mark gated`; a review's
