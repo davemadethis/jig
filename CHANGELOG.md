@@ -5,6 +5,8 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+## v0.24.0 - 2026-12-28
+
 ### Removed
 
 - **Breaking:** a roadmap scope loses `touches` and `labels`, and the list of work it plans is `entries`, not `holds`. `jig roadmap --label`, `jig roadmap record`, the roadmap's `ended` records and the messages a pararepo's hook sent its metarepo when an item ended are gone; `jig inbox` and `jig send` stay. `jig roadmap show` lists a phase's scopes in the file's order, where it had put those sharing a label together. A roadmap holding a removed field is refused at commit, and `jig update` lists it with its hand step and converts nothing. By hand, in one commit of the roadmap file on trunk: rename each `holds` to `entries`, and delete each `touches`, `labels` and `ended`. A branch `jig/messages/<repo>` left in a metarepo can be deleted. In a family, in this order: the metarepo commits its update, then its config change (below); each pararepo commits its update; the metarepo commits this roadmap change; each pararepo commits its config change. Keep to it: once the metarepo has made this change, the hook of a pararepo still on the older jig refuses its commits, its update's too, saying the roadmap doesn't hold a staged doc it does hold. A pararepo's config change made before the metarepo's roadmap change is refused with the same words: untrack nothing, and commit it after that change.
