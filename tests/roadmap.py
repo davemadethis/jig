@@ -39,6 +39,11 @@ MD, JSON, GLOSSARY = Path(".jig/roadmap.md"), Path(".jig/project/roadmap.json"),
 VALUES = ["x (after y)", "a\nb", "  lead",
           "x; stops at y; parked 2026-01-01", "## h", "Exit when:", "- `z`: w", "\u0002"]
 
+def slug(text: str) -> str:
+    """A part of a fixture's file name: lower case, words joined by `-`."""
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
 def owners() -> dict:
     """Family's owners: the glossary's in a metarepo, none elsewhere."""
     return jig.term_owners(GLOSSARY.read_text()) if jig.is_meta(Path(".")) and GLOSSARY.is_file() else {}
@@ -57,7 +62,7 @@ def held(data: dict, old: dict) -> None:
     rows = [r for r in old.get("no_phase") or [] if isinstance(r, dict) and "entry" in r]
     for i in data["no_phase"]:
         at = jig.list_key(str(i.get("product") or ""))
-        name = f"roadmap-{jig.move_slug(at)}-{jig.move_slug(str(i['id']))}.md"
+        name = f"roadmap-{slug(at)}-{slug(str(i['id']))}.md"
         doc = Path(jig.STAGING) / name
         doc.parent.mkdir(parents=True, exist_ok=True)
         if not doc.is_file():

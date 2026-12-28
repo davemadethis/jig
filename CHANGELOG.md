@@ -5,6 +5,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ## Unreleased
 
+### Removed
+
+- **Breaking:** `jig move` is gone, and with it the hook's checks on the changelog's `moved to` and `moved from` lines. Anything moves between any two repos by hand: a spec staged in the receiver with `moved-from: <repo>`, and the sender's own spec for the deletion, whose `after: <receiver>:<item id>` holds it back until the receiver's is done. `jig staging check` refuses the receiver's half while the sender holds no such spec. A decision record or an idea still leaves with its `moved to <repo>/<path>` line. The steps are in `rules-staging.md`, Moving between repos; a move `jig move` had begun is finished by them.
+
 ### Changed
 
 - The database and ESP-IDF skills ship in the plugin, as `/jig:database` and `/jig:esp-idf`, and no command copies one into a repo. A repo keeps a copy in `.claude/skills/<name>/` only to customize it: sessions read that copy, and `/jig:update` shows how it differs from jig's and asks you what to take. It lists an identical copy as one you can delete.

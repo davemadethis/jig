@@ -1,32 +1,4 @@
 {
-  "moves-by-hand": {
-    "spec": ".jig/project/specs/moves-by-hand.md",
-    "state": "gated",
-    "after": [
-      "bug-section-list"
-    ],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "plugin/templates/jig/process/rules/rules-staging.md",
-      "plugin/templates/jig/process/rules/rules-docs.md",
-      "plugin/templates/jig/process/rules/rules-roadmap.md",
-      "plugin/skills/stage/SKILL.md",
-      "plugin/skills/hubnode/SKILL.md",
-      "docs/commands.md",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/skills/reviewer/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-decisions.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
-      "docs/metarepos.md",
-      "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/investigator/SKILL.md",
-      "tests/roadmap.py"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "links-report": {
     "spec": ".jig/project/specs/links-report.md",
     "state": "claimed",

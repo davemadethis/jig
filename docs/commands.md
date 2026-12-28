@@ -138,7 +138,6 @@ Across repos:
 - `JIG_PATHS`, an environment variable, tells every command where this host keeps the folders the repos list names, for a session that sees them mounted somewhere else (a cloud session linked to your computer, a container): `<your path>=<its folder here>`, pairs separated by `;`, beside `JIG_CONFIG`, which names the list itself. A path that is here is used as it is. The list only ever holds your own paths, so one given as a mount is saved as yours. `repos`, `designer` and `sketcher` print each pair in force, and the last two refuse to make a folder in place of one of yours that can't be found.
 - `python3 .jig/jig.py privacy` shows what a refused push holds and what to write instead of each find; it changes nothing. `--allow <code> --why "…"` lets that one push through, on the owner's word. `privacy identity` shows the GitHub name and no-reply address every commit would carry on this computer, and the names, emails, home folders and usernames every commit is searched for; its `--apply` sets them and writes the token key once, `--home <path>` adds another machine's home folder. `privacy history` lists every find in every branch and tag of this repo, and in its GitHub releases with `gh`, read-only; `--replacements` writes a history rewrite's replacements file and mailmap to `~/.config/jig/cleanup/<token>/`, never into a repo, and ends by naming the rule for the one trunk commit after the rewrite that rewrites the hash on each handoff note's `Commit:` line (`rules-workflow.md`, After a history rewrite).
 - `python3 .jig/jig.py sketcher <repo> [--product <name>] --name <slug>` makes a sketcher's folder, `sketches/<slug>/`, in that designer's folder, which must be readable here. It writes nothing to the repos list.
-- `python3 .jig/jig.py move <what> --to <repo>` moves a decision record, an idea, a page or a section to another repo of its family, both ends. It shows each step and its state. `--apply` does the next one.
 
 ## Inventory
 
@@ -180,7 +179,6 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `schema` | 0.21.0 | worker, `check.sh` | The data rules (rules-data.md): `jig schema check` reads the database's schema |
 | `survey` | 0.3.0 | checker | Inventory the repo against the jig shape |
 | `release` | 0.3.0 | hubnode, on the owner's word | Run this repo's release protocol, then tag vX.Y.Z |
-| `move` | 0.16.0 | hubnode | Move a claim (an entry, a page, a section) to another repo of the family, one step per --apply |
 | `staging` | 0.3.0 | hubnode | List staged files, resolve or drop one, or check headers |
 | `item` | 0.21.0 | hubnode, drafter | Items (staged files and specs): give ids, show, split or join them |
 | `inbox` | 0.15.0 | hubnode, a hook | Print unread messages and mark them read, or check headers |
@@ -286,9 +284,6 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `release` | `--patch` | 0.3.0 | Z, the default: nothing the product offers changes |
 | `release` | `--version` | 0.3.0 | X.Y.Z: the first release, or a jump |
 | `release` | `--force` | 0.3.0 | Release though files are staged or a hazard's gate refuses; the release commit records it |
-| `move` | `--to` | 0.16.0 | The repo of the family that will own it |
-| `move` | `--as` | 0.16.0 | The page's path there (default: the same path) |
-| `move` | `--apply` | 0.16.0 | Do the next step |
 | `staging` | `resolve` | 0.3.0 | Land a staged file in its target |
 | `staging` | `drop` | 0.3.0 | Delete one, with the owner's reason |
 | `staging` | `check` | 0.11.0 | Check headers |

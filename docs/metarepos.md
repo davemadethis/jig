@@ -49,18 +49,14 @@ No repo writes another's text. It stages a file there (see [staging](glossary.md
 that repo's owner answers it. A repo working ahead of a text it cites re-stamps the row and stages
 its request: the staged request is the only record of the difference.
 
-## Moving claims
+## Moving between repos
 
-A claim found to have only one owner moves to it: down to a pararepo, up to the metarepo, or
-sideways to another pararepo. The receiving repo lands the text first, with a line in its log
-saying where it came from: it arrives through [staging](glossary.md#staging) and
-a job there. Then the sending repo removes its copy, with a line saying where
-it went. The hook refuses that line until the receiver has its own.
-`python3 .jig/jig.py move <what> --to <repo>` does both steps, one per `--apply`.
-The removal runs in a job opened from the move's spec, in any repo, and that job's merge closes
-the spec. A move changes no roadmap. From a pararepo it prints each line of the metarepo still naming
-the old place, for a request staged there. If the receiver drops what was sent, its owner says so,
-and deleting the move's spec lets step 1 send it again.
+Anything moves between two repos, in one family or none, by two specs, on your yes. The receiver's
+says what lands there and names the sender in `moved-from:`. The sender's says what is deleted, and
+waits on the receiver's. `jig staging check` refuses the first while the sender holds no such spec,
+and `jig open` refuses the second until the first is done. References are found by a search of both
+repos and rewritten by hand, and a second reader checks both ends before the deletion is committed.
+A roadmap has its own hand steps (`rules-roadmap.md`, A roadmap moves by hand).
 
 ## Editing the roadmap
 
@@ -113,4 +109,5 @@ artifact, the one roadmap and its cross-product waits, which versions work toget
 with no repo, and the decisions settled between products. A contract with an artifact is led by
 the repo holding its files and tests, and the others cite it; a term lives where its code is; a
 decision, a page or queued work about one product is the repo's that builds it. What sits in the
-wrong repo moves with `jig move`, on your yes.
+wrong repo moves by hand, on your yes: a spec in each repo, the one that deletes waiting on the one
+that lands.

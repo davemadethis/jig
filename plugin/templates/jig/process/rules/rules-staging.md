@@ -86,11 +86,11 @@ holds numbers only. In a job's worktree it writes `new-<slug>.md` for the job's 
 metarepo's trunk takes records only by a merge, so there it refuses, naming a job. `jig rig --close` resolves only what rig
 marks built; a file resolve refuses there is left, named.
 
-A staged record, idea, page or section that moves a claim from another repo of the family
-carries the optional `moved-from: <repo>/<path>[ § <heading or id>]` header. `resolve` writes its
-moved-from line in `CHANGELOG.md` (`rules-decisions.md`, Moves) in the same change: for the one record
-the file holds (its `new-<slug>.md`, numbered with it at the merge), the page it wrote, or the section,
-named `<page> § <heading>` from the header. A file with the header holds one record.
+A spec that brings something in from another repo carries `moved-from: <repo>`, the sender's name
+alone, or its token where the sender is outside this repo's family (Moving between repos). Only a
+new spec with an `id` may carry it, and it keeps the line in `.jig/project/specs/`. `jig staging
+check` refuses the file while the sender holds no item, committed or not, whose `after:` names it as
+`<its target>:<its id>`; with the sender not on this machine it warns and passes.
 
 A batch whose files depend on each other says so in each file's optional `after:` header: the
 staged file names it waits for (`a` reads as `a.md`). The same line may name what the work waits on in the
@@ -148,3 +148,63 @@ and its real role ("the designer of repo-3f9a2c1b"), as `jig repos` prints it (`
 What a push may hold). `jig staging` prints the name beside a token, on this machine only. A chat needs access to `~/.config/jig/` (where
 `jig repos` keeps paths) and then to one repo's `.jig/project/staging/`; a sweep that skips what the target
 already has also reads its `.jig/project/specs/`, `.jig/project/roadmap.json` and `.jig/product/decisions/`.
+
+## The second reader
+
+Whoever writes a spec, a staged file or a move doesn't judge it alone: a second reader does, a fresh
+worker that has not seen the author's reasoning. It runs at tier 2, effort 2, or in a repo at its reviewer's settings (`jig roles`),
+and it reports and edits nothing.
+
+**What it is handed.** Every draft at once, and its sources: the staged files, specs or reports it
+came from, or a record of the conversation, the owner's messages verbatim and in order, with the
+author's proposals between them, marked as the author's. The record is not a summary of what was
+agreed: a summary is not this record, and neither is a designer's `record/` or a sketcher's
+`record.md`. It cannot see the repo, so it judges no code fact.
+
+**What it answers**, for each file:
+
+1. What do the sources raise that the draft leaves out or understates: a question the owner
+   held, a point left open?
+2. What does the draft call agreed, accepted or the owner's that the owner did not say,
+   including a quote that is not word for word?
+3. What does the draft add or overstate that the sources don't support, unmarked?
+4. What could a cold reader, building from the draft alone, not act on?
+5. Where does the draft contradict itself, or the other drafts beside it?
+
+The author fixes what it reports, then shows the owner its findings and what changed. Nothing the
+author filled in stands unmarked: it is marked in place or as an `Interpreted:` line.
+
+**With no reader** (the host can start no worker, or the worker errors, times out or returns no
+report), a staged file's `source:` ends `; unreviewed`, and the reply says the batch is staged
+unreviewed. A session that compacts after handing over the drafts, before the findings are fixed and
+shown, has no reader either: what the worker found is not in front of it. So too when it can't give
+the owner's messages verbatim: it hands the worker what it has, says so, and marks every file
+`; unreviewed`, since a reader working from a paraphrase can't catch a misquote copied into both. A
+file's `source:` is final once written: a spec, page or commit made from it carries that line exactly
+as its mark, so `; unreviewed` is never added or removed afterwards.
+
+## Moving between repos
+
+Anything moves between any two repos, in one family or none, by two specs and hand steps, on the
+owner's yes: a record, a page, a section or code. A roadmap joins its family's by
+its own hand steps (`rules-roadmap.md`, A roadmap moves by hand).
+
+1. **Two specs.** The receiver's says what lands there and where, carries `moved-from: <sender>`, and
+   names the receiver as its `target`, the moved text in its attachments folder where it helps. The
+   sender's says what is deleted there, and its header has `after: <receiver>:<the receiver's spec's
+   id>`. Draft both in the sender's `.jig/project/staging/`, where `jig item id` gives each its id.
+   Once the second reader has read both, run `jig staging check` on the receiver's, and `jig staging
+   resolve` there sends it to the receiver's staging.
+2. **The receiver lands it** in a job of its own, as any staged spec. A decision record or an idea
+   lands as `new-<slug>.md`, its Touches `none — moved from <sender>`, and a record's Replaces is
+   `nothing`: its chain stays with the sender. If the receiver's owner turns the file down, the
+   sender's spec is deleted; if only part of it lands, the sender's spec is cut to that part before
+   the owner takes the wait off.
+3. **The sender deletes it.** The wait is the confirmation: `jig open` refuses the sender's spec until
+   the receiver's is done. A record or an idea leaves with its move line (`rules-decisions.md`, Moves).
+4. **References.** Search both repos, a plain search, for the moved thing's id, its path and its name.
+   Each hit is rewritten by hand, in a job of the repo it is in, or listed in that repo's spec as left
+   alone. Each `cites.json` row that named it is changed to its new place and re-stamped.
+5. **The second reader again**, before the sender's deletion is committed: handed both specs and each
+   repo's diff, it answers whether anything that moved is now in both repos, in neither, or still named
+   by its old place.
