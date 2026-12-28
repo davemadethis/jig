@@ -43,6 +43,7 @@ Opens once 0.22.0, which carries `privacy-tokens` (its `jig privacy history`), i
 - Inside a family, names stay plain (the owner, 2026-12-15: "yes keep this exemption"; one family name per repo, in the jig config).
 - The old handoff notes keep their place in history, edited; every release stays, rewritten and re-pointed (the owner, 2026-12-07: "1a, 2a, 3a").
 - One repo at a time, each on its own word: every repo but jig is another repo, read-only without the owner's word.
+- The plan covers one repo, another flavor of jig, as the owner ruled on 2026-12-28. Every other repo waits for the owner to ask.
 
 ## Risks
 - Rewriting changes every later commit id; links to commits break.
