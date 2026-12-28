@@ -492,7 +492,7 @@ reader refuses to trust a file of the wrong shape, and release refuses it. A ses
 nothing here needs to change, and `jig cites stamp <cite>` writes its `hash` and `at` (the commit
 that re-stamps it is the record that someone read the change); or a spec for the change here, the
 row staying changed until that spec's work re-stamps it. A stamp writes `guarded` afresh. `jig cites stamp <cite> --hold <tag>`
-moves a held row. `jig gate` and `jig rig` report the rows and refuse nothing; `jig release`
+moves a held row. `jig gate`, `jig links` and `jig rig` report the rows and refuse nothing, `jig links` in the cited repo too; `jig release`
 refuses while any row is changed, missing, behind or not reached, naming each
 (`rules-release.md`).
 

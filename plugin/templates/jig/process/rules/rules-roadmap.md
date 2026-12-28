@@ -217,6 +217,17 @@ keeps one roadmap with no product level in it.
   roadmap` there and `jig update` each name with this step. The hook refuses the removal while the
   metarepo's roadmap holds none of its products. Its staged files and specs stay where they are,
   held there by their ids.
+- **Links.** `jig links` lists what ties this repo to others and isn't settled: cited text either side
+  hasn't re-read (`rules-docs.md`, Cites), each wait on another repo's item, however its `after:` names
+  it, with both states (the far one as `jig open` reads it, `not reached` where it finds none), each
+  scope other repos wait on, a ring of waits, a wait on an item its repo doesn't have, a move left half
+  done (the receiver's `moved-from:` item is done and the sender's spec waiting on it hasn't started),
+  one item in two repos, and an entry in no repo reached. Repos are tied by a cite, a wait, a `head` or
+  a `moved-from:`, whichever of the two holds it, or by the same `head`; `--all` lists the same for
+  every repo tied to this one, directly or through another. Each is read on its trunk, and in its
+  folders for a staged file or spec no commit has yet; one not on this machine is named once as not
+  reached. `jig rig` and `jig status` open with the count. It refuses nothing: whether a wait is still
+  real, or one is missing, is judged by who reads it.
 - **Unconfirmed waits.** A scope or phase may say what waits on it, `needed_by`, as it says
   what it waits on. A cross-product `after` the waited-on scope or phase doesn't
   confirm so is listed by `jig roadmap` in the metarepo and under rig's Waiting on you, for the

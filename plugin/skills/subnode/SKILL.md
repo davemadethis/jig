@@ -20,7 +20,7 @@ and the hubnode raises a session before briefing it. A model that differs from t
 version alone goes on.
 
 1. A brief to read first names no job yet: skip to `/jig:worker`, Reading first, and check in here when your kickoff comes.
-   Otherwise find your job on the board: `jig status` prints its manifest first. If this branch is on no job and your brief names
+   Otherwise find your job on the board: `jig status` prints its manifest above the board. If this branch is on no job and your brief names
    none of jig's checkouts, stop and ask the hubnode to open one. Never create a job branch,
    or a worktree, yourself.
 2. Work in the worktree your brief names, nowhere else: the job's worktree (a draft job's too:

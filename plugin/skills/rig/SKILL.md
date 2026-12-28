@@ -83,12 +83,12 @@ inline visual, it may; the sections and their contents stay these.
    (`unconfirmed`): the owner rules on it, and it blocks nothing; then each note a session left
    for the owner in `.jig/project/notes/` (`notes`), with what it waits on, which counts until the
    owner deletes it. In a family, then the
-   `Family` line rig opened with (`family`): its name, head and members, or the head not on this machine.
+   `Family` line rig printed near its top (`family`): its name, head and members, or the head not on this machine.
    It is a report, not a question, so it counts in neither number.
-5. **Cites:** each line of `cites` in the JSON, as printed: a row of `.jig/product/cites.json`
-   whose cited text changed, is missing, sits behind a newer tag or is in a repo not on this
-   machine, or what is wrong with the file. A report, not a question: the release refuses them,
-   and a session walks each with `jig cites`. Left out when there are none.
+5. **Links:** each `text` in the JSON's `links`, under its kind, as `jig rig` prints them: `open`, what
+   ties this repo to others and isn't settled (`.jig/process/rules/rules-roadmap.md`, Links), then `scopes` and
+   `not_reached`. A report, not a question: a session walks each cited text with `jig cites`, and the
+   release refuses while one of this repo's isn't read as stamped. Left out when there are none.
 6. **Running:** each open job with its step, who takes it, and whether it continues a session
    or starts one, as `jig rig` printed it from `jig next`; then each `fixing` feedback report
    with its group and its session.
