@@ -1,31 +1,4 @@
 {
-  "skills-ship-in-plugin": {
-    "spec": ".jig/project/specs/skills-ship-in-plugin.md",
-    "state": "gated",
-    "after": [],
-    "owns": [
-      "plugin/skills/database/",
-      "plugin/skills/esp-idf/"
-    ],
-    "shares": [
-      "plugin/templates/skills/",
-      "plugin/skills/hardware/SKILL.md",
-      "plugin/skills/init/SKILL.md",
-      "plugin/skills/update/SKILL.md",
-      "plugin/skills/help/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-data.md",
-      "docs/commands.md",
-      "docs/data.md",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/skills/database/**",
-      "plugin/skills/esp-idf/**",
-      "plugin/templates/skills/**",
-      "plugin/templates/jig/process/templates/hardware.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "moves-by-hand": {
     "spec": ".jig/project/specs/moves-by-hand.md",
     "state": "gated",

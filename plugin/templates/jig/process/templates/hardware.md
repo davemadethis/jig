@@ -48,7 +48,7 @@ TODO: one paragraph, what this board is and why the product uses it. Defined fro
 
 ## Skills
 <!-- Skills to load when writing code for this board, one line each saying why. Only skills
-     that exist: one jig ships (installed into the repo when listed here) or the repo's own. -->
+     that exist: one jig ships, or the repo's own. -->
 - TODO (e.g. `esp-idf` — the framework this board's firmware is built with)
 
 ## Invariants
