@@ -1,7 +1,7 @@
 {
   "coordinator-reads-heads": {
     "spec": ".jig/project/specs/coordinator-reads-heads.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [
       "links-report"
     ],
@@ -21,6 +21,7 @@
       "docs/metarepos.md",
       "docs/commands.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
