@@ -14,6 +14,7 @@ Source:
 - The owner, 2026-12-03 (from `cross-variant-staging`): "can hubs register repos in a .config file and can other hubs stage files to other repos simply by finding them through config, the way jig can? will it work on mac, windows, and pc? Ultimately I want version of jig to be cross-compatible in that they can both access the same repo list and use it to stage docs."
 - The owner, 2026-12-07 (from `cross-variant-staging`): "so they share one registered list, cjig needs fixes for windows, but jig hardcodes staging so may not find where cjig keeps it?", then "(1) settled" and "stage a spec to jig to design it's own method for compatibility in staging to cjig repos (or other future jig variants)".
 - The owner, 2026-12-26: "fold cross-variant-staging into cross-flavor-interop and drop its repo-list key".
+- The owner, 2026-12-28: "start cross-flavor-interop once the interop wave has merged".
 - The owner, 2026-12-19: mandated 4 cross-flavor interoperability requirements across every jig variant: (1) find any registered repo by `reponame` regardless of flavor, (2) stage across flavors, (3) store owner notes and reports in `<dir>/project/notes/` and `<dir>/project/documents/` (never `docs/`), and (4) pick up and finish each other's jobs, roadmaps, and waves with a read-only JSON envelope and the target's own launcher.
 - The owner, 2026-12-23/24, in the Second Trim session: "We just want jig to lack the old way and define the new way and test after update that the new way is followed" (so no legacy shape is read).
 - The owner, 2026-12-23: "For the two smaller ones, I think you have enough context to know how to rule on these: new design supersedes, the fallback gets ruled out like 6." (so the registry holds names and paths with no fallback read).
@@ -22,6 +23,9 @@ Source:
 
 Build after `interoperability-contract-doc`
 Build after `family-declaration`
+Build after `three-folder-boundary`
+Build after `interop-feedback-contract`
+Build after `unified-exports`
 
 ## Intent
 

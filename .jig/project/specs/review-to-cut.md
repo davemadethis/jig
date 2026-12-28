@@ -6,9 +6,9 @@ change: new
 destination: .jig/project/specs/review-to-cut.md
 source: the owner / 2026-12-24
 ---
-# review-to-cut: after the modules exist, trace the eight parts second trim left alone and bring the owner what could go
+# review-to-cut: after the modules exist, trace the seven parts second trim left alone and bring the owner what could go
 
-Source: the owner, 2026-12-24: "we can stage a review-to-cut of the 8 parts staged and scheduled for AFTER modules/refactor rather than tackling it here and now." Of survey, review and handoff, and items, 2026-12-24: "this will come at the very very end". Of the other candidates, 2026-12-23: "Hold on the not-ready items".
+Source: the owner, 2026-12-24: "we can stage a review-to-cut of the 8 parts staged and scheduled for AFTER modules/refactor rather than tackling it here and now." Of survey, review and handoff, and items, 2026-12-24: "this will come at the very very end". Of the other candidates, 2026-12-23: "Hold on the not-ready items". 2026-12-28, on an eighth part this listed: "take designers and sketchers off the review-to-cut list".
 
 Build after `jig-modules`
 Build after `tests-by-module`
@@ -18,7 +18,7 @@ Build after `handoff-review-flow`
 
 ## Intent
 
-The owner wants jig halved. Second trim cut what ties repos together and left eight parts of jig unexamined. Once those parts are modules of their own, trace each one, sort what it holds, and put to the owner what could be cut, moved to a skill or merged, each as a decision he answers. This job changes no code. It ends in a report and, for each cut he approves, a staged spec.
+The owner wants jig halved. Second trim cut what ties repos together and left seven parts of jig unexamined. Once those parts are modules of their own, trace each one, sort what it holds, and put to the owner what could be cut, moved to a skill or merged, each as a decision he answers. This job changes no code. It ends in a report and, for each cut he approves, a staged spec.
 
 ## Givens
 
@@ -31,9 +31,8 @@ Sizes are lines of `jig.py` counted on 2026-12-23, before second trim. Recount e
 | Items | 1,019 | Not traced. Seen on 2026-12-24: the staging command is its largest function at about 300 lines; it also holds the staging check, splitting and joining items, ids and headers, and turning a staged file into a spec |
 | Update's hand-step lists for records and ledgers | 713 | Listed as a candidate; depends on every repo having done its hand steps |
 | Rig | 620 | Listed as a candidate; it only reports |
-| Designer and sketcher | about 180, and two skills | Listed as a candidate; depends on whether designers are used |
 | The skills | 4,211 across 30 | Listed as a candidate; the hubnode's and the decision card's are the largest |
-| Little-used commands | not sized | Listed as candidates: `hook`, `ideas`, `sketcher`, `glossary`, `share`, `designer`, `reserve`. Two more that were candidates, `pause` and `done-elsewhere`, go with `stubnodes-go.md` |
+| Little-used commands | not sized | Listed as candidates: `hook`, `ideas`, `glossary`, `share`, `reserve`. Two more that were candidates, `pause` and `done-elsewhere`, go with `stubnodes-go.md` |
 
 - `[seen]` The owner, 2026-12-23, on survey: "we'd have to discuss survey's parts". On the rest: "what else can be cut??"
 - `[seen]` The owner, 2026-12-23, when two commands were first listed as candidates because he never types them: "Why would we remove those commands? The hubnodes use them not me." So a command is little-used only if no skill, rule or session uses it either.
@@ -64,7 +63,7 @@ Filled in by the trim session (the session that wrote second trim's specs):
 
 ## Done when
 
-- [ ] A report in `.jig/project/documents/` has, for each of the eight parts, its line count at the start, a row per function with its class and callers, and the candidates with their lines.
+- [ ] A report in `.jig/project/documents/` has, for each of the seven parts, its line count at the start, a row per function with its class and callers, and the candidates with their lines.
 - [ ] Each trace was checked against the code by a second pass, and the report says how many rows that pass changed.
 - [ ] Each candidate was put to the owner and has his answer in the report, quoted and dated.
 - [ ] Each approved cut is a staged spec that passes `jig staging check`.
@@ -86,7 +85,7 @@ Filled in by the trim session (the session that wrote second trim's specs):
 ## Alternatives considered
 
 - Trace the parts now, before the modules exist: rejected by the owner, who scheduled it "for AFTER modules/refactor". Each part is easier to trace as its own file with its imports stated. Reason is [seen].
-- One spec per part: rejected because the eight share one method and one question to the owner, and a cut in one part often frees a helper in another. Reason is [assumed].
+- One spec per part: rejected because the seven share one method and one question to the owner, and a cut in one part often frees a helper in another. Reason is [assumed].
 
 ## Roles
 <!-- filled by jig staging resolve -->

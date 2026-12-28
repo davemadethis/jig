@@ -91,3 +91,10 @@ Staging also saves an entry, by the same steps, for what was staged only, not fo
 Read from plugin 0.23.0, not from trunk: `skills/designer`, `skills/sketcher`, `skills/help`, `skills/hubnode`, `skills/relay`, `skills/repos` and `skills/stage`; `rules-inbox.md` (Designers) and `rules-staging.md`; and in `jig.py`, `cmd_designer`, `cmd_sketcher`, `sketches`, `drop_designer` and their messages.
 
 The spec `review-to-cut.md` lists the designer and sketcher parts, and both commands, as candidates to cut, depending on whether designers are used. Interpreted: this request means they are.
+
+## Owner's answers
+
+The two questions under Open are answered. On `/jig:checkpoint`, which this file left to check: it is built (690986c0) and released in 0.24.0, so this request changes it.
+
+- 2026-12-28, on the handoff's shape: "give each designer session its own handoff file"
+- 2026-12-28, on designers across repos: "make designers equal within one repo, and keep today's rule across repos"

@@ -8,8 +8,7 @@
       "code": [
         "plugin/templates/jig/jig.py",
         "plugin/skills/**",
-        "plugin/templates/jig/process/templates/hardware.md",
-        "plugin/templates/skills/**"
+        "plugin/templates/jig/process/templates/hardware.md"
       ],
       "depends": [
         "jobs",
@@ -35,7 +34,7 @@
       "code": [
         "plugin/templates/jig/jig.py",
         "plugin/templates/jig/process/rules/rules-data.md",
-        "plugin/templates/skills/database/**"
+        "plugin/skills/database/**"
       ],
       "depends": [
         "records"
@@ -111,8 +110,6 @@
         "meta_docs",
         "family",
         "ideas_meta",
-        "moves",
-        "move",
         "inbox",
         "designer",
         "repos",
