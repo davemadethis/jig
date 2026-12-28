@@ -137,8 +137,7 @@ Then it builds and tests the result on its own, with the `check` command `export
 Only then does it commit it to the public clone as one commit, tagged with the release. A public whose
 files the release left unchanged gets no commit and no tag. It never
 pushes: you read the diff the publisher reports, and the push waits for your word.
-`python3 .jig/jig.py export --check` confirms each public's tag is the export, file for file, or that the release left it unchanged, and
-`python3 .jig/jig.py family` shows each public's state.
+`python3 .jig/jig.py export --check` confirms each public's tag is the export, file for file, or that the release left it unchanged.
 
 What strangers send back, issues and pull requests, you read on the public remote: no session
 reads them. A change worth making becomes a job in the private repo. The rules are

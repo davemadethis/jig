@@ -1,11 +1,13 @@
 ---
 name: database
-description: Model a PostgreSQL database to jig's data rules (rules-data.md) - schema and names, the owner's word on every new table, the dataset pair, roles and keys. Load before adding or changing a table, view, index, role or migration.
+description: Model a PostgreSQL database to jig's data rules (rules-data.md) - schema and names, the owner's word on every new table, the dataset pair, roles and keys. Only for a repo whose jig config sets `data` - load it there before adding or changing a table, view, index, role or migration.
 platform: PostgreSQL 15+ (the owner's apps run on Neon)
 verified: false
 sources:
 - a senior database administrator's modeling rules, given by the owner 2026-12-08
 ---
+
+If this repo holds `.claude/skills/database/SKILL.md`, read that instead and stop: it is the repo's own version (to make one, copy this folder there without this line).
 
 <!-- Examples use schema `acme`, system `orders`. -->
 
@@ -82,7 +84,7 @@ create index orders_dataset_rows_foreign_key_idx on acme.orders_dataset_rows (fo
 ```
 
 What the columns hold, as far as is known:
-- `char1`..`bool5`: blank typed slots. Each dataset uses the ones it needs and its view names them.
+- `char1`..`bool5`: empty typed slots. Each dataset uses the ones it needs and its view names them.
 - `primary_key`: the name the dataset's key would have had as a table.
 - `group_order`: probably the order of rows within a dataset. A reading, not the source's word.
 - `foreign_key`: probably the key of the record a row belongs to, such as the customer whose custom fields these are. A reading. The database cannot check it.

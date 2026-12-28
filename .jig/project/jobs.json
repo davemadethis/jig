@@ -1,55 +1,4 @@
 {
-  "skills-ship-in-plugin": {
-    "spec": ".jig/project/specs/skills-ship-in-plugin.md",
-    "state": "claimed",
-    "after": [],
-    "owns": [
-      "plugin/skills/database/",
-      "plugin/skills/esp-idf/"
-    ],
-    "shares": [
-      "plugin/templates/skills/",
-      "plugin/skills/hardware/SKILL.md",
-      "plugin/skills/init/SKILL.md",
-      "plugin/skills/update/SKILL.md",
-      "plugin/skills/help/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-data.md",
-      "docs/commands.md",
-      "docs/data.md",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/skills/database/**",
-      "plugin/skills/esp-idf/**",
-      "plugin/templates/skills/**"
-    ],
-    "reserved": {}
-  },
-  "moves-by-hand": {
-    "spec": ".jig/project/specs/moves-by-hand.md",
-    "state": "claimed",
-    "after": [
-      "bug-section-list"
-    ],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "plugin/templates/jig/process/rules/rules-staging.md",
-      "plugin/templates/jig/process/rules/rules-docs.md",
-      "plugin/templates/jig/process/rules/rules-roadmap.md",
-      "plugin/skills/stage/SKILL.md",
-      "plugin/skills/hubnode/SKILL.md",
-      "docs/commands.md",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/skills/reviewer/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-decisions.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
-      "docs/metarepos.md",
-      "plugin/skills/drafter/SKILL.md",
-      "plugin/skills/investigator/SKILL.md"
-    ],
-    "reserved": {}
-  },
   "links-report": {
     "spec": ".jig/project/specs/links-report.md",
     "state": "claimed",
@@ -65,7 +14,9 @@
       "plugin/skills/hubnode/SKILL.md",
       "docs/commands.md",
       "tests/smoke.sh",
-      "CHANGELOG.md"
+      "CHANGELOG.md",
+      "plugin/skills/subnode/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-repos.md"
     ],
     "reserved": {}
   },
@@ -88,7 +39,8 @@
       "CHANGELOG.md",
       "docs/workflows.md",
       "docs/jobs.md",
-      "docs/metarepos.md"
+      "docs/metarepos.md",
+      "docs/commands.md"
     ],
     "reserved": {}
   }

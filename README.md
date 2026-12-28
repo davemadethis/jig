@@ -99,7 +99,8 @@ effort:
 
 **9. Merge.** On your word, the hubnode runs `python3 .jig/jig.py merge greeting`. The job's
 entry leaves the board in the merge commit. Its worktree and branch go away, and so does
-its branch on your remote.
+its branch on your remote. A push waits for your word too, and it runs in this checkout: the
+hook refuses one made from a worktree.
 
 Every step above belongs to a [workflow](docs/glossary.md#workflow), and each subnode takes one
 role in it. At any point, `python3 .jig/jig.py next` says what each job needs next and who
@@ -107,18 +108,22 @@ takes it.
 
 ## 🛠️ Beyond one session
 
+- **Waves.** `/jig:wave` plans several jobs at once: what would collide, the files they share,
+  and the sessions it takes. On your yes, it starts every worker. A worker whose job has to wait
+  reads its spec and sends a short plan first. [More](docs/workflows.md).
 - **Designers and sketchers.** A [designer](docs/glossary.md#designer) is a design session for a
   repo, or for one product in it, kept outside the repo. It keeps your running record of what
   it designs and never edits the repo. A [sketcher](docs/glossary.md#sketcher) sketches for one
-  designer, and the designer stages a ready sketch. Start one by saying "you're the sketcher
-  for the widget in fw".
+  designer. Either one stages a ready sketch, on your word. Start one by saying "you're the
+  sketcher for the widget in fw".
 - **Privacy.** In a repo with a public remote, your name, email, home folders, machine
   username and session ids never enter a commit. Your other repos appear only as a token,
   `repo-` and 8 hex digits, unless their configs name the same family head as this one's. The
   commit hook checks what each commit adds, and pre-push checks again.
   `jig privacy history` lists what older commits already hold. [More](docs/hooks.md#git-hooks).
 - **Exports.** A private repo can publish one or more public repos. `jig export` writes each
-  release into a public clone as one commit, with its private parts cut, and never pushes.
+  release into a public clone as one commit, with its private parts cut, and never pushes. A
+  release that changes nothing in a public leaves that public alone.
   `/jig:publisher` reads that diff before you push it. [More](docs/workflows.md#exports).
 - **Grants.** `/jig:grant` lends your word on merges and rulings to one session for a while:
   for a few hours, until a time, or until a wave or a scope is done. A push still waits for you.
@@ -128,6 +133,11 @@ takes it.
   tag. [More](docs/workflows.md#coordinators).
 - **Decisions.** `/jig:decide` puts every decision waiting on you in one card, with a
   recommended answer for each, and turns your picks into one reply.
+- **Steps for you to do.** `/jig:walkthrough` takes the steps a session just handed you and gives
+  them to you one at a time. `/jig:usher` sets up hosting, data, secrets and other modules from a
+  template repo of your own, and shows each command before it runs.
+- **Firmware.** Set `"firmware": true` in a repo's config, or list a board, and it gets rules for
+  memory, stacks and interrupts, with a check on its C files and the built image.
 - **Databases.** Set `data` in a repo's config and it gets a standard for its PostgreSQL
   database: names, table shapes, privacy and security. `jig schema check` reads the schema and
   names each rule it breaks. `jig schema setup` marks your development database, and with
