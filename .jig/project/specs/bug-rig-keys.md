@@ -56,7 +56,8 @@ A rig run judges only items that are new or whose keyed sources changed, and ask
 - [ ] The rig skill has no more words than before (`wc -w`), and says:
   - step 1: `judged` is null when there is none "or what it was made from changed since"
   - step 1, in place of "never judge it again in this run": before a stored call's question is drawn or its spec written, `/jig:rig auto` included, check that it still holds, and judge it again if not
-  - step 1: a file that needs no answer from the owner is `ready`; one that only waits on other work names the wait in its `recommend`, and its spec is neither offered nor written until that lands
+  - step 1: a file that needs no answer from the owner is `ready`; one that only waits on an item its own text names (a staged file, a spec, `<repo>:<item id>`) gets that item, by its id, in its `after:` header before its call is stored, the run saying which file it changed and committing a tracked one on trunk, and its spec is neither offered nor written until that lands; a wait on anything else is a question to the owner, so the file is `open`
+  - `/jig:rig auto` writes specs only from ready staged files whose `opens` is `now`, and Never names the added wait beside the cycle's edit
   - § 4: "Opening a job changes the board, and a changed board voids every stored judgment" and "The file changed, so the next run judges it again" go, with the closing words about seeing items move
 
   Source: Correction
@@ -71,7 +72,7 @@ Answered. The owner, 2026-12-26: "rig: re-read a staged file only when the file 
 
 ## Decisions
 - The owner, 2026-12-26: "rig: re-read a staged file only when the file changes".
-- Interpreted: a file that only waits on other work is `ready`, its wait in `recommend`, so the owner's rule holds with no exception (the hubnode, 2026-12-28).
+- Interpreted: a file that only waits on an item its own text names is `ready`, that item in its `after:` header, where jig computes the wait, and its judgment stored after that one edit; a wait on anything else is a question to the owner, so the file is `open`. Nothing re-reads an unchanged file (the hubnode, 2026-12-28).
 
 ## Out of scope
 - Storing several judgments in one call, or a cheaper `--store-put`: after this, a run stores only what changed, so the cost is a few calls, not one per item.
