@@ -78,8 +78,10 @@ a file in `.jig/process/deferred/`, or on a milestone a workaround record. `/jig
 `.jig/process/templates/retro.md` before `jig release`: a record, never edited after. It names
 each deferred file it read in `.jig/process/deferred/` (one per job, written by `jig handoff`,
 `rules-handoff.md`), and each finding's outcome on the owner's word, let go with the owner's
-reason or staged, named by its item id; in the same commit it deletes the deferred files it settled. The
-retro asks the owner in batches, and before 1.0.0 it may group optionals by job.
+reason or staged, named by its item id; in the same commit it deletes the deferred files it settled. It
+asks by job about each should-fix finding still in the code, and any optional by which something
+private could get out, or work or data be lost. All the rest go in one question that names each:
+the owner says which to stage, and one reason may let the others go.
 
 `jig release` refuses while `.jig/process/deferred/` holds a file and no retro exists for the
 version, or the retro doesn't name it, naming `/jig:retro`. A milestone (`--milestone`, or

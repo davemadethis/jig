@@ -125,7 +125,8 @@ a rename changes both of its paths: R3–R5 and R9 count each.
   number matching a counter's `pattern` exist where trunk had none, and the branch doesn't
   hold it, is refused; merging a job takes the numbers it holds, and so does the gate's
   scratch checkout of it (a detached HEAD off trunk); a detached trunk holds nothing. Numbers compare as numbers: `D-002` is 2. A number trunk already has
-  is taken by nobody, however many times the change adds it (Reserved numbers).
+  is taken by nobody, however many times the change adds it. A number below trunk's highest is
+  refused even to the job that holds it (Reserved numbers).
 - **R7** Workaround comments and records move together, per file: a change adding a
   `WORKAROUND:` comment to code adds its record, `.jig/process/workarounds/new-<slug>.md` from
   `.jig/process/templates/workaround.md`, whose Where names the file; a record is deleted only in
@@ -197,8 +198,13 @@ holds) + 1, so two jobs open at once never get the same number. `jig reserve <jo
 hands an open job another by the same rule; it then holds a list. Nothing stores a "next":
 the files say what is taken, and a counter without `pattern` and `files` is refused.
 
-A job holding step N lists the job holding N−1 in `after`, so they merge in order: a
-database already past a number never runs a step of that number that merges later.
+Jobs merge as they are ready, whatever number they hold; of two gated, the lower number merges
+first. A database already past a number never runs a step of that number that merges later, so
+R6 refuses a number below trunk's highest: as trunk was where the branch left it for a commit
+on the branch, and as trunk is now at a sync, the gate and the merge. The job takes another
+from `jig reserve` and renumbers its step in its sync. The number it leaves is a gap, harmless
+to a runner, which compares numbers and doesn't count them. A job waiting in `after` reserves
+its number when it starts.
 
 ## Hooks are opt-in per checkout
 

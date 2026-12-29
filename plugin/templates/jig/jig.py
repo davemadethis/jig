@@ -1473,16 +1473,17 @@ def doc_owners(board: "Board", path: str) -> list[str]:
             if matches(path, globs)]
 
 
-def highest_on_trunk(board: "Board", counter: str, spec: dict) -> int:
+def highest_on_trunk(board: "Board", counter: str, spec: dict, rev: str = "") -> int:
     """The highest value of a counter actually present on trunk, so a number taken
-    outside the board is never handed out again."""
+    outside the board is never handed out again. With REV, at that commit instead."""
+    rev = rev or board.trunk
     if not isinstance(spec, dict) or not spec.get("pattern"):
         return 0
     pat = re.compile(spec["pattern"], re.M)
     top = 0
-    for f in git("ls-tree", "-r", "--name-only", board.trunk).splitlines():
+    for f in git("ls-tree", "-r", "--name-only", rev).splitlines():
         if f and matches(f, spec.get("files") or ["**"]):
-            for m in pat.finditer(git("show", f"{board.trunk}:{f}")):
+            for m in pat.finditer(git("show", f"{rev}:{f}")):
                 try:
                     top = max(top, int(m.group(1)))
                 except ValueError:
@@ -1514,6 +1515,7 @@ def reserved_refusals(root: Path, board: "Board", holds: dict[str, set[int]],
     and editing or moving a match nets to zero. A counter with "unique" also refuses a number
     whose count rises past one: a second migration 17 is a collision of its own. Numbers
     compare as ints, so D-002 is the 2 a job holds; a refusal shows the text it matched.
+    A number below the base's highest is passed: a runner already there would never run it.
     With TAKES false (no job open, so nobody to collide with) only "unique" is checked."""
     out: list[str] = []
     # A counter without a pattern matches nothing; update refuses one.
@@ -1565,6 +1567,9 @@ def reserved_refusals(root: Path, board: "Board", holds: dict[str, set[int]],
             elif n not in held:
                 out.append(f"R6 this change takes {counter} {got}, but {who} holds "
                            f"{counter} {', '.join(str(h) for h in sorted(held))}")
+            elif before and n < max(before):
+                out.append(f"R6 {counter} {got} is passed: {board.trunk} has {shown[max(before)]}. Ask the "
+                           f"hubnode for another (`jig reserve <job> {counter}`) and renumber")
     return out
 
 
@@ -2922,35 +2927,49 @@ def live_locks(paths, keep: bool = False) -> list[tuple[Path, dict]]:
 
 def pool_state(qdir: Path) -> dict:
     """The runs holding a slot (by run id, arrival order), the runs waiting for one, each run's
-    tokens, and the open asks for a token, oldest first. Read under PoolLock."""
+    tokens, how many of them are its block, and the open asks for a token, oldest first. Read
+    under PoolLock."""
     # Slot files stay: one is a fixed name every waiter opens, so removing a free one could
     # leave two runs each locking its own file of the same name.
     runs = {h.get("run", p.stem): h for p, h in live_locks(qdir.glob("slot-*.lock"), keep=True)}
     tokens = {r: 0 for r in runs}
+    blocks = {}
     for p in [*qdir.glob("block-*"), *qdir.glob("taking-*")]:
         r = p.name.partition("-")[2]
         if r not in runs:
             remove_file(p)       # its run ended
         elif p.name.startswith("block-"):
-            tokens[r] += int(read_text(p) or 0)
+            blocks[r] = int(read_text(p) or 0)
+            tokens[r] += blocks[r]
     for p, h in live_locks(qdir.glob("tok-*.lock")):
         if h.get("run") in tokens:
             tokens[h["run"]] += 1
     asks = [(h.get("run", ""), p) for p, h in live_locks(qdir.glob("ask-*.lock"))]
     waiting = [h for _, h in live_locks(qdir.glob("wait-*.lock"))]
-    return {"runs": dict(sorted(runs.items())), "tokens": tokens, "asks": asks, "waiting": waiting}
+    return {"runs": dict(sorted(runs.items())), "tokens": tokens, "blocks": blocks, "asks": asks,
+            "waiting": waiting}
+
+
+def free_below_minimum(state: dict, budget: int, minimum: int) -> int:
+    """The tokens free to a run below its minimum: what a block holds past its own doesn't count
+    against it. A section's token is back in minutes, but a block's only when its command ends,
+    so a run behind one would hold a slot and wait for all of it."""
+    return budget - sum(state["tokens"].values()) + \
+        sum(max(0, n - minimum) for n in state["blocks"].values())
 
 
 def next_token_to(state: dict, budget: int, minimum: int) -> Path | None:
     """The ask the next free token goes to: the earliest run under its minimum that asks, or
-    else the earliest run that asks; within a run, its oldest ask. None when no token is free."""
-    if sum(state["tokens"].values()) >= budget:
-        return None
+    else the earliest run that asks; within a run, its oldest ask. None when no token is free
+    to it: only a run under its minimum passes the budget, and only behind a block."""
     asking = sorted({r for r, _ in state["asks"] if r in state["runs"]})
     under = [r for r in asking if state["tokens"][r] < minimum]
-    if not asking:
+    if under and free_below_minimum(state, budget, minimum) > 0:
+        run = under[0]
+    elif asking and sum(state["tokens"].values()) < budget:
+        run = asking[0]
+    else:
         return None
-    run = (under or asking)[0]
     return min(p for r, p in state["asks"] if r == run)
 
 
@@ -2963,9 +2982,10 @@ def take_token(qdir: Path, run: str, s: dict, block: bool = False, size: bool = 
     """Wait for one token for RUN, in the pool's order. A section's token is a lock file it
     holds, returned, however it ends, when the lock frees; a run's block of tokens (block=True)
     is a count in block-<run>, which lives as long as the run's slot, and which a run that
-    asks for its own tokens (taking-<run>) stops adding to. With SIZE, the block's first token,
-    it returns the block's size, read under the same lock that grants the token: every free
-    token when no run waits behind, else the minimum."""
+    asks for its own tokens (taking-<run>) stops adding to. With SIZE, the block's first take,
+    it returns the block's size and how many of it are still to come: every free token when no
+    other run waits for a slot or a token, else the minimum, and never less. What is free of it
+    is taken under the lock that sizes it, so the next run is sized by what this one was told."""
     ask = try_lock(qdir / f"ask-{run_id()}.lock")
     stamp(ask, {"run": run, "pid": os.getpid()})
     try:
@@ -2977,12 +2997,15 @@ def take_token(qdir: Path, run: str, s: dict, block: bool = False, size: bool = 
                 if block and (qdir / f"taking-{run}").exists():
                     return None
                 if next_token_to(st, s["budget"], s["minimum"]) == Path(ask.name):
-                    want = s["minimum"] if st["waiting"] else \
-                        max(s["minimum"], s["budget"] - sum(st["tokens"].values()))
                     if block:
-                        b = qdir / f"block-{run}"
-                        write_text(b, str(int(read_text(b) or 0) + 1 if b.exists() else 1))
-                        return want if size else None
+                        want = got = 1
+                        if size:
+                            others = any(r != run and r in st["runs"] for r, _ in st["asks"])
+                            want = s["minimum"] if st["waiting"] or others else \
+                                max(s["minimum"], s["budget"] - sum(st["tokens"].values()))
+                            got = min(want, free_below_minimum(st, s["budget"], s["minimum"]))
+                        write_text(qdir / f"block-{run}", str(st["blocks"].get(run, 0) + got))
+                        return (want, want - got) if size else None
                     tok = try_lock(qdir / f"tok-{run_id()}.lock")
                     stamp(tok, {"run": run, "pid": os.getpid()})
                     return tok
@@ -3109,20 +3132,19 @@ def cmd_queue(root: Path, args) -> int:
                           file=sys.stderr, flush=True)
                     said = True
                 time.sleep(POLL)
-        stamp(slot, info)
+        # Its time in the listing is the run's, not the wait's before it.
+        stamp(slot, dict(info, since=int(time.time())))
     finally:
         wait.close()
         remove_file(Path(wait.name))
     try:
         # A command that never asks for a token still uses cores: it holds a block of them from
-        # its start to its end. All that are free when no run waits behind it, else its minimum.
-        # It starts on the first; the rest arrive as the pool hands them over, and stop arriving
-        # once the command asks for tokens itself, so a run that does starts on one token. Its
-        # size is read when the first is granted, not when the slot was: a run that waited for a
-        # token while an earlier one held them all finds them free once it ends.
-        want = take_token(qdir, me, s, block=True, size=True)
+        # its start to its end. It starts on what is free of its block; behind sections the rest,
+        # up to its minimum, arrives as they end, and stops arriving once the command asks for
+        # tokens itself.
+        want, due = take_token(qdir, me, s, block=True, size=True)
         import threading
-        threading.Thread(target=lambda: [take_token(qdir, me, s, block=True) for _ in range(want - 1)],
+        threading.Thread(target=lambda: [take_token(qdir, me, s, block=True) for _ in range(due)],
                          daemon=True).start()
         env = dict(os.environ, JIG_QUEUE_RUN=me, JIG_QUEUE_WIDTH=str(want),
                    JIG_QUEUE_SLOT=str(number))
@@ -3269,6 +3291,14 @@ def cmd_merge(root: Path, args) -> int:
                 later.append(f"job {on} holds {k} {', '.join(map(str, sorted(nums)))}, after "
                              f"{name}'s {', '.join(map(str, sorted(used[k])))}: it syncs before "
                              "its next handoff")
+    # Only what this merge passes: a number passed before was named then, and may be replaced by now.
+    for k, spec in (board.data.get("reserve") or {}).items():
+        holders = [(on, n) for on, ol in board.jobs.items() if on != name
+                   for n in sorted(held_numbers(ol).get(k, ()))]
+        if holders:
+            was, now = highest_on_trunk(board, k, spec), highest_on_trunk(board, k, spec, branch)
+            later += [f"job {on}'s {k} {n} is passed: {trunk} has {now}. Run `jig reserve {on} {k}` and commit "
+                      f"{JOBS}; then {on} syncs and renumbers" for on, n in holders if was < n < now]
     board.jobs.pop(name)
     board.save()
     git("add", "--", JOBS, check=True)

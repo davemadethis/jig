@@ -2265,6 +2265,40 @@ msg="merge: the remote deletion is leased to the tip it tested: a branch moved s
 expect_pass sh -c "grep -q 'left lease-x on origin: it moved past .* Fetch it and see what it holds' '$MR/lease.out' && ! grep -q 'git push origin --delete' '$MR/lease.out' && test -n \"\$(git ls-remote origin refs/heads/lease-x)\""
 }
 
+# ---------------------------------------------------------------- reserved numbers and merge order
+sec_reserve_order() {
+# Jobs merge as they are ready: SA holds step 3 and is passed by SB's 4, once gated and never synced, once at its sync.
+SO="$T/sorder"; mkdir -p "$SO" && cd "$SO" && git init -q -b main && git config user.email t@t && git config user.name t
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p steps && printf -- '-- step 1\n' > steps/one.sql && printf -- '-- step 2\n' > steps/two.sql
+git add -A && git commit -qm init && $J init --visibility private >/dev/null
+board "b['reserve'] = {'step': {'pattern': r'^-- step (\\d+)', 'files': ['steps/*.sql']}}"
+git add -A && git commit -qm config
+for j in SA SB; do $J open $j --reserve step >/dev/null; done; git add -A && git commit -qm "open SA SB"
+sjob() {  # sjob <job> <step>: build its step, review, hand off
+  ( cd "$SO/.git/jig/worktrees/$1" && printf -- '-- step %s\n' "$2" > "steps/$1.sql" && git add -A && git commit -qm "$1 step $2" \
+    && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note $1" ); }
+sjob SA 3 && sjob SB 4 && gated SA && gated SB
+out=$($J merge SB 2>&1); rc=$?
+msg="reserve order: the ready job merges past a lower number, and the merge names it passed with the jig reserve to run"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q \"^job SA's step 3 is passed: main has 4. Run .jig reserve SA step. and commit\"" "$out"
+out=$($J merge SA 2>&1); rc=$?
+msg="reserve order: a job gated before it was passed, and never synced, is refused at its merge, naming trunk's highest"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R6 step 3 is passed: main has 4' && ! git cat-file -e HEAD:steps/SA.sql" "$out"
+git merge --abort
+out=$($J gate SA 2>&1); rc=$?
+msg="reserve order: its gate is refused the same way"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R6 step 3 is passed: main has 4'" "$out"
+cd "$SO/.git/jig/worktrees/SA"; out=$($J sync 2>&1); rc=$?
+msg="reserve order: its sync is refused the same way"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R6 step 3 is passed: main has 4'" "$out"
+( cd "$SO" && $J reserve SA step >/dev/null && $J mark SA ready >/dev/null 2>&1 )   # mark commits the board, the new number with it
+msg="reserve order: with another number reserved and the step renumbered, the sync commits and the job merges"
+git merge --abort; $J sync >/dev/null 2>&1; printf -- '-- step 5\n' > steps/SA.sql && git add -A && git commit -q --no-edit
+$J reviewed >/dev/null && $J handoff >/dev/null 2>&1; foldin; git add -A && git commit -qm "note SA again"
+cd "$SO"; gated SA; $J merge SA >/dev/null 2>&1; rc=$?
+expect_pass sh -c "test $rc = 0 && git show HEAD:steps/SA.sql | grep -qx -- '-- step 5' && ! grep -q '\"SA\"' .jig/project/jobs.json"
+}
+
 # ---------------------------------------------------------------- repos
 sec_repos() {
 export JIG_CONFIG="$T/repos-cmd.json"
@@ -10210,8 +10244,6 @@ expect_pass sh -c "$Jq queue --full -- touch '$T/F2' && test -e '$T/F2' && echo 
 touch "$T/endF"; wait $p1
 
 # The slot a run holds, told by JIG_QUEUE_SLOT: s1 and s2 overlap, s1t is a section of s1's run.
-# s2 starts once s1's section has run: it takes every token and gives none back, so an s1 still
-# waiting for its first would wait until s2 ends.
 $Jq queue -- sh -c "echo \$JIG_QUEUE_SLOT > '$T/s1'; $Jq queue --token -- sh -c 'echo \$JIG_QUEUE_SLOT' > '$T/s1t'; $(waitfor endS)" & p1=$!
 upto "test -s '$T/s1t'"
 $Jq queue -- sh -c "echo \$JIG_QUEUE_SLOT > '$T/s2'; $(waitfor endS)" & p2=$!
@@ -10273,15 +10305,52 @@ touch "$T/endT2"; wait $p2
 msg="tokens: with a run waiting behind it, it holds only its minimum"
 expect_pass sh -c "for i in \$(seq 50); do test -s '$T/w3' && break; sleep 0.2; done; test \$(cat '$T/w3') = 2"
 touch "$T/endT1"; wait $p1 $p3 $p4
-# Its block is sized when its first token is granted: one that waited behind a run holding
-# every token finds them all free once that run ends.
+# What a block holds past its minimum holds back no run below its own.
 $Jq queue -- sh -c "$(waitfor endW1)" & p1=$!
 upto "$Jq queue | grep -q 'tokens 5'"
-$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/w5'" & p2=$!
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/w5'; $(waitfor endW5)" & p2=$!
+msg="tokens: behind a block of every token, a second command starts at once with its whole minimum"
+expect_pass sh -c "for i in \$(seq 50); do test -s '$T/w5' && break; sleep 0.2; done; test \$(cat '$T/w5') = 2 && $Jq queue | grep -q 'endW5.*tokens 2  for' && $Jq queue | grep -q 'endW1.*tokens 5  for'"
+# Not a wait: a run held back by the block would never end while the block does not.
+touch "$T/endW5"; upto "$Jq queue | grep -qx 'running: 1'"
+$Jq queue -- sh -c "$(eight r3)" > /dev/null 2>&1 & p3=$!
+msg="tokens: behind that block a run of sections runs its minimum of them at once, and no more"
+expect_pass sh -c "$(declare -f on); for i in \$(seq 50); do test \$(on r3) = 2 && break; sleep 0.2; done; sleep 1; test \$(on r3) = 2 && kill -0 $p1"
+touch "$T/endW1"; endall r3; wait $p1 $p2 $p3
+
+# Width 3, so a minimum of 1.
+setqs '{"width": 3}'
+$Jq queue -- sh -c "$(waitfor endB)" & p1=$!
+upto "$Jq queue | grep -q 'tokens 5'"
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/b2'; : b2; $(waitfor endB)" & p2=$!
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/b3'; : b3; $(waitfor endB)" & p3=$!
+msg="tokens: behind a block of every token, two more commands start while it runs, each told and holding its minimum"
+upto "test -s '$T/b2' && test -s '$T/b3'"
+out=$(listing)
+expect_pass sh -c "test \"\$(cat '$T/b2' '$T/b3' | tr -d '\n')\" = 11 && echo \"\$0\" | grep -qx 'running: 3' && test \"\$(echo \"\$0\" | grep -o 'tokens [0-9]*  for' | tr -dc '0-9')\" = 511" "$out"
+touch "$T/endB"; wait $p1 $p2 $p3
+
+# Two commands wait for a first token behind a run of sections; all its sections then end at
+# once, so 5 tokens are free when the earlier is sized.
+$Jq queue -- sh -c "for i in 1 2 3 4 5; do $Jq queue --token -- sh '$T/sec.sh' r4 \$i & done; wait; $(waitfor endC)" > /dev/null 2>&1 & p1=$!
+upto "test \$(ls '$SD' | grep -c '^r4\..*\.on\$') = 5"
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/c2'; $(waitfor endC)" & p2=$!
 upto "$Jq queue | grep -qx 'running: 2'"
-touch "$T/endW1"; wait $p1 $p2
-msg="tokens: a command that waited for its first token, with no run behind it once that came, holds every free token"
-expect_pass sh -c "test \$(cat '$T/w5') = 5"
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/c3'; $(waitfor endC)" & p3=$!
+upto "ls '$QD' | grep -c '^ask-' | grep -qx 2"
+endall r4
+msg="tokens: of two commands waiting for a first token behind a run of sections, the earlier is told its minimum"
+expect_pass sh -c "for i in \$(seq 50); do test -s '$T/c2' && break; sleep 0.2; done; test \$(cat '$T/c2') = 1"
+touch "$T/endC"; wait $p1 $p2 $p3
+
+setqs '{"width": 1}'
+$Jq queue -- sh -c "$(waitfor endD)" & p1=$!
+upto "$Jq queue | grep -qx 'running: 1'"
+$Jq queue -- sh -c "cat '$QD/slot-0.lock' > '$T/since'" & p2=$!
+upto "$Jq queue | grep -qx 'waiting: 1'"
+sleep 2; ended=$(date +%s); touch "$T/endD"; wait $p1 $p2
+msg="queue: a running run's time counts from its slot, not from when it joined the line"
+expect_pass python3 -c "import json; assert json.load(open('$T/since'))['since'] >= $ended"
 msg="queue: after the runs, nothing holds a slot or a token"
 expect_pass sh -c "$Jq queue | grep -qx 'running: 0' && $Jq queue | grep -qx 'waiting: 0'"
 
@@ -12299,6 +12368,7 @@ cites
 release
 r6_takes,r6_ints
 merge_after_sync
+reserve_order
 repos
 stored_paths
 workflow
