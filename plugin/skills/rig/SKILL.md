@@ -38,11 +38,7 @@ listed under Waiting on, and gets no judgment and no question):
   the repo is read, not asked. Each question has two to four options, one recommended, from
   what the file and the repo say, and a `because`: the context line its block draws, quoting
   the owner's sentence that leaves it open, or "the owner's words say nothing on this". A
-  file whose every question its owner's words answer is `ready`. So is one
-  that waits only on an item its own text names: first add that item, by its id or `<repo>:<item
-  id>`, to its `after:` header, say which file you changed, and commit a tracked one on trunk,
-  naming it; its spec is neither offered nor written until that lands. A wait on anything else is
-  a question to the owner: the file is `open`. A ready file gets its
+  file whose every question its owner's words answer is `ready`. A ready file gets its
   recommendation: the spec it becomes, in one line. A judgment handed to a subagent gets this
   paragraph and Is it open? in its brief.
 - **The next step** (the open one, not a placement): a scope's first specced entry, or a
@@ -59,8 +55,9 @@ listed under Waiting on, and gets no judgment and no question):
 
 Store each: `jig rig --store-put <path>` with a JSON object on stdin,
 `{"call": "ready"|"open", "about": "…", "context": "…", "questions": [{"ask": "…", "options": ["…"], "recommended": 0, "because": "…"}], "recommend": "…"}`.
-A stored call is replayed; before its question is drawn or its spec written, `/jig:rig auto`
-included, check that it still holds, and judge it again if not.
+An `open` call with no question is never stored: a file that only waits on other work is read
+again next run. Any other is replayed as stored; before its question is drawn or its spec
+written, `/jig:rig auto` included, check that it still holds, and judge it again if not.
 Then `jig rig --json` once more: ready staged files now sit in its groups.
 
 ## 2. The picture
@@ -126,7 +123,8 @@ in this order:
    worker is already reading is offered in no block: you open it when its wait ends.
 5. Each other spec whose `opens` is `now`: start it as a job? A staged file is never opened as a
    job: block 3 writes its spec, and the next run offers that spec. An item whose `opens` is
-   `after` gets no block of its own: it builds after another item in its group.
+   `after` gets no block of its own: it builds after another item in its group, and once that
+   opens as a job, it waits on that job.
 6. Each dependency cycle named under Waiting on: which item goes first?
 7. Each unconfirmed cross-product wait (`unconfirmed`, a metarepo's): keep it, the waited-on
    product's repo confirming it with `needed_by` naming the waiter on the scope or phase it names
@@ -142,7 +140,7 @@ in this order:
     option asks which), or leave it in No phase.
 
 Every block has Hold, as every card does. It is an answer: the item stays as it is and comes
-back on the next card and the next run.
+back on the next card and the next run. Nothing is ever dropped for it.
 
 ## 4. Act on the answers
 
@@ -167,7 +165,7 @@ back on the next card and the next run.
   names, so it has nothing left to wait for in the ring. In
   a spec, remove those names from its own `after:` header and `Build after` line. In a staged file, remove them
   from its own `after:` header, as `/jig:stage` breaks a cycle: `jig rig` and `jig staging`
-  read only the header.
+  read only the header, so nothing else breaks it.
 - **An unconfirmed wait's ruling:** show it; rig changes no roadmap. Keep: the waited-on
   product's repo adds the waiter to its `needed_by`; drop: the waiter's repo removes it from its `after`.
   The repo whose section changes asks for it, as any change to a product's section goes: a
@@ -193,14 +191,14 @@ picture.
 
 The same run, its feedback step and Finished included, without asking for what needs no
 answer. It takes no `noted` file's step: whether a job logged only some entries is the owner's
-to hear, so those stay listed for an interactive run. Then: write a spec from every ready staged file whose `opens` is `now`, then run `jig rig --json` again (judging what comes back null, as in step 1) and open and
+to hear, so those stay listed for an interactive run. Then: write a spec from every ready staged file, then run `jig rig --json` again (judging what comes back null, as in step 1) and open and
 start every spec whose `opens` is `now` in that output. A wave's specs
-start only as `/jig:wave` says (Start a wave, Under `/jig:rig auto`). Answer
+start only as `/jig:wave` says (Start a wave, Under `/jig:rig auto`). Outside a wave, an item that comes `after` another waits for that job, so it doesn't start. Answer
 no open question, break no cycle and take no roadmap step: those are proposed, as blocks, for
-the owner. End with the picture and what you did.
+the owner. End with the picture and a short list of what you did.
 
 ## Never
 
 Run on a phrase: only `/jig:rig` by name starts it. Change `jig next`, the roadmap or a staged
-file's own text above `## Owner's answers`, but in its `after:` header: the owner's answer to
-a cycle removes ring members, and step 1 adds a wait.
+file's own text above `## Owner's answers`, but for one thing: the owner's answer to a cycle
+removes ring members from the chosen file's own `after:` header.

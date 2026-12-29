@@ -55,9 +55,7 @@ A rig run judges only items that are new or whose keyed sources changed, and ask
 - [ ] `rules-workflow.md` (Workflow) gives the three keys above in place of "the item's content and the board", and "(keyed on the report alone, so opening a job doesn't start a second fix)" goes. Source: Correction
 - [ ] The rig skill has no more words than before (`wc -w`), and says:
   - step 1: `judged` is null when there is none "or what it was made from changed since"
-  - step 1, in place of "never judge it again in this run": before a stored call's question is drawn or its spec written, `/jig:rig auto` included, check that it still holds, and judge it again if not
-  - step 1: a file that needs no answer from the owner is `ready`; one that only waits on an item its own text names (a staged file, a spec, `<repo>:<item id>`) gets that item, by its id, in its `after:` header before its call is stored, the run saying which file it changed and committing a tracked one on trunk, and its spec is neither offered nor written until that lands; a wait on anything else is a question to the owner, so the file is `open`
-  - `/jig:rig auto` writes specs only from ready staged files whose `opens` is `now`, and Never names the added wait beside the cycle's edit
+  - step 1, in place of "never judge it again in this run": before a stored call's question is drawn or its spec written, `/jig:rig auto` included, check that it still holds, and judge it again if not; an `open` call with no question is never stored, so a file that only waits on other work is read again next run
   - § 4: "Opening a job changes the board, and a changed board voids every stored judgment" and "The file changed, so the next run judges it again" go, with the closing words about seeing items move
 
   Source: Correction
@@ -72,7 +70,7 @@ Answered. The owner, 2026-12-26: "rig: re-read a staged file only when the file 
 
 ## Decisions
 - The owner, 2026-12-26: "rig: re-read a staged file only when the file changes".
-- Interpreted: a file that only waits on an item its own text names is `ready`, that item in its `after:` header, where jig computes the wait, and its judgment stored after that one edit; a wait on anything else is a question to the owner, so the file is `open`. Nothing re-reads an unchanged file (the hubnode, 2026-12-28).
+- The one exception, the owner, 2026-12-28: "Allow the re-read", answering "May /jig:rig re-read staged files that are only waiting on other work, on every run?"
 
 ## Out of scope
 - Storing several judgments in one call, or a cheaper `--store-put`: after this, a run stores only what changed, so the cost is a few calls, not one per item.
