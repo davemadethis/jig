@@ -4,236 +4,682 @@
     "tests/fixtures/**"
   ],
   "systems": {
-    "commands": {
+    "base": {
       "code": [
-        "plugin/templates/jig/jig.py",
-        "plugin/skills/**",
-        "plugin/templates/jig/process/templates/hardware.md"
+        "src/jig/base/**",
+        "plugin/scripts/python.sh"
+      ],
+      "page": "docs/base.md",
+      "tests": [
+        "utf8",
+        "crlf",
+        "spaces",
+        "git_env",
+        "python"
+      ]
+    },
+    "board": {
+      "code": [
+        "src/jig/board/**"
       ],
       "depends": [
-        "jobs",
-        "records"
+        "base"
       ],
-      "page": "docs/commands.md",
+      "page": "docs/board.md",
       "tests": [
-        "update",
-        "folders",
-        "feedback",
-        "hardware",
-        "firmware",
-        "autostart",
-        "python",
-        "git_env",
-        "crlf",
-        "utf8",
-        "spaces",
-        "walkthrough"
+        "board_split"
+      ]
+    },
+    "registry": {
+      "code": [
+        "src/jig/registry/**",
+        "plugin/skills/repos/**"
+      ],
+      "depends": [
+        "base",
+        "board"
+      ],
+      "page": "docs/registry.md",
+      "tests": [
+        "repos",
+        "stored_paths"
+      ]
+    },
+    "family": {
+      "code": [
+        "src/jig/family/**",
+        "plugin/templates/jig/process/rules/rules-repos.md"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "registry"
+      ],
+      "page": "docs/family.md",
+      "tests": [
+        "family",
+        "families",
+        "kinds",
+        "metarepo",
+        "pararepo"
+      ]
+    },
+    "items": {
+      "code": [
+        "src/jig/items/**",
+        "plugin/skills/drafter/**",
+        "plugin/templates/jig/process/templates/spec.md"
+      ],
+      "depends": [
+        "base",
+        "registry"
+      ],
+      "page": "docs/items.md",
+      "tests": [
+        "items"
+      ]
+    },
+    "workflows": {
+      "code": [
+        "src/jig/workflows/**",
+        "plugin/templates/jig/process/rules/rules-workflow.md",
+        "plugin/skills/hubnode/**",
+        "plugin/tiers.json",
+        "scripts/roles_svg.py",
+        "assets/**"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "family",
+        "items"
+      ],
+      "page": "docs/workflows.md",
+      "tests": [
+        "workflow",
+        "role_line",
+        "svg"
+      ]
+    },
+    "queue": {
+      "code": [
+        "src/jig/queue/**"
+      ],
+      "depends": [
+        "base"
+      ],
+      "page": "docs/queue.md",
+      "tests": [
+        "queue"
+      ]
+    },
+    "systems": {
+      "code": [
+        "src/jig/systems/**",
+        "plugin/templates/jig/process/rules/rules-systems.md"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "items"
+      ],
+      "page": "docs/systems.md",
+      "tests": [
+        "systems",
+        "frozen",
+        "tests/systems_form.py"
+      ]
+    },
+    "pages": {
+      "code": [
+        "src/jig/pages/**",
+        "plugin/templates/jig/process/rules/rules-docs.md",
+        "plugin/templates/jig/process/templates/page.md",
+        "plugin/templates/jig/process/templates/guide.md",
+        "plugin/templates/jig/process/templates/promises.md",
+        "plugin/templates/jig/process/templates/process.md",
+        "plugin/templates/jig/process/templates/glossary-term.md",
+        "plugin/templates/jig/process/templates/glossary-product.md",
+        "plugin/templates/AGENTS.md",
+        "plugin/templates/CLAUDE.md"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "registry",
+        "family",
+        "items",
+        "systems"
+      ],
+      "page": "docs/pages.md",
+      "tests": [
+        "homes",
+        "structure",
+        "page_contract",
+        "headings",
+        "findings",
+        "agents_lines",
+        "meta_docs",
+        "glossary",
+        "glossary_form"
+      ]
+    },
+    "roadmap": {
+      "code": [
+        "src/jig/roadmap/**",
+        "plugin/templates/jig/process/rules/rules-roadmap.md"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "registry",
+        "family",
+        "items",
+        "pages"
+      ],
+      "page": "docs/roadmap.md",
+      "tests": [
+        "roadmap",
+        "roadmap_edit",
+        "phase_types",
+        "entries",
+        "repo_waits",
+        "waiting",
+        "family_items",
+        "tests/roadmap.py",
+        "tests/roadmap_form.py"
+      ]
+    },
+    "decisions": {
+      "code": [
+        "src/jig/decisions/**",
+        "plugin/templates/jig/process/rules/rules-decisions.md",
+        "plugin/templates/jig/process/templates/decision.md",
+        "plugin/templates/jig/process/templates/idea.md",
+        "plugin/templates/jig/process/templates/workaround.md"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "family",
+        "systems",
+        "pages",
+        "roadmap"
+      ],
+      "page": "docs/decisions.md",
+      "tests": [
+        "decisions",
+        "supersede",
+        "ideas",
+        "ideas_labels",
+        "ideas_meta",
+        "touches",
+        "touches_terms",
+        "claims",
+        "ledger_rows",
+        "entry_globs",
+        "tests/records.py"
+      ]
+    },
+    "cites": {
+      "code": [
+        "src/jig/cites/**",
+        "plugin/templates/jig/process/templates/cites.json",
+        "plugin/skills/coordinator/**",
+        "plugin/skills/introduce/**"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "registry",
+        "family",
+        "items",
+        "roadmap"
+      ],
+      "page": "docs/cites.md",
+      "tests": [
+        "cites",
+        "links"
+      ]
+    },
+    "messages": {
+      "code": [
+        "src/jig/messages/**",
+        "plugin/templates/jig/process/rules/rules-inbox.md",
+        "plugin/skills/relay/**",
+        "plugin/skills/send/**"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "registry",
+        "family",
+        "items"
+      ],
+      "page": "docs/messages.md",
+      "tests": [
+        "inbox"
+      ]
+    },
+    "staging": {
+      "code": [
+        "src/jig/staging/**",
+        "plugin/templates/jig/process/rules/rules-staging.md",
+        "plugin/skills/stage/**",
+        "plugin/skills/feedback/**",
+        "plugin/skills/fix/**",
+        "plugin/templates/jig/project/staging/**"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "registry",
+        "family",
+        "items",
+        "workflows",
+        "pages",
+        "roadmap",
+        "decisions"
+      ],
+      "page": "docs/staging.md",
+      "tests": [
+        "staging",
+        "staging_batches",
+        "feedback"
+      ]
+    },
+    "privacy": {
+      "code": [
+        "src/jig/privacy/**"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "registry",
+        "family"
+      ],
+      "page": "docs/privacy.md",
+      "tests": [
+        "privacy"
       ]
     },
     "data": {
       "code": [
-        "plugin/templates/jig/jig.py",
+        "src/jig/data/**",
         "plugin/templates/jig/process/rules/rules-data.md",
         "plugin/skills/database/**"
       ],
       "depends": [
-        "records"
+        "base",
+        "board",
+        "family"
       ],
       "page": "docs/data.md",
       "tests": [
         "data"
       ]
     },
-    "hooks": {
+    "designers": {
       "code": [
-        "plugin/templates/jig/jig.py",
-        "plugin/hooks/**",
-        "plugin/scripts/**",
-        "plugin/templates/jig/process/scripts/**"
-      ],
-      "page": "docs/hooks.md",
-      "tests": [
-        "worktree_setup",
-        "families",
-        "export",
-        "privacy"
-      ]
-    },
-    "jobs": {
-      "code": [
-        "plugin/templates/jig/jig.py",
-        "plugin/templates/jig/process/rules/rules-jobs.md",
-        "plugin/templates/jig/process/rules/rules-handoff.md",
-        "plugin/skills/worker/**",
-        "plugin/skills/reviewer/**",
-        "plugin/skills/subnode/**",
-        "plugin/skills/investigator/**"
-      ],
-      "page": "docs/jobs.md",
-      "tests": [
-        "rules",
-        "board_split",
-        "r6_takes",
-        "r6_ints",
-        "merge_after_sync",
-        "reserve_order",
-        "merge_derived",
-        "touches",
-        "touches_terms",
-        "waiting",
-        "entries",
-        "repo_waits",
-        "slash_names",
-        "worktrees",
-        "frozen"
-      ]
-    },
-    "metarepos": {
-      "code": [
-        "plugin/templates/jig/jig.py",
-        "plugin/templates/jig/process/rules/rules-repos.md",
-        "plugin/templates/jig/process/rules/rules-inbox.md",
-        "plugin/skills/relay/**",
-        "plugin/skills/send/**",
+        "src/jig/designers/**",
         "plugin/skills/designer/**",
-        "plugin/skills/repos/**",
-        "plugin/skills/sketcher/**"
+        "plugin/skills/sketcher/**",
+        "plugin/skills/checkpoint/**"
       ],
       "depends": [
-        "jobs",
-        "records"
-      ],
-      "page": "docs/metarepos.md",
-      "tests": [
-        "metarepo",
-        "pararepo",
-        "entry_globs",
-        "meta_docs",
+        "base",
+        "registry",
         "family",
-        "ideas_meta",
-        "inbox",
-        "designer",
-        "repos",
-        "stored_paths",
-        "family_items",
-        "kinds",
-        "cites",
-        "links"
-      ]
-    },
-    "records": {
-      "code": [
-        "plugin/templates/jig/jig.py",
-        "plugin/templates/jig/process/rules/rules-docs.md",
-        "plugin/templates/jig/process/rules/rules-roadmap.md",
-        "plugin/templates/jig/process/rules/rules-decisions.md",
-        "plugin/templates/jig/process/rules/rules-staging.md",
-        "plugin/templates/jig/process/rules/rules-release.md",
-        "plugin/templates/jig/process/templates/page.md",
-        "plugin/templates/jig/process/templates/spec.md",
-        "plugin/templates/jig/process/templates/deferred.md",
-        "plugin/templates/jig/process/templates/workaround.md",
-        "plugin/templates/jig/process/templates/process.md",
-        "plugin/templates/jig/process/templates/glossary-term.md",
-        "plugin/templates/jig/process/templates/glossary-product.md",
-        "plugin/templates/AGENTS.md",
-        "plugin/templates/CLAUDE.md",
-        "plugin/skills/stage/**",
-        "plugin/skills/retro/**",
-        "plugin/skills/survey/**",
-        "plugin/skills/release/**",
-        "plugin/templates/jig/process/rules/rules-systems.md"
+        "items"
       ],
-      "depends": [
-        "jobs"
-      ],
-      "page": "docs/records.md",
+      "page": "docs/designers.md",
       "tests": [
-        "systems",
-        "homes",
-        "structure",
-        "page_contract",
-        "agents_lines",
-        "headings",
-        "findings",
-        "decisions",
-        "supersede",
-        "ideas",
-        "ideas_labels",
-        "roadmap",
-        "roadmap_edit",
-        "phase_types",
-        "glossary",
-        "glossary_form",
-        "staging",
-        "staging_batches",
-        "release",
-        "versioning",
-        "claims",
-        "ledger_rows",
-        "report_fixes",
-        "removals",
-        "boundary",
-        "tests/roadmap.py",
-        "items",
-        "survey"
+        "designer"
       ]
     },
-    "workflows": {
+    "reviews": {
       "code": [
-        "plugin/templates/jig/jig.py",
-        "plugin/templates/jig/process/rules/rules-workflow.md",
-        "plugin/tiers.json",
-        "scripts/roles_svg.py",
-        "assets/**",
-        "plugin/skills/hubnode/**",
-        "plugin/skills/subnode/**",
-        "plugin/skills/drafter/**",
-        "plugin/skills/investigator/**",
-        "plugin/skills/worker/**",
+        "src/jig/reviews/**",
+        "plugin/templates/jig/process/rules/rules-handoff.md",
         "plugin/skills/reviewer/**",
         "plugin/skills/checker/**",
+        "plugin/skills/investigator/**",
+        "plugin/templates/jig/process/templates/deferred.md",
+        "plugin/templates/jig/process/scripts/check.sh",
+        "plugin/templates/jig/process/scripts/format.sh"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "family",
+        "items",
+        "workflows",
+        "systems",
+        "pages",
+        "roadmap",
+        "decisions",
+        "cites"
+      ],
+      "page": "docs/reviews.md",
+      "tests": [
+        "next",
+        "cheaper_rounds",
+        "check_levels",
+        "report_fixes"
+      ]
+    },
+    "export": {
+      "code": [
+        "src/jig/export/**",
+        "plugin/templates/jig/process/rules/rules-export.md",
+        "plugin/skills/publisher/**"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "registry",
+        "family",
+        "privacy",
+        "reviews"
+      ],
+      "page": "docs/export.md",
+      "tests": [
+        "export"
+      ]
+    },
+    "rig": {
+      "code": [
+        "src/jig/rig/**",
         "plugin/skills/rig/**",
+        "plugin/skills/wave/**",
         "plugin/skills/decide/**"
       ],
       "depends": [
-        "jobs"
-      ],
-      "page": "docs/workflows.md",
-      "tests": [
-        "workflow",
-        "next",
-        "cheaper_rounds",
-        "role_line",
-        "check_levels",
+        "base",
+        "board",
+        "registry",
+        "family",
+        "items",
+        "workflows",
         "queue",
+        "systems",
+        "pages",
+        "roadmap",
+        "decisions",
+        "cites",
+        "staging",
+        "reviews"
+      ],
+      "page": "docs/rig.md",
+      "tests": [
         "rig",
         "rig_batch",
         "rig_speed",
         "close",
-        "svg",
-        "help",
-        "decide",
         "wave",
-        "grant"
+        "decide"
+      ]
+    },
+    "grants": {
+      "code": [
+        "src/jig/grants/**",
+        "plugin/skills/grant/**",
+        "plugin/skills/autostart/**"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "registry",
+        "family",
+        "items",
+        "roadmap",
+        "rig"
+      ],
+      "page": "docs/grants.md",
+      "tests": [
+        "grant",
+        "autostart"
+      ]
+    },
+    "jobs": {
+      "code": [
+        "src/jig/jobs/**",
+        "plugin/templates/jig/process/rules/rules-jobs.md",
+        "plugin/skills/worker/**",
+        "plugin/skills/subnode/**",
+        "plugin/templates/jig/process/scripts/setup.sh",
+        "plugin/templates/jig/process/scripts/derive.sh"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "items",
+        "systems",
+        "pages",
+        "roadmap",
+        "decisions",
+        "privacy",
+        "reviews",
+        "rig",
+        "grants"
+      ],
+      "page": "docs/jobs.md",
+      "tests": [
+        "worktrees",
+        "worktree_setup",
+        "r6_takes",
+        "r6_ints",
+        "merge_after_sync",
+        "reserve_order",
+        "merge_derived"
+      ]
+    },
+    "release": {
+      "code": [
+        "src/jig/release/**",
+        "plugin/templates/jig/process/rules/rules-release.md",
+        "plugin/skills/release/**",
+        "plugin/skills/retro/**",
+        "plugin/.claude-plugin/**",
+        "plugin/templates/jig/process/templates/retro.md",
+        "plugin/templates/jig/process/scripts/release.sh",
+        "plugin/templates/jig/process/scripts/publish.sh"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "registry",
+        "family",
+        "pages",
+        "decisions",
+        "cites",
+        "staging",
+        "privacy",
+        "reviews",
+        "jobs"
+      ],
+      "page": "docs/release.md",
+      "tests": [
+        "release",
+        "versioning"
+      ]
+    },
+    "hooks": {
+      "code": [
+        "src/jig/hooks/**",
+        "plugin/hooks/**",
+        "plugin/scripts/check.sh",
+        "plugin/scripts/format.sh",
+        "plugin/scripts/grant-guard.sh",
+        "plugin/scripts/inbox.sh",
+        "plugin/scripts/session-start.sh",
+        "plugin/scripts/wave-workers.sh"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "registry",
+        "family",
+        "items",
+        "workflows",
+        "systems",
+        "pages",
+        "roadmap",
+        "decisions",
+        "cites",
+        "staging",
+        "privacy",
+        "data",
+        "reviews",
+        "export",
+        "grants",
+        "jobs"
+      ],
+      "page": "docs/hooks.md",
+      "tests": [
+        "rules",
+        "boundary",
+        "removals"
+      ]
+    },
+    "survey": {
+      "code": [
+        "src/jig/survey/**",
+        "plugin/skills/survey/**"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "items",
+        "systems",
+        "pages",
+        "roadmap",
+        "decisions",
+        "hooks"
+      ],
+      "page": "docs/survey.md",
+      "tests": [
+        "survey"
+      ]
+    },
+    "update": {
+      "code": [
+        "src/jig/update/**",
+        "plugin/skills/init/**",
+        "plugin/skills/update/**",
+        "plugin/skills/adopt/**",
+        "plugin/skills/usher/**"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "family",
+        "items",
+        "workflows",
+        "systems",
+        "pages",
+        "roadmap",
+        "decisions",
+        "cites",
+        "messages",
+        "staging",
+        "reviews",
+        "hooks",
+        "survey"
+      ],
+      "page": "docs/update.md",
+      "tests": [
+        "update",
+        "folders"
+      ]
+    },
+    "commands": {
+      "code": [
+        "src/jig/commands/**",
+        "plugin/skills/help/**",
+        "plugin/skills/walkthrough/**",
+        "plugin/templates/jig/jig.py",
+        "scripts/build_jig.py"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "registry",
+        "family",
+        "items",
+        "workflows",
+        "queue",
+        "systems",
+        "pages",
+        "roadmap",
+        "decisions",
+        "cites",
+        "messages",
+        "staging",
+        "privacy",
+        "data",
+        "designers",
+        "reviews",
+        "export",
+        "rig",
+        "grants",
+        "jobs",
+        "release",
+        "hooks",
+        "survey",
+        "update"
+      ],
+      "page": "docs/commands.md",
+      "tests": [
+        "help",
+        "slash_names",
+        "walkthrough"
+      ]
+    },
+    "firmware": {
+      "code": [
+        "plugin/templates/jig/process/rules/rules-firmware.md",
+        "plugin/skills/esp-idf/**",
+        "plugin/skills/hardware/**",
+        "plugin/templates/jig/process/templates/hardware.md",
+        "plugin/templates/jig/process/scripts/elf_ksf_check.py"
+      ],
+      "depends": [
+        "base",
+        "board",
+        "systems",
+        "pages",
+        "update"
+      ],
+      "page": "docs/firmware.md",
+      "tests": [
+        "firmware",
+        "hardware"
       ]
     },
     "interoperability": {
       "code": [
-        "plugin/templates/jig/jig.py",
         "plugin/templates/jig/process/rules/rules-repos.md",
         "plugin/templates/jig/process/rules/rules-staging.md"
       ],
       "depends": [
-        "metarepos",
-        "records"
+        "board",
+        "registry",
+        "family",
+        "items",
+        "pages",
+        "roadmap",
+        "cites",
+        "staging"
       ],
       "page": "docs/interoperability.md",
       "tests": [
         "repos",
         "staging",
-        "data",
-        "export"
+        "cites",
+        "links",
+        "export",
+        "data"
       ]
     }
   }

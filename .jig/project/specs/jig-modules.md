@@ -101,7 +101,7 @@ What happens to today's pages: commands, data, glossary, hooks, interoperability
 ## Touches
 - `plugin/templates/jig/jig.py`, which becomes the built file, and its new source modules
 - the build script, and `.jig/process/scripts/check.sh` (the build's check and the import check)
-- `docs/*.md`: twenty-three new pages, `metarepos.md` and `records.md` gone, the rest edited
+- `docs/*.md`: twenty-three new pages, `docs/metarepos.md` and `docs/records.md` gone, the rest edited
 - `README.md`, `AGENTS.md` (Code)
 - `plugin/skills/`, `plugin/templates/` (only lines that name a moved page)
 - `.jig/product/promises.md`, if the owner approves an invariant
