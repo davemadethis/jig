@@ -69,5 +69,22 @@
       "CHANGELOG.md"
     ],
     "reserved": {}
+  },
+  "bug-draft-against-decision": {
+    "spec": ".jig/project/specs/bug-draft-against-decision.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "plugin/skills/stage/SKILL.md"
+    ],
+    "shares": [
+      "plugin/skills/reviewer/SKILL.md",
+      "docs/records.md",
+      "docs/jobs.md",
+      "tests/smoke.sh",
+      "CHANGELOG.md"
+    ],
+    "reserved": {}
   }
 }
