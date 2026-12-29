@@ -258,16 +258,19 @@ jig meets the contract except for these points.
   release tags only. A heading that is in the file more than once is `missing`. In a cited repo of
   another flavor jig doesn't read the config's `trunk`: it reads the default branch of the repo's
   origin, else `main`, else `master`, else the branch checked out.
-- **Waits, moves and links.** jig reads items, and the cites other repos have, only in repos that run
-  jig. A wait on another flavor's item never ends, and `staging check` refuses a file moved from
-  another flavor's repo. `jig links` prints this repo's own ties. `jig links --all` prints those of
-  every repo it reaches.
+- **Waits, moves and links.** jig reads a repo's items, cites and `head` only where the repo runs jig,
+  so `jig links` neither reaches nor lists a member of another flavor that nothing else names. A wait on
+  another flavor's item never ends, and `staging check` refuses a file moved from another flavor's repo.
+  `jig links` prints this repo's own ties. `jig links --all` prints those of every repo it reaches.
 - **Docs boundary.** The commit hook refuses neither kind of stray. `jig survey` lists them.
 - **Read-only JSON.** `jig rig --json` and `jig roadmap --json` print jig's own fields, without the
   envelope. Run in the trunk checkout with nothing staged, both first commit an empty roadmap where
-  trunk has none. In a metarepo without one, neither commits one, and `jig roadmap --json` prints a
-  line of text in place of JSON. `jig roadmap --json` gives a wait on another repo's item in the waiting
-  entry's `waits`, without the far item's state, and carries no `cites` rows. `jig status` and `jig next` have no `--json`.
+  trunk has none. In a metarepo without one, neither commits one, and `jig roadmap --json` prints a line
+  of text in place of JSON. `jig roadmap --json` gives a wait on another repo's item in the waiting
+  entry's `waits`, without the far item's state, and carries no `cites` rows. An entry with no phase
+  reads `unknown` when its product's repo isn't on the machine. In a member whose head isn't on the
+  machine the command prints a line of text in place of JSON. `jig status` and `jig next` have no
+  `--json`.
 - **Command surface.** jig has no `delegate`, `check` or top-level `drop`. The complete check is the
   repo's own check script, run with `--full`. `jig staging` with no action word is the list, and
   `forward` is part of `resolve`. The three skills don't dispatch to another flavor's launcher. One
