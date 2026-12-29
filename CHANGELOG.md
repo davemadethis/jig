@@ -24,9 +24,6 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Fixed
 
 - A long command that took every core on an idle machine no longer stops the runs that arrive after it. `jig queue` starts each at once with its whole minimum of tokens, over the budget until that command ends, by at most one minimum for each other run. A command that starts while another run waits for a token is told its minimum, not every free core, and `jig queue` lists a running run's time from its start, without its wait in the line.
-
-### Fixed
-
 - `/jig:rig` keeps a stored judgment until something it was made from changes: a staged file's or a report's, its own text; a No phase entry's, its file and the roadmap; the next step's, those and the open jobs. Any change to the board, such as a job sharing a path, had voided every one. The first run after the update judges everything once.
 
 ## v0.24.0 - 2026-12-28
