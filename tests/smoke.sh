@@ -6336,7 +6336,7 @@ git rm -q $RD/0005-fifth-rule.md; out=$($J staging resolve tr6.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'README.md is written by' && git diff --cached --name-status | grep -q '^D.*staging/tr6.md' && git diff --cached --no-renames --name-status | grep -q '^D.*0005-fifth-rule.md' && git diff --cached --no-renames --name-status | grep -q '^A.*0006-sixth-rule.md'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="trunk records: and the commit the skill names is taken, the item reading done"
 out=$(git commit -qm "resolve tr6.md: sixth rule ($(sid tr6))" 2>&1; $J roadmap 2>&1)
-expect_pass sh -c "test -z \"\$(git status --porcelain)\" && test ! -e $RD/0005-fifth-rule.md && grep -q '0006-sixth-rule.md' $RD/README.md && ! grep -q '0005-fifth-rule' $RD/README.md && echo \"\$0\" | grep '$(sid tr6)' | grep -q done" "$out"; [ "$fail" = 0 ] || echo "$out"
+expect_pass sh -c "test -z \"\$(git status --porcelain)\" && test ! -e $RD/0005-fifth-rule.md && grep -q '0006-sixth-rule.md' $RD/README.md && ! grep -q '0005-fifth-rule' $RD/README.md && echo \"\$0\" | grep -qE ' tr6 +done\$'" "$out"; [ "$fail" = 0 ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- a superseded entry is removed
