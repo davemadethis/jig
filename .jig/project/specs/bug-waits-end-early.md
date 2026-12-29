@@ -15,7 +15,7 @@ Rests on: none
 Build after `jig-modules`
 
 ## Intent
-A wait written in an item's `after:` never ends before what it names is built, is never lost by a merge or a second line, and is read the same whichever way it names the item. Splitting or joining an item commits no unrelated edit.
+A wait on a spec, or on a staged file that becomes one, never ends before that spec is built and ends once it is. No wait is lost by a merge or a second line, and each reads the same whichever way it names the item. Splitting or joining an item commits no unrelated edit.
 
 ## Givens
 Each was reproduced in a throwaway repo at ac2d73eb.
@@ -26,20 +26,24 @@ Each was reproduced in a throwaway repo at ac2d73eb.
 - [seen] With no rename, the wait ends as soon as the draft job resolves the file: the name is in no staging folder and on no trunk, though the draft hasn't merged. The same holds on trunk between a resolve and its commit.
 - [seen] `rig_state` shows `after: c1.md`, where no scope holds `c1.md`, as the bare name, and a wave leaves the spec out. By id it shows the spec, then its job. For a wait on an unheld staged file `jig rig` says "opens now" while `jig open` refuses, and `jig roadmap` shows no wait.
 - [seen] A held file resolves only in the trunk checkout, so the two draft cases concern unheld files.
+- [seen] Closing a built spec deletes it from trunk, and each job opened before that still has it on its branch. A rule that counts every file on an open branch refused a spec waiting on the built one; one that counts only files the branch added opened it.
 - [seen] The corrections below, tried on a copy of `jig.py`, end each case above.
 
 ## Done when
 - [ ] `with_item_header` writes a key's further line back as it was read, an unindented one as its own `key: value` line, so `jig item id` on the two-line `after:` above leaves both lines and the commit is refused with "isn't on one line" (smoke, `items`). Source: one-header-reader, round 2
 - [ ] `item split`, `item join` and a held `staging resolve` refuse, before writing anything, when a tracked item whose `after:` they would rewrite has uncommitted changes, naming it (smoke, `roadmap`). Source: roadmap-waits, round 1
-- [ ] A resolve that ends "carried by" a spec points each `after:` naming the file at that spec, and `jig open` refuses the waiting spec until the carrier is done. A carrier that itself waited on the file drops that wait, and an item left with no wait loses its `after:` line (smoke, `roadmap`). Source: roadmap-waits, round 2
-- [ ] In a job's worktree, a resolve that would end the file's name (a rename, or "carried by" a spec) is refused with nothing written, naming both ways on: keep the name in `destination:`, or resolve in the trunk checkout. This replaces the smoke case "waits: staging resolve in a job's worktree carries the wait there, and changes nothing on trunk" (smoke, `roadmap`). Source: roadmap-waits, round 3
-- [ ] A name still waits while the trunk checkout's staging or specs folder, or an open job's branch, has an item file of that name that trunk doesn't. One function answers this for `jig open`, `jig rig` and `jig roadmap`, in place of the staging-folder test in `spec_waits`, and reads a branch only when some wait names a file trunk lacks (smoke, `roadmap`: with the draft unmerged, `jig open` refuses and the other two show the wait; once it merges the wait is on the spec). Source: roadmap-waits, round 3
+- [ ] A resolve that ends "carried by" a spec points each `after:` naming the file at that spec, and `jig open` refuses the waiting spec until the carrier is done. A carrier that itself waited on the file drops that wait, and an item left with no wait loses its `after:` line. Where the carrier waits on the waiting item, the commit hook refuses the ring as it does today, naming both (smoke, `roadmap`). Source: roadmap-waits, round 2
+- [ ] In a job's worktree, a resolve that would end the file's name is refused with nothing written, naming the way on. For a rename: keep the name in `destination:`, or resolve in the trunk checkout. For a file "carried by" a spec: resolve it on trunk after the draft merges. This replaces the smoke case "waits: staging resolve in a job's worktree carries the wait there, and changes nothing on trunk" (smoke, `roadmap`). Source: roadmap-waits, round 3
+- [ ] A name still waits while trunk has no item file of that name and either the trunk checkout's staging or specs folder has one, or an open job's branch has added one since it left trunk (`git diff --no-renames --diff-filter=A <trunk>...<branch>`, over those two folders). One function answers this for `jig open`, `jig rig` and `jig roadmap`, in place of the staging-folder test in `spec_waits`, and reads a branch only when some wait names a file trunk lacks. Source: roadmap-waits, round 3. Smoke, `roadmap`:
+  - with the draft unmerged, `jig open` refuses and the other two show the wait; once it merges, the wait is on the spec
+  - with that spec built and closed, and an older, unrelated job still open, `jig open` opens what waited
 - [ ] `rig_state` takes each wait's key from `item_waits`, so a wait by file name shows as the spec, staged file or job it is, as its id does, and a wave takes both specs (smoke, `rig`). Source: roadmap-waits, round 4
-- [ ] `rules-staging.md` says this in place of "nor does a spec taking the file in, so name the item's id where one may come" and "A waited-for file that isn't staged is gone": a spec taking the file in is what the wait names next, a job's worktree changes no name, and a file is gone once no trunk item, folder or open job's branch has it. Source: the lines above
+- [ ] `rules-staging.md` says this in place of "nor does a spec taking the file in, so name the item's id where one may come" and "A waited-for file that isn't staged is gone": a spec taking the file in is what the wait names next, a job's worktree changes no name, and a file is gone once no trunk item or folder has it and no open job's branch has added it. Source: the lines above
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and `python3 .jig/jig.py queue -- bash tests/smoke.sh items roadmap rig staging` pass. Source: AGENTS.md
 
 ## Out of scope
 - A file dropped or forwarded to another repo: it still ends a wait on its name, as `rules-staging.md` says. No finding asks otherwise.
+- A staged doc or decision record resolved in a job's worktree: a wait on it still ends there, before the merge [seen, for a doc]. It lands as a page or as records under names of their own, so nothing on the branch says it is the file waited for, and matching any added page by name would hold waits that are over.
 - Repairing a wait already lost: `jig update` changes no item.
 
 ## Touches
@@ -51,11 +55,13 @@ Each was reproduced in a throwaway repo at ac2d73eb.
 ## Alternatives considered
 - In a worktree, refuse only until `jig sync` (the reviewer's): rejected because trunk can gain a waiting item between the sync and the merge. This reason is [assumed].
 - Rewrite the waits at merge: rejected because the merge would then edit items the branch never touched. This reason is [assumed].
-- Commit only the `after:` line of a dirty item: rejected because it needs partial staging, and refusing is what a dirty roadmap already gets. This reason is [assumed].
+- Count every item file on an open job's branch: rejected because a wait then outlasts the building of what it names. This reason is [seen].
 - Read the names in `spec_waits` alone: rejected because `jig rig` and `jig roadmap` then disagree with `jig open`. This reason is [seen].
 
 ## Decisions
-- Interpreted: a draft job doesn't end a wait on the file it specs, since every wait is hard (`rules-roadmap.md`) and a draft builds nothing.
+- **Does a wait hold while a draft job writes the file's spec?** The finding left this to the owner.
+  - It holds until the spec is built (recommended, and what this spec builds), because every wait is hard (`rules-roadmap.md`) and a draft builds nothing.
+  - It ends once the draft resolves the file, as now: work can start sooner, on something not yet built. The fifth Done when line then keeps only the trunk checkout's folders and loses its two smoke cases, and the Intent and `rules-staging.md` say a draft ends the wait.
 - Interpreted: the worktree refusal is for every such resolve, waited on or not, since the branch can't know what trunk will gain.
 - Interpreted: a file taken in by a landed note, not a spec, is done, so a wait on it ends.
 

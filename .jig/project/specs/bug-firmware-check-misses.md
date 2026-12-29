@@ -23,10 +23,13 @@ Each was run at ac2d73eb, with eight such lines beside a function that passes.
 - [seen] These count as globals and exit 1: `WEAK uint32_t CRC1(uint8_t *p);`, `__weak void __init1(void);`. `MACRO_CALL` deletes the upper-case or `__` name with its parameters. The same lines named `crc1` count 0.
 - [seen] With a stub `nm`, `malloc` and `pvPortMalloc` in an image with no `_sbrk` give the "may allocate without _sbrk" line; `malloc.part.0` and `pvPortMalloc.constprop.0` give nothing. `check_symbols` matches the whole symbol.
 - [assumed] A real build where only the cloned symbol is left is rare.
-- [seen] The rule below, tried on 36 statements, gave the right count on each, and still counted `RAM_SECTION(x) uint32_t g;`, `uint32_t g RAM_SECTION(x);` and `uint32_t g __packed_thing(4);`.
+- [seen] The rule below, tried on 53 statements, gave the right count on each, and still counted `RAM_SECTION(x) uint32_t g;`, `uint32_t g RAM_SECTION(x);` and `uint32_t g __packed_thing(4);`.
 
 ## Done when
-- [ ] In `shared_globals`, `_Atomic(...)`, `typeof(...)` and `__typeof__(...)` anywhere, and any call that starts the statement, stand as a type word. Each spelling in the first given counts, `_Atomic(uint32_t) a, b;` counts 2, and with `static`, `extern` or `const` in front each counts 0 (smoke, `firmware`). Source: round 3, first finding
+- [ ] In `shared_globals`, `_Atomic(...)` and `typeof(...)`, with or without its underscores, stand as a type word anywhere, and so does any call that starts the statement, a `const` or `volatile` before it kept. Source: round 3, first finding. Smoke, `firmware`:
+  - each spelling in the first given counts, as do `__typeof(int) g;` and `volatile CB(int) (*h)(void);`, and `_Atomic(uint32_t) a, b;` counts 2
+  - with `const` in front, a variable counts 0 and a function pointer still counts 1, since the `const` is its return type's
+  - `static`, `extern` or `typedef` anywhere in the statement counts 0, after a leading call too: `HANDLER(x) extern int g;`, `LOG_MODULE_REGISTER(app) typedef struct {...} foo_t;`
 - [ ] A call after the name whose argument is only a number or a string is a macro, whatever its case, and the global counts (smoke, `firmware`). Source: round 3, first finding
 - [ ] A name whose parentheses hold parameters (nothing, `void` or another type's name, a `*`, two words in a row) is a prototype, whatever its case, and counts 0, a parameter that is a function pointer included (smoke, `firmware`). Source: round 3, second finding
 - [ ] `check_symbols` matches each symbol by its name before the first `.`, so both cloned allocators give the line their plain names give (smoke, `firmware`, with the section's `nm`). Source: round 3, third finding

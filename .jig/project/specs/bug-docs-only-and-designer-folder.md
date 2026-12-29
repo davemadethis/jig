@@ -25,9 +25,10 @@ Each was reproduced in a throwaway repo at ac2d73eb.
 - [seen] The corrections below, tried on a copy of `jig.py`, end each case, and `jig release --feature` then releases the first repo.
 
 ## Done when
-- [ ] In a docs-only repo `jig release` never released, `meta_problems` judges from trunk's upstream, or from the start where it has none. The push and the release above pass; a direct page commit not yet pushed is still refused at both, a hand-made tag on it included (smoke, `metarepo`). Source: bug-one-judge, round 2
-- [ ] `rules-docs.md` (M4) and `rules-release.md` say the same: since the last release `jig release` made, or, before the first, since what trunk's remote holds. Source: the line above
+- [ ] In a docs-only repo `jig release` never released, `meta_problems` judges from the remote's copy of trunk, as this clone last saw it, pushed with `-u` or not, and from the start where the remote has none. The push and the release above pass; a direct page commit not yet pushed is still refused at both, a hand-made tag on it included (smoke, `metarepo`). Source: bug-one-judge, round 2
+- [ ] `rules-docs.md` (M4) and `rules-release.md` say the same: since the last release `jig release` made, or, before the first, since the remote's copy of trunk. Source: the line above
 - [ ] One function says a repo has a database: its config sets `data` and it isn't docs-only. `data_repo`, the survey's `schema_check_missing` and D24 in `hazard_gates` read it. The head above gets no survey line, no `rules-data.md` and no D24, and a member's `data.schema` is still checked against its head's (smoke, `data`). Source: family-declaration, round 2; interoperability-contract-doc, round 2
+- [ ] `rules-release.md` ("`data` is set") and `docs/data.md` ("a repo that sets `data`", twice) name a repo with a database instead, and `docs/data.md` § The config says a docs-only repo that sets `data` has none. Source: the line above
 - [ ] Without `--folder`, where the designer's folder is itself one a `JIG_PATHS` pair names, it must exist, or `jig designer` refuses with nothing made, in the words it uses for a missing parent (smoke, `designer`). Source: setup-config-access, round 1
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and `python3 .jig/jig.py queue -- bash tests/smoke.sh metarepo data survey designer` pass, with their existing cases unchanged. Source: AGENTS.md
 
@@ -37,7 +38,7 @@ Each was reproduced in a throwaway repo at ac2d73eb.
 
 ## Touches
 - `plugin/templates/jig/jig.py`, or the modules it is built from once `jig-modules` has merged: `meta_problems`; `data_repo`, `hazard_gates` and the survey's `schema_check_missing`; `cmd_designer`
-- `plugin/templates/jig/process/rules/rules-docs.md`, `plugin/templates/jig/process/rules/rules-release.md`
+- `plugin/templates/jig/process/rules/rules-docs.md`, `plugin/templates/jig/process/rules/rules-release.md`, `docs/data.md`
 - `tests/smoke.sh`, or the tests by module: `metarepo`, `data`, `designer`
 - `CHANGELOG.md` (Unreleased, Fixed)
 
@@ -48,7 +49,7 @@ Each was reproduced in a throwaway repo at ac2d73eb.
 - Never make a designer's folder when `JIG_PATHS` is set: rejected because a new designer under a mounted parent is made that way today. This reason is [seen].
 
 ## Decisions
-- Interpreted: what the remote already holds is published, and refusing it undoes nothing, so the first judgment starts there.
+- Interpreted: what the remote already holds is published, and refusing it undoes nothing, so the first judgment starts there. This loosens M4: before the first release, a direct commit that reached the remote with the hook skipped is accepted from then on.
 - Interpreted: a docs-only repo has no database, since M1 lets it hold no code.
 - The three fixes share one spec because each is a few lines, as they were staged.
 
