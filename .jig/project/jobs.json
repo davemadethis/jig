@@ -16,7 +16,7 @@
   },
   "bug-draft-against-decision": {
     "spec": ".jig/project/specs/bug-draft-against-decision.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [
       "plugin/templates/jig/process/rules/rules-staging.md",
