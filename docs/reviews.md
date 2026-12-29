@@ -11,10 +11,9 @@ runs its checks. Then it starts a reviewer in a fresh context, a subagent that s
 rules. It never sees the conversation that wrote the code: `python3 .jig/jig.py checkout review <job>`
 prints a review packet from jig's own records, and the worker passes it on with only its checks' output and its list of changed tests under it. The
 reviewer reads in its own checkout, so the worker can keep going, and records its verdict there with
-`python3 .jig/jig.py reviewed`: the findings and how many of them block. That removes the
-checkout. The worker can't record that review, or change it.
+`python3 .jig/jig.py reviewed`: the findings and how many of them block. `review_marker` says where in the clone that record is kept. Recording it removes the checkout. The worker can't record that review, or change it.
 
-`python3 .jig/jig.py handoff` then writes a note naming that exact commit. The name of the note's file is made there and nowhere else. It refuses while the
+`python3 .jig/jig.py handoff` then writes a note naming that exact commit. It names the note's file after the job and the day. It refuses while the
 newest review still has blocking findings. The worker's session fills in every heading of the note,
 including which docs pages its change touched, and commits it with the work. A fix after a blocking review gets a review of only
 what changed. A worker's third blocking review stops the loop and starts the bug
@@ -28,8 +27,7 @@ with three tries of its own, and then the job waits for you again.
 
 ## Deferred findings
 
-Review findings a job didn't take wait in `.jig/process/deferred/<job>.md`, which the handoff writes,
-until the [release's retro](release.md#the-retro) settles each one with you.
+Review findings a job didn't take wait in `.jig/process/deferred/<job>.md`, which `jig handoff` starts and the worker fills in, until the [release's retro](release.md#the-retro) settles each one with you.
 
 ## Gate
 
@@ -44,8 +42,7 @@ checkout, and commits `.jig/project/jobs.json` on trunk. The mark refuses until 
 
 ## Checkouts
 
-A job is built in [its own worktree](jobs.md#worktrees). Every other worktree a step needs is made by a jig command and removed by the command that
-records the step, so no step ends with its worktree left behind. A review reads a commit in
+A job is built in [its own worktree](jobs.md#worktrees). Every other worktree a step needs is made by a jig command, and the command that records the step removes it. Working alone, with no job, you remove the gate's checkout yourself, with the command `jig gate` prints. A review reads a commit in
 `.git/jig/worktrees/review-<job>`, made by `python3 .jig/jig.py checkout review <job>` and
 removed by `jig reviewed` there. A check of trunk runs in `check-<name>`, made by `jig checkout check`
 and removed by `jig checked` there. A private repo's publish runs in `publisher-<tag>`, made by

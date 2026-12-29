@@ -70,8 +70,7 @@ goes. `/jig:update` asks you once about the moves, as `/jig:decide` says.
 
 ## Findings
 
-What survey and update list about pages are findings, and each has an id, its kind and its path, which
-`finding_id` makes. Your answer to one is kept under that id in the config's `findings`: approved,
+What survey and update list about pages are findings, and each has an id: its kind, then its path or the thing it names. `finding_id` makes the id a finding is listed under; jig builds one of the same shape itself to look an answer up, or to keep it when a page moves. Your answer to one is kept under that id in the config's `findings`: approved,
 deferred, or an exception with its reason. So a finding is asked once.
 
 ## Commands

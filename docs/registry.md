@@ -7,13 +7,13 @@ jig shares them.
 
 ## Entries
 
-`save_repos` writes the list, and keeps every key it doesn't know. An entry may also hold where its
+`save_repos` writes the list for every jig command, and keeps every key it doesn't know. Where no shell can run jig, a designer's session adds its pointer by hand. An entry may also hold where its
 [designer](designers.md)'s folder is. A name that matches only once its punctuation is dropped is
 refused, with the listed name it is near: two near-identical names have sent work to the wrong repo.
 
 ## Folders kept somewhere else
 
-`JIG_PATHS`, an environment variable, tells every command where this host keeps the folders the repos list names, for a session that sees them mounted somewhere else (a cloud session linked to your computer, a container): `<your path>=<its folder here>`, pairs separated by `;`, beside `JIG_CONFIG`, which names the list itself. A path that is here is used as it is. The list only ever holds your own paths, so one given as a mount is saved as yours. `repos`, `designer` and `sketcher` print each pair in force, and the last two refuse to make a folder in place of one of yours that can't be found.
+`JIG_PATHS`, an environment variable, tells every command where this host keeps the folders the repos list names, for a session that sees them mounted somewhere else (a cloud session linked to your computer, a container): `<your path>=<its folder here>`, pairs separated by `;`, beside `JIG_CONFIG`, which names the list itself. A path that is here is used as it is. A path given as a mount that a pair covers is saved in the list as your own. `repos`, `designer` and `sketcher` print each pair in force, and the last two refuse to make a folder in place of one of yours that can't be found.
 
 `stored_path` turns a folder as it is here into the form the list stores, and `host_path` reads it back.
 
@@ -23,7 +23,3 @@ A [token](glossary.md#token) stands for a repo's name in text that people outsid
 `repo-` and eight characters. `repo_token` makes it from the name and a key kept beside the list, so
 only a machine holding the key can tell which repo it is. Copy the key to your other machines and
 every one makes the same tokens. [Privacy](privacy.md#identity) writes the key.
-
-## Invariants
-
-- `promises.md` I1

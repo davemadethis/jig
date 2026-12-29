@@ -60,7 +60,7 @@ The git hooks check nine rules before every commit:
 - **R8.** A job is gated only after the jobs in its `after` have merged.
 - **R9.** The code of a [system](glossary.md#system) the map marks `frozen` changes only in a job that has your waiver for it on trunk: an `Allow-Frozen: <system>` line in its spec, or your words in `jig open --allow-frozen`. With no job open, unfreeze the system first. A file in `derived_files` is the exception: a merge into trunk may rewrite it.
 
-The hook alone decides R1 to R4, from the board on trunk. It runs [trunk's copy](hooks.md#git-hooks) of `jig.py`, so an old checkout still gets today's rules. `python3 .jig/jig.py rules` runs the
+The hook decides R1 to R4 from the board on trunk. It runs [trunk's copy](hooks.md#git-hooks) of `jig.py`, so an old checkout still gets today's rules. `python3 .jig/jig.py rules` runs the
 same check by hand.
 
 ## Reserved numbers
@@ -68,7 +68,7 @@ same check by hand.
 Some numbers are scarce across the whole repo: migration steps, schema versions, anything a
 runner stores and compares. Two branches that both take migration 17 corrupt the first
 database that runs both. So numbers come from the board. `python3 .jig/jig.py open --reserve`
-hands one out when a job opens, and `python3 .jig/jig.py reserve` hands out another. `next_number` picks each. The hook
+hands one out when a job opens, and `python3 .jig/jig.py reserve` hands out another. `next_number` picks the next free one, unless `--reserve <counter>=<n>` names a number an adopted branch already holds. The hook
 refuses a number the branch doesn't hold.
 
 Jobs merge as they are ready, not in number order. A database already past a number never runs a

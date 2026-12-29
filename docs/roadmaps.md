@@ -6,8 +6,7 @@ comes next, and in what order. A whole [family](family.md) can share one.
 ## What a roadmap holds
 
 A stand-alone repo keeps a roadmap, with its empty structure if nothing else.
-`jig init` writes it, `jig update` adds it where it's missing, and a command that finds none on
-trunk writes it then. A family has one roadmap, its metarepo's, or none there and one in each
+`jig init` writes it. Where trunk has none, `jig roadmap`, `jig rig` and several other commands commit it, when run in the trunk checkout with nothing staged. A family has one roadmap, its metarepo's, or none there and one in each
 pararepo ([below](#editing-the-roadmap)).
 
 The roadmap lists phases in order, and each phase lists its
@@ -47,7 +46,7 @@ entry with it. No spec names its scope: `jig item show <id>` and `jig status` sa
 
 ## Editing the roadmap
 
-`roadmap_dumps` writes the file, which is JSON in jig's folder, records nobody reads by hand. `jig roadmap draft` writes it as a draft to edit (`roadmap_draft`), and `roadmap edit` checks the draft and writes it back. The metarepo's hubnode writes its [roadmap](glossary.md#roadmap) on your yes, with
+The file is JSON in jig's folder, records nobody reads by hand, and `roadmap_dumps` makes its text for every command that writes it. `jig roadmap draft` writes a draft of it to edit (`roadmap_draft`), and `roadmap edit` checks the draft and writes it back. Holding, dropping, splitting or joining an item changes the file too. The metarepo's hubnode writes its [roadmap](glossary.md#roadmap) on your yes, with
 `python3 .jig/jig.py roadmap draft` and `roadmap edit`. A pararepo asks for a change to its products'
 sections by staging a `kind: roadmap` file in the metarepo; in the pararepo those commands refuse
 and say so.
@@ -76,7 +75,3 @@ alpha, and `--type`, `--state` and `--owner` narrow it the same way, with or wit
 - `python3 .jig/jig.py roadmap hold <phase>/<scope> <entry>…` (or `"No phase"`) adds entries to the end of what a scope or No phase holds, each an item's id, given as the id or the item's file: a staged doc it gives an id if it has none and tracks with `git add -f`, with the folder of attachments beside it when it has one. Holding in a scope an entry No phase holds moves it there (placing it): the No phase record goes, and a wait on the entry follows it as `<phase>/<scope>/<id>`. `roadmap unhold` takes them off and untracks a staged doc, leaving the file. Both stage the change, in the trunk checkout, for you to commit on trunk. In a [pararepo](glossary.md#pararepo) planning from its metarepo, `hold`, `unhold`, `draft` and `edit` refuse: you stage a `kind: roadmap` file in the metarepo.
 - `python3 .jig/jig.py roadmap draft` writes this repo's roadmap to a draft outside the tree. `roadmap edit` checks the draft
   and writes it in the trunk checkout, for you to commit on trunk, naming each entry it added to a scope or list or removed from one.
-
-## Invariants
-
-- `promises.md` I3

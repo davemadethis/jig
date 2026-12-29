@@ -26,7 +26,3 @@ from you it pauses until you speak.
 
 - `jig send hubnode --job <job> --needs <need> <text>` writes a subnode's message for the hubnode into the trunk checkout's inbox; `jig watch` waits for a message that needs something, using no model. `jig watch off` and `on` turn waking off and on in a clone.
 - `python3 .jig/jig.py inbox` prints the hubnode's unread messages and marks them read. `inbox check <file>…` checks messages' headers and changes nothing.
-
-## Invariants
-
-- `promises.md` I6

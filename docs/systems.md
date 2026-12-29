@@ -25,8 +25,8 @@ one under another asks for no tests.
 ## Frozen systems
 
 A system marked `frozen` changes only in a job that has your waiver, as rule R9 says
-([Jobs](jobs.md#rules-from-trunk)). The job keeps each waiver, with your words, in its `allow_frozen`.
+([Jobs](jobs.md#rules-from-trunk)). A waiver given to `jig open --allow-frozen` is kept, with your words, in the job's `allow_frozen`.
 
 ## Commands
 
-- `python3 .jig/jig.py systems [<system, page or path>]` queries `.jig/product/systems.json`: a system's page, code, tests, subsystems and neighbours, and whether its page is a board or a deep subsystem, or the systems claiming a file. `jig docmap` is its older name.
+- `python3 .jig/jig.py systems [<system, page or path>]` queries `.jig/product/systems.json`: a system's page, code, tests, subsystems and neighbours, and whether its page is a board or a deep subsystem, or the systems claiming a file.

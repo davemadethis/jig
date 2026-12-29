@@ -3,13 +3,12 @@
 Some products are several repos: an app, its firmware, the hardware it runs on. They have to agree
 on names, decisions and contracts. A [metarepo](glossary.md#metarepo) holds, as docs only,
 [what they share](#what-a-metarepo-holds). Each [pararepo](glossary.md#pararepo)
-plans from the metarepo's roadmap and cites its docs, and nothing copies them.
+plans from the metarepo's roadmap and cites its docs instead of committing a copy.
 
 ## Setup
 
 Three keys in a repo's `.jig/process/config.json` give its place in a [family](glossary.md#family): `docs_only`, `head`
-and `family`. [Interoperability](interoperability.md#declaration) says what each holds and which kind of repo they make. Nothing lists
-the members.
+and `family`. [Interoperability](interoperability.md#declaration) says what each holds and which kind of repo they make. No config lists the members.
 
 `jig init` makes an orthorepo. You write the family's keys by hand, the head's first and then each
 member's, in a commit on that repo's trunk. The declaration travels with the repos: on a new
@@ -24,8 +23,7 @@ Two rules hold in a metarepo: it holds no code (M1), and its trunk takes only me
 a file counts as a change. jig's own files are excepted, and so is deleting a decision record whose status
 names the one that superseded it.
 
-`my_entry` finds which repo in `jig repos` a checkout is: by its folder, or by the address of its git
-remote, so a second clone is the same repo.
+`my_entry` finds which repo in `jig repos` a checkout is, for its family, its links and the privacy search: by its folder, or by the address of its git remote, so a second clone is the same repo there. A message's `to` and a staged file's `target` find a listed repo by its folder alone.
 
 ## What a metarepo holds
 
@@ -38,7 +36,7 @@ decision, a page or queued work about one product is the repo's that builds it. 
 ## Naming another repo
 
 Inside a family, repos name each other plainly. Text in a repo names any other by its
-[token](registry.md#tokens). `repo_ref` picks which, and text jig writes into a repo goes through it. Where this machine has no token key it gives the plain name, and the commit hook then
+[token](registry.md#tokens). `repo_ref` picks which when jig forwards a staged file to that repo. Where this machine has no token key it gives the plain name, and the commit hook then
 refuses that text and says how to make the key.
 
 ## Settlements
@@ -50,7 +48,3 @@ staged `decisions` item in the metarepo's staging folder. The metarepo's hubnode
 decision [records](glossary.md#record) on the owner's word, each point's ruling citing
 the positions it came from. The pararepos take their parts from those records, as from any
 other.
-
-## Invariants
-
-- `promises.md` I2

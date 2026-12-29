@@ -47,8 +47,7 @@ is traced to the merge that caused it. A batch isn't a release.
 ### Board
 
 The two files on trunk that say what's going on: `.jig/process/config.json` for the settings that
-rarely change, and `.jig/project/jobs.json` for the open jobs. Only the hubnode edits them, and
-`.jig/product/systems.json`, the map of the repo's [systems](#system), the same way. The board isn't a kanban view, and
+rarely change, and `.jig/project/jobs.json` for the open jobs. They change only on trunk, and so does `.jig/product/systems.json`, the map of the repo's [systems](#system). The board isn't a kanban view, and
 nobody ticks anything on it.
 
 ### Gate
@@ -75,8 +74,7 @@ lists it). It holds no code and copies nothing from them.
 
 ### Family
 
-A head and the repos whose configs name it as their `head`. The head's config holds the family's
-name, and nothing lists the members. A repo is in one family at most. Inside a family, text names
+A head and the repos whose configs name it as their `head`. The head's config holds the family's name, and no config lists the members. A repo is in one family at most. Inside a family, text names
 each repo plainly; outside it, a repo is written as its [token](#token). A repo with no head that
 no other repo names is a family of one.
 

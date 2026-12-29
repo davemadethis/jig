@@ -1,15 +1,12 @@
 # Board
 
-The board is where a repo says what it is and what is being worked on now. jig reads it before
-nearly every step, always as [trunk](glossary.md#trunk) has it, so no branch can change the rules it
-is judged by.
+The board is where a repo says what it is and what is being worked on now. jig reads it before nearly every step. The git hooks read it as [trunk](glossary.md#trunk) has it, so no branch can change the rules it is judged by.
 
 ## The files
 
 The board is two files on [trunk](glossary.md#trunk). `.jig/process/config.json`
 holds the settings that rarely change. `.jig/project/jobs.json` holds the open jobs, and nothing else.
-The board's own `save` writes the open jobs, and `save_board` the config and the map below. Only the [hubnode](glossary.md#hubnode) edits either one, on trunk, and `.jig/product/systems.json`,
-the map of the repo's [systems](glossary.md#system), the same way.
+The map of the repo's [systems](glossary.md#system), `.jig/product/systems.json`, is the board's too. `jig init` writes all three where a repo has none. After that `jig open`, `share`, `reserve`, `mark` and `merge` write the open jobs, and the config and the map are the [hubnode](glossary.md#hubnode)'s to edit by hand, on trunk. Two commands change those as well: `jig update --apply`, when it carries out your answers to its [findings](pages.md#findings), and `jig repos add` or `rename`, when the config's `name` has to follow.
 
 A [job](glossary.md#job)'s entry goes in its [merge](jobs.md#merge), so `git log .jig/project/jobs.json` is the board's
 whole history.

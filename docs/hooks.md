@@ -6,7 +6,7 @@ sets of hooks: git hooks the checker installs in your repo, and plugin hooks Cla
 
 ## Git hooks
 
-`python3 .jig/jig.py install-hooks` writes seven git hooks. Each one runs [trunk](glossary.md#trunk)'s copy of `jig.py`,
+`python3 .jig/jig.py install-hooks` writes six git hooks. Each one runs [trunk](glossary.md#trunk)'s copy of `jig.py`,
 so a branch can't weaken the rules it's judged by.
 
 - **pre-commit** and **pre-merge-commit** check that git's name and address are your GitHub ones
@@ -42,7 +42,7 @@ so a branch can't weaken the rules it's judged by.
   checkout has moved off trunk.
 - **post-merge** runs the setup script again after a merge.
 
-A repo that already had hooks keeps them: jig chains each one as a `.local` hook beside its own. `hook_text` writes every hook, for `install-hooks` and for `jig update`.
+A repo that already had hooks keeps them: jig chains each one as a `.local` hook beside its own. `hook_text` makes each hook's text. `install-hooks` writes them, and `jig init` and `jig update --apply` do the same.
 
 ## Plugin hooks
 
@@ -51,7 +51,7 @@ minute. It has six hooks:
 
 - **Before a shell command the agent runs**, it refuses one that starts a
   [grant](grants.md) (`jig grant` with any form but `--status`, `--review` or `--end`),
-  naming `/jig:grant`: only the owner's typed `/jig:grant` starts one.
+  naming `/jig:grant`, the line the owner types to start one.
 - **After an edit**, it runs the repo's own `.jig/process/scripts/format.sh`.
 - **When the agent stops**, it runs the repo's own `.jig/process/scripts/check.sh`, the quick level.
   A failure there (exit 2) sends the agent back. If the agent was already sent back and no file
@@ -79,8 +79,7 @@ minute. It has six hooks:
 ## Opting in
 
 Claude Code warns about every plugin with hooks, because hooks run shell commands as you.
-The other hooks run only in a repo that opted in. The session-start hook runs nothing of
-the repo's: it reads and prints one line.
+Two of these need no opt-in, since they run nothing of the repo's: the one before a shell command, and the one at session start, which reads and prints one line. The others run only in a repo that opted in.
 `python3 .jig/jig.py install-hooks` writes the opt-in marker, `.git/jig/enabled`. Git never clones `.git/`, so a repo you fetched can't turn itself
 on and get its scripts run.
 

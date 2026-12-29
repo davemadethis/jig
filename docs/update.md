@@ -1,12 +1,11 @@
 # Update
 
 jig keeps a copy of its checker, rules and templates in every repo, so a repo works without the plugin.
-Init puts them there, and update brings them up to the plugin you have installed. Both keep to jig's own
-files: what is yours is listed for you, never converted.
+Init puts them there, and update brings them up to the plugin you have installed. Neither converts what is yours: update lists it for you.
 
 ## Setting a repo up
 
-`jig init` never overwrites: a file that is already there stays as it is. The repo's visibility is yours
+`jig init` never overwrites a file of yours: one that is already there stays as it is. The repo's visibility is yours
 to say. jig doesn't read it off a remote, because a private repo with no remote yet would look the same
 as a public one.
 
@@ -14,8 +13,7 @@ as a public one.
 
 `jig update` alone is a dry run. It prints the files it would write or remove, the hooks that are behind,
 and then a list of what your own files need by hand. `--apply` does the first two and commits nothing.
-Pages you have approved moving are the one thing of yours it touches: it moves each with `git mv` and
-drops the finding.
+It also carries out your answers to its [findings](pages.md#findings): it moves each page you approved with `git mv`, points the systems map and the page's other answers at the new path, and drops an approval or a deferral whose finding is gone.
 
 It refuses a repo written by a newer jig than this one, or by one older than it can read, and `--apply`
 refuses while a tracked file has changes. An open job doesn't stop it: the job meets the new jig at its

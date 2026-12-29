@@ -27,8 +27,7 @@ Every item starts with the same header, one `key: value` a line, a list written 
 | `split-from`, `joined-from` | the ids it replaces |
 | `moved-from` | the repo its text [moves](staging.md#moving-between-repos) from |
 
-`with_item_header` writes the header of an item jig makes. No key says how far along an item is: its
-folder does, and [the roadmap](roadmaps.md) reads its state from that.
+`with_item_header` writes the header of an item jig makes. No key says how far along an item is: [the roadmap](roadmaps.md) works that out.
 
 ## Waiting on another repo's work
 

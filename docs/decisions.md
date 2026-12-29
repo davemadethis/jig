@@ -17,12 +17,11 @@ Each decision is a file of its own, `.jig/product/decisions/0012-store-read-only
 states it, its date, its status (`in force`, or `superseded by` a later one), the pages it touches,
 and four short sections: Context, Decision, Consequences, and what it Replaces. A job writes a new
 one as `new-store-read-only.md`, and the merge gives it the next number, rewriting every citation.
-`give_numbers` gives each one, and a number is never used twice. A record's id is its number, `D-0012`, in every repo.
+`jig staging resolve` on trunk numbers the records it lands. `give_numbers` works each number out, past every one the folder ever held, so none is given twice. An [idea](#ideas) that one job both opens and decides gets its number from `decided_new_ideas`, in the same way. A record's id is its number, `D-0012`, in every repo.
 
 You change your mind by writing a new record whose Replaces names the old one, and deleting the
 old one in the same commit. The folder holds one record per decision in force; git's history
-holds the rest, and `.jig/product/decisions/README.md`, which the merge writes, lists every record
-on disk with its status. A record still on disk whose status says `superseded by` a later one is
+holds the rest, and `.jig/product/decisions/README.md`, which jig writes whenever it numbers a record, lists every record on disk with its status. A record still on disk whose status says `superseded by` a later one is
 from before, and `jig update` lists it to remove.
 A draft, staged or written in the repo, is read against the decisions in force before it lands, and
 a clash is yours to settle: the draft changes, or the decision does.
@@ -47,7 +46,3 @@ comment in the code, and a record in `.jig/process/workarounds/`. The hook refus
 - `python3 .jig/jig.py decision <n>` prints a decision record and its chain of replacements (`12`, `D-0012` or its path; `idea-03` for an idea); a deleted one is read from git, with the record that superseded it. `--page <page>` prints each record whose Touches names the page, or a term on it.
 - `python3 .jig/jig.py ideas [--label <term>]` lists the ideas still to research, with their labels. In a metarepo it lists its pararepos' too.
 - `python3 .jig/jig.py reading-list <files>` lists the systems those files belong to, with their pages and tests, then the pages to read before touching them, the ideas still open on them, and the decision records in force on them.
-
-## Invariants
-
-- `promises.md` I4

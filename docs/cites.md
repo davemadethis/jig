@@ -28,7 +28,3 @@ them all as it runs.
 
 - `python3 .jig/jig.py cites` lists the rows of `.jig/product/cites.json` whose cited text changed, is missing, sits behind a newer tag of the cited repo, or is in a repo not on this machine. `cites stamp <cite>` re-stamps a row once someone has read the change (`--hold <tag>` moves a held row), and `cites path <cite>` prints where a held row's file is at its tag, filled under `.git/jig/` and never committed.
 - `python3 .jig/jig.py links` lists what ties this repo to others and isn't settled: cited text either side hasn't re-read, waits on another repo's item with both states and the scopes waited on, rings of waits, waits on nothing, moves left half done, one item in two repos, a roadmap entry in none, and repos not on this machine. `--all` lists the same for every repo tied to this one, directly or through another. It refuses nothing.
-
-## Invariants
-
-- `promises.md` I5

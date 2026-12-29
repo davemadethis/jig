@@ -29,7 +29,7 @@ The [inventory](#inventory) at the end lists every command, action word, flag an
 ## Setting a repo up
 
 - `/jig:init` sets jig up in a new or small repo. It writes the `.jig/` folder and installs the git hooks. **Owner-only.**
-- `/jig:survey` takes a read-only inventory of a repo against the jig shape, in the repo's own terms.
+- `/jig:survey` takes an inventory of a repo against the jig shape, in the repo's own terms.
 - `/jig:adopt` writes a staged plan for bringing an existing repo onto jig, for you to approve before anything moves, then converts its pages to the [page contract](glossary.md#page-contract) in one supervised pass. **Owner-only.**
 - `/jig:autostart` shows the command that lets your desktop app start the sessions `jig next` names without a permission prompt. You run it yourself; only Claude's is filled in so far.
 - `/jig:usher` sets up a repo's optional modules (hosting, data, telemetry, licensing, capture, secrets) from a template repo you keep. It reads which template and which secrets command from `usher.json`, beside your repos list, and asks for them once if they aren't there. It shows every command before it runs, never handles a secret's value, and leaves its changes uncommitted. **Owner-only.**
@@ -347,7 +347,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `/jig:sketcher` | 0.20.0 | owner, or the model when the task calls for it | Make this session a sketcher - a session that comes up with design material for one designer, in its own sub-folder of that designer's folder, for the designer and the owner to take in or not |
 | `/jig:stage` | 0.3.0 | owner, or the model when the task calls for it | Stage a chat-born file (spec, doc, decisions, user story, feature request, roadmap change) for a jig repo, or resolve what sits in .jig/project/staging/ - land each in its target or drop it with a reason |
 | `/jig:subnode` | 0.3.0 | owner, or the model when the task calls for it | Check in as a subnode - a session that takes one role (drafter, investigator, worker, reviewer, checker or publisher) on one job and works only in its worktree, or coordinates one family from a coordinator repo or represents one member of it, and reports back to the hubnode |
-| `/jig:survey` | 0.3.0 | owner, or the model when the task calls for it | Read-only inventory of this repo against the jig shape - stray documents, oversized always-loaded files, docs that drifted from the code, missing pieces |
+| `/jig:survey` | 0.3.0 | owner, or the model when the task calls for it | Inventory of this repo against the jig shape - stray documents, oversized always-loaded files, docs that drifted from the code, missing pieces |
 | `/jig:update` | 0.3.0 | owner only | Bring a repo already running jig to this release - replace jig's own files (the checker, the rulesets, the templates), reinstall the hooks, carry out the page moves the owner approved in the findings record, and list what the repo's own files need by hand |
 | `/jig:usher` | next | owner only | Set up this repo's optional modules (hosting, data, telemetry, licensing, capture, secrets) from the owner's own template repo, one module at a time, showing every command before it runs |
 | `/jig:walkthrough` | next | owner, or the model when the task calls for it | Turn the steps a session just handed the owner into a walkthrough - one step at a time, with two buttons, "Done, next step" and "It didn't work" - and revise the steps left when one fails |

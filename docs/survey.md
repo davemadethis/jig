@@ -1,8 +1,7 @@
 # Survey
 
 The survey compares a repo with the shape jig expects, and prints where they differ. It is how you see
-what bringing a repo onto jig would take, and later how you catch what has drifted. It changes nothing
-and refuses nothing.
+what bringing a repo onto jig would take, and later how you catch what has drifted. It refuses nothing, and changes nothing but a missing [roadmap](roadmaps.md#what-a-roadmap-holds), whose empty structure it commits on trunk.
 
 ## What it lists
 

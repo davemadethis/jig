@@ -30,10 +30,10 @@ Rests on: none
 The sentences that are true have the same form: `refuse_push` makes the code, `repo_token` makes the token, `cites_stamp` writes the stamp. What differs is the fact. Each of those is made at one point in the code. The false ones are about a file, a path or a number that several commands touch. The pattern to follow is `docs/messages.md`: it says what `cmd_send` decides, then who writes the messages it doesn't.
 
 ## Correction
-A correction: each sentence says what the function or command it names does, and names the other writers where there are any. Each promise says what the build check holds, a module and its helpers.
+A correction: each sentence says what the function or command it names does, and names the other writers where there are any. The promises come out.
 
 ## Intent
-Every sentence saying who writes, decides, reads or names something is true of the code, and each promise says only what its check holds.
+Every sentence saying who writes, decides, reads or names something is true of the code.
 
 ## The fix
 One commit of wording. Line breaks are the worker's; the words are these. Each page still names its fact's writer. The numbered lines say what breaks the text now, so the reviewer can look there.
@@ -239,39 +239,42 @@ One commit of wording. Line breaks are the worker's; the words are these. Each p
 + Commits and pushes are searched in the [git hooks](hooks.md#git-hooks), and hooks can't stop everything.
 ```
 
-`.jig/product/promises.md`, the entries under `## Invariants`, in full. What breaks each one now: I1, a designer's session writes a folder by hand; I2, `src/jig/privacy/search.py` reads remotes itself; I3, `jig roadmap edit <file>` takes a draft from anywhere; I4, `decided_new_ideas`; I5 to I7, the check holds the module, not the function.
+`docs/glossary.md`
 
-```
-### registry
+34. As for board.md: jig's commands write them too.
+35. As for family.md: `jig repos` and `jig status` list them.
 
-- I1 In `src/jig/`, only `registry/registry.py` calls `swap_prefix`, which turns a folder on this host into the path this machine's repo list stores, and back. Why: a second module turning paths its own way could store a session's mount, which no other session would find. Held by: step `scripts/build_jig.py --check`. Since: 2026-12-29.
-
-### family
-
-- I2 In `src/jig/`, only `family/names.py` calls `remote_address`, which puts the address of a checkout's git remote in the form two checkouts are compared by. Why: an address compared in two forms would make two clones of one repo look like two repos. Held by: step `scripts/build_jig.py --check`. Since: 2026-12-29.
-
-### roadmap
-
-- I3 In `src/jig/`, only `roadmap/edit.py` calls `draft_path`, the place `jig roadmap draft` writes to and `jig roadmap edit` reads when it is given no file. Why: a draft put anywhere else would be missed there, and one inside a tree could be committed as a second roadmap. Held by: step `scripts/build_jig.py --check`. Since: 2026-12-29.
-
-### decisions
-
-- I4 In `src/jig/`, only `decisions/numbers.py` calls `highest_in_history`, which finds the highest number a decision record or an idea ever had. Why: a number worked out from the files on disk alone could repeat a deleted record's or idea's, and a citation would then name two things. Held by: step `scripts/build_jig.py --check`. Since: 2026-12-29.
-
-### cites
-
-- I5 In `src/jig/`, only `cites/cites.py` calls `cited_hash`, which gives the hash of a cited text. Why: `jig cites` compares that hash with the one a row holds, so one made another way would show a text as changed when it isn't. Held by: step `scripts/build_jig.py --check`. Since: 2026-12-29.
-
-### messages
-
-- I6 In `src/jig/`, only `messages/inbox.py` calls `message_text` and `inbox_dir`, which make the text of a message `jig send` writes and find the inbox it goes in. Why: `jig inbox` and `jig watch` read that header in that folder, and would miss a message written another way. Held by: step `scripts/build_jig.py --check`. Since: 2026-12-29.
-
-### privacy
-
-- I7 In `src/jig/`, only `privacy/search.py` calls `push_code` and `short_code`, which make the code that lets one refused push or release through. Why: the owner's yes covers that one alone, so the code has to come from exactly what it holds and where it goes. Held by: step `scripts/build_jig.py --check`. Since: 2026-12-29.
+```diff
+- Only the hubnode edits them, and `.jig/product/systems.json`, the map of the repo's [systems](#system), the same way.
++ They change only on trunk, and so does `.jig/product/systems.json`, the map of the repo's [systems](#system).
+- The head's config holds the family's name, and nothing lists the members.
++ The head's config holds the family's name, and no config lists the members.
 ```
 
-If the owner drops I5, its entry and the `### cites` heading go, and so does `docs/cites.md`'s Invariants section, which only points to it. The other ids stay.
+Three more lines on these pages are wrong or missing, though not about a writer. `HOOKS` in `src/jig/hooks/install.py` holds six names; `src/jig/commands/main.py` has no `docmap` command; and no page names `review_marker` (`src/jig/reviews/steps.py`).
+
+`docs/hooks.md`
+
+```diff
+- `python3 .jig/jig.py install-hooks` writes seven git hooks.
++ `python3 .jig/jig.py install-hooks` writes six git hooks.
+```
+
+`docs/systems.md`
+
+```diff
+- or the systems claiming a file. `jig docmap` is its older name.
++ or the systems claiming a file.
+```
+
+`docs/reviews.md`
+
+```diff
+- the findings and how many of them block. That removes the checkout.
++ the findings and how many of them block. `review_marker` says where in the clone that record is kept. Recording it removes the checkout.
+```
+
+The seven promises come out: `.jig/product/promises.md` is deleted, and so is the Invariants section, which only pointed to it, of `docs/cites.md`, `docs/decisions.md`, `docs/family.md`, `docs/messages.md`, `docs/privacy.md`, `docs/registry.md` and `docs/roadmaps.md`. Said truly, each only repeats its row of `FACTS` in `scripts/build_jig.py`.
 
 ## Done when
 - [ ] This, run at the repo's root, prints nothing: every text marked `-` above is gone from its page and every one marked `+` is there once. Before the fix it prints all of them. Source: The fix
@@ -288,32 +291,30 @@ for page, block in re.findall(r"^`(docs/\S+)`\n.*?```diff\n(.*?)```", spec, re.M
 PY
 ```
 
-- [ ] `.jig/product/promises.md` holds the entries above word for word, or all but I5, as the owner rules. Source: Decisions
-- [ ] The symptom is gone: for each changed sentence and promise, a search of `src/jig/`, `plugin/skills/`, `plugin/scripts/` and the rulesets by what is written (the path, the key, the git call) finds no writer the new text denies. Source: the symptom above
-- [ ] For each promise, a planted call to its helper in another module makes `python3 scripts/build_jig.py --check` fail, naming the call; the plant is never committed. Source: Givens
+- [ ] `.jig/product/promises.md` is gone and no page points to an entry in it: `git grep -nE 'promises.md. I[0-9]' docs` prints nothing. Source: Decisions
+- [ ] The symptom is gone: for each changed sentence, a search of `src/jig/`, `plugin/skills/`, `plugin/scripts/` and the rulesets by what is written (the path, the key, the git call) finds no writer the new text denies. Source: the symptom above
 - [ ] The fix's commit changes only the files under Touches, and `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` passes. Source: AGENTS.md
 
 ## Out of scope
 - The code that goes round an owner's function: `worktree_refusals` builds the worktrees' path, and three functions build a finding's id. The job changes no function's text, and what each one writes is right today.
-- The build check: it stays as it is, and the promises say what it holds.
-- `docs/glossary.md`, Board and Family: "Only the hubnode edits them" and "nothing lists the members" are trunk's text, which this job didn't change.
+- The build check: it stays as it is.
+- Which promises to keep, if any: the owner's choice, landing after this job's review as its own docs commit.
 - `/jig:survey`'s own description, which says "read-only": skill text.
 
 ## Touches
 - `.jig/product/promises.md`
-- `docs/base.md`, `docs/board.md`, `docs/registry.md`, `docs/family.md`, `docs/items.md`, `docs/systems.md`, `docs/pages.md`, `docs/roadmaps.md`, `docs/decisions.md`, `docs/reviews.md`, `docs/grants.md`, `docs/hooks.md`, `docs/jobs.md`, `docs/survey.md`, `docs/commands.md`, `docs/update.md`, `docs/privacy.md`
-- `docs/cites.md`, only if the owner drops I5
+- `docs/base.md`, `docs/board.md`, `docs/registry.md`, `docs/family.md`, `docs/items.md`, `docs/systems.md`, `docs/pages.md`, `docs/roadmaps.md`, `docs/decisions.md`, `docs/reviews.md`, `docs/grants.md`, `docs/hooks.md`, `docs/jobs.md`, `docs/survey.md`, `docs/commands.md`, `docs/update.md`, `docs/privacy.md`, `docs/glossary.md`
+- `docs/cites.md`, `docs/messages.md`: the Invariants section only
 
 ## Alternatives considered
 - Correct only the two sentences the review named — rejected because 33 claims on 17 pages are false in the same way, and the next review would find another — this reason is [seen]
 - Change the code so each sentence is true — rejected because the job changes no function's text — this reason is [seen]
 - Widen the build check until it holds each sentence — rejected because a search for a function's name can't see a path or a file written without it — this reason is [seen]
 - Take the function names off the pages — rejected because the rule and the job's spec ask each page to name its fact's writer — this reason is [seen]
-- Drop all seven promises and keep the check alone — rejected because the owner asked for them as promises, and six still say something true that the check holds — this reason is [seen]
+- Reword the seven promises in this fix — rejected because each would repeat its row of `FACTS`, one fact in two places — this reason is [seen]
 
 ## Decisions
-- The owner, 2026-12-29, on the list: "approve the facts list, with the seven checked ones as promises". Every text above says less than its row on that list, so none is committed before the owner's yes to these words.
-- Recommended: drop I5. Any module can get the same hash from `cite_read` and pass the check, so the promise protects nothing.
+- The owner, 2026-12-29, on the list: "approve the facts list, with the seven checked ones as promises". No true wording of the seven says as much as that list, so they come out until the owner has chosen.
 
 ## Roles
 drafter: tier 2, effort 2

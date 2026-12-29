@@ -15,8 +15,7 @@ staging and the inbox. `process/` holds how the work gets done and the records i
 config, the rulebook, the templates, the scripts, the handoff notes, the retros, the workarounds and the deferred findings.
 
 What belongs to one clone sits in `.git/jig/`, where git never tracks it: the worktrees, the hooks'
-opt-in marker, a wave's plan. `worktrees_dir` names the worktrees' folder, and every part of jig that
-needs one asks it. What belongs to the machine sits outside every repo, in `~/.config/jig/`: the
+opt-in marker, a wave's plan. `worktrees_dir` names the worktrees' folder for the commands that make one; `jig update` works the path out itself when it looks for leftovers. What belongs to the machine sits outside every repo, in `~/.config/jig/`: the
 [list of repos](registry.md), the [queue](queue.md)'s settings, and the owner's
 [identity](privacy.md#identity) with the key tokens are made from.
 
