@@ -633,7 +633,8 @@
       "tests": [
         "help",
         "slash_names",
-        "walkthrough"
+        "walkthrough",
+        "modules"
       ]
     },
     "firmware": {
