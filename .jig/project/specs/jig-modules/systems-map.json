@@ -370,7 +370,7 @@
   },
   "roadmap": {
    "responsibility": "The plan: phases, scopes and what they hold, each item's state, the chart, and editing it.",
-   "page": "docs/roadmap.md",
+   "page": "docs/roadmaps.md",
    "lines": 2450,
    "modules": {
     "edit": 388,

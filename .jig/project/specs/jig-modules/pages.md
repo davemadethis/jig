@@ -20,7 +20,7 @@ command, and each page below says which. The inventory's rows stay in `commands`
 
 - **systems** (new): `records § Docs move with code`, less the file's shape; frozen systems, from `jobs § The board` (`allow_frozen`) and `§ Rules from trunk` (R9). Command: `systems`.
 - **pages** (new): `records § The always-loaded file`, `§ Pages`, `§ Homes`. New: the levels of pages, in short. Command: `glossary`. It owns `docs/glossary.md` as a second file.
-- **roadmap** (new): `records § Roadmap`; `metarepos § Editing the roadmap`. Command: `roadmap` and its action words.
+- **roadmap** (new, `docs/roadmaps.md`: the hook refuses a page named roadmap.md): `records § Roadmap`; `metarepos § Editing the roadmap`. Command: `roadmap` and its action words.
 - **decisions** (new): `records § Records and ledgers`, `§ Decisions`; `jobs § Workarounds`. Commands: `decision` (with `--peers`), `ideas`, `reading-list`. The sentence on deferred findings goes to reviews, the retro's to release.
 - **cites** (new): `metarepos § Citations`; how links are read. The file format stays in `interoperability § Cites`. Commands: `cites`, `links`.
 - **messages** (new): `workflows § Messages`. Commands: `send`, `watch`, `inbox`.

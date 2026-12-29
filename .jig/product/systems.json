@@ -177,7 +177,7 @@
         "items",
         "pages"
       ],
-      "page": "docs/roadmap.md",
+      "page": "docs/roadmaps.md",
       "tests": [
         "roadmap",
         "roadmap_edit",
