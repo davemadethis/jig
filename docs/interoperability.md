@@ -268,9 +268,9 @@ jig meets the contract except for these points.
   trunk has none. In a metarepo without one, neither commits one, and `jig roadmap --json` prints a line
   of text in place of JSON. `jig roadmap --json` gives a wait on another repo's item in the waiting
   entry's `waits`, without the far item's state, and carries no `cites` rows. An entry with no phase
-  reads `unknown` when its product's repo isn't on the machine. In a member whose head isn't on the
-  machine the command prints a line of text in place of JSON. `jig status` and `jig next` have no
-  `--json`.
+  reads `unknown` when its product's repo isn't on the machine. In a member that has no
+  roadmap of its own and whose head isn't on the machine, the command prints a line of text in place of
+  JSON. `jig status` and `jig next` have no `--json`.
 - **Command surface.** jig has no `delegate`, `check` or top-level `drop`. The complete check is the
   repo's own check script, run with `--full`. `jig staging` with no action word is the list, and
   `forward` is part of `resolve`. The three skills don't dispatch to another flavor's launcher. One
