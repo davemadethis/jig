@@ -2265,6 +2265,40 @@ msg="merge: the remote deletion is leased to the tip it tested: a branch moved s
 expect_pass sh -c "grep -q 'left lease-x on origin: it moved past .* Fetch it and see what it holds' '$MR/lease.out' && ! grep -q 'git push origin --delete' '$MR/lease.out' && test -n \"\$(git ls-remote origin refs/heads/lease-x)\""
 }
 
+# ---------------------------------------------------------------- reserved numbers and merge order
+sec_reserve_order() {
+# Jobs merge as they are ready: SA holds step 3 and is passed by SB's 4, once gated and never synced, once at its sync.
+SO="$T/sorder"; mkdir -p "$SO" && cd "$SO" && git init -q -b main && git config user.email t@t && git config user.name t
+tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p steps && printf -- '-- step 1\n' > steps/one.sql && printf -- '-- step 2\n' > steps/two.sql
+git add -A && git commit -qm init && $J init --visibility private >/dev/null
+board "b['reserve'] = {'step': {'pattern': r'^-- step (\\d+)', 'files': ['steps/*.sql']}}"
+git add -A && git commit -qm config
+for j in SA SB; do $J open $j --reserve step >/dev/null; done; git add -A && git commit -qm "open SA SB"
+sjob() {  # sjob <job> <step>: build its step, review, hand off
+  ( cd "$SO/.git/jig/worktrees/$1" && printf -- '-- step %s\n' "$2" > "steps/$1.sql" && git add -A && git commit -qm "$1 step $2" \
+    && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note $1" ); }
+sjob SA 3 && sjob SB 4 && gated SA && gated SB
+out=$($J merge SB 2>&1); rc=$?
+msg="reserve order: the ready job merges past a lower number, and the merge names it passed with the jig reserve to run"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q \"^job SA's step 3 is passed: main has 4. Run .jig reserve SA step. and commit\"" "$out"
+out=$($J merge SA 2>&1); rc=$?
+msg="reserve order: a job gated before it was passed, and never synced, is refused at its merge, naming trunk's highest"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R6 step 3 is passed: main has 4' && ! git cat-file -e HEAD:steps/SA.sql" "$out"
+git merge --abort
+out=$($J gate SA 2>&1); rc=$?
+msg="reserve order: its gate is refused the same way"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R6 step 3 is passed: main has 4'" "$out"
+cd "$SO/.git/jig/worktrees/SA"; out=$($J sync 2>&1); rc=$?
+msg="reserve order: its sync is refused the same way"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R6 step 3 is passed: main has 4'" "$out"
+( cd "$SO" && $J reserve SA step >/dev/null && $J mark SA ready >/dev/null 2>&1 )   # mark commits the board, the new number with it
+msg="reserve order: with another number reserved and the step renumbered, the sync commits and the job merges"
+git merge --abort; $J sync >/dev/null 2>&1; printf -- '-- step 5\n' > steps/SA.sql && git add -A && git commit -q --no-edit
+$J reviewed >/dev/null && $J handoff >/dev/null 2>&1; foldin; git add -A && git commit -qm "note SA again"
+cd "$SO"; gated SA; $J merge SA >/dev/null 2>&1; rc=$?
+expect_pass sh -c "test $rc = 0 && git show HEAD:steps/SA.sql | grep -qx -- '-- step 5' && ! grep -q '\"SA\"' .jig/project/jobs.json"
+}
+
 # ---------------------------------------------------------------- repos
 sec_repos() {
 export JIG_CONFIG="$T/repos-cmd.json"
@@ -12276,6 +12310,7 @@ cites
 release
 r6_takes,r6_ints
 merge_after_sync
+reserve_order
 repos
 stored_paths
 workflow

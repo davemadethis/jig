@@ -12,24 +12,6 @@
     ],
     "reserved": {}
   },
-  "bug-reserve-order": {
-    "spec": ".jig/project/specs/bug-reserve-order.md",
-    "state": "gated",
-    "after": [],
-    "owns": [
-      "plugin/templates/jig/process/rules/rules-jobs.md",
-      "plugin/templates/jig/process/rules/rules-handoff.md",
-      "plugin/skills/hubnode/SKILL.md",
-      "docs/jobs.md"
-    ],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "tests/smoke.sh",
-      "CHANGELOG.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "bug-rig-keys": {
     "spec": ".jig/project/specs/bug-rig-keys.md",
     "state": "claimed",
