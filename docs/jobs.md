@@ -73,7 +73,7 @@ a merge in progress, a tracked change or an untracked file that isn't ignored st
 
 A spec from files, a merge of specs and a feedback group's investigation build nothing, so each runs as a
 draft job: `python3 .jig/jig.py open <name> --draft`. Its session commits the spec on the job's
-branch. The hubnode starts a reviewer in a fresh context to read the draft against its sources, `jig reviewed` records that read,
+branch. The hubnode starts a reviewer in a fresh context to read the draft against its sources and the decisions in force, `jig reviewed` records that read,
 and `jig merge` lands it with no handoff note, gate or check.
 
 ## Rules from trunk

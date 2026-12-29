@@ -56,7 +56,8 @@ The file goes into the target's `.jig/project/staging/`, found with `jig repos`,
 `~/.config/jig/`. Draft it first and write it there only after the Second reader (A batch): one
 file is a batch of one. Request access to each folder you need with the host's folder-access tool (in
 the Claude desktop app, `request_directory`): `~/.config/jig/` first if you can't read it, then
-exactly `<repo>/.jig/project/staging/`. If the host has no such tool, ask the owner to add the folder to
+exactly `<repo>/.jig/project/staging/`, and to read its `.jig/product/decisions/` and its metarepo's
+(`jig repos` names the head). If the host has no such tool, ask the owner to add the folder to
 the session. Never stop at "no access": the folder is the owner's to grant. If the repo has no
 `.jig/project/staging/` yet, there is nothing to grant: say so and suggest `/jig:update` in that repo;
 don't create the folder. Say `new` or `update`, and make `destination` as precise as you can,
@@ -76,15 +77,16 @@ names the request's id.
 
 - **Order.** When a file needs another landed first, put that file's name in its `after:`
   header: a roadmap change before a spec that takes its scopes, a spec before the doc that
-  describes it. `jig staging` lists the batch in that order, and `resolve` refuses a file while
+  describes it, a decision before the request that needs it. A metarepo's decision is staged there
+  first, given its id there (`jig item id`), and named `<metarepo>:<id>`. `jig staging` lists the batch in that order, and `resolve` refuses a file while
   one it waits for is still staged. Leave `after:` out when the files are independent, and never
   make two files wait on each other.
 - **Second reader.** Before you write anything into the target's `.jig/project/staging/`, have every
   draft of the batch read as
   `${CLAUDE_PLUGIN_ROOT}/templates/jig/process/rules/rules-staging.md` (The second reader) says, and
   show the owner what it found. That copy is there in a chat with no repo open. Its tier and effort
-  are mapped by `${CLAUDE_PLUGIN_ROOT}/tiers.json`; hand the worker that section with the drafts.
-  Only then write the files into staging.
+  are mapped by `${CLAUDE_PLUGIN_ROOT}/tiers.json`; hand the worker that section with the drafts and the decisions folders' paths.
+  Only then write the files into staging, none while a clash waits.
 - **A move from another repo.** Two specs, by the same page's Moving between repos: the one staged
   here carries `moved-from:`, and the sender's waits on it. Both are drafted in the sender's staging
   folder before the read, as that page says; nothing goes to the receiver's until after it.
@@ -113,7 +115,7 @@ owner, and fix one header's `after:` with them. A new spec whose `## Roles` (or 
 empty or missing resolves with `jig roles`' lines in it, or is refused while
 `jig roles` refuses. Before a file's route, read it and ask the owner two questions: does this
 repo own the subject, and is it as settled as it says? A file whose `source:` ends
-`unreviewed` was staged with no reader, or against a record that wasn't verbatim: say so when
+`unreviewed` was staged with no reader, against a record that wasn't verbatim, or with the decisions unread: say so when
 you ask the second. Not this repo's: change `target` with
 the owner, and `resolve` forwards it. Not settled: back to `Proposed` or `Open`, with the owner,
 before `resolve`. The owner says; don't judge alone. A note in the file that asks what the
@@ -143,9 +145,11 @@ For each file, with the owner:
   an idea's `.jig/process/templates/idea.md`; `.jig/process/rules/rules-decisions.md`). `resolve` writes each as
   `new-<slug>.md`, an open or proposed one in `.jig/product/ideas/`. Lines before the first record (doc
   edits listed with them) are refused: apply those with the owner, delete them from the staged file,
-  resolve again. An `update` is new records, each one replacing what it changes (its `## Replaces`
-  names it, and the old one is deleted, git keeping it), never an edit; write them, then `resolve`
-  confirms them by title. A record is the change's own record: no changelog line is owed for it.
+  resolve again. A record replacing another is `new` too: `git rm` the one its `## Replaces`
+  names, `resolve`, then commit both as `resolve <file>: <what> (<id>)`; in a job, put `Id: <id>`
+  under its note's `Spec:` line instead. Either ends the item and what waits on it. A held file's own
+  commit is refused over the README and leaves all of it staged: make that commit yourself. A
+  metarepo lands it in a job, and only one that isn't held: `jig roadmap unhold` it first. A record is the change's own record: no changelog line is owed for it.
 - **roadmap**: `destination: .jig/project/roadmap.json`, `change: update`; the body says what to add,
   rename, reorder or drop (a phase, a scope, an exit box) and why. It is the owner's decision,
   made on trunk: the hubnode applies it and commits with the file's id in the message (its
