@@ -19,7 +19,7 @@ Build after `jig-modules`
 A wait on a spec, or on a staged file that becomes one, never ends before that spec is built and ends once it is. No wait is lost by a merge or a second line, and each reads the same whichever way it names the item. Splitting or joining an item commits no unrelated edit.
 
 ## Givens
-Each was reproduced in a throwaway repo at ac2d73eb.
+Each was reproduced in a throwaway repo, at ac2d73eb unless it says otherwise.
 - [seen] `with_item_header` writes a key's second line bare. An item with no `id:`, `after: gone.md` and then `after: app:<item id>, r.md`: after `jig item id`, the second line reads as a key named `app`, and `git commit` takes it. The wait is lost.
 - [seen] `follow_afters` commits whole files: `item split`, `item join` and a `staging resolve` that renames a held file each committed an unrelated edit sitting in the waiting item. `item_split` already refuses a dirty roadmap.
 - [seen] `staging resolve` of an unheld file that another spec's `Source:` names ends with "carried by" that spec, and `jig open` then opens what waited on the file, with the carrier not built.
@@ -29,7 +29,7 @@ Each was reproduced in a throwaway repo at ac2d73eb.
 - [seen] A wait by id on an untracked staged file is lost, reproduced at e119cde6: an id's state is read at trunk's commit, so an id only the staging folder has reads as `cancelled`. With `first.md` staged and untracked, a file whose `after:` is its id shows under Can start now in `jig rig`, and `jig open` opens a job on a spec that waits so. The same wait by file name shows as a wait, and `jig open` refuses. The commit hook refuses a tracked item that names such an id.
 - [seen] A held file resolves only in the trunk checkout, so the two draft cases concern unheld files.
 - [seen] Closing a built spec deletes it from trunk, and each job opened before that still has it on its branch. A rule that counts every file on an open branch refused a spec waiting on the built one; one that counts only files the job added opened it.
-- [seen] The corrections below, tried on a copy of `jig.py`, end each case above.
+- [seen] The corrections below, tried on a copy of `jig.py`, end each case above but the wait by id, whose correction hasn't been tried.
 
 ## Done when
 - [ ] `with_item_header` writes a key's further line back as it was read, an unindented one as its own `key: value` line, so `jig item id` on the two-line `after:` above leaves both lines and the commit is refused with "isn't on one line" (smoke, `items`). Source: one-header-reader, round 2
