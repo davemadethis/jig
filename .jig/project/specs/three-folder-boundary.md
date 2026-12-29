@@ -20,6 +20,8 @@ Build after `family-declaration`
 
 Build after `interoperability-contract-doc`
 
+Build after `jig-modules`
+
 ## Intent
 
 Amend the canonical interoperability contract (`docs/interoperability.md`, from `interoperability-contract-doc.md`) so every jig flavor organizes its dotfolder into the same three buckets, and have `jig init`, `jig repos` and `jig survey` verify that shape and read each registered repo's identity from `<dir>/process/config.json`. Everything else under `<dir>/process/` stays private to its flavor.

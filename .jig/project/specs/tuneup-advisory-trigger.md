@@ -11,7 +11,7 @@ source: the owner / 2026-12-19
 Source:
 - The owner, 2026-12-19: approved adding the canonical `<200ms` O(1) local CLI tune-up advisory trigger (with anti-nag guardrails and dated snooze) across all jig flavors, pairing with a private measurement repo's tune-up orchestrator.
 
-Build after `links-report`
+Build after `jig-modules`
 
 ## Intent
 

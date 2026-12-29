@@ -42,3 +42,7 @@ Update `docs/interoperability.md` so both `walkthrough` and `usher` are **requir
 ## Decisions
 - Keep both skills strictly `0L` in `jig.py` and strictly vendor-free.
 - Update `docs/interoperability.md` directly since `interoperability-contract-doc.md` is already merged on `main`.
+
+## Owner's answers
+
+- The owner, 2026-12-28: "add the walkthrough and usher spec to the interop wave". That wave starts once `jig-modules` has merged (the owner, 2026-12-26: "start the interop wave once jig-modules has merged").

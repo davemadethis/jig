@@ -14,6 +14,8 @@ Source:
 
 Build after `interoperability-contract-doc`
 
+Build after `jig-modules`
+
 ## Intent
 
 Add one shared feedback contract to `docs/interoperability.md` (the page `interoperability-contract-doc.md` creates), so a session working in a repo on any jig flavor can report a bug in that flavor's own tool to the repo that owns the tool, and that repo's owner can triage it. The contract names two slash skills, the staged report's header, where a report is delivered and where it waits when its target isn't registered, and what `jig staging check` must accept. Regular `jig` already works this way for itself; this spec states it as the contract every flavor meets and adds the routing a report needs to reach a flavor other than `jig`.

@@ -22,6 +22,8 @@ Build after `publics-from-one-repo`
 
 Build after `interoperability-contract-doc`
 
+Build after `jig-modules`
+
 ## Intent
 
 A private repo exports through `.jig/process/export.json`, a default-deny classification by file glob (`rules-export.md`), keyed by the public it writes. Make that one file in the product folder that also covers a private target, lets the repo select by system as well as by glob, adds forbidden patterns, and is the one list of the repo's export targets. Public exports behave as they do now, with `root` from `publics-from-one-repo.md` carried through.
