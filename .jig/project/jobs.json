@@ -1,1 +1,121 @@
-{}
+{
+  "bug-done-when-before-review": {
+    "spec": ".jig/project/specs/bug-done-when-before-review.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      "plugin/skills/worker/SKILL.md",
+      "plugin/skills/reviewer/SKILL.md"
+    ],
+    "shares": [
+      "CHANGELOG.md"
+    ],
+    "reserved": {}
+  },
+  "bug-optionals-at-retro": {
+    "spec": ".jig/project/specs/bug-optionals-at-retro.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      "plugin/templates/jig/process/rules/rules-release.md",
+      "plugin/skills/retro/SKILL.md"
+    ],
+    "shares": [
+      "CHANGELOG.md"
+    ],
+    "reserved": {}
+  },
+  "bug-queue-minimum": {
+    "spec": ".jig/project/specs/bug-queue-minimum.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "tests/smoke.sh",
+      "CHANGELOG.md"
+    ],
+    "reserved": {}
+  },
+  "bug-reserve-order": {
+    "spec": ".jig/project/specs/bug-reserve-order.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/templates/jig/process/rules/rules-handoff.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "docs/jobs.md"
+    ],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "tests/smoke.sh",
+      "CHANGELOG.md"
+    ],
+    "reserved": {}
+  },
+  "bug-rig-keys": {
+    "spec": ".jig/project/specs/bug-rig-keys.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      "plugin/skills/rig/SKILL.md"
+    ],
+    "shares": [
+      "plugin/templates/jig/jig.py",
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "tests/smoke.sh",
+      "CHANGELOG.md"
+    ],
+    "reserved": {}
+  },
+  "interoperability-contract-cites-links": {
+    "spec": ".jig/project/specs/interoperability-contract-cites-links.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      "docs/interoperability.md"
+    ],
+    "shares": [],
+    "reserved": {}
+  },
+  "draft-decision-clash": {
+    "spec": "",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      ".jig/project/staging/feedback-2026-12-28-staged-file-against-a-decision.md"
+    ],
+    "shares": [],
+    "reserved": {},
+    "draft": true
+  },
+  "draft-equal-designers": {
+    "spec": "",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      ".jig/project/staging/equal-designers.md"
+    ],
+    "shares": [],
+    "reserved": {},
+    "draft": true
+  },
+  "draft-retro-fixes": {
+    "spec": "",
+    "state": "claimed",
+    "after": [],
+    "owns": [
+      ".jig/project/staging/bug-waits-end-early.md",
+      ".jig/project/staging/bug-firmware-check-misses.md",
+      ".jig/project/staging/bug-password-in-message.md",
+      ".jig/project/staging/bug-docs-only-and-designer-folder.md",
+      ".jig/project/staging/bug-repos-case.md",
+      ".jig/project/staging/interop-walkthrough-and-usher-required.md"
+    ],
+    "shares": [],
+    "reserved": {},
+    "draft": true
+  }
+}
