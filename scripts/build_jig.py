@@ -89,15 +89,18 @@ class Module:
             head = n.end_lineno
         self.body = "\n".join(self.text.splitlines()[head:]).strip("\n")
         self.imports = [n for n in self.tree.body if isinstance(n, (ast.Import, ast.ImportFrom))]
-        self.late = [n for n in ast.walk(self.tree) if isinstance(n, ast.ImportFrom)
-                     and (n.module or "").startswith("jig.") and n.lineno > head]
+        # The build drops an import of another module, since every name lands in one file. Only the
+        # plain form at the top survives that, and only it is read against `depends`.
+        self.other_forms = [n for n in ast.walk(self.tree) if of_jig(n) and not (
+            isinstance(n, ast.ImportFrom) and not n.level and n.module.count(".") == 2 and n.lineno <= head
+            and not any(a.asname for a in n.names))]
         self.defines = {t.id for n in self.tree.body for t in targets(n)} | {
             n.name for n in self.tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
 
     def from_jig(self) -> list[tuple[int, str, str]]:
         """Each name imported from another module: its line, that module and the name."""
         return [(n.lineno, n.module[len("jig."):].replace(".", "/"), a.name) for n in self.imports
-                if isinstance(n, ast.ImportFrom) and (n.module or "").startswith("jig.") for a in n.names]
+                if of_jig(n) and n not in self.other_forms for a in n.names]
 
     def uses(self) -> set[str]:
         """The global names its code reads or sets when it runs, as Python compiles it, so a
@@ -111,6 +114,12 @@ class Module:
         return out
 
 
+def of_jig(n: ast.AST) -> bool:
+    """Whether N imports jig's own code, in any form Python has."""
+    names = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+    return bool(getattr(n, "level", 0)) or any(x.split(".")[0] == "jig" for x in names)
+
+
 def targets(n: ast.stmt) -> list[ast.Name]:
     tops = n.targets if isinstance(n, ast.Assign) else [n.target] if isinstance(n, ast.AnnAssign) else []
     return [t for top in tops for t in ast.walk(top) if isinstance(t, ast.Name)]
@@ -121,9 +130,11 @@ def build(modules: list[Module]) -> str:
     plain, froms = set(), {}
     for m in modules:
         for n in m.imports:
+            if of_jig(n):
+                continue
             if isinstance(n, ast.Import):
                 plain |= {ast.unparse(ast.Import([a])) for a in n.names}
-            elif n.module != "__future__" and not n.module.startswith("jig."):
+            elif n.module != "__future__":
                 froms.setdefault(n.module, set()).update(ast.unparse(a) for a in n.names)
     main = next(m for m in modules if m.name == MAIN)
     out = ['#!/usr/bin/env python3', f'"""{main.doc}\n"""',
@@ -143,7 +154,8 @@ def problems(modules: list[Module]) -> list[str]:
     defines, out = {m.name: m.defines for m in modules}, []
     home = {x: m.name for m in modules for x in m.defines}
     for m in modules:
-        out += [f"{m.where}:{n.lineno}: an import from another module goes at the top" for n in m.late]
+        out += [f"{m.where}:{n.lineno}: `{ast.unparse(n)}`: another module is imported only as "
+                "`from jig.<system>.<module> import <names>`, at the top, with no `as`" for n in m.other_forms]
         for line, source, name in m.from_jig():
             if name not in defines.get(source, ()):
                 out.append(f"{m.where}:{line}: imports {name} from {source}, which doesn't define it")
@@ -191,7 +203,8 @@ def main() -> int:
     modules = [Module(name) for name in ORDER]
     text, bad = build(modules), problems(modules)
     if not check:
-        BUILT.write_bytes(text.encode("utf-8"))
+        if not bad:     # a jig.py built from what is refused may not run
+            BUILT.write_bytes(text.encode("utf-8"))
     elif BUILT.read_text(encoding="utf-8") != text:
         bad.append(f"{BUILT.relative_to(ROOT).as_posix()} isn't what the modules under src/jig/ build: "
                    f"change the modules, never jig.py, then run {COMMAND}")

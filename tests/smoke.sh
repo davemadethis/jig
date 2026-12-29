@@ -10578,6 +10578,13 @@ echo "# by hand" >> plugin/templates/jig/jig.py
 built "a jig.py edited by hand is refused, naming the build" "then run python3 scripts/build_jig.py"
 printf '\nfrom jig.jobs.merge import cmd_merge\n' > "$T/late" && { sed -n 1,2p src/jig/base/locks.py; cat "$T/late"; sed 1,2d src/jig/base/locks.py; } > "$T/locks" && cp "$T/locks" src/jig/base/locks.py
 built "an import from a system its depends leaves out is refused, naming both" "src/jig/base/locks.py:4: base imports cmd_merge from jobs, which its \`depends\`"
+msg="modules: any other form of import of jig's own code is refused, wherever it stands, and the build writes nothing"
+forms() { for f in 'import jig.jobs.merge as jm' 'from jig import jobs' 'from ..jobs.merge import cmd_merge' 'from . import paths' 'from jig.base.files import read_text as rt' '    import jig.jobs.merge' '    from jig.base.files import read_text'; do
+  case "$f" in ' '*) printf '\n\ndef sneak():\n%s\n' "$f" >> src/jig/base/locks.py ;; *) sed -i.bak "3s/^/$f\\
+/" src/jig/base/locks.py && rm src/jig/base/locks.py.bak ;; esac
+  out=$(python3 scripts/build_jig.py 2>&1) && return 1
+  echo "$out" | grep -qF "\`${f#    }\`: another module is imported only as" && git diff --quiet -- plugin || return 1; undo; done; }
+expect_pass forms; undo
 python3 -c "import json; f='.jig/product/systems.json'; d=json.load(open(f)); d['systems']['base']['depends']=['board']; json.dump(d, open(f,'w'))"
 built "a depends that closes a ring is refused, naming the ring" "closes a ring: base → board → base"
 printf '\n\ndef sneak():\n    return cmd_merge\n' >> src/jig/base/locks.py
