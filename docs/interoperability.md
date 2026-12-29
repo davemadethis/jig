@@ -90,6 +90,65 @@ target's staging folder directly only when no launcher can be reached. Every sta
 privacy scan, which says where it found something and never repeats what it found, and then the
 target's own check.
 
+## Cites
+
+A repo that relies on text in another repo says so in `<dir>/product/cites.json`, a list with one row
+for each cited file or section:
+
+| Key | Value |
+|---|---|
+| `cite` | `<repo>/<path>`, with `#<heading>` after it for one section of a Markdown file |
+| `hash` | the SHA-256 of the cited text as last read |
+| `at` | the cited repo's commit it was read at |
+| `guards` | optional: globs of the citing repo's files that implement the text |
+| `hold` | optional: a tag of the cited repo |
+
+`<repo>` is the cited repo's registry name. A section runs from its heading to the next heading of its
+level or higher. A row with `hold` is read at that tag, and any other at the cited repo's trunk. Each
+row is in one state:
+
+| State | When |
+|---|---|
+| `ok` | the text is as it was last read |
+| `changed` | the text's hash isn't the row's |
+| `missing` | the file, the heading or the tag isn't there |
+| `behind` | the row is held, and the text differs at a newer tag |
+| `not reached` | the cited repo isn't on this machine |
+
+`cites` lists the rows that aren't `ok`. `cites path <cite>` prints the path of a copy of a held row's
+file, as it is at the tag.
+
+A repo pins this contract the same way: a row whose `cite` is `jig/docs/interoperability.md` and whose
+`hold` is one of jig's release tags.
+
+## Waits
+
+An item, a staged file or a spec, waits on another repo's item by naming it in its `after:` header as
+`<repo>:<item id>`, with a colon. The wait ends when that item is done on its own repo's trunk. Until
+then `open` refuses the waiting spec. When the other repo isn't on this machine the wait can't be read,
+so `open` refuses, naming that repo as not reached.
+
+## Moves
+
+A move from one repo to another is two specs:
+
+- The receiver's says what lands there. It is staged there with an `id` and the header
+  `moved-from: <sender>`.
+- The sender's says what is deleted. It waits on the receiver's, with `after: <receiver>:<item id>`.
+
+`staging check` refuses the receiver's half while the sender holds no item waiting on its `id`. When the
+sender isn't on this machine, it warns and passes.
+
+## Links
+
+`links` prints what ties the repo to others and isn't settled: cited text to read again, waits with the
+state of both ends, the waits and cites other repos have on this one, and moves left half done. It
+refuses nothing.
+
+It reaches every repo on the machine that names the same `head` as a repo it reached, so a run in a
+family's head finds members nothing else names. A named repo that isn't on the machine is listed once,
+as not reached.
+
 ## Docs boundary
 
 `docs/` holds product documentation only: a system's page, a guide the systems map registers,
@@ -115,10 +174,20 @@ envelope beside the command's own fields:
 | `interop_version` | `1` |
 | `flavor` | the repo's flavor |
 | `repo` | the repo's name |
-| `open_jobs` | its open jobs |
+| `open_jobs` | its open jobs, each with its state |
 | `waves` | its waves |
 | `notes` | its notes for the owner |
 | `documents` | its reports |
+
+`roadmap --json` also carries:
+
+- each scope's items, in order, under `entries`, each with its state;
+- each wait on another repo's item;
+- each row of `cites.json`, with its state.
+
+A family's roadmap is its docs-only head's. Each entry's state is read, when the roadmap is shown, from
+the trunk of the member that holds the item, on this machine. That read is the only way an item's end
+reaches the head. An entry whose member isn't on the machine reads `not reached`.
 
 These four only read. A change to another repo goes through `delegate <reponame> -- <args…>`, which
 runs that repo's launcher, so its own hooks judge the change.
@@ -133,6 +202,8 @@ Each command and flag has one name and no alias. The commands are:
 | `repos` | |
 | `staging` | `list`, `check`, `resolve`, `forward`, `drop` |
 | `stage` | `--to <reponame>` |
+| `cites` | `path <cite>` |
+| `links` | |
 | `delegate` | `<reponame> -- <args…>` |
 | `open`, `reviewed`, `handoff`, `gate`, `merge`, `drop` | |
 | `check` | `--full`, the complete level |
@@ -182,11 +253,21 @@ jig meets the contract except for these points.
   privacy scan runs at commit and at push. It refuses text only where anyone can read the repo's
   remote, and it prints the text it found. The hook refuses an orphan folder on trunk, for the files
   git tracks. `hold` and `unhold` are action words of `jig roadmap`.
+- **Cites.** `jig cites stamp <cite>` writes a row's `hash` and `at`. It also writes `guarded`, the blob
+  id of each file under the row's `guards`, and jig refuses a row with any other key. `behind` counts
+  release tags only. A heading that is in the file more than once is `missing`. In a cited repo of
+  another flavor jig doesn't read the config's `trunk`: it reads the default branch of the repo's
+  origin, else `main`, else `master`, else the branch checked out.
+- **Waits, moves and links.** jig reads items, and the cites other repos have, only in repos that run
+  jig. A wait on another flavor's item never ends, and `staging check` refuses a file moved from
+  another flavor's repo. `jig links` prints this repo's own ties. `jig links --all` prints those of
+  every repo it reaches.
 - **Docs boundary.** The commit hook refuses neither kind of stray. `jig survey` lists them.
 - **Read-only JSON.** `jig rig --json` and `jig roadmap --json` print jig's own fields, without the
   envelope. Run in the trunk checkout with nothing staged, both first commit an empty roadmap where
   trunk has none. In a metarepo without one, neither commits one, and `jig roadmap --json` prints a
-  line of text in place of JSON. `jig status` and `jig next` have no `--json`.
+  line of text in place of JSON. `jig roadmap --json` gives a wait on another repo's item in the waiting
+  entry's `waits`, without the far item's state, and carries no `cites` rows. `jig status` and `jig next` have no `--json`.
 - **Command surface.** jig has no `delegate`, `check` or top-level `drop`. The complete check is the
   repo's own check script, run with `--full`. `jig staging` with no action word is the list, and
   `forward` is part of `resolve`. The three skills don't dispatch to another flavor's launcher. One
