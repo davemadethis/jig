@@ -8,7 +8,7 @@ is judged by.
 
 The board is two files on [trunk](glossary.md#trunk). `.jig/process/config.json`
 holds the settings that rarely change. `.jig/project/jobs.json` holds the open jobs, and nothing else.
-`save_board` writes both. Only the [hubnode](glossary.md#hubnode) edits either one, on trunk, and `.jig/product/systems.json`,
+The board's own `save` writes the open jobs, and `save_board` the config and the map below. Only the [hubnode](glossary.md#hubnode) edits either one, on trunk, and `.jig/product/systems.json`,
 the map of the repo's [systems](glossary.md#system), the same way.
 
 Merging a [job](glossary.md#job) deletes its entry in the merge commit. So `git log .jig/project/jobs.json` is the board's
