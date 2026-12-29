@@ -19,15 +19,6 @@ hubnode session by remote control. Each node runs at a model
 | hubnode | the owner's session; tier 2, effort 1 or better | talks, decides, assigns, gates, merges, releases, pushes, publishes | drafter (only for specs drafted from the conversation) |
 | subnode | the role's | takes one role on one job, works only in its worktree, reports back, never touches trunk | any of the five, and in the release of a private repo that exports the publisher |
 
-## Messages
-
-Where the host can't carry a subnode's message to the hubnode's session, a subnode's question
-for you goes through the repo: `jig send hubnode --needs owner` writes it into the trunk
-checkout's [inbox](glossary.md#inbox). There the hubnode's skill keeps `jig watch` running in the
-background. It uses no model: it waits until a message that needs something arrives, then
-exits, and the session acts on it and starts the watcher again. After five wakes with no word
-from you it pauses until you speak.
-
 ## Coordinators
 
 A change that crosses a family's repos is settled by the family's coordinator, a role
@@ -70,9 +61,8 @@ grant names it.
 
 ## Roles
 
-A subnode takes one of five roles, or, in a private repo that exports, the publisher ([Exports](#exports)), or in a coordinator repo one family's [coordinator](#coordinators) or the subnode of one of its members. Each runs at its own tier and effort. The worker builds and makes each
-[handoff](glossary.md#handoff). The checker runs the complete suite, once per gate or per
-[batch](glossary.md#batch).
+A subnode takes one of five roles, or, in a private repo that exports, the publisher ([Exports](export.md)), or in a coordinator repo one family's [coordinator](#coordinators) or the subnode of one of its members. Each runs at its own tier and effort. The worker builds and makes each
+[handoff](glossary.md#handoff). The checker runs the complete suite, once per gate or per [batch](glossary.md#batch).
 
 | Role | Tier, effort | Steps it owns |
 |---|---|---|
@@ -120,69 +110,13 @@ The review still counts.
 In Feedback, the drafter sorts each group as soon as it has grouped them. An obvious flaw is jig not doing what its own rules, docs, skills or a command's help say it does, with the cause seen and one fix that plainly follows. It skips the investigator and goes into a spec no job has opened yet, if that spec's Touches already cover it, or else into the round's one fix spec. A group that is already fixed or too specific is dropped with its reason. Every other group gets an investigator, and so does any group the drafter isn't sure is obvious. `/jig:fix` shows you each group's sort with its reason, and you can send any obvious flaw to an investigator from there.
 
 Some things are fixed, whatever the config says. Merge, push, publish and release wait for the
-owner's word, and a live [grant](#grants)'s holder may give it for merge, never for the rest. Every review runs in a fresh context: a subagent, or a session, given only what `/jig:reviewer` names and none of the conversation. A release always gets a complete check first.
+owner's word, and a live [grant](grants.md)'s holder may give it for merge, never for the rest. Every review runs in a fresh context: a subagent, or a session, given only what `/jig:reviewer` names and none of the conversation. A release always gets a complete check first.
 
 `python3 .jig/jig.py flows` prints the same table from the data. In a private repo that exports it prints
 Release as `check → release ⇢ export → push → publish`: the publisher's export comes between the
 tag and any push.
 
-## Exports
-
-A repo can keep its working material private and still publish. The
-private repo is the source of truth and each of its publics is generated from it:
-`visibility: private` in `.jig/process/config.json`, with its publics listed in
-`publics`, makes a repo export. Its
-`.jig/process/export.json` lists every tracked file as public or private, once per public, and the
-commit hook refuses a file in neither list or in both. A public's classification may name a `root`
-folder, which becomes the public's top level and leaves everything outside it private, so one private repo
-can publish several products, each from its own folder. `.jig/` is always private. Its pushes go only to
-remotes nobody else can read.
-
-Each release, the publisher runs `python3 .jig/jig.py export <public> <tag>` for each public. The export takes the
-public files, cuts each span from &lt;!-- private --&gt; to its close from markdown, and writes the public's own
-agent instructions. It scans the result for what every commit is searched for, asked from the public's side
-(its family plain, every other repo its token), and for private keys, and refuses on any find, or on a private mark it can't cut.
-Then it builds and tests the result on its own, with the `check` command `export.json` names.
-Only then does it commit it to the public clone as one commit, tagged with the release. A public whose
-files the release left unchanged gets no commit and no tag. It never
-pushes: you read the diff the publisher reports, and the push waits for your word.
-`python3 .jig/jig.py export --check` confirms each public's tag is the export, file for file, or that the release left it unchanged.
-
-What strangers send back, issues and pull requests, you read on the public remote: no session
-reads them. A change worth making becomes a job in the private repo. The rules are
-`.jig/process/rules/rules-export.md`, and the terms `.jig/process/rules/rules-repos.md`.
-
-## Grants
-
-You can lend your word to one node for a while, so merges and rulings don't stop on you. Type
-`/jig:grant` with one bound: `--for 4h` (minutes, hours or days), `--until <ISO time>`,
-`--wave <phase>/<scope>` (until each spec of that wave has ended) or `--scope <phase>/<scope>`
-(until every entry of that scope is done). `--holder <node>` names who holds it, the hubnode by
-default, and `--repos <repo>…` the repos it covers, this one by default. Only your typed line
-starts one: the skill runs `python3 .jig/jig.py grant` itself, before the model reads anything,
-and a plugin hook refuses the model's own try. Asked in plain words, the session puts
-the exact `/jig:grant` line on a run card: its play button fills your reply box, and your send of
-the line is the grant.
-
-jig commits `.jig/project/grant.json` on trunk with your line, the holder, the bound and each
-covered repo's trunk commit as the checkpoint. Whether it is live comes from the clock and the
-board alone. `python3 .jig/jig.py grant --status` shows it from any covered repo, and `--end` ends
-it at once. Inside it, the holder decides, rules, commits, merges and starts and stops nodes as
-you would. Its rulings read `The holder <node>, <date>, under grant <id>`, and its commits carry
-`Grant: <id>`, which the commit hook refuses once the grant has ended. It never pushes, releases,
-publishes or changes the config. When you come back, the holder runs `python3 .jig/jig.py grant
---review` and gives you a short summary: what it did, what waits on you, and the decisions to
-review and the items left open, which your next `/jig:decide` draws. The rules are `.jig/process/rules/rules-workflow.md`, Grant.
-
-## Next step
-
-`python3 .jig/jig.py next` names each job's next step and who takes it. It also says whether
-that step continues a session or starts a new one, and for a job with changes, the tests they
-run: the changed [systems](glossary.md#system)' tests, then those of the systems that depend on
-them. The hubnode reads it before assigning anything. A job's review says `fresh context, the worker
-starts it`: the worker starts its own reviewer, or the investigator does in its fix round. A job's
-first `investigate` says the same. A job that has used its first Bug and is blocked again reads
-`stopped — the owner`: it waits for you to say whether a second one runs.
+## Starting without asking
 
 A new session's line ends `start it now`, and so does a draft's read, which needs a fresh context. The hubnode starts it as soon as the step is due, at
 its role's settings, without asking you, and tells you in one line what started; it briefs an
@@ -191,28 +125,6 @@ scope edit, and a change to `roles` or the config wait for your word. When anoth
 began the turn, the host won't start a session on it: the hubnode messages an existing session
 that fits, or starts the new one at the head of your next turn. `/jig:autostart` shows the
 command that lets your desktop app start these sessions without a permission prompt.
-
-## The rig
-
-`/jig:rig` is the hubnode's front door. It shows one picture: what can start now, what waits on
-what, what waits on you (the notes sessions left you among it), and the [roadmap](glossary.md#roadmap)'s next step. Then it asks you one batch of decisions
-and acts on your answers. `/jig:rig auto` writes the specs and starts the jobs it can without
-asking, and leaves your questions open for later. In a [family](glossary.md#family) it prints the family's
-name, head and members, or the head it couldn't find.
-
-A roadmap scope with two or more specs that can start on one yes is a wave: at least one can start
-now, and the rest wait only on others in the wave or on open jobs. The rig prints one `wave:` line
-for it and offers it as one decision. The first wave comes as a launch card that carries its plan:
-what would collide, the sessions it takes, and the shared files in merge order. `/jig:wave` goes
-straight to that card, for the first wave or the scope you name, without the rest of the rig.
-`/jig:rig auto` starts a wave only when its plan finds nothing. On your yes the
-hubnode starts one worker for every spec on that turn, so no later step waits on you to start one. A
-spec that can start now opens as a job. A spec that waits has its worker read the spec and the code
-it waits for, send a short plan, and hold; when that job merges, the hubnode opens the spec's job
-and the same worker goes on. The wave's checker starts too. Each worker starts its
-own reviewers and its job's first investigator; where the host has no subagents, the wave starts
-those as well: two reviewers for each job, two spare, and one investigator. The hubnode records each worker it starts, and jig reminds it, on your prompts, of any it
-missed. A wave is one scope at most, and your yes on it covers no merge.
 
 ## The drawing
 
@@ -223,3 +135,8 @@ The same nodes, roles and workflows, drawn from the data in `jig.py`.
   <source media="(prefers-color-scheme: light)" srcset="../assets/roles-and-flows-light.svg">
   <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes specs, and merges several into one when they build one thing; investigate (2,1) finds a cause and writes the spec for what it found; work (2,3, one session, to its handoff) builds, hands off, fixes and syncs; review (2,2, always a fresh context) runs review-work, review-change and a draft's read; check (3,4) runs the complete suite, before a release too, traces a failed batch and surveys; publisher (2,2) exports a private repo's release and reads its diff; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, check, merge; Fix and Sync are work, review-change, handoff; Bug is investigate, spec, then a Job; Feedback, Draft, Batch, Wave, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
 </picture>
+
+## Commands
+
+- `python3 .jig/jig.py roles` prints each role's [tier](glossary.md#tier) and [effort](glossary.md#effort).
+- `python3 .jig/jig.py flows` prints each [workflow](glossary.md#workflow)'s steps.

@@ -3793,7 +3793,7 @@ msg="grant guard: --status, --review, --end and other commands pass with no outp
 expect_pass sh -c "for c in 'python3 .jig/jig.py grant --status' 'python3 .jig/jig.py grant --review 01X' 'jig grant --end' 'ls -la' 'grep grant notes.md'; do
   out=\$(python3 -c 'import json,sys; print(json.dumps({\"tool_input\": {\"command\": sys.argv[1]}}))' \"\$c\" | $GG 2>&1) && test -z \"\$out\" || exit 1; done"
 msg="grant: the hubnode, the grant skill and the docs put a plain-words request's line on the run card, and the owner's send is the grant"
-expect_pass sh -c "for f in '$P/../skills/hubnode/SKILL.md' '$P/../skills/grant/SKILL.md' '$ROOT/docs/workflows.md'; do
+expect_pass sh -c "for f in '$P/../skills/hubnode/SKILL.md' '$P/../skills/grant/SKILL.md' '$ROOT/docs/grants.md'; do
   t=\$(tr '\n' ' ' < \"\$f\" | tr -s ' '); echo \"\$t\" | grep -qE 'line on (the|a) run card' && echo \"\$t\" | grep -qE 'send of (it|the line) is the grant' && ! echo \"\$t\" | grep -q 'to type or send' || exit 1; done"
 msg="grant: the skill is the owner's alone and runs jig grant from its own shell line, and the hook is registered on the shell tool"
 expect_pass sh -c "grep -qx 'disable-model-invocation: true' '$P/../skills/grant/SKILL.md' && grep -q '^!\`python3 .jig/jig.py grant \$ARGUMENTS' '$P/../skills/grant/SKILL.md' \

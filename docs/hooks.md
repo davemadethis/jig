@@ -10,18 +10,13 @@ sets of hooks: git hooks the checker installs in your repo, and plugin hooks Cla
 so a branch can't weaken the rules it's judged by.
 
 - **pre-commit** and **pre-merge-commit** check that git's name and address are your GitHub ones
-  (once `jig privacy identity` has saved them), then run the rules on what's staged. In a repo with
-  a remote anyone can read, they refuse an added line (read with its neighbours, so a name split by one line
-  break and indentation is found, but not one with a comment mark between) or file name that holds
-  your name, email, home folder, machine username or session id,
-  or names a registered repo outside this repo's [family](glossary.md#family) by anything but its
-  [token](glossary.md#token), and say that a repo sharing this one's `head` is named plainly. A commit outside the
+  (once `jig privacy identity` has saved them), then run the rules on what's staged. The [privacy search](privacy.md) runs on what is staged. A commit outside the
   [job](glossary.md#job)'s files, a scarce number the branch doesn't hold, a [workaround](glossary.md#workaround) with
   no workaround record, or a code file no [system](glossary.md#system) claims is refused, with the reason.
   So is a change to a file under a `.jig/product/cites.json` row's `guards` that the row's stamp
   doesn't answer (C1), and, in a repo whose config sets `held`, a changed page with no line in the
   changelog (C2).
-  In a private repo that [exports](workflows.md#exports), a commit that leaves a tracked file in
+  In a private repo that [exports](export.md), a commit that leaves a tracked file in
   neither or both of a public's `public` and `private` lists in `.jig/process/export.json` is
   refused, naming each file, and so is a `public` glob matching `.jig/`, two publics whose
   `root` folders are the same or nested, a `root` holding no tracked file, a public listed with no classification, or a classification for a repo it doesn't list. A config whose
@@ -32,16 +27,14 @@ so a branch can't weaken the rules it's judged by.
   every push is refused until they are gone.
   In a repo with a [database under the data rules](data.md), so is a migration that drops a table
   or a column, drops a schema with `CASCADE`, truncates or deletes rows with no `-- jig D23:` line before it carrying the owner's
-  quoted words and a restore point, a migration holding `jig development`, the development database's mark (D19),
-- **commit-msg** searches the commit message for the same things. On trunk, a commit that
+  quoted words and a restore point, a migration holding `jig development`, the development database's mark (D19).
+- **commit-msg** runs the privacy search on the commit message. On trunk, a commit that
   deletes an item the roadmap holds must say how it ended, in the subject `jig staging resolve|drop`
   or `jig item split|join` writes. A message carrying `Grant: <id>` is refused when that
-  [grant](workflows.md#grants) has ended or doesn't cover this repo, and a commit changing
+  [grant](grants.md) has ended or doesn't cover this repo, and a commit changing
   `.jig/project/grant.json` is refused unless `jig grant` made it on trunk.
 - **pre-push** refuses every push made from a worktree, whatever it sends: only the trunk checkout
-  pushes. There it searches what the remote doesn't have yet, before anything is sent. For a remote
-  anyone can read, it refuses a commit, message, tag, file name or branch name that holds the same
-  things. For every remote, it refuses your own commits made under any name but your GitHub one. It also checks what a metarepo pushes to trunk.
+  pushes. There it runs the privacy search on what the remote doesn't have yet, before anything is sent. It also checks what a metarepo pushes to trunk.
   The hubnode's push of trunk also deletes the remote branch of each merge it carries that was
   finished by hand, when the merge holds the branch's tip, and only that tip. In a private repo
   that exports it refuses any push to a remote anyone can read, whatever the push holds: its
@@ -50,19 +43,7 @@ so a branch can't weaken the rules it's judged by.
   checkout has moved off trunk.
 - **post-merge** runs the setup script again after a merge.
 
-A repo that already had hooks keeps them: jig chains each one as a `.local` hook beside its own.
-
-A refused push lists each find with what it would read as, and names `jig privacy history`, which
-writes a replacements file and a mailmap for cleaning the history and changes nothing in the repo.
-Its `--replacements` ends by naming the rule for the one trunk commit after the rewrite that
-rewrites the hash on each handoff note's `Commit:` line (`rules-workflow.md`, After a history rewrite).
-On the owner's word, `jig privacy --allow <code>` lets that one push through.
-
-Hooks can't stop everything. `git push --no-verify`, another `core.hooksPath`, a clone where
-`install-hooks` never ran, and a file uploaded by hand (a release made with `gh`, a web page) all
-skip the search. It reads text only, not binary files or built artifacts. If it can't tell whether a
-remote is public, it treats it as public. A chained `pre-push.local` runs before jig's own checks, so
-what it uploads itself, as git-lfs does with large files, has gone up even when jig then refuses the push.
+A repo that already had hooks keeps them: jig chains each one as a `.local` hook beside its own. `hook_text` writes every hook, for `install-hooks` and for `jig update`.
 
 ## Plugin hooks
 
@@ -70,7 +51,7 @@ The plugin's whole hook config is `plugin/hooks/hooks.json`, and it's short enou
 minute. It has six hooks:
 
 - **Before a shell command the agent runs**, it refuses one that starts a
-  [grant](workflows.md#grants) (`jig grant` with any form but `--status`, `--review` or `--end`),
+  [grant](grants.md) (`jig grant` with any form but `--status`, `--review` or `--end`),
   naming `/jig:grant`: only the owner's typed `/jig:grant` starts one.
 - **After an edit**, it runs the repo's own `.jig/process/scripts/format.sh`.
 - **When the agent stops**, it runs the repo's own `.jig/process/scripts/check.sh`, the quick level.
@@ -103,3 +84,9 @@ The other hooks run only in a repo that opted in. The session-start hook runs no
 the repo's: it reads and prints one line.
 `python3 .jig/jig.py install-hooks` writes the opt-in marker, `.git/jig/enabled`. Git never clones `.git/`, so a repo you fetched can't turn itself
 on and get its scripts run.
+
+## Commands
+
+- `python3 .jig/jig.py install-hooks` rewrites the hooks.
+- `python3 .jig/jig.py rules` runs the rules here, as the hook does.
+- `python3 .jig/jig.py hook <name>` is what each git hook calls. Nobody types it.

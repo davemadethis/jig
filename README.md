@@ -110,7 +110,7 @@ takes it.
 
 - **Waves.** `/jig:wave` plans several jobs at once: what would collide, the files they share,
   and the sessions it takes. On your yes, it starts every worker. A worker whose job has to wait
-  reads its spec and sends a short plan first. [More](docs/workflows.md).
+  reads its spec and sends a short plan first. [More](docs/rig.md#waves).
 - **Designers and sketchers.** A [designer](docs/glossary.md#designer) is a design session for a
   repo, or for one product in it, kept outside the repo. It keeps your running record of what
   it designs and never edits the repo. A [sketcher](docs/glossary.md#sketcher) sketches for one
@@ -120,14 +120,14 @@ takes it.
   username and session ids never enter a commit. Your other repos appear only as a token,
   `repo-` and 8 hex digits, unless their configs name the same family head as this one's. The
   commit hook checks what each commit adds, and pre-push checks again.
-  `jig privacy history` lists what older commits already hold. [More](docs/hooks.md#git-hooks).
+  `jig privacy history` lists what older commits already hold. [More](docs/privacy.md).
 - **Exports.** A private repo can publish one or more public repos. `jig export` writes each
   release into a public clone as one commit, with its private parts cut, and never pushes. A
   release that changes nothing in a public leaves that public alone.
-  `/jig:publisher` reads that diff before you push it. [More](docs/workflows.md#exports).
+  `/jig:publisher` reads that diff before you push it. [More](docs/export.md).
 - **Grants.** `/jig:grant` lends your word on merges and rulings to one session for a while:
   for a few hours, until a time, or until a wave or a scope is done. A push still waits for you.
-  [More](docs/workflows.md#grants).
+  [More](docs/grants.md).
 - **Coordinators.** When a change crosses the repos of a family, a coordinator session settles
   it with each repo's hubnode, then makes it. `/jig:introduce` connects the sessions you
   tag. [More](docs/workflows.md#coordinators).
@@ -147,10 +147,10 @@ takes it.
 
 ## 📚 Read more
 
-- [Jobs](docs/jobs.md): the board, owned files, the rules, handoff, gate and merge.
-- [Workflows](docs/workflows.md): [nodes](docs/glossary.md#node), roles, workflows, and who takes each step.
-- [Records](docs/records.md): the repo's [systems](docs/glossary.md#system), each with its code, tests and page; pages, the [decision records](docs/glossary.md#record) and [ledgers](docs/glossary.md#ledger), the [roadmap](docs/glossary.md#roadmap) (its scopes hold the [items](docs/glossary.md#item) they plan, by id, in the order they start), [staging](docs/glossary.md#staging) and releases.
-- [Metarepos](docs/metarepos.md): several repos sharing one set of decisions and one roadmap through a [metarepo](docs/glossary.md#metarepo), and moving a claim from one repo to another.
+- **The work.** [Jobs](docs/jobs.md): owned files, the rules and merge. [Reviews](docs/reviews.md): handoff, review and gate. [Workflows](docs/workflows.md): [nodes](docs/glossary.md#node), roles, and who takes each step. [Rig](docs/rig.md) and its waves, [Grants](docs/grants.md), [Queue](docs/queue.md), [Release](docs/release.md) and [Export](docs/export.md).
+- **What a repo keeps.** [Board](docs/board.md), [Systems](docs/systems.md), [Pages](docs/pages.md), [Decisions](docs/decisions.md), [Roadmap](docs/roadmaps.md), [Items](docs/items.md), [Staging](docs/staging.md) and [Data](docs/data.md).
+- **Several repos.** [Family](docs/family.md): repos sharing decisions and one roadmap through a [metarepo](docs/glossary.md#metarepo). [Registry](docs/registry.md), [Cites](docs/cites.md), [Messages](docs/messages.md), [Designers](docs/designers.md) and [Interoperability](docs/interoperability.md).
+- **Getting in and staying current.** [Update](docs/update.md), [Survey](docs/survey.md), [Privacy](docs/privacy.md), [Firmware](docs/firmware.md) and [Base](docs/base.md).
 - [Commands](docs/commands.md): every skill and checker command.
 - [Hooks](docs/hooks.md): what runs, when, and why it's safe.
 - [Glossary](docs/glossary.md): every jig term, and what it isn't.
