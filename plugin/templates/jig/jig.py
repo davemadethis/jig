@@ -1473,16 +1473,17 @@ def doc_owners(board: "Board", path: str) -> list[str]:
             if matches(path, globs)]
 
 
-def highest_on_trunk(board: "Board", counter: str, spec: dict) -> int:
+def highest_on_trunk(board: "Board", counter: str, spec: dict, rev: str = "") -> int:
     """The highest value of a counter actually present on trunk, so a number taken
-    outside the board is never handed out again."""
+    outside the board is never handed out again. With REV, at that commit instead."""
+    rev = rev or board.trunk
     if not isinstance(spec, dict) or not spec.get("pattern"):
         return 0
     pat = re.compile(spec["pattern"], re.M)
     top = 0
-    for f in git("ls-tree", "-r", "--name-only", board.trunk).splitlines():
+    for f in git("ls-tree", "-r", "--name-only", rev).splitlines():
         if f and matches(f, spec.get("files") or ["**"]):
-            for m in pat.finditer(git("show", f"{board.trunk}:{f}")):
+            for m in pat.finditer(git("show", f"{rev}:{f}")):
                 try:
                     top = max(top, int(m.group(1)))
                 except ValueError:
@@ -1514,6 +1515,7 @@ def reserved_refusals(root: Path, board: "Board", holds: dict[str, set[int]],
     and editing or moving a match nets to zero. A counter with "unique" also refuses a number
     whose count rises past one: a second migration 17 is a collision of its own. Numbers
     compare as ints, so D-002 is the 2 a job holds; a refusal shows the text it matched.
+    A number below the base's highest is passed: a runner already there would never run it.
     With TAKES false (no job open, so nobody to collide with) only "unique" is checked."""
     out: list[str] = []
     # A counter without a pattern matches nothing; update refuses one.
@@ -1565,6 +1567,9 @@ def reserved_refusals(root: Path, board: "Board", holds: dict[str, set[int]],
             elif n not in held:
                 out.append(f"R6 this change takes {counter} {got}, but {who} holds "
                            f"{counter} {', '.join(str(h) for h in sorted(held))}")
+            elif before and n < max(before):
+                out.append(f"R6 {counter} {got} is passed: {board.trunk} has {shown[max(before)]}. Ask the "
+                           f"hubnode for another (`jig reserve <job> {counter}`) and renumber")
     return out
 
 
@@ -3269,6 +3274,14 @@ def cmd_merge(root: Path, args) -> int:
                 later.append(f"job {on} holds {k} {', '.join(map(str, sorted(nums)))}, after "
                              f"{name}'s {', '.join(map(str, sorted(used[k])))}: it syncs before "
                              "its next handoff")
+    # Only what this merge passes: a number passed before was named then, and may be replaced by now.
+    for k, spec in (board.data.get("reserve") or {}).items():
+        holders = [(on, n) for on, ol in board.jobs.items() if on != name
+                   for n in sorted(held_numbers(ol).get(k, ()))]
+        if holders:
+            was, now = highest_on_trunk(board, k, spec), highest_on_trunk(board, k, spec, branch)
+            later += [f"job {on}'s {k} {n} is passed: {trunk} has {now}. Run `jig reserve {on} {k}` and commit "
+                      f"{JOBS}; then {on} syncs and renumbers" for on, n in holders if was < n < now]
     board.jobs.pop(name)
     board.save()
     git("add", "--", JOBS, check=True)

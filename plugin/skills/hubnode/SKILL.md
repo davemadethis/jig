@@ -285,7 +285,7 @@ this machine through `jig queue`, with the last complete check's time from `jig 
 
 1. Read the spec. Decide: name, branch, what it builds after, which existing files it
    `owns` (only this job may touch) and which it `shares`, and whether it needs a reserved
-   number.
+   number (a job waiting in `after` reserves when it starts).
 2. `jig open <name> --spec .jig/project/specs/<task>.md --owns <paths> --shares <paths> --after <jobs> --reserve schema`.
    It refuses an `owns` another open branch already touched — move those to `shares`.
    It warns on a Touches path the lists leave out: add it with `jig share <name> <path>`, or
@@ -329,11 +329,11 @@ it touched in shared files. In a repo whose subjects lead with ids, add `--subje
 e.g. `--subject "D-0001, D-0002"`: the subject becomes `<ids>: merge <name>`. `: merge <name>`
 is added unless the text already ends with it, so pass the ids and don't write the merge
 yourself. The merge numbers each `new-<slug>.md` record and idea the job wrote, and every citation
-of it, and prints them: use those numbers in `--subject`, and report them to the
-owner. It also names each open job holding a later number of a counter the merged job used:
-tell that job to sync before its next handoff. A merge that stops on conflicts: resolve and
-`git add` them, then `jig merge --number` (it also runs `setup.sh` and `derive.sh`), then
-`git commit`, then `jig merge --done` right after it, before anything else.
+of it, and prints them: use those numbers in `--subject`, and report them to the owner. Of two
+gated jobs, merge the lower reserved number first. The merge names each job holding a later number
+(it syncs before its next handoff) and each number it passed: run the `jig reserve` it prints,
+commit, and have that job sync and renumber. A merge that stops on conflicts: `git add` them resolved,
+`jig merge --number` (it also runs `setup.sh` and `derive.sh`), `git commit`, then at once `jig merge --done`.
 
 Before the merge question, the merge card carries the gate's `Closes with the spec at merge:`
 lines: each `## Out of scope` line, which the merge deletes.
