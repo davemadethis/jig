@@ -55,7 +55,8 @@ A rig run judges only items that are new or whose keyed sources changed, and ask
 - [ ] `rules-workflow.md` (Workflow) gives the three keys above in place of "the item's content and the board", and "(keyed on the report alone, so opening a job doesn't start a second fix)" goes. Source: Correction
 - [ ] The rig skill has no more words than before (`wc -w`), and says:
   - step 1: `judged` is null when there is none "or what it was made from changed since"
-  - step 1, in place of "never judge it again in this run": before a stored call's question is drawn or its spec written, `/jig:rig auto` included, check that it still holds, and judge it again if not; an `open` call with no question is never stored, so a file that only waits on other work is read again next run
+  - step 1, in place of "never judge it again in this run": before a stored call's question is drawn or its spec written, `/jig:rig auto` included, check that it still holds, and judge it again if not
+  - step 1: a file that needs no answer from the owner is `ready`; one that only waits on other work names the wait in its `recommend`, and its spec is neither offered nor written until that lands
   - § 4: "Opening a job changes the board, and a changed board voids every stored judgment" and "The file changed, so the next run judges it again" go, with the closing words about seeing items move
 
   Source: Correction
@@ -67,6 +68,10 @@ Answered. The owner, 2026-12-26: "rig: re-read a staged file only when the file 
 **What should make rig read a staged file again?** The owner's to confirm, since it narrows a ruling. The first rig spec, since removed, has two lines from 2026-11-16. In the drafter's words: "rig stores its open/ready calls and recommendations and replays them until the item or board changes". As the owner's quote, turning down a marker in the file: "rig lets the model judge open vs ready each run". It settles who judges. Its "each run", read alone, asks for more judging than either option; the line above, of the same day, is what limits it.
 - **Only a change to the file (recommended, and what this spec builds).** A run after a busy day reads only new and edited files. The cost: the picture can show a file as open or ready after an answer landed elsewhere, until its question is about to be asked or its spec written.
 - **Also any job opening or closing** (the report's proposal). Each merge prompts a fresh look at every file. The cost: most days still void everything, and a rig run that starts one job judges every file twice. What would change: Correction's first line gives a staged file the open jobs' names and specs, and its last paragraph goes; the first Done when line keeps only the share and the mark; the rules line gives a staged file that key, and keeps the words about a report; the skill keeps § 4's sentence about opening a job and gains no check before asking or writing.
+
+## Decisions
+- The owner, 2026-12-26: "rig: re-read a staged file only when the file changes".
+- Interpreted: a file that only waits on other work is `ready`, its wait in `recommend`, so the owner's rule holds with no exception (the hubnode, 2026-12-28).
 
 ## Out of scope
 - Storing several judgments in one call, or a cheaper `--store-put`: after this, a run stores only what changed, so the cost is a few calls, not one per item.

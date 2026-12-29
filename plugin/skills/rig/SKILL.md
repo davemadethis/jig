@@ -38,7 +38,9 @@ listed under Waiting on, and gets no judgment and no question):
   the repo is read, not asked. Each question has two to four options, one recommended, from
   what the file and the repo say, and a `because`: the context line its block draws, quoting
   the owner's sentence that leaves it open, or "the owner's words say nothing on this". A
-  file whose every question its owner's words answer is `ready`. A ready file gets its
+  file whose every question its owner's words answer is `ready`. So is one that only waits on
+  other work: its `recommend` names the wait, and its spec is neither offered nor written until that
+  lands. A ready file gets its
   recommendation: the spec it becomes, in one line. A judgment handed to a subagent gets this
   paragraph and Is it open? in its brief.
 - **The next step** (the open one, not a placement): a scope's first specced entry, or a
@@ -55,9 +57,8 @@ listed under Waiting on, and gets no judgment and no question):
 
 Store each: `jig rig --store-put <path>` with a JSON object on stdin,
 `{"call": "ready"|"open", "about": "…", "context": "…", "questions": [{"ask": "…", "options": ["…"], "recommended": 0, "because": "…"}], "recommend": "…"}`.
-An `open` call with no question is never stored: a file that only waits on other work is read
-again next run. Any other is replayed as stored; before its question is drawn or its spec
-written, `/jig:rig auto` included, check that it still holds, and judge it again if not.
+A stored call is replayed; before its question is drawn or its spec written, `/jig:rig auto`
+included, check that it still holds, and judge it again if not.
 Then `jig rig --json` once more: ready staged files now sit in its groups.
 
 ## 2. The picture
