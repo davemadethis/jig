@@ -14,7 +14,7 @@
   },
   "bug-optionals-at-retro": {
     "spec": ".jig/project/specs/bug-optionals-at-retro.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [
       "plugin/templates/jig/process/rules/rules-release.md",
