@@ -43,7 +43,7 @@ Round 1, review-work main...8b3dbdb33b99: 0 blocking, 1 should-fix, 2 optional; 
      stays as jig wrote it. -->
 - [x] docs/commands.md — no change because it lists `reserve`, `open` and `merge` by what they do, and says nothing of merge order   (2 files)
 - [x] docs/data.md — no change because it is about databases a repo builds, and names neither R6 nor reserved numbers   (1 file)
-- [x] docs/hooks.md — no change because it names no rule this changes: R6 is described in docs/jobs.md   (1 file)
+- [x] docs/hooks.md — no change because its list of what the commit hook refuses, "a scarce number the branch doesn't hold" among them, is still true; the passed number is a detail of R6, described in docs/jobs.md   (1 file)
 - [x] docs/interoperability.md — no change because nothing it describes reads a reserved number   (1 file)
 - [x] docs/jobs.md — updated: R6, and Reserved numbers   (3 files)
 - [x] docs/metarepos.md — no change because nothing it describes reads a reserved number   (1 file)
