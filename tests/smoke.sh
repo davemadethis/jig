@@ -28,7 +28,7 @@ case "${1:-}" in --list|--unit|--from) ;; *)
   python3 - "$ROOT" "$RUN/src" <<'PY' || { rm -rf "$RUN"; exit 2; }
 import os, shutil, subprocess, sys
 root, dest = sys.argv[1], sys.argv[2]
-dirs = ["plugin", "tests", "docs", "scripts", "assets"]
+dirs = ["plugin", "tests", "docs", "scripts", "assets", "src", ".jig/product/systems.json"]
 ls = subprocess.run(["git", "-C", root, "ls-files", "-co", "--exclude-standard", "-z", "--", *dirs],
                     capture_output=True)
 if ls.returncode == 0:
