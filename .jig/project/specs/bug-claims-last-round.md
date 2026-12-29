@@ -142,7 +142,7 @@ PY
 - `.jig/project/specs/bug-one-writer-claims.md`
 
 ## Alternatives considered
-- Say on `docs/reviews.md` what each of the three files holds — rejected because the page's reader needs none of them, and it is three more claims to keep true — this reason is [assumed]
+- Say on `docs/reviews.md` what each of the three files holds — rejected because the page already says what the reviewer records and that the worker can't change it, no page names any of the three, and it is three more claims to keep true — this reason is [seen]
 - The drafted sentence for `docs/family.md`, "the repo a name finds is this one only when its listed folder is this checkout" — rejected because `this`, or an unlisted repo's own name, finds this repo with no listed folder — this reason is [seen]
 - Fix only the four findings — rejected because seven more sentences are false in the same way, and the next review would find them — this reason is [seen]
 
