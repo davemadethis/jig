@@ -70,17 +70,6 @@
     ],
     "reserved": {}
   },
-  "draft-decision-clash": {
-    "spec": "",
-    "state": "claimed",
-    "after": [],
-    "owns": [
-      ".jig/project/staging/feedback-2026-12-28-staged-file-against-a-decision.md"
-    ],
-    "shares": [],
-    "reserved": {},
-    "draft": true
-  },
   "draft-retro-fixes": {
     "spec": "",
     "state": "claimed",
