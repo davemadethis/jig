@@ -40,7 +40,7 @@
   },
   "bug-reserve-order": {
     "spec": ".jig/project/specs/bug-reserve-order.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [
       "plugin/templates/jig/process/rules/rules-jobs.md",
