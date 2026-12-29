@@ -10254,11 +10254,12 @@ upto "$Jq queue | grep -q 'tokens 5'"
 $Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/w5'; $(waitfor endW5)" & p2=$!
 msg="tokens: behind a block of every token, a second command starts at once with its whole minimum"
 expect_pass sh -c "for i in \$(seq 50); do test -s '$T/w5' && break; sleep 0.2; done; test \$(cat '$T/w5') = 2 && $Jq queue | grep -q 'endW5.*tokens 2  for' && $Jq queue | grep -q 'endW1.*tokens 5  for'"
-touch "$T/endW5"; wait $p2
-$Jq queue -- sh -c "$(eight r3)" > /dev/null 2>&1 & p2=$!
+# Not a wait: a run held back by the block would never end while the block does not.
+touch "$T/endW5"; upto "$Jq queue | grep -qx 'running: 1'"
+$Jq queue -- sh -c "$(eight r3)" > /dev/null 2>&1 & p3=$!
 msg="tokens: behind that block a run of sections runs its minimum of them at once, and no more"
 expect_pass sh -c "$(declare -f on); for i in \$(seq 50); do test \$(on r3) = 2 && break; sleep 0.2; done; sleep 1; test \$(on r3) = 2 && kill -0 $p1"
-touch "$T/endW1"; endall r3; wait $p1 $p2
+touch "$T/endW1"; endall r3; wait $p1 $p2 $p3
 
 # Width 3, so a minimum of 1.
 setqs '{"width": 3}'
