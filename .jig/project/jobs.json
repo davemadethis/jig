@@ -69,21 +69,5 @@
       "CHANGELOG.md"
     ],
     "reserved": {}
-  },
-  "draft-retro-fixes": {
-    "spec": "",
-    "state": "claimed",
-    "after": [],
-    "owns": [
-      ".jig/project/staging/bug-waits-end-early.md",
-      ".jig/project/staging/bug-firmware-check-misses.md",
-      ".jig/project/staging/bug-password-in-message.md",
-      ".jig/project/staging/bug-docs-only-and-designer-folder.md",
-      ".jig/project/staging/bug-repos-case.md",
-      ".jig/project/staging/interop-walkthrough-and-usher-required.md"
-    ],
-    "shares": [],
-    "reserved": {},
-    "draft": true
   }
 }
