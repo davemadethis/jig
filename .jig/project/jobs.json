@@ -14,7 +14,7 @@
   },
   "bug-reserve-order": {
     "spec": ".jig/project/specs/bug-reserve-order.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/templates/jig/process/rules/rules-jobs.md",
@@ -27,7 +27,8 @@
       "tests/smoke.sh",
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "bug-rig-keys": {
     "spec": ".jig/project/specs/bug-rig-keys.md",
