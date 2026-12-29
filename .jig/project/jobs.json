@@ -1,7 +1,7 @@
 {
   "bug-rig-keys": {
     "spec": ".jig/project/specs/bug-rig-keys.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/skills/rig/SKILL.md"
@@ -12,6 +12,7 @@
       "tests/smoke.sh",
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
