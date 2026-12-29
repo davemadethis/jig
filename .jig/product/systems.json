@@ -76,6 +76,7 @@
         "r6_takes",
         "r6_ints",
         "merge_after_sync",
+        "reserve_order",
         "merge_derived",
         "touches",
         "touches_terms",
