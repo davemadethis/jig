@@ -1,7 +1,7 @@
 {
   "bug-done-when-before-review": {
     "spec": ".jig/project/specs/bug-done-when-before-review.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/skills/worker/SKILL.md",
@@ -10,7 +10,8 @@
     "shares": [
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "bug-optionals-at-retro": {
     "spec": ".jig/project/specs/bug-optionals-at-retro.md",
