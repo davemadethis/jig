@@ -1,7 +1,7 @@
 {
   "bug-optionals-at-retro": {
     "spec": ".jig/project/specs/bug-optionals-at-retro.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/templates/jig/process/rules/rules-release.md",
@@ -10,7 +10,8 @@
     "shares": [
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "bug-queue-minimum": {
     "spec": ".jig/project/specs/bug-queue-minimum.md",
